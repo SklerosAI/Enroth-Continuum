@@ -3885,3 +3885,10 @@ Chronological record of wiki activity.
 - Fresh verification passed: default MM7 731 cases with 20 expected opt-in skips; complementary enabled mods 23 with one expected off-only skip, covering all default-skipped cases; units 1,125 with 45 private-MM6-fixture skips; both Light and Dark C0-C7 chains; eight hidden captures and changed C++ lint.
 - Installed and strictly verified the Release arm64 MM7 helper from clean source `e87904f06`, preserving the installed MM6 executable and build record unchanged. Atlas rendered both ready campaign controls. Deleted the prior app and temporary staging without a backup; profiles and saves were untouched. Private evidence remains outside Git.
 - Updated status, release provenance and the [completed handoff](../agent_comms/handoffs/2026-11-23-codex-mm7-capture-followups.md), then removed the active claim. Broader visible play and the full audit remain separate acceptance work.
+
+
+## [2026-11-23] update | Installed MM7 headless save and load acceptance
+- by: T-Burton-ND via codex
+- Honored the owner's headless-only clarification before launching any visible game. All 28 checkpoint writer/reader pairs passed in separate harness processes; every reader preserved the saved files, including atomic-backup recovery and campaign/quest checkpoints.
+- The installed MM7 helper from `e87904f06` loaded a newly written native checkpoint in two independent headless processes with identical map, position, character and inventory state. Ten installed gameplay replays also completed without runtime failure; replay mode skips expected-state and random-state comparisons.
+- Updated [MM7 Disposable Save and Reload](MM7-Disposable-Save-Reload.md), release provenance and the index. Graphical input, Quit and visible play remain separate checks. Removed only temporary test profiles and save fixtures; private logs stayed outside Git. No source, app, owner profile or owner save changed.

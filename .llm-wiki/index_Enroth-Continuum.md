@@ -7,10 +7,12 @@ up: "[[Home_Enroth-Continuum]]"
 
 Catalog of all wiki pages, organized by category. Read this before querying the wiki.
 
+MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-playthrough-go-no-go.md`. The MM6 wiki and `project/` links below are historical references, not current MM6 status.
+
 ## Navigation and conventions
 
 - [Home](Home_Enroth-Continuum.md) — Curated entry point
-- [Agent Handoff](Agent-Handoff.md) — Installed November 22 MM6/MM7 playtest checkpoint, title ownership, source continuity and remaining visible acceptance
+- [Agent Handoff](Agent-Handoff.md) — November 23 MM7 maintenance, retained MM6 playtest helper, title ownership and remaining visible acceptance
 - [Current Delivery Order](Current-Delivery-Order.md) — Owner's MM7 working → MM6 working → full MM7 audit → full MM6 audit sequence and coordination rules
 - [November 9 Progress](Progress-2026-11-09.md) — Dated integrated MM6/MM7 work and priority-ordered resume steps
 - [Agent communications](../agent_comms/README.md) — Cross-model claims, handoffs, reviews and model-card protocol
@@ -25,7 +27,7 @@ Catalog of all wiki pages, organized by category. Read this before querying the 
 ## Project and provenance
 
 - [Project Overview](Project-Overview.md) — Fork scope, upstream authorship, and project goals
-- [Release Milestones](Release-Milestones.md) — Published tags and November 22 Release MM6/MM7 playtest installation, exact helper provenance and remaining owner checks
+- [Release Milestones](Release-Milestones.md) — Published tags, November 23 MM7 maintenance and retained MM6 helper, exact provenance and remaining owner checks
 - [Source and Privacy Boundary](Source-and-Privacy-Boundary.md) — Public source and private game-data rules
 
 ## Campaigns and runtime
@@ -54,6 +56,7 @@ Catalog of all wiki pages, organized by category. Read this before querying the 
 - [MM6 Transition and Death Candidates](MM6-Transition-And-Death-Candidates.md) — Cancel-only MM6 indoor dialog and detached death model with explicit live integration gates
 - [MM7 Level-Seven Artifacts](MM7-Level-Seven-Artifacts.md) — MM7 artifact flags, cap and indoor pickup payload fixed with focused GameTests; graphical pickup remains open
 - [MM7 Combat Audit Fixes](MM7-Combat-Audit-Fixes.md) — Integrated combat, monster spell, Energy parser, Divine Intervention Zombie, event Day of the Gods, death-explosion, Spirit Lash, wand-recovery, Fate and Squire/Sage fixes
+- [MM7 Capture Follow-ups](MM7-Capture-Followups.md) — Verified Beacon scroll and loot-status fixes, entrance/opacity/house diagnostics, explained tour observations and tracked MM7 class plan
 - [MM7 Offscreen Frame Capture](MM7-Offscreen-Frame-Capture.md) — Hidden OpenGL frame gate, authored-start placement, inspected regional/combat captures and corrected Breeding Zone diagnostic
 - [MM7 Gameplay Harness](MM7-Gameplay-Harness.md) — Bounded movement and attack-input helpers, composed combat/loot proofs, complete Barrow traversal, hidden visual evidence and guarded post-transition combat admission
 - [MM7 GrayFace Patch Reconciliation](MM7-GrayFace-Patch-Reconciliation.md) — Pinned public 2.5.7 bug index mapped to completed MM7 repairs including Mount Nighon and the Spy greeting, focused checks and priority audit gaps

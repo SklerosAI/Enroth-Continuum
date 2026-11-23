@@ -20,13 +20,13 @@ The starting brief for an agent picking up Enroth Continuum. Check it against th
 
 ## Current state — 2026-11-23
 
-- **MM7** is owned by Codex on `codex/mm7`, in the main checkout. Codex is idle since 2026-11-22. The working gate is
+- **MM7** is owned by Codex on `codex/mm7`, in the main checkout. The targeted November 23 capture follow-ups are complete; see [MM7 Capture Follow-ups](MM7-Capture-Followups.md). The working gate is
   closed, `ECv0.1.0` and `ECv0.1.1` are tagged, and the full audit has not started. See [Campaign Status](Campaign-Status.md).
 - **MM6** is owned by Claude Code on `claude/mm6`, in `enroth-worktrees/mm6-control-center`, pushed to `origin`.
   Its curated `docs/` is the MM6 source of truth. The MM6 pages and `project/MM6_*` packets on this branch are not current.
 - **MM8** is reserved. The Atlas detects its data and offers no Play action.
-- **Installed app.** The Atlas carries Release helpers from MM7 `014514250` and MM6 `626f5f431`, installed 2026-11-22,
-  see [Release Milestones](Release-Milestones.md#local-mm6mm7-playtest-app--2026-11-22).
+- **Installed app.** The Atlas carries the verified November 23 Release MM7 helper from `e87904f06`. The installed
+  MM6 helper from `626f5f431` was retained byte-identically. See [Release Milestones](Release-Milestones.md).
 
 ## App replacement policy — 2026-11-21
 

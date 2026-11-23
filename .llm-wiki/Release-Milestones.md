@@ -11,6 +11,20 @@ The published tags and the app installed on the owner's Mac. Tags are annotated,
 Each install replaces the previous app and keeps no backup, under the owner's app replacement policy in
 [Agent Handoff](Agent-Handoff.md#app-replacement-policy--2026-11-21).
 
+## Local MM7 maintenance app — 2026-11-23
+
+The installed Atlas now carries a Release arm64 MM7 helper from clean source
+`e87904f06f5dc5a10d1afd36d78dacd2848429f0`, tree `3b66d70541a8074ed43c7c5faccb0452e79e1405`.
+Its executable SHA256 is `61385bbcc674590307b7bfbb76c845977c64766687d9fc843b664b7008662ef0`.
+It includes the Beacon scroll-slot and loot-status fixes in [MM7 Capture Follow-ups](MM7-Capture-Followups.md).
+
+Both fresh campaign chains, default/complementary headless checks, units and hidden captures passed as recorded
+in [MM7 Playthrough Go/No-Go](MM7-Playthrough-Go-No-Go.md). Installed files matched the verified stage, deep strict
+signing passed, and the visible Atlas showed its ready campaign controls. Runtime linkage remains Apple system-only.
+The MM6 executable and build-info record from the November 22 install were retained unchanged. No game data,
+profile or save was replaced. The prior app and temporary staging were deleted without retaining a backup; tags
+were not created or moved. Installed-game play and Save/quit/relaunch/Load remain owner acceptance checks.
+
 ## Local MM6/MM7 playtest app — 2026-11-22
 
 The installed `/Applications/Enroth Continuum.app` reports version 0.1.1 and bundles two Release arm64 helpers built
@@ -30,9 +44,9 @@ not clean offline source builds. Profiles, saves and game data live outside the 
 The chest's Reroll button works with the in-game X off, and the X controls non-chest rewards. MM6 has a separate All
 Artifacts choice.
 
-Only documentation changed on `codex/mm7` after the installed MM7 commit. The playthrough verdict is in
-[MM7 Playthrough Go/No-Go](MM7-Playthrough-Go-No-Go.md). Visible installed-game play and an installed Save, quit,
-relaunch and Load await the owner.
+This installation is superseded by the November 23 MM7 maintenance app above. The earlier documentation-only
+period ended with the Beacon and HUD fixes; the [playthrough verdict](MM7-Playthrough-Go-No-Go.md) records the
+fresh verification. Visible installed-game play and Save/quit/relaunch/Load remain owner acceptance work.
 
 ## ECv0.1.1 — MM7 patch — 2026-11-20
 

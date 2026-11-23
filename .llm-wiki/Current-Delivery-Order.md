@@ -23,8 +23,8 @@ inventory or a title screen does not close a working gate by itself.
 
 - **Title authority.** Codex is the sole arbiter and delivery owner for MM7: the working gate, the audit, MM7 defects,
   acceptance evidence, lanes and integration. Claude Code owns all MM6 work on the same terms, on `claude/mm6`.
-  Neither may redirect, accept or change the other title's work without an explicit owner instruction. Codex is idle
-  since 2026-11-22.
+  Neither may redirect, accept or change the other title's work without an explicit owner instruction. Codex's
+  November 23 round completed targeted MM7 maintenance; it did not start the full audit.
 - **Worktrees.** No worktree or branch count cap while a round is running. Keep at least 10 GB free disk, a hard
   floor. Each round ends with one branch and one worktree per title: the main checkout on `codex/mm7` and
   `enroth-worktrees/mm6-control-center` on `claude/mm6`. `tools/check_worktree_budget.py` still enforces an older

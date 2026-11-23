@@ -12,17 +12,21 @@ still stands in the way. The MM6 counterpart is `docs/mm6-playthrough-go-no-go.m
 
 ## Verdict
 
-**GO.** Assessed on `codex/mm7` at `617b94d23`, 2026-11-23.
+**GO.** Reassessed on `codex/mm7` at `e87904f06`, 2026-11-23, after the [capture follow-ups](MM7-Capture-Followups.md).
 
-All four conditions hold on that commit:
-1. The full default MM7 headless suite passed, and so did the unit tests. The only skipped unit tests are MM6 tests
-   that need MM6 data. The suite ran at `780722681`, whose source matches `617b94d23`.
+All four conditions hold for that runtime source:
+1. The full default MM7 headless run passed 731 cases with 20 expected opt-in skips. A complementary enabled-mod
+   selection passed 23 cases with one expected off-only skip, exercising all 20 cases skipped by default. Unit tests
+   passed 1,125 cases with 45 expected private-MM6-fixture skips.
 2. The Light and Dark C0-C7 chains passed from new temporary profiles, each chapter in a fresh headless process.
-3. The installed Atlas carries a Release MM7 helper from `014514250`. Every commit since then changes only
-   documentation, so the helper runs the assessed source.
-4. No player-reachable throw or assert is known. A read of every fork-added `throw` and `assert` and of the MM7
-   gameplay paths found none a player can reach with the shipped MM7 data. The one MM7 crash on record, a bounds
-   abort in party creation with the Dragoon class on 2026-11-21, was fixed in `264d8d800`.
+3. The installed Atlas carries a verified Release arm64 MM7 helper from clean source `e87904f06`, with deep strict
+   signatures and matching installed/staged files. Its MM6 helper was inherited byte-identically.
+4. The maintenance changes add no player-reachable throw or assert. Beacon scroll slots and loot-modal status overlap
+   have regressions that failed before repair and passed afterward. Eight hidden captures passed, including the
+   affected room, formerly missing entrances, popup, house/shop and original-scenery diagnostic.
+
+This supersedes the earlier assessment at `617b94d23`. Ordinary visible play through an ending and the broader
+original-behavior audit remain separate acceptance work.
 
 The verdict drops back to **NO-GO** when a source change lands without the suite and both chains rerun, or when a
 player-reachable crash is found. The known defects below don't block a playthrough.
@@ -31,19 +35,19 @@ player-reachable crash is found. The known defects below don't block a playthrou
 
 | System | State | Evidence or gap |
 | --- | --- | --- |
-| Launch, New Game, party creation | GO | Installed helper `014514250`. Owner session S1, 2026-11-10. Dragoon creation crash fixed in `264d8d800`. |
+| Launch, New Game, party creation | GO | Installed helper `e87904f06`. Owner session S1, 2026-11-10. Dragoon creation crash fixed in `264d8d800`. |
 | Save, load, quick save | GO | Atomic native writer (`mm7::writeAtomicSaveSlot` in `SaveLoad.cpp`), load preflight, `MM7SaveFailure.*`, 28 checkpoint pairs in `tools/run_mm7_pretag_checkpoints.py` |
-| Main quest, Light and Dark | GO headless | `MM7CampaignChain.DISABLED_Chapter0`-`7` and the Dark chain, both endings. Passed on `617b94d23`. |
+| Main quest, Light and Dark | GO headless | `MM7CampaignChain.DISABLED_Chapter0`-`7` and the Dark chain, both endings. Passed on the reassessed runtime source `e87904f06`. |
 | Promotions | GO headless | All 27 promotion endpoints, see [MM7 Quest Behavior Catalog](MM7-Quest-Behavior-Catalog.md) |
 | Maps | GO headless | All 76 maps load and run, see [Campaign Status](Campaign-Status.md) |
 | Combat and monsters | GO | [MM7 Combat Audit Fixes](MM7-Combat-Audit-Fixes.md), [MM7 Gameplay Harness](MM7-Gameplay-Harness.md). Known non-blocking defects below. |
 | Houses, shops, guilds, NPCs | GO | Upstream coverage plus the fork's quest and vendor tests |
-| Fortune's Turn, chest reroll, All Artifacts, vendor refresh, Dragoon | GO headless | Covered by the full suite on `617b94d23` |
+| Fortune's Turn, chest reroll, All Artifacts, vendor refresh, Dragoon | GO headless | Covered by the default and complementary enabled-mod runs on `e87904f06` |
 | Visible play on the installed app | Partial | Owner session S1 on 2026-11-10. The graphical audit rows (interface, media, mods, long sessions) are open. |
 
 ## Known defects that don't block
 
-From the 2026-11-07 audit, still open in source on `617b94d23`:
+From the 2026-11-07 audit, retained as open; this targeted round did not reassess these findings:
 - A wand charge is spent before the spell resolves (`Character.cpp`).
 - Monster Haste and Day of Protection are written but never read (`Actor.cpp`).
 - The Hour of Power hit check reads the Shield buff's power (`Character.cpp`).

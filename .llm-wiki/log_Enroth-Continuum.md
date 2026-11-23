@@ -3876,3 +3876,12 @@ Chronological record of wiki activity.
 ## [2026-11-23] query | MM6 and MM7 hidden capture tour
 - by: T-Burton-ND via claude-code
 - Captured hidden offscreen frames of MM6 and MM7 maps, dungeons, monsters and the MM6 New Sorpigal shops. The MM7 findings and the capture tool's gaps are in [Open Questions](Open-Questions.md). No MM6 defect was visible.
+
+
+## [2026-11-23] update | MM7 capture follow-ups and verified maintenance app
+- by: T-Burton-ND via codex
+- Resolved Claude's capture notes in [MM7 Capture Follow-ups](MM7-Capture-Followups.md). Fixed Lloyd's Beacon scroll slots and loot-modal HUD text; their regressions failed before repair and passed afterward. Corrected diagnostic entrance placement, opacity and house-movie drawing without changing campaign entrances.
+- Preserved the existing seasonal scenery, authored monster naming and Shoals/Lincoln hireling policy after explaining their source. Tracked the reviewed MM7 optional-class plan as historical design; no additional class work started.
+- Fresh verification passed: default MM7 731 cases with 20 expected opt-in skips; complementary enabled mods 23 with one expected off-only skip, covering all default-skipped cases; units 1,125 with 45 private-MM6-fixture skips; both Light and Dark C0-C7 chains; eight hidden captures and changed C++ lint.
+- Installed and strictly verified the Release arm64 MM7 helper from clean source `e87904f06`, preserving the installed MM6 executable and build record unchanged. Atlas rendered both ready campaign controls. Deleted the prior app and temporary staging without a backup; profiles and saves were untouched. Private evidence remains outside Git.
+- Updated status, release provenance and the [completed handoff](../agent_comms/handoffs/2026-11-23-codex-mm7-capture-followups.md), then removed the active claim. Broader visible play and the full audit remain separate acceptance work.

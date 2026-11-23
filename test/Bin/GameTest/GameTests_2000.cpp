@@ -148,8 +148,6 @@ GAME_TEST(Issues, Issue2021) {
     game.startNewGame();
     test.startTaping();
 
-    // TODO(captainurist): #2864 the slot count should come from the scroll, not from the reader's own water mastery.
-    pParty->pCharacters[3].setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_EXPERT)); // Three beacon slots.
     readScroll(game, 3, ITEM_SCROLL_LLOYDS_BEACON);
     game.tick(3);
     game.pressGuiButton("LloydsBook_Slot2");
@@ -157,6 +155,32 @@ GAME_TEST(Issues, Issue2021) {
 
     EXPECT_EQ(firstSlotTape, tape(false));
     EXPECT_EQ(lastSlotTape, tape(false, true));
+}
+
+GAME_TEST(Issues, Issue2864) {
+    // A Lloyd's Beacon scroll must offer the scroll's five slots even when its reader knows little or no Water magic.
+    for (Mastery mastery : {MASTERY_NONE, MASTERY_NOVICE, MASTERY_EXPERT}) {
+        SCOPED_TRACE(fmt::format("reader mastery={}", static_cast<int>(mastery)));
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        game.startNewGame();
+        pParty->pCharacters[3].setSkillValue(SKILL_WATER,
+            mastery == MASTERY_NONE ? CombinedSkillValue() : CombinedSkillValue(4, mastery));
+        pParty->pCharacters[3].mana = 0;
+        auto lastSlotTape = charTapes.hasBeacon(3, 4);
+        auto firstSlotTape = charTapes.hasBeacon(3, 0);
+        auto mpTape = charTapes.mp(3);
+        test.startTaping();
+
+        readScroll(game, 3, ITEM_SCROLL_LLOYDS_BEACON);
+        game.tick(3);
+        game.pressGuiButton("LloydsBook_Slot4");
+        game.tick();
+
+        EXPECT_EQ(lastSlotTape, tape(false, true));
+        EXPECT_EQ(firstSlotTape, tape(false));
+        EXPECT_EQ(mpTape, tape(0));
+    }
 }
 
 GAME_TEST(Issues, Issue2022) {

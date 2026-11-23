@@ -30,6 +30,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIMonsterLoot.h"
+#include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/TownHall.h"
 
 namespace {
@@ -254,6 +255,9 @@ GAME_TEST(MM7MonsterLootReroll, PreviewShowsStatsAndDescriptionWithoutIdentifyin
     item.specialEnchantment = ITEM_ENCHANTMENT_SWIFT;
     ASSERT_FALSE(item.IsIdentified());
     ASSERT_FALSE(pItemTable->items[item.itemId].description.empty());
+    engine->_statusBar->clearAll();
+    engine->_statusBar->setPermanent("Game Options");
+    engine->_statusBar->setEvent("Background HUD event");
     const bool timerWasPaused = gameTimer->isPaused();
     auto popup = std::make_unique<GUIWindow_MonsterLoot>(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_ANY, item);
     auto textTape = tapes.drawnTexts();
@@ -263,6 +267,8 @@ GAME_TEST(MM7MonsterLootReroll, PreviewShowsStatsAndDescriptionWithoutIdentifyin
 
     auto texts = textTape.flatten().map([](const DrawnText &text) { return text.text; });
     EXPECT_CONTAINS(texts, item.GetIdentifiedName());
+    EXPECT_FALSE(texts.contains("Game Options"));
+    EXPECT_FALSE(texts.contains("Background HUD event"));
     EXPECT_CONTAINS(texts, assets->pFontSmallnum->WrapText(
         pItemTable->items[item.itemId].description, 290, 1));
     EXPECT_TRUE(std::ranges::any_of(texts, [](const std::string &text) {
@@ -275,6 +281,8 @@ GAME_TEST(MM7MonsterLootReroll, PreviewShowsStatsAndDescriptionWithoutIdentifyin
     popup.reset();
     current_screen_type = SCREEN_GAME;
     gameTimer->setPaused(timerWasPaused);
+    game.tick();
+    EXPECT_CONTAINS(textTape.back().map([](const DrawnText &text) { return text.text; }), "Background HUD event");
 }
 
 GAME_TEST(MM7MonsterLootReroll, NewGameEmeraldDragonIsReadyForLoot) {

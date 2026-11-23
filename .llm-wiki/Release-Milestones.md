@@ -25,6 +25,12 @@ The MM6 executable and build-info record from the November 22 install were retai
 profile or save was replaced. The prior app and temporary staging were deleted without retaining a backup; tags
 were not created or moved. Installed-game play and Save/quit/relaunch/Load remain owner acceptance checks.
 
+An additional owner-requested headless pass verified all 28 fresh-process save/load checkpoint pairs in the
+harness and two independent loads of a newly written native checkpoint by this installed MM7 executable.
+Restored map, position and character/inventory state matched, and saved files were unchanged. Ten installed
+headless gameplay replays also exited successfully. These are separate from visible input, the graphical Quit
+action and rendering acceptance; see [MM7 Disposable Save and Reload](MM7-Disposable-Save-Reload.md).
+
 ## Local MM6/MM7 playtest app — 2026-11-22
 
 The installed `/Applications/Enroth Continuum.app` reports version 0.1.1 and bundles two Release arm64 helpers built

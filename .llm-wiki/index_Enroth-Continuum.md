@@ -43,7 +43,7 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 - [MM7 Self-Contained Source](MM7-Self-Contained-Source.md) — Tracked Mac source, verified integration candidate and remaining graphical, save and identity gates
 - [MM7 Mac Dependency Recipe](MM7-Mac-Dependency-Recipe.md) — Five tracked media-library sources build to nine static arm64 archives
 - [MM7 Clean Offline Build](MM7-Clean-Offline-Build.md) — One-command clean tracked-source MM7 and Atlas build under network denial, with focused headless controls
-- [MM7 Disposable Save and Reload](MM7-Disposable-Save-Reload.md) — Isolated Save/Load evidence, 28 checkpoint pairs, a local pre-tag gate, copied owner-save primary/backup probes and installed-candidate limits
+- [MM7 Disposable Save and Reload](MM7-Disposable-Save-Reload.md) — 28 fresh-process checkpoint pairs, installed-helper headless native-save loads and gameplay replays, historical visible evidence and remaining graphical limits
 - [MM7 Chest Reroll Mod](MM7-Chest-Reroll-Mod.md) — Fortune’s Turn chest button, independent HUD X behavior, source-marker persistence and playtest limit
 - [MM7 Fortune's Turn Mod](MM7-Monster-Loot-Reroll-Mod.md) — merged chest/reward Atlas choice, checked-X control for non-chest rewards, and isolated MM6 launcher options
 - [ECv0.1.1 Release Candidate](../project/ECV011_RELEASE_CANDIDATE.md) — pre-tag MM7 patch plan, MM6 playtest boundary and release gates, tagged `ECv0.1.1` on 2026-11-20

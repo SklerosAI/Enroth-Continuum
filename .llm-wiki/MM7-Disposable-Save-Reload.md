@@ -22,6 +22,27 @@ durability at chapter and quest boundaries, not visible installed-app play.
 The [hidden OpenGL frame gate](MM7-Offscreen-Frame-Capture.md) separately
 proves rendering. No proprietary data, saves or hashes enter Git.
 
+## Installed helper headless checks — 2026-11-23
+
+At the owner's request, this acceptance pass used headless processes only. The installed Release MM7 helper
+still matches clean runtime source `e87904f06`, as recorded in [Release Milestones](Release-Milestones.md).
+All 28 registered checkpoint pairs passed in 56 fresh harness processes. Every reader preserved the existing
+saved files byte-for-byte; the checkpoint set includes atomic-backup recovery, map and quest state, promotions,
+and delayed campaign events. Each pair used a separate marked temporary profile, removed after the check.
+
+A separate native-save writer supplied a valid atomic-backup checkpoint to the installed executable's headless
+trace loader. Two independent installed processes restored identical map, position, four-character attributes,
+equipment and backpack state, and left that saved file unchanged. The installed executable also completed ten
+headless gameplay replays covering indoor navigation and actors, inter-map travel, lifts, spell/turn-based combat,
+inventory during attack input and guild interaction without runtime failure. Its replay mode skips random-state
+and expected-state comparisons, so these ten runs are bounded runtime smoke checks, not gameplay correctness
+assertions. The harness checkpoint readers supply the detailed state assertions.
+
+These results extend fresh-process load evidence to the installed binary. They do not verify native window input,
+the graphical Quit action, rendering, sound or a visible Save/quit/relaunch/Load session. The owner changed this
+pass to headless-only before any game was launched visibly. Existing owner saves and profiles were not used;
+temporary save fixtures were removed and private logs remain outside Git. No source or installed app changed.
+
 ## Atomic-backup recovery — 2026-11-11
 
 The disposable writer now deliberately leaves a structurally corrupt primary
@@ -40,8 +61,8 @@ another fresh-process Load. A copy of an existing save also loaded in the
 disposable profile. The Atlas disposable-profile resolver refuses a set-invalid
 override for Play and save actions. The owner's visible session on the
 installed app on 2026-11-10 saved, relaunched from the Atlas and loaded, see
-[Campaign Status](Campaign-Status.md). The installed helper is now MM7
-`014514250`, see [Release Milestones](Release-Milestones.md).
+[Campaign Status](Campaign-Status.md). That is historical visible evidence; current installed-helper provenance
+and the separate headless acceptance above are recorded in [Release Milestones](Release-Milestones.md).
 
 ## Rebuilt-castle checkpoint — 2026-11-10
 

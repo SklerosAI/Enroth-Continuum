@@ -7,13 +7,13 @@ tags: [priorities, mm7, mm6, audit, handoff]
 
 # Current Delivery Order
 
-The owner's order for the project. Each stage advances only on the evidence in its row.
+The owner's order for the project. Each stage closes only on the evidence in its row. The November 24 instruction authorizes stage 3 concurrently with stage 2; it supersedes the earlier sequential start boundary.
 
 | Order | Outcome | State | Evidence required before advancing |
 | --- | --- | --- | --- |
 | 1 | **Get MM7 completely working.** | Done 2026-11-11 | The current build launches through the Atlas on the Mac, and normal input, media, Save, quit, relaunch, Load and the main campaign through an ending work with durable local saves and no known blocking defect. |
 | 2 | **Get MM6 working.** | Active | The separate MM6 runtime and profile support New Game or Load, visible play, travel and the main campaign through an ending with durable local saves, without breaking MM7. The readiness flag is `docs/mm6-playthrough-go-no-go.md` on `claude/mm6`. |
-| 3 | **Run the full MM7 audit.** | Not started | Complete the [audit checklist](../project/MM7_AUDIT_CHECKLIST.md): rules, maps, optional branches, mods and Mac interface checks beyond the working path, with defects and repairs recorded with runtime evidence. The [delta-first plan](../project/MM7_FULL_AUDIT_NEXT_WEEK_PLAN.md) names the week of 2026-11-23, and the start is the owner's call. |
+| 3 | **Run the full MM7 audit.** | Active 2026-11-24 | Complete the [audit checklist](../project/MM7_AUDIT_CHECKLIST.md): rules, maps, optional branches, mods and Mac interface checks beyond the working path, with defects and repairs recorded with runtime evidence. The owner authorized concurrent headless execution alongside MM6 on November 24; see the [active audit round](../project/MM7_FINAL_AUDIT_2026-11-24.md). |
 | 4 | **Run the full MM6 audit.** | Not started | Full MM6 campaign and rules coverage beyond the working path, with original-behaviour comparisons where needed. Tracked on `claude/mm6`. |
 
 A working gate means actual use of the current build, and the audits establish breadth. A headless suite, a parser

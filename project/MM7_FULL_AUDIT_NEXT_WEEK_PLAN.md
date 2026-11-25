@@ -1,6 +1,6 @@
 # MM7 full audit handoff — week of 2026-11-23
 
-This is a plan, not a claim that the full audit has begun. The audit has not
+Historical planning handoff: the [November 24 audit round](MM7_FINAL_AUDIT_2026-11-24.md) supersedes the deferred-start language below. The audit has not
 started, and its start date is the owner's call because the delivery order
 puts the full MM7 audit after the MM6 working gate. It covers the
 owner's private MM7 data and the Mac runtime. Use

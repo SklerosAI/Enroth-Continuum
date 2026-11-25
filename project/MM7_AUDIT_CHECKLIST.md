@@ -1,6 +1,6 @@
 # MM7 engine audit checklist
 
-Status: **A0-A2 offline/source audit completed; gameplay acceptance remains open**
+Status: **Full audit active 2026-11-24, headless; visible/audible acceptance remains open**
 ([results](MM7_AUDIT_RESULTS_2026-11-07.md)). The checkboxes below cover the
 full audit and remain open where a static review cannot prove runtime behavior.
 The currently verified MM7 baseline is an
@@ -80,9 +80,10 @@ travel prompt before any compatibility repair is justified.
   installed bundle hashes, bundle identity, launcher route, game-data root,
   profile, save files and local backup hashes. Verify live launch and reload
   immediately before audit work begins.
-- [ ] Keep that known-good tagged source and app available; perform fixes in a temporary
-  MM7 audit branch/worktree and stage a candidate app without replacing the
-  installed or frozen baseline.
+- [ ] Preserve the fixed release tags and record the installed baseline. Perform fixes
+  in temporary MM7 audit worktrees, then consolidate into `codex/mm7`. The current
+  headless round leaves the installed app untouched. A later app replacement must
+  remove superseded bundles after verification under the current owner policy.
 - [ ] Verify MM7 reads only its own data and writes only its own profile, saves,
   mods, preferences, cache and logs. The MM6 and MM8 source trees, game files,
   app helpers and profiles must remain unchanged by MM7 build or install.

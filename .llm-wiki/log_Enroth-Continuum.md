@@ -3913,3 +3913,11 @@ Chronological record of wiki activity.
 - Recorded [Atlas Native Controls](Atlas-Native-Controls.md): standard native menus, Quit/Close/Minimize/fullscreen shortcuts, protected game/recording lifecycle and Dock reopen behavior. Title routing and recorder implementation are unchanged.
 - Optimized launcher compilation was warning-free; lifecycle, profile/title-isolation, page and assembler syntax checks passed. No full launcher execution or app installation occurred under the headless boundary.
 - Merged and retired the bounded launcher branch and archived its reused checkout. All seven private MM7 progress captures have been inspected.
+
+
+## [2026-11-24] update | Consolidated MM7 headless audit passes
+- by: T-Burton-ND via codex
+- Recorded thirteen repairs, causally aligned retaliation traces and the final gates in [MM7 Final Audit](MM7-Final-Audit.md): default 759 pass/20 opt-in skips, complementary 43 pass/one off-only skip covering all twenty, all 1,170 unit cases across complementary runs, 36 focused regressions and four fresh-process MM6 controls. Full style checks pass.
+- All 28 save/load pairs and Light/Dark/war-dark chains pass in 80 fresh game processes. Two copied owner slots pass primary and backup-recovery admission; the custom-class slot correctly requires Dragoon. All temporary marked profiles were cleaned and original owner files are unchanged.
+- Inspected nine private hidden frames. One signed Release Atlas/MM7 candidate with native Mac controls passes signing, linkage, title isolation and preservation checks; installed app, profiles and recordings remain unchanged. No install, push or tag operation occurred.
+- Consolidated bounded MM7 lanes into codex/mm7, archived removable managed checkouts and retired temporary refs. The protected chat checkout is clean on neutral master; Claude's active MM6 lanes are untouched. Retained named native/semantic disputes and visible/audible acceptance as open in the checklist and [final handoff](../agent_comms/handoffs/2026-11-24-codex-mm7-final-audit.md).

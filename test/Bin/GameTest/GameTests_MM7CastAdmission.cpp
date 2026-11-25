@@ -311,7 +311,7 @@ GAME_TEST(MM7CastAdmission, ControlClickStealCancelsTargetingAndRefundsExactlyOn
     }
 }
 
-GAME_TEST(MM7CastAdmission, EscapeRemovesCanceledScrollFromPendingSaveState) {
+GAME_TEST(MM7CastAdmission, EscapeRemovesCanceledScrollFromQueue) {
     for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_CURE_WEAKNESS, ITEM_SCROLL_FIRE_AURA}) {
         SCOPED_TRACE(std::to_underlying(scrollId));
         test.prepareForNextTest();
@@ -329,4 +329,42 @@ GAME_TEST(MM7CastAdmission, EscapeRemovesCanceledScrollFromPendingSaveState) {
         CastSpellInfoHelpers::cancelSpellCastInProgress();
         EXPECT_EQ(partyItemCount(scrollId), 1);
     }
+}
+
+GAME_TEST(MM7CastAdmission, InventoryEscapeKeepsTargetUntilSecondEscape) {
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    pParty->setHoldingItem(Item(ITEM_SCROLL_FIRE_BOLT));
+    pushScrollSpell(SPELL_FIRE_FIRE_BOLT, 0, pParty->takeHoldingItem());
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    // Exercise the queued inventory boundary while a targeted cast is already pending.
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_OpenInventory);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_FIRE_BOLT), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_FIRE_BOLT), 1);
+}
+
+GAME_TEST(MM7CastAdmission, PickedCharacterTargetStillResolvesAndConsumesScroll) {
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    pParty->pCharacters[1].SetCondition(CONDITION_WEAK, false);
+    pParty->setHoldingItem(Item(ITEM_SCROLL_CURE_WEAKNESS));
+    pushScrollSpell(SPELL_BODY_CURE_WEAKNESS, 0, pParty->takeHoldingItem());
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressGuiButton("CastSpell_Character2");
+    game.tick(2);
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_FALSE(pParty->pCharacters[1].conditions.has(CONDITION_WEAK));
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_CURE_WEAKNESS), 0);
 }

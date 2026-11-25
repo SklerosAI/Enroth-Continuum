@@ -33,7 +33,7 @@ void prepareFriendlyActors(const Vec3f &origin) {
 
 // Pick a real flat indoor floor with a valid same-sector destination for the
 // next deterministic summon. No map coordinates or private fixtures are baked in.
-std::optional<Vec3f> summonPosition(bool distantFromLegacyHeight) {
+std::optional<Vec3f> summonPosition(bool rejectedAtLegacyHeight) {
     int angle = grng->peek(2048);
     for (const BLVFace &face : pIndoor->faces) {
         if (face.polygonType != POLYGON_Floor || face.Ethereal())
@@ -49,7 +49,13 @@ std::optional<Vec3f> summonPosition(bool distantFromLegacyHeight) {
         float floor = BLV_GetFloorLevel(destination, sector);
         if (floor == -30000 || std::abs(floor - position.z) > 2)
             continue;
-        if ((std::abs(floor - 64) > 1024) == distantFromLegacyHeight)
+        // A different floor can be nearest to Z=64 in a multilevel sector.
+        // Require an actual admission difference, not merely a distant source Z.
+        Vec3f legacyQuery = destination;
+        legacyQuery.z = 64;
+        float legacyFloor = BLV_GetFloorLevel(legacyQuery, sector);
+        bool legacyRejects = legacyFloor == -30000 || std::abs(legacyFloor - 64) > 1024;
+        if (legacyRejects == rejectedAtLegacyHeight)
             return position;
     }
     return std::nullopt;
@@ -108,17 +114,18 @@ GAME_TEST(MM7ActorAudit, RetaliationRejectsSameGroupAndInactiveAttackers) {
 GAME_TEST(MM7ActorAudit, IndoorSummonUsesSummonerHeight) {
     game.startNewGame();
     std::optional<Vec3f> position;
-    // Existing campaign/endings and Issue2867 anchors keep the party inside a
+    // Existing campaign/endings anchors keep the party inside a
     // valid sector while the floor search selects a separate summoner position.
     for (const auto &[map, anchor] : std::array{
+             std::pair{MAP_CASTLE_GLOAMING, Vec3f(-10300, -18432, -2861)},
              std::pair{MAP_CASTLE_LAMBENT, Vec3f(-3456, 12700, 1115)},
-             std::pair{MAP_MOUNT_NIGHON, Vec3f(5894, -11456, 576)}}) {
+             std::pair{MAP_COLONY_ZOD, Vec3f(-1849, 6726, 934)}}) {
         game.teleportTo(map, anchor, 0);
         position = summonPosition(true);
         if (position)
             break;
     }
-    ASSERT_TRUE(position.has_value()) << "Need a flat indoor floor more than 1024 units from Z=64";
+    ASSERT_TRUE(position.has_value()) << "Need a valid indoor summon destination rejected by the legacy Z=64 query";
     prepareSummoner(*position);
     int sector = pActors[0].sectorId;
     pActors[0].SummonMinion(0);

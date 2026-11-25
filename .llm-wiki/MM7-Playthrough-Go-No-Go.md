@@ -12,10 +12,16 @@ still stands in the way. The MM6 counterpart is `docs/mm6-playthrough-go-no-go.m
 
 ## Verdict
 
-**Audit candidate: NO-GO pending its full default/complementary suite and both chains.**
-The November 24 source repairs passed 23 focused cases and four MM6 controls;
-see [MM7 Final Audit](MM7-Final-Audit.md). The installed baseline is unchanged
-and retains its recorded verdict below.
+**Audit candidate: headless gate PASS; installed cutover and graphical acceptance pending.**
+The November 24 repairs passed 759 default cases with 20 expected skips, a
+43-pass complementary run covering all twenty, all 1,170 unit cases across
+default/private-fixture runs, 28 fresh-process checkpoint pairs, and Light,
+Dark and war-dark C0-C7 chains. Thirty-six focused cases and four MM6 controls
+pass. One signed Release candidate with native Atlas controls is staged and
+headlessly smoke-checked. See [MM7 Final Audit](MM7-Final-Audit.md).
+This supersedes the candidate NO-GO pending those completed gates. The installed
+baseline is unchanged and retains its recorded verdict below; the systems table
+describes that installed baseline, not a newly installed audited helper.
 
 **Previous installed baseline: GO.** Reassessed on `codex/mm7` at `e87904f06`, 2026-11-23, after the [capture follow-ups](MM7-Capture-Followups.md).
 
@@ -52,15 +58,17 @@ player-reachable crash is found. The known defects below don't block a playthrou
 
 ## Known defects that don't block
 
-From the 2026-11-07 audit, retained as open; this targeted round did not reassess these findings:
-- A wand charge is spent before the spell resolves (`Character.cpp`).
+Remaining comparisons from the earlier audit, reassessed November 24:
+
+- Successfully admitted wand casts spend a charge before resolution; native failure/refund timing remains open. Queue-rejection loss is fixed.
 - Monster Haste and Day of Protection are written but never read (`Actor.cpp`).
-- The Hour of Power hit check reads the Shield buff's power (`Character.cpp`).
-- `_SelectTarget`'s index never advances, and the indoor summon floor check is unchanged (`Actor.cpp`).
-- The Assassins' and Barbarians' enchantments add no elemental damage (`Item.cpp`).
-- Artifacts 530, 531 and 536 lack their Sleep, elf-slaying and drowning effects.
 - Two grandmaster teacher requirements differ from their text (`NPCTopics.cpp`). The Archer and Warrior Mage Disarm
   Trap caps are unresolved against MM7.exe.
+
+Hour of Power, retaliation, indoor summons, rejected/canceled consumables,
+composite-enchantment damage, three artifact effects, sunrise and collision
+pressure plates are repaired with regressions. This supersedes the earlier
+open-defect list; see [MM7 Combat Audit Fixes](MM7-Combat-Audit-Fixes.md).
 
 ## Unknown risk
 

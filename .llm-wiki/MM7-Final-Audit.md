@@ -16,10 +16,13 @@ The owner requires fully headless work and periodic hidden graphic captures, and
 is unavailable for permissions. Visible input, heard media and a graphical campaign
 through an ending remain separate acceptance work.
 
-Initial accounting found one continuing checkout per title. Two temporary MM7 lanes
-now cover bounded actor and cast-admission repairs, each limited to three major
-thrusts before integration and retirement. Only the main MM7 build directory is
-used. The machine-wide build throttle remains two slots with three jobs each;
+Initial accounting found one continuing checkout per title. Bounded actor,
+cast-admission, item, environment, launcher and trace lanes are now consolidated;
+each had at most three major thrusts before integration and retirement. MM7 has
+one continuing branch/worktree, `codex/mm7` in the main checkout. One protected
+chat checkout is clean on neutral `master`; all other temporary Codex checkouts
+are archived and temporary refs retired. Claude's MM6 lanes were untouched.
+The machine-wide build throttle remains two slots with three jobs each;
 MM7's full test sweep explicitly uses two workers while Claude is active. The
 sequential checkpoint gate retains its fresh-process guarantee.
 
@@ -48,14 +51,44 @@ source counts and title boundaries. Changed C++ lint passed.
 
 Both temporary MM7 branches were merged and retired. The final merge changed no
 runtime or test source from the verified revision. One checkout was archived;
-the protected primary chat checkout is reused for a separate Atlas native-controls
-round and will remain neutral afterward. MM7 continues on `codex/mm7` in the main
-checkout. Broader rule findings, the consolidated full suite, both campaign chains
-and durable-save sweep remain pending; no complete-audit claim follows.
+the protected primary chat checkout was reused for bounded follow-ups and is now
+neutral. The final results below supersede this first-round pending-gate state.
 
-Seven hidden frames now cover outdoor, combat, interior, house, loot-modal and
-chest scenes. All seven were inspected, including the repaired-source combat/chest
-pair. The installed app and owner saves remain
+Nine hidden frames now cover outdoor, combat, interior, house, loot-modal and
+chest scenes. All nine were inspected, including the repaired-source combat/chest
+pair and final outdoor/shop stock. The installed app and owner saves remain
 unchanged. See the [round register](../project/MM7_FINAL_AUDIT_2026-11-24.md).
 
 The owner-requested [Atlas native controls](Atlas-Native-Controls.md) are implemented, compiled and headlessly tested; visible/native acceptance and app cutover remain open.
+
+## Final headless result
+
+At `7e794715f`, the runtime and launcher trees equal `d4ae53e41`. Thirteen repairs
+cover the six first-round findings plus missing composite-enchantment damage,
+three artifact effects, stale sunrise lighting and wall/ceiling pressure plates.
+All 36 focused cases and four fresh-process MM6 controls passed. Item repairs
+implement described effects; they do not claim native-executable parity.
+
+The final default sweep passed 759 with 20 expected opt-in skips. The complementary
+five-option run passed 43 with one expected off-only skip and exercised all twenty
+default-skipped cases. All 1,170 unit cases passed across default (1,125 pass,
+45 private-fixture skips) and complementary (45 pass) runs. Full style checks pass.
+
+All 28 save/load pairs and three fresh C0-C7 chains (Light, Dark, war-dark) passed:
+80 fresh processes, zero failures/skips, required save-byte stability and 31 new
+profiles cleaned after validation. The two retaliation-sensitive traces were
+causally aligned with only numeric RNG checkpoints changed; original input,
+timing, state assertions and paired save fixtures remain unchanged.
+
+One private Release Atlas/MM7 candidate passes deep strict signatures, arm64 and
+system linkage, title locks, inherited-MM6 identity and four bounded production
+replay smoke checks. Final fingerprints confirm installed app, profiles and
+recordings unchanged. No install, push or tag operation occurred.
+
+**Headless gate: PASS. Full audit: open.** Ordinary Mac input and window commands,
+heard media, graphical long play and cutover remain unverified. Native Strange
+Temple/SetSprite behavior, monster-buff effects, trainer/mastery disputes and
+original-content anomalies retain named evidence gaps. See the
+[round register](../project/MM7_FINAL_AUDIT_2026-11-24.md) and
+[open questions](Open-Questions.md); do not interpret parse counts as complete
+per-ID semantic validation.

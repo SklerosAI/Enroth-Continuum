@@ -54,8 +54,7 @@ Still open from the [audit results](../project/MM7_AUDIT_RESULTS_2026-11-07.md),
 
 - Successfully admitted wand casts spend a charge before resolution; queue-rejection loss is repaired in the November 24 round. Native failure/refund timing remains a separate rule comparison.
 - Monster Haste and Day of Protection are applied but only read by the may-I-recast checks (`Actor.cpp`).
-- Assassins' and Barbarians' enchantments add no Body or Cold damage, only their Disarm and armor bonuses (`Item.cpp`).
-- Artifacts 530 Cloak of the Sheep, 531 Elfbane and 536 Lady's Escort lack their Sleep, elf-slaying and water-walking effects.
+- The Assassins'/Barbarians' damage and three artifact omissions were open in that snapshot; all five are repaired and verified in the November 24 round below.
 - Two grandmaster teacher requirements differ from their text (`NPCTopics.cpp`).
 - The Archer and Warrior Mage Disarm Trap caps are unresolved against MM7.exe (`mm7_data.cpp`).
 
@@ -68,5 +67,22 @@ summoner-height floor checks, Hour of Power's own armor power, rejected scroll
 and wand queue admission, and the canceled cast left queued after Escape.
 The 23-case focused set passed at `ceb7eb0cb`, including all new regressions and
 five existing scroll cases; four MM6 controls passed in fresh processes. This
-supersedes the resolved entries in the November 23 open list above. Broad gates,
-remaining effect discrepancies and visible/audible acceptance remain open.
+supersedes the resolved entries in the November 23 open list above.
+
+The second round restores Assassins' Body damage, Barbarians' Water damage,
+Cloak of the Sheep's blockable Sleep protection, Elfbane's melee elf-slaying and
+Lady's Escort's wearer-only water-damage exemption. Broken/backpack controls,
+existing bonuses, temporary enchantment expiry, forced Sleep and unrelated
+targets retain their behavior. Lady's Escort does not grant underwater breathing,
+party Water Walk or different movement. These implement described effects;
+native parity is unknown. See the
+[item handoff](../agent_comms/handoffs/2026-11-24-codex-mm7-item-effects.md).
+
+Combined runtime source `d4ae53e41` passed 36 focused cases, four fresh-process
+MM6 controls and the final broad gates at `7e794715f`: default 759 pass/20 opt-in
+skips, complementary 43 pass/one off-only skip (all twenty enabled), all 28 save
+pairs and Light/Dark/war-dark chains. The two retaliation-sensitive issue traces
+changed only causally justified numeric RNG checkpoints; original assertions and
+save fixtures remain intact. Native admitted-wand failure timing, monster-buff
+semantics and trainer/mastery discrepancies remain open. See
+[MM7 Final Audit](MM7-Final-Audit.md) for evidence boundaries and visible limits.

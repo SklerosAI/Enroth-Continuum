@@ -13,6 +13,16 @@ Each install replaces the previous app and keeps no backup, under the owner's ap
 
 ## Local MM7 maintenance app — 2026-11-23
 
+November 24 status: this remains the installed baseline. The
+[headless audit](MM7-Final-Audit.md) produced one separate private signed Release
+candidate with thirteen MM7 repairs and native Atlas controls. Its runtime source
+is `d4ae53e41` (runtime/launcher trees equal final gate `7e794715f`). Deep strict
+signatures, arm64/system linkage, inherited MM6 identity and isolated production
+replay smoke checks pass. The full strict GameTests, complementary mods, units,
+28 save pairs and three ending chains pass independently. Final fingerprints
+confirm installed app, profiles and recordings unchanged. No new tag, push or
+installed-app replacement occurred; native and graphical acceptance stays open.
+
 The installed Atlas now carries a Release arm64 MM7 helper from clean source
 `e87904f06f5dc5a10d1afd36d78dacd2848429f0`, tree `3b66d70541a8074ed43c7c5faccb0452e79e1405`.
 Its executable SHA256 is `61385bbcc674590307b7bfbb76c845977c64766687d9fc843b664b7008662ef0`.

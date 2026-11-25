@@ -42,11 +42,13 @@ control.
 | --- | --- | --- |
 | Kickoff identity | Clean MM7 source and release revision, installed helper/build-record identities, data/profile roots recorded privately | Visible launch/reload deferred by headless instruction |
 | Archive delta | All 29 source-data files stable and unchanged; reused prior 18,243 entry records | No new container bytes; unchanged loader bounds/case/duplicate behavior reviewed |
-| Maps, EVT, resources and campaign graph | 76 bases and 76 deltas decode exactly; 77 scripts/16,699 records/46 opcode families; no framing/jump/map/movie-target errors; 186 apparent topic gaps resolve to built-ins; prior 15-gate/27-promotion graph reproduced | Nine monster-ID checks are consistent and exercised by existing quest routes; explicit subtype/neighbor regression added, execution pending; native placement/sprite parity, invalid house and original media anomalies remain open |
-| Spell/item/character/monster rules | Six proven implementation inconsistencies repaired; 23 focused cases pass and four separate-process MM6 controls pass | Remaining effect/environment findings under evidence review; native parity disputes remain explicit |
-| Default and enabled mods | Broad pre-fix baseline stopped after 23 cases to conserve resources; no pass claimed | One consolidated final candidate sweep and complementary opt-in coverage |
-| Save durability and campaign | Existing 28 checkpoint pairs and both C0-C7 chains available | Rerun consolidated candidate after admission/combat changes |
-| Progress graphics | Hidden first-outdoor, input-driven combat and shop captures generated and inspected; coherent world/HUD/status/house background | Repeat after meaningful integrations |
+| Maps, EVT, resources and campaign graph | 76 bases and 76 deltas decode exactly; 77 scripts/16,699 records/46 opcode families; no framing/jump/map/movie-target errors; 186 apparent topic gaps resolve to built-ins; prior 15-gate/27-promotion graph reproduced; nine monster-ID checks have passing execution/discrimination coverage | Native placement/sprite parity, invalid house and original media anomalies remain open |
+| Spell/item/character/monster rules | Thirteen demonstrated omissions/inconsistencies repaired; 36 focused cases and four fresh-process MM6 controls pass | Monster-buff semantics, admitted-cast failure timing and trainer/mastery evidence disputes remain explicit |
+| Default and enabled mods | 759 passed, 20 expected skips; complementary all-five-options run 43 passed, one expected off-only skip; all 20 default-skipped tests pass enabled | Visible mod enable/disable and relaunch acceptance |
+| Units | 1,125 passed, 45 private-MM6-fixture skips; all 45 pass in complementary private-fixture runs | All 1,170 cases exercised successfully; no unit failures |
+| Save durability and campaign | All 28 pairs pass (56 fresh writer/reader processes); Light, Dark and war-dark C0-C7 pass (24 more processes); no failures or skips | Graphical long play remains open |
+| Release candidate | One signed arm64 Atlas/MM7 stage, inherited MM6 byte-identical, title-lock/linkage/signature checks and four production-helper smoke replays pass | Staged only; installed baseline unchanged; replay smoke skips expected-state/RNG comparisons |
+| Progress graphics | Nine periodic hidden outdoor, input-driven combat, interior, shop, loot-modal and chest captures inspected; coherent world/HUD/house background | Hidden frames do not verify ordinary Mac input or heard media |
 | Mac input, audio and long graphical play | Historical owner evidence only | Requires later visible/audible acceptance |
 
 See also: [current work](../agent_comms/CURRENT_WORK.md),
@@ -107,6 +109,99 @@ in the main checkout. This preserves the one-continuing-MM7-worktree rule withou
 removing the protected chat checkout.
 
 The owner also requested lower-priority native Atlas Quit, fullscreen, minimize
-and related Mac controls. That is a separate bounded round, preserving title
-routing, helpers and recording. No visible launch or installation is authorized
-by this report; the work remains headless.
+and related Mac controls. That separate bounded round is merged, preserving title
+routing, helpers and recording. It passed optimized compilation, pure lifecycle,
+profile/title isolation and page checks. Native menus, standard shortcuts, Dock
+reopen and protected Quit/Close behavior are in the staged candidate. Visible
+acceptance and installation remain separate.
+
+## Second repair round and final headless gate
+
+Three further bounded lanes were merged and retired: intended item effects,
+environment behavior, and causally justified trace alignment. Together with the
+first round they deliver thirteen MM7 repairs. The runtime `src/` and `launcher/`
+trees at final gate revision `7e794715f` equal `d4ae53e41`; subsequent fixture and
+documentation changes do not require another engine build.
+
+| Finding | Repair and regression boundary |
+| --- | --- |
+| Composite enchantments omit described damage | Assassins' adds Body damage; Barbarians' adds Water damage. Existing Disarm/AC, expiry and MM6 behavior remain covered. |
+| Cloak of the Sheep omits Sleep protection | Functional equipped cloak blocks blockable hostile Sleep; forced Sleep and broken/backpack controls remain unchanged. |
+| Elfbane omits elf-slaying | Uses the existing melee elf-slaying damage path; matched-seed elf, unrelated-target and broken-weapon controls pass. |
+| Lady's Escort omits its water protection | Protects its wearer from water damage through the existing equipment path; does not activate a party spell, alter movement or grant underwater breathing. |
+| 5 AM can reuse a stale sunlight minute | Cache the current minute at night too; real Rest-dialog sunrise, night and daylight controls pass. |
+| Non-floor pressure plates lost collision dispatch | MM7 wall/ceiling contacts dispatch without floor/lift retrigger. Forward movement into an authored wall reaches its transition; ceiling/floor classification and three existing lift controls pass. |
+
+The item changes implement described effects. Native-executable parity is unknown
+and is not claimed. Historical decompiled and patch evidence supports the
+environment repairs. No speculative monster Haste/Day of Protection multiplier
+or trainer/mastery rule was invented. See the committed
+[item](../agent_comms/handoffs/2026-11-24-codex-mm7-item-effects.md) and
+[environment](../agent_comms/handoffs/2026-11-24-codex-mm7-environment-audit.md)
+handoffs for source/test boundaries and failure-before/pass-after evidence.
+
+The first broad sweep exposed two trace RNG mismatches and an exhausted Pit Cube
+fight bound. A controlled reversal of only the retaliation index made both old
+traces pass; restoring the repair reproduced both mismatches. Two independent
+retraces were byte-identical and changed only 642 and 30 numeric RNG checkpoints.
+Inputs, timing, state checks, paired saves and original independent assertions
+were preserved. The Pit fixture retains its authored enemy abilities and party
+stats; only its 400-action bound rose to 1,200 after the restored Hour of Power
+armor prolonged the fight. These adaptations are test-only and have direct
+causal evidence, recorded in the
+[trace handoff](../agent_comms/handoffs/2026-11-24-codex-mm7-trace-alignment.md).
+
+The clean final default run passed **759/779**, with exactly **20 expected opt-in
+skips**, and zero failures. The complementary five-option run passed **43/44**,
+with the one off-only artifact control skipped; all twenty default-skipped cases
+passed enabled. The unit run passed **1,125/1,170** with 45 expected private-MM6
+fixture skips; complementary existing-fixture runs passed **45/45**, exercising
+all 1,170 unit cases. Full `check_style` and changed-file lint passed.
+
+All **28 checkpoint pairs**, fresh **Light**, **Dark** and **war-dark** chains
+passed at `7e794715f`: 80 sequential fresh game processes, no failures or skips,
+unchanged saved bytes where required, and all 31 newly marked profiles removed
+after validation. No release tag was created, moved or implied by these audit
+invocations. Four fresh-process MM6 controls passed on the combined repairs.
+
+Two copied owner slots also pass normal-menu primary and corrupt-primary/valid-
+backup admission, four successful fresh-process probes. A custom-class slot is
+correctly refused with Dragoon disabled and passes when that option alone is
+enabled. This is existing admission safety, not a compatibility defect. The
+complete owner MM7-Atlas profile tree stayed fingerprint-identical; all five
+temporary probe profiles were cleaned. These use the same-source GameTest
+harness; the production helper has no probe CLI, so no Release-helper owner-save
+admission claim follows.
+
+## Consolidation, candidate and remaining acceptance
+
+MM7 has one continuing branch and checkout: `codex/mm7` in the main repository.
+All temporary MM7 refs were merged and retired; all removable temporary managed
+checkouts were archived. The protected chat checkout is clean on neutral
+`master`, with no continuing MM7 work. Claude's active MM6 lanes were left alone.
+The shared throttle and two-worker full suite were respected; free disk remained
+above the 10 GB floor (about 42 GiB at final verification).
+
+Exactly one private Release candidate contains the repaired MM7 helper and native
+Atlas controls. Deep strict signatures, arm64/system-only linkage, foreign-title
+rejection and byte-identical inherited MM6 files passed. Its build records
+distinguish the Release input from the final signed executable and match both
+artifacts. Four isolated production-helper replays passed as smoke checks;
+replay mode deliberately omits expected-state/RNG comparisons. Detailed behavior
+claims come from the strict GameTests. Installed Atlas, owner profiles, saves,
+recordings and game-data files remain unchanged. No app cutover or push occurred.
+
+**The headless audit gate passes; full audit acceptance remains open.** Outstanding
+work is ordinary Mac input/focus/window commands, audible media, graphical long
+play through an ending and an installed-app cutover, plus the named native-parity
+and semantic questions. Inventory/parse equality and hidden frames do not close
+those rows. Resume from this register and the explicit open questions rather
+than rerunning every completed gate without a runtime change.
+
+The trainer discrepancy was explicitly dispositioned against earliest decompiled
+`03842a0b1:GUI/GUIWindow.cpp`: GM level 10 and the absence of GM Bodybuilding/
+Learning stat rechecks are inherited, while Master admission checks the respective
+50-point stats. Current code also demands prior Master. Equipment can later
+lower those stats. The reviewed cached patch material supplies no demonstrated
+replacement rule. Changing thresholds or adding rechecks is therefore deferred
+as a semantic choice, not hidden as a completed native-parity check.

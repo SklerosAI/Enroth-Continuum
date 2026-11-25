@@ -24,6 +24,18 @@ proves rendering. No proprietary data, saves or hashes enter Git.
 
 ## Installed helper headless checks — 2026-11-23
 
+November 24 update: the [final audit](MM7-Final-Audit.md) reran all 28 pairs
+successfully on the repaired runtime (`7e794715f`, runtime tree `d4ae53e41`), plus
+fresh Light/Dark/war-dark chains. All 80 child processes passed and all 31 new
+marked profiles were removed after validation. Two copied owner slots also
+passed primary and corrupt-primary/valid-backup admission, four successful
+fresh-process GameTest probes. A custom-class slot was correctly refused with
+Dragoon off and admitted with it on. All five temporary profiles were cleaned;
+the entire original MM7-Atlas profile tree remained fingerprint-identical.
+This extends current harness compatibility evidence, not installed or staged
+production-helper owner-save admission: the helper does not expose the test CLI.
+The installed baseline below remains unchanged.
+
 At the owner's request, this acceptance pass used headless processes only. The installed Release MM7 helper
 still matches clean runtime source `e87904f06`, as recorded in [Release Milestones](Release-Milestones.md).
 All 28 registered checkpoint pairs passed in 56 fresh harness processes. Every reader preserved the existing

@@ -11,6 +11,17 @@ data and personal Mac build. A generated per-resource catalog belongs in a
 Git-ignored local reference directory; this public document contains no game
 assets, save contents, or copied guide text.
 
+Current checkpoint, 2026-11-24: the owner authorized concurrent audit execution,
+superseding the deferred-start statements in the dated historical checkpoints
+below. The [round register](MM7_FINAL_AUDIT_2026-11-24.md) records thirteen repairs
+and a passing final headless gate: 759 default passes/20 expected opt-in skips,
+43 complementary passes/one off-only skip (all twenty enabled), all 1,170 unit
+cases across complementary runs, 28 fresh-process save pairs and Light, Dark
+and war-dark C0-C7 chains. Nine hidden frames were inspected. One signed Release
+Atlas/MM7 candidate is staged; the installed baseline and owner saves remain
+unchanged. Mixed rows below remain open when their full wording requires
+per-ID semantics, heard media, normal Mac input or graphical long play.
+
 Checkpoint, 2026-11-20: both fresh Light and Dark C0-C7 chains now take
 Malwick's real six-week letter, Niles offer, physical allied-castle tapestry
 pickup and successful return in C4. Light C5 measures forward input before
@@ -80,7 +91,7 @@ travel prompt before any compatibility repair is justified.
   installed bundle hashes, bundle identity, launcher route, game-data root,
   profile, save files and local backup hashes. Verify live launch and reload
   immediately before audit work begins.
-- [ ] Preserve the fixed release tags and record the installed baseline. Perform fixes
+- [x] Preserve the fixed release tags and record the installed baseline. Perform fixes
   in temporary MM7 audit worktrees, then consolidate into `codex/mm7`. The current
   headless round leaves the installed app untouched. A later app replacement must
   remove superseded bundles after verification under the current owner policy.
@@ -177,6 +188,21 @@ not leave it active during the long durability playthrough. Both trace and
 save contain private game state and remain outside the public repository.
 
 ## Evidence rule
+
+### Completed headless subchecks — November 24
+
+- [x] Reverify all 29 source-data file identities against the retained manifest;
+  unchanged inputs allow reuse of the 18,243 archive-entry records.
+- [x] Re-decode all 76 map bases/deltas and frame 77 EVT scripts (16,699 records,
+  46 opcode families), with no broken framing, jump, map or movie targets.
+- [x] Reproduce the 15-gate/27-promotion campaign graph and resolve all 186
+  apparent NPC-topic gaps through actual built-in dispatchers.
+- [x] Execute the consolidated strict default/complementary suites, 28 save/load
+  pairs and three ending chains; retain named expected skips and source identity.
+- [x] Consolidate verified temporary MM7 lanes into `codex/mm7`, retire their
+  refs and archive removable managed checkouts. Protected chat checkout is neutral.
+
+These subchecks do not close the broader semantic, media and visible-play rows.
 
 For each checklist item, retain the data manifest or source reference, engine
 consumer, check performed, result and unresolved question. A row count proves

@@ -50,6 +50,17 @@ in [Testing](testing.md). Build steps are in [Build and Dev Setup](build-and-dev
 
 There is no MM8 engine. `--game` accepts only `mm6` and `mm7`. `PathResolver` has an MM8 resolver, but nothing calls it.
 
+## Mac MM7 build boundary
+
+The scoped source-owned Mac route uses tracked dependency sources, the local libdwarf source and the Mac encoding
+adapter. `tools/build_mm7_macos.py` selects local-only CMake configuration, checks actual static link inputs and
+Apple-system dynamic dependencies, then stages Atlas with validated notices. Ordinary shared CMake configurations
+retain their inherited dependency paths. See [Build and dev setup](build-and-dev-setup.md).
+
+The recorded November 25 component build and installed-helper acceptance use a fresh complete tracked-source
+archive and a validated dependency build. A source identity, startup banner and installed artifact have separate
+provenance. The [MM7 status page](mm7-status.md) records their dated boundary.
+
 ## Startup
 
 `main` lives in [OpenEnroth.cpp](../src/Bin/OpenEnroth/OpenEnroth.cpp). It parses `OpenEnrothOptions` and hands them to

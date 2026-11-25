@@ -12,6 +12,7 @@ macOS user defaults and manages local files. The Atlas never packages or writes 
 | Source | Role |
 |---|---|
 | `launcher/AtlasApp.swift` | App delegate: page bridge, play actions, data paths, recording, Atelier and Vault actions |
+| `launcher/AtlasLifecyclePolicy.swift` | Keeps the launcher alive for its game process and recording callbacks |
 | `launcher/GameBuild.swift` | `GameBuild` enum (`mm6`, `fork` = MM7, `upstream`): helper path, profile, arguments, child environment |
 | `launcher/MM7ProfilePath.swift` | MM7 profile resolver, with a guarded disposable-profile override for visible gates |
 | `launcher/Atlas/index.html` | The page itself (Play cards, recording toggles, The Vault, The Atelier) |
@@ -88,6 +89,30 @@ so upstream cannot fall back to `~/.openenroth` or another data folder. Upstream
 its config, saves and logs into the profile. On its first start with an empty profile it copies any `saves` folder from
 the data folder into the profile.
 
+## Native Mac controls
+
+The Atlas app supplies About, Services, Hide, Hide Others, Show All and Quit. File supplies Close Window. Edit uses
+the AppKit responder chain for undo, redo, clipboard and selection commands. Window supplies Minimize, Zoom,
+fullscreen and Bring All to Front. The resizable Atlas window explicitly permits native fullscreen.
+
+| Command | Shortcut |
+|---|---|
+| Quit Atlas | Command-Q |
+| Close Window | Command-W |
+| Minimize | Command-M |
+| Fullscreen | Control-Command-F |
+
+Quit and last-window close follow the existing idle-app behavior. While a helper process or recording/finalization
+callback owns the launcher, Quit is deferred and status text explains it. A close or reopen request during play
+activates the game. Dock reopen otherwise restores Atlas. The lifecycle policy preserves title routing, profiles and
+recording callbacks.
+
+The November 25 audit checks real AppKit menu objects, selector/shortcut contracts and hidden lifecycle delegates.
+Hidden nonpersistent WebKit checks load hash-matched installed HTML with synthetic state and an inert bridge, using
+real navigation at default and minimum logical sizes. The inspected viewports have no horizontal overflow.
+These checks execute no production launcher actions. Actual native commands, physical keyboard/focus/window input,
+settled display behavior and Screen Recording permission remain ordinary Mac acceptance work.
+
 ## Recording
 
 Two persistent toggles, **Record video** and **Record diagnostics**, apply to Play MM7 and Play upstream OpenEnroth.
@@ -100,6 +125,10 @@ its drive identity and the toggles live in `recording.mm7.*` preferences. Retent
 own options are documented in [MM7_PLAYTEST_CAPTURE.md](../tools/MM7_PLAYTEST_CAPTURE.md) and on the testing page.
 
 ## Building and staging the Atlas
+
+The source-owned MM7 route is documented in [Build and dev setup](build-and-dev-setup.md). The direct configured
+helper example below retains that build tree's dependency choices. Assembly preserves sibling helpers only when
+they are supplied explicitly or carried forward with `--reuse-from`.
 
 `launcher/build.sh` runs `python3 launcher/assemble.py` with the same arguments.
 
@@ -135,7 +164,8 @@ What the assembler checks and does:
    matching notice set that includes each source's primary license. The notices land in
    `Contents/Resources/Notices/MM7-Media`. This is explicit because a helper linked against older cached libraries
    cannot be told apart from bundle metadata alone.
-5. Compiles `AtlasApp.swift`, `MM7ProfilePath.swift` and `GameBuild.swift` with `-O` against AppKit, WebKit and Carbon
+5. Compiles `AtlasApp.swift`, `AtlasLifecyclePolicy.swift`, `MM7ProfilePath.swift` and `GameBuild.swift` with `-O`
+   against AppKit, WebKit and Carbon
    into `Contents/MacOS/EnrothContinuum`. The Swift module cache lives in `~/Library/Caches/EnrothContinuum`.
 6. Copies the page, the capture script, the icon, and `LICENSE`, `CREDITS.md` and `docs/upstream.md` (as
    `UPSTREAM.md`) into `Contents/Resources/Notices`.
@@ -163,6 +193,8 @@ flags forced to `0`. MM6 gets `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY`, `ENROTH_MM6_
 `ENROTH_MM6_CHEST_REROLL` and `ENROTH_MM6_MONSTER_LOOT_REROLL` from its own choices, and MM7 and upstream never get
 them. `tests/atlas_page.js` runs the page script against a fake DOM and checks
 the play, recording, vendor, artifact and reroll controls.
+`launcher/tests/native_controls/main.swift` checks the pure lifecycle policy for idle, game-process and recording
+callback states. The hidden AppKit/WebKit audit evidence is described under [Native Mac controls](#native-mac-controls).
 
 ## MM7 private mods
 
@@ -172,7 +204,7 @@ for MM6, each with its own MM6 variable, see [Vendor refresh on entry](#vendor-r
 The MM7 mods live in the user's home folder, never in the repository or in game archives. The engine sees them only
 through environment variables that the Atlas sets for a Play MM7 launch when the **Use private mods** switch is on
 (preference `mods.mm7.enabled`). With the switch off (Vanilla), the Atlas removes `ENROTH_MM7_MOD_DIR` and sets the
-four MM7 boolean flags to `0`.
+MM7 boolean flags to `0`.
 
 | Variable | Set by the Atlas when | Read in |
 |---|---|---|
@@ -181,6 +213,7 @@ four MM7 boolean flags to `0`.
 | `ENROTH_MM7_ALL_ARTIFACTS_STORAGE` | Private mods on and preference `mods.mm7.allArtifactsStorage` | `mm7::mods::allArtifactsStorageEnabled` |
 | `ENROTH_MM7_CHEST_REROLL` | Private mods on and preference `mods.mm7.chestReroll` | `mm7::mods::chestRerollEnabled` |
 | `ENROTH_MM7_MONSTER_LOOT_REROLL` | Private mods on and preference `mods.mm7.monsterLootReroll` | `mm7::mods::monsterLootRerollEnabled` |
+| `ENROTH_MM7_DRAGOON_CLASS` | Private mods on and preference `mods.mm7.dragoonClass` | `mm7::mods::dragoonClassEnabled` |
 | `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY` | Every Play MM6 launch, `1` or `0` from preference `mods.mm6.vendorRefreshOnEntry` | `mm6::vendorRefreshPolicy` |
 | `ENROTH_MM6_ALL_ARTIFACTS` | Every Play MM6 launch, `1` or `0` from preference `mods.mm6.allArtifacts` | `mm6::mods::allArtifactsEnabled` |
 | `ENROTH_MM6_CHEST_REROLL` | Every Play MM6 launch, `1` or `0` from the unified Fortune choice | `mm6::mods::chestRerollEnabled`, see [Chest reroll](#chest-reroll) |
@@ -199,6 +232,7 @@ The mods folder may hold only these files. Anything else is ignored.
 Mods/MM7/
   README.md                  written once by "Open mods folder", never overwritten
   armor.tsv                  armor AC overrides
+  dragoon-class-icon.png     optional Dragoon class icon
   portrait-<1..4>.png        legacy single portrait per party slot
   portraits/<1..4>/<mood>.png
 ```
@@ -400,6 +434,13 @@ older chest-only launch flags still enable the chest button on their own. MM6 ha
 Item player spell (`mm6::isVerifiedPlayerSpell`), so the enchantment reroll has no MM6 counterpart, and there is no
 new-game corpse setup.
 
+### Dragoon
+
+The MM7-only Dragoon option is off by default. It adds the Dragoon, Lancer, Dragon Knight and Dread Lancer family,
+with Spear/Air creation, tiered growth, Knight-quest promotion adapters and guarded custom-class loads. Final
+promotions have no class-specific elemental melee bonus. [MM7 Dragoon](mm7-dragoon.md) owns the complete skill,
+growth and save rules, including the distinction between the latest source and the recorded installed helper.
+
 ### Candidate MM7 mods
 
 - A read-only game-menu panel that lists the MM7 options Atlas supplied at launch and the live Fortune's Turn checkbox.
@@ -454,7 +495,8 @@ it as `ENROTH_MM6_ALL_ARTIFACTS=1`, or `0` when off. The MM7 and upstream launch
 
 ## Source
 
-- [AtlasApp.swift](../launcher/AtlasApp.swift), [GameBuild.swift](../launcher/GameBuild.swift),
+- [AtlasApp.swift](../launcher/AtlasApp.swift), [AtlasLifecyclePolicy.swift](../launcher/AtlasLifecyclePolicy.swift),
+  [GameBuild.swift](../launcher/GameBuild.swift),
   [MM7ProfilePath.swift](../launcher/MM7ProfilePath.swift), [index.html](../launcher/Atlas/index.html)
 - [assemble.py](../launcher/assemble.py), [build.sh](../launcher/build.sh), [make_icon.py](../launcher/make_icon.py),
   [launcher README](../launcher/README.md)

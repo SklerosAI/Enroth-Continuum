@@ -77,7 +77,7 @@ configuration does not change owner preferences.
 Hidden AppKit checks exercise real menu objects and lifecycle delegates. Hidden nonpersistent WebKit checks use
 hash-matched installed HTML, synthetic state, real DOM navigation and an inert message bridge at default and minimum
 logical sizes. Their inspected viewports are nonblank without horizontal overflow. They execute no production
-launcher actions. See [Atlas controls](mods-and-atlas.md).
+launcher actions. See [Atlas controls](mods-and-atlas.md#native-mac-controls).
 
 ## Remaining ordinary acceptance
 

@@ -55,6 +55,7 @@ GAME_TEST(MM6MainMenu, ButtonArtAndMusic) {
     // hover image as the pressed one.
     auto quadsTape = tapes.hudQuads();
     auto musicTape = tapes.music();
+    auto musicStartTape = tapes.musicStartSeconds();
     test.startTaping();
 
     game.pressAndReleaseButton(BUTTON_LEFT, 500, 90); // Load Game.
@@ -72,6 +73,7 @@ GAME_TEST(MM6MainMenu, ButtonArtAndMusic) {
 
     auto art = quadsTape.flatten().filter(isMainMenuButtonArt);
     EXPECT_EQ(musicTape.flatten(), tape(MusicId(13)));
+    EXPECT_EQ(musicStartTape.flatten(), tape(18.5f));
     EXPECT_EQ(art, tape(DrawnQuad{"start00b", {482, 71}}, DrawnQuad{"mmloa1", {482, 71}}, DrawnQuad{"start00b", {482, 71}},
                         DrawnQuad{"start00a", {482, 9}}, DrawnQuad{"start01a", {482, 9}}, DrawnQuad{"start02a", {482, 9}},
                         DrawnQuad{"start03a", {482, 9}}, DrawnQuad{"start04a", {482, 9}}, DrawnQuad{"start05a", {482, 9}},

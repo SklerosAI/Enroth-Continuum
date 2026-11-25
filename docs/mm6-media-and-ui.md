@@ -36,8 +36,10 @@ How MM6 differs from MM7:
 | Exit hotkey | None | `INPUT_ACTION_EXIT_GAME` |
 | Music | Track 13 from `sounds/` | `MUSIC_MAIN_MENU` from `music/` |
 
-MM6 starts the title track 18.5 s in. `AudioPlayer::MusicPlayTrack` has no seek, so the engine starts it at the
-beginning. Map music for MM6 also comes from numbered MP3 files under `sounds/` instead of `music/`.
+MM6 starts the title track 18.5 s in (`MM6.exe` 0x45377E). `AudioPlayer::MusicPlayTrack` passes the start time to the
+audio track, which skips decoded sample frames and preserves the remainder of the buffer containing the start.
+The offset also applies when the track loops.
+Map music for MM6 also comes from numbered MP3 files under `sounds/` instead of `music/`.
 
 Main-menu Load uses the MM6 slot list and refuses a slot `mm6MayLoadFromMainMenu` rejects. Quick load from the main
 menu is refused for MM6 unless a test override is set (`mm6::testing::setMainMenuAutosaveQuickLoadOverride`). See

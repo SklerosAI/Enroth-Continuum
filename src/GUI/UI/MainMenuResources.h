@@ -27,6 +27,7 @@ struct MainMenuResources {
     Sizei buttonSize; // Empty means the hover art's size.
     int hoverFrameCount = 1;
     MusicId music = MUSIC_MAIN_MENU;
+    float musicStartSeconds = 0;
     bool exitHasHotkey = true;
 };
 
@@ -38,7 +39,8 @@ inline constexpr MainMenuResources mainMenuResources(GameTitle title) {
               {"start00c", "mmcre1", {482, 133}}, {"start00d", "mmesc1", {482, 195}}}},
             {132, 44},
             7,
-            MusicId(13), // MM6 starts this CD track 18.5 s in.
+            MusicId(13),
+            18.5f, // MM6.exe 0x45377E plays the CD track from 18500 ms past its start.
             false
         };
     }

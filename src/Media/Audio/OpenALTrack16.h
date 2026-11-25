@@ -15,6 +15,7 @@ class OpenALTrack16 : public IAudioTrack {
     virtual ~OpenALTrack16();
 
     virtual bool Open(PAudioDataSource data_source) override;
+    bool Open(PAudioDataSource data_source, float startSeconds);
     virtual bool IsValid() override;
 
     virtual bool Play() override;
@@ -30,6 +31,8 @@ class OpenALTrack16 : public IAudioTrack {
     bool Update();
 
     PAudioDataSource pDataSource;
+    Blob _pendingBuffer;
+    float _startSeconds = 0;
     OpenALUpdateThread updater;
     ALenum al_format = 0;
     ALuint al_source = 0;
@@ -39,4 +42,4 @@ class OpenALTrack16 : public IAudioTrack {
     std::mutex _mutex;  // Protects pDataSource access.
 };
 
-PAudioTrack CreateAudioTrack(Blob data);
+PAudioTrack CreateAudioTrack(Blob data, float startSeconds = 0);

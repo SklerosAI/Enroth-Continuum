@@ -27,7 +27,7 @@ MainMenuState::MainMenuState() {
 
 FsmAction MainMenuState::enter() {
     pAudioPlayer->stopSounds();
-    pAudioPlayer->MusicPlayTrack(mainMenuResources(engine->gameTitle()).music);
+    pAudioPlayer->MusicPlayTrack(mainMenuResources(engine->gameTitle()).music, mainMenuResources(engine->gameTitle()).musicStartSeconds);
 
     current_screen_type = SCREEN_GAME;
 

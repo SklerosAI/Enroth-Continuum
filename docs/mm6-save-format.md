@@ -41,8 +41,9 @@ the container's known-tag list is refused. An optional section with an unknown t
 The container layer only frames bytes. Which sections a given version must hold is checked one level up by the
 manifest decoders (`decodeRawSave`, `decodeSessionSave`, the v3 to v6 decoders and the slot shells in
 `MM6AtomicSaveFile.cpp`). Those decoders want an exact section set. A missing, extra or duplicate section is refused,
-and so is a required section marked optional or the other way round. The v7 slot shell also wants `PRKM` after the
-19 raw owners, then optional `TIMR`, `ARTC`, `CHRL` and `LTWN` sections in that order.
+and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN` after
+its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then optional `TIMR`, `ARTC`,
+`CHRL`, `LTWN` and `BEAC` sections in that order.
 
 ### Section payloads
 
@@ -59,9 +60,9 @@ version byte and deciding what happens to saves written before, see [Changing a 
 | 2 | The 19 raw owners, see below | Never written as a file by the game. It is the core of v3 to v7, and the new game stages its first save as v2 bytes in memory. |
 | 3 | v2 + `ACTR`, `GNPC`, `RNGS` (22) | Only nested inside v4 and v5. |
 | 4 | v3 + `EVRT` (23) | The first-map anchor kept in memory, see [First-map saves](#first-map-saves-v5). |
-| 5 | v4 + `SPRT`, `ARTR`, `DECR` (26) | Written: a save on the first map of a session that never left it. |
+| 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN` (26 to 27) | Written: a save on the first map of a session that never left it. |
 | 6 | Outdoor: v5 + `VIST` (27). Indoor: v2 + `GNPC`, `RNGS`, `EVRT`, `IFOV`, `IACR`, `ISCR`, `IDCR`, `IDRT`, `ISRT`, `IART` | No codecs. An unused outdoor slot shell and writer remain. |
-| 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL` and `LTWN` (20 to 24) | Written: every other save. `SESSION_SAVE_VERSION`. |
+| 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL`, `LTWN` and `BEAC` (20 to 25) | Written: every other save. `SESSION_SAVE_VERSION`. |
 
 A slot file on disk is always v5 or v7. The slot shell (`decodeNumberedSlotShell`) picks v7 when the container version
 is 7 and v5 otherwise, and both validators run the full staging pass before a file is trusted.
@@ -123,14 +124,15 @@ Added by v3 to v7:
 | `TIMR` | 1 | `MM6MapTimerSection.cpp` | v7, optional | Per map, when each of its four periodic event timers last fired |
 | `ARTC` | 1 | `MM6ArtifactCollectionSection.cpp` | v7, optional | The All Artifacts mod's 30 collected flags of artifacts 400 to 429 |
 | `CHRL` | 1 | `MM6ChestRerollSection.cpp` | v7, optional | The chests the chest reroll mod can still reroll, each with its loot layout |
-| `LTWN` | 1 | `MM6LastTownSection.cpp` | v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
+| `LTWN` | 1 | `MM6LastTownSection.cpp` | v5 and v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
+| `BEAC` | 1 | `MM6BeaconSection.cpp` | v7, optional | Up to five beacons per character, with destination, expiration and a 92 by 68 RGBA preview |
 
 `PRKM` holds, per map of the session and sorted by name: the map name, the 75 map and 125 decoration event
 variables, the actor list as full actor images, and the ground-item sprite list. Each item's fields follow its actor or
 sprite image, except the item record's pad byte, which only the image holds. MM6's own records set it, the seven
 Temple Gongs in `t6.blv` have `0x80` there.
 
-`SPAW` (`MM6SpawnedActorSection.cpp`) has a codec and unit tests but is in no manifest. `BEAC`, `VIST`, `IFOV`, `IACR`,
+`SPAW` (`MM6SpawnedActorSection.cpp`) has a codec and unit tests but is in no manifest. `VIST`, `IFOV`, `IACR`,
 `ISCR`, `IDCR` and `IDRT` are only known tags, with no codec. `ITEM` and v1 `HELD` belong to v1 only.
 
 `PRKM` must round-trip exactly. The encoder re-decodes its own output and refuses a payload that doesn't come back
@@ -151,9 +153,17 @@ v5 save has no `ARTC`, see [Mods and the Atlas](mods-and-atlas.md#all-artifacts-
 duplicate chest, a layout without a marker and trailing bytes, so a payload re-encodes to the same bytes, and the
 encoder decodes its own output before it returns. See [Mods and the Atlas](mods-and-atlas.md#chest-reroll).
 
-`LTWN` follows `CHRL` and is omitted before any town is recorded. A missing section means no recorded town. Its
-payload is a version byte, a one-byte name length and the town's map file name. Staging checks that the map belongs
+`LTWN` follows `CHRL` in v7 and `DECR` in v5, and is omitted before any town is recorded. A missing section means
+no recorded town. Its payload is a version byte, a one-byte name length and the town's map file name. Staging checks
+that the map belongs
 to MM6's six Town Portal destinations before publishing it.
+
+`BEAC` follows `LTWN` and is omitted when no beacon is set. A missing section loads an empty beacon set. Its version
+byte and one-byte count precede at most 20 entries ordered by character and slot. Each entry holds the owner and
+slot, a canonical map file name, expiration ticks, finite position, facing, the additional native word and the fixed-size
+RGBA preview. Staging resolves every map name and builds all previews on detached state before publishing the party.
+The v2 and v5 manifests still refuse beacons. First-map v5 saves preserve the last town in their optional `LTWN`
+section while retaining their generated NPC and random-state owners.
 
 ### Native map deltas
 
@@ -175,8 +185,6 @@ return path restores, the load restores.
 
 Not held by a v7 save:
 
-- Lloyd's Beacons. There is no `BEAC` in the manifest, and `requireRawV2NoBeacons` refuses the save while any
-  character has a beacon set. The player can't cast Lloyd's Beacon yet, so this doesn't come up in play.
 - Carried items without their native record. `INVR` keeps each item's 28-byte record, and the capture
   (`captureBoundedInventory` in `MM6BoundedInventoryProjection.h`) writes it back for items without a bonus, gold,
   artifacts and relics 400 to 429 (`MM6PlainItemProjection.h`), items with a standard bonus
@@ -230,7 +238,7 @@ throws. It returns one of:
 
 A failed quick save rolls the quick-save index back. An autosave's outcome is only logged, gameplay goes on.
 
-`captureSessionSave` is read-only. It refuses when no map is settled, a map change is pending, a beacon is set, the
+`captureSessionSave` is read-only. It refuses when no map is settled, a map change is pending, the
 item on the cursor has no native record, or the map cache shape changed. It takes the raw owners from the session template (the owners
 the session was created or loaded with), overwrites every owner it can capture live, captures every map with
 `captureSessionMaps` (the active map parked as leaving it now would park it), fills `MAPS` from the parked deltas and
@@ -343,7 +351,8 @@ left out. A slot that would need backup recovery is refused for load.
 - [MM6V5SaveFields.h](../src/Engine/MM6/MM6V5SaveFields.h), [MM6V4SaveFields.h](../src/Engine/MM6/MM6V4SaveFields.h), [MM6V3SaveFields.h](../src/Engine/MM6/MM6V3SaveFields.h) first-map save layers
 - [MM6ParkedMapSection.h](../src/Engine/MM6/MM6ParkedMapSection.h), [MM6MapTimerSection.h](../src/Engine/MM6/MM6MapTimerSection.h),
   [MM6ArtifactCollectionSection.h](../src/Engine/MM6/MM6ArtifactCollectionSection.h),
-  [MM6ChestRerollSection.h](../src/Engine/MM6/MM6ChestRerollSection.h) v7 sections
+  [MM6ChestRerollSection.h](../src/Engine/MM6/MM6ChestRerollSection.h),
+  [MM6LastTownSection.h](../src/Engine/MM6/MM6LastTownSection.h), [MM6BeaconSection.h](../src/Engine/MM6/MM6BeaconSection.h) v7 sections
 - [MM6FirstMapManualSave.h](../src/Engine/MM6/MM6FirstMapManualSave.h) arming, save and load entry points
 - [MM6V5FirstMapNativeSlotPolicy.h](../src/Engine/MM6/MM6V5FirstMapNativeSlotPolicy.h) slot names and slot policy
 - [MM6AtomicSaveFile.h](../src/Engine/MM6/MM6AtomicSaveFile.h) atomic writer and slot shells

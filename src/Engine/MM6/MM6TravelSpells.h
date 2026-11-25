@@ -3,12 +3,15 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/LocalizationEnums.h"
 #include "Engine/MM6/MM6Executable.h"
+#include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/MapEnums.h"
 #include "Engine/Party.h"
@@ -16,7 +19,10 @@
 
 #include "Core/Time/Duration.h"
 
+#include "Library/Geometry/Point.h"
 #include "Library/Geometry/Rect.h"
+
+#include "Utility/String/Ascii.h"
 #include "Library/Geometry/Vec.h"
 
 namespace mm6 {
@@ -139,6 +145,86 @@ inline void travelTo(MapId map, Vec3f position, int yaw, int pitch) {
     }
     onMapLeave();
     startMapTransition(MapDestination(map, PartyPlacement(position, yaw, pitch, 0)));
+}
+
+/**
+ * @offset 0x425FAF
+ *
+ * @param mapFileName                   File name of the map the party is on.
+ * @return                              Whether Lloyd's Beacon fails there. `MM6.exe` names the two maps.
+ */
+inline bool lloydsBeaconFailsOn(std::string_view mapFileName) {
+    const Executable &exe = executable();
+    for (std::uint32_t address : {0x4BE360u, 0x4BE354u})
+        if (ascii::noCaseEquals(mapFileName, exe.string(address).value()))
+            return true;
+    return false;
+}
+
+/**
+ * @offset 0x425F6D
+ *
+ * @param mastery                       Mastery of the cast.
+ * @param spellLevel                    Skill level of the cast.
+ * @return                              How long a beacon set by the cast lasts: an hour per level at Normal, a day at
+ *                                      Expert and a week at Master.
+ */
+inline Duration lloydsBeaconDuration(Mastery mastery, int spellLevel) {
+    switch (masteryRank(mastery)) {
+        case 1: return Duration::fromHours(spellLevel);
+        case 2: return Duration::fromDays(spellLevel);
+        default: return Duration::fromDays(7 * spellLevel);
+    }
+}
+
+/**
+ * @offset 0x40DC48
+ *
+ * @param waterMastery                  The caster's own Water Magic mastery, whatever the cast's.
+ * @return                              Beacon slots the caster's book shows, 1, 3 or 5.
+ */
+inline int lloydsBeaconSlots(Mastery waterMastery) {
+    if (waterMastery == MASTERY_MASTER)
+        return 5;
+    return waterMastery == MASTERY_EXPERT ? 3 : 1;
+}
+
+/**
+ * @offset 0x40C9B6
+ *
+ * @param slot                          Beacon slot, 0 to 4.
+ * @return                              Top left of the slot's 92 by 68 picture. `MM6.exe` keeps it as `y * 640 + x`.
+ */
+inline Pointi lloydsBeaconSlotPosition(int slot) {
+    const int packed = executable().i32(0x4BCABC + 4 * slot);
+    return Pointi(packed % 640, packed / 640);
+}
+
+/**
+ * @param slot                          Beacon slot, 0 to 4.
+ * @return                              Top left of the frame around the slot's picture.
+ */
+inline Pointi lloydsBeaconFramePosition(int slot) {
+    const int packed = executable().i32(0x4BCAD0 + 4 * slot);
+    return Pointi(packed % 640, packed / 640);
+}
+
+/**
+ * A Lloyd's Beacon cast waiting for the player to pick a slot.
+ */
+struct LloydsBeaconCast {
+    Duration duration;
+    int mana = 0;
+    Duration recovery;
+};
+
+/**
+ * @return                              The last Lloyd's Beacon cast, which the beacon book acts on. `MM6.exe` keeps
+ *                                      these in globals the cast fills at 0x42604D.
+ */
+inline LloydsBeaconCast &pendingLloydsBeaconCast() {
+    static LloydsBeaconCast cast;
+    return cast;
 }
 
 /**

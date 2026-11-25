@@ -27,7 +27,7 @@
 static constexpr int SORCERER = 2;
 static const Vec3f kJezebelHouseDoor(4688, -17668, 192); // In front of Jezebel's house on the Misty Islands, facing south.
 static const Vec3f kCastleIronfistEastEdge(22450, -10000, 164);
-static const Vec3f kGuildDoor(-5384, -1276, 700); // New Sorpigal's elemental guild, facing it at yaw 1536.
+static const Vec3f kTempleDoor(-9744, -1862, 700); // New Sorpigal Temple, facing north.
 
 static void startNewGameThroughInput(EngineController &game) {
     constexpr PlatformKey characterKeys[] = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3,
@@ -215,7 +215,7 @@ GAME_TEST(MM6TravelSpells, LastTownSurvivesAQuickLoad) {
     game.teleportTo(pMapTable->GetMapInfo("outd3.odm"), kCastleIronfistEastEdge, 0);
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
-    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), kGuildDoor, 1536);
+    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), kTempleDoor, 90);
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);

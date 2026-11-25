@@ -215,7 +215,23 @@ picked. It autosaves only when the destination is a different map, before its SP
 off the map is unpaused, casting takes recovery before the map opens and picking a town also autosaves within the
 same map.
 
-Lloyd's Beacon is not yet admitted as an MM6 player spell.
+### Lloyd's Beacon
+
+Lloyd's Beacon opens MM6's own place and recall book. The cast routine at 0x425F6D gives each skill point one hour
+at Normal, one day at Expert and one week at Master. The two maps named by the checks at 0x425FAF refuse the cast
+without cost. The book's slot count comes from the caster's own Water mastery, one, three or five, at 0x40DC48.
+Its picture and border positions are read from the executable's tables at 0x4BCABC and 0x4BCAD0. The place and recall
+backgrounds and their placement follow 0x40DB65 and 0x40C8B0.
+
+The slot click at 0x42E16F charges SP and recovery for either setting or recalling a beacon. Closing the book or
+recalling an empty slot costs nothing. Setting stores the party's map, position, facing, expiration and a 92 by 68
+preview. Recalling on the same map moves the party directly. Recalling to another map leaves and loads the maps
+normally. Opening the book clears expired beacons, as at 0x40DCC1.
+
+`gameplay.fix_travel_spells` moves Lloyd's cross-map autosave ahead of its SP and recovery charge. With the flag off
+the autosave keeps those costs, as in vanilla. The optional `BEAC` save section preserves every character's beacons
+and previews. Older saves have no beacons. A first-map save with any beacon falls back from v5 to the session format.
+Both formats preserve a recorded Town Portal town.
 
 ## Map timers
 

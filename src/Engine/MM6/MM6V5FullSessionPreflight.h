@@ -23,6 +23,7 @@ struct V5FullSessionPreflight {
     ActorRuntimeSaveFields actors;
     DecorationRuntimeSaveFields decorations;
     SpriteRuntimeSaveFields sprites;
+    std::string lastTown;
 };
 
 V5FullSessionPreflight stageV5FullSessionPreflight(

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstring>
 #include <exception>
+#include <utility>
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
@@ -129,6 +130,20 @@ UNIT_TEST(MM6V5SpriteRuntimeFields, ExactTwentySixSectionManifestAndOlderIsolati
     const auto decoded = mm6::decodeV5Save(bytes, GameTitle::MM6);
     EXPECT_EQ(mm6::encodeV5Save(decoded, GameTitle::MM6), bytes);
     EXPECT_THROW((void) mm6::decodeV4Save(bytes, GameTitle::MM6), std::exception);
+    fields.lastTown = "oute3.odm";
+    const auto withTown = mm6::encodeV5Save(fields, GameTitle::MM6);
+    EXPECT_EQ(mm6::decodeSaveContainer(withTown).sections.size(), 27);
+    EXPECT_EQ(mm6::decodeV5Save(withTown, GameTitle::MM6).lastTown, fields.lastTown);
+    EXPECT_EQ(mm6::decodeV5Save(bytes, GameTitle::MM6).lastTown, "");
+    auto badTown = mm6::decodeSaveContainer(withTown);
+    badTown.sections.back().required = true;
+    EXPECT_ANY_THROW((void) mm6::decodeV5Save(mm6::encodeSaveContainer(badTown), GameTitle::MM6));
+    badTown = mm6::decodeSaveContainer(withTown);
+    badTown.sections.push_back(badTown.sections.back());
+    EXPECT_ANY_THROW((void) mm6::decodeV5Save(mm6::encodeSaveContainer(badTown), GameTitle::MM6));
+    badTown = mm6::decodeSaveContainer(withTown);
+    std::swap(badTown.sections[25], badTown.sections[26]);
+    EXPECT_ANY_THROW((void) mm6::decodeV5Save(mm6::encodeSaveContainer(badTown), GameTitle::MM6));
     fields.v4.v3.raw.chest.rawActiveDelta[8 + 2 * 88 * 11 + 8] ^= 1;
     EXPECT_THROW((void) mm6::encodeV5Save(fields, GameTitle::MM6), std::exception);
 }

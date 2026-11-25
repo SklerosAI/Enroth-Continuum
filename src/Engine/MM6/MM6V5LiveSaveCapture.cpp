@@ -59,9 +59,12 @@
 #include "MM6V4SaveFields.h"
 #include "MM6V5FullSessionPreflight.h"
 #include "MM6V5SaveFields.h"
+
 #include "MM6V5ActorRuntimeFields.h"
 #include "MM6V5DecorationRuntimeFields.h"
 #include "MM6V5SpriteRuntimeFields.h"
+
+#include "Utility/String/Ascii.h"
 
 namespace mm6 {
 namespace {
@@ -199,7 +202,9 @@ std::vector<std::uint8_t> captureUnchecked(
         "oute3.odm", maps.readBase("oute3.odm"), event,
         *pDecorationTable, pLevelDecorations, GameTitle::MM6);
     return encodeV5Save({std::move(saved), std::move(sprites),
-                         std::move(actorRuntime), std::move(decorations)},
+                         std::move(actorRuntime), std::move(decorations),
+                         pParty->mm6LastTown == MAP_INVALID ? std::string() :
+                             ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName)},
                         GameTitle::MM6);
 }
 
@@ -263,6 +268,8 @@ void requireV5FirstMapPostWorldAgreement(
     if (!gameTimer->isPaused() || engine->_pendingTransition ||
         pPartyActionQueue->uNumActions != 0)
         throw std::runtime_error("MM6 v5 post-world input boundary differs");
+    if (pParty->mm6LastTown != staged.v4.v3.represented.party.party.mm6LastTown)
+        throw std::runtime_error("MM6 v5 last town changed after map events");
     if (staged.v4.saved.v3.raw.metadata.header.mapFileName != mapName)
         throw std::runtime_error("MM6 v5 post-world staged map differs");
 

@@ -471,8 +471,8 @@ GAME_TEST(MM6AutosaveHeadless, DISABLED_AutosaveLoadsAndQuickSaveComesBack) {
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
     const std::string quickSavedParty = partyTape.back();
-    game.teleportTo(outd3, Vec3f(21632, -16880, 0), 0); // By a crate south of the arrival, facing east.
-    killDummy(game, Vec3f(21800, -16880, 0));
+    game.teleportTo(outd3, Vec3f(22000, -10000, 164), 0); // Open ground west of the arrival, facing east.
+    killDummy(game, Vec3f(22170, -10000, 164));
     game.pressAndReleaseKey(PlatformKey::KEY_F9);
     game.skipLoadingScreen();
     game.tick();

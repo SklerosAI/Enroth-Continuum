@@ -19,6 +19,7 @@
 #include "Engine/MM6/MM6MapVisit.h"
 #include "Engine/MM6/MM6MonsterRules.h"
 #include "Engine/MM6/MM6OutdoorBorderEligibility.h"
+#include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/MM6/MM6OutdoorSky.h"
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
 #include "Engine/AssetsManager.h"
@@ -387,11 +388,24 @@ int OutdoorLocation::getNumFoodRequiredToRestInCurrentPos(const Vec3f &pos) {
 }
 
 //----- (00489487) --------------------------------------------------------
+static void setMM6Fog(MapWeather *weather, const mm6::OutdoorFog &fog) {
+    if (fog.foggy) {
+        weather->flags |= MAP_WEATHER_FOGGY;
+    } else {
+        weather->flags &= ~MAP_WEATHER_FOGGY;
+    }
+    weather->fogWeakDistance = fog.weakDistance;
+    weather->fogStrongDistance = fog.strongDistance;
+}
+
 void OutdoorLocation::SetFog() {
-    // MM7's map-indexed fog table also consumes a random draw. MM6 weather
-    // must use title-specific map rules before this path can run.
-    if (engine->gameTitle() == GameTitle::MM6)
+    if (engine->gameTitle() == GameTitle::MM6) {
+        const mm6::OutdoorFog fog = mm6::rollOutdoorFog(mm6::fogChances(), pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
+                                                        mm6::mapVisitFog(mm6DeltaBytes), vrng);
+        setMM6Fog(&weather, fog);
+        mm6::recordMapVisitFog(mm6DeltaBytes, fog);
         return;
+    }
 
     MapId map_id = engine->_currentLoadedMapId;
     if (map_id == MAP_INVALID || map_id == MAP_CELESTE ||
@@ -637,6 +651,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     // LABEL_150:
     if (engine->gameTitle() == GameTitle::MM6) {
         weather.skyTextureName = mm6::outdoorSky(mm6DeltaBytes, pParty->uCurrentDayOfMonth, vrng);
+        setMM6Fog(&weather, mm6::mapVisitFog(mm6DeltaBytes));
     } else if (pWeather->bRenderSnow) {  // Ritor1: it's include for snow
         weather.skyTextureName = "sky19";
     } else if (lastVisitTime) {

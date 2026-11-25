@@ -16,6 +16,7 @@
 #include "Engine/MM6/MM6ScopedNewGameSave.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Item.h"
@@ -28,6 +29,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIDialogues.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIRest.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/String/Format.h"
@@ -309,4 +311,28 @@ GAME_TEST(MM6ViewOverlays, TorchLightRadius) {
     castFromSpellbook(game, SPELL_FIRE_TORCH_LIGHT);
 
     EXPECT_EQ(radiusTape, tape(1024.0f, 4096.0f));
+}
+
+GAME_TEST(MM6Fog, NewDayRollsTheFog) {
+    // MM6 never had fog. A new day rolls it from MM6.exe's chances for the map, which always give outc3 fog, and the
+    // map's visit block keeps it.
+    auto foggyTape = tapes.custom([] { return static_cast<bool>(pOutdoor->weather.flags & MAP_WEATHER_FOGGY); });
+    auto storedTape = tapes.custom([] { return mm6::mapVisitFog(pOutdoor->mm6DeltaBytes).foggy; });
+    auto distanceTape = tapes.custom([] { return std::pair(pOutdoor->weather.fogWeakDistance, pOutdoor->weather.fogStrongDistance); });
+    enterFirstMapFromNewGame(game);
+    enterMapAtShippedEntrance(game, "outc3.odm");
+    for (Actor &actor : pActors)
+        actor.aiState = Removed; // The monsters around the entrance would keep the party from resting.
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    game.pressGuiButton("Rest_WaitTillDawn");
+    game.tick();
+    while (currentRestType != REST_NONE)
+        game.tick(); // The hours pass until dawn.
+
+    EXPECT_EQ(foggyTape, tape(false, true));
+    EXPECT_EQ(storedTape, tape(false, true));
+    EXPECT_EQ(distanceTape.back(), std::pair(0, 4096)); // Medium fog.
 }

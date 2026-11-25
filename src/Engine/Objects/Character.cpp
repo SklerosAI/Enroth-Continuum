@@ -1133,7 +1133,10 @@ int Character::CalculateRangedDamageTo(MonsterId uMonsterInfoID) {
     damage = pItemTable->items[bow->itemId].damageMod +
              damagefromroll;  // total damage
 
-    if (uMonsterInfoID != MONSTER_INVALID) {  // check against bow enchantments
+    if (engine->gameTitle() == GameTitle::MM6) {
+        if (uMonsterInfoID != MONSTER_INVALID && mm6::weaponSlays(bow->itemId, itemenchant, std::to_underlying(uMonsterInfoID)))
+            damage *= 2;
+    } else if (uMonsterInfoID != MONSTER_INVALID) {  // check against bow enchantments
         if (itemenchant == ITEM_ENCHANTMENT_UNDEAD_SLAYING &&
             supertypeForMonsterId(uMonsterInfoID) == MONSTER_SUPERTYPE_UNDEAD) {  // double damage vs undead
             damage *= 2;
@@ -4374,7 +4377,11 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                                          spritefrom->spell_skill, playerMaxHp);
                 damagetype = pSpellStats->pInfos[spritefrom->uSpellID].damageType;
             } else {
-                damage = pParty->pCharacters[uActorID].CalculateRangedDamageTo(MONSTER_INVALID);
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    damage = 0; // MM6.exe 0x432AD0 rolls no damage for an arrow, so its explosion spares the party.
+                } else {
+                    damage = pParty->pCharacters[uActorID].CalculateRangedDamageTo(MONSTER_INVALID);
+                }
                 damagetype = DAMAGE_FIRE; // TODO(captainurist): another weird default.
             }
 

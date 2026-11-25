@@ -114,6 +114,7 @@ Current MM6 flags, by key:
 | `fix_chest_overflow` | [Chest.cpp](../src/Engine/Objects/Chest.cpp) |
 | `fix_bonus_damage_resistance` | [Actor.cpp](../src/Engine/Objects/Actor.cpp) |
 | `fix_valeria_shield` | [MM6MonsterAttack.h](../src/Engine/MM6/MM6MonsterAttack.h) |
+| `fix_monster_paralyze` | [MM6MonsterAttack.h](../src/Engine/MM6/MM6MonsterAttack.h) |
 | `fix_expert_blaster` | [MM6SkillBonus.h](../src/Engine/MM6/MM6SkillBonus.h) |
 | `fix_weapon_skill_hirelings` | [Character.cpp](../src/Engine/Objects/Character.cpp) |
 | `fix_spells_cost` | [MM6SpellRules.cpp](../src/Engine/Spells/MM6SpellRules.cpp) |

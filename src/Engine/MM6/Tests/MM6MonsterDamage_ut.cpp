@@ -47,26 +47,18 @@ UNIT_TEST(MM6MonsterDamage, RejectsUnknownActiveAndIgnoresZeroChancePlaceholder)
     EXPECT_EQ(mm6::damageTypeForMonsterAttack("0", false), DAMAGE_PHYSICAL);
 }
 
-UNIT_TEST(MM6MonsterDamage, GatesUnverifiedEffectsByTitle) {
-    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_FIRE, DAMAGE_ENERGY})
+UNIT_TEST(MM6MonsterDamage, AdmitsTheSevenChannelsForMonstersAndCharacters) {
+    // Electricity, Cold, Poison and Magic damage to a monster used to refuse and end the game.
+    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_ENERGY}) {
         EXPECT_NO_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type));
-    for (DamageType type : {DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_MAGIC}) {
+        EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type));
+    }
+    for (DamageType type : {DAMAGE_SPIRIT, DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK}) {
         EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type), std::runtime_error);
         EXPECT_NO_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM7, type));
-    }
-    EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, DAMAGE_MIND), std::runtime_error);
-}
-
-UNIT_TEST(MM6MonsterDamage, GatesCharacterChannelsSeparatelyFromMonsterChannels) {
-    // Characters take all seven MM6 channels, monsters don't have a verified rule for most of them yet.
-    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_ENERGY})
-        EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type));
-    for (DamageType type : {DAMAGE_SPIRIT, DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK}) {
         EXPECT_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type), std::runtime_error);
         EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM7, type));
     }
-    for (DamageType type : {DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_MAGIC})
-        EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type), std::runtime_error);
 }
 
 UNIT_TEST(MM6MonsterDamage, EventKindsFollowTheMonsterLabelNumbering) {
@@ -193,8 +185,9 @@ UNIT_TEST(MM6MonsterSpells, SpellsUseOriginalMonsterDiceAndOwnElement) {
         EXPECT_EQ(dice.sides, 2) << id;
     }
     EXPECT_TRUE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(91)));
-    EXPECT_FALSE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(86)));
-    EXPECT_FALSE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(90)));
+    EXPECT_TRUE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(86)));
+    EXPECT_TRUE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(90)));
+    EXPECT_FALSE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(1)));
 
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Physical), DAMAGE_PHYSICAL);
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Fire), DAMAGE_FIRE);
@@ -202,7 +195,7 @@ UNIT_TEST(MM6MonsterSpells, SpellsUseOriginalMonsterDiceAndOwnElement) {
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Cold), DAMAGE_WATER);
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Poison), DAMAGE_EARTH);
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Magic), DAMAGE_MAGIC);
-    EXPECT_THROW(mm6::monsterSpellDamageType(mm6::SpellDamageTag::None), std::runtime_error);
+    EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::None), DAMAGE_PHYSICAL);
 }
 
 UNIT_TEST(MM6MonsterSpells, SpellsLaunchTheirOriginalObjects) {
@@ -210,6 +203,8 @@ UNIT_TEST(MM6MonsterSpells, SpellsLaunchTheirOriginalObjects) {
     EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(6)), static_cast<SpriteId>(1050));
     EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(37)), static_cast<SpriteId>(4030));
     EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(95)), static_cast<SpriteId>(9060));
+    EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(86)), static_cast<SpriteId>(8080));
+    EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(90)), static_cast<SpriteId>(9010));
     EXPECT_THROW(mm6::monsterSpellObject(static_cast<SpellId>(80)), std::runtime_error);
     EXPECT_EQ(mm6::monsterMeteorCount(CombinedSkillValue(10, MASTERY_NOVICE)), 8);
     EXPECT_EQ(mm6::monsterMeteorCount(CombinedSkillValue(10, MASTERY_EXPERT)), 16);
@@ -229,7 +224,7 @@ UNIT_TEST(MM6MonsterSpells, ReadsAllShippedActiveMonsterCasts) {
         const MonsterInfo &info = stats.infos[static_cast<MonsterId>(rawId)];
         active += info.spell1UseChance > 0;
         if (info.spell1UseChance > 0)
-            EXPECT_NE(info.spell1Id, SPELL_NONE) << "monster ID " << rawId;
+            EXPECT_TRUE(mm6::isVerifiedMonsterSpell(info.spell1Id)) << "monster ID " << rawId;
     }
     EXPECT_EQ(active, 55);
 }
@@ -284,7 +279,9 @@ UNIT_TEST(MM6MonsterProjectile, ObjectsLandAsTheOriginalCollisionDecides) {
         EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(object)), mm6::MonsterObjectImpact::Missile) << object;
     EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(1050)), mm6::MonsterObjectImpact::Explosion);
     EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(1080)), mm6::MonsterObjectImpact::Meteor);
-    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(8080)), mm6::MonsterObjectImpact::Unverified);
+    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(8080)), mm6::MonsterObjectImpact::Paralyze);
+    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(9010)), mm6::MonsterObjectImpact::Cloud);
+    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(9011)), mm6::MonsterObjectImpact::None);
     EXPECT_EQ(mm6::monsterObjectExplosion(static_cast<SpriteId>(520)), static_cast<SpriteId>(521));
     EXPECT_EQ(mm6::monsterObjectExplosion(static_cast<SpriteId>(590)), static_cast<SpriteId>(561));
 }

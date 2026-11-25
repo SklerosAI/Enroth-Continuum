@@ -65,16 +65,26 @@ inline uint8_t monsterResistanceForAttack(const MonsterInfo &monster, MonsterDam
 }
 
 /**
- * Refuses MM6 damage to a monster in a channel whose monster resistance rule is not verified.
+ * Refuses MM6 damage to a monster in a channel that MM6 doesn't have.
  *
  * @param title                         Running game title, everything passes outside MM6.
  * @param type                          Damage channel.
  */
 inline void requireVerifiedMonsterDamage(GameTitle title, DamageType type) {
-    if (title != GameTitle::MM6) return;
-    if (type == DAMAGE_PHYSICAL || type == DAMAGE_FIRE) return;
-    if (type == DAMAGE_ENERGY) return; // MM6 blasters, no monster resists them.
-    throw std::runtime_error("MM6 damage channel is not verified");
+    if (title != GameTitle::MM6)
+        return;
+    switch (type) {
+        case DAMAGE_PHYSICAL:
+        case DAMAGE_MAGIC:
+        case DAMAGE_FIRE:
+        case DAMAGE_AIR:
+        case DAMAGE_WATER:
+        case DAMAGE_EARTH:
+        case DAMAGE_ENERGY:
+            return;
+        default:
+            throw std::runtime_error("MM6 has no such monster damage channel");
+    }
 }
 
 /**
@@ -94,7 +104,7 @@ inline int monsterResistanceToDamage(const MonsterInfo &monster, DamageType type
         case DAMAGE_ENERGY: return 0;
         default: break;
     }
-    throw std::runtime_error("MM6 damage channel is not verified");
+    throw std::runtime_error("MM6 has no such monster damage channel");
 }
 
 /**

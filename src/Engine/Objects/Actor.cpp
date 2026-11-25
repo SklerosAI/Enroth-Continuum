@@ -3086,7 +3086,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     pMonster = &pActors[uActorID_Monster];
     if (pMonster->IsNotAlive()) return 0;
     if (engine->gameTitle() == GameTitle::MM6)
-        mm6::requireVerifiedPartyAttack(*character, projectileSprite);
+        mm6::requireVerifiedPartyAttack(projectileSprite);
     if (engine->gameTitle() == GameTitle::MM7 && projectileSprite &&
         !isRegularSpell(projectileSprite->uSpellID) &&
         projectileSprite->uSpellID != SPELL_BOW_ARROW &&
@@ -3099,7 +3099,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     bool hit_will_stun = false, hit_will_paralyze = false, hit_will_halve_armor = false;
     if (!projectileSprite) {
         IsAdditionalDamagePossible = true;
-        if (InventoryEntry mainHandItem = character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND)) {
+        InventoryEntry mainHandItem = character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
+        if (mainHandItem && engine->gameTitle() != GameTitle::MM6) { // MM6.exe has no skill effects on a hit, see mm6::meleeHitStuns.
             Skill main_hand_skill = mainHandItem->skill();
             Mastery main_hand_mastery = character->getSkillValue(main_hand_skill).mastery();
             switch (main_hand_skill) {
@@ -3209,7 +3210,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 if (pMonster->buffs[ACTOR_BUFF_SHIELD].Active())
                     uDamageAmount /= 2;
                 IsAdditionalDamagePossible = true;
-                if (projectileSprite->containing_item.itemId != ITEM_NULL &&
+                if (engine->gameTitle() != GameTitle::MM6 && projectileSprite->containing_item.itemId != ITEM_NULL &&
                     projectileSprite->containing_item.specialEnchantment == ITEM_ENCHANTMENT_OF_CARNAGE) {
                     attackElement = DAMAGE_FIRE;
                 } else if (!character->characterHitOrMiss(pMonster, v61, skillLevel)) {
@@ -3247,12 +3248,14 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].power);
     }
     uDamageAmount = v61;
+    std::vector<int> extraDamageOverlays;
     if (IsAdditionalDamagePossible && engine->gameTitle() == GameTitle::MM6) {
         const bool resisted = engine->config->gameplay.FixBonusDamageResistance.value();
         if (projectileSprite) {
-            uDamageAmount += mm6::artifactArrowHit(projectileSprite->containing_item, *pMonster, resisted, *grng);
+            uDamageAmount += mm6::weaponHitEffects(*character, projectileSprite->containing_item, *pMonster, v61, 0, resisted, *grng,
+                                                   &extraDamageOverlays);
         } else {
-            uDamageAmount += mm6::artifactMeleeHit(*character, *pMonster, v61, resisted, *grng);
+            uDamageAmount += mm6::weaponMeleeHit(*character, *pMonster, v61, resisted, *grng, &extraDamageOverlays);
         }
     } else if (IsAdditionalDamagePossible) {
         if (projectileSprite) {
@@ -3320,14 +3323,17 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     if (pMonster->buffs[ACTOR_BUFF_PAIN_REFLECTION].Active() && uDamageAmount != 0)
         character->receiveDamage(uDamageAmount, attackElement);
     int knockbackValue = 20 * v61 / (signed int)pMonster->monsterInfo.hp;
-    if ((character->GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE) ||
-         hit_will_stun) && pMonster->DoesDmgTypeDoDamage(DAMAGE_EARTH)) {
+    const bool stuns = engine->gameTitle() == GameTitle::MM6
+        ? (projectileSprite ? hit_will_stun && mm6::monsterFailsEffectRoll(pMonster->monsterInfo, DAMAGE_MAGIC, *grng)
+                            : mm6::meleeHitStuns(*character, pMonster->monsterInfo, *grng))
+        : (character->GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE) || hit_will_stun) && pMonster->DoesDmgTypeDoDamage(DAMAGE_EARTH);
+    if (stuns) {
         extraRecoveryTime = 20_ticks;
         knockbackValue = 10;
         if (!pParty->bTurnBasedModeOn)
             extraRecoveryTime = debug_combat_recovery_mul * flt_debugrecmod3 * 20_ticks;
         pMonster->monsterInfo.recoveryTime += extraRecoveryTime;
-        if (engine->config->settings.ShowHits.value()) {
+        if (engine->config->settings.ShowHits.value() && engine->gameTitle() != GameTitle::MM6) { // MM6.exe stuns without a word.
             engine->_statusBar->setEvent(LSTR_S_STUNS_S, character->name, pMonster->GetDisplayName());
         }
     }
@@ -3351,6 +3357,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         pMonster->velocity = 50 * knockbackValue * pVelocity;
     }
     Actor::AddOnDamageOverlay(uActorID_Monster, 1, v61);
+    for (int overlay : extraDamageOverlays)
+        Actor::AddOnDamageOverlay(uActorID_Monster, overlay, 0);
 
     return uDamageAmount;
 }
@@ -4006,7 +4014,8 @@ int Actor::CalcMagicalDamageToActor(DamageType dmgType,
 
 //----- (00427662) --------------------------------------------------------
 bool Actor::DoesDmgTypeDoDamage(DamageType uType) {
-    mm6::requireVerifiedMonsterDamage(engine->gameTitle(), uType);
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::monsterFailsEffectRoll(monsterInfo, uType, *grng);
     signed int resist;  // esi@2
 
     switch (uType) {

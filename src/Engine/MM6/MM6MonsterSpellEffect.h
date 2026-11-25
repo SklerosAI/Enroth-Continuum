@@ -17,13 +17,13 @@ namespace mm6 {
 /**
  * @param spell                         MM6 spell ID from a monster's spell cell.
  * @return                              Whether a monster cast of this spell has a verified MM6 launch, impact, damage
- *                                      and damage type. These are the projectile spells but Paralyze and Toxic Cloud,
- *                                      plus Meteor Shower, Dispel Magic and Mass Curse.
+ *                                      and damage type. These are all the spells that `monsters.txt` gives a monster:
+ *                                      the projectile spells, Meteor Shower, Dispel Magic and Mass Curse.
  */
 inline bool isVerifiedMonsterSpell(SpellId spell) {
     switch (static_cast<int>(spell)) {
         case 2: case 4: case 6: case 9: case 11: case 18: case 24: case 26: case 28:
-        case 37: case 58: case 65: case 70: case 76: case 80: case 91: case 95:
+        case 37: case 58: case 65: case 70: case 76: case 80: case 86: case 90: case 91: case 95:
             return true;
         default:
             return false;
@@ -69,21 +69,24 @@ inline int monsterSpellDamage(const MonsterInfo &monster, SpellId spell, Combine
 }
 
 /**
+ * @offset 0x44630F
+ *
  * @param tag                           Damage tag of the spell in MM6 `spells.txt`.
  * @return                              Damage type of a monster cast. Vanilla MM6 dealt Fire damage for every monster
- *                                      spell, GrayFace's patch uses the spell's own element as done here.
+ *                                      spell, GrayFace's patch uses the spell's own element as done here. The loader
+ *                                      keeps Physical for a spell with no element, Dispel Magic among them.
  */
 inline DamageType monsterSpellDamageType(SpellDamageTag tag) {
     switch (tag) {
+        case SpellDamageTag::None:
         case SpellDamageTag::Physical: return DAMAGE_PHYSICAL;
         case SpellDamageTag::Fire: return DAMAGE_FIRE;
         case SpellDamageTag::Electricity: return DAMAGE_AIR;
         case SpellDamageTag::Cold: return DAMAGE_WATER;
         case SpellDamageTag::Poison: return DAMAGE_EARTH; // The shared runtime keeps MM6 Poison in the Earth channel.
         case SpellDamageTag::Magic: return DAMAGE_MAGIC;
-        default: break;
     }
-    throw std::runtime_error("MM6 monster spell deals no damage");
+    throw std::runtime_error("Invalid MM6 spell damage tag");
 }
 
 /**
@@ -116,6 +119,8 @@ inline SpriteId monsterSpellObject(SpellId spell) {
         case 65: return static_cast<SpriteId>(6090);
         case 70: return static_cast<SpriteId>(7030);
         case 76: return static_cast<SpriteId>(7090);
+        case 86: return static_cast<SpriteId>(8080);
+        case 90: return static_cast<SpriteId>(9010);
         case 95: return static_cast<SpriteId>(9060);
         default: break;
     }

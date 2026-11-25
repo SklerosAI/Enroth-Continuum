@@ -10,9 +10,10 @@ Combat runs through the shared `Actor.cpp`, `Character.cpp` and `TurnEngine.cpp`
 damage, spell and special-attack path that has not been checked against MM6.exe throws instead of running MM7 rules:
 
 - `requireVerifiedPartyAttack`, `requireVerifiedMonsterHit` and `requireVerifiedMonsterOnMonsterHit` in
-  `MM6CombatRules.h` run before the shared damage functions touch any state or the RNG.
+  `MM6CombatRules.h` run before the shared damage functions touch any state or the RNG. Weapons, bows and blasters
+  always pass the first one. It only stops a party spell projectile whose damage isn't traced.
 - `isVerifiedMonsterSpell` (`MM6MonsterSpellEffect.h`) lists the monster spells with a checked launch, impact, damage
-  and element.
+  and element. Every spell in the shipped `monsters.txt` is on it.
 - `requireVerifiedSpellEffect` (`MM6SpellEffectGuard.h`) is the same gate for player and event spells.
 
 `tools/run_mm6_combat_sweep.py` runs `MM6MapSweep.DISABLED_MonstersAttackParty` on every map, one headless process per
@@ -143,28 +144,34 @@ Only the first attack can carry the special attack. It fires when `random(100) <
 | Fire, Electricity, Cold, Poison, Magic, Rock | 520, 530, 540, 550, 570, 580 | Damages what it hit and turns into its explosion |
 | Energy | 560, or 590 for the robot family | Same as above, the robot laser explodes as Energy |
 
-`monsterObjectImpact` (`MM6MonsterProjectile.h`) classifies every object a monster can launch: arrows, missiles that
-explode on what they hit, Fireball that damages everyone around it, Meteor Shower that flies through monsters, and
-Finger of Death that can kill outright. Anything else is unverified and throws.
+`monsterObjectImpact` (`MM6MonsterProjectile.h`) classifies every object a monster can launch, as the object collision
+routine (0x45C670) treats it: arrows, missiles that explode on what they hit, Fireball that damages everyone around
+it, Meteor Shower that flies through monsters, Finger of Death that can kill outright, Paralyze (8080) and Toxic
+Cloud (9010). A monster's object flies through other monsters.
 
 ## Monster spells
 
-Verified monster spells: 2, 4, 6, 9, 11, 18, 24, 26, 28, 37, 58, 65, 70, 76, 80, 91 and 95. That is the projectile
-spells except Paralyze and Toxic Cloud, plus Meteor Shower (9), Dispel Magic (80) and Mass Curse (91).
+Verified monster spells: 2, 4, 6, 9, 11, 18, 24, 26, 28, 37, 58, 65, 70, 76, 80, 86, 90, 91 and 95. That is every
+spell `monsters.txt` gives a monster, on 55 rows: the projectile spells, Meteor Shower (9), Dispel Magic (80) and Mass
+Curse (91).
 
 - Damage uses MM6's monster table, not the player formula. Most projectile spells roll one d2, the rest one d2 per
   skill point, plus the monster's first attack bonus (`monsterSpellDice`).
 - The element is the spell's own `spells.txt` damage tag. Vanilla MM6 dealt Fire for every monster spell. This is the
-  GrayFace fix.
+  GrayFace fix. The loader (0x44630F) keeps Physical for a tag that isn't one of the five elements, `none` among them.
+- A melee swing rolls the spell chance again when it lands (shared `special_ability_use_check`), so a caster's blow can
+  deal its spell's dice and element instead of the attack's.
 - Projectiles launch from half the monster's height. The skill goes onto the object as MM6's skill byte, level plus
   0x40 for Expert or 0x80 for Master.
 - Meteor Shower works only outdoors and drops 8 meteors at Normal, 16 at Expert and 12 at Master from above the party.
 - Dispel Magic ends every party buff and the buffs of each character who fails a Magic save.
 - Mass Curse tries the curse special attack on each character who can act.
 
-Paralyze (86) and other unverified monster spells throw, which ends the game. Two `monsters.txt` rows cast one: the
-Medusa Enchantress (101, Paralyze, 30%) and the Corrosive Ooze (117, Toxic Cloud, 20%). See
-[playthrough go/no-go](mm6-playthrough-go-no-go.md). GrayFace's Paralyze fix is due when the spell is admitted.
+- Paralyze (86, the Medusa Enchantress) flies as object 8080. In MM6.exe the object disappears on whatever it hits and
+  does nothing (0x45D747 only acts on a monster target). With `gameplay.fix_monster_paralyze` (default on) a hit on the
+  party runs the paralysis special attack on the character the monster picks, with its Magic save, as GrayFace does.
+- Toxic Cloud (90, the Corrosive Ooze) flies as object 9010 (0x45CFFE). It drifts on along walls and decorations, and
+  on the party it deals its one d2 as Poison and bursts into object 9011.
 
 ## Spawning
 
@@ -199,17 +206,36 @@ item with the treasure chance from MM6's item generator, see
 
 Melee and bow to-hit and damage use the shared formulas. MM6-specific parts:
 
-- A hit with a weapon or an arrow whose special enchantment isn't Antique throws (`requireVerifiedPartyAttack`), which
-  ends the game. So does a melee hit that can stun: one with an "of Force" item worn, or with a staff or mace at
-  Master. Stun checks the target's Earth immunity, and `requireVerifiedMonsterDamage` accepts only Physical, Fire and
-  Energy. Elemental enchantments are not admitted yet. See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- The melee hit routine (0x430E50) and its arrow half (0x431473) run each weapon's own effect after the hit's damage,
+  off hand first: what the weapon is, then its special enchantment (jump tables 0x431B0C and 0x431B74). It's
+  `mm6::weaponHitEffects` in `MM6ArtifactEffects.h`.
+- Elemental enchantments take hit points straight off the monster: Cold 3 to 4, Frost 6 to 8, Ice 9 to 12 (Cold),
+  Sparks 2 to 5, Lightning 4 to 10, Thunderbolts 6 to 15 (Electricity), Fire 1 to 5, Flame 2 to 12, Infernos 16 to 18,
+  "of the Dragon" 10 to 20 (Fire), Poison 5, Venom 8, Acid 12 (Poison). The Fire and Infernos ranges are MM6.exe's, not
+  the 1 to 6 and 3 to 18 of their descriptions. With `gameplay.fix_bonus_damage_resistance` (default on) the extra
+  damage goes through the monster's resistance roll and a stoned monster takes none, as GrayFace does.
+- Each extra damage also puts its element's overlay on the monster (0x432750, overlays 900 to 903), and with the fix
+  only when some damage got through. The port records the overlay but doesn't draw overlays yet.
+- Vampiric and "of Darkness" heal the attacker by a fifth of the hit's damage while the monster still stands.
+- Demon Slaying doubles the weapon's roll against monsters 25 to 30 and Dragon Slaying against 31 to 42, for melee
+  (0x47E4B0) and bows (0x47EAD0) alike (`mm6::weaponSlays`).
+- Swift and "of Darkness" take 20 off the attack recovery (0x481E52). No other special enchantment does anything on a
+  hit.
+- An "of Carnage" arrow turns into a fireball burst where it lands, like Percival's. The burst deals the bow's own
+  Physical damage with a to-hit roll to every monster in reach, and nothing to the party (0x432AD0 has no damage for an
+  arrow).
+- Stun (0x431377): only a worn "of Force" item stuns. The monster resists with Magic (0x421E90): immune at 200,
+  otherwise the stun lands when `random(level + resistance + 30) < 30`. It adds 20 recovery ticks, scaled by the
+  recovery multiplier outside turn-based mode, and full knockback. MM6.exe has no Master Staff or Master Mace stun,
+  whatever `skilldes.txt` says, and says nothing in the status line.
 - Mordred heals, Hades, Ares and Artemis add elemental damage, and Conan doubles against devils and dragons, see
-  [artifacts and relics](mm6-characters-items-spells.md#artifacts-and-relics). Other weapons roll no extra damage.
+  [artifacts and relics](mm6-characters-items-spells.md#artifacts-and-relics).
 - Blasters deal Energy, which no MM6 monster resists. MM7 treats blasters as physical.
 - Player attack spells use `mm6::playerSpellDamage` and the spell's `spells.txt` damage tag (`MM6PlayerSpell.h`). Spells
   that roll to hit add 5 per spell level to the roll, and a miss says nothing.
-- Damage to a monster goes through `mm6::monsterIncomingDamage`. A resistance of 200 or more is immunity. Lower
-  resistance runs the same halving roll with no luck bonus.
+- Damage to a monster goes through `mm6::monsterIncomingDamage` (0x421DC0). A resistance of 200 or more is immunity.
+  Lower resistance runs the same halving roll with no luck bonus. All seven channels are admitted, Energy rolls against
+  no resistance.
 - An object an event launched has no caster. Its explosion and its hits on monsters are ignored, as in the original.
 - Clubs and empty or broken hands swing with the mace sound (MM6.exe jump table at 0x42A408).
 - Wands (135 to 159) equip with no skill check and cast their spell on an attack, see
@@ -259,7 +285,8 @@ Landed, matching the GrayFace patch:
 | Negative resistance no longer divides by zero | `resistedDamage` guards the divider |
 | Second weapon doesn't double recovery | Shared MM7 rule |
 | Recovery enchantment works, at +10% | `gameplay.fix_recovery_enchant` |
-| Relic extra damage goes through the monster's resistance, none to a stoned monster | `gameplay.fix_bonus_damage_resistance` |
+| Relic and elemental enchantment damage goes through the monster's resistance, none to a stoned monster | `gameplay.fix_bonus_damage_resistance` |
+| Monster Paralyze paralyzes a character | `gameplay.fix_monster_paralyze` |
 | Scholar gives +5% experience | `Party::GivePartyExp` |
 | Turn-based round is 50 game seconds | `gameplay.fix_turn_based_turn_time` |
 | Party can't hit a monster in its dying animation | Shared `CanBeDamaged` checks |
@@ -269,7 +296,7 @@ Landed, matching the GrayFace patch:
 | Arms Master, Weapons Master and Squire points shorten Expert sword, axe and bow recovery | `gameplay.fix_weapon_skill_hirelings` |
 | Armor and shield recovery penalty halved at Expert, gone at Master | Port bug against MM6.exe, no flag |
 
-Not yet: monster Paralyze, elemental weapon enchants through the monster resistance roll (the relics have it), Finger of Death experience for
+Not yet: Finger of Death experience for
 the party, and the lava drop limit for monsters. That one hasn't reproduced, MM6.exe's
 walking edge check, ported in `ProcessActorCollisionsBLV`, already keeps a walking monster from stepping more than 100
 units down. Spell-side fixes (condition cures, Water Walk drain, stronger shorter buffs, Quick Spell school) are on

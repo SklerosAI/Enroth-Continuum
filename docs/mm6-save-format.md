@@ -84,7 +84,7 @@ The 19 raw owners, in file order. `RawSaveFields` holds their decoded form.
 | `MAPS` | 1 | `MM6MapSaveFields.cpp` | The native `.ddm`/`.dlv` delta of all 67 maps of the title, as archive entries, see below |
 | `RESC` | 1 | `MM6NpcSaveFields.cpp` | All 501 NPC records, 51 NPC group words and the active count, as a port-defined record, not a native layout |
 | `RSTS` | 1 | `MM6ResistanceSaveFields.cpp` | Base and bonus values of the 11 resistance channels per character |
-| `HELD` | 2 | `MM6RawHeldItemSaveFields.cpp` | The cursor item as one native 28-byte record. A save is refused while an item is on the cursor, so it is always empty in practice |
+| `HELD` | 2 | `MM6RawHeldItemSaveFields.cpp` | The cursor item as one native 28-byte record, empty with free hands. A load puts it back on the cursor |
 | `BUFF` | 1 | `MM6BuffSaveFields.cpp` | 20 party and 4 × 24 character buff slots: expiry, power, mastery, overlay, caster, GM flag |
 | `HIRE` | 1 | `MM6HirelingSaveFields.cpp` | The two hireling NPC copies, their display names and their sacrifice timers |
 | `RCVR` | 3 | `MM6RecoverySaveFields.cpp` | Recovery clocks, daily spell counters, event clocks and the Armageddon state, see below |
@@ -185,8 +185,18 @@ Not held by a v7 save:
   a map return.
 - Indoor face changes. v7 has no `IFOV`, so a face change survives only when the map's reload script reapplies it.
 - A thumbnail. The load list shows the display name, map and playing time only.
-- Transient state: the cursor item (saving with one is refused), screen overlays, an in-flight map change (refused),
-  active rest or turn-based mode (refused by the `RCVR` capture), frame timing.
+- Transient state: screen overlays, an in-flight map change (refused), the turn-based queue and frame timing.
+
+A save in turn-based mode is an ordinary save, and every load comes back in real time. MM6.exe clears the party's
+turn-based flag (0x908E30) at 0x45395A, in the routine that enters the game after a New Game or a load, read
+statically. Its only other writes to the flag are the mode toggle (0x42B142, 0x42B15C) and the party reset
+(0x453E32). Whether MM6.exe's own Save menu is open to turn-based mode was not traced.
+A load over a running game ends that game's turn-based mode and any rest in progress first
+(`loadSlotOverSession`). The quick load key works from the rest screen, so that is where a rest in progress meets a
+load. Nothing saves in the middle of a rest: the rest screen takes no save input and closing it finishes the rest, and
+the `RCVR` capture still refuses that state.
+
+A save with an item on the cursor is always v7, a first-map v5 save admits only an empty cursor.
 
 A first-map v5 save is the exception where the actor, sprite and decoration runtime sections hold the active map
 directly instead of `PRKM`.
@@ -201,8 +211,8 @@ Entry points, all in `src/GUI/UI/MM6SaveLoadMenu.cpp` and reached from `src/Engi
 | Autosave | `mm6AutoSave`, then `saveSessionSlot` | `autosave.ec6` |
 | Quick save, F5 | `mm6QuickSave`, then `saveSessionSlot` | `quicksaveN.ec6`, rotating with `gameplay.QuickSavesCount` |
 
-`mm6::saveSlot` in `MM6FirstMapManualSave.cpp` does the work. It needs an armed session (see below) and a profile root,
-and refuses an item on the cursor. Then it either captures a first-map v5 save or, when there is no anchor or the v5
+`mm6::saveSlot` in `MM6FirstMapManualSave.cpp` does the work. It needs an armed session (see below) and a profile root.
+Then it either captures a first-map v5 save or, when there is no anchor, an item is on the cursor or the v5
 capture refuses, calls `captureSessionSave` for v7, and commits the bytes through `writeNumberedSlotCandidate`. It never
 throws. It returns one of:
 
@@ -215,8 +225,8 @@ throws. It returns one of:
 
 A failed quick save rolls the quick-save index back. An autosave's outcome is only logged, gameplay goes on.
 
-`captureSessionSave` is read-only. It refuses when no map is settled, a map change is pending, an item is on the
-cursor, a beacon is set, or the map cache shape changed. It takes the raw owners from the session template (the owners
+`captureSessionSave` is read-only. It refuses when no map is settled, a map change is pending, a beacon is set, the
+item on the cursor has no native record, or the map cache shape changed. It takes the raw owners from the session template (the owners
 the session was created or loaded with), overwrites every owner it can capture live, captures every map with
 `captureSessionMaps` (the active map parked as leaving it now would park it), fills `MAPS` from the parked deltas and
 `pMapDeltas`, and builds `CHST` from the active delta. The inventory capture keeps the template's native item records

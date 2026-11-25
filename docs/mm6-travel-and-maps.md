@@ -233,7 +233,9 @@ around 0x41de90 to 0x41f4d1). The other 59 cells hold our later chest pages, see
 
 Random chest items are generated for all 20 chests when a map loads (`tryActiveChestMapLoad` in
 `MM6ChestMapLoadRoute.h`, called from `Engine.cpp`). The live route is admitted for the first map of a New Game and for
-the target of a map change. Any other load keeps the blocking guard, and the MM7 generator throws for MM6.
+the target of a map change. Any other load keeps the blocking guard, and the MM7 generator throws for MM6. A map
+change that skipped `mm6::leaveMap` used to end there. `startMapTransition` now also runs it for a reload of the map
+the party stands on, and the Town Portal and Lloyd's Beacon books run it before their map change.
 
 - Shipped chests hold fixed item ids and random markers -1 to -6. MM6 has a seventh row that always gives tier 7.
 - The generator draws once before scanning. Each marker rolls 1 to 5 attempts and remaps its tier with MM6's own 7 x 7
@@ -242,7 +244,8 @@ the target of a map change. Any other load keeps the blocking guard, and the MM7
 - The item picker draws an artifact candidate from MM6's 30 artifacts on every call. At tier 6 a 5% roll gives it, if
   not yet generated and under the cap of 13. The All Artifacts mod replaces that test with "not yet collected", see
   [Mods and the Atlas](mods-and-atlas.md#all-artifacts-for-mm6). Otherwise it draws against the weights of regular items
-  1 to 399. A zero remainder returns item 1, which is what MM6.exe does.
+  1 to 399, each at exactly its weight. MM6.exe gives item 1 one chance more and the last weighted item one less, see
+  [characters, items and spells](mm6-characters-items-spells.md).
 - Draws use the MM6 gameplay LCG. MM6's initial seed is not known, so the port seeds it once from platform entropy at
   New Game and saves the LCG state in `CHST`.
 

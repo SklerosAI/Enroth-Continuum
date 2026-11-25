@@ -1448,36 +1448,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_Add:
             if (engine->gameTitle() == GameTitle::MM6 &&
                 ir.data.variable_descr.type == VAR_PlayerItemInHands) {
-                if (_who == CHOOSE_PARTY)
-                    throw Exception("MM6 party-selected item reward needs repeated-grant preflight");
-                Item item = mm6::makeEventItem(17, ir.data.variable_descr.value);
-                if (pParty->pPickedItem.itemId == ITEM_NULL) {
-                    pParty->setHoldingItem(item);
-                } else {
-                    std::array<Character *, 4> party;
-                    for (int i = 0; i < 4; ++i)
-                        party[i] = &pParty->pCharacters[i];
-                    Character *recipient = mm6::planEventItemRelocation(
-                        party, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
-                        pParty->pPickedItem);
-                    Item previous = pParty->pPickedItem;
-                    Pointi previousOffset = mouse->pickedItemOffset;
-                    InventoryEntry stored = mm6::relocateEventItemToInventory(*recipient, pParty->pPickedItem);
-                    try {
-                        pParty->setHoldingItem(item);
-                    } catch (...) {
-                        pParty->pPickedItem = previous;
-                        recipient->inventory.take(stored);
-                        // Icon loading may fail after setHoldingItem has changed its name.
-                        // Restoring the already displayed item is best effort only.
-                        try {
-                            mouse->SetCursorBitmapFromItemID(previous.itemId);
-                        } catch (...) {
-                        }
-                        mouse->pickedItemOffset = previousOffset;
-                        throw;
-                    }
-                }
+                for (int grant = 0; grant < (_who == CHOOSE_PARTY ? 4 : 1); grant++) // MM6.exe 0x43D392 runs the Add once per member of a whole-party target.
+                    mm6::addEventItem(ir.data.variable_descr.value);
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM6 &&

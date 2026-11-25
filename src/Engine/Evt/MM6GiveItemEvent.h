@@ -8,11 +8,10 @@ namespace mm6 {
 /**
  * MM6 GiveItem, evt opcode 41. Rolls a random item on the MM6 gameplay LCG even when a fixed ID is given, then the
  * fixed ID replaces only the item number and the rolled bonus, charges and identified flag stay. The item goes on
- * the cursor. A previously held item moves to the active character, then to characters 0..3.
+ * the cursor, see `holdEventItem`.
  *
- * Throws before changing anything when the roll falls outside the original generator's tables, the LCG isn't
- * restored, or no character has room for the held item. MM6 drops the held item on the ground then, which has no
- * port yet.
+ * Throws before changing anything when the roll falls outside the original generator's tables or the LCG isn't
+ * restored.
  *
  * @param treasureLevel                 Treasure level 1..6.
  * @param requestedKind                 Requested item kind.
@@ -21,11 +20,19 @@ namespace mm6 {
 void giveEventItem(ItemTreasureLevel treasureLevel, RandomItemType requestedKind, ItemId fixedId);
 
 /**
- * Puts an item on the cursor the way MM6 GiveItem does. A previously held item moves to the active character, then to
- * characters 0..3. Throws before changing anything when no character has room for the held item.
+ * Puts an item on the cursor the way MM6.exe 0x487750 does. A previously held item moves to the active character,
+ * then to characters 0..3, and drops to the ground in front of the party when nobody has room.
  *
  * @param item                          Item to hold.
  */
 void holdEventItem(const Item &item);
+
+/**
+ * MM6 Add of the item variable, MM6.exe 0x441860. Holds an identified plain item, see `holdEventItem`, and marks an
+ * artifact or relic 400..429 as generated, so no chest rolls it again.
+ *
+ * @param value                         Item ID, 1..580.
+ */
+void addEventItem(int value);
 
 } // namespace mm6

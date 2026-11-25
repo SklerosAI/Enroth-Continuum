@@ -200,13 +200,13 @@ UNIT_TEST(MM6NewGameSaveRuntime, LateOwnerFailurePreservesAutosaveAndProcessOwne
             5, entropy, GameTitle::MM6);
     };
     auto prior = write(seed(42));
-    party.bTurnBasedModeOn = true; // Final Party adapter rejects after all map reads.
+    party.pCharacters[0].vBeacons[0] = LloydBeacon{}; // The Party adapter rejects after all map reads.
     EXPECT_THROW((void) write(seed(43)), std::exception);
     EXPECT_EQ(readFile(profile.primary()), prior.bytes);
     EXPECT_EQ(party.uNumGold, 18);
-    EXPECT_TRUE(party.bTurnBasedModeOn);
+    EXPECT_TRUE(party.pCharacters[0].vBeacons[0].has_value());
 
-    party.bTurnBasedModeOn = false;
+    party.pCharacters[0].vBeacons[0].reset();
     mm6::KnownSaveFields staleShop = seed(43);
     staleShop.shopGuildClocks.deadlineWords[0] = 1;
     int seedCalls = 0;
@@ -570,11 +570,11 @@ UNIT_TEST(MM6NewGameSaveRuntime, DiskStageFallsBackOnlyAfterFullCandidateValidat
             freshTimer, freshOverlays, names, baseReader(),
             [](std::int32_t) { return true; }, 5, GameTitle::MM6);
     };
-    freshParty.bTurnBasedModeOn = true; // Late Party stage rejects both otherwise valid files.
+    freshParty.pCharacters[0].vBeacons[0] = LloydBeacon{}; // The Party stage rejects both otherwise valid files.
     EXPECT_THROW((void) stage(), std::exception);
     EXPECT_EQ(readFile(profile.primary()), second.bytes);
     EXPECT_EQ(readFile(backupPath), first.bytes);
-    freshParty.bTurnBasedModeOn = false;
+    freshParty.pCharacters[0].vBeacons[0].reset();
 
     {
         std::ofstream corrupt(profile.primary(), std::ios::binary | std::ios::trunc);

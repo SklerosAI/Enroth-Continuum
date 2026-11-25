@@ -168,14 +168,16 @@ loot, its artifact branch gives MM7's ids 500 to 528, which are message scrolls 
 - A request for any item first draws an artifact candidate at every treasure level. At level 6 it becomes that
   artifact with a 5% chance, when it wasn't generated before and fewer than 13 artifacts were. With the All Artifacts
   mod it only needs not to be collected, see [Mods and the Atlas](mods-and-atlas.md#all-artifacts-for-mm6).
-- Otherwise the base item is a weighted pick over items 1 to 399 by treasure level. A roll of exactly 0 picks item 1,
-  whatever its weight, as the original does. The owner decided on 2026-11-22 to fix this off-by-one without a config
-  flag. It is not done yet (`pickChestBaseItemId` in `MM6ChestBaseItemPicker.h`).
+- Otherwise the base item is a weighted pick over items 1 to 399 by treasure level. MM6.exe (0x448AFA) rolls
+  `rand() % total` and takes item 1 on a roll of exactly 0, whatever its weight, so item 1 gets one chance more than
+  its weight and the last weighted item one less. The port adds 1 to the roll and every item gets its weight, with no
+  config flag, an owner decision of 2026-11-22 (`pickChestBaseItemId` in `MM6ChestBaseItemPicker.h`). Chests and
+  `GiveItem` kind 0 use this roll.
 - A request for a kind (20 to 43) filters by the original's type or skill codes. Other kinds are an item type plus 1.
   MM6.exe rolls `rand() % total` over the kind's candidates and takes the first one whose cumulative weight reaches
   it, so the first candidate gets one chance more than its weight, even at weight 0, and the last one one less. With
   `fix_item_generation`, on by default, the roll is one higher, as the GrayFace patch has it, and every candidate gets
-  its weight. The any-item roll keeps MM6.exe's compare either way, until the fix above lands.
+  its weight.
 - A looted corpse's random item (MM6.exe 0x4218E0) asks for the monster's `monsters.txt` treasure level and kind
   (`mm6::generateTitleItem`), so the Great Wyrm, the Red, Blue and Gold Dragons, the Efreet and the Supreme Titan can
   drop artifacts. The gold dice, the drop chance and the 10% chance that the corpse stays to be looted again still

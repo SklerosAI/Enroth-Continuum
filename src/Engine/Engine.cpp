@@ -1806,11 +1806,10 @@ void startMapTransition(const MapDestination &destination) {
 
     // pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_None);
 
-    if (engine->_currentLoadedMapId != destination.map()) {
-        if (engine->gameTitle() == GameTitle::MM6)
-            mm6::leaveMap(destination.map());
+    if (engine->gameTitle() == GameTitle::MM6)
+        mm6::leaveMap(destination.map());
+    if (engine->_currentLoadedMapId != destination.map())
         autoSave();
-    }
 
     uGameState = GAME_STATE_CHANGE_LOCATION;
     engine->_pendingTransition = destination;

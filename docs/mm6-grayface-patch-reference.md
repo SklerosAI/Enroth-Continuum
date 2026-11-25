@@ -192,7 +192,7 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   The hook sits after MM6.exe's `rand() % total` at 0x448A33 and adds 1 (`inc edx`), on the requested-kind path that
   shops and `GiveItem` use. A total of 0 jumps past it and still takes the first candidate. MM6.exe's any-item roll at
   0x448AFA has the same off-by-one, a roll of 0 takes item 1, and the patch leaves it. The owner decided on 2026-11-22
-  that we fix it too, without a config flag. That is still open, so chests stay vanilla for now. In the
+  that we fix it too, without a config flag. Done 2026-11-24, `pickChestBaseItemId` adds 1 to the roll. In the
   MM6 data the last kind 22 candidate at treasure levels 4 to 6 has weight 1, the Toxic Cloud, Day of Protection and
   Armageddon books, so vanilla magic shops 36 to 41 and the `global.evt` level 4 and 6 kind 22 rewards never give
   them, and a roll of 0 gives a Helm, which has weight 0 there. Fixed 2026-11-19 behind `fix_item_generation`. Tests
@@ -499,7 +499,7 @@ Rules for every fix in this backlog:
 - **C25**. Item roll favours the first candidate. Fix the off-by-one in the cumulative compare so every candidate gets
   its weight.
   Same as GrayFace. Done 2026-11-19 behind `fix_item_generation`. The any-item roll has the same off-by-one, which the
-  patch leaves. Owner decision 2026-11-22: fix it without a flag. Open.
+  patch leaves. Owner decision 2026-11-22: fix it without a flag. Done 2026-11-24.
 - **W9**. Border dialog offered while flying low. Don't offer the map-crossing dialog while flying.
   Same as GrayFace. Flips `ConfirmationChecksFlyingSeparately`. Done 2026-11-18 behind `fix_flying_border_offer`.
 - **C6**. Recovery enchant at the MM7 +50%. +10% recovery rate for MM6, the GrayFace default.

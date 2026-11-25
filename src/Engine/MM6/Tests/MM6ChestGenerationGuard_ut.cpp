@@ -54,7 +54,8 @@ UNIT_TEST(MM6ChestGenerationGuard, RejectsUnprovedMarkerAndMapLevels) {
     EXPECT_FALSE(mm6::chestTreasureLevelRangeForMarker(-1, static_cast<MapTreasureLevel>(7)));
 }
 
-UNIT_TEST(MM6ChestGenerationGuard, BasePickerKeepsOriginalZeroRemainder) {
+UNIT_TEST(MM6ChestGenerationGuard, BasePickerGivesEveryItemItsWeight) {
+    // The any-item roll gave item 1 a chance at weight 0 and the last weighted item one chance less than its weight.
     std::array<int, 399> weights{};
     weights[4] = 3;  // Item 5.
     weights[9] = 2;  // Item 10.
@@ -62,7 +63,7 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerKeepsOriginalZeroRemainder) {
 
     auto zero = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_4, weights, artifacts, 4);
     ASSERT_TRUE(zero.has_value());
-    EXPECT_EQ(zero->itemId, 1);  // The original remainder-zero branch ignores item 1's zero weight.
+    EXPECT_EQ(zero->itemId, 5);  // Remainder 0.
     EXPECT_EQ(zero->drawsConsumed, 2);  // Artifact candidate is drawn even below tier 6.
     EXPECT_EQ(zero->nextRngState, 3323539102u);
     EXPECT_EQ(zero->generatedArtifactFlags, artifacts);
@@ -72,6 +73,18 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerKeepsOriginalZeroRemainder) {
     EXPECT_EQ(weighted->itemId, 10);
     EXPECT_EQ(weighted->drawsConsumed, 2);
     EXPECT_EQ(weighted->nextRngState, 505908858u);
+
+    std::array<int, 11> picks{};
+    std::uint32_t state = 1;
+    for (int i = 0; i < 5000; i++) {
+        auto pick = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_4, weights, artifacts, state);
+        ASSERT_TRUE(pick.has_value());
+        ASSERT_TRUE(pick->itemId == 5 || pick->itemId == 10);
+        picks[pick->itemId]++;
+        state = pick->nextRngState;
+    }
+    EXPECT_NEAR(picks[5], 3000, 100);
+    EXPECT_NEAR(picks[10], 2000, 100);
 }
 
 UNIT_TEST(MM6ChestGenerationGuard, BasePickerStagesTierSixArtifactAndFallback) {

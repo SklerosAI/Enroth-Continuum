@@ -298,7 +298,7 @@ static void loadFromEscapeMenu(EngineController &game, int slot) {
 static constexpr std::uint32_t kHiveTreasureLuck = 84; // Chest luck that rolls artifact 414, relic 423 and three items with special bonuses into the hive's chest 4.
 static constexpr ItemId kMorgan = static_cast<ItemId>(414); // An artifact amulet.
 static constexpr ItemId kAegis = static_cast<ItemId>(423); // A relic shield.
-static constexpr ItemId kAcidSpear = static_cast<ItemId>(35); // Sacred Spear of Acid, special bonus 15.
+static constexpr ItemId kAcidHalberd = static_cast<ItemId>(38); // Elite Halberd of Acid, special bonus 15.
 
 static void takeFromHiveChest4(EngineController &game, ItemId item, int characterIndex = 0) {
     // The party opens the hive's chest 4 and puts the item into a character's backpack.
@@ -533,7 +533,7 @@ GAME_TEST(MM6AutosaveHeadless, DISABLED_QuickSaveLoadsInFreshProcess) {
 
 GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsSaveWithTheParty) {
     // A party carrying an artifact, a relic or an item with a special bonus couldn't save. A new party takes artifact
-    // 414, relic 423 and a spear with a special bonus from the hive, the second character wears the relic, and the party
+    // 414, relic 423 and a halberd with a special bonus from the hive, the second character wears the relic, and the party
     // saves, the first half of the round trip.
     if (!enabled("strict-item-save-write"))
         GTEST_SKIP() << "Run only as the item save write child of the first-map gate";
@@ -559,7 +559,7 @@ GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsSaveWithTheParty) {
     mm6::chestTitleState().lcgState = kHiveTreasureLuck;
     takeFromHiveChest4(game, kMorgan);
     takeFromHiveChest4(game, kAegis, 1); // The second character has the Shield skill.
-    takeFromHiveChest4(game, kAcidSpear, 1);
+    takeFromHiveChest4(game, kAcidHalberd, 1);
     wearFromBackpack(game, 1, kAegis);
     const std::string items = drawnItems(quadsTape.back(), 1);
     game.pressGuiButton("CharacterWindow_Stats");
@@ -583,7 +583,7 @@ GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsSaveWithTheParty) {
 }
 
 GAME_TEST(MM6ItemSaveHeadless, DISABLED_ArtifactsComeBackInFreshProcess) {
-    // A fresh MM6 process loads the slot, and the artifact, the relic on the paperdoll and the spear come back with
+    // A fresh MM6 process loads the slot, and the artifact, the relic on the paperdoll and the halberd come back with
     // their native records, drawn where they were and with the same stats on the character screen.
     if (!enabled("strict-item-save-reload"))
         GTEST_SKIP() << "Run only after the item save write child of the first-map gate";
@@ -963,8 +963,8 @@ GAME_TEST(MM6InGameSave, SavesWithASpecialBonus) {
     game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
 
     startNewGameThroughInput(game);
-    auto spearTape = charTapes.custom(0, [](const Character &character) {
-        InventoryConstEntry entry = character.inventory.find(kAcidSpear);
+    auto halberdTape = charTapes.custom(0, [](const Character &character) {
+        InventoryConstEntry entry = character.inventory.find(kAcidHalberd);
         return entry ? entry->specialEnchantment : ITEM_ENCHANTMENT_NULL;
     });
     auto statusTape = tapes.statusBar();
@@ -972,10 +972,10 @@ GAME_TEST(MM6InGameSave, SavesWithASpecialBonus) {
     test.startTaping();
 
     mm6::chestTitleState().lcgState = kHiveTreasureLuck;
-    takeFromHiveChest4(game, kAcidSpear);
+    takeFromHiveChest4(game, kAcidHalberd);
     saveFromMenu(game);
 
-    EXPECT_EQ(spearTape, tape(ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_OF_ACID));
+    EXPECT_EQ(halberdTape, tape(ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_OF_ACID));
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
     EXPECT_EQ(slotTape, tape(false, true));
     game.runGameRoutine([&] {

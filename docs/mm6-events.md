@@ -80,7 +80,10 @@ every shipped record is in range.
   movie loop.
 - **41 `GiveItem`**: `mm6::giveEventItem` rolls a random item on the MM6 generator even when a fixed id is given. The
   fixed id replaces only the item number, and the rolled bonus, charges and identified flag stay. The item goes to the
-  cursor. A held item moves to the active character, then to characters 0 to 3.
+  cursor through MM6.exe's hold routine 0x487750 (`mm6::holdEventItem`). That routine first releases a held item
+  (0x41FE70): to the active character, then to characters 0 to 3, and when nobody has room it throws the item on the
+  ground in front of the party. MM6.exe aims that throw at the mouse pointer, the shared `Party::dropHeldItem` throws
+  it straight ahead.
 - **42 `ChangeEvent`**: rebinds a decoration's click event. MM6 stores it relative to base 400
   (`MM6_DECORATION_EVENT_BASE`), MM7 to 380. Operand 0 hides the decoration.
 - **43 `CheckSkill`**: encoded mastery 0 means "any trained mastery" and is checked as a minimum level. Other masteries
@@ -153,9 +156,11 @@ Rules per family:
   has.
 - **Quest bit (16)**: a party quest bit. A bit with no quest text is still state, shipped scripts use those too.
 - **Item (17)**: ids 1 to 580. Compare passes when any selected character has the item in the backpack or it is on the
-  cursor. Add puts an identified plain item on the cursor, moving the held item to a backpack first. Add of 400 to
-  429, the generated-artifact band, throws. Subtract removes the first match per selected character in row-major grid
-  order, then the cursor. Set throws.
+  cursor. Add (MM6.exe 0x441860, `mm6::addEventItem`) puts an identified plain item on the cursor the way `GiveItem`
+  does, and marks an artifact or relic 400 to 429 as generated, so no chest rolls it afterwards. Shipped `oute1` event
+  226, the sword in the stone, adds Excalibur (403) this way. A whole-party Add runs once per member (0x43D392), which
+  no shipped script does. Subtract removes the first match per selected character in row-major grid order, then the
+  cursor. Set throws, no shipped script sets an item.
 - **Day of year (19)**: one-based day in a 336-day year. Compare only.
 - **Gold (21)**: party gold, applied once. A Subtract that can't be paid stops the event. Set throws.
 - **Resistance (46 to 55)**: five resistances (Fire, Electricity, Cold, Poison, Magic) then their five bonuses. Set
@@ -246,6 +251,24 @@ while you were resting.", clears bit 90, sets bit 95, Find and return Prince Nic
 The port marks the rest in the same places and checks once per frame on the game screen outside a map change
 (`mm6::notePartyRested` and `mm6::runPartyRestedEvent` in `MM6PartyRest.h`).
 
+### Class promotions
+
+Twelve `global.evt` events promote, two per class line. Each walks the four members in turn: a member of the line's
+current class gets the next class (Set of variable 2, MM6.exe 0x440AEA writes the class byte and nothing else) and
+the promotion award, every other member gets the honorary award. Maximum hit points and spell points follow the
+class, the current ones don't move. The topic then moves on to the next quest.
+
+| Line | NPC, door | First step | Second step |
+|---|---|---|---|
+| Knight | Osric Temper (6), `outc2` 211 | 69, after Chadwick Blackpoole (7, `outc2` 26) nominates the party in 66 | 71, takes item 508 |
+| Paladin | Wilbur Humphrey (4), `outd3` 43 | 14, with NPC 11 travelling with the party | 16, takes item 455 |
+| Archer | Erik Von Stromgard (15), `outc1` 34 | 92, with item 486 | 100, with quest bits 156 to 161, one per fountain touched with item 486 |
+| Cleric | Anthony Stone (16), `outc1` 33 | 36, with quest bit 106, set at the temple door `outc2` 19 for hired professions 63 and 64 | 38, with quest bit 108, set at the same door for item 434 |
+| Sorcerer | Albert Newton (5), `oute2` 30 | 58, a topic the fountain `outd2` 220 gives once 55 was asked | 60, takes item 457 |
+| Druid | Loretta Fleise (14), `outd1` 34 | 365, from NPC 305 at the stone circle `outd1` 211 on day 76, 161, 247 or 329 | 366, from NPC 306 at the altar `t5` 27 between midnight and 1 am |
+
+Game tests: `MM6Promotions.*` in `GameTests_MM6Promotions.cpp`, one per line.
+
 ## Facets, sprites and houses
 
 - Indoor faces: opcodes 11 and 23 address one face by global index. MM7 matches every face with a cog number, which
@@ -261,12 +284,8 @@ The port marks the rest in the same places and checks once per frame on the game
 ## Unsupported and partial
 
 - Spells outside the verified list throw, see above. A throw ends the game.
-- Variable ids 206 to 212 and 227 and up throw. Item Set, gold Set and day-of-year writes throw. A whole-party item
-  Add throws.
-- `GiveItem` throws when no character has room for the held item. MM6 drops it on the ground, which the port doesn't do.
-- Item Add of 400 to 429 throws in `makeEventItem` (`MM6ItemEventWrite.cpp`). Shipped `oute1` event 226, the sword
-  in the stone, adds Excalibur (403) this way, so pulling it ends the game. See
-  [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- Variable ids 206 to 212 and 227 and up throw. Item Set, gold Set and day-of-year writes throw. No shipped script
+  has any of them.
 - With nobody active, the stand-in member of `fix_inactive_party_events` steers only the character selector. Where an
   event moves a held item while giving a new one, that path still sees nobody active.
 
@@ -286,7 +305,8 @@ The port marks the rest in the same places and checks once per frame on the game
 - Unit tests: [src/Engine/Evt/Tests](../src/Engine/Evt/Tests) (`MM6EventFraming_ut.cpp` and one file per helper)
 - Game tests: `GameTests_MM6EventVariables.cpp`, `GameTests_MM6Questions.cpp`, `GameTests_MM6OriginalNoopEvent.cpp`,
   `GameTests_MM6CharacterBitEvent.cpp`, `GameTests_MM6MonthEvent.cpp`, `GameTests_MM6FlyingEvent.cpp`,
-  `GameTests_MM6GiveItemEvent.cpp`, `GameTests_MM6SkillEvent.cpp`, `GameTests_MM6MapVisit.cpp` in
+  `GameTests_MM6GiveItemEvent.cpp`, `GameTests_MM6EventRewards.cpp`, `GameTests_MM6Promotions.cpp`,
+  `GameTests_MM6SkillEvent.cpp`, `GameTests_MM6MapVisit.cpp` in
   [test/Bin/GameTest](../test/Bin/GameTest)
 
 See also: [Port architecture](mm6-port-architecture.md), [Save format](mm6-save-format.md), [Houses](mm6-houses-and-services.md), [Travel and maps](mm6-travel-and-maps.md)

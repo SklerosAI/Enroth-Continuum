@@ -43,6 +43,11 @@ void holdEventItem(const Item &item) {
         party[i] = &pParty->pCharacters[i];
     Character *recipient = planEventItemRelocation(party, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
                                                    pParty->pPickedItem);
+    if (!recipient) {
+        pParty->dropHeldItem();
+        pParty->setHoldingItem(item);
+        return;
+    }
     Item previous = pParty->pPickedItem;
     Pointi previousOffset = mouse->pickedItemOffset;
     InventoryEntry stored = relocateEventItemToInventory(*recipient, pParty->pPickedItem);
@@ -58,6 +63,12 @@ void holdEventItem(const Item &item) {
         mouse->pickedItemOffset = previousOffset;
         throw;
     }
+}
+
+void addEventItem(int value) {
+    holdEventItem(makeEventItem(17, value));
+    if (value >= 400 && value <= 429)
+        chestTitleState().generatedArtifactFlags[value - 400] = 1;
 }
 
 } // namespace mm6

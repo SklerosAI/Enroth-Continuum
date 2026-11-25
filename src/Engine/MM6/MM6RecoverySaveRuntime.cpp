@@ -12,14 +12,9 @@
 namespace mm6 {
 namespace {
 
-void requireSafeMM6State(const Party &party, GameTitle title, bool requireEngine) {
-    if (title != GameTitle::MM6 || (requireEngine && !engine) ||
-        (engine && engine->gameTitle() != GameTitle::MM6))
+void requireMM6(GameTitle title) {
+    if (title != GameTitle::MM6 || (engine && engine->gameTitle() != GameTitle::MM6))
         throw std::runtime_error("MM6 recovery fields cannot apply to another title");
-    if (party.bTurnBasedModeOn)
-        throw std::runtime_error("MM6 turn-based queue restoration is not implemented");
-    if (currentRestType != REST_NONE || remainingRestTime)
-        throw std::runtime_error("MM6 active rest UI restoration is not implemented");
 }
 
 std::uint8_t captureCounter(char value) {
@@ -74,7 +69,9 @@ PartyTimeStruct stageEventClocks(const PartyTimeStruct &live, const EventClockFi
 }
 
 RecoverySaveFields captureRecoveryFields(const Party &party, GameTitle title) {
-    requireSafeMM6State(party, title, false);
+    requireMM6(title);
+    if (currentRestType != REST_NONE || remainingRestTime)
+        throw std::runtime_error("MM6 can't save in the middle of a rest"); // The rest screen takes no save input, and closing it finishes the rest.
     RecoverySaveFields fields;
     fields.playingTicks = party.playing_time.ticks();
     fields.lastRegenerationTicks = party.last_regenerated.ticks();
@@ -96,14 +93,14 @@ RecoverySaveFields captureRecoveryFields(const Party &party, GameTitle title) {
 }
 
 Party stageRecoveryParty(const Party &live, std::span<const std::uint8_t> bytes, GameTitle title) {
-    requireSafeMM6State(live, title, false);
+    requireMM6(title);
     RecoverySaveFields fields;
     loadRecoveryBeforeMutation(bytes, &fields);
     return stageRecoveryParty(live, fields, title);
 }
 
 Party stageRecoveryParty(const Party &live, const RecoverySaveFields &fields, GameTitle title) {
-    requireSafeMM6State(live, title, false);
+    requireMM6(title);
     (void) encodeRecoverySection(fields);
     if (fields.playingTicks != live.playing_time.ticks())
         throw std::runtime_error("MM6 recovery stage requires the core party clock first");
@@ -131,7 +128,7 @@ Party stageRecoveryParty(const Party &live, const RecoverySaveFields &fields, Ga
 PostWorldArmageddonResumePlan preparePostWorldArmageddonResume(
     const Party &postWorld, const RecoverySaveFields &saved,
     LevelType finalLevel, GameTitle title) {
-    requireSafeMM6State(postWorld, title, false);
+    requireMM6(title);
     (void) encodeRecoverySection(saved);
     if ((finalLevel != LEVEL_INDOOR && finalLevel != LEVEL_OUTDOOR) ||
         (saved.armageddonTimerTicks && finalLevel != LEVEL_OUTDOOR))
@@ -148,7 +145,7 @@ PostWorldArmageddonResumePlan preparePostWorldArmageddonResume(
 void requirePostWorldArmageddonResumeAgreement(
     const Party &finalParty, const PostWorldArmageddonResumePlan &plan,
     LevelType finalLevel, GameTitle title) {
-    requireSafeMM6State(finalParty, title, false);
+    requireMM6(title);
     if (finalLevel != plan.levelType ||
         finalParty.playing_time.ticks() != plan.playingTicks ||
         finalParty.armageddon_timer.ticks() != plan.timerTicks ||

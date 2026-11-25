@@ -8,6 +8,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Party.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+
+#include "GUI/UI/UIRest.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -109,10 +112,8 @@ static FirstMapManualSaveResult saveSlot(std::string_view fileName, std::string_
         const auto &root = profileRoot();
         if (!engine || engine->gameTitle() != GameTitle::MM6 || !sessionTemplate || !root)
             throw std::runtime_error("MM6 manual save has no armed session or profile root");
-        if (!pParty || pParty->pPickedItem.itemId != ITEM_NULL)
-            throw std::runtime_error("MM6 manual save refuses an item held on the cursor"); // A load admits only an empty cursor.
         result.fileName = fileName.empty() ? firstFreeSlot(*root) : std::string(fileName);
-        if (armedSourceV4) {
+        if (armedSourceV4 && pParty->pPickedItem.itemId == ITEM_NULL) { // A v5 load admits only an empty cursor.
             try {
                 result.outcome = manualSaveOutcome(writeV5FirstMapNativeLiveSave({*root, *root}, result.fileName, *armedSourceV4, displayName,
                                                                                  boundary, GameTitle::MM6, numberedSlotValidator(), testFault).outcome);
@@ -218,6 +219,12 @@ bool loadSlotOverSession(std::string_view fileName) {
         MM_WARNING("MM6 slot '{}' was not loaded, the game goes on: {}", fileName, e.what());
         return false;
     }
+    if (pParty->bTurnBasedModeOn) {
+        pTurnEngine->End(false);
+        pParty->bTurnBasedModeOn = false;
+    }
+    remainingRestTime = Duration();
+    currentRestType = REST_NONE;
     forgetParkedMaps();
     disarmFirstMapManualSave();
     try {

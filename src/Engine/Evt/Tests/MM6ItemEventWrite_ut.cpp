@@ -17,8 +17,8 @@ UNIT_TEST(MM6ItemEventWrite, BoundedEmptyCursorRewardHasOnlyOriginalFields) {
     EXPECT_EQ(created.maxCharges, 0);
     EXPECT_EQ(held.itemId, ITEM_NULL);
 
-    EXPECT_THROW((void) mm6::makeEventItem(17, 400), std::runtime_error);
-    EXPECT_THROW((void) mm6::makeEventItem(17, 429), std::runtime_error);
+    EXPECT_EQ(mm6::makeEventItem(17, 400).itemId, static_cast<ItemId>(400));
+    EXPECT_EQ(mm6::makeEventItem(17, 429).itemId, static_cast<ItemId>(429));
     EXPECT_THROW((void) mm6::makeEventItem(17, 0), std::runtime_error);
     EXPECT_THROW((void) mm6::makeEventItem(17, 581), std::runtime_error);
     EXPECT_THROW((void) mm6::makeEventItem(16, 1), std::runtime_error);
@@ -78,13 +78,12 @@ UNIT_TEST(MM6ItemEventWrite, FullPartyPreflightLeavesCursorAndInventoryUnchanged
             for (int x = 0; x < grid.w; ++x)
                 ASSERT_TRUE(character.inventory.tryAdd(Pointi(x, y), held));
     }
-    EXPECT_THROW((void) mm6::planEventItemRelocation(party, 3, held), std::runtime_error);
+    EXPECT_EQ(mm6::planEventItemRelocation(party, 3, held), nullptr);
     EXPECT_THROW((void) mm6::relocateEventItemToInventory(characters[0], held), std::runtime_error);
     EXPECT_EQ(held.itemId, static_cast<ItemId>(1));
     EXPECT_EQ(held.numCharges, 9);
     for (Character &character : characters)
         EXPECT_EQ(character.inventory.size(), character.inventory.gridSize().w * character.inventory.gridSize().h);
-    EXPECT_THROW((void) mm6::makeEventItem(17, 400), std::runtime_error);
     EXPECT_EQ(held.itemId, static_cast<ItemId>(1));
 }
 

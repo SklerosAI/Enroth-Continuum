@@ -19,8 +19,7 @@ namespace mm6 {
 /**
  * How the roll for a requested item kind lands on its candidates. MM6.exe draws `rand() % total` and takes the first
  * candidate whose cumulative weight reaches the roll, so the first candidate gets one chance more than its weight, even
- * at weight 0, and the last one gets one chance less. The any-item roll keeps MM6.exe's compare either way, the
- * GrayFace patch doesn't change it.
+ * at weight 0, and the last one gets one chance less. The any-item roll always adds 1, see `pickChestBaseItemId`.
  */
 enum class ItemKindRoll {
     ITEM_KIND_ROLL_VANILLA,

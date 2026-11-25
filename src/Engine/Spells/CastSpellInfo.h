@@ -96,9 +96,10 @@ struct CastSpellInfo {
  * @param flags                         Spell flags. Can be empty or have several flags.
  * @param target                        Actor to cast at, or an empty pid for the spell to find its own target or
  *                                      ask for one.
+ * @return                              Whether the cast was admitted to the queue. A rejected cast has no effect.
  * @offset 0x0042777D
  */
-void pushSpellOrRangedAttack(SpellId spell,
+bool pushSpellOrRangedAttack(SpellId spell,
                              int casterIndex,
                              CombinedSkillValue skill_value,
                              SpellCastFlags flags,
@@ -126,7 +127,7 @@ void pushNPCSpell(SpellId spell);
  * @param casterIndex                   0-based index of the character casting the spell.
  * @param scroll                        Scroll being read. For a targeted spell it stays with the queued spell until
  *                                      the player picks the target, and goes back on the cursor if the player
- *                                      cancels instead.
+ *                                      cancels instead. A rejected MM7 cast returns the scroll immediately.
  */
 void pushScrollSpell(SpellId spell, int casterIndex, const Item &scroll);
 

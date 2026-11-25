@@ -36,6 +36,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -1362,8 +1363,13 @@ void Game::processQueuedMessages() {
 
             case UIMSG_SpellScrollUse: {
                 ItemId scrollId = static_cast<ItemId>(uMessageParam);
-                if (pTurnEngine->turn_stage != TE_MOVEMENT && pParty->pPickedItem.itemId == scrollId) // The scroll stays on the cursor until here.
-                    pushScrollSpell(spellForScroll(scrollId), uMessageParam2, pParty->takeHoldingItem());
+                if (pTurnEngine->turn_stage != TE_MOVEMENT && pParty->pPickedItem.itemId == scrollId) { // The scroll stays on the cursor until here.
+                    if (engine->gameTitle() == GameTitle::MM6) {
+                        mm6::castHeldScroll(scrollId, uMessageParam2);
+                    } else {
+                        pushScrollSpell(spellForScroll(scrollId), uMessageParam2, pParty->takeHoldingItem());
+                    }
+                }
                 continue;
             }
 

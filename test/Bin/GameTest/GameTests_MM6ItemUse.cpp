@@ -1,4 +1,6 @@
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -8,13 +10,16 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ShopStockIdentity.h"
+#include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM6/MM6ShopTitleState.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/mm7_data.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIDialogues.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIHouses.h"
@@ -59,6 +64,8 @@ static constexpr int SORCERER = 2;
 static constexpr Pointi kPaperdoll = {550, 200};
 static constexpr ItemId kFlameArrowBook = static_cast<ItemId>(301);
 static constexpr ItemId kFirstAidBook = static_cast<ItemId>(367);
+static constexpr ItemId kBlessScroll = static_cast<ItemId>(245);
+static constexpr ItemId kCureWoundsScroll = static_cast<ItemId>(270);
 static constexpr SpellId kFlameArrow = static_cast<SpellId>(2);
 static constexpr SpellId kFirstAid = static_cast<SpellId>(68);
 
@@ -207,4 +214,238 @@ GAME_TEST(MM6ItemUse, KnightCantLearnSpellbook) {
     EXPECT_CONTAINS(speechTape.flatten(), SPEECH_CANT_LEARN_SPELL);
     EXPECT_MISSES(speechTape.flatten(), SPEECH_LEARN_SPELL);
     EXPECT_CONTAINS(statusTape, "You don't have the skill to learn Flame Arrow");
+}
+
+static std::vector<int> buffPowers(CharacterBuff buff) {
+    // The buff's power on each character, 0 for a character without it.
+    std::vector<int> result;
+    for (const Character &character : pParty->pCharacters)
+        result.push_back(character.pCharacterBuffs[buff].Active() ? character.pCharacterBuffs[buff].power : 0);
+    return result;
+}
+
+static Duration buffTimeLeft(int characterIndex, CharacterBuff buff) {
+    const SpellBuff &spellBuff = pParty->pCharacters[characterIndex].pCharacterBuffs[buff];
+    return spellBuff.Active() ? spellBuff.expireTime - pParty->GetPlayingTime() : Duration();
+}
+
+static void talkToStreetNpc(EngineController &game, int actorId) {
+    // Stand next to the street NPC, facing east towards her, and click on her.
+    game.teleportTo(engine->_currentLoadedMapId, pActors[actorId].pos - Vec3f(150, 0, 0), 0);
+    game.pointMouseAtActor(actorId);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+}
+
+static void clickNpcOption(EngineController &game, std::string_view label) {
+    // Left click in the middle of the conversation topic with this label.
+    ASSERT_NE(pDialogueWindow, nullptr);
+    std::optional<Pointi> center;
+    for (GUIButton *button : pDialogueWindow->vButtons)
+        if (button->id.starts_with("NpcDialogue_Option") && button->label == label)
+            center = button->rect.center();
+    ASSERT_TRUE(center) << "No conversation topic " << label;
+    game.pressAndReleaseButton(BUTTON_LEFT, *center);
+    game.tick();
+}
+
+static void hireDal(EngineController &game) {
+    game.runGameRoutine([] { pParty->SetGold(10000, true); });
+    talkToStreetNpc(game, 4); // Dal the Acolyte.
+    clickNpcOption(game, "Join");
+    clickNpcOption(game, "Hire");
+}
+
+static void useHirelingAbility(EngineController &game) {
+    // Click the first hireling's portrait, then the topic that uses the profession's ability.
+    game.pressGuiButton("Game_Hireling1");
+    game.tick();
+    ASSERT_NE(pDialogueWindow, nullptr);
+    std::optional<Pointi> center;
+    for (GUIButton *button : pDialogueWindow->vButtons)
+        if (button->msg == UIMSG_SelectNPCDialogueOption && button->msg_param == std::to_underlying(DIALOGUE_USE_HIRED_NPC_ABILITY))
+            center = button->rect.center();
+    ASSERT_TRUE(center) << "The hireling offers no ability";
+    game.pressAndReleaseButton(BUTTON_LEFT, *center);
+    game.tick();
+}
+
+GAME_TEST(MM6ItemUse, BlessScrollBlessesTheParty) {
+    // Using a spell scroll ended the game.
+    auto powerTape = tapes.custom([] { return buffPowers(CHARACTER_BUFF_BLESS); });
+    auto timeLeftTape = tapes.custom([] { return buffTimeLeft(KNIGHT, CHARACTER_BUFF_BLESS); });
+    auto mpTape = charTapes.mps();
+    auto scrollTape = tapes.custom([] { return backpackCount(KNIGHT, kBlessScroll); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto screenTape = tapes.screen();
+    auto recoveryTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.timeToRecovery.ticks(); });
+    startNewGameThroughInput(game);
+    pParty->pCharacters[KNIGHT].inventory.add(Item(kBlessScroll));
+    test.startTaping();
+
+    openBackpack(game, KNIGHT);
+    pickUpFromBackpack(game, KNIGHT, kBlessScroll);
+    game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
+    game.tick(2); // The character screen closes, the Knight casts on the next frame.
+
+    EXPECT_EQ(powerTape, tape(std::vector<int>{0, 0, 0, 0}, std::vector<int>{10, 10, 10, 10})); // A scroll casts at Master with skill 5.
+    EXPECT_GT(timeLeftTape.max(), Duration::fromMinutes(138)); // 64 minutes and 15 per skill point at Master, less the frame the cast took.
+    EXPECT_LE(timeLeftTape.max(), Duration::fromMinutes(139));
+    EXPECT_EQ(mpTape, tape({0, 19, 19, 13}));
+    EXPECT_EQ(scrollTape, tape(1, 0));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kBlessScroll, ITEM_NULL));
+    EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS, SCREEN_GAME));
+    EXPECT_EQ(recoveryTape.max(), 207);
+}
+
+GAME_TEST(MM6ItemUse, CureWoundsScrollAsksForItsTarget) {
+    // A scroll whose spell needs a target asks for it and is used up, also when the choice is cancelled. Without
+    // fix_infinite_scrolls it goes back into the backpack, as in vanilla.
+    struct Case {
+        bool fix;
+        bool cancel;
+        int scrollsLeft;
+    };
+    for (const auto &[fix, cancel, scrollsLeft] : {Case{true, false, 0}, Case{true, true, 0}, Case{false, false, 1}}) {
+        SCOPED_TRACE(fmt::format("fix={} cancel={}", fix, cancel));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixInfiniteScrolls.setValue(fix);
+        auto hpTape = charTapes.hp(CLERIC);
+        auto scrollTape = tapes.custom([] { return backpackCount(KNIGHT, kCureWoundsScroll); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto recoveringTape = charTapes.isRecovering(KNIGHT);
+        startNewGameThroughInput(game);
+        pParty->pCharacters[CLERIC].health = 5;
+        pParty->pCharacters[KNIGHT].inventory.add(Item(kCureWoundsScroll));
+        test.startTaping();
+
+        openBackpack(game, KNIGHT);
+        pickUpFromBackpack(game, KNIGHT, kCureWoundsScroll);
+        game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
+        game.tick(2); // The character screen closes, the target picker opens on the next frame.
+        game.pressAndReleaseKey(cancel ? PlatformKey::KEY_ESCAPE : characterKey(CLERIC));
+        game.tick();
+
+        if (cancel) {
+            EXPECT_EQ(hpTape, tape(5));
+            EXPECT_EQ(recoveringTape, tape(false));
+        } else {
+            EXPECT_EQ(hpTape.size(), 2);
+            EXPECT_GT(hpTape.delta(), 0);
+            EXPECT_EQ(recoveringTape, tape(false, true));
+        }
+        EXPECT_EQ(scrollTape.back(), scrollsLeft);
+        EXPECT_EQ(heldTape.back(), ITEM_NULL);
+    }
+}
+
+GAME_TEST(MM6ItemUse, RecoveringCharacterCantReadScroll) {
+    // A recovering character could read a scroll. Without fix_infinite_scrolls he still can, and a scroll used on a
+    // portrait casts on that character without asking, as in vanilla.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixInfiniteScrolls.setValue(fix);
+        auto powerTape = tapes.custom([] { return buffPowers(CHARACTER_BUFF_BLESS); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto statusTape = tapes.statusBar();
+        startNewGameThroughInput(game);
+        pParty->pCharacters[CLERIC].inventory.add(Item(kBlessScroll));
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_A); // The Knight swings at the air and recovers.
+        game.tick();
+        openBackpack(game, CLERIC);
+        pickUpFromBackpack(game, CLERIC, kBlessScroll);
+        ASSERT_GT(pParty->pCharacters[KNIGHT].timeToRecovery, 0_ticks);
+        game.pressGuiButton("Game_Character1", BUTTON_RIGHT);
+        game.tick(2); // Without the fix the character screen closes and the Knight casts on the next frame.
+
+        if (fix) {
+            EXPECT_EQ(powerTape, tape(std::vector<int>{0, 0, 0, 0}));
+            EXPECT_EQ(heldTape, tape(ITEM_NULL, kBlessScroll));
+            EXPECT_CONTAINS(statusTape, "That player is not active");
+        } else {
+            EXPECT_EQ(powerTape, tape(std::vector<int>{0, 0, 0, 0}, std::vector<int>{10, 10, 10, 10}));
+            EXPECT_EQ(heldTape, tape(ITEM_NULL, kBlessScroll, ITEM_NULL));
+        }
+    }
+}
+
+GAME_TEST(MM6ItemUse, UnadmittedScrollIsKept) {
+    // A scroll of a spell that can't be cast from the spellbook yet is turned down the same way and stays in the hand.
+    int spell = 99;
+    while (spell > 0 && !mm6::shouldRefusePlayerSpell(static_cast<SpellId>(spell)))
+        spell--;
+    if (!spell)
+        return; // Every spell casts.
+    const ItemId scroll = static_cast<ItemId>(199 + spell);
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto statusTape = tapes.statusBar();
+    auto soundTape = tapes.sounds();
+    auto screenTape = tapes.screen();
+    startNewGameThroughInput(game);
+    pParty->pCharacters[KNIGHT].inventory.add(Item(scroll));
+    test.startTaping();
+
+    openBackpack(game, KNIGHT);
+    pickUpFromBackpack(game, KNIGHT, scroll);
+    game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
+    game.tick();
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, scroll));
+    EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
+    EXPECT_CONTAINS(soundTape.flatten(), SOUND_error);
+    EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS));
+}
+
+GAME_TEST(MM6ItemUse, HirelingBuffsTheParty) {
+    // Using a hired Acolyte's Bless or a Piper's Heroism ended the game.
+    for (NpcProfession profession : {NPC_PROFESSION_CHAPLAIN, NPC_PROFESSION_PIPER}) {
+        SCOPED_TRACE(fmt::format("profession={}", std::to_underlying(profession)));
+        test.prepareForNextTest();
+        const CharacterBuff buff = profession == NPC_PROFESSION_CHAPLAIN ? CHARACTER_BUFF_BLESS : CHARACTER_BUFF_HEROISM;
+        const CharacterBuff otherBuff = profession == NPC_PROFESSION_CHAPLAIN ? CHARACTER_BUFF_HEROISM : CHARACTER_BUFF_BLESS;
+        auto powerTape = tapes.custom([buff] { return buffPowers(buff); });
+        auto otherPowerTape = tapes.custom([otherBuff] { return buffPowers(otherBuff); });
+        auto timeLeftTape = tapes.custom([buff] { return buffTimeLeft(KNIGHT, buff); });
+        auto mpTape = charTapes.mps();
+        auto recoveringTape = charTapes.areRecovering();
+        auto usedTape = tapes.custom([] { return pParty->pHirelings[0].hasUsedAbility; });
+        auto screenTape = tapes.screen();
+        startNewGameThroughInput(game);
+        hireDal(game);
+        pParty->pHirelings[0].profession = profession; // Dal is an Acolyte, MM6's name for the profession that blesses.
+        test.startTaping();
+
+        useHirelingAbility(game);
+
+        EXPECT_EQ(powerTape, tape(std::vector<int>{0, 0, 0, 0}, std::vector<int>{5, 5, 5, 5}));
+        EXPECT_EQ(otherPowerTape, tape(std::vector<int>{0, 0, 0, 0}));
+        EXPECT_EQ(timeLeftTape.max(), Duration::fromHours(2));
+        EXPECT_EQ(mpTape, tape({0, 19, 19, 13}));
+        EXPECT_EQ(recoveringTape, tape({false, false, false, false}));
+        EXPECT_EQ(usedTape, tape(0, 1));
+        EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+    }
+}
+
+GAME_TEST(MM6ItemUse, GateMasterWaitsForTownPortal) {
+    // A hired Gate Master opened MM7's Town Portal book. While MM6's Town Portal can't be cast he turns the party down
+    // and keeps his ability for the day.
+    if (!mm6::shouldRefusePlayerSpell(SPELL_WATER_TOWN_PORTAL))
+        return;
+    auto usedTape = tapes.custom([] { return pParty->pHirelings[0].hasUsedAbility; });
+    auto statusTape = tapes.statusBar();
+    auto screenTape = tapes.screen();
+    startNewGameThroughInput(game);
+    hireDal(game);
+    pParty->pHirelings[0].profession = NPC_PROFESSION_GATE_MASTER;
+    test.startTaping();
+
+    useHirelingAbility(game);
+
+    EXPECT_EQ(usedTape, tape(0));
+    EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME);
 }

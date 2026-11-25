@@ -40,6 +40,7 @@
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
@@ -3690,10 +3691,8 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
 
     if (pParty->pPickedItem.isSpellScroll()) {
         if (engine->gameTitle() == GameTitle::MM6) {
-            (void) mm6::spellForScroll(pParty->pPickedItem.itemId);
-            // The inherited item-target and effect paths are not MM6 rules.
-            // Reject before the scroll is consumed or a cast is queued.
-            throw std::runtime_error("MM6 scroll targeting and effects are not implemented");
+            mm6::useHeldScroll(targetCharacter, isPortraitClick);
+            return;
         }
         if (current_screen_type == SCREEN_CASTING) {
             return;

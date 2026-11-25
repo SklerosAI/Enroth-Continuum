@@ -304,12 +304,11 @@ void CastSpellInfoHelpers::castSpell() {
 
         if (isRegularSpell(pCastSpell->uSpellID)) {
             if (engine->gameTitle() == GameTitle::MM6) {
-                // Scroll/NPC overrides and debug Grandmaster casts have no
-                // verified MM6 cost/recovery policy yet.
-                if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value())
-                    throw std::runtime_error("MM6 overridden spell cast lacks a verified cost/recovery rule");
+                // A debug Grandmaster cast has no row in MM6's cost and recovery table.
+                if (!pCastSpell->overrideSkillValue && engine->config->debug.AllMagic.value())
+                    throw std::runtime_error("MM6 Grandmaster spell cast has no cost and recovery rule");
                 const mm6::SpellManaRecovery rule = mm6::spellManaRecovery(pCastSpell->uSpellID, spell_mastery);
-                uRequiredMana = rule.mana;
+                uRequiredMana = pCastSpell->overrideSkillValue ? 0 : rule.mana; // MM6.exe 0x422BE0, a scroll or a wand casts for free at its own mastery's recovery.
                 recoveryTime = Duration::fromTicks(rule.recoveryTicks);
             } else {
                 if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value()) {
@@ -337,8 +336,9 @@ void CastSpellInfoHelpers::castSpell() {
             continue;
         }
 
-        if (!pCastSpell->overrideSkillValue // temple or NPC spells must not fail because of curse
+        if ((!pCastSpell->overrideSkillValue // temple or NPC spells must not fail because of curse
                                                   // TODO(Nik-RE-dev): does scrolls must fail?
+                || engine->gameTitle() == GameTitle::MM6) // MM6.exe 0x422C56 fails a cursed caster's scroll and wand casts too.
                 && pPlayer->IsCursed()
             && isRegularSpell(pCastSpell->uSpellID)
             && grng->random(100) < 50) {  // character is cursed and have a chance to fail spell casting
@@ -3196,8 +3196,6 @@ void pushSpellOrRangedAttack(SpellId spell,
                              SpellCastFlags flags,
                              Pid target) {
     mm6::requireVerifiedSpellEffect(engine->gameTitle(), spell, mm6::SpellEffectSource::PlayerQueue);
-    if (engine->gameTitle() == GameTitle::MM6)
-        mm6::requireVerifiedPlayerCastSkill(spell, static_cast<bool>(skill_value));
 
     if (pParty->bTurnBasedModeOn) {
         if (pTurnEngine->turn_stage == TE_WAIT ||

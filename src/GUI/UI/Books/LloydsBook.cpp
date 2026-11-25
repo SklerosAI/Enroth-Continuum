@@ -4,6 +4,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
+#include "Engine/MM6/MM6MapTransition.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/SaveLoad.h"
@@ -196,6 +197,8 @@ void GUIWindow_LloydsBook::installOrRecallBeacon(int beaconId) {
             // TODO(Nik-RE-dev): need separate function for teleportation to other maps
             autoSave();
             onMapLeave();
+            if (engine->gameTitle() == GameTitle::MM6)
+                mm6::leaveMap(beacon.mapId);
             engine->_pendingTransition = MapDestination(beacon.mapId, PartyPlacement(beacon._partyPos, beacon._partyViewYaw, beacon._partyViewPitch, 0));
             engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
             uGameState = GAME_STATE_CHANGE_LOCATION;

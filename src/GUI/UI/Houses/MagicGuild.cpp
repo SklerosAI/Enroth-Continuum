@@ -1,8 +1,8 @@
 #include "MagicGuild.h"
 
+#include <cassert>
 #include <cstdlib>
 #include <string>
-#include <stdexcept>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -328,8 +328,7 @@ void GUIWindow_MagicGuild::houseScreenClick() {
 }
 
 void GUIWindow_MagicGuild::generateSpellBooksForGuild() {
-    if (engine->gameTitle() == GameTitle::MM6)
-        throw std::runtime_error("MM6 guild spellbook stock rules are not implemented");
+    assert(engine->gameTitle() != GameTitle::MM6);
 
     HouseType guildType = buildingType();
 

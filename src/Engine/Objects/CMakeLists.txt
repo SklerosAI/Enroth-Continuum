@@ -7,6 +7,7 @@ set(ENGINE_OBJECTS_SOURCES
         Decoration.cpp
         ItemEnumFunctions.cpp
         Item.cpp
+        MM6ItemUse.cpp
         MonsterEnumFunctions.cpp
         Monsters.cpp
         NPC.cpp
@@ -28,6 +29,7 @@ set(ENGINE_OBJECTS_HEADERS
         ItemEnums.h
         ItemEnumFunctions.h
         Item.h
+        MM6ItemUse.h
         Monsters.h
         MonsterEnums.h
         MonsterEnumFunctions.h

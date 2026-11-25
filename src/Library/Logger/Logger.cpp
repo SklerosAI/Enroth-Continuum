@@ -7,9 +7,9 @@
 #include "LogSource.h"
 #include "FallbackLogSink.h"
 
-static constinit FallbackLogSink fallbackSink;
+static constinit detail::Undying<FallbackLogSink> fallbackSink;
 
-constinit Logger Logger::fallbackLogger = Logger(detail::detached, LOG_TRACE, &fallbackSink);
+constinit detail::Undying<Logger> Logger::fallbackLogger(detail::detached, LOG_TRACE, &fallbackSink.value);
 
 constinit Logger *detail::logger = detail::fallbackLogger();
 
@@ -20,16 +20,16 @@ Logger::Logger(LogLevel level, LogSink *sink) {
     _defaultCategory._adjustedLevel = LogCategory::adjustLevel(level);
     _sink = sink;
 
-    assert(detail::logger == &fallbackLogger);
+    assert(detail::logger == &fallbackLogger.value);
     detail::logger = this;
 }
 
 Logger::~Logger() {
-    if (this == &fallbackLogger)
+    if (this == &fallbackLogger.value)
         return;
 
     assert(detail::logger == this);
-    detail::logger = &fallbackLogger;
+    detail::logger = &fallbackLogger.value;
 }
 
 void Logger::logV(const LogCategory &category, LogLevel level, fmt::string_view fmt, fmt::format_args args) {

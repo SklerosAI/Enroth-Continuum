@@ -16,6 +16,18 @@ namespace detail {
 constexpr Logger *fallbackLogger();
 struct DetachedTag {}; // Tells `Logger`'s constructor not to install the newly created logger as the global one.
 inline constexpr DetachedTag detached;
+
+/**
+ * Storage for a static object that is never destroyed.
+ */
+template<class T>
+union Undying {
+    T value;
+
+    template<class... Args>
+    constexpr explicit Undying(Args &&... args) : value(std::forward<Args>(args)...) {}
+    ~Undying() {}
+};
 } // namespace detail
 
 /**
@@ -144,12 +156,14 @@ class Logger {
 
  private:
     friend constexpr Logger *detail::fallbackLogger();
+    friend detail::Undying<Logger>;
 
     /**
      * Fallback logger that writes everything to stderr. The global `logger` points here until the user creates a
-     * `Logger` of their own, and points back here once that logger is destroyed.
+     * `Logger` of their own, and points back here once that logger is destroyed. It is never destroyed itself, because
+     * statics log from their destructors after `main` returns.
      */
-    static Logger fallbackLogger;
+    static detail::Undying<Logger> fallbackLogger;
 
     /**
      * Creates a logger that's detached from the global `logger`, and thus doesn't install itself there. Only
@@ -170,7 +184,7 @@ class Logger {
 
 namespace detail {
 constexpr Logger *fallbackLogger() {
-    return &Logger::fallbackLogger;
+    return &Logger::fallbackLogger.value;
 }
 
 extern constinit Logger *logger; // Singleton logger instance, never null - use the macros below.

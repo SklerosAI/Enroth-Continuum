@@ -268,6 +268,11 @@ class GameConfig : public Config {
             "MM6 only. An Essence the drinker already drank stays in the hand with an error sound, as the GrayFace patch does. "
             "In vanilla it was used up and did nothing."};
 
+        Bool FixInfiniteScrolls = {this, "fix_infinite_scrolls", true,
+            "MM6 only. A spell scroll is used up when it is read, a character who is recovering or waits for a turn can't read one, "
+            "and a scroll used on a portrait asks for its target, as the GrayFace patch does. "
+            "In vanilla a scroll whose spell asked for a target went back into the backpack."};
+
         Bool FixShopsBuyingBlasters = {this, "fix_shops_buying_blasters", true,
             "MM6 only. Shops refuse to buy an item with no value, a blaster, as the GrayFace patch does. "
             "In vanilla a weapon shop or the general store bought a blaster for 1 gold."};

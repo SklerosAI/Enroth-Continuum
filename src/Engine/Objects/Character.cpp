@@ -41,6 +41,7 @@
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
@@ -1822,12 +1823,10 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     } else {
         weapon = inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
         if (weapon) {
-            if (weapon->isWand()) {
-                if (engine->gameTitle() == GameTitle::MM6)
-                    throw std::runtime_error("MM6 wand spell and recovery rules are not implemented");
+            if (weapon->isWand() && engine->gameTitle() != GameTitle::MM6) {
                 weapon_recovery = pSpellDatas[spellForWand(weapon->itemId)].recovery_per_skill[MASTERY_NOVICE];
             } else {
-                weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()];
+                weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()]; // An MM6 wand is a Misc item, MM6.exe 0x481B45 reads no recovery for it.
             }
         }
     }
@@ -3691,10 +3690,8 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
 
     if (pParty->pPickedItem.isSpellScroll()) {
         if (engine->gameTitle() == GameTitle::MM6) {
-            (void) mm6::spellForScroll(pParty->pPickedItem.itemId);
-            // The inherited item-target and effect paths are not MM6 rules.
-            // Reject before the scroll is consumed or a cast is queued.
-            throw std::runtime_error("MM6 scroll targeting and effects are not implemented");
+            mm6::useHeldScroll(targetCharacter, isPortraitClick);
+            return;
         }
         if (current_screen_type == SCREEN_CASTING) {
             return;
@@ -3734,17 +3731,27 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
     if (pParty->pPickedItem.isBook()) {
         if (engine->gameTitle() == GameTitle::MM6) {
             const SpellId spell = mm6::spellForSpellbook(pParty->pPickedItem.itemId);
-            const Skill school = skillForSpell(spell);
-            if (!mm6::hasKnownSpellLearningPrerequisites(std::to_underlying(playerAffected->classType), spell,
-                                                          playerAffected->getSkillValue(school).level() > 0,
-                                                          mm6::creationRules())) {
-                engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_THE_SKILL_TO_LEARN_S,
-                                             pParty->pPickedItem.GetDisplayName());
-                playerAffected->playReaction(SPEECH_CANT_LEARN_SPELL);
-                return;
+            switch (mm6::readSpellbook(playerAffected->bHaveSpell[spell], playerAffected->CanAct(),
+                                       playerAffected->getSkillValue(skillForSpell(spell)).level() > 0)) {
+                case mm6::SPELLBOOK_READ_ALREADY_KNOWN:
+                    engine->_statusBar->setEvent(LSTR_YOU_ALREADY_KNOW_THE_S_SPELL, pParty->pPickedItem.GetDisplayName());
+                    pAudioPlayer->playUISound(SOUND_error);
+                    break;
+                case mm6::SPELLBOOK_READ_CANT_ACT:
+                    engine->_statusBar->setEvent(LSTR_THAT_PLAYER_IS_S, localization->characterConditionName(playerAffected->GetMajorConditionIdx()));
+                    pAudioPlayer->playUISound(SOUND_error);
+                    break;
+                case mm6::SPELLBOOK_READ_NO_SKILL:
+                    engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_THE_SKILL_TO_LEARN_S, pParty->pPickedItem.GetDisplayName());
+                    playerAffected->playReaction(SPEECH_CANT_LEARN_SPELL);
+                    break;
+                case mm6::SPELLBOOK_READ_LEARNED:
+                    playerAffected->bHaveSpell[spell] = true;
+                    playerAffected->playReaction(SPEECH_LEARN_SPELL);
+                    pParty->takeHoldingItem();
+                    break;
             }
-            // The inherited required-mastery table is not MM6's learn gate.
-            throw std::runtime_error("MM6 spellbook learning rules are not implemented");
+            return;
         }
         SpellId bookSpellId = spellForSpellbook(pParty->pPickedItem.itemId);
         if (playerAffected->bHaveSpell[bookSpellId]) {
@@ -4588,8 +4595,9 @@ void Character::_42ECB5_CharacterAttacksActor() {
 
     if (engine->gameTitle() == GameTitle::MM6) {
         InventoryEntry heldWand = character->inventory.entry(ITEM_SLOT_MAIN_HAND);
-        if (heldWand && !heldWand->IsBroken() && heldWand->isWand())
-            throw std::runtime_error("MM6 wand spell and effect dispatch are not implemented");
+        if (heldWand && !heldWand->IsBroken() && heldWand->isWand() && heldWand->numCharges > 0 &&
+            mm6::refuseUnadmittedSpell(mm6::wandSpell(heldWand->itemId)))
+            return;
     }
 
     CastSpellInfoHelpers::cancelSpellCastInProgress();
@@ -4612,6 +4620,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
                 if (main_hand->numCharges <= 0) {
                     if (engine->config->gameplay.DestroyDischargedWands.value()) {
                         character->inventory.take(main_hand);
+                    } else if (engine->gameTitle() == GameTitle::MM6) {
+                        main_hand->SetBroken(); // The GrayFace patch breaks an empty MM6 wand on the next attack.
                     }
                 } else {
                     wand_item_id = main_hand->itemId;
@@ -4652,7 +4662,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else if (wand_item_id != ITEM_NULL) {
         shooting_wand = true;
 
-        pushSpellOrRangedAttack(spellForWand(wand_item_id), pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        const SpellId wandSpell = engine->gameTitle() == GameTitle::MM6 ? mm6::wandSpell(wand_item_id) : spellForWand(wand_item_id);
+        pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
 
         // reduce wand charges
         if (!--main_hand->numCharges && engine->config->gameplay.DestroyDischargedWands.value()) {

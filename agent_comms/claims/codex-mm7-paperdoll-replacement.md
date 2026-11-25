@@ -8,3 +8,4 @@
 - Keep Spear Master requirements for retained-spear offhand/shield combinations, Sword/Dagger dual-wield routing and all non-MM7 behavior.
 - No build, source-owned overlay, install, visible launch or owner writes in this lane. Central build access waits for the serialized Telekinesis verification window.
 - After verification consolidate into `codex/mm7` and archive this temporary managed checkout/ref without losing private data.
+- Focused status: original first three cases failed and last three controls passed; fixed run passes all six cases/25 scenarios within 47/47 combined controls. Broader integration remains pending. Production paperdoll scope is frozen; the same checkout's two later test-only capture thrusts have their own claim.

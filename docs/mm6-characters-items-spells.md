@@ -353,7 +353,8 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet: Town Portal 31, Lloyd's Beacon 33, and most of Light and Dark.
+Not castable yet: Lloyd's Beacon 33, and most of Light and Dark. Town Portal 31 has MM6's last-town and Master
+town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal).
 
 ### Elemental spells
 

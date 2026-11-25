@@ -22,6 +22,8 @@
 #include "Engine/Tables/TileTable.h"
 #include "Engine/Timer.h"
 
+#include "Utility/String/Ascii.h"
+
 #include "MM6Archive.h"
 #include "MM6ArtifactCollection.h"
 #include "MM6BuffSaveFields.h"
@@ -46,6 +48,7 @@
 #include "MM6ResistanceSaveFields.h"
 #include "MM6SaveMetadata.h"
 #include "MM6ShopTitleState.h"
+#include "MM6TravelSpells.h"
 
 namespace mm6 {
 
@@ -80,6 +83,8 @@ std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, Gam
         container.sections.push_back(std::move(*artifacts));
     if (auto rerolls = encodeChestRerollSection(fields.rerolls, title))
         container.sections.push_back(std::move(*rerolls));
+    if (auto town = encodeLastTownSection(fields.lastTown, title))
+        container.sections.push_back(std::move(*town));
     return encodeSaveContainer(container);
 }
 
@@ -92,7 +97,8 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     result.timers = decodeMapTimerSection(container, title);
     result.artifacts = decodeArtifactCollectionSection(container, title);
     result.rerolls = decodeChestRerollSection(container, title);
-    constexpr std::array<std::array<char, 4>, 3> optionalTags = {{{'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}}};
+    result.lastTown = decodeLastTownSection(container, title);
+    constexpr std::array<std::array<char, 4>, 4> optionalTags = {{{'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}, {'L', 'T', 'W', 'N'}}};
     std::erase_if(container.sections, [&](const SaveSection &section) { return std::ranges::contains(optionalTags, section.tag); });
     if (container.sections.size() != RAW_SECTIONS + 1)
         throw std::runtime_error("MM6 session save has a missing or extra section");
@@ -122,6 +128,8 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
         for (const SpriteObject &sprite : map.sprites)
             requireKnownItem(sprite.containing_item);
     }
+    if (!fields.lastTown.empty() && !isTownPortalTown(pMapTable->GetMapInfo(fields.lastTown)))
+        throw std::runtime_error("MM6 session save's last town is no Town Portal town");
 
     const LoadedMapSource maps(*pGames_LOD, *pMapTable, title);
     const NpcStaticBaseline freshNpcs = loadNpcStaticBaseline(*engine->resources(), title);
@@ -129,7 +137,7 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
         stageRawSessionFields(encodeRawSave(fields.raw, title), freshNpcs, maps.expectedNames(),
                               [&maps](std::string_view name) { return maps.readBase(name); }, isMM6ItemTemplate,
                               *pItemTable, pOverlayTable->overlays.size(), pTileTable->tileCount(), title),
-        std::move(fields.maps), std::move(fields.timers), fields.artifacts, std::move(fields.rerolls)});
+        std::move(fields.maps), std::move(fields.timers), fields.artifacts, std::move(fields.rerolls), std::move(fields.lastTown)});
     if (result->represented.needsRecovery)
         throw std::runtime_error("MM6 session save needs recovery");
     return result;
@@ -191,6 +199,8 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
     fields.timers = mapTimerFirings();
     fields.artifacts = artifactCollection();
     fields.rerolls = chestRerollLayouts();
+    if (pParty->mm6LastTown != MAP_INVALID)
+        fields.lastTown = ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName);
     return encodeSessionSave(fields, title);
 }
 
@@ -201,6 +211,7 @@ void publishSessionSave(StagedSessionSave *staged, GameTitle title) {
     StagedRawSessionFields &represented = staged->represented;
     const MapId activeMap = pMapTable->GetMapInfo(represented.raw.saved.metadata.header.mapFileName);
     *pParty = represented.party.party;
+    pParty->mm6LastTown = staged->lastTown.empty() ? MAP_INVALID : pMapTable->GetMapInfo(staged->lastTown);
     *pNPCStats = represented.world.world.npcs;
     *gameTimer = represented.world.visuals.timer;
     *pActiveOverlayList = represented.world.visuals.overlays;

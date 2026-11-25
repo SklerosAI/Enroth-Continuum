@@ -119,6 +119,7 @@ void Party::zero(bool resetMouseCursor) {
     mm6TavernDrinks.fill(false);
     mm6TavernTips.fill(0);
     mm6Bribes = 0;
+    mm6LastTown = MAP_INVALID;
     monster_id_for_hunting.fill(MONSTER_INVALID);
     monster_for_hunting_killed.fill(false);
     days_played_without_rest = 1;

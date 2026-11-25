@@ -42,7 +42,7 @@ The container layer only frames bytes. Which sections a given version must hold 
 manifest decoders (`decodeRawSave`, `decodeSessionSave`, the v3 to v6 decoders and the slot shells in
 `MM6AtomicSaveFile.cpp`). Those decoders want an exact section set. A missing, extra or duplicate section is refused,
 and so is a required section marked optional or the other way round. The v7 slot shell also wants `PRKM` after the
-19 raw owners, then an optional `TIMR`, an optional `ARTC` and an optional `CHRL` last.
+19 raw owners, then optional `TIMR`, `ARTC`, `CHRL` and `LTWN` sections in that order.
 
 ### Section payloads
 
@@ -61,7 +61,7 @@ version byte and deciding what happens to saves written before, see [Changing a 
 | 4 | v3 + `EVRT` (23) | The first-map anchor kept in memory, see [First-map saves](#first-map-saves-v5). |
 | 5 | v4 + `SPRT`, `ARTR`, `DECR` (26) | Written: a save on the first map of a session that never left it. |
 | 6 | Outdoor: v5 + `VIST` (27). Indoor: v2 + `GNPC`, `RNGS`, `EVRT`, `IFOV`, `IACR`, `ISCR`, `IDCR`, `IDRT`, `ISRT`, `IART` | No codecs. An unused outdoor slot shell and writer remain. |
-| 7 | v2 + `PRKM`, then an optional `TIMR`, `ARTC` and `CHRL` (20 to 23) | Written: every other save. `SESSION_SAVE_VERSION`. |
+| 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL` and `LTWN` (20 to 24) | Written: every other save. `SESSION_SAVE_VERSION`. |
 
 A slot file on disk is always v5 or v7. The slot shell (`decodeNumberedSlotShell`) picks v7 when the container version
 is 7 and v5 otherwise, and both validators run the full staging pass before a file is trusted.
@@ -123,6 +123,7 @@ Added by v3 to v7:
 | `TIMR` | 1 | `MM6MapTimerSection.cpp` | v7, optional | Per map, when each of its four periodic event timers last fired |
 | `ARTC` | 1 | `MM6ArtifactCollectionSection.cpp` | v7, optional | The All Artifacts mod's 30 collected flags of artifacts 400 to 429 |
 | `CHRL` | 1 | `MM6ChestRerollSection.cpp` | v7, optional | The chests the chest reroll mod can still reroll, each with its loot layout |
+| `LTWN` | 1 | `MM6LastTownSection.cpp` | v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
 
 `PRKM` holds, per map of the session and sorted by name: the map name, the 75 map and 125 decoration event
 variables, the actor list as full actor images, and the ground-item sprite list. Each item's fields follow its actor or
@@ -149,6 +150,10 @@ v5 save has no `ARTC`, see [Mods and the Atlas](mods-and-atlas.md#all-artifacts-
 140 signed slot bytes (a marker -1 to -7, 0 for empty, 1 for a fixed item). The decoder refuses an unsorted or
 duplicate chest, a layout without a marker and trailing bytes, so a payload re-encodes to the same bytes, and the
 encoder decodes its own output before it returns. See [Mods and the Atlas](mods-and-atlas.md#chest-reroll).
+
+`LTWN` follows `CHRL` and is omitted before any town is recorded. A missing section means no recorded town. Its
+payload is a version byte, a one-byte name length and the town's map file name. Staging checks that the map belongs
+to MM6's six Town Portal destinations before publishing it.
 
 ### Native map deltas
 

@@ -72,6 +72,7 @@
 #include "GUI/UI/Books/CalendarBook.h"
 #include "GUI/UI/Books/JournalBook.h"
 #include "GUI/UI/Books/LloydsBook.h"
+#include "GUI/UI/Books/MM6TownPortalBook.h"
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/Books/QuestBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
@@ -913,6 +914,10 @@ void Game::processQueuedMessages() {
                 continue;
             }
             case UIMSG_OnCastTownPortal:
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM6TownPortalBook>(Pid::fromPacked(uMessageParam));
+                    continue;
+                }
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_TownPortalBook>(Pid::fromPacked(uMessageParam), static_cast<SpellCastFlags>(uMessageParam2));
                 continue;
 
@@ -938,7 +943,9 @@ void Game::processQueuedMessages() {
                 continue;
 
             case UIMSG_ClickTownInTP:
-                if (pGUIWindow_CurrentMenu) {
+                if (auto *mm6Book = dynamic_cast<GUIWindow_MM6TownPortalBook *>(pGUIWindow_CurrentMenu.get())) {
+                    mm6Book->clickTown(uMessageParam);
+                } else if (pGUIWindow_CurrentMenu) {
                     (dynamic_cast<GUIWindow_TownPortalBook*>(pGUIWindow_CurrentMenu.get()))->clickTown(uMessageParam);
                 }
                 continue;

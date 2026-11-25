@@ -40,6 +40,7 @@
 #include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
+#include "Engine/MM6/MM6TravelSpells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 
 #include "GUI/GUIMessageQueue.h"
@@ -231,6 +232,49 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
         throw std::runtime_error("MM6 spell has no own player cast");
     }
     return true;
+}
+
+/**
+ * Runs MM6 Town Portal. Normal fails indoors, and any cast works with a 10 percent chance per skill level. A failure
+ * costs nothing. Normal and Expert take the party to its last town, Master opens the town screen, which takes the
+ * spell points.
+ *
+ * @offset 0x425D3E
+ *
+ * @param pCastSpell                    Queued cast.
+ * @param spellLevel                    Caster's spell level.
+ * @param mastery                       Caster's mastery.
+ * @param mana                          Spell points the cast costs.
+ * @param recoveryTime                  Spell recovery.
+ */
+static void castMM6TownPortal(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, int mana, Duration recoveryTime) {
+    if (mastery == MASTERY_NOVICE && uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+        return;
+    }
+    if (!mm6::isTownPortalTown(pParty->mm6LastTown))
+        pParty->mm6LastTown = mm6::MAP_NEW_SORPIGAL;
+    if (grng->random(100) >= 10 * spellLevel) {
+        spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+        return;
+    }
+
+    Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+    if (mastery == MASTERY_MASTER) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), 0);
+        if (engine->config->gameplay.FixTravelSpells.value()) {
+            mm6::pendingTownPortalRecovery() = recoveryTime;
+            caster.playReaction(SPEECH_CAST_SPELL);
+        } else {
+            setSpellRecovery(pCastSpell, recoveryTime);
+        }
+    } else {
+        caster.SpendMana(mana);
+        const mm6::TownPortalDestination &town = mm6::lastTownDestination(pParty->mm6LastTown);
+        mm6::travelTo(town.map, town.position, town.yaw, town.pitch);
+        setSpellRecovery(pCastSpell, recoveryTime);
+    }
+    pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
 }
 
 // TODO(pskelton): caster index not supplied to buffs ".Apply"
@@ -436,6 +480,8 @@ void CastSpellInfoHelpers::castSpell() {
             }
 
             setSpellRecovery(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
+        } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == mm6::SPELL_TOWN_PORTAL) {
+            castMM6TownPortal(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime);
         } else if (pCastSpell->uSpellID == SPELL_WATER_TOWN_PORTAL) {
             int success_chance_percent = 10 * spell_level;
             bool castSuccessful = true;

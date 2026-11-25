@@ -219,8 +219,6 @@ int UseNPCSkill(NpcProfession profession, int id) {
         } break;
 
         case NPC_PROFESSION_GATE_MASTER: {
-            if (engine->gameTitle() == GameTitle::MM6 && mm6::refuseUnadmittedSpell(SPELL_WATER_TOWN_PORTAL))
-                break;
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
             engine->_messageQueue->addMessageNextFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pParty->pCharacters.size() + id).packed(), 0);
         } break;

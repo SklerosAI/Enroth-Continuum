@@ -19,6 +19,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Finale.h"
+#include "Engine/MM6/MM6TravelSpells.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
@@ -299,6 +300,7 @@ bool enterHouse(HouseId uHouseID) {
             mm6::queueFinaleEnding(*ending);
             return false;
         }
+        mm6::recordTownVisit(engine->_currentLoadedMapId, &pParty->mm6LastTown);
         return mm6EnterHouse(uHouseID);
     }
 

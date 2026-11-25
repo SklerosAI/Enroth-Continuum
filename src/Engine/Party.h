@@ -380,6 +380,7 @@ struct Party {
     std::array<bool, 21> mm6TavernDrinks = {}; // MM6 taverns 92 to 112 where the party had a drink.
     std::array<int, 21> mm6TavernTips = {}; // npcnews.txt entry each MM6 tavern's barkeep tells for a tip, 0 for none yet.
     int mm6Bribes = 0; // Street NPCs the party has bribed, every bribe raises the price of the next one.
+    MapId mm6LastTown = MAP_INVALID; // Town where the party last walked into a house, MM6 Town Portal goes there.
     float TorchLightLastIntensity = 0.0f;
 
     Duration _roundingDt;  // keeps track of rounding remainder for recovery

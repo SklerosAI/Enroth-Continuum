@@ -54,6 +54,7 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/Books/LloydsBook.h"
+#include "GUI/UI/Books/MM6TownPortalBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIHouses.h"
@@ -1941,7 +1942,9 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_HintTownPortal: {
-            if (pGUIWindow_CurrentMenu) {
+            if (auto *mm6Book = dynamic_cast<GUIWindow_MM6TownPortalBook *>(pGUIWindow_CurrentMenu.get())) {
+                mm6Book->hintTown(param);
+            } else if (pGUIWindow_CurrentMenu) {
                 (dynamic_cast<GUIWindow_TownPortalBook*>(pGUIWindow_CurrentMenu.get()))->hintTown(param);
             }
             break;

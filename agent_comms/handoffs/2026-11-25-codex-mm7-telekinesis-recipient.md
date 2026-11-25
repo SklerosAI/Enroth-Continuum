@@ -6,7 +6,7 @@ Production fix: `5e6590a76`; final regression follow-up: `4b34cd6b9`.
 
 ## Problem and intent
 
-A Telekinesis target pick gives its caster the existing 300-tick recovery, which can select another active member before the target event runs. Active-target rewards, damage and reactions therefore land on that next member or a random one. [Upstream issue2786](https://github.com/OpenEnroth/OpenEnroth/issues/2786) and [PR2989](https://github.com/OpenEnroth/OpenEnroth/pull/2989) describe the same failure and intended correction. This repair deliberately corrects an inherited quirk; native parity is not the acceptance claim.
+A Telekinesis target pick gives its caster the existing 300-tick recovery, which can select another active member before the target event runs. Active-target rewards, damage and reactions therefore land on that next member or a random one. [Upstream issue 2786](https://github.com/OpenEnroth/OpenEnroth/issues/2786) and [PR 2989](https://github.com/OpenEnroth/OpenEnroth/pull/2989) describe the same failure and intended correction. This repair deliberately corrects an inherited quirk; native parity is not the acceptance claim.
 
 ## Change
 
@@ -19,7 +19,7 @@ Owned source: `src/Engine/Evt/{EvtContext.h,EvtInterpreter.h,EvtInterpreter.cpp}
 
 ## Failure-first evidence
 
-The final legal pre-repair fixture uses a Wizard with learned Telekinesis and Earth10/Master, ordinary mana cost and no AllMagic. Seven recipient regressions fail before the production change:
+The final legal pre-repair fixture uses a Wizard with learned Telekinesis and Earth 10/Master, ordinary mana cost and no AllMagic. Seven recipient regressions fail before the production change:
 
 - Original cauldron via actual spellbook, deferred admission, projected decoration, mouse click and frames, from a floor-resolved dry position. The bonus lands on the next ready member.
 - Original cauldron while the caster is the only ready member; all are recovering after the pick and the bonus lands elsewhere.
@@ -31,14 +31,14 @@ Preliminary terrain/no-active accessor, deferred-UI and current-stat-storage set
 
 ## Verified results
 
--47/47 focused MM7 cases pass without skips:10 Telekinesis tests,6 separately owned Paperdoll tests, existing Telekinesis decoration/global/map and duplicate-gold controls, plus event/condition/scroll/admission controls.
--10/10 MM6 cases pass without skips: explicit acting-context scope guard, event variable/first-map/reputation/skill/character-bit checks, startup, and three existing monster-combat controls in separate fresh processes. MM6 data and nine existing rules were explicit read-only inputs; rules seeded RAMFS and remain byte/metadata unchanged. A missing-rules preflight refused before tests and remains separately recorded.
+- 47/47 focused MM7 cases pass without skips: 10 Telekinesis tests, 6 separately owned Paperdoll tests, existing Telekinesis decoration/global/map and duplicate-gold controls, plus event/condition/scroll/admission controls.
+- 10/10 MM6 cases pass without skips: explicit acting-context scope guard, event variable/first-map/reputation/skill/character-bit checks, startup, and three existing monster-combat controls in separate fresh processes. MM6 data and nine existing rules were explicit read-only inputs; rules seeded RAMFS and remain byte/metadata unchanged. A missing-rules preflight refused before tests and remains separately recorded.
 - Changed-file cpplint and diff checks pass. Parent production review of immutable `5e6590a76` found no issue; independent peer review is managed by the parent.
 
-All builds used the existing source-owned Release prefix, network denial, isolated toolchain, three jobs and one global build slot. Only GameTest was rebuilt. Full dependency contents and raw/installed3dd MM7 helper identities remain unchanged. No app assembly, installation, visible execution, owner-save probe or live profile write occurred.
+All builds used the existing source-owned Release prefix, network denial, isolated toolchain, three jobs and one global build slot. Only GameTest was rebuilt. Full dependency contents and raw/installed `3dd3a3eec` MM7 helper identities remain unchanged. No app assembly, installation, visible execution, owner-save probe or live profile write occurred.
 
 ## Integration and ownership
 
-The owned external source tree contains the original fa27 archive plus the tracked3dd encoding style overlay, this lane's exact tracked files, and a separately owned Paperdoll test/fix. The Paperdoll regression comes from `31f8e2a28`, and `UICharacter.cpp` from parent-reviewed `e81b1a5c3`; they are not committed into this branch. Their baseline has three failing replacement tests and three passing controls, then all six pass with the independent fix. Parent owns branch consolidation and the next fresh tracked-source integration build.
+The owned external source tree contains the original fa27 archive plus the tracked `3dd3a3eec` encoding style overlay, this lane's exact tracked files, and a separately owned Paperdoll test/fix. The Paperdoll regression comes from `31f8e2a28`, and `UICharacter.cpp` from parent-reviewed `e81b1a5c3`; they are not committed into this branch. Their baseline has three failing replacement tests and three passing controls, then all six pass with the independent fix. Parent owns branch consolidation and the next fresh tracked-source integration build.
 
 Raw logs, original-data locators, detailed source manifests, exact binary identities and per-scope overlay proofs remain ignored under `local-game-data/mm7/audit-2026-11-24/telekinesis-recipient/`. No proprietary files or detailed asset inventory entered Git. Shared wiki/audit updates are left to the parent after integration. After verified consolidation, return the protected checkout to neutral `master` and retire this temporary ref.

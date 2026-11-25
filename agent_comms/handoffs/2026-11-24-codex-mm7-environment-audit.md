@@ -2,7 +2,8 @@
 
 Branch `codex/mm7-audit-environment`, based on `143c64fd1`.
 Test-only commits: `0c206ecc5`, fixture correction `b1e57876f`.
-Implementation: `3b66df863`.
+Implementation: `3b66df863`. Final fixture corrections end at `eb1b58fce`;
+the production repair itself required no further change.
 
 ## Three bounded thrusts
 
@@ -44,11 +45,17 @@ with an explicit MM7 boundary.
 A read-only parse of the shipped indoor base records found non-floor plate
 flags in several maps. Flag inventory does not imply collision reachability:
 some authored faces are ethereal. The initial Dragon Caves fixture was
-replaced after that check with Lincoln's collidable wall plate and its
-explicit authored map-variable prerequisite. It exercises actual forward
-input, door movement and traversal. A synthetic in-memory ceiling/floor
+replaced after that check. Lincoln's small remote-control panel was then
+found to be occluded by adjacent console geometry from the chosen approach;
+walking through that panel was not an authored passage contract. Neither
+case justified changing production collision selection. The final fixture
+uses the shipped Castle Gloaming wall plate. Actual forward input opens its
+authored indoor-entry dialog, and accepting it reaches its authored map.
+No click or direct event invocation triggers the plate. A synthetic in-memory ceiling/floor
 fixture checks collision output classification and restores the exact face
-attributes and events afterward. No synthetic event is dispatched.
+attributes and events afterward. It selects the ceiling by vector index,
+not the face ID field that drawing may not yet have initialized, and settles
+a frame after loading to obtain a nonzero movement delta. No synthetic event is dispatched.
 Required integration controls include `Issues.Issue2244`, `Issue2244b` and
 `Issue1290d`; their lift/floor behavior must remain intact.
 
@@ -70,9 +77,28 @@ before changing them. The audit retains that named semantic uncertainty.
 ## Verification and ownership
 
 Changed source and new test C++ lint pass. `git diff --check` passes.
-No lane build or game process ran. The parent owns failure-before/pass-after
-verification, focused lift/floor controls and MM6 controls before integration.
-This handoff makes no passing runtime, full-suite or campaign claim.
+No separate lane build tree was created. Under an exclusive parent-granted
+lease, the existing main checkout build was used for these headless checks:
+
+- Final plate tests against pre-repair `143c64fd1` Indoor/Collision source:
+  both fail. The shipped wall contact stays in the game instead of opening
+  the transition; ceiling contact still reports its event, but floor contact
+  incorrectly reports the synthetic floor event.
+- The same final tests with `3b66df863` restored: both pass.
+- Integrated main runtime source `e70d165f4` plus the final test-only fixture
+  corrections: all four `MM7EnvironmentAudit` cases and the three
+  `Issues.Issue2244`, `Issue2244b`, `Issue1290d` controls pass (7/7).
+
+The final command uses the central `build/test/Bin/GameTest/OpenEnroth_GameTest`
+with `--game=mm7 --headless`, explicit private data, `--test-path=test/Data`,
+`--log-level=critical` and
+`--gtest_filter=MM7EnvironmentAudit.*:Issues.Issue2244:Issues.Issue2244b:Issues.Issue1290d`.
+Raw logs are ignored under the main checkout's
+`local-game-data/mm7/audit-2026-11-24/plate-debug/`; temporary diagnostics were
+removed from the final tests. The main owned source/test files were restored
+to its HEAD before returning the lease. The integration owner retains the
+MM6 controls and broader milestone gates. These focused tests do not prove a
+full campaign, visible play, heard media or the monster-buff semantics above.
 
 Owned source: `src/Engine/Graphics/Outdoor.cpp`, `Indoor.cpp`,
 `Collisions.{h,cpp}`. New test: `GameTests_MM7EnvironmentAudit.cpp`, with

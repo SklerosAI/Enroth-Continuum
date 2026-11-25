@@ -22,3 +22,8 @@ Core verification owns `GameTests_MM7EventAudit.cpp` and its CMake registration:
 the nine authored monster-ID kill checks, subtype/neighbor discrimination and
 the authored zero-match condition. Actor and cast-admission lanes own their
 separate source/test files as recorded in their claims and handoffs.
+
+After lane consolidation, core validation owns the Pit Cube combat fixture and
+the two existing public issue trace JSONs implicated by the broad sweep. Keep
+runtime code frozen until a causal comparison justifies a correction. Preserve
+enemy behavior, original independent assertions and every existing save fixture.

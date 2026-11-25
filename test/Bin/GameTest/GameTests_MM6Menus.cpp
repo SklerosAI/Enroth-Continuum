@@ -80,6 +80,45 @@ GAME_TEST(MM6MainMenu, ButtonArtAndMusic) {
                         DrawnQuad{"start06a", {482, 9}}, DrawnQuad{"start05a", {482, 9}}, DrawnQuad{"mmnew1", {482, 9}}));
 }
 
+GAME_TEST(MM6MainMenu, CreditsPreserveProjectAttribution) {
+    auto musicTape = tapes.music();
+    auto videoTape = tapes.videoRequests();
+    auto screenTape = tapes.screen();
+    auto textTape = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("MainMenu_Credits");
+    game.tick(4);
+    EXPECT_EQ(current_screen_type, SCREEN_CREATORS);
+    EXPECT_EQ(videoTape.flatten(), tape("credits"));
+    EXPECT_MISSES(musicTape.flatten(), MUSIC_CREDITS);
+    EXPECT_CONTAINS(textTape.flatten(), "Enroth Continuum\n\nBuilt on OpenEnroth\n\nEngine by the OpenEnroth\nteam and contributors.\n\n"
+                    "Fork changes by SklerosAI.\n\nLGPL-3.0-or-later\n\nOriginal game credits\nappear in the movie.");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CREATORS, SCREEN_GAME));
+}
+
+GAME_TEST(MM6MainMenu, CreditsMovieCanBeSkippedToProjectAttribution) {
+    auto screenTape = tapes.screen();
+    auto videoTape = tapes.videoRequests();
+    test.startTaping();
+    engine->config->debug.NoVideo.setValue(false);
+    game.tick();
+    game.pressGuiButton("MainMenu_Credits");
+    game.tick(3);
+    EXPECT_EQ(current_screen_type, SCREEN_VIDEO);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_CREATORS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_EQ(videoTape.flatten(), tape("credits"));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_VIDEO, SCREEN_CREATORS, SCREEN_GAME));
+}
+
 GAME_TEST(MM6GameMenu, ButtonsMatchArt) {
     // The escape menu had MM7's button layout over MM6's art, so Resume Game started a new game and Load Game quit.
     startNewGameThroughInput(game);

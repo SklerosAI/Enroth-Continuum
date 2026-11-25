@@ -48,12 +48,15 @@ void GameFsmBuilder::_buildMainMenu(FsmBuilder &builder) {
         .on("newGame").exitFsm()
         .on("loadGame").jumpTo("LoadSlot")
         .on("quickLoadGame").exitFsm()
-        .on("credits").jumpTo("Credits")
+        .on("credits").jumpTo(engine->gameTitle() == GameTitle::MM6 ? "MM6CreditsVideo" : "Credits")
         .on("exitGame").exitFsm()
 
     .state<LoadSlotState>("LoadSlot")
         .on("slotConfirmed").exitFsm()
         .on("back").jumpTo("MainMenu")
+
+    .state<VideoState>("MM6CreditsVideo", VideoState::VIDEO_CREDITS, "credits")
+        .on("videoEnd").jumpTo("Credits")
 
     .state<CreditsState>("Credits")
         .on("back").jumpTo("MainMenu");

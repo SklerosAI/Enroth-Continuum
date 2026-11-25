@@ -118,6 +118,8 @@ class CommonTapeRecorder {
 
     TestMultiTape<float> musicStartSeconds();
 
+    TestMultiTape<std::string> videoRequests();
+
     TestMultiTape<SpeechId> speeches(); // Speeches characters were asked to play, also when voices are off.
 
     TestMultiTape<std::string> hudTextures();

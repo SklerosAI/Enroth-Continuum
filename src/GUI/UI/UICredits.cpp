@@ -20,6 +20,9 @@ GUICredits::GUICredits() : GUIWindow(WINDOW_CREDITS, {0, 0}, render->GetRenderDi
 
     _mm6TitleTexture = assets->getIcon("mm6title.pcx");
 
+    if (engine->gameTitle() == GameTitle::MM6)
+        return;
+
     std::string text{ engine->resources()->eventsData("credits.txt").str() };
 
     int height = _fontQuick->GetStringHeightWithSecondFont(_fontCChar.get(), text, creditsRect.w, 0) + 2 * creditsRect.h;
@@ -35,6 +38,12 @@ GUICredits::~GUICredits() {
 
 void GUICredits::Update() {
     render->DrawQuad2D(_mm6TitleTexture, {0, 0});
+    if (engine->gameTitle() == GameTitle::MM6) {
+        DrawText(_fontQuick.get(), {402, 48}, colorTable.Primrose,
+                 "Enroth Continuum\n\nBuilt on OpenEnroth\n\nEngine by the OpenEnroth\nteam and contributors.\n\n"
+                 "Fork changes by SklerosAI.\n\nLGPL-3.0-or-later\n\nOriginal game credits\nappear in the movie.", frameRect);
+        return;
+    }
     render->SetUIClipRect(creditsRect);
     render->DrawQuad2D(_creditsTexture.get(), {creditsRect.x, static_cast<int>(creditsRect.y - _moveY)});
     render->ResetUIClipRect();

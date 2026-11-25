@@ -57,6 +57,13 @@ Not every inherited intro name exists in the MM6 VID archives.
   name and then opens `GUIWindow_MM6GameOver` ([UIGameOver.h](../src/GUI/UI/UIGameOver.h)). That screen takes input
   only after 5 seconds. The win screen then shows a farewell box.
 
+## Credits
+
+The MM6 Credits button requests the original `credits` Smacker movie (`MM6.exe` 0x4A6C90). When it ends or is skipped,
+a project credit screen names Enroth Continuum, the OpenEnroth team and contributors, SklerosAI and the upstream
+LGPL license. Escape returns to the title screen. `NoVideo` skips the movie and still shows the project credit.
+MM6 does not request the `credits.txt` file used by MM7's scrolling credits.
+
 ## Movie lookup
 
 MM6 ships two VID archives, `anims/anims1.vid` and `anims/anims2.vid`, which `MPlayer::Initialize` opens in place of

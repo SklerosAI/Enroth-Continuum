@@ -141,8 +141,6 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
     if (!engine || engine->gameTitle() != title || !pGames_LOD || !pMapTable || !pItemTable || !pParty || !pNPCStats ||
         engine->_currentLoadedMapId == MAP_INVALID || engine->_pendingTransition)
         throw std::runtime_error("MM6 session save needs a settled MM6 map");
-    if (pParty->pPickedItem.itemId != ITEM_NULL)
-        throw std::runtime_error("MM6 session save refuses an item held on the cursor");
     requireRawV2RepresentableState(*pParty, {}, title);
     (void) stageRawCursorImagePlan(*pParty, rawHeldCursorState(title), *pItemTable, title);
     const LoadedMapSource maps(*pGames_LOD, *pMapTable, title);

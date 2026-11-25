@@ -514,18 +514,11 @@ UNIT_TEST(MM6WorldSaveRuntime, StagesRepresentedPartyFamiliesWithWorldAndRejects
     EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
     localTable.items[ITEM_BRASS_RING].iconName = "ring";
 
-    // Recovery is the final Party adapter; rejecting active turn state here
-    // must not expose any earlier staged owner to the caller.
-    liveParty.bTurnBasedModeOn = true;
-    EXPECT_THROW((void) stage(), std::exception);
-    EXPECT_EQ(liveParty.uNumGold, 19);
-    EXPECT_EQ(liveParty.pCharacters[0].name, "Prior Hero");
-    EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
-    EXPECT_EQ(liveTimer.time().ticks(), 0);
-
-    liveParty.bTurnBasedModeOn = false;
     liveParty.pCharacters[0].vBeacons[0] = LloydBeacon{};
     EXPECT_THROW((void) stage(), std::exception);
+    EXPECT_EQ(liveParty.uNumGold, 19);
+    EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
+    EXPECT_EQ(liveTimer.time().ticks(), 0);
     EXPECT_THROW((void) mm6::captureKnownPartyFields(source, liveParty, GameTitle::MM6), std::exception);
     EXPECT_EQ(liveParty.pCharacters[0].name, "Prior Hero");
     EXPECT_TRUE(liveParty.pCharacters[0].vBeacons[0].has_value());

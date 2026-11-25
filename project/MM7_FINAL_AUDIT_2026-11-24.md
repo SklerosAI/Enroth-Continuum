@@ -42,7 +42,7 @@ control.
 | --- | --- | --- |
 | Kickoff identity | Clean MM7 source and release revision, installed helper/build-record identities, data/profile roots recorded privately | Visible launch/reload deferred by headless instruction |
 | Archive delta | All 29 source-data files stable and unchanged; reused prior 18,243 entry records | No new container bytes; unchanged loader bounds/case/duplicate behavior reviewed |
-| Maps, EVT, resources and campaign graph | 76 bases and 76 deltas decode exactly; 77 scripts/16,699 records/46 opcode families; no framing/jump/map/movie-target errors; 186 apparent topic gaps resolve to built-ins; prior 15-gate/27-promotion graph reproduced | Nine monster-ID kill checks need semantic attribution; native placement/sprite parity, invalid house and original media anomalies remain open |
+| Maps, EVT, resources and campaign graph | 76 bases and 76 deltas decode exactly; 77 scripts/16,699 records/46 opcode families; no framing/jump/map/movie-target errors; 186 apparent topic gaps resolve to built-ins; prior 15-gate/27-promotion graph reproduced | Nine monster-ID checks are consistent and exercised by existing quest routes; explicit subtype/neighbor regression added, execution pending; native placement/sprite parity, invalid house and original media anomalies remain open |
 | Spell/item/character/monster rules | Prior A2 catalog reused; current open findings triaged against source | Proven implementation inconsistencies repaired first; native parity disputes remain explicit |
 | Default and enabled mods | Baseline suite running with two workers | Consolidated candidate sweep and complementary opt-in coverage |
 | Save durability and campaign | Existing 28 checkpoint pairs and both C0-C7 chains available | Rerun consolidated candidate after admission/combat changes |
@@ -65,6 +65,11 @@ semantics that were not re-proven. All 23 new missing resource literals belong
 to MM6 source paths. No new MM7 resource gap was found.
 
 Static framing does not prove the monster-ID operand normalization introduced
-by upstream `38b1987e9`. Nine shipped records use that policy. Original-content
+by upstream `38b1987e9`. Nine shipped records use that policy. Follow-through
+confirmed their normalized IDs match the authored families and one-based runtime
+representation. Existing Griffin and Stone City quest tests execute all nine,
+including survivor refusal and all-clear rewards. `MM7EventAudit` adds explicit
+per-subtype and neighboring-ID discrimination plus the authored no-match rule;
+its runtime execution is pending the central build. Original-content
 missing media and native Strange Temple/SetSprite comparisons also stay open;
 no compatibility repair follows from inventory equality alone.

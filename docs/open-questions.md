@@ -23,9 +23,6 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 - **Spellbook state between tests.** `MM6GrayFaceShared.BuffDurationShowsMinutesNextToDays` leaves the global
   `spellbookSelectedSpell` at Protection from Fire. Run with only those two tests,
   `MM6Spellbook.SpellPictureSelectsThenCasts` then fails. The full `MM6*` run passes.
-- **King's Library panel.** The library's right panel draws red and grey stripes in the C8 capture. Not yet checked
-  against MM6's art.
-
 ## MM6: rules and combat
 
 - **Guild learn speech.** MM6.exe's shop click handler 0x4A4CA0 has a learn-skill branch (0x4A4D09, dialogue states
@@ -42,9 +39,6 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   Ghosts, Liches and Skeletons not. It decides Turn Undead, Destroy Undead, Control Undead, Mass Fear, Enslave and bow
   slaying, which MM6 refuses or throws on today. Melee slaying uses `mm6::weaponSlays`. Each needs MM6's own families before it is admitted.
   `CastSpellInfo.cpp`, `SpriteObject.cpp`, `Vis.cpp`, `Character.cpp`.
-- **Monster popup.** The right-click popup offsets the monster picture by MM7 type (`monster_popup_y_offsets`) and
-  never plays the attack animation for MM7's peasant types, MM6 IDs 115 onwards. MM6.exe's popup was not traced.
-  `UIPopup.cpp`.
 - **Retracting lava bridges.** The Supreme Temple of Baa's four lava bridges are doors 12 to 15. A monster on one when
   it retracts falls into the lava. GrayFace's C24 limit wouldn't stop that either.
 
@@ -54,13 +48,12 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   vanilla. GrayFace has no fix. Owner decision 2026-11-22: refresh it on map load. Not done.
 ## MM6: media and UI
 
-- **House view background.** Hidden captures of the Oracle's conversation and of the Circus tents on Dragonsand draw
-  the left view area plain white. Not checked in visible play, so it may be offscreen-only, since hidden runs play no
-  house video, or a missing house picture.
-- **Space at the New Sorpigal well.** Space picks the well's wall face, so a drink needs a click. Not checked against
-  MM6.exe.
-- **Menus.** The title music starts at the top of its track where MM6 starts 18.5 s in. The Escape menu has no pressed
-  art. MM6 saves have no thumbnail. The voice volume feedback plays OpenEnroth's sound. Credits are not traced.
+- **Save thumbnails.** MM6 saves have no load-menu thumbnail. Title music offset, pressed menu art, native credits
+  and voice feedback are implemented. Thumbnail metadata is the remaining media item.
+- **Native keyboard selection.** The well's visible-water selection is fixed. The broader shared NPC and door policy
+  differs from MM6.exe's first-sample-per-PID central-strip collector and depth/PID ordering at 0x45B8A0. No specific
+  wrong NPC interaction is established. Audit that ordering separately before claiming full native input fidelity.
+
 ## MM7
 
 - **Strange Temple exit.** Event 501 carries an out-of-bounds Harmondale X, so OpenEnroth loads the map but skips the

@@ -1,6 +1,7 @@
 #include "VideoState.h"
 
 #include <Engine/Engine.h>
+#include <Engine/EngineCallObserver.h>
 #include <Engine/EngineGlobals.h>
 #include <Engine/Timer.h>
 #include <Media/Audio/AudioPlayer.h>
@@ -12,6 +13,8 @@ VideoState::VideoState(VideoState::Type type, std::string_view videoFileName) : 
 }
 
 FsmAction VideoState::enter() {
+    if (engine->callObserver)
+        engine->callObserver->notify(CALL_VIDEO_REQUEST, _videoFileName);
     _skipVideo = false;
     _previousScreenType = current_screen_type;
 

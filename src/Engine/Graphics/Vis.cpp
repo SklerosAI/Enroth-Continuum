@@ -106,11 +106,42 @@ Vis_ObjectInfo *Vis::DetermineFacetIntersection(BLVFace *face, Pid pid, float pi
     if (!SelectedPointersList.SelectionPointers(VisObjectType_Face, pid))
         return nullptr;
 
-    if (SelectedPointersList.uSize) {
-        return SelectedPointersList.object_pointers[0];
-    } else {
+    if (engine->gameTitle() == GameTitle::MM6 && SelectedPointersList.object_pointers[0]->object_pid != pid) {
+        const int center = pViewport.x + (pViewport.w - 1) / 2;
+        float left = center + 50, right = center - 50;
+        float top = pViewport.y + pViewport.h, bottom = pViewport.y;
+        for (size_t i = 0; i < face->vertexIds.size(); ++i) {
+            const Vec2f &point = static_DetermineFacetIntersection_array_F8F200[i].vWorldViewProj;
+            left = std::min(left, point.x);
+            right = std::max(right, point.x);
+            top = std::min(top, point.y);
+            bottom = std::max(bottom, point.y);
+        }
+        // MM6.exe 0x45B8A0 samples every other pixel of the central 100-pixel strip.
+        for (int y = pViewport.y; y < std::min(float(pViewport.y + pViewport.h), bottom); y += 2) {
+            if (y < top)
+                continue;
+            for (int x = std::max(pViewport.x, center - 50); x < std::min(float(center + 50), right); x += 2) {
+                if (x < left)
+                    continue;
+                SelectedPointersList.uSize = 0;
+                CastPickRay(x, y, pick_depth, &rayOrigin, &rayStep);
+                PickBillboards_Mouse(pick_depth, x, y, &SelectedPointersList, &vis_anything_filter);
+                if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+                    PickOutdoorFaces_Mouse(pick_depth, rayOrigin, rayStep, &SelectedPointersList, &vis_face_filter, true);
+                } else {
+                    PickIndoorFaces_Mouse(pick_depth, rayOrigin, rayStep, &SelectedPointersList, &vis_face_filter);
+                }
+                SelectedPointersList.create_object_pointers();
+                SelectedPointersList.sort_object_pointers();
+                if (SelectedPointersList.uSize && SelectedPointersList.object_pointers[0]->object_pid == pid &&
+                    SelectedPointersList.object_pointers[0]->depth <= pick_depth)
+                    return SelectedPointersList.object_pointers[0];
+            }
+        }
         return nullptr;
     }
+    return SelectedPointersList.object_pointers[0];
 }
 // F91E08: using guessed type char
 // static_DetermineFacetIntersection_byte_F91E08__init_flags;

@@ -57,6 +57,13 @@ Not every inherited intro name exists in the MM6 VID archives.
   name and then opens `GUIWindow_MM6GameOver` ([UIGameOver.h](../src/GUI/UI/UIGameOver.h)). That screen takes input
   only after 5 seconds. The win screen then shows a farewell box.
 
+## Credits
+
+The MM6 Credits button requests the original `credits` Smacker movie (`MM6.exe` 0x4A6C90). When it ends or is skipped,
+a project credit screen names Enroth Continuum, the OpenEnroth team and contributors, SklerosAI and the upstream
+LGPL license. Escape returns to the title screen. `NoVideo` skips the movie and still shows the project credit.
+MM6 does not request the `credits.txt` file used by MM7's scrolling credits.
+
 ## Movie lookup
 
 MM6 ships two VID archives, `anims/anims1.vid` and `anims/anims2.vid`, which `MPlayer::Initialize` opens in place of
@@ -134,6 +141,10 @@ Presentation facts:
   [MM6HouseExit.h](../src/Engine/MM6/MM6HouseExit.h)). The exit is offered only once its quest bit, if any, is set.
 - The house exit button is `buttesc2` at (526, 313).
 
+The Oracle and Circus use their room movies for the left view. A hidden capture must enable video before entry and
+call `HouseMovieLoop` after clearing its frame. Clearing a frame and drawing only the HUD omits that movie. The
+King's Library uses the original striped `evpan055` panel, as selected by its native room descriptor.
+
 ### One-shot room movies
 
 [MM6RoomMovie.h](../src/Engine/MM6/MM6RoomMovie.h) carries the King's Library sequence. A party carrying Tanir's Bell
@@ -148,6 +159,13 @@ The I key opens the inventory background on the first character-screen frame. Ta
 cycles party members. With `fix_inventory_character_cycle` enabled, recovering members are selectable throughout the
 character screen, matching GrayFace's `FreeTabInInventory` option. Disabling it retains the original MM6 recovery
 restriction. The setting does not change recovery time or cycling while playing in the world.
+
+## Keyboard interaction
+
+MM6 keyboard face selection samples the visible part of an event face when its projected centre is hidden. It uses
+the original central 100-pixel strip at two-pixel intervals (`MM6.exe` 0x45B8A0), clipped to that face's bounds, and
+checks nearer walls and billboards before accepting it. Space can therefore reach New Sorpigal's well water while
+the well wall covers its centre. The broader shared keyboard selection of NPCs and already visible faces is retained.
 
 ## In-game HUD
 
@@ -290,6 +308,13 @@ the `npc397`..`npc500` range that MM7 uses for elves.
 
 The paperdoll layers and offsets in [MM6PaperdollArt.h](../src/GUI/UI/MM6PaperdollArt.h) follow GrayFace
 MMExtension's MM6 `PaperDol.txt` at a pinned commit, in the same face order.
+
+## Monster popup
+
+MM6 picture offsets come from its signed family table in `MM6.exe` at 0x4BD10C, indexed by `(monsterId - 1) / 3`.
+[MM6MonsterPopup.h](../src/GUI/UI/MM6MonsterPopup.h) applies them within the shared popup's 128-pixel portrait crop.
+The overall popup layout and crop remain shared. After standing, the picture chooses attack with a 30 percent chance
+and bored otherwise (`MM6.exe` 0x41CF4A). MM6 monster IDs are not excluded by MM7's peasant-family test.
 
 ## Cursor images
 

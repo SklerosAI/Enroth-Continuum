@@ -264,7 +264,9 @@ The 2026-11-25 source checkpoint includes these verified lane merges. Combined t
   direction. Beacon save support and the fresh-process travel gate remain on the travel branch.
 - **Media.** `622fcdaaa` integrates portraits, buff overlays, fog, torch light, spell trails and impacts, chest art,
   voice feedback, title music offset and pressed menu art. `bbcd6ef02` adds the inventory character-cycle policy with
-  independently checked enabled, disabled and world controls.
+  independently checked enabled, disabled and world controls. `5e884609f` adds well visibility, native credits with
+  retained project attribution and MM6 monster popup offsets and animation. Hidden native house frames establish the
+  Oracle, Circus and King's Library presentations. Save thumbnails remain pending.
 - **Spells.** `0b0f9b54e` and `8566482ab` integrate all eleven Light spells. `b2fecfc73` adds the single-session
   learning sweep. Dark player casts remain in progress.
 - **Data corrections.** The script and text-table commits are verified on `codex/mm6-data-fixes`. The map override

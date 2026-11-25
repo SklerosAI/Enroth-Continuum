@@ -327,7 +327,8 @@ GAME_TEST(MM6MapVisit, FountainRefillCountsDownWhileAway) {
 GAME_TEST(MM6MapVisit, TimerWithoutIntervalWaitsForItsTimeOfDay) {
     // An MM6 OnTimer without an interval went off as soon as the party entered its map, so the Temple of the Sun ran
     // its night, dawn and sunset timers at once. Its dawn timer goes off first 88 hours after the midnight that began
-    // the arrival day, the time of day the GrayFace patch counts from.
+    // the arrival day, the time of day the GrayFace patch counts from. It came back a day later, where the patch counts
+    // 88 hours from the midnight of the day it went off, so it comes back every three days.
     startNewGameThroughInput(game);
     const MapId t4 = pMapTable->GetMapInfo("t4.blv");
     game.teleportTo(pMapTable->GetMapInfo("outd2.odm"), Vec3f(-7608, 4032, 96), 180); // In front of the temple door, facing it.
@@ -353,6 +354,14 @@ GAME_TEST(MM6MapVisit, TimerWithoutIntervalWaitsForItsTimeOfDay) {
     game.tick(2); // The event processor's next timer check runs the dawn timer.
     EXPECT_GE(timeTape.back(), dawn);
     EXPECT_EQ(templeTape, tape(night, lit));
+
+    game.tick(30000); // Past 16:00 on the fourth day, the night timer has gone off at 21:00.
+    EXPECT_EQ(templeTape, tape(night, lit, night));
+    game.tick(56390); // Up to just before 16:00 on the sixth day.
+    EXPECT_LT(timeTape.back(), dawn + Duration::fromDays(3));
+    EXPECT_EQ(templeTape, tape(night, lit, night));
+    game.tick(12); // A timer check runs the dawn timer.
+    EXPECT_EQ(templeTape, tape(night, lit, night, lit));
 }
 
 GAME_TEST(MM6MapVisitHeadless, DISABLED_SaveInDungeonAfterSkyRoll) {

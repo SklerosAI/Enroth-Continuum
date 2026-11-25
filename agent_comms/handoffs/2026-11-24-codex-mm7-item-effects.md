@@ -64,3 +64,23 @@ acceptance are not established by these authored tests.
 
 There are no ignored private files or build outputs to preserve in this
 worktree. Parent owns consolidation and archival after verification.
+
+## Verified central results — 2026-11-24 follow-up
+
+This section supersedes the pending focused-test and MM6-control statements
+above. The parent observed **five item cases failing before the repair**, with
+the existing ancillary Disarm/AC bonus control passing. All **six item cases
+passed** afterward on central source `012c9ee8d`.
+
+The final combined focused run at `9f4827f3b` passed **36/36**. Its runtime
+source is equivalent to `012c9ee8d`; intervening changes finalized the separate
+environment fixtures. All four fresh-process MM6 controls passed again:
+startup/chest guard, first-map monster spells, archer and Goblin King.
+
+These results were run centrally by the parent; this lane ran no build or
+game process. Its source and MM7 gating review was accepted. Broad MM7 game
+and unit suites, campaign chains, installed runtime and graphical acceptance
+remain separate gates and are not claimed by the focused results.
+
+The lane is frozen, with all three thrusts complete and no private or ignored
+outputs to preserve. It is ready for parent consolidation and archival.

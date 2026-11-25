@@ -18,6 +18,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp
+        GameTests_MM7ConditionClearing.cpp
         GameTests_MM7EnvironmentAudit.cpp
         GameTests_MM7ActorAudit.cpp
         GameTests_MM7ItemEffects.cpp
@@ -193,6 +194,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6FirstCombat.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Dungeons.cpp)
 target_link_libraries(OpenEnroth_GameTest PUBLIC application testing_game library_cli library_platform_main library_stack_trace
         engine_mm6_save_runtime engine_mm6_spawn_actor_section)
+target_link_libraries(OpenEnroth_GameTest PRIVATE sol2::sol2 libluajit)
 
 target_check_style(OpenEnroth_GameTest)
 

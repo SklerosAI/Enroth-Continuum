@@ -43,6 +43,7 @@
 #include "Engine/Spells/SpellEnumFunctions.h"
 
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/Houses/MM6ShopPrices.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIMonsterLoot.h"
@@ -156,7 +157,43 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
     };
 
     const SpellId spell = pCastSpell->uSpellID;
-    if (spell == mm6::SPELL_FEATHER_FALL) {
+    if (spell == mm6::SPELL_CREATE_FOOD) {
+        recoveryTime -= Duration::fromTicks(spellLevel);
+        const int food = 1 + mm6::masteryRank(mastery) * spellLevel / 10;
+        if (food <= pParty->GetFood()) {
+            pParty->pCharacters[pCastSpell->casterCharacterIndex].SpendMana(mana);
+            pAudioPlayer->playUISound(SOUND_spellfail0201);
+            setSpellRecovery(pCastSpell, recoveryTime);
+            pParty->pCharacters[pCastSpell->casterCharacterIndex].playReaction(SPEECH_SPELL_FAILED);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+        pParty->SetFood(food);
+    } else if (spell == mm6::SPELL_GOLDEN_TOUCH) {
+        Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+        Character &owner = pParty->pCharacters[pCastSpell->targetCharacterIndex];
+        InventoryEntry entry = owner.inventory.entry(pCastSpell->targetInventoryIndex);
+        if (entry->itemId >= static_cast<ItemId>(400) || entry->IsBroken()) {
+            caster.SpendMana(mana);
+            setSpellRecovery(pCastSpell, recoveryTime);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+        if (grng->random(100) >= 10 * spellLevel) {
+            entry->SetBroken();
+            if (entry->mm6RawRecord)
+                entry->mm6RawRecord->setWord(20, entry->mm6RawRecord->conditionRaw() | 2);
+            caster.SpendMana(mana);
+            pAudioPlayer->playUISound(SOUND_spellfail0201);
+            setSpellRecovery(pCastSpell, recoveryTime);
+            caster.playReaction(SPEECH_SPELL_FAILED);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+        const int gold = mm6::itemValue(*entry, *pItemTable) * (20 + 20 * mm6::masteryRank(mastery)) / 100;
+        owner.inventory.take(entry);
+        pParty->partyFindsGold(gold, GOLD_RECEIVE_SHARE);
+    } else if (spell == mm6::SPELL_FEATHER_FALL) {
         pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Apply(pParty->GetPlayingTime() + mm6::travelBuffDuration(mastery, spellLevel),
                                                             mastery, mm6::masteryRank(mastery) * spellLevel, 0, -1);
     } else if (spell == mm6::SPELL_JUMP) {
@@ -210,6 +247,8 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
             return fail(*failure);
         }
     } else if (mm6::isElementalCast(spell)) {
+        if (spell == mm6::SPELL_DISPEL_MAGIC)
+            recoveryTime -= Duration::fromTicks(spellLevel);
         initSpellSprite(&sprite, spellLevel, mastery, pCastSpell);
         mm6::ElementalCast cast;
         cast.spell = spell;

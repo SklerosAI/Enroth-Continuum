@@ -23,7 +23,7 @@ enum class SpellEffectSource {
  *                                      cost, recovery and effect. These are the attack spells of `isPlayerAttackSpell`,
  *                                      the spells of `isElementalCast`, the travel spells
  *                                      Feather Fall, Jump, Fly and Water Walk, and the support spells Torch Light,
- *                                      Wizard Eye, the five protections, Enchant Item, Bless, Healing Touch, Heroism,
+ *                                      Wizard Eye, the five protections, Enchant Item, Golden Touch, Bless, Healing Touch, Heroism,
  *                                      Cure Weakness, First Aid and Cure Wounds.
  */
 inline bool isVerifiedPlayerSpell(SpellId spell) {
@@ -48,6 +48,7 @@ inline bool isVerifiedPlayerSpell(SpellId spell) {
         case 68:
         case 69:
         case 71:
+        case 79:
             return true;
         default:
             return false;

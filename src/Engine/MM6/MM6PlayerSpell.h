@@ -82,6 +82,11 @@ inline constexpr SpellId SPELL_CURE_DISEASE = static_cast<SpellId>(74);
 inline constexpr SpellId SPELL_POWER = static_cast<SpellId>(75);
 inline constexpr SpellId SPELL_FLYING_FIST = static_cast<SpellId>(76);
 inline constexpr SpellId SPELL_POWER_CURE = static_cast<SpellId>(77);
+inline constexpr SpellId SPELL_CREATE_FOOD = static_cast<SpellId>(78);
+inline constexpr SpellId SPELL_DISPEL_MAGIC = static_cast<SpellId>(80);
+inline constexpr SpellId SPELL_SLOW = static_cast<SpellId>(81);
+inline constexpr SpellId SPELL_DESTROY_UNDEAD = static_cast<SpellId>(82);
+inline constexpr SpellId SPELL_DAY_OF_GODS = static_cast<SpellId>(83);
 
 /**
  * @param spell                         MM6 spell ID.
@@ -104,7 +109,7 @@ inline bool isPlayerDamageSpell(SpellId spell) {
         return true;
     switch (std::to_underlying(spell)) {
         case 6: case 7: case 8: case 9: case 10: case 11: case 20: case 22: case 24: case 26: case 30: case 32:
-        case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65: case 70: case 76:
+        case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65: case 70: case 76: case 82:
             return true;
         default:
             return false;
@@ -182,6 +187,7 @@ inline int playerSpellDamage(SpellId spell, int spellLevel, int monsterHp, Rando
     if (spell == SPELL_PSYCHIC_SHOCK) return 12 + rng.randomDice(spellLevel, 12);
     if (spell == SPELL_HARM) return 8 + rng.randomDice(spellLevel, 2);
     if (spell == SPELL_FLYING_FIST) return 30 + rng.randomDice(spellLevel, 5);
+    if (spell == SPELL_DESTROY_UNDEAD) return 16 + rng.randomDice(spellLevel, 16);
     throw std::runtime_error("MM6 player spell damage is not verified");
 }
 
@@ -193,7 +199,7 @@ inline int playerSpellDamage(SpellId spell, int spellLevel, int monsterHp, Rando
 inline bool hasOwnPlayerCast(SpellId spell) {
     return spell == SPELL_FEATHER_FALL || spell == SPELL_JUMP || spell == SPELL_FLY || isPlayerAttackSpell(spell) ||
            spell == SPELL_PROTECTION_FROM_MAGIC || spell == SPELL_BLESS || spell == SPELL_HEALING_TOUCH ||
-           spell == SPELL_HEROISM || spell == SPELL_CURE_WOUNDS || spell == SPELL_ENCHANT_ITEM;
+           spell == SPELL_HEROISM || spell == SPELL_CURE_WOUNDS || spell == SPELL_ENCHANT_ITEM || spell == SPELL_GOLDEN_TOUCH;
 }
 
 /**
@@ -206,6 +212,7 @@ inline bool isElementalCast(SpellId spell) {
         case 26: case 30: case 32: case 34: case 37: case 38: case 39: case 40: case 41: case 42: case 43: case 44:
         case 48: case 49: case 50: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60:
         case 61: case 62: case 63: case 64: case 65: case 66: case 70: case 72: case 73: case 74: case 75: case 76: case 77:
+        case 78: case 80: case 81: case 82: case 83:
             return true;
         default:
             return false;

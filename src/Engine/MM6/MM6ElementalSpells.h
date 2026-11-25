@@ -22,6 +22,7 @@
 #include "Engine/MM6/MM6MonsterFamily.h"
 #include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6StandardBonusMap.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -66,7 +67,7 @@ using enum ElementalTarget;
 inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
     switch (std::to_underlying(spell)) {
         case 6: case 11: case 20: case 24: case 26: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
-        case 58: case 61: case 63: case 65: case 70: case 76:
+        case 58: case 61: case 63: case 65: case 70: case 76: case 81: case 82:
             return ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED;
         case 5: case 17: case 38:
             return mastery == MASTERY_NOVICE ? ELEMENTAL_TARGET_CHARACTER : ELEMENTAL_TARGET_NONE;
@@ -429,6 +430,24 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
                 if (!isUndead(actor->monsterInfo.id) && failsMagicSave(actor->monsterInfo, *grng))
                     actor->buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(3 * level), cast.mastery, 0, 0, -1);
             break;
+        case 83:
+            applyDayOfGods(pParty, cast.mastery, level);
+            break;
+        case 80: {
+            detail::setObject(sprite, objectId + 1);
+            int affected = 0;
+            for (Actor *actor : render->getActorsInViewport(4096)) {
+                if (affected++ == 100)
+                    break;
+                if (failsMagicSave(actor->monsterInfo, *grng))
+                    for (int buff = std::to_underlying(ACTOR_BUFF_FIRST); buff <= std::to_underlying(kFeeblemindBuff); buff++)
+                        actor->buffs[static_cast<ActorBuff>(buff)].Reset();
+                sprite.vPosition = actor->pos + Vec3f(0, 0, actor->height * 0.8);
+                sprite.spell_target_pid = Pid::actor(actor->id);
+                sprite.Create(0, 0, 0, 0);
+            }
+            break;
+        }
         case 50:
             pParty->pPartyBuffs[guardianAngelBuff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), cast.mastery, 0, 0, -1);
             break;
@@ -444,7 +463,7 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             detail::telekinesis(cast.target);
             break;
         case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44: case 58: case 61:
-        case 63: case 65: case 70: case 76:
+        case 63: case 65: case 70: case 76: case 81: case 82:
             detail::launch(sprite, cast.yaw, cast.pitch, cast.casterIndex + 1);
             break;
         case 8: case 26: {
@@ -549,7 +568,7 @@ inline bool isElementalObject(const SpriteObject &sprite) {
     switch (std::to_underlying(sprite.spriteId)) {
         case 1050: case 1070: case 1080: case 1100: case 2080: case 2100: case 3010: case 3030: case 3070: case 3090:
         case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100: case 6020: case 6050:
-        case 6070: case 6090: case 7030: case 7090:
+        case 6070: case 6090: case 7030: case 7090: case 8030: case 8040:
             return true;
         default:
             return false;
@@ -609,7 +628,12 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             becomeImpact(3091);
             applySpellSpriteDamage(spriteIndex, target);
             break;
-        case 4080: case 6050: case 6070: {
+        case 8040:
+            if (target.type() == OBJECT_Actor && isUndead(pActors[target.id()].monsterInfo.id))
+                applySpellSpriteDamage(spriteIndex, target);
+            becomeImpact(objectId + 1);
+            break;
+        case 4080: case 6050: case 6070: case 8030: {
             if (target.type() != OBJECT_Actor || !failsMagicSave(pActors[target.id()].monsterInfo, *grng)) {
                 SpriteObject::Remove(spriteIndex);
                 return false;
@@ -622,6 +646,8 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
                 actor.buffs[ACTOR_BUFF_STONED].Apply(now + turnToStoneDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
             } else if (objectId == 6050) {
                 actor.buffs[ACTOR_BUFF_CHARM].Apply(now + charmDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
+            } else if (objectId == 8030) {
+                actor.buffs[ACTOR_BUFF_SLOWED].Apply(now + Duration::fromMinutes(3 * object.spell_level), object.spell_skill, 0, 0, -1);
             } else {
                 actor.buffs[kFeeblemindBuff].Apply(now + Duration::fromMinutes(5 * object.spell_level), object.spell_skill, 0, 0, -1);
             }
@@ -633,7 +659,8 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             becomeImpact(objectId + 1);
             break;
     }
-    pAudioPlayer->playSpellSound(object.uSpellID, true, SOUND_MODE_PID, self);
+    const bool statusEffect = objectId == 4080 || objectId == 6050 || objectId == 6070 || objectId == 8030;
+    pAudioPlayer->playSpellSound(object.uSpellID, !statusEffect, SOUND_MODE_PID, self);
     return false;
 }
 

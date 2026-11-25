@@ -73,6 +73,7 @@
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactBonus.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6CreationRules.h"
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
@@ -237,7 +238,10 @@ void Engine::DrawGUI() {
     if (_44100D_should_alter_right_panel()) GameUI_DrawRightPanel();
 
     if (!pMovie_Track) {
-        spell_fx_renedrer->DrawPlayerBuffAnims();
+        if (gameTitle() == GameTitle::MM6)
+            mm6::drawScreenOverlays();
+        else
+            spell_fx_renedrer->DrawPlayerBuffAnims();
         turnBasedOverlay.draw();
         GameUI_DrawTorchlightAndWizardEye();
     }

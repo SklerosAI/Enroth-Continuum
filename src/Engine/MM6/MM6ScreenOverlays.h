@@ -1,0 +1,46 @@
+#pragma once
+
+#include "Engine/Objects/CharacterEnums.h"
+#include "Engine/Objects/ItemEnums.h"
+#include "Engine/Spells/SpellEnums.h"
+
+namespace mm6 {
+
+/**
+ * Plays a one-shot sparkle from `doverlay.bin` over a character's portrait.
+ *
+ * @offset 0x4358F0
+ * @param overlayId                     Overlay id in `doverlay.bin`, 5010 is the Bless sparkle.
+ * @param characterIndex                0-based index of the character.
+ */
+void sparklePortrait(int overlayId, int characterIndex);
+
+/**
+ * Plays the sparkle of a buff potion over the portrait of the character who drank it. Other potions have none.
+ *
+ * @offset 0x459300
+ * @param potion                        Potion drunk.
+ * @param characterIndex                0-based index of the character.
+ */
+void sparklePotionPortrait(ItemId potion, int characterIndex);
+
+/**
+ * Plays the portrait sparkles of a player spell that took effect, on the characters MM6.exe's cast routine sparkles
+ * for that spell. A spell with no sparkle does nothing.
+ *
+ * @offset 0x422BE0
+ * @param spell                         MM6 spell.
+ * @param mastery                       Caster's mastery.
+ * @param targetCharacterIndex          Character the spell was cast on, for the spells that take one.
+ */
+void sparkleSpellPortraits(SpellId spell, Mastery mastery, int targetCharacterIndex);
+
+/**
+ * Draws the screen overlays over the HUD, the portrait sparkles and the Bless, Heroism, Haste, Shield and Stone Skin
+ * icons on each portrait. Then advances the overlay list by one frame.
+ *
+ * @offset 0x4361A0
+ */
+void drawScreenOverlays();
+
+} // namespace mm6

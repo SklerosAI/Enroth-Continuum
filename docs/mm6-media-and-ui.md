@@ -204,6 +204,26 @@ With the Fortune's Turn mod on, its checkbox and dice sit in the left margin bes
 - Seven party buffs are shown as animated sprites on the right panel (`mm6HudBuffSprites`). Wizard Eye is one of them.
   MM6 has no torch light sprite, so `GameUI_DrawTorchlightAndWizardEye` returns early for MM6.
 
+### Screen overlays
+
+MM6 draws portrait sparkles and buff icons from `doverlay.bin` through one overlay list of 50 slots (`0x5E2190`), the
+same list that holds the splashes on hit monsters. `MM6.exe`'s add routine (`0x4358F0`) takes an overlay id and a
+position code: 100 to 103 are the portrait centres, 200 to 203 places in the 3D view, 310 to 353 the buff icons around
+each portrait. Its draw and update routine (`0x4361A0`) centres each sprite on its point and advances it by the frame
+time, and an overlay without the persistent flag is dropped once its animation has played.
+[MM6ScreenOverlays.h](../src/Engine/MM6/MM6ScreenOverlays.h) holds the port.
+
+- A spell that takes effect sparkles over the portraits it acted on. The overlay id is `1000 * school + 10 * index`,
+  and the cast routine (`0x422BE0`) decides per spell whether every portrait, the target or one of them by mastery
+  sparkles (`mm6::sparkleSpellPortraits`). Stone to Flesh uses Shield's sparkle, and spell 75 at Master uses 6030.
+- The Heroism, Haste, Stone Skin and Bless potions (`0x459300`) and a hired Acolyte's Bless or Piper's Heroism
+  (`0x4A2D9C`, `0x4A2E36`) sparkle over the portraits they buff.
+- Bless, Heroism, Haste, Shield and Stone Skin put an icon on the portrait for as long as they last, overlays 10000 to
+  10004 at codes 310 to 350. `MM6.exe` drops the icon when its buff ends (`0x44AB00`). The port draws the icons from the
+  buffs, so they come back after a load.
+- The sparkles of other sources, the event variable writes (`0x440AAC` onwards), the temple heal (`0x49E24A`)
+  and the item effects at `0x481900`, are not ported.
+
 ## Portraits and voice
 
 [MM6Portraits.h](../src/Engine/MM6/MM6Portraits.h) holds the portrait model.

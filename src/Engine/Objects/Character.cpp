@@ -31,6 +31,7 @@
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6MonsterPreferences.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6Potion.h"
@@ -3397,6 +3398,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             pAudioPlayer->playUISound(SOUND_error);
             return;
         }
+        mm6::sparklePotionPortrait(pParty->pPickedItem.itemId, targetCharacter);
         pAudioPlayer->playUISound(pParty->pPickedItem.type() == ITEM_TYPE_REAGENT ? SOUND_eat : SOUND_drink);
         if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);

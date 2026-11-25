@@ -115,16 +115,18 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
 - **C9**. Finger of Death gave no experience (`FixFingerDeathBug`, `Hooks.pas:1753`). State: **absent**.
   Spell 95 not verified for players, refused. The shared kill path would award XP.
 - **C10**. Condition cures lasted 3 hours or 3 days per skill point instead of 1, overflowing at high skill
-  (`FixConditionSpells`, `Hooks.pas:1331`, 10800 to 3600 seconds). State: **fixed for 23 and 67, flag**.
-  `mm6::applyTimedCure` in `MM6TimedCureRules.cpp` holds MM6.exe's windows, 180, 3600 and 86400 seconds per point for 40
-  and 49 and 180, 10800 and 259200 for 57, 60, 64 and 67, and takes GrayFace's 3600 and 86400 while
-  `gameplay.fix_condition_spells` is on (default). Awaken (23) has the tripled windows too, at 0x424EBC, and takes
-  the same fix. Skill is clamped to 63. Awaken, Stone to Flesh (40) and Cure Weakness (67) are admitted, Cure
-  Poison and Cure Disease aren't covered. Unit test `MM6TimedCureRules.SixConditionsAndStrictRankWindows`, game test
-  `MM6PlayerSpells.CureWeaknessWindow`.
+  (`FixConditionSpells`, `Hooks.pas:1331`, 10800 to 3600 seconds). State: **fixed, flag**.
+  The hook patches eight cases: Awaken 0x424EBC, Resurrection 0x427275, Remove Fear 0x427534, Cure Paralysis
+  0x427741, Cure Insanity 0x4279FC, Cure Weakness 0x427D8C, Cure Poison 0x42800D and Cure Disease 0x428288.
+  `mm6::applyTimedCure` in `MM6TimedCureRules.cpp` holds MM6.exe's windows, 180, 3600 and 86400 seconds per point for
+  Stone to Flesh, Remove Curse and Raise Dead and 180, 10800 and 259200 for the eight, and takes GrayFace's 3600 and
+  86400 while `gameplay.fix_condition_spells` is on (default). All of them are admitted. Unit test
+  `MM6TimedCureRules.ConditionsAndStrictRankWindows`, game tests `MM6PlayerSpells.CureWeaknessWindow`,
+  `MM6SpiritMindBodySpells.ResurrectionWindow`, `RemoveFearAndCureParalysisWindows` and `CurePoisonWindow`.
 - **C11**. Charm had the wrong Master duration (`FixCharm`, `Hooks.pas:2901`, doubles the Master value). State:
-  **absent**.
-  Charm (61) refused for players.
+  **n/a on the GOG executable**. MM6.exe gives Charm 3, 6 and 12 minutes per point. The hook runs after the compare
+  at 0x4235B7 and doubles the Master value, which the Expert doubling at 0x4235C4 then doubles again, so the Master
+  duration stays 12 minutes per point. Charm (61) is admitted with MM6.exe's durations and no flag.
 - **C12**. Static Charge Expert cost wrong, costs not read from `spells.txt` (`FixSpellsCost`, `Hooks.pas:2857`, copies
   the Normal, Expert and Master cost bytes of every `spells.txt` record over the cost words of MM6.exe's table for
   spells 1 to 99, recovery untouched). State: **fixed, flag**.
@@ -541,8 +543,7 @@ Rules for every fix in this backlog:
   behind `fix_knocked_out_border_offer`, see [Travel and maps](mm6-travel-and-maps.md#outdoor-borders). Tests
   `MM6MapTravel.NoBorderTripForAPartyKnockedOutPastTheEdge` and `NoBorderTripForAPartyKnockedOutAtTheEdge`.
 
-**Admission-time fixes.** C9 Finger of Death awards experience. C11 Charm uses the corrected
-Master duration. C19 Starburst and Meteor Shower refuse targets beyond arrow range. W10 Lloyd's Beacon and Town Portal
+**Admission-time fixes.** C9 Finger of Death awards experience. C19 Starburst and Meteor Shower refuse targets beyond arrow range. W10 Lloyd's Beacon and Town Portal
 autosave before taking spell points and recovery, Town Portal doesn't autosave within the same map and doesn't waste the
 turn on cancel, and Town Portal and Enchant Item pause the game. W20 an empty wand stays in the inventory. W21 scrolls
 don't repeat on the paper doll in turn-based mode, and a right-click scroll asks for its target. The item-target spells,

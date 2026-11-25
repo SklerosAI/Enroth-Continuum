@@ -4554,7 +4554,7 @@ bool Character::characterHitOrMiss(Actor *pActor, int distancemod, int skillmod)
     int naturalArmor = pActor->monsterInfo.ac;  // actor usual armour
     int armorBuff = 0;
 
-    if (pActor->buffs[ACTOR_BUFF_HALVED_ARMOR].Active())
+    if (engine->gameTitle() != GameTitle::MM6 && pActor->buffs[ACTOR_BUFF_HALVED_ARMOR].Active()) // MM6 keeps Feeblemind in this slot.
         naturalArmor /= 2;
 
     if (pActor->buffs[ACTOR_BUFF_HOUR_OF_POWER].Active())

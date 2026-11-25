@@ -33,7 +33,6 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/MM6FirstAidRules.h"
-#include "Engine/Spells/MM6PowerCureRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
@@ -2563,16 +2562,6 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_BODY_POWER_CURE:
                 {
-                    if (engine->gameTitle() == GameTitle::MM6) {
-                        if (pCastSpell->targetPid)
-                            throw std::runtime_error("MM6 Power Cure requires a party target");
-                        const int amount = mm6::powerCureHealAmount(pCastSpell->uSpellID, spell_mastery,
-                                                                     spell_level);
-                        for (Character &character : pParty->pCharacters)
-                            character.Heal(amount);
-                        break;
-                    }
-
                     for (Character &character : pParty->pCharacters) {
                         character.Heal(5 * spell_level + 10);
                     }
@@ -3390,6 +3379,8 @@ void pushSpellOrRangedAttack(SpellId spell,
             const mm6::ElementalTarget kind = mm6::elementalTarget(spell, mastery);
             if (kind == mm6::ELEMENTAL_TARGET_CHARACTER)
                 flags |= ON_CAST_TargetedCharacter;
+            if (kind == mm6::ELEMENTAL_TARGET_OBJECT)
+                flags |= ON_CAST_TargetedTelekinesis;
             if (kind == mm6::ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED && pParty->bTurnBasedModeOn && !target)
                 flags |= ON_CAST_TargetedActor;
         }

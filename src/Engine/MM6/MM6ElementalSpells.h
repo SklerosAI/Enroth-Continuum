@@ -1,18 +1,26 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <optional>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "Engine/AttackList.h"
 #include "Engine/Engine.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Interaction.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/LocalizationEnums.h"
 #include "Engine/MM6/MM6EventSpell.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
+#include "Engine/MM6/MM6MonsterFamily.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6StandardBonusMap.h"
 #include "Engine/Objects/Actor.h"
@@ -21,6 +29,7 @@
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/MM6PowerCureRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/ItemTable.h"
@@ -41,6 +50,7 @@ enum class ElementalTarget {
     ELEMENTAL_TARGET_NONE,
     ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED, // A monster, asked for only in turn-based mode and only when the cast brings none.
     ELEMENTAL_TARGET_CHARACTER,
+    ELEMENTAL_TARGET_OBJECT, // An item on the ground, a corpse, a decoration or a wall to work from afar.
 };
 using enum ElementalTarget;
 
@@ -50,16 +60,22 @@ using enum ElementalTarget;
  * @param spell                         Spell of `isElementalCast`.
  * @param mastery                       Caster's mastery of the spell's school.
  * @return                              What the cast asks the player to pick. Haste, Shield and Stone Skin take one
- *                                      character below Expert and the whole party from Expert on.
+ *                                      character below Expert and the whole party from Expert on. Lucky Day,
+ *                                      Meditation, Precision, Speed and Power take one character below Master.
  */
 inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
     switch (std::to_underlying(spell)) {
         case 6: case 11: case 20: case 24: case 26: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
+        case 58: case 61: case 63: case 65: case 70: case 76:
             return ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED;
         case 5: case 17: case 38:
             return mastery == MASTERY_NOVICE ? ELEMENTAL_TARGET_CHARACTER : ELEMENTAL_TARGET_NONE;
-        case 40:
+        case 48: case 56: case 59: case 73: case 75:
+            return mastery == MASTERY_MASTER ? ELEMENTAL_TARGET_NONE : ELEMENTAL_TARGET_CHARACTER;
+        case 40: case 49: case 53: case 55: case 57: case 60: case 64: case 72: case 74:
             return ELEMENTAL_TARGET_CHARACTER;
+        case 66:
+            return ELEMENTAL_TARGET_OBJECT;
         default:
             return ELEMENTAL_TARGET_NONE;
     }
@@ -90,6 +106,32 @@ inline int skyfallCount(Mastery mastery) {
 inline Duration turnToStoneDuration(Mastery mastery, int spellLevel) {
     return Duration::fromMinutes(5 * spellLevel * (1 << (masteryRank(mastery) - 1)));
 }
+
+/**
+ * @param mastery                       Caster's mastery, Normal to Master.
+ * @param spellLevel                    Caster's spell level.
+ * @return                              How much Lucky Day, Meditation, Precision, Speed and Power raise their stats,
+ *                                      10 plus 2 per level at Normal and 3 from Expert on. The Expert descriptions say
+ *                                      2, MM6.exe gives 3.
+ */
+inline int statBuffPower(Mastery mastery, int spellLevel) {
+    return (mastery == MASTERY_NOVICE ? 2 : 3) * spellLevel + 10;
+}
+
+/**
+ * @param mastery                       Caster's mastery, Normal to Master.
+ * @param spellLevel                    Caster's spell level.
+ * @return                              How long Charm holds a monster, 3, 6 or 12 minutes per level.
+ */
+inline Duration charmDuration(Mastery mastery, int spellLevel) {
+    return Duration::fromMinutes(3 * spellLevel * (1 << (masteryRank(mastery) - 1)));
+}
+
+/**
+ * Actor buff slot of Feeblemind, which keeps a monster from casting. MM6 actor buffs keep their original slots, the
+ * shared name of this one is MM7's armor halving.
+ */
+inline constexpr ActorBuff kFeeblemindBuff = static_cast<ActorBuff>(8);
 
 /**
  * @offset 0x421E90
@@ -157,6 +199,66 @@ inline void buffCharacters(CharacterBuff buff, int power, Duration duration, Mas
             continue; // Haste passes a weak character by.
         character.pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + duration, mastery, power, 0, -1);
     }
+}
+
+inline void buffStats(std::initializer_list<CharacterBuff> buffs, Mastery mastery, int level, int targetCharacterIndex) {
+    const int power = statBuffPower(mastery, level);
+    for (int i = 0; i < pParty->pCharacters.size(); i++)
+        if (mastery == MASTERY_MASTER || i == targetCharacterIndex)
+            for (CharacterBuff buff : buffs)
+                pParty->pCharacters[i].pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), mastery, power, 0, -1);
+}
+
+inline void telekinesis(Pid target) {
+    const int id = target.id();
+    switch (target.type()) {
+        case OBJECT_Sprite:
+            ItemInteraction(id);
+            break;
+        case OBJECT_Actor:
+            pActors[id].LootActor();
+            break;
+        case OBJECT_Decoration:
+            OpenedTelekinesis = true;
+            DecorationInteraction(id, target);
+            break;
+        case OBJECT_Face:
+            OpenedTelekinesis = true;
+            runEvent(EvtContext(EVT_SOURCE_MAP, uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[id].eventId : pOutdoor->face(target).eventId, target));
+            break;
+        default:
+            break;
+    }
+}
+
+inline void cure(SpellId spell, Mastery mastery, int level, Character &character, TimedCureWindow window) {
+    applyTimedCure(spell, mastery, level, pParty->GetPlayingTime(), character.conditions, window);
+}
+
+inline void cureAndWeaken(SpellId spell, Mastery mastery, int level, Character &character, TimedCureWindow window) {
+    if (!character.conditions.has(timedCureCondition(spell)))
+        return;
+    if (!character.conditions.has(CONDITION_WEAK))
+        character.playReaction(SPEECH_WEAK);
+    cure(spell, mastery, level, character, window);
+    character.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime()); // Also when the spell came too late, MM6.exe 0x427ADB.
+}
+
+inline void shareLife(Mastery mastery, int level) {
+    std::vector<Character *> sharing;
+    int pool = masteryRank(mastery) * level;
+    for (Character &character : pParty->pCharacters) {
+        if (character.conditions.hasAny({CONDITION_SLEEP, CONDITION_PARALYZED, CONDITION_UNCONSCIOUS, CONDITION_DEAD,
+                                         CONDITION_PETRIFIED, CONDITION_ERADICATED}))
+            continue;
+        sharing.push_back(&character);
+        pool += character.health;
+    }
+    if (sharing.empty())
+        return;
+    const int share = pool / static_cast<int>(sharing.size());
+    for (Character *character : sharing)
+        character->health = std::min(share, character->GetMaxHealth());
 }
 
 } // namespace detail
@@ -241,7 +343,7 @@ inline std::optional<LstrId> enchantItem(Item &item, int spellLevel, Mastery mas
 }
 
 /**
- * A queued player cast of a Fire, Air, Water or Earth spell.
+ * A queued player cast of a spell of `isElementalCast`.
  */
 struct ElementalCast {
     SpellId spell = SPELL_NONE;
@@ -258,8 +360,8 @@ struct ElementalCast {
 };
 
 /**
- * Runs the effect of an MM6 player cast of a Fire, Air, Water or Earth spell, as the cases of MM6.exe's cast routine
- * do. The caller spends the spell points, sets the recovery and plays the spell sound after a cast that took effect.
+ * Runs the effect of an MM6 player cast of a spell of `isElementalCast`, as the cases of MM6.exe's cast routine do.
+ * The caller spends the spell points, sets the recovery and plays the spell sound after a cast that took effect.
  *
  * @offset 0x422580
  *
@@ -297,11 +399,52 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             for (Character &character : pParty->pCharacters)
                 applyTimedCure(cast.spell, cast.mastery, level, pParty->GetPlayingTime(), character.conditions, cast.cureWindow);
             break;
-        case 40:
-            applyTimedCure(cast.spell, cast.mastery, level, pParty->GetPlayingTime(),
-                           pParty->pCharacters[cast.targetCharacterIndex].conditions, cast.cureWindow);
+        case 40: case 49: case 57: case 60: case 72: case 74:
+            detail::cure(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
             break;
-        case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
+        case 53: case 55: case 64:
+            detail::cureAndWeaken(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
+            break;
+        case 48:
+            detail::buffStats({CHARACTER_BUFF_LUCK}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 56:
+            detail::buffStats({CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 59:
+            detail::buffStats({CHARACTER_BUFF_ACCURACY}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 73:
+            detail::buffStats({CHARACTER_BUFF_SPEED}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 75:
+            detail::buffStats({CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_ENDURANCE}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 77:
+            for (Character &character : pParty->pCharacters)
+                character.Heal(powerCureHealAmount(cast.spell, cast.mastery, level));
+            break;
+        case 62:
+            for (Actor *actor : render->getActorsInViewport(4096))
+                if (!isUndead(actor->monsterInfo.id) && failsMagicSave(actor->monsterInfo, *grng))
+                    actor->buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(3 * level), cast.mastery, 0, 0, -1);
+            break;
+        case 50:
+            pParty->pPartyBuffs[guardianAngelBuff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), cast.mastery, 0, 0, -1);
+            break;
+        case 52: // Turn Undead lasts 3 minutes per level and 3 seconds.
+            for (Actor *actor : render->getActorsInViewport(4096))
+                if (isUndead(actor->monsterInfo.id))
+                    actor->buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromSeconds(180 * level + 3), cast.mastery, 0, 0, -1);
+            break;
+        case 54:
+            detail::shareLife(cast.mastery, level);
+            break;
+        case 66:
+            detail::telekinesis(cast.target);
+            break;
+        case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44: case 58: case 61:
+        case 63: case 65: case 70: case 76:
             detail::launch(sprite, cast.yaw, cast.pitch, cast.casterIndex + 1);
             break;
         case 8: case 26: {
@@ -405,7 +548,8 @@ inline void damageCharacterFromPartySpell(const SpriteObject &sprite, int target
 inline bool isElementalObject(const SpriteObject &sprite) {
     switch (std::to_underlying(sprite.spriteId)) {
         case 1050: case 1070: case 1080: case 1100: case 2080: case 2100: case 3010: case 3030: case 3070: case 3090:
-        case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100:
+        case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100: case 6020: case 6050:
+        case 6070: case 6090: case 7030: case 7090:
             return true;
         default:
             return false;
@@ -413,11 +557,11 @@ inline bool isElementalObject(const SpriteObject &sprite) {
 }
 
 /**
- * Handles an object of a player's Fire, Air, Water or Earth spell hitting something, as the original object
- * collision routine does. Bolts hit and turn into their impact object. Fireball and Death Blossom explode over 512
- * units. Meteors and stars fly through monsters and explode on the ground. Rock Blast bounces off walls and
- * explodes on a creature or when its time is up. Ice Blast bursts into seven shards 45 degrees apart. Turn to Stone
- * petrifies a monster that fails its magic save, and vanishes otherwise.
+ * Handles an object of a player's spell hitting something, as the original object collision routine does. Bolts hit
+ * and turn into their impact object. Fireball and Death Blossom explode over 512 units. Meteors and stars fly through
+ * monsters and explode on the ground. Rock Blast bounces off walls and explodes on a creature or when its time is up.
+ * Ice Blast bursts into seven shards 45 degrees apart. Turn to Stone, Charm and Feeblemind put their buff on a
+ * monster that fails its magic save, and vanish otherwise.
  *
  * @offset 0x45C670
  *
@@ -465,16 +609,22 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             becomeImpact(3091);
             applySpellSpriteDamage(spriteIndex, target);
             break;
-        case 4080: {
+        case 4080: case 6050: case 6070: {
             if (target.type() != OBJECT_Actor || !failsMagicSave(pActors[target.id()].monsterInfo, *grng)) {
                 SpriteObject::Remove(spriteIndex);
                 return false;
             }
             Actor &actor = pActors[target.id()];
-            actor.aiState = Standing;
-            actor.UpdateAnimation();
-            actor.buffs[ACTOR_BUFF_STONED].Apply(pParty->GetPlayingTime() + turnToStoneDuration(object.spell_skill, object.spell_level),
-                                                 object.spell_skill, 0, 0, -1);
+            const Time now = pParty->GetPlayingTime();
+            if (objectId == 4080) {
+                actor.aiState = Standing;
+                actor.UpdateAnimation();
+                actor.buffs[ACTOR_BUFF_STONED].Apply(now + turnToStoneDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
+            } else if (objectId == 6050) {
+                actor.buffs[ACTOR_BUFF_CHARM].Apply(now + charmDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
+            } else {
+                actor.buffs[kFeeblemindBuff].Apply(now + Duration::fromMinutes(5 * object.spell_level), object.spell_skill, 0, 0, -1);
+            }
             becomeImpact(objectId + 1);
             break;
         }

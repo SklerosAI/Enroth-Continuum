@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <string>
 
 #include "Testing/Game/GameTest.h"
 
@@ -13,6 +14,7 @@
 #include "Engine/Spells/Spells.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIStatusBar.h"
 
 namespace {
 
@@ -61,19 +63,42 @@ void castTelekinesis(Pid target, int caster, bool othersRecover) {
               1000 - pSpellDatas[SPELL_EARTH_TELEKINESIS].mana_per_skill[MASTERY_MASTER]);
 }
 
-Pid lockedDoor() {
+Pid lockedDoor(std::string *message) {
     for (int i = 0; i < pOutdoor->faces.size(); ++i) {
         int event = pOutdoor->faces[i].eventId;
         if (!engine->_localEventMap.hasEvent(event))
             continue;
         const auto &instructions = engine->_localEventMap.function(event);
-        if (std::ranges::any_of(instructions, [](const EvtInstruction &instruction) {
+        if (!std::ranges::any_of(instructions, [](const EvtInstruction &instruction) {
                 return instruction.opcode == EVENT_CharacterAnimation && instruction.who == CHOOSE_ACTIVE &&
                        instruction.data.speech_id == SPEECH_DOOR_LOCKED;
             }))
+            continue;
+        for (const EvtInstruction &gate : instructions) {
+            if (gate.opcode != EVENT_Compare || gate.data.variable_descr.type != VAR_QBits_QuestsDone)
+                continue;
+            auto text = std::ranges::find_if(instructions, [&](const EvtInstruction &instruction) {
+                return instruction.step == gate.target_step && instruction.opcode == EVENT_StatusText;
+            });
+            if (text == instructions.end())
+                continue;
+            // Select the existing authored locked branch, rather than opening the shop.
+            pParty->_questBits.set(static_cast<QuestBit>(gate.data.variable_descr.value));
+            *message = engine->_levelStrings[text->data.text_id];
             return Pid::face(i);
+        }
     }
     return Pid();
+}
+
+void attachEvent(EvtInstruction instruction) {
+    constexpr int event = 32000;
+    instruction.step = 0;
+    engine->_localEventMap.add(event, instruction);
+    EvtInstruction exit(EVENT_Exit);
+    exit.step = 1;
+    engine->_localEventMap.add(event, exit);
+    pLevelDecorations[0].uEventID = event;
 }
 
 }  // namespace
@@ -93,6 +118,7 @@ GAME_TEST(MM7Telekinesis, OriginalCauldronRewardsCasterWithNextCharacterReady) {
     prepareCaster(0, false);
     const auto before = resistanceTotals();
     game.castSpell(0, SPELL_EARTH_TELEKINESIS);
+    game.tick(2); // The book confirmation schedules admission for the next frame.
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     game.pointMouseAtDecoration(534);
     game.pressAndReleaseButton(BUTTON_LEFT);
@@ -122,9 +148,72 @@ GAME_TEST(MM7Telekinesis, OriginalLockedDoorReactionBelongsToCaster) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
     game.teleportTo(MAP_HARMONDALE, Vec3f(), 0);
-    const Pid door = lockedDoor();
+    std::string lockedMessage;
+    const Pid door = lockedDoor(&lockedMessage);
     ASSERT_TRUE(door);
     castTelekinesis(door, 0, false);
+    EXPECT_EQ(engine->_statusBar->get(), lockedMessage);
+    EXPECT_NE(pParty->pCharacters[0].portrait, PORTRAIT_NORMAL);
+    for (int i = 1; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].portrait, PORTRAIT_NORMAL) << i;
+}
+
+GAME_TEST(MM7Telekinesis, OriginalWellDamageRecordBelongsToCaster) {
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    game.startNewGame();
+    game.teleportTo(MAP_BRACADA_DESERT, Vec3f(), 0);
+    // Isolate the shipped damage instruction from the well's random reward branches.
+    EvtInstruction damage = engine->_localEventMap.instruction(459, 12);
+    ASSERT_EQ(damage.opcode, EVENT_ReceiveDamage);
+    ASSERT_EQ(damage.who, CHOOSE_ACTIVE);
+    attachEvent(damage);
+    castTelekinesis(Pid::decoration(0), 0, false);
+    EXPECT_LT(pParty->pCharacters[0].health, 1000);
+    for (int i = 1; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].health, 1000) << i;
+}
+
+GAME_TEST(MM7Telekinesis, ActiveForPartyMemberAliasRewardsCaster) {
+    game.startNewGame();
+    EvtInstruction choose(EVENT_ForPartyMember);
+    choose.who = CHOOSE_ACTIVE;
+    choose.step = 0;
+    EvtInstruction add(EVENT_Add);
+    add.step = 1;
+    add.data.variable_descr = {VAR_BaseMight, 7};
+    EvtInstruction exit(EVENT_Exit);
+    exit.step = 2;
+    engine->_localEventMap.add(32000, choose);
+    engine->_localEventMap.add(32000, add);
+    engine->_localEventMap.add(32000, exit);
+    pLevelDecorations[0].uEventID = 32000;
+    std::array<int, 4> before;
+    for (int i = 0; i < 4; ++i)
+        before[i] = pParty->pCharacters[i].uMight;
+    castTelekinesis(Pid::decoration(0), 0, false);
+    for (int i = 0; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].uMight - before[i], i == 0 ? 7 : 0) << i;
+}
+
+GAME_TEST(MM7Telekinesis, ActiveShowFaceAliasBelongsToCaster) {
+    game.startNewGame();
+    EvtInstruction face(EVENT_ShowFace);
+    face.who = CHOOSE_ACTIVE;
+    face.data.portrait_id = PORTRAIT_NO;
+    attachEvent(face);
+    castTelekinesis(Pid::decoration(0), 0, false);
+    for (int i = 0; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].portrait, i == 0 ? PORTRAIT_NO : PORTRAIT_NORMAL) << i;
+}
+
+GAME_TEST(MM7Telekinesis, ActiveCharacterAnimationAliasBelongsToCaster) {
+    game.startNewGame();
+    EvtInstruction reaction(EVENT_CharacterAnimation);
+    reaction.who = CHOOSE_ACTIVE;
+    reaction.data.speech_id = SPEECH_DOOR_LOCKED;
+    attachEvent(reaction);
+    castTelekinesis(Pid::decoration(0), 0, false);
     EXPECT_NE(pParty->pCharacters[0].portrait, PORTRAIT_NORMAL);
     for (int i = 1; i < 4; ++i)
         EXPECT_EQ(pParty->pCharacters[i].portrait, PORTRAIT_NORMAL) << i;

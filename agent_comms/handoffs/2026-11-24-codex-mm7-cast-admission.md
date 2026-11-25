@@ -2,7 +2,8 @@
 
 Branch: `codex/mm7-audit-combat`, based on `d591c09d7`.
 Tests: `6c0fca088`, with reference reset `d8004ee84`.
-Implementation: `e4ca9761c`.
+Implementation: `e4ca9761c`. Deferred-message and pending-replacement coverage:
+`7ca0a1334`.
 
 ## Three completed implementation thrusts
 
@@ -22,11 +23,13 @@ The new `MM7CastAdmission` suite checks deterministic Hour of Power/Stoneskin
 armor equivalence with different Shield powers and melee/range modifiers;
 actor-target, item-target and non-targeted scroll rejection at all three
 queue boundaries; real item-use rejection; last-charge wand preservation;
-and successful wand single-charge spending.
+and successful wand single-charge spending. Additional controls execute the
+real deferred scroll-use message after queue admission changes, and replace
+a pending targeted scroll while preserving both source items exactly once.
 
 ## Verification and boundaries
 
-`git diff --check` passed in the lane. No builds or game processes ran here:
+`git diff --check` and changed-file C++ lint passed in the lane. No builds or game processes ran here:
 central integration owns the before/after build and runtime verification.
 Run `MM7CastAdmission.*`, `MM7Scrolls.*`, relevant spell/wand controls and
 changed-file lint there, then the integrated milestone gates. The tests were

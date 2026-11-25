@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <iterator>
 
 #include "Testing/Game/GameTest.h"
 
@@ -62,7 +63,7 @@ void drainCastQueue() {
     pTurnEngine->turn_stage = TE_NONE;
     CastSpellInfoHelpers::castSpell();
 }
-}
+} // namespace
 
 GAME_TEST(MM7CastAdmission, HourOfPowerUsesItsOwnArmorAndMaximumStoneskin) {
     game.startNewGame();

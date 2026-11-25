@@ -394,6 +394,10 @@ class GameConfig : public Config {
             "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
             "chest screen turns. In vanilla, an item that didn't fit was never shown."};
 
+        Bool FixDataFiles = {this, "fix_data_files", true,
+            "MM6 only. Apply recognized script and table corrections when loading original game data. "
+            "Modified or unrecognized files are left as supplied."};
+
         Float SpellFailureRecoveryMod = {this, "spell_failure_recovery_mod", 0.5f, &ValidateSpellFailureRecoveryMod,
             "Recovery time modifier when spell casting ended in failure for the reason where spell cannot be cast at all in current context. "
             "Context include situation where outdoor spell is casted indoor or targeted spell is casted with no characters on screen."};

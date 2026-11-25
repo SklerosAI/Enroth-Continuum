@@ -48,3 +48,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-25: MM6 source integrates the B1 to B9 crash fixes, houses and rules corrections, Town Portal, all Light
   spells and media checkpoints. A single headless party learns all 99 spellbooks through item use. Combined gates,
   the remaining spell and media work and a new installed candidate remain pending.
+- 2026-11-25: The three MM6 data-correction thrusts merge after the integrated suite passes. Recognized scripts and
+  text tables are corrected in memory, and owner-provided map overlays preserve original indices. Local archives stay
+  unchanged. The shared Golden Touch cleanup prevents later inventory clicks from remaining locked.

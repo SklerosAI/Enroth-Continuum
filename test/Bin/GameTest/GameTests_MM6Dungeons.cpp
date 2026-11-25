@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <numbers>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -8,9 +11,15 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/MM6/MM6GameArchives.h"
+#include "Engine/MM6/MM6ChestMapLoadRoute.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/LOD.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
@@ -26,10 +35,42 @@
 #include "GUI/UI/UIRest.h"
 
 #include "Library/Color/ColorTable.h"
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Lod/LodWriter.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
+#include "Utility/Streams/BlobOutputStream.h"
+#include "Utility/System/Path.h"
 
 #include "MM6CampaignChain.h"
+#include "MM6MapEntranceForTest.h"
+
+static Blob referenceMapArchive(std::string_view name = {}) {
+    const char *reference = std::getenv("ENROTH_MM6_PATCH_REFERENCE");
+    assert(reference);
+    Blob result;
+    BlobOutputStream stream(&result, "reference.games.lod");
+    LodWriter writer(&stream, {LOD_VERSION_MM6_GAME, "owner reference", "maps"});
+    int count = 0;
+    for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(reference) / "games")) {
+        if (!entry.is_regular_file())
+            continue;
+        const std::string filename = ascii::toLower(entry.path().filename().string());
+        if (!name.empty() && filename != name)
+            continue;
+        if (!(filename.ends_with(".blv") || filename.ends_with(".dlv") || filename.ends_with(".odm") || filename.ends_with(".ddm")))
+            continue;
+        writer.write(filename, Blob::fromFile(Path(entry.path().string())));
+        ++count;
+    }
+    if (!count)
+        throw Exception("Local map reference is missing '{}'", name);
+    writer.close();
+    stream.close();
+    return result;
+}
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -742,4 +783,137 @@ GAME_TEST(MM6Dungeons, MoonAltarTouchedPast255Times) {
     EXPECT_EQ(pointsTape, points);
     EXPECT_EQ(hpTape.size(), 87); // Every touch hurts, the 86th too.
     EXPECT_CONTAINS(statusTape, "Ouch!");
+}
+
+GAME_TEST(MM6DataFixes, PromotedPersonalityAltar) {
+    // The Monolith's Personality altar skipped promoted Clerics and Druids.
+    for (bool enabled : {false, true}) {
+        game.goToMainMenu();
+        engine->config->gameplay.FixDataFiles.setValue(enabled);
+        engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                                  GameTitle::MM6, enabled);
+        startNewGameThroughInput(game);
+        useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("outd1.odm"), 151);
+        confirmTransition(game);
+        ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d13.blv"));
+        constexpr int classes[] = {4, 17, 3, 0};
+        for (int i = 0; i < 4; ++i) {
+            pParty->pCharacters[i].classType = static_cast<Class>(classes[i]);
+            pParty->pCharacters[i]._stats[ATTRIBUTE_PERSONALITY] = 20;
+            pParty->pCharacters[i].health = 2000;
+        }
+        auto personality = charTapes.stats(ATTRIBUTE_PERSONALITY);
+        auto gold = tapes.gold();
+        auto screen = tapes.screen();
+        test.startTaping();
+        clickIndoorEventFace(game, 24);
+        clickIndoorEventFace(game, 24);
+        EXPECT_EQ(personality, enabled ? tape({20, 20, 20, 20}, {25, 25, 25, 20}) : tape({20, 20, 20, 20}, {20, 20, 25, 20}));
+        EXPECT_EQ(gold, tape(200));
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
+        test.stopTaping();
+    }
+    engine->config->gameplay.FixDataFiles.setValue(true);
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
+}
+
+GAME_TEST(MM6DataFixes, GoldHintIncludesTotal) {
+    // The MM6 gold hint omitted the word total.
+    for (bool enabled : {false, true}) {
+        game.goToMainMenu();
+        engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                                  GameTitle::MM6, enabled);
+        ASSERT_TRUE(localization->initialize());
+        startNewGameThroughInput(game);
+        auto status = tapes.statusBar();
+        auto gold = tapes.gold();
+        auto screen = tapes.screen();
+        test.startTaping();
+        game.moveMouse(616, 369);
+        game.tick();
+        EXPECT_EQ(status.back().contains("total gold"), enabled);
+        EXPECT_EQ(gold, tape(200));
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
+        test.stopTaping();
+    }
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
+    ASSERT_TRUE(localization->initialize());
+}
+
+GAME_TEST(MM6DataFixes, MapOverrideOpensSmugglersGuildDoor) {
+    const char *reference = std::getenv("ENROTH_MM6_PATCH_REFERENCE");
+    if (!reference || !*reference)
+        GTEST_SKIP() << "Set ENROTH_MM6_PATCH_REFERENCE to the local decoded patch reference";
+    MemoryFileSystem data("map-overrides");
+    data.write("data/10 reference.games.lod", referenceMapArchive("outc2.odm"));
+    auto restore = ScopeGuard([&] { pGames_LOD->open(dfs->read("data/games.lod")); });
+    for (bool enabled : {false, true}) {
+        SCOPED_TRACE(fmt::format("enabled={}", enabled));
+        game.goToMainMenu();
+        pGames_LOD->open(dfs->read("data/games.lod"));
+        mm6::applyGameArchives(pGames_LOD.get(), data, GameTitle::MM6, enabled);
+        startNewGameThroughInput(game);
+        strengthenParty();
+        pParty->GetPlayingTime() += Duration::fromHours(10);
+        game.teleportTo(pMapTable->GetMapInfo("outc2.odm"), Vec3f(10928, 16632, 416), 0);
+        game.tick();
+        ASSERT_EQ(pParty->uCurrentHour, 19);
+        auto screen = tapes.screen();
+        auto gold = tapes.gold();
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (enabled) {
+            ASSERT_EQ(screen.back(), SCREEN_HOUSE);
+            ASSERT_NE(window_SpeakInHouse, nullptr);
+            EXPECT_EQ(std::to_underlying(window_SpeakInHouse->houseId()), 151);
+        } else if (window_SpeakInHouse) {
+            EXPECT_NE(std::to_underlying(window_SpeakInHouse->houseId()), 151);
+        } else {
+            EXPECT_EQ(screen, tape(SCREEN_GAME));
+        }
+        EXPECT_EQ(gold, tape(200));
+        test.stopTaping();
+    }
+    game.goToMainMenu();
+}
+
+GAME_TEST(MM6DataFixes, AllMapOverridesLoadInOneSession) {
+    const char *reference = std::getenv("ENROTH_MM6_PATCH_REFERENCE");
+    if (!reference || !*reference)
+        GTEST_SKIP() << "Set ENROTH_MM6_PATCH_REFERENCE to the local decoded patch reference";
+    const Blob archive = referenceMapArchive();
+    LodReader overrides(Blob::share(archive));
+    std::vector<std::string> maps;
+    for (const std::string &name : overrides.ls())
+        if (name.ends_with(".blv") || name.ends_with(".odm"))
+            maps.push_back(name);
+    ASSERT_EQ(maps.size(), 24);
+    MemoryFileSystem data("map-overrides");
+    data.write("data/10 reference.games.lod", archive);
+    auto restore = ScopeGuard([&] { pGames_LOD->open(dfs->read("data/games.lod")); });
+    pGames_LOD->open(dfs->read("data/games.lod"));
+    mm6::applyGameArchives(pGames_LOD.get(), data, GameTitle::MM6, true);
+    startNewGameThroughInput(game);
+    strengthenParty();
+    for (const std::string &name : maps) {
+        SCOPED_TRACE(name);
+        const MapId map = pMapTable->GetMapInfo(name);
+        ASSERT_NE(map, MAP_INVALID);
+        const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance(name);
+        bool loaded = false;
+        game.runGameRoutine([&] {
+            for (Chest &chest : vChests)
+                chest.position.reset();
+            engine->_pendingTransition = entrance ? MapDestination(map, entrance->placement) : MapDestination(map, MAP_START_POINT_PARTY);
+            mm6::ScopedChestMapLoadOptIn chestOptIn;
+            PrepareWorld(0);
+            loaded = true;
+        });
+        while (!loaded)
+            game.tick();
+        ASSERT_EQ(engine->_currentLoadedMapId, map);
+        EXPECT_EQ(uCurrentlyLoadedLevelType, name.ends_with(".blv") ? LEVEL_INDOOR : LEVEL_OUTDOOR);
+    }
+    game.goToMainMenu();
 }

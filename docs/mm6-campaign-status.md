@@ -271,8 +271,10 @@ The 2026-11-25 source checkpoint includes these verified lane merges. Combined t
   Oracle, Circus and King's Library presentations. Save thumbnails remain pending.
 - **Spells.** `0b0f9b54e` and `8566482ab` integrate all eleven Light spells. `b2fecfc73` adds the single-session
   learning sweep. Dark player casts remain in progress.
-- **Data corrections.** The script and text-table commits are verified on `codex/mm6-data-fixes`. The map override
-  thrust is still being validated before that branch merges.
+- **Data corrections.** `61d09737b` completes the three data thrusts: recognized script and text corrections and
+  owner-provided Games overlays with stable map indices. The integrated lane passes 559 regular MM6 cases, 1,131
+  private-data units and MM7 controls. Every supplied base map loads in one session. Geometry changes require the
+  owner's overlay archive and are not bundled or installed by the source change.
 
 Earlier integrated work:
 

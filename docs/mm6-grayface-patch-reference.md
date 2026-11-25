@@ -415,9 +415,9 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   (0x495F60), and `GameUI_DrawItemInfo` treats an MM6 active character who can't act as no character for the skill
   identify and repair, behind `gameplay.fix_incapacitated_skill_identify`. The map's inventory and chest boxes refuse
   such a character before the box opens. Test `MM6Houses.WeaponShopItemInfoBoxUnconscious`.
-- **W29**. Free Haven Smuggler's Guild added to the map. State: **vanilla by data**.
-  House 151 exists in `2devents.txt` and `src/GUI/UI/MM6HouseServiceData.cpp:205` gives it skills, but the GOG `Outc2.odm` has no
-  door to it. The patched `Outc2.odm` and `outc2.evt` add the entrance.
+- **W29**. Free Haven Smuggler's Guild added to the map. State: **map override required**.
+  House 151 has service data and the original event 46 already enters it. The original geometry has no clickable face
+  for that event. The patched map supplies the door through an owner-provided Games override archive.
 
 ### Owner decision, 2026-11-15: fix them all
 
@@ -551,14 +551,22 @@ Enchant Item 29 and Golden Touch 79, are refused today, so no MM6 cast reaches t
 traced when they are admitted.
 
 **Data fixes.** Better than GrayFace's override archives, in two parts:
-- The 34 script fixes become an engine-side patch table. Each entry names the original file's hash and the record-level
-  edit from the diffs in the decoded folder, so the engine applies it only to the exact GOG 1.2 file and nothing derived
-  from the game's data is shipped. Opcode 69 from W12 is in. The three text tables are typo fixes and go in
-  the same table.
-- The 21 map geometry fixes can't be expressed as small edits. The engine loads `data/*.games.lod` override archives
-  from the owner's data folder, the GrayFace custom-archive convention, so the owner can drop in the archive from the
-  official GrayFace download. W29, the Smuggler's Guild door, arrives this way.
+- The 34 script fixes use an engine-side patch table in `MM6DataFixes.cpp`. Each entry names the original file's
+  SHA-256 and minimal byte edits. `ResourceManager` applies them to decompressed event data only for MM6, with
+  `gameplay.fix_data_files` enabled, and leaves the owner's archives untouched. The option defaults on and takes
+  effect when the archives open. Unknown, modified and already corrected files pass through unchanged. Opcode 69
+  from W12 is in. The three text tables use the same policy, with only the spelling and whitespace edits retained.
+- The map geometry fixes use owner-provided `*.games.lod` archives under `data/`, the GrayFace custom-archive
+  convention. For MM6 with `fix_data_files` enabled, matching files load in case-insensitive filename order and later
+  archives replace earlier entries. Only names already in the original Games archive are replaced. Original directory
+  order and numeric map indices stay unchanged. MM7 and disabled-policy paths ignore these archives. The engine does
+  not bundle or modify proprietary maps. W29, the Smuggler's Guild door, arrives this way.
 
+
+The private reference checks use `ENROTH_MM6_PATCH_REFERENCE`, pointing to the local decoded reference folder. They
+skip when it is absent. The game tests cover the corrected altar, both gold-hint policies, the restored guild door
+and a single-session load sweep of every supplied base map. The unit checks also decode the associated default map
+state and preserve the original archive indices. Reference files and captures remain outside Git.
 
 ## Data fixes, inventory
 
@@ -575,7 +583,7 @@ hint shown for a map entrance), `op 6` is `MoveToMap`, `op 7` is `OpenChest`, `o
 | `oute1`, `oute2`, `outd1`, `outd2`, `outc1`, `outb3` `.evt` | Eel Infested Waters, Misty Islands, Silver Cove, Bootleg Bay, Frozen Highlands, Dragonsand | one `MouseOver 0` added | same |
 | `outa1.evt` | Sweet Water | `MouseOver 0` added for events 90 and 205 | same |
 | `outa3.evt` | Hermit's Isle | `MouseOver 0` added for event 90 | same |
-| `outc2.evt` | Free Haven | `MouseOver 0` added for events 150 to 153 | same, and the four new entrances belong to the added Smuggler's Guild in `Outc2.odm` |
+| `outc2.evt` | Free Haven | `MouseOver 0` added for events 150 to 153 | explicit empty hover hints for those entrance events. The Smuggler's Guild uses the original event 46 |
 | `outc3.evt` | Mire of the Damned | hint and `SpeakInHouse` moved from event 68 to 69, two hints added | Duplicated house, hints |
 | `outa2.evt` | Paradise Valley | house event 65 moved to 66, fountain `Cmp` branch target 6 to 7 | Depleted fountain showed the wrong text, duplicated house |
 | `outb1.evt` | Kriegspire | Temple of Baa `MoveToMap` direction, four hints, fountain flag `0x6d5` to `0x8d5` | Wrong entry direction, Blackshire and Kriegspire fountains shared a flag |
@@ -592,7 +600,7 @@ hint shown for a map entrance), `op 6` is `MoveToMap`, `op 7` is `OpenChest`, `o
 | `pyramid.evt` | Tomb of VARN | event 41 gains refund steps | same |
 | `sci-fi.evt` | Control Center | event 72 gains a hint and `OpenChest` 14 | Duplicated chest |
 | `t3.evt` | Temple of Tsantsa | event 55 variable `0x169` to `0x16a` | Spear under the pillow unobtainable, variable conflict |
-| `t5.evt` | Temple of the Moon | altar events 16 and 21 | Might altar only below 50, Luck +2 instead of +5 |
+| `t5.evt` | Temple of the Moon | altar events 16 and 21 | Might altar only below 50, Luck altar gives every member +5 instead of giving the first +2 |
 | `t7.evt` | Superior Temple of Baa | event 29 `OpenChest` 6 to 0 | Duplicated chests |
 | `cd2.evt` | Castle Darkmoor | event 29 `MoveToMap` flag, event 58 variable | Cube side not teleporting, barrier opening on reload |
 | `oracle.evt` | Oracle of Enroth | event 2 split, new event 18 | Oracle gave wrong hints, star screen closing instead of opening |
@@ -651,6 +659,12 @@ Computing door moving a wall.
   are a local override archive on the owner's profile or an engine-side script patch, see the data-fixes decision above.
 
 ## Source
+
+- [MM6DataFixes.cpp](../src/Engine/MM6/MM6DataFixes.cpp), script corrections for recognized original files
+- [ResourceManager.cpp](../src/Engine/Resources/ResourceManager.cpp), decompressed data load hook
+- [MM6GameArchives.cpp](../src/Engine/MM6/MM6GameArchives.cpp), owner-provided map overlays
+- [LodReader.h](../src/Library/Lod/LodReader.h), replacement bytes with stable original directory indices
+- [GameTests_MM6Dungeons.cpp](../test/Bin/GameTest/GameTests_MM6Dungeons.cpp), input-driven script, table and map regressions
 
 - [GameConfig.h](../src/Application/GameConfig.h), the `gameplay.fix_*` flags
 - [GameTests_MM6GrayFaceShared.cpp](../test/Bin/GameTest/GameTests_MM6GrayFaceShared.cpp), MM6 tests for fixes that live

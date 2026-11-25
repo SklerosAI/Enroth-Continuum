@@ -114,3 +114,19 @@ UNIT_TEST(LodReader, OriginalDirectoryOrder) {
     EXPECT_THROW((void) reader.entryNameAtDirectoryIndex(0), std::exception);
     EXPECT_THROW((void) reader.entryNameAtDirectoryIndex(3), std::exception);
 }
+
+UNIT_TEST(LodReader, OverrideRetainsDirectoryAndBlobLifetime) {
+    LodReader reader(Blob::view(brokenLod, sizeof(brokenLod)).withDisplayPath("base.lod"), LOD_ALLOW_DUPLICATES);
+    reader.overrideFile("LOLKEK", Blob::fromString("replacement").withDisplayPath("patch.lod/lolkek"));
+    EXPECT_EQ(reader.read("lolkek").str(), "replacement");
+    EXPECT_EQ(reader.displayPath("LOLKEK"), "patch.lod/lolkek");
+    EXPECT_EQ(reader.ls(), std::vector<std::string>{"lolkek"});
+    EXPECT_EQ(reader.directoryEntryCount(), 1);
+    EXPECT_EQ(reader.entryNameAtDirectoryIndex(1), "lolkek");
+    EXPECT_THROW(reader.overrideFile("missing", Blob::fromString("bad")), std::exception);
+    Blob retained = reader.read("lolkek");
+    reader.close();
+    EXPECT_EQ(retained.str(), "replacement");
+    reader.open(Blob::view(brokenLod, sizeof(brokenLod)), LOD_ALLOW_DUPLICATES);
+    EXPECT_EQ(reader.read("lolkek").str(), "datadatadatadata");
+}

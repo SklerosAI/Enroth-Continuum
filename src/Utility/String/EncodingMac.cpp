@@ -5,11 +5,13 @@
 // are not byte-for-byte equivalent to the existing ztd.text implementation.
 // Keep this adapter opt-in until those maps have an independent parity source.
 
+#include <iconv.h>
+
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cerrno>
 #include <cstdint>
-#include <iconv.h>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -159,7 +161,7 @@ const char *encodingName(TextEncoding encoding) {
 }
 
 class Converter {
-public:
+ public:
     Converter(const char *to, const char *from) : _handle(iconv_open(to, from)) {
         if (_handle == reinterpret_cast<iconv_t>(-1))
             throw std::runtime_error("Mac iconv does not support a required encoding");
@@ -169,7 +171,7 @@ public:
     Converter &operator=(const Converter &) = delete;
     iconv_t get() const { return _handle; }
 
-private:
+ private:
     iconv_t _handle;
 };
 
@@ -197,8 +199,8 @@ std::optional<std::string> convertOne(iconv_t converter, std::string_view source
 }
 
 std::string encodeFromUtf8(std::string_view source, TextEncoding encoding) {
-    Converter forward(encodingName(encoding), "UTF-8");
-    Converter reverse("UTF-8", encodingName(encoding));
+    Converter encoder(encodingName(encoding), "UTF-8");
+    Converter decoder("UTF-8", encodingName(encoding));
     std::string output;
     output.reserve(source.size());
 
@@ -208,9 +210,9 @@ std::string encodeFromUtf8(std::string_view source, TextEncoding encoding) {
         appendUtf8(scalar, decoded.value);
         i += decoded.bytes;
 
-        const std::optional<std::string> encoded = convertOne(forward.get(), scalar);
+        const std::optional<std::string> encoded = convertOne(encoder.get(), scalar);
         if (encoded) {
-            const std::optional<std::string> decodedBack = convertOne(reverse.get(), *encoded);
+            const std::optional<std::string> decodedBack = convertOne(decoder.get(), *encoded);
             if (decodedBack && *decodedBack == scalar) {
                 output += *encoded;
                 continue;

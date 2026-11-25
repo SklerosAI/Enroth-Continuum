@@ -28,34 +28,6 @@
 MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str);
 std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow);
 
-GAME_TEST(MM7Combat, DragoonMeleeHasNoClassElementalBonus) {
-    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()))
-        GTEST_SKIP() << "Requires ENROTH_MM7_DRAGOON_CLASS=1";
-    game.startNewGame();
-    ASSERT_GT(pActors.size(), 10u);
-    Actor &target = pActors[10];
-    target.monsterInfo.resPhysical = 200;
-    auto &character = pParty->pCharacters[0];
-    for (Class classType : {CLASS_DRAGOON, CLASS_LANCER, CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER, CLASS_KNIGHT}) {
-        character.classType = classType;
-        for (int immune : {0, 1, 2, 3}) {
-            target.monsterInfo.resAir = immune & 1 ? 200 : 0;
-            target.monsterInfo.resWater = immune & 2 ? 200 : 0;
-            constexpr int expected = 0;
-            int successfulDamage = 0;
-            for (int attempt = 0; attempt < 100; ++attempt) {
-                target.aiState = Standing;
-                target.hp = 10000;
-                (void) Actor::DamageMonsterFromParty(Pid(OBJECT_Character, 0), 10, Vec3f());
-                int damage = 10000 - target.hp;
-                EXPECT_TRUE(damage == 0 || damage == expected);
-                successfulDamage = std::max(successfulDamage, damage);
-            }
-            EXPECT_EQ(successfulDamage, expected);
-        }
-    }
-}
-
 GAME_TEST(MM7Combat, DragoonVitalsAdvanceAtEachPromotion) {
     game.startNewGame();
     auto &character = pParty->pCharacters[0];

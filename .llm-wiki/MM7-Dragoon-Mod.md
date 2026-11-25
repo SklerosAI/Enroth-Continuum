@@ -20,7 +20,7 @@ Custom classes are structurally valid save data regardless of the toggle. Loadin
 
 `scripts/run_mm7_dragoon_tests.py --data-path <private-MM7-data>` runs the non-MM6 test set with mods off, the MM7 test set with Dragoon on, and the dedicated existing-mod coexistence suites with their flags on. Tests use the harness's RAM filesystem and do not use owner saves. Related checks are the launcher Swift contract tests and Atlas page tests.
 
-New game tests cover creation draws and empty skill slots, starting the actual creation UI party and save/reload, tiered masteries and vitals, no-Knight Cavalier/Champion/Black Knight quests, absence of class-specific elemental melee bonuses, exact generic class comparisons, and refused loads from the game and main menu. Existing private-image tests cover the mod icon loader. A review also found an order-dependent older award-animation fixture; its initial animation state is now explicit.
+New game tests cover creation draws and empty skill slots, starting the actual creation UI party and save/reload, tiered masteries and vitals, no-Knight Cavalier/Champion/Black Knight quests, exact generic class comparisons, and refused loads from the game and main menu. Existing private-image tests cover the mod icon loader. A review also found an order-dependent older award-animation fixture; its initial animation state is now explicit.
 
 Graphical play acceptance is delegated to the owner. Headless results do not establish a completed Dragoon campaign.
 

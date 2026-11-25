@@ -1873,7 +1873,7 @@ void OnPaperdollLeftClick() {
                         const bool offhandMastery = pSkillType == SKILL_DAGGER ?
                             pParty->activeCharacter().getActualSkillValue(SKILL_DAGGER).mastery() >= MASTERY_EXPERT :
                             pParty->activeCharacter().getActualSkillValue(SKILL_SWORD).mastery() >= MASTERY_MASTER;
-                        keepsSpearEquipped = mousex >= 560 && offhandMastery;
+                        keepsSpearEquipped = mousex >= 560 && offhandMastery && !twohandedequip;
                     }
                 }
                 if (keepsSpearEquipped && pParty->activeCharacter().getActualSkillValue(SKILL_SPEAR).mastery() < MASTERY_MASTER) {

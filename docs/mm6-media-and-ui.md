@@ -149,6 +149,13 @@ cycles party members. With `fix_inventory_character_cycle` enabled, recovering m
 character screen, matching GrayFace's `FreeTabInInventory` option. Disabling it retains the original MM6 recovery
 restriction. The setting does not change recovery time or cycling while playing in the world.
 
+## Keyboard interaction
+
+MM6 keyboard face selection samples the visible part of an event face when its projected centre is hidden. It uses
+the original central 100-pixel strip at two-pixel intervals (`MM6.exe` 0x45B8A0), clipped to that face's bounds, and
+checks nearer walls and billboards before accepting it. Space can therefore reach New Sorpigal's well water while
+the well wall covers its centre. The broader shared keyboard selection of NPCs and already visible faces is retained.
+
 ## In-game HUD
 
 The MM6 frame is four images: right panel at (468, 141), portrait strip at (0, 371), top edge at (0, 0) and left edge

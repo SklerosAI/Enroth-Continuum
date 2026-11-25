@@ -12,6 +12,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtEnums.h"
+#include "Engine/Evt/MM6MapByteState.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
@@ -370,6 +373,55 @@ GAME_TEST(MM6CharacterScreenHeadless, TabOutsideCharacterScreenRequiresRecovery)
     game.tick(2);
     EXPECT_EQ(activeTape, tape(0));
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, SpaceDrinksFromWell) {
+    for (bool mouse : {false, true}) {
+        SCOPED_TRACE(mouse);
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK] = 13;
+        game.teleportTo(engine->_currentLoadedMapId, Vec3f(-13820, -5832, 161), 180);
+        game.tick(10);
+        game.pointMouseAtFace(921);
+        auto luckTape = tapes.custom([] { return pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK]; });
+        auto statusTape = tapes.statusBar();
+        auto waterTape = tapes.custom([] {
+            int water = 0;
+            const int variable = std::to_underlying(VAR_MapPersistentVariable_0) + 52;
+            while (MM6MapByteState(pOutdoor->mm6DeltaBytes).compare(variable, water + 1))
+                water++;
+            return water;
+        });
+        test.startTaping();
+        game.tick();
+        if (mouse) {
+            game.pressAndReleaseButton(BUTTON_LEFT);
+        } else {
+            game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        }
+        game.tick();
+        test.stopTaping();
+        EXPECT_EQ(luckTape, tape(13, 15));
+        EXPECT_EQ(waterTape, tape(8, 7));
+        EXPECT_CONTAINS(statusTape, "+2 Luck permanent");
+    }
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, SpaceCannotDrinkThroughWellWall) {
+    startNewGameThroughInput(game);
+    pParty->eyeLevel = 120;
+    pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK] = 13;
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-13820, -5832, 161), 180);
+    game.tick(10);
+    auto luckTape = tapes.custom([] { return pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK]; });
+    auto waterTape = tapes.custom([] { return MM6MapByteState(pOutdoor->mm6DeltaBytes).compare(
+        std::to_underlying(VAR_MapPersistentVariable_0) + 52, 8); });
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    EXPECT_EQ(luckTape, tape(13));
+    EXPECT_EQ(waterTape, tape(true));
 }
 
 GAME_TEST(MM6CharacterScreenHeadless, TabsOpenByKeyAndButton) {

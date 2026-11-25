@@ -19,6 +19,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/ParticleEngine.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/Objects/Actor.h"
@@ -26,6 +27,7 @@
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/MapTable.h"
@@ -384,4 +386,14 @@ GAME_TEST(MM6ViewOverlays, HitMonsterSplashes) {
     EXPECT_EQ(splashes.front().texture, "splat01a");
     for (const DrawnQuad &splash : splashes)
         EXPECT_TRUE(pViewport.contains(splash.position)) << splash.position.x << "," << splash.position.y;
+}
+
+GAME_TEST(MM6Chest, CancelButtonBackgroundIsMM6Art) {
+    // The shared cancel button background was MM7's ib-bcu-a, which MM6's icons.lod lacks, so loading it logged a
+    // missing icon.
+    enterFirstMapFromNewGame(game);
+
+    ASSERT_NE(ui_exit_cancel_button_background, nullptr);
+    EXPECT_EQ(ui_exit_cancel_button_background->name(), "buttesc1");
+    EXPECT_GT(engine->resources()->iconSize(ui_exit_cancel_button_background->name()).w, 0);
 }

@@ -308,7 +308,7 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Map book | [MapBook.cpp](../src/GUI/UI/Books/MapBook.cpp) | `zoom+`/`zoom-` tabs and four scroll tabs |
 | Spellbook | [MM6Spellbook.h](../src/GUI/UI/MM6Spellbook.h) | Eleven spells per school page, quick spell hot spots, right-click popup from `0x40C580` |
 | Character screen | [MM6CharacterScreen.h](../src/GUI/UI/MM6CharacterScreen.h) | MM6 tab art, five resistances, side borders over the paperdoll |
-| Chest | [UIChest.cpp](../src/GUI/UI/UIChest.cpp) | `buttesc1`/`buttesc2` exit at (392, 318), side borders, page button (`con_arrr`) at (400, 284), reroll at (396, 254) |
+| Chest | [UIChest.cpp](../src/GUI/UI/UIChest.cpp) | `buttesc1`/`buttesc2` exit at (392, 318), side borders, page button (`con_arrr`) at (400, 284), reroll at (396, 254). The shared cancel button background is `buttesc1` too, MM6 has no `ib-bcu` art |
 | Spell item pick | [UIInventory.cpp](../src/GUI/UI/UIInventory.cpp) | Backpack with `buttesc1`/`buttesc2` Cancel at (392, 318), no paperdoll, see [spells that pick an item](mm6-characters-items-spells.md#spells-that-pick-an-item) |
 | Quick reference | [UIQuickReference.cpp](../src/GUI/UI/UIQuickReference.cpp) | `leather` background, reputation colour from the MM6 effective reputation |
 | Rest | [UIRest.cpp](../src/GUI/UI/UIRest.cpp) | MM6 button sizes and positions |

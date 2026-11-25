@@ -2308,6 +2308,10 @@ void CastSpellInfoHelpers::castSpell() {
                         continue;
                     }
 
+                    // Intentionally correct an inherited quirk: picker recovery can select another active member
+                    // before the event runs. Keep that recovery, but let MM7 active-target events use the caster.
+                    // Chest disarm and the other Telekinesis interactions retain their existing targeting.
+                    const int eventCaster = engine->gameTitle() == GameTitle::MM7 ? pCastSpell->casterCharacterIndex : -1;
                     int obj_id = spell_targeted_at.id();
                     if (spell_targeted_at.type() == OBJECT_Sprite) {
                         if (pSpriteObjects[obj_id].containing_item.isGold()) {
@@ -2326,11 +2330,11 @@ void CastSpellInfoHelpers::castSpell() {
                     if (spell_targeted_at.type() == OBJECT_Decoration) {
                         OpenedTelekinesis = true;
                         if (pLevelDecorations[obj_id].uEventID) {
-                            runEvent(EvtContext(EVT_SOURCE_MAP, pLevelDecorations[obj_id].uEventID, spell_targeted_at));
+                            runEvent(EvtContext(EVT_SOURCE_MAP, pLevelDecorations[obj_id].uEventID, spell_targeted_at, false, eventCaster));
                             pLevelDecorations[obj_id].uFlags |= LEVEL_DECORATION_VISIBLE_ON_MAP;
                         } else if (pLevelDecorations[obj_id].IsInteractive()) {
                             int eventId = engine->_persistentVariables.decorVars[pLevelDecorations[obj_id].eventVarId] + decorationEventBase();
-                            runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId, spell_targeted_at));
+                            runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId, spell_targeted_at, false, eventCaster));
                         }
                     }
                     if (spell_targeted_at.type() == OBJECT_Face) {
@@ -2341,7 +2345,7 @@ void CastSpellInfoHelpers::castSpell() {
                         } else {
                             event = pOutdoor->face(spell_targeted_at).eventId;
                         }
-                        runEvent(EvtContext(EVT_SOURCE_MAP, event, spell_targeted_at));
+                        runEvent(EvtContext(EVT_SOURCE_MAP, event, spell_targeted_at, false, eventCaster));
                     }
                     break;
                 }

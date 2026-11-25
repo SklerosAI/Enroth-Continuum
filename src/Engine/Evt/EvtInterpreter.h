@@ -100,6 +100,9 @@ class EvtInterpreter {
       */
      [[nodiscard]] const EvtInstruction *instructionAt(int step) const;
 
+     /** Resolve an MM7 Telekinesis active target without changing explicit fixed, party or random targets. */
+     [[nodiscard]] EvtTargetCharacter resolveTarget(EvtTargetCharacter who) const;
+
  private:
      EvtContext _context;
      std::vector<EvtInstruction> _events;

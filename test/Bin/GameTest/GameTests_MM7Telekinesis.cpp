@@ -1,15 +1,19 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <tuple>
 
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 
@@ -217,4 +221,125 @@ GAME_TEST(MM7Telekinesis, ActiveCharacterAnimationAliasBelongsToCaster) {
     EXPECT_NE(pParty->pCharacters[0].portrait, PORTRAIT_NORMAL);
     for (int i = 1; i < 4; ++i)
         EXPECT_EQ(pParty->pCharacters[i].portrait, PORTRAIT_NORMAL) << i;
+}
+
+GAME_TEST(MM7Telekinesis, ExplicitFixedPartyAndRandomTargetsKeepTheirMeaning) {
+    for (EvtTargetCharacter who : {CHOOSE_PLAYER3, CHOOSE_PARTY, CHOOSE_RANDOM}) {
+        SCOPED_TRACE(std::to_underlying(who));
+        test.prepareForNextTest();
+        game.startNewGame();
+        prepareCaster(0, false);
+        pParty->setActiveCharacterIndex(1);
+        constexpr int event = 32001;
+        EvtInstruction choose(EVENT_ForPartyMember);
+        choose.who = who;
+        EvtInstruction add(EVENT_Add);
+        add.step = 1;
+        add.data.variable_descr = {VAR_BaseMight, 7};
+        EvtInstruction damage(EVENT_ReceiveDamage);
+        damage.step = 2;
+        damage.who = who;
+        damage.data.damage_descr = {DAMAGE_PHYSICAL, 10};
+        EvtInstruction face(EVENT_ShowFace);
+        face.step = 3;
+        face.who = who;
+        face.data.portrait_id = PORTRAIT_NO;
+        EvtInstruction animation(EVENT_CharacterAnimation);
+        animation.step = 4;
+        animation.who = who;
+        animation.data.speech_id = SPEECH_DOOR_LOCKED;
+        EvtInstruction exit(EVENT_Exit);
+        exit.step = 5;
+        for (const EvtInstruction &instruction : {choose, add, damage, face, animation, exit})
+            engine->_localEventMap.add(event, instruction);
+        const Party before = *pParty;
+        auto snapshot = [] {
+            std::array<std::tuple<int, int, PortraitId>, 4> result;
+            for (int i = 0; i < 4; ++i) {
+                const Character &character = pParty->pCharacters[i];
+                result[i] = {character._stats[ATTRIBUTE_MIGHT], character.health, character.portrait};
+            }
+            return result;
+        };
+        grng->seed(42);
+        vrng->seed(43);
+        runEvent(EvtContext(EVT_SOURCE_MAP, event));
+        const auto expected = snapshot();
+        *pParty = before;
+        grng->seed(42);
+        vrng->seed(43);
+        runEvent(EvtContext(EVT_SOURCE_MAP, event, Pid(), false, 0));
+        EXPECT_EQ(snapshot(), expected);
+    }
+}
+
+GAME_TEST(MM7Telekinesis, OrdinaryEventsRetainActiveAndRandomFallbackRecipients) {
+    for (bool active : {true, false}) {
+        SCOPED_TRACE(active);
+        test.prepareForNextTest();
+        game.startNewGame();
+        EvtInstruction add(EVENT_Add);
+        add.data.variable_descr = {VAR_BaseMight, 7};
+        attachEvent(add);
+        pParty->setActiveCharacterIndex(active ? 1 : -1);
+        grng->seed(42);
+        const int expected = active ? 1 : grng->random(4);
+        grng->seed(42);
+        std::array<int, 4> before;
+        for (int i = 0; i < 4; ++i)
+            before[i] = pParty->pCharacters[i]._stats[ATTRIBUTE_MIGHT];
+        runEvent(EvtContext(EVT_SOURCE_MAP, 32000));
+        for (int i = 0; i < 4; ++i)
+            EXPECT_EQ(pParty->pCharacters[i]._stats[ATTRIBUTE_MIGHT] - before[i], i == expected ? 7 : 0) << i;
+    }
+}
+
+GAME_TEST(MM7Telekinesis, PartyDirectiveCanReturnToCasterWithActiveAlias) {
+    game.startNewGame();
+    EvtInstruction choose(EVENT_ForPartyMember);
+    choose.who = CHOOSE_PARTY;
+    EvtInstruction add(EVENT_Add);
+    add.step = 1;
+    add.data.variable_descr = {VAR_BaseMight, 7};
+    EvtInstruction active(EVENT_ForPartyMember);
+    active.step = 2;
+    active.who = CHOOSE_ACTIVE;
+    EvtInstruction casterAdd = add;
+    casterAdd.step = 3;
+    casterAdd.data.variable_descr.value = 3;
+    EvtInstruction exit(EVENT_Exit);
+    exit.step = 4;
+    for (const EvtInstruction &instruction : {choose, add, active, casterAdd, exit})
+        engine->_localEventMap.add(32000, instruction);
+    pLevelDecorations[0].uEventID = 32000;
+    std::array<int, 4> before;
+    for (int i = 0; i < 4; ++i)
+        before[i] = pParty->pCharacters[i]._stats[ATTRIBUTE_MIGHT];
+    castTelekinesis(Pid::decoration(0), 3, true);
+    for (int i = 0; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i]._stats[ATTRIBUTE_MIGHT] - before[i], i == 3 ? 10 : 7) << i;
+}
+
+GAME_TEST(MM6TelekinesisScope, ActingContextDoesNotOverrideMM6ActiveTargets) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    struct PartyRestore {
+        Party before = *pParty;
+        ~PartyRestore() { *pParty = before; }
+    } restore;
+    for (Character &character : pParty->pCharacters) {
+        character.conditions.resetAll();
+        character.portrait = PORTRAIT_NORMAL;
+    }
+    pParty->setActiveCharacterIndex(1);
+    EvtInterpreter interpreter;
+    interpreter.prepare(EvtContext(EVT_SOURCE_MAP, 0, Pid(), false, 0));
+    EvtInstruction who(EVENT_ForPartyMember);
+    who.who = CHOOSE_ACTIVE;
+    EXPECT_EQ(interpreter.executeInstruction(who).type, EVT_FLOW_NEXT);
+    EvtInstruction face(EVENT_ShowFace);
+    face.who = CHOOSE_ACTIVE;
+    face.data.portrait_id = PORTRAIT_NO;
+    EXPECT_EQ(interpreter.executeInstruction(face).type, EVT_FLOW_NEXT);
+    for (int i = 0; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].portrait, i == 1 ? PORTRAIT_NO : PORTRAIT_NORMAL) << i;
 }

@@ -1,6 +1,7 @@
 #include <set>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -159,7 +160,7 @@ GAME_TEST(MM6NpcProfession, ValidTitleAndHireOptionRemain) {
     npc.canJoin = true;
     npc.profession = NPC_PROFESSION_SMITH;
     EXPECT_NE(NameAndTitle(&npc), npc.name);
-    EXPECT_EQ(prepareScriptedNPCDialogueTopics(&npc).front(), DIALOGUE_13_hiring_related);
+    EXPECT_EQ(prepareScriptedNPCDialogueTopics(&npc), (std::vector<DialogueId>{DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_13_hiring_related}));
 }
 
 static Pid appendCharacterDamageSprite(SpellId spell, Pid caster) {

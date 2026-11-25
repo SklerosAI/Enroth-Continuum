@@ -17,9 +17,11 @@
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 
 #include "Library/Image/Png.h"
 
@@ -493,6 +495,45 @@ GAME_TEST(MM6NpcDialogue, StreetNpcBribeDiplomacy) {
     EXPECT_EQ(goldTape, tape(200, 153));
     EXPECT_EQ(reputationTape, tape(0, -14));
     EXPECT_EQ(dialogueTape, tape(DIALOGUE_NULL, DIALOGUE_MAIN, DIALOGUE_BRIBE));
+}
+
+GAME_TEST(MM6NpcDialogue, StreetNewsResetsOnMapLoad) {
+    // A regenerated street NPC retained the previous map's cached news.
+    enterNewSorpigal(game);
+    game.runGameRoutine([] {
+        for (NPCData &npc : pNPCStats->pAdditionalNPC)
+            npc.newsTopic = 1;
+        pParty->mm6Reputation = 1000;
+        for (Character &character : pParty->pCharacters)
+            character.experience = 1000000;
+    });
+    game.teleportTo(pMapTable->GetMapInfo("outd3.odm"), kCastleIronfistVillagerSpot, 0);
+    game.runGameRoutine([] {
+        for (NPCData &npc : pNPCStats->pAdditionalNPC)
+            npc.rep = 0;
+    });
+    auto staleNewsTape = tapes.custom([] {
+        NPCData stale;
+        stale.newsTopic = 1;
+        return std::string(mm6::streetNpcNewsTopic(stale));
+    });
+    auto optionsTape = tapes.custom(dialogueOptionLabels);
+    auto textTape = tapes.allGUIWindowsText();
+    auto dialogueTape = tapes.dialogueType();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(optionsTape.back().size(), 3);
+    EXPECT_FALSE(optionsTape.back()[2].empty());
+    EXPECT_NE(optionsTape.back()[2], staleNewsTape.back());
+    const std::string news = optionsTape.back()[2];
+    clickNpcOption(game, news);
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_NPC_DIALOGUE));
+    EXPECT_EQ(dialogueTape, tape(DIALOGUE_NULL, DIALOGUE_MAIN, DIALOGUE_NEWS));
+    EXPECT_GT(textTape.flatten().size(), 1);
 }
 
 GAME_TEST(MM6NpcDialogue, StreetNpcNewsAfterNewGame) {

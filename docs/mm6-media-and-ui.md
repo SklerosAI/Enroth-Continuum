@@ -221,6 +221,10 @@ time, and an overlay without the persistent flag is dropped once its animation h
 - Bless, Heroism, Haste, Shield and Stone Skin put an icon on the portrait for as long as they last, overlays 10000 to
   10004 at codes 310 to 350. `MM6.exe` drops the icon when its buff ends (`0x44AB00`). The port draws the icons from the
   buffs, so they come back after a load.
+- Fly, Water Walk and Guardian Angel show an icon in the 3D view while they last, `fly` at code 203 in the top right
+  corner, `watwalk` at 201 in the bottom left and `guardang` at 202 in the top left, and only on the game screen. The
+  Fly wings flap only while the party flies and the Water Walk icon animates only on water (`0x465CA2`), otherwise
+  they hold their frame.
 - The sparkles of other sources, the event variable writes (`0x440AAC` onwards), the temple heal (`0x49E24A`)
   and the item effects at `0x481900`, are not ported.
 

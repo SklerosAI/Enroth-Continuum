@@ -15,7 +15,9 @@
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6ScopedNewGameSave.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
@@ -27,7 +29,10 @@
 #include "GUI/GUIDialogues.h"
 #include "GUI/GUIWindow.h"
 
+#include "Utility/Math/TrigLut.h"
 #include "Utility/String/Format.h"
+
+#include "MM6MapEntranceForTest.h"
 
 static void completeEditableMM6Party() {
     for (Character &character : pParty->pCharacters) {
@@ -70,6 +75,38 @@ static void enterFirstMapFromNewGame(EngineController &game) {
     mm6::testing::setNewGameSaveOverride({});
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("oute3.odm"));
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void enterMapAtShippedEntrance(EngineController &game, std::string_view fileName) {
+    // Loads the map at the first shipped MoveToMap that names it, or at its party start without one, the way the map
+    // sweep does.
+    const MapId map = pMapTable->GetMapInfo(fileName);
+    const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance(fileName);
+    bool loaded = false;
+    game.runGameRoutine([&] {
+        for (Chest &chest : vChests)
+            chest.position.reset(); // The first map's chest positions would make the target's chest load refuse.
+        engine->_pendingTransition = entrance ? MapDestination(map, entrance->placement) : MapDestination(map, MAP_START_POINT_PARTY);
+        mm6::ScopedChestMapLoadOptIn chestOptIn;
+        PrepareWorld(0);
+        loaded = true;
+    });
+    while (!loaded)
+        game.tick(); // The loading screen draws frames.
+    ASSERT_EQ(engine->_currentLoadedMapId, map);
+}
+
+static Vec3f waterAhead() {
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    for (int distance = 0; distance < 20000; distance += 32) {
+        bool onWater = false;
+        int faceId = -1;
+        const Vec3f position = pParty->pos + ahead * distance;
+        ODM_GetFloorLevel(position, &onWater, &faceId);
+        if (onWater)
+            return position;
+    }
+    throw std::runtime_error("No water ahead of the party");
 }
 
 static constexpr int SORCERER = 2;
@@ -217,3 +254,47 @@ GAME_TEST(MM6PortraitOverlays, HirelingBlessSparkles) {
     EXPECT_EQ(portraitsWith(quadsTape.back(), "spark03"), std::vector(4, false));
     EXPECT_EQ(portraitsWith(quadsTape.back(), "c1_bless"), std::vector(4, true));
 }
+
+GAME_TEST(MM6ViewOverlays, FlyIcon) {
+    // Fly showed no icon in the 3D view. MM6 shows the wings in its top right corner and flaps them only in flight.
+    auto quadsTape = tapes.hudQuads();
+    auto flyingTape = tapes.custom([] { return pParty->bFlying; });
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_FLY, CombinedSkillValue(4, MASTERY_NOVICE));
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_FLY);
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10); // The party rises clear of the ground.
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+
+    EXPECT_EQ(flyingTape, tape(false, true));
+    const AccessibleVector<DrawnQuad> icons = quadsTape.flatten().filter([](const DrawnQuad &quad) { return quad.texture.starts_with("fly"); });
+    ASSERT_FALSE(icons.empty());
+    EXPECT_EQ(icons.front(), DrawnQuad("fly1", {431, 2})); // Still before the party takes off.
+    EXPECT_EQ(icons.map([](const DrawnQuad &quad) { return quad.position; }).unique(), tape(Pointi(431, 2)));
+    EXPECT_GT(icons.map([](const DrawnQuad &quad) { return quad.texture; }).unique().size(), 1);
+}
+
+GAME_TEST(MM6ViewOverlays, WaterWalkIcon) {
+    // Water Walk showed no icon in the 3D view. MM6 shows it in the bottom left corner and animates it on water.
+    auto quadsTape = tapes.hudQuads();
+    auto onWaterTape = tapes.custom([] { return static_cast<bool>(pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER); });
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_WATER_WALK, CombinedSkillValue(4, MASTERY_MASTER));
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_WATER_WALK);
+    game.runGameRoutine([] { pParty->pos = waterAhead(); });
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(6); // The party drops from shore height to the water and walks out over it.
+    game.releaseKey(PlatformKey::KEY_UP);
+
+    EXPECT_EQ(onWaterTape, tape(false, true));
+    const AccessibleVector<DrawnQuad> icons = quadsTape.flatten().filter([](const DrawnQuad &quad) { return quad.texture.starts_with("watwalk"); });
+    ASSERT_FALSE(icons.empty());
+    EXPECT_EQ(icons.front(), DrawnQuad("watwalk1", {11, 310})); // Still on the shore.
+    EXPECT_EQ(icons.map([](const DrawnQuad &quad) { return quad.position; }).unique(), tape(Pointi(11, 310)));
+    EXPECT_GT(icons.map([](const DrawnQuad &quad) { return quad.texture; }).unique().size(), 1);
+}
+

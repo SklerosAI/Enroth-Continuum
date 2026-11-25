@@ -13,6 +13,8 @@
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Timer.h"
 
+#include "GUI/GUIWindow.h"
+
 #include "Library/Geometry/Point.h"
 #include "Library/Geometry/Rect.h"
 
@@ -35,6 +37,11 @@ struct PortraitIcon {
     std::array<Pointi, 4> centers; // By character.
 };
 
+struct ViewIcon {
+    int overlayId;
+    Pointi center;
+};
+
 } // namespace
 
 /**
@@ -50,6 +57,23 @@ static constexpr std::array<PortraitIcon, 5> portraitIcons = {{
 }};
 
 static constexpr std::array<Pointi, 4> portraitSparkleCenters = {{{51, 422}, {163, 422}, {276, 422}, {388, 422}}}; // Position codes 100 to 103.
+
+static constexpr ViewIcon waterWalkIcon = {10005, {40, 326}}; // Position code 201.
+static constexpr ViewIcon guardianAngelIcon = {10007, {23, 24}}; // Position code 202.
+static constexpr ViewIcon flyIcon = {10008, {447, 17}}; // Position code 203.
+
+static constexpr PartyBuff PARTY_BUFF_GUARDIAN_ANGEL = static_cast<PartyBuff>(8); // MM6 buffs keep their original slots.
+
+/**
+ * Animation clocks of the Fly and Water Walk icons. MM6.exe runs them only while the party flies or stands on water, so
+ * a stopped icon keeps its frame.
+ */
+struct ViewIconClocks {
+    Duration fly;
+    Duration waterWalk;
+};
+
+static ViewIconClocks viewIconClocks;
 
 static int overlayTableIndex(int overlayId) {
     for (size_t i = 0; i < pOverlayTable->overlays.size(); i++)
@@ -141,11 +165,33 @@ void sparkleSpellPortraits(SpellId spell, Mastery mastery, int targetCharacterIn
             sparklePortrait(overlayId, i);
 }
 
+static void drawViewIcon(const ViewIcon &icon, Duration time) {
+    drawOverlaySprite(overlaySpriteSet(overlayTableIndex(icon.overlayId)), time, icon.center);
+}
+
 void drawScreenOverlays() {
     for (int i = 0; i < pParty->pCharacters.size(); i++)
         for (const PortraitIcon &icon : portraitIcons)
             if (pParty->pCharacters[i].pCharacterBuffs[icon.buff].Active())
                 drawOverlaySprite(overlaySpriteSet(overlayTableIndex(icon.overlayId)), 0_ticks, icon.centers[i]);
+
+    const Duration dt = gameTimer->dt();
+    if (!pParty->FlyActive())
+        viewIconClocks.fly = 0_ticks;
+    if (!pParty->WaterWalkActive())
+        viewIconClocks.waterWalk = 0_ticks;
+    if (current_screen_type == SCREEN_GAME) {
+        if (pParty->WaterWalkActive())
+            drawViewIcon(waterWalkIcon, viewIconClocks.waterWalk);
+        if (pParty->pPartyBuffs[PARTY_BUFF_GUARDIAN_ANGEL].Active())
+            drawViewIcon(guardianAngelIcon, 0_ticks);
+        if (pParty->FlyActive())
+            drawViewIcon(flyIcon, viewIconClocks.fly);
+    }
+    if (pParty->FlyActive() && pParty->bFlying)
+        viewIconClocks.fly += dt;
+    if (pParty->WaterWalkActive() && (pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER))
+        viewIconClocks.waterWalk += dt;
 
     for (const ActiveOverlay &overlay : pActiveOverlayList->pOverlays)
         if (overlay.animLength > 0 && !overlay.pid)
@@ -155,7 +201,7 @@ void drawScreenOverlays() {
     for (ActiveOverlay &overlay : pActiveOverlayList->pOverlays) { // 0x4367A3.
         if (overlay.animLength <= 0)
             continue;
-        overlay.spriteFrameTime += gameTimer->dt().ticks();
+        overlay.spriteFrameTime += dt.ticks();
         if (overlay.spriteFrameTime >= overlay.animLength)
             overlay.Reset();
     }

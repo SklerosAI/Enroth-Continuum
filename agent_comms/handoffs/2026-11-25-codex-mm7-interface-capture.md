@@ -2,11 +2,13 @@
 
 Two opt-in tests are prepared on `codex/mm7-paperdoll-replacement`. They complete the
 second and third thrusts of this managed checkout, following the separately verified
-paperdoll replacement repair. Both immutable `ad7562c27` filters compiled and passed
-centrally, and all twenty images have been independently inspected. The subsequent
-local safety amendment has not yet been compiled or run. No lane build, owned-source
-overlay, production helper change or installed-app operation was performed by this lane
-for these packets; the content lane composed and built the test-only files centrally.
+paperdoll replacement repair. Both filters, including the `ca68fcd40` local safety
+amendment, compiled and passed centrally. All twenty final images match the independently
+inspected original output byte for byte, and the bounded destination-refusal probes
+passed. No lane build, owned-source overlay, production helper change or installed-app
+operation was performed by this lane for these packets; the content lane composed and
+built the test-only files centrally. This checkout is frozen at exactly three thrusts,
+ready for consolidation and retirement.
 
 ## Scope
 
@@ -64,11 +66,32 @@ the nine spellbook schools has distinct visible art, learned-spell glyphs, schoo
 and matching selected-school label. The assertions confirmed the page changed through
 real input. No spell effect, visible interaction or sound was exercised.
 
-The safety amendment adds local test guards only and preserves the fixture/rendering
-behavior above. Positive reruns and negative cases for noncanonical/symlink parents,
-wrong permissions, existing outputs and dangling output symlinks are pending a later
-central incremental build. Keep this immutable-image evidence separate from that
-forthcoming guard verification.
+## Final composed acceptance
+
+The final composed GameTest SHA256 is
+`a8503f65f33c142e06464833103d15b22f14f029da7f13c68384ba9c19ce9eb7`.
+Exact Interface source matches `ca68fcd40`. Both exact Interface filters passed again,
+producing five and fifteen PNGs, and all twenty image hashes match the independently
+inspected `ad7562c27` output above. The composed independent frontend filter also
+passed with nine images; its detailed visual acceptance belongs to the content lane.
+
+Eight expected destination refusals passed: an existing base file, dangling base-file
+symlink, symlink parent and mode-0755 parent were each refused by the Interface shared
+guard (through the CharacterScreens filter) and by the separate frontend packet. No
+derived image was written; existing sentinels were unchanged, and temporary directories
+were removed. These are four Interface guard scenarios plus four frontend scenarios,
+not eight different Interface scenarios or separate probes of both Interface filters.
+Derived-output collision guards and other invalid path forms remain statically reviewed
+without a separate negative probe claim.
+
+Private final evidence is in the primary checkout under
+`local-game-data/mm7/audit-2026-11-24/frontend-capture/`: `final-summary.json`,
+`final-interface-characters/result.json`, `final-interface-books/result.json`,
+`final-guard-refusals/results.json` and `source-after.json`. The source ledger confirms
+the exact test-only additions; dependencies and raw/installed helpers were unchanged.
+The final runs also preserved owner profiles/recordings and the tested binary, and
+removed their validated temporary directories. No production-artifact rebuild or
+installation is implied by this composed test-binary acceptance.
 
 ## Verification commands and pass criteria
 

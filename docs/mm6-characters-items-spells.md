@@ -227,7 +227,7 @@ are the four that items raise, Fire, Electricity, Cold and Poison, not Magic. A 
 | 409 | Arthur | Seven stats +10, spell points +25 | none | Done |
 | 410 | Pendragon | Luck +30 | Wards off a monster's poison from the cloak slot (0x481250, 0x481318, 0x4813C3), double disarm skill (0x485409) | Done |
 | 411 | Lucius | Speed +30 | none | Done |
-| 412 | Guinevere | Spell points +30 | Light and Dark spell skill x1.5 on a ring finger (0x422A9A, 0x422B12) | Done, no Light or Dark player spell is admitted yet |
+| 412 | Guinevere | Spell points +30 | Light and Dark spell skill x1.5 on a ring finger (0x422A9A, 0x422B12) | Done, applies to admitted Light and Dark spells |
 | 413 | Igraine | Spell points +25 | Spirit, Mind and Body spell skill x1.5 on a ring finger (0x422932, 0x4229AA, 0x422A22) | Done |
 | 414 | Morgan | Spell points +20 | Fire, Air, Water and Earth spell skill x1.5 as the amulet (0x422829) | Done |
 | 415 | Hades | Luck +20 | Melee hit takes 20 more hit points (0x430FDA), disarm bonus (0x48543A), drains a hit point per regeneration step (0x487BC4) | Done |
@@ -353,7 +353,7 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet: Lloyd's Beacon 33, Light 84 to 88 and Dark 89 to 99. Town Portal 31 has MM6's last-town
+Not castable yet: Lloyd's Beacon 33 and Dark 89 to 99. Town Portal 31 has MM6's last-town
 and Master town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal).
 
 ### Elemental spells
@@ -395,7 +395,7 @@ flying object.
 
 ### Light spells
 
-The first six Light spells use MM6's own cast, target and impact paths. The normal cost and recovery come from the
+All eleven Light spells use MM6's own cast, target and impact paths. The normal cost and recovery come from the
 same native table as the earlier schools.
 
 | Spell | MM6.exe entry | Effect |
@@ -406,6 +406,11 @@ same native table as the earlier schools.
 | Slow 81 | 0x423492, 0x45D747 | Object 8030 applies actor buff 7 for three minutes per skill point after a Magic save fails. Movement is halved and attacks recover twice as slowly. |
 | Destroy Undead 82 | 0x45CF5C, 0x47F45B | Object 8040 damages only MM6's undead families, for 16 plus 1d16 per skill point, as Magic. |
 | Day of the Gods 83 | 0x428A43 | All seven attributes of all four members gain 10 plus 2, 3 or 4 per skill point for 2, 3 or 4 hours per point. Temples reuse `applyDayOfGods`. |
+| Prismatic Light 84 | 0x428C23, 0x47F485 | Indoors only, every visible monster within 4096 takes skill plus 25 Magic damage. |
+| Hour of Power 85 | 0x428DA4 | Bless, Heroism and Stone Skin gain skill plus 5 power, alongside Shield and Haste. Duration skill is multiplied by 2, 3 or 12. The first four last 64 plus five times that many minutes, Haste 64 plus that many. Weak blocks only Haste. Temples reuse `applyHourOfPower`. |
+| Paralyze 86 | 0x423492, 0x45D747 | Object 8080 applies actor buff 6 for three minutes per skill point after a failed Magic save. Its impact uses the base cast sound. |
+| Sun Ray 87 | 0x423323, 0x47F493 | Outdoors from hour 5 through 20, deals 20 plus 1d20 per skill point as Fire. |
+| Divine Intervention 88 | 0x428FDC | At hour 5 or 20, clears all seventeen native conditions and restores every member's HP and SP. Limited to 1, 2 or 3 casts per day. The caster ages ten years up to a modifier of 120, and recovery is reduced by five ticks per skill point. |
 
 Create Food consumes its cost even when the current food supply is already high enough. Golden Touch consumes its
 cost even for an artifact or an already broken item, which remain unchanged. Successful conversions use the normal
@@ -417,6 +422,12 @@ the requested frame is absent and its corrected name exists, preserving supplied
 Slow, Charm, Feeblemind and Turn to Stone use their cast sound on a successful impact (0x45D747), without the usual
 impact increment. Destroy Undead requests its native incremented sound, absent from the owned GOG sound table,
 so that impact remains silent.
+
+Prismatic Light's native invisible marker has no object record. Its MM6 cast still creates the transient descriptor-zero
+marker accepted by native Create (0x42A730), keeping its normal damage and experience handling without invented art.
+
+Divine Intervention spends its mana before restoring SP, including the caster. Its native condition range ends at
+Eradicated. MM6 has no Zombie condition and the cast has no MM7 Zombie exclusion.
 
 ### Spirit, Mind and Body spells
 

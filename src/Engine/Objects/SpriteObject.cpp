@@ -51,10 +51,11 @@ static std::shared_ptr<ParticleEngine> particle_engine = EngineIocContainer::Res
 std::vector<SpriteObject> pSpriteObjects;
 
 int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
-    // check for valid sprite object
-    if (!uObjectDescID) {
+    // Native MM6 Create (0x42A730) accepts descriptor zero. Prismatic Light's invisible marker has no object record.
+    const bool mm6PrismaticMarker = !uObjectDescID && engine && engine->gameTitle() == GameTitle::MM6 &&
+        uSpellID == mm6::SPELL_PRISMATIC_LIGHT && spriteId == static_cast<SpriteId>(8061);
+    if (!uObjectDescID && !mm6PrismaticMarker)
         return -1;
-    }
 
     // TODO(pskelton): refactor this so check isnt needed
     // To prevent memory corruption this function should never be called for any item in pSpriteObjects

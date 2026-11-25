@@ -55,6 +55,7 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Segment.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
@@ -142,7 +143,7 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
  * @param pCastSpell                    Queued cast.
  * @param spellLevel                    Caster's spell level.
  * @param mastery                       Caster's mastery.
- * @param mana                          Spell points the cast costs, for a failure that takes them anyway.
+ * @param[in,out] mana                  Spell points still due after the effect. Divine Intervention pays before restoring SP.
  * @param[in,out] recoveryTime          Spell recovery, Healing Touch shortens it.
  * @param sprite                        Spell sprite with the spell's object set, for the attack spells.
  * @param target                        Monster the spell aims at, or none.
@@ -150,7 +151,7 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
  * @return                              Whether the spell took effect, the caller then spends the mana, sets the
  *                                      recovery and plays the spell sound.
  */
-static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, int mana, Duration &recoveryTime,
+static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, int &mana, Duration &recoveryTime,
                                SpriteObject &sprite, Pid target, const AIDirection &direction) {
     auto fail = [&](LstrId reason) {
         spellFailed(pCastSpell, reason);
@@ -159,7 +160,25 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
     };
 
     const SpellId spell = pCastSpell->uSpellID;
-    if (spell == mm6::SPELL_CREATE_FOOD) {
+    if (spell == mm6::SPELL_DIVINE_INTERVENTION) {
+        Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+        if ((pParty->uCurrentHour != 5 && pParty->uCurrentHour != 20) ||
+            caster.uNumDivineInterventionCastsThisDay >= mm6::masteryRank(mastery)) {
+            spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+            return false;
+        }
+        caster.SpendMana(mana);
+        mana = 0;
+        for (Character &character : pParty->pCharacters) {
+            for (Condition condition : Segment(CONDITION_CURSED, CONDITION_ERADICATED))
+                character.conditions.reset(condition);
+            character.health = character.GetMaxHealth();
+            character.mana = character.GetMaxMana();
+        }
+        caster.sAgeModifier = std::min<int>(120, caster.sAgeModifier + 10);
+        ++caster.uNumDivineInterventionCastsThisDay;
+        recoveryTime -= Duration::fromTicks(5 * spellLevel);
+    } else if (spell == mm6::SPELL_CREATE_FOOD) {
         recoveryTime -= Duration::fromTicks(spellLevel);
         const int food = 1 + mm6::masteryRank(mastery) * spellLevel / 10;
         if (food <= pParty->GetFood()) {

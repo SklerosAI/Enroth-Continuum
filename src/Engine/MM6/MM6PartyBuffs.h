@@ -51,4 +51,24 @@ inline void applyDayOfGods(Party *party, Mastery mastery, int spellLevel) {
                                                  10 + multiplier * spellLevel, 0, -1);
 }
 
+/**
+ * @offset 0x428DA4
+ *
+ * @param party                         Party receiving Bless, Heroism, Shield, Stone Skin and Haste.
+ * @param mastery                       Spell mastery, Normal to Master.
+ * @param spellLevel                    Spell skill level.
+ */
+inline void applyHourOfPower(Party *party, Mastery mastery, int spellLevel) {
+    const int durationLevel = spellLevel * (mastery == MASTERY_MASTER ? 12 : std::to_underlying(mastery) + 1);
+    const Time now = party->GetPlayingTime();
+    const Time expiry = now + Duration::fromMinutes(64 + 5 * durationLevel);
+    for (Character &character : party->pCharacters) {
+        for (CharacterBuff buff : {CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN})
+            character.pCharacterBuffs[buff].Apply(expiry, mastery, 5 + spellLevel, 0, -1);
+        character.pCharacterBuffs[CHARACTER_BUFF_SHIELD].Apply(expiry, mastery, 0, 0, -1);
+        if (!character.IsWeak())
+            character.pCharacterBuffs[CHARACTER_BUFF_HASTE].Apply(now + Duration::fromMinutes(64 + durationLevel), mastery, 0, 0, -1);
+    }
+}
+
 } // namespace mm6

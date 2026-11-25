@@ -54,6 +54,8 @@ checkout. Broader rule findings, the consolidated full suite, both campaign chai
 and durable-save sweep remain pending; no complete-audit claim follows.
 
 Seven hidden frames now cover outdoor, combat, interior, house, loot-modal and
-chest scenes. The first five were inspected; the repaired-source combat/chest
-pair is retained privately for review. The installed app and owner saves remain
+chest scenes. All seven were inspected, including the repaired-source combat/chest
+pair. The installed app and owner saves remain
 unchanged. See the [round register](../project/MM7_FINAL_AUDIT_2026-11-24.md).
+
+The owner-requested [Atlas native controls](Atlas-Native-Controls.md) are implemented, compiled and headlessly tested; visible/native acceptance and app cutover remain open.

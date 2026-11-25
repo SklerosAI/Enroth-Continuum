@@ -44,3 +44,5 @@ The later [MM7 self-contained source gate](MM7-Self-Contained-Source.md) makes a
 Source: [project/LOCAL_STATUS.md](../project/LOCAL_STATUS.md), [project/ROADMAP.md](../project/ROADMAP.md), [launcher/README.md](../launcher/README.md), reviewed for the installed checkpoint on 2026-11-22.
 
 See also: [Campaign Status](Campaign-Status.md), [MM7 Self-Contained Source](MM7-Self-Contained-Source.md), [Source and Privacy Boundary](Source-and-Privacy-Boundary.md), [Project Overview](Project-Overview.md), [Agent Handoff](Agent-Handoff.md).
+
+Native launcher menus and Quit/Close/reopen protection are described in [Atlas Native Controls](Atlas-Native-Controls.md). This changes no title routes or profile roots.

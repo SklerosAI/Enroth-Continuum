@@ -76,6 +76,18 @@ static void drinkFromBackpack(EngineController &game, PlatformKey characterKey, 
     game.tick();
 }
 
+static void mixInBackpack(EngineController &game, Pointi held, Pointi target) {
+    // The knight opens the backpack, picks one item up and right-clicks the other with it.
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + held * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, Pointi(14, 17) + target * 32 + Pointi(16, 16));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+}
+
 static Vec3f nearestGround(int sourceTileset, float minDistance = 0) {
     // Center of the nearest tile of the given MM6 tileset at least minDistance away from the party.
     Vec3f result;
@@ -912,4 +924,63 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_TurnBasedCapture) {
     FileOutputStream output{Path(capturePath)};
     output.write(png::encode(frame));
     output.close();
+}
+
+GAME_TEST(MM6Potion, MixPotionsInTheBackpack) {
+    // Right-clicking a potion with another in hand said it couldn't be used that way. In MM6 the two mix by the
+    // useitems.txt table: Cure Wounds into Magic Potion makes Cure Poison and leaves an empty bottle, a herb into an
+    // empty bottle makes a potion and leaves no bottle.
+    for (bool herb : {false, true}) {
+        SCOPED_TRACE(herb);
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        const ItemId heldId = static_cast<ItemId>(herb ? 162 : 164); // Widoweeps Berries or Cure Wounds.
+        const ItemId targetId = static_cast<ItemId>(herb ? 163 : 165); // Empty bottle or Magic Potion.
+        const Pointi held = giveToBackpack(0, heldId);
+        const Pointi target = giveToBackpack(0, targetId);
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto targetTape = tapes.custom([target] { return pParty->pCharacters[0].inventory.entry(target)->itemId; });
+        auto bottleTape = tapes.totalItemCount(static_cast<ItemId>(163));
+        auto speechTape = tapes.speeches();
+        test.startTaping();
+
+        mixInBackpack(game, held, target);
+
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, heldId, ITEM_NULL));
+        EXPECT_CONTAINS(speechTape.flatten(), SPEECH_POTION_SUCCESS);
+        if (herb) {
+            EXPECT_EQ(targetTape, tape(targetId, static_cast<ItemId>(164))); // Cure Wounds.
+            EXPECT_EQ(bottleTape, tape(1, 0));
+        } else {
+            EXPECT_EQ(targetTape, tape(targetId, static_cast<ItemId>(169))); // Cure Poison.
+            EXPECT_EQ(bottleTape, tape(0, 1));
+        }
+    }
+}
+
+GAME_TEST(MM6Potion, MixThatDoesNotGoTogetherExplodes) {
+    // Right-clicking a potion with another in hand said it couldn't be used that way. Cure Wounds and Resistance don't
+    // go together, both are lost and the mix blows up in the knight's face for 10 to 20 fire damage.
+    startNewGameThroughInput(game);
+    const Pointi held = giveToBackpack(0, static_cast<ItemId>(164)); // Cure Wounds.
+    const Pointi target = giveToBackpack(0, static_cast<ItemId>(168)); // Resistance.
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto cureWoundsTape = tapes.totalItemCount(static_cast<ItemId>(164));
+    auto resistanceTape = tapes.totalItemCount(static_cast<ItemId>(168));
+    auto hpTape = charTapes.hp(0);
+    auto statusTape = tapes.statusBar();
+    auto speechTape = tapes.speeches();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    mixInBackpack(game, held, target);
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(164), ITEM_NULL));
+    EXPECT_EQ(cureWoundsTape, tape(1, 0));
+    EXPECT_EQ(resistanceTape, tape(1, 0));
+    EXPECT_LT(hpTape.delta(), 0);
+    EXPECT_GE(hpTape.delta(), -20);
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_OOOPS));
+    EXPECT_CONTAINS(speechTape.flatten(), SPEECH_POTION_EXPLODE);
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME); // The explosion closes the character screen.
 }

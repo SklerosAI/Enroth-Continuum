@@ -11,11 +11,13 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ShopStockIdentity.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
+#include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ShopTitleState.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/mm7_data.h"
@@ -139,6 +141,76 @@ GAME_TEST(MM6ItemUse, ClericLearnsFirstAidFromBackpack) {
     EXPECT_CONTAINS(speechTape.flatten(), SPEECH_LEARN_SPELL);
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_SPELL_BOOK)); // Learning leaves the character screen open.
     EXPECT_EQ(selectedTape.back(), kFirstAid);
+}
+
+GAME_TEST(MM6ItemUse, AllSpellbooksAreLearnedInOneSession) {
+    auto knownCount = charTapes.custom(SORCERER, [](const Character &character) {
+        int count = 0;
+        for (SpellId spell : allRegularSpells())
+            count += character.bHaveSpell[spell];
+        return count;
+    });
+    auto booksLeft = tapes.custom([] {
+        int count = 0;
+        for (const Character &character : pParty->pCharacters)
+            for (InventoryConstEntry entry : character.inventory.entries())
+                count += mm6::isSpellbookId(entry->itemId);
+        return count;
+    });
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto screen = tapes.screen();
+    startNewGameThroughInput(game);
+    for (Character &character : pParty->pCharacters) {
+        character.inventory.clear();
+        for (SpellId spell : allRegularSpells())
+            character.bHaveSpell[spell] = false;
+    }
+    Character &learner = pParty->pCharacters[SORCERER];
+    for (SpellId spell : allRegularSpells()) {
+        learner.pActiveSkills[skillForSpell(spell)] = CombinedSkillValue(1, MASTERY_NOVICE);
+        const int id = std::to_underlying(spell);
+        const int owner = (id - 1) % 4;
+        const ItemId book = static_cast<ItemId>(mm6::kFirstSpellbookItem + id - 1);
+        ASSERT_TRUE(pParty->pCharacters[owner].inventory.tryAdd(Item(book))) << id;
+    }
+    for (int id = 1; id <= 99; ++id)
+        ASSERT_EQ(backpackCount((id - 1) % 4, static_cast<ItemId>(mm6::kFirstSpellbookItem + id - 1)), 1);
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(knownCount.back(), 0);
+    ASSERT_EQ(booksLeft.back(), 99);
+    int learned = 0;
+    for (int owner = 0; owner < 4; ++owner) {
+        openBackpack(game, owner);
+        for (int id = owner + 1; id <= 99; id += 4) {
+            SCOPED_TRACE(fmt::format("spell={} owner={}", id, owner));
+            const SpellId spell = static_cast<SpellId>(id);
+            const ItemId book = static_cast<ItemId>(mm6::kFirstSpellbookItem + id - 1);
+            ASSERT_FALSE(learner.bHaveSpell[spell]);
+            pickUpFromBackpack(game, owner, book);
+            ASSERT_EQ(pParty->pPickedItem.itemId, book);
+            if (owner == SORCERER)
+                game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
+            else
+                game.pressGuiButton("Game_Character3", BUTTON_RIGHT);
+            game.tick();
+            ++learned;
+            ASSERT_TRUE(learner.bHaveSpell[spell]);
+            ASSERT_EQ(knownCount.back(), learned);
+            ASSERT_EQ(booksLeft.back(), 99 - learned);
+            ASSERT_EQ(held.back(), ITEM_NULL);
+            ASSERT_EQ(backpackCount(owner, book), 0);
+            ASSERT_EQ(screen.back(), SCREEN_CHARACTERS);
+        }
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    EXPECT_EQ(learned, 99);
+    for (SpellId spell : allRegularSpells()) {
+        EXPECT_TRUE(learner.bHaveSpell[spell]) << std::to_underlying(spell);
+        for (int member : {0, 1, 3})
+            EXPECT_FALSE(pParty->pCharacters[member].bHaveSpell[spell]) << std::to_underlying(spell);
+    }
 }
 
 GAME_TEST(MM6ItemUse, GuildSpellbookIsLearnedOnce) {

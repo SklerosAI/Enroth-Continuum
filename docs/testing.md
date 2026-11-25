@@ -108,10 +108,11 @@ Keep focused regression tests where they isolate a failure, need a different map
 process save durability. Consolidated sweeps complement those tests. A fresh process for every catalogue entry is not
 required.
 
-The MM6 spellbook acceptance gate must begin with all 99 books in party inventory, learn all 99 through ordinary item
-use in one headless session, and verify the matching learned bits and book consumption for every book. Fixture setup
-may grant inventory and school skills. It must not grant the learned spells themselves. Player casting admission remains
-a separate check from book learning.
+`MM6ItemUse.AllSpellbooksAreLearnedInOneSession` begins with all 99 books across the party's inventories and learns all
+99 on one character through ordinary item use in one headless session. It verifies the matching learned bit, total
+learned count, book consumption and empty cursor after every book. Fixture setup grants inventory and school skills,
+then clears the starting learned spells. It does not grant learned spells. Player casting admission remains a separate
+check from book learning.
 
 ### Tapes
 

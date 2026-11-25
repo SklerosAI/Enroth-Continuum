@@ -18,10 +18,9 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: campaign and gates
 
-- **Consolidated spellbook gate.** Add a single-session headless test that starts with all 99 spellbooks in party
-  inventory and learns them through normal item use, checking every learned spell and consumed book. Review spell
-  casting suites for shared-session sweeps without losing focused regressions. Acceptance criteria are in
-  [testing](testing.md#consolidated-coverage).
+- **Consolidated spell casting.** Review casting suites for shared-session sweeps without losing focused regressions.
+  The single-session learning gate is implemented as `MM6ItemUse.AllSpellbooksAreLearnedInOneSession`. The remaining
+  Dark casts should group compatible projectile and support cases. See [testing](testing.md#consolidated-coverage).
 
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain
   checkpoints and the ending.

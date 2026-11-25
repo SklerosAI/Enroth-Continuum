@@ -6,10 +6,12 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Overlays.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/OverlayTable.h"
 
 #include "Utility/Math/TrigLut.h"
 
@@ -102,16 +104,18 @@ GAME_TEST(MM6WeaponEnchants, ElementalEnchantmentsAddDamage) {
         bool fix;
         int minExtra;
         int maxExtra;
+        int splash; // Overlay that flashes over the monster, 0 for none.
     };
     const int spider = 162;
+    const int fireSplash = 900, coldSplash = 901, sparkSplash = 902, poisonSplash = 903;
     const Case cases[] = {
-        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ACID, veteran, SPAWN_DUMMY, true, 12, 12},
-        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ACID, spider, SPAWN_STATIONARY, true, 0, 0},
-        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ACID, spider, SPAWN_STATIONARY, false, 12, 12},
-        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ICE, veteran, SPAWN_DUMMY, true, 9, 12},
-        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_THUNDERBOLTS, veteran, SPAWN_DUMMY, true, 6, 15},
-        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_INFERNOS, veteran, SPAWN_DUMMY, true, 16, 18},
-        {longbow, SKILL_BOW, ITEM_ENCHANTMENT_OF_VENOM, veteran, SPAWN_DUMMY, true, 8, 8},
+        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ACID, veteran, SPAWN_DUMMY, true, 12, 12, poisonSplash},
+        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ACID, spider, SPAWN_STATIONARY, true, 0, 0, 0},
+        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ACID, spider, SPAWN_STATIONARY, false, 12, 12, poisonSplash},
+        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_ICE, veteran, SPAWN_DUMMY, true, 9, 12, coldSplash},
+        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_THUNDERBOLTS, veteran, SPAWN_DUMMY, true, 6, 15, sparkSplash},
+        {longsword, SKILL_SWORD, ITEM_ENCHANTMENT_OF_INFERNOS, veteran, SPAWN_DUMMY, true, 16, 18, fireSplash},
+        {longbow, SKILL_BOW, ITEM_ENCHANTMENT_OF_VENOM, veteran, SPAWN_DUMMY, true, 8, 8, poisonSplash},
     };
     for (const Case &c : cases) {
         SCOPED_TRACE(fmt::format("enchantment={} monster={} fix={}", std::to_underlying(c.enchantment), c.monster, c.fix));
@@ -125,6 +129,17 @@ GAME_TEST(MM6WeaponEnchants, ElementalEnchantmentsAddDamage) {
         const int maxDamage = bow ? knight.GetRangedDamageMax() : knight.GetMeleeDamageMaximal();
         const int monster = spawnAhead(game, c.monster, bow ? 1000 : 150, c.flags);
         auto monsterHpTape = actorTapes.hp(monster);
+        auto splashTape = tapes.custom([] {
+            // The elemental overlay on screen, 0 for none.
+            for (const ActiveOverlay &overlay : pActiveOverlayList->pOverlays) {
+                if (overlay.animLength <= 0 || overlay.indexToOverlayTable >= pOverlayTable->overlays.size())
+                    continue;
+                const int id = pOverlayTable->overlays[overlay.indexToOverlayTable].uOverlayID;
+                if (id >= 900 && id <= 903)
+                    return id;
+            }
+            return 0;
+        });
         test.startTaping();
 
         attackUntilHit(game, monster);
@@ -133,6 +148,7 @@ GAME_TEST(MM6WeaponEnchants, ElementalEnchantmentsAddDamage) {
         const int damage = monsterHpTape.front() - monsterHpTape.back();
         EXPECT_GE(damage, minDamage + c.minExtra);
         EXPECT_LE(damage, maxDamage + c.maxExtra);
+        EXPECT_EQ(splashTape, c.splash ? tape(0, c.splash) : tape(0));
     }
 }
 

@@ -3246,12 +3246,14 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].power);
     }
     uDamageAmount = v61;
+    std::vector<int> extraDamageOverlays;
     if (IsAdditionalDamagePossible && engine->gameTitle() == GameTitle::MM6) {
         const bool resisted = engine->config->gameplay.FixBonusDamageResistance.value();
         if (projectileSprite) {
-            uDamageAmount += mm6::weaponHitEffects(*character, projectileSprite->containing_item, *pMonster, v61, 0, resisted, *grng);
+            uDamageAmount += mm6::weaponHitEffects(*character, projectileSprite->containing_item, *pMonster, v61, 0, resisted, *grng,
+                                                   &extraDamageOverlays);
         } else {
-            uDamageAmount += mm6::weaponMeleeHit(*character, *pMonster, v61, resisted, *grng);
+            uDamageAmount += mm6::weaponMeleeHit(*character, *pMonster, v61, resisted, *grng, &extraDamageOverlays);
         }
     } else if (IsAdditionalDamagePossible) {
         if (projectileSprite) {
@@ -3348,6 +3350,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         pMonster->velocity = 50 * knockbackValue * pVelocity;
     }
     Actor::AddOnDamageOverlay(uActorID_Monster, 1, v61);
+    for (int overlay : extraDamageOverlays)
+        Actor::AddOnDamageOverlay(uActorID_Monster, overlay, 0);
 
     return uDamageAmount;
 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "Engine/MM6/MM6ArtifactBonus.h"
 #include "Engine/MM6/MM6CombatRules.h"
@@ -69,6 +70,22 @@ inline EnchantmentDamage enchantmentDamage(ItemEnchantment enchantment, RandomEn
 }
 
 /**
+ * @offset 0x432750
+ *
+ * @param type                          Damage channel of a weapon's elemental extra damage.
+ * @return                              Overlay type that MM6.exe draws over the monster for it, for
+ *                                      `Actor::AddOnDamageOverlay`.
+ */
+constexpr int extraDamageOverlay(DamageType type) {
+    switch (type) {
+        case DAMAGE_WATER: return 5;
+        case DAMAGE_AIR: return 6;
+        case DAMAGE_EARTH: return 7;
+        default: return 8; // Fire.
+    }
+}
+
+/**
  * @param enchantment                   Special enchantment of an MM6 weapon that hit.
  * @return                              Whether the hit heals the attacker by a fifth of its damage, as Vampiric and "of
  *                                      Darkness" weapons do.
@@ -91,27 +108,35 @@ constexpr bool enchantmentDrainsLife(ItemEnchantment enchantment) {
  * @param resisted                      Whether extra damage goes through the monster's resistance, see
  *                                      `artifactExtraDamage`.
  * @param rng                           Game RNG.
+ * @param[out] overlays                 Gets the `extraDamageOverlay` of each extra damage dealt. With `resisted`,
+ *                                      extra damage that comes to nothing draws none, as in the GrayFace patch.
  * @return                              Extra damage the monster takes on top of the hit.
  */
 inline int weaponHitEffects(Character &character, const Item &weapon, const Actor &monster, int hitDamage, int extraSoFar,
-                            bool resisted, RandomEngine &rng) {
+                            bool resisted, RandomEngine &rng, std::vector<int> *overlays) {
     int extra = 0;
     auto drainLife = [&] {
         if (monster.hp - hitDamage - extraSoFar - extra > 0)
             character.health = std::min(character.health + hitDamage / 5, character.GetMaxHealth());
+    };
+    auto addDamage = [&](DamageType type, int damage) {
+        const int dealt = artifactExtraDamage(monster, type, damage, resisted, rng);
+        if (dealt > 0 || !resisted)
+            overlays->push_back(extraDamageOverlay(type));
+        extra += dealt;
     };
     switch (std::to_underlying(weapon.itemId)) {
         case 400: // Mordred.
             drainLife();
             break;
         case 415: // Hades.
-            extra += artifactExtraDamage(monster, DAMAGE_EARTH, 20, resisted, rng);
+            addDamage(DAMAGE_EARTH, 20);
             break;
         case 416: // Ares.
-            extra += artifactExtraDamage(monster, DAMAGE_FIRE, 30, resisted, rng);
+            addDamage(DAMAGE_FIRE, 30);
             break;
         case 420: // Artemis.
-            extra += artifactExtraDamage(monster, DAMAGE_AIR, 20, resisted, rng);
+            addDamage(DAMAGE_AIR, 20);
             break;
         default:
             break;
@@ -119,7 +144,7 @@ inline int weaponHitEffects(Character &character, const Item &weapon, const Acto
     if (enchantmentDrainsLife(weapon.specialEnchantment))
         drainLife();
     if (const EnchantmentDamage bonus = enchantmentDamage(weapon.specialEnchantment, rng); bonus.damage > 0)
-        extra += artifactExtraDamage(monster, bonus.type, bonus.damage, resisted, rng);
+        addDamage(bonus.type, bonus.damage);
     return extra;
 }
 
@@ -134,13 +159,15 @@ inline int weaponHitEffects(Character &character, const Item &weapon, const Acto
  * @param hitDamage                     Damage of the hit itself, after the monster's resistance.
  * @param resisted                      Whether extra damage goes through the monster's resistance.
  * @param rng                           Game RNG.
+ * @param[out] overlays                 Gets the overlay of each extra damage dealt, see `weaponHitEffects`.
  * @return                              Extra damage the monster takes on top of the hit.
  */
-inline int weaponMeleeHit(Character &character, const Actor &monster, int hitDamage, bool resisted, RandomEngine &rng) {
+inline int weaponMeleeHit(Character &character, const Actor &monster, int hitDamage, bool resisted, RandomEngine &rng,
+                          std::vector<int> *overlays) {
     int extra = 0;
     for (ItemSlot slot : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND})
         if (InventoryConstEntry weapon = character.inventory.functionalEntry(slot))
-            extra += weaponHitEffects(character, *weapon, monster, hitDamage, extra, resisted, rng);
+            extra += weaponHitEffects(character, *weapon, monster, hitDamage, extra, resisted, rng, overlays);
     return extra;
 }
 

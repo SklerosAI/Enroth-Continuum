@@ -214,6 +214,8 @@ Melee and bow to-hit and damage use the shared formulas. MM6-specific parts:
   "of the Dragon" 10 to 20 (Fire), Poison 5, Venom 8, Acid 12 (Poison). The Fire and Infernos ranges are MM6.exe's, not
   the 1 to 6 and 3 to 18 of their descriptions. With `gameplay.fix_bonus_damage_resistance` (default on) the extra
   damage goes through the monster's resistance roll and a stoned monster takes none, as GrayFace does.
+- Each extra damage also puts its element's overlay on the monster (0x432750, overlays 900 to 903), and with the fix
+  only when some damage got through. The port records the overlay but doesn't draw overlays yet.
 - Vampiric and "of Darkness" heal the attacker by a fifth of the hit's damage while the monster still stands.
 - Demon Slaying doubles the weapon's roll against monsters 25 to 30 and Dragon Slaying against 31 to 42, for melee
   (0x47E4B0) and bows (0x47EAD0) alike (`mm6::weaponSlays`).

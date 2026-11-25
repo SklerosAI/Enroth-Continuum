@@ -14,6 +14,9 @@ pristine retail equivalence.
 | Invalid house script | No live face/decoration/trigger binding, timer or authored redirect targets the local script. Dormant original content; arbitrary custom/debug invocation is outside this conclusion. |
 | Strange Temple exit | Native raw-coordinate storage/confirmation/placement handoff is corroborated. First settled outdoor position/dialog still needs live native evidence. Keep the bounded current landing. |
 | Trainer descriptions/admission | Bounded owner-native trainer dispatch corroborates Master level 7/prior Expert plus the respective 50-point Endurance/Intelligence checks, and GM level 10/prior Master with no Bodybuilding/Learning stat recheck. Native stat getters include item bonuses, matching current `GetBaseStat`. The earliest decompile omitted the prior-Master gate; no current eligibility defect or new gate is justified. Description/manual intent remains separate; no native execution or whole-program equivalence is claimed. |
+| Telekinesis event recipient | Resolved intentional improvement in installed `abc24bdafc65`. Explicit MM7 caster context fixes active-target event recipients after picker recovery; native code has the same old quirk. Recovery/admission, explicit targets, MM6 and chest/disarm boundaries are preserved. Seven failure-first cases and final recipient/target controls pass; no native-parity claim. |
+| Main-hand spear replacement | Resolved intentional improvement in installed `abc24bdafc65`. The native guard also rejected replacement before destination choice. Current MM7 guard respects actual destination, preserving offhand restrictions and item conservation; three failure-first regressions plus controls pass. |
+| Monster preference count | Accepted preserved metadata. Bounded source/native consumer tracing corroborates current targeting; shot multiplicity is a separate field. No located consumer justifies new fanout. This does not establish whole-program alias absence or authorial intent. |
 | Archer/Warrior Mage Disarm Trap mastery | All 1,332 bytes of the earliest class/skill mastery table match the owner's executable. Its actual trainer consumer reads that table by class and skill and compares requested mastery. Both classes' Novice caps match current `mm7_data.cpp`; the native-data/consumer question is resolved statically. Manual wording and authorial intent remain separate; no native execution is claimed. |
 
 ## Capture diagnostic disposition
@@ -24,6 +27,21 @@ a sample. A seasonal flower-hiding path deliberately selects a null sprite; init
 texture before the renderer discards nulls. These are not evidence of a missing real shop sprite or codec failure.
 No exact emitting runtime stack or native audible expectation was established. No playability defect or replacement
 asset is justified; optional diagnostic hygiene remains separate from heard-media acceptance.
+
+The final 76 map probes and all frames are reviewed. The zero-placeholder teleport explanation is rejected: this
+capture uses normal named-party-start/arrival handling, and the reviewed warning coordinates are not zero.
+Twenty-one GetSector warning occurrences match original BLV spawn coordinates, while three match original
+decoration position plus descriptor height and the renderer's stationary-light loop. Spawn consumers are
+source-compatible; repeated individual call stacks were not recorded. One fractional query in probe 51 remains
+unattributed and returns a nonzero backup bounding sector. No new texture, codec, geometry or light repair is
+established; original data stays unchanged.
+
+Probe 12 is an authored Archibald NPC Exit dialogue, not a failed framebuffer, and obscures the world. A
+concrete headless follow-up remains: a small test-only capture hook can send normal Escape plus two ticks, or
+use the existing goToGame controller API, assert dialogue release/normal screen, then capture. It is not
+implemented; current map/path options cannot inject that step. NoMargaret or quest-bit suppression would not
+establish normal dismissal. Dark/close starts and this obscured world view remain bounded capture limits rather
+than all-room traversal acceptance.
 
 ## Upstream report review
 

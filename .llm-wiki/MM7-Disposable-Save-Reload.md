@@ -24,18 +24,22 @@ proves rendering. No proprietary data, saves or hashes enter Git.
 
 ## Current audit durability — 2026-11-25
 
-Repaired runtime `c78514742` passes all 28 writer/reader pairs and fresh Light,
-Dark and war-dark C0-C7 chains: 80 fresh processes, zero failures/skips, all 31
-new profiles validated and removed. Current copied-owner probes also pass four
-primary/backup admissions; a custom-class slot correctly refuses Dragoon off and
-loads with it on. All five temporary profiles are removed; original owner profile
-bytes/metadata and the harness binary are unchanged.
+The fresh tracked-source `abc24bdafc65` final GameTest passes all 28 writer/reader pairs and Light/Dark/war-dark
+C0–C7 chains: 80 fresh test children, zero failures/skips, 31 marked profiles validated/removed. Three bounded
+chapter-discovery subprocesses are additional to those test passes. Four copied-owner primary/backup admissions
+and expected Dragoon-off refusal pass, with all five profiles removed and original owner fingerprints unchanged.
 
-The signed current Release helper is installed and passes a bounded NPC-dialog
-replay smoke plus foreign-title rejection using disposable user paths. That smoke
-skips RNG/expected-state comparisons and is not a normal-menu owner-save probe;
-the detailed durability claims above use current GameTest. Actual graphical
-Save/quit/relaunch/Load remains separate. See [MM7 Final Audit](MM7-Final-Audit.md).
+A registered native writer and two sealed-candidate helper loads pass on the same runtime, with all four actual
+start/end snapshots equal externally. The additional three marked profiles are removed, totaling 39
+durability/owner/helper profiles. Current source/tests/dependencies/original game data/owner files and all
+binary identities remain unchanged. Recorder retrace bypasses built-in expected-state/RNG checks; compared
+fields are map/position, four characters HP/MP/attributes and equipment/backpack, not every serialized field or
+production-helper Save.
+
+The installed app matches that frozen candidate and passes strict signatures, title locks and NPC replay smoke.
+Inherited MM6 and owner files are preserved, old app/stages removed. No visible launch or actual Mac
+Save/quit/relaunch/Load session is claimed. Earlier fa27/3dd/c785 records below are historical, not current
+source exceptions. See [MM7 Final Audit](MM7-Final-Audit.md).
 
 ## Installed helper headless checks — 2026-11-23
 
@@ -49,7 +53,7 @@ Dragoon off and admitted with it on. All five temporary profiles were cleaned;
 the entire original MM7-Atlas profile tree remained fingerprint-identical.
 This extends current harness compatibility evidence, not installed or staged
 production-helper owner-save admission: the helper does not expose the test CLI.
-The installed baseline below remains unchanged.
+At that historical checkpoint, the installed baseline below remained unchanged.
 
 At the owner's request, this acceptance pass used headless processes only. The installed Release MM7 helper
 still matches clean runtime source `e87904f06`, as recorded in [Release Milestones](Release-Milestones.md).

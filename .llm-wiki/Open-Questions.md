@@ -25,7 +25,28 @@ Open MM7 and cross-title questions. MM6 open questions live in `docs/open-questi
 - **Archer/Warrior Mage Disarm caps — native corroboration resolved.** The complete earliest class/skill mastery table matches the owner's executable, and the actual trainer consumer reads that table for requested mastery. Both Novice caps match current `mm7_data.cpp`; manual wording/authorial intent remains a separate question. No native execution or broader rule equivalence is claimed.
 - **Item omissions — resolved headlessly.** Assassins'/Barbarians' damage, Sheep Sleep protection, Elfbane melee elf-slaying and Lady's Escort wearer-only water-damage exemption are implemented and regression-tested. Native-executable parity is unknown. Lady's Escort does not grant underwater breathing or a party spell. See [MM7 Combat Audit Fixes](MM7-Combat-Audit-Fixes.md).
 - **Upstream risk review.** Inventory #2068 remains unreproduced; #1560 distinguishes an earlier crash from localized malformed data; #2276 now has bounded actual-input/timer and hidden-render coverage, not an exact reporter reproduction. See the [dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md).
-- **Source-owned dependency cutover — component milestone resolved.** Installed `3dd3a3eec` uses the freshly built owned prefix and controlled nonsemantic Encoding overlay; exact final dependency/engine/test/install checks pass. A fresh current wrapper end-to-end run is not claimed, ordinary CMake defaults remain separate, and public distribution review is optional. Save/owner/render proofs retain their pre-style `fa27de3dc` scope. See the [milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+- **Source-owned dependency cutover — component milestone resolved.** Installed `abc24bdafc65` is a fresh
+  complete tracked-source archive using the unchanged validated nine-archive/23-notice unit. Exact final
+  build/test/durability/owner/helper/render/install checks pass; there is no current overlay exception. A fresh
+  current wrapper end-to-end run, ordinary shared CMake defaults and optional public distribution review remain
+  separate. See the [milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+- **Telekinesis event recipient — resolved intentionally.** Explicit MM7 caster context corrects the inherited
+  active-member switch after picker recovery; seven failure-first regressions and final recipient/target/MM6
+  controls pass. Recovery/admission and chest/disarm boundaries remain unchanged. This is an intended
+  improvement, not native-parity restoration.
+- **Main-hand spear replacement — resolved intentionally.** Destination-aware MM7 replacement permits a held
+  sword/dagger to replace a low-mastery spear while preserving actual offhand restrictions and item
+  conservation. Three failure-first regressions and controls pass; the native engine has the same old guard.
+- **Monster preference count — accepted metadata.** The parsed/saved field remains preserved; bounded
+  native/source consumer review supports current targeting and distinguishes the separate shot-multiplicity
+  field. No new fanout is justified; whole-program alias proof and authorial intent are not claimed.
+- **Map-render breadth and one fallback query.** All 76 frames are reviewed. Twenty-one warnings match original
+  spawn coordinates, three match decoration-light coordinates/renderer code, and the zero-placeholder hypothesis
+  is rejected; one fractional probe-51 fallback-sector lookup remains unattributed. No repair is established.
+  Probe 12's authored Archibald NPC Exit dialogue obscures the world; normal Escape/two ticks or goToGame can
+  dismiss it through a small test-only capture hook, not yet implemented. Some starts are dark/close; no
+  all-room/world or physical-input claim follows. See the [diagnostic
+  disposition](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md#capture-diagnostic-disposition).
 - **Capture warnings — statically explained.** Empty optional sound data and a deliberate seasonal null-sprite sentinel account for the reviewed messages; no replacement asset or playability repair is justified. Exact emitting stacks and audible/native expectations are not claimed. See the [diagnostic disposition](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md#capture-diagnostic-disposition).
 - **In-game mod panel.** A read-only panel of the Atlas launch options is on the owner's backlog.
 - **Capture tour follow-ups — reviewed.** The loot-status overlay and capture placement/opacity problems are fixed; seasons, the unique vampire name and the two hireling portrait omissions are explained by current data/options/policy. The earlier white-area description and missing-entrance capture limitation are superseded by [MM7 Capture Follow-ups](MM7-Capture-Followups.md). Original-executable parity and broader visible gameplay remain open.

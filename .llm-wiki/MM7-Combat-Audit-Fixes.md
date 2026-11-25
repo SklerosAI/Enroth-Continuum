@@ -7,6 +7,24 @@ tags: [mm7, combat, spells, items, audit]
 
 # MM7 Combat Audit Fixes
 
+## Latest installed audit repairs — November 25
+
+Fresh source-owned runtime `abc24bdafc65` includes sixteen repairs in the November
+24–25 audit. The two latest intentionally improve inherited MM7 behavior:
+Telekinesis event commands targeting the active character now use their caster,
+and the paperdoll allows low-mastery spear replacement when the destination is
+the main hand. Actual offhand mastery restrictions remain. Recovery, mana,
+ordinary event targets and MM6 behavior are preserved; chest/disarm targeting
+is outside the Telekinesis event-recipient change.
+
+Seven recipient and three replacement regressions fail first. Final focused
+MM7 cases pass 47/47 with MM6 controls 10/10; the fresh full suite passes
+786/806 with twenty expected feature skips, all exercised enabled. See the
+[continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) and
+[source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+
+## Earlier repairs and verification
+
 Five ranked MM7 gameplay defects have focused headless regressions and fixes integrated at `f77d8de31`. The monster second-spell ability, Energy parser and event Day of the Gods fixes are also integrated. The latter landed at `fe8d5d50f`. Later MM7-only repairs add death-explosion special damage (`b1760b19e`), out-of-range Spirit Lash failure handling (`be9a160bc`) and consistent novice-row wand recovery (`59ead390d`). The Fate hit modifiers (`6a9ea5261`) and the Squire and Sage skill bonuses (`dbd5dfba5`) landed separately.
 
 | Defect | Verified change |

@@ -9,3 +9,9 @@
 - Planned checks: immutable branch/diff review, focused verification for the actual change, title-isolation controls after shared-core changes, and broad gates only at justified integration milestones. Coordinate central build/test leases with both title owners.
 - Historical ownership: completed claims are retired after committed handoffs; see [the November 25 closeout](../handoffs/2026-11-25-codex-mm7-historical-claim-closeout.md). Retiring them releases old file reservations, not the recorded acceptance boundaries.
 - Handoff target: the owner and Claude's MM6 delivery lead through scoped coordination and dated handoffs. No MM6 source ownership or acceptance is claimed here.
+
+- Current acceptance: fresh tracked-source `abc24bdafc65` is installed with sixteen repairs; both bounded code
+  lanes are merged/ref-retired, managed checkout archived and protected checkout neutral. No code/build lane
+  remains active. Exact final gates and curated 127 references are recorded in the [current
+  milestone](../../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md). Root retains postflight/reporting and
+  mailbox ownership; no MM6 ownership changes.

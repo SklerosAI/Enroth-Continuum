@@ -12,16 +12,21 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 ## Navigation and conventions
 
 - [Home](Home_Enroth-Continuum.md) — Curated entry point
-- [Agent Handoff](Agent-Handoff.md) — November 25 installed source-owned MM7 milestone, final styled gates and title ownership
+- [Agent Handoff](Agent-Handoff.md) — November 25 fresh abc24 installation, final-artifact gates and title ownership
+- [Installed abc24 Resume Handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-abc24-installed.md) — Exact retained build, verification commands and remaining headless/physical acceptance
 - [Current Delivery Order](Current-Delivery-Order.md) — Owner's MM7 working → MM6 working → full MM7 audit → full MM6 audit sequence and coordination rules
 - [November 9 Progress](Progress-2026-11-09.md) — Dated integrated MM6/MM7 work and priority-ordered resume steps
 - [Agent communications](../agent_comms/README.md) — Cross-model claims, handoffs, reviews and model-card protocol
 - [MM6 Resume Runbook](../project/MM6_RESUME_HANDOFF.md) — Current first-map production Save/Load scope, gate runner and next graphical check
 - [MM6 Implementation Checklist](../project/MM6_IMPLEMENTATION_CHECKLIST.md) — Source-reconciled MM6 runtime status, remaining gaps and the F4b/F4d slice register with backing tests
-- [MM7 Final Audit](MM7-Final-Audit.md) — Fourteen repairs, installed source-owned runtime, full 790-case gate, eighteen references and remaining graphical/native acceptance
-- [MM7 Source-Owned Milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) — Current component dependency/engine/test/install PASS, final 3dd archive/overlay identity and pre-style evidence boundaries
+- [MM7 Final Audit](MM7-Final-Audit.md) — Sixteen repairs, fresh installed abc24, full 806-case gate, 127
+  curated references and remaining graphical/native limits
+- [MM7 Source-Owned Milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) — Current component
+  dependency/engine/test/install PASS from fresh full abc24 archive; final-artifact evidence and historical
+  overlay milestones
 - [Audit Completion Matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) — Requirement-by-requirement achieved scope and unverified full-audit boundaries
-- [MM7 Audit Continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) — Two further verified repairs, 29 interface references, resolved count metadata and fresh integration boundary
+- [MM7 Audit Continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) — Two inherited-quirk improvements
+  installed, resolved count metadata, final 29 UI/76 map frames and 127 curated references
 - [Native Rule/Risk Dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md) — Owner-native static checks, accepted inherited rules and bounded upstream risk coverage
 - [Atlas Native Controls](Atlas-Native-Controls.md) — Standard Mac menus/window commands and protected game/recording lifecycle, compiled and tested headlessly
 - [MM7 Full Audit Next Week Plan](../project/MM7_FULL_AUDIT_NEXT_WEEK_PLAN.md) — Delta-first archive, map, spell, item and monster audit handoff with evidence and checkpoint budgets
@@ -40,13 +45,15 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 
 - [MM7 Dragoon Mod](MM7-Dragoon-Mod.md) — Default-off Atlas class family, tiered skills, scoped Knight promotions and headless regression matrix
 
-- [Campaign Status](Campaign-Status.md) — November 25 installed audit runtime, 28 save pairs, three ending chains, 27 promotions and 76 maps
+- [Campaign Status](Campaign-Status.md) — November 25 fresh installed abc24, 28 save pairs, three ending chains,
+  27 promotions and 76 reviewed map probes
 - [MM7 Playthrough Go/No-Go](MM7-Playthrough-Go-No-Go.md) — Installed source-owned automated-playthrough GO, exact evidence and remaining graphical/native limits
 - [MM7 Vendor Refresh Mod](MM7-Vendor-Refresh-Mod.md) — Optional once-per-visit shop and guild stock reroll for MM7 private-mod launches
 - [MM7 All Artifacts + Storage](MM7-All-Artifacts-Storage-Mod.md) — Optional collection-based random-artifact eligibility with Castle Harmondale persistent storage
 - [MM7 Private Portrait Mod](MM7-Private-Portrait-Mod.md) — Local mood PNG layout, shared MM7 portrait resolver, Atlas controls, and verified hidden HUD capture
 - [Runtime Isolation](Runtime-Isolation.md) — Installed Release MM6/MM7 helpers, Apple system runtime linkage, isolated profiles/mod flags and MM8’s reserved slot
-- [MM7 Self-Contained Source](MM7-Self-Contained-Source.md) — Tracked Mac source, verified integration candidate and remaining graphical, save and identity gates
+- [MM7 Self-Contained Source](MM7-Self-Contained-Source.md) — Fresh tracked-source abc24 component cutover
+  installed; all final gates pass with remaining physical/audible/long-play limits
 - [MM7 Mac Dependency Recipe](MM7-Mac-Dependency-Recipe.md) — Five tracked media-library sources build to nine static arm64 archives
 - [MM7 Clean Offline Build](MM7-Clean-Offline-Build.md) — One-command clean tracked-source MM7 and Atlas build under network denial, with focused headless controls
 - [MM7 Disposable Save and Reload](MM7-Disposable-Save-Reload.md) — 28 fresh-process checkpoint pairs, installed-helper headless native-save loads and gameplay replays, historical visible evidence and remaining graphical limits

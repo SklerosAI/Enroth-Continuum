@@ -11,9 +11,32 @@ The published tags and the app installed on the owner's Mac. Tags are annotated,
 Each install replaces the previous app and keeps no backup, under the owner's app replacement policy in
 [Agent Handoff](Agent-Handoff.md#app-replacement-policy--2026-11-21).
 
-## Current final source-owned MM7 replacement — 2026-11-25
+## Current fresh tracked-source MM7 replacement — 2026-11-25
 
-Installed Release source is `3dd3a3eec20e3e1409a03ae92705731389d77786`: the retained Git-free `fa27de3dc`
+Installed Release runtime is `abc24bdafc65cf20bbe1ebb398bfd72b21748248`, built from a fresh complete
+tracked-source archive with sixteen repairs and native Atlas controls. The retained
+`final-abc24bdafc65/{source,build,engine-provenance.json}` unit reuses the entire validated
+nine-archive/23-notice dependency unit unchanged. No current archive/overlay exception applies. This is the
+component build/test/install route, not a fresh end-to-end top-level wrapper run.
+
+Exact final gates pass: default 806=786+20 exact expected skips; enabled 55=54+one off-only skip, all twenty
+covered; Unit 1,125 default passes plus 45 enabled private cases, Encoding 47 in the same default run and ten
+MM6 controls. Final 80 fresh save/chain children, four copied-owner admissions/off refusal, native writer/two
+sealed-candidate helper loads and final UI/map checks pass. The curated reference set is 127 (22 prior + 29
+final UI + 76 reviewed map probes); failed attempts remain separate.
+
+Four candidate production replays and bounded helper snapshots pass. Installed bytes match the frozen candidate;
+deep strict signatures, title locks and installed NPC smoke pass. Replay bypasses built-in expected-state/RNG
+checks and remains smoke evidence. Full inherited MM6 bundle/build info and owner profiles/recordings are
+unchanged. Superseded apps/stages are removed: zero staged audit apps, no rollback copy, no visible launch, push
+or tag operation. Both bounded branches are merged/ref-retired and managed checkouts archived; the protected
+checkout is neutral. Physical Mac input, heard media, long play and all-room/world coverage remain open. One
+fractional fallback-sector query remains unattributed. See the [current component
+milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+
+## Earlier source-owned overlay replacement — 2026-11-25 (superseded)
+
+That earlier installed Release source was `3dd3a3eec20e3e1409a03ae92705731389d77786`: the retained Git-free `fa27de3dc`
 archive plus one tracked nonsemantic Encoding overlay. Generated version/timestamp metadata is preserved;
 the build record identifies the overlay and changed executable hashes explicitly. The complete source-owned
 nine-archive/23-notice dependency unit remains unchanged. Current component dependency/engine/test/install

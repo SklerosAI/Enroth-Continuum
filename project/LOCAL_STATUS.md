@@ -45,12 +45,18 @@ button has nothing to launch. `~/.openenroth` and `~/Library/Application Support
 | Helper | Version string | Built from |
 | --- | --- | --- |
 | `Contents/Helpers/MM6.app` | `ECv0.1.1-255-g626f5f431` | `claude/mm6` at `626f5f431`, Release arm64 |
-| `Contents/Helpers/MM7.app` | See signed BUILD-INFO | `codex/mm7` runtime `3dd3a3eec`, Release arm64, source-owned media libraries |
+| `Contents/Helpers/MM7.app` | See signed BUILD-INFO | `codex/mm7` runtime `abc24bdafc65`, Release arm64, source-owned media libraries |
 
 The current [source-owned component milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) passes build, tests and
-installation. The final `3dd3a3eec` controlled Encoding overlay/rebuild, exact-artifact gates and installed
-verification pass. The retained base archive is `fa27de3dc`; generated metadata is preserved and final executable
-hashes changed. Older save/render probes retain their pre-style scope.
+installation. The fresh complete tracked-source archive `abc24bdafc65` passes exact-artifact 806/55/unit/MM6
+gates, 80 fresh durability children, owner/helper loads and final UI/map checks. There is no current
+archive/overlay exception. The complete validated nine-archive/23-notice dependency unit is unchanged; current
+retained `source/`, `build/` and provenance live under `~/enroth-tools/mm7-owned-20261125/final-abc24bdafc65/`.
+Earlier fa27/3dd milestones remain historical. This is the component route, not a fresh current end-to-end
+wrapper run.
+
+All 13 final postflight checks pass; the superseded raw 3dd helper was retired with its record. Postflight free
+disk is about 37.88 GiB, distinct from the sampled build minimum of 38.21 GiB.
 
 The install record is [Release Milestones](../.llm-wiki/Release-Milestones.md). The MM7 playthrough verdict is
 [MM7 Playthrough Go/No-Go](../.llm-wiki/MM7-Playthrough-Go-No-Go.md), and the MM6 one is
@@ -63,7 +69,7 @@ The install record is [Release Milestones](../.llm-wiki/Release-Milestones.md). 
   change to that instruction.
 - During concurrent title work use direct title-locked capture commands into the audit's private directory. The
   shared `enroth-capture` helpers can select another title's binary and prune both title folders. The general
-  rolling collector has a 100-image cap; this audit retains eighteen scoped reference images without pruning
+  rolling collector has a 100-image cap; this audit retains 127 curated references (22 prior + 29 final UI + 76 reviewed map frames), with failed attempts separate without pruning
   Claude's active captures.
 - Continuous MM7 screen recording keeps only the last two minutes. A clip is kept only when the owner asks, or on an
   abnormal exit.

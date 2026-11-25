@@ -1,8 +1,9 @@
 # MM7 full audit handoff — week of 2026-11-23
 
-Historical planning handoff: the [November 24 audit round](MM7_FINAL_AUDIT_2026-11-24.md) supersedes the deferred-start language below. The audit has not
-started, and its start date is the owner's call because the delivery order
-puts the full MM7 audit after the MM6 working gate. It covers the
+Historical planning handoff: the [November 24 audit round](MM7_FINAL_AUDIT_2026-11-24.md) supersedes the
+deferred-start language below. At this plan's drafting the audit had not started and awaited the owner's call
+after the MM6 working gate. The owner later authorized concurrent headless execution; fresh `abc24bdafc65` is
+now installed after the [current component milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md). It covers the
 owner's private MM7 data and the Mac runtime. Use
 [the audit checklist](MM7_AUDIT_CHECKLIST.md) for the acceptance contract and
 [the 2026-11-07 A0-A2 results](MM7_AUDIT_RESULTS_2026-11-07.md) as the prior

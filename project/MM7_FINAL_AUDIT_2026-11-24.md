@@ -10,21 +10,30 @@ no visible session occurred.
 
 ## Current source-owned checkpoint — November 25
 
-The installed final runtime source is `3dd3a3eec`, using freshly built source-owned media libraries. The retained
-`fa27de3dc` archive has one controlled tracked Encoding style overlay, with generated metadata preserved.
-The component dependency/engine/test/install route passes; this does not claim a fresh current end-to-end wrapper
-run. The full source-owned default registers 790: 770 passes and 20 expected opt-in skips. The enabled
-55-case complement passes 54 with one off-only skip, covering all twenty. Units pass 1,125 plus 45 enabled
-private cases; Mac Encoding passes 47 and focused regressions 16. All 80 fresh save/chain children and four
-copied-owner loads plus the expected off refusal pass. Eighteen references
-are inspected (thirteen prior plus the owned system icon and four hidden scenes). Historical cached-media
-installations and earlier suite counts below retain their original scope. See the
-[source-owned milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+Installed runtime `abc24bdafc65cf20bbe1ebb398bfd72b21748248` comes from a fresh complete tracked-source archive
+and includes sixteen repairs. The unchanged complete validated nine-archive/23-notice dependency unit is reused.
+Fresh MM7, UnitTest, GameTest and style targets pass under network denial, with sampled peak about 1.07 GiB,
+zero swap and minimum free disk 38.21 GiB. Retained current source/build/provenance are in
+`final-abc24bdafc65/`; a fresh end-to-end top-level wrapper run is not claimed.
 
-Final `3dd3a3eec` exact-artifact full/unit/encoding/focused gates, 155 lint steps and installation pass. All three
-executable hashes changed. The 80 save/chain children, four owner-copy probes plus expected off refusal,
-production-helper retrace snapshots and eighteen references remain pre-style `fa27de3dc` evidence, not final
-styled-binary reruns.
+Exact final gates: default 806=786 passes + 20 exact expected skips; enabled 55=54 passes + one off-only skip,
+all twenty covered; Unit 1,125 passes + 45 expected skips with all 45 enabled passes and 47 Encoding passes in
+the same default run; ten MM6 controls. All 28 save pairs and Light/Dark/war-dark chains pass in 80 fresh test
+children, plus four copied-owner admissions and expected off refusal. One native writer and two sealed-candidate
+helper loads restore externally equal bounded snapshots. All 39 marked profiles are validated/removed; retrace
+built-in state/RNG checks remain bypassed.
+
+All 29 final UI images match prior inspected packet bytes; all 76 map probes pass with every frame reviewed. The
+curated set is 127 accepted references (22 prior + 29 UI + 76 maps), with failed attempts separate. Probe 12's
+dialogue obscures the world; several starts are dark/close; one fractional fallback-sector query remains unattributed.
+No all-room/world traversal, physical-input, heard-media or long graphical play claim follows.
+
+The installed app matches the frozen signed candidate: deep strict signatures, title locks and NPC smoke pass;
+four candidate production replay smokes pass. Inherited MM6 bundle/build info, profiles and recordings are
+unchanged. Old app/stages are removed; zero staged apps remain. Both bounded branches are merged/ref-retired,
+managed checkouts archived, protected checkout neutral;28 historical claims retired. The current fresh archive
+supersedes the earlier fa27/3dd overlay exception, whose dated records remain historical. See the [component
+milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) and [continuation](MM7_AUDIT_FOLLOWUP_2026-11-25.md).
 
 ## Acceptance and limits
 

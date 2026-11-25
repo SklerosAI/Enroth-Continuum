@@ -20,20 +20,21 @@ The starting brief for an agent picking up Enroth Continuum. Check it against th
 
 ## Current state — 2026-11-25
 
-- **MM7** is owned by Codex on `codex/mm7` in the main checkout. Source-owned Release
-  `3dd3a3eec` and native Atlas controls are installed. Fourteen repairs, the full
-  790-case default/complementary/unit gates, 80 fresh save/chain children and owner
-  copy probes pass; 18 offscreen references are inspected. All MM7 temporary refs
-  are consolidated and the protected chat checkout is neutral `master`. Fully
-  headless operation remains required. The final source is a retained `fa27de3dc`
-  archive plus the controlled `3dd3a3eec` nonsemantic Encoding overlay; final gates
-  and installation pass. Save/owner/render proofs retain their pre-style `fa27de3dc` scope. See [MM7 Final Audit](MM7-Final-Audit.md).
+- **MM7** is owned by Codex on `codex/mm7` in main. Fresh complete tracked-source Release `abc24bdafc65` and
+  native Atlas controls are installed, with sixteen repairs. Exact 806/55 GameTest gates, all units plus 45
+  enabled fixtures and 47 Encoding cases, ten MM6 controls, 80 fresh durability children and copied-owner/helper
+  loads pass. The curated set is 127 inspected references (22 prior + 29 final UI + 76 map frames), with failed
+  attempts separate. All temporary MM7 refs are merged/retired, managed checkouts archived, protected checkout
+  neutral `master`; 28 historical claims retired. Fully headless operation remains required. Current
+  source/build/provenance are retained in `final-abc24bdafc65/` under the owned tools root, with no current
+  overlay exception. See [MM7 Final Audit](MM7-Final-Audit.md) and the
+  [exact resume handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-abc24-installed.md).
 - **MM6** is owned by Claude Code on `claude/mm6`, in `enroth-worktrees/mm6-control-center`, pushed to `origin`.
   Its curated `docs/` is the MM6 source of truth. The MM6 pages and `project/MM6_*` packets on this branch are not current.
 - **MM8** is reserved. The Atlas detects its data and offers no Play action.
-- **Installed app.** November 25 source-owned Release MM7 runtime `3dd3a3eec` with native Atlas controls; deep
+- **Installed app.** November 25 fresh tracked-source Release MM7 runtime `abc24bdafc65` with native Atlas controls; deep
   strict signatures, inherited MM6 identity and headless installed-helper smoke pass. MM6 remains `626f5f431`
-  byte-identically. Profiles/recordings are unchanged; prior app/stages removed. The required source-owned
+  byte-identically. Profiles/recordings are unchanged; prior app/stages and superseded raw helper removed with records. All 13 postflight checks pass; fresh abc24 source/build/raw helper remain retained. The required source-owned
   [component build/test/install route passes](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md); a fresh
   current end-to-end wrapper run and visible/audible acceptance are not claimed. See [Release Milestones](Release-Milestones.md).
 

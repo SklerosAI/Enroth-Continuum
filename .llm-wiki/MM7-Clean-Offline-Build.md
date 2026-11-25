@@ -7,6 +7,11 @@ tags: [mm7, build, mac, offline]
 
 # MM7 Clean Offline Build
 
+Current November 25 component acceptance is fresh tracked-source `abc24bdafc65`, with complete unchanged
+validated dependencies and final build/test/install gates. The older end-to-end wrapper runs below are
+historical; a fresh current wrapper invocation is not claimed. See the [current
+milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+
 A fresh extraction of tracked Enroth Continuum source built an arm64 MM7 helper
 and staged Atlas under a network-denied macOS sandbox on 2026-11-07. The
 repository now provides one command for repeating that route.

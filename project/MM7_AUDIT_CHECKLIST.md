@@ -3,32 +3,32 @@
 Status: **Full audit active 2026-11-24, headless; visible/audible acceptance remains open**
 ([results](MM7_AUDIT_RESULTS_2026-11-07.md)). The checkboxes below cover the
 full audit and remain open where a static review cannot prove runtime behavior.
-The currently verified MM7 baseline is an
-arm64 graphical launch on Emerald Island, a saved game loaded after relaunch,
-and a return to The Atlas. That is a useful protected baseline, not proof of
+The historical owner-played MM7 baseline is an arm64 graphical launch on Emerald Island, a saved game loaded
+after relaunch, and a return to The Atlas; current evidence below is fully headless. That is a useful protected
+baseline, not proof of
 complete campaign play. This checklist applies to the owner's private MM7
 data and personal Mac build. A generated per-resource catalog belongs in a
 Git-ignored local reference directory; this public document contains no game
 assets, save contents, or copied guide text.
 
-Latest checkpoint, 2026-11-25: source-owned Release `3dd3a3eec` is installed with
-fourteen repairs and native Atlas controls. The full 790-case run passes 770 with
-twenty expected skips; the enabled complement passes 54 of 55 with one off-only
-skip and covers all twenty. Units pass 1,125 by default plus all 45 private cases
-when enabled; Mac Encoding passes 47 and focused Russian/regressions 16. All
-28 save/load pairs and three ending chains pass in 80 fresh children; four owner
-copy admissions plus the expected off refusal preserve originals. Eighteen
-references are inspected. Strict installed signatures, title locks and smoke
-pass; inherited MM6 and profiles/recordings are unchanged, old app/stages removed.
-The [source-owned component build/test/install milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md)
-passes; a current end-to-end wrapper run is not claimed. The final `3dd3a3eec`
-controlled Encoding overlay/rebuild and installed checks pass. The 80 save/chain
-children, copied-owner probes and 18 references remain pre-style `fa27de3dc`
-evidence, not exact-final-binary reruns. The
-[completion matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) retains visible,
-audible, long-play and native/reference boundaries for each full row.
+Latest checkpoint, 2026-11-25: source-owned Release `abc24bdafc65` is installed from a fresh complete
+tracked-source archive, with sixteen repairs and native Atlas controls. Exact final gates pass: 806 default
+GameTests (786 passes, twenty exact expected skips); 55 enabled cases (54 passes, one off-only skip, all twenty
+covered); 1,125 default units plus 45 enabled private cases; 47 Encoding cases in that same Unit run; ten MM6
+controls. All 28 save pairs and three ending chains pass in 80 fresh children; four copied-owner admissions and
+the expected off refusal preserve originals. A native writer plus two sealed-candidate helper loads pass with
+externally compared bounded snapshots; retrace state/RNG comparisons remain bypassed.
 
-Current checkpoint, 2026-11-24: the owner authorized concurrent audit execution,
+All 29 final UI images match inspected packet bytes. All 76 map probes pass and every frame is reviewed;
+accepted curated references total 127 (22 prior + 29 UI + 76 maps), with failed attempts separate. Probe 12 has
+a dialogue obscuring the world, some starts are dark/close, and one fractional fallback-sector query remains unattributed. No
+all-room/world traversal, physical-input, heard-media or long-play acceptance is claimed. Strict installed
+signatures, title locks and NPC smoke pass; inherited MM6 bundle/build info, profiles and recordings are
+unchanged, prior app/stages removed. The [component milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) passes;
+no current end-to-end wrapper claim or current overlay exception applies. See the [completion
+matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) for remaining full-row limits.
+
+Historical checkpoint, 2026-11-24: the owner authorized concurrent audit execution,
 superseding the deferred-start statements in the dated historical checkpoints
 below. The [round register](MM7_FINAL_AUDIT_2026-11-24.md) records thirteen repairs
 and a passing final headless gate: 759 default passes/20 expected opt-in skips,
@@ -109,9 +109,7 @@ travel prompt before any compatibility repair is justified.
   profile, save files and local backup hashes. Verify live launch and reload
   immediately before audit work begins.
 - [x] Preserve the fixed release tags and record the installed baseline. Perform fixes
-  in temporary MM7 audit worktrees, then consolidate into `codex/mm7`. The current
-  headless round leaves the installed app untouched. A later app replacement must
-  remove superseded bundles after verification under the current owner policy.
+  in temporary MM7 audit worktrees, then consolidate into `codex/mm7`. The verified headless replacement preserves inherited MM6 and owner files, removes superseded bundles/stages after verification, and leaves the protected checkout neutral.
 - [ ] Verify MM7 reads only its own data and writes only its own profile, saves,
   mods, preferences, cache and logs. The MM6 and MM8 source trees, game files,
   app helpers and profiles must remain unchanged by MM7 build or install.

@@ -9,29 +9,28 @@ tags: [mm7, build, ownership, attribution]
 
 ## Current accounting — 2026-11-25
 
-**Source-owned dependency, engine/test and installed-helper component gates PASS.**
-Installed and raw engine source is `3dd3a3eec`. Nine arm64 static media archives
-and 23 notices were freshly built from tracked source under network denial,
-with caches disabled. The complete validated prefix/report/config/notices unit
-was reused by a separate frozen Git-free engine extraction; MM7 and its test
-targets link that owned prefix with only Apple system dynamic dependencies.
+**Source-owned dependency, engine/test and installed-helper component gates PASS.** Installed runtime
+`abc24bdafc65` is a fresh complete tracked-source archive with sixteen repairs, not a retained fa27 archive plus
+overlay. Its source/build/provenance are retained under `final-abc24bdafc65/` in the owned tools root. The
+complete validated dependency unit remains unchanged: nine arm64 static archives, report, FFmpeg configuration
+and 23 notices, originally built under network denial with caches disabled. Fresh Release MM7, both test targets
+and style pass with only Apple system dynamic links.
 
-The source-owned default suite passes 770/790 with twenty expected opt-in skips;
-the enabled complement passes 54/55 with one off-only skip and covers all twenty.
-Units pass 1,125 by default and all 45 private-fixture cases when enabled; Mac
-Encoding passes 47 and focused Russian/regressions 16. Final installed replacement checks pass. The 80 fresh save/chain children,
-four copied-owner admissions plus expected off refusal, and eighteen inspected
-references remain pre-style `fa27de3dc` proofs, not final-binary reruns.
-Owner files and inherited MM6 remain unchanged.
+Exact final gates pass: 806 default (786 pass/20 exact expected skips), 55 enabled (54 pass/one off-only skip,
+all 20 covered), 1,125 default units plus 45 enabled private cases, 47 Encoding parsed from the same default
+run, ten MM6 controls. All 80 fresh save/chain children, four copied-owner admissions/off refusal and one
+writer/two sealed-candidate helper loads pass. Actual recorded snapshots are compared externally; retrace
+built-in state/RNG checks remain bypassed. All 29 final UI frames match inspected bytes, all 76 map frames are
+reviewed, and curated references total 127 (22 prior + 29 UI + 76 maps). Inherited MM6 and owner files remain
+unchanged.
 
-This is the current **component route**, not a fresh end-to-end run of the
-one-command wrapper. Ordinary shared CMake defaults and optional distribution
-review remain separate. The historical clean-build records below retain their
-original scope. See the [current milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
-Final `3dd3a3eec` is a retained `fa27de3dc` source archive plus the single tracked
-Mac Encoding style overlay, with archive-generated metadata preserved. Lint,
-final unit/encoding/focused/full GameTest gates and installation pass. All three
-executable hashes changed, so pre-style byte identity is not claimed.
+Deep strict signatures, title locks, four candidate replay smokes and installed NPC smoke pass; installed bytes
+equal the frozen candidate, and old app/stages are removed. Fully headless work does not establish physical Mac
+input, heard media or long graphical play. Probe 12's dialogue obscures the world, several starts are
+dark/close, and one fractional fallback-sector query remains unattributed. This is the required personal Mac component cutover; a
+fresh current end-to-end wrapper invocation, ordinary shared CMake defaults and optional distribution review are
+separate. Earlier fa27/3dd reports are historical. See the [current
+milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
 
 ## Historical source-autonomy work
 

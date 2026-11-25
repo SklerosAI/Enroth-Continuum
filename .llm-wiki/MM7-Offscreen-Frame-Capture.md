@@ -11,12 +11,28 @@ An explicit GameTest rendered one MM7 first-map frame through hidden macOS OpenG
 
 ## Current source-owned references — 2026-11-25
 
-The [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) adds five inspected references
-on top of the thirteen prior frames: the system-resolved Atlas icon and four hidden source-owned GameTest scenes
-(outdoor, real shop stock/room decoding, restored Zombie cure portraits and authored Temple walking). The current
-binary and frozen test-data fingerprints stayed unchanged. All five MM7 options were zero and the mod directory
-unset; user filesystems were RAMFS and audio null/dummy. These are offscreen references, not ordinary Mac input,
-heard-media, installed visible-session or exact upstream reporter reproduction acceptance.
+The fresh `abc24bdafc65` [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md)
+has 29 inspected interface frames and 76 exact-filename map probes. The curated set
+has 127 references including 22 earlier progress images; failed attempts are separate.
+Final interface pixels match their accepted packet references exactly. Source, test,
+dependency, executable, game-data and owner-file fingerprints stayed unchanged.
+All five options were off, the mod directory unset, user filesystems RAMFS and audio null/dummy.
+
+Three additional exact filters capture five character views, fifteen book/map/spellbook
+views and nine frontend/menu views: `MM7InterfaceCapture.DISABLED_CharacterScreens`,
+`MM7InterfaceCapture.DISABLED_BooksAndSpellbook` and
+`MM7FrontendCapture.DISABLED_MenusCapture`. Their path variables require fresh canonical
+mode-0700 directories under `/private/tmp`, with the matching `mm7-interface-capture-`
+or `mm7-frontend-capture-` prefix. Eight unsafe-path probes refuse. These packets preserve
+screen/game state and assert hidden/non-grabbing/non-relative operation; Save/Load uses RAMFS.
+
+Map probes retain the existing hidden-window assertions and startup focus/grab guard;
+external PNG/RAMFS checks are separate evidence. One story dialogue obscures its world
+view, and several starts are dark or close to geometry. Original spawn/light coordinates
+explain most sector warnings; one fractional fallback query remains unattributed.
+The [continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) records those limits and
+the still-unimplemented normal-dialog-dismissal follow-up. These frames do not prove
+ordinary Mac input, display scaling, heard media, all-room traversal or graphical long play.
 
 Two exact regular Temple walking/jumping filters are also admitted in the MM7 hidden allowlist. They retain the
 required `--gtest_also_run_disabled_tests` opt-in and hidden/non-grabbing/focus safeguards. Optional

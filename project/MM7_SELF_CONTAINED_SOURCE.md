@@ -4,17 +4,19 @@ Status: **twenty-two former gitlinks are repo-owned and five pinned Mac library 
 
 ## Current component milestone — 2026-11-25
 
-Source-owned dependency, engine/test and installed-helper acceptance **PASS** at final `3dd3a3eec`. A fresh
-network-denied/cache-disabled nine-archive/23-notice dependency unit was reused by a separate frozen engine
-and test build. Full default/complementary/unit/encoding/focused/save/owner-copy checks and eighteen offscreen
-references pass at their stated scope. See the [current milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
-This is the component route, not a fresh current run of the top-level wrapper end to end. Historical wrapper
-proof below remains dated; ordinary CMake defaults and distribution review remain separate.
+Source-owned dependency, engine/test and installed-helper acceptance **PASS** at fresh complete tracked-source
+`abc24bdafc65`. The entire validated nine-archive/23-notice dependency unit is reused unchanged. Exact final
+806/55/unit/Encoding/MM6 gates, 80 fresh durability children, copied-owner admissions/off refusal, native
+writer/two sealed-helper loads and final 29 UI/76 reviewed map frames pass. Curated references total 127 (22
+prior + 29 UI + 76 maps); failed attempts remain separate. See the [current
+milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
 
-Final `3dd3a3eec` uses the retained `fa27de3dc` archive plus one tracked Encoding style overlay, preserving
-generated metadata. All three executable hashes changed; exact final full/unit/encoding/focused/style and
-installed checks pass. Save/owner/render proofs remain pre-style `fa27de3dc` evidence. Visible/audible and long
-graphical acceptance remain open.
+There is no current archive/overlay exception. Earlier November 25 fa27/3dd milestones are historical. Current
+retained source/build/provenance are in `final-abc24bdafc65/` under the owned tools root. This is the component
+route, not a fresh current end-to-end wrapper run. Installed strict signatures, title locks and NPC smoke pass;
+inherited MM6 bundle/build info and owner files are unchanged, old app/stages removed. Physical input, heard
+media, long graphical play, all-room/world coverage and one fractional fallback-sector query remains unattributed; probe 12 is
+dialogue-obscured and some starts dark/close.
 
 ## Source and default-path boundary
 
@@ -46,7 +48,8 @@ MM7 baseline, contains owned dependency source and MM7 Mac build, launcher and
 runtime changes, and excludes the integration branch's MM6 research history.
 A fresh shallow clone of that exact public code commit, with submodules
 uninitialized, completed the one-command MM7 and Atlas build with networking
-denied. The installed helper is not yet built through this route.
+denied. That wrapper proof remains historical; the current installed source-owned replacement follows the
+separately verified component route above.
 
 The completion claim means a fresh clone can configure, compile and package the **Mac MM7 engine and its required non-system build inputs** with networking disabled, without an OpenEnroth checkout, release archive, submodule origin or build-time URL. Atlas and MM7 use Enroth Continuum's explicit private data/profile paths for launch, saves and transfer. A retained `upstream` Git remote may still be used deliberately to review later changes; it is not consulted by the build or runtime. The Apple toolchain/SDK and the owner's lawfully obtained GOG game files remain external by design. OpenEnroth history, license, notices and contributor credit remain permanent provenance, not build dependencies.
 

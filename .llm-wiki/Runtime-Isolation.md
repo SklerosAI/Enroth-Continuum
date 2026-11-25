@@ -12,14 +12,15 @@ each with its own local profile. MM8 remains reserved and disabled.
 ## Installed app
 
 The [November 25 audited app](Release-Milestones.md) contains Release arm64 MM7
-runtime `3dd3a3eec` with native Atlas controls and inherited MM6 `626f5f431`.
+runtime `abc24bdafc65` with native Atlas controls and inherited MM6 `626f5f431`.
 Both retain system-only dynamic linkage, title locks and deep strict signatures.
 The replacement was performed headlessly; installed-helper smoke passed, MM6
 bundle/build info and profiles/recordings stayed unchanged. Superseded app/stages
 were removed, with no retained app backup. Actual Mac control/media acceptance
 remains open. The installed MM7 helper now uses source-owned static media libraries;
 its [component build/test/install milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) passes.
-The final `3dd3a3eec` controlled Encoding overlay/rebuild and installed checks pass; the retained base archive is `fa27de3dc`, and final executable hashes changed.
+The current source is a fresh complete tracked archive, with no overlay exception; final exact-artifact
+automated, durability, helper-load and hidden-frame gates pass.
 
 `MM6.app` and `MM7.app` are separate helper slots under Atlas. MM6 uses
 `Profiles/MM6-Atlas`; MM7 uses `Profiles/MM7-Atlas`. Atlas clears the other
@@ -42,7 +43,10 @@ identifies a reserved baseline, not an implemented runtime.
 
 Profiles, game installations, saves, backups, and mods remain local. The Atlas is intended to show true per-title readiness and to keep the original campaign experience available alongside optional private mods and eventual transfer features.
 
-The later [MM7 self-contained source gate](MM7-Self-Contained-Source.md) makes a clean Mac build independent of OpenEnroth-hosted dependency releases and external Git submodules, with permanent upstream attribution. The installed helper still uses the cached prebuilt libraries.
+The later [MM7 self-contained source gate](MM7-Self-Contained-Source.md) makes a clean Mac build independent of
+OpenEnroth-hosted dependency releases and external Git submodules, with permanent upstream attribution. The
+installed helper uses the unchanged complete validated source-owned nine-archive/23-notice unit; a fresh current
+wrapper end-to-end run is separate.
 
 Source: [project/LOCAL_STATUS.md](../project/LOCAL_STATUS.md), [project/ROADMAP.md](../project/ROADMAP.md), [launcher/README.md](../launcher/README.md), reviewed for the installed checkpoint on 2026-11-25.
 

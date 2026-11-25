@@ -37,7 +37,7 @@ hidden idle/pending-process/close delegates passed. This strengthens native
 plumbing evidence without claiming actual keyboard or window interaction.
 
 The verified source-owned Release Atlas/MM7 replacement is now installed, with runtime
-`3dd3a3eec`, superseding the earlier `c78514742` installation. The native launcher
+`abc24bdafc65`, superseding the earlier `3dd3a3eec` installation. The native launcher
 source remains unchanged; the final candidate compiled and passed signing and
 installed-helper checks. See the [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
 The inherited MM6 helper/build record, profiles and recordings stayed

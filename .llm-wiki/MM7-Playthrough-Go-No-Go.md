@@ -12,27 +12,24 @@ still stands in the way. The MM6 counterpart is `docs/mm6-playthrough-go-no-go.m
 
 ## Verdict
 
-**Current installed runtime: automated playthrough gate GO; full audit OPEN.**
-Release source `3dd3a3eec` is installed with source-owned media libraries and native
-Atlas controls. Its complete 790-case default run passes 770 with twenty expected
-opt-in skips; the enabled complement passes 54/55 with one off-only skip and
-covers all twenty. All 1,170 unit cases pass across complementary runs; Mac
-Encoding passes 47 and Russian/regression controls 16. On the pre-style `fa27de3dc` baseline, 28 save pairs and Light/Dark/war-dark chains
-passed in 80 fresh children; four copied-owner admissions and an expected
-Dragoon-off refusal preserved originals. These were not exact-final-binary reruns. Earlier failure-first
-repairs and four fresh MM6 controls remain recorded in the round register.
+**Current installed runtime: automated playthrough gate GO; full audit OPEN.** Fresh complete tracked-source
+Release `abc24bdafc65` is installed with sixteen repairs, source-owned media libraries and native Atlas
+controls. Exact final default 806=786 pass + 20 expected skip and enabled 55=54 pass + one off-only skip pass,
+covering all twenty. Unit passes 1,125 by default plus 45 enabled private cases; 47 Encoding pass in the same
+Unit run and ten MM6 controls pass.
 
-Temple walking/jump cases are included in that full run and pass hidden OpenGL.
-Eighteen private references are inspected, including the pre-style source-owned
-icon and four hidden scenes; these are not final styled-binary capture reruns. Installed signatures, arm64/system linkage,
-source-owned build records, title locks and production smoke pass; inherited
-MM6, profiles and recordings are unchanged. No visible launcher/game was opened.
-See [MM7 Final Audit](MM7-Final-Audit.md) and the
-[source-owned component milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
-Actual Mac controls, heard media, graphical long play and native/reference
-questions remain open. The current wrapper was not rerun end to end. The final
-`3dd3a3eec` controlled Encoding overlay/rebuild, exact-artifact gates and installed
-verification pass; its changed executable hashes do not imply byte identity with `fa27de3dc`.
+Final 80 fresh save/chain children, four copied-owner admissions plus expected Dragoon-off refusal, and one
+native writer/two sealed-candidate helper loads pass. Retrace bypasses state/RNG checks; actual exposed
+snapshots are compared externally. All 29 final UI frames match previously inspected bytes and all 76 map probes
+are reviewed; curated references total 127 (22 prior + 29 UI + 76 maps), with failed attempts separate. Probe 12
+has a dialogue obscuring the world, some starts are dark/close, and one fractional fallback-sector query remains unattributed.
+
+Installed strict signatures, source-owned provenance, arm64/system links, title locks and NPC smoke pass.
+Inherited MM6, profiles and recordings are unchanged; old app/stages removed. No visible launch occurred. The
+current source has no overlay exception; earlier fa27/3dd milestones remain historical. See [MM7 Final
+Audit](MM7-Final-Audit.md) and the [component milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md). A
+fresh current wrapper end-to-end run, physical Mac interaction, heard media, long graphical play and
+native/reference questions remain open.
 
 The older installed assessment below is historical; the systems table uses the
 current source where updated and preserves the visible evidence date explicitly.
@@ -60,14 +57,14 @@ player-reachable crash is found. The known defects below don't block a playthrou
 
 | System | State | Evidence or gap |
 | --- | --- | --- |
-| Launch, New Game, party creation | GO | Installed helper `c78514742` passes headless launch. Historical owner session S1, 2026-11-10. Dragoon creation crash fixed in `264d8d800`. |
+| Launch, New Game, party creation | GO | Installed helper `abc24bdafc65` passes headless smoke. Historical owner session S1, 2026-11-10. Dragoon creation crash fixed in `264d8d800`. |
 | Save, load, quick save | GO | Atomic native writer (`mm7::writeAtomicSaveSlot` in `SaveLoad.cpp`), load preflight, `MM7SaveFailure.*`, 28 checkpoint pairs in `tools/run_mm7_pretag_checkpoints.py` |
-| Main quest, Light and Dark | GO headless | `MM7CampaignChain.DISABLED_Chapter0`-`7` and the Dark chain, both endings. Passed again on source-owned runtime `3dd3a3eec`. |
+| Main quest, Light and Dark | GO headless | `MM7CampaignChain.DISABLED_Chapter0`-`7` and the Dark chain, both endings. Passed again on source-owned runtime `abc24bdafc65`. |
 | Promotions | GO headless | All 27 promotion endpoints, see [MM7 Quest Behavior Catalog](MM7-Quest-Behavior-Catalog.md) |
 | Maps | GO headless | All 76 maps load and run, see [Campaign Status](Campaign-Status.md) |
 | Combat and monsters | GO | [MM7 Combat Audit Fixes](MM7-Combat-Audit-Fixes.md), [MM7 Gameplay Harness](MM7-Gameplay-Harness.md). Known non-blocking defects below. |
 | Houses, shops, guilds, NPCs | GO | Upstream coverage plus the fork's quest and vendor tests |
-| Fortune's Turn, chest reroll, All Artifacts, vendor refresh, Dragoon | GO headless | Covered by the default and complementary enabled-mod runs on source-owned runtime `3dd3a3eec` |
+| Fortune's Turn, chest reroll, All Artifacts, vendor refresh, Dragoon | GO headless | Covered by the default and complementary enabled-mod runs on source-owned runtime `abc24bdafc65` |
 | Visible play on the installed app | Partial | Owner session S1 on 2026-11-10. The graphical audit rows (interface, media, mods, long sessions) are open. |
 
 ## Remaining rule/reference questions

@@ -1,60 +1,60 @@
 # MM7 audit continuation — November 25, 2026
 
-The installed source-owned runtime remains `3dd3a3eec`. The
-[component milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) is accepted;
-the full audit remains active and fully headless.
+The fresh complete tracked-source `abc24bdafc65cf20bbe1ebb398bfd72b21748248` is installed. All sixteen repairs,
+final automated gates, exact-artifact durability and hidden rendering checks pass. The [component
+milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) is accepted; the full audit retains ordinary Mac, audible,
+long-play and semantic boundaries.
 
-## Exact installed-revision follow-up
+## Current final-artifact acceptance
 
-The final rebuilt GameTest now passes the 28 fresh writer/reader pairs and
-Light, Dark and war-dark eight-chapter chains: 80 sequential processes. Four
-copied owner-slot primary/backup loads and the expected Dragoon-off refusal
-pass. The sealed installed helper passes two native-load replays with externally
-compared recorded snapshots after an existing native writer. All 39 marked
-temporary profiles were validated and removed. Source, tests, dependencies,
-game data, owner profiles/recordings and final executable fingerprints stayed
-unchanged during these checks.
+The fresh Release MM7/GameTest/UnitTest/style build reuses the unchanged validated nine-archive/23-notice
+dependency unit. No archive/overlay exception applies to this source. The full default GameTest gate passes 786
+of 806 with exactly twenty expected opt-in skips. The exact enabled complement passes 54 of 55 with one off-only
+skip and covers all twenty. Default Unit passes 1,125 with 45 expected private-fixture skips; all 45 pass
+enabled, and all 47 Encoding cases pass in the same default run. Ten explicit MM6 controls pass without skips.
 
-Four additional hidden frames on the exact final GameTest show the outdoor,
-real shop, cured Zombie portraits and Temple crossing endpoint. All assertions
-and image inspections pass; 22 private references are now retained. Earlier
-pre-style records remain historical evidence. This closes their revision gap,
-not the visible-input, heard-media or graphical long-play acceptance gap.
+All 28 fresh writer/reader pairs and Light/Dark/war-dark C0–C7 chains pass on the final binary: 80 fresh test
+children. Four copied-owner primary/backup admissions and the expected Dragoon-off refusal pass. A registered
+native writer and two sealed-candidate helper loads restore matching externally compared snapshots; recorder
+retrace still bypasses built-in expected-state/RNG checks. All 39 marked profiles were validated and removed.
+Source, tests, dependencies, original game data, owner files and binary identities stayed unchanged.
 
-Private results are under `final-artifact-acceptance/` in the ignored November
-24 audit root. Original assets, saves, images, raw logs and detailed tables stay
-outside Git. Production replay still bypasses expected-state/RNG assertions;
-the saved snapshots are compared externally at the stated scope.
+The final 29 interface captures are byte-identical to their previously inspected packets: five character views,
+fifteen books/maps/spellbook views and nine frontend/menu views, including populated RAMFS Load. Eight unsafe
+destinations refuse as expected. All 76 map probes pass and every frame has independent inspection. The accepted
+curated set is 127 references (22 prior + 29 final UI + 76 maps), with failed attempts separate. Map probe 12
+has a dialogue obscuring the world; several authored starts are dark or close to geometry. One fractional
+fallback-sector query remains unattributed. Normal Escape/two ticks or goToGame could clear probe 12 through a
+small test-only capture hook, not yet implemented. Twenty-one sector warnings match original spawn coordinates
+and three match decoration-light coordinates; no repair is established. These are bounded starts, not
+all-room/world traversal, physical input or
+audible/long-play acceptance.
 
-## Verified behavior repairs and interface packets
+The sealed candidate passes four production replay smokes; the installed app matches its frozen ledger with deep
+strict signatures, title locks and NPC smoke. Inherited MM6 bundle/build info, profiles and recordings are
+unchanged. Superseded apps/stages are removed, with zero staged apps and no visible launch. Current retained
+source/build/provenance are in `final-abc24bdafc65/` under the owned tools root; private audit evidence is under
+`final-integration/` and `final-audit-candidate/`.
 
-The two code lanes are merged into `codex/mm7`. Telekinesis has seven
-failure-first recipient regressions and ten final cases; paperdoll has three
-failure-first replacement cases and three passing controls across 25 scenarios.
-The combined focused MM7 selection passes 47/47, and MM6 controls pass 10/10.
-Independent review found no concrete production issue. These are the fifteenth
-and sixteenth repairs in this audit; the installed helper remains the earlier
-fourteen-repair `3dd3a3eec` until fresh merged-source acceptance and replacement.
+## Earlier November 25 milestones
 
-Three test-only hidden interface packets pass: five character views, fifteen
-books/maps/spellbook views, and nine frontend/menu views. All 29 images were
-inspected, including a populated RAMFS Load panel; no blank/broken panel or
-obvious clipping was found. Eight unsafe destination probes refuse as expected.
-Initial navigation/constructor-timing fixture failures are retained separately;
-they are not production defect findings. The accepted reference set now has 51
-images. The source is still limited to canonical 640×480 hidden frames, without
-ordinary Mac interaction, display-scale, audible or graphical long-play claims.
+The preceding fourteen-repair `3dd3a3eec` install used a retained `fa27de3dc` archive plus tracked Encoding
+style overlay. Its exact-artifact follow-up passed 80 durability children, four copied-owner loads/off refusal,
+helper snapshots and four more hidden frames, bringing the historical reference set to 22. Two later source
+lanes added Telekinesis recipient and spear replacement fixes: seven and three respective failure-first
+regressions, 47 focused final MM7 cases and ten MM6 controls. Those reports are preserved, but their
+pending-integration and pre-style boundaries no longer describe the current fresh `abc24bdafc65` app.
 
-See the committed [Telekinesis handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-telekinesis-recipient.md),
-[paperdoll handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-paperdoll-replacement.md),
-[interface packet handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-interface-capture.md)
-and [frontend packet handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-frontend-capture.md).
+See the [Telekinesis handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-telekinesis-recipient.md), [paperdoll
+handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-paperdoll-replacement.md), [interface
+handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-interface-capture.md) and [frontend
+handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-frontend-capture.md).
 
 ## Investigated scope and boundaries
 
 - **Telekinesis event recipient:** the picker puts the caster into recovery,
   changing the active member before a cauldron/barrel or face event runs.
-  Existing tests cover party food/items, not the character receiving a bonus.
+  Earlier controls covered party food/items but lacked exact recipient assertions.
   The verified repair supplies explicit MM7 caster context while preserving
   recovery and all default/MM6 event behavior. This intentionally improves an
   inherited quirk; native parity is not the repair's claim. See the
@@ -72,10 +72,7 @@ and [frontend packet handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-front
   remains preserved metadata. No new target fanout is justified. This is not
   a whole-program alias proof, native execution or authorial-intent claim.
 
-Only two code-changing scopes run concurrently. Each temporary lane is bounded
-to at most three major thrusts, then verified and consolidated into `codex/mm7`.
-The shared owned test build is serialized; the dependency unit and installed
-app stay fixed until a verified integration. Claude retains MM6 ownership.
-
-See the [completion matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) and
-[current work board](../agent_comms/CURRENT_WORK.md).
+Both bounded code branches are verified, merged and ref-retired. The managed checkout is archived and the
+protected checkout is neutral `master`; no code lane remains active. Each stayed within three major thrusts. The
+complete validated dependency unit was preserved, and Claude retains MM6 ownership. See the [completion
+matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) and [current board](../agent_comms/CURRENT_WORK.md).

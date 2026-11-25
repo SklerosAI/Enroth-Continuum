@@ -338,6 +338,7 @@ GAME_TEST(MM6CharacterScreenHeadless, TabCyclesRecoveringMembers) {
     auto tabTape = tapes.custom([] { return current_character_screen_window; });
     auto goldTape = tapes.gold();
     for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
         game.goToMainMenu();
         startNewGameThroughInput(game);
         game.pressAndReleaseKey(PlatformKey::KEY_I);
@@ -350,13 +351,25 @@ GAME_TEST(MM6CharacterScreenHeadless, TabCyclesRecoveringMembers) {
         game.pressAndReleaseKey(PlatformKey::KEY_TAB);
         game.tick(2); // Character cycling is queued for the next frame.
         test.stopTaping();
+        EXPECT_EQ(activeTape, fixed ? tape(0, 1) : tape(0));
+        EXPECT_EQ(recoveryTape, tape({100, 100, 100, 100}));
+        EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS));
+        EXPECT_EQ(tabTape, tape(WINDOW_CHARACTER_INVENTORY));
+        EXPECT_EQ(goldTape, tape(200));
     }
+}
 
-    EXPECT_EQ(activeTape, tape(0, 1));
-    EXPECT_EQ(recoveryTape, tape({100, 100, 100, 100}));
-    EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS));
-    EXPECT_EQ(tabTape, tape(WINDOW_CHARACTER_INVENTORY));
-    EXPECT_EQ(goldTape, tape(200));
+GAME_TEST(MM6CharacterScreenHeadless, TabOutsideCharacterScreenRequiresRecovery) {
+    startNewGameThroughInput(game);
+    for (Character &character : pParty->pCharacters)
+        character.timeToRecovery = 100_ticks;
+    auto activeTape = tapes.activeCharacterIndex();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_TAB);
+    game.tick(2);
+    EXPECT_EQ(activeTape, tape(0));
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 GAME_TEST(MM6CharacterScreenHeadless, TabsOpenByKeyAndButton) {

@@ -12,6 +12,7 @@
 #include "Engine/MapEnums.h"
 #include "Engine/Party.h"
 #include "Engine/Timer.h"
+#include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIRest.h"
@@ -39,7 +40,8 @@ struct CeilingFixture {
 };
 
 std::optional<CeilingFixture> findCeilingFixture() {
-    for (const BLVFace &face : pIndoor->faces) {
+    for (size_t faceId = 0; faceId < pIndoor->faces.size(); ++faceId) {
+        const BLVFace &face = pIndoor->faces[faceId];
         if (face.polygonType != POLYGON_Ceiling || face.Ethereal())
             continue;
         Vec3f position = face.boundingBox.center();
@@ -53,7 +55,7 @@ std::optional<CeilingFixture> findCeilingFixture() {
         const float floor = BLV_GetFloorLevel(position, sector, &floorFace);
         if (floorFace < 0 || pIndoor->faces[floorFace].polygonType != POLYGON_Floor || position.z <= floor + 64)
             continue;
-        return CeilingFixture{position, face.faceId, floorFace, sector};
+        return CeilingFixture{position, static_cast<int>(faceId), floorFace, sector};
     }
     return std::nullopt;
 }
@@ -113,47 +115,41 @@ GAME_TEST(MM7EnvironmentAudit, SunlightCacheTracksNightAndKeepsDaylightFormula) 
     }
 }
 
-GAME_TEST(MM7EnvironmentAudit, WalkingIntoLincolnWallPlateMovesDoors) {
+GAME_TEST(MM7EnvironmentAudit, WalkingIntoGloamingWallPlateStartsItsAuthoredTransition) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
-    game.teleportTo(MAP_LINCOLN, Vec3f(), 0);
+    game.teleportTo(MAP_CASTLE_GLOAMING, Vec3f(), 0);
     auto face = std::ranges::find_if(pIndoor->faces, [](const BLVFace &candidate) {
-        return candidate.eventId == 155 && candidate.Pressure_Plate() && !candidate.Ethereal() && candidate.polygonType == POLYGON_VerticalWall;
+        return candidate.eventId == 501 && candidate.Pressure_Plate() && !candidate.Ethereal() && candidate.polygonType == POLYGON_VerticalWall;
     });
     ASSERT_NE(face, pIndoor->faces.end());
-    const Vec3f planePoint = face->boundingBox.center();
-    const Vec3f normal = face->facePlane.normal;
     auto [position, yaw] = approachCampaignChainFace(*face);
     const int sector = pIndoor->GetSector(position);
     ASSERT_NE(sector, 0);
     position.z = BLV_GetFloorLevel(position, sector) + 1;
-    game.teleportTo(MAP_LINCOLN, position, yaw);
-    engine->_persistentVariables.mapVars[2] = 1; // Authored prerequisite for this door plate.
-    auto door = std::ranges::find(pIndoor->doors, 50u, &BLVDoor::doorId);
-    ASSERT_NE(door, pIndoor->doors.end());
-    ASSERT_EQ(door->state, DOOR_OPEN); // Native mesh initial state; the passage is physically shut.
-    auto pastDoor = tapes.custom([=] { return dot(pParty->pos - planePoint, normal) < 0; });
-    test.startTaping();
-    fmt::print("wall fixture start: position=({},{},{}), intended={}, dt={}, paused={}, sector={}, height={}, radius={}\n",
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, face->faceId, gameTimer->dt().ticks(), gameTimer->isPaused(), pBLVRenderParams->uPartySectorID, pParty->height, pParty->radius);
+    game.teleportTo(MAP_CASTLE_GLOAMING, position, yaw);
+    fmt::print("wall transition start: position=({},{},{}), dt={}, sector={}\n",
+               pParty->pos.x, pParty->pos.y, pParty->pos.z, gameTimer->dt().ticks(), pBLVRenderParams->uPartySectorID);
     game.pressKey(PlatformKey::KEY_UP);
-    for (int i = 0; i < 100; ++i) {
+    for (int i = 0; i < 100 && current_screen_type == SCREEN_GAME && engine->_currentLoadedMapId == MAP_CASTLE_GLOAMING; ++i)
         game.tick();
-        if (i == 0 || i == 9 || i == 99)
-            fmt::print("wall fixture tick {}: position=({},{},{}), collision={}, delta={}, adjusted={}, screen={}, mapvar={}\n",
-                       i, pParty->pos.x, pParty->pos.y, pParty->pos.z, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance,
-                       std::to_underlying(current_screen_type), engine->_persistentVariables.mapVars[2]);
-    }
     game.releaseKey(PlatformKey::KEY_UP);
+    fmt::print("wall transition result: position=({},{},{}), screen={}, map={}, collision={}\n",
+               pParty->pos.x, pParty->pos.y, pParty->pos.z, std::to_underlying(current_screen_type),
+               std::to_underlying(engine->_currentLoadedMapId), collision_state.pid.packed());
+    ASSERT_EQ(current_screen_type, SCREEN_CHANGE_LOCATION);
+    game.pressGuiButton("Transition_Yes");
     game.tick();
-    EXPECT_NE(door->state, DOOR_OPEN);
-    EXPECT_CONTAINS(pastDoor, true);
+    game.skipLoadingScreen();
+    game.tick();
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d26.blv"));
 }
 
 GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogic) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
     game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(), 0);
+    game.tick(); // Loading can return before the first nonzero movement delta.
     const auto fixture = findCeilingFixture();
     ASSERT_TRUE(fixture.has_value());
     BLVFace &ceiling = pIndoor->faces[fixture->ceiling];

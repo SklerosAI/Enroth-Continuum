@@ -64,8 +64,9 @@ GAME_TEST(MM7FrontendCapture, DISABLED_MenusCapture) {
         game.runGameRoutine([&] {
             render->ClearTarget(Color(0, 0, 0));
             if (world) {
-                engine->drawWorld();
-                engine->drawHUD();
+                render->BeginScene2D();
+                engine->DrawGUI();
+                GUI_UpdateWindows();
             } else {
                 render->BeginScene2D();
                 GUI_UpdateWindows();
@@ -147,6 +148,12 @@ GAME_TEST(MM7FrontendCapture, DISABLED_MenusCapture) {
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
     ASSERT_FALSE(saveLoadMenu()->slots().empty());
+    game.pressGuiButton("LoadMenu_Slot0");
+    game.tick(4);
+    ASSERT_TRUE(saveLoadMenu()->hasSelectedSlot());
+    ASSERT_FALSE(saveLoadMenu()->selectedSlot().header.name.empty());
+    ASSERT_FALSE(saveLoadMenu()->selectedSlot().fileName.empty());
+    ASSERT_NE(saveLoadMenu()->selectedSlot().thumbnail, nullptr);
     capture("load", true);
     game.goToGame();
     game.pressAndReleaseKey(PlatformKey::KEY_R);

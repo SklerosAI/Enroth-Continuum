@@ -52,14 +52,21 @@ The enemy Meteor Shower party-centred target matches the AI's sole target; neith
 
 Still open from the [audit results](../project/MM7_AUDIT_RESULTS_2026-11-07.md), checked against source on 2026-11-23:
 
-- A wand spends its charge right after the attack is queued, before the spell resolves (`Character.cpp`).
+- Successfully admitted wand casts spend a charge before resolution; queue-rejection loss is repaired in the November 24 round. Native failure/refund timing remains a separate rule comparison.
 - Monster Haste and Day of Protection are applied but only read by the may-I-recast checks (`Actor.cpp`).
-- The Hour of Power hit check reads the Shield buff's power (`Character.cpp`).
-- The `_SelectTarget` index never advances (`Actor.cpp`).
-- The indoor summon floor check is unchanged (`Actor.cpp`).
 - Assassins' and Barbarians' enchantments add no Body or Cold damage, only their Disarm and armor bonuses (`Item.cpp`).
-- Artifacts 530 Cloak of the Sheep, 531 Elfbane and 536 Lady's Escort lack their Sleep, elf-slaying and drowning effects.
+- Artifacts 530 Cloak of the Sheep, 531 Elfbane and 536 Lady's Escort lack their Sleep, elf-slaying and water-walking effects.
 - Two grandmaster teacher requirements differ from their text (`NPCTopics.cpp`).
 - The Archer and Warrior Mage Disarm Trap caps are unresolved against MM7.exe (`mm7_data.cpp`).
 
 See also: [Campaign Status](Campaign-Status.md), [MM7 Level-Seven Artifacts](MM7-Level-Seven-Artifacts.md), [Agent Handoff](Agent-Handoff.md).
+
+## November 24 audit round
+
+The [active audit](MM7-Final-Audit.md) repaired actual-candidate retaliation,
+summoner-height floor checks, Hour of Power's own armor power, rejected scroll
+and wand queue admission, and the canceled cast left queued after Escape.
+The 23-case focused set passed at `ceb7eb0cb`, including all new regressions and
+five existing scroll cases; four MM6 controls passed in fresh processes. This
+supersedes the resolved entries in the November 23 open list above. Broad gates,
+remaining effect discrepancies and visible/audible acceptance remain open.

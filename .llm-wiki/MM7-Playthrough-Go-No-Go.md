@@ -12,7 +12,12 @@ still stands in the way. The MM6 counterpart is `docs/mm6-playthrough-go-no-go.m
 
 ## Verdict
 
-**GO.** Reassessed on `codex/mm7` at `e87904f06`, 2026-11-23, after the [capture follow-ups](MM7-Capture-Followups.md).
+**Audit candidate: NO-GO pending its full default/complementary suite and both chains.**
+The November 24 source repairs passed 23 focused cases and four MM6 controls;
+see [MM7 Final Audit](MM7-Final-Audit.md). The installed baseline is unchanged
+and retains its recorded verdict below.
+
+**Previous installed baseline: GO.** Reassessed on `codex/mm7` at `e87904f06`, 2026-11-23, after the [capture follow-ups](MM7-Capture-Followups.md).
 
 All four conditions hold for that runtime source:
 1. The full default MM7 headless run passed 731 cases with 20 expected opt-in skips. A complementary enabled-mod

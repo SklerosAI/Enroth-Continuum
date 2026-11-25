@@ -43,8 +43,8 @@ control.
 | Kickoff identity | Clean MM7 source and release revision, installed helper/build-record identities, data/profile roots recorded privately | Visible launch/reload deferred by headless instruction |
 | Archive delta | All 29 source-data files stable and unchanged; reused prior 18,243 entry records | No new container bytes; unchanged loader bounds/case/duplicate behavior reviewed |
 | Maps, EVT, resources and campaign graph | 76 bases and 76 deltas decode exactly; 77 scripts/16,699 records/46 opcode families; no framing/jump/map/movie-target errors; 186 apparent topic gaps resolve to built-ins; prior 15-gate/27-promotion graph reproduced | Nine monster-ID checks are consistent and exercised by existing quest routes; explicit subtype/neighbor regression added, execution pending; native placement/sprite parity, invalid house and original media anomalies remain open |
-| Spell/item/character/monster rules | Prior A2 catalog reused; current open findings triaged against source | Proven implementation inconsistencies repaired first; native parity disputes remain explicit |
-| Default and enabled mods | Baseline suite running with two workers | Consolidated candidate sweep and complementary opt-in coverage |
+| Spell/item/character/monster rules | Six proven implementation inconsistencies repaired; 23 focused cases pass and four separate-process MM6 controls pass | Remaining effect/environment findings under evidence review; native parity disputes remain explicit |
+| Default and enabled mods | Broad pre-fix baseline stopped after 23 cases to conserve resources; no pass claimed | One consolidated final candidate sweep and complementary opt-in coverage |
 | Save durability and campaign | Existing 28 checkpoint pairs and both C0-C7 chains available | Rerun consolidated candidate after admission/combat changes |
 | Progress graphics | Hidden first-outdoor, input-driven combat and shop captures generated and inspected; coherent world/HUD/status/house background | Repeat after meaningful integrations |
 | Mac input, audio and long graphical play | Historical owner evidence only | Requires later visible/audible acceptance |
@@ -70,6 +70,43 @@ confirmed their normalized IDs match the authored families and one-based runtime
 representation. Existing Griffin and Stone City quest tests execute all nine,
 including survivor refusal and all-clear rewards. `MM7EventAudit` adds explicit
 per-subtype and neighboring-ID discrimination plus the authored no-match rule;
-its runtime execution is pending the central build. Original-content
+its runtime execution passed in the 23-case focused set. Original-content
 missing media and native Strange Temple/SetSprite comparisons also stay open;
 no compatibility repair follows from inventory equality alone.
+
+## First repair round — verified and consolidated
+
+The runtime source at `ceb7eb0cb` passed all 23 focused GameTests (18 new audit
+cases and five existing scroll regressions), with no failures or skips. Four
+MM6 controls passed in separate processes: startup/chest guard, first-map monster
+spells, archer projectiles and Goblin King item breaking. All changed C++ files
+passed lint. Both temporary MM7 branches are merged into `codex/mm7`; their refs
+are retired. The merge introduced no source/test difference from the verified
+runtime revision.
+
+| Finding | Repair and regression boundary |
+| --- | --- |
+| Retaliation targets actor zero instead of the actual attacker | Compare the current candidate ID; nonzero/zero attacker, same-group and inactive controls |
+| Indoor summons use horizontal radius as floor-query elevation | Query/check summoner Z; a real indoor destination fails before repair and succeeds after, with ordinary/invalid-sector controls |
+| Hour of Power armor reads Shield power | Use its own power and retain the maximum with Stoneskin; seeded hit comparisons ignore unrelated Shield power |
+| Rejected scrolls are lost | Restore the source on wait/movement/full-queue rejection, including real deferred messages and item-target use |
+| Rejected wand casts spend charges | Charge/destruction follows successful queue admission; accepted casts still spend one charge |
+| Escape leaves canceled targeting queued | Release the canceled MM7 queue entry; retain two-step inventory Escape and already-chosen-target resolution |
+
+Nine pre-fix regression cases exposed retaliation, armor, consumable admission
+and cancellation defects. A strengthened indoor fixture independently exposed
+the summon-floor defect. Initial
+fixture compilation and invalid indoor placement errors were corrected before
+acceptance. No MM7 save-blocking claim follows from the queue cleanup: the pending-
+cast save guard is MM6-only.
+
+One managed checkout was archived. Codex protects this chat's primary checkout
+from archival; it is reused for the owner's separate Atlas native-controls round
+and will become neutral after consolidation. MM7 continues only on `codex/mm7`
+in the main checkout. This preserves the one-continuing-MM7-worktree rule without
+removing the protected chat checkout.
+
+The owner also requested lower-priority native Atlas Quit, fullscreen, minimize
+and related Mac controls. That is a separate bounded round, preserving title
+routing, helpers and recording. No visible launch or installation is authorized
+by this report; the work remains headless.

@@ -36,3 +36,24 @@ uses its own MM7-only private capture directory and requires test success.
 See also: [Agent Handoff](Agent-Handoff.md), [Current Delivery Order](Current-Delivery-Order.md),
 [MM7 Offscreen Frame Capture](MM7-Offscreen-Frame-Capture.md),
 [Source and Privacy Boundary](Source-and-Privacy-Boundary.md).
+
+## First repair round
+
+Runtime source `ceb7eb0cb` passed 23 focused GameTests (18 new audit cases and five
+existing scroll cases) and four MM6 controls in fresh processes. Six demonstrated
+repairs cover retaliation IDs, indoor summon elevation, Hour of Power armor,
+rejected scroll/wand admission and canceled targeting left queued. Regressions
+failed before repair and passed afterward; controls preserve accepted casts,
+source counts and title boundaries. Changed C++ lint passed.
+
+Both temporary MM7 branches were merged and retired. The final merge changed no
+runtime or test source from the verified revision. One checkout was archived;
+the protected primary chat checkout is reused for a separate Atlas native-controls
+round and will remain neutral afterward. MM7 continues on `codex/mm7` in the main
+checkout. Broader rule findings, the consolidated full suite, both campaign chains
+and durable-save sweep remain pending; no complete-audit claim follows.
+
+Seven hidden frames now cover outdoor, combat, interior, house, loot-modal and
+chest scenes. The first five were inspected; the repaired-source combat/chest
+pair is retained privately for review. The installed app and owner saves remain
+unchanged. See the [round register](../project/MM7_FINAL_AUDIT_2026-11-24.md).

@@ -1704,6 +1704,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
             if (engine->gameTitle() == GameTitle::MM6) {
+                if (pGUIWindow_BranchlessDialogue)
+                    return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.
                 const auto &question = ir.data.mm6_question_descr;
                 auto stringAt = [&](int id) -> std::string {
                     if (id < 0 || static_cast<size_t>(id) >= engine->_levelStrings.size())

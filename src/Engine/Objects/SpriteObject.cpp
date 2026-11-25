@@ -750,7 +750,7 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
     }
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Actor &&
-        mm6::monsterObjectImpact(object->spriteId) != mm6::MonsterObjectImpact::Unverified)
+        mm6::monsterObjectImpact(object->spriteId) != mm6::MonsterObjectImpact::None)
         return mm6::processMonsterObjectImpact(uLayingItemID, pid);
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spriteId == static_cast<SpriteId>(590)) { // The party's blaster shot.

@@ -68,8 +68,10 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   hits on the party. A non-Fire monster spell hitting another monster still throws. Unit test
   `MM6MonsterSpells.SpellsUseOriginalMonsterDiceAndOwnElement`, game test `DISABLED_FirstMapMonsterSpellsHitParty`.
 - **C2**. Monster Paralyze did nothing (`FixParalyze=1`, `Hooks.pas:2868`, picks a target member and applies condition
-  12). State: **absent**.
-  Spell 86 is not a verified monster spell, `AI_SpellAttack` throws.
+  12). State: **fixed**.
+  The hook sits at 0x45C7A1 in the object collision routine and fires when object 8080 hits the party.
+  `mm6::processMonsterObjectImpact` does the same behind `gameplay.fix_monster_paralyze`. Test
+  `MM6MonsterSpells.ParalyzeHoldsOneCharacter`.
 - **C3**. AOE damage skipped paralyzed monsters (`MonsterIsAliveHook`, `MMHooks.pas:3120`). State: **fixed**.
   `Actor::CanBeDamaged` excludes only stoned, shared code, MM7 tests `Issues.Issue415a-d`. No admitted MM6 player attack
   spell deals area damage and `HostilityTable::InitializeMm6` keeps monsters friendly to each other, so a Percival or
@@ -535,7 +537,7 @@ Rules for every fix in this backlog:
   behind `fix_knocked_out_border_offer`, see [Travel and maps](mm6-travel-and-maps.md#outdoor-borders). Tests
   `MM6MapTravel.NoBorderTripForAPartyKnockedOutPastTheEdge` and `NoBorderTripForAPartyKnockedOutAtTheEdge`.
 
-**Admission-time fixes.** C2 monster Paralyze applies the Paralyzed condition to one chosen member. C9 Finger of Death awards experience. C11 Charm uses the corrected
+**Admission-time fixes.** C9 Finger of Death awards experience. C11 Charm uses the corrected
 Master duration. C19 Starburst and Meteor Shower refuse targets beyond arrow range. W10 Lloyd's Beacon and Town Portal
 autosave before taking spell points and recovery, Town Portal doesn't autosave within the same map and doesn't waste the
 turn on cancel, and Town Portal and Enchant Item pause the game. W20 an empty wand stays in the inventory. W21 scrolls

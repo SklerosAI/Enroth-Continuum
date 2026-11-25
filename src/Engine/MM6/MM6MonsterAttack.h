@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <stdexcept>
 #include <initializer_list>
@@ -334,7 +335,9 @@ inline void damageCharacterFromMonsterObject(const SpriteObject &object, int tar
 /**
  * Handles an object that a monster launched hitting something, as the original object collision routine does.
  *
- * @param spriteIndex                   Index of the object in `pSpriteObjects`.
+ * @offset 0x45C670
+ *
+ * @param spriteIndex                   Index of the object in `pSpriteObjects`, its `monsterObjectImpact` isn't `None`.
  * @param target                        What it hit.
  * @return                              Whether the object flies on.
  */
@@ -351,15 +354,29 @@ inline bool processMonsterObjectImpact(int spriteIndex, Pid target) {
         return false;
     }
 
-    if (impact == MonsterObjectImpact::Missile) {
+    if (impact == MonsterObjectImpact::Paralyze) {
+        if (target.type() == OBJECT_Character && engine->config->gameplay.FixMonsterParalyze.value()) {
+            Actor &actor = pActors[object.spell_caster_pid.id()];
+            receiveSpecialAttack(pParty->pCharacters[stru_50C198.which_player_to_attack(&actor)], SPECIAL_ATTACK_PARALYZED, *grng);
+        }
+        SpriteObject::Remove(spriteIndex);
+        return false;
+    }
+
+    if (impact == MonsterObjectImpact::Cloud) {
+        if (target.type() == OBJECT_Face || target.type() == OBJECT_Decoration || target.type() == OBJECT_None)
+            return true;
+        if (target.type() != OBJECT_Sprite)
+            applySpellSpriteDamage(spriteIndex, target);
+    } else if (impact == MonsterObjectImpact::Missile) {
         applySpellSpriteDamage(spriteIndex, target);
     } else if (impact == MonsterObjectImpact::FingerOfDeath) {
         if (target.type() == OBJECT_Character && grng->random(100) < object.spell_level) {
             Actor &actor = pActors[object.spell_caster_pid.id()];
             receiveSpecialAttack(pParty->pCharacters[stru_50C198.which_player_to_attack(&actor)], SPECIAL_ATTACK_DEAD, *grng);
         }
-    } else if (impact != MonsterObjectImpact::Explosion && impact != MonsterObjectImpact::Meteor) {
-        throw std::runtime_error("MM6 monster object impact is not verified");
+    } else {
+        assert(impact == MonsterObjectImpact::Explosion || impact == MonsterObjectImpact::Meteor);
     }
     object.spriteId = monsterObjectExplosion(object.spriteId);
     object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);

@@ -1,5 +1,10 @@
 # MM7 inherited-engine audit results — 2026-11-07
 
+November 24 recount: the fresh executable reports support **46 EVT opcode families**
+and **35 table descriptors** (34 text plus unused binary chest data), alongside
+ten binary-table decodes. These supersede the historical 47-opcode/36-text-table
+counts below. See the [active audit](MM7_FINAL_AUDIT_2026-11-24.md).
+
 Gate reference: [plan §18.2](plan.md) and [MM7_AUDIT_CHECKLIST.md](MM7_AUDIT_CHECKLIST.md).
 All results are static (source and data read offline) unless marked otherwise.
 Detailed per-entry outputs live only in the ignored

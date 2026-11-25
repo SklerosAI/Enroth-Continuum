@@ -113,10 +113,11 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
 - **C9**. Finger of Death gave no experience (`FixFingerDeathBug`, `Hooks.pas:1753`). State: **absent**.
   Spell 95 not verified for players, refused. The shared kill path would award XP.
 - **C10**. Condition cures lasted 3 hours or 3 days per skill point instead of 1, overflowing at high skill
-  (`FixConditionSpells`, `Hooks.pas:1331`, 10800 to 3600 seconds). State: **fixed for 67, flag**.
+  (`FixConditionSpells`, `Hooks.pas:1331`, 10800 to 3600 seconds). State: **fixed for 23 and 67, flag**.
   `mm6::applyTimedCure` in `MM6TimedCureRules.cpp` holds MM6.exe's windows, 180, 3600 and 86400 seconds per point for 40
   and 49 and 180, 10800 and 259200 for 57, 60, 64 and 67, and takes GrayFace's 3600 and 86400 while
-  `gameplay.fix_condition_spells` is on (default). Skill is clamped to 63. Only Cure Weakness (67) is admitted, Cure
+  `gameplay.fix_condition_spells` is on (default). Awaken (23) has the tripled windows too, at 0x424EBC, and takes
+  the same fix. Skill is clamped to 63. Awaken, Stone to Flesh (40) and Cure Weakness (67) are admitted, Cure
   Poison and Cure Disease aren't covered. Unit test `MM6TimedCureRules.SixConditionsAndStrictRankWindows`, game test
   `MM6PlayerSpells.CureWeaknessWindow`.
 - **C11**. Charm had the wrong Master duration (`FixCharm`, `Hooks.pas:2901`, doubles the Master value). State:
@@ -149,8 +150,9 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   Fixed 2026-11-18 behind `gameplay.fix_turn_based_turn_time`. The MM6 branch of `NextTurn` advances 213 ticks,
   MM6.exe's 426.67 (float at 0x4B9370) with the flag off. Monster movement per round doesn't change, it runs on the
   64-tick AI timer. Tests `MM6TurnBased.PartyAndMonstersTakeTurns` (flipped) and `RoundTakesFiftyGameSeconds`.
-- **C19**. Starburst and Meteor Shower hit beyond arrow range (`FixStarburst=1`, `Hooks.pas:1048`). State: **absent**.
-  Player casts of 9 and 22 refused.
+- **C19**. Starburst and Meteor Shower hit beyond arrow range (`FixStarburst=1`, `Hooks.pas:1048`). State: **fixed,
+  flag**. `mm6::castElementalSpell` drops a target farther than 5120 units while `gameplay.fix_starburst` is on
+  (default), and the rocks fall 2048 units ahead of the party instead.
 - **C20**. Blasters, Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal couldn't target rats, launch at
   height/2 while aim used height/3 (`FixDragonTargeting`, `Hooks.pas:2562`). State: **fixed by consistency**.
   MM6 attack spells and blasters launch from party height/3 (`CastSpellInfo.cpp`), aim uses /3 (`Actor.cpp`).

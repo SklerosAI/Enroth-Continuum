@@ -8,10 +8,11 @@
 
 namespace mm6 {
 
-static constexpr std::array<int, 6> kSpellIds = {40, 49, 57, 60, 64, 67};
+static constexpr std::array<int, 7> kSpellIds = {23, 40, 49, 57, 60, 64, 67};
 
 static Condition conditionForSpell(SpellId spellId) {
     switch (std::to_underlying(spellId)) {
+        case 23: return CONDITION_SLEEP;
         case 40: return CONDITION_PETRIFIED;
         case 49: return CONDITION_CURSED;
         case 57: return CONDITION_FEAR;
@@ -23,8 +24,8 @@ static Condition conditionForSpell(SpellId spellId) {
 }
 
 static int secondsPerSkill(SpellId spellId, Mastery mastery, TimedCureWindow window) {
-    // MM6.exe cases 0x426355 (40), 0x426B01 (49), 0x427534 (57), 0x427741 (60), 0x4279FC (64) and 0x427D8C (67).
-    const bool tripled = window == TIMED_CURE_WINDOW_ORIGINAL && std::to_underlying(spellId) >= 57;
+    // MM6.exe cases 0x424EBC (23), 0x426355 (40), 0x426B01 (49), 0x427534 (57), 0x427741 (60), 0x4279FC (64) and 0x427D8C (67).
+    const bool tripled = window == TIMED_CURE_WINDOW_ORIGINAL && (std::to_underlying(spellId) >= 57 || std::to_underlying(spellId) == 23);
     switch (mastery) {
         case MASTERY_NOVICE: return 180;
         case MASTERY_EXPERT: return tripled ? 10800 : 3600;

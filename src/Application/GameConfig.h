@@ -281,8 +281,12 @@ class GameConfig : public Config {
             "In vanilla action 3 did nothing. No shipped script uses it, it is there for modded scripts."};
 
         Bool FixConditionSpells = {this, "fix_condition_spells", true,
-            "Let Remove Fear, Cure Paralysis, Cure Insanity and Cure Weakness cure a condition up to 1 hour per skill point old at Expert and 1 day at Master, "
+            "Let Awaken, Remove Fear, Cure Paralysis, Cure Insanity and Cure Weakness cure a condition up to 1 hour per skill point old at Expert and 1 day at Master, "
             "as their descriptions say and the GrayFace patch does. In vanilla MM6 they took 3 hours and 3 days. MM6 only."};
+
+        Bool FixStarburst = {this, "fix_starburst", true,
+            "MM6 only. Meteor Shower and Starburst fall 2048 units ahead of the party when the monster under the cursor is farther than 5120 units, "
+            "as the GrayFace patch does. In vanilla MM6 they fell on a monster at any distance."};
 
         Bool FixTurnBasedTurnTime = {this, "fix_turn_based_turn_time", true,
             "MM6 only. Advance the clock by 50 game seconds per turn-based round, as the GrayFace patch does. "

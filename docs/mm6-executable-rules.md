@@ -113,9 +113,9 @@ source with a comment naming the original address:
 | Skill bonuses to attack, damage, shooting, armor class, HP and SP | See [skill bonuses](mm6-characters-items-spells.md#skill-bonuses) | `MM6SkillBonus.h` | `0x483930` |
 
 The condition cures give Stone to Flesh and Remove Curse 180, 3600 and 86400 seconds per skill point at Novice,
-Expert and Master. The original gives Remove Fear, Cure Paralysis, Cure Insanity and Cure Weakness 180, 10800 and
+Expert and Master. The original gives Awaken, Remove Fear, Cure Paralysis, Cure Insanity and Cure Weakness 180, 10800 and
 259200, three times longer than their descriptions. `gameplay.fix_condition_spells`, on by default, uses the
-described windows for those four, as the GrayFace patch does.
+described windows for those five, as the GrayFace patch does.
 
 The JSON these constants replaced was wrong in two places. It gave the buffs 3600 base seconds, copied from the printed
 "1 hour", where the executable adds 3840 (64 minutes). It also gave all six condition cures the shorter window.

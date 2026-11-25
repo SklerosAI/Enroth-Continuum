@@ -11,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PartyHostility.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
 #include "Engine/MM6/MM6EncounterMonster.h"
@@ -3153,7 +3154,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 v61 = 1;
         }
 
-        switch (projectileSprite->uSpellID) {
+        const bool mm6DamageSpell = engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerDamageSpell(projectileSprite->uSpellID);
+        switch (mm6DamageSpell ? SPELL_NONE : projectileSprite->uSpellID) { // MM6 Stun and Blades share their IDs with the cases below.
             case SPELL_BLASTER_PROJECTILE:
                 // TODO: should be changed to GetActual* equivalents?
                 v61 = 1;
@@ -3218,12 +3220,12 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
 
             default:
                 IsAdditionalDamagePossible = false;
-                if (engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerAttackSpell(projectileSprite->uSpellID)) {
+                if (mm6DamageSpell) {
                     const SpellId spell = projectileSprite->uSpellID;
                     if (mm6::playerSpellRollsToHit(spell) && !character->characterHitOrMiss(pMonster, v61, 5 * projectileSprite->spell_level))
                         return 0; // MM6 says nothing on a miss.
                     attackElement = mm6::spellDamageType(*pSpellStats->pInfos[spell].mm6DamageTag);
-                    uDamageAmount = mm6::playerSpellDamage(spell, projectileSprite->spell_level, *grng);
+                    uDamageAmount = mm6::playerSpellDamage(spell, projectileSprite->spell_level, pMonster->hp, *grng);
                     break;
                 }
                 attackElement = pSpellStats->pInfos[projectileSprite->uSpellID].damageType;
@@ -3279,6 +3281,11 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 }
             }
         }
+    }
+    if (engine->gameTitle() == GameTitle::MM6 && projectileSprite && projectileSprite->uSpellID == mm6::SPELL_STUN) {
+        mm6::stunMonster(*pMonster, *projectileSprite, pVelocity);
+        Actor::AddOnDamageOverlay(uActorID_Monster, 1, 0);
+        return 0;
     }
     pMonster->hp -= uDamageAmount;
     if (uDamageAmount == 0 && !hit_will_stun) {

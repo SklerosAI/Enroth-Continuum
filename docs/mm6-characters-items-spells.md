@@ -339,29 +339,79 @@ The interface turns down any other regular spell (`shouldRefusePlayerSpell`), an
 | Kind | Spells (ids) |
 |---|---|
 | Attack | Flame Arrow 2, Fire Bolt 4, Static Charge 13, Sparks 15, Lightning Bolt 18, Ice Bolt 28, Magic Arrow 35, Spirit Arrow 45 |
+| Elemental attack | Fireball 6, Ring of Fire 7, Fire Blast 8, Meteor Shower 9, Inferno 10, Incinerate 11, Implosion 20, Starburst 22, Cold Beam 24, Poison Spray 26, Acid Burst 30, Ice Blast 32, Stun 34, Deadly Swarm 37, Blades 39, Rock Blast 41, Turn to Stone 42, Death Blossom 43, Mass Distortion 44 |
 | Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27 |
-| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Bless 46, Healing Touch 47, Heroism 51 |
-| Healing | Cure Weakness 67, First Aid 68, Cure Wounds 71 |
+| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Heroism 51 |
+| Healing | Awaken 23, Stone to Flesh 40, Cure Weakness 67, First Aid 68, Cure Wounds 71 |
 
-Attack spell damage is `mm6::playerSpellDamage`. Flame Arrow, Magic Arrow and Spirit Arrow roll to hit against armor
-class like arrows, the others always hit. Monster resistance uses MM6's own columns. Spells cast by events and by
-monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`), covered on
-[Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
+Attack spell damage is `mm6::playerSpellDamage` (MM6.exe 0x47F0A0). Flame Arrow, Magic Arrow, Spirit Arrow and Blades
+roll to hit against armor class like arrows, the others always hit. Monster resistance uses MM6's own columns. Spells
+cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
+covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet, among others: Shield, Stun, Town Portal, Lloyd's Beacon, the other condition cures. Power Cure's heal
-rule is in source (`MM6PowerCureRules.cpp`) but the spell isn't on the list.
+Not castable yet in the four elemental schools: Town Portal 31 and Lloyd's Beacon 33. Spirit, Mind,
+Body, Light and Dark still have most of their spells refused. Power Cure's heal rule is in source
+(`MM6PowerCureRules.cpp`) but the spell isn't on the list.
+
+### Elemental spells
+
+The Fire, Air, Water and Earth spells of `mm6::isElementalCast` run in `MM6ElementalSpells.h`, one `case` per spell
+in `castElementalSpell`, with three hooks in shared code: the cast queue (`castMM6PlayerSpell`), the object collision
+(`processSpellImpact`) and the party's own explosions (`DamageCharacterFromMonster`). A spell of another school that
+MM6.exe casts the same way goes into the same three places: its `case`, its object in `isElementalObject` and its
+damage in `playerSpellDamage`. `elementalTarget` holds what each spell asks the player to pick, from the target table
+of MM6.exe's queue push (0x422000).
+
+| Spell | MM6.exe case | Rule |
+|---|---|---|
+| Haste 5 | 0x42379F | Character buff, 64 minutes plus 1 per skill point, 3 at Master. One character below Expert, the party from Expert on. A weak character is passed by. |
+| Shield 17, Stone Skin 38 | 0x42472A, 0x426151 | Same targets and the Bless durations. Stone Skin's power is skill + 5. |
+| Fireball 6 | 0x4230E1 | One object at the target. It explodes over 512 units (0x45D4DD), 1d6 per skill point, and burns the party too. |
+| Ring of Fire 7 | 0x42398E | Every monster within 512 units, 1024 from Expert on, takes skill + 6. |
+| Fire Blast 8 | 0x423B4F | 3, 5 or 7 objects over 60 degrees around the party's facing, 4 plus 1d3 per point. |
+| Meteor Shower 9, Starburst 22 | 0x423D39, 0x424AB3 | Outdoors only. 8, 12 or 16 objects fall from 2500 units above the target, or above a point 2048 units ahead. They pass through monsters and explode over 512 units for skill + 8 and skill + 20. |
+| Inferno 10 | 0x424142 | Indoors only. Every monster in view within 4096 units takes skill + 12. |
+| Incinerate 11, Implosion 20, Cold Beam 24, Acid Burst 30, Deadly Swarm 37, Blades 39, Mass Distortion 44 | 0x4230E1, 0x42322D | One object at the target that hits and turns into its impact object (0x45D91B). 15 plus 1d15 per point, 10 plus 1d10, 2d3, 9 plus 0 to 8 per point, 5 plus 1d3, 1d5, and 25 percent plus 2 per point of the monster's hit points. |
+| Poison Spray 26 | 0x425063 | 1, 3 or 5 objects over 60 degrees around the way to the target, 2 plus 1d2 per point. |
+| Ice Blast 32 | 0x4230E1 | The ball bursts into seven shards 45 degrees apart where it lands (0x45CAA6). A shard deals 12 plus 1d2 per point. |
+| Stun 34 | 0x4230E1, 0x4319A7 | No damage. A monster that fails a magic save (0x421E90) loses 2 recovery ticks per point plus 10, 4 per point from Expert on, and is thrown back. |
+| Rock Blast 41 | 0x426405 | Rolls off the way the party faces, bounces off walls and explodes over 512 units on a creature or when its time is up, 1d8 per point. |
+| Turn to Stone 42 | 0x423492, 0x45D747 | A monster that fails a magic save is stone for 5, 10 or 20 minutes per point. |
+| Death Blossom 43 | 0x426575 | Outdoors only. Lobbed 45 degrees up, explodes over 512 units for skill + 20 at every mastery. |
+| Awaken 23, Stone to Flesh 40 | 0x424EBC, 0x426355 | Timed cures, see below. Awaken tries every character. |
+
+A cast in the wrong place (0x4297CC) shows its reason, "Spell failed" for Death Blossom, and costs neither spell
+points nor recovery. The party's own explosion deals the spell's monster damage to each character (0x4320CD), resisted
+by the spell's element. Acid Burst and Blades launch from a third of the party's height like the other bolts, where
+MM6.exe uses half, see C20 in the [GrayFace reference](mm6-grayface-patch-reference.md).
+`gameplay.fix_starburst` drops a Meteor Shower or Starburst target farther than 5120 units, as the GrayFace patch
+does.
+
+Not ported: the portrait overlays of the buff and cure spells, and the 5020 unit range at which MM6.exe deletes a
+flying object.
 
 ### Spells that pick an item
 
 MM6.exe's cast routine (0x422000) sends two spells to an item in the caster's backpack: Enchant Item 29 and Golden
-Touch 79 (`mm6::isItemTargetSpell`). Both are refused, so no MM6 cast opens the item screen yet. MM7's item spells,
+Touch 79 (`mm6::isItemTargetSpell`). Golden Touch is refused. Enchant Item opens the item screen and runs
+`mm6::enchantItem` on the item the player clicks.
+
+Enchant Item's case is 0x4254C3. The spell points are spent first. The item must be a regular item (id up to 134)
+with no bonus that isn't broken, and at Normal and Expert not a weapon. A weapon worth less than 250 gold or
+anything else worth less than 450 is "not of high enough quality". The chance is 10 percent per skill point. A failed
+roll or a low value breaks the item. On success Normal gives a standard bonus with the strength range of treasure
+level 2. Expert and Master give a standard bonus with the range of level 3 four times in five, and otherwise a
+special bonus of level code 0 or 1. A Master's weapon always gets the special bonus. Every failure keeps the spell
+points and the recovery. The treasure levels assume the strength table is indexed from level 1, as the item generator
+(0x448790) indexes it. The portrait reaction on a failure and GrayFace's pause on the item screen (W10) are not
+ported. MM7's item spells,
 Fire Aura 4, Recharge Item 28, Enchant Item 30 and Vampiric Weapon 91, share their numbers with MM6's Fire Bolt, Ice
 Bolt, Acid Burst and Mass Curse. The MM6 cast push clears MM7's item flag and sets it only for MM6's two.
 
 The item screen is MM6.exe's window 0x1F: `leather` at (8, 8), `fr_inven` and the backpack, `border5` and `border6`,
 and Cancel at (392, 318), 74 by 32, drawn with `buttesc1` and `buttesc2` when pressed. There is no paperdoll. The
 cursor is `MICON2` and the status line says "Select Target". A click on the backpack (0x420370) picks the item. Cancel
-uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6.exe's effect of either spell.
+uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6.exe's effect of Golden Touch.
 
 Scrolls, spellbook items and wands are not implemented, and each throws, which ends the game. Using a scroll throws
 in `Character::useItem` before the item is consumed. Reading a spellbook refuses a character whose class can't learn
@@ -375,12 +425,12 @@ also on the stats screen's Attack popup, the Pass key, entering turn-based mode 
 
 - Fly, Water Walk and Feather Fall last 5 minutes per skill point at Normal, 10 at Expert, an hour at Master
   (`travelBuffDuration`).
-- Bless, Heroism and Shield last 64 minutes plus 5 minutes per point, 15 at Master (`blessAndHeroismDuration`).
-  Heroism's power is skill + 5.
+- Bless, Heroism, Shield and Stone Skin last 64 minutes plus 5 minutes per point, 15 at Master
+  (`blessAndHeroismDuration`). Heroism's and Stone Skin's power is skill + 5.
 - Healing Touch heals 2d3 plus 1, 3 or 5 by mastery. First Aid heals 5, 7 or 10.
 - Water Walk's mana drain follows the shared upstream flag `gameplay.fix_water_walk_mana_drain`, every 20 minutes
   with it and every 5 without.
-- The six condition cures accept a condition up to a skill-scaled age, see
+- The seven condition cures, Awaken among them, accept a condition up to a skill-scaled age, see
   [Rules from MM6.exe](mm6-executable-rules.md#rules-kept-as-source-constants) and `gameplay.fix_condition_spells`.
 
 ### Buffs
@@ -412,7 +462,8 @@ terms and arena wins) are not shown, their MM6 counters aren't mapped. Guild mem
   [MM6ArtifactBonus.h](../src/Engine/MM6/MM6ArtifactBonus.h), [MM6SkillBonus.h](../src/Engine/MM6/MM6SkillBonus.h)
 - [MM6Potion.h](../src/Engine/MM6/MM6Potion.h), [MM6ConsumableRules.h](../src/Engine/MM6/MM6ConsumableRules.h),
   [MM6PotionCombinations.h](../src/Engine/Tables/MM6PotionCombinations.h)
-- [MM6PlayerSpell.h](../src/Engine/MM6/MM6PlayerSpell.h), [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h),
+- [MM6PlayerSpell.h](../src/Engine/MM6/MM6PlayerSpell.h), [MM6ElementalSpells.h](../src/Engine/MM6/MM6ElementalSpells.h),
+  [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h),
   [MM6SpellLearning.h](../src/Engine/MM6/MM6SpellLearning.h), [MM6SpellItems.h](../src/Engine/MM6/MM6SpellItems.h)
 - [MM6SpellRules.h](../src/Engine/Spells/MM6SpellRules.h), [MM6TimedCureRules.h](../src/Engine/Spells/MM6TimedCureRules.h),
   [MM6FirstAidRules.h](../src/Engine/Spells/MM6FirstAidRules.h), [MM6PowerCureRules.h](../src/Engine/Spells/MM6PowerCureRules.h),
@@ -420,7 +471,7 @@ terms and arena wins) are not shown, their MM6 counters aren't mapped. Guild mem
 - [AwardTable.cpp](../src/Engine/Tables/AwardTable.cpp)
 - [GameConfig.h](../src/Application/GameConfig.h) for the `gameplay.fix_*` flags
 - Unit tests in [src/Engine/MM6/Tests](../src/Engine/MM6/Tests) and [src/Engine/Spells/Tests](../src/Engine/Spells/Tests).
-  Game tests `MM6PlayerSpells.*`, `MM6Potion.*`, `MM6ArtifactBonus.*` and the other `GameTests_MM6*.cpp` files in
+  Game tests `MM6PlayerSpells.*`, `MM6ElementalSpells.*`, `MM6Potion.*`, `MM6ArtifactBonus.*` and the other `GameTests_MM6*.cpp` files in
   [test/Bin/GameTest](../test/Bin/GameTest)
 
 See also: [Rules from MM6.exe](mm6-executable-rules.md), [MM6 save format](mm6-save-format.md),

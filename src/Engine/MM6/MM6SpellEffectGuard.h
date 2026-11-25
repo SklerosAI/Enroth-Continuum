@@ -21,12 +21,13 @@ enum class SpellEffectSource {
  * @param spell                         MM6 spell ID.
  * @return                              Whether a player cast of this spell from the spellbook has a verified target,
  *                                      cost, recovery and effect. These are the attack spells of `isPlayerAttackSpell`,
- *                                      the travel spells Feather Fall, Jump, Fly and Water Walk, and the support spells
- *                                      Torch Light, Wizard Eye, the five protections, Bless, Healing Touch, Heroism,
+ *                                      the Fire, Air, Water and Earth spells of `isElementalCast`, the travel spells
+ *                                      Feather Fall, Jump, Fly and Water Walk, and the support spells Torch Light,
+ *                                      Wizard Eye, the five protections, Enchant Item, Bless, Healing Touch, Heroism,
  *                                      Cure Weakness, First Aid and Cure Wounds.
  */
 inline bool isVerifiedPlayerSpell(SpellId spell) {
-    if (isPlayerAttackSpell(spell))
+    if (isPlayerAttackSpell(spell) || isElementalCast(spell))
         return true;
     switch (static_cast<int>(spell)) {
         case 1:
@@ -38,6 +39,7 @@ inline bool isVerifiedPlayerSpell(SpellId spell) {
         case 21:
         case 25:
         case 27:
+        case 29:
         case 36:
         case 46:
         case 47:
@@ -107,7 +109,7 @@ inline void requireVerifiedSpellEffect(GameTitle title, SpellId spell, SpellEffe
         return;
     if (source == SpellEffectSource::Event && isVerifiedEventSpell(spell))
         return;
-    if (source == SpellEffectSource::Damage && isPlayerAttackSpell(spell))
+    if (source == SpellEffectSource::Damage && isPlayerDamageSpell(spell))
         return;
     throw std::runtime_error("MM6 spell target and effect dispatch are not implemented");
 }

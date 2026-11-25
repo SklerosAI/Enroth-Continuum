@@ -394,8 +394,8 @@ GAME_TEST(MM6PlayerSpells, BoltsDontPickAnItem) {
 
 GAME_TEST(MM6PlayerSpells, ItemScreenHasMM6Art) {
     // The screen where a spell picks an item drew MM7's paperdoll and fr_strip and x_x_u, which MM6's icons.lod lacks.
-    // MM6.exe draws leather, the backpack, the side borders and buttesc1 under Cancel. No admitted MM6 spell picks an
-    // item yet, so the screen opens in code, as the cast queue opens it for Enchant Item.
+    // MM6.exe draws leather, the backpack, the side borders and buttesc1 under Cancel. The screen opens in code, as
+    // the cast queue opens it for Enchant Item.
     enterFirstMapFromNewGame(game);
     CastSpellInfo enchantItem;
     enchantItem.uSpellID = mm6::SPELL_ENCHANT_ITEM;

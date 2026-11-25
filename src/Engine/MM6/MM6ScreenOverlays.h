@@ -41,8 +41,8 @@ void sparkleSpellPortraits(SpellId spell, Mastery mastery, int targetCharacterIn
 
 /**
  * Draws the screen overlays over the HUD: the portrait sparkles, the Bless, Heroism, Haste, Shield and Stone Skin
- * icons on each portrait, and the Fly, Water Walk and Guardian Angel icons in the corners of the 3D view. Then
- * advances the overlay list by one frame.
+ * icons on each portrait, the Fly, Water Walk and Guardian Angel icons in the corners of the 3D view, and the splashes
+ * over hit monsters. Then advances the overlay list by one frame.
  *
  * @offset 0x4361A0
  */

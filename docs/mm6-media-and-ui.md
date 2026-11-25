@@ -227,6 +227,11 @@ time, and an overlay without the persistent flag is dropped once its animation h
   corner, `watwalk` at 201 in the bottom left and `guardang` at 202 in the top left, and only on the game screen. The
   Fly wings flap only while the party flies and the Water Walk icon animates only on water (`0x465CA2`), otherwise
   they hold their frame.
+- A hit monster gets a splash, overlay 904 to 907 for the damage, sized by it, and the elemental splashes 900 to 903,
+  908 and 909 at full size (`0x432808` onwards). `MM6.exe` draws them over the 3D view, centred at 0.8 of the monster's
+  height and scaled with its distance (`0x4363B3`). The elemental ones circle 32 units around that point. The shared
+  `Actor::AddOnDamageOverlay` records the elemental ones with a zero scale and no circling flag, so the MM6 draw
+  supplies both. A per-monster height offset `MM6.exe` subtracts (`0x4be5fe`) is not applied.
 - The sparkles of other sources, the event variable writes (`0x440AAC` onwards), the temple heal (`0x49E24A`)
   and the item effects at `0x481900`, are not ported.
 

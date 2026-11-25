@@ -19,6 +19,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/ParticleEngine.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
@@ -361,4 +362,26 @@ GAME_TEST(MM6Trails, FireBoltLeavesRedDots) {
     game.tick(); // The bolt flies a frame and leaves its first dots.
 
     EXPECT_EQ(trailTape.back(), std::vector({std::pair(true, Color(255, 0, 0))}));
+}
+
+GAME_TEST(MM6ViewOverlays, HitMonsterSplashes) {
+    // A monster hit by a spell showed no splash, MM6 draws the blood splash over it, sized by the damage.
+    auto quadsTape = tapes.hudQuads();
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_FIRE_BOLT, CombinedSkillValue(10, MASTERY_NOVICE));
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int monster = game.spawnMonster(pParty->pos + ahead * 1000, static_cast<MonsterId>(1), SPAWN_DUMMY)->id;
+    auto hpTape = actorTapes.hp(monster);
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_FIRE_BOLT);
+    for (int frame = 0; frame < 20 && hpTape.size() == 1; frame++)
+        game.tick(); // The bolt flies to the monster.
+
+    ASSERT_EQ(hpTape.size(), 2);
+    const AccessibleVector<DrawnQuad> splashes = quadsTape.flatten().filter([](const DrawnQuad &quad) { return quad.texture.starts_with("splat01"); });
+    ASSERT_FALSE(splashes.empty());
+    EXPECT_EQ(splashes.front().texture, "splat01a");
+    for (const DrawnQuad &splash : splashes)
+        EXPECT_TRUE(pViewport.contains(splash.position)) << splash.position.x << "," << splash.position.y;
 }

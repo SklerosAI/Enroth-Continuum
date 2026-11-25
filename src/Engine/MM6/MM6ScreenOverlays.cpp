@@ -6,11 +6,14 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Viewport.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/OverlayTable.h"
@@ -20,6 +23,8 @@
 
 #include "Library/Geometry/Point.h"
 #include "Library/Geometry/Rect.h"
+
+#include "Utility/Math/TrigLut.h"
 
 namespace mm6 {
 
@@ -168,6 +173,47 @@ void sparkleSpellPortraits(SpellId spell, Mastery mastery, int targetCharacterIn
             sparklePortrait(overlayId, i);
 }
 
+/**
+ * @param overlayId                     Overlay id in `doverlay.bin`.
+ * @return                              Whether MM6.exe adds the overlay over a hit monster at full scale and circling,
+ *                                      the elemental splashes 900 to 903 and 908 and 909 (`0x432A0E` onwards).
+ */
+static bool isCirclingSplash(int overlayId) {
+    return (overlayId >= 900 && overlayId <= 903) || overlayId == 908 || overlayId == 909;
+}
+
+/**
+ * Draws a splash over a hit monster, centred at 0.8 of the monster's height and scaled with the distance.
+ *
+ * @offset 0x4363B3
+ * @param overlay                       Overlay with an actor pid.
+ * @param slot                          Overlay's index in the list, which sets where a circling splash starts.
+ */
+static void drawActorOverlay(const ActiveOverlay &overlay, int slot) {
+    const Actor &actor = pActors[overlay.pid.id()];
+    const Vec3f center = actor.pos + Vec3f(0, 0, actor.height * 0.8f);
+    const Vec3f view = pCamera3D->ViewTransform(&center);
+    if (view.x < 4 || view.x > pCamera3D->GetFarClip() || std::abs(view.y) > view.x)
+        return;
+    const int overlayId = pOverlayTable->overlays[overlay.indexToOverlayTable].uOverlayID;
+    const float perspective = pCamera3D->ViewPlaneDistPixels / view.x;
+    Vec2f screen = pCamera3D->Project(view);
+    float scale = overlay.fpDamageMod / 65536.0f;
+    if (isCirclingSplash(overlayId)) { // The shared recording passes zero for MM6's scale and circling flag.
+        scale = 1.0f;
+        const int angle = overlay.spriteFrameTime * TrigLUT.uIntegerHalfPi / 2 + slot * TrigLUT.uIntegerPi;
+        screen += Vec2f(TrigLUT.cos(angle), TrigLUT.sin(angle)) * 32 * perspective;
+    }
+    SpriteFrame *frame = pSpriteFrameTable->GetFrame(overlaySpriteSet(overlay.indexToOverlayTable), Duration::fromTicks(overlay.spriteFrameTime));
+    GraphicsImage *sprite = frame->sprites[0];
+    if (!sprite)
+        return;
+    const Sizei size(sprite->width() * frame->scale * scale * perspective, sprite->height() * frame->scale * scale * perspective);
+    if (size.w <= 0 || size.h <= 0)
+        return;
+    render->DrawImage(sprite, Recti(Pointi(screen.x - size.w / 2, screen.y - size.h / 2), size), frame->paletteId);
+}
+
 static void drawViewIcon(const ViewIcon &icon, Duration time) {
     drawOverlaySprite(overlaySpriteSet(overlayTableIndex(icon.overlayId)), time, icon.center);
 }
@@ -200,6 +246,16 @@ void drawScreenOverlays() {
         if (overlay.animLength > 0 && !overlay.pid)
             drawOverlaySprite(overlaySpriteSet(overlay.indexToOverlayTable), Duration::fromTicks(overlay.spriteFrameTime),
                               Pointi(overlay.screenSpaceX, overlay.screenSpaceY));
+
+    if (current_screen_type == SCREEN_GAME) {
+        render->SetUIClipRect(pViewport);
+        for (int slot = 0; slot < pActiveOverlayList->pOverlays.size(); slot++) {
+            const ActiveOverlay &overlay = pActiveOverlayList->pOverlays[slot];
+            if (overlay.animLength > 0 && overlay.pid.type() == OBJECT_Actor)
+                drawActorOverlay(overlay, slot);
+        }
+        render->ResetUIClipRect();
+    }
 
     for (ActiveOverlay &overlay : pActiveOverlayList->pOverlays) { // 0x4367A3.
         if (overlay.animLength <= 0)

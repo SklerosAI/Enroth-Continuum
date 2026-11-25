@@ -3938,3 +3938,10 @@ Chronological record of wiki activity.
 - Installed the final signed Atlas/MM7 headlessly after four production smokes and frozen candidate checks. Final installed ledger/signatures/title locks/NPC smoke pass; inherited MM6/build record and all profiles/recordings remain unchanged. Superseded installed/staged and old cached MM7 helper bundles removed; no rollback app, push or new tag.
 - Owner-native trainer admission and Disarm mastery caps now statically corroborate current rules. Bounded warning review explains optional empty sound and seasonal null-sprite sentinel without inventing assets or claiming exact runtime stacks. Original engine bytes were never executed.
 - Consolidated MM7 on codex/mm7, retired the accepted identity claim, left the protected checkout neutral master and Claude's MM6 lanes untouched. Added the [actionable handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-source-owned-milestone.md); full visible/audible/graphical campaign and owner recording acceptance remain open under the headless instruction.
+
+
+## [2026-11-25] update | Exact-artifact saves and bounded rules continuation
+- by: T-Burton-ND via codex
+- Recorded exact final `3dd3a3eec` acceptance: 80 sequential save/chain children, four copied-owner admissions plus expected off refusal, two installed-helper native loads with matching recorded snapshots, and 39 validated/removed temporary profiles. Source, test, dependency, game-data and owner-file fingerprints stayed unchanged.
+- Four current hidden frames pass and were inspected, bringing the private references to 22. This closes the pre-style revision gap without claiming normal Mac input, heard media or graphical long play.
+- Opened two isolated failure-first lanes for inherited Telekinesis event-recipient and paperdoll replacement quirks, plus read-only native tracing of monster preference-count metadata. Shared builds are serialized and the installed app stays fixed pending verified integration. See the [continuation register](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md).

@@ -45,5 +45,17 @@ byte-identical; superseded bundles/stages were removed after verification.
 Visible menu validation, actual fullscreen/minimize and keyboard/focus behavior
 remain open under the owner's headless-only instruction.
 
+The subsequent hidden WebKit check loaded hash-matched installed HTML with synthetic state and a recording-only
+message bridge. All five views pass real DOM navigation at both 1180×760 and 900×620 logical sizes. Ten inspected
+Retina viewport images are nonblank, with no document/main horizontal overflow; longer pages use their vertical
+scroll pane. Refresh and four expected UI requests arrive at the inert bridge. This closes the real-WebKit gap
+left by the fake-DOM Node tests; it does not execute production actions or native responder commands.
+
+Activation was prohibited, the window remained invisible/non-key, and only a bounded callback run loop ran.
+There was no production Atlas startup, helper, recorder, native dialog or owner-state write. Network and writes
+outside private output/TMP were denied, with nonpersistent web data. Installed app and owner Profiles/Recordings
+remain fingerprint-identical; private temporary/cache files and the global build slot are released. Immediate
+frames may include a navigation background transition; settled animation and physical interaction are separate.
+
 See also: [MM7 Final Audit](MM7-Final-Audit.md), [Runtime Isolation](Runtime-Isolation.md),
 [MM7 Playtest Recording](MM7-Playtest-Recording.md).

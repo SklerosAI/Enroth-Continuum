@@ -46,11 +46,20 @@ books/maps/spellbook views and nine frontend/menu views. Eight unsafe destinatio
 76 map probes pass and every frame is reviewed by the team. The curated accepted set is 127 references: 22
 prior + 29 final UI + 76 map frames; failed attempts remain separate.
 
-Map probe 12 has a dialogue obscuring the world, and several starts are dark or close to geometry. Original
-spawn and decoration-light coordinates explain 24 sector warnings; one fractional fallback query remains
-unattributed. A normal-dialog-dismissal capture hook remains a concrete headless follow-up. These are bounded starts and interface frames, not
+The subsequent [normal-dialogue test-only follow-up](../agent_comms/handoffs/2026-11-25-codex-mm7-map-dialog-reference.md)
+uses real Escape/two ticks and verifies actual gameplay before the draw helper; its inspected world reference
+closes probe 12's obstruction (128 curated total). Default pixels remain identical. Several other starts are dark
+or close to geometry. Original spawn and decoration-light coordinates explain 24 sector warnings; the fractional
+lookup is reproduced exactly by encounter-spawn candidate arithmetic. Caller attribution is source-supported
+inference, without a dynamic stack; no geometry repair is established. These are bounded starts and interface frames, not
 all-room/world traversal, every surface or every display scale. No physical Mac input, heard audio, recording
 permission or long graphical campaign is claimed.
+
+Ten further private hidden Atlas WebKit frames cover all five views at default/minimum logical sizes, bringing
+the curated total to 138. Installed HTML matches tracked source; real DOM navigation and inert bridge messages
+pass with no horizontal overflow. Synthetic state, activation prohibited, no visible window and nonpersistent
+web data preserve owner state. These are viewport references, not full-page, native physical-command or production
+launch acceptance. See [Atlas Native Controls](Atlas-Native-Controls.md).
 
 ## Native evidence and installation
 
@@ -74,8 +83,10 @@ claims are retired; Claude's MM6 checkouts and acceptance authority remain untou
 three thrusts. Builds held one global slot at three jobs, full GameTest used two workers, and native save
 children were sequential. Sampled peak was about 1.07 GiB, swap zero, minimum free disk 38.21 GiB.
 
-**Automated/component/install gates: PASS. Full audit: open.** Current visible Mac interaction, heard media,
-long graphical play, owner recording, exhaustive per-ID combinations and named native questions remain explicit.
+**Automated/component/install gates: PASS. Full audit: open.** Independent completion review found no further
+demonstrated defect or mandatory executable headless gate after the diagnostic follow-ups. Reviewed semantics
+pass within their recorded scope; generic non-exhaustiveness is not an endless test queue. Current visible Mac
+interaction, heard media, long graphical play, owner recording and named native reference questions remain explicit.
 A fresh wrapper end-to-end run and optional public-distribution review are separate. Earlier `fa27de3dc` and
 `3dd3a3eec` milestones keep their dated scope; their overlay exception does not describe the current fresh app.
 

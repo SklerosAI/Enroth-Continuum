@@ -28,6 +28,15 @@ unchanged, prior app/stages removed. The [component milestone](MM7_SOURCE_OWNED_
 no current end-to-end wrapper claim or current overlay exception applies. See the [completion
 matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) for remaining full-row limits.
 
+Subsequent diagnostic closure: normal Escape/two ticks releases the obstructing dialogue before capture, with
+actual gameplay assertions, unchanged default pixels and passing controls/refusal. The fractional fallback
+diagnostic is reproduced by encounter-spawn candidate arithmetic; caller attribution is inferred without a live
+stack. Five Atlas views pass hidden WebKit navigation at two sizes, with ten inspected viewport images and an
+inert bridge. Curated total is 138. The test-only lane is merged/ref-retired; no app/runtime rebuild occurred.
+Independent completion review found no further demonstrated defect or mandatory executable headless gate.
+This supersedes the two diagnostic follow-ups above, while preserving the full checklist's physical/audible,
+owner-recording, graphical campaign and named native-reference limits.
+
 Historical checkpoint, 2026-11-24: the owner authorized concurrent audit execution,
 superseding the deferred-start statements in the dated historical checkpoints
 below. The [round register](MM7_FINAL_AUDIT_2026-11-24.md) records thirteen repairs

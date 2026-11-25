@@ -65,14 +65,26 @@ checks and consolidate at a transaction milestone. Build slots remain two with
 three jobs each, at most two code scopes, save children sequential and disk above
 10 GB. Original assets, saves, logs, raw hashes and images stay private.
 
-The next concrete headless follow-up is the map probe whose Archibald dialogue
-obscures the world: a small test-only capture option can use normal Escape/ticks
-or `goToGame()`, assert the actual game screen and released dialogue, then capture
-before a draw helper can force the screen. This is not implemented. Preserve the
-accepted frozen source/build and installed runtime while adding diagnostic-only
-coverage. One fractional fallback-sector query also remains unattributed;
-existing private source/log/data locators are in `rendering/diagnostic-disposition/`.
-Do not infer a geometry or light repair from a warning or narrow entrance frame.
+Both concrete headless diagnostics are now dispositioned. The [test-only map hook](2026-11-25-codex-mm7-map-dialog-reference.md)
+uses normal Escape/two ticks and verifies actual gameplay/released dialogue before drawing. Its inspected world
+image adds one reference (128 curated total); default pixels remain identical, two controls and invalid-option
+refusal pass. The one-thrust lane is merged/ref-retired; protected checkout is neutral. The accepted frozen
+source/build and installed runtime are unchanged. Preserve the layered diagnostic GameTest separately from the
+frozen accepted artifact. Private evidence: `map-dialog-reference/`.
+
+The fractional fallback query is exactly reproduced by encounter-spawn candidate arithmetic in reviewed source
+and original map data. Caller attribution is source-supported inference, without a dynamic stack. Private
+supplement/reproducer: `final-integration/rendering/diagnostic-disposition/`. No geometry/light repair is justified
+from the warning. Independent completion review found no further demonstrated runtime defect or mandatory
+executable headless gate. Broad semantic evidence passes within its recorded scope; do not invent an endless
+all-combination test queue.
+
+The optional hidden Atlas WebKit check passes all five views at default/minimum logical sizes: ten inspected
+viewport frames, real DOM navigation and inert bridge messages, no horizontal overflow. Installed HTML matches
+tracked source. Only synthetic state is injected; production actions, helpers, recorder and native dialogs are
+never dispatched. Activation is prohibited and the window stays invisible/non-key. Installed app and owner files
+are unchanged. Private evidence: `final-integration/atlas-webkit/`. The curated total is 138 (127 checkpoint + one
+dialogue world + ten Atlas); failed attempts and duplicate default captures remain separate.
 
 Current physical input/window/display behavior, heard media, owner recording
 permission and a long graphical campaign remain unverified under the headless

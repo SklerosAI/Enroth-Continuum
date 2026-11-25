@@ -27,12 +27,19 @@ or `mm7-frontend-capture-` prefix. Eight unsafe-path probes refuse. These packet
 screen/game state and assert hidden/non-grabbing/non-relative operation; Save/Load uses RAMFS.
 
 Map probes retain the existing hidden-window assertions and startup focus/grab guard;
-external PNG/RAMFS checks are separate evidence. One story dialogue obscures its world
-view, and several starts are dark or close to geometry. Original spawn/light coordinates
-explain most sector warnings; one fractional fallback query remains unattributed.
-The [continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) records those limits and
-the still-unimplemented normal-dialog-dismissal follow-up. These frames do not prove
+external PNG/RAMFS checks are separate evidence. A subsequent one-thrust test-only follow-up
+adds `MM7_OFFSCREEN_CAPTURE_DISMISS_DIALOGUE=1`: normal Escape/two ticks, then actual gameplay/menu/dialogue
+assertions before drawing. Two map controls, default-byte identity, enabled world capture and invalid-option
+refusal pass. The inspected world image closes the dialogue obstruction (128 curated total); several other starts
+remain dark or close to geometry. The fractional fallback diagnostic is now exactly reproduced from encounter-spawn
+candidate arithmetic, supporting a source-based caller inference without a dynamic stack. No geometry repair is
+established. The [continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) and
+[test handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-map-dialog-reference.md) record the evidence and limits. These frames do not prove
 ordinary Mac input, display scaling, heard media, all-room traversal or graphical long play.
+
+The separate hidden [Atlas WebKit packet](Atlas-Native-Controls.md) adds ten inspected viewport frames across
+five views at default/minimum logical sizes, for 138 curated references overall. Its state and message bridge are
+synthetic/inert; no production launcher startup or visible window is involved.
 
 Two exact regular Temple walking/jumping filters are also admitted in the MM7 hidden allowlist. They retain the
 required `--gtest_also_run_disabled_tests` opt-in and hidden/non-grabbing/focus safeguards. Optional

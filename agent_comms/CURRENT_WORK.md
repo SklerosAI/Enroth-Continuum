@@ -31,12 +31,18 @@ repairs. No source/build/game lane remains active; current work is final reporti
 recipient and spear replacement are resolved intentional improvements to inherited quirks; monster preference
 count is accepted preserved metadata. All exact final automated, durability, owner/helper-load and hidden
 rendering gates pass. All 29 final UI frames match accepted bytes and all 76 map frames are reviewed: curated
-total 127 (22 prior + 29 UI + 76 maps). Probe 12 is dialogue-obscured, some starts dark/close, and
-one fractional fallback-sector query remains unattributed. See the [continuation
+total at that checkpoint is 127 (22 prior + 29 UI + 76 maps). The subsequent one-thrust test-only lane confirms
+normal dialogue dismissal and exposes the world, preserving default pixels; it is merged/ref-retired. Exact
+encounter-spawn candidate arithmetic supports attribution of the fractional query, without a dynamic stack.
+Hidden Atlas WebKit passes five views at two sizes with ten inspected viewport frames and an inert bridge.
+Current curated total is 138. The accepted app/build/owner files remain unchanged. Independent review found no
+further demonstrated runtime defect or mandatory executable headless gate. Ordinary Mac input/window commands,
+heard media, owner recording and long graphical play require a later phase outside the headless instruction.
+See the [continuation
 register](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md).
 
 | Title | Owner | Current state | Next coordination point |
 | --- | --- | --- | --- |
-| MM7 | Codex | Fresh full tracked-source Release `abc24bdafc65`, sixteen repairs and native Atlas controls installed headlessly. Default 806=786+20 exact expected skips; enabled 55=54+1, all twenty covered; Unit 1,125+45 enabled, Encoding 47, MM6 controls ten. All 80 fresh durability children, four copied-owner loads/off refusal, native writer/two sealed-helper loads and final 29 UI/76 map frames pass. Curated 127 references. Inherited MM6 and owner files unchanged; zero staged apps. Temporary refs retired, protected checkout neutral. | Component route PASS; no current overlay exception or fresh wrapper end-to-end claim. Next headless follow-up: normal dismissal and world capture behind probe 12's story dialogue, plus attribution of one fractional fallback-sector query. No feature lane is currently active. Visible/physical input, heard media, long play, exhaustive semantics and Strange Temple settled-native placement remain open. |
+| MM7 | Codex | Fresh tracked-source Release `abc24bdafc65`, sixteen repairs/native Atlas controls installed. Final automated, 80-child durability, copied-owner/helper and hidden rendering gates pass. Diagnostic dialogue/world and source-based fractional query follow-ups are dispositioned; hidden WebKit five-view/two-size navigation passes. Curated 138 references. Installed app, frozen build, MM6 and owner files unchanged; zero staged apps. Temporary refs retired, protected checkout neutral. | Headless gates PASS within recorded scope; no further demonstrated defect or mandatory executable headless gate. Full acceptance awaits ordinary Mac input/window behavior, heard media, owner recording and long graphical play outside current headless instruction. Strange Temple settled-native reference remains unobserved, without a justified repair. No feature lane active; no repeated full gates/wrapper needed without a new change or reproducer. |
 | MM6 | Claude Code | Stage 2 active on `claude/mm6`, pushed to `origin` on 2026-11-23. Chain C0-C9 passes headlessly. An end-to-end playthrough is NO-GO: reading a spellbook, scrolls, wands, enchanted weapons and a few events end the game. | Fix the playthrough blockers, B1 first. See `docs/mm6-playthrough-go-no-go.md` and `docs/mm6-campaign-status.md` on `claude/mm6`. |
 | Integration | Both title owners | `master` is neutral and has neither title's latest work. `claude/mm6` consolidated its docs into `docs/` on 2026-11-19, while `codex/mm7` still uses `.llm-wiki/` and `project/`. | Reconcile the two doc layouts when the branches next meet on `master`. |

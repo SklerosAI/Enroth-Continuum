@@ -23,12 +23,24 @@ The final 29 interface captures are byte-identical to their previously inspected
 fifteen books/maps/spellbook views and nine frontend/menu views, including populated RAMFS Load. Eight unsafe
 destinations refuse as expected. All 76 map probes pass and every frame has independent inspection. The accepted
 curated set is 127 references (22 prior + 29 final UI + 76 maps), with failed attempts separate. Map probe 12
-has a dialogue obscuring the world; several authored starts are dark or close to geometry. One fractional
-fallback-sector query remains unattributed. Normal Escape/two ticks or goToGame could clear probe 12 through a
-small test-only capture hook, not yet implemented. Twenty-one sector warnings match original spawn coordinates
-and three match decoration-light coordinates; no repair is established. These are bounded starts, not
+originally has a dialogue obscuring the world; several authored starts are dark or close to geometry. The
+subsequent [test-only hook](../agent_comms/handoffs/2026-11-25-codex-mm7-map-dialog-reference.md) sends normal
+Escape/two ticks and asserts actual gameplay, no menu and released dialogue before the draw helper. Two controls,
+default-byte identity, enabled world capture and invalid-option refusal pass; the new world reference is inspected
+(128 curated total). The installed app and frozen build are unchanged. Twenty-one sector warnings match original
+spawn coordinates and three match decoration-light coordinates. The fractional diagnostic is reproduced exactly
+by the existing encounter-spawn candidate calculation; caller attribution is source-supported inference, without
+a live stack. No geometry repair is established. These are bounded starts, not
 all-room/world traversal, physical input or
 audible/long-play acceptance.
+
+The finite optional launcher follow-up also passes: installed HTML matches tracked source, and a hidden
+nonpersistent WebKit harness verifies all five navigation views at default 1180×760 and minimum 900×620 logical
+sizes. Ten inspected viewport images have no horizontal overflow. Refresh and four expected button requests
+reach a recording-only bridge; no real actions run. Activation is prohibited, no window is shown, network and
+non-private writes are denied, and installed app/owner files stay unchanged. These add ten references for a
+current curated total of 138. Physical native commands, actual launcher actions and permission acceptance remain
+outside this synthetic-state check. See [Atlas native controls](../.llm-wiki/Atlas-Native-Controls.md).
 
 The sealed candidate passes four production replay smokes; the installed app matches its frozen ledger with deep
 strict signatures, title locks and NPC smoke. Inherited MM6 bundle/build info, profiles and recordings are
@@ -73,6 +85,7 @@ handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-frontend-capture.md).
   a whole-program alias proof, native execution or authorial-intent claim.
 
 Both bounded code branches are verified, merged and ref-retired. The managed checkout is archived and the
-protected checkout is neutral `master`; no code lane remains active. Each stayed within three major thrusts. The
+protected checkout is neutral `master`; no code lane remains active. The subsequent one-thrust diagnostic test
+lane is also merged/ref-retired and the protected checkout returned to neutral master. Each stayed within three major thrusts. The
 complete validated dependency unit was preserved, and Claude retains MM6 ownership. See the [completion
 matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) and [current board](../agent_comms/CURRENT_WORK.md).

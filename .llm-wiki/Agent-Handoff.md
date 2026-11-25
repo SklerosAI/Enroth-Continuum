@@ -29,6 +29,13 @@ The starting brief for an agent picking up Enroth Continuum. Check it against th
   source/build/provenance are retained in `final-abc24bdafc65/` under the owned tools root, with no current
   overlay exception. See [MM7 Final Audit](MM7-Final-Audit.md) and the
   [exact resume handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-abc24-installed.md).
+- **Headless diagnostic closure.** The test-only normal-Escape map follow-up is merged/ref-retired and its world
+  image inspected; default pixels are unchanged. The fractional sector warning has an exact encounter-spawn
+  arithmetic reproduction (source-supported caller inference, no dynamic stack). Hidden Atlas WebKit navigation
+  passes five views at two sizes with ten inspected viewport images and an inert bridge. Curated total is 138;
+  installed runtime/frozen build remain unchanged. No further demonstrated defect or mandatory executable
+  headless gate was found. Ordinary Mac, heard-media, owner recording and graphical long-play acceptance need a
+  later phase outside the current headless instruction; see the [completion matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md).
 - **MM6** is owned by Claude Code on `claude/mm6`, in `enroth-worktrees/mm6-control-center`, pushed to `origin`.
   Its curated `docs/` is the MM6 source of truth. The MM6 pages and `project/MM6_*` packets on this branch are not current.
 - **MM8** is reserved. The Atlas detects its data and offers no Play action.

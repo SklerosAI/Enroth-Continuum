@@ -19,16 +19,16 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 - [Agent communications](../agent_comms/README.md) — Cross-model claims, handoffs, reviews and model-card protocol
 - [MM6 Resume Runbook](../project/MM6_RESUME_HANDOFF.md) — Current first-map production Save/Load scope, gate runner and next graphical check
 - [MM6 Implementation Checklist](../project/MM6_IMPLEMENTATION_CHECKLIST.md) — Source-reconciled MM6 runtime status, remaining gaps and the F4b/F4d slice register with backing tests
-- [MM7 Final Audit](MM7-Final-Audit.md) — Sixteen repairs, fresh installed abc24, full 806-case gate, 127
-  curated references and remaining graphical/native limits
+- [MM7 Final Audit](MM7-Final-Audit.md) — Sixteen repairs, fresh installed abc24, full 806-case gate, 138
+  curated references including dialogue dismissal and hidden Atlas WebKit, and remaining graphical/native limits
 - [MM7 Source-Owned Milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) — Current component
   dependency/engine/test/install PASS from fresh full abc24 archive; final-artifact evidence and historical
   overlay milestones
 - [Audit Completion Matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) — Requirement-by-requirement achieved scope and unverified full-audit boundaries
 - [MM7 Audit Continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) — Two inherited-quirk improvements
-  installed, resolved count metadata, final 29 UI/76 map frames and 127 curated references
+  installed, resolved count metadata, final 29 UI/76 map frames plus dialogue-dismissal world reference, and finite headless disposition
 - [Native Rule/Risk Dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md) — Owner-native static checks, accepted inherited rules and bounded upstream risk coverage
-- [Atlas Native Controls](Atlas-Native-Controls.md) — Standard Mac menus/window commands and protected game/recording lifecycle, compiled and tested headlessly
+- [Atlas Native Controls](Atlas-Native-Controls.md) — Installed standard Mac commands/protected lifecycle; native menu contracts and five-view/two-size hidden WebKit verification
 - [MM7 Full Audit Next Week Plan](../project/MM7_FULL_AUDIT_NEXT_WEEK_PLAN.md) — Delta-first archive, map, spell, item and monster audit handoff with evidence and checkpoint budgets
 - [MM6 Session Handoff 2026-11-07](../project/SESSION_HANDOFF_2026-11-07.md) — Parallel lane reports, merge record and ready-ordered backlog
 - [Schema](SCHEMA_Enroth-Continuum.md) — Page, link, log, and ingest rules

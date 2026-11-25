@@ -35,6 +35,16 @@ managed checkouts archived, protected checkout neutral;28 historical claims reti
 supersedes the earlier fa27/3dd overlay exception, whose dated records remain historical. See the [component
 milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) and [continuation](MM7_AUDIT_FOLLOWUP_2026-11-25.md).
 
+Subsequent diagnostic closure supersedes the preceding two pending diagnostics: a test-only normal Escape/two-tick
+option confirms actual gameplay before capture and exposes the underlying world. Controls/default-byte identity
+and invalid-option refusal pass; the one-thrust branch is merged/ref-retired. Exact encounter-spawn candidate
+arithmetic reproduces the fractional warning, supporting an inferred caller without a dynamic stack. No geometry
+repair is established. Hidden Atlas WebKit also passes five views at two sizes with ten inspected viewport frames,
+real DOM navigation and inert bridge requests. Curated total is 138 (127 checkpoint + one world + ten Atlas).
+Installed app, frozen source/build, dependencies and owner files remain unchanged. Independent completion review
+found no further demonstrated runtime defect or mandatory executable headless gate. See the
+[completion matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) for finite disposition and remaining acceptance.
+
 ## Acceptance and limits
 
 The [audit checklist](MM7_AUDIT_CHECKLIST.md) remains the acceptance contract.

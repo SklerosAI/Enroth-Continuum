@@ -20,7 +20,10 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
+#include "GUI/UI/UIRest.h"
+
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Segment.h"
 #include "Utility/String/Format.h"
 
 static void startNewGameThroughInput(EngineController &game) {
@@ -290,5 +293,200 @@ GAME_TEST(MM6LightDarkSpells, DayOfGods) {
                 EXPECT_EQ(stats.back()[i] - stats.front()[i], power);
         EXPECT_EQ(timeLeftTape.max(), Duration::fromHours(mastery == MASTERY_NOVICE ? 4 : mastery == MASTERY_EXPERT ? 6 : 8));
         EXPECT_EQ(mpTape.delta(), -45);
+    }
+}
+
+
+static void enterDungeon(EngineController &game) {
+    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), Vec3f(-21456, -286, 193), 90);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(516, 327));
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d02.blv"));
+}
+
+static void waitUntilHour(EngineController &game, int hour) {
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    for (int waited = 0; pParty->uCurrentHour != hour && waited < 24; waited++) {
+        game.pressGuiButton("Rest_Wait1Hour");
+        game.tick();
+        while (currentRestType != REST_NONE)
+            game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(pParty->uCurrentHour, hour);
+}
+
+GAME_TEST(MM6LightDarkSpells, PrismaticLight) {
+    // Prismatic Light was refused. It damages visible monsters indoors and rejects outdoor casts without cost.
+    for (bool indoors : {false, true}) {
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        if (indoors)
+            enterDungeon(game);
+        teachCleric(mm6::SPELL_PRISMATIC_LIGHT, CombinedSkillValue(3, MASTERY_MASTER));
+        const int target = game.spawnMonster(aheadOfParty(300, 0), static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        const int behind = game.spawnMonster(aheadOfParty(-600, 0), static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        pActors[target].hp = pActors[target].monsterInfo.hp = 1000;
+        pActors[behind].hp = pActors[behind].monsterInfo.hp = 1000;
+        auto hpTape = actorTapes.hp(target);
+        auto behindTape = actorTapes.hp(behind);
+        auto mpTape = charTapes.mp(CLERIC);
+        auto recoveringTape = charTapes.isRecovering(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_PRISMATIC_LIGHT);
+
+        EXPECT_EQ(hpTape.delta(), indoors ? -28 : 0);
+        EXPECT_EQ(behindTape.delta(), 0);
+        EXPECT_EQ(mpTape.delta(), indoors ? -50 : 0);
+        EXPECT_EQ(recoveringTape.back(), indoors);
+    }
+}
+
+GAME_TEST(MM6LightDarkSpells, HourOfPower) {
+    // Hour of Power was refused. Master duration is twelve skill levels, and Weak blocks only Haste.
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER}) {
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_HOUR_OF_POWER, CombinedSkillValue(2, mastery));
+        pParty->pCharacters[KNIGHT].conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+        std::vector<TestMultiTape<int>> powerTapes;
+        for (CharacterBuff buff : {CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN})
+            powerTapes.push_back(charTapes.custom([buff](const Character &character) { return static_cast<int>(character.pCharacterBuffs[buff].power); }));
+        auto shieldTape = charTapes.custom([](const Character &character) { return character.pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active(); });
+        auto hasteTape = charTapes.custom([](const Character &character) { return character.pCharacterBuffs[CHARACTER_BUFF_HASTE].Active(); });
+        auto durationTape = buffDurationTape(tapes, [] () -> const SpellBuff & { return pParty->pCharacters[CLERIC].pCharacterBuffs[CHARACTER_BUFF_BLESS]; });
+        auto hasteDurationTape = buffDurationTape(tapes, [] () -> const SpellBuff & { return pParty->pCharacters[CLERIC].pCharacterBuffs[CHARACTER_BUFF_HASTE]; });
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_HOUR_OF_POWER);
+
+        for (const TestMultiTape<int> &power : powerTapes)
+            EXPECT_EQ(power.back(), std::vector<int>({7, 7, 7, 7}));
+        EXPECT_EQ(shieldTape.back(), std::vector<bool>({true, true, true, true}));
+        EXPECT_EQ(hasteTape.back(), std::vector<bool>({false, true, true, true}));
+        const int durationLevel = mastery == MASTERY_MASTER ? 24 : mastery == MASTERY_EXPERT ? 6 : 4;
+        EXPECT_EQ(durationTape.max(), Duration::fromMinutes(64 + 5 * durationLevel));
+        EXPECT_EQ(hasteDurationTape.max(), Duration::fromMinutes(64 + durationLevel));
+        EXPECT_EQ(mpTape.delta(), -55);
+    }
+}
+
+GAME_TEST(MM6LightDarkSpells, Paralyze) {
+    // Paralyze was refused. Its projectile uses a Magic save and three minutes per skill point at every mastery.
+    for (bool immune : {false, true}) {
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_PARALYZE, CombinedSkillValue(2, MASTERY_NOVICE));
+        const int target = game.spawnMonster(aheadOfParty(1000, 0), static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        if (immune)
+            pActors[target].monsterInfo.mm6Resistances->magic = 200;
+        auto buffTape = actorTapes.haveBuffs({target}, ACTOR_BUFF_PARALYZED);
+        auto timeLeftTape = actorTapes.custom(target, [](const Actor &actor) {
+            const SpellBuff &buff = actor.buffs[ACTOR_BUFF_PARALYZED];
+            return buff.Active() ? buff.expireTime - pParty->GetPlayingTime() : Duration();
+        });
+        auto flyingTape = objectCountTape(tapes, 8080);
+        auto hpTape = actorTapes.hp(target);
+        auto mpTape = charTapes.mp(CLERIC);
+        auto soundsTape = tapes.sounds();
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_PARALYZE);
+        for (int frame = 0; frame < 30 && flyingTape.back() > 0; frame++)
+            game.tick();
+
+        EXPECT_EQ(buffTape.back(), std::vector<bool>({!immune}));
+        EXPECT_EQ(timeLeftTape.max(), immune ? Duration() : Duration::fromMinutes(6));
+        EXPECT_EQ(hpTape.delta(), 0);
+        EXPECT_EQ(mpTape.delta(), -60);
+        EXPECT_EQ(std::ranges::count(soundsTape.flatten(), static_cast<SoundId>(17080)), immune ? 1 : 2);
+    }
+}
+
+GAME_TEST(MM6LightDarkSpells, SunRay) {
+    // Sun Ray was refused. It deals Fire damage outdoors from five in the morning until nine at night.
+    for (int context : {0, 1, 2}) {
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        if (context == 1)
+            waitUntilHour(game, 21);
+        if (context == 2)
+            enterDungeon(game);
+        teachCleric(mm6::SPELL_SUN_RAY, CombinedSkillValue(3, MASTERY_MASTER));
+        const int target = game.spawnMonster(aheadOfParty(800, 0), static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        pActors[target].hp = pActors[target].monsterInfo.hp = 1000;
+        auto hpTape = actorTapes.hp(target);
+        auto flyingTape = objectCountTape(tapes, 8090);
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_SUN_RAY);
+        for (int frame = 0; frame < 30 && flyingTape.back() > 0; frame++)
+            game.tick();
+
+        if (context == 0) {
+            EXPECT_GE(-hpTape.delta(), 23);
+            EXPECT_LE(-hpTape.delta(), 80);
+        } else {
+            EXPECT_EQ(hpTape.delta(), 0);
+        }
+        EXPECT_EQ(mpTape.delta(), context == 0 ? -65 : 0);
+    }
+}
+
+GAME_TEST(MM6LightDarkSpells, DivineIntervention) {
+    // Divine Intervention was refused. At five or twenty hours it restores everyone, pays before restoring SP, and ages the caster.
+    struct Case { int hour; Mastery mastery; int used; bool succeeds; };
+    const Case cases[] = {
+        {9, MASTERY_MASTER, 0, false}, {20, MASTERY_MASTER, 0, true}, {5, MASTERY_MASTER, 0, true},
+        {20, MASTERY_NOVICE, 1, false}, {20, MASTERY_EXPERT, 2, false}, {20, MASTERY_MASTER, 3, false},
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(fmt::format("hour={} mastery={} used={}", c.hour, std::to_underlying(c.mastery), c.used));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        if (c.hour != 9)
+            waitUntilHour(game, c.hour);
+        teachCleric(mm6::SPELL_DIVINE_INTERVENTION, CombinedSkillValue(3, c.mastery));
+        Character &caster = pParty->pCharacters[CLERIC];
+        caster.sAgeModifier = 115;
+        caster.uNumDivineInterventionCastsThisDay = c.used;
+        for (int index : {0, 2, 3}) {
+            Character &character = pParty->pCharacters[index];
+            for (Condition condition : Segment(CONDITION_CURSED, CONDITION_ERADICATED))
+                character.conditions.set(condition, pParty->GetPlayingTime());
+            character.health = 1;
+            character.mana = 0;
+        }
+        caster.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+        auto conditionsTape = charTapes.conditions();
+        auto hpTape = charTapes.custom([](const Character &character) { return character.health; });
+        auto mpTape = charTapes.custom([](const Character &character) { return character.mana; });
+        auto ageTape = charTapes.custom(CLERIC, [](const Character &character) { return character.sAgeModifier; });
+        auto countTape = charTapes.custom(CLERIC, [](const Character &character) { return character.uNumDivineInterventionCastsThisDay; });
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_DIVINE_INTERVENTION);
+
+        EXPECT_EQ(ageTape.back(), c.succeeds ? 120 : 115);
+        EXPECT_EQ(countTape.delta(), c.succeeds ? 1 : 0);
+        if (c.succeeds) {
+            EXPECT_EQ(conditionsTape.back(), std::vector<Condition>({CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD}));
+            for (int index = 0; index < 4; index++) {
+                EXPECT_GT(hpTape.back()[index], 1);
+                EXPECT_EQ(mpTape.back()[index], pParty->pCharacters[index].GetMaxMana());
+            }
+        } else {
+            EXPECT_EQ(mpTape.back()[CLERIC], 200);
+            EXPECT_EQ(conditionsTape.back()[KNIGHT], CONDITION_ERADICATED);
+        }
     }
 }

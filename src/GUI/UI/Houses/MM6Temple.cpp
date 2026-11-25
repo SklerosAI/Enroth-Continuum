@@ -108,15 +108,7 @@ void mm6::applyTempleDonationBlessings(Party *party, int reputation, int spellLe
         playSound(83);
     }
     if (reputation > 800) {
-        const int durationLevel = 12 * spellLevel; // MM6.exe 0x428DAF multiplies Master Hour of Power's duration terms by twelve.
-        const Time otherExpiry = now + Duration::fromMinutes(64 + 5 * durationLevel);
-        for (Character &character : party->pCharacters) {
-            for (CharacterBuff buff : {CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN})
-                character.pCharacterBuffs[buff].Apply(otherExpiry, MASTERY_MASTER, 5 + spellLevel, 0, -1);
-            character.pCharacterBuffs[CHARACTER_BUFF_SHIELD].Apply(otherExpiry, MASTERY_MASTER, 0, 0, -1);
-            if (!character.conditions.has(CONDITION_WEAK))
-                character.pCharacterBuffs[CHARACTER_BUFF_HASTE].Apply(now + Duration::fromMinutes(64 + durationLevel), MASTERY_MASTER, 0, 0, -1);
-        }
+        mm6::applyHourOfPower(party, MASTERY_MASTER, spellLevel);
         playSound(85);
     }
     if (reputation > 1000) {

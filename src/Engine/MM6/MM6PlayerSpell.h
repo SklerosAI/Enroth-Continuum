@@ -87,6 +87,11 @@ inline constexpr SpellId SPELL_DISPEL_MAGIC = static_cast<SpellId>(80);
 inline constexpr SpellId SPELL_SLOW = static_cast<SpellId>(81);
 inline constexpr SpellId SPELL_DESTROY_UNDEAD = static_cast<SpellId>(82);
 inline constexpr SpellId SPELL_DAY_OF_GODS = static_cast<SpellId>(83);
+inline constexpr SpellId SPELL_PRISMATIC_LIGHT = static_cast<SpellId>(84);
+inline constexpr SpellId SPELL_HOUR_OF_POWER = static_cast<SpellId>(85);
+inline constexpr SpellId SPELL_PARALYZE = static_cast<SpellId>(86);
+inline constexpr SpellId SPELL_SUN_RAY = static_cast<SpellId>(87);
+inline constexpr SpellId SPELL_DIVINE_INTERVENTION = static_cast<SpellId>(88);
 
 /**
  * @param spell                         MM6 spell ID.
@@ -109,7 +114,7 @@ inline bool isPlayerDamageSpell(SpellId spell) {
         return true;
     switch (std::to_underlying(spell)) {
         case 6: case 7: case 8: case 9: case 10: case 11: case 20: case 22: case 24: case 26: case 30: case 32:
-        case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65: case 70: case 76: case 82:
+        case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65: case 70: case 76: case 82: case 84: case 87:
             return true;
         default:
             return false;
@@ -188,6 +193,8 @@ inline int playerSpellDamage(SpellId spell, int spellLevel, int monsterHp, Rando
     if (spell == SPELL_HARM) return 8 + rng.randomDice(spellLevel, 2);
     if (spell == SPELL_FLYING_FIST) return 30 + rng.randomDice(spellLevel, 5);
     if (spell == SPELL_DESTROY_UNDEAD) return 16 + rng.randomDice(spellLevel, 16);
+    if (spell == SPELL_PRISMATIC_LIGHT) return spellLevel + 25;
+    if (spell == SPELL_SUN_RAY) return 20 + rng.randomDice(spellLevel, 20);
     throw std::runtime_error("MM6 player spell damage is not verified");
 }
 
@@ -212,7 +219,7 @@ inline bool isElementalCast(SpellId spell) {
         case 26: case 30: case 32: case 34: case 37: case 38: case 39: case 40: case 41: case 42: case 43: case 44:
         case 48: case 49: case 50: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60:
         case 61: case 62: case 63: case 64: case 65: case 66: case 70: case 72: case 73: case 74: case 75: case 76: case 77:
-        case 78: case 80: case 81: case 82: case 83:
+        case 78: case 80: case 81: case 82: case 83: case 84: case 85: case 86: case 87: case 88:
             return true;
         default:
             return false;

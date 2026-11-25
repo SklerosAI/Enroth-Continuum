@@ -20,40 +20,46 @@
 namespace mm6 {
 
 /**
- * Refuses an MM6 party attack that could reach an unverified spell or damage channel anywhere in
- * `Actor::DamageMonsterFromParty`, before that function touches the monster, the party or the RNG.
+ * Refuses an MM6 party attack whose projectile is a spell with no verified damage, before
+ * `Actor::DamageMonsterFromParty` touches the monster, the party or the RNG.
  *
- * @param character                     Attacking character.
  * @param projectile                    Projectile that hit the monster, or `nullptr` for a melee attack.
  */
-inline void requireVerifiedPartyAttack(const Character &character, const SpriteObject *projectile) {
-    auto requireVerifiedAdditionalDamage = [](const Item &item) {
-        if (item.specialEnchantment != ITEM_ENCHANTMENT_NULL && item.specialEnchantment != ITEM_ENCHANTMENT_ANTIQUE)
-            throw std::runtime_error("MM6 weapon enchantment damage is not verified");
-    };
+inline void requireVerifiedPartyAttack(const SpriteObject *projectile) {
+    if (projectile && projectile->uSpellID != SPELL_BOW_ARROW && projectile->uSpellID != SPELL_BLASTER_PROJECTILE &&
+        projectile->uSpellID != SPELL_101)
+        requireVerifiedSpellEffect(GameTitle::MM6, projectile->uSpellID, SpellEffectSource::Damage);
+}
 
-    if (projectile) {
-        if (projectile->uSpellID == SPELL_BOW_ARROW) {
-            requireVerifiedAdditionalDamage(projectile->containing_item);
-        } else if (projectile->uSpellID != SPELL_BLASTER_PROJECTILE && projectile->uSpellID != SPELL_101) {
-            requireVerifiedSpellEffect(GameTitle::MM6, projectile->uSpellID, SpellEffectSource::Damage);
-        }
-        return;
-    }
+/**
+ * MM6 roll for an effect that a monster can shrug off, such as a stun. A resistance of 200 or more is immunity.
+ * Otherwise the effect lands when a roll below the monster's level plus its resistance plus 30 stays under 30.
+ *
+ * @offset 0x421E90
+ *
+ * @param monster                       Monster the effect lands on.
+ * @param type                          Damage channel whose resistance the effect rolls against.
+ * @param rng                           Game RNG.
+ * @return                              Whether the effect takes hold.
+ */
+inline bool monsterFailsEffectRoll(const MonsterInfo &monster, DamageType type, RandomEngine &rng) {
+    const int resistance = monsterResistanceToDamage(monster, type);
+    if (resistance >= 200)
+        return false;
+    return rng.random(monster.level + resistance + 30) < 30;
+}
 
-    if (character.IsUnarmed() && character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].Active())
-        requireVerifiedMonsterDamage(GameTitle::MM6, DAMAGE_BODY);
-    for (ItemSlot slot : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND})
-        if (InventoryConstEntry item = character.inventory.functionalEntry(slot))
-            requireVerifiedAdditionalDamage(*item);
-
-    bool canStun = character.GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE);
-    if (InventoryConstEntry mainHand = character.inventory.functionalEntry(ITEM_SLOT_MAIN_HAND)) {
-        const Skill skill = mainHand->skill();
-        canStun |= (skill == SKILL_STAFF || skill == SKILL_MACE) && character.getSkillValue(skill).mastery() >= MASTERY_MASTER;
-    }
-    if (canStun)
-        requireVerifiedMonsterDamage(GameTitle::MM6, DAMAGE_EARTH); // Stun and paralysis check the target's Earth immunity.
+/**
+ * @offset 0x431377
+ *
+ * @param character                     Character whose melee hit landed.
+ * @param monster                       Monster that was hit.
+ * @param rng                           Game RNG.
+ * @return                              Whether the hit stuns the monster. Only a worn "of Force" item stuns in MM6.exe,
+ *                                      Master Staff and Mace never do, and the monster resists with Magic.
+ */
+inline bool meleeHitStuns(const Character &character, const MonsterInfo &monster, RandomEngine &rng) {
+    return character.GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE) && monsterFailsEffectRoll(monster, DAMAGE_MAGIC, rng);
 }
 
 /**

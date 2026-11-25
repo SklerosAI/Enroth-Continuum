@@ -76,11 +76,11 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   Carnage arrow's explosion is the area damage a player can aim at monsters. Test
   `MM6GrayFaceShared.ExplosionHitsParalyzedMonster`.
 - **C4**. Elemental weapon enchants ignored resistances (`FixBonusDamageProc`, `Hooks.pas:1432`, routes the bonus
-  through the monster resistance roll). State: **partly fixed**.
-  The hooks at 0x430FD3, 0x430FE4 and 0x431628 cover Ares, Hades and Artemis, which `mm6::artifactExtraDamage` sends
-  through the roll behind `gameplay.fix_bonus_damage_resistance`, keeping it off a stoned monster too. Test
-  `MM6ArtifactEffects.RelicsAddElementalDamage`. `MM6CombatRules.h` still throws on any special enchantment other than
-  Antique, so no enchant reaches it.
+  through the monster resistance roll). State: **fixed**.
+  The hooks at 0x430FD3, 0x430FE4 and 0x431628 cover Ares, Hades and Artemis, and the other fifteen cover the
+  elemental enchantments in the melee and arrow halves of the hit routine. `mm6::artifactExtraDamage` sends all of them
+  through the roll behind `gameplay.fix_bonus_damage_resistance`, keeping them off a stoned monster too. Tests
+  `MM6ArtifactEffects.RelicsAddElementalDamage` and `MM6WeaponEnchants.ElementalEnchantmentsAddDamage`.
 - **C5**. Second-hand weapon doubled recovery (`FixDualWeaponsRecovery=1`, works like MM7). State: **fixed by MM7
   rule**.
   `Character::GetAttackRecoveryTime` takes the slower weapon, no MM6 branch.
@@ -535,8 +535,7 @@ Rules for every fix in this backlog:
   behind `fix_knocked_out_border_offer`, see [Travel and maps](mm6-travel-and-maps.md#outdoor-borders). Tests
   `MM6MapTravel.NoBorderTripForAPartyKnockedOutPastTheEdge` and `NoBorderTripForAPartyKnockedOutAtTheEdge`.
 
-**Admission-time fixes.** C2 monster Paralyze applies the Paralyzed condition to one chosen member. C4 elemental weapon
-enchants go through the monster resistance roll. C9 Finger of Death awards experience. C11 Charm uses the corrected
+**Admission-time fixes.** C2 monster Paralyze applies the Paralyzed condition to one chosen member. C9 Finger of Death awards experience. C11 Charm uses the corrected
 Master duration. C19 Starburst and Meteor Shower refuse targets beyond arrow range. W10 Lloyd's Beacon and Town Portal
 autosave before taking spell points and recovery, Town Portal doesn't autosave within the same map and doesn't waste the
 turn on cancel, and Town Portal and Enchant Item pause the game. W20 an empty wand stays in the inventory. W21 scrolls

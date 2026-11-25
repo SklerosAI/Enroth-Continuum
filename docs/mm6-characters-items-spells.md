@@ -196,12 +196,11 @@ stores Electricity, Cold and Poison as Air, Water and Body. Bonuses 1 to 13 have
 `Item_MM7` word, but its 14 is Earth. A chest record goes to and from a live chest only through `mm6::reconstructChest`
 and `mm6::snapshotChest` (`MM6ChestRuntimeProjection.h`), which swap 14 and Body's 16 on armor to amulets.
 
-Special bonuses are one-based ids into `spcitems.txt`. Only id 58, Antique, is modelled end to end. It multiplies the
-item's value by 10 and does nothing else. The other specials appear on generated items and save with them
-(`MM6SpecialItemProjection.h`), but their hit effects are open. A wielded weapon, or an arrow from a bow, with any
-special other than Antique throws when it hits a monster (`mm6::requireVerifiedPartyAttack` in `MM6CombatRules.h`),
-which ends the game. The finalizer rolls weapon specials, so a player meets this with ordinary loot. See
-[playthrough go/no-go](mm6-playthrough-go-no-go.md). Special 17, Recovery, is the exception a lane traced, above.
+Special bonuses are one-based ids into `spcitems.txt`. Id 58, Antique, multiplies the item's value by 10 and does
+nothing else. The other specials appear on generated items and save with them (`MM6SpecialItemProjection.h`). What a
+weapon's special does when it hits a monster follows MM6.exe: the elemental ones, Vampiric, "of Darkness", "of the
+Dragon", the two slayings, Carnage and Force are on
+[combat and monsters](mm6-combat-and-monsters.md#party-attacks). Special 17, Recovery, is traced above.
 
 ### Artifacts and relics
 
@@ -264,8 +263,7 @@ What the other addresses do, and where the port has it:
 - **Slaying** (`mm6::weaponSlays`, `Character::CalculateMeleeDmgToEnemyWithWeapon`). The melee damage routine doubles a
   weapon's dice and modifier, before the dagger triple, when the weapon is Conan and the monster is 25 to 42, or when it
   has Demon Slaying and the monster is 25 to 30, or Dragon Slaying and 31 to 42. Conan skips its enchantment check.
-  Only Conan reaches this in play. A Demon or Dragon Slaying weapon throws in `mm6::requireVerifiedPartyAttack` before
-  the damage routine runs.
+  The bow damage routine (0x47EAD0) has the same two enchantment checks and no Conan check.
 - **Regeneration** (`RegeneratePartyHealthMana`). The routine at 0x4879F0 runs once five game minutes have passed since
   its last run. Pellinore (0x487BB5) adds a hit point up to the maximum. Hades (0x487BC4) takes one, knocks the wielder
   out below 0, not at 0, and kills once hit points plus Endurance drop below 1 (`mm6::drainHadesWielder`). Neither works

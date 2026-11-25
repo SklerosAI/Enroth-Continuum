@@ -15,8 +15,8 @@
 namespace mm6 {
 
 /**
- * Elemental extra damage of an MM6 relic hit. MM6.exe takes it off the monster's hit points as it is. The GrayFace
- * patch sends it through the monster's resistance roll first, and a stoned monster takes none.
+ * Elemental extra damage of an MM6 relic or enchanted weapon hit. MM6.exe takes it off the monster's hit points as it
+ * is. The GrayFace patch sends it through the monster's resistance roll first, and a stoned monster takes none.
  *
  * @param monster                       Monster that was hit.
  * @param type                          Damage channel of the extra damage.
@@ -34,58 +34,114 @@ inline int artifactExtraDamage(const Actor &monster, DamageType type, int damage
 }
 
 /**
- * Applies what the MM6 artifacts and relics in a character's hands do when a melee hit lands, as MM6.exe's melee hit
- * routine does for each hand, off hand first. Mordred heals the wielder by a fifth of the hit while the monster
- * still stands. Hades adds 20 Poison and Ares 30 Fire damage.
+ * Extra damage that a weapon's special enchantment adds to a hit.
+ */
+struct EnchantmentDamage {
+    DamageType type = DAMAGE_PHYSICAL;
+    int damage = 0;
+};
+
+/**
+ * @offset 0x431032
  *
- * @offset 0x430FB4
+ * @param enchantment                   Special enchantment of an MM6 weapon that hit.
+ * @param rng                           Game RNG.
+ * @return                              Extra damage MM6.exe rolls for it, 0 for an enchantment that adds none. "Of
+ *                                      Fire" rolls 1 to 5 and "of Infernos" 16 to 18, whatever their descriptions say.
+ */
+inline EnchantmentDamage enchantmentDamage(ItemEnchantment enchantment, RandomEngine &rng) {
+    switch (enchantment) {
+        case ITEM_ENCHANTMENT_OF_COLD: return {DAMAGE_WATER, 3 + rng.random(2)};
+        case ITEM_ENCHANTMENT_OF_FROST: return {DAMAGE_WATER, 6 + rng.random(3)};
+        case ITEM_ENCHANTMENT_OF_ICE: return {DAMAGE_WATER, 9 + rng.random(4)};
+        case ITEM_ENCHANTMENT_OF_SPARKS: return {DAMAGE_AIR, 2 + rng.random(4)};
+        case ITEM_ENCHANTMENT_OF_LIGHTNING: return {DAMAGE_AIR, 4 + rng.random(7)};
+        case ITEM_ENCHANTMENT_OF_THUNDERBOLTS: return {DAMAGE_AIR, 6 + rng.random(10)};
+        case ITEM_ENCHANTMENT_OF_FIRE: return {DAMAGE_FIRE, 1 + rng.random(5)};
+        case ITEM_ENCHANTMENT_OF_FLAME: return {DAMAGE_FIRE, 2 + rng.random(11)};
+        case ITEM_ENCHANTMENT_OF_INFERNOS: return {DAMAGE_FIRE, 16 + rng.random(3)};
+        case ITEM_ENCHANTMENT_OF_POISON: return {DAMAGE_EARTH, 5};
+        case ITEM_ENCHANTMENT_OF_VENOM: return {DAMAGE_EARTH, 8};
+        case ITEM_ENCHANTMENT_OF_ACID: return {DAMAGE_EARTH, 12};
+        case ITEM_ENCHANTMENT_OF_DRAGON: return {DAMAGE_FIRE, 10 + rng.random(11)};
+        default: return {};
+    }
+}
+
+/**
+ * @param enchantment                   Special enchantment of an MM6 weapon that hit.
+ * @return                              Whether the hit heals the attacker by a fifth of its damage, as Vampiric and "of
+ *                                      Darkness" weapons do.
+ */
+constexpr bool enchantmentDrainsLife(ItemEnchantment enchantment) {
+    return enchantment == ITEM_ENCHANTMENT_VAMPIRIC || enchantment == ITEM_ENCHANTMENT_OF_DARKNESS;
+}
+
+/**
+ * Applies what one MM6 weapon does when its hit lands, apart from the hit's own damage: first what the weapon is, then
+ * its special enchantment. Mordred and the life-draining enchantments heal the attacker by a fifth of the hit while the
+ * monster still stands. Hades adds 20 Poison, Ares 30 Fire and Artemis 20 Electricity damage, and the elemental
+ * enchantments add their `enchantmentDamage`.
  *
- * @param character                     Attacking character, Mordred heals it.
+ * @param character                     Attacking character.
+ * @param weapon                        Weapon in one of the character's hands, or the bow that shot the arrow.
  * @param monster                       Monster that was hit, its hit points don't change here.
  * @param hitDamage                     Damage of the hit itself, after the monster's resistance.
- * @param resisted                      Whether relic damage goes through the monster's resistance, see
+ * @param extraSoFar                    Extra damage that the other hand already added.
+ * @param resisted                      Whether extra damage goes through the monster's resistance, see
  *                                      `artifactExtraDamage`.
  * @param rng                           Game RNG.
  * @return                              Extra damage the monster takes on top of the hit.
  */
-inline int artifactMeleeHit(Character &character, const Actor &monster, int hitDamage, bool resisted, RandomEngine &rng) {
+inline int weaponHitEffects(Character &character, const Item &weapon, const Actor &monster, int hitDamage, int extraSoFar,
+                            bool resisted, RandomEngine &rng) {
     int extra = 0;
-    for (ItemSlot slot : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND}) {
-        InventoryConstEntry weapon = character.inventory.functionalEntry(slot);
-        if (!weapon)
-            continue;
-        switch (std::to_underlying(weapon->itemId)) {
-            case 400: // Mordred.
-                if (monster.hp - hitDamage - extra > 0)
-                    character.health = std::min(character.health + hitDamage / 5, character.GetMaxHealth());
-                break;
-            case 415: // Hades.
-                extra += artifactExtraDamage(monster, DAMAGE_EARTH, 20, resisted, rng);
-                break;
-            case 416: // Ares.
-                extra += artifactExtraDamage(monster, DAMAGE_FIRE, 30, resisted, rng);
-                break;
-            default:
-                break;
-        }
+    auto drainLife = [&] {
+        if (monster.hp - hitDamage - extraSoFar - extra > 0)
+            character.health = std::min(character.health + hitDamage / 5, character.GetMaxHealth());
+    };
+    switch (std::to_underlying(weapon.itemId)) {
+        case 400: // Mordred.
+            drainLife();
+            break;
+        case 415: // Hades.
+            extra += artifactExtraDamage(monster, DAMAGE_EARTH, 20, resisted, rng);
+            break;
+        case 416: // Ares.
+            extra += artifactExtraDamage(monster, DAMAGE_FIRE, 30, resisted, rng);
+            break;
+        case 420: // Artemis.
+            extra += artifactExtraDamage(monster, DAMAGE_AIR, 20, resisted, rng);
+            break;
+        default:
+            break;
     }
+    if (enchantmentDrainsLife(weapon.specialEnchantment))
+        drainLife();
+    if (const EnchantmentDamage bonus = enchantmentDamage(weapon.specialEnchantment, rng); bonus.damage > 0)
+        extra += artifactExtraDamage(monster, bonus.type, bonus.damage, resisted, rng);
     return extra;
 }
 
 /**
- * @offset 0x431615
+ * Applies `weaponHitEffects` for each hand of a character whose melee hit landed, off hand first, as MM6.exe's melee
+ * hit routine does.
  *
- * @param bow                           Bow that shot the arrow.
- * @param monster                       Monster the arrow hit.
- * @param resisted                      Whether relic damage goes through the monster's resistance, see
- *                                      `artifactExtraDamage`.
+ * @offset 0x430F6B
+ *
+ * @param character                     Attacking character.
+ * @param monster                       Monster that was hit.
+ * @param hitDamage                     Damage of the hit itself, after the monster's resistance.
+ * @param resisted                      Whether extra damage goes through the monster's resistance.
  * @param rng                           Game RNG.
- * @return                              Extra damage the monster takes on top of the arrow, 20 Electricity for Artemis.
+ * @return                              Extra damage the monster takes on top of the hit.
  */
-inline int artifactArrowHit(const Item &bow, const Actor &monster, bool resisted, RandomEngine &rng) {
-    if (std::to_underlying(bow.itemId) != 420) // Artemis.
-        return 0;
-    return artifactExtraDamage(monster, DAMAGE_AIR, 20, resisted, rng);
+inline int weaponMeleeHit(Character &character, const Actor &monster, int hitDamage, bool resisted, RandomEngine &rng) {
+    int extra = 0;
+    for (ItemSlot slot : {ITEM_SLOT_OFF_HAND, ITEM_SLOT_MAIN_HAND})
+        if (InventoryConstEntry weapon = character.inventory.functionalEntry(slot))
+            extra += weaponHitEffects(character, *weapon, monster, hitDamage, extra, resisted, rng);
+    return extra;
 }
 
 /**

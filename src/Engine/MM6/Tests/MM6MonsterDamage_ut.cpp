@@ -47,26 +47,18 @@ UNIT_TEST(MM6MonsterDamage, RejectsUnknownActiveAndIgnoresZeroChancePlaceholder)
     EXPECT_EQ(mm6::damageTypeForMonsterAttack("0", false), DAMAGE_PHYSICAL);
 }
 
-UNIT_TEST(MM6MonsterDamage, GatesUnverifiedEffectsByTitle) {
-    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_FIRE, DAMAGE_ENERGY})
+UNIT_TEST(MM6MonsterDamage, AdmitsTheSevenChannelsForMonstersAndCharacters) {
+    // Electricity, Cold, Poison and Magic damage to a monster used to refuse and end the game.
+    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_ENERGY}) {
         EXPECT_NO_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type));
-    for (DamageType type : {DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_MAGIC}) {
+        EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type));
+    }
+    for (DamageType type : {DAMAGE_SPIRIT, DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK}) {
         EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type), std::runtime_error);
         EXPECT_NO_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM7, type));
-    }
-    EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, DAMAGE_MIND), std::runtime_error);
-}
-
-UNIT_TEST(MM6MonsterDamage, GatesCharacterChannelsSeparatelyFromMonsterChannels) {
-    // Characters take all seven MM6 channels, monsters don't have a verified rule for most of them yet.
-    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_ENERGY})
-        EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type));
-    for (DamageType type : {DAMAGE_SPIRIT, DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK}) {
         EXPECT_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type), std::runtime_error);
         EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM7, type));
     }
-    for (DamageType type : {DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_MAGIC})
-        EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type), std::runtime_error);
 }
 
 UNIT_TEST(MM6MonsterDamage, EventKindsFollowTheMonsterLabelNumbering) {

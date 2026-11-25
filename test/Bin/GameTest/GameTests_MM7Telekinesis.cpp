@@ -49,9 +49,12 @@ void castTelekinesis(Pid target, int caster, bool othersRecover) {
     ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
     spellTargetPicked(target, -1);
     EXPECT_EQ(pParty->pCharacters[caster].timeToRecovery, 300_ticks);
-    EXPECT_NE(pParty->activeCharacterIndex(), caster);
-    if (othersRecover)
-        EXPECT_EQ(pParty->activeCharacterIndex(), -1);
+    if (othersRecover) {
+        EXPECT_FALSE(pParty->hasActiveCharacter());
+    } else {
+        ASSERT_TRUE(pParty->hasActiveCharacter());
+        EXPECT_NE(pParty->activeCharacterIndex(), caster);
+    }
     CastSpellInfoHelpers::castSpell();
     EXPECT_GE(pParty->pCharacters[caster].timeToRecovery, 300_ticks);
     EXPECT_EQ(pParty->pCharacters[caster].mana,
@@ -84,7 +87,7 @@ GAME_TEST(MM7Telekinesis, OriginalCauldronRewardsCasterWithNextCharacterReady) {
     bool onWater = false;
     int floorFace = -1;
     position.z = ODM_GetFloorLevel(position, &onWater, &floorFace);
-    ASSERT_NE(floorFace, -1);
+    ASSERT_GT(position.z, -30000); // A face of -1 is valid terrain, rather than a model floor.
     ASSERT_FALSE(onWater);
     game.teleportTo(MAP_ERATHIA, position, 0);
     prepareCaster(0, false);

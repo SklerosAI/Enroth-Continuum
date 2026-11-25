@@ -88,6 +88,13 @@ lease, the existing main checkout build was used for these headless checks:
 - Integrated main runtime source `e70d165f4` plus the final test-only fixture
   corrections: all four `MM7EnvironmentAudit` cases and the three
   `Issues.Issue2244`, `Issue2244b`, `Issue1290d` controls pass (7/7).
+- The integration owner then reran the combined focused selection at committed
+  `9f4827f3b`: all 36 MM7 cases passed, including the two final plate cases,
+  two sunlight cases and three lift/floor controls above. All four fresh-
+  process MM6 controls passed again: startup/chest guard, first-map monster
+  spells, archer and Goblin King. This supplements the explicit old-source
+  plate failure proof; it does not replace it or expand the coverage claim to
+  a broad suite or campaign.
 
 The final command uses the central `build/test/Bin/GameTest/OpenEnroth_GameTest`
 with `--game=mm7 --headless`, explicit private data, `--test-path=test/Data`,
@@ -105,3 +112,5 @@ Owned source: `src/Engine/Graphics/Outdoor.cpp`, `Indoor.cpp`,
 CMake registration. No Actor, Character, Item, Conditions, Engine, Atlas,
 MM6 checkout, installed app, owner profile or save changes. No checkpoint
 pair added. Private data, detailed inventories and raw outputs stay local.
+
+Lane frozen after the verified integration handoff; no further source changes.

@@ -201,7 +201,7 @@ chests as storage), Fortune's Turn (one choice since 2026-11-22 that covers the 
 monster and click loot, bounty targets, ore smith rewards and weapon enchantments) and the default-off Dragoon class.
 Details are in [Mods and Atlas](mods-and-atlas.md) and [Dragoon](mm7-dragoon.md).
 
-## What remains
+## Full audit plan
 
 - Ordinary Mac keyboard, mouse, focus, window, fullscreen and display-scale acceptance on the installed candidate.
 - Heard music, voices, sound and movies, with owner recording and macOS permission acceptance.
@@ -228,6 +228,4 @@ Raw evidence, saves, original engine bytes, images and logs remain private and i
   [GameTests_MM7WarAlternatives.cpp](../test/Bin/GameTest/GameTests_MM7WarAlternatives.cpp),
   [MM7MalwickCampaign.cpp](../test/Bin/GameTest/MM7MalwickCampaign.cpp)
 
-See also: [MM7 audit](mm7-audit.md), [Playthrough go/no-go](mm7-playthrough-go-no-go.md),
-[Project overview](project-overview.md), [Releases](releases.md), [Open questions](open-questions.md),
-[Mods and Atlas](mods-and-atlas.md), [Testing](testing.md)
+See also: [MM7 audit](mm7-audit.md), [Playthrough verdict](mm7-playthrough-go-no-go.md), [Mods and Atlas](mods-and-atlas.md), [Testing](testing.md)

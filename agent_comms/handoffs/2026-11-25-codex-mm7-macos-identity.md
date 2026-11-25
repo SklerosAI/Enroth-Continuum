@@ -39,3 +39,22 @@ helper `--help` and a bounded startup log for the scoped text and credit. Verify
 general/MM6 diagnostic contract; no claim of compiled or runtime verification is made here. Required source-owned
 load/save/relaunch and graphical acceptance remain separate from this identity repair. Parent owns integration and
 updates shared audit/wiki evidence after verification.
+
+## Central compiled acceptance
+
+The parent subsequently built the fresh source-owned Release `MM7` candidate from frozen tip `fa27de3dc` and reported
+all three grouped identity acceptance checks passing:
+
+- Actual bundle plist and packaged Atlas icon matched the intended identity; both stale upstream resource files were absent.
+- The compiled helper's `--help` described the real Mac MM7 path precedence (its normal help exit code is 1), and attempts
+  to select MM6 or MM8 were rejected by the title lock.
+- The bounded headless issue248 startup passed and logged `Enroth Continuum MM7` with OpenEnroth credit.
+
+All nine repository-owned media link inputs, arm64 architecture and system-only dynamic links passed. The frozen source,
+dependencies, helper and fixture remained unchanged throughout acceptance. The 903-step build took 171.79 seconds,
+with peak memory 636 MiB and at least 39.95 GiB free disk space, as measured by the parent.
+
+These are compiled source-owned helper and narrow headless acceptance results. Unit/GameTest integration was compiling
+separately when recorded; broader tests, installation and graphical/load/save/relaunch acceptance were not yet accepted.
+No new lane code, build, game execution or installation accompanied this documentation update. The lane is frozen again
+for parent merge and return of the protected checkout to neutral.

@@ -347,6 +347,10 @@ void OutdoorLocation::UpdateSunlightVectors() {
     unsigned int minutes;  // edi@3
     double v8;        // st7@4
 
+    // MM7's sunrise must not reuse a minute cached before a night spent in the Rest screen.
+    if (engine->gameTitle() == GameTitle::MM7)
+        this->uLastSunlightUpdateMinute = pParty->uCurrentMinute;
+
     if (pParty->uCurrentHour >= 5 && pParty->uCurrentHour < 21) {
         minutes = pParty->uCurrentMinute + 60 * (pParty->uCurrentHour - 5);
 

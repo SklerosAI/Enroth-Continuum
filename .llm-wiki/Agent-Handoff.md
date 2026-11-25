@@ -18,15 +18,23 @@ The starting brief for an agent picking up Enroth Continuum. Check it against th
 4. For the engine read the [Engine Architecture and Runtime Map](Engine-Architecture-and-Runtime-Map.md), and for what
    may enter Git the [Source and Privacy Boundary](Source-and-Privacy-Boundary.md).
 
-## Current state — 2026-11-24
+## Current state — 2026-11-25
 
-- **MM7** is owned by Codex on `codex/mm7`, in the main checkout. The targeted November 23 capture follow-ups are complete; see [MM7 Capture Follow-ups](MM7-Capture-Followups.md). The working gate is
-  closed, `ECv0.1.0` and `ECv0.1.1` are tagged, and the November 24 [headless audit gate passes](MM7-Final-Audit.md): thirteen repairs, full default/complementary checks, all 28 pairs and three ending chains. A signed candidate with native Atlas controls is staged. Work is fully headless with nine inspected hidden captures; full visible/audible acceptance stays open. Temporary MM7 refs/checkouts are consolidated; the protected chat checkout is neutral on `master`. See [Campaign Status](Campaign-Status.md).
+- **MM7** is owned by Codex on `codex/mm7` in the main checkout. Fourteen repairs,
+  default/complementary/unit/save/three-chain gates and later Temple movement/render
+  cases pass. Release runtime `c78514742` and native Atlas controls are installed;
+  thirteen hidden frames are inspected. Completed repair lanes are consolidated;
+  the new source-owned preparation round temporarily uses the protected checkout
+  for three bounded Mac identity changes before returning it to neutral `master`. Fully headless operation
+  remains required. See [MM7 Final Audit](MM7-Final-Audit.md).
 - **MM6** is owned by Claude Code on `claude/mm6`, in `enroth-worktrees/mm6-control-center`, pushed to `origin`.
   Its curated `docs/` is the MM6 source of truth. The MM6 pages and `project/MM6_*` packets on this branch are not current.
 - **MM8** is reserved. The Atlas detects its data and offers no Play action.
-- **Installed app.** The Atlas carries the verified November 23 Release MM7 helper from `e87904f06`. The installed
-  MM6 helper from `626f5f431` was retained byte-identically. See [Release Milestones](Release-Milestones.md).
+- **Installed app.** November 25 Release MM7 runtime `c78514742` with native Atlas controls; deep strict signatures,
+  inherited MM6 identity and headless installed-helper smoke pass. MM6 remains `626f5f431` byte-identically.
+  Profiles/recordings are unchanged; prior app/stages removed. The helper still uses cached media libraries;
+  the separately required [source-owned dependency cutover](MM7-Self-Contained-Source.md) is open.
+  See [Release Milestones](Release-Milestones.md).
 
 ## App replacement policy — 2026-11-21
 

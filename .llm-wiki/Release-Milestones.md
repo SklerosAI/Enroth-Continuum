@@ -11,9 +11,38 @@ The published tags and the app installed on the owner's Mac. Tags are annotated,
 Each install replaces the previous app and keeps no backup, under the owner's app replacement policy in
 [Agent Handoff](Agent-Handoff.md#app-replacement-policy--2026-11-21).
 
+## Headless MM7 audit replacement — 2026-11-25
+
+Installed Release runtime source is `c785147424999a09ba25886a55d667f93570ec13`,
+with native Atlas menus/window lifecycle. The MM7 executable SHA256 is
+`a73123c9eb5760626554526ea6696c1f5f156deb6bd013427a0c48f06b8c8808`.
+Runtime and launcher trees equal the accepted integration; later changes add
+Temple tests and reporting only. This build uses cached static media libraries,
+not the separately required source-owned dependency recipe.
+
+The full default run passed 768/twenty expected opt-in skips; complement passed
+52/one off-only skip, all twenty enabled. All 1,170 unit cases passed across
+complementary runs; 28 save pairs and three fresh ending chains passed again.
+Seven failure-first Zombie-appearance cases and four fresh MM6 controls pass;
+later Temple coverage passes four headless/two hidden OpenGL cases. Thirteen
+private frames are inspected. See [MM7 Final Audit](MM7-Final-Audit.md).
+
+A fresh signed candidate passed arm64/system linkage, inherited-MM6 identity,
+four production replay smokes and title locks. The installed replacement then
+matched its frozen byte ledger, passed deep strict signatures, both foreign-title
+rejections and one NPC replay smoke. Replay mode skips state/RNG checks. The
+actual Atlas was not launched visibly. Real no-window AppKit menu/delegate tests
+are separate from actual Mac keyboard/fullscreen acceptance.
+
+The entire inherited MM6 bundle/build record and all owner profiles/recordings
+remain unchanged. Replacement used an idle-process guard, preflight frozen hashes
+and atomic directory exchange with failed-verification recovery; after success,
+the prior app and both audit stages were deleted. No app backup, push or new tag
+remains. Visible/audible and source-owned build acceptance remain open.
+
 ## Local MM7 maintenance app — 2026-11-23
 
-November 24 status: this remains the installed baseline. The
+Historical November 24 status: this was the installed baseline before the November 25 replacement. The
 [headless audit](MM7-Final-Audit.md) produced one separate private signed Release
 candidate with thirteen MM7 repairs and native Atlas controls. Its runtime source
 is `d4ae53e41` (runtime/launcher trees equal final gate `7e794715f`). Deep strict

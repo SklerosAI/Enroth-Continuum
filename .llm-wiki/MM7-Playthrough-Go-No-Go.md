@@ -12,16 +12,25 @@ still stands in the way. The MM6 counterpart is `docs/mm6-playthrough-go-no-go.m
 
 ## Verdict
 
-**Audit candidate: headless gate PASS; installed cutover and graphical acceptance pending.**
-The November 24 repairs passed 759 default cases with 20 expected skips, a
-43-pass complementary run covering all twenty, all 1,170 unit cases across
-default/private-fixture runs, 28 fresh-process checkpoint pairs, and Light,
-Dark and war-dark C0-C7 chains. Thirty-six focused cases and four MM6 controls
-pass. One signed Release candidate with native Atlas controls is staged and
-headlessly smoke-checked. See [MM7 Final Audit](MM7-Final-Audit.md).
-This supersedes the candidate NO-GO pending those completed gates. The installed
-baseline is unchanged and retains its recorded verdict below; the systems table
-describes that installed baseline, not a newly installed audited helper.
+**Current installed runtime: automated playthrough gate GO; full audit OPEN.**
+Release source `c78514742` is installed with native Atlas controls. Its full
+788-case default run passed 768 with twenty expected skips; the enabled complement
+passed 52 with one off-only skip, covering all twenty. All 1,170 unit cases passed
+across complementary runs; 28 save pairs and Light/Dark/war-dark chains pass.
+Four fresh MM6 controls pass. Seven Zombie-appearance regressions fail before
+repair and pass afterward; the combined follow-up selection passes 29/29.
+
+Later test-only Temple walking/jump coverage passes 4/4 with controls and 2/2
+hidden OpenGL. Thirteen private frames are inspected. Installed signatures,
+arm64/system linkage, build records, foreign-title rejection and a production
+helper smoke pass; inherited MM6, profiles and recordings are unchanged. No
+visible launcher/game was opened. These results supersede the staged-only verdict.
+See [MM7 Final Audit](MM7-Final-Audit.md). Actual Mac controls, heard media,
+graphical long play and the separately tracked source-owned dependency cutover
+remain open. The installed helper currently uses cached media libraries.
+
+The older installed assessment below is historical; the systems table uses the
+current source where updated and preserves the visible evidence date explicitly.
 
 **Previous installed baseline: GO.** Reassessed on `codex/mm7` at `e87904f06`, 2026-11-23, after the [capture follow-ups](MM7-Capture-Followups.md).
 
@@ -39,29 +48,29 @@ All four conditions hold for that runtime source:
 This supersedes the earlier assessment at `617b94d23`. Ordinary visible play through an ending and the broader
 original-behavior audit remain separate acceptance work.
 
-The verdict drops back to **NO-GO** when a source change lands without the suite and both chains rerun, or when a
+The verdict drops back to **NO-GO** when a runtime change lands without the suite and both chains rerun, or when a
 player-reachable crash is found. The known defects below don't block a playthrough.
 
 ## Systems
 
 | System | State | Evidence or gap |
 | --- | --- | --- |
-| Launch, New Game, party creation | GO | Installed helper `e87904f06`. Owner session S1, 2026-11-10. Dragoon creation crash fixed in `264d8d800`. |
+| Launch, New Game, party creation | GO | Installed helper `c78514742` passes headless launch. Historical owner session S1, 2026-11-10. Dragoon creation crash fixed in `264d8d800`. |
 | Save, load, quick save | GO | Atomic native writer (`mm7::writeAtomicSaveSlot` in `SaveLoad.cpp`), load preflight, `MM7SaveFailure.*`, 28 checkpoint pairs in `tools/run_mm7_pretag_checkpoints.py` |
-| Main quest, Light and Dark | GO headless | `MM7CampaignChain.DISABLED_Chapter0`-`7` and the Dark chain, both endings. Passed on the reassessed runtime source `e87904f06`. |
+| Main quest, Light and Dark | GO headless | `MM7CampaignChain.DISABLED_Chapter0`-`7` and the Dark chain, both endings. Passed again on runtime `c78514742`. |
 | Promotions | GO headless | All 27 promotion endpoints, see [MM7 Quest Behavior Catalog](MM7-Quest-Behavior-Catalog.md) |
 | Maps | GO headless | All 76 maps load and run, see [Campaign Status](Campaign-Status.md) |
 | Combat and monsters | GO | [MM7 Combat Audit Fixes](MM7-Combat-Audit-Fixes.md), [MM7 Gameplay Harness](MM7-Gameplay-Harness.md). Known non-blocking defects below. |
 | Houses, shops, guilds, NPCs | GO | Upstream coverage plus the fork's quest and vendor tests |
-| Fortune's Turn, chest reroll, All Artifacts, vendor refresh, Dragoon | GO headless | Covered by the default and complementary enabled-mod runs on `e87904f06` |
+| Fortune's Turn, chest reroll, All Artifacts, vendor refresh, Dragoon | GO headless | Covered by the default and complementary enabled-mod runs on runtime `c78514742` |
 | Visible play on the installed app | Partial | Owner session S1 on 2026-11-10. The graphical audit rows (interface, media, mods, long sessions) are open. |
 
-## Known defects that don't block
+## Remaining rule/reference questions
 
 Remaining comparisons from the earlier audit, reassessed November 24:
 
-- Successfully admitted wand casts spend a charge before resolution; native failure/refund timing remains open. Queue-rejection loss is fixed.
-- Monster Haste and Day of Protection are written but never read (`Actor.cpp`).
+- Successfully admitted wand casts spend a charge before resolution; admitted consumption is corroborated by owner-native static code and eight acceptance scenarios. Queue-rejection loss is fixed.
+- Monster Haste and Day of Protection retain owner-native reviewed consumers; intended additional effects remain uncertain.
 - Two grandmaster teacher requirements differ from their text (`NPCTopics.cpp`). The Archer and Warrior Mage Disarm
   Trap caps are unresolved against MM7.exe.
 

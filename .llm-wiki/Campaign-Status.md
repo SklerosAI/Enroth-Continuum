@@ -10,11 +10,11 @@ Where each title stands today. None of this claims a title is fully audited. Tag
 [Release Milestones](Release-Milestones.md). The owner's [delivery order](Current-Delivery-Order.md) puts MM7 working
 first, MM6 working second, then the full MM7 audit and the full MM6 audit.
 
-## Current state — 2026-11-24
+## Current state — 2026-11-25
 
 | Game | State | Next |
 | --- | --- | --- |
-| MM7 | Working gate closed 2026-11-11; all 27 promotion endpoints and 76 maps have headless coverage. Tags `ECv0.1.0`/`ECv0.1.1` remain fixed. November 24 audit repaired thirteen findings; final source `7e794715f` passed default/complementary suites, all unit cases across complementary runs, 28 save pairs and Light/Dark/war-dark chains. One signed Release Atlas/MM7 candidate is staged. The installed helper remains `e87904f06`. | [Headless audit gate PASS](MM7-Final-Audit.md); installed cutover, visible/audible acceptance and named native/semantic comparisons remain open. [Playthrough verdict](MM7-Playthrough-Go-No-Go.md) separates candidate from installed baseline. |
+| MM7 | Working gate closed 2026-11-11; 27 promotion endpoints and 76 maps have headless coverage; release tags remain fixed. Fourteen audit repairs are integrated. Installed Release runtime is `c78514742`, with native Atlas controls. Its consolidated full default/complementary/unit/save/three-chain gates pass; later Temple movement/render cases also pass. | [Automated audit gate PASS](MM7-Final-Audit.md); visible/audible acceptance, remaining native/reference questions and source-owned dependency cutover remain open. [Playthrough verdict](MM7-Playthrough-Go-No-Go.md) records exact installed evidence. |
 | MM6 | Owned by Claude on `claude/mm6`, whose curated `docs/` replaced the MM6 rows of this wiki on 2026-11-19. Chain C0-C9 passes headlessly to the win screen. The installed Atlas carries a Release MM6 helper from `626f5f431` for owner playtests. | End-to-end playthrough is NO-GO: reading a spellbook, scrolls, wands, enchanted weapons and a few events end the game. See `docs/mm6-playthrough-go-no-go.md` on `claude/mm6`. |
 | MM8 | Data staged and detected by the Atlas, runtime reserved. | No MM8 helper or Play action until an isolated MM8 engine, save route and graphical session pass. |
 

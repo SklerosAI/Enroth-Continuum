@@ -22,6 +22,21 @@ durability at chapter and quest boundaries, not visible installed-app play.
 The [hidden OpenGL frame gate](MM7-Offscreen-Frame-Capture.md) separately
 proves rendering. No proprietary data, saves or hashes enter Git.
 
+## Current audit durability — 2026-11-25
+
+Repaired runtime `c78514742` passes all 28 writer/reader pairs and fresh Light,
+Dark and war-dark C0-C7 chains: 80 fresh processes, zero failures/skips, all 31
+new profiles validated and removed. Current copied-owner probes also pass four
+primary/backup admissions; a custom-class slot correctly refuses Dragoon off and
+loads with it on. All five temporary profiles are removed; original owner profile
+bytes/metadata and the harness binary are unchanged.
+
+The signed current Release helper is installed and passes a bounded NPC-dialog
+replay smoke plus foreign-title rejection using disposable user paths. That smoke
+skips RNG/expected-state comparisons and is not a normal-menu owner-save probe;
+the detailed durability claims above use current GameTest. Actual graphical
+Save/quit/relaunch/Load remains separate. See [MM7 Final Audit](MM7-Final-Audit.md).
+
 ## Installed helper headless checks — 2026-11-23
 
 November 24 update: the [final audit](MM7-Final-Audit.md) reran all 28 pairs

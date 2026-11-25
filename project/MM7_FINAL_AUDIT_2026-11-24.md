@@ -1,10 +1,12 @@
-# MM7 final audit — November 24, 2026
+# MM7 final audit — November 24–25, 2026
 
 The owner authorized preparation and execution of the MM7 audit on November 24,
 alongside Claude's separate MM6 work. This supersedes the deferred start in the
 [earlier plan](MM7_FULL_AUDIT_NEXT_WEEK_PLAN.md). The owner subsequently required
 fully headless operation with periodic graphic captures and is unavailable for
-permissions. No installed-app cutover or visible session is part of this round.
+permissions. The first round left the installed app unchanged. The continued
+round installed the verified Atlas/MM7 replacement headlessly on November 25;
+no visible session occurred.
 
 ## Acceptance and limits
 
@@ -16,9 +18,10 @@ playthrough rows. Unsupported original-executable comparisons stay open.
 
 Private reports, hashes, catalogs, captures and save probes remain in ignored
 `local-game-data/mm7/audit-2026-11-24/`. Public reports contain conclusions and
-source/test references only. Existing owner saves and installed helpers remain
-untouched. App replacement, if later requested, follows the current replacement
-policy; the older checklist's suggestion to retain superseded bundles is obsolete.
+source/test references only. Owner saves, profiles, recordings and the inherited
+MM6 helper remain unchanged. The November 25 app replacement follows the current
+replacement policy; superseded bundles and audit stages were removed after
+verification. No rollback app copy remains.
 
 ## Round plan
 
@@ -42,13 +45,13 @@ control.
 | --- | --- | --- |
 | Kickoff identity | Clean MM7 source and release revision, installed helper/build-record identities, data/profile roots recorded privately | Visible launch/reload deferred by headless instruction |
 | Archive delta | All 29 source-data files stable and unchanged; reused prior 18,243 entry records | No new container bytes; unchanged loader bounds/case/duplicate behavior reviewed |
-| Maps, EVT, resources and campaign graph | 76 bases and 76 deltas decode exactly; 77 scripts/16,699 records/46 opcode families; no framing/jump/map/movie-target errors; 186 apparent topic gaps resolve to built-ins; prior 15-gate/27-promotion graph reproduced; nine monster-ID checks have passing execution/discrimination coverage | Native placement/sprite parity, invalid house and original media anomalies remain open |
-| Spell/item/character/monster rules | Thirteen demonstrated omissions/inconsistencies repaired; 36 focused cases and four fresh-process MM6 controls pass | Monster-buff semantics, admitted-cast failure timing and trainer/mastery evidence disputes remain explicit |
-| Default and enabled mods | 759 passed, 20 expected skips; complementary all-five-options run 43 passed, one expected off-only skip; all 20 default-skipped tests pass enabled | Visible mod enable/disable and relaunch acceptance |
+| Maps, EVT, resources and campaign graph | 76 bases/deltas and 77 scripts verified; 15-gate/27-promotion graph reproduced; nine monster-ID checks pass; owner-native SetSprite lookup/null assignment matches; invalid-house script is dormant/unbound | Native settled exit placement, original media appearance/playback and broader per-ID semantics remain open |
+| Spell/item/character/monster rules | Fourteen repairs; earlier 36 focused cases pass; new 29-case combined selection and four fresh MM6 controls pass | Admitted-wand consumption and reviewed monster-buff consumers match owner-native static code; trainer/mastery and authorial-intent disputes remain explicit |
+| Default and enabled mods | Full 788-case run: 768 passed, 20 expected skips; complement 52 passed/one off-only skip, all twenty enabled; two later Temple cases pass separately on unchanged runtime | Visible mod enable/disable and relaunch acceptance |
 | Units | 1,125 passed, 45 private-MM6-fixture skips; all 45 pass in complementary private-fixture runs | All 1,170 cases exercised successfully; no unit failures |
 | Save durability and campaign | All 28 pairs pass (56 fresh writer/reader processes); Light, Dark and war-dark C0-C7 pass (24 more processes); no failures or skips | Graphical long play remains open |
-| Release candidate | One signed arm64 Atlas/MM7 stage, inherited MM6 byte-identical, title-lock/linkage/signature checks and four production-helper smoke replays pass | Staged only; installed baseline unchanged; replay smoke skips expected-state/RNG comparisons |
-| Progress graphics | Nine periodic hidden outdoor, input-driven combat, interior, shop, loot-modal and chest captures inspected; coherent world/HUD/house background | Hidden frames do not verify ordinary Mac input or heard media |
+| Installed replacement | Release MM7 runtime `c78514742` and native Atlas controls installed; strict signatures, arm64/system linkage, inherited MM6 identity, four staged and one installed replay smoke pass; both foreign titles refused | Cached media libraries remain; source-owned dependency cutover is separately tracked; replay smoke skips expected-state/RNG comparisons |
+| Progress graphics | Thirteen inspected hidden frames, including real Zombie cure and Temple walk/jump endpoints; real AppKit objects/12 command contracts and delegate lifecycle pass without activation/windows | Hidden frames and no-window AppKit checks do not verify ordinary Mac input or heard media |
 | Mac input, audio and long graphical play | Historical owner evidence only | Requires later visible/audible acceptance |
 
 See also: [current work](../agent_comms/CURRENT_WORK.md),
@@ -113,7 +116,8 @@ and related Mac controls. That separate bounded round is merged, preserving titl
 routing, helpers and recording. It passed optimized compilation, pure lifecycle,
 profile/title isolation and page checks. Native menus, standard shortcuts, Dock
 reopen and protected Quit/Close behavior are in the staged candidate. Visible
-acceptance and installation remain separate.
+acceptance remained separate at that checkpoint. Installation is now complete;
+the November 25 follow-up below supersedes the staged-only state.
 
 ## Second repair round and final headless gate
 
@@ -173,7 +177,10 @@ temporary probe profiles were cleaned. These use the same-source GameTest
 harness; the production helper has no probe CLI, so no Release-helper owner-save
 admission claim follows.
 
-## Consolidation, candidate and remaining acceptance
+## First headless checkpoint — consolidation and staged state
+
+This section records November 24. The November 25 follow-up below supersedes
+its staged-only and native-evidence boundaries.
 
 MM7 has one continuing branch and checkout: `codex/mm7` in the main repository.
 All temporary MM7 refs were merged and retired; all removable temporary managed
@@ -205,3 +212,71 @@ Learning stat rechecks are inherited, while Master admission checks the respecti
 lower those stats. The reviewed cached patch material supplies no demonstrated
 replacement rule. Changing thresholds or adding rechecks is therefore deferred
 as a semantic choice, not hidden as a completed native-parity check.
+
+## November 25 follow-up — verified and installed
+
+One additional proven defect was repaired: clearing Zombie through Divine
+Restoration, event/scripting clears or defeat removed the flag while retaining
+the zombie face, voice ID and portrait. All seven new cases failed specifically
+on appearance before repair. The MM7-only `Character::ResetAllConditions` path
+restores appearance before clearing flags; single Lua clears use the existing
+condition-aware helper. All seven cases and two existing potion/Divine
+Intervention controls pass. Terminal-condition timestamps, Divine Intervention's
+Zombie exclusion, Reanimate and MM6 behavior are preserved. Four fresh MM6
+controls and changed-file lint pass. See the
+[condition handoff](../agent_comms/handoffs/2026-11-24-codex-mm7-condition-clearing.md).
+
+The resulting runtime is `c78514742`. At `7df82f438`, its full default suite
+passed 768 cases with twenty expected opt-in skips; the five-option complement
+passed 52 with one expected off-only skip, exercising all twenty. Fresh units
+passed 1,125 with 45 private-fixture skips, then all 45 passed with the existing
+fixtures. All 1,170 cases were exercised and original fixture inputs were
+unchanged. All 28 checkpoint pairs and Light/Dark/war-dark chains passed again:
+80 fresh children, zero failures/skips and 31 new profiles validated and removed.
+Two copied owner slots passed four primary/backup probes on current source;
+the extra Dragoon-off refusal was expected and its explicit warning verified.
+All five probe profiles were removed and the entire owner profile was unchanged.
+
+The 29-case follow-up selection includes two admitted-wand acceptance cases,
+eight scenarios total. No-target and immune-target attacks consume exactly one
+charge, spend no mana, clear the queue and respect last-charge destruction.
+Subsequent frames neither refund nor spend again. Six bounded code ranges from
+the owner's unmodified GOG-delivered engine corroborate admitted consumption,
+Slow-only reviewed monster recovery and Hour of Power's resistance read instead
+of Day of Protection. These are inherited native behaviors, not new repairs or
+claims about authorial intent. No native Windows executable was run.
+
+Static native SetSprite lookup and missing-name assignment match the fork, so
+an invented decoration alias is unwarranted. The invalid-house script has no
+active binding, timer or authored dynamic redirect and is dormant original
+content. Strange Temple's native raw-coordinate handoff is corroborated, but
+the settled first-update position/dialog remains unobserved.
+
+The Temple of the Moon trap is timer-driven, with no pressure plates in its
+shipped base/delta. Two new actual-input walking and jump/landing cases cross
+the authored projectile lane, observe natural FireBolt/HP effects and retain
+movement. They pass alongside the original route and stationary trap regression
+(4/4 headless) and pass individually with hidden OpenGL (2/2). This is bounded
+coverage of the reported behavior family, not an exact reproduction of the
+unlocated upstream reporter's save. Only two exact filters were added to the
+test capture allowlist; wildcard, missing opt-in and unsupported-title commands
+still reject before game startup. See the
+[Temple handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-temple-crossing.md).
+These are later test-only additions; the 788-case full run and both new cases
+are distinct evidence, not a claimed 790-case full rerun.
+
+Thirteen hidden frames are inspected. Real AppKit menu objects, twelve shortcut/
+selector contracts, Quit target resolution and hidden delegate lifecycle pass
+with activation prohibited and no app run loop or WebView startup. Actual
+keyboard/menu/fullscreen behavior remains a visible acceptance item.
+
+After those checks and full style, the fresh signed Release candidate replaced
+the installed app through an atomic directory exchange. Frozen candidate hashes,
+all three executable identities and inherited MM6 were checked before mutation;
+installed bytes, strict signatures, title locks and one installed-helper NPC
+replay smoke passed afterward. Profiles/recordings stayed unchanged. The prior
+app and both audit stages were removed; no rollback copy remains. All temporary
+MM7 refs are retired and the protected checkout is again neutral `master`.
+The installed engine uses cached media libraries; the separately required
+[source-owned dependency cutover](../.llm-wiki/MM7-Self-Contained-Source.md) is
+not claimed by this build. No push or tag operation occurred.

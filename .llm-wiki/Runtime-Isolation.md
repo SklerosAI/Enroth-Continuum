@@ -11,12 +11,14 @@ each with its own local profile. MM8 remains reserved and disabled.
 
 ## Installed app
 
-The [local playtest app](Release-Milestones.md#local-mm6mm7-playtest-app--2026-11-22)
-contains Release arm64 MM7 from `codex/mm7` source `014514250` and MM6 from
-`claude/mm6` source `626f5f431`. Both use Apple system OpenGL and system
-runtime libraries, pass title-lock checks and deep strict signature
-verification. Installed on 2026-11-22. A verified replacement deletes the old
-app, so no app backup is kept.
+The [November 25 audited app](Release-Milestones.md) contains Release arm64 MM7
+runtime `c78514742` with native Atlas controls and inherited MM6 `626f5f431`.
+Both retain system-only dynamic linkage, title locks and deep strict signatures.
+The replacement was performed headlessly; installed-helper smoke passed, MM6
+bundle/build info and profiles/recordings stayed unchanged. Superseded app/stages
+were removed, with no retained app backup. Actual Mac control/media acceptance
+remains open. The installed MM7 helper still uses cached static media libraries;
+source-owned dependency cutover is tracked separately.
 
 `MM6.app` and `MM7.app` are separate helper slots under Atlas. MM6 uses
 `Profiles/MM6-Atlas`; MM7 uses `Profiles/MM7-Atlas`. Atlas clears the other
@@ -41,7 +43,7 @@ Profiles, game installations, saves, backups, and mods remain local. The Atlas i
 
 The later [MM7 self-contained source gate](MM7-Self-Contained-Source.md) makes a clean Mac build independent of OpenEnroth-hosted dependency releases and external Git submodules, with permanent upstream attribution. The installed helper still uses the cached prebuilt libraries.
 
-Source: [project/LOCAL_STATUS.md](../project/LOCAL_STATUS.md), [project/ROADMAP.md](../project/ROADMAP.md), [launcher/README.md](../launcher/README.md), reviewed for the installed checkpoint on 2026-11-22.
+Source: [project/LOCAL_STATUS.md](../project/LOCAL_STATUS.md), [project/ROADMAP.md](../project/ROADMAP.md), [launcher/README.md](../launcher/README.md), reviewed for the installed checkpoint on 2026-11-25.
 
 See also: [Campaign Status](Campaign-Status.md), [MM7 Self-Contained Source](MM7-Self-Contained-Source.md), [Source and Privacy Boundary](Source-and-Privacy-Boundary.md), [Project Overview](Project-Overview.md), [Agent Handoff](Agent-Handoff.md).
 

@@ -1,6 +1,6 @@
 # Local status
 
-The owner's Mac as it stands on 2026-11-23. This page holds no game assets. Title status lives in
+The owner's Mac as it stands on 2026-11-25. This page holds no game assets. Title status lives in
 [Campaign Status](../.llm-wiki/Campaign-Status.md) for MM7 and in `docs/mm6-campaign-status.md` on `claude/mm6` for MM6.
 
 ## Machine
@@ -30,7 +30,7 @@ data and every profile live under `~/Library/Application Support/Enroth Continuu
 
 | Title | Data | Atlas profile |
 | --- | --- | --- |
-| MM6 | `Game Data/MM6` | `Profiles/MM6-Atlas` |
+| MM6 | `Game Data/MM6/app` | `Profiles/MM6-Atlas` |
 | MM7 | `Game Data/MM7` | `Profiles/MM7-Atlas` |
 | MM8 | `Game Data/MM8` | None yet, no MM8 helper exists |
 
@@ -45,7 +45,7 @@ button has nothing to launch. `~/.openenroth` and `~/Library/Application Support
 | Helper | Version string | Built from |
 | --- | --- | --- |
 | `Contents/Helpers/MM6.app` | `ECv0.1.1-255-g626f5f431` | `claude/mm6` at `626f5f431`, Release arm64 |
-| `Contents/Helpers/MM7.app` | `ECv0.1.1-21-g014514250` | `codex/mm7` at `014514250`, Release arm64 |
+| `Contents/Helpers/MM7.app` | See signed BUILD-INFO | `codex/mm7` runtime `c78514742`, Release arm64, cached media libraries |
 
 The install record is [Release Milestones](../.llm-wiki/Release-Milestones.md). The MM7 playthrough verdict is
 [MM7 Playthrough Go/No-Go](../.llm-wiki/MM7-Playthrough-Go-No-Go.md), and the MM6 one is
@@ -54,10 +54,12 @@ The install record is [Release Milestones](../.llm-wiki/Release-Milestones.md). 
 ## Owner runtime rules
 
 - No Docker and no devcontainer. Use the native `~/enroth-tools` toolchain.
-- Default to headless tests and hidden offscreen captures. Open a visible game only when it really helps, on the main
-  display.
-- Every game run gets a capture through `enroth-capture`, into the ignored `local-game-data/progress-captures/`. At
-  most 100 screen grabs are kept across the repository, rolling, oldest first.
+- Current owner instruction: work fully headlessly with periodic hidden captures. Visible launches require a later
+  change to that instruction.
+- During concurrent title work use direct title-locked capture commands into the audit's private directory. The
+  shared `enroth-capture` helpers can select another title's binary and prune both title folders. The general
+  rolling collector has a 100-image cap; this audit retains thirteen scoped reference frames without pruning
+  Claude's active captures.
 - Continuous MM7 screen recording keeps only the last two minutes. A clip is kept only when the owner asks, or on an
   abnormal exit.
 - An Atlas install replaces the old app in place. No old app version, rollback copy or `ditto` backup is kept. Git is

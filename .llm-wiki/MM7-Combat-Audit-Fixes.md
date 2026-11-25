@@ -83,6 +83,28 @@ MM6 controls and the final broad gates at `7e794715f`: default 759 pass/20 opt-i
 skips, complementary 43 pass/one off-only skip (all twenty enabled), all 28 save
 pairs and Light/Dark/war-dark chains. The two retaliation-sensitive issue traces
 changed only causally justified numeric RNG checkpoints; original assertions and
-save fixtures remain intact. Native admitted-wand failure timing, monster-buff
-semantics and trainer/mastery discrepancies remain open. See
+save fixtures remain intact. The November 25 follow-up below supersedes the
+admitted-wand and monster-buff evidence boundary; trainer/mastery questions remain. See
 [MM7 Final Audit](MM7-Final-Audit.md) for evidence boundaries and visible limits.
+
+
+## November 25 condition clearing and native dispositions
+
+Runtime `c78514742` restores Zombie face/voice/loaded portraits when potion,
+event/Lua or defeat paths clear the condition. All seven new cases fail on the
+preceding runtime and pass after repair; two existing potion/Divine Intervention
+controls preserve terminal conditions and retained Zombie. Four fresh MM6 controls
+pass. Reanimate and MM6 raw clearing are unchanged. See the
+[condition handoff](../agent_comms/handoffs/2026-11-24-codex-mm7-condition-clearing.md).
+
+Two admitted-wand cases cover eight no-target/immune and last-charge scenarios,
+all passing without a wand runtime change. They validate one charge per admitted
+attack and no delayed refund or repeated spend. Reviewed owner-native code
+corroborates that ordering and the existing monster Slow/recovery and Hour of
+Power/resistance consumers. Preserve these inherited rules; no invented refund
+or buff formula. See the [native/risk dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md).
+
+The fresh runtime passes 768 default cases/twenty expected skips, 52 enabled cases/
+one off-only skip, all units across complementary runs, 28 save pairs and three
+ending chains. It is installed headlessly with MM6 and owner data preserved;
+ordinary visible/audible acceptance remains open.

@@ -11,6 +11,19 @@ data and personal Mac build. A generated per-resource catalog belongs in a
 Git-ignored local reference directory; this public document contains no game
 assets, save contents, or copied guide text.
 
+Latest checkpoint, 2026-11-25: runtime `c78514742` is installed with fourteen
+repairs and native Atlas controls. The full 788-case run passed 768 with twenty
+expected skips; the enabled complement passed 52 with one off-only skip. All
+1,170 unit cases, 28 save/load pairs and three ending chains pass across their
+complementary runs. Later test-only Temple cases pass separately, including
+hidden OpenGL; thirteen frames are inspected. Current copied-owner primary/
+backup probes pass with originals unchanged. Strict installed signatures, title
+locks and production smoke pass; inherited MM6 and profiles/recordings are
+unchanged and superseded app/stages removed. See the
+[completion matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) for each full row's
+remaining boundary. The required source-owned dependency cutover is active;
+this installed build still uses cached libraries.
+
 Current checkpoint, 2026-11-24: the owner authorized concurrent audit execution,
 superseding the deferred-start statements in the dated historical checkpoints
 below. The [round register](MM7_FINAL_AUDIT_2026-11-24.md) records thirteen repairs
@@ -201,6 +214,9 @@ save contain private game state and remain outside the public repository.
   pairs and three ending chains; retain named expected skips and source identity.
 - [x] Consolidate verified temporary MM7 lanes into `codex/mm7`, retire their
   refs and archive removable managed checkouts. Protected chat checkout is neutral.
+- [x] Verify the November 25 repaired runtime and install the signed Atlas/MM7
+  replacement headlessly, preserving inherited MM6 and all owner profiles.
+  This does not close ordinary Mac interaction or successive visible title play.
 
 These subchecks do not close the broader semantic, media and visible-play rows.
 

@@ -29,9 +29,18 @@ existing profile/title-isolation tests, Atlas page tests and assembler syntax
 checks passed. The assembler includes the new pure policy source. See the
 [handoff](../agent_comms/handoffs/2026-11-24-codex-atlas-native-controls.md).
 
-Visible menu validation, keyboard commands, actual fullscreen/minimize and
-installed-app cutover remain open under the owner's headless-only instruction.
-No app, helper, profile, save or recording was replaced by this round.
+November 25 verification also executed the unchanged production class body with
+an alternate private test entry: activation prohibited, no application run loop,
+WebView startup or visible window. Real AppKit menu objects, twelve selector/
+shortcut contracts, Services/Window registration, Quit target resolution and
+hidden idle/pending-process/close delegates passed. This strengthens native
+plumbing evidence without claiming actual keyboard or window interaction.
+
+The verified Release Atlas/MM7 replacement is now installed, with runtime
+`c78514742`. The inherited MM6 helper/build record, profiles and recordings stayed
+byte-identical; superseded bundles/stages were removed after verification.
+Visible menu validation, actual fullscreen/minimize and keyboard/focus behavior
+remain open under the owner's headless-only instruction.
 
 See also: [MM7 Final Audit](MM7-Final-Audit.md), [Runtime Isolation](Runtime-Isolation.md),
 [MM7 Playtest Recording](MM7-Playtest-Recording.md).

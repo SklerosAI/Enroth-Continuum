@@ -7,7 +7,30 @@ tags: [mm7, build, ownership, attribution]
 
 # MM7 Self-Contained Source
 
-The [source-autonomy packet](../project/MM7_SELF_CONTAINED_SOURCE.md) tracks the remaining MM7 cutover after a clean tracked-source Mac build passed under network denial; see the [verified build page](MM7-Clean-Offline-Build.md). The MM7-only `codex/mm7-public-preview` branch is on the SklerosAI remote at code commit `d76afb519` (documentation HEAD `c0f5eab63`), based on its public MM7 baseline without the integration branch's MM6 research history.
+## Current accounting — 2026-11-25
+
+The installed runtime is `c78514742`, verified and installed headlessly, with
+cached media libraries. That artifact does not close M7-A6. A fresh tracked-source
+extraction of `ca64b4595` (identical runtime tree) has now built all nine arm64
+media archives and 23 notices with network access denied, three jobs and ccache
+disabled. The existing CMake prefix validator passes; all 19,624 extracted
+files/symlinks remain unchanged. Build time was about 124 seconds, sampled peak
+process-tree RSS about 313 MiB, and complete dependency output about 85 MiB.
+The full reusable dependency report/prefix/config/notices are retained locally.
+
+Current-source engine/test integration, identity checks and installed source-owned
+helper cutover remain active work. Three bounded Mac MM7 identity surfaces are
+being corrected: helper icon/catalog selection, startup banner with retained
+OpenEnroth credit, and truthful data-path help. General/MM6/non-Mac branding and
+upstream attribution are preserved. The old clean-build records below establish
+historical recipe capability; they are not proof of the current installed variant.
+Public distribution review and ordinary shared CMake defaults remain separate.
+See [MM7 Final Audit](MM7-Final-Audit.md) and the
+[completion matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md).
+
+## Historical source-autonomy work
+
+The [source-autonomy packet](../project/MM7_SELF_CONTAINED_SOURCE.md) tracks the remaining MM7 cutover after a clean tracked-source Mac build passed under network denial; see the [verified build page](MM7-Clean-Offline-Build.md). The historical MM7-only `codex/mm7-public-preview` branch was published on the SklerosAI remote at code commit `d76afb519` (documentation HEAD `c0f5eab63`), based on its public MM7 baseline without the integration branch's MM6 research history. Current continuing MM7 work is on `codex/mm7`; these old branch names are provenance, not a requirement to restore retired local refs.
 
 The current Atlas helper already comes from this fork's MM7 source, but an unqualified CMake build may download OpenEnroth-hosted prebuilt dependencies. The [local arm64 build-input inventory](../project/MM7_SELF_CONTAINED_BUILD_INVENTORY.md) recorded one 21.7 MB archive with nine linked static libraries, 23 original gitlinks (about 126 MiB of checked-out trees), and seven cached nested source checkouts. Pinned `generator`, `fast_float`, `magic_enum`, `mio`, `small_vector`, `cmrc`, `cli11`, `fmt`, `spdlog`, `sol2`, GoogleTest, `gtest_parallel`, `luajit-cmake`, LuaJIT, Boost.Lambda2, cpptrace, cpplint, GLM and Dear ImGui sources are now tracked here with full licenses and provenance, leaving one external ztd.text gitlink. GoogleTest and `gtest_parallel` are optional test inputs. The owned LuaJIT source and CMake recipe now generate the same version header without nested Git. The first sixteen snapshots passed standalone checks; all nineteen now pass a cached-input arm64 MM7 link. The latest three also passed exact Git blob/mode comparison and focused C++/Python syntax checks. The normal `CMakeModules/Git.cmake` path runs a recursive submodule update, cpptrace fetches a pinned libdwarf-lite commit, and ztd.text fetches six floating `main` branches. The prebuilt ZIP has no complete source/license manifest or expected hash in the CMake download rule; ztd-family license wording and FFmpeg build terms need review before copying. The inventory is local evidence, not an offline-clone test.
 

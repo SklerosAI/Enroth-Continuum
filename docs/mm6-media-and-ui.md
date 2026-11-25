@@ -36,8 +36,10 @@ How MM6 differs from MM7:
 | Exit hotkey | None | `INPUT_ACTION_EXIT_GAME` |
 | Music | Track 13 from `sounds/` | `MUSIC_MAIN_MENU` from `music/` |
 
-MM6 starts the title track 18.5 s in. `AudioPlayer::MusicPlayTrack` has no seek, so the engine starts it at the
-beginning. Map music for MM6 also comes from numbered MP3 files under `sounds/` instead of `music/`.
+MM6 starts the title track 18.5 s in (`MM6.exe` 0x45377E). `AudioPlayer::MusicPlayTrack` passes the start time to the
+audio track, which skips decoded sample frames and preserves the remainder of the buffer containing the start.
+The offset also applies when the track loops.
+Map music for MM6 also comes from numbered MP3 files under `sounds/` instead of `music/`.
 
 Main-menu Load uses the MM6 slot list and refuses a slot `mm6MayLoadFromMainMenu` rejects. Quick load from the main
 menu is refused for MM6 unless a test override is set (`mm6::testing::setMainMenuAutosaveQuickLoadOverride`). See
@@ -203,6 +205,44 @@ With the Fortune's Turn mod on, its checkbox and dice sit in the left margin bes
   (`hudNpcArrowResources` in [HudNpcArrowResources.h](../src/GUI/HudNpcArrowResources.h)).
 - Seven party buffs are shown as animated sprites on the right panel (`mm6HudBuffSprites`). Wizard Eye is one of them.
   MM6 has no torch light sprite, so `GameUI_DrawTorchlightAndWizardEye` returns early for MM6.
+- The party's light reaches 1024 units for each point of Torch Light power, 1024 without it (`0x46B798`). MM6 ignores
+  the `torchlight_distance` setting.
+
+### Screen overlays
+
+MM6 draws portrait sparkles and buff icons from `doverlay.bin` through one overlay list of 50 slots (`0x5E2190`), the
+same list that holds the splashes on hit monsters. `MM6.exe`'s add routine (`0x4358F0`) takes an overlay id and a
+position code: 100 to 103 are the portrait centres, 200 to 203 places in the 3D view, 310 to 353 the buff icons around
+each portrait. Its draw and update routine (`0x4361A0`) centres each sprite on its point and advances it by the frame
+time, and an overlay without the persistent flag is dropped once its animation has played.
+[MM6ScreenOverlays.h](../src/Engine/MM6/MM6ScreenOverlays.h) holds the port.
+
+- A spell that takes effect sparkles over the portraits it acted on. The overlay id is `1000 * school + 10 * index`,
+  and the cast routine (`0x422BE0`) decides per spell whether every portrait, the target or one of them by mastery
+  sparkles (`mm6::sparkleSpellPortraits`). Stone to Flesh uses Shield's sparkle, and spell 75 at Master uses 6030.
+- The Heroism, Haste, Stone Skin and Bless potions (`0x459300`) and a hired Acolyte's Bless or Piper's Heroism
+  (`0x4A2D9C`, `0x4A2E36`) sparkle over the portraits they buff.
+- Bless, Heroism, Haste, Shield and Stone Skin put an icon on the portrait for as long as they last, overlays 10000 to
+  10004 at codes 310 to 350. `MM6.exe` drops the icon when its buff ends (`0x44AB00`). The port draws the icons from the
+  buffs, so they come back after a load.
+- Fly, Water Walk and Guardian Angel show an icon in the 3D view while they last, `fly` at code 203 in the top right
+  corner, `watwalk` at 201 in the bottom left and `guardang` at 202 in the top left, and only on the game screen. The
+  Fly wings flap only while the party flies and the Water Walk icon animates only on water (`0x465CA2`), otherwise
+  they hold their frame.
+- A hit monster gets a splash, overlay 904 to 907 for the damage, sized by it, and the elemental splashes 900 to 903,
+  908 and 909 at full size (`0x432808` onwards). `MM6.exe` draws them over the 3D view, centred at 0.8 of the monster's
+  height and scaled with its distance (`0x4363B3`). The elemental ones circle 32 units around that point. The shared
+  `Actor::AddOnDamageOverlay` records the elemental ones with a zero scale and no circling flag, so the MM6 draw
+  supplies both. A per-monster height offset `MM6.exe` subtracts (`0x4be5fe`) is not applied.
+- The sparkles of other sources, the event variable writes (`0x440AAC` onwards), the temple heal (`0x49E24A`)
+  and the item effects at `0x481900`, are not ported.
+
+### Object trails
+
+An object with the trail flag (`0x100`) leaves dots behind it as it flies (`0x462D0B`). MM6's particle system keeps 100
+of them, each a single pixel of the object's 16-bit trail colour that drifts up and lasts 256 to 319 ticks
+(`0x4348E0`, `0x434DD0`, `0x46A290`). The fire (`0x200`) and line (`0x400`) variants place the dot off the object's
+path. MM6 has no `effpar` particle bitmaps. `mm6::createTrailDot` leaves a small dot of the trail colour for all three.
 
 ## Portraits and voice
 
@@ -222,8 +262,9 @@ table (0x4C22F0, 103 rows of 8 bytes) gives each speech up to two recorded lines
 reactions in bytes 3 to 7. The table at 0x4C20D0 holds the number of takes of each of the 45 lines for each of the 12
 voices. The character says one of the speech's lines, picked at random, then one take of it, sound
 `5000 + 100 * voice + 2 * line + take`. In `dsounds.bin` these are `MaleA` to `MaleH` and `GirlA` to `GirlD`, then the
-line number and a take letter. Portrait reactions still come from the shared MM7 table, which matches MM6's but for
-speeches 63 and 64.
+line number and a take letter. The portrait reaction is one of bytes 3 to 7 of the same row, picked at random
+(`mm6::speechPortraits`). They match MM7's table but for speeches 63 and 64, look up and look down, which show frames 31
+and 32 in MM6.
 
 Speeches 1 to 5, 7 to 13, 15 to 31, 37 to 39, 41, 42, 44 to 48, 53 to 59, 62, 67, 69, 80, 84 to 86 and 99 to 102 have a
 voice line. The rest have none in MM6.exe, the coach and boat departures 71 and 72 among them. Every take has a sample
@@ -261,7 +302,7 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Screen | Where | What is MM6-specific |
 |---|---|---|
 | Party creation | [MM6PartyCreationLayout.h](../src/GUI/UI/MM6PartyCreationLayout.h) | Original positions, face arrows baked into the background, 12 faces |
-| Game menus | [MM6GameMenuLayout.h](../src/GUI/UI/MM6GameMenuLayout.h) | `options` panel, `ControlBG`, one `loadsave` window. Every menu exits straight to the game |
+| Game menus | [MM6GameMenuLayout.h](../src/GUI/UI/MM6GameMenuLayout.h) | `options` panel, `ControlBG`, one `loadsave` window. Every menu exits straight to the game. The sound, music and voice sliders sound 218, 217 and 5044 (`0x42B686`, `0x42B586`, `0x42E90C`) |
 | Save and load lists | [MM6SaveLoadMenu.h](../src/GUI/UI/MM6SaveLoadMenu.h) | MM6 slots from the MM6 profile, sorted by display name. The Save menu hides autosave and quick saves |
 | Books | [MM6BookLayout.h](../src/GUI/UI/Books/MM6BookLayout.h) | 460x344 `book` frame at (8, 8), `tabexit` at (360, 332), pages at (47, 22), side tabs at x 415 (on) and 418 (off) |
 | Calendar | [CalendarBook.cpp](../src/GUI/UI/Books/CalendarBook.cpp) | `time_bg` page and MM6 moon phases |
@@ -269,7 +310,7 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Map book | [MapBook.cpp](../src/GUI/UI/Books/MapBook.cpp) | `zoom+`/`zoom-` tabs and four scroll tabs |
 | Spellbook | [MM6Spellbook.h](../src/GUI/UI/MM6Spellbook.h) | Eleven spells per school page, quick spell hot spots, right-click popup from `0x40C580` |
 | Character screen | [MM6CharacterScreen.h](../src/GUI/UI/MM6CharacterScreen.h) | MM6 tab art, five resistances, side borders over the paperdoll |
-| Chest | [UIChest.cpp](../src/GUI/UI/UIChest.cpp) | `buttesc1`/`buttesc2` exit at (392, 318), side borders, page button (`con_arrr`) at (400, 284), reroll at (396, 254) |
+| Chest | [UIChest.cpp](../src/GUI/UI/UIChest.cpp) | `buttesc1`/`buttesc2` exit at (392, 318), side borders, page button (`con_arrr`) at (400, 284), reroll at (396, 254). The shared cancel button background is `buttesc1` too, MM6 has no `ib-bcu` art |
 | Spell item pick | [UIInventory.cpp](../src/GUI/UI/UIInventory.cpp) | Backpack with `buttesc1`/`buttesc2` Cancel at (392, 318), no paperdoll, see [spells that pick an item](mm6-characters-items-spells.md#spells-that-pick-an-item) |
 | Quick reference | [UIQuickReference.cpp](../src/GUI/UI/UIQuickReference.cpp) | `leather` background, reputation colour from the MM6 effective reputation |
 | Rest | [UIRest.cpp](../src/GUI/UI/UIRest.cpp) | MM6 button sizes and positions |
@@ -277,6 +318,9 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Indoor entry and exit | [MM6TransitionDialog.h](../src/GUI/UI/MM6TransitionDialog.h) | `backevt` background, exit picture from the eight-entry `MM6.exe` table |
 | Loading screen | [LoadingScreenResources.h](../src/GUI/LoadingScreenResources.h) | One `loading.pcx`, no progress art and no hourglass animation |
 | Game over | [UIGameOver.h](../src/GUI/UI/UIGameOver.h) | `GUIWindow_MM6GameOver` for the MM6 finale |
+
+The six Escape menu buttons draw their pressed art before acting (`MM6.exe` 0x410121). The menu draws the button
+marked by mouse or hotkey input, then clears its pressed state.
 
 ### Spell popup
 

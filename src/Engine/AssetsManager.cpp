@@ -55,6 +55,8 @@ void AssetsManager::releaseAllTextures() {
             image->releaseRenderId();
     for (const auto &[name, image] : mm6SelectionFrames)
         image->releaseRenderId();
+    if (mm6ParticleDot)
+        mm6ParticleDot->releaseRenderId();
     if (customPortraits)
         customPortraits->releaseRenderIds();
 
@@ -113,6 +115,12 @@ GraphicsImage *AssetsManager::getMM6SelectionFrame(Duration elapsed) {
             pixel = palette.colors[pixel.r];
     }
     return mm6SelectionFrames.emplace(name, GraphicsImage::Create(std::move(image))).first->second.get();
+}
+
+GraphicsImage *AssetsManager::getMM6ParticleDot() {
+    if (!mm6ParticleDot)
+        mm6ParticleDot = GraphicsImage::Create(RgbaImage::solid(Color(255, 255, 255), 2, 2));
+    return mm6ParticleDot.get();
 }
 
 GraphicsImage *AssetsManager::getCustomPortrait(int partySlot, PortraitId portrait, Condition condition) {

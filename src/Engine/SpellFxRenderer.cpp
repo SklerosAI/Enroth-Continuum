@@ -1136,8 +1136,7 @@ void SpellFxRenderer::SetPlayerBuffAnim(SpellId uSpellID,
     pBuffAnim->uSpellAnimTimeElapsed = 0_ticks;
     pBuffAnim->bRender = uSpellID != SPELL_NONE;
 
-    // MM6's dift.bin has none of these icons. MM6 plays sprite overlays from doverlay.bin over the portrait instead,
-    // and those aren't drawn yet.
+    // MM6's dift.bin has none of these icons, mm6::drawScreenOverlays draws MM6's doverlay.bin sparkles instead.
     if (engine->gameTitle() == GameTitle::MM6) {
         pBuffAnim->bRender = false;
         return;

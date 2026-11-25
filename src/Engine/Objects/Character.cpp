@@ -31,6 +31,7 @@
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6MonsterPreferences.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6Potion.h"
@@ -3397,6 +3398,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             pAudioPlayer->playUISound(SOUND_error);
             return;
         }
+        mm6::sparklePotionPortrait(pParty->pPickedItem.itemId, targetCharacter);
         pAudioPlayer->playUISound(pParty->pPickedItem.type() == ITEM_TYPE_REAGENT ? SOUND_eat : SOUND_drink);
         if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
@@ -4853,13 +4855,12 @@ SoundId Character::playReaction(SpeechId speech, int a3) {
         }
     }
 
-    for (int i = 0; i < portraitVariants[speech].size(); i++) {
-        if (portraitVariants[speech][i] != PORTRAIT_INVALID) {
+    const std::array<PortraitId, 5> portraits = engine->gameTitle() == GameTitle::MM6 ? mm6::speechPortraits(mm6::voiceRules(), speech) : portraitVariants[speech];
+    for (PortraitId candidate : portraits)
+        if (candidate != PORTRAIT_INVALID)
             portraitCount++;
-        }
-    }
     if (portraitCount) {
-        PortraitId portrait = portraitVariants[speech][vrng->random(portraitCount)];
+        PortraitId portrait = portraits[vrng->random(portraitCount)];
         Duration expressionDuration;
         if (portrait == PORTRAIT_TALK && pickedSoundID) {
             if (pickedSoundID >= 0) {

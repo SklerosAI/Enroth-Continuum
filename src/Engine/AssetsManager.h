@@ -31,6 +31,8 @@ class AssetsManager {
     /** Decodes MM6's selected-portrait sprite for the two-dimensional UI. */
     GraphicsImage *getMM6SelectionFrame();
     GraphicsImage *getMM6SelectionFrame(Duration elapsed);
+    /** Plain white square that MM6's object trail dots are tinted from. */
+    GraphicsImage *getMM6ParticleDot();
     /** MM7-only local portrait, with condition fallback. Null retains the original art. */
     GraphicsImage *getCustomPortrait(int partySlot, PortraitId portrait, Condition condition);
     GraphicsImage *getImage_Buff(std::string_view name);
@@ -62,6 +64,7 @@ class AssetsManager {
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> images;
     std::unique_ptr<mm7::mods::PrivatePortraits> customPortraits;
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> mm6SelectionFrames;
+    std::unique_ptr<GraphicsImage> mm6ParticleDot;
     bool customPortraitsLoaded = false;
 };
 

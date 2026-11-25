@@ -23,6 +23,7 @@ inline constexpr int kVoiceLineCount = 45;
 struct VoiceRules {
     std::array<std::array<std::uint8_t, 2>, kSpeechRowCount> speechLines{}; // Up to two lines by speech, 0 for none.
     std::array<std::array<std::uint8_t, kVoiceCount>, kVoiceLineCount> takes{}; // Recordings of a line by voice.
+    std::array<std::array<PortraitId, 5>, kSpeechRowCount> speechPortraits{}; // Up to five portrait reactions by speech.
 };
 
 /**
@@ -48,5 +49,12 @@ const VoiceRules &voiceRules();
  *                                      speech has no line.
  */
 SoundId speechSound(const VoiceRules &rules, SpeechId speech, int voice, RandomEngine *rng);
+
+/**
+ * @param rules                         Voice rules.
+ * @param speech                        Speech said.
+ * @return                              Portraits the character may react with, `PORTRAIT_INVALID` for an empty slot.
+ */
+std::array<PortraitId, 5> speechPortraits(const VoiceRules &rules, SpeechId speech);
 
 } // namespace mm6

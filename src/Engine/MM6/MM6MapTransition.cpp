@@ -153,6 +153,7 @@ void settleBorderArrival(PartyPlacement *placement) {
         return;
     borderArrivalPending = false;
     placement->pos.z = pOutdoor->pTerrain.heightByPos(placement->pos);
+    pOutdoor->SetFog(); // MM6.exe 0x42C248 rolls the fog after a trip across the border.
 }
 
 void leaveMap(MapId target) {

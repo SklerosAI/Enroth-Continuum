@@ -74,7 +74,13 @@ smaller than MM7's (548 against 836, 100 against 112, 28-byte items against 36).
 - The sun follows the shared formula from 5:00 to 21:00. Vanilla MM6.exe could keep the light of an earlier daytime
   hour for the first minute after 5:00. `gameplay.fix_sunrise_light` (default on) stores the minute by night too, as
   GrayFace does.
-- MM6 fog is not implemented. `SetFog` returns early for MM6, and the visit block's fog fields are carried unchanged.
+- Fog lives in the map's visit block, bytes 20 to 31: the weather flags (bit 0 is fog), then the distances where the fog
+  starts and where it is thickest. Loading an outdoor map takes the fog from there (`0x47BC49`). A new day outdoors
+  (`0x4883D3`) and a trip across a map border (`0x42C248`) roll it again (`0x47C270`), from a table of light, medium and
+  dense fog chances in `MM6.exe` at `0x4C1F18`, one row per outdoor map picked by the map name's fourth and fifth
+  characters. Light fog runs from 4096 to 8192 units, medium up to 4096 and dense up to 2048. A clear roll keeps the
+  old distances. `mm6::rollOutdoorFog` in `MM6OutdoorFog.h` holds the rule, and the roll writes the visit block so the
+  delta saves it.
 
 ## Indoor format
 

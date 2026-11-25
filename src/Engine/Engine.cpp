@@ -73,6 +73,7 @@
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactBonus.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6CreationRules.h"
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
@@ -237,7 +238,10 @@ void Engine::DrawGUI() {
     if (_44100D_should_alter_right_panel()) GameUI_DrawRightPanel();
 
     if (!pMovie_Track) {
-        spell_fx_renedrer->DrawPlayerBuffAnims();
+        if (gameTitle() == GameTitle::MM6)
+            mm6::drawScreenOverlays();
+        else
+            spell_fx_renedrer->DrawPlayerBuffAnims();
         turnBasedOverlay.draw();
         GameUI_DrawTorchlightAndWizardEye();
     }
@@ -328,7 +332,7 @@ void Engine::DrawParticles() {
 void Engine::StackPartyTorchLight() {
     int TorchLightDistance = engine->config->graphics.TorchlightDistance.value();
     // TODO(pskelton): set this on level load
-    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) TorchLightDistance = 1024;
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR || gameTitle() == GameTitle::MM6) TorchLightDistance = 1024; // MM6.exe 0x46B798 lights 1024 units per point of Torch Light power.
     if (TorchLightDistance > 0) {  // lightspot around party
         if (pParty->TorchlightActive()) {
             // max is 800 * torchlight

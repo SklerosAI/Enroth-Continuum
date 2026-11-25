@@ -422,6 +422,8 @@ bool UI_OnKeyDown(PlatformKey key) {
             return true;
         } else if (keyboardActionMapping->isBound(INPUT_ACTION_DIALOG_PRESS, key)) {
             GUIButton *pButton = win->GetControl(win->pCurrentPosActiveItem);
+            if (engine->gameTitle() == GameTitle::MM6 && win->eWindowType == WINDOW_GAME_MENU)
+                pButton->field_2C_is_pushed = true;
             engine->_messageQueue->addMessageCurrentFrame(pButton->msg, pButton->msg_param, 0);
         } else if (key == PlatformKey::KEY_PAGEDOWN) { // not button event from user, but a call from GUI_UpdateWindows to track mouse
             if (!win->_msgOnKeyboardSelect) {

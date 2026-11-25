@@ -11,9 +11,12 @@ namespace mm6 {
 
 VoiceRules decodeVoiceRules(const Executable &exe) {
     VoiceRules result;
-    for (int speech = 0; speech < kSpeechRowCount; speech++)
+    for (int speech = 0; speech < kSpeechRowCount; speech++) {
         for (int slot = 0; slot < 2; slot++)
-            result.speechLines[speech][slot] = exe.u8(0x4C22F0 + 8 * speech + slot); // Bytes 3 to 7 are the portrait reactions.
+            result.speechLines[speech][slot] = exe.u8(0x4C22F0 + 8 * speech + slot);
+        for (int slot = 0; slot < 5; slot++)
+            result.speechPortraits[speech][slot] = static_cast<PortraitId>(exe.u8(0x4C22F0 + 8 * speech + 3 + slot));
+    }
     for (int line = 0; line < kVoiceLineCount; line++)
         for (int voice = 0; voice < kVoiceCount; voice++)
             result.takes[line][voice] = exe.u8(0x4C20D0 + kVoiceCount * line + voice);
@@ -41,6 +44,13 @@ SoundId speechSound(const VoiceRules &rules, SpeechId speech, int voice, RandomE
     if (!takes)
         return SOUND_Invalid;
     return static_cast<SoundId>(5000 + 100 * voice + 2 * line + rng->random(takes));
+}
+
+std::array<PortraitId, 5> speechPortraits(const VoiceRules &rules, SpeechId speech) {
+    const int row = std::to_underlying(speech);
+    if (row >= kSpeechRowCount)
+        return {};
+    return rules.speechPortraits[row];
 }
 
 } // namespace mm6

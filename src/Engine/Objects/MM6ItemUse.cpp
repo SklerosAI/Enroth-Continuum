@@ -9,6 +9,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/Objects/Character.h"
@@ -90,8 +91,10 @@ SpellId wandSpell(ItemId wand) {
 void castHirelingBuff(SpellId spell) {
     assert(spell == SPELL_BLESS || spell == SPELL_HEROISM);
     const CharacterBuff buff = spell == SPELL_BLESS ? CHARACTER_BUFF_BLESS : CHARACTER_BUFF_HEROISM;
-    for (Character &character : pParty->pCharacters)
+    for (Character &character : pParty->pCharacters) {
         character.pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + Duration::fromHours(2), MASTERY_MASTER, 5, 0, -1);
+        sparklePortrait(spell == SPELL_BLESS ? 5010 : 5060, character.characterIndex());
+    }
     pAudioPlayer->playSpellSound(spell, false, SOUND_MODE_UI);
 }
 

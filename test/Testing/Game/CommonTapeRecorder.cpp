@@ -53,6 +53,10 @@ TestMultiTape<MusicId> CommonTapeRecorder::music() {
     return _controller->recordFunctionTape<MusicId>(CALL_PLAY_MUSIC);
 }
 
+TestMultiTape<float> CommonTapeRecorder::musicStartSeconds() {
+    return _controller->recordFunctionTape<float>(CALL_MUSIC_START_SECONDS);
+}
+
 TestTape<int64_t> CommonTapeRecorder::totalExperience() {
     return custom([] {
         int64_t result = 0;

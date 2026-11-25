@@ -39,6 +39,7 @@
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM6/MM6TravelSpells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
@@ -3192,6 +3193,8 @@ void CastSpellInfoHelpers::castSpell() {
             }
         }
 
+        if (engine->gameTitle() == GameTitle::MM6)
+            mm6::sparkleSpellPortraits(pCastSpell->uSpellID, spell_mastery, pCastSpell->targetCharacterIndex);
         pCastSpell->uSpellID = SPELL_NONE;
     }
 }

@@ -162,6 +162,8 @@ GUIButton *GUI_HandleHotkey(PlatformKey hotkey) {
     for (GUIWindow *pWindow : lWindowList) {
         for (GUIButton *result : pWindow->vButtons) {
             if (result->action != INPUT_ACTION_INVALID && keyboardActionMapping->isBound(result->action, hotkey)) {
+                if (engine->gameTitle() == GameTitle::MM6 && pWindow->eWindowType == WINDOW_GAME_MENU)
+                    result->field_2C_is_pushed = true;
                 engine->_messageQueue->addMessageCurrentFrame(result->msg, result->msg_param, 0);
                 return result;
             }
@@ -637,7 +639,7 @@ void SetUserInterface(PartyAlignment align) {
         game_ui_btn_rest = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m2d-c");
         game_ui_btn_quickref = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m3d-c");
         game_ui_btn_settings = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m4d-c");
-        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-c");
+        ui_exit_cancel_button_background = assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "buttesc1" : "ib-bcu-c");
 
         game_ui_playerbuff_bless = assets->getIcon("isg-01-c");
         game_ui_playerbuff_preservation = assets->getIcon("isg-02-c");
@@ -697,7 +699,7 @@ void SetUserInterface(PartyAlignment align) {
         game_ui_btn_settings = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m4d-a");
         game_ui_btn_zoomin = assets->getIcon(navigation.zoomIn);
         game_ui_btn_zoomout = assets->getIcon(navigation.zoomOut);
-        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-a");
+        ui_exit_cancel_button_background = assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "buttesc1" : "ib-bcu-a");
 
         game_ui_playerbuff_bless = assets->getIcon("isg-01-a");
         game_ui_playerbuff_preservation = assets->getIcon("isg-02-a");
@@ -756,7 +758,7 @@ void SetUserInterface(PartyAlignment align) {
         game_ui_btn_rest = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m2d-b");
         game_ui_btn_quickref = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m3d-b");
         game_ui_btn_settings = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m4d-b");
-        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-b");
+        ui_exit_cancel_button_background = assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "buttesc1" : "ib-bcu-b");
 
         game_ui_playerbuff_bless = assets->getIcon("isg-01-b");
         game_ui_playerbuff_preservation = assets->getIcon("isg-02-b");

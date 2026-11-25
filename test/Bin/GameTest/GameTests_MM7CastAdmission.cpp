@@ -310,3 +310,23 @@ GAME_TEST(MM7CastAdmission, ControlClickStealCancelsTargetingAndRefundsExactlyOn
         EXPECT_EQ(partyItemCount(scrollId), 1);
     }
 }
+
+GAME_TEST(MM7CastAdmission, EscapeRemovesCanceledScrollFromPendingSaveState) {
+    for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_CURE_WEAKNESS, ITEM_SCROLL_FIRE_AURA}) {
+        SCOPED_TRACE(std::to_underlying(scrollId));
+        test.prepareForNextTest();
+        game.startNewGame();
+        pParty->setActiveCharacterIndex(0);
+        pParty->setHoldingItem(Item(scrollId));
+        pushScrollSpell(spellForScroll(scrollId), 0, pParty->takeHoldingItem());
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        EXPECT_EQ(partyItemCount(scrollId), 1);
+        EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+        CastSpellInfoHelpers::cancelSpellCastInProgress();
+        EXPECT_EQ(partyItemCount(scrollId), 1);
+    }
+}

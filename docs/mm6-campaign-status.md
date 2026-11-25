@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands on `claude/mm6` (2026-11-23): what a player can do, how it is verified,
+Where Might and Magic VI stands on `claude/mm6` (2026-11-25): what a player can do, how it is verified,
 the campaign chain, GrayFace fix progress and the latest lane results.
 
 ## Summary
@@ -9,8 +9,10 @@ MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries a newer Release helper built
 from `claude/mm6`, see [Owner playtest build](#owner-playtest-build).
 
-An end-to-end playthrough is **NO-GO**: spellbooks, scrolls, wands, enchanted weapons and a few events end the game.
-The verdict, its blockers and what flips it are on [playthrough go/no-go](mm6-playthrough-go-no-go.md). The planned MM6 release is `ECv0.2.0`, date undecided.
+An end-to-end playthrough remains **NO-GO** pending combined validation, the remaining player spells and a rebuilt
+installed helper. The B1 to B9 crash paths are fixed in source with input coverage. The installed MM6 helper still
+predates those fixes. The verdict and acceptance gates are on [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+The planned MM6 release is `ECv0.2.0`, date undecided.
 Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
 
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate
@@ -54,12 +56,14 @@ Every item below has input-driven game tests against the owner's real MM6 data. 
 - **Mods.** Fortune's Turn, chest reroll and All Artifacts, each an Atlas option. `MM6FortunesTurn.*`,
   `MM6ChestReroll.*`, `MM6AllArtifacts.*`.
 
-A spellbook or quick cast of a spell MM6 has not admitted is refused with a status line instead of running inherited
-MM7 code. Reading a spellbook, using a scroll or a wand, and an unadmitted monster or event spell still throw, which
-ends the game, see [playthrough go/no-go](mm6-playthrough-go-no-go.md#blockers). The admission list is
-[MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h). Town Portal, Lloyd's Beacon, Stun, Shield, scrolls
-and wands are not admitted. Rules come from the original `MM6.exe` in the data folder through `mm6::Executable`, see
-[MM6 executable rules](mm6-executable-rules.md).
+Learning, scrolls and wands use MM6 rules. `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` learns all 99 books through
+input on one party without restarting between books. Unadmitted casts retain the book, scroll or wand charge as
+appropriate and show a status line instead of running inherited MM7 effects. Player casts 1 to 88 are admitted except
+Lloyd's Beacon 33. Its tested working branch awaits integration. Dark 89 to 99 remains in progress. The authoritative
+admission list is [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h).
+
+Rules come from the original `MM6.exe` in the data folder through `mm6::Executable`, see
+[MM6 executable rules](mm6-executable-rules.md). Source support does not establish installed or visible acceptance.
 
 ## How it is verified
 
@@ -250,7 +254,23 @@ Open:
 
 ## Latest lane results
 
-Lanes merged into `claude/mm6` on 2026-11-21 and 2026-11-22, with their merge commits:
+The 2026-11-25 source checkpoint includes these verified lane merges. Combined transaction gates still follow:
+
+- **Houses.** `94f98289d` integrates resident topics and news and the native known-skill guild behavior. Temple
+  donation blessings are implemented separately from player spell admission.
+- **Rules.** `252885fdd` integrates the AI, water, spawner, melee, blaster, hireling, monster-cast, potion, timer,
+  nested-question, well-RNG and inactive-event corrections with input and MM7 controls.
+- **Travel.** `5308c3681` integrates Town Portal. `eb03a82d5` integrates safe rest cancellation and native dropped-item
+  direction. Beacon save support and the fresh-process travel gate remain on the travel branch.
+- **Media.** `622fcdaaa` integrates portraits, buff overlays, fog, torch light, spell trails and impacts, chest art,
+  voice feedback, title music offset and pressed menu art. `bbcd6ef02` adds the inventory character-cycle policy with
+  independently checked enabled, disabled and world controls.
+- **Spells.** `0b0f9b54e` and `8566482ab` integrate all eleven Light spells. `b2fecfc73` adds the single-session
+  learning sweep. Dark player casts remain in progress.
+- **Data corrections.** The script and text-table commits are verified on `codex/mm6-data-fixes`. The map override
+  thrust is still being validated before that branch merges.
+
+Earlier integrated work:
 
 - **Campaign.** chain-c9 `4fad41c2f`: the hive finale, so the chain runs from New Game to the win screen.
   nicolai-travel `dee2554d4`: global event 20 sends Nicolai off after a rest.
@@ -268,16 +288,16 @@ Lanes merged into `claude/mm6` on 2026-11-21 and 2026-11-22, with their merge co
 - **Houses, NPCs and sound.** greeting-speech `2c8d363ad`, voice-variants `63c50d4e4` (MM6.exe's speech and take
   tables), house-sounds `81420ea89`, resident-hiring `14deda02e`, jail `97b691e91`, shop-screen `12bf63835` (speech,
   hover quotes, the right-click info box and GrayFace W28's skill half).
-- **Spells and UI.** spell-popup `e5d2d50f1`: MM6.exe's spellbook popup. spell-on-item `2601ffe1d`: Enchant Item and
-  Golden Touch are the item-target spells, both still refused. gf-w19 `c18004694`: `fix_stats_screen_condition`.
+- **Spells and UI.** spell-popup `e5d2d50f1`: MM6.exe's spellbook popup. spell-on-item `2601ffe1d` established the
+  Enchant Item and Golden Touch target routing, both now implemented. gf-w19 `c18004694`: `fix_stats_screen_condition`.
 - **Mods.** atlas-mods `0259f9beb`, fortunes-turn `bdf09ba82`, chest-reroll `ac5c51264`, mod-followups `6d60bd415`
   (Circus prize trades, artifacts released under All Artifacts) and `27019e9fa`, which folds chest reroll into
   Fortune's Turn with one Atlas choice.
 
 ## Owner playtest build
 
-The installed Atlas carries a Release arm64 MM6 helper from `626f5f431` and a Release MM7 helper from Codex's
-`014514250`. Both link only Apple system libraries and frameworks, and MM6's PNG library is static. The helper
+The installed MM6 helper remains the Release arm64 build from `626f5f431`. It predates the source fixes above.
+The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
 was deleted without a backup, profiles and saves were left in place.
 

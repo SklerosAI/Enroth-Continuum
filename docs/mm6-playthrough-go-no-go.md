@@ -5,11 +5,11 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO.** Assessed on `claude/mm6` at `920c9138a`, 2026-11-23.
+**NO-GO for an end-to-end owner playthrough.** Source reviewed through `bbcd6ef02`, 2026-11-25.
 
-A player hits a crash in the first hour. Reading a spellbook ends the game, and so do scrolls, wands and every
-enchanted weapon. Each blocker below ends the game through an uncaught `std::runtime_error`, because the main loop
-rethrows any exception and the process exits.
+The B1 to B9 crash paths below are fixed in source with input-driven coverage. The installed MM6 helper remains
+`626f5f431`, which predates those fixes. The final combined checks, remaining player spells, fresh campaign chain and
+Release packaging gates have not closed on one revision. Headless lane results do not establish visible acceptance.
 
 The verdict flips to **GO** only when all of these hold, on one commit named here:
 1. Every row under [Blockers](#blockers) is closed, each by a game test that does what the player does and checks that
@@ -26,24 +26,24 @@ cast does, with a status line and no throw. A refusal keeps the game alive but l
 Player-reachable paths that end the game. *Seen* means the crash happened in play. *Code* means the path was read in
 source and, where it says so, in the shipped MM6 data, but not run.
 
-| # | Player action | Throw site | Evidence |
+| # | Player action | Source state | Input coverage |
 | --- | --- | --- | --- |
-| B1 | Read a spellbook with a character who may learn it, a Cleric reading First Aid, [report](#b1-crash-report) | `Character::useItem`, "spellbook learning rules" | **Seen** 2026-11-23 |
-| B2 | Use a scroll on a portrait or the paperdoll | `Character::useItem`, "scroll targeting and effects" | Code |
-| B3 | Equip a wand and attack, press Pass, enter turn-based mode or steal | `Character.cpp`, the two "MM6 wand ..." throws | Code. Wands roll from treasure level 2 and equip without a skill. |
-| B4 | Hit a monster with a weapon, or a bow's arrow, that has any special enchantment but Antique | `mm6::requireVerifiedPartyAttack` | Code |
-| B5 | Melee at Master Staff or Master Mace, or while wearing an "of Force" item | `mm6::requireVerifiedMonsterDamage`, Earth | Code |
-| B6 | Use a hired Acolyte's or Piper's ability from their portrait | `mm6::requireVerifiedPlayerCastSkill` | Code. Dal the Acolyte is one of New Sorpigal's street NPCs. |
-| B7 | Fight a Medusa Enchantress (Paralyze) or a Corrosive Ooze (Toxic Cloud) | `mm6::requireVerifiedSpellEffect` | Code and `monsters.txt` |
-| B8 | Pull Excalibur from the stone, `oute1.evt` event 226 | `MM6ItemEventWrite.cpp`, "generated-artifact state" | Code and the shipped script |
-| B9 | Get an event item reward while holding an item, with no room in any backpack | `MM6ItemEventWrite.cpp`, "ground-drop fallback" | Code |
+| B1 | Learn a spellbook | Closed in source | `MM6ItemUse` First Aid, guild purchase, all 99 books and missing-skill rejection |
+| B2 | Use a scroll | Closed in source | `MM6ItemUse` Bless, Cure Wounds, recovering and unadmitted cases |
+| B3 | Attack or pass with a wand | Closed in source | `MM6ItemUse` wand casting, depletion, Pass and refused charge retention |
+| B4 | Hit with a specially enchanted weapon or arrow | Closed in source | `MM6WeaponEnchants.*` |
+| B5 | Hit through the stun channel | Closed in source | `MM6WeaponEnchants.OnlyForceStunsAndMagicResistsIt` |
+| B6 | Use an Acolyte or Piper ability | Closed in source | `MM6ItemUse.HirelingBuffsTheParty` |
+| B7 | Fight Paralyze or Toxic Cloud monsters | Closed in source | `MM6MonsterSpells.*` |
+| B8 | Pull Excalibur from the stone | Closed in source | `MM6EventRewards.ExcaliburComesOutOfTheStone` |
+| B9 | Receive an item with full backpacks and an occupied cursor | Closed in source | `MM6EventRewards` Excalibur and bones drop cases |
 
-The campaign chain doesn't reach these because its fixtures give items and spells in code and its party carries no
-enchanted weapons.
+The campaign chain does not replace these regressions. Its fixtures grant items and spells directly and its party
+does not exercise every enchanted weapon.
 
 ### B1 crash report
 
-High priority. The owner's first crash of the 2026-11-23 playtest.
+Historical installed-build report. The source learning path is now covered, including every book in one session.
 
 - **Build.** Installed Atlas, Release arm64 MM6 helper from `626f5f431`, reporting `ECv0.1.1-255-g626f5f431`.
 - **Steps.** A Cleric reads the First Aid spellbook from the character screen. Body Magic is a Cleric school and the
@@ -68,25 +68,24 @@ High priority. The owner's first crash of the 2026-11-23 playtest.
 | Save, load, autosave, quick save | Yes | GO | `MM6InGameSave.*`, `MM6SaveAnywhereHeadless.*`, first-map gate, chain saves |
 | HUD, books, character screen | Yes | GO | `MM6Hud.*`, `MM6BooksHeadless.*`, `MM6CharacterScreenHeadless.*` |
 | Walking, map edges, dungeons, stables and boats | Yes | GO | `MM6MapTravel.*`, `MM6Transport.*`, `MM6Dungeons.*`, the map sweep loads all 67 maps |
-| Houses, shops, guilds, temples, training, banks, taverns | Yes | GO | `MM6Houses.*`. Gaps that don't block: temple blessings, residents' topic of the day and news. |
-| Street NPCs and hirelings | Yes | NO-GO | B6 |
-| Melee and bows | Yes | NO-GO | B4, B5 |
-| Monsters and encounters | Yes | NO-GO | B7. The rest is covered by `MM6CombatHeadless.*`, `MM6Encounters.*`, `MM6MonsterFamilies.*`. |
-| Learning spells | Yes | NO-GO | B1 |
-| Casting spells | Yes | Partial | Spells in `mm6::isVerifiedPlayerSpell` cast. Others are refused with a status line, Town Portal and Lloyd's Beacon among them. |
-| Scrolls and wands | Yes | NO-GO | B2, B3 |
-| Potions | No | Partial | Drinking works, `MM6Potion.*`. Mixing is refused without a throw. |
-| Event item rewards | Yes | NO-GO | B8, B9 |
+| Houses, shops, guilds, temples, training, banks, taverns | Yes | GO | `MM6Houses.*`. Temple blessings and resident topics and news are implemented. |
+| Street NPCs and hirelings | Yes | GO in source | B6 closed. Combined and installed acceptance pending. |
+| Melee and bows | Yes | GO in source | B4 and B5 closed. |
+| Monsters and encounters | Yes | GO in source | B7 closed, plus combat, encounter and family tests. |
+| Learning spells | Yes | GO in source | B1 closed. All 99 books learned by input in one session. |
+| Casting spells | Yes | Partial | Town Portal and all Light spells merged. Beacon working branch and Dark casts pending. |
+| Scrolls and wands | Yes | GO in source | B2 and B3 closed. Unadmitted effects are refused without consuming the item. |
+| Potions | No | GO in source | Drinking and native mixing covered by `MM6Potion.*`. |
+| Event item rewards | Yes | GO in source | B8 and B9 closed, including inactive-member routing. |
 | Main quest | Yes | GO headless | Chain C0 to C9 in fresh processes, with the strength, positioning and no-damage fixtures |
-| Class promotions | Yes | Unverified | No MM6 game test promotes a character |
+| Class promotions | Yes | GO headless | `MM6Promotions.*` covers both promotions for all six starting classes. |
 | Side quests | No | Unverified | Only those on the chain's route are covered |
 | Party death and respawn | Yes | GO | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
 | Installed Atlas MM6 helper | Yes | GO | `626f5f431` installed and launched 2026-11-23 |
 
-Owner decision still open: whether refusing the unadmitted spells is enough for the playthrough, or whether
-Town Portal, Lloyd's Beacon and the rest of the guild stock must cast first.
+The active completion work includes the remaining player spells. Refusal alone does not close that work.
 
 ## Source
 

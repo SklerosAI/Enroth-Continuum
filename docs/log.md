@@ -45,3 +45,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-23: First owner session on the installed `626f5f431` MM6 helper crashed reading a spellbook. The MM6 docs
   were checked against the code, and the [playthrough go/no-go](mm6-playthrough-go-no-go.md) page was added at NO-GO.
 - 2026-11-23: MM7's full suite and both C0-C7 chains passed again on `codex/mm7`, which rates an MM7 playthrough GO.
+- 2026-11-25: MM6 source integrates the B1 to B9 crash fixes, houses and rules corrections, Town Portal, all Light
+  spells and media checkpoints. A single headless party learns all 99 spellbooks through item use. Combined gates,
+  the remaining spell and media work and a new installed candidate remain pending.

@@ -19,6 +19,30 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## Resume point, 2026-11-25
+
+The owner requested a rapid wrap-up. The integrated checkpoint is `9a899203b` on `claude/mm6`. All working trees are
+clean. New work is stopped, and these committed lane checkpoints remain for review:
+
+| Checkpoint | State |
+|---|---|
+| `487d2e3c5`, save thumbnails | All lane gates pass, including legacy v5/v7 loads, replacement backups, hidden previews and the fresh-process gate. Parent review and merge remain. |
+| `2bafb9a8f`, Dark spells | Focused spell, learning, item, unit, MM7 and style checks pass. Its already-started full MM6 run is still pending at wrap-up. Check that run before restarting it or merging. |
+| `codex/mm6-border-bridges` at `9a899203b` | Clean investigation branch. No production changes. West-edge landing and native retracting-bridge behavior remain to reproduce and resolve. |
+
+After Dark integration, retire or replace the two obsolete unadmitted-item cases that otherwise return without
+assertions once every regular spell is admitted. Preserve Beacon 33 and the current data-correction policy when
+resolving the older spell branch.
+
+The later consolidation must combine current MM7 source with this MM6 core, preserve the Dragoon elemental-bonus
+and retired-test removals, resolve the canonical documentation migration, run the combined title and campaign gates,
+and finish the source-owned build and worktree cleanup. The thumbnail and Dark branches must not be treated as
+already merged. No new installed candidate is claimed.
+
+Private process handles, evidence paths and the exact restart order are saved under the main checkout's ignored
+`local-game-data/mm6/consolidation-2026-11-25/resume-state.json`. Check live process identity and completed result
+files before restarting the pending Dark run. Needed ignored evidence must be preserved before retiring checkouts.
+
 ## What a player can do today
 
 Every item below has input-driven game tests against the owner's real MM6 data. Suites named `...Headless` and

@@ -131,7 +131,7 @@ The MM6 item table holds ids 1 to 580 (`items.txt`, loaded by `ItemTable` with `
 |---|---|
 | 1 to 399 | Regular items the random generator can pick |
 | 64, 65 | Blaster and Blaster Rifle, value 0 |
-| 135 to 159 | Wands. They equip with no skill check, and every use throws, see below |
+| 135 to 159 | Wands. They equip with no skill check and cast the spell MM6.exe's table at 0x4BE0CC gives them, see below |
 | 160 to 162 | Herbs |
 | 163 | Empty bottle |
 | 164 to 188 | Potions, the `useitems.txt` axis covers 160 to 188 |
@@ -325,11 +325,10 @@ the shared name is wrong.
 Spell points and recovery by mastery come through `mm6::spellManaRecovery`. Recovery is the executable's spell table.
 The cost is `spells.txt`'s while `gameplay.fix_spells_cost` is on, as the GrayFace patch has it, and the executable's
 otherwise. They differ only for Static Charge at Expert, 1 against 2. The cast path and the quick-spell key use it.
-The spellbook popup always shows `spells.txt`'s cost, as `MM6.exe`'s does. A cast with an overridden skill throws in
-`mm6::requireVerifiedPlayerCastSkill`, because its cost and recovery rule isn't verified. A throw ends the game. In
-play that is a hired Acolyte's Bless or a Piper's Heroism (`NPC.cpp`), picked from the hireling's topics. A scroll
-throws earlier, in `Character::useItem`, and a temple donation casts nothing yet. The debug all-magic switch reaches
-the same throw.
+The spellbook popup always shows `spells.txt`'s cost, as `MM6.exe`'s does. A cast that brings its own skill, a scroll
+or a wand, costs no spell points and takes the spell table's recovery at that skill's mastery (MM6.exe 0x422BE0). A
+cursed caster fails half of these casts too (0x422C56). A temple donation casts nothing yet. The debug all-magic
+switch still throws in the cast queue, because Grandmaster has no row in MM6's table.
 
 ### What can be cast
 
@@ -363,13 +362,29 @@ and Cancel at (392, 318), 74 by 32, drawn with `buttesc1` and `buttesc2` when pr
 cursor is `MICON2` and the status line says "Select Target". A click on the backpack (0x420370) picks the item. Cancel
 uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6.exe's effect of either spell.
 
-Scrolls, spellbook items and wands are not implemented, and each throws, which ends the game. Using a scroll throws
-in `Character::useItem` before the item is consumed. Reading a spellbook refuses a character whose class can't learn
-the school or who lacks the school skill, and throws for everyone else. Spell guilds sell spellbooks, so reading one
-with an eligible character crashes the game. A wand equips like a one-handed weapon and throws on an attack, and
-also on the stats screen's Attack popup, the Pass key, entering turn-based mode and stealing
-(`Character::GetAttackRecoveryTime`). Game tests teach spells in code. See
-[playthrough go/no-go](mm6-playthrough-go-no-go.md).
+### Spellbooks, scrolls and wands
+
+- **Spellbooks** (`mm6::readSpellbook`, MM6.exe 0x4598DA). Checked in this order: a known spell gives "You already
+  know" and the error sound, a reader who can't act gives the condition line, a reader without the school's skill
+  gives "You don't have the skill" and speech 20. Otherwise the spell is learned, speech 21 plays and the book is
+  gone. There is no class gate and no mastery gate, no recovery, and the character screen stays open.
+- **Scrolls** (`mm6::useHeldScroll`, `MM6ItemUse.cpp`, MM6.exe 0x4596E8). The character the scroll is used on must be
+  able to act and is the caster. The cast uses skill 133, Master with skill 5. The character screen closes and the
+  cast runs on the next frame. Enchant Item and Golden Touch scrolls free the cursor and open the item screen first.
+- **`gameplay.fix_infinite_scrolls`** (default on, GrayFace `FixInfiniteScrolls`). The scroll is used up when it is
+  read, also when the target choice is cancelled. A recovering character, or in turn-based mode anyone but the active
+  one, gets "That player is not active". A scroll used on a portrait asks for its target. With the flag off, as in
+  vanilla, a scroll whose spell asks for a target goes back into the backpack (the cast routine at 0x422000 stores
+  the held item when it opens a picker), recovering characters read, and a portrait click casts on that character.
+- **Wands** (`mm6::wandSpell`, MM6.exe attack routine 0x429EC0). A wand in the main hand with charges casts its spell
+  with skill 8 at Normal, for no spell points, at the spell's Normal recovery, and loses a charge whatever the
+  outcome. It picks its own target and plays no swing sound. With `gameplay.destroy_discharged_wands` on, as in
+  vanilla, the wand vanishes with its last charge. With it off (default, GrayFace `KeepEmptyWands`) the empty wand
+  stays and is marked broken on the next attack, which is then an unarmed swing. For the attack recovery shown on the
+  stats screen and used by Pass and turn-based mode a wand is a Misc item with no recovery of its own (0x481B45).
+- **Admission.** A scroll or a wand of a spell that `mm6::isVerifiedPlayerSpell` doesn't admit is turned down with the
+  spellbook's status line (`mm6::refuseUnadmittedSpell`). The scroll stays in the hand and the wand keeps its charge.
+- Tests: `MM6ItemUse.*` (`GameTests_MM6ItemUse.cpp`).
 
 ### Durations and cure windows
 

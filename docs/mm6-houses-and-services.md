@@ -256,6 +256,10 @@ See [travel and maps](mm6-travel-and-maps.md) for the arrival side.
   Squire 2) in the attack, melee damage and shooting bonuses, with the Squire's 2 in every armor class term
   (`MM6CombatRules.h`, MM6.exe 0x483930). With `gameplay.fix_weapon_skill_hirelings` (default on) the weapon points
   also shorten Expert sword, axe and bow recovery, as GrayFace does.
+- Abilities used from a hireling's topics (MM6.exe 0x4A2AB0) don't go through the cast queue. The Acolyte (42) and
+  the Piper (43) give all four characters Bless or Heroism at Master with power 5 for two hours, with no cost and no
+  recovery (`mm6::castHirelingBuff`). The Gate Master (41) opens the Town Portal screen with the hireling as caster
+  and keeps his ability until the party travels. The port turns him down while MM6's Town Portal isn't admitted.
 - Event variables 214 and 223 hire, dismiss and test hirelings, see [MM6 events](mm6-events.md).
 
 ### House residents who join

@@ -212,8 +212,8 @@ Melee and bow to-hit and damage use the shared formulas. MM6-specific parts:
   resistance runs the same halving roll with no luck bonus.
 - An object an event launched has no caster. Its explosion and its hits on monsters are ignored, as in the original.
 - Clubs and empty or broken hands swing with the mace sound (MM6.exe jump table at 0x42A408).
-- Wands (135 to 159) equip with no skill check and throw on an attack, and on anything that reads the attack
-  recovery: the stats screen's Attack popup, the Pass key, entering turn-based mode and stealing.
+- Wands (135 to 159) equip with no skill check and cast their spell on an attack, see
+  [characters, items and spells](mm6-characters-items-spells.md).
 
 ## Recovery and turn-based mode
 

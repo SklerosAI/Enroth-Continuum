@@ -237,10 +237,11 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   when it gives a new one (`holdEventItem` in `src/Engine/Evt/MM6GiveItemEvent.cpp`, `EvtInterpreter.cpp` `VAR_PlayerItemInHands`), and ours still sees
   nobody active there.
 - **W3**. Inactive members couldn't open chests (vanilla), could attack and could use scrolls
-  (`FixInactivePlayersActing=1`, `FixInfiniteScrolls=1`). State: **fixed, scrolls absent**.
+  (`FixInactivePlayersActing=1`, `FixInfiniteScrolls=1`). State: **fixed, config**.
   Chest screen lets any member be selected and `Chest.cpp` needs an active member to open, attacking is refused for
   incapacitated members (`dropFocusFromIncapacitatedCharacter` in `Engine.cpp`, the portrait click in `UIGame.cpp:676`,
-  `Character::_42ECB5_CharacterAttacksActor`). MM6 scrolls throw.
+  `Character::_42ECB5_CharacterAttacksActor`). Scrolls: `mm6::useHeldScroll` behind `gameplay.fix_infinite_scrolls`,
+  test `MM6ItemUse.RecoveringCharacterCantReadScroll`.
 - **W4**. New Day effects skipped at month start after "Wait until Dawn" then Esc (`MMHooks.pas:4092`). State: **fixed,
   config**.
   Esc calls `Rest(remaining)`. MM6 doesn't use the shared 3 AM check, `mm6::isNewDay` (0x4881C4) kept the vanilla
@@ -362,11 +363,12 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   `gameplay.alternative_condition_priorities` (default true). Stats use the original order in
   `MM6ActualStatCondition.h`. `gameplay.fix_stats_screen_condition` (default on, MM6 only) makes the stats screen show
   the stat-setting condition too. Test `MM6GrayFaceShared.StatsScreenShowsConditionThatSetsStats`.
-- **W20**. Depleted wands break instead of vanishing (`KeepEmptyWands=1`). State: **absent, config ready**.
-  MM6 wand fire throws. `gameplay.destroy_discharged_wands=false` keeps an empty wand.
+- **W20**. Depleted wands break instead of vanishing (`KeepEmptyWands=1`). State: **fixed, config**.
+  `gameplay.destroy_discharged_wands=false` (default) keeps an empty wand and marks it broken on the next attack, as
+  the hook at 0x429FC3 does. Test `MM6ItemUse.WandCastsItsSpellAndRunsDry`.
 - **W21**. Some scrolls were endless on the paper doll in turn-based mode, right-click scroll use auto-picked the target
-  (`Hooks.pas:675-740`). State: **absent**.
-  MM6 scrolls throw.
+  (`Hooks.pas:675-740`). State: **fixed, config**.
+  `gameplay.fix_infinite_scrolls` (default on, MM6 only). Test `MM6ItemUse.CureWoundsScrollAsksForItsTarget`.
 - **W22**. Black potion with no effect was not consumed (`DontWasteBlackPotion`, `Hooks.pas:2288`, hooked at 0x459103,
   for items 181 to 187 whose flag at character +0x128 is set it jumps to 0x459EE5, sound 27 and return, past the "can
   not be used that way" line). State: **fixed, config**.

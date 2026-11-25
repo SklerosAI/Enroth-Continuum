@@ -309,6 +309,13 @@ the `npc397`..`npc500` range that MM7 uses for elves.
 The paperdoll layers and offsets in [MM6PaperdollArt.h](../src/GUI/UI/MM6PaperdollArt.h) follow GrayFace
 MMExtension's MM6 `PaperDol.txt` at a pinned commit, in the same face order.
 
+## Monster popup
+
+MM6 picture offsets come from its signed family table in `MM6.exe` at 0x4BD10C, indexed by `(monsterId - 1) / 3`.
+[MM6MonsterPopup.h](../src/GUI/UI/MM6MonsterPopup.h) applies them within the shared popup's 128-pixel portrait crop.
+The overall popup layout and crop remain shared. After standing, the picture chooses attack with a 30 percent chance
+and bored otherwise (`MM6.exe` 0x41CF4A). MM6 monster IDs are not excluded by MM7's peasant-family test.
+
 ## Cursor images
 
 The cursor is shared code in [Mouse.cpp](../src/Io/Mouse.cpp). The arrow is `MICON1`, drawn as the system cursor unless

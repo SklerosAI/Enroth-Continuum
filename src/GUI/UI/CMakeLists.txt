@@ -42,6 +42,7 @@ set(GUI_UI_HEADERS
         UIBooks.h
         UICharacter.h
         MM6CharacterScreen.h
+        MM6MonsterPopup.h
         MM6Spellbook.h
         MM6NpcDialogue.h
         MM6StreetNpcTalk.h

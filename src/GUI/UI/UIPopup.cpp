@@ -46,6 +46,7 @@
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/MM6MonsterPopup.h"
 
 #include "ItemGrid.h"
 #include "GUI/UI/UIGame.h"
@@ -678,7 +679,8 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
             } else {
                 // rand();
                 pMonsterInfoUI_Doll.currentActionAnimation = ANIM_Bored;
-                if (!isPeasant(pMonsterInfoUI_Doll.monsterInfo.id) && vrng->random(30) < 100)
+                if (engine->gameTitle() == GameTitle::MM6 ? vrng->random(100) < 30 :
+                    !isPeasant(pMonsterInfoUI_Doll.monsterInfo.id) && vrng->random(30) < 100)
                     pMonsterInfoUI_Doll.currentActionAnimation = ANIM_AtkMelee;
                 pMonsterInfoUI_Doll.currentActionLength =
                         pSpriteFrameTable
@@ -708,7 +710,8 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
             render->EndLines2D();
 
             // Draw portrait
-            int Popup_Y_Offset = monster_popup_y_offsets[monsterTypeForMonsterId(monsterInfo.id)] - 40;
+            int Popup_Y_Offset = engine->gameTitle() == GameTitle::MM6 ? mm6::monsterPopupPictureOffset(monsterInfo.id) :
+                monster_popup_y_offsets[monsterTypeForMonsterId(monsterInfo.id)] - 40;
             render->DrawMonsterPortrait(doll_rect, Portrait_Sprite, Popup_Y_Offset);
         }
         pMonsterInfoUI_Doll.currentActionTime += animTimer->dt();

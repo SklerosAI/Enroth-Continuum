@@ -5,6 +5,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Party.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -367,4 +368,120 @@ GAME_TEST(MM7CastAdmission, PickedCharacterTargetStillResolvesAndConsumesScroll)
     EXPECT_FALSE(pParty->pCharacters[1].conditions.has(CONDITION_WEAK));
     EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
     EXPECT_EQ(partyItemCount(ITEM_SCROLL_CURE_WEAKNESS), 0);
+}
+
+namespace {
+
+void expectAdmittedParalyzeWandState(const Character &caster, int initialCharges, bool destroyEmpty) {
+    constexpr ItemId wandId = ITEM_ARCANE_WAND_OF_PARALYZING;
+    const bool destroyed = destroyEmpty && initialCharges == 1;
+    const auto equipped = caster.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    EXPECT_EQ(static_cast<bool>(equipped), !destroyed);
+    EXPECT_EQ(partyItemCount(wandId), destroyed ? 0 : 1);
+    if (equipped) {
+        EXPECT_EQ(equipped->itemId, wandId);
+        EXPECT_EQ(equipped->numCharges, initialCharges - 1);
+    }
+}
+
+}  // namespace
+
+GAME_TEST(MM7CastAdmission, AdmittedNoTargetWandAttemptSpendsChargeWithoutRefund) {
+    for (bool destroyEmpty : {false, true}) {
+        for (int initialCharges : {1, 2}) {
+            SCOPED_TRACE(fmt::format("destroy={}, charges={}", destroyEmpty, initialCharges));
+            test.prepareForNextTest();
+            engine->config->debug.NoActors.setValue(true);
+            game.startNewGame();
+            ASSERT_TRUE(pActors.empty());
+            pParty->setActiveCharacterIndex(3); // The ordinary new-game Sorcerer has nonzero mana.
+            Character &caster = pParty->pCharacters[3];
+            ASSERT_EQ(caster.classType, CLASS_SORCERER);
+            ASSERT_TRUE(caster.CanAct());
+            ASSERT_EQ(caster.timeToRecovery, 0_ticks);
+            ASSERT_GT(caster.mana, 0);
+            caster.inventory.clear();
+            Item wand(ITEM_ARCANE_WAND_OF_PARALYZING);
+            wand.numCharges = wand.maxCharges = initialCharges;
+            caster.inventory.equip(ITEM_SLOT_MAIN_HAND, wand);
+            engine->config->gameplay.DestroyDischargedWands.setValue(destroyEmpty);
+            const int originalMana = caster.mana;
+            const auto statusTape = tapes.statusBar();
+            test.startTaping();
+            ASSERT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+
+            // Run the normal queued attack handler and its same-frame cast resolution.
+            // Do not call pushSpellOrRangedAttack or manufacture a pending cast.
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Attack);
+            game.tick();
+
+            EXPECT_CONTAINS(statusTape, "Spell failed");
+            EXPECT_TRUE(pActors.empty()); // No target or actor effect was created.
+            EXPECT_EQ(caster.mana, originalMana);
+            EXPECT_GT(caster.timeToRecovery, 0_ticks); // The admitted attempt reached failure recovery.
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            expectAdmittedParalyzeWandState(caster, initialCharges, destroyEmpty);
+
+            game.tick(2); // Resolution must not refund or spend another charge on a later frame.
+            EXPECT_EQ(caster.mana, originalMana);
+            EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            expectAdmittedParalyzeWandState(caster, initialCharges, destroyEmpty);
+        }
+    }
+}
+
+GAME_TEST(MM7CastAdmission, AdmittedImmuneTargetWandAttemptSpendsChargeWithoutEffect) {
+    for (bool destroyEmpty : {false, true}) {
+        for (int initialCharges : {1, 2}) {
+            SCOPED_TRACE(fmt::format("destroy={}, charges={}", destroyEmpty, initialCharges));
+            test.prepareForNextTest();
+            engine->config->debug.NoActors.setValue(true);
+            game.startNewGame();
+            ASSERT_TRUE(pActors.empty());
+            game.teleportTo(MAP_EMERALD_ISLAND, pParty->pos, 90);
+            engine->config->debug.NoActors.setValue(false);
+            // A shipped Light-immune species, with its original resistance and level.
+            // The friendly/stationary fixture prevents unrelated incoming attacks.
+            Actor *target = game.spawnMonster(pParty->pos + Vec3f(0, 300, 0), MONSTER_ANGEL_A,
+                                              SPAWN_STATIONARY | SPAWN_FRIENDLY);
+            ASSERT_GE(target->monsterInfo.resLight, 200);
+            ASSERT_TRUE(target->CanBeDamaged());
+            ASSERT_TRUE(target->buffs[ACTOR_BUFF_PARALYZED].Inactive());
+            game.pointMouseAtActor(target->id);
+            ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid(OBJECT_Actor, target->id));
+            pParty->setActiveCharacterIndex(3);
+            Character &caster = pParty->pCharacters[3];
+            ASSERT_EQ(caster.classType, CLASS_SORCERER);
+            ASSERT_TRUE(caster.CanAct());
+            ASSERT_EQ(caster.timeToRecovery, 0_ticks);
+            ASSERT_GT(caster.mana, 0);
+            caster.inventory.clear();
+            Item wand(ITEM_ARCANE_WAND_OF_PARALYZING);
+            wand.numCharges = wand.maxCharges = initialCharges;
+            caster.inventory.equip(ITEM_SLOT_MAIN_HAND, wand);
+            engine->config->gameplay.DestroyDischargedWands.setValue(destroyEmpty);
+            const int originalMana = caster.mana;
+            const int originalHp = target->hp;
+            ASSERT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Attack);
+            game.tick();
+
+            EXPECT_EQ(target->hp, originalHp);
+            EXPECT_TRUE(target->buffs[ACTOR_BUFF_PARALYZED].Inactive());
+            EXPECT_EQ(caster.mana, originalMana);
+            EXPECT_GT(caster.timeToRecovery, 0_ticks);
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            expectAdmittedParalyzeWandState(caster, initialCharges, destroyEmpty);
+
+            game.tick(2);
+            EXPECT_EQ(target->hp, originalHp);
+            EXPECT_TRUE(target->buffs[ACTOR_BUFF_PARALYZED].Inactive());
+            EXPECT_EQ(caster.mana, originalMana);
+            EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            expectAdmittedParalyzeWandState(caster, initialCharges, destroyEmpty);
+        }
+    }
 }

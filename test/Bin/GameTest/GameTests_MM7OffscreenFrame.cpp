@@ -347,10 +347,34 @@ GAME_TEST(MM7OffscreenFrame, DISABLED_FirstOutdoorCapture) {
     }
     if (scene && (std::string_view(scene) == "weapon-shop" || std::string_view(scene) == "shop-stock"))
         engine->config->debug.NoMargaret.setValue(true); // Keep the opening conversation from intercepting the shop door.
+    const bool zombieScene = scene && (std::string_view(scene) == "zombie-before-cure" ||
+                                       std::string_view(scene) == "zombie-after-cure");
+    if (zombieScene)
+        engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
     ASSERT_EQ(engine->_currentLoadedMapId, MAP_EMERALD_ISLAND);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    if (scene && std::string_view(scene) == "breeding-zone") {
+    if (zombieScene) {
+        std::array<std::pair<int, int>, 4> originalAppearance;
+        for (int index = 0; index < 4; ++index) {
+            Character &character = pParty->pCharacters[index];
+            originalAppearance[index] = {character.uCurrentFace, character.uVoiceID};
+            character.SetCondition(CONDITION_ZOMBIE, false);
+            ASSERT_TRUE(character.IsZombie());
+            ASSERT_NE(character.uCurrentFace, originalAppearance[index].first);
+        }
+        if (std::string_view(scene) == "zombie-after-cure") {
+            for (int index = 0; index < 4; ++index) {
+                pParty->setActiveCharacterIndex((index + 1) % 4);
+                pParty->setHoldingItem(Item(ITEM_POTION_DIVINE_RESTORATION));
+                pParty->activeCharacter().useItem(index, true);
+                ASSERT_FALSE(pParty->pCharacters[index].IsZombie());
+                ASSERT_EQ(pParty->pCharacters[index].uCurrentFace, originalAppearance[index].first);
+                ASSERT_EQ(pParty->pCharacters[index].uVoiceID, originalAppearance[index].second);
+                ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            }
+        }
+    } else if (scene && std::string_view(scene) == "breeding-zone") {
         game.teleportTo(MAP_BREEDING_ZONE, Vec3f(), 0);
         ASSERT_EQ(engine->_currentLoadedMapId, MAP_BREEDING_ZONE);
         ASSERT_EQ(current_screen_type, SCREEN_GAME);

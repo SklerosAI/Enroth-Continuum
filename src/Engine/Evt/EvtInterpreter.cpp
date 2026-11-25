@@ -1449,7 +1449,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (engine->gameTitle() == GameTitle::MM6 &&
                 ir.data.variable_descr.type == VAR_PlayerItemInHands) {
                 for (int grant = 0; grant < (_who == CHOOSE_PARTY ? 4 : 1); grant++) // MM6.exe 0x43D392 runs the Add once per member of a whole-party target.
-                    mm6::addEventItem(ir.data.variable_descr.value);
+                    mm6::addEventItem(ir.data.variable_descr.value, activeMemberIndex());
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM6 &&
@@ -1857,7 +1857,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     captureClickedRandomLoot(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type))
                     break;
                 mm6::giveEventItem(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type,
-                                   ir.data.give_item_descr.item_id);
+                                   ir.data.give_item_descr.item_id, activeMemberIndex());
                 break;
             }
             if (isOriginalOreSmithReward(_context, _events, ir) && fortuneRerollActive() &&
@@ -2189,12 +2189,23 @@ const EvtInstruction *EvtInterpreter::instructionAt(int step) const {
     return pos == _events.end() ? nullptr : &*pos;
 }
 
+int EvtInterpreter::activeMemberIndex() {
+    if (pParty->hasActiveCharacter())
+        return pParty->activeCharacterIndex();
+    if (!_pickActiveStandIn)
+        return -1;
+    return std::to_underlying(activeStandIn());
+}
+
+EvtTargetCharacter EvtInterpreter::activeStandIn() {
+    if (!_activeStandIn)
+        _activeStandIn = mm6InactivePartyEventTarget(grng);
+    return *_activeStandIn;
+}
+
 tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter who, RandomEngine *rng) {
-    if (who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && _pickActiveStandIn) {
-        if (!_activeStandIn)
-            _activeStandIn = mm6InactivePartyEventTarget(grng);
-        who = *_activeStandIn;
-    }
+    if (who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && _pickActiveStandIn)
+        who = activeStandIn();
 
     if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
         co_yield pParty->pCharacters[std::to_underlying(who)];

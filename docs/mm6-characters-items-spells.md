@@ -135,7 +135,7 @@ The MM6 item table holds ids 1 to 580 (`items.txt`, loaded by `ItemTable` with `
 | 160 to 162 | Herbs |
 | 163 | Empty bottle |
 | 164 to 188 | Potions, the `useitems.txt` axis covers 160 to 188 |
-| 189 to 196 | Further bottle templates with no use rule, refused |
+| 189 to 196 | Further bottle templates, normalized to empty bottle 163 when mixing |
 | 197 to 199 | Gold piles |
 | 200 to 298 | Spell scrolls, one per spell in spell order (`MM6SpellItems.h`) |
 | 300 to 398 | Spellbooks, one per spell in spell order |
@@ -307,9 +307,14 @@ resets the age modifier.
   with an error sound.
 - The empty bottle 163 and bottles 189 to 196 can't be drunk.
 
-Mixing is refused. `useitems.txt` is loaded and validated into `mm6::PotionCombinations` (`MM6PotionCombinations.h`),
-but the item-on-item path in `UIPopup.cpp` refuses every herb, bottle and scroll id until the mixing effects are
-traced. Besides item results, the table has five kinds of non-numeric marker whose meaning is unknown.
+Right-clicking a backpack item with an herb or bottle in hand mixes by `useitems.txt`
+(`mm6::mixPotions`, MM6.exe 0x410A40). Bottle variants 189 to 196 count as the empty bottle 163. An empty bottle in
+hand or an unsupported pair only shows the clicked item's description. A product replaces the clicked item, records
+the autonote, and consumes the held item. Two potions also return an empty bottle if the backpack has room.
+
+The table's E1 to E4 outcomes consume both ingredients and explode. E1 deals 10 to 20 Fire damage. E2 deals 30 to 100
+and tries to break one backpack item. E3 deals 50 to 250 and tries five. E4 eradicates the character, zeros HP and SP
+(0x410E9C), and breaks every backpack item. There is no Alchemy skill requirement.
 
 ## Spells
 

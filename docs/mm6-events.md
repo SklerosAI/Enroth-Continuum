@@ -73,7 +73,8 @@ every shipped record is in range.
   `mm6::switchDoorEvenIfMoving` behind `fix_door_state_switch`. No shipped MM6 or MM7 script passes it.
 - **21 `CastSpell`**: only verified event spells run, see below.
 - **26 Question**: `startMM6QuestionDialogue` shows the question and takes typed text. Either answer, compared ignoring
-  ASCII case, jumps to the target step. Other text resumes at the next step. Escape stops the event.
+  ASCII case, jumps to the target step. Other text resumes at the next step. Escape stops the event. If a branchless
+  window is already open, the event ends and leaves that window in place (0x43E26D).
 - **39 `SetNPCTopic`**: `mm6::setNpcTopic`, slots 0 to 2 only, event id 0 removes the topic. The MM7 special case for
   NPC 8 is skipped.
 - **40 `MoveNPC`**: `mm6::moveNpc`, house 0 removes the NPC from any house. A move can stop the current house's room
@@ -117,7 +118,10 @@ MM6 lets a click or Space on an event face or decoration run with nobody active 
 `Interaction.cpp`). MM7 refuses. With nobody active, vanilla MM6.exe picks a fresh random member for every command, so a
 check could read one member and the reward land on another. With `gameplay.fix_inactive_party_events` (default on) the
 port does what the GrayFace patch does: one member who can act is picked on the first command that needs it and kept
-for the whole run, falling back to member 1. A run that resumes after a dialogue picks again.
+for the whole run, falling back to member 1. A held item displaced by `GiveItem` or item `Add` moves to that same
+member before the other backpacks are tried. MM6.exe's release routine reads CurrentMember at 0x41FEB3 before its
+first inventory attempt. With the flag off and nobody active, a displaced item tries the backpacks from member 1.
+A run that resumes after a dialogue picks again.
 
 ## Event variables
 
@@ -224,7 +228,9 @@ Vanilla MM6 restarts the countdown on every visit, so a fountain left just befor
 With `gameplay.fix_map_timers` (default on) the port does what the GrayFace patch does. Each map's last `OnLongTimer`
 firing per period kind is kept in `mm6::mapTimerFirings()`, saved in the optional EC6 `TIMR` section
 (`MM6MapTimerSection`), and the next alarm counts from it. A daily timer whose time hasn't come yet today fires today. A
-late revisit fires a missed periodic timer once, not once per missed period.
+late revisit fires a missed periodic timer once, not once per missed period. The next daily alarm is also recalculated
+from today's midnight after it fires (`dailyTimerNextAlarm`), rather than adding a day to the previous alarm. That
+matters for the Temple of the Sun's hours past 23, which stay that many hours past midnight.
 
 ## NPC events and topics
 
@@ -286,8 +292,6 @@ Game tests: `MM6Promotions.*` in `GameTests_MM6Promotions.cpp`, one per line.
 - Spells outside the verified list throw, see above. A throw ends the game.
 - Variable ids 206 to 212 and 227 and up throw. Item Set, gold Set and day-of-year writes throw. No shipped script
   has any of them.
-- With nobody active, the stand-in member of `fix_inactive_party_events` steers only the character selector. Where an
-  event moves a held item while giving a new one, that path still sees nobody active.
 
 ## Source
 

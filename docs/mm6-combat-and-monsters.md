@@ -66,13 +66,14 @@ Saved actor PIDs and the active and spawned actor sections are part of the EC6 s
 
 ## Hostility
 
-MM6 has no `hostile.txt`. Whether a monster hunts the party comes from the `monsters.txt` hostility column, which is
-non-zero for nearly every monster. `Actor::_SelectTarget` reads it under MM6. `HostilityTable::InitializeMm6` makes
-every monster-to-monster relation friendly, since MM6 faction behaviour is not mapped.
+MM6 has no `hostile.txt`. The AI reads each actor's own hostility byte, rather than also consulting the monster's
+`monsters.txt` row. The rest check, alert gems and minimap read that byte too (`MM6PartyHostility.h`). MM6.exe's AI
+loop (0x401C5A to 0x40267D) targets only the party. Hostility 4 pursues within 5120 and never calms by distance. The
+proximity step (0x40203A) turns hostility 1 into 4 within melee range and leaves 0, 2 and 3 unchanged.
 
-The engine starts every actor at runtime hostility friendly until it notices the party, while MM6 reads the actor's
-own hostility byte. `mm6::isMonsterHostileToParty` (`MM6PartyHostility.h`) counts a monster hostile when either its
-runtime or its table hostility isn't friendly. The rest check, the alert gems and the minimap dots use it.
+A random walk restores the `monsters.txt` hostility (0x403CC7), except that a monster in the party's faction stays
+friendly. A wimp flees only below 40 percent health (0x4020C0). `HostilityTable::InitializeMm6` keeps the shared
+monster-to-monster relations friendly.
 
 Alert gems (MM6.exe 0x401134): yellow within 5120 units of a hostile monster, red within 307.2.
 
@@ -87,7 +88,7 @@ instead:
   hostility 0. `mm6::reputationAfterMonsterDeath`, called from `Actor::Die`. `Actor::ApplyFineForKillingPeasant` does
   nothing under MM6.
 - **Hurt** (0x403730). A monster whose own hostility byte isn't 4 turns hostile, and that costs 50 reputation. The port
-  charges it when `mm6::isMonsterHostileToParty` says the monster wasn't hostile. `mm6::reputationAfterPain`, called
+  checks the actor's own hostility byte. `mm6::reputationAfterPain`, called
   from `Actor::AI_Pain`.
 - **Bystanders** (0x432550, called from both). Monsters within 4096 units turn hostile: all three peasant families
   when the victim is one of them, otherwise only the victim's own family. `mm6::bystanderTurnsHostile`, called from
@@ -155,6 +156,8 @@ Verified monster spells: 2, 4, 6, 9, 11, 18, 24, 26, 28, 37, 58, 65, 70, 76, 80,
 spell `monsters.txt` gives a monster, on 55 rows: the projectile spells, Meteor Shower (9), Dispel Magic (80) and Mass
 Curse (91).
 
+- The spell-use roll decides whether to cast, without MM7's spell-specific admission check (0x421C50). A Dispel Magic
+  caster can cast even when the party has no buffs.
 - Damage uses MM6's monster table, not the player formula. Most projectile spells roll one d2, the rest one d2 per
   skill point, plus the monster's first attack bonus (`monsterSpellDice`).
 - The element is the spell's own `spells.txt` damage tag. Vanilla MM6 dealt Fire for every monster spell. This is the
@@ -180,8 +183,9 @@ name or a variant's display name. `mm6::resolveEncounterMonster` (`MM6EncounterM
 variant and returns invalid on a missing or ambiguous match, and the spawner throws then, rather than substitute an
 unrelated monster.
 
-The spawner follows MM6.exe 0x455910. A map's level odds cap at row 4 of the A, B and C table, 30%, 40% and 30%, where
-MM7 goes on to row 5. The first monster of a group stands on the spawn point and each next one on a random point of a
+The spawner follows MM6.exe 0x455910. A group that would bring the actor count to 500 spawns nothing (0x455B24).
+An indoor spawn point outside every sector is retained, and the MM7 map-alert check does not apply. A map's level odds
+cap at row 4 of the A, B and C table, 30%, 40% and 30%, where MM7 goes on to row 5. The first monster of a group stands on the spawn point and each next one on a random point of a
 ring around it, 128 outdoors and 64 indoors, in MM6.exe's 16.16 fixed point (`MM6EncounterPlacement.h`). Outdoors the
 ring point isn't checked. Indoors a point outside the spawn point's sector, or with no floor within 1024 of the spawn
 point, puts the monster on the spawn point instead. A spawned monster keeps its `monsters.txt` hostility and is not
@@ -230,7 +234,11 @@ Melee and bow to-hit and damage use the shared formulas. MM6-specific parts:
   whatever `skilldes.txt` says, and says nothing in the status line.
 - Mordred heals, Hades, Ares and Artemis add elemental damage, and Conan doubles against devils and dragons, see
   [artifacts and relics](mm6-characters-items-spells.md#artifacts-and-relics).
-- Blasters deal Energy, which no MM6 monster resists. MM7 treats blasters as physical.
+- Blasters deal Energy, which no MM6 monster resists. MM7 treats blasters as physical. At launch MM6 keeps the low
+  byte of the rounded distance (0x422D92). A Novice bolt's hit roll reads it as the range factor, while Expert and
+  Master use short range and Master also adds the skill (0x431505 to 0x43152B).
+- A melee blow resisted to zero base damage counts as a miss while the monster survives, even if enchantment damage
+  lands (0x4312FF). It causes no pain, stun, knockback or reputation change. The elemental overlay still flashes.
 - Player attack spells use `mm6::playerSpellDamage` and the spell's `spells.txt` damage tag (`MM6PlayerSpell.h`). Spells
   that roll to hit add 5 per spell level to the roll, and a miss says nothing.
 - Damage to a monster goes through `mm6::monsterIncomingDamage` (0x421DC0). A resistance of 200 or more is immunity.

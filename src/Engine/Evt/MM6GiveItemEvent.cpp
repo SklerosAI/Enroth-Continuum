@@ -16,7 +16,7 @@
 
 namespace mm6 {
 
-void giveEventItem(ItemTreasureLevel treasureLevel, RandomItemType requestedKind, ItemId fixedId) {
+void giveEventItem(ItemTreasureLevel treasureLevel, RandomItemType requestedKind, ItemId fixedId, int activeIndex) {
     const int fixed = std::to_underlying(fixedId);
     if (fixed < 0 || fixed > 580)
         throw std::runtime_error("MM6 GiveItem fixed item is outside the title's item range");
@@ -28,11 +28,15 @@ void giveEventItem(ItemTreasureLevel treasureLevel, RandomItemType requestedKind
         staged.item.mm6RawRecord->setWord(0, fixed);
     }
 
-    holdEventItem(staged.item);
+    holdEventItem(staged.item, activeIndex);
     chestTitleState() = staged.nextState;
 }
 
 void holdEventItem(const Item &item) {
+    holdEventItem(item, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1);
+}
+
+void holdEventItem(const Item &item, int activeIndex) {
     if (pParty->pPickedItem.itemId == ITEM_NULL) {
         pParty->setHoldingItem(item);
         return;
@@ -41,8 +45,7 @@ void holdEventItem(const Item &item) {
     std::array<Character *, 4> party;
     for (int i = 0; i < 4; ++i)
         party[i] = &pParty->pCharacters[i];
-    Character *recipient = planEventItemRelocation(party, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
-                                                   pParty->pPickedItem);
+    Character *recipient = planEventItemRelocation(party, activeIndex, pParty->pPickedItem);
     if (!recipient) {
         pParty->dropHeldItem();
         pParty->setHoldingItem(item);
@@ -65,8 +68,8 @@ void holdEventItem(const Item &item) {
     }
 }
 
-void addEventItem(int value) {
-    holdEventItem(makeEventItem(17, value));
+void addEventItem(int value, int activeIndex) {
+    holdEventItem(makeEventItem(17, value), activeIndex);
     if (value >= 400 && value <= 429)
         chestTitleState().generatedArtifactFlags[value - 400] = 1;
 }

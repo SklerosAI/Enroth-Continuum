@@ -221,13 +221,14 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   optional EC6 `TIMR` section, and a map load sets the alarm one interval after that firing
   (`mapTimerFirstAlarmAfterLastFiring` in `MM6MapVisit.cpp`), falling back to the last visit for a save without it, as
   `FixTimerValidate` does. A missed alarm fires once and the next comes one interval later. A daily `OnTimer` goes off
-  at its time of day today if that's still ahead. Flag `gameplay.fix_map_timers`, off gives the vanilla reset. Tests
+  at its time of day today if that's still ahead. After it fires the next alarm is recalculated from that day's midnight
+  too (`dailyTimerNextAlarm`), including hour bytes past 23. Flag `gameplay.fix_map_timers`, off gives the vanilla reset. Tests
   `MM6MapVisit.FountainRefillCountsDownWhileAway` (with a save and a load while away),
   `FountainRefillsADayAfterTheLastVisit`, `TimerWithoutIntervalWaitsForItsTimeOfDay`.
 - **W2**. With nobody active, a fountain could be drunk more than once (`InactiveMemberEventsHook`, `Hooks.pas:464`,
   hooked at the event processor entry 0x43C7C0, sets CurrentMember to a random member who can act, `_Character_IsAlive`
   = CanAct 0x4876E0, or member 1 when nobody can, for one run of the processor and clears it afterwards. Not switchable
-  in GrayFace). State: **fixed, held-item recipient open**.
+  in GrayFace). State: **fixed, config**.
   Vanilla MM6.exe runs the event with nobody active. Its click handler 0x4206D0, which the click and the Space messages
   both call at 0x42D4E6 and 0x42D501, never reads CurrentMember (0x4D50E8) before its event calls 0x4209C1 to 0x420ADC.
   The processor at 0x43C87C then targets 4 (active) with a CurrentMember and 6 (random) without, and the random target
@@ -236,10 +237,9 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   through `mm6InactivePartyEventTarget` (`EvtInterpreter.cpp:847`) the first time a command of the run targets the active character, and keeps it
   for every later command, `ForPartyMember` and the explicit active targets included. An event that never targets a
   member draws no random number. Flag `gameplay.fix_inactive_party_events`, off gives the vanilla per-command re-roll.
-  Test `MM6EventMember.ClickWellWithNobodyActive`. MM7 still refuses the click with nobody active. Not matched yet:
-  GrayFace's CurrentMember also steers the other active-member reads of the run, like where an event moves a held item
-  when it gives a new one (`holdEventItem` in `src/Engine/Evt/MM6GiveItemEvent.cpp`, `EvtInterpreter.cpp` `VAR_PlayerItemInHands`), and ours still sees
-  nobody active there.
+  The same stand-in steers held-item relocation when `GiveItem` or item `Add` displaces an item already on the cursor.
+  Tests `MM6EventMember.ClickWellWithNobodyActive`, `MM6GiveItemEvent.HeldItemGoesToTheMemberAnEventRunsFor` and
+  `HeldItemGoesToTheMemberWhoPullsExcalibur`. MM7 still refuses the click with nobody active.
 - **W3**. Inactive members couldn't open chests (vanilla), could attack and could use scrolls
   (`FixInactivePlayersActing=1`, `FixInfiniteScrolls=1`). State: **fixed, config**.
   Chest screen lets any member be selected and `Chest.cpp` needs an active member to open, attacking is refused for

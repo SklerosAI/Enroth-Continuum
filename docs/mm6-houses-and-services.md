@@ -163,6 +163,14 @@ same line.
 
 - Spell guilds (`MM6Guild`) serve only members, checked by the guild's membership award. Members buy spellbooks and
   learn the guild's skills that their class can learn.
+- A stale spell-guild request for a skill already known shows global.txt status 403 and plays error sound 27,
+  without taking gold or replacing the skill. MM6.exe handles it at 0x49BB1A. The menu still hides known skills.
+- MM6.exe's house frame dispatch at 0x497FDD sends native room types 5 to 16 to the spell guild routine 0x49B790,
+  whose ordinary learn path at 0x49B9CC has no character speech. Room types 17 and 18 use the skill guild routine 0x49C420,
+  whose learn path at 0x49C712 plays house sound 2.
+- The separate generic client-click message 81 calls 0x4A4CA0 through 0x42B37D. Its learn states 36 to 66 use
+  speech 78 at 0x4A4D09, with status 403 and error sound 27 for a known skill. Ordinary per-frame guild learning
+  does not call that handler. Player reachability of the generic learn path is unverified.
 - Mercenary and thieves' guilds (`MM6SkillGuild`) teach five skills each, chosen by house id. The price is 250 times
   Val at a mercenary guild and 100 times Val at a thieves' guild, with the merchant discount floored at a third.
   Learning sets the skill to 1. A short purse plays one house sound, a skill the class can't learn plays the error

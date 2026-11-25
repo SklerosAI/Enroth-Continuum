@@ -878,6 +878,36 @@ GAME_TEST(MM6Houses, GeneralStoreShelf) {
     EXPECT_EQ(goldTape, tape(200, 100));
 }
 
+GAME_TEST(MM6Houses, GuildKnownSkillFeedback) {
+    // A stale spell-guild skill button silently ignored an already-known request.
+    startMM6NewGame(game);
+    pParty->pCharacters[2]._achievedAwardsBits.set(kElementalGuildMember);
+    pParty->SetGold(1000);
+    auto goldTape = tapes.gold();
+    auto airTape = charTapes.custom(2, [](const Character &character) { return character.pActiveSkills[SKILL_AIR].level(); });
+    auto otherAirTape = charTapes.custom(0, [](const Character &character) { return character.pActiveSkills[SKILL_AIR].level(); });
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto optionsTape = tapes.custom(houseOptionLabels);
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    enterThroughDoor(game, kGuildDoor, 1536);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    pParty->pCharacters[2].pActiveSkills[SKILL_AIR] = CombinedSkillValue::novice();
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick();
+
+    EXPECT_EQ(goldTape, tape(1000));
+    EXPECT_EQ(airTape, tape(0, 1));
+    EXPECT_EQ(otherAirTape, tape(0));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_ALREADY_KNOW_THE_S_SKILL, localization->skillName(SKILL_AIR)));
+    EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_error), 1);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
+    using Lines = std::vector<std::string>;
+    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Buy Spells", "Air Magic", "Water Magic", "Earth Magic"}, Lines{"Buy Spells", "Water Magic", "Earth Magic"}));
+}
+
 GAME_TEST(MM6Houses, GuildMenu) {
     // MM6 spell guilds listed Buy Spells and Learn on the generic menu grid and served anyone. A guild turns away a
     // non-member, and lists a member the skills it teaches that the member's class can learn and doesn't know yet,

@@ -12,7 +12,7 @@ The implemented family is Dragoon (36), Lancer (37), Dragon Knight (38), Dread L
 
 The November 21 starting-skill correction supersedes the initial Archer-choice rule. The nine optional choices are Bow, Leather, Water, Repair, Meditation, Perception, Disarm Trap, Armsmaster and Learning; each is trainable by Dragoon. Fire is excluded. The family retains at least a five-SP pool even at low Intelligence, preventing the default Goblin's negative stat modifier from erasing its starting SP. Existing saves retain their current spent SP and can refill by normal rest/recovery.
 
-The Knight promotion adapter operates only in global events 71–76, including topic eligibility and class changes. Other class comparisons retain exact equality. Final promotions add independently resisted 10 Air and 10 Water damage to successful melee hits. There is no Aegis or other final ability. Blaster ceilings derive from Knight, while creation does not grant Blaster.
+The Knight promotion adapter operates only in global events 71–76, including topic eligibility and class changes. Other class comparisons retain exact equality. The November 25 owner revision removes the final promotions' Air and Water melee bonuses. There is no Aegis or other final ability. Blaster ceilings derive from Knight, while creation does not grant Blaster.
 
 Custom classes are structurally valid save data regardless of the toggle. Loading them with the toggle off refuses before party reconstruction, leaving the selected primary intact instead of choosing an older backup. Main-menu loading handles refusal before preparing a world. Existing original-class saves remain usable with the mod off. The opt-in is only the exact `ENROTH_MM7_DRAGOON_CLASS=1`; no persistent marker overrides Off.
 
@@ -20,7 +20,7 @@ Custom classes are structurally valid save data regardless of the toggle. Loadin
 
 `scripts/run_mm7_dragoon_tests.py --data-path <private-MM7-data>` runs the non-MM6 test set with mods off, the MM7 test set with Dragoon on, and the dedicated existing-mod coexistence suites with their flags on. Tests use the harness's RAM filesystem and do not use owner saves. Related checks are the launcher Swift contract tests and Atlas page tests.
 
-New game tests cover creation draws and empty skill slots, starting the actual creation UI party and save/reload, tiered masteries and vitals, no-Knight Cavalier/Champion/Black Knight quests, melee packets with independent immunities, exact generic class comparisons, and refused loads from the game and main menu. Existing private-image tests cover the mod icon loader. A review also found an order-dependent older award-animation fixture; its initial animation state is now explicit.
+New game tests cover creation draws and empty skill slots, starting the actual creation UI party and save/reload, tiered masteries and vitals, no-Knight Cavalier/Champion/Black Knight quests, absence of class-specific elemental melee bonuses, exact generic class comparisons, and refused loads from the game and main menu. Existing private-image tests cover the mod icon loader. A review also found an order-dependent older award-animation fixture; its initial animation state is now explicit.
 
 Graphical play acceptance is delegated to the owner. Headless results do not establish a completed Dragoon campaign.
 

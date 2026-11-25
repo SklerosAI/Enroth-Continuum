@@ -28,7 +28,7 @@
 MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str);
 std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow);
 
-GAME_TEST(MM7Combat, DragoonFinalMeleePacketsRespectIndependentImmunity) {
+GAME_TEST(MM7Combat, DragoonMeleeHasNoClassElementalBonus) {
     if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()))
         GTEST_SKIP() << "Requires ENROTH_MM7_DRAGOON_CLASS=1";
     game.startNewGame();
@@ -38,11 +38,10 @@ GAME_TEST(MM7Combat, DragoonFinalMeleePacketsRespectIndependentImmunity) {
     auto &character = pParty->pCharacters[0];
     for (Class classType : {CLASS_DRAGOON, CLASS_LANCER, CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER, CLASS_KNIGHT}) {
         character.classType = classType;
-        const bool final = classType == CLASS_DRAGON_KNIGHT || classType == CLASS_DREAD_LANCER;
         for (int immune : {0, 1, 2, 3}) {
             target.monsterInfo.resAir = immune & 1 ? 200 : 0;
             target.monsterInfo.resWater = immune & 2 ? 200 : 0;
-            const int expected = final ? ((immune & 1 ? 0 : 10) + (immune & 2 ? 0 : 10)) : 0;
+            constexpr int expected = 0;
             int successfulDamage = 0;
             for (int attempt = 0; attempt < 100; ++attempt) {
                 target.aiState = Standing;

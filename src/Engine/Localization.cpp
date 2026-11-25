@@ -423,8 +423,8 @@ void Localization::initializeClassNames() {
     if (engine->gameTitle() == GameTitle::MM7) {
         _classDescriptions[CLASS_DRAGOON] = "Dragoons combine spear combat with Air magic, wearing light armor and using Intelligence for spell points.";
         _classDescriptions[CLASS_LANCER] = "Lancers advance the Dragoon's spear combat and Air magic through the Knight promotion quests.";
-        _classDescriptions[CLASS_DRAGON_KNIGHT] = "Dragon Knights master the Dragoon's Light-path promotion and add Air and Water damage to successful melee hits.";
-        _classDescriptions[CLASS_DREAD_LANCER] = "Dread Lancers master the Dragoon's Dark-path promotion and add Air and Water damage to successful melee hits.";
+        _classDescriptions[CLASS_DRAGON_KNIGHT] = "Dragon Knights master the Dragoon's Light-path promotion.";
+        _classDescriptions[CLASS_DREAD_LANCER] = "Dread Lancers master the Dragoon's Dark-path promotion.";
     }
 }
 

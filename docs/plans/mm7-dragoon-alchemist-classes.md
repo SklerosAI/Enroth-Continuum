@@ -1,10 +1,9 @@
 # MM7 optional classes: Dragoon, Alchemist, Samurai, Berserker, and Sage — implementation plan
 
-> **Status, 2026-11-23.** Only the Dragoon family shipped, in `264d8d800`
+> **Status, 2026-11-25.** Only the Dragoon family shipped, in `264d8d800`
 > (2026-11-22). It uses class IDs 36 to 39, HP 4/6/8 and SP 2/3/5 per level with
 > a five-SP floor, mandatory Spear and Air skills (Air to Grandmaster, Shield to
-> Master), no Dragon's Aegis (final promotions add 10 Air and 10 Water damage to
-> melee hits instead), the `ENROTH_MM7_DRAGOON_CLASS` flag behind the Atlas
+> Master), no Dragon's Aegis or elemental melee bonus, the `ENROTH_MM7_DRAGOON_CLASS` flag behind the Atlas
 > *Dragoon class · MM7* switch, and a load refusal by class ID range with no
 > save marker. Only the Knight promotion route is bridged. The class registry
 > refactor of checkpoint A was skipped. Current source and

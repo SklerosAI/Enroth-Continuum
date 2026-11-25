@@ -17,3 +17,8 @@ initially one MM7 build; keep at least 10 GB free disk and bound game workers.
 
 Private evidence: ignored `local-game-data/mm7/audit-2026-11-24/`. No proprietary
 assets, inventories, saves, captures or raw logs enter tracked reports.
+
+Core verification owns `GameTests_MM7EventAudit.cpp` and its CMake registration:
+the nine authored monster-ID kill checks, subtype/neighbor discrimination and
+the authored zero-match condition. Actor and cast-admission lanes own their
+separate source/test files as recorded in their claims and handoffs.

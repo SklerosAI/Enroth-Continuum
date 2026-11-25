@@ -3899,3 +3899,10 @@ Chronological record of wiki activity.
 - Recorded the owner-authorized concurrent [MM7 audit](MM7-Final-Audit.md), superseding the deferred start while preserving visible/audible acceptance as open under the headless instruction.
 - Inventoried title checkouts and resources, claimed two independent repair lanes capped at three thrusts each, and coordinated shared files and capture isolation with Claude through the private mailbox.
 - Captured and inspected first-outdoor, combat and shop frames privately; installed helpers, owner saves and MM6 worktrees were untouched.
+
+
+## [2026-11-24] update | Verified first MM7 audit repair round
+- by: T-Burton-ND via codex
+- Recorded six demonstrated repairs in [MM7 Final Audit](MM7-Final-Audit.md): retaliation, summon elevation, Hour of Power, rejected scroll/wand admission and canceled casts left queued. Regressions failed before repair and passed afterward; 23 focused cases and four separate-process MM6 controls passed, as did changed C++ lint.
+- Merged both bounded lanes, retired their refs and archived one checkout. Reused the protected primary chat checkout for the owner-requested Atlas native-controls round. Continuing MM7 remains in the main checkout on codex/mm7.
+- Kept the uninstalled candidate NO-GO pending broad gates and both chains; installed baseline, owner saves and MM6 checkout are unchanged. Seven private hidden frames cover world, interior, combat, house, loot and chest views.

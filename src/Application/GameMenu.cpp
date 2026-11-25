@@ -313,7 +313,7 @@ void Menu::EventLoop() {
                 engine->config->settings.VoiceLevel.setValue(new_level);
                 pAudioPlayer->SetVoiceVolume(engine->config->settings.VoiceLevel.value());
                 if (engine->config->settings.VoiceLevel.value() > 0) {
-                    pAudioPlayer->playSound(SOUND_hf445a, SOUND_MODE_SPEECH);
+                    pAudioPlayer->playSound(engine->gameTitle() == GameTitle::MM6 ? static_cast<SoundId>(5044) : SOUND_hf445a, SOUND_MODE_SPEECH); // MM6.exe 0x42E90C, MaleA22a.
                 }
                 continue;
             }

@@ -146,6 +146,25 @@ GAME_TEST(MM6GameMenu, Controls) {
     EXPECT_MISSES(art, (DrawnQuad{"con_16x", {22, 270}}));
 }
 
+GAME_TEST(MM6GameMenu, VoiceVolumeSample) {
+    // Turning the voice volume up played MM7's sample 5788, MM6 plays its first male voice's line 22.
+    startNewGameThroughInput(game);
+    auto soundsTape = tapes.sounds();
+    auto voiceTape = tapes.config(engine->config->settings.VoiceLevel);
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2); // The game stops on the first frame, the menu opens on the second.
+    game.pressAndReleaseButton(BUTTON_LEFT, 350, 180); // Controls.
+    game.tick(2); // The menu takes the click on the second frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, 446, 270); // Voice volume right arrow.
+    game.tick(2); // The menu takes the click on the second frame.
+
+    EXPECT_EQ(voiceTape, tape(1, 2));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(5044));
+    EXPECT_MISSES(soundsTape.flatten(), SOUND_hf445a);
+}
+
 GAME_TEST(MM6GameMenu, SaveAndLoadScreens) {
     // The Save and Load screens drew MM7's button art, which MM6 doesn't have, over MM6's art, and their buttons sat
     // where MM7 puts them.

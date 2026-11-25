@@ -300,7 +300,7 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Screen | Where | What is MM6-specific |
 |---|---|---|
 | Party creation | [MM6PartyCreationLayout.h](../src/GUI/UI/MM6PartyCreationLayout.h) | Original positions, face arrows baked into the background, 12 faces |
-| Game menus | [MM6GameMenuLayout.h](../src/GUI/UI/MM6GameMenuLayout.h) | `options` panel, `ControlBG`, one `loadsave` window. Every menu exits straight to the game |
+| Game menus | [MM6GameMenuLayout.h](../src/GUI/UI/MM6GameMenuLayout.h) | `options` panel, `ControlBG`, one `loadsave` window. Every menu exits straight to the game. The sound, music and voice sliders sound 218, 217 and 5044 (`0x42B686`, `0x42B586`, `0x42E90C`) |
 | Save and load lists | [MM6SaveLoadMenu.h](../src/GUI/UI/MM6SaveLoadMenu.h) | MM6 slots from the MM6 profile, sorted by display name. The Save menu hides autosave and quick saves |
 | Books | [MM6BookLayout.h](../src/GUI/UI/Books/MM6BookLayout.h) | 460x344 `book` frame at (8, 8), `tabexit` at (360, 332), pages at (47, 22), side tabs at x 415 (on) and 418 (off) |
 | Calendar | [CalendarBook.cpp](../src/GUI/UI/Books/CalendarBook.cpp) | `time_bg` page and MM6 moon phases |

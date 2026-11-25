@@ -125,6 +125,7 @@ void LodReader::open(Blob blob, LodOpenFlags openFlags) {
     _info.rootName = std::move(rootEntry.name);
     _files = std::move(files);
     _directoryEntryNames = std::move(directoryEntryNames);
+    _overrides.clear();
 }
 
 void LodReader::close() {
@@ -133,6 +134,7 @@ void LodReader::close() {
     _info = {};
     _files = {};
     _directoryEntryNames = {};
+    _overrides.clear();
 }
 
 bool LodReader::exists(std::string_view filename) const {
@@ -144,6 +146,9 @@ bool LodReader::exists(std::string_view filename) const {
 Blob LodReader::read(std::string_view filename) const {
     assert(isOpen());
 
+    const auto replacement = _overrides.find(ascii::toLower(filename));
+    if (replacement != _overrides.end())
+        return Blob::share(replacement->second);
     const auto pos = _files.find(ascii::toLower(filename));
     if (pos == _files.cend())
         throw Exception("Entry '{}' doesn't exist in LOD file '{}'", filename, _lod.displayPath());
@@ -151,7 +156,17 @@ Blob LodReader::read(std::string_view filename) const {
     return _lod.subBlob(pos->second.offset, pos->second.size).withDisplayPath(displayPath(filename));
 }
 
+void LodReader::overrideFile(std::string_view filename, Blob data) {
+    assert(isOpen());
+    if (!exists(filename))
+        throw Exception("Cannot override missing entry '{}' in LOD file '{}'", filename, _lod.displayPath());
+    _overrides.insert_or_assign(ascii::toLower(filename), std::move(data));
+}
+
 std::string LodReader::displayPath(std::string_view filename) const {
+    const auto replacement = _overrides.find(ascii::toLower(filename));
+    if (replacement != _overrides.end())
+        return replacement->second.displayPath();
     return fmt::format("{}/{}", _lod.displayPath(), filename);
 }
 

@@ -65,6 +65,13 @@ class LodReader final {
     [[nodiscard]] Blob read(std::string_view filename) const;
 
     /**
+     * @param filename                  Existing entry to replace, case-insensitive.
+     * @param data                      Replacement contents and their display path.
+     * @throws Exception                If the original archive has no such entry.
+     */
+    void overrideFile(std::string_view filename, Blob data);
+
+    /**
      * @param filename                  Name of the LOD file entry.
      * @return                          Display path for the given LOD entry. Same as `read(filename).displayPath()` but
      *                                  also works for non-existent entries.
@@ -106,6 +113,7 @@ class LodReader final {
     LodInfo _info;
     std::unordered_map<std::string, LodRegion> _files;
     std::vector<std::string> _directoryEntryNames;
+    std::unordered_map<std::string, Blob> _overrides;
 };
 
 namespace lod {

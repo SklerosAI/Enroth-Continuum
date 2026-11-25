@@ -127,7 +127,7 @@ GAME_TEST(MM6Hud, FoodAndGoldHover) {
     game.moveMouse(616, 369); // The coin stack.
     game.tick();
 
-    EXPECT_EQ(statusTape, tape("You have 7 food", "You have 200 gold, 0 in the Bank"));
+    EXPECT_EQ(statusTape, tape("You have 7 food", "You have 200 total gold, 0 in the Bank"));
 }
 
 GAME_TEST(MM6Hud, FoodAndGoldNumbers) {

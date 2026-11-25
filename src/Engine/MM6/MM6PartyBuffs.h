@@ -71,4 +71,17 @@ inline void applyHourOfPower(Party *party, Mastery mastery, int spellLevel) {
     }
 }
 
+/**
+ * @offset 0x4295FE
+ * @param party                         Party receiving the five protections, Wizard Eye and Feather Fall.
+ * @param mastery                       Spell mastery, Normal to Master.
+ * @param spellLevel                    Spell skill level.
+ */
+inline void applyDayOfProtection(Party *party, Mastery mastery, int spellLevel) {
+    for (PartyBuff buff : {PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_BODY,
+                          PARTY_BUFF_PROTECTION_FROM_MAGIC, PARTY_BUFF_WIZARD_EYE, PARTY_BUFF_FEATHER_FALL})
+        party->pPartyBuffs[buff].Apply(party->GetPlayingTime() + Duration::fromHours(spellLevel + 4), mastery,
+                                     (std::to_underlying(mastery) + 1) * spellLevel, 0, -1);
+}
+
 } // namespace mm6

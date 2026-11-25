@@ -112,9 +112,7 @@ void mm6::applyTempleDonationBlessings(Party *party, int reputation, int spellLe
         playSound(85);
     }
     if (reputation > 1000) {
-        for (PartyBuff buff : {PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_BODY,
-                              PARTY_BUFF_PROTECTION_FROM_MAGIC, PARTY_BUFF_WIZARD_EYE, PARTY_BUFF_FEATHER_FALL})
-            applyParty(buff, Duration::fromHours(spellLevel + 4), 4 * spellLevel);
+        mm6::applyDayOfProtection(party, MASTERY_MASTER, spellLevel);
         playSound(94);
     }
 }

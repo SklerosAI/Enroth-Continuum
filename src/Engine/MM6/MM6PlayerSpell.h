@@ -92,6 +92,17 @@ inline constexpr SpellId SPELL_HOUR_OF_POWER = static_cast<SpellId>(85);
 inline constexpr SpellId SPELL_PARALYZE = static_cast<SpellId>(86);
 inline constexpr SpellId SPELL_SUN_RAY = static_cast<SpellId>(87);
 inline constexpr SpellId SPELL_DIVINE_INTERVENTION = static_cast<SpellId>(88);
+inline constexpr SpellId SPELL_REANIMATE = static_cast<SpellId>(89);
+inline constexpr SpellId SPELL_TOXIC_CLOUD = static_cast<SpellId>(90);
+inline constexpr SpellId SPELL_MASS_CURSE = static_cast<SpellId>(91);
+inline constexpr SpellId SPELL_SHRAPMETAL = static_cast<SpellId>(92);
+inline constexpr SpellId SPELL_SHRINKING_RAY = static_cast<SpellId>(93);
+inline constexpr SpellId SPELL_DAY_OF_PROTECTION = static_cast<SpellId>(94);
+inline constexpr SpellId SPELL_FINGER_OF_DEATH = static_cast<SpellId>(95);
+inline constexpr SpellId SPELL_MOON_RAY = static_cast<SpellId>(96);
+inline constexpr SpellId SPELL_DRAGON_BREATH = static_cast<SpellId>(97);
+inline constexpr SpellId SPELL_ARMAGEDDON = static_cast<SpellId>(98);
+inline constexpr SpellId SPELL_DARK_CONTAINMENT = static_cast<SpellId>(99);
 
 /**
  * @param spell                         MM6 spell ID.
@@ -115,6 +126,7 @@ inline bool isPlayerDamageSpell(SpellId spell) {
     switch (std::to_underlying(spell)) {
         case 6: case 7: case 8: case 9: case 10: case 11: case 20: case 22: case 24: case 26: case 30: case 32:
         case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65: case 70: case 76: case 82: case 84: case 87:
+        case 90: case 92: case 97: case 98: case 99:
             return true;
         default:
             return false;
@@ -195,6 +207,10 @@ inline int playerSpellDamage(SpellId spell, int spellLevel, int monsterHp, Rando
     if (spell == SPELL_DESTROY_UNDEAD) return 16 + rng.randomDice(spellLevel, 16);
     if (spell == SPELL_PRISMATIC_LIGHT) return spellLevel + 25;
     if (spell == SPELL_SUN_RAY) return 20 + rng.randomDice(spellLevel, 20);
+    if (spell == SPELL_TOXIC_CLOUD) return 25 + rng.randomDice(spellLevel, 10);
+    if (spell == SPELL_SHRAPMETAL) return 6 + rng.randomDice(spellLevel, 6);
+    if (spell == SPELL_DRAGON_BREATH) return rng.randomDice(spellLevel, 25);
+    if (spell == SPELL_ARMAGEDDON || spell == SPELL_DARK_CONTAINMENT) return spellLevel + 50;
     throw std::runtime_error("MM6 player spell damage is not verified");
 }
 
@@ -220,6 +236,7 @@ inline bool isElementalCast(SpellId spell) {
         case 48: case 49: case 50: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60:
         case 61: case 62: case 63: case 64: case 65: case 66: case 70: case 72: case 73: case 74: case 75: case 76: case 77:
         case 78: case 80: case 81: case 82: case 83: case 84: case 85: case 86: case 87: case 88:
+        case 89: case 90: case 91: case 92: case 93: case 94: case 95: case 96: case 97: case 98: case 99:
             return true;
         default:
             return false;

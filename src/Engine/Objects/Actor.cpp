@@ -2714,8 +2714,12 @@ void Actor::UpdateActorAI() {
         // If actor is summoned and buff expired: continue and set state to
         // Removed
         if (pActor->buffs[ACTOR_BUFF_SUMMONED].Expired()) {
-            pActor->aiState = Removed;
-            continue;
+            if (engine->gameTitle() == GameTitle::MM6) {
+                pActor->buffs[ACTOR_BUFF_SUMMONED].Reset(); // Native MM6 slot 2 is Curse.
+            } else {
+                pActor->aiState = Removed;
+                continue;
+            }
         }
 
         if (pActor->buffs[ACTOR_BUFF_STONED].Active() ||

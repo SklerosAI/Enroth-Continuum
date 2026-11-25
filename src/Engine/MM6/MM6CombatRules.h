@@ -21,6 +21,17 @@
 namespace mm6 {
 
 /**
+ * @offset 0x409170
+ * @param actor                         Monster considered by Armageddon's damage or panic.
+ * @return                              Whether its native state and buffs permit Armageddon to affect it.
+ */
+inline bool armageddonAffectsActor(const Actor &actor) {
+    return actor.aiState != Dying && actor.aiState != Dead && actor.aiState != Summoned &&
+        !actor.buffs[ACTOR_BUFF_STONED].Active() && !actor.buffs[ACTOR_BUFF_PARALYZED].Active();
+}
+
+
+/**
  * Refuses an MM6 party attack whose projectile is a spell with no verified damage, before
  * `Actor::DamageMonsterFromParty` touches the monster, the party or the RNG.
  *

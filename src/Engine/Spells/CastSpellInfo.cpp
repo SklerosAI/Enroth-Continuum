@@ -160,7 +160,20 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
     };
 
     const SpellId spell = pCastSpell->uSpellID;
-    if (spell == mm6::SPELL_DIVINE_INTERVENTION) {
+    if (spell == mm6::SPELL_REANIMATE) {
+        pParty->pCharacters[pCastSpell->casterCharacterIndex].SpendMana(mana);
+        mana = 0;
+        Actor *corpse = mm6::detail::corpseInViewport();
+        if (!corpse) {
+            spellFailed(pCastSpell, LSTR_NO_VALID_TARGET_EXISTS);
+            return false;
+        }
+        if (!mm6::detail::reanimateCorpse(*corpse, sprite, mastery, spellLevel)) {
+            setSpellRecovery(pCastSpell, recoveryTime);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+    } else if (spell == mm6::SPELL_DIVINE_INTERVENTION) {
         Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
         if ((pParty->uCurrentHour != 5 && pParty->uCurrentHour != 20) ||
             caster.uNumDivineInterventionCastsThisDay >= mm6::masteryRank(mastery)) {
@@ -3484,7 +3497,8 @@ void pushSpellOrRangedAttack(SpellId spell,
                 flags |= ON_CAST_TargetedCharacter;
         }
         if (engine->gameTitle() == GameTitle::MM6 && mm6::isElementalCast(spell)) {
-            flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedActorOrCharacter | ON_CAST_TargetedCharacter | ON_CAST_TargetedTelekinesis);
+            flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedActorOrCharacter | ON_CAST_TargetedCharacter |
+                       ON_CAST_TargetedTelekinesis | ON_CAST_TargetedHireling);
             const Mastery mastery = checkSkill ? checkSkill.mastery() : character->pActiveSkills[skillForSpell(spell)].mastery();
             const mm6::ElementalTarget kind = mm6::elementalTarget(spell, mastery);
             if (kind == mm6::ELEMENTAL_TARGET_CHARACTER)

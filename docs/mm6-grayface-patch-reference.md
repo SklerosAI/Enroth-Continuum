@@ -112,8 +112,10 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   `mm6::weaponSkillHirelingBonus` and `mm6::armorSkillHirelingBonus` where MM6.exe does, and
   `gameplay.fix_weapon_skill_hirelings` (default on) adds the weapon points to the Expert recovery cut too. Tests
   `MM6Hirelings.ArmsMasterAddsToWeaponSkillAttack` and `MM6Hirelings.ArmsMasterShortensOnlyExpertSwordRecovery`.
-- **C9**. Finger of Death gave no experience (`FixFingerDeathBug`, `Hooks.pas:1753`). State: **absent**.
-  Spell 95 not verified for players, refused. The shared kill path would award XP.
+- **C9**. Finger of Death gave no experience (`FixFingerDeathBug`, `Hooks.pas:1753`). State: **fixed, flag**.
+  `gameplay.fix_finger_death_bug`, default on, awards table XP at the native Finger of Death kill point before normal
+  death. It does not depend on the actor's copied XP field or grant loot on impact. With the flag off, native kills
+  give no experience. Game test `MM6LightDarkSpells.FingerOfDeath` checks both settings and normal corpse interaction.
 - **C10**. Condition cures lasted 3 hours or 3 days per skill point instead of 1, overflowing at high skill
   (`FixConditionSpells`, `Hooks.pas:1331`, 10800 to 3600 seconds). State: **fixed, flag**.
   The hook patches eight cases: Awaken 0x424EBC, Resurrection 0x427275, Remove Fear 0x427534, Cure Paralysis
@@ -146,8 +148,8 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
 - **C15**. Light Bolt no double damage to Undead. State: **n/a**.
   MM7 and MM8 hook only, MM6 has no Light Bolt.
 - **C16**. Armageddon unresistable. State: **n/a**.
-  The MM6 default `ArmageddonElement` equals the vanilla byte, the hook changes nothing in MM6. Ours refuses the player
-  cast and no-ops the event cast.
+  The MM6 default `ArmageddonElement` equals the vanilla byte, the hook changes nothing in MM6. The player cast uses
+  native Magic resistance, and the event cast remains a native no-op.
 - **C17**. Negative resistance divided by zero (`NegativeResHook`, `MMHooks.pas:3039`). State: **fixed**.
   `mm6::resistedDamage` guards `divider > 0`. Unit test `MM6CombatRules.ResistanceRollRunsWithoutLuckOrResistance`.
 - **C18**. Turn-based turn took twice as long (`Hooks.pas:2979`, 426 to 213 ticks). State: **fixed**.
@@ -546,9 +548,8 @@ Rules for every fix in this backlog:
 **Admission-time fixes.** C9 Finger of Death awards experience. C19 Starburst and Meteor Shower refuse targets beyond arrow range. W10 Lloyd's Beacon and Town Portal
 autosave before taking spell points and recovery, Town Portal doesn't autosave within the same map and doesn't waste the
 turn on cancel, and Town Portal and Enchant Item pause the game. W20 an empty wand stays in the inventory. W21 scrolls
-don't repeat on the paper doll in turn-based mode, and a right-click scroll asks for its target. The item-target spells,
-Enchant Item 29 and Golden Touch 79, are refused today, so no MM6 cast reaches the item screen. Their effects are
-traced when they are admitted.
+don't repeat on the paper doll in turn-based mode, and a right-click scroll asks for its target. Enchant Item 29 and
+Golden Touch 79 use the MM6 item-target path, covered on [characters, items and spells](mm6-characters-items-spells.md).
 
 **Data fixes.** Better than GrayFace's override archives, in two parts:
 - The 34 script fixes become an engine-side patch table. Each entry names the original file's hash and the record-level

@@ -347,13 +347,15 @@ The interface turns down any other regular spell (`shouldRefusePlayerSpell`), an
 | Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27 |
 | Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Lucky Day 48, Guardian Angel 50, Heroism 51, Turn Undead 52, Shared Life 54, Meditation 56, Precision 59, Telekinesis 66, Speed 73, Power 75 |
 | Healing | Awaken 23, Stone to Flesh 40, Remove Curse 49, Raise Dead 53, Resurrection 55, Remove Fear 57, Cure Paralysis 60, Cure Insanity 64, Cure Weakness 67, First Aid 68, Cure Wounds 71, Cure Poison 72, Cure Disease 74, Power Cure 77 |
+| Light | All eleven spells, 78 to 88, covered below |
+| Dark | All eleven spells, 89 to 99, covered below |
 
 Attack spell damage is `mm6::playerSpellDamage` (MM6.exe 0x47F0A0). Flame Arrow, Magic Arrow, Spirit Arrow and Blades
 roll to hit against armor class like arrows, the others always hit. Monster resistance uses MM6's own columns. Spells
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet: Lloyd's Beacon 33 and Dark 89 to 99. Town Portal 31 has MM6's last-town
+Not castable yet: Lloyd's Beacon 33. Town Portal 31 has MM6's last-town
 and Master town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal).
 
 ### Elemental spells
@@ -428,6 +430,43 @@ marker accepted by native Create (0x42A730), keeping its normal damage and exper
 
 Divine Intervention spends its mana before restoring SP, including the caster. Its native condition range ends at
 Eradicated. MM6 has no Zombie condition and the cast has no MM7 Zombie exclusion.
+
+### Dark spells
+
+The Dark casts keep their native target, cost and recovery routes. Player projectiles use the seven MM6 damage
+channels rather than the shared spell names at the same numbers.
+
+| Spell | MM6.exe entry | Effect |
+|---|---|---|
+| Reanimate 89 | 0x429104, 0x45BF20, 0x4034F0 | Chooses the nearest visible corpse within 4096. Maximum HP must not exceed 10, 20 or 30 per skill point. Restores full HP and the monster table's hostility, clears ordinary loot, and preserves groups and other buffs. It does not target party members. |
+| Toxic Cloud 90 | 0x42322D, 0x47F4B9 | Projectile 9010 deals 25 plus 1d10 per skill point as Poison. It flies along walls and decorations until hitting a creature. |
+| Mass Curse 91 | 0x42928B | Visible monsters within 4096 that fail a Magic save receive actor buff 2 for 2, 3 or 4 minutes per skill point. Cursed melee and weapon missiles have a separate fifty-percent miss roll. Expiry clears Curse, without MM7's summoned-creature removal. |
+| Shrapmetal 92 | 0x429445, 0x47F4DF | Fires 3, 5 or 7 projectiles across 60 degrees. Each deals 6 plus 1d6 per skill point as Physical. |
+| Shrinking Ray 93 | 0x423492, 0x45D747 | A failed Magic save applies actor buff 3 for five minutes per point. Its power is 2, 3 or 4, used by monster damage and vertical drawing scale. |
+| Day of Protection 94 | 0x4295FE | Five protections, Wizard Eye and Feather Fall receive 2, 3 or 4 power per skill point for skill plus four hours. Temples share `applyDayOfProtection`. |
+| Finger of Death 95 | 0x423492, 0x45D60D | A roll below 3, 4 or 5 times skill is followed by a separate Magic save. A successful hit starts normal death and corpse handling. |
+| Moon Ray 96 | 0x4297A1 | Outdoors before hour 5 or from hour 21. One roll of skill d4 is subtracted directly from each visible monster's HP without resistance, and heals every living party member by the same amount. Stoned living members can heal. Native monster kills give no XP. |
+| Dragon Breath 97 | 0x4230E1, 0x47F52D | Explodes over 512 units for 1d25 per skill point as Poison, including the caster's party when caught in the blast. |
+| Armageddon 98 | 0x4299E1, 0x4017A0 | Outdoors only, 1, 2 or 3 casts per day. The 256-tick timer shakes the view and applies skill plus 50 Magic damage at expiry. Stoned and paralyzed monsters are protected, as are dead, stoned and eradicated party members. Fifty decorative rocks use the native square spread. |
+| Dark Containment 99 | 0x4230E1, 0x47F55E | One projectile deals skill plus 50 as Magic. |
+
+An empty Reanimate cast pays its mana but has no recovery. A corpse over its HP cap still receives the visual effect
+and full recovery, without the successful cast sound. It keeps the native corpse selector, not MM7's party or
+monster-level reanimation paths.
+
+`gameplay.fix_finger_death_bug`, default on, implements GrayFace C9 at the native kill point. It awards the monster
+table's XP before death even when the actor's copied XP field is zero. With the flag off, native Finger of Death
+awards none. Loot remains an ordinary corpse interaction in both modes.
+
+Armageddon's native monster predicate excludes Dying, Dead and Summoned plus active Stone and Paralysis. Its panic
+uses the same predicate and runs while the timer is active, without MM7's force counter. Moon Ray's raw shared roll
+and absence of kill XP are separate native behavior, not the Finger of Death fix.
+
+The stats screen's Magic row includes the active protection, using the same MM6 resistance calculation as damage.
+
+The native Dragon Breath impact name disagrees with its existing sound archive entry. The MM6 sound loader uses an
+exact missing-name fallback to that sample, preserving a supplied original name. The corrected entry decodes to
+playable mono PCM through the normal audio decoder. Native sounds with no matching sample remain silent.
 
 ### Spirit, Mind and Body spells
 

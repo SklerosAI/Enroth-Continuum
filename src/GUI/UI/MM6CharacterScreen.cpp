@@ -14,6 +14,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ActualStatCondition.h"
+#include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Spells/Spells.h"
 
@@ -156,7 +157,7 @@ void drawMM6StatsTab(GUIWindow *window, Character *character) {
         draw(273, y, resistanceRow(label, character->GetActualResistance(attribute), character->GetBaseResistance(attribute)));
         y += rowStep;
     }
-    draw(273, y, resistanceRow(LSTR_MAGIC, character->sResMagicBase + character->sResMagicBonus, character->sResMagicBase));
+    draw(273, y, resistanceRow(LSTR_MAGIC, mm6::characterResistance(*character, DAMAGE_MAGIC, *pParty, 0), character->sResMagicBase));
 }
 
 std::vector<GraphicsImage *> mm6CharacterScreenExitTextures() {

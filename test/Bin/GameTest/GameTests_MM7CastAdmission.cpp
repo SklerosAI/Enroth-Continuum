@@ -16,7 +16,10 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UISpell.h"
+
+#include "GameTestCommon.h"
 
 namespace {
 // Fill with non-targeted, non-projectile casts; leave them pending until the admission under test.
@@ -227,4 +230,83 @@ GAME_TEST(MM7CastAdmission, ReplacingPendingScrollPreservesBothSourcesExactlyOnc
     CastSpellInfoHelpers::cancelSpellCastInProgress();
     EXPECT_EQ(partyItemCount(ITEM_SCROLL_FIRE_BOLT), 1);
     EXPECT_EQ(partyItemCount(ITEM_SCROLL_CURE_WEAKNESS), 1);
+}
+
+GAME_TEST(MM7CastAdmission, AttackAndPassKeysKeepPausedTargetingUntilEscape) {
+    for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_CURE_WEAKNESS}) {
+        for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_B}) {
+            SCOPED_TRACE(fmt::format("scroll={}, key={}", std::to_underlying(scrollId), std::to_underlying(key)));
+            test.prepareForNextTest();
+            game.startNewGame();
+            pParty->setActiveCharacterIndex(0);
+            pParty->setHoldingItem(Item(scrollId));
+            pushScrollSpell(spellForScroll(scrollId), 0, pParty->takeHoldingItem());
+            ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+            ASSERT_TRUE(gameTimer->isPaused());
+            ASSERT_EQ(current_screen_type, SCREEN_GAME);
+            game.pressKey(key);
+            game.tick();
+            game.releaseKey(key);
+            game.tick();
+            // Paused input only admits its own action set. Attack and Pass do not cancel or consume the source.
+            ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell->spellInfo()->scroll.itemId, scrollId);
+            EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            EXPECT_EQ(partyItemCount(scrollId), 0);
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+            EXPECT_EQ(partyItemCount(scrollId), 1);
+        }
+    }
+}
+
+GAME_TEST(MM7CastAdmission, QueuedAttackCancelsTargetingAndRefundsExactlyOnce) {
+    for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_CURE_WEAKNESS}) {
+        SCOPED_TRACE(std::to_underlying(scrollId));
+        test.prepareForNextTest();
+        game.startNewGame();
+        pParty->setActiveCharacterIndex(0);
+        pParty->setHoldingItem(Item(scrollId));
+        pushScrollSpell(spellForScroll(scrollId), 0, pParty->takeHoldingItem());
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        // This is a queued action boundary; normal A input is ignored while the targeting timer is paused.
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Attack);
+        game.tick();
+        EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+        EXPECT_EQ(partyItemCount(scrollId), 1);
+        CastSpellInfoHelpers::cancelSpellCastInProgress();
+        EXPECT_EQ(partyItemCount(scrollId), 1);
+    }
+}
+
+GAME_TEST(MM7CastAdmission, ControlClickStealCancelsTargetingAndRefundsExactlyOnce) {
+    for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_CURE_WEAKNESS}) {
+        SCOPED_TRACE(std::to_underlying(scrollId));
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        game.startNewGame();
+        prepareForBattleTest();
+        engine->config->debug.NoActors.setValue(false);
+        Actor *target = game.spawnMonster(pParty->pos + Vec3f(0, 200, 0), MONSTER_PEASANT_DWARF_MALE_A_A,
+                                          SPAWN_FRIENDLY | SPAWN_STATIONARY);
+        pParty->setActiveCharacterIndex(0);
+        pParty->pCharacters[0].setSkillValue(SKILL_STEALING, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+        pParty->pCharacters[0].timeToRecovery = 0_ticks;
+        pParty->setHoldingItem(Item(scrollId));
+        pushScrollSpell(spellForScroll(scrollId), 0, pParty->takeHoldingItem());
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        game.pointMouseAtActor(target->id);
+        game.pressKey(PlatformKey::KEY_CONTROL);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.releaseKey(PlatformKey::KEY_CONTROL);
+        game.tick();
+        EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+        EXPECT_EQ(partyItemCount(scrollId), 1);
+        CastSpellInfoHelpers::cancelSpellCastInProgress();
+        EXPECT_EQ(partyItemCount(scrollId), 1);
+    }
 }

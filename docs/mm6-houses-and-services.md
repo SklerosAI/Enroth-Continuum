@@ -269,8 +269,8 @@ See [travel and maps](mm6-travel-and-maps.md) for the arrival side.
 
 ## Hirelings and professions
 
-- Two hireling slots. Hiring (MM6.exe 0x4A3B69), the hireling's gold share (price / 100, at least 1) and its cut of
-  found gold match the shared code.
+- Two hireling slots. Hiring follows MM6.exe 0x4A3B69. Found gold pays `(salaries / 100) * gold / 100`, at least 1
+  (0x41EFA5). Fees are truncated to whole hundreds before multiplying by the gold. MM7 keeps its own formula.
 - Profession effects the port uses: merchant points (above), travel days (above), effective reputation for event
   compares and teachers (Bard +200, Pirate, Gypsy, Duper and Burglar -200 each), a hired Enchanter's +20 resistance,
   diplomacy bonuses for Counselor, Barrister and Negotiator, and weapon skill points (Arms Master 2, Weapons Master 3,

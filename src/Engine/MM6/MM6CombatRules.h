@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
@@ -29,6 +30,29 @@ inline void requireVerifiedPartyAttack(const SpriteObject *projectile) {
     if (projectile && projectile->uSpellID != SPELL_BOW_ARROW && projectile->uSpellID != SPELL_BLASTER_PROJECTILE &&
         projectile->uSpellID != SPELL_101)
         requireVerifiedSpellEffect(GameTitle::MM6, projectile->uSpellID, SpellEffectSource::Damage);
+}
+
+/**
+ * @offset 0x422D92
+ *
+ * @param targetDistance                Distance from the party to the target when the projectile is launched.
+ * @return                              The byte MM6 keeps on a party projectile for its hit roll, the low byte of the
+ *                                      rounded distance.
+ */
+inline int projectileDistanceByte(float targetDistance) {
+    return static_cast<int>(std::lround(targetDistance)) & 0xFF;
+}
+
+/**
+ * @offset 0x431505
+ *
+ * @param mastery                       Blaster mastery of the character who fired the bolt.
+ * @param distanceByte                  The bolt's distance byte, see `projectileDistanceByte`.
+ * @return                              Range factor of the bolt's hit roll. The roll knows 2 and 3 as medium and long
+ *                                      range, 0 as melee, and anything else as short range.
+ */
+constexpr int blasterRangeFactor(Mastery mastery, int distanceByte) {
+    return mastery >= MASTERY_EXPERT ? 1 : distanceByte;
 }
 
 /**

@@ -31,6 +31,7 @@
 #include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
+#include "Engine/Evt/MM6AutonoteState.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Timer.h"
 #include "Engine/Conditions.h"
@@ -2014,6 +2015,81 @@ void UI_OnMouseRightClick(Pointi mousePos) {
 }
 
 //----- (00416196) --------------------------------------------------------
+/**
+ * Blows up a potion mix in the active character's hands. The clicked item and the item in hand are lost.
+ *
+ * @param entry                         Item the character clicked with the other in hand.
+ * @param level                         Explosion level, 1 to 4.
+ */
+static void explodePotionMix(InventoryEntry entry, int level) {
+    Character &character = pParty->activeCharacter();
+    character.inventory.take(entry);
+
+    if (level == 1) {
+        character.receiveDamage(grng->random(11) + 10, DAMAGE_FIRE);
+    } else if (level == 2) {
+        character.receiveDamage(grng->random(71) + 30, DAMAGE_FIRE);
+        character.ItemsPotionDmgBreak(1);  // break 1
+    } else if (level == 3) {
+        character.receiveDamage(grng->random(201) + 50, DAMAGE_FIRE);
+        character.ItemsPotionDmgBreak(5);  // break 5
+    } else if (level >= 4) {
+        character.SetCondition(CONDITION_ERADICATED, 0);
+        if (engine->gameTitle() == GameTitle::MM6) { // MM6.exe 0x410E9C.
+            character.health = 0;
+            character.mana = 0;
+        }
+        character.ItemsPotionDmgBreak(0);  // break everything
+    }
+
+    pAudioPlayer->playUISound(SOUND_fireBall);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
+
+    Vec3f pos = pParty->pos + Vec3f(0, 0, pParty->eyeLevel) + Vec3f::fromPolar(64, pParty->_viewYaw, pParty->_viewPitch);
+    SpriteObject::dropItemAt(SPRITE_SPELL_FIRE_FIREBALL_IMPACT, pos, 0);
+    if (character.CanAct()) {
+        character.playReaction(SPEECH_POTION_EXPLODE);
+    }
+    engine->_statusBar->setEvent(LSTR_OOOPS);
+    pParty->takeHoldingItem();
+    rightClickItemActionPerformed = true;
+}
+
+/**
+ * @offset 0x410A40
+ *
+ * Mixes the MM6 herb or bottle in hand into the clicked backpack item, as the useitems.txt table says.
+ *
+ * @param entry                         Item the active character clicked with the herb or bottle in hand.
+ */
+static void mixMM6Potions(InventoryEntry entry) {
+    const mm6::PotionMix mix = mm6::mixPotions(pParty->pPickedItem.itemId, entry->itemId, pItemTable->mm6PotionCombinations);
+    if (entry->itemId >= static_cast<ItemId>(189) && entry->itemId <= static_cast<ItemId>(196))
+        entry->itemId = static_cast<ItemId>(163); // MM6.exe turns a clicked bottle variant into the plain empty bottle.
+
+    if (mix.kind == mm6::PotionMix::Kind::ShowInfo) {
+        GameUI_DrawItemInfo(entry.get());
+        return;
+    }
+    if (mix.kind == mm6::PotionMix::Kind::Explosion) {
+        explodePotionMix(entry, mix.explosionLevel);
+        return;
+    }
+
+    Character &character = pParty->activeCharacter();
+    if (mix.emptyBottle) {
+        if (InventoryEntry bottle = character.inventory.tryAdd(Item(static_cast<ItemId>(163))))
+            bottle->flags = ITEM_IDENTIFIED; // A full backpack loses the bottle.
+    }
+    *entry = Item(mix.product);
+    MM6AutonoteState(pParty->_autonoteBits).set(205, std::to_underlying(mix.product) - 110);
+    if (!pItemTable->items[entry->itemId].identifyAndRepairDifficulty)
+        entry->flags |= ITEM_IDENTIFIED;
+    character.playReaction(SPEECH_POTION_SUCCESS);
+    pParty->takeHoldingItem();
+    rightClickItemActionPerformed = true;
+}
+
 void Inventory_ItemPopupAndAlchemy() {
     if (rightClickItemActionPerformed) {
         // Forbid doing anything until right click has beed released
@@ -2098,6 +2174,12 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (engine->gameTitle() == GameTitle::MM6 &&
+        mm6::classifyConsumable(pParty->pPickedItem.itemId, pParty->pPickedItem.type()) != mm6::ConsumableKind::Other) {
+        mixMM6Potions(entry);
+        return;
+    }
+
+    if (engine->gameTitle() == GameTitle::MM6 &&
         mm6::shouldBlockItemOnItemUse(pParty->pPickedItem.itemId, pParty->pPickedItem.type())) {
         // MM6 ingredients and scroll IDs overlap MM7's raw potion ranges.
         // Keep both items unchanged until the title-specific effects are known.
@@ -2159,32 +2241,7 @@ void Inventory_ItemPopupAndAlchemy() {
         }
 
         if (damage_level > 0) {
-            pParty->activeCharacter().inventory.take(entry);
-
-            if (damage_level == 1) {
-                pParty->activeCharacter().receiveDamage(grng->random(11) + 10, DAMAGE_FIRE);
-            } else if (damage_level == 2) {
-                pParty->activeCharacter().receiveDamage(grng->random(71) + 30, DAMAGE_FIRE);
-                pParty->activeCharacter().ItemsPotionDmgBreak(1);  // break 1
-            } else if (damage_level == 3) {
-                pParty->activeCharacter().receiveDamage(grng->random(201) + 50, DAMAGE_FIRE);
-                pParty->activeCharacter().ItemsPotionDmgBreak(5);  // break 5
-            } else if (damage_level >= 4) {
-                pParty->activeCharacter().SetCondition(CONDITION_ERADICATED, 0);
-                pParty->activeCharacter().ItemsPotionDmgBreak(0);  // break everything
-            }
-
-            pAudioPlayer->playUISound(SOUND_fireBall);
-            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
-
-            Vec3f pos = pParty->pos + Vec3f(0, 0, pParty->eyeLevel) + Vec3f::fromPolar(64, pParty->_viewYaw, pParty->_viewPitch);
-            SpriteObject::dropItemAt(SPRITE_SPELL_FIRE_FIREBALL_IMPACT, pos, 0);
-            if (pParty->activeCharacter().CanAct()) {
-                pParty->activeCharacter().playReaction(SPEECH_POTION_EXPLODE);
-            }
-            engine->_statusBar->setEvent(LSTR_OOOPS);
-            pParty->takeHoldingItem();
-            rightClickItemActionPerformed = true;
+            explodePotionMix(entry, damage_level);
             return;
         } else {  // if ( damage_level == 0 )
             if (entry->itemId == ITEM_POTION_CATALYST && pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {

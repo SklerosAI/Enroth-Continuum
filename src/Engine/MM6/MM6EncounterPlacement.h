@@ -16,6 +16,13 @@ namespace mm6 {
 constexpr int MAX_ENCOUNTER_LEVEL_ODDS = 4;
 
 /**
+ * @offset 0x455B24
+ *
+ * An encounter that would bring the map to this many actors spawns nothing.
+ */
+constexpr int MAX_ENCOUNTER_ACTORS = 500;
+
+/**
  * @offset 0x455B76
  *
  * @param outdoor                       Whether the current map is outdoor.

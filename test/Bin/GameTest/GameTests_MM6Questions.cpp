@@ -7,7 +7,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtContext.h"
 #include "Engine/Evt/MM6MapByteState.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -133,6 +135,26 @@ GAME_TEST(MM6Questions, Cd1PasswordPromptOnStatusLine) {
     auto texts = textTape.flatten();
     EXPECT_CONTAINS(texts.map([](const DrawnText &text) { return text.text; }), "Restricted area - Keep out.");
     EXPECT_CONTAINS(texts, (DrawnText{"What's the password? jb", colorTable.White, {13, 355}}));
+}
+
+GAME_TEST(MM6Questions, QuestionWithAWindowUpEndsTheEvent) {
+    // A question reached while the password prompt was already up ended the game. MM6 ends the event that reached it
+    // and leaves the prompt as it was. No shipped script gets there, so the plate's event runs a second time by hand.
+    enterCastleAlamos(game);
+    walkOntoMM6CampaignChainIndoorEventPlate(game, 69);
+    ASSERT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+    auto screenTape = tapes.screen();
+    auto statusTape = tapes.statusBar();
+    auto passedTape = tapes.custom([] { return mapByteSet(111); });
+    test.startTaping();
+
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 69)); });
+    game.tick();
+    answerMM6CampaignChainQuestion(game, "jbard");
+
+    EXPECT_EQ(screenTape, tape(SCREEN_BRANCHLESS_NPC_DIALOG, SCREEN_GAME));
+    EXPECT_EQ(statusTape.back(), "Who told you!  Alright, you may pass!");
+    EXPECT_EQ(passedTape, tape(false, true));
 }
 
 GAME_TEST(MM6Questions, PyramidFirstMateCode) {

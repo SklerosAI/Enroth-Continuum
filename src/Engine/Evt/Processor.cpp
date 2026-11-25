@@ -436,6 +436,9 @@ static void checkTimer(MapTimer &timer, EvtOpcode triggerType) {
             timer.alarmTime = pParty->GetPlayingTime() + timer.altInterval;
         } else if (mm6PeriodicTimer) {
             timer.alarmTime = mm6::longTimerNextAlarm(timer.alarmTime, timer.interval, pParty->GetPlayingTime());
+        } else if (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixMapTimers.value() &&
+                   timer.interval == Duration::fromDays(1)) {
+            timer.alarmTime = mm6::dailyTimerNextAlarm(timer.timeInsideDay, pParty->GetPlayingTime());
         } else {
             if (!timer.alarmTime.isValid() && timer.interval == Duration::fromDays(1)) {
                 // Initial firing of daily timers, next alarm must be configured to fire on exact time of day

@@ -36,6 +36,7 @@
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
+#include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
@@ -415,7 +416,9 @@ void CastSpellInfoHelpers::castSpell() {
             // TODO(pskelton): was pParty->uPartyHeight / 2
             pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
             pSpellSprite.spell_target_pid = spell_targeted_at;
-            pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;
+            pSpellSprite.field_60_distance_related_prolly_lod = engine->gameTitle() == GameTitle::MM6
+                ? static_cast<char>(mm6::projectileDistanceByte(target_direction.uDistance))
+                : target_direction.uDistance;
             pSpellSprite.uFacing = target_direction.uYawAngle;
             pSpellSprite.containing_item = *pPlayer->inventory.entry(ITEM_SLOT_MAIN_HAND);
             // &pParty->pCharacters[pCastSpell->uPlayerID].spellbook.pDarkSpellbook.bIsSpellAvailable[36

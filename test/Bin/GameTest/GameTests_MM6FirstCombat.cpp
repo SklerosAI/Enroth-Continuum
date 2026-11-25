@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -14,6 +15,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
@@ -74,6 +76,18 @@ static void drinkFromBackpack(EngineController &game, PlatformKey characterKey, 
     game.tick();
 }
 
+static void mixInBackpack(EngineController &game, Pointi held, Pointi target) {
+    // The knight opens the backpack, picks one item up and right-clicks the other with it.
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + held * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, Pointi(14, 17) + target * 32 + Pointi(16, 16));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+}
+
 static Vec3f nearestGround(int sourceTileset, float minDistance = 0) {
     // Center of the nearest tile of the given MM6 tileset at least minDistance away from the party.
     Vec3f result;
@@ -129,8 +143,46 @@ GAME_TEST(MM6Melee, KillGoblinAndLootIt) {
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("hits Goblin for"); }));
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("killing Goblin"); }));
     EXPECT_EQ(experienceTape.delta(), 56); // The goblin's experience, split between the four.
-    EXPECT_CONTAINS(statusTape, "You found 8 gold!");
-    EXPECT_EQ(goldTape.delta(), 8);
+    EXPECT_CONTAINS(statusTape, "You found 12 gold!");
+    EXPECT_EQ(goldTape.delta(), 12);
+}
+
+GAME_TEST(MM6Melee, CheapHirelingsTakeAShareInWholeHundreds) {
+    // A Jester and a Scribe, 10 gold each, took a fiftieth of a gold find, their share was worked out from their full
+    // fees. MM6 counts the fees in whole hundreds, here none, and takes at least 1.
+    startNewGameThroughInput(game);
+    game.runGameRoutine([] {
+        pParty->pHirelings[0].name = "Jester";
+        pParty->pHirelings[0].profession = static_cast<NpcProfession>(65);
+        pParty->pHirelings[1].name = "Scribe";
+        pParty->pHirelings[1].profession = static_cast<NpcProfession>(70);
+        pParty->CountHirelings();
+    });
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *goblin = game.spawnMonster(pParty->pos + ahead * 300, static_cast<MonsterId>(76), SPAWN_DUMMY);
+    goblin->hp = 1;
+    goblin->monsterInfo.goldDiceRolls = 250; // Two thousand gold or so.
+    goblin->monsterInfo.goldDiceSides = 16;
+    auto goldTape = tapes.gold();
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    for (int i = 0; i < 200 && !goblin->IsNotAlive(); i++) { // Blows can miss.
+        game.pointMouseAtActor(goblin->id);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    while (goblin->aiState != Dead)
+        game.tick(); // The goblin falls.
+    game.pointMouseAtActor(goblin->id);
+    game.pressAndReleaseButton(BUTTON_LEFT); // Search the body.
+    game.tick();
+
+    int found = 0;
+    ASSERT_EQ(std::sscanf(statusTape.back().c_str(), "You found %d gold", &found), 1);
+    EXPECT_GE(found, 1000);
+    EXPECT_EQ(statusTape.back(), localization->format(LSTR_YOU_FOUND_LU_GOLD_FOLLOWERS_TAKE_LU, found, 1));
+    EXPECT_EQ(goldTape, tape(200, 200 + found - 1));
 }
 
 GAME_TEST(MM6Melee, ClubAndEmptyHandSwingLikeAMace) {
@@ -872,4 +924,63 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_TurnBasedCapture) {
     FileOutputStream output{Path(capturePath)};
     output.write(png::encode(frame));
     output.close();
+}
+
+GAME_TEST(MM6Potion, MixPotionsInTheBackpack) {
+    // Right-clicking a potion with another in hand said it couldn't be used that way. In MM6 the two mix by the
+    // useitems.txt table: Cure Wounds into Magic Potion makes Cure Poison and leaves an empty bottle, a herb into an
+    // empty bottle makes a potion and leaves no bottle.
+    for (bool herb : {false, true}) {
+        SCOPED_TRACE(herb);
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        const ItemId heldId = static_cast<ItemId>(herb ? 162 : 164); // Widoweeps Berries or Cure Wounds.
+        const ItemId targetId = static_cast<ItemId>(herb ? 163 : 165); // Empty bottle or Magic Potion.
+        const Pointi held = giveToBackpack(0, heldId);
+        const Pointi target = giveToBackpack(0, targetId);
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto targetTape = tapes.custom([target] { return pParty->pCharacters[0].inventory.entry(target)->itemId; });
+        auto bottleTape = tapes.totalItemCount(static_cast<ItemId>(163));
+        auto speechTape = tapes.speeches();
+        test.startTaping();
+
+        mixInBackpack(game, held, target);
+
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, heldId, ITEM_NULL));
+        EXPECT_CONTAINS(speechTape.flatten(), SPEECH_POTION_SUCCESS);
+        if (herb) {
+            EXPECT_EQ(targetTape, tape(targetId, static_cast<ItemId>(164))); // Cure Wounds.
+            EXPECT_EQ(bottleTape, tape(1, 0));
+        } else {
+            EXPECT_EQ(targetTape, tape(targetId, static_cast<ItemId>(169))); // Cure Poison.
+            EXPECT_EQ(bottleTape, tape(0, 1));
+        }
+    }
+}
+
+GAME_TEST(MM6Potion, MixThatDoesNotGoTogetherExplodes) {
+    // Right-clicking a potion with another in hand said it couldn't be used that way. Cure Wounds and Resistance don't
+    // go together, both are lost and the mix blows up in the knight's face for 10 to 20 fire damage.
+    startNewGameThroughInput(game);
+    const Pointi held = giveToBackpack(0, static_cast<ItemId>(164)); // Cure Wounds.
+    const Pointi target = giveToBackpack(0, static_cast<ItemId>(168)); // Resistance.
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto cureWoundsTape = tapes.totalItemCount(static_cast<ItemId>(164));
+    auto resistanceTape = tapes.totalItemCount(static_cast<ItemId>(168));
+    auto hpTape = charTapes.hp(0);
+    auto statusTape = tapes.statusBar();
+    auto speechTape = tapes.speeches();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    mixInBackpack(game, held, target);
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(164), ITEM_NULL));
+    EXPECT_EQ(cureWoundsTape, tape(1, 0));
+    EXPECT_EQ(resistanceTape, tape(1, 0));
+    EXPECT_LT(hpTape.delta(), 0);
+    EXPECT_GE(hpTape.delta(), -20);
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_OOOPS));
+    EXPECT_CONTAINS(speechTape.flatten(), SPEECH_POTION_EXPLODE);
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME); // The explosion closes the character screen.
 }

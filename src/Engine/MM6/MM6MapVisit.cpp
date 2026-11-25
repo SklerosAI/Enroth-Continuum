@@ -84,4 +84,9 @@ Time longTimerNextAlarm(Time alarm, Duration interval, Time now) {
     return next > now ? next : now + interval;
 }
 
+Time dailyTimerNextAlarm(Duration timeInsideDay, Time now) {
+    const Time today = Time::fromDays(now.toDays()) + timeInsideDay;
+    return today > now ? today : today + Duration::fromDays(1);
+}
+
 } // namespace mm6

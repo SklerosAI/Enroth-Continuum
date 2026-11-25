@@ -97,4 +97,13 @@ Time mapTimerFirstAlarmAfterLastFiring(EvtOpcode trigger, Duration interval, Dur
  */
 Time longTimerNextAlarm(Time alarm, Duration interval, Time now);
 
+/**
+ * @param timeInsideDay                 Time of day a daily `OnTimer` goes off at. Its hour can be past 23.
+ * @param now                           Party's playing time, when the timer just went off.
+ * @return                              Its next alarm the way the GrayFace patch's timer fix sets it, the time of day
+ *                                      counted from today's midnight, or a day later once that has passed. So a timer
+ *                                      whose hour is past 23 comes back every hour / 24 days.
+ */
+Time dailyTimerNextAlarm(Duration timeInsideDay, Time now);
+
 } // namespace mm6

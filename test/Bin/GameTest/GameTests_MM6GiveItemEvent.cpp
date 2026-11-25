@@ -6,12 +6,17 @@
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/MM6ItemEventWrite.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/Party.h"
 
 #include "Io/Mouse.h"
 
 #include "Utility/Memory/Blob.h"
+
+#include "MM6CampaignChain.h"
 
 namespace {
 
@@ -38,6 +43,30 @@ int inventoryCount(int characterIndex, ItemId itemId) {
 }
 
 } // namespace
+
+static void startNewGameThroughInput(EngineController &game) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (PlatformKey key : {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3, PlatformKey::KEY_DIGIT_4}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        for (int skill = 0; skill < 3; skill++) {
+            game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
+            game.tick();
+        }
+        for (int attribute = 0; attribute < 7; attribute++) {
+            for (int point = 0; point < 3; point++) {
+                game.pressAndReleaseKey(PlatformKey::KEY_ADD);
+                game.tick();
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+            game.tick();
+        }
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick();
+}
 
 GAME_TEST(MM6GiveItemEvent, RollsOnMM6GeneratorAndMovesHeldItemToActiveCharacter) {
     // MM6 GiveItem rolled its item with MM7 rules on the shared engine random instead of the MM6 generator.
@@ -85,4 +114,91 @@ GAME_TEST(MM6GiveItemEvent, RollsOnMM6GeneratorAndMovesHeldItemToActiveCharacter
     InventoryEntry stored = pParty->pCharacters[2].inventory.find(static_cast<ItemId>(8));
     ASSERT_TRUE(stored);
     EXPECT_EQ(stored->specialEnchantment, static_cast<ItemEnchantment>(9));
+}
+
+GAME_TEST(MM6GiveItemEvent, HeldItemGoesToTheMemberAnEventRunsFor) {
+    // With nobody active, a bones reward sent a held item to the first character instead of the event's stand-in.
+    constexpr ItemId herb = static_cast<ItemId>(160);
+    for (bool fixed : {false, true}) {
+        engine->config->debug.NoActors.setValue(false);
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        engine->config->gameplay.FixInactivePartyEvents.setValue(fixed);
+        engine->config->debug.NoActors.setValue(true);
+        game.teleportTo(pMapTable->GetMapInfo("d02.blv"), Vec3f(-24320, -7830, -2201), 90);
+        for (Character &character : pParty->pCharacters)
+            character.inventory.clear();
+        for (int index : {0, 1, 3})
+            pParty->pCharacters[index].conditions.set(CONDITION_SLEEP, pParty->GetPlayingTime());
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        ASSERT_FALSE(pParty->hasActiveCharacter());
+        pParty->setHoldingItem(mm6::makeEventItem(17, std::to_underlying(herb)));
+        auto firstCharacterTape = tapes.custom([=] { return inventoryCount(0, herb); });
+        auto standInTape = tapes.custom([=] { return inventoryCount(2, herb); });
+        auto heldHerbTape = tapes.custom([=] { return pParty->pPickedItem.itemId == herb; });
+        auto heldWeaponTape = tapes.custom([] { return pParty->pPickedItem.itemId != ITEM_NULL && pParty->pPickedItem.isWeapon(); });
+        auto activeTape = tapes.activeCharacterIndex();
+        test.startTaping();
+
+        useMM6CampaignChainDecoration(game, 107);
+
+        test.stopTaping();
+        EXPECT_EQ(firstCharacterTape, fixed ? tape(0) : tape(0, 1));
+        EXPECT_EQ(standInTape, fixed ? tape(0, 1) : tape(0));
+        EXPECT_EQ(heldHerbTape, tape(true, false));
+        EXPECT_EQ(heldWeaponTape, tape(false, true));
+        EXPECT_EQ(activeTape, tape(-1));
+    }
+}
+
+GAME_TEST(MM6GiveItemEvent, HeldItemGoesToTheMemberWhoPullsExcalibur) {
+    // The strength check used the stand-in, but Excalibur sent a held item to the first character.
+    constexpr ItemId herb = static_cast<ItemId>(160);
+    constexpr ItemId excalibur = static_cast<ItemId>(403);
+    for (bool fixed : {false, true}) {
+        engine->config->debug.NoActors.setValue(false);
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        engine->config->gameplay.FixInactivePartyEvents.setValue(fixed);
+        engine->config->debug.NoActors.setValue(true);
+        const MapId map = pMapTable->GetMapInfo("oute1.odm");
+        game.teleportTo(map, Vec3f(0, 0, 0), 0);
+        game.teleportTo(map, pLevelDecorations[99].vPosition - Vec3f(0, 200, 0), 90, -20);
+        game.tick();
+        for (Character &character : pParty->pCharacters) {
+            character.inventory.clear();
+            character._stats[ATTRIBUTE_MIGHT] = 200;
+        }
+        for (int index : {0, 1, 3})
+            pParty->pCharacters[index].conditions.set(CONDITION_SLEEP, pParty->GetPlayingTime());
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        ASSERT_FALSE(pParty->hasActiveCharacter());
+        pParty->setHoldingItem(mm6::makeEventItem(17, std::to_underlying(herb)));
+        game.pointMouseAtDecoration(99);
+        auto firstCharacterTape = tapes.custom([=] { return inventoryCount(0, herb); });
+        auto standInTape = tapes.custom([=] { return inventoryCount(2, herb); });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto pulledTape = tapes.questBit(static_cast<QuestBit>(313));
+        auto generatedTape = tapes.custom([] { return mm6::chestTitleState().generatedArtifactFlags[3]; });
+        auto activeTape = tapes.activeCharacterIndex();
+        test.startTaping();
+        game.tick();
+
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+
+        test.stopTaping();
+        EXPECT_EQ(firstCharacterTape, fixed ? tape(0) : tape(0, 1));
+        EXPECT_EQ(standInTape, fixed ? tape(0, 1) : tape(0));
+        EXPECT_EQ(heldTape, tape(herb, excalibur));
+        EXPECT_EQ(pulledTape, tape(false, true));
+        EXPECT_EQ(generatedTape, tape(0, 1));
+        EXPECT_EQ(activeTape, tape(-1));
+    }
 }

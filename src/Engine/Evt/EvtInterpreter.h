@@ -107,6 +107,18 @@ class EvtInterpreter {
      [[nodiscard]] const EvtInstruction *instructionAt(int step) const;
 
      /**
+      * @return                         Index of the character the event runs for as the active one. With nobody
+      *                                 active an MM6 event uses its stand-in, see `iterateCharacters`, and otherwise
+      *                                 this is -1.
+      */
+     int activeMemberIndex();
+
+     /**
+      * @return                         The member an MM6 event runs for while nobody is active, picked on first use.
+      */
+     EvtTargetCharacter activeStandIn();
+
+     /**
       * @param who                      Characters that a command targets.
       * @param rng                      Random engine for `CHOOSE_RANDOM`.
       * @return                         Characters to run the command for. When an MM6 event runs with nobody active,

@@ -106,21 +106,21 @@ GAME_TEST(MM6GrayFaceShared, ExplosionHitsParalyzedMonster) {
     paralyzed->buffs[ACTOR_BUFF_PARALYZED].Apply(tomorrow, MASTERY_MASTER, 0, 0, 0);
     Actor *stoned = game.spawnMonster(center - side() * 200, static_cast<MonsterId>(76), SPAWN_DUMMY);
     stoned->buffs[ACTOR_BUFF_STONED].Apply(tomorrow, MASTERY_MASTER, 0, 0, 0);
-    paralyzed->hp = stoned->hp = 100; // A goblin would die to the explosion, and dying ends a paralysis.
+    pActors[target].hp = paralyzed->hp = stoned->hp = 100; // A goblin would die to the explosion, and dying ends a paralysis.
     auto hpTape = actorTapes.hps({target, paralyzed->id, stoned->id});
     auto paralyzedTape = actorTapes.hasBuff(paralyzed->id, ACTOR_BUFF_PARALYZED);
     auto spritesTape = tapes.sprites();
     test.startTaping();
 
     game.pointMouseAtActor(target);
-    for (int frame = 0; frame < 300 && hpTape.back()[0] == 13; frame++) { // Arrows can miss.
+    for (int frame = 0; frame < 600 && hpTape.back()[1] == 100; frame++) { // Arrows and the explosion's hits can miss.
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }
 
     EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(1051)); // The explosion.
-    EXPECT_EQ(hpTape.front(), tape(13, 100, 100));
-    EXPECT_LT(hpTape.back()[0], 13);
+    EXPECT_EQ(hpTape.front(), tape(100, 100, 100));
+    EXPECT_LT(hpTape.back()[0], 100);
     EXPECT_LT(hpTape.back()[1], 100);
     EXPECT_EQ(hpTape.back()[2], 100);
     EXPECT_EQ(paralyzedTape, tape(true));

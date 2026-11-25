@@ -1703,8 +1703,7 @@ void UpdateActors_ODM() {
             actor.aiState == Summoned || !actor.moveSpeed)
                 continue;
 
-        bool Water_Walk = engine->gameTitle() == GameTitle::MM6 ? mm6::keepsToWater(actor.monsterInfo.id)
-                                                                 : supertypeForMonsterId(actor.monsterInfo.id) == MONSTER_SUPERTYPE_WATER_ELEMENTAL;
+        bool Water_Walk = supertypeForMonsterId(actor.monsterInfo.id) == MONSTER_SUPERTYPE_WATER_ELEMENTAL;
 
         actor.sectorId = 0;
 
@@ -1811,7 +1810,20 @@ void UpdateActors_ODM() {
         ProcessActorCollisionsODM(actor, uIsFlying);
 
         // WATER TILE CHECKING
-        if (!Water_Walk) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            const bool keepsToWater = mm6::keepsToWater(actor.monsterInfo.id);
+            if (!uIsFlying && Actor_On_Terrain && pOutdoor->pTerrain.isWaterByPos(positionBeforeMove) == keepsToWater &&
+                pOutdoor->pTerrain.isWaterByPos(actor.pos) != keepsToWater) {
+                actor.pos.x = positionBeforeMove.x; // MM6 undoes a step off a monster's own ground, it never steers back.
+                actor.pos.y = positionBeforeMove.y;
+                if (actor.CanAct()) {
+                    actor.yawAngle -= 32;
+                    actor.currentActionTime = 0_ticks;
+                    actor.currentActionLength = 128_ticks;
+                    actor.aiState = Fleeing;
+                }
+            }
+        } else if (!Water_Walk) {
             // tile on (1) tile heading (2)
             bool tile1IsLand, tile2IsLand;
             tile1IsLand = !pOutdoor->pTerrain.isWaterByPos(actor.pos);
@@ -1853,17 +1865,6 @@ void UpdateActors_ODM() {
                     // no land found so drowning damage
                     // actor.sCurrentHP -= 1;
                     // logger->Warning("DROWNING");
-                }
-            }
-        } else if (engine->gameTitle() == GameTitle::MM6) {
-            if (!uIsFlying && pOutdoor->pTerrain.isWaterByPos(positionBeforeMove) && !pOutdoor->pTerrain.isWaterByPos(actor.pos)) {
-                actor.pos.x = positionBeforeMove.x; // MM6 undoes a step that would take a water monster ashore.
-                actor.pos.y = positionBeforeMove.y;
-                if (actor.CanAct()) {
-                    actor.yawAngle -= 32;
-                    actor.currentActionTime = 0_ticks;
-                    actor.currentActionLength = 128_ticks;
-                    actor.aiState = Fleeing;
                 }
             }
         }

@@ -1449,7 +1449,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (engine->gameTitle() == GameTitle::MM6 &&
                 ir.data.variable_descr.type == VAR_PlayerItemInHands) {
                 for (int grant = 0; grant < (_who == CHOOSE_PARTY ? 4 : 1); grant++) // MM6.exe 0x43D392 runs the Add once per member of a whole-party target.
-                    mm6::addEventItem(ir.data.variable_descr.value);
+                    mm6::addEventItem(ir.data.variable_descr.value, activeMemberIndex());
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM6 &&
@@ -1704,6 +1704,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
             if (engine->gameTitle() == GameTitle::MM6) {
+                if (pGUIWindow_BranchlessDialogue)
+                    return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.
                 const auto &question = ir.data.mm6_question_descr;
                 auto stringAt = [&](int id) -> std::string {
                     if (id < 0 || static_cast<size_t>(id) >= engine->_levelStrings.size())
@@ -1855,7 +1857,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     captureClickedRandomLoot(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type))
                     break;
                 mm6::giveEventItem(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type,
-                                   ir.data.give_item_descr.item_id);
+                                   ir.data.give_item_descr.item_id, activeMemberIndex());
                 break;
             }
             if (isOriginalOreSmithReward(_context, _events, ir) && fortuneRerollActive() &&
@@ -2187,12 +2189,23 @@ const EvtInstruction *EvtInterpreter::instructionAt(int step) const {
     return pos == _events.end() ? nullptr : &*pos;
 }
 
+int EvtInterpreter::activeMemberIndex() {
+    if (pParty->hasActiveCharacter())
+        return pParty->activeCharacterIndex();
+    if (!_pickActiveStandIn)
+        return -1;
+    return std::to_underlying(activeStandIn());
+}
+
+EvtTargetCharacter EvtInterpreter::activeStandIn() {
+    if (!_activeStandIn)
+        _activeStandIn = mm6InactivePartyEventTarget(grng);
+    return *_activeStandIn;
+}
+
 tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter who, RandomEngine *rng) {
-    if (who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && _pickActiveStandIn) {
-        if (!_activeStandIn)
-            _activeStandIn = mm6InactivePartyEventTarget(grng);
-        who = *_activeStandIn;
-    }
+    if (who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && _pickActiveStandIn)
+        who = activeStandIn();
 
     if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
         co_yield pParty->pCharacters[std::to_underlying(who)];

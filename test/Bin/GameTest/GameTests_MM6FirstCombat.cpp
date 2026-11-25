@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -14,6 +15,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
@@ -131,6 +133,44 @@ GAME_TEST(MM6Melee, KillGoblinAndLootIt) {
     EXPECT_EQ(experienceTape.delta(), 56); // The goblin's experience, split between the four.
     EXPECT_CONTAINS(statusTape, "You found 12 gold!");
     EXPECT_EQ(goldTape.delta(), 12);
+}
+
+GAME_TEST(MM6Melee, CheapHirelingsTakeAShareInWholeHundreds) {
+    // A Jester and a Scribe, 10 gold each, took a fiftieth of a gold find, their share was worked out from their full
+    // fees. MM6 counts the fees in whole hundreds, here none, and takes at least 1.
+    startNewGameThroughInput(game);
+    game.runGameRoutine([] {
+        pParty->pHirelings[0].name = "Jester";
+        pParty->pHirelings[0].profession = static_cast<NpcProfession>(65);
+        pParty->pHirelings[1].name = "Scribe";
+        pParty->pHirelings[1].profession = static_cast<NpcProfession>(70);
+        pParty->CountHirelings();
+    });
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *goblin = game.spawnMonster(pParty->pos + ahead * 300, static_cast<MonsterId>(76), SPAWN_DUMMY);
+    goblin->hp = 1;
+    goblin->monsterInfo.goldDiceRolls = 250; // Two thousand gold or so.
+    goblin->monsterInfo.goldDiceSides = 16;
+    auto goldTape = tapes.gold();
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    for (int i = 0; i < 200 && !goblin->IsNotAlive(); i++) { // Blows can miss.
+        game.pointMouseAtActor(goblin->id);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    while (goblin->aiState != Dead)
+        game.tick(); // The goblin falls.
+    game.pointMouseAtActor(goblin->id);
+    game.pressAndReleaseButton(BUTTON_LEFT); // Search the body.
+    game.tick();
+
+    int found = 0;
+    ASSERT_EQ(std::sscanf(statusTape.back().c_str(), "You found %d gold", &found), 1);
+    EXPECT_GE(found, 1000);
+    EXPECT_EQ(statusTape.back(), localization->format(LSTR_YOU_FOUND_LU_GOLD_FOLLOWERS_TAKE_LU, found, 1));
+    EXPECT_EQ(goldTape, tape(200, 200 + found - 1));
 }
 
 GAME_TEST(MM6Melee, ClubAndEmptyHandSwingLikeAMace) {

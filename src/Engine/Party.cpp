@@ -963,7 +963,10 @@ FoundGold Party::foundGold(int amount, GoldReceivePolicy policy) const {
             goldToGain += (signed int)(10 * goldToGain) / 100;
         }
         if (hirelingSalaries) {
-            hirelingSalaries = (signed int)(goldToGain * hirelingSalaries / 100) / 100;
+            if (engine->gameTitle() == GameTitle::MM6)
+                hirelingSalaries = hirelingSalaries / 100 * static_cast<int>(goldToGain) / 100; // MM6.exe 0x41EFA5.
+            else
+                hirelingSalaries = (signed int)(goldToGain * hirelingSalaries / 100) / 100;
             if (hirelingSalaries < 1) {
                 hirelingSalaries = 1;
             }

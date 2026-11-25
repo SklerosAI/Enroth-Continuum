@@ -26,26 +26,51 @@ Private results are under `final-artifact-acceptance/` in the ignored November
 outside Git. Production replay still bypasses expected-state/RNG assertions;
 the saved snapshots are compared externally at the stated scope.
 
-## Bounded behavior lanes
+## Verified behavior repairs and interface packets
+
+The two code lanes are merged into `codex/mm7`. Telekinesis has seven
+failure-first recipient regressions and ten final cases; paperdoll has three
+failure-first replacement cases and three passing controls across 25 scenarios.
+The combined focused MM7 selection passes 47/47, and MM6 controls pass 10/10.
+Independent review found no concrete production issue. These are the fifteenth
+and sixteenth repairs in this audit; the installed helper remains the earlier
+fourteen-repair `3dd3a3eec` until fresh merged-source acceptance and replacement.
+
+Three test-only hidden interface packets pass: five character views, fifteen
+books/maps/spellbook views, and nine frontend/menu views. All 29 images were
+inspected, including a populated RAMFS Load panel; no blank/broken panel or
+obvious clipping was found. Eight unsafe destination probes refuse as expected.
+Initial navigation/constructor-timing fixture failures are retained separately;
+they are not production defect findings. The accepted reference set now has 51
+images. The source is still limited to canonical 640×480 hidden frames, without
+ordinary Mac interaction, display-scale, audible or graphical long-play claims.
+
+See the committed [Telekinesis handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-telekinesis-recipient.md),
+[paperdoll handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-paperdoll-replacement.md),
+[interface packet handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-interface-capture.md)
+and [frontend packet handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-frontend-capture.md).
+
+## Investigated scope and boundaries
 
 - **Telekinesis event recipient:** the picker puts the caster into recovery,
   changing the active member before a cauldron/barrel or face event runs.
   Existing tests cover party food/items, not the character receiving a bonus.
-  A failure-first lane will test explicit MM7 caster context while preserving
+  The verified repair supplies explicit MM7 caster context while preserving
   recovery and all default/MM6 event behavior. This intentionally improves an
   inherited quirk; native parity is not the repair's claim. See the
   [upstream report](https://github.com/OpenEnroth/OpenEnroth/issues/2786) and
   [proposed event-context approach](https://github.com/OpenEnroth/OpenEnroth/pull/2989).
 - **Paperdoll replacement:** an early Spear-mastery guard rejects a held sword
   or dagger before deciding whether the click replaces the main hand or equips
-  the offhand. The lane must prove ordinary main-hand replacement and item
-  conservation, while retaining mastery restrictions for actual offhand use.
+  the offhand. Actual-input tests prove ordinary main-hand replacement and item
+  conservation, retaining mastery restrictions for actual offhand use.
   The original engine has the same guard; this is an intended transaction
   improvement, not a demonstrated fork divergence.
 - **Monster preference count:** a parsed/saved count has no located attack
-  consumer. Native/source tracing must distinguish unused metadata from a
-  missing mechanic before any repair is proposed; Shot x2/x3 and area damage
-  are separate mechanisms.
+  consumer. Bounded native/source tracing corroborates current melee,
+  projectile and area targeting. Shot x2/x3 uses a separate field; the count
+  remains preserved metadata. No new target fanout is justified. This is not
+  a whole-program alias proof, native execution or authorial-intent claim.
 
 Only two code-changing scopes run concurrently. Each temporary lane is bounded
 to at most three major thrusts, then verified and consolidated into `codex/mm7`.

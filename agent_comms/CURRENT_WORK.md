@@ -27,13 +27,16 @@ See [MM7 audit round](../project/MM7_FINAL_AUDIT_2026-11-24.md).
 
 ## Active and queued work
 
-November 25 continuation: exact final `3dd3a3eec` durability/owner/helper-load
-checks and four more hidden frames pass (22 references total). Two bounded
-behavior lanes now reproduce inherited Telekinesis recipient and paperdoll
-replacement quirks. The protected checkout runs `codex/mm7-telekinesis-recipient`;
-managed `mm7-paperdoll-audit` runs the separate UI lane. Shared test builds are
-serialized, the installed app stays fixed, and both lanes consolidate at round
-end. See the [continuation register](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md).
+November 25 continuation: exact installed `3dd3a3eec` save/owner/helper-load
+checks and four more hidden frames pass. Two additional repairs are now merged:
+MM7 Telekinesis event recipients and main-hand spear replacement. Focused MM7
+47/47 and MM6 10/10 controls pass. Three hidden interface packets add 29 inspected
+frames and eight expected output-guard refusals; 51 accepted references are retained.
+The protected lane completed two thrusts and the managed paperdoll lane exactly
+three. Their code and handoffs are consolidated; temporary checkouts/refs are
+being retired. The installed app remains `3dd3a3eec` until the fresh merged-source
+build and full integration gates pass. See the
+[continuation register](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md).
 
 | Title | Owner | Current state | Next coordination point |
 | --- | --- | --- | --- |

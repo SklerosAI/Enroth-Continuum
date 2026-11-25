@@ -222,8 +222,9 @@ table (0x4C22F0, 103 rows of 8 bytes) gives each speech up to two recorded lines
 reactions in bytes 3 to 7. The table at 0x4C20D0 holds the number of takes of each of the 45 lines for each of the 12
 voices. The character says one of the speech's lines, picked at random, then one take of it, sound
 `5000 + 100 * voice + 2 * line + take`. In `dsounds.bin` these are `MaleA` to `MaleH` and `GirlA` to `GirlD`, then the
-line number and a take letter. Portrait reactions still come from the shared MM7 table, which matches MM6's but for
-speeches 63 and 64.
+line number and a take letter. The portrait reaction is one of bytes 3 to 7 of the same row, picked at random
+(`mm6::speechPortraits`). They match MM7's table but for speeches 63 and 64, look up and look down, which show frames 31
+and 32 in MM6.
 
 Speeches 1 to 5, 7 to 13, 15 to 31, 37 to 39, 41, 42, 44 to 48, 53 to 59, 62, 67, 69, 80, 84 to 86 and 99 to 102 have a
 voice line. The rest have none in MM6.exe, the coach and boat departures 71 and 72 among them. Every take has a sample

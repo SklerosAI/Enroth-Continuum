@@ -334,3 +334,18 @@ GAME_TEST(MM6Hud, BookAndActionHitBoxes) {
     EXPECT_EQ(screenTape, tape(SCREEN_BOOKS, SCREEN_GAME, SCREEN_QUICK_REFERENCE));
     EXPECT_EQ(windowTape, tape(WINDOW_CALENDAR_BOOK, WINDOW_NULL, WINDOW_QUICK_REFERENCE));
 }
+
+GAME_TEST(MM6Hud, LookUpAndDownPortraits) {
+    // Looking up and down showed MM7's look up and look down frames, MM6's speech table picks frames 31 and 32.
+    auto quadsTape = tapes.hudQuads();
+    enterFirstMapFromNewGame(game);
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_PAGEDOWN); // Look up.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DELETE); // Look down.
+    game.tick();
+
+    auto faces = quadsTape.flatten().filter([](const DrawnQuad &quad) { return quad.position == Pointi(22, 383); });
+    EXPECT_EQ(faces.map([](const DrawnQuad &quad) { return quad.texture; }), tape("malea31", "malea32"));
+}

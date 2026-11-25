@@ -4853,13 +4853,12 @@ SoundId Character::playReaction(SpeechId speech, int a3) {
         }
     }
 
-    for (int i = 0; i < portraitVariants[speech].size(); i++) {
-        if (portraitVariants[speech][i] != PORTRAIT_INVALID) {
+    const std::array<PortraitId, 5> portraits = engine->gameTitle() == GameTitle::MM6 ? mm6::speechPortraits(mm6::voiceRules(), speech) : portraitVariants[speech];
+    for (PortraitId candidate : portraits)
+        if (candidate != PORTRAIT_INVALID)
             portraitCount++;
-        }
-    }
     if (portraitCount) {
-        PortraitId portrait = portraitVariants[speech][vrng->random(portraitCount)];
+        PortraitId portrait = portraits[vrng->random(portraitCount)];
         Duration expressionDuration;
         if (portrait == PORTRAIT_TALK && pickedSoundID) {
             if (pickedSoundID >= 0) {

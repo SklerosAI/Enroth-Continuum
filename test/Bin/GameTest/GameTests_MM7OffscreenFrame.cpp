@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -470,6 +471,7 @@ GAME_TEST(MM7OffscreenFrame, DISABLED_MapCapture) {
     // Progress capture from a shipped indoor entrance or a named map start, for enroth-capture.
     // MM7_OFFSCREEN_CAPTURE_MAP is a map file name or an index into the map table that wraps around,
     // MM7_OFFSCREEN_CAPTURE_PATH the PNG to write.
+    // MM7_OFFSCREEN_CAPTURE_DISMISS_DIALOGUE=1 sends normal Escape before drawing; absent/0 preserves the screen.
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
     ASSERT_NE(window->nativeHandle(), nullptr);
     ASSERT_FALSE(window->isVisible());
@@ -480,6 +482,10 @@ GAME_TEST(MM7OffscreenFrame, DISABLED_MapCapture) {
     ASSERT_NE(capturePath, nullptr);
     ASSERT_NE(mapValue, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(capturePath));
+
+    const char *dismissValue = std::getenv("MM7_OFFSCREEN_CAPTURE_DISMISS_DIALOGUE");
+    ASSERT_TRUE(!dismissValue || std::string_view(dismissValue) == "0" || std::string_view(dismissValue) == "1");
+    const bool dismissDialogue = dismissValue && std::string_view(dismissValue) == "1";
 
     std::vector<MapId> maps;
     for (MapId id : pMapTable->pInfos.indices())
@@ -495,6 +501,22 @@ GAME_TEST(MM7OffscreenFrame, DISABLED_MapCapture) {
     placeAtCaptureStart(map);
     ASSERT_FALSE(::testing::Test::HasFailure());
     ASSERT_FALSE(window->isVisible());
+
+    if (dismissDialogue) {
+        ASSERT_TRUE(current_screen_type == SCREEN_GAME || current_screen_type == SCREEN_NPC_DIALOGUE);
+        const bool hadDialogue = current_screen_type == SCREEN_NPC_DIALOGUE;
+        if (hadDialogue) {
+            ASSERT_NE(pDialogueWindow, nullptr);
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick(2);
+        }
+        // Check real input effects before the draw helper can force SCREEN_GAME.
+        ASSERT_EQ(uGameState, GAME_STATE_PLAYING);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_EQ(GetCurrentMenuID(), MENU_NONE);
+        ASSERT_EQ(pDialogueWindow, nullptr);
+        fmt::print("offscreen capture dialogue: {} -> released; actual game screen confirmed\n", hadDialogue);
+    }
 
     const RgbaImage frame = drawOffscreenGameFrame(game);
     ASSERT_FALSE(window->isVisible());

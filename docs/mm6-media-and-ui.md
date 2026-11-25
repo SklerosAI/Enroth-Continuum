@@ -134,6 +134,10 @@ Presentation facts:
   [MM6HouseExit.h](../src/Engine/MM6/MM6HouseExit.h)). The exit is offered only once its quest bit, if any, is set.
 - The house exit button is `buttesc2` at (526, 313).
 
+The Oracle and Circus use their room movies for the left view. A hidden capture must enable video before entry and
+call `HouseMovieLoop` after clearing its frame. Clearing a frame and drawing only the HUD omits that movie. The
+King's Library uses the original striped `evpan055` panel, as selected by its native room descriptor.
+
 ### One-shot room movies
 
 [MM6RoomMovie.h](../src/Engine/MM6/MM6RoomMovie.h) carries the King's Library sequence. A party carrying Tanir's Bell

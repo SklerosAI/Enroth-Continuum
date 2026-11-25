@@ -96,7 +96,7 @@ struct CastSpellInfo {
  * @param flags                         Spell flags. Can be empty or have several flags.
  * @param target                        Actor to cast at, or an empty pid for the spell to find its own target or
  *                                      ask for one.
- * @return                              Whether the cast was admitted to the queue. A rejected cast has no effect.
+ * @return                              Whether the cast was admitted to the queue.
  * @offset 0x0042777D
  */
 bool pushSpellOrRangedAttack(SpellId spell,

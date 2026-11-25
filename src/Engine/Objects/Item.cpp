@@ -70,6 +70,18 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
     }
 
     switch (specialEnchantment) {
+        case ITEM_ENCHANTMENT_ASSASINS:
+            if (engine->gameTitle() == GameTitle::MM7) {
+                *damage_type = DAMAGE_BODY;
+                return 5;
+            }
+            return 0;
+        case ITEM_ENCHANTMENT_BARBARIANS:
+            if (engine->gameTitle() == GameTitle::MM7) {
+                *damage_type = DAMAGE_WATER;
+                return grng->random(3) + 6;
+            }
+            return 0;
         case ITEM_ENCHANTMENT_OF_COLD:
             *damage_type = DAMAGE_WATER;
             return grng->random(2) + 3;

@@ -1103,7 +1103,8 @@ int Character::CalculateMeleeDmgToEnemyWithWeapon(Item *weapon,
                    (enchType == ITEM_ENCHANTMENT_DRAGON_SLAYING || itemId == ITEM_ARTIFACT_GIBBET)) {
             totalDmg *= 2;  // double damage vs dragons
         } else if (supertypeForMonsterId(uTargetActorID) == MONSTER_SUPERTYPE_ELF &&
-                   (enchType == ITEM_ENCHANTMENT_ELF_SLAYING || itemId == ITEM_RELIC_OLD_NICK)) {
+                   (enchType == ITEM_ENCHANTMENT_ELF_SLAYING || itemId == ITEM_RELIC_OLD_NICK ||
+                    (engine->gameTitle() == GameTitle::MM7 && itemId == ITEM_ARTIFACT_ELFBANE))) {
             totalDmg *= 2;  // double damage vs elf
         } else if (supertypeForMonsterId(uTargetActorID) == MONSTER_SUPERTYPE_TITAN &&
                    (enchType == ITEM_ENCHANTMENT_TITAN_SLAYING)) {

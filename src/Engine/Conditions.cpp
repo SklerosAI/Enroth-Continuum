@@ -118,6 +118,10 @@ static bool blockConditionWithProtectionFromMagic(const ConditionTableEntry &ent
 bool blockCondition(Character *character, Condition condition) {
     assert(!character->conditions.has(condition)); // Expected to be checked externally.
 
+    if (engine->gameTitle() == GameTitle::MM7 && condition == CONDITION_SLEEP &&
+        character->wearsItem(ITEM_ARTIFACT_CLOAK_OF_THE_SHEEP))
+        return true;
+
     const ConditionTableEntry &entry = conditionArray[condition];
     if (blockConditionWithProtectionFromMagic(entry))
         return true;

@@ -11,7 +11,7 @@ Open MM7 and cross-title questions. MM6 open questions live in `docs/open-questi
 
 ## MM7 open questions — 2026-11-23
 
-- **Full audit start.** The audit plan names the week of 2026-11-23, the delivery order puts the audit after the MM6 working gate. It has not started. Owner's call.
+- **Full audit acceptance.** The owner started the [headless audit](MM7-Final-Audit.md) on November 24 alongside MM6 completion. Visible/audible checks and native-parity disputes remain open.
 - **Strange Temple exit.** Event 501 carries an out-of-bounds Harmondale X, so the engine loads the map but skips the placement. A private native trace of the settled position decides between clamping, travel handling or no change. `MM7StrangeTemple` pins today's bounded landing.
 - **5:00 AM sunlight.** MM7 keeps the `UpdateSunlightVectors` minute check that MM6 fixed behind `fix_sunrise_light` on `claude/mm6`. `src/Engine/Graphics/Outdoor.cpp`.
 - **Wall pressure plates.** Original MM7 fires a pressure plate the party runs into. Upstream's fix for #2244 dropped wall plates along with the lift retrigger, and MM7 keeps upstream's behaviour.

@@ -60,8 +60,8 @@ Stage 3 works through `project/MM7_AUDIT_CHECKLIST.md`, the open findings in
 - The Walls of Mist exit once stayed closed after all three keys were looted.
   C4 retries pedestal clicks until each key is consumed. Find the cause.
 
-Stage 4 works through full MM6 campaign coverage on `claude/mm6`. When the
-stage 3 audit started was resolved by the owner on November 24. Its [active round](../project/MM7_FINAL_AUDIT_2026-11-24.md) is fully headless, concurrent with MM6 completion; visible/audible acceptance remains open.
+Stage 4 works through full MM6 campaign coverage on `claude/mm6`. The owner
+authorized the stage 3 audit on November 24. Its [active round](../project/MM7_FINAL_AUDIT_2026-11-24.md) is fully headless, concurrent with MM6 completion; visible/audible acceptance remains open.
 
 The built-in Ctrl+Shift+R MM7 trace recorder is for short repros only. It
 reloads a save, switches to deterministic mode and redirects saves to an

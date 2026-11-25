@@ -18,6 +18,7 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 - [Agent communications](../agent_comms/README.md) — Cross-model claims, handoffs, reviews and model-card protocol
 - [MM6 Resume Runbook](../project/MM6_RESUME_HANDOFF.md) — Current first-map production Save/Load scope, gate runner and next graphical check
 - [MM6 Implementation Checklist](../project/MM6_IMPLEMENTATION_CHECKLIST.md) — Source-reconciled MM6 runtime status, remaining gaps and the F4b/F4d slice register with backing tests
+- [MM7 Final Audit](MM7-Final-Audit.md) — Active November 24 headless audit, bounded repair lanes, private evidence and remaining visible acceptance
 - [MM7 Full Audit Next Week Plan](../project/MM7_FULL_AUDIT_NEXT_WEEK_PLAN.md) — Delta-first archive, map, spell, item and monster audit handoff with evidence and checkpoint budgets
 - [MM6 Session Handoff 2026-11-07](../project/SESSION_HANDOFF_2026-11-07.md) — Parallel lane reports, merge record and ready-ordered backlog
 - [Schema](SCHEMA_Enroth-Continuum.md) — Page, link, log, and ingest rules

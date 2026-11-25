@@ -18,10 +18,10 @@ The starting brief for an agent picking up Enroth Continuum. Check it against th
 4. For the engine read the [Engine Architecture and Runtime Map](Engine-Architecture-and-Runtime-Map.md), and for what
    may enter Git the [Source and Privacy Boundary](Source-and-Privacy-Boundary.md).
 
-## Current state — 2026-11-23
+## Current state — 2026-11-24
 
 - **MM7** is owned by Codex on `codex/mm7`, in the main checkout. The targeted November 23 capture follow-ups are complete; see [MM7 Capture Follow-ups](MM7-Capture-Followups.md). The working gate is
-  closed, `ECv0.1.0` and `ECv0.1.1` are tagged, and the full audit has not started. See [Campaign Status](Campaign-Status.md).
+  closed, `ECv0.1.0` and `ECv0.1.1` are tagged, and the [full audit is active](MM7-Final-Audit.md) under the November 24 owner instruction. Work is fully headless with periodic hidden captures; visible/audible acceptance stays open. See [Campaign Status](Campaign-Status.md).
 - **MM6** is owned by Claude Code on `claude/mm6`, in `enroth-worktrees/mm6-control-center`, pushed to `origin`.
   Its curated `docs/` is the MM6 source of truth. The MM6 pages and `project/MM6_*` packets on this branch are not current.
 - **MM8** is reserved. The Atlas detects its data and offers no Play action.

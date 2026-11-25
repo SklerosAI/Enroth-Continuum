@@ -1864,8 +1864,19 @@ void OnPaperdollLeftClick() {
         } else {
             if ((pSkillType == SKILL_SHIELD || pSkillType == SKILL_SWORD || pSkillType == SKILL_DAGGER) && mainhandequip &&
                 mainhandequip->skill() == SKILL_SPEAR) {
-                // cant use spear in one hand till master
-                if (pParty->activeCharacter().getActualSkillValue(SKILL_SPEAR).mastery() < MASTERY_MASTER) {
+                bool keepsSpearEquipped = true;
+                if (engine->gameTitle() == GameTitle::MM7 && (pSkillType == SKILL_SWORD || pSkillType == SKILL_DAGGER)) {
+                    // Main-hand replacement removes the spear; only offhand additions need one-handed spear mastery.
+                    if (pEquipType == ITEM_TYPE_TWO_HANDED) {
+                        keepsSpearEquipped = false;
+                    } else if (pEquipType == ITEM_TYPE_SINGLE_HANDED || pEquipType == ITEM_TYPE_WAND) {
+                        const bool offhandMastery = pSkillType == SKILL_DAGGER ?
+                            pParty->activeCharacter().getActualSkillValue(SKILL_DAGGER).mastery() >= MASTERY_EXPERT :
+                            pParty->activeCharacter().getActualSkillValue(SKILL_SWORD).mastery() >= MASTERY_MASTER;
+                        keepsSpearEquipped = mousex >= 560 && offhandMastery && !twohandedequip;
+                    }
+                }
+                if (keepsSpearEquipped && pParty->activeCharacter().getActualSkillValue(SKILL_SPEAR).mastery() < MASTERY_MASTER) {
                     pParty->activeCharacter().playReaction(SPEECH_CANT_EQUIP);
                     return;
                 }

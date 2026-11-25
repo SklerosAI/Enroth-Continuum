@@ -98,6 +98,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7DarkGuild.cpp
         GameTests_MM7Telekinesis.cpp
         GameTests_MM7Scrolls.cpp
+        GameTests_MM7PaperdollReplacement.cpp
+        GameTests_MM7InterfaceCapture.cpp
         GameTests_MM6.cpp
         GameTests_MM6CampaignChainC0.cpp
         GameTests_MM6CampaignChainC1.cpp

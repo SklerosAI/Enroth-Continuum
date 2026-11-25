@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "GUI/GUIEnums.h"
@@ -15,6 +16,12 @@ inline constexpr Pointi MM6_INVENTORY_BACKGROUND_POSITION = {14, 17}; // fr_inve
 inline constexpr int MM6_AWARD_SPACING = 4;
 inline constexpr Pointi MM6_DETAIL_BACKGROUND_POSITION = {481, 0};
 inline constexpr Pointi MM6_DETAIL_TOGGLE_POSITION = {527, 300}; // Detail mode toggle, drawn with guy_up.
+
+/**
+ * @param backwards                     Whether to cycle toward the preceding member.
+ * @return                              Next member when the MM6 inventory cycling fix applies, or empty.
+ */
+std::optional<int> mm6InventoryCycleTarget(bool backwards);
 
 /**
  * Creates the MM6 stats, skills, inventory, awards and exit buttons at proposed positions and stores them in

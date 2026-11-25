@@ -142,6 +142,13 @@ Archibald is awake, and once a script moves him away the loop stops and the part
 `roomMovieLength` reads frame count and frame rate from the Smacker header to know when a one-shot pass ends.
 Game tests `MM6HouseExit.KingsLibraryNeedsTheBell` and `MM6HouseExit.ArchibaldLeavesTheLibrary` cover it.
 
+## Character screen input
+
+The I key opens the inventory background on the first character-screen frame. Tab retains the selected tab and
+cycles party members. With `fix_inventory_character_cycle` enabled, recovering members are selectable throughout the
+character screen, matching GrayFace's `FreeTabInInventory` option. Disabling it retains the original MM6 recovery
+restriction. The setting does not change recovery time or cycling while playing in the world.
+
 ## In-game HUD
 
 The MM6 frame is four images: right panel at (468, 141), portrait strip at (0, 371), top edge at (0, 0) and left edge

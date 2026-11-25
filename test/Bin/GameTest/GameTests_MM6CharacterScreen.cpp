@@ -8,6 +8,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -35,6 +37,34 @@
 #include "Utility/String/Ascii.h"
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
+
+static void startNewGameThroughInput(EngineController &game) {
+    // Each character takes its first three optional skills and up to three points in every attribute, then the party
+    // enters the first map.
+    constexpr PlatformKey characterKeys[] = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3,
+                                             PlatformKey::KEY_DIGIT_4};
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (PlatformKey key : characterKeys) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        for (int skill = 0; skill < 3; skill++) {
+            game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
+            game.tick();
+        }
+        for (int attribute = 0; attribute < 7; attribute++) {
+            for (int point = 0; point < 3; point++) {
+                game.pressAndReleaseKey(PlatformKey::KEY_ADD);
+                game.tick();
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+            game.tick();
+        }
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick();
+}
 
 static void completeEditableMM6Party() {
     for (Character &character : pParty->pCharacters) {
@@ -261,6 +291,85 @@ GAME_TEST(MM6CharacterScreenHeadless, CloakImagesCoverMM6ItemsAndArchive) {
     }
     EXPECT_GT(cloakCount, 0);
     EXPECT_EQ(mm6::paperdollCloakImage("nwcapea"), "nwcapeb");
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, InventoryKeyDrawsInventoryDirectly) {
+    startNewGameThroughInput(game);
+    auto quadsTape = tapes.hudQuads();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+
+    auto backgrounds = quadsTape.flatten().filter([](const DrawnQuad &quad) {
+        return quad.texture == "fr_stats" || quad.texture == "fr_inven";
+    });
+    EXPECT_EQ(backgrounds, tape(DrawnQuad{"fr_inven", {14, 17}}));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHARACTERS));
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, TabCyclesHealthyMembers) {
+    startNewGameThroughInput(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    auto activeTape = tapes.activeCharacterIndex();
+    auto screenTape = tapes.screen();
+    auto tabTape = tapes.custom([] { return current_character_screen_window; });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_TAB);
+    game.tick(2); // Character cycling is queued for the next frame.
+
+    EXPECT_EQ(activeTape, tape(0, 1));
+    EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS));
+    EXPECT_EQ(tabTape, tape(WINDOW_CHARACTER_INVENTORY));
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, TabCyclesRecoveringMembers) {
+    auto activeTape = tapes.activeCharacterIndex();
+    auto recoveryTape = tapes.custom([] {
+        std::vector<int> result;
+        for (const Character &character : pParty->pCharacters)
+            result.push_back(character.timeToRecovery.ticks());
+        return result;
+    });
+    auto screenTape = tapes.screen();
+    auto tabTape = tapes.custom([] { return current_character_screen_window; });
+    auto goldTape = tapes.gold();
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        game.pressAndReleaseKey(PlatformKey::KEY_I);
+        game.tick(2);
+        engine->config->gameplay.FixInventoryCharacterCycle.setValue(fixed);
+        for (Character &character : pParty->pCharacters)
+            character.timeToRecovery = 100_ticks;
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_TAB);
+        game.tick(2); // Character cycling is queued for the next frame.
+        test.stopTaping();
+        EXPECT_EQ(activeTape, fixed ? tape(0, 1) : tape(0));
+        EXPECT_EQ(recoveryTape, tape({100, 100, 100, 100}));
+        EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS));
+        EXPECT_EQ(tabTape, tape(WINDOW_CHARACTER_INVENTORY));
+        EXPECT_EQ(goldTape, tape(200));
+    }
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, TabOutsideCharacterScreenRequiresRecovery) {
+    startNewGameThroughInput(game);
+    for (Character &character : pParty->pCharacters)
+        character.timeToRecovery = 100_ticks;
+    auto activeTape = tapes.activeCharacterIndex();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_TAB);
+    game.tick(2);
+    EXPECT_EQ(activeTape, tape(0));
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 GAME_TEST(MM6CharacterScreenHeadless, TabsOpenByKeyAndButton) {

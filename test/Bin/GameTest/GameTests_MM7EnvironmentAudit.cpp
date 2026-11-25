@@ -134,14 +134,14 @@ GAME_TEST(MM7EnvironmentAudit, WalkingIntoLincolnWallPlateMovesDoors) {
     ASSERT_EQ(door->state, DOOR_OPEN); // Native mesh initial state; the passage is physically shut.
     auto pastDoor = tapes.custom([=] { return dot(pParty->pos - planePoint, normal) < 0; });
     test.startTaping();
-    fmt::print("wall fixture start: position={}, intended={}, dt={}, paused={}, sector={}, height={}, radius={}\n",
-               pParty->pos, face->faceId, gameTimer->dt().ticks(), gameTimer->isPaused(), pBLVRenderParams->uPartySectorID, pParty->height, pParty->radius);
+    fmt::print("wall fixture start: position=({},{},{}), intended={}, dt={}, paused={}, sector={}, height={}, radius={}\n",
+               pParty->pos.x, pParty->pos.y, pParty->pos.z, face->faceId, gameTimer->dt().ticks(), gameTimer->isPaused(), pBLVRenderParams->uPartySectorID, pParty->height, pParty->radius);
     game.pressKey(PlatformKey::KEY_UP);
     for (int i = 0; i < 100; ++i) {
         game.tick();
         if (i == 0 || i == 9 || i == 99)
-            fmt::print("wall fixture tick {}: position={}, collision={}, delta={}, adjusted={}, screen={}, mapvar={}\n",
-                       i, pParty->pos, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance,
+            fmt::print("wall fixture tick {}: position=({},{},{}), collision={}, delta={}, adjusted={}, screen={}, mapvar={}\n",
+                       i, pParty->pos.x, pParty->pos.y, pParty->pos.z, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance,
                        std::to_underlying(current_screen_type), engine->_persistentVariables.mapVars[2]);
     }
     game.releaseKey(PlatformKey::KEY_UP);
@@ -169,14 +169,14 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     pParty->pos = fixture->partyPosition;
     pParty->floor_face_id = -1;
     pParty->velocity = Vec3f(0, 0, 0.5f); // Collision velocities are units per millisecond.
-    fmt::print("ceiling fixture start: position={}, ceiling={}, floor={}, sector={}, dt={}, plane={}, normal={}\n",
-               pParty->pos, fixture->ceiling, fixture->floor, fixture->sector, gameTimer->dt().ticks(),
-               ceiling.facePlane.signedDistanceTo(pParty->pos), ceiling.facePlane.normal);
+    fmt::print("ceiling fixture start: position=({},{},{}), ceiling={}, floor={}, sector={}, dt={}, plane={}, normal=({},{},{})\n",
+               pParty->pos.x, pParty->pos.y, pParty->pos.z, fixture->ceiling, fixture->floor, fixture->sector, gameTimer->dt().ticks(),
+               ceiling.facePlane.signedDistanceTo(pParty->pos), ceiling.facePlane.normal.x, ceiling.facePlane.normal.y, ceiling.facePlane.normal.z);
     int floorFace = fixture->floor;
     int event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
-    fmt::print("ceiling fixture result: position={}, collision={}, delta={}, adjusted={}, floor={}, event={}\n",
-               pParty->pos, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance, floorFace, event);
+    fmt::print("ceiling fixture result: position=({},{},{}), collision={}, delta={}, adjusted={}, floor={}, event={}\n",
+               pParty->pos.x, pParty->pos.y, pParty->pos.z, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance, floorFace, event);
     EXPECT_EQ(event, 60000);
     pParty->pos = fixture->partyPosition;
     pParty->pos.z = floor.boundingBox.z1 + 10;
@@ -184,8 +184,8 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     pParty->velocity = Vec3f(0, 0, -0.5f);
     event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
-    fmt::print("floor fixture result: position={}, collision={}, delta={}, adjusted={}, floor={}, event={}\n",
-               pParty->pos, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance, floorFace, event);
+    fmt::print("floor fixture result: position=({},{},{}), collision={}, delta={}, adjusted={}, floor={}, event={}\n",
+               pParty->pos.x, pParty->pos.y, pParty->pos.z, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance, floorFace, event);
     EXPECT_EQ(event, 0); // Floor contact must not reintroduce the lift retrigger fixed by #2244.
     ceiling.attributes = ceilingAttributes;
     ceiling.eventId = ceilingEvent;

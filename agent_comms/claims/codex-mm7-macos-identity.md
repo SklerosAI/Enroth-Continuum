@@ -6,3 +6,4 @@
 - Reuse the existing tracked Atlas icon. Retain upstream artwork, history, notices, credit and internal identifiers. Preserve general/MM6 output and non-Mac runtime behavior.
 - No engine configure/build, game execution, installation, profile/save changes or main-checkout edits. Parent owns central compilation, runtime checks and source-owned cutover.
 - Focused template/resource verification and C++ lint pass. Runtime acceptance is pending central validation; no full-suite tests added for these identity-only changes.
+- Frozen source: `c96824d8c` plus `14aa83f45`; see the November 25 identity handoff. No further lane work or builds.

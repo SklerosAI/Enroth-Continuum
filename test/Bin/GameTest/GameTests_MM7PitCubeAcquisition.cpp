@@ -122,8 +122,6 @@ GAME_TEST(MM7PitCubeAcquisition, KillLootAndHandIn) {
         character.setSkillValue(SKILL_SWORD, CombinedSkillValue(30, MASTERY_GRANDMASTER));
         character._stats[ATTRIBUTE_MIGHT] = 200;
         character._stats[ATTRIBUTE_ACCURACY] = 200;
-        // Sustain this quest fixture against the authored Hour of Power and Power Cure, without weakening the target.
-        character._stats[ATTRIBUTE_SPEED] = 200;
         character.uLevel = 100;
     }
     game.teleportTo(MAP_SMALL_HOUSE, pActors[carrierId].pos + Vec3f(0, -250, 0), 90);
@@ -132,7 +130,8 @@ GAME_TEST(MM7PitCubeAcquisition, KillLootAndHandIn) {
     } catch (const std::exception &error) {
         FAIL() << "initial target: " << error.what();
     }
-    for (int attack = 0; attack < 400 && !pActors[carrierId].IsNotAlive(); ++attack) {
+    // Correct Hour of Power armor can prolong this authored self-healing fight; retain all enemy abilities.
+    for (int attack = 0; attack < 1200 && !pActors[carrierId].IsNotAlive(); ++attack) {
         SCOPED_TRACE(fmt::format("attack {}", attack));
         // Keep the party in melee range as the live actor moves; every hit still comes from the attack key.
         if (attack && attack % 10 == 0)

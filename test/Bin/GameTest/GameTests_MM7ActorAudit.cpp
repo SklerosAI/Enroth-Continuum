@@ -1,0 +1,144 @@
+#include <array>
+#include <cmath>
+#include <optional>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/MapEnums.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Party.h"
+#include "Engine/Random/Random.h"
+
+#include "Utility/Math/TrigLut.h"
+
+namespace {
+
+void prepareFriendlyActors(const Vec3f &origin) {
+    pActors.clear();
+    for (int i = 0; i < 3; ++i) {
+        Actor &actor = pActors.emplace_back(Actor(i));
+        actor.monsterInfo = pMonsterStats->infos[MONSTER_PEASANT_HUMAN1_MALE_A_A];
+        actor.monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
+        actor.hostilityGroup = MONSTER_TYPE_PEASANT_HUMAN1_MALE_A;
+        actor.aiState = Standing;
+        actor.group = i + 1;
+        actor.pos = origin + Vec3f(i * 100, 0, 0);
+    }
+}
+
+// Pick a real flat indoor floor with a valid same-sector destination for the
+// next deterministic summon. No map coordinates or private fixtures are baked in.
+std::optional<Vec3f> summonPosition(bool distantFromLegacyHeight) {
+    int angle = grng->peek(2048);
+    Vec3f offset(static_cast<int>(TrigLUT.cos(angle) * 64),
+                 static_cast<int>(TrigLUT.sin(angle) * 64), 0);
+    for (const BLVFace &face : pIndoor->faces) {
+        if (face.polygonType != POLYGON_Floor || face.Ethereal())
+            continue;
+        Vec3f position = face.boundingBox.center() + Vec3f(0, 0, 1);
+        int sector = pIndoor->GetSector(position);
+        if (!sector || pIndoor->GetSector(position + offset) != sector)
+            continue;
+        float floor = BLV_GetFloorLevel(position + offset, sector);
+        if (floor == -30000 || std::abs(floor - position.z) > 2)
+            continue;
+        if ((std::abs(floor - 64) > 1024) == distantFromLegacyHeight)
+            return position;
+    }
+    return std::nullopt;
+}
+
+void prepareSummoner(const Vec3f &position) {
+    pActors.clear();
+    pActors.reserve(2);
+    Actor &actor = pActors.emplace_back(Actor(0));
+    actor.monsterInfo = pMonsterStats->infos[MONSTER_RAT_A];
+    actor.monsterInfo.specialAbilityDamageDiceRolls = 1;
+    actor.monsterInfo.field_3C_some_special_attack = MONSTER_RAT_A;
+    actor.monsterInfo.specialAbilityDamageDiceBonus = 0;
+    actor.pos = position;
+    actor.sectorId = pIndoor->GetSector(position);
+    actor.hostilityGroup = MONSTER_TYPE_RAT;
+    actor.aiState = Standing;
+    actor.group = 7;
+}
+
+} // namespace
+
+GAME_TEST(MM7ActorAudit, RetaliationUsesAttackerIndexInsteadOfZero) {
+    game.startNewGame();
+    prepareFriendlyActors(pParty->pos);
+    ASSERT_EQ(pActors[1].GetActorsRelation(&pActors[2]), HOSTILITY_FRIENDLY);
+
+    pActors[1].lastCharacterIdToHit = Pid(OBJECT_Actor, 2);
+    Pid target;
+    Actor::_SelectTarget(1, &target, false);
+    EXPECT_EQ(target, Pid(OBJECT_Actor, 2));
+
+    // Actor zero is the real attacker, while actor two is the nearer bystander.
+    pActors[0].pos.x -= 300;
+    pActors[1].lastCharacterIdToHit = Pid(OBJECT_Actor, 0);
+    Actor::_SelectTarget(1, &target, false);
+    EXPECT_EQ(target, Pid(OBJECT_Actor, 0));
+}
+
+GAME_TEST(MM7ActorAudit, RetaliationRejectsSameGroupAndInactiveAttackers) {
+    game.startNewGame();
+    prepareFriendlyActors(pParty->pos);
+    pActors[1].lastCharacterIdToHit = Pid(OBJECT_Actor, 2);
+    pActors[2].group = pActors[1].group;
+    Pid target;
+    Actor::_SelectTarget(1, &target, false);
+    EXPECT_EQ(target, Pid());
+
+    pActors[2].group = 3;
+    for (AIState state : {Dead, Dying, Removed, Summoned, Disabled}) {
+        pActors[2].aiState = state;
+        Actor::_SelectTarget(1, &target, false);
+        EXPECT_EQ(target, Pid());
+    }
+}
+
+GAME_TEST(MM7ActorAudit, IndoorSummonUsesSummonerHeight) {
+    game.startNewGame();
+    std::optional<Vec3f> position;
+    for (MapId map : {MAP_TEMPLE_OF_THE_MOON, MAP_MOUNT_NIGHON, MAP_CASTLE_LAMBENT}) {
+        game.teleportTo(map, Vec3f(), 0);
+        position = summonPosition(true);
+        if (position)
+            break;
+    }
+    ASSERT_TRUE(position.has_value()) << "Need a flat indoor floor more than 1024 units from Z=64";
+    prepareSummoner(*position);
+    int sector = pActors[0].sectorId;
+    pActors[0].SummonMinion(0);
+
+    ASSERT_EQ(pActors.size(), 2u);
+    EXPECT_EQ(pActors[0].monsterInfo.specialAbilityDamageDiceBonus, 1);
+    EXPECT_EQ(pActors[1].aiState, Summoned);
+    EXPECT_EQ(pActors[1].monsterInfo.id, MONSTER_RAT_A);
+    EXPECT_EQ(pActors[1].sectorId, sector);
+    EXPECT_EQ(pIndoor->GetSector(pActors[1].pos), sector);
+    EXPECT_EQ(pActors[1].pos.z, position->z);
+    EXPECT_EQ(pActors[1].summonerId, Pid(OBJECT_Actor, 0));
+    EXPECT_EQ(pActors[1].group, 7u);
+}
+
+GAME_TEST(MM7ActorAudit, IndoorSummonKeepsOrdinaryFloorAndRejectsOutsideSector) {
+    game.startNewGame();
+    game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(), 0);
+    auto position = summonPosition(false);
+    ASSERT_TRUE(position.has_value());
+    prepareSummoner(*position);
+    pActors[0].SummonMinion(0);
+    ASSERT_EQ(pActors.size(), 2u);
+
+    prepareSummoner(Vec3f(1000000, 1000000, 1000000));
+    ASSERT_EQ(pActors[0].sectorId, 0);
+    pActors[0].SummonMinion(0);
+    EXPECT_EQ(pActors.size(), 1u);
+    EXPECT_EQ(pActors[0].monsterInfo.specialAbilityDamageDiceBonus, 0);
+}

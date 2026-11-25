@@ -42,6 +42,7 @@ GAME_TEST(MM7CastAdmission, HourOfPowerUsesItsOwnArmorAndMaximumStoneskin) {
                     actor.monsterInfo.ac = 10;
                     actor.buffs[ACTOR_BUFF_HOUR_OF_POWER].Reset();
                     actor.buffs[ACTOR_BUFF_SHIELD].Reset();
+                    actor.buffs[ACTOR_BUFF_STONESKIN].Reset();
                     actor.buffs[ACTOR_BUFF_STONESKIN].Apply(expiry, MASTERY_MASTER, std::max(120, stoneskin), 0, -1);
                     grng->seed(seed);
                     const bool expected = character.characterHitOrMiss(&actor, distance, 0);

@@ -146,5 +146,38 @@ GAME_TEST(MM6Encounters, LevelOddsStopAtFour) {
 
     game.tick();
 
-    EXPECT_EQ(ratsTape, tape(std::vector<int>{31, 39, 31}));
+    EXPECT_EQ(ratsTape, tape(std::vector<int>{33, 43, 36}));
+}
+
+GAME_TEST(MM6Encounters, SpawnPointOutsideEverySectorSpawns) {
+    // The Free Haven sewer's two spawn points that lie outside every sector put down no monsters, MM7 drops such a spawn
+    // point. MM6 spawns there all the same.
+    startNewGameThroughInput(game);
+    const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance("sewer.blv");
+    ASSERT_TRUE(entrance);
+    game.teleportTo(pMapTable->GetMapInfo("sewer.blv"), entrance->placement.pos, 0); // Where the sewer door puts the party.
+    auto groupsTape = tapes.custom([] {
+        return std::vector<size_t>{encounterGroup(Vec3f(-2752, 4992, 0), 64).size(), encounterGroup(Vec3f(-2752, 3776, 0), 64).size()};
+    });
+    test.startTaping();
+
+    game.tick();
+
+    EXPECT_EQ(groupsTape, tape(std::vector<size_t>{5, 5}));
+}
+
+GAME_TEST(MM6Encounters, FullMapSkipsWholeEncounters) {
+    // Castle Alamos with twice the monsters put them down one by one until it held 500, cutting an encounter short. MM6
+    // skips an encounter whole when it would bring the map to 500 actors.
+    startNewGameThroughInput(game);
+    engine->config->gameplay.SpawnCountMultiplier.setValue(2);
+    const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance("cd1.blv");
+    ASSERT_TRUE(entrance);
+    game.teleportTo(pMapTable->GetMapInfo("cd1.blv"), entrance->placement.pos, 0); // Where the castle door puts the party.
+    auto actorsTape = tapes.custom([] { return pActors.size(); });
+    test.startTaping();
+
+    game.tick();
+
+    EXPECT_EQ(actorsTape, tape(size_t{498}));
 }

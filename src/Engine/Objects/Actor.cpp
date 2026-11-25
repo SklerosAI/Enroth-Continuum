@@ -4466,7 +4466,7 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
         v8 = (spawn->attributes & 1) == 0;
     else
         v8 = (spawn->attributes & 1) == 1;
-    if (v8) return;
+    if (v8 && engine->gameTitle() != GameTitle::MM6) return; // MM6.exe 0x455910 spawns whatever the alert status.
 
     int NumToSpawn = 1;
     std::string baseInternalName;
@@ -4528,6 +4528,8 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
     if (NumToSpawn <= 0) return;
 
     NumToSpawn = std::max(1, static_cast<int>(std::ceil(NumToSpawn * engine->config->gameplay.SpawnCountMultiplier.value())));
+    if (engine->gameTitle() == GameTitle::MM6 && pActors.size() + NumToSpawn >= mm6::MAX_ENCOUNTER_ACTORS)
+        return;
 
     std::array<MonsterId, 3> mm6EncounterIds{MONSTER_INVALID, MONSTER_INVALID, MONSTER_INVALID};
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -4549,8 +4551,8 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
     int pSector = 0;
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         pSector = pIndoor->GetSector(spawn->position);
-        if (pSector == 0)
-            return; // Vanilla MM7 drops indoor spawn points outside every sector.
+        if (pSector == 0 && engine->gameTitle() != GameTitle::MM6)
+            return; // Vanilla MM7 drops indoor spawn points outside every sector, MM6 spawns there.
     }
 
     // spawning loop

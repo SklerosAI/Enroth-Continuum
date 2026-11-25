@@ -577,9 +577,9 @@ void Game::processQueuedMessages() {
                                         AfterEnchClickEventSecondParam = 0;
                                         AfterEnchClickEventTimeout = 0_ticks;
                                     }
-                                    if (ptr_50C9A4_ItemToEnchant &&
-                                        ptr_50C9A4_ItemToEnchant->itemId != ITEM_NULL) {
-                                        ptr_50C9A4_ItemToEnchant->flags &= ~ITEM_ENCHANT_ANIMATION_MASK;
+                                    if (ptr_50C9A4_ItemToEnchant) {
+                                        if (ptr_50C9A4_ItemToEnchant->itemId != ITEM_NULL)
+                                            ptr_50C9A4_ItemToEnchant->flags &= ~ITEM_ENCHANT_ANIMATION_MASK;
                                         ItemEnchantmentTimer = 0_ticks;
                                         ptr_50C9A4_ItemToEnchant = nullptr;
                                     }

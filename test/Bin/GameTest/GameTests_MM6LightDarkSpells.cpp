@@ -490,3 +490,42 @@ GAME_TEST(MM6LightDarkSpells, DivineIntervention) {
         }
     }
 }
+
+GAME_TEST(MM6LightDarkSpells, GoldenTouchThenPotionPickup) {
+    // Consuming an item with Golden Touch left its enchantment target locked, preventing ordinary inventory pickups.
+    startNewGameThroughInput(game);
+    teachCleric(mm6::SPELL_GOLDEN_TOUCH, CombinedSkillValue(10, MASTERY_MASTER));
+    pParty->pCharacters[CLERIC].inventory.clear();
+    const Pointi swordCell = pParty->pCharacters[CLERIC].inventory.add(mm6::makeEventItem(17, 1)).geometry().topLeft();
+    const Pointi potionCell = pParty->pCharacters[CLERIC].inventory.add(mm6::makeEventItem(17, 164)).geometry().topLeft();
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto potionTape = tapes.custom([] {
+        int count = 0;
+        for (InventoryConstEntry entry : pParty->pCharacters[CLERIC].inventory.entries())
+            count += entry->itemId == static_cast<ItemId>(164);
+        return count;
+    });
+    auto goldTape = tapes.gold();
+    auto mpTape = charTapes.mp(CLERIC);
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_GOLDEN_TOUCH);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33) + swordCell * 32);
+    for (int frame = 0; frame < 100 && (frame == 0 || screenTape.back() != SCREEN_GAME); frame++)
+        game.tick();
+    for (int frame = 0; frame < 1000 && pParty->pCharacters[CLERIC].timeToRecovery > 0_ticks; frame++)
+        game.tick();
+    game.pressAndReleaseKey(characterKey(CLERIC));
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character window for the next frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33) + potionCell * 32);
+    game.tick();
+
+    EXPECT_EQ(goldTape.delta(), 40);
+    EXPECT_EQ(mpTape.delta(), -25);
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(164)));
+    EXPECT_EQ(potionTape, tape(1, 0));
+    EXPECT_EQ(screenTape.back(), SCREEN_CHARACTERS);
+}

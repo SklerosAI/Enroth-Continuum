@@ -1,7 +1,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
+#include <numeric>
+#include <set>
 #include <string_view>
 #include <utility>
 
@@ -14,17 +17,21 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MapEnums.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/PartyEnums.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Timer.h"
 
 #include "GUI/GUIWindow.h"
 
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
+
+#include "OffscreenCaptureForTest.h"
 
 namespace {
 
@@ -226,6 +233,128 @@ void exitTemple(EngineController &game) {
     acceptTransition(game, MAP_EMERALD_ISLAND);
 }
 
+struct TrapFloor {
+    int index = -1;
+    float height = -30000;
+};
+
+TrapFloor currentTrapFloor() {
+    int sector = 0;
+    TrapFloor result;
+    result.height = GetIndoorFloorZ(pParty->pos + Vec3f(0, 0, pParty->radius), &sector, &result.index);
+    return result;
+}
+
+bool liveFireBolt() {
+    return std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+        return sprite.uObjectDescID && (sprite.spriteId == SPRITE_SPELL_FIRE_FIRE_BOLT ||
+                                       sprite.spriteId == SPRITE_SPELL_FIRE_FIRE_BOLT_IMPACT);
+    });
+}
+
+int partyHealth() {
+    return std::accumulate(pParty->pCharacters.begin(), pParty->pCharacters.end(), 0,
+                           [](int total, const Character &character) { return total + character.health; });
+}
+
+struct TrapMotion {
+    std::set<int> floors;
+    bool projectile = false;
+    bool rising = false;
+    float clearance = 0;
+
+    void sample() {
+        TrapFloor floor = currentTrapFloor();
+        if (floor.index >= 0) {
+            floors.insert(floor.index); // Runtime vector index, not the render-populated faceId field.
+            clearance = std::max(clearance, pParty->pos.z - floor.height);
+        }
+        projectile |= liveFireBolt();
+        rising |= pParty->velocity.z > 0;
+    }
+};
+
+void assertTrapFloor() {
+    TrapFloor floor = currentTrapFloor();
+    ASSERT_GE(floor.index, 0);
+    ASSERT_LT(floor.index, std::ssize(pIndoor->faces));
+    const BLVFace &face = pIndoor->faces[floor.index];
+    ASSERT_EQ(face.polygonType, POLYGON_Floor);
+    ASSERT_FALSE(face.Ethereal());
+    ASSERT_FALSE(face.isPortal());
+    EXPECT_FALSE(face.Pressure_Plate()); // This authored fire trap is timed, not a pressure plate.
+    ASSERT_NEAR(pParty->pos.z, floor.height, 2);
+}
+
+void prepareTrapApproach(EngineController &game, const Vec3f &position) {
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(false);
+    game.startNewGame();
+    game.teleportTo(MAP_TEMPLE_OF_THE_MOON, position, 180);
+    game.tick(2); // A newly loaded map has zero dt; establish normal input/collision time first.
+    ASSERT_GT(gameTimer->dt().ticks(), 0);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(engine->_currentLoadedMapId, MAP_TEMPLE_OF_THE_MOON);
+    assertTrapFloor();
+    const auto &timer = engine->_localEventMap.instruction(51, 0);
+    ASSERT_EQ(timer.opcode, EVENT_OnTimer);
+    ASSERT_EQ(timer.data.timer_descr.alt_halfmin_interval, 5);
+    ASSERT_EQ(std::ranges::count(engine->_localEventMap.function(51), EVENT_CastSpell, &EvtInstruction::opcode), 2);
+}
+
+void moveAcrossTrap(EngineController &game, float targetX, bool west, bool jump, TrapMotion *motion) {
+    const PlatformKey direction = west ? engine->config->keybindings.Forward.value() :
+                                         engine->config->keybindings.Backward.value();
+    game.pressKey(direction);
+    if (jump) {
+        const PlatformKey key = engine->config->keybindings.Jump.value();
+        game.pressKey(key);
+        game.tick();
+        motion->sample();
+        game.releaseKey(key);
+    }
+    for (int frame = 0; frame < 500 && (west ? pParty->pos.x > targetX : pParty->pos.x < targetX); ++frame) {
+        game.tick();
+        motion->sample();
+        if (current_screen_type != SCREEN_GAME || engine->_currentLoadedMapId != MAP_TEMPLE_OF_THE_MOON)
+            break;
+    }
+    game.releaseKey(direction);
+    ASSERT_TRUE(std::isfinite(pParty->pos.x) && std::isfinite(pParty->pos.y) && std::isfinite(pParty->pos.z));
+    ASSERT_EQ(engine->_currentLoadedMapId, MAP_TEMPLE_OF_THE_MOON);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(west ? pParty->pos.x <= targetX : pParty->pos.x >= targetX) << "x=" << pParty->pos.x;
+}
+
+void waitForNaturalTrapDamage(EngineController &game, TrapMotion *motion) {
+    const int health = partyHealth();
+    const int deaths = pParty->uNumDeaths;
+    for (int frame = 0; frame < 1200 && partyHealth() >= health && pParty->uNumDeaths == deaths; ++frame) {
+        game.tick();
+        motion->sample();
+    }
+    ASSERT_EQ(pParty->uNumDeaths, deaths);
+    EXPECT_TRUE(motion->projectile);
+    ASSERT_LT(partyHealth(), health); // Actual timer-created projectile collision, without invoking its event.
+    ASSERT_TRUE(std::ranges::all_of(pParty->pCharacters, [](const Character &character) { return !character.IsDead(); }));
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+void maybeCaptureTrapCrossing(EngineController &game) {
+    const char *path = std::getenv("MM7_TEMPLE_CROSSING_CAPTURE_PATH");
+    if (!path)
+        return;
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const RgbaImage frame = drawOffscreenGameFrame(game, true);
+    ASSERT_EQ(frame.size(), Sizei(640, 480));
+    writeOffscreenCapture(path, frame);
+}
+
 }  // namespace
 
 GAME_TEST(MM7TempleOfMoon, PhysicalContestItemRoute) {
@@ -290,4 +419,62 @@ GAME_TEST(MM7TempleOfMoon, PhysicalContestItemRoute) {
     EXPECT_TRUE(partyHasFloorTile());
     exitTemple(game);
     EXPECT_TRUE(partyHasFloorTile());
+}
+
+GAME_TEST(MM7TempleOfMoon, WalkingAcrossTimedTrapRemainsMobile) {
+    // Coverage for the upstairs trap approach discussed in #2276; the reporter supplied no exact position/save.
+    // Only placement is a fixture. Stairs, floor selection, timer, projectiles, damage and traversal remain authored.
+    test.prepareForNextTest(20, RANDOM_ENGINE_SEQUENTIAL);
+    prepareTrapApproach(game, Vec3f(-1920, 5952, -196));
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const float startZ = pParty->pos.z;
+    TrapMotion motion;
+    motion.sample();
+    moveAcrossTrap(game, -2624, true, false, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    assertTrapFloor();
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    EXPECT_GE(motion.floors.size(), 5u);
+    EXPECT_GT(pParty->pos.z - startZ, 90);
+    waitForNaturalTrapDamage(game, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const float afterDamageX = pParty->pos.x;
+    moveAcrossTrap(game, -2780, true, false, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    EXPECT_GT(afterDamageX - pParty->pos.x, 100);
+    assertTrapFloor();
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    maybeCaptureTrapCrossing(game);
+}
+
+GAME_TEST(MM7TempleOfMoon, JumpingAcrossTimedTrapLandsAndRemainsMobile) {
+    test.prepareForNextTest(20, RANDOM_ENGINE_SEQUENTIAL);
+    prepareTrapApproach(game, Vec3f(-2400, 5952, -116));
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    TrapMotion motion;
+    motion.sample();
+    moveAcrossTrap(game, -2780, true, true, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    EXPECT_TRUE(motion.rising);
+    EXPECT_GT(motion.clearance, 32);
+    for (int frame = 0; frame < 300 && pParty->pos.z > currentTrapFloor().height + 2; ++frame) {
+        game.tick();
+        motion.sample();
+    }
+    assertTrapFloor();
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    const float landingX = pParty->pos.x;
+    moveAcrossTrap(game, -2624, false, false, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    EXPECT_GT(pParty->pos.x - landingX, 100);
+    assertTrapFloor();
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    // This grounded phase proves the same natural trap is active; a hit during the jump is not required or claimed.
+    waitForNaturalTrapDamage(game, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    moveAcrossTrap(game, -2780, true, false, &motion);
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    assertTrapFloor();
+    ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    maybeCaptureTrapCrossing(game);
 }

@@ -338,7 +338,7 @@ The interface turns down any other regular spell (`shouldRefusePlayerSpell`), an
 | Attack | Flame Arrow 2, Fire Bolt 4, Static Charge 13, Sparks 15, Lightning Bolt 18, Ice Bolt 28, Magic Arrow 35, Spirit Arrow 45 |
 | Elemental attack | Fireball 6, Ring of Fire 7, Fire Blast 8, Meteor Shower 9, Inferno 10, Incinerate 11, Implosion 20, Starburst 22, Cold Beam 24, Poison Spray 26, Acid Burst 30, Ice Blast 32, Stun 34, Deadly Swarm 37, Blades 39, Rock Blast 41, Turn to Stone 42, Death Blossom 43, Mass Distortion 44, Mind Blast 58, Charm 61, Mass Fear 62, Feeblemind 63, Psychic Shock 65, Harm 70, Flying Fist 76 |
 | Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27 |
-| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Lucky Day 48, Guardian Angel 50, Heroism 51, Turn Undead 52, Shared Life 54, Meditation 56, Precision 59, Speed 73, Power 75 |
+| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Lucky Day 48, Guardian Angel 50, Heroism 51, Turn Undead 52, Shared Life 54, Meditation 56, Precision 59, Telekinesis 66, Speed 73, Power 75 |
 | Healing | Awaken 23, Stone to Flesh 40, Remove Curse 49, Raise Dead 53, Resurrection 55, Remove Fear 57, Cure Paralysis 60, Cure Insanity 64, Cure Weakness 67, First Aid 68, Cure Wounds 71, Cure Poison 72, Cure Disease 74, Power Cure 77 |
 
 Attack spell damage is `mm6::playerSpellDamage` (MM6.exe 0x47F0A0). Flame Arrow, Magic Arrow, Spirit Arrow and Blades
@@ -346,7 +346,7 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet: Town Portal 31, Lloyd's Beacon 33 and Telekinesis 66, and most of Light and Dark.
+Not castable yet: Town Portal 31, Lloyd's Beacon 33, and most of Light and Dark.
 
 ### Elemental spells
 
@@ -404,6 +404,7 @@ routine (0x422580, jump table 0x429C74):
 | Cure Poison 72, Cure Disease 74 | 0x42800D, 0x428288 | Timed cures that try all three stages of the condition, each against its own age. |
 | Harm 70, Flying Fist 76 | 0x4230E1, 0x42322D | Bolts (objects 7030 and 7090) that hit for 8 plus 1d2 per point and 30 plus 1d5 per point, as Magic. |
 | Power Cure 77 | 0x428591 | Heals every character by 10 plus 2 per point (`MM6PowerCureRules.cpp`). |
+| Telekinesis 66 | 0x427B38 | The shared object picker (`ON_CAST_TargetedTelekinesis`, `ELEMENTAL_TARGET_OBJECT`) takes an item on the ground, a corpse, a decoration with an event or a wall with an event. An item or gold pile goes to the party as a click would (`ItemInteraction`, with MM6's quest bits 184 and 185 for items 506 and 455), a corpse is looted, a decoration or wall runs its event. The skill doesn't matter. |
 | Mass Fear 62 | 0x427819 | Every monster in view within 4096 units that isn't undead and fails its magic save is afraid for 3 minutes per point. |
 | Shared Life 54 | 0x4270EA | Pools the hit points of every character who isn't asleep, paralyzed, unconscious, dead, stone or eradicated, adds 1, 2 or 3 per point by mastery, and gives each the pool divided by their count, capped at the maximum. The descriptions say 1 at Expert and 2 at Master. |
 
@@ -413,7 +414,9 @@ goes through the Expert doubling right after, so on the GOG executable it gives 
 MM6.exe's durations and has no flag for C11.
 
 None of these casts has a target that can turn it down, so each takes its spell points and recovery once cast. The
-portrait overlays and Turn Undead's sprite on each monster are not ported.
+portrait overlays and Turn Undead's sprite on each monster are not ported. Telekinesis's picker is the shared one,
+MM6.exe's isn't traced. MM6.exe adds a picked item to the party even while the party holds one, where the shared
+`ItemInteraction` leaves it on the ground.
 
 ### Spells that pick an item
 

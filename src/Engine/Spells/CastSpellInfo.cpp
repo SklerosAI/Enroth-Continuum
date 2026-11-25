@@ -3379,6 +3379,8 @@ void pushSpellOrRangedAttack(SpellId spell,
             const mm6::ElementalTarget kind = mm6::elementalTarget(spell, mastery);
             if (kind == mm6::ELEMENTAL_TARGET_CHARACTER)
                 flags |= ON_CAST_TargetedCharacter;
+            if (kind == mm6::ELEMENTAL_TARGET_OBJECT)
+                flags |= ON_CAST_TargetedTelekinesis;
             if (kind == mm6::ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED && pParty->bTurnBasedModeOn && !target)
                 flags |= ON_CAST_TargetedActor;
         }

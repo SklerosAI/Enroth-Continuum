@@ -12,8 +12,10 @@
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "Utility/Math/TrigLut.h"
@@ -625,5 +627,34 @@ GAME_TEST(MM6SpiritMindBodySpells, PowerCure) {
     castFromSpellbook(game, mm6::SPELL_POWER_CURE);
 
     EXPECT_EQ(hpTape, tape({1, 1, 1, 1}, {15, 15, 15, 15}));
+    EXPECT_EQ(mpTape.delta(), -30);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, Telekinesis) {
+    // Telekinesis was turned down as not available. It picks up a gold pile out of reach.
+    startNewGameThroughInput(game);
+    teachCleric(mm6::SPELL_TELEKINESIS, CombinedSkillValue(2, MASTERY_NOVICE));
+    Item gold;
+    gold.itemId = static_cast<ItemId>(197);
+    gold.goldAmount = 50;
+    SpriteObject::dropItemAt(pItemTable->items[gold.itemId].spriteId, aheadOfParty(1000, 0), 0, 1, false, 0, &gold);
+    int pile = -1;
+    for (int i = 0; i < pSpriteObjects.size(); i++)
+        if (pSpriteObjects[i].uObjectDescID != 0 && pSpriteObjects[i].containing_item.isGold())
+            pile = i;
+    ASSERT_NE(pile, -1);
+    auto goldTape = tapes.gold();
+    auto pileTape = tapes.custom([pile] { return pSpriteObjects[pile].uObjectDescID != 0; });
+    auto mpTape = charTapes.mp(CLERIC);
+    game.tick(); // The pile lands and shows up on screen.
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_TELEKINESIS);
+    game.pointMouseAtSprite(pile);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_EQ(goldTape, tape(200, 250));
+    EXPECT_EQ(pileTape, tape(true, false));
     EXPECT_EQ(mpTape.delta(), -30);
 }

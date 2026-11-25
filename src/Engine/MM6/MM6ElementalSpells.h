@@ -11,7 +11,10 @@
 
 #include "Engine/AttackList.h"
 #include "Engine/Engine.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Interaction.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/LocalizationEnums.h"
 #include "Engine/MM6/MM6EventSpell.h"
@@ -47,6 +50,7 @@ enum class ElementalTarget {
     ELEMENTAL_TARGET_NONE,
     ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED, // A monster, asked for only in turn-based mode and only when the cast brings none.
     ELEMENTAL_TARGET_CHARACTER,
+    ELEMENTAL_TARGET_OBJECT, // An item on the ground, a corpse, a decoration or a wall to work from afar.
 };
 using enum ElementalTarget;
 
@@ -70,6 +74,8 @@ inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
             return mastery == MASTERY_MASTER ? ELEMENTAL_TARGET_NONE : ELEMENTAL_TARGET_CHARACTER;
         case 40: case 49: case 53: case 55: case 57: case 60: case 64: case 72: case 74:
             return ELEMENTAL_TARGET_CHARACTER;
+        case 66:
+            return ELEMENTAL_TARGET_OBJECT;
         default:
             return ELEMENTAL_TARGET_NONE;
     }
@@ -201,6 +207,28 @@ inline void buffStats(std::initializer_list<CharacterBuff> buffs, Mastery master
         if (mastery == MASTERY_MASTER || i == targetCharacterIndex)
             for (CharacterBuff buff : buffs)
                 pParty->pCharacters[i].pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), mastery, power, 0, -1);
+}
+
+inline void telekinesis(Pid target) {
+    const int id = target.id();
+    switch (target.type()) {
+        case OBJECT_Sprite:
+            ItemInteraction(id);
+            break;
+        case OBJECT_Actor:
+            pActors[id].LootActor();
+            break;
+        case OBJECT_Decoration:
+            OpenedTelekinesis = true;
+            DecorationInteraction(id, target);
+            break;
+        case OBJECT_Face:
+            OpenedTelekinesis = true;
+            runEvent(EvtContext(EVT_SOURCE_MAP, uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces[id].eventId : pOutdoor->face(target).eventId, target));
+            break;
+        default:
+            break;
+    }
 }
 
 inline void cure(SpellId spell, Mastery mastery, int level, Character &character, TimedCureWindow window) {
@@ -411,6 +439,9 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             break;
         case 54:
             detail::shareLife(cast.mastery, level);
+            break;
+        case 66:
+            detail::telekinesis(cast.target);
             break;
         case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44: case 58: case 61:
         case 63: case 65: case 70: case 76:

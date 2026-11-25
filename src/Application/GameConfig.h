@@ -259,6 +259,10 @@ class GameConfig : public Config {
             "Let a stronger buff replace a weaker one of the same kind even when it ends sooner, as the GrayFace patch does. "
             "In vanilla MM6 a buff that would end sooner was refused whatever its power. MM6 only."};
 
+        Bool FixInventoryCharacterCycle = {this, "fix_inventory_character_cycle", true,
+            "MM6 only. Let Tab select recovering members on the character screen, as the GrayFace patch does. "
+            "In vanilla, only recovered members could be selected by Tab."};
+
         Bool FixInactivePartyEvents = {this, "fix_inactive_party_events", true,
             "MM6 only. With nobody active, run each event for one member who can act, picked once for the whole event. "
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "

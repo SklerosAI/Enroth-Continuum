@@ -80,6 +80,7 @@
 #include "GUI/UI/Houses/MM6Tavern.h"
 #include "GUI/UI/UISpellbook.h"
 #include "GUI/UI/MM6Spellbook.h"
+#include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/UIBooks.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIDialogue.h"
@@ -781,7 +782,12 @@ void Game::processQueuedMessages() {
                 continue;
             case UIMSG_CycleCharacters:
                 if (pParty->hasActiveCharacter()) {
-                    pParty->setActiveCharacterIndex(cycleCharacter(keyboardInputHandler->IsAdventurerBackcycleToggled()));
+                    const bool backwards = keyboardInputHandler->IsAdventurerBackcycleToggled();
+                    if (auto target = mm6InventoryCycleTarget(backwards)) {
+                        pParty->setActiveCharacterIndex(*target);
+                    } else {
+                        pParty->setActiveCharacterIndex(cycleCharacter(backwards));
+                    }
                 }
                 continue;
             case UIMSG_OnTravelByFoot: {

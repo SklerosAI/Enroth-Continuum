@@ -15,6 +15,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ActualStatCondition.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Party.h"
 #include "Engine/Spells/Spells.h"
 
 #include "GUI/GUIButton.h"
@@ -53,6 +54,14 @@ static const std::array<MM6CharacterScreenButton, 5> mm6CharacterScreenButtons =
     {&pCharacterScreen_ExitBtn, "CharacterWindow_Exit", WINDOW_NULL, 394, UIMSG_ClickExitCharacterWindowBtn,
      INPUT_ACTION_INVALID, LSTR_EXIT_DIALOGUE, "buttexi1", "buttexi2", {}},
 }};
+
+std::optional<int> mm6InventoryCycleTarget(bool backwards) {
+    if (engine->gameTitle() != GameTitle::MM6 || current_screen_type != SCREEN_CHARACTERS ||
+        !engine->config->gameplay.FixInventoryCharacterCycle.value() || !pParty->hasActiveCharacter())
+        return std::nullopt;
+    const int count = static_cast<int>(pParty->pCharacters.size());
+    return (pParty->activeCharacterIndex() + (backwards ? count - 1 : 1)) % count;
+}
 
 void createMM6CharacterScreenButtons(GUIWindow *window) {
     for (const MM6CharacterScreenButton &entry : mm6CharacterScreenButtons) {

@@ -96,6 +96,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7WarlockPromotion.cpp
         GameTests_MM7BarrowTraversal.cpp
         GameTests_MM7DarkGuild.cpp
+        GameTests_MM7Telekinesis.cpp
         GameTests_MM7Scrolls.cpp
         GameTests_MM6.cpp
         GameTests_MM6CampaignChainC0.cpp
@@ -165,6 +166,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6DrawGUI.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6OffscreenFrame.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Transition.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7OffscreenFrame.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7FrontendCapture.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7CastAdmission.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7DisposableSave.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Combat.cpp)

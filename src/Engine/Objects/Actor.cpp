@@ -3172,6 +3172,9 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             case SPELL_BLASTER_PROJECTILE:
                 // TODO: should be changed to GetActual* equivalents?
                 v61 = 1;
+                if (engine->gameTitle() == GameTitle::MM6)
+                    v61 = mm6::blasterRangeFactor(character->getSkillValue(SKILL_BLASTER).mastery(),
+                                                  static_cast<uint8_t>(projectileSprite->field_60_distance_related_prolly_lod));
                 if (character->getSkillValue(SKILL_BLASTER).mastery() >= MASTERY_MASTER)
                     skillLevel = character->getSkillValue(SKILL_BLASTER).level();
                 attackElement = engine->gameTitle() == GameTitle::MM6 ? DAMAGE_ENERGY : DAMAGE_PHYSICAL;

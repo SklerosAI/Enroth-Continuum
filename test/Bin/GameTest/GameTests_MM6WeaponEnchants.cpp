@@ -325,3 +325,33 @@ GAME_TEST(MM6WeaponEnchants, BlowResistedToNothingIsAMiss) {
         }
     }
 }
+
+GAME_TEST(MM6WeaponEnchants, NoviceBlasterRangeComesFromTheDistanceByte) {
+    // A Novice blaster bolt always rolled to hit at short range. MM6 takes a Novice bolt's range from the low byte of
+    // the distance to its target at launch, so from a distance that ends in 3 the bolt rolls at long range and can't
+    // hit a veteran. An Expert's bolt rolls at short range from anywhere.
+    const int blaster = 64;
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT}) {
+        SCOPED_TRACE(std::to_underlying(mastery));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        wieldEnchanted(game, SKILL_BLASTER, CombinedSkillValue(1, mastery), blaster, ITEM_ENCHANTMENT_NULL);
+        const int veteran = spawnAhead(game, 63, 1000, SPAWN_STATIONARY);
+        game.tick(); // The veteran lands.
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        for (int step = 0; step < 256; step++) { // Step it back until the distance the cast measures ends in 3.
+            AIDirection direction;
+            Actor::GetDirectionInfo(Pid::character(1), Pid(OBJECT_Actor, veteran), &direction, 0); // The knight's aim.
+            if ((std::lround(direction.uDistance) & 0xFF) == 3)
+                break;
+            pActors[veteran].pos += ahead;
+            pActors[veteran].initialPosition = pActors[veteran].pos;
+        }
+        auto monsterHpTape = actorTapes.hp(veteran);
+        test.startTaping();
+
+        attackUntilHit(game, veteran);
+
+        EXPECT_EQ(monsterHpTape.size(), mastery == MASTERY_NOVICE ? 1 : 2);
+    }
+}

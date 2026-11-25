@@ -18,6 +18,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp
+        GameTests_MM7ActorAudit.cpp
         GameTests_MM7CombatHarness.cpp
         GameTests_MM7Campaign.cpp
         GameTests_MM7CastlePath.cpp

@@ -1,5 +1,6 @@
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 
 #include "Testing/Game/GameTest.h"
@@ -33,16 +34,18 @@ void prepareFriendlyActors(const Vec3f &origin) {
 // next deterministic summon. No map coordinates or private fixtures are baked in.
 std::optional<Vec3f> summonPosition(bool distantFromLegacyHeight) {
     int angle = grng->peek(2048);
-    Vec3f offset(static_cast<int>(TrigLUT.cos(angle) * 64),
-                 static_cast<int>(TrigLUT.sin(angle) * 64), 0);
     for (const BLVFace &face : pIndoor->faces) {
         if (face.polygonType != POLYGON_Floor || face.Ethereal())
             continue;
         Vec3f position = face.boundingBox.center() + Vec3f(0, 0, 1);
+        // Production truncates after adding the source coordinate, which matters
+        // for fractional positions and offsets crossing zero.
+        Vec3f destination(static_cast<int64_t>(TrigLUT.cos(angle) * 64 + position.x),
+                          static_cast<int64_t>(TrigLUT.sin(angle) * 64 + position.y), position.z);
         int sector = pIndoor->GetSector(position);
-        if (!sector || pIndoor->GetSector(position + offset) != sector)
+        if (!sector || pIndoor->GetSector(destination) != sector)
             continue;
-        float floor = BLV_GetFloorLevel(position + offset, sector);
+        float floor = BLV_GetFloorLevel(destination, sector);
         if (floor == -30000 || std::abs(floor - position.z) > 2)
             continue;
         if ((std::abs(floor - 64) > 1024) == distantFromLegacyHeight)

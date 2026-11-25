@@ -889,9 +889,11 @@ void GUIWindow_MM6House::donate() {
     pParty->TakeGold(price);
     if (pParty->mm6Reputation < 200)
         pParty->mm6Reputation = std::min(pParty->mm6Reputation + 200, 200);
-    // TODO(_): with an effective reputation above 200, the donation whose count this visit matches the day of the
-    // month mod 7 casts spells at master rank day mod 7 + 1: Guardian Angel above 200, Wizard Eye above 400, Day of the
-    // Gods above 600, Hour of Power above 800, Day of Protection above 1000. MM6 temple casts aren't verified yet.
+    const int day = pParty->GetPlayingTime().toDays() % 28;
+    uint8_t &donations = _donationCounts[pParty->activeCharacterIndex()];
+    if (donations == day % 7)
+        mm6::applyTempleDonationBlessings(pParty, mm6::effectiveReputation(pParty->mm6Reputation, CheckHiredNPCSpeciality), day % 7 + 1);
+    ++donations;
     if (houseId() == static_cast<HouseId>(78) && pParty->mm6Reputation > -800)
         pParty->mm6Reputation -= 200; // Temple Baa.
     pParty->activeCharacter().playReaction(SPEECH_TEMPLE_DONATE);

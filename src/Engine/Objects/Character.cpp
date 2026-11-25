@@ -1907,7 +1907,7 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     Duration hasteRecoveryReduction;
     if (pCharacterBuffs[CHARACTER_BUFF_HASTE].Active())
         hasteRecoveryReduction = 25_ticks;
-    if (pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active())
+    if (engine->gameTitle() != GameTitle::MM6 && pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active())
         hasteRecoveryReduction = 25_ticks;
 
     Duration weapon_enchantment_recovery_reduction;

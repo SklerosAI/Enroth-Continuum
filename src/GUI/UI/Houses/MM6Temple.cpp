@@ -1,10 +1,15 @@
 #include "MM6Temple.h"
 
 #include <algorithm>
+#include <cassert>
 #include <vector>
 
 #include "Engine/MM6/MM6ActualStatCondition.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Party.h"
+
+#include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Segment.h"
 
@@ -78,4 +83,49 @@ void mm6::templeHeal(int houseId, Character *character) {
         character->conditions.set(condition, oldConditions.get(condition));
     character->health = oldHealth;
     character->mana = oldMana;
+}
+
+void mm6::applyTempleDonationBlessings(Party *party, int reputation, int spellLevel) {
+    assert(spellLevel >= 1 && spellLevel <= 7);
+    const Time now = party->GetPlayingTime();
+    auto applyParty = [&](PartyBuff buff, Duration duration, int power) {
+        party->pPartyBuffs[buff].Apply(now + duration, MASTERY_MASTER, power, 0, -1);
+    };
+    auto playSound = [](int spell) {
+        pAudioPlayer->playSpellSound(static_cast<SpellId>(spell), false, SOUND_MODE_EXCLUSIVE);
+    };
+
+    if (reputation > 200) {
+        applyParty(guardianAngelBuff, Duration::fromHours(spellLevel), 0);
+        playSound(50);
+    }
+    if (reputation > 400) {
+        applyParty(PARTY_BUFF_WIZARD_EYE, Duration::fromHours(spellLevel), 0);
+        playSound(12);
+    }
+    if (reputation > 600) {
+        for (Character &character : party->pCharacters)
+            for (CharacterBuff buff : {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY,
+                                      CHARACTER_BUFF_ENDURANCE, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED, CHARACTER_BUFF_LUCK})
+                character.pCharacterBuffs[buff].Apply(now + Duration::fromHours(4 * spellLevel), MASTERY_MASTER, 10 + 4 * spellLevel, 0, -1);
+        playSound(83);
+    }
+    if (reputation > 800) {
+        const int durationLevel = 12 * spellLevel; // MM6.exe 0x428DAF multiplies Master Hour of Power's duration terms by twelve.
+        const Time otherExpiry = now + Duration::fromMinutes(64 + 5 * durationLevel);
+        for (Character &character : party->pCharacters) {
+            for (CharacterBuff buff : {CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN})
+                character.pCharacterBuffs[buff].Apply(otherExpiry, MASTERY_MASTER, 5 + spellLevel, 0, -1);
+            character.pCharacterBuffs[CHARACTER_BUFF_SHIELD].Apply(otherExpiry, MASTERY_MASTER, 0, 0, -1);
+            if (!character.conditions.has(CONDITION_WEAK))
+                character.pCharacterBuffs[CHARACTER_BUFF_HASTE].Apply(now + Duration::fromMinutes(64 + durationLevel), MASTERY_MASTER, 0, 0, -1);
+        }
+        playSound(85);
+    }
+    if (reputation > 1000) {
+        for (PartyBuff buff : {PARTY_BUFF_RESIST_FIRE, PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_BODY,
+                              PARTY_BUFF_PROTECTION_FROM_MAGIC, PARTY_BUFF_WIZARD_EYE, PARTY_BUFF_FEATHER_FALL})
+            applyParty(buff, Duration::fromHours(spellLevel + 4), 4 * spellLevel);
+        playSound(94);
+    }
 }

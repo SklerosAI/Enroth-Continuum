@@ -179,8 +179,21 @@ same line.
 - Heal clears every condition and restores HP and SP, then puts back conditions this temple can't cure. Temple Baa
   can't cure dead, stone or eradicated, Temple Stone cures everything, every other temple can't cure eradicated.
 - Donate takes Val and raises reputation by 200, to at most 200. Temple Baa takes it back.
-- With effective reputation above 200, MM6 also casts a blessing on certain donations. This is not done, the spells
-  aren't admitted for MM6.
+- Each character has a byte-sized donation counter for the visit, reset on house entry (MM6.exe 0x43C445). A paid
+  donation compares that counter to the zero-based day of the month mod 7, then increments it. A matching donation
+  gives cumulative blessings at effective reputation strictly above 200, 400, 600, 800 and 1000 (0x49DD99): Guardian
+  Angel, Wizard Eye, Day of the Gods, Hour of Power and Day of Protection. The spell level is day mod 7 plus 1, at
+  Master, without spending a character's mana or giving spell recovery. Temple Baa changes reputation afterwards.
+- Guardian Angel and Wizard Eye last an hour per level (0x426B97, 0x4242F6). Day of the Gods gives all seven individual
+  stat buffs to every character, power 10 plus four times level, for four hours per level (0x428A43).
+- Master Hour of Power (0x428DA4) gives Bless, Heroism and Stone Skin at power level plus 5, and Shield at power zero.
+  They last 64 plus 60 times level minutes. Haste lasts 64 plus 12 times level minutes and skips weak characters.
+  The native duration multiplier is twelve, while the power uses the unmultiplied level.
+- Day of Protection (0x4295FE) gives the party's five protections, Wizard Eye and Feather Fall at power four times
+  level for level plus four hours. These temple effects do not admit the spells as player casts.
+- Guardian Angel keeps persisted party slot 8, exposed as `mm6::guardianAngelBuff`. MM6's party slot does not confer
+  the shared Haste recovery cut or expiry weakness. MM6 Haste is a character buff. Party buff popup labels use the
+  MM6 spell names. Protection from Magic is resistance in MM6 and has no MM7-style remaining charge counter.
 
 ## Training
 
@@ -330,7 +343,7 @@ MM6 refuses to open a street NPC conversation with nobody active, and so does th
   [MM6ShopGuildClockFields.h](../src/Engine/MM6/MM6ShopGuildClockFields.h),
   [MM6ShopRefreshBoundary.h](../src/Engine/MM6/MM6ShopRefreshBoundary.h),
   [MM6StreetNpcPortraits.h](../src/Engine/MM6/MM6StreetNpcPortraits.h), [MM6PartyRest.h](../src/Engine/MM6/MM6PartyRest.h),
-  [MM6NewDay.h](../src/Engine/MM6/MM6NewDay.h)
+  [MM6NewDay.h](../src/Engine/MM6/MM6NewDay.h), [MM6PartyBuffs.h](../src/Engine/MM6/MM6PartyBuffs.h)
 - Unit tests: [src/GUI/UI/Houses/Tests](../src/GUI/UI/Houses/Tests), `MM6HouseServiceData_ut.cpp`,
   `MM6HouseType_ut.cpp`, `MM6HouseExit_ut.cpp`, `MM6Shop*_ut.cpp` in `src/Engine/MM6/Tests`
 - Game tests: `GameTests_MM6Houses.cpp`, `GameTests_MM6HouseExit.cpp`, `GameTests_MM6Jail.cpp`,

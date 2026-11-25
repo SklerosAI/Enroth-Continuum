@@ -28,6 +28,7 @@
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/MM6/MM6ChestRuntimeProjection.h"
 #include "Engine/MM6/MM6Portraits.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/Tables/ChestTable.h"
@@ -1388,10 +1389,12 @@ static void drawBuffPopupWindow() {
         if (pParty->pPartyBuffs[i].Active()) {
             Duration remaingTime = pParty->pPartyBuffs[i].GetExpireTime() - pParty->GetPlayingTime();
             int yPos = stringCount * assets->pFontComic->GetHeight() + 40;
-            GUIWindow::DrawText(assets->pFontComic.get(), {52, yPos}, spellTooltipColors[i], localization->partyBuffName(i), frameRect);
+            const SpellId mm6Spell = engine->gameTitle() == GameTitle::MM6 ? mm6::partyBuffSpell(i) : SPELL_NONE;
+            const std::string_view name = mm6Spell != SPELL_NONE ? pSpellStats->pInfos[mm6Spell].name : localization->partyBuffName(i);
+            GUIWindow::DrawText(assets->pFontComic.get(), {52, yPos}, spellTooltipColors[i], name, frameRect);
             DrawBuff_remaining_time_string(yPos, frameRect, remaingTime, assets->pFontComic.get());
             stringCount++;
-            if (i == PARTY_BUFF_PROTECTION_FROM_MAGIC && engine->config->gameplay.ShowProtectionMagicPower.value()) {
+            if (engine->gameTitle() != GameTitle::MM6 && i == PARTY_BUFF_PROTECTION_FROM_MAGIC && engine->config->gameplay.ShowProtectionMagicPower.value()) {
                 yPos = stringCount * assets->pFontComic->GetHeight() + 40;
                 GUIWindow::DrawText(assets->pFontComic.get(), {32, yPos}, colorTable.White, "\r020" + localization->format(LSTR_REMAINING_POWER, pParty->pPartyBuffs[i].power), frameRect);
                 stringCount++;

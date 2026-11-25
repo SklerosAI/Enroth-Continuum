@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6MapTransition.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Monsters.h"
@@ -54,7 +55,7 @@ void applyPartyDeath(Party *party, const std::function<int(const Character &)> &
     party->last_regenerated = party->GetPlayingTime(); // No regeneration over the skipped week.
     party->uFlags &= ~PARTY_FLAG_WATER_DAMAGE;
 
-    const SpellBuff guardianAngel = party->pPartyBuffs[static_cast<PartyBuff>(8)]; // MM6 buffs keep their original slots, 8 is Guardian Angel.
+    const SpellBuff guardianAngel = party->pPartyBuffs[guardianAngelBuff];
     party->SetGold(guardianAngel.Active() ? party->uNumGold / 2 : 0, true);
     party->pPartyBuffs.fill(SpellBuff());
     for (Character &character : party->pCharacters) {

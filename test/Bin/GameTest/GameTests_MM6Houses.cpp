@@ -33,6 +33,7 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -2086,6 +2087,219 @@ GAME_TEST(MM6Houses, TempleDonate) {
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_THANK_YOU));
     EXPECT_MISSES(statusTape, "This service is not available yet.");
     EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_PURSE_LIPS_3)); // The donation reaction.
+}
+
+GAME_TEST(MM6Houses, TempleDonationBlessingThresholds) {
+    // Temple donations never gave the blessings earned by a party with a good reputation.
+    const std::vector<std::pair<int, std::vector<bool>>> cases = {
+        {200, {false, false, false, false, false}},
+        {201, {true, false, false, false, false}},
+        {400, {true, false, false, false, false}},
+        {401, {true, true, false, false, false}},
+        {600, {true, true, false, false, false}},
+        {601, {true, true, true, false, false}},
+        {800, {true, true, true, false, false}},
+        {801, {true, true, true, true, false}},
+        {1000, {true, true, true, true, false}},
+        {1001, {true, true, true, true, true}},
+    };
+    for (const auto &[reputation, expected] : cases) {
+        SCOPED_TRACE(reputation);
+        test.prepareForNextTest();
+        startMM6NewGame(game);
+        pParty->mm6Reputation = reputation;
+        auto buffs = tapes.custom([] {
+            return std::vector<bool>{pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Active(),
+                                     pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Active(),
+                                     pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_STRENGTH].Active(),
+                                     pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_BLESS].Active(),
+                                     pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE].Active()};
+        });
+        auto gold = tapes.gold();
+        auto rep = tapes.custom([] { return pParty->mm6Reputation; });
+        auto mana = charTapes.mps();
+        auto screen = tapes.screen();
+        auto recovery = tapes.custom([] { return pParty->pCharacters[0].GetAttackRecoveryTime(false); });
+        test.startTaping();
+        enterThroughDoor(game, kTempleDoor, 90);
+        clickHouseOption(game, localization->str(LSTR_DONATE));
+        EXPECT_EQ(buffs.front(), std::vector<bool>(5, false));
+        EXPECT_EQ(buffs.back(), expected);
+        EXPECT_EQ(gold, tape(200, 190));
+        EXPECT_EQ(rep, tape(reputation));
+        EXPECT_EQ(mana.size(), 1);
+        EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_HOUSE));
+        if (reputation == 201)
+            EXPECT_EQ(recovery.size(), 1);
+    }
+}
+
+GAME_TEST(MM6Houses, TempleDonationBlessingPowersAndDurations) {
+    // Temple blessings need their MM6 effects and Master strength without spending the characters' spell points.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 1001;
+    auto buffs = tapes.custom([] {
+        std::vector<int> values;
+        auto append = [&](const SpellBuff &buff) {
+            values.push_back(std::to_underlying(buff.skillMastery));
+            values.push_back(buff.power);
+            values.push_back(buff.Active() ? (buff.expireTime - pParty->GetPlayingTime()).minutes() : 0);
+        };
+        for (PartyBuff buff : {static_cast<PartyBuff>(8), PARTY_BUFF_WIZARD_EYE, PARTY_BUFF_RESIST_FIRE,
+                              PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_BODY,
+                              PARTY_BUFF_PROTECTION_FROM_MAGIC, PARTY_BUFF_FEATHER_FALL})
+            append(pParty->pPartyBuffs[buff]);
+        for (const Character &character : pParty->pCharacters)
+            for (CharacterBuff buff : {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY,
+                                      CHARACTER_BUFF_ENDURANCE, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED, CHARACTER_BUFF_LUCK,
+                                      CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN,
+                                      CHARACTER_BUFF_SHIELD, CHARACTER_BUFF_HASTE})
+                append(character.pCharacterBuffs[buff]);
+        return values;
+    });
+    auto gold = tapes.gold();
+    auto mana = charTapes.mps();
+    auto status = tapes.statusBar();
+    auto might = charTapes.stats(ATTRIBUTE_MIGHT);
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    std::vector<int> expected = {3, 0, 60};
+    for (int i = 0; i < 7; ++i)
+        expected.insert(expected.end(), {3, 4, 300});
+    for (int i = 0; i < 4; ++i) {
+        for (int stat = 0; stat < 7; ++stat)
+            expected.insert(expected.end(), {3, 14, 240});
+        for (int buff = 0; buff < 3; ++buff)
+            expected.insert(expected.end(), {3, 6, 124});
+        expected.insert(expected.end(), {3, 0, 124, 3, 0, 76});
+    }
+    EXPECT_EQ(buffs.back(), expected);
+    EXPECT_EQ(gold, tape(200, 190));
+    EXPECT_EQ(mana.size(), 1);
+    EXPECT_EQ(might.delta(), tape(14, 14, 14, 14));
+    EXPECT_CONTAINS(status, localization->str(LSTR_THANK_YOU));
+}
+
+GAME_TEST(MM6Houses, TempleDonationCountersBelongToCharactersAndVisit) {
+    // Each character's first matching donation earns the blessing, and reentering the temple resets the counters.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 201;
+    auto sounds = tapes.sounds();
+    auto gold = tapes.gold();
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    enterThroughDoor(game, kTempleDoor, 90);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    const SoundId angel = static_cast<SoundId>(SpellSoundIds[static_cast<SpellId>(50)]);
+    EXPECT_EQ(sounds.flatten().filter([angel](SoundId sound) { return sound == angel; }).size(), 3);
+    EXPECT_EQ(gold, tape(200, 190, 180, 170, 160));
+}
+
+GAME_TEST(MM6Houses, TempleDonationMatchesCalendarDay) {
+    // On the second day the second paid donation earns a two-hour Guardian Angel.
+    startMM6NewGame(game);
+    pActors.clear();
+    game.tick(28800);
+    ASSERT_EQ(pParty->GetPlayingTime().toDays() % 28, 1);
+    pParty->mm6Reputation = 201;
+    auto duration = tapes.custom([] {
+        const SpellBuff &buff = pParty->pPartyBuffs[static_cast<PartyBuff>(8)];
+        return buff.Active() ? (buff.expireTime - pParty->GetPlayingTime()).minutes() : 0;
+    });
+    auto gold = tapes.gold();
+    auto reputation = tapes.custom([] { return pParty->mm6Reputation; });
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    EXPECT_EQ(duration, tape(int64_t(0)));
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    EXPECT_EQ(duration, tape(int64_t(0), int64_t(120)));
+    EXPECT_EQ(gold, tape(200, 190, 180));
+    EXPECT_EQ(reputation, tape(201));
+}
+
+GAME_TEST(MM6Houses, TempleDonationUsesHirelingReputation) {
+    // The Bard and Pirate change the reputation that earns a temple blessing.
+    for (auto [reputation, profession] : {std::pair(200, NPC_PROFESSION_BARD), std::pair(401, NPC_PROFESSION_PIRATE)}) {
+        SCOPED_TRACE(reputation);
+        test.prepareForNextTest();
+        startMM6NewGame(game);
+        pParty->mm6Reputation = reputation;
+        pParty->pHirelings[0].profession = profession;
+        auto buffs = tapes.custom([] {
+            return std::vector<bool>{pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Active(),
+                                     pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Active()};
+        });
+        auto gold = tapes.gold();
+        test.startTaping();
+        enterThroughDoor(game, kTempleDoor, 90);
+        clickHouseOption(game, localization->str(LSTR_DONATE));
+        EXPECT_EQ(buffs, tape(std::vector<bool>{false, false}, std::vector<bool>{true, false}));
+        EXPECT_EQ(gold, tape(200, 190));
+    }
+}
+
+GAME_TEST(MM6Houses, TempleBlessingPopupUsesMM6Names) {
+    // The temple's protection buffs displayed unrelated MM7 string indices in the MM6 popup.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 1001;
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, Pointi(580, 265));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    for (int spell : {14, 69, 16, 3, 50, 36, 25, 12}) {
+        SCOPED_TRACE(spell);
+        EXPECT_CONTAINS(text.flatten(), pSpellStats->pInfos[static_cast<SpellId>(spell)].name);
+    }
+    EXPECT_MISSES(text.flatten(), "\r020" + localization->format(LSTR_REMAINING_POWER, 4));
+}
+
+GAME_TEST(MM6Houses, TempleHourOfPowerSkipsOnlyWeakHaste) {
+    // Hour of Power blesses a weak character but does not hasten that character.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 801;
+    pParty->pCharacters[1].SetCondition(CONDITION_WEAK, 0);
+    auto haste = charTapes.haveBuffs(CHARACTER_BUFF_HASTE);
+    auto bless = charTapes.haveBuffs(CHARACTER_BUFF_BLESS);
+    auto weak = charTapes.custom([](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+    auto mana = charTapes.mps();
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    EXPECT_EQ(haste.back(), tape(true, false, true, true));
+    EXPECT_EQ(bless.back(), tape(true, true, true, true));
+    EXPECT_EQ(weak.size(), 1);
+    EXPECT_EQ(mana.size(), 1);
+}
+
+GAME_TEST(MM6Houses, GuardianAngelExpiryDoesNotWeakenParty) {
+    // Expiring Guardian Angel shared the MM7 party Haste slot and made every character weak.
+    startMM6NewGame(game);
+    pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Apply(pParty->GetPlayingTime() + Duration::fromSeconds(6), MASTERY_MASTER, 0, 0, -1);
+    auto angel = tapes.custom([] { return pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Active(); });
+    auto weak = charTapes.custom([](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick(3);
+    EXPECT_EQ(angel, tape(true, false));
+    EXPECT_FALSE(weak.flatten().contains(true));
+    EXPECT_EQ(gold, tape(200));
 }
 
 GAME_TEST(MM6Houses, TavernDrink) {

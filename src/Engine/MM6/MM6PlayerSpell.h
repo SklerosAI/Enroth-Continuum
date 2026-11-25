@@ -103,7 +103,7 @@ inline bool isPlayerDamageSpell(SpellId spell) {
         return true;
     switch (std::to_underlying(spell)) {
         case 6: case 7: case 8: case 9: case 10: case 11: case 20: case 22: case 24: case 26: case 30: case 32:
-        case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65:
+        case 34: case 37: case 39: case 41: case 43: case 44: case 58: case 65: case 70: case 76:
             return true;
         default:
             return false;
@@ -179,6 +179,8 @@ inline int playerSpellDamage(SpellId spell, int spellLevel, int monsterHp, Rando
     if (spell == SPELL_MASS_DISTORTION) return (2 * spellLevel + 25) * monsterHp / 100;
     if (spell == SPELL_MIND_BLAST) return 5 + rng.randomDice(spellLevel, 2);
     if (spell == SPELL_PSYCHIC_SHOCK) return 12 + rng.randomDice(spellLevel, 12);
+    if (spell == SPELL_HARM) return 8 + rng.randomDice(spellLevel, 2);
+    if (spell == SPELL_FLYING_FIST) return 30 + rng.randomDice(spellLevel, 5);
     throw std::runtime_error("MM6 player spell damage is not verified");
 }
 
@@ -202,7 +204,7 @@ inline bool isElementalCast(SpellId spell) {
         case 5: case 6: case 7: case 8: case 9: case 10: case 11: case 17: case 20: case 22: case 23: case 24:
         case 26: case 30: case 32: case 34: case 37: case 38: case 39: case 40: case 41: case 42: case 43: case 44:
         case 48: case 49: case 50: case 52: case 53: case 54: case 55: case 56: case 57: case 58: case 59: case 60:
-        case 61: case 62: case 63: case 64: case 65:
+        case 61: case 62: case 63: case 64: case 65: case 70: case 72: case 73: case 74: case 75: case 76: case 77:
             return true;
         default:
             return false;

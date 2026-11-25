@@ -26,6 +26,7 @@
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/MM6PowerCureRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/ItemTable.h"
@@ -56,18 +57,18 @@ using enum ElementalTarget;
  * @param mastery                       Caster's mastery of the spell's school.
  * @return                              What the cast asks the player to pick. Haste, Shield and Stone Skin take one
  *                                      character below Expert and the whole party from Expert on. Lucky Day,
- *                                      Meditation and Precision take one character below Master.
+ *                                      Meditation, Precision, Speed and Power take one character below Master.
  */
 inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
     switch (std::to_underlying(spell)) {
         case 6: case 11: case 20: case 24: case 26: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
-        case 58: case 61: case 63: case 65:
+        case 58: case 61: case 63: case 65: case 70: case 76:
             return ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED;
         case 5: case 17: case 38:
             return mastery == MASTERY_NOVICE ? ELEMENTAL_TARGET_CHARACTER : ELEMENTAL_TARGET_NONE;
-        case 48: case 56: case 59:
+        case 48: case 56: case 59: case 73: case 75:
             return mastery == MASTERY_MASTER ? ELEMENTAL_TARGET_NONE : ELEMENTAL_TARGET_CHARACTER;
-        case 40: case 49: case 53: case 55: case 57: case 60: case 64:
+        case 40: case 49: case 53: case 55: case 57: case 60: case 64: case 72: case 74:
             return ELEMENTAL_TARGET_CHARACTER;
         default:
             return ELEMENTAL_TARGET_NONE;
@@ -103,9 +104,9 @@ inline Duration turnToStoneDuration(Mastery mastery, int spellLevel) {
 /**
  * @param mastery                       Caster's mastery, Normal to Master.
  * @param spellLevel                    Caster's spell level.
- * @return                              How much Lucky Day, Meditation and Precision raise their stats, 10 plus 2 per
- *                                      level at Normal and 3 from Expert on. The Expert descriptions say 2, MM6.exe
- *                                      gives 3.
+ * @return                              How much Lucky Day, Meditation, Precision, Speed and Power raise their stats,
+ *                                      10 plus 2 per level at Normal and 3 from Expert on. The Expert descriptions say
+ *                                      2, MM6.exe gives 3.
  */
 inline int statBuffPower(Mastery mastery, int spellLevel) {
     return (mastery == MASTERY_NOVICE ? 2 : 3) * spellLevel + 10;
@@ -370,7 +371,7 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             for (Character &character : pParty->pCharacters)
                 applyTimedCure(cast.spell, cast.mastery, level, pParty->GetPlayingTime(), character.conditions, cast.cureWindow);
             break;
-        case 40: case 49: case 57: case 60:
+        case 40: case 49: case 57: case 60: case 72: case 74:
             detail::cure(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
             break;
         case 53: case 55: case 64:
@@ -384,6 +385,16 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             break;
         case 59:
             detail::buffStats({CHARACTER_BUFF_ACCURACY}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 73:
+            detail::buffStats({CHARACTER_BUFF_SPEED}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 75:
+            detail::buffStats({CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_ENDURANCE}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 77:
+            for (Character &character : pParty->pCharacters)
+                character.Heal(powerCureHealAmount(cast.spell, cast.mastery, level));
             break;
         case 62:
             for (Actor *actor : render->getActorsInViewport(4096))
@@ -402,7 +413,7 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             detail::shareLife(cast.mastery, level);
             break;
         case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44: case 58: case 61:
-        case 63: case 65:
+        case 63: case 65: case 70: case 76:
             detail::launch(sprite, cast.yaw, cast.pitch, cast.casterIndex + 1);
             break;
         case 8: case 26: {
@@ -507,7 +518,7 @@ inline bool isElementalObject(const SpriteObject &sprite) {
     switch (std::to_underlying(sprite.spriteId)) {
         case 1050: case 1070: case 1080: case 1100: case 2080: case 2100: case 3010: case 3030: case 3070: case 3090:
         case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100: case 6020: case 6050:
-        case 6070: case 6090:
+        case 6070: case 6090: case 7030: case 7090:
             return true;
         default:
             return false;

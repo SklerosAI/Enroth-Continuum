@@ -1,4 +1,5 @@
 #include <functional>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -488,4 +489,141 @@ GAME_TEST(MM6SpiritMindBodySpells, Feeblemind) {
             EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(1030));
         }
     }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, SpeedAndPower) {
+    // Speed and Power were turned down as not available. Below Master they raise the picked character's Speed, or Might
+    // and Endurance, at Master the party's, by 10 plus 2 per skill point at Normal and 3 from Expert on.
+    struct StatSpell {
+        SpellId spell;
+        std::vector<Attribute> stats;
+        int cost;
+    };
+    const std::vector<StatSpell> spells = {
+        {mm6::SPELL_SPEED, {ATTRIBUTE_SPEED}, 10},
+        {mm6::SPELL_POWER, {ATTRIBUTE_MIGHT, ATTRIBUTE_ENDURANCE}, 20},
+    };
+    for (const StatSpell &statSpell : spells) {
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER}) {
+            SCOPED_TRACE(fmt::format("spell={} mastery={}", std::to_underlying(statSpell.spell), std::to_underlying(mastery)));
+            test.prepareForNextTest();
+            startNewGameThroughInput(game);
+            teachCleric(statSpell.spell, CombinedSkillValue(4, mastery));
+            std::vector<TestMultiTape<int>> statTapes;
+            for (Attribute stat : statSpell.stats)
+                statTapes.push_back(charTapes.stats(stat));
+            auto mpTape = charTapes.mp(CLERIC);
+            test.startTaping();
+
+            castFromSpellbook(game, statSpell.spell);
+            if (mastery != MASTERY_MASTER)
+                pickCharacter(game, KNIGHT);
+
+            const int bonus = mastery == MASTERY_NOVICE ? 18 : 22;
+            const int others = mastery == MASTERY_MASTER ? bonus : 0;
+            for (const TestMultiTape<int> &statTape : statTapes)
+                for (int i = 0; i < 4; i++)
+                    EXPECT_EQ(statTape.back()[i] - statTape.front()[i], i == KNIGHT ? bonus : others);
+            EXPECT_EQ(mpTape.delta(), -statSpell.cost);
+        }
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, CurePoisonAndDisease) {
+    // Cure Poison and Cure Disease were turned down as not available. At Normal each tries all three stages of its
+    // condition, and cures those less than 3 minutes per skill point old.
+    for (auto [spell, mild, severe, cost] : {std::tuple(mm6::SPELL_CURE_POISON, CONDITION_POISON_WEAK, CONDITION_POISON_SEVERE, 8),
+                                             std::tuple(mm6::SPELL_CURE_DISEASE, CONDITION_DISEASE_WEAK, CONDITION_DISEASE_SEVERE, 15)}) {
+        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(spell)));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(spell, CombinedSkillValue(1, MASTERY_NOVICE));
+        pParty->pCharacters[KNIGHT].conditions.set(mild, pParty->GetPlayingTime() - Duration::fromMinutes(4));
+        pParty->pCharacters[KNIGHT].conditions.set(severe, pParty->GetPlayingTime() - Duration::fromMinutes(2));
+        auto mildTape = charTapes.custom(KNIGHT, [mild](const Character &character) { return character.conditions.has(mild); });
+        auto severeTape = charTapes.custom(KNIGHT, [severe](const Character &character) { return character.conditions.has(severe); });
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, spell);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(mildTape, tape(true));
+        EXPECT_EQ(severeTape, tape(true, false));
+        EXPECT_EQ(conditionTape, tape(severe, mild));
+        EXPECT_EQ(mpTape.delta(), -cost);
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, CurePoisonWindow) {
+    // Cure Poison was turned down as not available. At Expert it cures a poisoning less than an hour per skill point
+    // old, as the GrayFace patch has it. MM6.exe allows 3 hours, which fix_condition_spells turns off.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixConditionSpells.setValue(fix);
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_CURE_POISON, CombinedSkillValue(1, MASTERY_EXPERT));
+        pParty->pCharacters[KNIGHT].conditions.set(CONDITION_POISON_MEDIUM, pParty->GetPlayingTime() - Duration::fromHours(2));
+        auto conditionTape = charTapes.condition(KNIGHT);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_CURE_POISON);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(conditionTape, fix ? tape(CONDITION_POISON_MEDIUM) : tape(CONDITION_POISON_MEDIUM, CONDITION_GOOD));
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, HarmAndFlyingFist) {
+    // Harm and Flying Fist were turned down as not available. Each flies at the monster and hits for 8 plus 1d2 per
+    // skill point, or 30 plus 1d5.
+    struct Bolt {
+        SpellId spell;
+        int objectId;
+        int minDamage;
+        int maxDamage;
+    };
+    const std::vector<Bolt> bolts = {
+        {mm6::SPELL_HARM, 7030, 18, 28},
+        {mm6::SPELL_FLYING_FIST, 7090, 40, 80},
+    };
+    for (const Bolt &bolt : bolts) {
+        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(bolt.spell)));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(bolt.spell, CombinedSkillValue(10, MASTERY_NOVICE));
+        const int monster = game.spawnMonster(aheadOfParty(1000, 0), static_cast<MonsterId>(28), SPAWN_DUMMY)->id;
+        auto hpTape = actorTapes.hp(monster);
+        auto spritesTape = tapes.sprites();
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, bolt.spell);
+        for (int frame = 0; frame < 20 && hpTape.size() == 1; frame++)
+            game.tick(); // The spell flies to the monster.
+
+        EXPECT_LT(mpTape.back(), mpTape.front());
+        EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(bolt.objectId));
+        ASSERT_EQ(hpTape.size(), 2);
+        EXPECT_GE(hpTape.front() - hpTape.back(), bolt.minDamage);
+        EXPECT_LE(hpTape.front() - hpTape.back(), bolt.maxDamage);
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, PowerCure) {
+    // Power Cure was turned down as not available. It heals every character by 10 plus 2 per skill point.
+    startNewGameThroughInput(game);
+    teachCleric(mm6::SPELL_POWER_CURE, CombinedSkillValue(2, MASTERY_NOVICE));
+    for (Character &character : pParty->pCharacters)
+        character.health = 1;
+    auto hpTape = charTapes.hps();
+    auto mpTape = charTapes.mp(CLERIC);
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_POWER_CURE);
+
+    EXPECT_EQ(hpTape, tape({1, 1, 1, 1}, {15, 15, 15, 15}));
+    EXPECT_EQ(mpTape.delta(), -30);
 }

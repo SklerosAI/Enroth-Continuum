@@ -1321,6 +1321,10 @@ void Actor::StealFrom(unsigned int uActorID) {
 //----- (00403A60) --------------------------------------------------------
 void Actor::AI_SpellAttack2(unsigned int uActorID, Pid edx0,
                             AIDirection *pDir) {
+    if (engine->gameTitle() == GameTitle::MM6 && pActors[uActorID].buffs[mm6::kFeeblemindBuff].Active()) {
+        Actor::AI_Pursue1(uActorID, edx0, uActorID, 64_ticks, pDir); // MM6.exe 0x4041E4.
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::requireVerifiedSpellEffect(engine->gameTitle(), pActors[uActorID].monsterInfo.spell2Id,
                                          mm6::SpellEffectSource::Monster);
@@ -1399,6 +1403,10 @@ void Actor::AI_SpellAttack2(unsigned int uActorID, Pid edx0,
 //----- (00403854) --------------------------------------------------------
 void Actor::AI_SpellAttack1(unsigned int uActorID, Pid sTargetPid,
                             AIDirection *pDir) {
+    if (engine->gameTitle() == GameTitle::MM6 && pActors[uActorID].buffs[mm6::kFeeblemindBuff].Active()) {
+        Actor::AI_Pursue1(uActorID, sTargetPid, uActorID, 64_ticks, pDir); // MM6.exe 0x4041E4.
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::requireVerifiedSpellEffect(engine->gameTitle(), pActors[uActorID].monsterInfo.spell1Id,
                                          mm6::SpellEffectSource::Monster);
@@ -3898,7 +3906,7 @@ bool Actor::_4273BB_DoesHitOtherActor(Actor *defender, int a3, int a4) {
     v6 = defender->monsterInfo.ac;
     v7 = 0;
     a2a = 0;
-    if (defender->buffs[ACTOR_BUFF_HALVED_ARMOR].Active())
+    if (engine->gameTitle() != GameTitle::MM6 && defender->buffs[ACTOR_BUFF_HALVED_ARMOR].Active()) // MM6 keeps Feeblemind in this slot.
         v6 /= 2;
     if (defender->buffs[ACTOR_BUFF_HOUR_OF_POWER].Active())
         v7 = defender->buffs[ACTOR_BUFF_HOUR_OF_POWER].power;

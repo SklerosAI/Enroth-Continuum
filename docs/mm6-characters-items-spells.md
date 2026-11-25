@@ -336,18 +336,18 @@ The interface turns down any other regular spell (`shouldRefusePlayerSpell`), an
 | Kind | Spells (ids) |
 |---|---|
 | Attack | Flame Arrow 2, Fire Bolt 4, Static Charge 13, Sparks 15, Lightning Bolt 18, Ice Bolt 28, Magic Arrow 35, Spirit Arrow 45 |
-| Elemental attack | Fireball 6, Ring of Fire 7, Fire Blast 8, Meteor Shower 9, Inferno 10, Incinerate 11, Implosion 20, Starburst 22, Cold Beam 24, Poison Spray 26, Acid Burst 30, Ice Blast 32, Stun 34, Deadly Swarm 37, Blades 39, Rock Blast 41, Turn to Stone 42, Death Blossom 43, Mass Distortion 44 |
+| Elemental attack | Fireball 6, Ring of Fire 7, Fire Blast 8, Meteor Shower 9, Inferno 10, Incinerate 11, Implosion 20, Starburst 22, Cold Beam 24, Poison Spray 26, Acid Burst 30, Ice Blast 32, Stun 34, Deadly Swarm 37, Blades 39, Rock Blast 41, Turn to Stone 42, Death Blossom 43, Mass Distortion 44, Mind Blast 58, Charm 61, Mass Fear 62, Feeblemind 63, Psychic Shock 65 |
 | Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27 |
-| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Lucky Day 48, Guardian Angel 50, Heroism 51, Turn Undead 52, Shared Life 54 |
-| Healing | Awaken 23, Stone to Flesh 40, Remove Curse 49, Raise Dead 53, Resurrection 55, Cure Weakness 67, First Aid 68, Cure Wounds 71 |
+| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Lucky Day 48, Guardian Angel 50, Heroism 51, Turn Undead 52, Shared Life 54, Meditation 56, Precision 59 |
+| Healing | Awaken 23, Stone to Flesh 40, Remove Curse 49, Raise Dead 53, Resurrection 55, Remove Fear 57, Cure Paralysis 60, Cure Insanity 64, Cure Weakness 67, First Aid 68, Cure Wounds 71 |
 
 Attack spell damage is `mm6::playerSpellDamage` (MM6.exe 0x47F0A0). Flame Arrow, Magic Arrow, Spirit Arrow and Blades
 roll to hit against armor class like arrows, the others always hit. Monster resistance uses MM6's own columns. Spells
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet in the four elemental schools: Town Portal 31 and Lloyd's Beacon 33. Mind, Body, Light and Dark
-still have most of their spells refused. Power Cure's heal rule is in source (`MM6PowerCureRules.cpp`) but the spell
+Not castable yet: Town Portal 31, Lloyd's Beacon 33 and Telekinesis 66. Body, Light and Dark still have most of
+their spells refused. Power Cure's heal rule is in source (`MM6PowerCureRules.cpp`) but the spell
 isn't on the list.
 
 ### Elemental spells
@@ -394,12 +394,22 @@ routine (0x422580, jump table 0x429C74):
 
 | Spell | MM6.exe case | Rule |
 |---|---|---|
-| Lucky Day 48 | 0x42698D | Luck buff (`CHARACTER_BUFF_LUCK`) for an hour per point. 10 plus 2 per point at Normal, 3 at Expert and Master, though the Expert description says 2 (`statBuffPower`). One character below Master, the party at Master. |
+| Lucky Day 48, Meditation 56, Precision 59 | 0x42698D, 0x427359, 0x4275CD | Stat buffs for an hour per point: Luck, Intellect and Personality, Accuracy (`CHARACTER_BUFF_LUCK`, `_INTELLIGENCE`, `_PERSONALITY`, `_ACCURACY`). 10 plus 2 per point at Normal, 3 at Expert and Master, though the Expert descriptions say 2 (`statBuffPower`). One character below Master, the party at Master. |
 | Remove Curse 49 | 0x426B01 | Timed cure, 3 minutes, 1 hour or 1 day per point. |
 | Guardian Angel 50 | 0x426B97 | Party buff slot 8 for an hour per point, power 0, read by the party death (`MM6PartyDeath.cpp`). The shared code reads that slot as MM7's party Haste, its recovery cut and the weakness when it ends are skipped for MM6. |
 | Turn Undead 52 | 0x426E16 | Every Ghost, Lich and Skeleton in view within 4096 units is afraid (actor buff 4) for 3 minutes per point and 3 seconds, at every mastery, with no save. The families come from `mm6::isUndead` (`MM6MonsterFamily.h`), the monster ID's family `(id - 1) / 3` being 24, 31 or 51. |
 | Raise Dead 53, Resurrection 55 | 0x427009, 0x427275 | Do nothing to a character who isn't dead or eradicated. Otherwise the character says the weak line if not weak yet, the condition is cured inside the window, and the character is left weak even when the spell came too late (0x427ADB). Hit points don't change, so a character below 0 is unconscious once raised. Raise Dead's window is 3 minutes, 1 hour or 1 day per point, Resurrection's 3 minutes, 3 hours or 3 days. |
+| Remove Fear 57, Cure Paralysis 60 | 0x427534, 0x427741 | Timed cures. |
+| Cure Insanity 64 | 0x4279FC | Timed cure that leaves the character weak, as Raise Dead does. A weak and insane character's portrait shows the weakness. |
+| Mind Blast 58, Psychic Shock 65 | 0x4230E1 | Bolts (objects 6020 and 6090) that hit for 5 plus 1d2 per point and 12 plus 1d12 per point, as Magic. |
+| Charm 61, Feeblemind 63 | 0x423492, 0x45D747 | An object that puts a buff on a monster that fails its magic save (0x421E90), as Turn to Stone does. Charm (actor buff 1) makes it friendly for 3, 6 or 12 minutes per point by mastery. Feeblemind (actor buff 8, `kFeeblemindBuff`) lasts 5 minutes per point, and a monster under it pursues instead of casting (0x4041E4, `AI_SpellAttack1` and `AI_SpellAttack2`). The shared code reads actor buff 8 as MM7's armor halving, which is skipped for MM6. |
+| Mass Fear 62 | 0x427819 | Every monster in view within 4096 units that isn't undead and fails its magic save is afraid for 3 minutes per point. |
 | Shared Life 54 | 0x4270EA | Pools the hit points of every character who isn't asleep, paralyzed, unconscious, dead, stone or eradicated, adds 1, 2 or 3 per point by mastery, and gives each the pool divided by their count, capped at the maximum. The descriptions say 1 at Expert and 2 at Master. |
+
+Charm's descriptions say 3 minutes per point at Expert and 6 at Master. MM6.exe multiplies Normal's 3 by 2 at
+Expert and by 4 at Master. GrayFace's `FixCharm` (C11) hooks the Master branch at 0x4235B7, but its doubled value
+goes through the Expert doubling right after, so on the GOG executable it gives the same 12 minutes. The port keeps
+MM6.exe's durations and has no flag for C11.
 
 None of these casts has a target that can turn it down, so each takes its spell points and recovery once cast. The
 portrait overlays and Turn Undead's sprite on each monster are not ported.

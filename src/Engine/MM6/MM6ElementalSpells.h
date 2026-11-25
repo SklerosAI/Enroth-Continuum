@@ -55,18 +55,19 @@ using enum ElementalTarget;
  * @param spell                         Spell of `isElementalCast`.
  * @param mastery                       Caster's mastery of the spell's school.
  * @return                              What the cast asks the player to pick. Haste, Shield and Stone Skin take one
- *                                      character below Expert and the whole party from Expert on. Lucky Day takes
- *                                      one character below Master.
+ *                                      character below Expert and the whole party from Expert on. Lucky Day,
+ *                                      Meditation and Precision take one character below Master.
  */
 inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
     switch (std::to_underlying(spell)) {
         case 6: case 11: case 20: case 24: case 26: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
+        case 58: case 61: case 63: case 65:
             return ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED;
         case 5: case 17: case 38:
             return mastery == MASTERY_NOVICE ? ELEMENTAL_TARGET_CHARACTER : ELEMENTAL_TARGET_NONE;
-        case 48:
+        case 48: case 56: case 59:
             return mastery == MASTERY_MASTER ? ELEMENTAL_TARGET_NONE : ELEMENTAL_TARGET_CHARACTER;
-        case 40: case 49: case 53: case 55:
+        case 40: case 49: case 53: case 55: case 57: case 60: case 64:
             return ELEMENTAL_TARGET_CHARACTER;
         default:
             return ELEMENTAL_TARGET_NONE;
@@ -102,12 +103,28 @@ inline Duration turnToStoneDuration(Mastery mastery, int spellLevel) {
 /**
  * @param mastery                       Caster's mastery, Normal to Master.
  * @param spellLevel                    Caster's spell level.
- * @return                              How much Lucky Day raises its stat, 10 plus 2 per level at Normal and 3 from
- *                                      Expert on. The Expert description says 2, MM6.exe gives 3.
+ * @return                              How much Lucky Day, Meditation and Precision raise their stats, 10 plus 2 per
+ *                                      level at Normal and 3 from Expert on. The Expert descriptions say 2, MM6.exe
+ *                                      gives 3.
  */
 inline int statBuffPower(Mastery mastery, int spellLevel) {
     return (mastery == MASTERY_NOVICE ? 2 : 3) * spellLevel + 10;
 }
+
+/**
+ * @param mastery                       Caster's mastery, Normal to Master.
+ * @param spellLevel                    Caster's spell level.
+ * @return                              How long Charm holds a monster, 3, 6 or 12 minutes per level.
+ */
+inline Duration charmDuration(Mastery mastery, int spellLevel) {
+    return Duration::fromMinutes(3 * spellLevel * (1 << (masteryRank(mastery) - 1)));
+}
+
+/**
+ * Actor buff slot of Feeblemind, which keeps a monster from casting. MM6 actor buffs keep their original slots, the
+ * shared name of this one is MM7's armor halving.
+ */
+inline constexpr ActorBuff kFeeblemindBuff = static_cast<ActorBuff>(8);
 
 /**
  * @offset 0x421E90
@@ -353,14 +370,25 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             for (Character &character : pParty->pCharacters)
                 applyTimedCure(cast.spell, cast.mastery, level, pParty->GetPlayingTime(), character.conditions, cast.cureWindow);
             break;
-        case 40: case 49:
+        case 40: case 49: case 57: case 60:
             detail::cure(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
             break;
-        case 53: case 55:
+        case 53: case 55: case 64:
             detail::cureAndWeaken(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
             break;
         case 48:
             detail::buffStats({CHARACTER_BUFF_LUCK}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 56:
+            detail::buffStats({CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 59:
+            detail::buffStats({CHARACTER_BUFF_ACCURACY}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 62:
+            for (Actor *actor : render->getActorsInViewport(4096))
+                if (!isUndead(actor->monsterInfo.id) && failsMagicSave(actor->monsterInfo, *grng))
+                    actor->buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(3 * level), cast.mastery, 0, 0, -1);
             break;
         case 50:
             pParty->pPartyBuffs[guardianAngelBuff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), cast.mastery, 0, 0, -1);
@@ -373,7 +401,8 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
         case 54:
             detail::shareLife(cast.mastery, level);
             break;
-        case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
+        case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44: case 58: case 61:
+        case 63: case 65:
             detail::launch(sprite, cast.yaw, cast.pitch, cast.casterIndex + 1);
             break;
         case 8: case 26: {
@@ -477,7 +506,8 @@ inline void damageCharacterFromPartySpell(const SpriteObject &sprite, int target
 inline bool isElementalObject(const SpriteObject &sprite) {
     switch (std::to_underlying(sprite.spriteId)) {
         case 1050: case 1070: case 1080: case 1100: case 2080: case 2100: case 3010: case 3030: case 3070: case 3090:
-        case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100:
+        case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100: case 6020: case 6050:
+        case 6070: case 6090:
             return true;
         default:
             return false;
@@ -485,11 +515,11 @@ inline bool isElementalObject(const SpriteObject &sprite) {
 }
 
 /**
- * Handles an object of a player's Fire, Air, Water or Earth spell hitting something, as the original object
- * collision routine does. Bolts hit and turn into their impact object. Fireball and Death Blossom explode over 512
- * units. Meteors and stars fly through monsters and explode on the ground. Rock Blast bounces off walls and
- * explodes on a creature or when its time is up. Ice Blast bursts into seven shards 45 degrees apart. Turn to Stone
- * petrifies a monster that fails its magic save, and vanishes otherwise.
+ * Handles an object of a player's spell hitting something, as the original object collision routine does. Bolts hit
+ * and turn into their impact object. Fireball and Death Blossom explode over 512 units. Meteors and stars fly through
+ * monsters and explode on the ground. Rock Blast bounces off walls and explodes on a creature or when its time is up.
+ * Ice Blast bursts into seven shards 45 degrees apart. Turn to Stone, Charm and Feeblemind put their buff on a
+ * monster that fails its magic save, and vanish otherwise.
  *
  * @offset 0x45C670
  *
@@ -537,16 +567,22 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             becomeImpact(3091);
             applySpellSpriteDamage(spriteIndex, target);
             break;
-        case 4080: {
+        case 4080: case 6050: case 6070: {
             if (target.type() != OBJECT_Actor || !failsMagicSave(pActors[target.id()].monsterInfo, *grng)) {
                 SpriteObject::Remove(spriteIndex);
                 return false;
             }
             Actor &actor = pActors[target.id()];
-            actor.aiState = Standing;
-            actor.UpdateAnimation();
-            actor.buffs[ACTOR_BUFF_STONED].Apply(pParty->GetPlayingTime() + turnToStoneDuration(object.spell_skill, object.spell_level),
-                                                 object.spell_skill, 0, 0, -1);
+            const Time now = pParty->GetPlayingTime();
+            if (objectId == 4080) {
+                actor.aiState = Standing;
+                actor.UpdateAnimation();
+                actor.buffs[ACTOR_BUFF_STONED].Apply(now + turnToStoneDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
+            } else if (objectId == 6050) {
+                actor.buffs[ACTOR_BUFF_CHARM].Apply(now + charmDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
+            } else {
+                actor.buffs[kFeeblemindBuff].Apply(now + Duration::fromMinutes(5 * object.spell_level), object.spell_skill, 0, 0, -1);
+            }
             becomeImpact(objectId + 1);
             break;
         }

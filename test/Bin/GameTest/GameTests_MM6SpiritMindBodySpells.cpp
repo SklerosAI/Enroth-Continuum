@@ -285,3 +285,207 @@ GAME_TEST(MM6SpiritMindBodySpells, SharedLife) {
     EXPECT_EQ(hpTape, tape({1, 5, 3, 7}, {3, 3, 3, 7})); // (1 + 5 + 3 + 2) / 3.
     EXPECT_EQ(mpTape.delta(), -25);
 }
+
+GAME_TEST(MM6SpiritMindBodySpells, MeditationAndPrecision) {
+    // Meditation and Precision were turned down as not available. Below Master they raise the picked character's
+    // Intellect and Personality, or Accuracy, at Master the party's, by 10 plus 2 per skill point at Normal and 3 from
+    // Expert on.
+    struct StatSpell {
+        SpellId spell;
+        std::vector<Attribute> stats;
+        int cost;
+    };
+    const std::vector<StatSpell> spells = {
+        {mm6::SPELL_MEDITATION, {ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY}, 1},
+        {mm6::SPELL_PRECISION, {ATTRIBUTE_ACCURACY}, 4},
+    };
+    for (const StatSpell &statSpell : spells) {
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER}) {
+            SCOPED_TRACE(fmt::format("spell={} mastery={}", std::to_underlying(statSpell.spell), std::to_underlying(mastery)));
+            test.prepareForNextTest();
+            startNewGameThroughInput(game);
+            teachCleric(statSpell.spell, CombinedSkillValue(4, mastery));
+            std::vector<TestMultiTape<int>> statTapes;
+            for (Attribute stat : statSpell.stats)
+                statTapes.push_back(charTapes.stats(stat));
+            auto mpTape = charTapes.mp(CLERIC);
+            test.startTaping();
+
+            castFromSpellbook(game, statSpell.spell);
+            if (mastery != MASTERY_MASTER)
+                pickCharacter(game, KNIGHT);
+
+            const int bonus = mastery == MASTERY_NOVICE ? 18 : 22;
+            const int others = mastery == MASTERY_MASTER ? bonus : 0;
+            for (const TestMultiTape<int> &statTape : statTapes)
+                for (int i = 0; i < 4; i++)
+                    EXPECT_EQ(statTape.back()[i] - statTape.front()[i], i == KNIGHT ? bonus : others);
+            EXPECT_EQ(mpTape.delta(), -statSpell.cost);
+        }
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, RemoveFearAndCureParalysisWindows) {
+    // Remove Fear and Cure Paralysis were turned down as not available. At Expert they cure a condition less than an
+    // hour per skill point old, as the GrayFace patch has it. MM6.exe allows 3 hours, which fix_condition_spells turns
+    // off.
+    for (auto [spell, condition] : {std::pair(mm6::SPELL_REMOVE_FEAR, CONDITION_FEAR), std::pair(mm6::SPELL_CURE_PARALYSIS, CONDITION_PARALYZED)}) {
+        for (bool fix : {true, false}) {
+            SCOPED_TRACE(fmt::format("spell={} fix={}", std::to_underlying(spell), fix));
+            test.prepareForNextTest();
+            engine->config->gameplay.FixConditionSpells.setValue(fix);
+            startNewGameThroughInput(game);
+            teachCleric(spell, CombinedSkillValue(1, MASTERY_EXPERT));
+            pParty->pCharacters[KNIGHT].conditions.set(condition, pParty->GetPlayingTime() - Duration::fromHours(2));
+            auto conditionTape = charTapes.condition(KNIGHT);
+            auto mpTape = charTapes.mp(CLERIC);
+            test.startTaping();
+
+            castFromSpellbook(game, spell);
+            pickCharacter(game, KNIGHT);
+
+            EXPECT_EQ(mpTape.size(), 2);
+            EXPECT_EQ(conditionTape, fix ? tape(condition) : tape(condition, CONDITION_GOOD));
+        }
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, CureInsanity) {
+    // Cure Insanity was turned down as not available. At Normal it cures an insanity less than 3 minutes per skill
+    // point old, and leaves the character weak even when it comes too late.
+    for (int minutesAgo : {2, 4}) {
+        SCOPED_TRACE(fmt::format("minutesAgo={}", minutesAgo));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_CURE_INSANITY, CombinedSkillValue(1, MASTERY_NOVICE));
+        pParty->pCharacters[KNIGHT].conditions.set(CONDITION_INSANE, pParty->GetPlayingTime() - Duration::fromMinutes(minutesAgo));
+        auto insaneTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_INSANE); });
+        auto weakTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_CURE_INSANITY);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(mpTape.delta(), -20);
+        EXPECT_EQ(insaneTape, minutesAgo == 2 ? tape(true, false) : tape(true));
+        EXPECT_EQ(weakTape, tape(false, true));
+        EXPECT_EQ(conditionTape, tape(CONDITION_INSANE, CONDITION_WEAK)); // The portrait shows weakness over insanity.
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, MindBlastAndPsychicShock) {
+    // Mind Blast and Psychic Shock were turned down as not available. Each flies at the monster and hits for 5 plus
+    // 1d2 per skill point, or 12 plus 1d12.
+    struct Bolt {
+        SpellId spell;
+        int objectId;
+        int minDamage;
+        int maxDamage;
+    };
+    const std::vector<Bolt> bolts = {
+        {mm6::SPELL_MIND_BLAST, 6020, 15, 25},
+        {mm6::SPELL_PSYCHIC_SHOCK, 6090, 22, 132},
+    };
+    for (const Bolt &bolt : bolts) {
+        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(bolt.spell)));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(bolt.spell, CombinedSkillValue(10, MASTERY_NOVICE));
+        const int monster = game.spawnMonster(aheadOfParty(1000, 0), static_cast<MonsterId>(28), SPAWN_DUMMY)->id;
+        auto hpTape = actorTapes.hp(monster);
+        auto spritesTape = tapes.sprites();
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        castFromSpellbook(game, bolt.spell);
+        for (int frame = 0; frame < 20 && hpTape.size() == 1; frame++)
+            game.tick(); // The spell flies to the monster.
+
+        EXPECT_LT(mpTape.back(), mpTape.front());
+        EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(bolt.objectId));
+        ASSERT_EQ(hpTape.size(), 2);
+        EXPECT_GE(hpTape.front() - hpTape.back(), bolt.minDamage);
+        EXPECT_LE(hpTape.front() - hpTape.back(), bolt.maxDamage);
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, Charm) {
+    // Charm was turned down as not available. A monster that fails its magic save turns friendly for 3, 6 or 12
+    // minutes per skill point by mastery.
+    startNewGameThroughInput(game);
+    teachCleric(mm6::SPELL_CHARM, CombinedSkillValue(2, MASTERY_MASTER));
+    const int monster = game.spawnMonster(aheadOfParty(1000, 0), static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+    auto hostilityTape = actorTapes.custom(monster, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+    auto charmLeftTape = buffDurationTape(tapes, [monster] () -> const SpellBuff & { return pActors[monster].buffs[ACTOR_BUFF_CHARM]; });
+    auto hpTape = actorTapes.hp(monster);
+    auto mpTape = charTapes.mp(CLERIC);
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_CHARM);
+    for (int frame = 0; frame < 20 && charmLeftTape.max() == Duration(); frame++)
+        game.tick(); // The spell flies to the monster.
+    game.tick(); // The monster's AI sees the charm.
+
+    EXPECT_NE(hostilityTape.front(), HOSTILITY_FRIENDLY);
+    EXPECT_EQ(hostilityTape.back(), HOSTILITY_FRIENDLY);
+    EXPECT_GE(charmLeftTape.max(), Duration::fromMinutes(24)); // The object lands partway through its frame.
+    EXPECT_LT(charmLeftTape.max(), Duration::fromMinutes(25));
+    EXPECT_EQ(hpTape.size(), 1);
+    EXPECT_EQ(mpTape.delta(), -8);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, MassFear) {
+    // Mass Fear was turned down as not available. Every monster in sight that fails its magic save is afraid for 3
+    // minutes per skill point, but the undead never are.
+    startNewGameThroughInput(game);
+    teachCleric(mm6::SPELL_MASS_FEAR, CombinedSkillValue(2, MASTERY_NOVICE));
+    const int goblin = game.spawnMonster(aheadOfParty(1000, 200), static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+    const int skeleton = game.spawnMonster(aheadOfParty(1000, -200), static_cast<MonsterId>(154), SPAWN_DUMMY)->id;
+    auto afraidTape = actorTapes.haveBuffs({goblin, skeleton}, ACTOR_BUFF_AFRAID);
+    auto timeLeftTape = buffDurationTape(tapes, [goblin] () -> const SpellBuff & { return pActors[goblin].buffs[ACTOR_BUFF_AFRAID]; });
+    auto mpTape = charTapes.mp(CLERIC);
+    game.tick(); // The monsters show up on screen.
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_MASS_FEAR);
+
+    EXPECT_EQ(afraidTape, tape({false, false}, {true, false}));
+    EXPECT_EQ(timeLeftTape.max(), Duration::fromMinutes(6));
+    EXPECT_EQ(mpTape.delta(), -10);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, Feeblemind) {
+    // Feeblemind was turned down as not available. A Goblin Shaman that fails its magic save casts no Fire Bolt for 5
+    // minutes per skill point. Without it the Shaman casts.
+    for (bool feeblemind : {true, false}) {
+        SCOPED_TRACE(fmt::format("feeblemind={}", feeblemind));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_FEEBLEMIND, CombinedSkillValue(2, MASTERY_NOVICE));
+        Actor *shaman = game.spawnMonster(aheadOfParty(1500, 0), static_cast<MonsterId>(77), SPAWN_DUMMY);
+        shaman->monsterInfo.spell1UseChance = 100;
+        shaman->monsterInfo.attack1MissileType = MONSTER_PROJECTILE_NONE;
+        const int monster = shaman->id;
+        auto feeblemindTape = actorTapes.hasBuff(monster, mm6::kFeeblemindBuff);
+        auto spritesTape = tapes.sprites();
+        auto mpTape = charTapes.mp(CLERIC);
+        test.startTaping();
+
+        if (feeblemind) {
+            castFromSpellbook(game, mm6::SPELL_FEEBLEMIND);
+            for (int frame = 0; frame < 20 && !feeblemindTape.back(); frame++)
+                game.tick(); // The spell flies to the monster.
+        }
+        game.tick(100); // The Shaman sees the party and tries its spell.
+
+        EXPECT_EQ(feeblemindTape, feeblemind ? tape(false, true) : tape(false));
+        if (feeblemind) {
+            EXPECT_EQ(mpTape.delta(), -15);
+            EXPECT_MISSES(spritesTape.flatten(), static_cast<SpriteId>(1030));
+        } else {
+            EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(1030));
+        }
+    }
+}

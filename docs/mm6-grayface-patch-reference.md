@@ -555,7 +555,7 @@ traced when they are admitted.
   SHA-256 and minimal byte edits. `ResourceManager` applies them to decompressed event data only for MM6, with
   `gameplay.fix_data_files` enabled, and leaves the owner's archives untouched. The option defaults on and takes
   effect when the archives open. Unknown, modified and already corrected files pass through unchanged. Opcode 69
-  from W12 is in. The three text tables are typo fixes planned for the same policy.
+  from W12 is in. The three text tables use the same policy, with only the spelling and whitespace edits retained.
 - The 21 map geometry fixes can't be expressed as small edits. The engine loads `data/*.games.lod` override archives
   from the owner's data folder, the GrayFace custom-archive convention, so the owner can drop in the archive from the
   official GrayFace download. W29, the Smuggler's Guild door, arrives this way.

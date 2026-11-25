@@ -144,7 +144,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
 Blob ResourceManager::eventsData(std::string_view filename) {
     Blob original = lod::decodeMaybeCompressed(_eventsLodReader.read(filename));
     if (_gameTitle == GameTitle::MM6) {
-        if (auto patched = mm6::patchedScriptData(_gameTitle, filename, original.str(), _mm6DataFixes))
+        if (auto patched = mm6::patchedDataFile(_gameTitle, filename, original.str(), _mm6DataFixes))
             return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
     }
     return original;

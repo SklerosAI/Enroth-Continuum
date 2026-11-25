@@ -1024,7 +1024,41 @@ constexpr std::array<MM6DataByteEdit, 1> kFile33Edits = {{
     {42, 1, kFile33Bytes0},
 }};
 
-constexpr std::array<MM6DataFilePatch, 34> kPatches = {{
+constexpr std::array<std::uint8_t, 1> kTable0Bytes0 = {{0x50}};
+constexpr std::array<std::uint8_t, 1> kTable0Bytes2 = {{0x79}};
+constexpr std::array<std::uint8_t, 6> kTable0Bytes3 = {{0x20, 0x74, 0x6f, 0x74, 0x61, 0x6c}};
+constexpr std::array<std::uint8_t, 1> kTable0Bytes4 = {{0x73}};
+constexpr std::array<MM6DataByteEdit, 7> kTable0Edits = {{
+    {7150, 2, kTable0Bytes0},
+    {7154, 2, {}},
+    {7157, 2, kTable0Bytes2},
+    {8848, 0, kTable0Bytes3},
+    {10850, 0, kTable0Bytes4},
+    {10851, 1, {}},
+    {11056, 1, {}},
+}};
+
+constexpr std::array<std::uint8_t, 1> kTable1Bytes2 = {{0x74}};
+constexpr std::array<std::uint8_t, 1> kTable1Bytes4 = {{0x67}};
+constexpr std::array<std::uint8_t, 1> kTable1Bytes5 = {{0x79}};
+constexpr std::array<MM6DataByteEdit, 8> kTable1Edits = {{
+    {81, 1, {}},
+    {3216, 1, {}},
+    {3390, 1, kTable1Bytes2},
+    {5908, 1, {}},
+    {5911, 2, kTable1Bytes4},
+    {5965, 0, kTable1Bytes5},
+    {5966, 1, {}},
+    {6023, 1, {}},
+}};
+
+constexpr std::array<MM6DataByteEdit, 2> kTable2Edits = {{
+    {86232, 1, {}},
+    {86237, 1, {}},
+}};
+
+
+constexpr std::array<MM6DataFilePatch, 37> kPatches = {{
     {"cd2.evt", "e9c437f85c8917aa289999308bbc5c03d7cf04abe8cb93f2b6b524305b8a705e", kFile0Edits},
     {"d04.evt", "c9e17a3f790663a38c981cbc88271010189edbb189e324008cf9acb392c15a14", kFile1Edits},
     {"d06.evt", "9c7c4f4bec6727d52bb8958396110da846b19ebc42193b7992c980fb80fb1ec6", kFile2Edits},
@@ -1059,9 +1093,12 @@ constexpr std::array<MM6DataFilePatch, 34> kPatches = {{
     {"t5.evt", "cd5f08f68d90e0710e6a1e08b95431eb0203cdcf44912ac6f962ff76d7a3955e", kFile31Edits},
     {"t7.evt", "bb6e5566af12da257947c632a2d5f5ce566ed11da9ff4f46f6094ba09d3ba256", kFile32Edits},
     {"zarena.evt", "1e9c3e04d3890df2392452f53e03b5393b447331efed3d31ead732aadaca5ca9", kFile33Edits},
+    {"global.txt", "05502a477e097cc36de5d91bce7b03d7aac95df5ff6746ceb90a8e73da129906", kTable0Edits},
+    {"npcnames.txt", "0336fb2a718182a53ebec8c13bb6a9092128bb52566def231cb35075661ae84e", kTable1Edits},
+    {"proftext.txt", "230620a489c14c4256b94392aa0cb8e7204cbe22f6a0e5dbad065e2163c12b0b", kTable2Edits},
 }};
 
-std::optional<std::string> mm6::patchedScriptData(GameTitle gameTitle, std::string_view filename, std::string_view original, bool enabled) {
+std::optional<std::string> mm6::patchedDataFile(GameTitle gameTitle, std::string_view filename, std::string_view original, bool enabled) {
     if (gameTitle != GameTitle::MM6 || !enabled)
         return std::nullopt;
     const auto patch = std::ranges::find_if(kPatches, [filename](const MM6DataFilePatch &candidate) {

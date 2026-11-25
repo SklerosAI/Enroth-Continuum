@@ -777,3 +777,26 @@ GAME_TEST(MM6DataFixes, PromotedPersonalityAltar) {
     engine->config->gameplay.FixDataFiles.setValue(true);
     engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
 }
+
+GAME_TEST(MM6DataFixes, GoldHintIncludesTotal) {
+    // The MM6 gold hint omitted the word total.
+    for (bool enabled : {false, true}) {
+        game.goToMainMenu();
+        engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                                  GameTitle::MM6, enabled);
+        ASSERT_TRUE(localization->initialize());
+        startNewGameThroughInput(game);
+        auto status = tapes.statusBar();
+        auto gold = tapes.gold();
+        auto screen = tapes.screen();
+        test.startTaping();
+        game.moveMouse(616, 369);
+        game.tick();
+        EXPECT_EQ(status.back().contains("total gold"), enabled);
+        EXPECT_EQ(gold, tape(200));
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
+        test.stopTaping();
+    }
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
+    ASSERT_TRUE(localization->initialize());
+}

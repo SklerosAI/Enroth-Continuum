@@ -58,8 +58,8 @@ Every item below has input-driven game tests against the owner's real MM6 data. 
 
 Learning, scrolls and wands use MM6 rules. `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` learns all 99 books through
 input on one party without restarting between books. Unadmitted casts retain the book, scroll or wand charge as
-appropriate and show a status line instead of running inherited MM7 effects. Player casts 1 to 88 are admitted except
-Lloyd's Beacon 33. Its tested working branch awaits integration. Dark 89 to 99 remains in progress. The authoritative
+appropriate and show a status line instead of running inherited MM7 effects. Player casts 1 to 88 are admitted.
+Dark 89 to 99 remains in progress. The authoritative
 admission list is [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h).
 
 Rules come from the original `MM6.exe` in the data folder through `mm6::Executable`, see
@@ -261,7 +261,9 @@ The 2026-11-25 source checkpoint includes these verified lane merges. Combined t
 - **Rules.** `252885fdd` integrates the AI, water, spawner, melee, blaster, hireling, monster-cast, potion, timer,
   nested-question, well-RNG and inactive-event corrections with input and MM7 controls.
 - **Travel.** `5308c3681` integrates Town Portal. `eb03a82d5` integrates safe rest cancellation and native dropped-item
-  direction. Beacon save support and the fresh-process travel gate remain on the travel branch.
+  direction. `5f9e34213` completes Lloyd's Beacon and durable previews. First-map v5 saves retain generated NPC,
+  gameplay RNG, last-town and Beacon owners together. The combined input regression, full lane suite and every
+  fresh-process first-map child pass. These results precede the final combined source gate.
 - **Media.** `622fcdaaa` integrates portraits, buff overlays, fog, torch light, spell trails and impacts, chest art,
   voice feedback, title music offset and pressed menu art. `bbcd6ef02` adds the inventory character-cycle policy with
   independently checked enabled, disabled and world controls. `5e884609f` adds well visibility, native credits with

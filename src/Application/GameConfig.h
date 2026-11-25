@@ -354,7 +354,8 @@ class GameConfig : public Config {
         Bool FixTravelSpells = {this, "fix_travel_spells", true,
             "MM6 only. Master Town Portal autosaves only when it changes the map and sets the caster's recovery once a town "
             "is picked. Its town screen pauses the game, as the GrayFace patch does. In vanilla, Town Portal autosaved within "
-            "the same map, cost a turn even when the town screen was closed, and did not pause the game."};
+            "the same map, cost a turn even when the town screen was closed, and did not pause the game. Lloyd's Beacon "
+            "autosaves before taking SP and recovery, instead of after taking them as in vanilla."};
 
         Bool FixTravelSpeechDelay = {this, "fix_travel_speech_delay", true,
             "MM6 only. Leave by coach or boat as soon as the active character's travel speech ends, but never later than "

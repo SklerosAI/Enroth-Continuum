@@ -34,6 +34,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -471,8 +472,8 @@ GAME_TEST(MM6AutosaveHeadless, DISABLED_AutosaveLoadsAndQuickSaveComesBack) {
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick();
     const std::string quickSavedParty = partyTape.back();
-    game.teleportTo(outd3, Vec3f(21632, -16880, 0), 0); // By a crate south of the arrival, facing east.
-    killDummy(game, Vec3f(21800, -16880, 0));
+    game.teleportTo(outd3, Vec3f(22000, -10000, 164), 0); // Open ground west of the arrival, facing east.
+    killDummy(game, Vec3f(22170, -10000, 164));
     game.pressAndReleaseKey(PlatformKey::KEY_F9);
     game.skipLoadingScreen();
     game.tick();
@@ -829,6 +830,87 @@ GAME_TEST(MM6InGameSave, StreetNpcBribesAndTavernTipsSurviveLoad) {
     game.tick();
     pressSpaceAt(game, kGinoSpot, 0);
 
+    EXPECT_EQ(goldTape, tape(200, 199, 198, 197, 147, 200, 147, 146)); // A drink, two tips, the bribe, the new game, the load and the saved tip.
+    EXPECT_MISSES(statusTape, localization->str(LSTR_HAVE_A_DRINK_FIRST));
+    ASSERT_EQ(tipTape.size(), 5);
+    EXPECT_FALSE(tipTape[1].empty());
+    EXPECT_EQ(tipTape, tape(std::string(), tipTape[1], std::string(), tipTape[1], std::string()));
+    EXPECT_EQ(optionsTape.back(), (std::vector<std::string>{"Beg", "Threat", "Bribe 100 Gold"}));
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6InGameSave, BeaconAndStreetNpcStateSurviveLoad) {
+    // A first-map save keeps its beacon together with street-NPC bribes and tavern state.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(mm6::disarmFirstMapManualSave(); mm6::testing::setNativeProfileRootForTest({}); std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+
+    startNewGameThroughInput(game);
+    Character &caster = pParty->pCharacters[2];
+    caster.pActiveSkills[SKILL_WATER] = CombinedSkillValue(10, MASTERY_MASTER);
+    caster.bHaveSpell[SPELL_WATER_LLOYDS_BEACON] = true;
+    caster.mana = 100;
+    auto beaconTape = tapes.custom([] { return pParty->pCharacters[2].vBeacons[0].has_value(); });
+    auto slotTape = tapes.custom([&] { return slotSummary(profile / "saves/save000.ec6"); });
+    auto goldTape = tapes.gold();
+    auto statusTape = tapes.statusBar();
+    auto tipTape = tapes.custom([] { return current_npc_text; });
+    auto optionsTape = tapes.custom([] { return conversationOptions(); });
+    const std::string tip = localization->str(mm6::houseServiceOptionLabel(mm6::HouseServiceOption::TipBarkeep));
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(SPELL_WATER_LLOYDS_BEACON))));
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(SPELL_WATER_LLOYDS_BEACON)));
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(SPELL_WATER_LLOYDS_BEACON)));
+    game.tick(3); // The spellbook closes, then the cast and the native Beacon book open.
+    game.pressGuiButton("LloydsBook_Slot0");
+    game.tick(2); // Setting queues the book's close for the next frame.
+    for (int frame = 0; caster.timeToRecovery > 0_ticks && frame < 1000; frame++)
+        game.tick();
+
+    pressSpaceAt(game, kTavernDoor, 0);
+    game.pressGuiButton("House_Npc0"); // The proprietor.
+    game.tick();
+    clickOption(game, window_SpeakInHouse.get(), localization->str(LSTR_HAVE_A_DRINK));
+    clickOption(game, window_SpeakInHouse.get(), tip);
+    clickOption(game, window_SpeakInHouse.get(), tip); // MM6's first news row can be silent and leave the cache unset.
+    game.pressGuiButton("House_Exit"); // Back to the tavern's residents.
+    game.tick();
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    pressSpaceAt(game, kGinoSpot, 0);
+    clickOption(game, pDialogueWindow.get(), "Bribe 50 Gold");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    saveFromMenu(game);
+    game.goToMainMenu();
+    startNewGameThroughInput(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    loadFromMenu(game, 1);
+    pressSpaceAt(game, kTavernDoor, 0);
+    game.pressGuiButton("House_Npc0");
+    game.tick();
+    clickOption(game, window_SpeakInHouse.get(), tip);
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    pressSpaceAt(game, kGinoSpot, 0);
+
+    EXPECT_EQ(beaconTape, tape(false, true, false, true));
+    EXPECT_EQ(slotTape, tape("", "v5 oute3.odm"));
     EXPECT_EQ(goldTape, tape(200, 199, 198, 197, 147, 200, 147, 146)); // A drink, two tips, the bribe, the new game, the load and the saved tip.
     EXPECT_MISSES(statusTape, localization->str(LSTR_HAVE_A_DRINK_FIRST));
     ASSERT_EQ(tipTape.size(), 5);

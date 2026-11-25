@@ -73,7 +73,7 @@ Historical installed-build report. The source learning path is now covered, incl
 | Melee and bows | Yes | GO in source | B4 and B5 closed. |
 | Monsters and encounters | Yes | GO in source | B7 closed, plus combat, encounter and family tests. |
 | Learning spells | Yes | GO in source | B1 closed. All 99 books learned by input in one session. |
-| Casting spells | Yes | Partial | Town Portal and all Light spells merged. Beacon working branch and Dark casts pending. |
+| Casting spells | Yes | Partial | Town Portal, Lloyd's Beacon and all Light spells merged. Dark casts pending. |
 | Scrolls and wands | Yes | GO in source | B2 and B3 closed. Unadmitted effects are refused without consuming the item. |
 | Potions | No | GO in source | Drinking and native mixing covered by `MM6Potion.*`. |
 | Event item rewards | Yes | GO in source | B8 and B9 closed, including inactive-member routing. |

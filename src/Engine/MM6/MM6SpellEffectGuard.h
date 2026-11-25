@@ -20,11 +20,7 @@ enum class SpellEffectSource {
 /**
  * @param spell                         MM6 spell ID.
  * @return                              Whether a player cast of this spell from the spellbook has a verified target,
- *                                      cost, recovery and effect. These are the attack spells of `isPlayerAttackSpell`,
- *                                      the spells of `isElementalCast`, the travel spells
- *                                      Feather Fall, Jump, Fly, Water Walk and Town Portal, and the support spells Torch Light,
- *                                      Wizard Eye, the five protections, Enchant Item, Golden Touch, Bless, Healing Touch, Heroism,
- *                                      Cure Weakness, First Aid and Cure Wounds.
+ *                                      cost, recovery and effect.
  */
 inline bool isVerifiedPlayerSpell(SpellId spell) {
     if (isPlayerAttackSpell(spell) || isElementalCast(spell))
@@ -41,6 +37,7 @@ inline bool isVerifiedPlayerSpell(SpellId spell) {
         case 27:
         case 29:
         case 31:
+        case 33:
         case 36:
         case 46:
         case 47:

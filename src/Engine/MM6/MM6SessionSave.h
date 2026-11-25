@@ -12,6 +12,7 @@
 #include "MM6ArtifactCollectionSection.h"
 #include "MM6ChestRerollSection.h"
 #include "MM6LastTownSection.h"
+#include "MM6BeaconSection.h"
 #include "MM6MapVisit.h"
 #include "MM6ParkedMapSection.h"
 #include "MM6RawSaveFields.h"
@@ -27,7 +28,8 @@ inline constexpr std::uint16_t SESSION_SAVE_VERSION = 7;
  * and of every visited map. The optional `TIMR` holds when each map's periodic timers last went off, a save written
  * before it existed has none. The optional `ARTC` after it holds the All Artifacts mod's ledger, only once the mod
  * started it. The optional `CHRL` after it holds the chests the chest reroll mod can still reroll, only when there are
- * any. The optional `LTWN` last holds the town Town Portal goes to, once the party walked into a house in a town.
+ * any. The optional `LTWN` holds the town Town Portal goes to, once the party walked into a house in a town.
+ * The optional `BEAC` last holds every character's beacons and their previews.
  */
 struct SessionSaveFields {
     RawSaveFields raw;
@@ -36,6 +38,7 @@ struct SessionSaveFields {
     ArtifactCollection artifacts;
     ChestRerollLayouts rerolls;
     std::string lastTown; // Map file name, empty for none.
+    SavedBeacons beacons;
 };
 
 std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, GameTitle title);

@@ -73,6 +73,7 @@
 #include "GUI/UI/Books/JournalBook.h"
 #include "GUI/UI/Books/LloydsBook.h"
 #include "GUI/UI/Books/MM6TownPortalBook.h"
+#include "GUI/UI/Books/MM6LloydsBook.h"
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/Books/QuestBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
@@ -928,11 +929,17 @@ void Game::processQueuedMessages() {
                 continue;
 
             case UIMSG_OnCastLloydsBeacon:
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM6LloydsBook>(Pid::fromPacked(uMessageParam));
+                    continue;
+                }
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_LloydsBook>(Pid::fromPacked(uMessageParam), static_cast<SpellCastFlags>(uMessageParam2));
                 continue;
 
             case UIMSG_LloydBookFlipButton:
-                if (pGUIWindow_CurrentMenu) {
+                if (auto *book = dynamic_cast<GUIWindow_MM6LloydsBook *>(pGUIWindow_CurrentMenu.get())) {
+                    book->flipButtonClicked(uMessageParam != 0);
+                } else if (pGUIWindow_CurrentMenu) {
                     (dynamic_cast<GUIWindow_LloydsBook*>(pGUIWindow_CurrentMenu.get()))->flipButtonClicked(uMessageParam != 0);
                 }
                 continue;
@@ -943,7 +950,9 @@ void Game::processQueuedMessages() {
                 continue;
 
             case UIMSG_InstallOrRecallBeacon:
-                if (pGUIWindow_CurrentMenu) {
+                if (auto *book = dynamic_cast<GUIWindow_MM6LloydsBook *>(pGUIWindow_CurrentMenu.get())) {
+                    book->installOrRecallBeacon(uMessageParam);
+                } else if (pGUIWindow_CurrentMenu) {
                     (dynamic_cast<GUIWindow_LloydsBook*>(pGUIWindow_CurrentMenu.get()))->installOrRecallBeacon(uMessageParam);
                 }
                 continue;

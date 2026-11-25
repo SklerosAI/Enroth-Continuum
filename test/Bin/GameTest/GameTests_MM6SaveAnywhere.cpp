@@ -280,7 +280,7 @@ GAME_TEST(MM6SaveAnywhereHeadless, DISABLED_DungeonSaveAfterTravel) {
     killDummy(game, oute3, Vec3f(-21000, -1500, 160), Vec3f(-20850, -1500, 160)); // By the d02 door, on open ground.
     lootOute3Chest2(game);
     walkOverEdge(game, oute3, Vec3f(-22450, -10000, 100), 180); // The west edge.
-    killDummy(game, outd3, Vec3f(21632, -16880, 0), Vec3f(21800, -16880, 0)); // By a crate south of the arrival.
+    killDummy(game, outd3, Vec3f(22000, -10000, 164), Vec3f(22170, -10000, 164)); // Open ground west of the arrival.
     disarmAndOpenOutd3Chest4(game);
     enterD06(game);
     const std::string party = partySummary();

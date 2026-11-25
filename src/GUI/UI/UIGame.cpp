@@ -55,6 +55,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/Books/LloydsBook.h"
 #include "GUI/UI/Books/MM6TownPortalBook.h"
+#include "GUI/UI/Books/MM6LloydsBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIHouses.h"
@@ -1943,7 +1944,9 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_HintBeaconSlot: {
-            if (pGUIWindow_CurrentMenu) {
+            if (auto *book = dynamic_cast<GUIWindow_MM6LloydsBook *>(pGUIWindow_CurrentMenu.get())) {
+                book->hintBeaconSlot(param);
+            } else if (pGUIWindow_CurrentMenu) {
                 (dynamic_cast<GUIWindow_LloydsBook*>(pGUIWindow_CurrentMenu.get()))->hintBeaconSlot(param);
             }
             break;

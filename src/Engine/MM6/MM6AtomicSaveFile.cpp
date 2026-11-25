@@ -108,6 +108,12 @@ SaveHeaderFields decodeV4SlotShell(std::span<const std::uint8_t> bytes) {
 
 SaveHeaderFields decodeV5SlotShell(std::span<const std::uint8_t> bytes) {
     SaveContainer container = decodeSaveContainer(bytes);
+    constexpr std::array<char, 4> beaconTag = {'B', 'E', 'A', 'C'};
+    if (!container.sections.empty() && container.sections.back().tag == beaconTag && !container.sections.back().required)
+        container.sections.pop_back();
+    constexpr std::array<char, 4> townTag = {'L', 'T', 'W', 'N'};
+    if (!container.sections.empty() && container.sections.back().tag == townTag && !container.sections.back().required)
+        container.sections.pop_back();
     constexpr std::array<char, 4> spriteTag = {'S', 'P', 'R', 'T'};
     constexpr std::array<char, 4> actorTag = {'A', 'R', 'T', 'R'};
     constexpr std::array<char, 4> decorTag = {'D', 'E', 'C', 'R'};
@@ -155,7 +161,7 @@ SaveHeaderFields decodeV6OutdoorSlotShell(std::span<const std::uint8_t> bytes) {
  * @param bytes                         Bytes of a v7 slot file.
  * @return                              HEAD of the nineteen v2 raw owners. Throws unless they are followed by a
  *                                      required PRKM, an optional TIMR, an optional ARTC, an optional CHRL and an
- *                                      optional LTWN, whose payloads are left to the caller's validator.
+ *                                      optional LTWN and an optional BEAC, whose payloads are left to the caller's validator.
  */
 SaveHeaderFields decodeV7SlotShell(std::span<const std::uint8_t> bytes) {
     SaveContainer container = decodeSaveContainer(bytes);
@@ -163,6 +169,9 @@ SaveHeaderFields decodeV7SlotShell(std::span<const std::uint8_t> bytes) {
     constexpr std::array<char, 4> timerTag = {'T', 'I', 'M', 'R'};
     constexpr std::array<char, 4> artifactTag = {'A', 'R', 'T', 'C'};
     constexpr std::array<char, 4> rerollTag = {'C', 'H', 'R', 'L'};
+    constexpr std::array<char, 4> beaconTag = {'B', 'E', 'A', 'C'};
+    if (!container.sections.empty() && container.sections.back().tag == beaconTag && !container.sections.back().required)
+        container.sections.pop_back();
     constexpr std::array<char, 4> townTag = {'L', 'T', 'W', 'N'};
     if (!container.sections.empty() && container.sections.back().tag == townTag && !container.sections.back().required)
         container.sections.pop_back();

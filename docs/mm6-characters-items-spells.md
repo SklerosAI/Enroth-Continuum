@@ -344,7 +344,7 @@ The interface turns down any other regular spell (`shouldRefusePlayerSpell`), an
 |---|---|
 | Attack | Flame Arrow 2, Fire Bolt 4, Static Charge 13, Sparks 15, Lightning Bolt 18, Ice Bolt 28, Magic Arrow 35, Spirit Arrow 45 |
 | Elemental attack | Fireball 6, Ring of Fire 7, Fire Blast 8, Meteor Shower 9, Inferno 10, Incinerate 11, Implosion 20, Starburst 22, Cold Beam 24, Poison Spray 26, Acid Burst 30, Ice Blast 32, Stun 34, Deadly Swarm 37, Blades 39, Rock Blast 41, Turn to Stone 42, Death Blossom 43, Mass Distortion 44, Mind Blast 58, Charm 61, Mass Fear 62, Feeblemind 63, Psychic Shock 65, Harm 70, Flying Fist 76 |
-| Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27 |
+| Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27, Town Portal 31, Lloyd's Beacon 33 |
 | Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Lucky Day 48, Guardian Angel 50, Heroism 51, Turn Undead 52, Shared Life 54, Meditation 56, Precision 59, Telekinesis 66, Speed 73, Power 75 |
 | Healing | Awaken 23, Stone to Flesh 40, Remove Curse 49, Raise Dead 53, Resurrection 55, Remove Fear 57, Cure Paralysis 60, Cure Insanity 64, Cure Weakness 67, First Aid 68, Cure Wounds 71, Cure Poison 72, Cure Disease 74, Power Cure 77 |
 
@@ -353,8 +353,8 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet: Lloyd's Beacon 33 and Dark 89 to 99. Town Portal 31 has MM6's last-town
-and Master town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal).
+Not castable yet: Dark 89 to 99. Town Portal and Lloyd's Beacon use MM6's own travel and book paths,
+see [Travel and maps](mm6-travel-and-maps.md#town-portal).
 
 ### Elemental spells
 

@@ -560,6 +560,14 @@ void CastSpellInfoHelpers::castSpell() {
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), param2);
                 pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
             }
+        } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {
+            if (mm6::lloydsBeaconFailsOn(pMapTable->pInfos[engine->_currentLoadedMapId].fileName)) {
+                spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+            } else {
+                mm6::pendingLloydsBeaconCast() = {mm6::lloydsBeaconDuration(spell_mastery, spell_level), uRequiredMana, recoveryTime};
+                engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastLloydsBeacon, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), 0);
+                pCastSpell->flags |= ON_CAST_NoRecoverySpell;
+            }
         } else if (pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {
             if (engine->_currentLoadedMapId == MAP_ARENA) {
                 spellFailed(pCastSpell, LSTR_SPELL_FAILED);

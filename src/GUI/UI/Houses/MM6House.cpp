@@ -43,6 +43,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/MM6TopPanelResources.h"
 #include "GUI/UI/MM6CharacterScreen.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -374,8 +375,15 @@ GUIWindow_MM6House::GUIWindow_MM6House(HouseId houseId, const mm6::HousePresenta
                               houseTable[houseId].pProprieterName, houseTable[houseId].pProprieterTitle});
     for (int i = 1; i < pNPCStats->uNumNewNPCs; ++i) {
         NPCData &npc = pNPCStats->pNPCData[i];
-        if (isResidentNpc(npc, houseId))
+        if (isResidentNpc(npc, houseId)) {
+            const NPCData &original = pNPCStats->pOriginalNPCData[i];
+            if (original.field_24 && !npc.field_24 && npc.newsTopic == original.field_24) { // Old EC6 RESC stored News in the cache field.
+                npc.field_24 = original.field_24;
+                npc.newsTopic = 0;
+            }
+            mm6::pickStreetNpcNews(&npc, pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
             _residents.push_back({&npc, assets->getIcon(fmt::format("npc{:03}", npc.portraitId)), npc.name, ""});
+        }
     }
     if (mm6::isHouseExitOffered(_house.exit, pParty->_questBits) && _residents.size() < 6) // The original lays out at most six portraits.
         _residents.push_back({nullptr, assets->getIcon(mm6::houseExitIcon(_house.exit.picture)), "", "", true});
@@ -537,7 +545,7 @@ void GUIWindow_MM6House::refreshTopics() {
             topics.push_back(DIALOGUE_PROFESSION_DETAILS);
         topics.push_back(DIALOGUE_HIRE_FIRE);
     } else {
-        topics = prepareScriptedNPCDialogueTopics(npc); // Join first when the resident joins, then the scripted topics.
+        topics = prepareScriptedNPCDialogueTopics(npc);
     }
     for (size_t row = 0; row < topics.size(); ++row)
         _optionButtons.push_back(CreateButton(fmt::format("HouseNpcDialogue_Option{}", row), {480, 160 + 30 * static_cast<int>(row)}, {139, 29},
@@ -1170,6 +1178,14 @@ void mm6CreateHouseUI(HouseId houseId) {
 void mm6SelectHouseTopic(DialogueId topic) {
     GUIWindow_MM6House *house = mm6HouseWindow();
     NPCData *npc = house->selectedNpc();
+    if (npc && topic == DIALOGUE_WEEKDAY_TOPIC) {
+        current_npc_text = mm6::streetNpcWeekdayText(*npc, pParty->uCurrentDayOfMonth);
+        return;
+    }
+    if (npc && topic == DIALOGUE_NEWS) {
+        current_npc_text = mm6::streetNpcNewsText(*npc);
+        return;
+    }
     if (npc && topic == DIALOGUE_MAGIC_GUILD_JOIN) {
         house->joinGuild();
         return;

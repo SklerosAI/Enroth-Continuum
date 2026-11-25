@@ -15,6 +15,8 @@
 
 #include "GUI/UI/UIStatusBar.h"
 
+#include "Media/Audio/AudioPlayer.h"
+
 #include "MM6ShopPrices.h"
 
 namespace mm6 {
@@ -68,9 +70,15 @@ void GUIWindow_MM6Guild::selectService(int index) {
         return;
     }
 
-    const Skill skill = learnableSkill(index);
-    if (skill == SKILL_INVALID)
+    const Skill skill = mm6::guildSkills(_house.type)[index - 1];
+    Character &character = pParty->activeCharacter();
+    if (!mm6::classLearnsSkill(character, skill))
         return;
+    if (character.pActiveSkills[skill]) {
+        engine->_statusBar->setEvent(localization->format(LSTR_YOU_ALREADY_KNOW_THE_S_SKILL, localization->skillName(skill)));
+        pAudioPlayer->playUISound(SOUND_error);
+        return;
+    }
     const int price = skillPrice();
     if (pParty->GetGold() < price) {
         engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);

@@ -46,6 +46,7 @@
 #include "GUI/UI/MM6HouseServiceData.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/Houses/MM6Shop.h"
 
 #include "Library/Environment/Interface/Environment.h"
@@ -137,6 +138,26 @@ static void clickHouseOption(EngineController &game, std::string_view label) {
         if (button->id.contains("Dialogue_Option") && button->rect.h > 0 && button->label == label)
             center = button->rect.center();
     ASSERT_TRUE(center) << "No house option " << label;
+    game.pressAndReleaseButton(BUTTON_LEFT, *center);
+    game.tick();
+}
+
+static std::vector<DialogueId> houseTopicIds() {
+    std::vector<DialogueId> result;
+    if (window_SpeakInHouse)
+        for (GUIButton *button : window_SpeakInHouse->vButtons)
+            if (button->id.starts_with("HouseNpcDialogue_Option") && button->rect.h > 0)
+                result.push_back(static_cast<DialogueId>(button->msg_param));
+    return result;
+}
+
+static void clickHouseTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(window_SpeakInHouse, nullptr);
+    std::optional<Pointi> center;
+    for (GUIButton *button : window_SpeakInHouse->vButtons)
+        if (button->id.starts_with("HouseNpcDialogue_Option") && button->msg_param == std::to_underlying(topic))
+            center = button->rect.center();
+    ASSERT_TRUE(center) << "No house topic " << std::to_underlying(topic);
     game.pressAndReleaseButton(BUTTON_LEFT, *center);
     game.tick();
 }
@@ -268,14 +289,14 @@ static void saveFromMenu(EngineController &game) {
     game.tick(3); // The button animates for a frame, then posts the save for the next one.
 }
 
-static void loadFromMenu(EngineController &game) {
-    // Loads the first numbered save from the Escape menu.
+static void loadFromMenu(EngineController &game, std::string_view fileName = "save000.ec6") {
+    // Loads a numbered save from the Escape menu.
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     game.pressGuiButton("GameMenu_LoadGame");
     game.tick(3);
     const auto &slots = saveLoadMenu()->slots();
-    const auto slot = std::ranges::find(slots, std::string("save000.ec6"), &SavegameSlot::fileName);
+    const auto slot = std::ranges::find(slots, std::string(fileName), &SavegameSlot::fileName);
     ASSERT_NE(slot, slots.end());
     game.pressGuiButton(fmt::format("LoadMenu_Slot{}", slot - slots.begin()));
     game.tick(2);
@@ -420,7 +441,7 @@ GAME_TEST(MM6Houses, HouseNpcTopic) {
     enterThroughDoor(game, kTownHallDoor, 180);
     game.pressGuiButton("House_Npc0"); // Frank Fairchild.
     game.tick();
-    game.pressGuiButton("HouseNpcDialogue_Option0");
+    clickHouseTopic(game, DIALOGUE_SCRIPTED_LINE_1);
     game.tick();
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
     EXPECT_EQ(questBitsTape, tape(std::vector<int>{81, 181}, std::vector<int>{81, 138, 181}));
@@ -857,6 +878,36 @@ GAME_TEST(MM6Houses, GeneralStoreShelf) {
     EXPECT_EQ(goldTape, tape(200, 100));
 }
 
+GAME_TEST(MM6Houses, GuildKnownSkillFeedback) {
+    // A stale spell-guild skill button silently ignored an already-known request.
+    startMM6NewGame(game);
+    pParty->pCharacters[2]._achievedAwardsBits.set(kElementalGuildMember);
+    pParty->SetGold(1000);
+    auto goldTape = tapes.gold();
+    auto airTape = charTapes.custom(2, [](const Character &character) { return character.pActiveSkills[SKILL_AIR].level(); });
+    auto otherAirTape = charTapes.custom(0, [](const Character &character) { return character.pActiveSkills[SKILL_AIR].level(); });
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto optionsTape = tapes.custom(houseOptionLabels);
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    enterThroughDoor(game, kGuildDoor, 1536);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    pParty->pCharacters[2].pActiveSkills[SKILL_AIR] = CombinedSkillValue::novice();
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick();
+
+    EXPECT_EQ(goldTape, tape(1000));
+    EXPECT_EQ(airTape, tape(0, 1));
+    EXPECT_EQ(otherAirTape, tape(0));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_ALREADY_KNOW_THE_S_SKILL, localization->skillName(SKILL_AIR)));
+    EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_error), 1);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
+    using Lines = std::vector<std::string>;
+    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Buy Spells", "Air Magic", "Water Magic", "Earth Magic"}, Lines{"Buy Spells", "Water Magic", "Earth Magic"}));
+}
+
 GAME_TEST(MM6Houses, GuildMenu) {
     // MM6 spell guilds listed Buy Spells and Learn on the generic menu grid and served anyone. A guild turns away a
     // non-member, and lists a member the skills it teaches that the member's class can learn and doesn't know yet,
@@ -1143,7 +1194,7 @@ GAME_TEST(MM6Houses, GuildMembership) {
     EXPECT_EQ(goldTape, tape(200, 175));
     EXPECT_EQ(membersTape, tape(std::vector<bool>(4, false), std::vector<bool>(4, true)));
     using Lines = std::vector<std::string>;
-    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Blade's End Membership"}, Lines{"Join Blades' End for 25 gold"}, Lines()));
+    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Work", "Blade's End Membership"}, Lines{"Join Blades' End for 25 gold"}, Lines{"Work"}));
     EXPECT_EQ(textTape, tape(std::string(), std::string("HEY!  The Blades' En"), std::string()));
     EXPECT_EQ(topicsTape, tape(std::vector<unsigned>{0, 0, 386}, std::vector<unsigned>{0, 0, 0}));
     EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_quest), 4); // Each new member's award chime.
@@ -1953,10 +2004,10 @@ GAME_TEST(MM6Houses, ExpertTeacher) {
     EXPECT_EQ(goldTape, tape(2000, 1000));
     EXPECT_EQ(fireTape, tape(std::pair(4, MASTERY_NOVICE), std::pair(4, MASTERY_EXPERT)));
     EXPECT_EQ(textTape, tape(std::string(), std::string(pNPCTopics[223].pText), std::string())); // The offer, text 224 of npctext.txt.
-    EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}, std::vector<std::string>{"Fire Magic Expertise", "Jezebel"},
+    EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}, std::vector<std::string>{"Skills", "Fire Magic Expertise", "Jezebel"},
                                 std::vector<std::string>{pNPCTopics[261].pText}, // "You must know the skill before you can become an expert in it!"
                                 std::vector<std::string>{"Become Expert in Fire Magic for 1000 gold"},
-                                std::vector<std::string>{"Fire Magic Expertise", "Jezebel"}));
+                                std::vector<std::string>{"Skills", "Fire Magic Expertise", "Jezebel"}));
     EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_WIDE_SMILE));
 }
 
@@ -1996,9 +2047,9 @@ GAME_TEST(MM6Houses, MasterTeacher) {
     EXPECT_EQ(fireTape, tape(std::pair(12, MASTERY_EXPERT), std::pair(12, MASTERY_MASTER)));
     EXPECT_EQ(textTape, tape(std::string(), std::string(pNPCTopics[224].pText), std::string())); // The offer, text 225 of npctext.txt.
     using Lines = std::vector<std::string>;
-    EXPECT_EQ(optionsTape, tape(Lines{"Master of Fire ", "Fire Guild Membership"}, Lines{pNPCTopics[261].pText}, // "You must know the skill before you can become an expert in it!"
+    EXPECT_EQ(optionsTape, tape(Lines{"Kriegspire", "Master of Fire ", "Fire Guild Membership"}, Lines{pNPCTopics[261].pText}, // "You must know the skill before you can become an expert in it!"
                                 Lines{pNPCTopics[260].pText}, // "You don't meet the requirements, and cannot be taught until you do."
-                                Lines{"Become Master in Fire Magic for 4000 gold"}, Lines{"Master of Fire ", "Fire Guild Membership"}));
+                                Lines{"Become Master in Fire Magic for 4000 gold"}, Lines{"Kriegspire", "Master of Fire ", "Fire Guild Membership"}));
     EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_SMILE)); // The mastery reaction.
 }
 
@@ -2054,17 +2105,17 @@ GAME_TEST(MM6Houses, BountyHunt) {
     game.tick();
     clickHouseOption(game, "Bounty Hunt");
 
-    const MonsterId ooze = static_cast<MonsterId>(116);
-    const std::string name = fmt::format("{::}Acidic Ooze{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
-    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(ooze, false), std::pair(ooze, true), std::pair(MONSTER_INVALID, false)));
-    EXPECT_EQ(textTape, tape(std::string(), "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 1800 gold reward.",
-                             std::string(), "Congratulations on defeating the " + name + "!  Here is the 1800 gold reward.  Come back next month for a new bounty.",
+    const MonsterId targetMonster = static_cast<MonsterId>(140);
+    const std::string name = fmt::format("{::}Mystic of Baa{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
+    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(targetMonster, false), std::pair(targetMonster, true), std::pair(MONSTER_INVALID, false)));
+    EXPECT_EQ(textTape, tape(std::string(), "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 500 gold reward.",
+                             std::string(), "Congratulations on defeating the " + name + "!  Here is the 500 gold reward.  Come back next month for a new bounty.",
                              std::string(), "Someone has already claimed the bounty this month.  Come back next month for a new bounty."));
     using Lines = std::vector<std::string>;
-    const Lines topics = {"Goblinwatch", "Bounty Hunt"};
+    const Lines topics = {"Tuesday", "Goblinwatch", "Bounty Hunt"};
     EXPECT_EQ(optionsTape, tape(Lines(), topics, Lines(), topics, Lines(), topics, Lines(), topics, Lines())); // The bounty takes the place of her topics, escape brings them back.
-    EXPECT_EQ(goldTape, tape(200, 2000)); // A level 18 monster.
-    EXPECT_EQ(reputationTape, tape(0, 18));
+    EXPECT_EQ(goldTape, tape(200, 700)); // A level 5 monster.
+    EXPECT_EQ(reputationTape, tape(0, 5));
     EXPECT_EQ(awardsTape, tape({false, false, false, false}, {true, true, true, true}));
     EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_quest), 4); // Each character's award chime.
 }
@@ -2329,7 +2380,7 @@ GAME_TEST(MM6Houses, TavernDrink) {
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_HIC));
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(32003)); // The tavern keeper serving.
     EXPECT_EQ(drunkTape, tape(false, true));
-    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_DRUNK));
+    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_52, PORTRAIT_SMILE, PORTRAIT_DRUNK));
     EXPECT_EQ(bonusesTape.size(), 1); // These drinks rolled no stat bonus.
 }
 
@@ -2356,14 +2407,93 @@ GAME_TEST(MM6Houses, TavernTip) {
     clickHouseOption(game, tip);
     clickHouseOption(game, tip);
 
-    const std::string news = pNPCStats->pCatchPhrases[30]; // The last of New Sorpigal's news.
+    const std::string news = pNPCStats->pCatchPhrases[15];
     EXPECT_EQ(goldTape, tape(200, 199, 198, 197));
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_HAVE_A_DRINK_FIRST));
     EXPECT_MISSES(statusTape, "This service is not available yet.");
     EXPECT_EQ(textTape, tape(std::string(), news));
-    EXPECT_EQ(tipsTape, tape(0, 29));
+    EXPECT_EQ(tipsTape, tape(0, 14));
     EXPECT_CONTAINS(portraitTape, PORTRAIT_45); // The tip reaction.
-    EXPECT_CONTAINS(drawnTape.flatten(), "Berserker's Fury in Castle Ironfist can teach you\nbow, shield, chain, plate, and repair item.");
+    EXPECT_TRUE(std::ranges::any_of(drawnTape.flatten(), [&news](std::string text) {
+        std::ranges::replace(text, '\n', ' ');
+        return text == news;
+    }));
+}
+
+GAME_TEST(MM6Houses, ResidentWeekdayAndNews) {
+    // House residents lacked the profession topic of the day and local news.
+    startMM6NewGame(game);
+    auto topicsTape = tapes.custom(houseTopicIds);
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto newsTextTape = tapes.custom([] { return std::string(mm6::streetNpcNewsText(pNPCStats->pNPCData[88])); });
+    auto goldTape = tapes.gold();
+    auto screenTape = tapes.screen();
+    const std::string weekdayText(mm6::streetNpcWeekdayText(pNPCStats->pNPCData[88], pParty->uCurrentDayOfMonth));
+    ASSERT_FALSE(weekdayText.empty());
+    test.startTaping();
+    enterThroughDoor(game, kNaomiHighlandDoor, 0);
+    clickHouseTopic(game, DIALOGUE_WEEKDAY_TOPIC);
+    clickHouseTopic(game, DIALOGUE_NEWS);
+    clickHouseTopic(game, DIALOGUE_WEEKDAY_TOPIC);
+
+    EXPECT_EQ(topicsTape, tape(std::vector<DialogueId>(), std::vector<DialogueId>{DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_13_hiring_related, DIALOGUE_NEWS}));
+    const std::string newsText = newsTextTape.back();
+    EXPECT_FALSE(newsText.empty());
+    EXPECT_EQ(textTape, tape(std::string(), weekdayText, newsText, weekdayText));
+    EXPECT_EQ(goldTape, tape(200));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
+}
+
+GAME_TEST(MM6Houses, ResidentTopicsRespectFlags) {
+    // A resident without Join or News still offers his profession topic before his scripted topic.
+    startMM6NewGame(game);
+    auto topicsTape = tapes.custom(houseTopicIds);
+    auto goldTape = tapes.gold();
+    test.startTaping();
+    enterThroughDoor(game, kHaroldHessDoor, 270);
+
+    EXPECT_EQ(topicsTape, tape(std::vector<DialogueId>(), std::vector<DialogueId>{DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_SCRIPTED_LINE_3}));
+    EXPECT_EQ(goldTape, tape(200));
+}
+
+GAME_TEST(MM6Houses, ResidentNewsSurvivesOldSave) {
+    // Saves made with the News flag in the cache field left house residents unable to offer news.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startNewGameThroughInput(game);
+    game.runGameRoutine([] {
+        NPCData &naomi = pNPCStats->pNPCData[88];
+        naomi.field_24 = 0;
+        naomi.newsTopic = 1;
+    });
+    saveFromMenu(game);
+    loadFromMenu(game);
+    auto topicsTape = tapes.custom(houseTopicIds);
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto newsTextTape = tapes.custom([] { return std::string(mm6::streetNpcNewsText(pNPCStats->pNPCData[88])); });
+    auto goldTape = tapes.gold();
+    test.startTaping();
+    enterThroughDoor(game, kNaomiHighlandDoor, 0);
+    clickHouseTopic(game, DIALOGUE_NEWS);
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    saveFromMenu(game);
+    loadFromMenu(game, "save001.ec6");
+    enterThroughDoor(game, kNaomiHighlandDoor, 0);
+    clickHouseTopic(game, DIALOGUE_NEWS);
+
+    using Topics = std::vector<DialogueId>;
+    const Topics residentTopics = {DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_13_hiring_related, DIALOGUE_NEWS};
+    EXPECT_EQ(topicsTape, tape(Topics(), residentTopics, Topics(), residentTopics));
+    const std::string newsText = newsTextTape.back();
+    EXPECT_FALSE(newsText.empty());
+    EXPECT_EQ(textTape, tape(std::string(), newsText, std::string(), newsText));
+    EXPECT_EQ(goldTape, tape(200));
 }
 
 GAME_TEST(MM6Houses, HireHouseResident) {
@@ -2408,12 +2538,12 @@ GAME_TEST(MM6Houses, HireHouseResident) {
         }).unique();
         EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
         if (joins) {
-            EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Join"}, Lines{"More Information", "Hire"}, Lines()));
+            EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Unconscious", "Join", "Regnan Pirates"}, Lines{"More Information", "Hire"}, Lines()));
             EXPECT_EQ(goldTape, tape(1000, 500));
             EXPECT_EQ(hirelingsTape, tape(Lines{"", ""}, Lines{"Naomi Highland", ""}));
             EXPECT_EQ(portraitsTape, tape(Lines(), Lines{"npc069"}, Lines()));
         } else {
-            EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Blade's End Membership"}, Lines(), Lines{"Blade's End Membership"}, Lines()));
+            EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Work", "Blade's End Membership"}, Lines(), Lines{"Work", "Blade's End Membership"}, Lines()));
             EXPECT_EQ(goldTape, tape(1000));
             EXPECT_EQ(hirelingsTape, tape(Lines{"", ""}));
             EXPECT_EQ(portraitsTape, tape(Lines(), Lines{"npc014"}, Lines(), Lines{"npc014"}, Lines()));

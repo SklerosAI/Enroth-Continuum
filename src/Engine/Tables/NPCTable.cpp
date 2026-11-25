@@ -228,7 +228,7 @@ void NPCStats::InitializeMm6Static(const Blob &npcData, const Blob &npcNews,
         npc.house = static_cast<HouseId>(fromString<int>(cells[6]));
         npc.profession = static_cast<NpcProfession>(fromString<int>(cells[7]));
         npc.canJoin = cells[8] == "1";
-        npc.newsTopic = fromString<int>(cells[9]);
+        npc.field_24 = fromString<int>(cells[9]);
         npc.dialogue_1_evt_id = fromString<int>(cells[10]);
         npc.dialogue_2_evt_id = fromString<int>(cells[11]);
         npc.dialogue_3_evt_id = fromString<int>(cells[12]);
@@ -407,6 +407,8 @@ void NPCStats::InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid
         chance, engine->gameTitle(), grng->random(chance.total));
     pNPCDataBuff->house = uLocation2D;
     pNPCDataBuff->field_24 = 1;
+    if (engine->gameTitle() == GameTitle::MM6)
+        pNPCDataBuff->newsTopic = 0;
     pNPCDataBuff->canJoin = 1;
     pNPCDataBuff->dialogue_1_evt_id = 0;
     pNPCDataBuff->dialogue_2_evt_id = 0;

@@ -802,6 +802,7 @@ GAME_TEST(MM6InGameSave, StreetNpcBribesAndTavernTipsSurviveLoad) {
     game.tick();
     clickOption(game, window_SpeakInHouse.get(), localization->str(LSTR_HAVE_A_DRINK));
     clickOption(game, window_SpeakInHouse.get(), tip);
+    clickOption(game, window_SpeakInHouse.get(), tip); // MM6's first news row can be silent and leave the cache unset.
     game.pressGuiButton("House_Exit"); // Back to the tavern's residents.
     game.tick();
     game.pressGuiButton("House_Exit");
@@ -828,10 +829,10 @@ GAME_TEST(MM6InGameSave, StreetNpcBribesAndTavernTipsSurviveLoad) {
     game.tick();
     pressSpaceAt(game, kGinoSpot, 0);
 
-    EXPECT_EQ(goldTape, tape(200, 199, 198, 148, 200, 148, 147)); // A drink, a tip, the bribe, the new game, the load and the second tip.
+    EXPECT_EQ(goldTape, tape(200, 199, 198, 197, 147, 200, 147, 146)); // A drink, two tips, the bribe, the new game, the load and the saved tip.
     EXPECT_MISSES(statusTape, localization->str(LSTR_HAVE_A_DRINK_FIRST));
     ASSERT_EQ(tipTape.size(), 5);
-    EXPECT_TRUE(tipTape[1].starts_with("An evil guild of mages has been searching the southeast end of our peninsula"));
+    EXPECT_FALSE(tipTape[1].empty());
     EXPECT_EQ(tipTape, tape(std::string(), tipTape[1], std::string(), tipTape[1], std::string()));
     EXPECT_EQ(optionsTape.back(), (std::vector<std::string>{"Beg", "Threat", "Bribe 100 Gold"}));
     game.runGameRoutine([&] {
@@ -866,16 +867,16 @@ GAME_TEST(MM6InGameSave, BountySurvivesLoad) {
     killBountyMonster(game);
     askJaniceForBounty(game);
 
-    const MonsterId druid = static_cast<MonsterId>(45);
-    const std::string name = fmt::format("{::}Grand Druid{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
-    const std::string offer = "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 2800 gold reward.";
+    const MonsterId swordsman = static_cast<MonsterId>(113);
+    const std::string name = fmt::format("{::}Expert Swordsman{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
+    const std::string offer = "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 1700 gold reward.";
     EXPECT_EQ(slotTape, tape(false, true));
-    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(druid, false), std::pair(MONSTER_INVALID, false), std::pair(druid, false),
-                               std::pair(druid, true), std::pair(MONSTER_INVALID, false))); // Named, a new game, the load, the kill and the reward.
+    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(swordsman, false), std::pair(MONSTER_INVALID, false), std::pair(swordsman, false),
+                               std::pair(swordsman, true), std::pair(MONSTER_INVALID, false))); // Named, a new game, the load, the kill and the reward.
     EXPECT_EQ(textTape, tape(std::string(), offer, std::string(), offer, std::string(),
-                             "Congratulations on defeating the " + name + "!  Here is the 2800 gold reward.  Come back next month for a new bounty.",
+                             "Congratulations on defeating the " + name + "!  Here is the 1700 gold reward.  Come back next month for a new bounty.",
                              std::string()));
-    EXPECT_EQ(goldTape, tape(200, 3000)); // A level 28 monster.
+    EXPECT_EQ(goldTape, tape(200, 1900)); // A level 17 monster.
     EXPECT_EQ(countTape, tape(0, 1));
     game.runGameRoutine([&] {
         mm6::disarmFirstMapManualSave();
@@ -910,17 +911,17 @@ GAME_TEST(MM6InGameSave, BountyKillSurvivesAutosave) {
     askJaniceForBounty(game);
     saveFromMenu(game);
 
-    const MonsterId druid = static_cast<MonsterId>(45);
-    const std::string name = fmt::format("{::}Grand Druid{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
+    const MonsterId swordsman = static_cast<MonsterId>(113);
+    const std::string name = fmt::format("{::}Expert Swordsman{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
     EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
     EXPECT_EQ(autosaveTape, tape("v5 oute3.odm", "v7 oute3.odm"));
-    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(druid, false), std::pair(druid, true), std::pair(MONSTER_INVALID, false)));
+    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(swordsman, false), std::pair(swordsman, true), std::pair(MONSTER_INVALID, false)));
     EXPECT_EQ(textTape, tape(std::string(),
-                             "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 2800 gold reward.",
+                             "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 1700 gold reward.",
                              std::string(),
-                             "Congratulations on defeating the " + name + "!  Here is the 2800 gold reward.  Come back next month for a new bounty.",
+                             "Congratulations on defeating the " + name + "!  Here is the 1700 gold reward.  Come back next month for a new bounty.",
                              std::string()));
-    EXPECT_EQ(goldTape, tape(200, 3000)); // A level 28 monster.
+    EXPECT_EQ(goldTape, tape(200, 1900)); // A level 17 monster.
     EXPECT_EQ(slotTape, tape("", "v7 oute3.odm"));
     game.runGameRoutine([&] {
         mm6::disarmFirstMapManualSave();

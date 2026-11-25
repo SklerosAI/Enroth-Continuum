@@ -163,6 +163,14 @@ same line.
 
 - Spell guilds (`MM6Guild`) serve only members, checked by the guild's membership award. Members buy spellbooks and
   learn the guild's skills that their class can learn.
+- A stale spell-guild request for a skill already known shows global.txt status 403 and plays error sound 27,
+  without taking gold or replacing the skill. MM6.exe handles it at 0x49BB1A. The menu still hides known skills.
+- MM6.exe's house frame dispatch at 0x497FDD sends native room types 5 to 16 to the spell guild routine 0x49B790,
+  whose ordinary learn path at 0x49B9CC has no character speech. Room types 17 and 18 use the skill guild routine 0x49C420,
+  whose learn path at 0x49C712 plays house sound 2.
+- The separate generic client-click message 81 calls 0x4A4CA0 through 0x42B37D. Its learn states 36 to 66 use
+  speech 78 at 0x4A4D09, with status 403 and error sound 27 for a known skill. Ordinary per-frame guild learning
+  does not call that handler. Player reachability of the generic learn path is unverified.
 - Mercenary and thieves' guilds (`MM6SkillGuild`) teach five skills each, chosen by house id. The price is 250 times
   Val at a mercenary guild and 100 times Val at a thieves' guild, with the merchant discount floored at a third.
   Learning sets the skill to 1. A short purse plays one house sound, a skill the class can't learn plays the error
@@ -282,8 +290,11 @@ A resident joins when its `npcdata.txt` Join column is 1 (`NPCData::canJoin`, MM
 of them in New Sorpigal: Naomi Highland the Healer (house 475) and Orville Corvair the Scholar (house 476).
 
 - MM6.exe builds a resident's topics at 0x4998A0: the profession's topic of the day when it has a profession, Join when
-  it joins, its news when its News column is set, then its events A, B and C. The port shows Join and the events, see
-  [open questions](open-questions.md) for the other two.
+  it joins, its news when its News column is set, then its events A, B and C. The port follows that order and answers
+  the weekday topic from `proftext.txt` and news from `npcnews.txt`.
+- The News column enables news at native NPC offset 0x20. Offset 0x38 caches the chosen row. House entry picks news
+  with the same map-local rule as a street conversation (0x43BC20). Old EC6 saves that stored the enable flag in the
+  cache field are normalized on house entry, keeping the save format and the resident's other fields unchanged.
 - Join (0x49671B) shows the profession's join text with More Information, when the profession has a benefits text, and
   Hire (0x499730). More Information swaps the join text and the benefits (0x496782). Escape goes back to the topics.
 - Hire (0x4967E3) does what the street NPC hire (0x4A3B69) does, and the port runs the street hire for it. A full
@@ -314,8 +325,9 @@ NPC's state:
   Diplomacy D is `(Diplomacy level + 4 Counselor + 8 Barrister + 4 Negotiator) * (2, 3 or 4 by mastery)`.
 
 Begged, bribed and threatened states live in the street NPC table, which MM6 regenerates on every map load and never
-saves. The party's bribe count is saved in `PART`. A street NPC's news survives regeneration within one game, as in
-vanilla. An MM6 New Game clears the table.
+saves. The party's bribe count is saved in `PART`. Per the owner's 2026-11-22 decision, the port also clears a
+regenerated MM6 street NPC's news cache on map load so its next conversation picks the current map's news. Vanilla
+keeps that cache across regeneration. An MM6 New Game clears the table.
 
 MM6 refuses to open a street NPC conversation with nobody active, and so does the port.
 

@@ -21,7 +21,7 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 - [MM7 Final Audit](MM7-Final-Audit.md) — Fourteen repairs, installed source-owned runtime, full 790-case gate, eighteen references and remaining graphical/native acceptance
 - [MM7 Source-Owned Milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) — Current component dependency/engine/test/install PASS, final 3dd archive/overlay identity and pre-style evidence boundaries
 - [Audit Completion Matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) — Requirement-by-requirement achieved scope and unverified full-audit boundaries
-- [MM7 Audit Continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) — Exact final-revision save/render evidence and bounded recipient, paperdoll and monster-count investigations
+- [MM7 Audit Continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md) — Two further verified repairs, 29 interface references, resolved count metadata and fresh integration boundary
 - [Native Rule/Risk Dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md) — Owner-native static checks, accepted inherited rules and bounded upstream risk coverage
 - [Atlas Native Controls](Atlas-Native-Controls.md) — Standard Mac menus/window commands and protected game/recording lifecycle, compiled and tested headlessly
 - [MM7 Full Audit Next Week Plan](../project/MM7_FULL_AUDIT_NEXT_WEEK_PLAN.md) — Delta-first archive, map, spell, item and monster audit handoff with evidence and checkpoint budgets

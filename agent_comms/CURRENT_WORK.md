@@ -33,8 +33,9 @@ MM7 Telekinesis event recipients and main-hand spear replacement. Focused MM7
 47/47 and MM6 10/10 controls pass. Three hidden interface packets add 29 inspected
 frames and eight expected output-guard refusals; 51 accepted references are retained.
 The protected lane completed two thrusts and the managed paperdoll lane exactly
-three. Their code and handoffs are consolidated; temporary checkouts/refs are
-being retired. The installed app remains `3dd3a3eec` until the fresh merged-source
+three. Their code and handoffs are consolidated; temporary refs are retired,
+the managed checkout is archived and the protected checkout is neutral `master`.
+The installed app remains `3dd3a3eec` until the fresh merged-source
 build and full integration gates pass. See the
 [continuation register](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md).
 

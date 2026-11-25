@@ -7,6 +7,14 @@ tags: [mm7, audit, headless, acceptance]
 
 # MM7 Final Audit
 
+The [November 25 continuation](../project/MM7_AUDIT_FOLLOWUP_2026-11-25.md)
+adds verified MM7 Telekinesis-recipient and spear-replacement repairs in source,
+47 passing focused MM7 cases, ten passing MM6 controls and 29 inspected hidden
+interface references (51 accepted references total). Both bounded lanes are
+merged and retired; the protected checkout is neutral and the managed checkout
+archived. A fresh merged-source integration build is pending. Installed runtime
+remains the accepted fourteen-repair `3dd3a3eec` until that acceptance and cutover.
+
 The November 24–25 owner-authorized audit has passing automated gates and an installed source-owned runtime; full acceptance remains open.
 
 The [round register](../project/MM7_FINAL_AUDIT_2026-11-24.md) records findings,

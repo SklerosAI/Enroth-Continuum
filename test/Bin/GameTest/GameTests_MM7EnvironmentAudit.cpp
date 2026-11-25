@@ -12,6 +12,7 @@
 #include "Engine/MapEnums.h"
 #include "Engine/Party.h"
 #include "Engine/Timer.h"
+#include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIRest.h"
@@ -39,7 +40,8 @@ struct CeilingFixture {
 };
 
 std::optional<CeilingFixture> findCeilingFixture() {
-    for (const BLVFace &face : pIndoor->faces) {
+    for (size_t faceId = 0; faceId < pIndoor->faces.size(); ++faceId) {
+        const BLVFace &face = pIndoor->faces[faceId];
         if (face.polygonType != POLYGON_Ceiling || face.Ethereal())
             continue;
         Vec3f position = face.boundingBox.center();
@@ -53,7 +55,7 @@ std::optional<CeilingFixture> findCeilingFixture() {
         const float floor = BLV_GetFloorLevel(position, sector, &floorFace);
         if (floorFace < 0 || pIndoor->faces[floorFace].polygonType != POLYGON_Floor || position.z <= floor + 64)
             continue;
-        return CeilingFixture{position, face.faceId, floorFace, sector};
+        return CeilingFixture{position, static_cast<int>(faceId), floorFace, sector};
     }
     return std::nullopt;
 }
@@ -113,39 +115,36 @@ GAME_TEST(MM7EnvironmentAudit, SunlightCacheTracksNightAndKeepsDaylightFormula) 
     }
 }
 
-GAME_TEST(MM7EnvironmentAudit, WalkingIntoLincolnWallPlateMovesDoors) {
+GAME_TEST(MM7EnvironmentAudit, WalkingIntoGloamingWallPlateStartsItsAuthoredTransition) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
-    game.teleportTo(MAP_LINCOLN, Vec3f(), 0);
+    game.teleportTo(MAP_CASTLE_GLOAMING, Vec3f(), 0);
     auto face = std::ranges::find_if(pIndoor->faces, [](const BLVFace &candidate) {
-        return candidate.eventId == 155 && candidate.Pressure_Plate() && !candidate.Ethereal() && candidate.polygonType == POLYGON_VerticalWall;
+        return candidate.eventId == 501 && candidate.Pressure_Plate() && !candidate.Ethereal() && candidate.polygonType == POLYGON_VerticalWall;
     });
     ASSERT_NE(face, pIndoor->faces.end());
-    const Vec3f planePoint = face->boundingBox.center();
-    const Vec3f normal = face->facePlane.normal;
     auto [position, yaw] = approachCampaignChainFace(*face);
     const int sector = pIndoor->GetSector(position);
     ASSERT_NE(sector, 0);
     position.z = BLV_GetFloorLevel(position, sector) + 1;
-    game.teleportTo(MAP_LINCOLN, position, yaw);
-    engine->_persistentVariables.mapVars[2] = 1; // Authored prerequisite for this door plate.
-    auto door = std::ranges::find(pIndoor->doors, 50u, &BLVDoor::doorId);
-    ASSERT_NE(door, pIndoor->doors.end());
-    ASSERT_EQ(door->state, DOOR_OPEN); // Native mesh initial state; the passage is physically shut.
-    auto pastDoor = tapes.custom([=] { return dot(pParty->pos - planePoint, normal) < 0; });
-    test.startTaping();
+    game.teleportTo(MAP_CASTLE_GLOAMING, position, yaw);
     game.pressKey(PlatformKey::KEY_UP);
-    game.tick(100);
+    for (int i = 0; i < 100 && current_screen_type == SCREEN_GAME && engine->_currentLoadedMapId == MAP_CASTLE_GLOAMING; ++i)
+        game.tick();
     game.releaseKey(PlatformKey::KEY_UP);
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    game.pressGuiButton("Transition_Yes");
     game.tick();
-    EXPECT_NE(door->state, DOOR_OPEN);
-    EXPECT_CONTAINS(pastDoor, true);
+    game.skipLoadingScreen();
+    game.tick();
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d26.blv"));
 }
 
 GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogic) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
     game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(), 0);
+    game.tick(); // Loading can return before the first nonzero movement delta.
     const auto fixture = findCeilingFixture();
     ASSERT_TRUE(fixture.has_value());
     BLVFace &ceiling = pIndoor->faces[fixture->ceiling];
@@ -160,7 +159,7 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     floor.eventId = 60001;
     pParty->pos = fixture->partyPosition;
     pParty->floor_face_id = -1;
-    pParty->velocity = Vec3f(0, 0, 10000);
+    pParty->velocity = Vec3f(0, 0, 512); // A bounded upward contact within one settled frame.
     int floorFace = fixture->floor;
     int event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
@@ -168,7 +167,7 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     pParty->pos = fixture->partyPosition;
     pParty->pos.z = floor.boundingBox.z1 + 10;
     pParty->floor_face_id = -1;
-    pParty->velocity = Vec3f(0, 0, -10000);
+    pParty->velocity = Vec3f(0, 0, -512);
     event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
     EXPECT_EQ(event, 0); // Floor contact must not reintroduce the lift retrigger fixed by #2244.

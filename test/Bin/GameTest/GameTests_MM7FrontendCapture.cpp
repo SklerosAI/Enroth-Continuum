@@ -14,6 +14,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UISaveLoad.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 
@@ -133,13 +134,19 @@ GAME_TEST(MM7FrontendCapture, DISABLED_MenusCapture) {
     game.pressGuiButton("SaveMenu_Slot0");
     game.tick();
     game.pressGuiButton("SaveMenu_Save");
-    game.tick(2); // The slot is written only to the in-memory user filesystem.
+    game.tick(2); // The new slot asks for a name before writing.
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(10);
+    ASSERT_TRUE(ufs->exists("saves/save000.mm7")); // Only the in-memory user filesystem is used.
     game.goToGame();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     game.pressGuiButton("GameMenu_LoadGame");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    ASSERT_FALSE(saveLoadMenu()->slots().empty());
     capture("load", true);
     game.goToGame();
     game.pressAndReleaseKey(PlatformKey::KEY_R);

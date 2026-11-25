@@ -207,6 +207,14 @@ GAME_TEST(MM7Telekinesis, ActiveShowFaceAliasBelongsToCaster) {
     face.data.portrait_id = PORTRAIT_NO;
     attachEvent(face);
     castTelekinesis(Pid::decoration(0), 0, false);
+    // The spell's final recovery reaction intentionally replaces the caster's event portrait.
+    for (int i = 0; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].portrait, i == 0 ? PORTRAIT_CAST_SPELL : PORTRAIT_NORMAL) << i;
+    for (Character &character : pParty->pCharacters)
+        character.portrait = PORTRAIT_NORMAL;
+    EvtInterpreter interpreter;
+    interpreter.prepare(EvtContext(EVT_SOURCE_MAP, 0, Pid(), false, 0));
+    EXPECT_EQ(interpreter.executeInstruction(face).type, EVT_FLOW_NEXT);
     for (int i = 0; i < 4; ++i)
         EXPECT_EQ(pParty->pCharacters[i].portrait, i == 0 ? PORTRAIT_NO : PORTRAIT_NORMAL) << i;
 }
@@ -218,6 +226,14 @@ GAME_TEST(MM7Telekinesis, ActiveCharacterAnimationAliasBelongsToCaster) {
     reaction.data.speech_id = SPEECH_DOOR_LOCKED;
     attachEvent(reaction);
     castTelekinesis(Pid::decoration(0), 0, false);
+    EXPECT_EQ(pParty->pCharacters[0].portrait, PORTRAIT_CAST_SPELL);
+    for (int i = 1; i < 4; ++i)
+        EXPECT_EQ(pParty->pCharacters[i].portrait, PORTRAIT_NORMAL) << i;
+    for (Character &character : pParty->pCharacters)
+        character.portrait = PORTRAIT_NORMAL;
+    EvtInterpreter interpreter;
+    interpreter.prepare(EvtContext(EVT_SOURCE_MAP, 0, Pid(), false, 0));
+    EXPECT_EQ(interpreter.executeInstruction(reaction).type, EVT_FLOW_NEXT);
     EXPECT_NE(pParty->pCharacters[0].portrait, PORTRAIT_NORMAL);
     for (int i = 1; i < 4; ++i)
         EXPECT_EQ(pParty->pCharacters[i].portrait, PORTRAIT_NORMAL) << i;

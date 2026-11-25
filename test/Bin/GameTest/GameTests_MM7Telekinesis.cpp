@@ -190,10 +190,10 @@ GAME_TEST(MM7Telekinesis, ActiveForPartyMemberAliasRewardsCaster) {
     pLevelDecorations[0].uEventID = 32000;
     std::array<int, 4> before;
     for (int i = 0; i < 4; ++i)
-        before[i] = pParty->pCharacters[i].uMight;
+        before[i] = pParty->pCharacters[i]._stats[ATTRIBUTE_MIGHT];
     castTelekinesis(Pid::decoration(0), 0, false);
     for (int i = 0; i < 4; ++i)
-        EXPECT_EQ(pParty->pCharacters[i].uMight - before[i], i == 0 ? 7 : 0) << i;
+        EXPECT_EQ(pParty->pCharacters[i]._stats[ATTRIBUTE_MIGHT] - before[i], i == 0 ? 7 : 0) << i;
 }
 
 GAME_TEST(MM7Telekinesis, ActiveShowFaceAliasBelongsToCaster) {

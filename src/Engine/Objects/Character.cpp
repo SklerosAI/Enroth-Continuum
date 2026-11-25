@@ -4352,7 +4352,7 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
             return;
         } else {
             // party hits self
-            if (engine->gameTitle() == GameTitle::MM6) {
+            if (engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerDamageSpell(spritefrom->uSpellID)) {
                 mm6::damageCharacterFromPartySpell(*spritefrom, targetchar);
                 return;
             }

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/MM6/MM6SpriteArt.h"
 #include "Engine/Graphics/ImageLoader.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Sprites.h"
@@ -169,6 +170,12 @@ GraphicsImage *AssetsManager::getBitmap(std::string_view name, bool generated) {
 
 GraphicsImage *AssetsManager::getSprite(std::string_view name) {
     std::string filename = ascii::toLower(name);
+    if (engine->gameTitle() == GameTitle::MM6 && !engine->resources()->hasSprite(filename)) {
+        std::string fallback = mm6::fallbackSpriteName(engine->gameTitle(), filename);
+        if (!fallback.empty() && engine->resources()->hasSprite(fallback))
+            filename = std::move(fallback);
+    }
+
 
     auto i = sprites.find(filename);
     if (i == sprites.end()) {

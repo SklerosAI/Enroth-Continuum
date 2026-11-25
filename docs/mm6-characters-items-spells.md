@@ -332,7 +332,7 @@ The cost is `spells.txt`'s while `gameplay.fix_spells_cost` is on, as the GrayFa
 otherwise. They differ only for Static Charge at Expert, 1 against 2. The cast path and the quick-spell key use it.
 The spellbook popup always shows `spells.txt`'s cost, as `MM6.exe`'s does. A cast that brings its own skill, a scroll
 or a wand, costs no spell points and takes the spell table's recovery at that skill's mastery (MM6.exe 0x422BE0). A
-cursed caster fails half of these casts too (0x422C56). A temple donation casts nothing yet. The debug all-magic
+cursed caster fails half of these casts too (0x422C56). Temple donations apply the native Master blessings, see [houses and services](mm6-houses-and-services.md). The debug all-magic
 switch still throws in the cast queue, because Grandmaster has no row in MM6's table.
 
 ### What can be cast
@@ -353,8 +353,8 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet: Lloyd's Beacon 33, and most of Light and Dark. Town Portal 31 has MM6's last-town and Master
-town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal).
+Not castable yet: Lloyd's Beacon 33, Light 84 to 88 and Dark 89 to 99. Town Portal 31 has MM6's last-town
+and Master town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal).
 
 ### Elemental spells
 
@@ -392,6 +392,31 @@ does.
 
 Not ported: the portrait overlays of the buff and cure spells, and the 5020 unit range at which MM6.exe deletes a
 flying object.
+
+### Light spells
+
+The first six Light spells use MM6's own cast, target and impact paths. The normal cost and recovery come from the
+same native table as the earlier schools.
+
+| Spell | MM6.exe entry | Effect |
+|---|---|---|
+| Create Food 78 | 0x4285F8 | Sets food to 1 plus mastery rank times skill divided by 10, when that exceeds the current supply. Recovery is shortened by the skill level. |
+| Golden Touch 79 | 0x4286BC | Converts a backpack item below 400 into 40, 60 or 80 percent of its value. A roll below ten times skill succeeds. A failed roll breaks the item. |
+| Dispel Magic 80 | 0x4287FD | Removes native actor buffs from monsters in view within 4096 when they fail a Magic save. Recovery is shortened by the skill level. |
+| Slow 81 | 0x423492, 0x45D747 | Object 8030 applies actor buff 7 for three minutes per skill point after a Magic save fails. Movement is halved and attacks recover twice as slowly. |
+| Destroy Undead 82 | 0x45CF5C, 0x47F45B | Object 8040 damages only MM6's undead families, for 16 plus 1d16 per skill point, as Magic. |
+| Day of the Gods 83 | 0x428A43 | All seven attributes of all four members gain 10 plus 2, 3 or 4 per skill point for 2, 3 or 4 hours per point. Temples reuse `applyDayOfGods`. |
+
+Create Food consumes its cost even when the current food supply is already high enough. Golden Touch consumes its
+cost even for an artifact or an already broken item, which remain unchanged. Successful conversions use the normal
+found-gold handling, including hireling shares. A freshly mixed potion has a plain item value even without a retained
+native record, since MM6 potions have no power field.
+
+The original Destroy Undead DSFT frame names contain an extra `e`. `MM6SpriteArt.h` supplies a fallback only when
+the requested frame is absent and its corrected name exists, preserving supplied artwork under the original name.
+Slow, Charm, Feeblemind and Turn to Stone use their cast sound on a successful impact (0x45D747), without the usual
+impact increment. Destroy Undead requests its native incremented sound, absent from the owned GOG sound table,
+so that impact remains silent.
 
 ### Spirit, Mind and Body spells
 

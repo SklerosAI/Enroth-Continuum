@@ -104,10 +104,7 @@ void mm6::applyTempleDonationBlessings(Party *party, int reputation, int spellLe
         playSound(12);
     }
     if (reputation > 600) {
-        for (Character &character : party->pCharacters)
-            for (CharacterBuff buff : {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY,
-                                      CHARACTER_BUFF_ENDURANCE, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED, CHARACTER_BUFF_LUCK})
-                character.pCharacterBuffs[buff].Apply(now + Duration::fromHours(4 * spellLevel), MASTERY_MASTER, 10 + 4 * spellLevel, 0, -1);
+        mm6::applyDayOfGods(party, MASTERY_MASTER, spellLevel);
         playSound(83);
     }
     if (reputation > 800) {

@@ -60,8 +60,6 @@ int mm6::merchantPercent(const Character &character) {
 int mm6::itemValue(const Item &item, const ItemTable &table) {
     if (item.mm6RawRecord)
         return itemValue(*item.mm6RawRecord, table);
-    if (table.items[item.itemId].type == ITEM_TYPE_POTION)
-        throw std::runtime_error("MM6 item value of a potion needs its original record");
     ItemRecord28 record;
     record.setWord(0, std::to_underlying(item.itemId));
     if (item.standardEnchantment) {

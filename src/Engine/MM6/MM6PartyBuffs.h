@@ -1,6 +1,8 @@
 #pragma once
 
-#include "Engine/PartyEnums.h"
+#include <utility>
+
+#include "Engine/Party.h"
 #include "Engine/Spells/SpellEnums.h"
 
 namespace mm6 {
@@ -31,6 +33,22 @@ inline SpellId partyBuffSpell(PartyBuff buff) {
         case PARTY_BUFF_DAY_OF_GODS: return static_cast<SpellId>(83);
         default: return SPELL_NONE;
     }
+}
+
+/**
+ * @offset 0x428A43
+ *
+ * @param party                         Party receiving the seven attribute buffs.
+ * @param mastery                       Spell mastery, Normal to Master.
+ * @param spellLevel                    Spell skill level.
+ */
+inline void applyDayOfGods(Party *party, Mastery mastery, int spellLevel) {
+    const int multiplier = std::to_underlying(mastery) + 1;
+    for (Character &character : party->pCharacters)
+        for (CharacterBuff buff : {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY,
+                                  CHARACTER_BUFF_ENDURANCE, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED, CHARACTER_BUFF_LUCK})
+            character.pCharacterBuffs[buff].Apply(party->GetPlayingTime() + Duration::fromHours(multiplier * spellLevel), mastery,
+                                                 10 + multiplier * spellLevel, 0, -1);
 }
 
 } // namespace mm6

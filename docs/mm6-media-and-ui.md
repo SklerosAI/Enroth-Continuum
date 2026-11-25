@@ -203,6 +203,8 @@ With the Fortune's Turn mod on, its checkbox and dice sit in the left margin bes
   (`hudNpcArrowResources` in [HudNpcArrowResources.h](../src/GUI/HudNpcArrowResources.h)).
 - Seven party buffs are shown as animated sprites on the right panel (`mm6HudBuffSprites`). Wizard Eye is one of them.
   MM6 has no torch light sprite, so `GameUI_DrawTorchlightAndWizardEye` returns early for MM6.
+- The party's light reaches 1024 units for each point of Torch Light power, 1024 without it (`0x46B798`). MM6 ignores
+  the `torchlight_distance` setting.
 
 ### Screen overlays
 

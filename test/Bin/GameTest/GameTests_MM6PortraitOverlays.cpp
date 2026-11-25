@@ -298,3 +298,15 @@ GAME_TEST(MM6ViewOverlays, WaterWalkIcon) {
     EXPECT_GT(icons.map([](const DrawnQuad &quad) { return quad.texture; }).unique().size(), 1);
 }
 
+GAME_TEST(MM6ViewOverlays, TorchLightRadius) {
+    // Torch Light lit 800 units a point of power indoors, MM6 lights 1024.
+    auto radiusTape = tapes.custom([] { return pParty->TorchLightLastIntensity; });
+    enterFirstMapFromNewGame(game);
+    enterMapAtShippedEntrance(game, "d02.blv");
+    teachSorcerer(SPELL_FIRE_TORCH_LIGHT, CombinedSkillValue(4, MASTERY_MASTER));
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_FIRE_TORCH_LIGHT);
+
+    EXPECT_EQ(radiusTape, tape(1024.0f, 4096.0f));
+}

@@ -332,7 +332,7 @@ void Engine::DrawParticles() {
 void Engine::StackPartyTorchLight() {
     int TorchLightDistance = engine->config->graphics.TorchlightDistance.value();
     // TODO(pskelton): set this on level load
-    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) TorchLightDistance = 1024;
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR || gameTitle() == GameTitle::MM6) TorchLightDistance = 1024; // MM6.exe 0x46B798 lights 1024 units per point of Torch Light power.
     if (TorchLightDistance > 0) {  // lightspot around party
         if (pParty->TorchlightActive()) {
             // max is 800 * torchlight

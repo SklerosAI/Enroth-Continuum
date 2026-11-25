@@ -128,15 +128,10 @@ GAME_TEST(MM7EnvironmentAudit, WalkingIntoGloamingWallPlateStartsItsAuthoredTran
     ASSERT_NE(sector, 0);
     position.z = BLV_GetFloorLevel(position, sector) + 1;
     game.teleportTo(MAP_CASTLE_GLOAMING, position, yaw);
-    fmt::print("wall transition start: position=({},{},{}), dt={}, sector={}\n",
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, gameTimer->dt().ticks(), pBLVRenderParams->uPartySectorID);
     game.pressKey(PlatformKey::KEY_UP);
     for (int i = 0; i < 100 && current_screen_type == SCREEN_GAME && engine->_currentLoadedMapId == MAP_CASTLE_GLOAMING; ++i)
         game.tick();
     game.releaseKey(PlatformKey::KEY_UP);
-    fmt::print("wall transition result: position=({},{},{}), screen={}, map={}, collision={}\n",
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, std::to_underlying(current_screen_type),
-               std::to_underlying(engine->_currentLoadedMapId), collision_state.pid.packed());
     ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
     game.pressGuiButton("Transition_Yes");
     game.tick();
@@ -165,14 +160,9 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     pParty->pos = fixture->partyPosition;
     pParty->floor_face_id = -1;
     pParty->velocity = Vec3f(0, 0, 512); // A bounded upward contact within one settled frame.
-    fmt::print("ceiling fixture start: position=({},{},{}), ceiling={}, floor={}, sector={}, dt={}, plane={}, normal=({},{},{})\n",
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, fixture->ceiling, fixture->floor, fixture->sector, gameTimer->dt().ticks(),
-               ceiling.facePlane.signedDistanceTo(pParty->pos), ceiling.facePlane.normal.x, ceiling.facePlane.normal.y, ceiling.facePlane.normal.z);
     int floorFace = fixture->floor;
     int event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
-    fmt::print("ceiling fixture result: position=({},{},{}), collision={}, delta={}, adjusted={}, floor={}, event={}\n",
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance, floorFace, event);
     EXPECT_EQ(event, 60000);
     pParty->pos = fixture->partyPosition;
     pParty->pos.z = floor.boundingBox.z1 + 10;
@@ -180,8 +170,6 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     pParty->velocity = Vec3f(0, 0, -512);
     event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
-    fmt::print("floor fixture result: position=({},{},{}), collision={}, delta={}, adjusted={}, floor={}, event={}\n",
-               pParty->pos.x, pParty->pos.y, pParty->pos.z, collision_state.pid.packed(), collision_state.move_distance, collision_state.adjusted_move_distance, floorFace, event);
     EXPECT_EQ(event, 0); // Floor contact must not reintroduce the lift retrigger fixed by #2244.
     ceiling.attributes = ceilingAttributes;
     ceiling.eventId = ceilingEvent;

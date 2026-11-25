@@ -2,9 +2,11 @@
 
 Two opt-in tests are prepared on `codex/mm7-paperdoll-replacement`. They complete the
 second and third thrusts of this managed checkout, following the separately verified
-paperdoll replacement repair. Compilation, execution and visual acceptance are pending.
-No build, owned-source overlay, production helper change or installed-app operation was
-performed for these packets.
+paperdoll replacement repair. Both immutable `ad7562c27` filters compiled and passed
+centrally, and all twenty images have been independently inspected. The subsequent
+local safety amendment has not yet been compiled or run. No lane build, owned-source
+overlay, production helper change or installed-app operation was performed by this lane
+for these packets; the content lane composed and built the test-only files centrally.
 
 ## Scope
 
@@ -32,7 +34,41 @@ The local draw helper reads the framebuffer without presentation and asserts tha
 screen, game state and current menu identity survive drawing. It does not set
 `SCREEN_GAME` or force a playing game state. Every image requires a real renderer,
 640×480 output, a nonuniform frame, and a hidden non-grabbing window with relative
-mouse mode off. Visual inspection remains necessary after those assertions pass.
+mouse mode off. The safety amendment explicitly requires RAMFS and checks a canonical
+owner-only temporary directory, with no existing or symlink base/derived output.
+
+## Actual immutable-packet verification
+
+Both exact filters returned zero on the composed GameTest SHA256
+`af0ea917d4b9e12846e5f250f87703ea367ab4c091ceca065a5833c131f5966a`, using
+exact Interface source from `ad7562c27`. Five character frames and fifteen book/school
+frames were produced at 640×480. The runs used fresh owner-only canonical temporary
+directories; owner profiles/recordings fingerprints and the tested binary were
+unchanged, temporary directories were removed, and network/owned-prefix/owner-data
+writes were denied by the runner sandbox. Private results are under
+`local-game-data/mm7/audit-2026-11-24/frontend-capture/interface-characters/` and
+`interface-books/` in the primary checkout. Screenshots and original text remain private.
+
+All twenty images were independently viewed. Stats and skills columns, award text,
+tabs, backpack grid and controls are legible and correctly bounded. The equipped
+paperdoll layers fit the body panel; the ring detail view displays its occupied ring
+slot and empty remaining slots. The fixture's equipment is green because the existing
+`CharacterUI_DrawItem` unidentified-item branch deliberately applies that tint; these
+captures therefore verify item layers and silhouettes rather than untinted colors.
+No blank or missing panel or obvious clipping was seen.
+
+Quest, autonote, journal and calendar content is readable with intact art and controls.
+The outdoor map retains new-game fog and the indoor map shows only the explored entry
+area, so these are sparse-map rendering checks, not complete-map acceptance. Each of
+the nine spellbook schools has distinct visible art, learned-spell glyphs, school tabs
+and matching selected-school label. The assertions confirmed the page changed through
+real input. No spell effect, visible interaction or sound was exercised.
+
+The safety amendment adds local test guards only and preserves the fixture/rendering
+behavior above. Positive reruns and negative cases for noncanonical/symlink parents,
+wrong permissions, existing outputs and dangling output symlinks are pending a later
+central incremental build. Keep this immutable-image evidence separate from that
+forthcoming guard verification.
 
 ## Verification commands and pass criteria
 
@@ -41,20 +77,21 @@ directory. Set all optional MM7 mods off/unset their private directory using the
 clean environment as the established hidden capture runner. Run one process at a time:
 
 ```sh
-MM7_INTERFACE_CAPTURE_PATH=/private/tmp/mm7-interface-PRIVATE/frame.png \
+MM7_INTERFACE_CAPTURE_PATH=/private/tmp/mm7-interface-capture-PRIVATE/frame.png \
   "$GAME_TEST" --game mm7 --data-path "$MM7_DATA" --test-path "$TEST_DATA" \
   --offscreen-gl --gtest_also_run_disabled_tests \
   --gtest_filter=MM7InterfaceCapture.DISABLED_CharacterScreens
 
-MM7_INTERFACE_CAPTURE_PATH=/private/tmp/mm7-interface-PRIVATE/frame.png \
+MM7_INTERFACE_CAPTURE_PATH=/private/tmp/mm7-interface-capture-PRIVATE/frame.png \
   "$GAME_TEST" --game mm7 --data-path "$MM7_DATA" --test-path "$TEST_DATA" \
   --offscreen-gl --gtest_also_run_disabled_tests \
   --gtest_filter=MM7InterfaceCapture.DISABLED_BooksAndSpellbook
 ```
 
-Replace the placeholder temp directory with a fresh owner-only normalized directory;
-the tests do not create it. Each path must be a normalized `.png` under `/private/tmp`
-or `/tmp`. The base file is not written; each view writes a named suffix. Five and
+Replace the placeholder temp directory with a fresh canonical mode-0700 directory
+directly under `/private/tmp`, with the `mm7-interface-capture-` prefix; the tests do not
+create it. The input must be a normalized `.png` path. The base file is not written;
+it and every derived output must be absent and not symlinks. Each view writes a named suffix. Five and
 fifteen PNGs respectively must exist, be nonblank and be inspected privately for
 layout, clipping, text, icons, paperdoll and school art. Preserve the logs, exact
 binary/input fingerprints and images in ignored audit storage. The test profile

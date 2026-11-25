@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -13,6 +14,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/AutonoteTable.h"
 #include "Engine/mm7_data.h"
@@ -30,7 +32,18 @@ void requireCaptureSession() {
     const char *path = std::getenv("MM7_INTERFACE_CAPTURE_PATH");
     ASSERT_NE(path, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(path));
+    namespace fs = std::filesystem;
+    const fs::path destination(path);
+    const fs::path parent = destination.parent_path();
+    ASSERT_EQ(fs::canonical(parent), parent);
+    ASSERT_EQ(parent.parent_path(), fs::path("/private/tmp"));
+    ASSERT_TRUE(parent.filename().string().starts_with("mm7-interface-capture-"));
+    ASSERT_FALSE(fs::is_symlink(fs::symlink_status(parent)));
+    ASSERT_EQ(fs::status(parent).permissions() & fs::perms::mask, fs::perms::owner_all);
+    ASSERT_FALSE(fs::exists(destination));
+    ASSERT_FALSE(fs::is_symlink(fs::symlink_status(destination)));
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    ASSERT_EQ(ufs->displayPath(""), "ramfs://");
     ASSERT_NE(window->nativeHandle(), nullptr);
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
@@ -45,6 +58,8 @@ void captureInterface(EngineController &game, const char *suffix) {
     const char *base = std::getenv("MM7_INTERFACE_CAPTURE_PATH");
     const std::string path = std::string(base, std::string(base).size() - 4) + "-" + suffix + ".png";
     ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+    ASSERT_FALSE(std::filesystem::exists(path));
+    ASSERT_FALSE(std::filesystem::is_symlink(std::filesystem::symlink_status(path)));
     const ScreenType screen = current_screen_type;
     const GameState state = uGameState;
     GUIWindow *const menu = pGUIWindow_CurrentMenu.get();

@@ -122,6 +122,8 @@ GAME_TEST(MM7PitCubeAcquisition, KillLootAndHandIn) {
         character.setSkillValue(SKILL_SWORD, CombinedSkillValue(30, MASTERY_GRANDMASTER));
         character._stats[ATTRIBUTE_MIGHT] = 200;
         character._stats[ATTRIBUTE_ACCURACY] = 200;
+        // Sustain this quest fixture against the authored Hour of Power and Power Cure, without weakening the target.
+        character._stats[ATTRIBUTE_SPEED] = 200;
         character.uLevel = 100;
     }
     game.teleportTo(MAP_SMALL_HOUSE, pActors[carrierId].pos + Vec3f(0, -250, 0), 90);

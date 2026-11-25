@@ -191,7 +191,25 @@ The travel rest also marks the party as rested (0x4962CC), and so does closing t
 | Stables and boats | `MM6Transport`, see [houses and services](mm6-houses-and-services.md) |
 | Party death | Respawn on `oute3`, see [combat and monsters](mm6-combat-and-monsters.md) |
 
-Town Portal and Lloyd's Beacon are not admitted as MM6 player spells.
+### Town Portal
+
+Town Portal is cast from MM6's Water spellbook. Normal fails indoors. On a successful roll of 10 percent per Water
+skill point, Normal and Expert return to the last town where the party entered a house. The six town destinations
+come from `MM6.exe` 0x4C1F98, the cast path is 0x425D3E. A party with no recorded town uses New Sorpigal's destination.
+MM6.exe instead indexes the row after the table before replacing the map ID with New Sorpigal.
+
+Master opens MM6's town map with all six destinations. The button boxes come from 0x4BCAE4 to 0x4BCB08 and their
+routing from 0x42E5E3. Picking a town takes 20 SP. A Gate Master opens the same map, takes no party SP or recovery and
+uses his daily ability only when a destination is picked. Walking into any house in one of the six towns records the
+last town, including a closed house, as at 0x43C3D8. The optional `LTWN` save section preserves it. Older saves have no
+recorded town.
+
+`gameplay.fix_travel_spells` defaults on. The Master town map pauses the game and takes recovery only when a town is
+picked. It autosaves only when the destination is a different map, before its SP and recovery are taken. With the flag
+off the map is unpaused, casting takes recovery before the map opens and picking a town also autosaves within the
+same map.
+
+Lloyd's Beacon is not yet admitted as an MM6 player spell.
 
 ## Map timers
 

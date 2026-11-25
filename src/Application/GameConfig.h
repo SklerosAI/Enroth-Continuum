@@ -347,6 +347,11 @@ class GameConfig : public Config {
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
             "autosave was written after, so loading it lost the fare and the days without the trip."};
 
+        Bool FixTravelSpells = {this, "fix_travel_spells", true,
+            "MM6 only. Master Town Portal autosaves only when it changes the map and sets the caster's recovery once a town "
+            "is picked. Its town screen pauses the game, as the GrayFace patch does. In vanilla, Town Portal autosaved within "
+            "the same map, cost a turn even when the town screen was closed, and did not pause the game."};
+
         Bool FixTravelSpeechDelay = {this, "fix_travel_speech_delay", true,
             "MM6 only. Leave by coach or boat as soon as the active character's travel speech ends, but never later than "
             "the vanilla 1.5 and 2.5 seconds, as the GrayFace patch does. Without a speech the vanilla delay applies."};

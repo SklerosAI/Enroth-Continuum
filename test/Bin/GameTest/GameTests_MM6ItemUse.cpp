@@ -17,6 +17,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/mm7_data.h"
 
 #include "GUI/GUIButton.h"
@@ -433,24 +434,35 @@ GAME_TEST(MM6ItemUse, HirelingBuffsTheParty) {
     }
 }
 
-GAME_TEST(MM6ItemUse, GateMasterWaitsForTownPortal) {
-    // A hired Gate Master opened MM7's Town Portal book. While MM6's Town Portal can't be cast he turns the party down
-    // and keeps his ability for the day.
-    if (!mm6::shouldRefusePlayerSpell(SPELL_WATER_TOWN_PORTAL))
-        return;
+GAME_TEST(MM6ItemUse, GateMasterOpensTownPortal) {
+    // A hired Gate Master opened MM7's Town Portal book. He opens MM6's town screen, and only a town picked there uses up
+    // his ability for the day, without the party's spell points or a turn.
     auto usedTape = tapes.custom([] { return pParty->pHirelings[0].hasUsedAbility; });
-    auto statusTape = tapes.statusBar();
-    auto screenTape = tapes.screen();
+    auto mapTape = tapes.map();
+    auto windowTape = tapes.custom([] { return pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL; });
+    auto mpTape = charTapes.mps();
+    auto recoveringTape = charTapes.areRecovering();
     startNewGameThroughInput(game);
     hireDal(game);
     pParty->pHirelings[0].profession = NPC_PROFESSION_GATE_MASTER;
     test.startTaping();
 
     useHirelingAbility(game);
+    game.tick(); // The dialogue closes, the town screen opens on the next frame.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    useHirelingAbility(game);
+    game.tick();
+    game.pressGuiButton("TownPortalBook_Marker3"); // Free Haven.
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
 
-    EXPECT_EQ(usedTape, tape(0));
-    EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
-    EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+    EXPECT_EQ(windowTape, tape(WINDOW_NULL, WINDOW_TOWN_PORTAL, WINDOW_NULL, WINDOW_TOWN_PORTAL, WINDOW_NULL));
+    EXPECT_EQ(usedTape, tape(0, 1));
+    EXPECT_EQ(mapTape, tape(pMapTable->GetMapInfo("oute3.odm"), pMapTable->GetMapInfo("outc2.odm")));
+    EXPECT_EQ(mpTape, tape({0, 19, 19, 13}));
+    EXPECT_EQ(recoveringTape, tape({false, false, false, false}));
 }
 
 static constexpr ItemId kFireBoltWand = static_cast<ItemId>(140);

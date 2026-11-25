@@ -348,7 +348,7 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet in the four elemental schools: Town Portal 31 and Lloyd's Beacon 33. Spirit, Mind,
+Not castable yet in the four elemental schools: Lloyd's Beacon 33. Town Portal 31 has MM6's last-town and Master town-map paths, see [Travel and maps](mm6-travel-and-maps.md#town-portal). Spirit, Mind,
 Body, Light and Dark still have most of their spells refused. Power Cure's heal rule is in source
 (`MM6PowerCureRules.cpp`) but the spell isn't on the list.
 

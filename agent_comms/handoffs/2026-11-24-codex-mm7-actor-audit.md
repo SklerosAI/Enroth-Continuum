@@ -58,3 +58,37 @@ milestone suite centrally before accepting the shared-file changes.
 The branch is ready for parent integration and retirement after validation.
 No ignored files, private assets, logs or build outputs were created here.
 All published material is source behavior and high-level test intent.
+
+## Verified central results — 2026-11-24 follow-up
+
+This section supersedes the pending compilation/focused-test statements above.
+The parent reported its central fixed-source run at `ceb7eb0cb`: all **23
+focused tests passed**, comprising 18 new audit cases across the actor,
+consumable admission and event suites plus five existing MM7 scroll tests.
+This includes all four `MM7ActorAudit.*` cases. The lane itself still ran no
+builds or game processes.
+
+The initial fixture needed corrections: `pActors` is a deque, the summon
+monster field stores the enum's underlying value, and indoor map loads need
+valid public test anchors. Follow-ups `68c23fcc0`, `e588c1963`, `f350adae6`
+and `42c247590` correct the fixtures. No production workaround was used.
+
+The initial high-floor selection was insufficient: in a multilevel sector,
+`BLV_GetFloorLevel` can choose an accepted lower floor when queried at Z=64.
+The corrected regression now explicitly requires the legacy query to reject
+while the actual-height query is valid and within two units of the source
+floor. It searches from existing public campaign anchors in Castle Gloaming,
+Castle Lambent and Colony Zod. This supersedes the earlier source-height-only
+criterion in the regression description above.
+
+With the corrected tests and Actor.cpp still unchanged, the parent observed
+18 cases run, 16 passing and two expected failures: retaliation selected the
+wrong target, and the valid indoor summon left one actor instead of two.
+After the actor repair was applied, both failures passed in the 23-test
+focused run at `ceb7eb0cb`. The two other actor cases pass as controls.
+
+The parent subsequently confirmed all four MM6 controls passed, each in a
+fresh process: startup/chest guard, first-map monster spells, archer, and
+Goblin King. The broad MM7 unit/game suite, full campaign chains, installed app and graphical
+acceptance are not established by this focused run. Monster Haste and Day of
+Protection remain research questions with no semantic change in this lane.

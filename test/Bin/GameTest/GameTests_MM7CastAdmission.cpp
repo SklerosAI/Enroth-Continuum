@@ -3,6 +3,7 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/EngineCallObserver.h"
 #include "Engine/Party.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
@@ -10,15 +11,50 @@
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UISpell.h"
 
 namespace {
 // Fill with non-targeted, non-projectile casts; leave them pending until the admission under test.
 void fillCastQueue() {
     for (int i = 0; i < 10; ++i)
         pushSpellOrRangedAttack(SPELL_LIGHT_DAY_OF_THE_GODS, 0, SCROLL_OR_NPC_SPELL_SKILL_VALUE, ON_CAST_TargetIsParty);
+}
+
+// Exercise the real deferred message after its user action was admitted, at the point the queue can change.
+class ScopedScrollRejectionObserver : public EngineCallObserver {
+ public:
+    explicit ScopedScrollRejectionObserver(bool fullQueue) : _previous(engine->callObserver), _fullQueue(fullQueue) {
+        engine->callObserver = this;
+    }
+    ~ScopedScrollRejectionObserver() override { engine->callObserver = _previous; }
+    int scrollMessages = 0;
+
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call != CALL_PROCESS_UIMSG || type != typeid(UIMessageType) ||
+            *static_cast<const UIMessageType *>(data) != UIMSG_SpellScrollUse)
+            return;
+        ++scrollMessages;
+        if (_fullQueue) {
+            fillCastQueue();
+        } else {
+            pParty->bTurnBasedModeOn = true;
+            pTurnEngine->turn_stage = TE_WAIT;
+        }
+    }
+    EngineCallObserver *_previous;
+    bool _fullQueue;
+};
+
+int partyItemCount(ItemId item) {
+    int count = pParty->pPickedItem.itemId == item;
+    for (const Character &character : pParty->pCharacters)
+        count += std::ranges::distance(character.inventory.entries(item));
+    return count;
 }
 
 void drainCastQueue() {
@@ -147,4 +183,47 @@ GAME_TEST(MM7CastAdmission, AdmittedWandSpendsExactlyOneCharge) {
     EXPECT_EQ(equipped->numCharges, 1);
     EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
     drainCastQueue();
+}
+
+GAME_TEST(MM7CastAdmission, DeferredPortraitScrollRejectsChangedQueueWithoutConsuming) {
+    for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_WIZARD_EYE}) {
+        for (bool fullQueue : {false, true}) {
+            SCOPED_TRACE(fmt::format("scroll={}, full={}", std::to_underlying(scrollId), fullQueue));
+            test.prepareForNextTest();
+            game.startNewGame();
+            ScopedScrollRejectionObserver rejection(fullQueue);
+            gameTimer->setPaused(true); // The message loop still runs; invalid partial turn fixtures never run AI.
+            pParty->setHoldingItem(Item(scrollId));
+            pParty->pCharacters[0].useItem(0, true);
+            ASSERT_EQ(rejection.scrollMessages, 0);
+            game.tick(2); // Swap next-frame messages, then execute the real Game.cpp message handler.
+            EXPECT_EQ(rejection.scrollMessages, 1);
+            EXPECT_EQ(pParty->pPickedItem.itemId, scrollId);
+            EXPECT_EQ(partyItemCount(scrollId), 1);
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            drainCastQueue();
+            gameTimer->setPaused(false);
+        }
+    }
+}
+
+GAME_TEST(MM7CastAdmission, ReplacingPendingScrollPreservesBothSourcesExactlyOnce) {
+    game.startNewGame();
+    pParty->setHoldingItem(Item(ITEM_SCROLL_FIRE_BOLT));
+    pushScrollSpell(SPELL_FIRE_FIRE_BOLT, 0, pParty->takeHoldingItem());
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell->spellInfo()->scroll.itemId, ITEM_SCROLL_FIRE_BOLT);
+    pParty->setHoldingItem(Item(ITEM_SCROLL_CURE_WEAKNESS));
+    pushScrollSpell(SPELL_BODY_CURE_WEAKNESS, 0, pParty->takeHoldingItem());
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell->spellInfo()->scroll.itemId, ITEM_SCROLL_CURE_WEAKNESS);
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_FIRE_BOLT), 1);
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_CURE_WEAKNESS), 0); // Owned only by the pending cast.
+    CastSpellInfoHelpers::cancelSpellCastInProgress();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_FIRE_BOLT), 1);
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_CURE_WEAKNESS), 1);
+    CastSpellInfoHelpers::cancelSpellCastInProgress();
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_FIRE_BOLT), 1);
+    EXPECT_EQ(partyItemCount(ITEM_SCROLL_CURE_WEAKNESS), 1);
 }

@@ -3906,3 +3906,10 @@ Chronological record of wiki activity.
 - Recorded six demonstrated repairs in [MM7 Final Audit](MM7-Final-Audit.md): retaliation, summon elevation, Hour of Power, rejected scroll/wand admission and canceled casts left queued. Regressions failed before repair and passed afterward; 23 focused cases and four separate-process MM6 controls passed, as did changed C++ lint.
 - Merged both bounded lanes, retired their refs and archived one checkout. Reused the protected primary chat checkout for the owner-requested Atlas native-controls round. Continuing MM7 remains in the main checkout on codex/mm7.
 - Kept the uninstalled candidate NO-GO pending broad gates and both chains; installed baseline, owner saves and MM6 checkout are unchanged. Seven private hidden frames cover world, interior, combat, house, loot and chest views.
+
+
+## [2026-11-24] update | Atlas native Mac controls
+- by: T-Burton-ND via codex
+- Recorded [Atlas Native Controls](Atlas-Native-Controls.md): standard native menus, Quit/Close/Minimize/fullscreen shortcuts, protected game/recording lifecycle and Dock reopen behavior. Title routing and recorder implementation are unchanged.
+- Optimized launcher compilation was warning-free; lifecycle, profile/title-isolation, page and assembler syntax checks passed. No full launcher execution or app installation occurred under the headless boundary.
+- Merged and retired the bounded launcher branch and archived its reused checkout. All seven private MM7 progress captures have been inspected.

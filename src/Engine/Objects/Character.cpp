@@ -1822,12 +1822,10 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     } else {
         weapon = inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
         if (weapon) {
-            if (weapon->isWand()) {
-                if (engine->gameTitle() == GameTitle::MM6)
-                    throw std::runtime_error("MM6 wand spell and recovery rules are not implemented");
+            if (weapon->isWand() && engine->gameTitle() != GameTitle::MM6) {
                 weapon_recovery = pSpellDatas[spellForWand(weapon->itemId)].recovery_per_skill[MASTERY_NOVICE];
             } else {
-                weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()];
+                weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()]; // An MM6 wand is a Misc item, MM6.exe 0x481B45 reads no recovery for it.
             }
         }
     }
@@ -4592,8 +4590,9 @@ void Character::_42ECB5_CharacterAttacksActor() {
 
     if (engine->gameTitle() == GameTitle::MM6) {
         InventoryEntry heldWand = character->inventory.entry(ITEM_SLOT_MAIN_HAND);
-        if (heldWand && !heldWand->IsBroken() && heldWand->isWand())
-            throw std::runtime_error("MM6 wand spell and effect dispatch are not implemented");
+        if (heldWand && !heldWand->IsBroken() && heldWand->isWand() && heldWand->numCharges > 0 &&
+            mm6::refuseUnadmittedSpell(mm6::wandSpell(heldWand->itemId)))
+            return;
     }
 
     CastSpellInfoHelpers::cancelSpellCastInProgress();
@@ -4616,6 +4615,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
                 if (main_hand->numCharges <= 0) {
                     if (engine->config->gameplay.DestroyDischargedWands.value()) {
                         character->inventory.take(main_hand);
+                    } else if (engine->gameTitle() == GameTitle::MM6) {
+                        main_hand->SetBroken(); // The GrayFace patch breaks an empty MM6 wand on the next attack.
                     }
                 } else {
                     wand_item_id = main_hand->itemId;
@@ -4656,7 +4657,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else if (wand_item_id != ITEM_NULL) {
         shooting_wand = true;
 
-        pushSpellOrRangedAttack(spellForWand(wand_item_id), pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        const SpellId wandSpell = engine->gameTitle() == GameTitle::MM6 ? mm6::wandSpell(wand_item_id) : spellForWand(wand_item_id);
+        pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
 
         // reduce wand charges
         if (!--main_hand->numCharges && engine->config->gameplay.DestroyDischargedWands.value()) {

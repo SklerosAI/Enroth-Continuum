@@ -3339,7 +3339,7 @@ void pushSpellOrRangedAttack(SpellId spell,
         }
         if (engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerAttackSpell(spell)) {
             flags &= ~ON_CAST_TargetedActor;
-            if (pParty->bTurnBasedModeOn && !target && spell != mm6::SPELL_SPARKS)
+            if (pParty->bTurnBasedModeOn && !target && spell != mm6::SPELL_SPARKS && !(flags & ON_CAST_CastViaWand)) // A wand finds its own target.
                 flags |= ON_CAST_TargetedActor;
         }
         if (engine->gameTitle() == GameTitle::MM6 && mm6::isTimedCureSpell(spell)) {

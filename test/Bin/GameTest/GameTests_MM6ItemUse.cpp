@@ -13,6 +13,7 @@
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM6/MM6ShopTitleState.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/ItemTable.h"
@@ -25,6 +26,8 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISpellbook.h"
 #include "GUI/UI/Houses/MM6Shop.h"
+
+#include "Utility/Math/TrigLut.h"
 
 static constexpr AwardId kElementalGuildMember = static_cast<AwardId>(64);
 static constexpr int kElementalGuild = 137;
@@ -448,4 +451,142 @@ GAME_TEST(MM6ItemUse, GateMasterWaitsForTownPortal) {
     EXPECT_EQ(usedTape, tape(0));
     EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
     EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+}
+
+static constexpr ItemId kFireBoltWand = static_cast<ItemId>(140);
+static constexpr MonsterId kGoblin = static_cast<MonsterId>(76);
+
+static Item chargedWand(ItemId wand, int charges) {
+    Item result(wand);
+    result.numCharges = charges;
+    result.maxCharges = charges;
+    return result;
+}
+
+static void equipFromBackpack(EngineController &game, int characterIndex, ItemId item) {
+    // The character picks the item up in the backpack, drops it on the paperdoll and closes the character screen.
+    openBackpack(game, characterIndex);
+    pickUpFromBackpack(game, characterIndex, item);
+    game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+}
+
+static void emptyHands(int characterIndex) {
+    CharacterInventory &inventory = pParty->pCharacters[characterIndex].inventory;
+    for (ItemSlot slot : {ITEM_SLOT_MAIN_HAND, ITEM_SLOT_OFF_HAND, ITEM_SLOT_BOW})
+        if (InventoryEntry worn = inventory.entry(slot))
+            inventory.take(worn);
+}
+
+static int wandCharges(int characterIndex) {
+    // Charges of the wand in the character's hand, -1 with no wand there.
+    InventoryConstEntry wand = pParty->pCharacters[characterIndex].inventory.entry(ITEM_SLOT_MAIN_HAND);
+    return wand && wand->isWand() ? wand->numCharges : -1;
+}
+
+static bool hasBrokenWand(int characterIndex) {
+    InventoryConstEntry wand = pParty->pCharacters[characterIndex].inventory.entry(ITEM_SLOT_MAIN_HAND);
+    return wand && wand->isWand() && wand->IsBroken();
+}
+
+static int spawnGoblinAhead(EngineController &game, float distance) {
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    return game.spawnMonster(pParty->pos + ahead * distance, kGoblin, SPAWN_DUMMY)->id;
+}
+
+static void attackAndRecover(EngineController &game, int characterIndex) {
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    while (pParty->pCharacters[characterIndex].timeToRecovery > 0_ticks)
+        game.tick(); // The character recovers, a bolt flies and lands.
+}
+
+GAME_TEST(MM6ItemUse, WandCastsItsSpellAndRunsDry) {
+    // Attacking with a wand in the hand ended the game. A wand casts its spell for a charge. An empty wand stays in
+    // the hand and breaks on the next attack, or vanishes with its last charge when destroy_discharged_wands is on.
+    for (bool destroy : {false, true}) {
+        SCOPED_TRACE(fmt::format("destroy={}", destroy));
+        test.prepareForNextTest();
+        engine->config->gameplay.DestroyDischargedWands.setValue(destroy);
+        startNewGameThroughInput(game);
+        emptyHands(KNIGHT);
+        pParty->pCharacters[KNIGHT].inventory.add(chargedWand(kFireBoltWand, 1));
+        const int goblin = spawnGoblinAhead(game, 800);
+        auto chargesTape = tapes.custom([] { return wandCharges(KNIGHT); });
+        auto brokenTape = tapes.custom([] { return hasBrokenWand(KNIGHT); });
+        auto goblinHpTape = actorTapes.hp(goblin);
+        auto mpTape = charTapes.mp(KNIGHT);
+        auto spritesTape = tapes.sprites();
+        auto recoveryTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.timeToRecovery.ticks(); });
+        test.startTaping();
+
+        equipFromBackpack(game, KNIGHT, kFireBoltWand);
+        game.pointMouseAtActor(goblin);
+        attackAndRecover(game, KNIGHT);
+        const int hpAfterBolt = pActors[goblin].hp;
+        game.pressAndReleaseKey(characterKey(KNIGHT)); // The Cleric took over while the Knight recovered.
+        game.tick();
+        attackAndRecover(game, KNIGHT);
+
+        if (destroy) {
+            EXPECT_EQ(chargesTape, tape(-1, 1, -1));
+            EXPECT_EQ(brokenTape, tape(false));
+        } else {
+            EXPECT_EQ(chargesTape, tape(-1, 1, 0));
+            EXPECT_EQ(brokenTape, tape(false, true));
+        }
+        EXPECT_LT(hpAfterBolt, goblinHpTape.front());
+        EXPECT_EQ(goblinHpTape.back(), hpAfterBolt); // The second attack is a swing at the air.
+        EXPECT_EQ(mpTape, tape(0));
+        EXPECT_EQ(recoveryTape.filter([](int ticks) { return ticks > 0; }).front(), 228); // Fire Bolt's recovery at Normal, not a weapon's.
+    }
+}
+
+GAME_TEST(MM6ItemUse, WandHolderPassesHisTurn) {
+    // Entering turn-based mode or passing with a wand in the hand ended the game.
+    startNewGameThroughInput(game);
+    emptyHands(KNIGHT);
+    pParty->pCharacters[KNIGHT].inventory.add(chargedWand(kFireBoltWand, 5));
+    auto turnBasedTape = tapes.turnBasedMode();
+    auto chargesTape = tapes.custom([] { return wandCharges(KNIGHT); });
+    auto activeTape = tapes.activeCharacterIndex();
+    test.startTaping();
+
+    equipFromBackpack(game, KNIGHT, kFireBoltWand);
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_B);
+    game.tick();
+
+    EXPECT_EQ(turnBasedTape, tape(false, true));
+    EXPECT_EQ(chargesTape, tape(-1, 5));
+    EXPECT_EQ(activeTape, tape(0, -1)); // The Knight passed.
+}
+
+GAME_TEST(MM6ItemUse, UnadmittedWandKeepsItsCharge) {
+    // A wand of a spell that can't be cast from the spellbook yet is turned down the same way and keeps its charge.
+    int wand = 159;
+    while (wand >= 135 && !mm6::shouldRefusePlayerSpell(mm6::wandSpell(static_cast<ItemId>(wand))))
+        wand--;
+    if (wand < 135)
+        return; // Every wand spell casts.
+    startNewGameThroughInput(game);
+    emptyHands(KNIGHT);
+    pParty->pCharacters[KNIGHT].inventory.add(chargedWand(static_cast<ItemId>(wand), 3));
+    auto chargesTape = tapes.custom([] { return wandCharges(KNIGHT); });
+    auto recoveringTape = charTapes.isRecovering(KNIGHT);
+    auto statusTape = tapes.statusBar();
+    auto soundTape = tapes.sounds();
+    test.startTaping();
+
+    equipFromBackpack(game, KNIGHT, static_cast<ItemId>(wand));
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+
+    EXPECT_EQ(chargesTape, tape(-1, 3));
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
+    EXPECT_CONTAINS(soundTape.flatten(), SOUND_error);
 }

@@ -9,4 +9,4 @@
 - Parent owns central builds/runs until a verification lease. No lane build tree, visible app, installed profile or save changes.
 - Exact upstream #2276 location is unconfirmed; the packet covers a nearby authored stair/trap traversal without claiming the reporter's exact reproduction.
 - Optional hidden capture requires the existing validated temporary PNG path and hidden/non-grabbing real-renderer assertions.
-- Status: draft tests; no compilation or runtime acceptance yet. Private geometry and logs stay ignored.
+- Status: frozen for consolidation. Central compilation and all four headless cases passed; both independent hidden OpenGL cases/captures passed and were inspected. No runtime repair. Private geometry and logs stay ignored.

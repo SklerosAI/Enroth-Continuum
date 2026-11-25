@@ -164,7 +164,7 @@ inline int playerSpellDamage(SpellId spell, int spellLevel, int monsterHp, Rando
 inline bool hasOwnPlayerCast(SpellId spell) {
     return spell == SPELL_FEATHER_FALL || spell == SPELL_JUMP || spell == SPELL_FLY || isPlayerAttackSpell(spell) ||
            spell == SPELL_PROTECTION_FROM_MAGIC || spell == SPELL_BLESS || spell == SPELL_HEALING_TOUCH ||
-           spell == SPELL_HEROISM || spell == SPELL_CURE_WOUNDS;
+           spell == SPELL_HEROISM || spell == SPELL_CURE_WOUNDS || spell == SPELL_ENCHANT_ITEM;
 }
 
 /**

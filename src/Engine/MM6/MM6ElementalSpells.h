@@ -14,6 +14,7 @@
 #include "Engine/MM6/MM6EventSpell.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6StandardBonusMap.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -22,6 +23,7 @@
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/mm7_data.h"
@@ -158,6 +160,85 @@ inline void buffCharacters(CharacterBuff buff, int power, Duration duration, Mas
 }
 
 } // namespace detail
+
+/**
+ * Runs MM6 Enchant Item on an item. The chance is 10 percent per skill point. Only a regular item with no bonus that
+ * isn't broken can be enchanted, and a weapon only by a Master. A weapon worth less than 250 gold, or anything else
+ * worth less than 450, is too poor. A failed roll or a poor item breaks the item. Normal gives a standard bonus with
+ * the strength of treasure level 2. Expert and Master give one with the strength of level 3 four times in five, and
+ * otherwise a special bonus of the two lowest ranks. A weapon always gets the special bonus.
+ *
+ * @offset 0x4254C3
+ *
+ * @param item                          Item the player picked.
+ * @param spellLevel                    Caster's spell level.
+ * @param mastery                       Caster's mastery, Normal to Master.
+ * @param table                         MM6 item table.
+ * @param rng                           Game RNG.
+ * @return                              Nothing when the item got its bonus, otherwise the status line of the failure.
+ */
+inline std::optional<LstrId> enchantItem(Item &item, int spellLevel, Mastery mastery, const ItemTable &table, RandomEngine &rng) {
+    const ItemType type = table.items[item.itemId].type;
+    const bool weapon = type <= ITEM_TYPE_BOW;
+    if (std::to_underlying(item.itemId) > 134 || type > ITEM_TYPE_AMULET || (weapon && mastery != MASTERY_MASTER) ||
+        item.specialEnchantment != ITEM_ENCHANTMENT_NULL || item.standardEnchantment || item.standardEnchantmentStrength != 0 ||
+        item.IsBroken())
+        return LSTR_SPELL_FAILED;
+
+    auto setRaw = [&item](int offset, int value) {
+        if (item.mm6RawRecord)
+            item.mm6RawRecord->setWord(offset, value);
+    };
+    auto setBroken = [&item] {
+        item.SetBroken();
+        if (item.mm6RawRecord)
+            item.mm6RawRecord->setWord(20, item.mm6RawRecord->conditionRaw() | 2);
+    };
+    const bool poor = item.GetValue() < (weapon ? 250 : 450);
+    if (rng.random(100) >= 10 * spellLevel || poor) {
+        setBroken();
+        return poor ? LSTR_ITEM_IS_NOT_OF_HIGH_ENOUGH_QUALITY : LSTR_SPELL_FAILED;
+    }
+
+    if (mastery == MASTERY_NOVICE || (rng.random(100) < 80 && !weapon)) {
+        int total = 0;
+        for (Attribute attribute : kStandardBonusAttributes)
+            total += table.standardEnchantments[attribute].chanceByItemType[type];
+        if (total == 0)
+            return LSTR_SPELL_FAILED;
+        const int roll = rng.random(total);
+        int index = 0;
+        for (int sum = table.standardEnchantments[kStandardBonusAttributes[0]].chanceByItemType[type]; sum < roll;)
+            sum += table.standardEnchantments[kStandardBonusAttributes[++index]].chanceByItemType[type];
+        const Segment<int> strength = table.standardEnchantmentRangeByTreasureLevel[mastery == MASTERY_NOVICE ? ITEM_TREASURE_LEVEL_2 : ITEM_TREASURE_LEVEL_3];
+        item.standardEnchantment = kStandardBonusAttributes[index];
+        item.standardEnchantmentStrength = strength.front() + rng.random(strength.back() - strength.front() + 1);
+        setRaw(4, index + 1);
+        setRaw(8, item.standardEnchantmentStrength);
+        return {};
+    }
+
+    auto weight = [&](ItemEnchantment enchantment) {
+        const SpecialEnchantmentData &row = table.specialEnchantments[enchantment];
+        return row.enchantmentLevel <= 1 ? static_cast<int>(row.chanceByItemType[type]) : 0;
+    };
+    int total = 0;
+    for (ItemEnchantment enchantment : table.specialEnchantments.indices())
+        total += weight(enchantment);
+    if (total == 0)
+        return LSTR_SPELL_FAILED;
+    const int roll = rng.random(total);
+    int sum = 0;
+    for (ItemEnchantment enchantment : table.specialEnchantments.indices()) {
+        sum += weight(enchantment);
+        if (sum > roll) {
+            item.specialEnchantment = enchantment;
+            setRaw(12, std::to_underlying(enchantment));
+            break;
+        }
+    }
+    return {};
+}
 
 /**
  * A queued player cast of a Fire, Air, Water or Earth spell.

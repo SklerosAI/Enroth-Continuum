@@ -29,6 +29,7 @@
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/mm7_data.h"
 
@@ -561,4 +562,63 @@ GAME_TEST(MM6ElementalSpells, IndoorAndOutdoorSpells) {
 
     EXPECT_EQ(hpTape.delta(), -22);
     EXPECT_EQ(mpTape.back(), 75);
+}
+
+static ItemId plainItem(bool weapon, bool rich) {
+    // A regular MM6 item worth at least 450 gold, or less than 250.
+    for (int id = 1; id <= 134; id++) {
+        const ItemData &data = pItemTable->items[static_cast<ItemId>(id)];
+        if ((data.type <= ITEM_TYPE_BOW) == weapon && data.type <= ITEM_TYPE_AMULET && (rich ? data.baseValue >= 450 : data.baseValue < 250))
+            return static_cast<ItemId>(id);
+    }
+    throw std::runtime_error("MM6 has no such plain item");
+}
+
+GAME_TEST(MM6ElementalSpells, EnchantItem) {
+    // Enchant Item was turned down as not available. The player picks an item in the caster's backpack. A good item
+    // gets a bonus, a poor one breaks, and a weapon is beyond anyone but a Master. Every outcome costs the spell points.
+    struct Case {
+        Mastery mastery;
+        bool weapon;
+        bool rich;
+        bool enchanted;
+        bool broken;
+        std::string status;
+    };
+    const std::vector<Case> cases = {
+        {MASTERY_NOVICE, false, true, true, false, ""},
+        {MASTERY_MASTER, false, true, true, false, ""},
+        {MASTERY_MASTER, true, true, true, false, ""},
+        {MASTERY_MASTER, false, false, false, true, "Item is not of high enough quality"},
+        {MASTERY_EXPERT, true, true, false, false, "Spell failed"},
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(fmt::format("mastery={} weapon={} rich={}", std::to_underlying(c.mastery), c.weapon, c.rich));
+        test.prepareForNextTest();
+        enterFirstMapFromNewGame(game);
+        teachSorcerer(mm6::SPELL_ENCHANT_ITEM, CombinedSkillValue(10, c.mastery));
+        InventoryEntry entry = pParty->pCharacters[SORCERER].inventory.add(Item(plainItem(c.weapon, c.rich)));
+        const Pointi cell = entry.geometry().topLeft();
+        auto enchantedTape = tapes.custom([entry] { return entry->standardEnchantment || entry->specialEnchantment != ITEM_ENCHANTMENT_NULL; });
+        auto brokenTape = tapes.custom([entry] { return entry->IsBroken(); });
+        auto mpTape = charTapes.mp(SORCERER);
+        auto screenTape = tapes.screen();
+        auto statusTape = tapes.statusBar();
+        auto recoveringTape = charTapes.isRecovering(SORCERER);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_ENCHANT_ITEM);
+        game.tick(); // The item screen opens.
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + cell * 32 + Pointi(16, 16));
+        for (int frame = 0; frame < 100 && (frame == 0 || screenTape.back() != SCREEN_GAME); frame++)
+            game.tick(); // The spell lands on the item, and the screen closes two seconds later.
+
+        EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_SPELL_BOOK, SCREEN_GAME, SCREEN_CASTING, SCREEN_GAME));
+        EXPECT_EQ(enchantedTape.back(), c.enchanted);
+        EXPECT_EQ(brokenTape.back(), c.broken);
+        EXPECT_EQ(mpTape.delta(), -10);
+        EXPECT_CONTAINS(recoveringTape, true);
+        if (!c.status.empty())
+            EXPECT_CONTAINS(statusTape, c.status);
+    }
 }

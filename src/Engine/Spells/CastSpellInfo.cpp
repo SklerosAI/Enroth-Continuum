@@ -139,6 +139,7 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
  * @param pCastSpell                    Queued cast.
  * @param spellLevel                    Caster's spell level.
  * @param mastery                       Caster's mastery.
+ * @param mana                          Spell points the cast costs, for a failure that takes them anyway.
  * @param[in,out] recoveryTime          Spell recovery, Healing Touch shortens it.
  * @param sprite                        Spell sprite with the spell's object set, for the attack spells.
  * @param target                        Monster the spell aims at, or none.
@@ -146,7 +147,7 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
  * @return                              Whether the spell took effect, the caller then spends the mana, sets the
  *                                      recovery and plays the spell sound.
  */
-static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, Duration &recoveryTime,
+static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, int mana, Duration &recoveryTime,
                                SpriteObject &sprite, Pid target, const AIDirection &direction) {
     auto fail = [&](LstrId reason) {
         spellFailed(pCastSpell, reason);
@@ -200,6 +201,13 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
             sprite.uFacing = yaw;
             if (sprite.Create(yaw, direction.uPitchAngle, speed, pCastSpell->casterCharacterIndex + 1) != -1 && pParty->bTurnBasedModeOn)
                 ++pTurnEngine->pending_actions;
+        }
+    } else if (spell == mm6::SPELL_ENCHANT_ITEM) {
+        Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+        Item *item = pParty->pCharacters[pCastSpell->targetCharacterIndex].inventory.entry(pCastSpell->targetInventoryIndex).get();
+        if (std::optional<LstrId> failure = mm6::enchantItem(*item, spellLevel, mastery, *pItemTable, *grng)) {
+            caster.SpendMana(mana); // MM6 takes the spell points before it looks at the item.
+            return fail(*failure);
         }
     } else if (mm6::isElementalCast(spell)) {
         initSpellSprite(&sprite, spellLevel, mastery, pCastSpell);
@@ -455,7 +463,7 @@ void CastSpellInfoHelpers::castSpell() {
             }
         } else if (engine->gameTitle() == GameTitle::MM6 &&
                    (mm6::hasOwnPlayerCast(pCastSpell->uSpellID) || mm6::isElementalCast(pCastSpell->uSpellID))) {
-            if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))
+            if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))
                 continue;
             pPlayer->SpendMana(uRequiredMana);
             setSpellRecovery(pCastSpell, recoveryTime);
@@ -3353,8 +3361,10 @@ void pushSpellOrRangedAttack(SpellId spell,
 
         if (engine->gameTitle() == GameTitle::MM6) {
             flags &= ~ON_CAST_TargetedEnchantment;
-            if (mm6::isItemTargetSpell(spell))
+            if (mm6::isItemTargetSpell(spell)) {
+                flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedActorOrCharacter | ON_CAST_TargetedCharacter);
                 flags |= ON_CAST_TargetedEnchantment;
+            }
         }
         if (engine->gameTitle() == GameTitle::MM6 && spell == mm6::SPELL_HEALING_TOUCH) {
             flags &= ~ON_CAST_TargetedActorOrCharacter;

@@ -341,7 +341,7 @@ The interface turns down any other regular spell (`shouldRefusePlayerSpell`), an
 | Attack | Flame Arrow 2, Fire Bolt 4, Static Charge 13, Sparks 15, Lightning Bolt 18, Ice Bolt 28, Magic Arrow 35, Spirit Arrow 45 |
 | Elemental attack | Fireball 6, Ring of Fire 7, Fire Blast 8, Meteor Shower 9, Inferno 10, Incinerate 11, Implosion 20, Starburst 22, Cold Beam 24, Poison Spray 26, Acid Burst 30, Ice Blast 32, Stun 34, Deadly Swarm 37, Blades 39, Rock Blast 41, Turn to Stone 42, Death Blossom 43, Mass Distortion 44 |
 | Travel | Feather Fall 16, Jump 19, Fly 21, Water Walk 27 |
-| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Stone Skin 38, Bless 46, Healing Touch 47, Heroism 51 |
+| Support | Torch Light 1, Fire 3, Wizard Eye 12, Electricity 14, Cold 25, Poison 69 and Magic 36 protections, Haste 5, Shield 17, Enchant Item 29, Stone Skin 38, Bless 46, Healing Touch 47, Heroism 51 |
 | Healing | Awaken 23, Stone to Flesh 40, Cure Weakness 67, First Aid 68, Cure Wounds 71 |
 
 Attack spell damage is `mm6::playerSpellDamage` (MM6.exe 0x47F0A0). Flame Arrow, Magic Arrow, Spirit Arrow and Blades
@@ -349,7 +349,7 @@ roll to hit against armor class like arrows, the others always hit. Monster resi
 cast by events and by monsters have their own verified lists (`isVerifiedEventSpell`, `isVerifiedMonsterSpell`),
 covered on [Events](mm6-events.md) and [Combat and monsters](mm6-combat-and-monsters.md).
 
-Not castable yet in the four elemental schools: Enchant Item 29, Town Portal 31 and Lloyd's Beacon 33. Spirit, Mind,
+Not castable yet in the four elemental schools: Town Portal 31 and Lloyd's Beacon 33. Spirit, Mind,
 Body, Light and Dark still have most of their spells refused. Power Cure's heal rule is in source
 (`MM6PowerCureRules.cpp`) but the spell isn't on the list.
 
@@ -393,21 +393,25 @@ flying object.
 ### Spells that pick an item
 
 MM6.exe's cast routine (0x422000) sends two spells to an item in the caster's backpack: Enchant Item 29 and Golden
-Touch 79 (`mm6::isItemTargetSpell`). Both are refused, so no MM6 cast opens the item screen yet.
+Touch 79 (`mm6::isItemTargetSpell`). Golden Touch is refused. Enchant Item opens the item screen and runs
+`mm6::enchantItem` on the item the player clicks.
 
 Enchant Item's case is 0x4254C3. The spell points are spent first. The item must be a regular item (id up to 134)
 with no bonus that isn't broken, and at Normal and Expert not a weapon. A weapon worth less than 250 gold or
 anything else worth less than 450 is "not of high enough quality". The chance is 10 percent per skill point. A failed
 roll or a low value breaks the item. On success Normal gives a standard bonus with the strength range of treasure
 level 2. Expert and Master give a standard bonus with the range of level 3 four times in five, and otherwise a
-special bonus of level code 0 or 1. A Master's weapon always gets the special bonus. None of this is ported. MM7's item spells,
+special bonus of level code 0 or 1. A Master's weapon always gets the special bonus. Every failure keeps the spell
+points and the recovery. The treasure levels assume the strength table is indexed from level 1, as the item generator
+(0x448790) indexes it. The portrait reaction on a failure and GrayFace's pause on the item screen (W10) are not
+ported. MM7's item spells,
 Fire Aura 4, Recharge Item 28, Enchant Item 30 and Vampiric Weapon 91, share their numbers with MM6's Fire Bolt, Ice
 Bolt, Acid Burst and Mass Curse. The MM6 cast push clears MM7's item flag and sets it only for MM6's two.
 
 The item screen is MM6.exe's window 0x1F: `leather` at (8, 8), `fr_inven` and the backpack, `border5` and `border6`,
 and Cancel at (392, 318), 74 by 32, drawn with `buttesc1` and `buttesc2` when pressed. There is no paperdoll. The
 cursor is `MICON2` and the status line says "Select Target". A click on the backpack (0x420370) picks the item. Cancel
-uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6.exe's effect of either spell.
+uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6.exe's effect of Golden Touch.
 
 Scrolls, spellbook items and wands are not implemented, and each throws, which ends the game. Using a scroll throws
 in `Character::useItem` before the item is consumed. Reading a spellbook refuses a character whose class can't learn

@@ -455,8 +455,13 @@ Engine::~Engine() {
     pAudioPlayer.reset();
 }
 
-void Engine::LogEngineBuildInfo() {
-    MM_INFO("OpenEnroth, revision {} built on {}", gitRevision(), buildTime());
+void Engine::LogEngineBuildInfo([[maybe_unused]] GameTitle title) {
+    const char *name = "OpenEnroth";
+#if defined(__APPLE__)
+    if (title == GameTitle::MM7)
+        name = "Enroth Continuum MM7 (based on OpenEnroth)";
+#endif
+    MM_INFO("{}, revision {} built on {}", name, gitRevision(), buildTime());
     MM_INFO("Extra build information: {}/{}/{} {}", OE_BUILD_PLATFORM, OE_BUILD_ARCHITECTURE, OE_BUILD_COMPILER, PROJECT_VERSION);
 }
 

@@ -34,8 +34,15 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
     std::optional<bool> portable;
     app->add_option(
         "--data-path", result.dataPath,
+#if defined(__APPLE__) && defined(EC_MM7_ONLY)
+        "MM7 game data folder. If omitted, check ENROTH_CONTINUUM_MM7_PATH, "
+        "then OPENENROTH_MM7_PATH; either override is exclusive. Without an override, "
+        "check ~/Library/Application Support/Enroth Continuum/Game Data/MM7, then the current folder."
+#else
         "Selected game's data folder. If omitted, check its environment override, "
-        "current folder, platform-specific installation paths, then its Mac support folder.")->check(CLI::ExistingDirectory)->option_text("PATH");
+        "current folder, platform-specific installation paths, then its Mac support folder."
+#endif
+        )->check(CLI::ExistingDirectory)->option_text("PATH");
     app->add_option(
         "--user-path", result.userPath,
         "User data folder. Defaults to the selected game's separate profile.")->check(CLI::ExistingDirectory)->option_text("PATH");

@@ -117,7 +117,7 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
 
 GameStarter::GameStarter(GameStarterOptions options, std::function<void(FileSystem *)> prepareUserFs): _options(std::move(options)) {
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
-    Engine::LogEngineBuildInfo();
+    Engine::LogEngineBuildInfo(_options.gameTitle);
 
     try {
         initialize(prepareUserFs);

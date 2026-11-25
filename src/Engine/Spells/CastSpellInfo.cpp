@@ -37,6 +37,7 @@
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
@@ -132,7 +133,8 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
 /**
  * Runs the effect of an MM6 player spell that MM6 casts differently from the shared case with its ID, see
  * `mm6::hasOwnPlayerCast`.
- * A cast that fails shows its reason and sets the full spell recovery, as MM6 does.
+ * A cast that fails shows its reason and sets the full spell recovery, as MM6 does. A cast that MM6 turns down shows
+ * its reason and costs nothing.
  *
  * @param pCastSpell                    Queued cast.
  * @param spellLevel                    Caster's spell level.
@@ -198,6 +200,24 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
             sprite.uFacing = yaw;
             if (sprite.Create(yaw, direction.uPitchAngle, speed, pCastSpell->casterCharacterIndex + 1) != -1 && pParty->bTurnBasedModeOn)
                 ++pTurnEngine->pending_actions;
+        }
+    } else if (mm6::isElementalCast(spell)) {
+        initSpellSprite(&sprite, spellLevel, mastery, pCastSpell);
+        mm6::ElementalCast cast;
+        cast.spell = spell;
+        cast.casterIndex = pCastSpell->casterCharacterIndex;
+        cast.targetCharacterIndex = pCastSpell->targetCharacterIndex;
+        cast.target = target;
+        cast.yaw = direction.uYawAngle;
+        cast.pitch = direction.uPitchAngle;
+        cast.distance = direction.uDistance;
+        cast.spellLevel = spellLevel;
+        cast.mastery = mastery;
+        cast.starburstRangeFix = engine->config->gameplay.FixStarburst.value();
+        cast.cureWindow = engine->config->gameplay.FixConditionSpells.value() ? mm6::TIMED_CURE_WINDOW_DESCRIBED : mm6::TIMED_CURE_WINDOW_ORIGINAL;
+        if (std::optional<LstrId> refusal = mm6::castElementalSpell(cast, sprite)) {
+            spellFailed(pCastSpell, *refusal);
+            return false;
         }
     } else {
         throw std::runtime_error("MM6 spell has no own player cast");
@@ -433,7 +453,8 @@ void CastSpellInfoHelpers::castSpell() {
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastLloydsBeacon, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), param2);
                 pCastSpell->flags |= ON_CAST_NoRecoverySpell;
             }
-        } else if (engine->gameTitle() == GameTitle::MM6 && mm6::hasOwnPlayerCast(pCastSpell->uSpellID)) {
+        } else if (engine->gameTitle() == GameTitle::MM6 &&
+                   (mm6::hasOwnPlayerCast(pCastSpell->uSpellID) || mm6::isElementalCast(pCastSpell->uSpellID))) {
             if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))
                 continue;
             pPlayer->SpendMana(uRequiredMana);
@@ -3354,6 +3375,15 @@ void pushSpellOrRangedAttack(SpellId spell,
                 character->pActiveSkills[skillForSpell(spell)].mastery();
             if (mastery == MASTERY_NOVICE)
                 flags |= ON_CAST_TargetedCharacter;
+        }
+        if (engine->gameTitle() == GameTitle::MM6 && mm6::isElementalCast(spell)) {
+            flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedActorOrCharacter | ON_CAST_TargetedCharacter | ON_CAST_TargetedTelekinesis);
+            const Mastery mastery = checkSkill ? checkSkill.mastery() : character->pActiveSkills[skillForSpell(spell)].mastery();
+            const mm6::ElementalTarget kind = mm6::elementalTarget(spell, mastery);
+            if (kind == mm6::ELEMENTAL_TARGET_CHARACTER)
+                flags |= ON_CAST_TargetedCharacter;
+            if (kind == mm6::ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED && pParty->bTurnBasedModeOn && !target)
+                flags |= ON_CAST_TargetedActor;
         }
     }
 

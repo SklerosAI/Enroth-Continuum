@@ -12,6 +12,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/AttackList.h"
 #include "Engine/MM6/MM6ChestTrap.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterProjectile.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
@@ -775,6 +776,9 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
         pAudioPlayer->playSound(SOUND_fireBall, SOUND_MODE_PID, Pid(OBJECT_Sprite, uLayingItemID));
         return 0;
     }
+
+    if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Character && mm6::isElementalObject(*object))
+        return mm6::processPlayerObjectImpact(uLayingItemID, pid);
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Character &&
         mm6::isPlayerAttackSpell(object->uSpellID) && object->uSpellID != mm6::SPELL_SPARKS) {

@@ -26,6 +26,7 @@
 #include "Engine/MM6/MM6Calendar.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6EventSpell.h"
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
@@ -4351,6 +4352,10 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
             return;
         } else {
             // party hits self
+            if (engine->gameTitle() == GameTitle::MM6) {
+                mm6::damageCharacterFromPartySpell(*spritefrom, targetchar);
+                return;
+            }
             Character *playerPtr = &pParty->pCharacters[targetchar];
             int damage;
             DamageType damagetype;

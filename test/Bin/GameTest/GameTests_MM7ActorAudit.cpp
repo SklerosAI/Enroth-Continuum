@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 
@@ -56,11 +57,10 @@ std::optional<Vec3f> summonPosition(bool distantFromLegacyHeight) {
 
 void prepareSummoner(const Vec3f &position) {
     pActors.clear();
-    pActors.reserve(2);
     Actor &actor = pActors.emplace_back(Actor(0));
     actor.monsterInfo = pMonsterStats->infos[MONSTER_RAT_A];
     actor.monsterInfo.specialAbilityDamageDiceRolls = 1;
-    actor.monsterInfo.field_3C_some_special_attack = MONSTER_RAT_A;
+    actor.monsterInfo.field_3C_some_special_attack = std::to_underlying(MONSTER_RAT_A);
     actor.monsterInfo.specialAbilityDamageDiceBonus = 0;
     actor.pos = position;
     actor.sectorId = pIndoor->GetSector(position);

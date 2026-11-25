@@ -21,6 +21,7 @@ struct V5SaveFields {
     DecorationRuntimeSaveFields decorations;
     std::string lastTown;
     SavedBeacons beacons;
+    std::vector<std::uint8_t> thumbnailRgba;
 };
 
 std::vector<std::uint8_t> encodeV5Save(const V5SaveFields &fields, GameTitle title);

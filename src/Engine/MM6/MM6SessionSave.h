@@ -39,6 +39,7 @@ struct SessionSaveFields {
     ChestRerollLayouts rerolls;
     std::string lastTown; // Map file name, empty for none.
     SavedBeacons beacons;
+    std::vector<std::uint8_t> thumbnailRgba;
 };
 
 std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, GameTitle title);

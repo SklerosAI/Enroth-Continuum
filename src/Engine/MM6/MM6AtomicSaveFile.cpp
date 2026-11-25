@@ -1,4 +1,5 @@
 #include "MM6AtomicSaveFile.h"
+#include "MM6SaveThumbnailSection.h"
 
 #include <algorithm>
 #include <array>
@@ -108,6 +109,7 @@ SaveHeaderFields decodeV4SlotShell(std::span<const std::uint8_t> bytes) {
 
 SaveHeaderFields decodeV5SlotShell(std::span<const std::uint8_t> bytes) {
     SaveContainer container = decodeSaveContainer(bytes);
+    removeSaveThumbnailSection(&container, GameTitle::MM6);
     constexpr std::array<char, 4> beaconTag = {'B', 'E', 'A', 'C'};
     if (!container.sections.empty() && container.sections.back().tag == beaconTag && !container.sections.back().required)
         container.sections.pop_back();
@@ -161,10 +163,12 @@ SaveHeaderFields decodeV6OutdoorSlotShell(std::span<const std::uint8_t> bytes) {
  * @param bytes                         Bytes of a v7 slot file.
  * @return                              HEAD of the nineteen v2 raw owners. Throws unless they are followed by a
  *                                      required PRKM, an optional TIMR, an optional ARTC, an optional CHRL and an
- *                                      optional LTWN and an optional BEAC, whose payloads are left to the caller's validator.
+ *                                      optional LTWN, an optional BEAC and an optional final THMB. Gameplay payloads
+ *                                      are left to the caller's validator.
  */
 SaveHeaderFields decodeV7SlotShell(std::span<const std::uint8_t> bytes) {
     SaveContainer container = decodeSaveContainer(bytes);
+    removeSaveThumbnailSection(&container, GameTitle::MM6);
     constexpr std::array<char, 4> parkedTag = {'P', 'R', 'K', 'M'};
     constexpr std::array<char, 4> timerTag = {'T', 'I', 'M', 'R'};
     constexpr std::array<char, 4> artifactTag = {'A', 'R', 'T', 'C'};

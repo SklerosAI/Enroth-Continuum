@@ -41,15 +41,15 @@ the container's known-tag list is refused. An optional section with an unknown t
 The container layer only frames bytes. Which sections a given version must hold is checked one level up by the
 manifest decoders (`decodeRawSave`, `decodeSessionSave`, the v3 to v6 decoders and the slot shells in
 `MM6AtomicSaveFile.cpp`). Those decoders want an exact section set. A missing, extra or duplicate section is refused,
-and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN` then `BEAC` after
-its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then optional `TIMR`, `ARTC`,
-`CHRL`, `LTWN` and `BEAC` sections in that order.
+and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN`,
+`BEAC` and final `THMB` after its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then optional `TIMR`, `ARTC`,
+`CHRL`, `LTWN`, `BEAC` and `THMB` sections in that order.
 
 ### Section payloads
 
-Every payload except `ACTR` starts with its own one-byte payload version, separate from the container version. `ACTR`
-starts with the four bytes `ACTR` instead. Decoders accept exactly the version they write. There is no migration
-between payload versions, a save with any other version byte is refused. Changing a payload layout means bumping its
+Every payload except `ACTR` and `THMB` starts with its own one-byte payload version, separate from the container
+version. `ACTR` starts with the four bytes `ACTR` instead. `THMB` is a fixed-size RGBA image without a payload header.
+Decoders accept exactly the version they write. There is no migration between payload versions, a save with any other version byte is refused. Changing a payload layout means bumping its
 version byte and deciding what happens to saves written before, see [Changing a section](#changing-a-section).
 
 ## Container versions
@@ -60,9 +60,9 @@ version byte and deciding what happens to saves written before, see [Changing a 
 | 2 | The 19 raw owners, see below | Never written as a file by the game. It is the core of v3 to v7, and the new game stages its first save as v2 bytes in memory. |
 | 3 | v2 + `ACTR`, `GNPC`, `RNGS` (22) | Only nested inside v4 and v5. |
 | 4 | v3 + `EVRT` (23) | The first-map anchor kept in memory, see [First-map saves](#first-map-saves-v5). |
-| 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN`, `BEAC` (26 to 28) | Written: a save on the first map of a session that never left it. |
+| 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN`, `BEAC`, `THMB` (26 to 29) | Written: a save on the first map of a session that never left it. |
 | 6 | Outdoor: v5 + `VIST` (27). Indoor: v2 + `GNPC`, `RNGS`, `EVRT`, `IFOV`, `IACR`, `ISCR`, `IDCR`, `IDRT`, `ISRT`, `IART` | No codecs. An unused outdoor slot shell and writer remain. |
-| 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL`, `LTWN` and `BEAC` (20 to 25) | Written: every other save. `SESSION_SAVE_VERSION`. |
+| 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL`, `LTWN`, `BEAC` and `THMB` (20 to 26) | Written: every other save. `SESSION_SAVE_VERSION`. |
 
 A slot file on disk is always v5 or v7. The slot shell (`decodeNumberedSlotShell`) picks v7 when the container version
 is 7 and v5 otherwise, and both validators run the full staging pass before a file is trusted.
@@ -126,6 +126,7 @@ Added by v3 to v7:
 | `CHRL` | 1 | `MM6ChestRerollSection.cpp` | v7, optional | The chests the chest reroll mod can still reroll, each with its loot layout |
 | `LTWN` | 1 | `MM6LastTownSection.cpp` | v5 and v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
 | `BEAC` | 1 | `MM6BeaconSection.cpp` | v5 and v7, optional | Up to five beacons per character, with destination, expiration and a 92 by 68 RGBA preview |
+| `THMB` | None | `MM6SaveThumbnailSection.cpp` | v5 and v7, optional and final | A 150 by 112 RGBA viewport preview for the save and load menus |
 
 `PRKM` holds, per map of the session and sorted by name: the map name, the 75 map and 125 decoration event
 variables, the actor list as full actor images, and the ground-item sprite list. Each item's fields follow its actor or
@@ -166,6 +167,13 @@ The v2 manifest still refuses beacons. First-map v5 saves preserve the last town
 and `BEAC` sections while retaining their generated NPC and random-state owners. Both formats share the same detached
 beacon staging and capture, including the previews.
 
+`THMB` follows every gameplay section and contains exactly 67,200 bytes, with red, green, blue and alpha bytes
+per pixel in top-to-bottom row order. Saves without it load with no preview. The codecs retain it for canonical
+round trips, but live staging does not publish it as gameplay state. Saving captures the world viewport after the
+gameplay candidate is built, then the normal atomic writer commits both together. A capture failure omits the
+preview. Replacement keeps the complete previous primary, including its preview, as the backup. The load list
+continues to admit validated primary slots only, without silently restoring a damaged primary from its backup.
+
 ### Native map deltas
 
 `MAPS` and `CHST` carry original-format MM6 map deltas, not a port format. A decoded delta is: an 8-byte reset
@@ -198,7 +206,6 @@ Not held by a v7 save:
 - Generated NPCs and the gameplay random state. v7 has no `GNPC` or `RNGS`. Street NPCs come back the way they do on
   a map return.
 - Indoor face changes. v7 has no `IFOV`, so a face change survives only when the map's reload script reapplies it.
-- A thumbnail. The load list shows the display name, map and playing time only.
 - Transient state: screen overlays, an in-flight map change (refused), the turn-based queue and frame timing.
 
 A save in turn-based mode is an ordinary save, and every load comes back in real time. MM6.exe clears the party's
@@ -354,6 +361,7 @@ left out. A slot that would need backup recovery is refused for load.
   [MM6ArtifactCollectionSection.h](../src/Engine/MM6/MM6ArtifactCollectionSection.h),
   [MM6ChestRerollSection.h](../src/Engine/MM6/MM6ChestRerollSection.h),
   [MM6LastTownSection.h](../src/Engine/MM6/MM6LastTownSection.h), [MM6BeaconSection.h](../src/Engine/MM6/MM6BeaconSection.h) optional save sections
+- [MM6SaveThumbnailSection.h](../src/Engine/MM6/MM6SaveThumbnailSection.h) optional viewport preview codec
 - [MM6BeaconRuntime.h](../src/Engine/MM6/MM6BeaconRuntime.h) shared v5/v7 capture and detached preview staging
 - [MM6FirstMapManualSave.h](../src/Engine/MM6/MM6FirstMapManualSave.h) arming, save and load entry points
 - [MM6V5FirstMapNativeSlotPolicy.h](../src/Engine/MM6/MM6V5FirstMapNativeSlotPolicy.h) slot names and slot policy
@@ -366,7 +374,8 @@ left out. A slot that would need backup recovery is refused for load.
   [MM6ParkedMapSection_ut.cpp](../src/Engine/MM6/Tests/MM6ParkedMapSection_ut.cpp),
   [MM6MapTimerSection_ut.cpp](../src/Engine/MM6/Tests/MM6MapTimerSection_ut.cpp),
   [MM6RawSaveFields_ut.cpp](../src/Engine/MM6/Tests/MM6RawSaveFields_ut.cpp) and one `_ut.cpp` per section codec
-- Game tests: [GameTests_MM6Autosave.cpp](../test/Bin/GameTest/GameTests_MM6Autosave.cpp),
+- Game tests: [GameTests_MM6SaveThumbnails.cpp](../test/Bin/GameTest/GameTests_MM6SaveThumbnails.cpp),
+  [GameTests_MM6Autosave.cpp](../test/Bin/GameTest/GameTests_MM6Autosave.cpp),
   [GameTests_MM6SaveAnywhere.cpp](../test/Bin/GameTest/GameTests_MM6SaveAnywhere.cpp),
   [GameTests_MM6Save.cpp](../test/Bin/GameTest/GameTests_MM6Save.cpp). The `DISABLED_` fresh-process pairs run
   through [run_mm6_firstmap_gate.py](../tools/run_mm6_firstmap_gate.py)

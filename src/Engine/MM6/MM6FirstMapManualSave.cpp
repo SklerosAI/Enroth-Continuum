@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Party.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
@@ -16,6 +17,7 @@
 
 #include "MM6MapTransition.h"
 #include "MM6SessionSave.h"
+#include "MM6SaveThumbnailSection.h"
 #include "MM6V4SaveFields.h"
 #include "MM6V5FirstMapLoadAttempt.h"
 #include "MM6V5FirstMapLoadPreflight.h"
@@ -105,6 +107,26 @@ bool isManualSaveArmed() {
     return sessionTemplate != nullptr;
 }
 
+static std::vector<std::uint8_t> captureThumbnailPixels() {
+    try {
+        const RgbaImage image = render->MakeViewportScreenshot(SAVE_THUMBNAIL_WIDTH, SAVE_THUMBNAIL_HEIGHT);
+        if (image.width() != SAVE_THUMBNAIL_WIDTH || image.height() != SAVE_THUMBNAIL_HEIGHT)
+            return {};
+        std::vector<std::uint8_t> pixels;
+        pixels.reserve(SAVE_THUMBNAIL_BYTES);
+        for (Color color : image.pixels()) {
+            pixels.push_back(color.r);
+            pixels.push_back(color.g);
+            pixels.push_back(color.b);
+            pixels.push_back(color.a);
+        }
+        return pixels;
+    } catch (const std::exception &error) {
+        MM_WARNING("MM6 preview capture failed: {}", error.what());
+        return {};
+    }
+}
+
 static FirstMapManualSaveResult saveSlot(std::string_view fileName, std::string_view displayName,
                                          V5FirstMapCaptureBoundary boundary) {
     FirstMapManualSaveResult result;
@@ -116,7 +138,7 @@ static FirstMapManualSaveResult saveSlot(std::string_view fileName, std::string_
         if (armedSourceV4 && pParty->pPickedItem.itemId == ITEM_NULL) { // A v5 load admits only an empty cursor.
             try {
                 result.outcome = manualSaveOutcome(writeV5FirstMapNativeLiveSave({*root, *root}, result.fileName, *armedSourceV4, displayName,
-                                                                                 boundary, GameTitle::MM6, numberedSlotValidator(), testFault).outcome);
+                                                                                 boundary, GameTitle::MM6, numberedSlotValidator(), testFault, captureThumbnailPixels).outcome);
                 return result;
             } catch (const std::exception &e) {
                 // A v5 save holds the first map's ground items and actors in their native slots, an emptied or added
@@ -124,7 +146,8 @@ static FirstMapManualSaveResult saveSlot(std::string_view fileName, std::string_
                 MM_INFO("MM6 save to '{}' falls back to a v7 save, the v5 capture refused: {}", result.fileName, e.what());
             }
         }
-        const std::vector<std::uint8_t> candidate = captureSessionSave(*sessionTemplate, displayName, GameTitle::MM6);
+        const std::vector<std::uint8_t> gameplay = captureSessionSave(*sessionTemplate, displayName, GameTitle::MM6);
+        const std::vector<std::uint8_t> candidate = withSaveThumbnail(gameplay, captureThumbnailPixels(), GameTitle::MM6);
         result.outcome = manualSaveOutcome(writeNumberedSlotCandidate({*root, *root}, result.fileName, candidate, GameTitle::MM6,
                                                                       numberedSlotValidator(), testFault));
     } catch (const std::exception &e) {

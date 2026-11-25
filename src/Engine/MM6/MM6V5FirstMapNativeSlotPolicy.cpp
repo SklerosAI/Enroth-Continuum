@@ -1,4 +1,5 @@
 #include "MM6V5FirstMapNativeSlotPolicy.h"
+#include "MM6SaveThumbnailSection.h"
 
 #include <algorithm>
 #include <memory>
@@ -158,11 +159,14 @@ V5FirstMapSaveOutcome writeNumberedSlotCandidate(
 V5FirstMapSaveAttempt writeV5FirstMapNativeLiveSave(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> sourceV4, std::string_view displayName, V5FirstMapCaptureBoundary boundary,
-    GameTitle title, const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault) {
+    GameTitle title, const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault,
+    const SaveThumbnailCapture &captureThumbnail) {
     requireNativeRootAndSlot(root, slotName, title, validate);
     const auto source = std::unique_ptr<V4SaveFields>(new V4SaveFields(decodeV4Save(sourceV4, title)));
     source->v3.raw.metadata.header.displayName = displayName;
     auto candidate = captureV5FirstMapLiveSession(encodeV4Save(*source, title), boundary);
+    if (captureThumbnail)
+        candidate = withSaveThumbnail(candidate, captureThumbnail(), title);
     const V5FirstMapSaveOutcome outcome = writeNumberedSlotCandidate(
         root, slotName, candidate, title, validate, fault);
     return {std::move(candidate), outcome};
@@ -187,7 +191,7 @@ std::vector<SaveSlotInfo> listV5FirstMapNativeSlots(
     for (const std::string &name : names) {
         try {
             const auto bytes = readV5FirstMapNativeLoadSlot(root, name, title, validate);
-            result.push_back({name, numberedSlotHeader(bytes), false});
+            result.push_back({name, numberedSlotHeader(bytes), false, decodeSaveThumbnailSection(decodeSaveContainer(bytes), title)});
         } catch (const std::exception &) {
             // A slot that cannot be loaded as it is stays out of the menu.
         }

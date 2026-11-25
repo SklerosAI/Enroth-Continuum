@@ -98,6 +98,21 @@ python3 thirdparty/gtest_parallel/gtest-parallel build/test/Bin/GameTest/OpenEnr
 
 Add `--gtest_filter=MM6Houses.*` (the `=` is required) to narrow the run.
 
+### Consolidated coverage
+
+For a broad catalogue such as spells, items or books, prefer a sweep through one input-created party and one loaded
+session when the cases can share that state. Report the current case with `SCOPED_TRACE` and verify each result before
+moving on. Do not replace normal item use or casting with direct writes to the learned-spell or effect state.
+
+Keep focused regression tests where they isolate a failure, need a different map, exercise rejection, or verify fresh
+process save durability. Consolidated sweeps complement those tests. A fresh process for every catalogue entry is not
+required.
+
+The MM6 spellbook acceptance gate must begin with all 99 books in party inventory, learn all 99 through ordinary item
+use in one headless session, and verify the matching learned bits and book consumption for every book. Fixture setup
+may grant inventory and school skills. It must not grant the learned spells themselves. Player casting admission remains
+a separate check from book learning.
+
 ### Tapes
 
 A tape records one value every frame while taping is on. `GAME_TEST` hands the body three recorders: `tapes`

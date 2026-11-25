@@ -39,7 +39,7 @@ void prepareCaster(int caster, bool othersRecover) {
         character.timeToRecovery = othersRecover && i != caster ? 500_ticks : 0_ticks;
         character.portrait = PORTRAIT_NORMAL;
     }
-    pParty->pCharacters[caster].classType = CLASS_SORCERER;
+    pParty->pCharacters[caster].classType = CLASS_WIZARD;
     pParty->pCharacters[caster].bHaveSpell[SPELL_EARTH_TELEKINESIS] = true;
     pParty->pCharacters[caster].setSkillValue(SKILL_EARTH, CombinedSkillValue(10, MASTERY_MASTER));
     pParty->setActiveCharacterIndex(caster);

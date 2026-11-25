@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -304,6 +305,7 @@ class GUIWindow_MM6House : public GUIWindow_House {
     bool _bountyShown = false; // The NPC tells the town hall's bounty, see `huntBounty`.
     bool _joinOffer = false; // The resident offers to join, see `offerToJoin`.
     bool _trainingTimePassed = false;
+    std::array<uint8_t, 4> _donationCounts = {};
     std::optional<mm6::HouseServiceOption> _bankTransfer; // Deposit or withdraw while the player types the amount.
     std::string _roomMovie;
     int64_t _roomMovieStart = 0; // Platform tick count at which the room movie started.

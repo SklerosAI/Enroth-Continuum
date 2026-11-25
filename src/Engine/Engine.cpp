@@ -1457,8 +1457,9 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     }
 
     if (pParty->pPartyBuffs[PARTY_BUFF_HASTE].Expired()) {
-        for (Character &character : pParty->pCharacters)
-            character.SetCondition(CONDITION_WEAK, 0);
+        if (engine->gameTitle() != GameTitle::MM6)
+            for (Character &character : pParty->pCharacters)
+                character.SetCondition(CONDITION_WEAK, 0);
         pParty->pPartyBuffs[PARTY_BUFF_HASTE].Reset();
     }
 

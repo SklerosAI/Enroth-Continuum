@@ -1,6 +1,7 @@
 #pragma once
 
 class Character;
+struct Party;
 
 namespace mm6 {
 
@@ -36,5 +37,14 @@ int templeHealPrice(const Character &character, float value);
  * @param character                     Character to heal.
  */
 void templeHeal(int houseId, Character *character);
+
+/**
+ * @offset 0x49DE09 (MM6)
+ *
+ * @param party                         Party receiving the temple's cumulative Master blessings.
+ * @param reputation                    Effective reputation after the donation.
+ * @param spellLevel                    Zero-based day of the month mod 7, plus 1.
+ */
+void applyTempleDonationBlessings(Party *party, int reputation, int spellLevel);
 
 } // namespace mm6

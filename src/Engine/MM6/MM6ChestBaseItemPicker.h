@@ -26,7 +26,8 @@ struct ChestBaseItemPick {
 };
 
 /**
- * The base item stage of MM6.exe's any-item picker, with its tier-6 artifact roll.
+ * The base item stage of MM6.exe's any-item picker, with its tier-6 artifact roll. Every regular item gets exactly
+ * its weight, see the roll.
  *
  * @param title                         Must be `GameTitle::MM6`.
  * @param treasureLevel                 Treasure level 1..6.
@@ -88,12 +89,8 @@ inline std::optional<ChestBaseItemPick> pickChestBaseItemId(
         return result;
     }
 
-    const int roll = draw() % static_cast<int>(weightSum);
+    const int roll = draw() % static_cast<int>(weightSum) + 1; // MM6.exe doesn't add the 1, so item 1 gets one chance more than its weight and the last item one less.
     result.nextRngState = rngState;
-    if (roll == 0) {
-        result.itemId = 1;  // Original zero-remainder branch, even if item 1 has zero weight.
-        return result;
-    }
 
     int cumulative = 0;
     for (int id = 1; id <= 399; ++id) {

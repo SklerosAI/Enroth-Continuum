@@ -664,7 +664,7 @@ GAME_TEST(MM6ChestScreen, RightClickShowsTheItemUnderTheCursorOnALaterPage) {
     // Right-clicking an item on a chest's later page shows that item. With this roll chest 1 of the Shadow Guild has one
     // item on its second page, in the top left cell, where the first type's grid offset finds no cell.
     startNewGameThroughInput(game);
-    mm6::chestTitleState().lcgState = 12;
+    mm6::chestTitleState().lcgState = 205;
     game.teleportTo(pMapTable->GetMapInfo("d08.blv"), Vec3f(2624, 4344, 0), 90, -20); // South of chest 1, looking down at it.
     auto linesTape = tapes.titleLines();
     auto pagesTape = tapes.custom([] { return chestPages(1); });
@@ -731,7 +731,7 @@ GAME_TEST(MM6Chest, OverflowShowsMostValuableItems) {
     // Chest items that didn't fit the grid on first opening were never shown. This roll puts twelve items into chest 1
     // of the Abandoned Temple. MM6 showed eight, four gold piles among them, and hid four weapons. Placed most valuable
     // first and packed into rows, only the Emerald Staff, nine cells tall, has no room on the first page.
-    constexpr int ornateTrident = 40, longbow = 42, crossbow = 47, emeraldStaff = 62;
+    constexpr int ornateTrident = 40, longbow = 42, accurateCrossbow = 48, emeraldStaff = 62;
     for (bool fix : {false, true}) {
         SCOPED_TRACE(fmt::format("fix={}", fix));
         test.prepareForNextTest();
@@ -749,7 +749,7 @@ GAME_TEST(MM6Chest, OverflowShowsMostValuableItems) {
             EXPECT_EQ(hiddenTape.back(), std::vector<int>{emeraldStaff});
             EXPECT_EQ(drawnChestItems(quadsTape.back(), 1), 11);
         } else {
-            EXPECT_EQ(hiddenTape.back(), (std::vector<int>{ornateTrident, crossbow, emeraldStaff, longbow}));
+            EXPECT_EQ(hiddenTape.back(), (std::vector<int>{ornateTrident, accurateCrossbow, emeraldStaff, longbow}));
             EXPECT_EQ(drawnChestItems(quadsTape.back(), 1), 8);
         }
         EXPECT_EQ(hiddenTape.front().size(), 12); // Nothing has a cell before the first opening.

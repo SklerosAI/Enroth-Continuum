@@ -181,6 +181,12 @@ on its party copy.
 The travel rest also marks the party as rested (0x4962CC), and so does closing the rest screen, see
 [Nicolai's disappearance](mm6-events.md#nicolai-disappears-after-a-rest).
 
+## Released items
+
+MM6.exe's release path at 0x41FE70 throws the held item toward the horizontal mouse position, using the angle helper
+at 0x45B880. The helper measures the pointer from the viewport center against depth 2000, initialized at 0x420CD2,
+and the throw adds that angle to the party yaw at 0x42008A. The port follows it for MM6. MM7 keeps its forward throw.
+
 ## Other ways between maps
 
 | Route | Where |

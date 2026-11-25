@@ -19,6 +19,7 @@ class GUIWindow_Rest : public GUIWindow {
 
  private:
     Duration hourglassLoopTimer;
+    bool _cancelQueued = false;
 };
 
 enum class RestType {

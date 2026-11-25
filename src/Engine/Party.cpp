@@ -10,6 +10,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
@@ -20,6 +21,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -1002,7 +1004,8 @@ void Party::dropHeldItem() {
     sprite.uSectorID = pBLVRenderParams->uPartyEyeSectorID;
     sprite.timeSinceCreated = 0_ticks;
     sprite.containing_item = pPickedItem;
-    sprite.Create(_viewYaw, 184, 200, 0);
+    const int yaw = engine->gameTitle() == GameTitle::MM6 ? mm6::droppedItemYaw(_viewYaw, mouse->position().x, pCamera3D->screenCenterX) : _viewYaw;
+    sprite.Create(yaw, 184, 200, 0);
 
     pParty->takeHoldingItem();
 }

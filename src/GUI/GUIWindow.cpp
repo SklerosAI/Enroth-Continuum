@@ -477,7 +477,19 @@ void DialogueEnding() {
     gameTimer->setPaused(false);
 }
 
+static bool isLiveButton(const GUIButton *button) {
+    for (const GUIWindow *window : lWindowList)
+        for (const GUIButton *candidate : window->vButtons)
+            if (candidate == button)
+                return true;
+    return false;
+}
+
 void OnButtonClick::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (_playSound) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -504,6 +516,10 @@ void OnButtonClick3::Update() {
 }
 
 void OnSaveLoad::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (!sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -522,6 +538,10 @@ void OnSaveLoad::Update() {
 }
 
 void OnCancel::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -536,6 +556,10 @@ void OnCancel::Update() {
 }
 
 void OnCancel2::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (!sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -550,6 +574,10 @@ void OnCancel2::Update() {
 }
 
 void OnCancel3::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (!sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }

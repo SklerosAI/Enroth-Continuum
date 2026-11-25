@@ -162,6 +162,8 @@ GUIButton *GUI_HandleHotkey(PlatformKey hotkey) {
     for (GUIWindow *pWindow : lWindowList) {
         for (GUIButton *result : pWindow->vButtons) {
             if (result->action != INPUT_ACTION_INVALID && keyboardActionMapping->isBound(result->action, hotkey)) {
+                if (engine->gameTitle() == GameTitle::MM6 && pWindow->eWindowType == WINDOW_GAME_MENU)
+                    result->field_2C_is_pushed = true;
                 engine->_messageQueue->addMessageCurrentFrame(result->msg, result->msg_param, 0);
                 return result;
             }

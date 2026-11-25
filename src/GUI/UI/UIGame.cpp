@@ -240,6 +240,14 @@ void GUIWindow_GameMenu::Update() {
     // -----------------------------------
     // 004156F0 GUI_UpdateWindows --- part
     render->DrawQuad2D(game_ui_menu_options, pViewport.topLeft());
+    if (engine->gameTitle() == GameTitle::MM6) {
+        for (GUIButton *button : vButtons) {
+            if (button->field_2C_is_pushed) {
+                render->DrawQuad2D(button->vTextures[0], button->rect.topLeft());
+                button->field_2C_is_pushed = false;
+            }
+        }
+    }
 }
 
 //----- (00491CB5) --------------------------------------------------------

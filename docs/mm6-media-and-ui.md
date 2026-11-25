@@ -319,6 +319,9 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Loading screen | [LoadingScreenResources.h](../src/GUI/LoadingScreenResources.h) | One `loading.pcx`, no progress art and no hourglass animation |
 | Game over | [UIGameOver.h](../src/GUI/UI/UIGameOver.h) | `GUIWindow_MM6GameOver` for the MM6 finale |
 
+The six Escape menu buttons draw their pressed art before acting (`MM6.exe` 0x410121). The menu draws the button
+marked by mouse or hotkey input, then clears its pressed state.
+
 ### Spell popup
 
 Right-clicking a known spell in the spellbook draws `drawMM6SpellPopup`, after `MM6.exe`'s `0x40C580`. The box starts

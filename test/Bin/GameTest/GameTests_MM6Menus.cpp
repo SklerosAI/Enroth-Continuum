@@ -102,6 +102,39 @@ GAME_TEST(MM6GameMenu, ButtonsMatchArt) {
                                SCREEN_MENU, SCREEN_SAVEGAME, SCREEN_GAME));
 }
 
+GAME_TEST(MM6GameMenu, PressedButtonArt) {
+    // The Escape menu buttons showed no pressed art before their action.
+    auto quadsTape = tapes.hudQuads();
+    auto screenTape = tapes.screen();
+    for (int input : {0, 1, 2}) {
+        SCOPED_TRACE(input);
+        startNewGameThroughInput(game);
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2); // The game stops on the first frame, the menu opens on the second.
+        if (input == 0) {
+            game.pressAndReleaseButton(BUTTON_LEFT, 350, 180); // Controls.
+        } else if (input == 1) {
+            game.pressAndReleaseKey(PlatformKey::KEY_C);
+        } else {
+            game.moveMouse(639, 479);
+            for (int button = 0; button < 4; button++) {
+                game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+                game.tick();
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        }
+        game.tick(2); // The menu presents the pressed button, then acts on the input.
+        test.stopTaping();
+        game.goToMainMenu();
+    }
+
+    auto pressed = quadsTape.flatten().filter([](const DrawnQuad &quad) { return quad.texture == "control1"; });
+    EXPECT_EQ(pressed, tape(DrawnQuad{"control1", {242, 160}}, DrawnQuad{"control1", {242, 160}}, DrawnQuad{"control1", {242, 160}}));
+    EXPECT_EQ(screenTape, tape(SCREEN_MENU, SCREEN_OPTIONS, SCREEN_MENU, SCREEN_OPTIONS, SCREEN_MENU, SCREEN_OPTIONS));
+}
+
 GAME_TEST(MM6GameMenu, Controls) {
     // The Controls screen had MM7's options layout and its key binding and video buttons, which MM6 doesn't have.
     startNewGameThroughInput(game);

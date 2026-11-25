@@ -14,7 +14,10 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 - [MM6 campaign status](mm6-campaign-status.md): what an MM6 player can do today, how it is verified, chain and
   GrayFace progress, and the latest lane results.
-- [MM7 status](mm7-status.md): MM7 working gate, endings, promotions, quest durability, audit fixes and what remains.
+- [MM7 status](mm7-status.md): MM7 working gate, endings, durability, dated installed audit evidence and what remains.
+- [MM7 playthrough go/no-go](mm7-playthrough-go-no-go.md): recorded automated GO and remaining ordinary acceptance.
+- [MM7 audit](mm7-audit.md): reviewed behavior, native dispositions, hidden references and the finite headless boundary.
+- [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
 - [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md): whether MM6 is ready for an end-to-end playthrough, the
   player-reachable crashes that block it and what flips the verdict.
 - [Open questions](open-questions.md): open questions and known bugs across MM6 and MM7.

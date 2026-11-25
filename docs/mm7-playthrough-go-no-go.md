@@ -1,0 +1,56 @@
+# MM7 playthrough go/no-go
+
+Whether MM7 is ready for an end-to-end playthrough and what the recorded automated verdict establishes.
+
+## Verdict
+
+**November 25 recorded artifact: automated playthrough GO. Consolidated candidate: final gates pending.**
+
+Full ordinary Mac, audible and long graphical acceptance remain open.
+
+The default and enabled-mod gates, private-fixture checks, fresh save pairs and Light, Dark and war-dark ending
+chains pass for that frozen source-owned artifact. Installed identity, strict signatures, system linkage and
+bounded helper loads pass. [MM7 status](mm7-status.md) holds the dated results.
+
+The later owner revision removes Dragoon promotion elemental damage and retires its damage test. It preserves the
+class's creation, progression and save behavior. The consolidation also includes a shared rest-overlay lifetime
+repair with an MM7 input regression. These source changes require combined validation and replacement before they
+describe the installed helper. See [Dragoon](mm7-dragoon.md).
+
+## Systems
+
+| System | Recorded readiness | Remaining boundary |
+|---|---|---|
+| Launch and party creation | Headless GO, with historical owner play evidence | Current visible startup, focus and controls |
+| Save, load and quick save | Atomic writes, structural preflight, selected fresh-process and owner-copy admissions pass | Every legacy state and production-helper Save action |
+| Main quest and promotions | Both alignment endings, war-dark alternative and promotion endpoints execute | Long ordinary graphical campaign |
+| Maps, travel and side quests | All maps have bounded runtime references and selected routes have input coverage | Every room, route, schedule and interaction combination |
+| Spells, items and combat | Reviewed consumers and focused regressions pass | Named native/reference questions and unexercised combinations |
+| Vanilla and private mods | Default and enabled complement pass with title/profile isolation | Ordinary visible toggle, relaunch and owner transaction |
+| Interface and Atlas | Inspected hidden game frames, native menu plumbing and WebKit navigation pass | Physical Mac input, display scales and native commands |
+| Music, sound and movies | Decoding and representative hidden presentation pass | Current heard-media acceptance |
+| Recording | Collector, launcher and retention contracts have coverage | Owner-played recording and macOS permission |
+| Successive titles | Title locks and preserved sibling helper checks pass | Ordinary visible save/reload across title sessions |
+
+The [audit page](mm7-audit.md) distinguishes reviewed facts, intentional fork improvements and unresolved native
+questions. The full audit remains open at its ordinary Mac, audible and long-play scope.
+
+## Re-evaluation
+
+A new player-reachable crash or failed durable save invalidates the corresponding GO. A changed runtime needs the
+combined suite and relevant campaign chains before a new installed candidate inherits the verdict. An expected
+Dragoon-off refusal preserves the selected custom-class save and is part of the supported toggle behavior.
+
+Old upstream reports and general non-exhaustiveness are not automatically new blockers. A fresh end-to-end wrapper
+run is separate from the accepted source-owned component milestone. Public release work is optional.
+
+## Source
+
+- [MM7AtomicSaveFile.cpp](../src/Engine/MM7/MM7AtomicSaveFile.cpp),
+  [MM7SaveValidation.cpp](../src/Engine/MM7/MM7SaveValidation.cpp)
+- [GameTests_MM7DisposableSave.cpp](../test/Bin/GameTest/GameTests_MM7DisposableSave.cpp),
+  [MM7CampaignChain.h](../test/Bin/GameTest/MM7CampaignChain.h)
+- [GameTestMain.cpp](../test/Bin/GameTest/GameTestMain.cpp), the registered checkpoint pairs
+- [probe_mm7_owned_save.py](../tools/probe_mm7_owned_save.py)
+
+See also: [MM7 status](mm7-status.md), [MM7 audit](mm7-audit.md), [Dragoon](mm7-dragoon.md), [Testing](testing.md)

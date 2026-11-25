@@ -61,6 +61,19 @@ loot preview and Fortune's Turn. It still reports `0.1.1` and the tag did not mo
 ahead of the tag. The installed Atlas also carries a Release MM6 helper from `claude/mm6` at `626f5f431` for owner
 playtests, which reports `ECv0.1.1-255-g626f5f431`.
 
+## Post-tag personal MM7 audit candidate
+
+The November 25 installed record is the fresh tracked-source Release `abc24bdafc65`, with source-owned media
+libraries, sixteen audit repairs and native Atlas controls. It retains the inherited MM6 helper and its build
+record, profiles and recordings. The exact artifact passes its automated, durability, hidden-reference and
+installed identity gates. See [MM7 status](mm7-status.md) for that dated evidence.
+
+Later source at `5a018ce4f` removes Dragoon promotion elemental bonuses and retires their damage test. The
+consolidation also carries a shared rest-overlay repair with an MM7 regression. These source changes require final
+combined gates and a rebuilt replacement before they describe the installed app. Fixed published tags remain
+unchanged. The source-owned component milestone passes, while a fresh current wrapper invocation and broader
+ordinary Mac, audible and long-play acceptance retain their separate scope.
+
 ## How a release is built and checked
 
 1. **Gate on source.** Run the full build, `check_style`, the unit tests and the title's game tests, plus the other

@@ -51,3 +51,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-25: The three MM6 data-correction thrusts merge after the integrated suite passes. Recognized scripts and
   text tables are corrected in memory, and owner-provided map overlays preserve original indices. Local archives stay
   unchanged. The shared Golden Touch cleanup prevents later inventory clicks from remaining locked.
+- 2026-11-25: Current MM7 audit, acceptance, Dragoon and source-owned build facts move into canonical docs. The
+  138-reference installed assessment remains dated, and later source still requires its combined candidate gates.

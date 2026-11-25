@@ -1,18 +1,50 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-20: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-11-25: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
 
-Codex owns MM7. It is the fork's first playable title, released as `ECv0.1.0` on 2026-11-16 and patched as
-`ECv0.1.1` on 2026-11-20 (see [Releases](releases.md)). MM7 work continues on the single `codex/mm7` branch and
-reaches `master` from there. Its working gate closed on 2026-11-11: the current build launched through The Atlas, the
-owner played visibly with music, voices and combat sound, saved, relaunched and loaded, and a chained test run reached
-the Light ending through real saves. An end-to-end MM7 playthrough is GO since 2026-11-23, after the full suite and
-both C0-C7 chains passed again. The full audit (stage 3 of the delivery order) has not started. MM7's own pages on
-`codex/mm7` (`.llm-wiki/Campaign-Status.md` and `.llm-wiki/MM7-Playthrough-Go-No-Go.md`) are newer than this page,
-which was consolidated on 2026-11-19.
+MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
+The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
+interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
+and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
+
+The November 25 installed record is the source-owned Release `abc24bdafc65cf20bbe1ebb398bfd72b21748248`, with
+sixteen audit repairs and native Atlas controls. It comes from a fresh complete tracked-source archive with the
+validated source-owned dependencies. The component route is proven. A fresh end-to-end invocation of the current
+build wrapper is a separate check.
+
+Later MM7 source at `5a018ce4f` includes the owner's removal of the final Dragoon promotions' Air and Water melee
+bonuses and deletion of their damage regression. The class family, growth, skills, promotions and save handling
+remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
+Those source changes have not replaced the recorded installed helper. The combined candidate needs its final gates
+and replacement before it inherits a current installed verdict. See [Dragoon](mm7-dragoon.md).
+
+## November 25 frozen-artifact acceptance
+
+These results belong to the installed `abc24bdafc65` artifact. Later source changes require their own combined gates.
+
+| Gate | Recorded result |
+|---|---|
+| Default MM7 GameTest | 786 passes and 20 expected opt-in skips, zero failures |
+| Enabled complement | 54 passes and one off-only skip. Every default-skipped case passes enabled |
+| Unit and encoding | 1,125 default passes and 45 expected private-fixture skips. All 45 pass enabled. Encoding passes |
+| Shared-title controls | Explicit MM6 controls pass without skips |
+| Durability and campaigns | 28 writer/reader pairs and Light, Dark and war-dark C0–C7 chains pass, 80 fresh test children |
+| Owner compatibility | Copied primary/backup admissions and expected Dragoon-off refusal pass without changing originals |
+| Sealed helper loads | Externally compared exposed party/world snapshots agree across the writer and helper loads |
+| Hidden references | 138 inspected references, with failed attempts kept separate |
+| Installed candidate | Strict signatures, arm64/system linkage, title locks, ledger comparison and NPC smoke pass |
+
+The reference set comprises 22 earlier frames, 29 final interface frames, 76 map references, one normal-dialogue
+world reference and ten hidden Atlas WebKit viewports. Normal Escape input closes the previously obscuring dialogue.
+The fractional sector query is reproduced by encounter-spawn candidate arithmetic. Its caller attribution is
+source-supported inference without a dynamic stack. Several starts remain dark or close to geometry.
+
+Replay smoke bypasses built-in expected-state and RNG comparisons. The helper probes compare their actual exposed
+snapshots externally. These checks cover the observed fields and do not establish every serialized field or a
+production-helper Save action. Profiles, recordings and the inherited MM6 helper remain unchanged in that audit.
 
 ## Working gate (closed 2026-11-11)
 
@@ -61,16 +93,19 @@ Darron's deck, the Lantern of Light, Davrik's Signet Ring, the Griffin hunt, the
 before Falk's first Priest promotion, the Moon altar before Rebecca's Priest of Light, the Sun altar before Falk's
 Priest of Dark, the four Lich jars taken from the Walls of Mist chest and Markham's Vase before the Rogue hand-in.
 
-The last consolidated gate (2026-11-15) passed the full build, every style target, the unit tests, the default MM7
-game tests with only the opt-in mod cases skipped, the opt-in mod tests, all checkpoint pairs, both fresh chains and
-both hidden capture tests.
-
 ## Audit and results
 
-The 2026-11-07 source audit read the inherited engine against MM7 data in three parts: rules, campaign and events, and
-platform, saves and identity. Its findings drove the fixes below. The audit's remaining rows are rules catalogs
-(spells, items, classes, monsters, NPCs and routes, the campaign dependency graph) and Mac interface, media, mods and
-long visible play. Items it found that have no fix yet are in [Open questions](open-questions.md).
+The earlier source audit and GrayFace reconciliation supply the baseline for the November 24–25 review. The finite
+headless audit has no remaining demonstrated runtime defect or mandatory executable headless gate after its
+recorded diagnostic follow-ups. The broader acceptance boundary remains open. See [MM7 audit](mm7-audit.md).
+
+The latest installed repairs include retaliation, indoor summons, rejected and canceled consumables, composite
+weapon effects, artifact effects, sunrise, collision pressure plates and Zombie appearance. Telekinesis event
+commands use the caster as their implicit recipient, and main-hand spear replacement checks the chosen destination.
+Those last two are intentional improvements to inherited behavior. They preserve recovery, admission, explicit
+event targets and actual offhand restrictions.
+
+The older integrated repairs below remain part of the baseline.
 
 ### Combat audit fixes
 
@@ -164,27 +199,19 @@ The Atlas Atelier offers opt-in MM7 mods for a Private mods launch only: portrai
 stock refreshed on entry, All Artifacts + Storage (every spawnable artifact obtainable once, Castle Harmondale's
 chests as storage), Fortune's Turn (one choice since 2026-11-22 that covers the chest reroll button and rerolls of random
 monster and click loot, bounty targets, ore smith rewards and weapon enchantments) and the default-off Dragoon class.
-Details are in [Mods and Atlas](mods-and-atlas.md).
+Details are in [Mods and Atlas](mods-and-atlas.md) and [Dragoon](mm7-dragoon.md).
 
 ## Full audit plan
 
-The archive, map, spell, item and monster audit has not started. Its plan names the week of 2026-11-23, while the
-delivery order puts it after the MM6 working gate, so the start is the owner's call. The plan is delta-first:
-record the `codex/mm7` commit, the tag and the installed identities, then reuse the 2026-11-07 per-entry reports
-wherever an archive's hash and its consumers are unchanged. Raw output goes to an ignored
-`local-game-data/mm7/audit-2026-11-23/` folder and public summaries carry counts and code references only. The work
-order is archives and loader, maps and EVT with the campaign dependency graph, spells, items, then monsters, so that
-the first two supply IDs and reachability to the rest. Game probes run on copies in marked disposable profiles. A new
-checkpoint pair is added only for a distinct high-risk durable boundary the audit finds.
+- Ordinary Mac keyboard, mouse, focus, window, fullscreen and display-scale acceptance on the installed candidate.
+- Heard music, voices, sound and movies, with owner recording and macOS permission acceptance.
+- Long graphical play through an ending, with installed save/reload and successive title sessions.
+- The Strange Temple's settled native exit position and the named reference questions in [MM7 audit](mm7-audit.md).
+- A fresh current end-to-end wrapper invocation if that build-route check is wanted. The accepted personal Mac
+  component milestone already passes.
 
-## What remains
-
-- Visible Mac play through representative regions, combat, travel, branch choices and an ending, with UI, movie,
-  music and sound checks.
-- Fewer approach teleports in the chains, and ordinary movement and combat in more regions.
-- The Strange Temple exit-placement parity trace.
-- The full audit above: the rules catalogs and the campaign dependency graph.
-- The open items in [Open questions](open-questions.md).
+The [playthrough verdict](mm7-playthrough-go-no-go.md) names what changes invalidate the recorded automated GO.
+Raw evidence, saves, original engine bytes, images and logs remain private and ignored.
 
 ## Source
 
@@ -193,6 +220,7 @@ checkpoint pair is added only for a distinct high-risk durable boundary the audi
 - [MM7CampaignChain.h](../test/Bin/GameTest/MM7CampaignChain.h), [MM7GameplayHarness.h](../test/Bin/GameTest/MM7GameplayHarness.h)
 - [GameTests_MM7TransitionCombat.cpp](../test/Bin/GameTest/GameTests_MM7TransitionCombat.cpp)
 - [GameTests_MM7Scrolls.cpp](../test/Bin/GameTest/GameTests_MM7Scrolls.cpp)
+- [GameTests_MM6RestRobustness.cpp](../test/Bin/GameTest/GameTests_MM6RestRobustness.cpp), including the MM7 rest control
 - [run_mm7_campaign_chain.py](../tools/run_mm7_campaign_chain.py), [run_mm7_gameplay_harness.py](../tools/run_mm7_gameplay_harness.py)
 - [run_mm7_pretag_checkpoints.py](../tools/run_mm7_pretag_checkpoints.py), [probe_mm7_owned_save.py](../tools/probe_mm7_owned_save.py),
   [GameTests_MM7DisposableSave.cpp](../test/Bin/GameTest/GameTests_MM7DisposableSave.cpp)
@@ -200,4 +228,4 @@ checkpoint pair is added only for a distinct high-risk durable boundary the audi
   [GameTests_MM7WarAlternatives.cpp](../test/Bin/GameTest/GameTests_MM7WarAlternatives.cpp),
   [MM7MalwickCampaign.cpp](../test/Bin/GameTest/MM7MalwickCampaign.cpp)
 
-See also: [Project overview](project-overview.md), [Releases](releases.md), [Open questions](open-questions.md), [Mods and Atlas](mods-and-atlas.md), [Testing](testing.md)
+See also: [MM7 audit](mm7-audit.md), [Playthrough verdict](mm7-playthrough-go-no-go.md), [Mods and Atlas](mods-and-atlas.md), [Testing](testing.md)

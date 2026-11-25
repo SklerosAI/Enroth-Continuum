@@ -294,3 +294,34 @@ GAME_TEST(MM6WeaponEnchants, OnlyForceStunsAndMagicResistsIt) {
     }
 }
 
+
+GAME_TEST(MM6WeaponEnchants, BlowResistedToNothingIsAMiss) {
+    // A blow that a monster's resistance took to nothing made the monster flinch when the weapon's enchantment hurt it.
+    // MM6 calls the blow a miss, the enchantment's damage still lands and the monster doesn't flinch. An ooze is immune
+    // to physical damage.
+    const int ooze = 115;
+    for (bool immune : {true, false}) {
+        SCOPED_TRACE(immune);
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        wieldEnchanted(game, SKILL_SWORD, CombinedSkillValue::novice(), longsword, ITEM_ENCHANTMENT_OF_INFERNOS);
+        const int monster = spawnAhead(game, immune ? ooze : veteran, 300, immune ? SPAWN_STATIONARY : SPAWN_DUMMY);
+        auto monsterHpTape = actorTapes.hp(monster);
+        auto stateTape = actorTapes.aiState(monster);
+        auto speechTape = tapes.speeches();
+        test.startTaping();
+
+        attackUntilHit(game, monster);
+
+        ASSERT_EQ(monsterHpTape.size(), 2);
+        if (immune) {
+            EXPECT_GE(monsterHpTape.delta(), -18); // Infernos adds 16 to 18 fire, an ooze takes fire in full.
+            EXPECT_LE(monsterHpTape.delta(), -16);
+            EXPECT_MISSES(stateTape, InPain);
+            EXPECT_CONTAINS(speechTape.back(), SPEECH_ATTACK_MISS);
+        } else {
+            EXPECT_CONTAINS(stateTape, InPain);
+            EXPECT_MISSES(speechTape.back(), SPEECH_ATTACK_MISS);
+        }
+    }
+}

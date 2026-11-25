@@ -3303,6 +3303,13 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         return 0;
     }
     pMonster->hp -= uDamageAmount;
+    if (engine->gameTitle() == GameTitle::MM6 && !projectileSprite && v61 == 0 && pMonster->hp > 0) {
+        character->playReaction(SPEECH_ATTACK_MISS); // MM6.exe 0x4312FF judges a blow by its own damage, whatever its weapon added.
+        Actor::AddOnDamageOverlay(uActorID_Monster, 1, 0);
+        for (int overlay : extraDamageOverlays)
+            Actor::AddOnDamageOverlay(uActorID_Monster, overlay, 0);
+        return uDamageAmount;
+    }
     if (uDamageAmount == 0 && !hit_will_stun) {
         character->playReaction(SPEECH_ATTACK_MISS);
         return 0;

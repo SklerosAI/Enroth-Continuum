@@ -145,8 +145,10 @@ GAME_TEST(MM7FrontendCapture, DISABLED_MenusCapture) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     game.pressGuiButton("GameMenu_LoadGame");
-    game.tick(2);
+    game.tick(4); // The constructor presents a reading frame before constructing its slots/buttons.
     ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LOAD);
     ASSERT_FALSE(saveLoadMenu()->slots().empty());
     game.pressGuiButton("LoadMenu_Slot0");
     game.tick(4);

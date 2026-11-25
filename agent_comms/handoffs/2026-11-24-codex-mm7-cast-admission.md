@@ -43,12 +43,23 @@ this work does not claim an observed MM7 save refusal.
 
 ## Verification and boundaries
 
-`git diff --check` and changed-file C++ lint passed in the lane. No builds or game processes ran here:
-central integration owns the before/after build and runtime verification.
-Run `MM7CastAdmission.*`, `MM7Scrolls.*`, relevant spell/wand controls and
-changed-file lint there, then the integrated milestone gates. The tests were
-committed separately so baseline failures can be recorded before applying the
-implementation. This handoff records implementation, not a passing test claim.
+`git diff --check` and changed-file C++ lint passed in the lane. No builds
+or game processes ran in this worktree; the parent performed the central
+before/after checks and reported these results on 2026-11-24:
+
+- The separate test-only baseline reproduced the armor, consumable-admission
+  and orphan-targeting failures before the source fixes were applied.
+- At integrated `ceb7eb0cb`, all 23 focused MM7 cases passed. This includes all
+  13 `MM7CastAdmission` cases and the five existing `MM7Scrolls` regressions.
+- Four separate-process MM6 controls passed on that integrated source:
+  startup/chest guard, first-map monster spells, archer and Goblin King.
+
+The tests were committed separately to retain the before/after failure proof.
+These are bounded headless regressions and shared-core controls, not a full
+suite, campaign, installed-app or graphical-play acceptance claim. The
+integration owner retains the private central command logs and performs the
+broader milestone gates. This branch is frozen after the verification handoff;
+merge equivalent work into `codex/mm7` before retiring its checkout and ref.
 
 Changed code: `src/Application/Game.cpp`, `src/Engine/Objects/Character.cpp`,
 `src/Engine/Spells/CastSpellInfo.{h,cpp}`. New test:

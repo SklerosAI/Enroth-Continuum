@@ -7,4 +7,4 @@
 - Round bound: three thrusts: native menus/window eligibility; safe quit/close/reopen lifecycle; headless verification.
 - Preserve `GameBuild.swift`, Atlas HTML, all title routing and recorder implementation. No installs or visible launches.
 - Builds await parent resource slot. No MM6 checkout/profile/helper is touched.
-- Status: active, 2026-11-24.
+- Status: complete; source verified at `4d9e1d46c`, scope released to parent for integration, 2026-11-24.

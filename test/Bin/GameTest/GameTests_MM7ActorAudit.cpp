@@ -108,8 +108,12 @@ GAME_TEST(MM7ActorAudit, RetaliationRejectsSameGroupAndInactiveAttackers) {
 GAME_TEST(MM7ActorAudit, IndoorSummonUsesSummonerHeight) {
     game.startNewGame();
     std::optional<Vec3f> position;
-    for (MapId map : {MAP_TEMPLE_OF_THE_MOON, MAP_MOUNT_NIGHON, MAP_CASTLE_LAMBENT}) {
-        game.teleportTo(map, Vec3f(), 0);
+    // Existing campaign/endings and Issue2867 anchors keep the party inside a
+    // valid sector while the floor search selects a separate summoner position.
+    for (const auto &[map, anchor] : std::array{
+             std::pair{MAP_CASTLE_LAMBENT, Vec3f(-3456, 12700, 1115)},
+             std::pair{MAP_MOUNT_NIGHON, Vec3f(5894, -11456, 576)}}) {
+        game.teleportTo(map, anchor, 0);
         position = summonPosition(true);
         if (position)
             break;
@@ -132,7 +136,7 @@ GAME_TEST(MM7ActorAudit, IndoorSummonUsesSummonerHeight) {
 
 GAME_TEST(MM7ActorAudit, IndoorSummonKeepsOrdinaryFloorAndRejectsOutsideSector) {
     game.startNewGame();
-    game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(), 0);
+    game.teleportTo(MAP_CASTLE_HARMONDALE, Vec3f(-3770, 1664, 0), 0); // Existing throne-room-door test anchor.
     auto position = summonPosition(false);
     ASSERT_TRUE(position.has_value());
     prepareSummoner(*position);

@@ -9,3 +9,4 @@
 - Explicit MM7 appearance gate preserves MM6 call-site behavior. Keep Divine Intervention's Zombie exclusion and Reanimate's intentional application.
 - Tests and repair are separate commits. Parent owns all central builds and tests until it grants a verification lease.
 - No private data, saves, captures or raw logs enter Git. No installed-app or profile work.
+- Status: frozen for parent consolidation. Parent verified baseline seven appearance failures, repaired 9/9 focused cases, four fresh MM6 controls and changed C++ lint. Broad gates/candidate rebuild remain parent work.

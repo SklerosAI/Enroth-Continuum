@@ -30,7 +30,14 @@ Parent reports the regression-only central build at `14ca3f41f` compiled cleanly
 face/voice/live-portrait restoration; their other clearing, terminal-condition preservation and defeat assertions passed.
 That is the failure-before proof, not a claimed successful audit gate.
 
-Repair verification is pending the parent's central build/run. Suggested focused filter:
+Parent subsequently verified the exact repair `8656b614e`: all seven new cases plus the two existing
+Divine Restoration/Divine Intervention controls passed (9/9). All four separate-process MM6 controls passed,
+and changed C++ lint passed. No runtime changes beyond the committed repair were included. The baseline XML
+confirms all seven failures were specifically appearance assertions; clearing, terminal-condition and defeat
+assertions passed before the repair. Private logs remain under the ignored audit root as `condition-clearing-*`.
+
+The broader gates and Release candidate rebuild remain pending this new runtime and the parent's independent
+wand-acceptance/capture work. These focused results do not supersede those pending gates. Suggested focused filter:
 
 ```
 MM7ConditionClearing.*:MM7Combat.DivineRestorationClearsTargetConditions:MM7Combat.DivineInterventionPreservesZombie:Issues.Issue2777*:MM7LichPromotion.*
@@ -90,3 +97,8 @@ report is a demonstrated blocker. No source repair in those areas was attempted 
 
 Private geometry, logs, raw captures, owner saves and assets remain outside Git. The parent owns final wiki/report
 reconciliation and broad gate decisions.
+
+## Final lane disposition
+
+The three assigned behavior thrusts are complete and the lane is frozen for the parent's verified consolidation.
+The parent ran all builds/tests; this lane performed no game runs, builds, installed-app actions or save writes.

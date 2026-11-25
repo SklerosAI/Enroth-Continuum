@@ -161,7 +161,8 @@ void GUIWindow_Rest::Update() {
         if (currentRestType != REST_NONE) {
             Party::restOneFrame();
         }
-    } else {
+    } else if (!_cancelQueued) {
+        _cancelQueued = true;
         new OnCancel(pButton_RestUI_Exit->rect.topLeft(), {0, 0}, pButton_RestUI_Exit, localization->str(LSTR_EXIT_REST));
     }
 }

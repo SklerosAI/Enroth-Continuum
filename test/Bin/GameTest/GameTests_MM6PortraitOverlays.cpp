@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -9,6 +10,7 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
@@ -16,6 +18,7 @@
 #include "Engine/MM6/MM6ScopedNewGameSave.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
@@ -335,4 +338,27 @@ GAME_TEST(MM6Fog, NewDayRollsTheFog) {
     EXPECT_EQ(foggyTape, tape(false, true));
     EXPECT_EQ(storedTape, tape(false, true));
     EXPECT_EQ(distanceTape.back(), std::pair(0, 4096)); // Medium fog.
+}
+
+
+GAME_TEST(MM6Trails, FireBoltLeavesRedDots) {
+    // A Fire Bolt's trail was drawn with MM7's effpar03 bitmap, which MM6 lacks, so it showed missing-texture boxes. MM6
+    // leaves dots of the object's trail colour.
+    auto trailTape = tapes.custom([] {
+        std::vector<std::pair<bool, Color>> result;
+        for (const Particle &particle : engine->particle_engine->pParticles)
+            if (particle.timeToLive > 0_ticks)
+                result.emplace_back(particle.texture == assets->getMM6ParticleDot(), particle.uParticleColor);
+        std::ranges::sort(result, [](const auto &l, const auto &r) { return l.first < r.first; });
+        result.erase(std::unique(result.begin(), result.end()), result.end());
+        return result;
+    });
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_FIRE_BOLT, CombinedSkillValue(4, MASTERY_NOVICE));
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_FIRE_BOLT);
+    game.tick(); // The bolt flies a frame and leaves its first dots.
+
+    EXPECT_EQ(trailTape.back(), std::vector({std::pair(true, Color(255, 0, 0))}));
 }

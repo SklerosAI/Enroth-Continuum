@@ -4,12 +4,15 @@
 #include <cassert>
 #include <utility>
 
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Overlays.h"
+#include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Timer.h"
 
@@ -205,6 +208,21 @@ void drawScreenOverlays() {
         if (overlay.spriteFrameTime >= overlay.animLength)
             overlay.Reset();
     }
+}
+
+void createTrailDot(Vec3f pos, ObjectDescFlags flags, Color color) {
+    if (!(flags & OBJECT_DESC_TRAIL_PARTICLE))
+        return;
+    Particle_sw particle;
+    particle.type = ParticleType_Bitmap | ParticleType_Ascending;
+    particle.x = pos.x;
+    particle.y = pos.y;
+    particle.z = pos.z;
+    particle.uDiffuse = color;
+    particle.timeToLive = Duration::fromTicks(256 + vrng->random(64));
+    particle.texture = assets->getMM6ParticleDot();
+    particle.particle_size = 0.25f; // MM6 plots one pixel, about this size a thousand units away.
+    engine->particle_engine->AddParticle(&particle);
 }
 
 } // namespace mm6

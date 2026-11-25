@@ -230,6 +230,13 @@ time, and an overlay without the persistent flag is dropped once its animation h
 - The sparkles of other sources, the event variable writes (`0x440AAC` onwards), the temple heal (`0x49E24A`)
   and the item effects at `0x481900`, are not ported.
 
+### Object trails
+
+An object with the trail flag (`0x100`) leaves dots behind it as it flies (`0x462D0B`). MM6's particle system keeps 100
+of them, each a single pixel of the object's 16-bit trail colour that drifts up and lasts 256 to 319 ticks
+(`0x4348E0`, `0x434DD0`, `0x46A290`). The fire (`0x200`) and line (`0x400`) variants place the dot off the object's
+path. MM6 has no `effpar` particle bitmaps. `mm6::createTrailDot` leaves a small dot of the trail colour for all three.
+
 ## Portraits and voice
 
 [MM6Portraits.h](../src/Engine/MM6/MM6Portraits.h) holds the portrait model.

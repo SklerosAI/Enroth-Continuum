@@ -1,8 +1,12 @@
 #pragma once
 
+#include "Engine/Data/ObjectEnums.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Spells/SpellEnums.h"
+
+#include "Library/Color/Color.h"
+#include "Library/Geometry/Vec.h"
 
 namespace mm6 {
 
@@ -43,5 +47,17 @@ void sparkleSpellPortraits(SpellId spell, Mastery mastery, int targetCharacterIn
  * @offset 0x4361A0
  */
 void drawScreenOverlays();
+
+/**
+ * Leaves a dot of an object's trail colour where the object flies, as MM6's particle system does for an object with
+ * the trail flag. The dot drifts up and lasts 256 to 319 ticks. MM6's fire and line trails offset their dot along the
+ * object's path, the port leaves all three at the object.
+ *
+ * @offset 0x4348E0
+ * @param pos                           Object's position.
+ * @param flags                         Object's flags, nothing is left without `OBJECT_DESC_TRAIL_PARTICLE`.
+ * @param color                         Object's trail colour.
+ */
+void createTrailDot(Vec3f pos, ObjectDescFlags flags, Color color);
 
 } // namespace mm6

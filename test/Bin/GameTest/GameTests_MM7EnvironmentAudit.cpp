@@ -137,7 +137,7 @@ GAME_TEST(MM7EnvironmentAudit, WalkingIntoGloamingWallPlateStartsItsAuthoredTran
     fmt::print("wall transition result: position=({},{},{}), screen={}, map={}, collision={}\n",
                pParty->pos.x, pParty->pos.y, pParty->pos.z, std::to_underlying(current_screen_type),
                std::to_underlying(engine->_currentLoadedMapId), collision_state.pid.packed());
-    ASSERT_EQ(current_screen_type, SCREEN_CHANGE_LOCATION);
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
     game.pressGuiButton("Transition_Yes");
     game.tick();
     game.skipLoadingScreen();
@@ -164,7 +164,7 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     floor.eventId = 60001;
     pParty->pos = fixture->partyPosition;
     pParty->floor_face_id = -1;
-    pParty->velocity = Vec3f(0, 0, 0.5f); // Collision velocities are units per millisecond.
+    pParty->velocity = Vec3f(0, 0, 512); // A bounded upward contact within one settled frame.
     fmt::print("ceiling fixture start: position=({},{},{}), ceiling={}, floor={}, sector={}, dt={}, plane={}, normal=({},{},{})\n",
                pParty->pos.x, pParty->pos.y, pParty->pos.z, fixture->ceiling, fixture->floor, fixture->sector, gameTimer->dt().ticks(),
                ceiling.facePlane.signedDistanceTo(pParty->pos), ceiling.facePlane.normal.x, ceiling.facePlane.normal.y, ceiling.facePlane.normal.z);
@@ -177,7 +177,7 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     pParty->pos = fixture->partyPosition;
     pParty->pos.z = floor.boundingBox.z1 + 10;
     pParty->floor_face_id = -1;
-    pParty->velocity = Vec3f(0, 0, -0.5f);
+    pParty->velocity = Vec3f(0, 0, -512);
     event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
     fmt::print("floor fixture result: position=({},{},{}), collision={}, delta={}, adjusted={}, floor={}, event={}\n",

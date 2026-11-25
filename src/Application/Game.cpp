@@ -305,8 +305,12 @@ void Game::closeTargetedSpellWindow() {
             mouse->SetCursorImage("MICON2");
         } else {
             CastSpellInfo *spellInfo = pGUIWindow_CastTargetedSpell->spellInfo();
-            if ((spellInfo->flags & ON_CAST_CastingInProgress) && spellInfo->scroll.itemId != ITEM_NULL)
-                pParty->setHoldingItem(std::exchange(spellInfo->scroll, Item()));
+            if (spellInfo->flags & ON_CAST_CastingInProgress) {
+                if (spellInfo->scroll.itemId != ITEM_NULL)
+                    pParty->setHoldingItem(std::exchange(spellInfo->scroll, Item()));
+                if (engine->gameTitle() == GameTitle::MM7)
+                    spellInfo->uSpellID = SPELL_NONE; // Closing canceled targeting must also release its queued cast.
+            }
             pGUIWindow_CastTargetedSpell = nullptr;
             mouse->SetCursorImage("MICON1");
             engine->_statusBar->clearEvent();

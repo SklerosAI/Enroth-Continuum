@@ -323,6 +323,7 @@ void moveAcrossTrap(EngineController &game, float targetX, bool west, bool jump,
     ASSERT_TRUE(std::isfinite(pParty->pos.x) && std::isfinite(pParty->pos.y) && std::isfinite(pParty->pos.z));
     ASSERT_EQ(engine->_currentLoadedMapId, MAP_TEMPLE_OF_THE_MOON);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(uGameState, GAME_STATE_PLAYING);
     ASSERT_TRUE(west ? pParty->pos.x <= targetX : pParty->pos.x >= targetX) << "x=" << pParty->pos.x;
 }
 
@@ -350,8 +351,12 @@ void maybeCaptureTrapCrossing(EngineController &game) {
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(uGameState, GAME_STATE_PLAYING); // The capture utility must not repair a failed traversal's state.
     const RgbaImage frame = drawOffscreenGameFrame(game, true);
     ASSERT_EQ(frame.size(), Sizei(640, 480));
+    EXPECT_GT(std::ranges::count_if(frame.pixels(), [first = frame[0][0]](Color pixel) { return pixel != first; }), 10000);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
     writeOffscreenCapture(path, frame);
 }
 

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cassert>
 #include <string>
+#include <utility>
 
 #include "Engine/Data/ResourceMask.h"
+#include "Engine/MM6/MM6DataFixes.h"
 
 #include "Library/Image/ImageFunctions.h"
 #include "Library/Image/Pcx.h"
@@ -115,10 +117,11 @@ static Palette grayscalePalette() {
 ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerator>(this)) {}
 ResourceManager::~ResourceManager() = default;
 
-void ResourceManager::open(float saturation, float lightness, GameTitle gameTitle) {
+void ResourceManager::open(float saturation, float lightness, GameTitle gameTitle, bool mm6DataFixes) {
     _saturation = saturation;
     _lightness = lightness;
     _gameTitle = gameTitle;
+    _mm6DataFixes = mm6DataFixes;
     // MM6 stores its tables and event programs alongside images in icons.lod.
     _eventsLodReader.open(dfs->read(gameTitle == GameTitle::MM6 ? "data/icons.lod" : "data/events.lod"));
     _iconsLodReader.open(dfs->read("data/icons.lod"));
@@ -139,7 +142,12 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
 }
 
 Blob ResourceManager::eventsData(std::string_view filename) {
-    return lod::decodeMaybeCompressed(_eventsLodReader.read(filename));
+    Blob original = lod::decodeMaybeCompressed(_eventsLodReader.read(filename));
+    if (_gameTitle == GameTitle::MM6) {
+        if (auto patched = mm6::patchedScriptData(_gameTitle, filename, original.str(), _mm6DataFixes))
+            return Blob::fromString(std::move(*patched)).withDisplayPath(original.displayPath());
+    }
+    return original;
 }
 
 RgbaImage ResourceManager::icon(std::string_view filename) {

@@ -333,3 +333,14 @@ target_link_libraries(engine_mm6_random_treasure PUBLIC engine engine_mm6_item_g
 target_check_style(engine_mm6_random_treasure)
 target_link_libraries(engine_objects PUBLIC engine_mm6_random_treasure)
 target_link_libraries(engine_graphics PUBLIC engine_mm6_random_treasure)
+
+add_library(engine_mm6_data_fixes STATIC MM6DataFixes.cpp MM6DataFixes.h)
+target_link_libraries(engine_mm6_data_fixes PUBLIC utility)
+target_check_style(engine_mm6_data_fixes)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm6_data_fixes OBJECT Tests/MM6DataFixes_ut.cpp)
+    target_link_libraries(test_engine_mm6_data_fixes PUBLIC testing_unit engine_mm6_data_fixes)
+    target_check_style(test_engine_mm6_data_fixes)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm6_data_fixes)
+endif()

@@ -8,6 +8,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Graphics/Indoor.h"
@@ -742,4 +744,36 @@ GAME_TEST(MM6Dungeons, MoonAltarTouchedPast255Times) {
     EXPECT_EQ(pointsTape, points);
     EXPECT_EQ(hpTape.size(), 87); // Every touch hurts, the 86th too.
     EXPECT_CONTAINS(statusTape, "Ouch!");
+}
+
+GAME_TEST(MM6DataFixes, PromotedPersonalityAltar) {
+    // The Monolith's Personality altar skipped promoted Clerics and Druids.
+    for (bool enabled : {false, true}) {
+        game.goToMainMenu();
+        engine->config->gameplay.FixDataFiles.setValue(enabled);
+        engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                                  GameTitle::MM6, enabled);
+        startNewGameThroughInput(game);
+        useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("outd1.odm"), 151);
+        confirmTransition(game);
+        ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d13.blv"));
+        constexpr int classes[] = {4, 17, 3, 0};
+        for (int i = 0; i < 4; ++i) {
+            pParty->pCharacters[i].classType = static_cast<Class>(classes[i]);
+            pParty->pCharacters[i]._stats[ATTRIBUTE_PERSONALITY] = 20;
+            pParty->pCharacters[i].health = 2000;
+        }
+        auto personality = charTapes.stats(ATTRIBUTE_PERSONALITY);
+        auto gold = tapes.gold();
+        auto screen = tapes.screen();
+        test.startTaping();
+        clickIndoorEventFace(game, 24);
+        clickIndoorEventFace(game, 24);
+        EXPECT_EQ(personality, enabled ? tape({20, 20, 20, 20}, {25, 25, 25, 20}) : tape({20, 20, 20, 20}, {20, 20, 25, 20}));
+        EXPECT_EQ(gold, tape(200));
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
+        test.stopTaping();
+    }
+    engine->config->gameplay.FixDataFiles.setValue(true);
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
 }

@@ -32,8 +32,10 @@ class ResourceManager {
      *
      * @param saturation                Saturation multiplier for the bitmaps and palettes this class returns.
      * @param lightness                 Lightness multiplier for the bitmaps and palettes this class returns.
+     * @param gameTitle                 Title whose archives are opened.
+     * @param mm6DataFixes               Whether recognized original MM6 event data receives the title's fixes.
      */
-    void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7);
+    void open(float saturation = 1.0f, float lightness = 1.0f, GameTitle gameTitle = GameTitle::MM7, bool mm6DataFixes = true);
 
     Blob eventsData(std::string_view filename);
 
@@ -145,5 +147,6 @@ class ResourceManager {
     float _saturation = 1.0f;
     float _lightness = 1.0f;
     GameTitle _gameTitle = GameTitle::MM7;
+    bool _mm6DataFixes = true;
     std::unique_ptr<TileGenerator> _tileGenerator;
 };

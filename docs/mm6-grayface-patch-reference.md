@@ -551,10 +551,11 @@ Enchant Item 29 and Golden Touch 79, are refused today, so no MM6 cast reaches t
 traced when they are admitted.
 
 **Data fixes.** Better than GrayFace's override archives, in two parts:
-- The 34 script fixes become an engine-side patch table. Each entry names the original file's hash and the record-level
-  edit from the diffs in the decoded folder, so the engine applies it only to the exact GOG 1.2 file and nothing derived
-  from the game's data is shipped. Opcode 69 from W12 is in. The three text tables are typo fixes and go in
-  the same table.
+- The 34 script fixes use an engine-side patch table in `MM6DataFixes.cpp`. Each entry names the original file's
+  SHA-256 and minimal byte edits. `ResourceManager` applies them to decompressed event data only for MM6, with
+  `gameplay.fix_data_files` enabled, and leaves the owner's archives untouched. The option defaults on and takes
+  effect when the archives open. Unknown, modified and already corrected files pass through unchanged. Opcode 69
+  from W12 is in. The three text tables are typo fixes planned for the same policy.
 - The 21 map geometry fixes can't be expressed as small edits. The engine loads `data/*.games.lod` override archives
   from the owner's data folder, the GrayFace custom-archive convention, so the owner can drop in the archive from the
   official GrayFace download. W29, the Smuggler's Guild door, arrives this way.
@@ -592,7 +593,7 @@ hint shown for a map entrance), `op 6` is `MoveToMap`, `op 7` is `OpenChest`, `o
 | `pyramid.evt` | Tomb of VARN | event 41 gains refund steps | same |
 | `sci-fi.evt` | Control Center | event 72 gains a hint and `OpenChest` 14 | Duplicated chest |
 | `t3.evt` | Temple of Tsantsa | event 55 variable `0x169` to `0x16a` | Spear under the pillow unobtainable, variable conflict |
-| `t5.evt` | Temple of the Moon | altar events 16 and 21 | Might altar only below 50, Luck +2 instead of +5 |
+| `t5.evt` | Temple of the Moon | altar events 16 and 21 | Might altar only below 50, Luck altar gives every member +5 instead of giving the first +2 |
 | `t7.evt` | Superior Temple of Baa | event 29 `OpenChest` 6 to 0 | Duplicated chests |
 | `cd2.evt` | Castle Darkmoor | event 29 `MoveToMap` flag, event 58 variable | Cube side not teleporting, barrier opening on reload |
 | `oracle.evt` | Oracle of Enroth | event 2 split, new event 18 | Oracle gave wrong hints, star screen closing instead of opening |
@@ -651,6 +652,10 @@ Computing door moving a wall.
   are a local override archive on the owner's profile or an engine-side script patch, see the data-fixes decision above.
 
 ## Source
+
+- [MM6DataFixes.cpp](../src/Engine/MM6/MM6DataFixes.cpp), script corrections for recognized original files
+- [ResourceManager.cpp](../src/Engine/Resources/ResourceManager.cpp), decompressed data load hook
+- [GameTests_MM6Dungeons.cpp](../test/Bin/GameTest/GameTests_MM6Dungeons.cpp), input-driven altar regression
 
 - [GameConfig.h](../src/Application/GameConfig.h), the `gameplay.fix_*` flags
 - [GameTests_MM6GrayFaceShared.cpp](../test/Bin/GameTest/GameTests_MM6GrayFaceShared.cpp), MM6 tests for fixes that live

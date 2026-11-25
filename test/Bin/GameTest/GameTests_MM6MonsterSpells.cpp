@@ -95,3 +95,18 @@ GAME_TEST(MM6MonsterSpells, ToxicCloudHurtsParty) {
     EXPECT_CONTAINS(sprites, static_cast<SpriteId>(9011));
     EXPECT_LT(hpTape.delta(), 0);
 }
+
+GAME_TEST(MM6MonsterSpells, LichCastsDispelMagicOnAnUnbuffedParty) {
+    // A Lich held its Dispel Magic until the party had a buff and shot lightning instead, by MM7's rule for that spell.
+    // MM6 casts a monster's spell whenever its use roll says so, so a Lich that always rolls its spell never shoots.
+    startNewGameThroughInput(game);
+    const int lich = spawnCaster(game, 94);
+    auto stateTape = actorTapes.aiState(lich);
+    auto hpTape = tapes.totalHp();
+    test.startTaping();
+
+    game.tick(150); // The lich turns to the party and casts a few times.
+
+    EXPECT_CONTAINS(stateTape, AttackingRanged3);
+    EXPECT_EQ(hpTape.size(), 1);
+}

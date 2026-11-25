@@ -3842,6 +3842,8 @@ void Actor::takeRerollLoot(const MonsterLootOffer &offer) {
 
 //----- (00427102) --------------------------------------------------------
 bool Actor::_427102_IsOkToCastSpell(SpellId spell) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return spell != SPELL_NONE; // MM6.exe 0x421C50 casts whenever the use roll says so.
     if (engine->gameTitle() == GameTitle::MM7 && !isRegularSpell(spell))
         return false;
 

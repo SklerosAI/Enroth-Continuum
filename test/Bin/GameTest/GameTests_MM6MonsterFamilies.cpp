@@ -41,8 +41,16 @@ static void startNewGameThroughInput(EngineController &game) {
 }
 
 static void killByInput(EngineController &game, int actorId) {
-    // The party swings at the monster until it falls. Blows can miss.
+    // The party swings at the monster until it falls. Blows can miss, and a monster that is knocked or runs out of
+    // reach gets followed.
     for (int attack = 0; attack < 1000 && !pActors[actorId].IsNotAlive(); attack++) {
+        Vec3f toActor = pActors[actorId].pos - pParty->pos;
+        toActor.z = 0;
+        if (toActor.length() > 380) {
+            const int yawDegrees = TrigLUT.atan2(toActor.x, toActor.y) * 90 / 512;
+            toActor.normalize();
+            game.teleportTo(engine->_currentLoadedMapId, pActors[actorId].pos - toActor * 300, yawDegrees);
+        }
         game.pointMouseAtActor(actorId);
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
@@ -93,7 +101,7 @@ GAME_TEST(MM6MonsterFamilies, KillingFinesNobody) {
         startNewGameThroughInput(game);
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         const MonsterId monster = static_cast<MonsterId>(peasant ? 121 : 145); // Peasant or Common Rat.
-        const int victim = game.spawnMonster(pParty->pos + ahead * 150, monster, SPAWN_DUMMY)->id;
+        const int victim = game.spawnMonster(pParty->pos + ahead * 300, monster, SPAWN_DUMMY)->id;
         auto stateTape = actorTapes.aiState(victim);
         auto goldTape = tapes.gold();
         auto fineTape = tapes.custom([] { return pParty->uFine; });
@@ -118,14 +126,14 @@ GAME_TEST(MM6MonsterFamilies, KillingFinesNobody) {
 
 GAME_TEST(MM6MonsterFamilies, HurtingAPeasantCostsReputation) {
     // Hurting and killing a peasant cost no reputation. MM6 takes 50 for the first blow at a peasant, who wasn't
-    // hostile, and 100 more when she dies. A friendly rat costs nothing, its kind is hostile.
+    // hostile, and 100 more when she dies. A hostile rat costs nothing.
     for (bool peasant : {true, false}) {
         SCOPED_TRACE(peasant);
         game.goToMainMenu();
         startNewGameThroughInput(game);
         const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
         const MonsterId monster = static_cast<MonsterId>(peasant ? 123 : 145); // Peasant or Common Rat.
-        const int victim = game.spawnMonster(pParty->pos + ahead * 150, monster, SPAWN_STATIONARY | SPAWN_FRIENDLY)->id;
+        const int victim = game.spawnMonster(pParty->pos + ahead * 300, monster, peasant ? SPAWN_STATIONARY | SPAWN_FRIENDLY : SPAWN_STATIONARY)->id;
         auto hpTape = actorTapes.hp(victim);
         auto reputationTape = tapes.custom([] { return pParty->mm6Reputation; });
         test.startTaping();
@@ -174,7 +182,7 @@ GAME_TEST(MM6MonsterFamilies, PeasantsStandTogether) {
         const int woman = nearestActor(pParty->pos, 121);
         const int man = nearestActor(pActors[woman].pos, 134);
         const int victim = peasant ? woman : game.spawnMonster(pActors[man].pos + Vec3f(300, 0, 0), static_cast<MonsterId>(145), SPAWN_DUMMY)->id;
-        game.teleportTo(engine->_currentLoadedMapId, pActors[victim].pos - Vec3f(150, 0, 0), 0); // West of the victim, facing it.
+        game.teleportTo(engine->_currentLoadedMapId, pActors[victim].pos - Vec3f(300, 0, 0), 0); // West of the victim, facing it.
         auto victimTape = actorTapes.aiState(victim);
         auto hostilityTape = actorTapes.custom({woman, man}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
         auto reputationTape = tapes.custom([] { return pParty->mm6Reputation; });
@@ -210,4 +218,61 @@ GAME_TEST(MM6MonsterFamilies, SeaMonstersStayInWater) {
 
     EXPECT_EQ(waterTape, tape({true, true}));
     EXPECT_GT(distanceTape.size(), 1);
+}
+
+GAME_TEST(MM6MonsterAi, WalkingMonsterTakesItsTableHostility) {
+    // A monster that had turned hostile stayed hostile for good. MM6 gives a monster its monsters.txt hostility back
+    // whenever it sets off on a random walk, so a peasant calms down once the party is out of her reach, while a dwarf
+    // comes for the party again.
+    for (bool peasant : {true, false}) {
+        SCOPED_TRACE(peasant);
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        const MonsterId monster = static_cast<MonsterId>(peasant ? 123 : 46); // Peasant or Dwarf.
+        const int actor = game.spawnMonster(pParty->pos + Vec3f(0, 3000, 0), monster)->id; // Spawns hostile.
+        auto hostilityTape = actorTapes.custom(actor, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+        auto hpTape = tapes.totalHp();
+        test.startTaping();
+
+        game.tick(); // The monster sees the party.
+        game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(0, 5450, 0), 90); // Out of its reach.
+        for (int frame = 0; frame < 100 && pActors[actor].aiState != Tethered; frame++)
+            game.tick(); // The monster finishes its step towards the party, then sets off on a walk.
+        game.teleportTo(engine->_currentLoadedMapId, pActors[actor].pos - Vec3f(0, 150, 0), 90); // South of it, facing it.
+        game.tick(64); // A hostile monster turns and strikes.
+        test.stopTaping();
+
+        if (peasant) {
+            EXPECT_EQ(hostilityTape, tape(HOSTILITY_LONG, HOSTILITY_FRIENDLY));
+            EXPECT_EQ(hpTape.size(), 1);
+        } else {
+            EXPECT_EQ(hostilityTape, tape(HOSTILITY_LONG));
+            EXPECT_LT(hpTape.delta(), 0);
+        }
+    }
+}
+
+GAME_TEST(MM6MonsterAi, FriendlySpawnLeavesPartyAlone) {
+    // A dwarf spawned with SPAWN_FRIENDLY attacked the party, the AI read the dwarf's monsters.txt hostility.
+    for (bool friendly : {true, false}) {
+        SCOPED_TRACE(friendly);
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int dwarf = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(46), friendly ? SPAWN_FRIENDLY : SpawnFlags())->id;
+        auto hostilityTape = actorTapes.custom(dwarf, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+        auto hpTape = tapes.totalHp();
+        test.startTaping();
+
+        game.tick(200); // A hostile dwarf strikes, a friendly one wanders off and back.
+        test.stopTaping();
+
+        if (friendly) {
+            EXPECT_EQ(hostilityTape, tape(HOSTILITY_FRIENDLY));
+            EXPECT_EQ(hpTape.size(), 1);
+        } else {
+            EXPECT_EQ(hostilityTape, tape(HOSTILITY_LONG));
+            EXPECT_LT(hpTape.delta(), 0);
+        }
+    }
 }

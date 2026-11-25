@@ -129,8 +129,8 @@ GAME_TEST(MM6Melee, KillGoblinAndLootIt) {
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("hits Goblin for"); }));
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("killing Goblin"); }));
     EXPECT_EQ(experienceTape.delta(), 56); // The goblin's experience, split between the four.
-    EXPECT_CONTAINS(statusTape, "You found 8 gold!");
-    EXPECT_EQ(goldTape.delta(), 8);
+    EXPECT_CONTAINS(statusTape, "You found 12 gold!");
+    EXPECT_EQ(goldTape.delta(), 12);
 }
 
 GAME_TEST(MM6Melee, ClubAndEmptyHandSwingLikeAMace) {

@@ -1666,6 +1666,8 @@ void Actor::AI_RandomMove(unsigned int uActor_id, Pid uTarget_id,
         pActors[uActor_id].currentActionLength = 0_ticks;
     pActors[uActor_id].currentActionTime = 0_ticks;
     pActors[uActor_id].aiState = Tethered;
+    if (engine->gameTitle() == GameTitle::MM6)
+        pActors[uActor_id].monsterInfo.hostilityType = mm6::walkingHostility(pActors[uActor_id]);
     if (vrng->random(100) < 2) {
         Actor::playSound(uActor_id, ACTOR_BORED_SOUND);
     }
@@ -1743,7 +1745,7 @@ void Actor::AI_Pain(unsigned int uActorID, Pid edx0,
         pActors[uActorID].attributes |= ACTOR_FLEEING;
     if (pActors[uActorID].monsterInfo.hostilityType != HOSTILITY_LONG) {
         if (engine->gameTitle() == GameTitle::MM6)
-            pParty->mm6Reputation = mm6::reputationAfterPain(pParty->mm6Reputation, mm6::isMonsterHostileToParty(pActors[uActorID]));
+            pParty->mm6Reputation = mm6::reputationAfterPain(pParty->mm6Reputation, pActors[uActorID].monsterInfo.hostilityType);
         pActors[uActorID].attributes &= ~ACTOR_UNKNOWN_4;
         pActors[uActorID].monsterInfo.hostilityType = HOSTILITY_LONG;
     }
@@ -2148,7 +2150,8 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
     assert(uActorID < pActors.size());
     Actor *thisActor = &pActors[uActorID];
 
-    for (unsigned i = 0; i < pActors.size(); ++i) {
+    const size_t candidateCount = engine->gameTitle() == GameTitle::MM6 ? 0 : pActors.size(); // MM6 monsters only ever go for the party.
+    for (unsigned i = 0; i < candidateCount; ++i) {
         Actor *actor = &pActors[i];
         if (actor->aiState == Dead || actor->aiState == Dying ||
             actor->aiState == Removed || actor->aiState == Summoned ||
@@ -2189,13 +2192,13 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
     }
 
     if (can_target_party && !pParty->Invisible()) {
-        if (thisActor->ActorEnemy() &&
+        if (engine->gameTitle() == GameTitle::MM6)
+            v14 = thisActor->monsterInfo.hostilityType; // MM6 has no faction table, a monster hunts the party by its own hostility byte.
+        else if (thisActor->ActorEnemy() &&
             !thisActor->buffs[ACTOR_BUFF_ENSLAVED].Active() &&
             !thisActor->buffs[ACTOR_BUFF_CHARM].Active() &&
             !thisActor->buffs[ACTOR_BUFF_SUMMONED].Active())
             v14 = HOSTILITY_LONG;
-        else if (engine->gameTitle() == GameTitle::MM6)
-            v14 = pMonsterStats->infos[thisActor->monsterInfo.id].hostilityType; // MM6 has no faction table, monsters.txt says whether a monster hunts the party.
         else
             v14 = thisActor->GetActorsRelation(0);
         if (v14 != HOSTILITY_FRIENDLY) {
@@ -2668,7 +2671,8 @@ void Actor::UpdateActorAI() {
 
         Actor::_SelectTarget(actor_id, &ai_near_actors_targets_pid[actor_id], true);
 
-        if (pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY && !ai_near_actors_targets_pid[actor_id])
+        if (pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY && !ai_near_actors_targets_pid[actor_id] &&
+            engine->gameTitle() != GameTitle::MM6)
             pActor->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
 
         target_pid = ai_near_actors_targets_pid[actor_id];
@@ -2749,7 +2753,10 @@ void Actor::UpdateActorAI() {
         int distanceToTarget = pDir->uDistance;
 
         MonsterHostility relationToTarget;
-        if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            if (target_pid_type == OBJECT_Character)
+                pActor->monsterInfo.hostilityType = mm6::hostilityNearParty(pActor->monsterInfo.hostilityType, std::max(0.0f, pDir->uDistance - pActor->radius));
+        } else if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY) {
             if (target_pid_type == OBJECT_Actor) {
                 relationToTarget = pHostilityTable->relations[monsterTypeForMonsterId(pActor->monsterInfo.id)]
                                                            [monsterTypeForMonsterId(pActors[target_pid.id()].monsterInfo.id)];
@@ -2778,7 +2785,7 @@ void Actor::UpdateActorAI() {
 
         if (pActor->monsterInfo.hostilityType == HOSTILITY_LONG &&
             target_pid) {
-            if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP) {
+            if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP && engine->gameTitle() != GameTitle::MM6) {
                 if (pActor->monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY) {
                     Actor::AI_Stand(actor_id, target_pid, pActor->monsterInfo.recoveryTime * flt_debugrecmod3, pDir);
                 } else {
@@ -2787,7 +2794,12 @@ void Actor::UpdateActorAI() {
                 }
             }
             if (!(pActor->attributes & ACTOR_FLEEING)) {
-                if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL || pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE) {
+                if (engine->gameTitle() == GameTitle::MM6 && pActor->monsterInfo.aiType == MONSTER_AI_WIMP) {
+                    if (pActor->hp < pActor->monsterInfo.hp * 0.4 && distanceToTarget < 10240) { // MM6.exe 0x40211E.
+                        Actor::AI_Flee(actor_id, target_pid, 0_ticks, pDir);
+                        continue;
+                    }
+                } else if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL || pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE) {
                     if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL)
                         v43 = pActor->monsterInfo.hp * 0.2;
                     if (pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE)

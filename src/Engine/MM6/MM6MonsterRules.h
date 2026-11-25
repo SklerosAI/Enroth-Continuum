@@ -24,11 +24,12 @@ constexpr int reputationAfterMonsterDeath(int reputation, MonsterHostility table
  * @offset 0x403730
  *
  * @param reputation                    Party reputation before the monster is hurt.
- * @param wasHostile                    Whether the monster was hostile before it was hurt.
- * @return                              Party reputation after the hit. Hurting a monster that wasn't hostile costs 50.
+ * @param hostility                     Monster's own hostility before it was hurt.
+ * @return                              Party reputation after the hit. Hurting a monster whose hostility isn't 4 costs
+ *                                      50.
  */
-constexpr int reputationAfterPain(int reputation, bool wasHostile) {
-    return wasHostile ? reputation : reputation - 50;
+constexpr int reputationAfterPain(int reputation, MonsterHostility hostility) {
+    return hostility == HOSTILITY_LONG ? reputation : reputation - 50;
 }
 
 /**

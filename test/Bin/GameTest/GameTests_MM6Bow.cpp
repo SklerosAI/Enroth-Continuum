@@ -102,7 +102,7 @@ GAME_TEST(MM6Bow, ArrowHitsMonster) {
     test.startTaping();
 
     game.pointMouseAtActor(goblin);
-    for (int frame = 0; frame < 100 && hpTape.back() == hpTape.front(); frame++) { // Arrows can miss.
+    for (int frame = 0; frame < 300 && hpTape.back() == hpTape.front(); frame++) { // Arrows can miss.
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick();
     }

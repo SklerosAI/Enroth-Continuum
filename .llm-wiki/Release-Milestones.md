@@ -11,9 +11,33 @@ The published tags and the app installed on the owner's Mac. Tags are annotated,
 Each install replaces the previous app and keeps no backup, under the owner's app replacement policy in
 [Agent Handoff](Agent-Handoff.md#app-replacement-policy--2026-11-21).
 
-## Headless MM7 audit replacement — 2026-11-25
+## Current final source-owned MM7 replacement — 2026-11-25
 
-Installed Release runtime source is `c785147424999a09ba25886a55d667f93570ec13`,
+Installed Release source is `3dd3a3eec20e3e1409a03ae92705731389d77786`: the retained Git-free `fa27de3dc`
+archive plus one tracked nonsemantic Encoding overlay. Generated version/timestamp metadata is preserved;
+the build record identifies the overlay and changed executable hashes explicitly. The complete source-owned
+nine-archive/23-notice dependency unit remains unchanged. Current component dependency/engine/test/install
+gates pass, without claiming a fresh end-to-end wrapper run.
+
+Exact final binaries pass the full 790-case default gate (770 passes/the same 20 opt-in skips), enabled 55
+(54 passes/one off-only skip, all 20 enabled), default 1,125 units plus 45 enabled private cases, Mac Encoding 47,
+focused regressions 16 and 155 lint steps. The final signed candidate passes arm64/system linkage, inherited-MM6
+identity, four production replay smokes and title locks. Installed bytes match its frozen ledger, strict signatures,
+both foreign-title refusals and an installed-helper NPC smoke pass. Replay smoke skips state/RNG comparisons.
+Profiles/recordings and MM6/build-info are unchanged. Prior app/stage copies were removed; zero audit apps remain
+staged and no rollback app is retained. No visible launch, push or release-tag operation occurred.
+
+The initial `fa27de3dc` source-owned baseline independently passed its build/install and suite checks. Its 80 fresh
+save/chain children, four copied-owner loads plus expected off refusal, helper retrace snapshots and 18 inspected
+references retain that pre-style scope; they are not exact-final-binary reruns. The earlier cached-media install
+below remains historical. See the [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+Visible/audible/long-play acceptance and named native/reference questions remain open.
+
+## Earlier cached-media MM7 audit replacement — 2026-11-25
+
+Historical record, superseded by the source-owned replacement above.
+
+That installed Release runtime source was `c785147424999a09ba25886a55d667f93570ec13`,
 with native Atlas menus/window lifecycle. The MM7 executable SHA256 is
 `a73123c9eb5760626554526ea6696c1f5f156deb6bd013427a0c48f06b8c8808`.
 Runtime and launcher trees equal the accepted integration; later changes add
@@ -38,7 +62,7 @@ The entire inherited MM6 bundle/build record and all owner profiles/recordings
 remain unchanged. Replacement used an idle-process guard, preflight frozen hashes
 and atomic directory exchange with failed-verification recovery; after success,
 the prior app and both audit stages were deleted. No app backup, push or new tag
-remains. Visible/audible and source-owned build acceptance remain open.
+remains. At that checkpoint visible/audible and source-owned build acceptance remained open.
 
 ## Local MM7 maintenance app — 2026-11-23
 

@@ -36,8 +36,11 @@ shortcut contracts, Services/Window registration, Quit target resolution and
 hidden idle/pending-process/close delegates passed. This strengthens native
 plumbing evidence without claiming actual keyboard or window interaction.
 
-The verified Release Atlas/MM7 replacement is now installed, with runtime
-`c78514742`. The inherited MM6 helper/build record, profiles and recordings stayed
+The verified source-owned Release Atlas/MM7 replacement is now installed, with runtime
+`3dd3a3eec`, superseding the earlier `c78514742` installation. The native launcher
+source remains unchanged; the final candidate compiled and passed signing and
+installed-helper checks. See the [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+The inherited MM6 helper/build record, profiles and recordings stayed
 byte-identical; superseded bundles/stages were removed after verification.
 Visible menu validation, actual fullscreen/minimize and keyboard/focus behavior
 remain open under the owner's headless-only instruction.

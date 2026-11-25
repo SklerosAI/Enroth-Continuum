@@ -8,6 +8,24 @@ permissions. The first round left the installed app unchanged. The continued
 round installed the verified Atlas/MM7 replacement headlessly on November 25;
 no visible session occurred.
 
+## Current source-owned checkpoint — November 25
+
+The installed final runtime source is `3dd3a3eec`, using freshly built source-owned media libraries. The retained
+`fa27de3dc` archive has one controlled tracked Encoding style overlay, with generated metadata preserved.
+The component dependency/engine/test/install route passes; this does not claim a fresh current end-to-end wrapper
+run. The full source-owned default registers 790: 770 passes and 20 expected opt-in skips. The enabled
+55-case complement passes 54 with one off-only skip, covering all twenty. Units pass 1,125 plus 45 enabled
+private cases; Mac Encoding passes 47 and focused regressions 16. All 80 fresh save/chain children and four
+copied-owner loads plus the expected off refusal pass. Eighteen references
+are inspected (thirteen prior plus the owned system icon and four hidden scenes). Historical cached-media
+installations and earlier suite counts below retain their original scope. See the
+[source-owned milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+
+Final `3dd3a3eec` exact-artifact full/unit/encoding/focused gates, 155 lint steps and installation pass. All three
+executable hashes changed. The 80 save/chain children, four owner-copy probes plus expected off refusal,
+production-helper retrace snapshots and eighteen references remain pre-style `fa27de3dc` evidence, not final
+styled-binary reruns.
+
 ## Acceptance and limits
 
 The [audit checklist](MM7_AUDIT_CHECKLIST.md) remains the acceptance contract.
@@ -47,11 +65,11 @@ control.
 | Archive delta | All 29 source-data files stable and unchanged; reused prior 18,243 entry records | No new container bytes; unchanged loader bounds/case/duplicate behavior reviewed |
 | Maps, EVT, resources and campaign graph | 76 bases/deltas and 77 scripts verified; 15-gate/27-promotion graph reproduced; nine monster-ID checks pass; owner-native SetSprite lookup/null assignment matches; invalid-house script is dormant/unbound | Native settled exit placement, original media appearance/playback and broader per-ID semantics remain open |
 | Spell/item/character/monster rules | Fourteen repairs; earlier 36 focused cases pass; new 29-case combined selection and four fresh MM6 controls pass | Admitted-wand consumption and reviewed monster-buff consumers match owner-native static code; trainer/mastery and authorial-intent disputes remain explicit |
-| Default and enabled mods | Full 788-case run: 768 passed, 20 expected skips; complement 52 passed/one off-only skip, all twenty enabled; two later Temple cases pass separately on unchanged runtime | Visible mod enable/disable and relaunch acceptance |
-| Units | 1,125 passed, 45 private-MM6-fixture skips; all 45 pass in complementary private-fixture runs | All 1,170 cases exercised successfully; no unit failures |
-| Save durability and campaign | All 28 pairs pass (56 fresh writer/reader processes); Light, Dark and war-dark C0-C7 pass (24 more processes); no failures or skips | Graphical long play remains open |
-| Installed replacement | Release MM7 runtime `c78514742` and native Atlas controls installed; strict signatures, arm64/system linkage, inherited MM6 identity, four staged and one installed replay smoke pass; both foreign titles refused | Cached media libraries remain; source-owned dependency cutover is separately tracked; replay smoke skips expected-state/RNG comparisons |
-| Progress graphics | Thirteen inspected hidden frames, including real Zombie cure and Temple walk/jump endpoints; real AppKit objects/12 command contracts and delegate lifecycle pass without activation/windows | Hidden frames and no-window AppKit checks do not verify ordinary Mac input or heard media |
+| Default and enabled mods | Source-owned full 790-case run: 770 passed, 20 expected skips; complement 55 cases: 54 passed/one off-only skip, all twenty enabled | Visible mod enable/disable and relaunch acceptance |
+| Units | 1,125 default passes and 45 private-fixture skips; all 45 pass enabled; Mac Encoding 47/47 and focused Russian/regressions 16/16 pass | All 1,170 unit cases exercised; final Encoding style overlay/rebuild and 155 lint steps pass |
+| Save durability and campaign | Pre-style `fa27de3dc`: all 28 pairs pass (56 fresh writer/reader processes); Light, Dark and war-dark C0-C7 pass (24 more processes); no failures or skips | Graphical long play remains open |
+| Installed replacement | Final source-owned Release MM7 runtime `3dd3a3eec` and native Atlas controls installed; strict signatures, arm64/system linkage, inherited MM6 identity, four staged and one installed smoke pass; both foreign titles refused | Component route passes; current wrapper end-to-end run unclaimed; replay smoke skips expected-state/RNG comparisons |
+| Progress graphics | Pre-style source-owned evidence totals eighteen inspected references: thirteen prior hidden frames plus the owned system icon and outdoor/shop/cured-portrait/Temple scenes; no-window AppKit checks pass | Offscreen checks do not verify ordinary Mac input, heard media or graphical long play |
 | Mac input, audio and long graphical play | Historical owner evidence only | Requires later visible/audible acceptance |
 
 See also: [current work](../agent_comms/CURRENT_WORK.md),
@@ -213,6 +231,12 @@ lower those stats. The reviewed cached patch material supplies no demonstrated
 replacement rule. Changing thresholds or adding rechecks is therefore deferred
 as a semantic choice, not hidden as a completed native-parity check.
 
+Later owner-native review supersedes the eligibility uncertainty above: Master level 7/prior Expert and the
+50-point base-stat checks, GM level 10/prior Master without those stat rechecks, and item-bonus getters match
+the fork. The complete mastery table and its trainer consumer corroborate Archer/Warrior Mage Disarm Novice
+caps. No new eligibility rule is justified; manual/authorial intent and native execution remain separate. See
+[native dispositions](MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md).
+
 ## November 25 follow-up — verified and installed
 
 One additional proven defect was repaired: clearing Zombie through Divine
@@ -262,8 +286,9 @@ unlocated upstream reporter's save. Only two exact filters were added to the
 test capture allowlist; wildcard, missing opt-in and unsupported-title commands
 still reject before game startup. See the
 [Temple handoff](../agent_comms/handoffs/2026-11-25-codex-mm7-temple-crossing.md).
-These are later test-only additions; the 788-case full run and both new cases
-are distinct evidence, not a claimed 790-case full rerun.
+At that earlier checkpoint these were later test-only additions: the 788-case
+full run and both new cases were distinct evidence. The source-owned checkpoint
+above subsequently ran the complete 790-case selection.
 
 Thirteen hidden frames are inspected. Real AppKit menu objects, twelve shortcut/
 selector contracts, Quit target resolution and hidden delegate lifecycle pass
@@ -277,6 +302,6 @@ installed bytes, strict signatures, title locks and one installed-helper NPC
 replay smoke passed afterward. Profiles/recordings stayed unchanged. The prior
 app and both audit stages were removed; no rollback copy remains. All temporary
 MM7 refs are retired and the protected checkout is again neutral `master`.
-The installed engine uses cached media libraries; the separately required
-[source-owned dependency cutover](../.llm-wiki/MM7-Self-Contained-Source.md) is
-not claimed by this build. No push or tag operation occurred.
+That earlier installed engine used cached media libraries and did not claim the
+source-owned cutover. The later source-owned component checkpoint above supersedes
+that installed boundary. No push or tag operation occurred.

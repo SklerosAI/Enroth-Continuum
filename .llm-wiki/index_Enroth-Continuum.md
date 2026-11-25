@@ -12,13 +12,14 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 ## Navigation and conventions
 
 - [Home](Home_Enroth-Continuum.md) — Curated entry point
-- [Agent Handoff](Agent-Handoff.md) — November 25 headless audit, installed repaired runtime, source-owned build follow-up and title ownership
+- [Agent Handoff](Agent-Handoff.md) — November 25 installed source-owned MM7 milestone, final styled gates and title ownership
 - [Current Delivery Order](Current-Delivery-Order.md) — Owner's MM7 working → MM6 working → full MM7 audit → full MM6 audit sequence and coordination rules
 - [November 9 Progress](Progress-2026-11-09.md) — Dated integrated MM6/MM7 work and priority-ordered resume steps
 - [Agent communications](../agent_comms/README.md) — Cross-model claims, handoffs, reviews and model-card protocol
 - [MM6 Resume Runbook](../project/MM6_RESUME_HANDOFF.md) — Current first-map production Save/Load scope, gate runner and next graphical check
 - [MM6 Implementation Checklist](../project/MM6_IMPLEMENTATION_CHECKLIST.md) — Source-reconciled MM6 runtime status, remaining gaps and the F4b/F4d slice register with backing tests
-- [MM7 Final Audit](MM7-Final-Audit.md) — Fourteen repairs, installed native Atlas controls, passing gates and remaining source-owned/graphical/native acceptance
+- [MM7 Final Audit](MM7-Final-Audit.md) — Fourteen repairs, installed source-owned runtime, full 790-case gate, eighteen references and remaining graphical/native acceptance
+- [MM7 Source-Owned Milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) — Current component dependency/engine/test/install PASS, final 3dd archive/overlay identity and pre-style evidence boundaries
 - [Audit Completion Matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) — Requirement-by-requirement achieved scope and unverified full-audit boundaries
 - [Native Rule/Risk Dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md) — Owner-native static checks, accepted inherited rules and bounded upstream risk coverage
 - [Atlas Native Controls](Atlas-Native-Controls.md) — Standard Mac menus/window commands and protected game/recording lifecycle, compiled and tested headlessly
@@ -39,7 +40,7 @@ MM6 status lives on `claude/mm6` in `docs/mm6-campaign-status.md` and `docs/mm6-
 - [MM7 Dragoon Mod](MM7-Dragoon-Mod.md) — Default-off Atlas class family, tiered skills, scoped Knight promotions and headless regression matrix
 
 - [Campaign Status](Campaign-Status.md) — November 25 installed audit runtime, 28 save pairs, three ending chains, 27 promotions and 76 maps
-- [MM7 Playthrough Go/No-Go](MM7-Playthrough-Go-No-Go.md) — Installed automated-playthrough GO, exact evidence and remaining graphical/source-owned limits
+- [MM7 Playthrough Go/No-Go](MM7-Playthrough-Go-No-Go.md) — Installed source-owned automated-playthrough GO, exact evidence and remaining graphical/native limits
 - [MM7 Vendor Refresh Mod](MM7-Vendor-Refresh-Mod.md) — Optional once-per-visit shop and guild stock reroll for MM7 private-mod launches
 - [MM7 All Artifacts + Storage](MM7-All-Artifacts-Storage-Mod.md) — Optional collection-based random-artifact eligibility with Castle Harmondale persistent storage
 - [MM7 Private Portrait Mod](MM7-Private-Portrait-Mod.md) — Local mood PNG layout, shared MM7 portrait resolver, Atlas controls, and verified hidden HUD capture

@@ -45,7 +45,12 @@ button has nothing to launch. `~/.openenroth` and `~/Library/Application Support
 | Helper | Version string | Built from |
 | --- | --- | --- |
 | `Contents/Helpers/MM6.app` | `ECv0.1.1-255-g626f5f431` | `claude/mm6` at `626f5f431`, Release arm64 |
-| `Contents/Helpers/MM7.app` | See signed BUILD-INFO | `codex/mm7` runtime `c78514742`, Release arm64, cached media libraries |
+| `Contents/Helpers/MM7.app` | See signed BUILD-INFO | `codex/mm7` runtime `3dd3a3eec`, Release arm64, source-owned media libraries |
+
+The current [source-owned component milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) passes build, tests and
+installation. The final `3dd3a3eec` controlled Encoding overlay/rebuild, exact-artifact gates and installed
+verification pass. The retained base archive is `fa27de3dc`; generated metadata is preserved and final executable
+hashes changed. Older save/render probes retain their pre-style scope.
 
 The install record is [Release Milestones](../.llm-wiki/Release-Milestones.md). The MM7 playthrough verdict is
 [MM7 Playthrough Go/No-Go](../.llm-wiki/MM7-Playthrough-Go-No-Go.md), and the MM6 one is
@@ -58,7 +63,7 @@ The install record is [Release Milestones](../.llm-wiki/Release-Milestones.md). 
   change to that instruction.
 - During concurrent title work use direct title-locked capture commands into the audit's private directory. The
   shared `enroth-capture` helpers can select another title's binary and prune both title folders. The general
-  rolling collector has a 100-image cap; this audit retains thirteen scoped reference frames without pruning
+  rolling collector has a 100-image cap; this audit retains eighteen scoped reference images without pruning
   Claude's active captures.
 - Continuous MM7 screen recording keeps only the last two minutes. A clip is kept only when the owner asks, or on an
   abnormal exit.

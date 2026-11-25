@@ -12,13 +12,14 @@ each with its own local profile. MM8 remains reserved and disabled.
 ## Installed app
 
 The [November 25 audited app](Release-Milestones.md) contains Release arm64 MM7
-runtime `c78514742` with native Atlas controls and inherited MM6 `626f5f431`.
+runtime `3dd3a3eec` with native Atlas controls and inherited MM6 `626f5f431`.
 Both retain system-only dynamic linkage, title locks and deep strict signatures.
 The replacement was performed headlessly; installed-helper smoke passed, MM6
 bundle/build info and profiles/recordings stayed unchanged. Superseded app/stages
 were removed, with no retained app backup. Actual Mac control/media acceptance
-remains open. The installed MM7 helper still uses cached static media libraries;
-source-owned dependency cutover is tracked separately.
+remains open. The installed MM7 helper now uses source-owned static media libraries;
+its [component build/test/install milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) passes.
+The final `3dd3a3eec` controlled Encoding overlay/rebuild and installed checks pass; the retained base archive is `fa27de3dc`, and final executable hashes changed.
 
 `MM6.app` and `MM7.app` are separate helper slots under Atlas. MM6 uses
 `Profiles/MM6-Atlas`; MM7 uses `Profiles/MM7-Atlas`. Atlas clears the other

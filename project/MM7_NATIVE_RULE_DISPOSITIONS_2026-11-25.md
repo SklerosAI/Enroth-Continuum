@@ -13,7 +13,17 @@ pristine retail equivalence.
 | SetSprite missing-name requests | Owner-native lookup is case-insensitive and stores descriptor zero after no match, matching the fork. No invented alias. This settles lookup/assignment statically, not intended or rendered appearance. |
 | Invalid house script | No live face/decoration/trigger binding, timer or authored redirect targets the local script. Dormant original content; arbitrary custom/debug invocation is outside this conclusion. |
 | Strange Temple exit | Native raw-coordinate storage/confirmation/placement handoff is corroborated. First settled outdoor position/dialog still needs live native evidence. Keep the bounded current landing. |
-| Trainer descriptions/admission | Earliest source already has GM level 10 and no GM Bodybuilding/Learning stat recheck; Master checks the respective 50-point stat. Current code additionally requires prior Master. Keep inherited eligibility pending stronger evidence; do not infer complete function equivalence. |
+| Trainer descriptions/admission | Bounded owner-native trainer dispatch corroborates Master level 7/prior Expert plus the respective 50-point Endurance/Intelligence checks, and GM level 10/prior Master with no Bodybuilding/Learning stat recheck. Native stat getters include item bonuses, matching current `GetBaseStat`. The earliest decompile omitted the prior-Master gate; no current eligibility defect or new gate is justified. Description/manual intent remains separate; no native execution or whole-program equivalence is claimed. |
+| Archer/Warrior Mage Disarm Trap mastery | All 1,332 bytes of the earliest class/skill mastery table match the owner's executable. Its actual trainer consumer reads that table by class and skill and compares requested mastery. Both classes' Novice caps match current `mm7_data.cpp`; the native-data/consumer question is resolved statically. Manual wording and authorial intent remain separate; no native execution is claimed. |
+
+## Capture diagnostic disposition
+
+Static source and selected current-table review explain diagnostics shared by all four source-owned captures.
+An authored optional/non-drawing sound marker has an empty filename, so the audio loader returns before creating
+a sample. A seasonal flower-hiding path deliberately selects a null sprite; initialization attempts its sentinel
+texture before the renderer discards nulls. These are not evidence of a missing real shop sprite or codec failure.
+No exact emitting runtime stack or native audible expectation was established. No playability defect or replacement
+asset is justified; optional diagnostic hygiene remains separate from heard-media acceptance.
 
 ## Upstream report review
 

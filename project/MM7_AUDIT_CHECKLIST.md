@@ -11,18 +11,22 @@ data and personal Mac build. A generated per-resource catalog belongs in a
 Git-ignored local reference directory; this public document contains no game
 assets, save contents, or copied guide text.
 
-Latest checkpoint, 2026-11-25: runtime `c78514742` is installed with fourteen
-repairs and native Atlas controls. The full 788-case run passed 768 with twenty
-expected skips; the enabled complement passed 52 with one off-only skip. All
-1,170 unit cases, 28 save/load pairs and three ending chains pass across their
-complementary runs. Later test-only Temple cases pass separately, including
-hidden OpenGL; thirteen frames are inspected. Current copied-owner primary/
-backup probes pass with originals unchanged. Strict installed signatures, title
-locks and production smoke pass; inherited MM6 and profiles/recordings are
-unchanged and superseded app/stages removed. See the
-[completion matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) for each full row's
-remaining boundary. The required source-owned dependency cutover is active;
-this installed build still uses cached libraries.
+Latest checkpoint, 2026-11-25: source-owned Release `3dd3a3eec` is installed with
+fourteen repairs and native Atlas controls. The full 790-case run passes 770 with
+twenty expected skips; the enabled complement passes 54 of 55 with one off-only
+skip and covers all twenty. Units pass 1,125 by default plus all 45 private cases
+when enabled; Mac Encoding passes 47 and focused Russian/regressions 16. All
+28 save/load pairs and three ending chains pass in 80 fresh children; four owner
+copy admissions plus the expected off refusal preserve originals. Eighteen
+references are inspected. Strict installed signatures, title locks and smoke
+pass; inherited MM6 and profiles/recordings are unchanged, old app/stages removed.
+The [source-owned component build/test/install milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md)
+passes; a current end-to-end wrapper run is not claimed. The final `3dd3a3eec`
+controlled Encoding overlay/rebuild and installed checks pass. The 80 save/chain
+children, copied-owner probes and 18 references remain pre-style `fa27de3dc`
+evidence, not exact-final-binary reruns. The
+[completion matrix](MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md) retains visible,
+audible, long-play and native/reference boundaries for each full row.
 
 Current checkpoint, 2026-11-24: the owner authorized concurrent audit execution,
 superseding the deferred-start statements in the dated historical checkpoints

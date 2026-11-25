@@ -56,7 +56,7 @@ Still open from the [audit results](../project/MM7_AUDIT_RESULTS_2026-11-07.md),
 - Monster Haste and Day of Protection are applied but only read by the may-I-recast checks (`Actor.cpp`).
 - The Assassins'/Barbarians' damage and three artifact omissions were open in that snapshot; all five are repaired and verified in the November 24 round below.
 - Two grandmaster teacher requirements differ from their text (`NPCTopics.cpp`).
-- The Archer and Warrior Mage Disarm Trap caps are unresolved against MM7.exe (`mm7_data.cpp`).
+- The Archer and Warrior Mage Disarm Trap Novice caps match the complete owner-native mastery table and its trainer consumer statically (`mm7_data.cpp`). Manual wording and authorial intent remain separate; no native execution is claimed.
 
 See also: [Campaign Status](Campaign-Status.md), [MM7 Level-Seven Artifacts](MM7-Level-Seven-Artifacts.md), [Agent Handoff](Agent-Handoff.md).
 
@@ -104,7 +104,7 @@ corroborates that ordering and the existing monster Slow/recovery and Hour of
 Power/resistance consumers. Preserve these inherited rules; no invented refund
 or buff formula. See the [native/risk dispositions](../project/MM7_NATIVE_RULE_DISPOSITIONS_2026-11-25.md).
 
-The fresh runtime passes 768 default cases/twenty expected skips, 52 enabled cases/
+That historical `c78514742` checkpoint passed 768 default cases/twenty expected skips, 52 enabled cases/
 one off-only skip, all units across complementary runs, 28 save pairs and three
-ending chains. It is installed headlessly with MM6 and owner data preserved;
+ending chains. It was installed headlessly with MM6 and owner data preserved;
 ordinary visible/audible acceptance remains open.

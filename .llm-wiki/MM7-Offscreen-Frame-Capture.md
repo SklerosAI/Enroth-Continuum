@@ -9,7 +9,24 @@ tags: [mm7, mac, graphics, verification]
 
 An explicit GameTest rendered one MM7 first-map frame through hidden macOS OpenGL without a visible window or focus change on 2026-11-07.
 
-The [public capture packet](../project/MM7_OFFSCREEN_FRAME_CAPTURE.md) is the source for the test contract. `--game mm7 --offscreen-gl` requires an explicit data path, the exact disabled test filter and a normalized temporary PNG destination. The existing `OffscreenCaptureGuard` blocks reveal/raise, cursor and mouse changes, and native message boxes; audio uses a null driver. The test starts a game, checks the first outdoor map and game screen, draws the world and HUD, flushes queued 2D work, then reads the hidden frame before display swap. Its MM6 counterpart remains title-locked.
+## Current source-owned references — 2026-11-25
+
+The [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md) adds five inspected references
+on top of the thirteen prior frames: the system-resolved Atlas icon and four hidden source-owned GameTest scenes
+(outdoor, real shop stock/room decoding, restored Zombie cure portraits and authored Temple walking). The current
+binary and frozen test-data fingerprints stayed unchanged. All five MM7 options were zero and the mod directory
+unset; user filesystems were RAMFS and audio null/dummy. These are offscreen references, not ordinary Mac input,
+heard-media, installed visible-session or exact upstream reporter reproduction acceptance.
+
+Two exact regular Temple walking/jumping filters are also admitted in the MM7 hidden allowlist. They retain the
+required `--gtest_also_run_disabled_tests` opt-in and hidden/non-grabbing/focus safeguards. Optional
+`MM7_TEMPLE_CROSSING_CAPTURE_PATH` uses the same normalized temporary PNG validation. Wildcards, missing
+opt-in and unsupported-title capture commands still reject before game startup. Temple tests prove natural
+projectiles/damage and continued motion; the saved endpoint images do not themselves depict every action.
+
+## Earlier frame contract and history
+
+The [public capture packet](../project/MM7_OFFSCREEN_FRAME_CAPTURE.md) is the source for the test contract. `--game mm7 --offscreen-gl` requires an explicit data path, an exact allowlisted test filter and the disabled-test opt-in; PNG captures require a normalized temporary destination. The existing `OffscreenCaptureGuard` blocks reveal/raise, cursor and mouse changes, and native message boxes; audio uses a null driver. The test starts a game, checks the first outdoor map and game screen, draws the world and HUD, flushes queued 2D work, then reads the hidden frame before display swap. Its MM6 counterpart remains title-locked.
 
 As of 2026-11-23 two MM7 filters are admitted: `MM7OffscreenFrame.DISABLED_FirstOutdoorCapture` and `MM7OffscreenFrame.DISABLED_MapCapture` (`GameTestMain.cpp`). Both write the PNG named by `MM7_OFFSCREEN_CAPTURE_PATH`. `DISABLED_MapCapture` takes `MM7_OFFSCREEN_CAPTURE_MAP`, a map file name or a wrapping index into the map table, and `MapCaptureUsesTargetMapStart` covers its outdoor placement. Indoor captures now prefer a valid incoming scripted entrance, with named starts as fallback; `IndoorCapturesUseShippedEntrances` covers the formerly missing starts. `MM7_OFFSCREEN_CAPTURE_SCENE` selects `breeding-zone`, `wine-cellar-combat`, `stone-city-troglodyte`, `chest-reroll`, `click-loot-popup`, `weapon-shop`, `shop-stock` or `original-scenery` (`GameTests_MM7OffscreenFrame.cpp`). Exported frames are opaque and house captures decode the room movie. See [MM7 Capture Follow-ups](MM7-Capture-Followups.md) for the verified November 23 corrections.
 

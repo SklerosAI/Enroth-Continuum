@@ -7,7 +7,7 @@ tags: [mm7, audit, headless, acceptance]
 
 # MM7 Final Audit
 
-The November 24–25 owner-authorized audit has passing automated gates and an installed repaired runtime; full acceptance remains open.
+The November 24–25 owner-authorized audit has passing automated gates and an installed source-owned runtime; full acceptance remains open.
 
 The [round register](../project/MM7_FINAL_AUDIT_2026-11-24.md) records findings,
 causal tests, integration and remaining work against the
@@ -17,7 +17,7 @@ through an ending have not been substituted by test results.
 
 ## Current runtime and verification
 
-Installed Release source is `c78514742`. Fourteen repairs cover retaliation,
+Installed Release source is `3dd3a3eec`, linked to the freshly built source-owned media prefix. Fourteen repairs cover retaliation,
 summon elevation, Hour of Power armor, rejected scroll/wand admission, canceled
 casts, composite enchantments, three artifact effects, sunrise caching,
 non-floor collision plates and Zombie appearance restoration on condition clears.
@@ -26,23 +26,34 @@ Intervention's Zombie exclusion. All seven new appearance cases failed before
 repair and pass afterward. The combined follow-up selection passes 29/29 and
 four fresh-process MM6 controls pass.
 
-At `7df82f438` (same runtime), the full default run passed 768 with twenty expected
-opt-in skips. The five-option complement passed 52 with one off-only skip and
-exercised all twenty. All 1,170 unit cases passed across default (1,125 pass,
-45 private-fixture skips) and enabled-fixture (45 pass) runs. Full style passes.
+The source-owned full default run registered 790: 770 passed with twenty expected
+opt-in skips. The five-option complement passed 54 of 55 with one off-only skip
+and exercised all twenty. All 1,170 unit cases passed across default (1,125 pass,
+45 private-fixture skips) and enabled-fixture (45 pass) runs. Mac Encoding passes
+47/47 registered cases, and Russian/regression controls pass 16/16.
 
-All 28 save/load pairs and fresh Light/Dark/war-dark C0-C7 chains passed again:
+Final `3dd3a3eec` is the retained Git-free `fa27de3dc` source archive plus one
+tracked nonsemantic Mac Encoding overlay, preserving generated version/timestamp
+metadata. All three executable hashes changed. Final lint, unit/encoding/focused
+checks, full 790/55 GameTest gates and installation pass; byte identity with the
+pre-style baseline is not claimed. See the [source-owned milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+
+On the pre-style source-owned `fa27de3dc` baseline, all 28 save/load pairs and
+fresh Light/Dark/war-dark C0-C7 chains passed again:
 80 fresh children, no failures/skips and 31 marked profiles cleaned after validation.
 Two copied owner slots also pass four current primary/backup probes; the extra
 Dragoon-off refusal is expected. All five probe profiles were removed and original
 profile fingerprints stayed unchanged.
 
-Later test-only Temple coverage passed 4/4 headless and 2/2 hidden OpenGL cases.
+On that pre-style baseline, Temple coverage passed 4/4 headless and 2/2 hidden OpenGL cases.
 The trap is timer-driven, not a pressure plate. Real movement crosses its stairs
 and projectile lane, takes natural trap damage, jumps/lands and continues moving.
 This covers a behavior family without claiming the upstream reporter's exact save.
-Those two added cases are separate from the 788-case full run. Thirteen hidden
-frames are inspected, including cured portraits and Temple endpoints.
+Both added cases are now included in the source-owned 790-case full run. Eighteen
+references are inspected: thirteen prior hidden frames, the source-owned system
+icon and four pre-style `fa27de3dc` hidden outdoor/shop/cured-portrait/Temple frames.
+These save, owner-copy and rendering proofs were not rerun on the final styled
+binaries; their original evidence scope remains explicit.
 
 ## Native evidence and installation
 
@@ -56,33 +67,29 @@ Temple's settled exit position/dialog remains unobserved.
 
 [Atlas native controls](Atlas-Native-Controls.md) passed optimized compilation,
 pure lifecycle/profile/title checks, and real no-window AppKit menu/delegate checks.
-The Release Atlas/MM7 replacement is installed. Strict signatures, arm64/system
-linkage, inherited MM6 identity, four staged and one installed production replay
-smoke, and foreign-title rejection pass. Replay smoke skips state/RNG comparisons;
+The source-owned Release Atlas/MM7 replacement is installed at `3dd3a3eec`. Strict
+signatures, arm64/system linkage, inherited MM6 identity, four staged and one
+installed production replay smoke, and foreign-title rejection pass. Replay smoke skips state/RNG comparisons;
 strict GameTests supply detailed behavior assertions. Profiles and recordings
 remain unchanged. Superseded app/stages were removed; no rollback app is kept.
 No visible app launch, push or tag operation occurred.
 
 ## Consolidation and remaining work
 
-MM7 continues on `codex/mm7` in the main checkout. The completed gameplay/Temple
-lanes are merged and retired; removable managed checkouts are archived. The
-source-owned preparation round temporarily reuses the protected checkout for
-three Mac MM7 identity surfaces; it will return to neutral `master` after verified
-integration. Each lane stays within three major thrusts. Claude's
+MM7 continues on `codex/mm7` in the main checkout. All temporary MM7 lanes are
+consolidated and their refs retired; removable managed checkouts are archived.
+The protected chat checkout is neutral on `master`. Each lane stays within three major thrusts. Claude's
 MM6 lanes and acceptance authority remain untouched. Global builds use two slots,
 three jobs each; the default sweep used two workers and save/chain children were
 sequential. Free disk remains above the hard 10 GB floor.
 
 **Automated gate: PASS. Full audit: open.** Ordinary Mac controls, heard media,
-long graphical play, remaining semantic/native questions and the separately
-required [source-owned dependency cutover](MM7-Self-Contained-Source.md) remain.
-The installed helper still uses cached media libraries. Inventory/parse counts
-are not complete per-ID semantic validation. See [Open Questions](Open-Questions.md).
-
-The new source-owned dependency prefix has passed its nine-archive/23-notice
-validation under network denial. Current engine/tests/cutover still need proof;
-the historical November 7 build is not substituted for it.
+long graphical play and remaining semantic/native questions remain. The required
+[source-owned dependency cutover](MM7-Self-Contained-Source.md) now passes through
+the current component build/test/install route: nine archives, 23 notices and a
+separate frozen engine/test build. A fresh current end-to-end wrapper run is not
+claimed. Ordinary shared CMake defaults and distribution review remain separate.
+Inventory/parse counts are not complete per-ID semantic validation. See [Open Questions](Open-Questions.md).
 
 Private identities, decoded catalogs, original engine bytes, disassembly, saves,
 logs and images stay ignored under `local-game-data/mm7/audit-2026-11-24/`.

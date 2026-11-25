@@ -9,24 +9,29 @@ tags: [mm7, build, ownership, attribution]
 
 ## Current accounting — 2026-11-25
 
-The installed runtime is `c78514742`, verified and installed headlessly, with
-cached media libraries. That artifact does not close M7-A6. A fresh tracked-source
-extraction of `ca64b4595` (identical runtime tree) has now built all nine arm64
-media archives and 23 notices with network access denied, three jobs and ccache
-disabled. The existing CMake prefix validator passes; all 19,624 extracted
-files/symlinks remain unchanged. Build time was about 124 seconds, sampled peak
-process-tree RSS about 313 MiB, and complete dependency output about 85 MiB.
-The full reusable dependency report/prefix/config/notices are retained locally.
+**Source-owned dependency, engine/test and installed-helper component gates PASS.**
+Installed and raw engine source is `3dd3a3eec`. Nine arm64 static media archives
+and 23 notices were freshly built from tracked source under network denial,
+with caches disabled. The complete validated prefix/report/config/notices unit
+was reused by a separate frozen Git-free engine extraction; MM7 and its test
+targets link that owned prefix with only Apple system dynamic dependencies.
 
-Current-source engine/test integration, identity checks and installed source-owned
-helper cutover remain active work. Three bounded Mac MM7 identity surfaces are
-being corrected: helper icon/catalog selection, startup banner with retained
-OpenEnroth credit, and truthful data-path help. General/MM6/non-Mac branding and
-upstream attribution are preserved. The old clean-build records below establish
-historical recipe capability; they are not proof of the current installed variant.
-Public distribution review and ordinary shared CMake defaults remain separate.
-See [MM7 Final Audit](MM7-Final-Audit.md) and the
-[completion matrix](../project/MM7_AUDIT_COMPLETION_MATRIX_2026-11-25.md).
+The source-owned default suite passes 770/790 with twenty expected opt-in skips;
+the enabled complement passes 54/55 with one off-only skip and covers all twenty.
+Units pass 1,125 by default and all 45 private-fixture cases when enabled; Mac
+Encoding passes 47 and focused Russian/regressions 16. Final installed replacement checks pass. The 80 fresh save/chain children,
+four copied-owner admissions plus expected off refusal, and eighteen inspected
+references remain pre-style `fa27de3dc` proofs, not final-binary reruns.
+Owner files and inherited MM6 remain unchanged.
+
+This is the current **component route**, not a fresh end-to-end run of the
+one-command wrapper. Ordinary shared CMake defaults and optional distribution
+review remain separate. The historical clean-build records below retain their
+original scope. See the [current milestone](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+Final `3dd3a3eec` is a retained `fa27de3dc` source archive plus the single tracked
+Mac Encoding style overlay, with archive-generated metadata preserved. Lint,
+final unit/encoding/focused/full GameTest gates and installation pass. All three
+executable hashes changed, so pre-style byte identity is not claimed.
 
 ## Historical source-autonomy work
 
@@ -34,7 +39,7 @@ The [source-autonomy packet](../project/MM7_SELF_CONTAINED_SOURCE.md) tracks the
 
 The current Atlas helper already comes from this fork's MM7 source, but an unqualified CMake build may download OpenEnroth-hosted prebuilt dependencies. The [local arm64 build-input inventory](../project/MM7_SELF_CONTAINED_BUILD_INVENTORY.md) recorded one 21.7 MB archive with nine linked static libraries, 23 original gitlinks (about 126 MiB of checked-out trees), and seven cached nested source checkouts. Pinned `generator`, `fast_float`, `magic_enum`, `mio`, `small_vector`, `cmrc`, `cli11`, `fmt`, `spdlog`, `sol2`, GoogleTest, `gtest_parallel`, `luajit-cmake`, LuaJIT, Boost.Lambda2, cpptrace, cpplint, GLM and Dear ImGui sources are now tracked here with full licenses and provenance, leaving one external ztd.text gitlink. GoogleTest and `gtest_parallel` are optional test inputs. The owned LuaJIT source and CMake recipe now generate the same version header without nested Git. The first sixteen snapshots passed standalone checks; all nineteen now pass a cached-input arm64 MM7 link. The latest three also passed exact Git blob/mode comparison and focused C++/Python syntax checks. The normal `CMakeModules/Git.cmake` path runs a recursive submodule update, cpptrace fetches a pinned libdwarf-lite commit, and ztd.text fetches six floating `main` branches. The prebuilt ZIP has no complete source/license manifest or expected hash in the CMake download rule; ztd-family license wording and FFmpeg build terms need review before copying. The inventory is local evidence, not an offline-clone test.
 
-An opt-in `EC_LOCAL_ONLY_CONFIGURE=ON` gate now skips the recursive submodule update, forbids the OpenEnroth dependency archive, disconnects nested FetchContent and fails with named missing repository-owned inputs. A fresh arm64 AppleClang configure reached that refusal without a download. Focused fake-Git and archive-guard checks passed. The gate now validates and links the local library prefix, uses tracked libdwarf and a scoped Mac iconv adapter, and passed the clean tracked-source build. The ordinary CMake lane still has upstream routes. The dedicated Mac MM7 wrapper selects the proven local-only path automatically. The installed Release helper is built from source with the cached media libraries, so installing a helper linked to the source-owned recipe is open.
+An opt-in `EC_LOCAL_ONLY_CONFIGURE=ON` gate now skips the recursive submodule update, forbids the OpenEnroth dependency archive, disconnects nested FetchContent and fails with named missing repository-owned inputs. A fresh arm64 AppleClang configure reached that refusal without a download. Focused fake-Git and archive-guard checks passed. The gate now validates and links the local library prefix, uses tracked libdwarf and a scoped Mac iconv adapter, and passed the clean tracked-source build. The ordinary CMake lane still has upstream routes. The dedicated Mac MM7 wrapper selects the proven local-only path automatically. That historical Release helper used cached media libraries; the November 25 component-route cutover above supersedes that installed boundary.
 
 Boost.Lambda2's exact pinned files identify the Boost Software License but did not include its full text. The repository adds an unmodified copy from [Boost's official license page](https://www.boost.org/LICENSE_1_0.txt) as separately marked metadata, with the source URL and hash in its provenance file. The integration cached-input MM7 target still builds.
 
@@ -52,9 +57,9 @@ Atlas, the direct Mac helper and the installed app use private Enroth Continuum 
 
 The dedicated [`tools/build_mm7_macos.py`](../tools/build_mm7_macos.py) command now builds and stages the Mac MM7 helper from tracked source without an upstream fetch. A fresh tracked-source extraction ran that command end to end under network denial, with valid app versions, codesign and system-only dynamic links. The next route is to preserve OpenEnroth credit, use the proven remote-clone build, finish visible launch/save/reload from explicit private paths, then decide whether to switch the ordinary shared CMake defaults after MM6/MM8 and non-Mac regression checks. Completion requires the fresh-clone build to use no OpenEnroth checkout, dependency release, submodule origin, build-time URL or local dependency cache. Original GOG data and saves stay private and outside Git. The Apple SDK remains an external system input.
 
-The one-command Mac MM7 build route is proven from a clean extraction of the published preview, including a fresh shallow remote clone with uninitialized submodules. Shared CMake defaults and the installed source-built dependency cutover are incomplete. An optional `upstream` remote remains only for deliberate review of later source changes. OpenEnroth history, license, notices and authorship remain in the fork. A helper from the source-owned dependency recipe replaces the installed one only after it passes play and save checks. A cached local build is not a clean offline build.
+The one-command Mac MM7 build route is proven from a clean extraction of the published preview, including a fresh shallow remote clone with uninitialized submodules. Shared CMake defaults remain separate; the current installed source-owned component cutover now passes as recorded above. An optional `upstream` remote remains only for deliberate review of later source changes. OpenEnroth history, license, notices and authorship remain in the fork. The current source-owned replacement passed the scoped automated and save checks before installation. A cached local build is not a clean offline build.
 
-On 2026-11-07 the same wrapper also passed against the current integration source under network denial. It built all nine local media archives, verified their MM7 link inputs and system-only dynamic libraries, staged 23 media notices, and passed strict signatures on the helper and Atlas. A bounded headless candidate launch survived with a disposable profile. A source-linked GameTest then passed the MM7 disposable writer and fresh-process reader 1/1 each with an unchanged slot, plus focused controls 3/3. Graphical play and save/reload with a source-built helper are still needed before it replaces the installed cached-library helper.
+On 2026-11-07 the same wrapper also passed against the current integration source under network denial. It built all nine local media archives, verified their MM7 link inputs and system-only dynamic libraries, staged 23 media notices, and passed strict signatures on the helper and Atlas. A bounded headless candidate launch survived with a disposable profile. A source-linked GameTest then passed the MM7 disposable writer and fresh-process reader 1/1 each with an unchanged slot, plus focused controls 3/3. That checkpoint left graphical play and save/reload before installation open. Current scoped save/load and component-route installation now pass above; graphical acceptance remains open.
 
 The owner set this as a required eventual MM7 finish line. The gate also
 calls for an audit of user-facing app identity, bundle metadata, Atlas

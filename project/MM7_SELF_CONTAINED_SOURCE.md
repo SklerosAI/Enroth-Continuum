@@ -1,8 +1,22 @@
 # MM7 source autonomy in SklerosAI
 
-Status: **twenty-two former gitlinks are repo-owned and five pinned Mac library source trees are tracked.** The [build-input packet](MM7_SELF_CONTAINED_BUILD_INVENTORY.md) records the original 23 gitlinks, seven nested fetched sources and nine cached static archives. Nineteen former gitlinks are exact full source snapshots. Inifile-cpp, tcpp and nlohmann/json are scoped production-source copies with original licenses and provenance. Only ztd.text remains a gitlink. The owner wants the Mac MM7 engine and every required non-system build input available from the SklerosAI repository itself. A clean tracked-source extraction builds the Mac MM7 helper and Atlas with network access denied. The ordinary CMake lane still uses the cached prebuilt dependencies, and so does the installed helper.
+Status: **twenty-two former gitlinks are repo-owned and five pinned Mac library source trees are tracked.** The [build-input packet](MM7_SELF_CONTAINED_BUILD_INVENTORY.md) records the original 23 gitlinks, seven nested fetched sources and nine cached static archives. Nineteen former gitlinks are exact full source snapshots. Inifile-cpp, tcpp and nlohmann/json are scoped production-source copies with original licenses and provenance. Only ztd.text remains a gitlink. The owner wants the Mac MM7 engine and every required non-system build input available from the SklerosAI repository itself. The historical clean tracked-source route built the Mac MM7 helper and Atlas with network access denied. The ordinary shared CMake lane retains its upstream routes; the current installed helper now uses the validated source-owned media prefix.
 
-## Current boundary
+## Current component milestone — 2026-11-25
+
+Source-owned dependency, engine/test and installed-helper acceptance **PASS** at final `3dd3a3eec`. A fresh
+network-denied/cache-disabled nine-archive/23-notice dependency unit was reused by a separate frozen engine
+and test build. Full default/complementary/unit/encoding/focused/save/owner-copy checks and eighteen offscreen
+references pass at their stated scope. See the [current milestone](MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md).
+This is the component route, not a fresh current run of the top-level wrapper end to end. Historical wrapper
+proof below remains dated; ordinary CMake defaults and distribution review remain separate.
+
+Final `3dd3a3eec` uses the retained `fa27de3dc` archive plus one tracked Encoding style overlay, preserving
+generated metadata. All three executable hashes changed; exact final full/unit/encoding/focused/style and
+installed checks pass. Save/owner/render proofs remain pre-style `fa27de3dc` evidence. Visible/audible and long
+graphical acceptance remain open.
+
+## Source and default-path boundary
 
 The `MM7` target and Atlas helper are compiled from Enroth Continuum's own forked source. Atlas stages an explicitly supplied, title-locked `MM7.app`; it does not download or run an OpenEnroth release binary. OpenEnroth's Git history, LGPL license, notices and contributor credit remain part of the fork.
 
@@ -14,7 +28,7 @@ The cpptrace Mac backend's exact LGPL libdwarf-lite pin is now a complete repo-o
 
 The upstream dependency release supplies an official digest matching this Mac's cached arm64 ZIP, and its tagged Git tree pins the five source families behind the nine prebuilt archives. The [inventory](MM7_SELF_CONTAINED_BUILD_INVENTORY.md) records the exact commits and build-script reference. All five commit archives are tracked as ordinary source files; every one of their 11,835 regular files matched the downloaded archive. An original [repository-owned recipe](MM7_LOCAL_DEPENDENCY_RECIPE.md) built all nine arm64 static archives in an isolated prefix, verified FFmpeg's disabled GPL/version-3/nonfree modes and copied source notices. The local-only MM7 link now uses all nine archives from that prefix. Do not copy the upstream dependency script: its repository has no top-level license.
 
-The pinned source-license audit identified primary licenses and bundled-component notices. The new recipe disables FFmpeg external-library autodetection and checks its generated feature flags; the cached ZIP lacked a configuration log. The local-only MM7 target now links the recipe output and passes a bounded headless control; graphical play, save/reload and binary distribution review remain. Source and recipe work does not change the installed MM7 app or authorize distribution of the cached binary archive.
+The pinned source-license audit identified primary licenses and bundled-component notices. The new recipe disables FFmpeg external-library autodetection and checks its generated feature flags; the cached ZIP lacked a configuration log. The local-only MM7 target now links the recipe output and passes a bounded headless control; graphical play, save/reload and binary distribution review remain. Those earlier source/recipe checks did not themselves replace the installed app or authorize cached-binary distribution; the current installed cutover is separately verified above.
 
 ## Migration gate
 

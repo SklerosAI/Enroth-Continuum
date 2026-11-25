@@ -20,21 +20,22 @@ The starting brief for an agent picking up Enroth Continuum. Check it against th
 
 ## Current state — 2026-11-25
 
-- **MM7** is owned by Codex on `codex/mm7` in the main checkout. Fourteen repairs,
-  default/complementary/unit/save/three-chain gates and later Temple movement/render
-  cases pass. Release runtime `c78514742` and native Atlas controls are installed;
-  thirteen hidden frames are inspected. Completed repair lanes are consolidated;
-  the new source-owned preparation round temporarily uses the protected checkout
-  for three bounded Mac identity changes before returning it to neutral `master`. Fully headless operation
-  remains required. See [MM7 Final Audit](MM7-Final-Audit.md).
+- **MM7** is owned by Codex on `codex/mm7` in the main checkout. Source-owned Release
+  `3dd3a3eec` and native Atlas controls are installed. Fourteen repairs, the full
+  790-case default/complementary/unit gates, 80 fresh save/chain children and owner
+  copy probes pass; 18 offscreen references are inspected. All MM7 temporary refs
+  are consolidated and the protected chat checkout is neutral `master`. Fully
+  headless operation remains required. The final source is a retained `fa27de3dc`
+  archive plus the controlled `3dd3a3eec` nonsemantic Encoding overlay; final gates
+  and installation pass. Save/owner/render proofs retain their pre-style `fa27de3dc` scope. See [MM7 Final Audit](MM7-Final-Audit.md).
 - **MM6** is owned by Claude Code on `claude/mm6`, in `enroth-worktrees/mm6-control-center`, pushed to `origin`.
   Its curated `docs/` is the MM6 source of truth. The MM6 pages and `project/MM6_*` packets on this branch are not current.
 - **MM8** is reserved. The Atlas detects its data and offers no Play action.
-- **Installed app.** November 25 Release MM7 runtime `c78514742` with native Atlas controls; deep strict signatures,
-  inherited MM6 identity and headless installed-helper smoke pass. MM6 remains `626f5f431` byte-identically.
-  Profiles/recordings are unchanged; prior app/stages removed. The helper still uses cached media libraries;
-  the separately required [source-owned dependency cutover](MM7-Self-Contained-Source.md) is open.
-  See [Release Milestones](Release-Milestones.md).
+- **Installed app.** November 25 source-owned Release MM7 runtime `3dd3a3eec` with native Atlas controls; deep
+  strict signatures, inherited MM6 identity and headless installed-helper smoke pass. MM6 remains `626f5f431`
+  byte-identically. Profiles/recordings are unchanged; prior app/stages removed. The required source-owned
+  [component build/test/install route passes](../project/MM7_SOURCE_OWNED_MILESTONE_2026-11-25.md); a fresh
+  current end-to-end wrapper run and visible/audible acceptance are not claimed. See [Release Milestones](Release-Milestones.md).
 
 ## App replacement policy — 2026-11-21
 

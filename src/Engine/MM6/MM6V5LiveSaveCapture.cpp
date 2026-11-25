@@ -59,6 +59,7 @@
 #include "MM6V4SaveFields.h"
 #include "MM6V5FullSessionPreflight.h"
 #include "MM6V5SaveFields.h"
+#include "MM6BeaconRuntime.h"
 
 #include "MM6V5ActorRuntimeFields.h"
 #include "MM6V5DecorationRuntimeFields.h"
@@ -133,7 +134,10 @@ std::vector<std::uint8_t> captureUnchecked(
         saved.eventRuntime.maps.size() != 1 ||
         saved.eventRuntime.maps[0].mapName != "oute3.odm")
         throw std::runtime_error("MM6 v5 live capture lacks first-map v4 source");
-    requireRawV2RepresentableState(*pParty, {}, GameTitle::MM6);
+    Party rawParty = *pParty;
+    for (Character &character : rawParty.pCharacters)
+        character.vBeacons.fill(std::nullopt);
+    requireRawV2RepresentableState(rawParty, {}, GameTitle::MM6);
     requireEmptyInheritedCommerce(*pParty);
     (void) stageRawCursorImagePlan(*pParty, rawHeldCursorState(GameTitle::MM6),
                                    *pItemTable, GameTitle::MM6);
@@ -204,7 +208,8 @@ std::vector<std::uint8_t> captureUnchecked(
     return encodeV5Save({std::move(saved), std::move(sprites),
                          std::move(actorRuntime), std::move(decorations),
                          pParty->mm6LastTown == MAP_INVALID ? std::string() :
-                             ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName)},
+                             ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName),
+                         captureBeacons(*pParty, *pMapTable, GameTitle::MM6)},
                         GameTitle::MM6);
 }
 
@@ -268,6 +273,8 @@ void requireV5FirstMapPostWorldAgreement(
     if (!gameTimer->isPaused() || engine->_pendingTransition ||
         pPartyActionQueue->uNumActions != 0)
         throw std::runtime_error("MM6 v5 post-world input boundary differs");
+    if (captureBeacons(*pParty, *pMapTable, GameTitle::MM6) != staged.beacons)
+        throw std::runtime_error("MM6 v5 beacons changed after map events");
     if (pParty->mm6LastTown != staged.v4.v3.represented.party.party.mm6LastTown)
         throw std::runtime_error("MM6 v5 last town changed after map events");
     if (staged.v4.saved.v3.raw.metadata.header.mapFileName != mapName)

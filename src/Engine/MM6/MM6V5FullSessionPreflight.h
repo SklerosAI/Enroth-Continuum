@@ -7,6 +7,7 @@
 #include <string>
 
 #include "MM6V4FullSessionPreflight.h"
+#include "MM6BeaconSection.h"
 #include "MM6V5ActorRuntimeFields.h"
 #include "MM6V5DecorationRuntimeFields.h"
 #include "MM6V5SpriteRuntimeFields.h"
@@ -24,6 +25,7 @@ struct V5FullSessionPreflight {
     DecorationRuntimeSaveFields decorations;
     SpriteRuntimeSaveFields sprites;
     std::string lastTown;
+    SavedBeacons beacons;
 };
 
 V5FullSessionPreflight stageV5FullSessionPreflight(

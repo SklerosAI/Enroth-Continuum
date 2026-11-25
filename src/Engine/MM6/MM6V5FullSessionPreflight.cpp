@@ -58,6 +58,7 @@ std::unique_ptr<V5FullSessionPreflight> stageV5FullSessionPreflightOnHeap(
     result->decorations = std::move(saved->decorations);
     result->sprites = std::move(saved->sprites);
     result->lastTown = std::move(saved->lastTown);
+    result->beacons = std::move(saved->beacons);
     return result;
 }
 

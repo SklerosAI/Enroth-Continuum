@@ -108,6 +108,9 @@ SaveHeaderFields decodeV4SlotShell(std::span<const std::uint8_t> bytes) {
 
 SaveHeaderFields decodeV5SlotShell(std::span<const std::uint8_t> bytes) {
     SaveContainer container = decodeSaveContainer(bytes);
+    constexpr std::array<char, 4> beaconTag = {'B', 'E', 'A', 'C'};
+    if (!container.sections.empty() && container.sections.back().tag == beaconTag && !container.sections.back().required)
+        container.sections.pop_back();
     constexpr std::array<char, 4> townTag = {'L', 'T', 'W', 'N'};
     if (!container.sections.empty() && container.sections.back().tag == townTag && !container.sections.back().required)
         container.sections.pop_back();

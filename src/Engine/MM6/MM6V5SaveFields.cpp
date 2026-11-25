@@ -13,6 +13,7 @@
 namespace mm6 {
 namespace {
 
+constexpr std::array<char, 4> BEAC = {'B', 'E', 'A', 'C'};
 constexpr std::array<char, 4> LTWN = {'L', 'T', 'W', 'N'};
 constexpr std::array<char, 4> SPRT = {'S', 'P', 'R', 'T'};
 constexpr std::array<char, 4> ARTR = {'A', 'R', 'T', 'R'};
@@ -72,6 +73,8 @@ std::vector<std::uint8_t> encodeV5Save(const V5SaveFields &fields, GameTitle tit
     requireManifest(container);
     if (auto town = encodeLastTownSection(fields.lastTown, title))
         container.sections.push_back(std::move(*town));
+    if (auto beacons = encodeBeaconSection(fields.beacons, title))
+        container.sections.push_back(std::move(*beacons));
     return encodeSaveContainer(container);
 }
 
@@ -80,7 +83,10 @@ V5SaveFields decodeV5Save(std::span<const std::uint8_t> bytes, GameTitle title) 
         throw std::runtime_error("MM6 v5 save requires MM6 title");
     SaveContainer container = decodeSaveContainer(bytes);
     V5SaveFields result;
+    result.beacons = decodeBeaconSection(container, title);
     result.lastTown = decodeLastTownSection(container, title);
+    if (!container.sections.empty() && container.sections.back().tag == BEAC && !container.sections.back().required)
+        container.sections.pop_back();
     if (!container.sections.empty() && container.sections.back().tag == LTWN && !container.sections.back().required)
         container.sections.pop_back();
     requireManifest(container);

@@ -230,8 +230,8 @@ normally. Opening the book clears expired beacons, as at 0x40DCC1.
 
 `gameplay.fix_travel_spells` moves Lloyd's cross-map autosave ahead of its SP and recovery charge. With the flag off
 the autosave keeps those costs, as in vanilla. The optional `BEAC` save section preserves every character's beacons
-and previews. Older saves have no beacons. A first-map save with any beacon falls back from v5 to the session format.
-Both formats preserve a recorded Town Portal town.
+and previews. Older saves have no beacons. Both v5 first-map and v7 session saves preserve beacons and the recorded
+Town Portal town. A beacon does not change which save format the first-map capture can represent.
 
 ## Map timers
 

@@ -10,7 +10,6 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Overlays.h"
-#include "Engine/Graphics/Image.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Party.h"
@@ -28,6 +27,7 @@
 #include "MM6Archive.h"
 #include "MM6ArtifactCollection.h"
 #include "MM6BuffSaveFields.h"
+#include "MM6BeaconRuntime.h"
 #include "MM6ChestMapLoadRoute.h"
 #include "MM6ChestReroll.h"
 #include "MM6ChestSaveFields.h"
@@ -142,23 +142,7 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
                               [&maps](std::string_view name) { return maps.readBase(name); }, isMM6ItemTemplate,
                               *pItemTable, pOverlayTable->overlays.size(), pTileTable->tileCount(), title),
         std::move(fields.maps), std::move(fields.timers), fields.artifacts, std::move(fields.rerolls), std::move(fields.lastTown)});
-    for (const SavedBeacon &saved : fields.beacons) {
-        const MapId map = pMapTable->GetMapInfo(saved.map);
-        if (map == MAP_INVALID)
-            throw std::runtime_error("MM6 beacon names an unknown map");
-        LloydBeacon beacon;
-        beacon.mapId = map;
-        beacon.uBeaconTime = saved.expires;
-        beacon._partyPos = saved.position;
-        beacon._partyViewYaw = saved.yaw;
-        beacon._partyViewPitch = saved.pitch;
-        beacon.unknown = saved.unknown;
-        RgbaImage image = RgbaImage::uninitialized(92, 68);
-        for (std::size_t i = 0; i < image.pixels().size(); i++)
-            image.pixels()[i] = Color(saved.rgba[4 * i], saved.rgba[4 * i + 1], saved.rgba[4 * i + 2], saved.rgba[4 * i + 3]);
-        beacon.image = GraphicsImage::Create(std::move(image));
-        result->represented.party.party.pCharacters[saved.character].vBeacons[saved.slot] = std::move(beacon);
-    }
+    stageBeacons(fields.beacons, &result->represented.party.party, *pMapTable, title);
     if (result->represented.needsRecovery)
         throw std::runtime_error("MM6 session save needs recovery");
     return result;
@@ -225,31 +209,7 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
     fields.rerolls = chestRerollLayouts();
     if (pParty->mm6LastTown != MAP_INVALID)
         fields.lastTown = ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName);
-    for (int character = 0; character < pParty->pCharacters.size(); character++) {
-        for (int slot = 0; slot < 5; slot++) {
-            const auto &beacon = pParty->pCharacters[character].vBeacons[slot];
-            if (!beacon)
-                continue;
-            if (!std::ranges::contains(pMapTable->pInfos.indices(), beacon->mapId) || !beacon->image || beacon->image->size() != Sizei(92, 68))
-                throw std::runtime_error("MM6 beacon has no known map or valid preview");
-            SavedBeacon saved;
-            saved.character = character;
-            saved.slot = slot;
-            saved.map = ascii::toLower(pMapTable->pInfos[beacon->mapId].fileName);
-            saved.expires = beacon->uBeaconTime;
-            saved.position = beacon->_partyPos;
-            saved.yaw = beacon->_partyViewYaw;
-            saved.pitch = beacon->_partyViewPitch;
-            saved.unknown = beacon->unknown;
-            for (Color color : beacon->image->rgba().pixels()) {
-                saved.rgba.push_back(color.r);
-                saved.rgba.push_back(color.g);
-                saved.rgba.push_back(color.b);
-                saved.rgba.push_back(color.a);
-            }
-            fields.beacons.push_back(std::move(saved));
-        }
-    }
+    fields.beacons = captureBeacons(*pParty, *pMapTable, title);
     return encodeSessionSave(fields, title);
 }
 

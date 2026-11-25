@@ -41,7 +41,7 @@ the container's known-tag list is refused. An optional section with an unknown t
 The container layer only frames bytes. Which sections a given version must hold is checked one level up by the
 manifest decoders (`decodeRawSave`, `decodeSessionSave`, the v3 to v6 decoders and the slot shells in
 `MM6AtomicSaveFile.cpp`). Those decoders want an exact section set. A missing, extra or duplicate section is refused,
-and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN` after
+and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN` then `BEAC` after
 its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then optional `TIMR`, `ARTC`,
 `CHRL`, `LTWN` and `BEAC` sections in that order.
 
@@ -60,7 +60,7 @@ version byte and deciding what happens to saves written before, see [Changing a 
 | 2 | The 19 raw owners, see below | Never written as a file by the game. It is the core of v3 to v7, and the new game stages its first save as v2 bytes in memory. |
 | 3 | v2 + `ACTR`, `GNPC`, `RNGS` (22) | Only nested inside v4 and v5. |
 | 4 | v3 + `EVRT` (23) | The first-map anchor kept in memory, see [First-map saves](#first-map-saves-v5). |
-| 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN` (26 to 27) | Written: a save on the first map of a session that never left it. |
+| 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN`, `BEAC` (26 to 28) | Written: a save on the first map of a session that never left it. |
 | 6 | Outdoor: v5 + `VIST` (27). Indoor: v2 + `GNPC`, `RNGS`, `EVRT`, `IFOV`, `IACR`, `ISCR`, `IDCR`, `IDRT`, `ISRT`, `IART` | No codecs. An unused outdoor slot shell and writer remain. |
 | 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL`, `LTWN` and `BEAC` (20 to 25) | Written: every other save. `SESSION_SAVE_VERSION`. |
 
@@ -125,7 +125,7 @@ Added by v3 to v7:
 | `ARTC` | 1 | `MM6ArtifactCollectionSection.cpp` | v7, optional | The All Artifacts mod's 30 collected flags of artifacts 400 to 429 |
 | `CHRL` | 1 | `MM6ChestRerollSection.cpp` | v7, optional | The chests the chest reroll mod can still reroll, each with its loot layout |
 | `LTWN` | 1 | `MM6LastTownSection.cpp` | v5 and v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
-| `BEAC` | 1 | `MM6BeaconSection.cpp` | v7, optional | Up to five beacons per character, with destination, expiration and a 92 by 68 RGBA preview |
+| `BEAC` | 1 | `MM6BeaconSection.cpp` | v5 and v7, optional | Up to five beacons per character, with destination, expiration and a 92 by 68 RGBA preview |
 
 `PRKM` holds, per map of the session and sorted by name: the map name, the 75 map and 125 decoration event
 variables, the actor list as full actor images, and the ground-item sprite list. Each item's fields follow its actor or
@@ -162,8 +162,9 @@ to MM6's six Town Portal destinations before publishing it.
 byte and one-byte count precede at most 20 entries ordered by character and slot. Each entry holds the owner and
 slot, a canonical map file name, expiration ticks, finite position, facing, the additional native word and the fixed-size
 RGBA preview. Staging resolves every map name and builds all previews on detached state before publishing the party.
-The v2 and v5 manifests still refuse beacons. First-map v5 saves preserve the last town in their optional `LTWN`
-section while retaining their generated NPC and random-state owners.
+The v2 manifest still refuses beacons. First-map v5 saves preserve the last town and beacons in optional `LTWN`
+and `BEAC` sections while retaining their generated NPC and random-state owners. Both formats share the same detached
+beacon staging and capture, including the previews.
 
 ### Native map deltas
 
@@ -274,7 +275,7 @@ The port autosaves through `autoSave()`:
 - On a change to a different map through `startMapTransition`: map-change events, dungeon doors, house exits and
   coach and boat trips. The active map is parked first, so the autosave sees it as left.
 - On Town Portal and Lloyd's Beacon, whose books call `autoSave()` themselves. The capture parks the active map the
-  way leaving it would. Neither spell is castable by the MM6 player yet.
+  way leaving it would.
 - On a confirmed walk across an outdoor map border, before the trip's days, rest and food apply
   (`confirmBorderTravel`). With `gameplay.fix_border_autosave` the party stands inside the edge in it.
   Without the flag it's still past the edge and loading it offers the trip again, as in MM6.exe, see
@@ -352,7 +353,8 @@ left out. A slot that would need backup recovery is refused for load.
 - [MM6ParkedMapSection.h](../src/Engine/MM6/MM6ParkedMapSection.h), [MM6MapTimerSection.h](../src/Engine/MM6/MM6MapTimerSection.h),
   [MM6ArtifactCollectionSection.h](../src/Engine/MM6/MM6ArtifactCollectionSection.h),
   [MM6ChestRerollSection.h](../src/Engine/MM6/MM6ChestRerollSection.h),
-  [MM6LastTownSection.h](../src/Engine/MM6/MM6LastTownSection.h), [MM6BeaconSection.h](../src/Engine/MM6/MM6BeaconSection.h) v7 sections
+  [MM6LastTownSection.h](../src/Engine/MM6/MM6LastTownSection.h), [MM6BeaconSection.h](../src/Engine/MM6/MM6BeaconSection.h) optional save sections
+- [MM6BeaconRuntime.h](../src/Engine/MM6/MM6BeaconRuntime.h) shared v5/v7 capture and detached preview staging
 - [MM6FirstMapManualSave.h](../src/Engine/MM6/MM6FirstMapManualSave.h) arming, save and load entry points
 - [MM6V5FirstMapNativeSlotPolicy.h](../src/Engine/MM6/MM6V5FirstMapNativeSlotPolicy.h) slot names and slot policy
 - [MM6AtomicSaveFile.h](../src/Engine/MM6/MM6AtomicSaveFile.h) atomic writer and slot shells

@@ -1,0 +1,149 @@
+#include <algorithm>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/Party.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/Item.h"
+#include "Engine/Random/Random.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+
+#include "GUI/GUIWindow.h"
+
+namespace {
+// Fill with non-targeted, non-projectile casts; leave them pending until the admission under test.
+void fillCastQueue() {
+    for (int i = 0; i < 10; ++i)
+        pushSpellOrRangedAttack(SPELL_LIGHT_DAY_OF_THE_GODS, 0, SCROLL_OR_NPC_SPELL_SKILL_VALUE, ON_CAST_TargetIsParty);
+}
+
+void drainCastQueue() {
+    pParty->bTurnBasedModeOn = false;
+    pTurnEngine->turn_stage = TE_NONE;
+    CastSpellInfoHelpers::castSpell();
+}
+}
+
+GAME_TEST(MM7CastAdmission, HourOfPowerUsesItsOwnArmorAndMaximumStoneskin) {
+    game.startNewGame();
+    ASSERT_FALSE(pActors.empty());
+    Character &character = pParty->pCharacters[0];
+    Actor &actor = pActors[0];
+    const Time expiry = pParty->GetPlayingTime() + Duration::fromHours(1);
+    for (int stoneskin : {0, 80, 180}) {
+        for (int shield : {0, 300}) {
+            SCOPED_TRACE(fmt::format("stoneskin={}, shield={}", stoneskin, shield));
+            for (int distance : {0, 1, 2, 3}) {
+                for (int seed = 0; seed < 128; ++seed) {
+                    actor.monsterInfo.ac = 10;
+                    actor.buffs[ACTOR_BUFF_HOUR_OF_POWER].Reset();
+                    actor.buffs[ACTOR_BUFF_SHIELD].Reset();
+                    actor.buffs[ACTOR_BUFF_STONESKIN].Apply(expiry, MASTERY_MASTER, std::max(120, stoneskin), 0, -1);
+                    grng->seed(seed);
+                    const bool expected = character.characterHitOrMiss(&actor, distance, 0);
+
+                    actor.buffs[ACTOR_BUFF_STONESKIN].Reset();
+                    if (stoneskin)
+                        actor.buffs[ACTOR_BUFF_STONESKIN].Apply(expiry, MASTERY_MASTER, stoneskin, 0, -1);
+                    actor.buffs[ACTOR_BUFF_HOUR_OF_POWER].Apply(expiry, MASTERY_MASTER, 120, 0, -1);
+                    if (shield)
+                        actor.buffs[ACTOR_BUFF_SHIELD].Apply(expiry, MASTERY_MASTER, shield, 0, -1);
+                    grng->seed(seed);
+                    EXPECT_EQ(character.characterHitOrMiss(&actor, distance, 0), expected);
+                }
+            }
+        }
+    }
+}
+
+GAME_TEST(MM7CastAdmission, RejectedScrollRetainsSourceAtEveryQueueBoundary) {
+    for (ItemId scrollId : {ITEM_SCROLL_FIRE_BOLT, ITEM_SCROLL_FIRE_AURA, ITEM_SCROLL_WIZARD_EYE}) {
+        for (int rejection : {0, 1, 2}) { // Wait, movement, full queue.
+            SCOPED_TRACE(fmt::format("scroll={}, rejection={}", std::to_underlying(scrollId), rejection));
+            test.prepareForNextTest();
+            game.startNewGame();
+            if (rejection == 2) {
+                fillCastQueue();
+            } else {
+                pParty->bTurnBasedModeOn = true;
+                pTurnEngine->turn_stage = rejection == 0 ? TE_WAIT : TE_MOVEMENT;
+            }
+            pParty->setHoldingItem(Item(scrollId));
+            // Both deferred portrait scrolls and immediate item scrolls transfer this item to the queue API.
+            pushScrollSpell(spellForScroll(scrollId), 0, pParty->takeHoldingItem());
+            EXPECT_EQ(pParty->pPickedItem.itemId, scrollId);
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_EQ(CastSpellInfoHelpers::hasPendingSpellCastForSave(), rejection == 2);
+            drainCastQueue();
+        }
+    }
+}
+
+GAME_TEST(MM7CastAdmission, RejectedItemScrollUseRetainsSource) {
+    for (bool fullQueue : {false, true}) {
+        SCOPED_TRACE(fullQueue);
+        test.prepareForNextTest();
+        game.startNewGame();
+        if (fullQueue) {
+            fillCastQueue();
+        } else {
+            pParty->bTurnBasedModeOn = true;
+            pTurnEngine->turn_stage = TE_WAIT;
+        }
+        pParty->setHoldingItem(Item(ITEM_SCROLL_FIRE_AURA));
+        pParty->pCharacters[0].useItem(0, true);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_SCROLL_FIRE_AURA);
+        EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        drainCastQueue();
+    }
+}
+
+GAME_TEST(MM7CastAdmission, RejectedWandKeepsChargeAndLastChargeWand) {
+    for (int rejection : {0, 1, 2}) {
+        SCOPED_TRACE(rejection);
+        test.prepareForNextTest();
+        game.startNewGame();
+        pParty->setActiveCharacterIndex(0);
+        Character &character = pParty->pCharacters[0];
+        Item wand(ITEM_WAND_OF_FIRE);
+        wand.numCharges = 1;
+        wand.maxCharges = 1;
+        character.inventory.equip(ITEM_SLOT_MAIN_HAND, wand);
+        engine->config->gameplay.DestroyDischargedWands.setValue(true);
+        if (rejection == 2) {
+            fillCastQueue();
+        } else {
+            pParty->bTurnBasedModeOn = true;
+            pTurnEngine->turn_stage = rejection == 0 ? TE_WAIT : TE_MOVEMENT;
+        }
+        character._42ECB5_CharacterAttacksActor();
+        InventoryEntry equipped = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
+        EXPECT_TRUE(equipped);
+        if (equipped) {
+            EXPECT_EQ(equipped->itemId, ITEM_WAND_OF_FIRE);
+            EXPECT_EQ(equipped->numCharges, 1);
+        }
+        EXPECT_EQ(CastSpellInfoHelpers::hasPendingSpellCastForSave(), rejection == 2);
+        drainCastQueue();
+    }
+}
+
+GAME_TEST(MM7CastAdmission, AdmittedWandSpendsExactlyOneCharge) {
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &character = pParty->pCharacters[0];
+    Item wand(ITEM_WAND_OF_FIRE);
+    wand.numCharges = 2;
+    wand.maxCharges = 2;
+    character.inventory.equip(ITEM_SLOT_MAIN_HAND, wand);
+    character._42ECB5_CharacterAttacksActor();
+    InventoryEntry equipped = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    ASSERT_TRUE(equipped);
+    EXPECT_EQ(equipped->numCharges, 1);
+    EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    drainCastQueue();
+}

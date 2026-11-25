@@ -3,7 +3,8 @@
 Branch: `codex/mm7-audit-combat`, based on `d591c09d7`.
 Tests: `6c0fca088`, with reference reset `d8004ee84`.
 Implementation: `e4ca9761c`. Deferred-message and pending-replacement coverage:
-`7ca0a1334`.
+`7ca0a1334`. Exit regressions: `a7c870e35`, `40149c3a4`, `c89402fdc`.
+Canceled-target queue cleanup: `ddd78d7cf`.
 
 ## Three completed implementation thrusts
 
@@ -14,7 +15,11 @@ Implementation: `e4ca9761c`. Deferred-message and pending-replacement coverage:
    return their source item when a wait/movement stage or a full queue refuses
    admission. Existing callers may ignore the result. The refund applies to
    immediate item-target use and the deferred portrait-use message through the
-   shared scroll entry point.
+   shared scroll entry point. Further exit inspection found an orphan cast:
+   closing canceled MM7 targeting refunded its source and destroyed its window
+   while leaving the queue slot pending. The fix releases that slot only while
+   targeting flags remain set. Completed target selections still resolve;
+   the inventory screen retains its preceding two-step Escape behavior.
 3. MM7 wands spend charges and destroy their exhausted source only after
    successful queue admission. Successfully admitted casts retain their
    preceding charge timing, including subsequent effect failures.
@@ -26,6 +31,15 @@ queue boundaries; real item-use rejection; last-charge wand preservation;
 and successful wand single-charge spending. Additional controls execute the
 real deferred scroll-use message after queue admission changes, and replace
 a pending targeted scroll while preserving both source items exactly once.
+The exit regressions cover paused Attack/Pass keys retaining targeting,
+queued Attack cancellation, actual Control-click Steal cancellation, all three
+scroll target kinds escaping without orphan casts, the inventory two-step
+Escape branch and successful clicked-character resolution. Source inspection
+shows ordinary Attack/Pass keys are ignored while targeted UI pauses the
+game; their action handlers already refund when reached. No new consumption
+bug was found in those handlers. The orphan queue state is observable through
+`hasPendingSpellCastForSave`, but that helper currently gates MM6 saves only;
+this work does not claim an observed MM7 save refusal.
 
 ## Verification and boundaries
 
@@ -36,9 +50,9 @@ changed-file lint there, then the integrated milestone gates. The tests were
 committed separately so baseline failures can be recorded before applying the
 implementation. This handoff records implementation, not a passing test claim.
 
-Changed code: `src/Engine/Objects/Character.cpp`,
+Changed code: `src/Application/Game.cpp`, `src/Engine/Objects/Character.cpp`,
 `src/Engine/Spells/CastSpellInfo.{h,cpp}`. New test:
 `test/Bin/GameTest/GameTests_MM7CastAdmission.cpp`, registered in its
-`CMakeLists.txt`. No `Game.cpp` edit was required. No Actor code changed.
+`CMakeLists.txt`. No Actor code changed.
 No checkpoint pairs were added. No installed app, profile, save or private
 asset was touched. Public source and synthetic test fixtures only.

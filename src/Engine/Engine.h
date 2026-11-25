@@ -72,7 +72,7 @@ class Engine {
     explicit Engine(std::shared_ptr<GameConfig> config, OverlaySystem &overlaySystem, GameTitle gameTitle = GameTitle::MM7);
     virtual ~Engine();
 
-    static void LogEngineBuildInfo(GameTitle title);
+    static void LogEngineBuildInfo(GameTitle title, bool mm7AppIdentity);
 
     ResourceManager *resources() const {
         return _resourceManager.get();

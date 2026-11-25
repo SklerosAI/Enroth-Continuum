@@ -12,6 +12,9 @@
 
 OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
     OpenEnrothOptions result;
+#if defined(__APPLE__) && defined(EC_MM7_ONLY)
+    result.mm7AppIdentity = true;
+#endif
     std::unique_ptr<CliApp> app = std::make_unique<CliApp>();
 #if defined(EC_MM6_ONLY) && defined(EC_MM7_ONLY)
 #error "A title-locked app must select exactly one game"

@@ -455,10 +455,10 @@ Engine::~Engine() {
     pAudioPlayer.reset();
 }
 
-void Engine::LogEngineBuildInfo([[maybe_unused]] GameTitle title) {
+void Engine::LogEngineBuildInfo([[maybe_unused]] GameTitle title, [[maybe_unused]] bool mm7AppIdentity) {
     const char *name = "OpenEnroth";
 #if defined(__APPLE__)
-    if (title == GameTitle::MM7)
+    if (title == GameTitle::MM7 && mm7AppIdentity)
         name = "Enroth Continuum MM7 (based on OpenEnroth)";
 #endif
     MM_INFO("{}, revision {} built on {}", name, gitRevision(), buildTime());

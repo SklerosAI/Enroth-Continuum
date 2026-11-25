@@ -37,6 +37,8 @@ void prepareCaster(int caster, bool othersRecover) {
         character.timeToRecovery = othersRecover && i != caster ? 500_ticks : 0_ticks;
         character.portrait = PORTRAIT_NORMAL;
     }
+    pParty->pCharacters[caster].classType = CLASS_SORCERER;
+    pParty->pCharacters[caster].bHaveSpell[SPELL_EARTH_TELEKINESIS] = true;
     pParty->pCharacters[caster].setSkillValue(SKILL_EARTH, CombinedSkillValue(10, MASTERY_MASTER));
     pParty->setActiveCharacterIndex(caster);
 }
@@ -78,8 +80,24 @@ GAME_TEST(MM7Telekinesis, OriginalCauldronRewardsCasterWithNextCharacterReady) {
     game.startNewGame();
     game.teleportTo(MAP_ERATHIA, Vec3f(), 0);
     ASSERT_GT(pLevelDecorations.size(), 534u);
+    Vec3f position = pLevelDecorations[534].vPosition - Vec3f(1000, 0, 0);
+    bool onWater = false;
+    int floorFace = -1;
+    position.z = ODM_GetFloorLevel(position, &onWater, &floorFace);
+    ASSERT_NE(floorFace, -1);
+    ASSERT_FALSE(onWater);
+    game.teleportTo(MAP_ERATHIA, position, 0);
+    prepareCaster(0, false);
     const auto before = resistanceTotals();
-    castTelekinesis(Pid::decoration(534), 0, false);
+    game.castSpell(0, SPELL_EARTH_TELEKINESIS);
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pointMouseAtDecoration(534);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(3);
+    EXPECT_NE(pParty->activeCharacterIndex(), 0);
+    EXPECT_GE(pParty->pCharacters[0].timeToRecovery, 250_ticks);
+    EXPECT_EQ(pParty->pCharacters[0].mana,
+              1000 - pSpellDatas[SPELL_EARTH_TELEKINESIS].mana_per_skill[MASTERY_MASTER]);
     const auto after = resistanceTotals();
     for (int i = 0; i < 4; ++i)
         EXPECT_EQ(after[i] - before[i], i == 0 ? 2 : 0) << i;

@@ -1,10 +1,13 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <initializer_list>
 #include <optional>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "Engine/AttackList.h"
 #include "Engine/Engine.h"
@@ -13,6 +16,8 @@
 #include "Engine/LocalizationEnums.h"
 #include "Engine/MM6/MM6EventSpell.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
+#include "Engine/MM6/MM6MonsterFamily.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6StandardBonusMap.h"
 #include "Engine/Objects/Actor.h"
@@ -50,7 +55,8 @@ using enum ElementalTarget;
  * @param spell                         Spell of `isElementalCast`.
  * @param mastery                       Caster's mastery of the spell's school.
  * @return                              What the cast asks the player to pick. Haste, Shield and Stone Skin take one
- *                                      character below Expert and the whole party from Expert on.
+ *                                      character below Expert and the whole party from Expert on. Lucky Day takes
+ *                                      one character below Master.
  */
 inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
     switch (std::to_underlying(spell)) {
@@ -58,7 +64,9 @@ inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
             return ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED;
         case 5: case 17: case 38:
             return mastery == MASTERY_NOVICE ? ELEMENTAL_TARGET_CHARACTER : ELEMENTAL_TARGET_NONE;
-        case 40:
+        case 48:
+            return mastery == MASTERY_MASTER ? ELEMENTAL_TARGET_NONE : ELEMENTAL_TARGET_CHARACTER;
+        case 40: case 49: case 53: case 55:
             return ELEMENTAL_TARGET_CHARACTER;
         default:
             return ELEMENTAL_TARGET_NONE;
@@ -89,6 +97,16 @@ inline int skyfallCount(Mastery mastery) {
  */
 inline Duration turnToStoneDuration(Mastery mastery, int spellLevel) {
     return Duration::fromMinutes(5 * spellLevel * (1 << (masteryRank(mastery) - 1)));
+}
+
+/**
+ * @param mastery                       Caster's mastery, Normal to Master.
+ * @param spellLevel                    Caster's spell level.
+ * @return                              How much Lucky Day raises its stat, 10 plus 2 per level at Normal and 3 from
+ *                                      Expert on. The Expert description says 2, MM6.exe gives 3.
+ */
+inline int statBuffPower(Mastery mastery, int spellLevel) {
+    return (mastery == MASTERY_NOVICE ? 2 : 3) * spellLevel + 10;
 }
 
 /**
@@ -157,6 +175,44 @@ inline void buffCharacters(CharacterBuff buff, int power, Duration duration, Mas
             continue; // Haste passes a weak character by.
         character.pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + duration, mastery, power, 0, -1);
     }
+}
+
+inline void buffStats(std::initializer_list<CharacterBuff> buffs, Mastery mastery, int level, int targetCharacterIndex) {
+    const int power = statBuffPower(mastery, level);
+    for (int i = 0; i < pParty->pCharacters.size(); i++)
+        if (mastery == MASTERY_MASTER || i == targetCharacterIndex)
+            for (CharacterBuff buff : buffs)
+                pParty->pCharacters[i].pCharacterBuffs[buff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), mastery, power, 0, -1);
+}
+
+inline void cure(SpellId spell, Mastery mastery, int level, Character &character, TimedCureWindow window) {
+    applyTimedCure(spell, mastery, level, pParty->GetPlayingTime(), character.conditions, window);
+}
+
+inline void cureAndWeaken(SpellId spell, Mastery mastery, int level, Character &character, TimedCureWindow window) {
+    if (!character.conditions.has(timedCureCondition(spell)))
+        return;
+    if (!character.conditions.has(CONDITION_WEAK))
+        character.playReaction(SPEECH_WEAK);
+    cure(spell, mastery, level, character, window);
+    character.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime()); // Also when the spell came too late, MM6.exe 0x427ADB.
+}
+
+inline void shareLife(Mastery mastery, int level) {
+    std::vector<Character *> sharing;
+    int pool = masteryRank(mastery) * level;
+    for (Character &character : pParty->pCharacters) {
+        if (character.conditions.hasAny({CONDITION_SLEEP, CONDITION_PARALYZED, CONDITION_UNCONSCIOUS, CONDITION_DEAD,
+                                         CONDITION_PETRIFIED, CONDITION_ERADICATED}))
+            continue;
+        sharing.push_back(&character);
+        pool += character.health;
+    }
+    if (sharing.empty())
+        return;
+    const int share = pool / static_cast<int>(sharing.size());
+    for (Character *character : sharing)
+        character->health = std::min(share, character->GetMaxHealth());
 }
 
 } // namespace detail
@@ -241,7 +297,7 @@ inline std::optional<LstrId> enchantItem(Item &item, int spellLevel, Mastery mas
 }
 
 /**
- * A queued player cast of a Fire, Air, Water or Earth spell.
+ * A queued player cast of a spell of `isElementalCast`.
  */
 struct ElementalCast {
     SpellId spell = SPELL_NONE;
@@ -258,8 +314,8 @@ struct ElementalCast {
 };
 
 /**
- * Runs the effect of an MM6 player cast of a Fire, Air, Water or Earth spell, as the cases of MM6.exe's cast routine
- * do. The caller spends the spell points, sets the recovery and plays the spell sound after a cast that took effect.
+ * Runs the effect of an MM6 player cast of a spell of `isElementalCast`, as the cases of MM6.exe's cast routine do.
+ * The caller spends the spell points, sets the recovery and plays the spell sound after a cast that took effect.
  *
  * @offset 0x422580
  *
@@ -297,9 +353,25 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             for (Character &character : pParty->pCharacters)
                 applyTimedCure(cast.spell, cast.mastery, level, pParty->GetPlayingTime(), character.conditions, cast.cureWindow);
             break;
-        case 40:
-            applyTimedCure(cast.spell, cast.mastery, level, pParty->GetPlayingTime(),
-                           pParty->pCharacters[cast.targetCharacterIndex].conditions, cast.cureWindow);
+        case 40: case 49:
+            detail::cure(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
+            break;
+        case 53: case 55:
+            detail::cureAndWeaken(cast.spell, cast.mastery, level, pParty->pCharacters[cast.targetCharacterIndex], cast.cureWindow);
+            break;
+        case 48:
+            detail::buffStats({CHARACTER_BUFF_LUCK}, cast.mastery, level, cast.targetCharacterIndex);
+            break;
+        case 50:
+            pParty->pPartyBuffs[guardianAngelBuff].Apply(pParty->GetPlayingTime() + Duration::fromHours(level), cast.mastery, 0, 0, -1);
+            break;
+        case 52: // Turn Undead lasts 3 minutes per level and 3 seconds.
+            for (Actor *actor : render->getActorsInViewport(4096))
+                if (isUndead(actor->monsterInfo.id))
+                    actor->buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromSeconds(180 * level + 3), cast.mastery, 0, 0, -1);
+            break;
+        case 54:
+            detail::shareLife(cast.mastery, level);
             break;
         case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
             detail::launch(sprite, cast.yaw, cast.pitch, cast.casterIndex + 1);

@@ -867,7 +867,7 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             character.PlayAwardSound_Anim();
             return;
         case VAR_MajorCondition:
-            character.conditions.resetAll();
+            character.ResetAllConditions();
             character.PlayAwardSound_Anim();
             return;
         case VAR_AutoNotes:
@@ -1431,7 +1431,7 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.PlayAwardSound_Anim97();
             return;
         case VAR_MajorCondition:
-            character.conditions.resetAll();
+            character.ResetAllConditions();
             character.PlayAwardSound_Anim97();
             return;
         case VAR_AutoNotes:

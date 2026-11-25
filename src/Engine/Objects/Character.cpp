@@ -740,6 +740,12 @@ void Character::ResetCondition(Condition condition) {
     }
 }
 
+void Character::ResetAllConditions() {
+    if (engine->gameTitle() == GameTitle::MM7)
+        ResetCondition(CONDITION_ZOMBIE);
+    conditions.resetAll();
+}
+
 //----- (00492700) --------------------------------------------------------
 bool Character::HasSkill(Skill skill) const {
     if (this->pActiveSkills[skill]) {
@@ -3612,7 +3618,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
                 Time deadTime = playerAffected->conditions.get(CONDITION_DEAD);
                 Time petrifedTime = playerAffected->conditions.get(CONDITION_PETRIFIED);
                 Time eradicatedTime = playerAffected->conditions.get(CONDITION_ERADICATED);
-                playerAffected->conditions.resetAll();
+                playerAffected->ResetAllConditions();
                 playerAffected->conditions.set(CONDITION_DEAD, deadTime);
                 playerAffected->conditions.set(CONDITION_PETRIFIED, petrifedTime);
                 playerAffected->conditions.set(CONDITION_ERADICATED, eradicatedTime);

@@ -220,6 +220,23 @@ GAME_TEST(MM6MonsterFamilies, SeaMonstersStayInWater) {
     EXPECT_GT(distanceTape.size(), 1);
 }
 
+GAME_TEST(MM6MonsterFamilies, LandMonstersWadeInWater) {
+    // A dwarf standing in the water ran for the shore, the way MM7 steers land monsters out of water. MM6 only turns a
+    // land monster back when it steps from land into water, one that is already in the water wades on.
+    startNewGameThroughInput(game);
+    const Vec3f shore = nearestShoreWater();
+    game.teleportTo(engine->_currentLoadedMapId, shore + Vec3f(0, 1024, 0), 270); // Two tiles inland, facing the water.
+    const int dwarf = game.spawnMonster(shore, static_cast<MonsterId>(46), SPAWN_FRIENDLY)->id;
+    auto waterTape = actorTapes.custom(dwarf, [](const Actor &actor) { return pOutdoor->pTerrain.isWaterByPos(actor.pos); });
+    auto stateTape = actorTapes.aiState(dwarf);
+    test.startTaping();
+
+    game.tick(100); // The dwarf wanders.
+
+    EXPECT_MISSES(stateTape, Fleeing);
+    EXPECT_EQ(waterTape, tape(true));
+}
+
 GAME_TEST(MM6MonsterAi, WalkingMonsterTakesItsTableHostility) {
     // A monster that had turned hostile stayed hostile for good. MM6 gives a monster its monsters.txt hostility back
     // whenever it sets off on a random walk, so a peasant calms down once the party is out of her reach, while a dwarf

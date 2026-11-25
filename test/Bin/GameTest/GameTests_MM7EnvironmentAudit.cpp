@@ -113,12 +113,12 @@ GAME_TEST(MM7EnvironmentAudit, SunlightCacheTracksNightAndKeepsDaylightFormula) 
     }
 }
 
-GAME_TEST(MM7EnvironmentAudit, WalkingIntoDragonCavesWallPlateMovesDoor) {
+GAME_TEST(MM7EnvironmentAudit, WalkingIntoLincolnWallPlateMovesDoors) {
     engine->config->debug.NoActors.setValue(true);
     game.startNewGame();
-    game.teleportTo(MAP_DRAGON_CAVES, Vec3f(), 0);
+    game.teleportTo(MAP_LINCOLN, Vec3f(), 0);
     auto face = std::ranges::find_if(pIndoor->faces, [](const BLVFace &candidate) {
-        return candidate.eventId == 4 && candidate.Pressure_Plate() && candidate.polygonType == POLYGON_VerticalWall;
+        return candidate.eventId == 155 && candidate.Pressure_Plate() && !candidate.Ethereal() && candidate.polygonType == POLYGON_VerticalWall;
     });
     ASSERT_NE(face, pIndoor->faces.end());
     const Vec3f planePoint = face->boundingBox.center();
@@ -127,8 +127,9 @@ GAME_TEST(MM7EnvironmentAudit, WalkingIntoDragonCavesWallPlateMovesDoor) {
     const int sector = pIndoor->GetSector(position);
     ASSERT_NE(sector, 0);
     position.z = BLV_GetFloorLevel(position, sector) + 1;
-    game.teleportTo(MAP_DRAGON_CAVES, position, yaw);
-    auto door = std::ranges::find(pIndoor->doors, 1u, &BLVDoor::doorId);
+    game.teleportTo(MAP_LINCOLN, position, yaw);
+    engine->_persistentVariables.mapVars[2] = 1; // Authored prerequisite for this door plate.
+    auto door = std::ranges::find(pIndoor->doors, 50u, &BLVDoor::doorId);
     ASSERT_NE(door, pIndoor->doors.end());
     ASSERT_EQ(door->state, DOOR_OPEN); // Native mesh initial state; the passage is physically shut.
     auto pastDoor = tapes.custom([=] { return dot(pParty->pos - planePoint, normal) < 0; });
@@ -149,6 +150,10 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     ASSERT_TRUE(fixture.has_value());
     BLVFace &ceiling = pIndoor->faces[fixture->ceiling];
     BLVFace &floor = pIndoor->faces[fixture->floor];
+    const FaceAttributes ceilingAttributes = ceiling.attributes;
+    const FaceAttributes floorAttributes = floor.attributes;
+    const uint16_t ceilingEvent = ceiling.eventId;
+    const uint16_t floorEvent = floor.eventId;
     ceiling.attributes |= FACE_PRESSURE_PLATE;
     ceiling.eventId = 60000; // Synthetic in-memory collision sentinel; never dispatched or written to owned data.
     floor.attributes |= FACE_PRESSURE_PLATE;
@@ -167,9 +172,9 @@ GAME_TEST(MM7EnvironmentAudit, CollisionReportsCeilingButLeavesFloorToStepOnLogi
     event = 0;
     ProcessPartyCollisionsBLV(fixture->sector, 0, &floorFace, &event);
     EXPECT_EQ(event, 0); // Floor contact must not reintroduce the lift retrigger fixed by #2244.
-    ceiling.attributes &= ~FACE_PRESSURE_PLATE;
-    ceiling.eventId = 0;
-    floor.attributes &= ~FACE_PRESSURE_PLATE;
-    floor.eventId = 0;
+    ceiling.attributes = ceilingAttributes;
+    ceiling.eventId = ceilingEvent;
+    floor.attributes = floorAttributes;
+    floor.eventId = floorEvent;
     pParty->velocity = Vec3f();
 }

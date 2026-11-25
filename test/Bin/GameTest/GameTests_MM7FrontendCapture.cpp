@@ -116,6 +116,8 @@ GAME_TEST(MM7FrontendCapture, DISABLED_MenusCapture) {
     capture("video", true);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    pressMenuMessage(game, UIMSG_Game_OpenOptionsDialog);
     ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
     pressMenuMessage(game, UIMSG_OpenKeyMappingOptions);
     ASSERT_EQ(current_screen_type, SCREEN_KEYBOARD_OPTIONS);

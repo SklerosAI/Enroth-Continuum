@@ -4567,7 +4567,7 @@ bool Character::characterHitOrMiss(Actor *pActor, int distancemod, int skillmod)
         naturalArmor /= 2;
 
     if (pActor->buffs[ACTOR_BUFF_HOUR_OF_POWER].Active())
-        armorBuff = pActor->buffs[ACTOR_BUFF_SHIELD].power;
+        armorBuff = pActor->buffs[engine->gameTitle() == GameTitle::MM7 ? ACTOR_BUFF_HOUR_OF_POWER : ACTOR_BUFF_SHIELD].power;
 
     if (pActor->buffs[ACTOR_BUFF_STONESKIN].Active() &&
         pActor->buffs[ACTOR_BUFF_STONESKIN].power > armorBuff)
@@ -4675,7 +4675,10 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else if (wand_item_id != ITEM_NULL) {
         shooting_wand = true;
 
-        pushSpellOrRangedAttack(spellForWand(wand_item_id), pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        const bool admitted = pushSpellOrRangedAttack(spellForWand(wand_item_id), pParty->activeCharacterIndex(),
+                                                      WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        if (!admitted && engine->gameTitle() == GameTitle::MM7)
+            return;
 
         // reduce wand charges
         if (!--main_hand->numCharges && engine->config->gameplay.DestroyDischargedWands.value()) {

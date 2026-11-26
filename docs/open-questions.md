@@ -8,51 +8,74 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Rebuilt installed candidate.** B1 to B9 are closed in source with input coverage, but the installed MM6 helper
-  predates their fixes. Complete the combined checks, remaining player spells and campaign chain before the final
-  candidate build. See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- **Frozen candidate.** B1 to B9 are closed and every regular player spell is admitted in source, but no commit has
+  been frozen as the candidate. The fresh C0 to C9 chain and the first-map gate have to pass on it, and a Release
+  helper built from it has to be installed. The installed helper, `626f5f431`, predates every fix of round six. See
+  [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 ## MM6: campaign and gates
 
-- **Consolidated spell casting.** Review casting suites for shared-session sweeps without losing focused regressions.
-  The single-session learning gate is implemented as `MM6ItemUse.AllSpellbooksAreLearnedInOneSession`. The remaining
-  Dark casts should group compatible projectile and support cases. See [testing](testing.md#consolidated-coverage).
-
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain
   checkpoints and the ending.
-- **Spellbook state between tests.** `MM6GrayFaceShared.BuffDurationShowsMinutesNextToDays` leaves the global
-  `spellbookSelectedSpell` at Protection from Fire. Run with only those two tests,
-  `MM6Spellbook.SpellPictureSelectsThenCasts` then fails. The full `MM6*` run passes.
+- **Consolidated spell casting.** No casting suite shares one session the way
+  `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` does for learning. Group compatible cases without losing focused
+  regressions. See [testing](testing.md#consolidated-coverage).
+- **Side quests without a test.** The circus games and prizes and the collectible buyers have no input-driven test.
+  `MM6FortunesTurn.CircusPrizeTrade*` covers only the mod's prize popup.
+- **Cell plates.** The cell plates of Sharry in `d03` and Sherell in `t3` can't be walked onto in a test, so
+  `MM6SideQuestsNewSorpigal` and `MM6SideQuestsFreeHaven` teleport onto them. Why isn't known.
+- **Seer counter in saves.** The Seer's pilgrimage keeps its next month in day counter slot 6 (`MM6Seer.h`). No test
+  carries it through a save and a load.
+- **Save-path refusals.** The MM6 save path refuses, with a throw, state its sections can't represent. Nobody has read
+  every refusal for one a player can reach, and no test saves with a projectile in flight.
+
 ## MM6: rules and combat
 
-- **Guild learn speech.** MM6.exe's shop click handler 0x4A4CA0 has a learn-skill branch (0x4A4D09, dialogue states
-  36 to 66) that plays speech 78 on success, and status 403 with sound 27 for a skill already known. The port's
-  `MM6Guild` learn plays nothing and `MM6SkillGuild` plays its house learn sound. Which guilds reach 0x4A4D09 isn't
-  traced.
-- **Stuck on the edge line.** A party that lands from a fall exactly on oute3's west edge line while holding forward
-  stays there, bobbing between z 155 and 158.75 with the airborne flag set, so the border trip is never offered. Seen
-  for 300 frames with a healthy party. Not traced or checked against MM6.exe.
-- **Any-item roll.** Chests and `GiveItem` kind 0 keep MM6.exe's off-by-one, which favours item 1. The GrayFace patch
-  leaves that roll alone. Owner decision 2026-11-22: fix it, with no flag. Not done. It changes chest contents on every
-  map, so tests that pin chest rolls will move. `pickChestBaseItemId` in `MM6ChestBaseItemPicker.h`.
-- **MM7 monster types on MM6 paths.** `supertypeForMonsterId` makes MM6's Genies and Plate Knights undead and its
-  Ghosts, Liches and Skeletons not. It decides Turn Undead, Destroy Undead, Control Undead, Mass Fear, Enslave and bow
-  slaying, which MM6 refuses or throws on today. Melee slaying uses `mm6::weaponSlays`. Each needs MM6's own families before it is admitted.
-  `CastSpellInfo.cpp`, `SpriteObject.cpp`, `Vis.cpp`, `Character.cpp`.
-- **Retracting lava bridges.** The Supreme Temple of Baa's four lava bridges are doors 12 to 15. A monster on one when
-  it retracts falls into the lava. GrayFace's C24 limit wouldn't stop that either.
+- **Starburst range limit.** `gameplay.fix_starburst` (GrayFace C19) has no game test that casts at a monster beyond
+  5120 units. `MM6ElementalSpells.MeteorShowerAndStarburst` casts at 2500.
+- **Stun knockback.** Stun throws a monster back that fails its save. `MM6ElementalSpells.StunAndTurnToStone` checks
+  the recovery it adds, and no test watches the monster move.
+- **Feeblemind and armor halving.** Both shared to-hit routines skip MM7's armor halving on actor buff 8 under MM6,
+  the slot Feeblemind uses. `MM6SpiritMindBodySpells.Feeblemind` checks only that the monster stops casting, no test
+  hits a feebleminded monster.
+- **Raised below minus maximum hit points.** Raise Dead and Resurrection leave hit points unchanged, as MM6.exe's cases
+  do, and the MM6 per-frame check in `Engine.cpp` follows MM6.exe's time update (0x488787), which sets a character at
+  or below minus its maximum hit points dead. Read together, a character raised at that low dies again on the next
+  frame. No test raises such a character, and the outcome isn't checked in MM6.exe.
+- **Telekinesis picker.** Telekinesis uses the shared object picker, and MM6.exe's isn't traced. MM6.exe adds a picked
+  item to the party even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
 
-## MM6: houses, shops and NPCs
-
-- **Street NPC news carry-over.** A street NPC slot keeps its news topic across map loads within one game, as in
-  vanilla. GrayFace has no fix. Owner decision 2026-11-22: refresh it on map load. Not done.
 ## MM6: media and UI
 
-- **Save thumbnails.** MM6 saves have no load-menu thumbnail. Title music offset, pressed menu art, native credits
-  and voice feedback are implemented. Thumbnail metadata is the remaining media item.
 - **Native keyboard selection.** The well's visible-water selection is fixed. The broader shared NPC and door policy
   differs from MM6.exe's first-sample-per-PID central-strip collector and depth/PID ordering at 0x45B8A0. No specific
   wrong NPC interaction is established. Audit that ordering separately before claiming full native input fidelity.
+
+## MM6: static differences without a seen symptom
+
+Each was found by reading source or test logs, and no player has seen a symptom. None is scheduled until one shows.
+
+- **Unreachable spell refusal.** `mm6::shouldRefusePlayerSpell`, `refuseUnverifiedMM6Spell` in `Game.cpp` and
+  `mm6::refuseUnadmittedSpell` can't trigger now that every regular spell is admitted. Kept as the guard for an id
+  that drops off the admission list.
+- **Event casts of spells 4, 18, 34 and 94.** These still throw (`mm6::isVerifiedEventSpell`). The combat lane found
+  them only in the scripts of `lwspiral` and `zdwj2`, which no map loads. Left refused until a loaded script casts one.
+- **Outdoor landing.** MM6.exe lands a falling party on the floor under it at the start of the frame (0x4668E2). The
+  port lands it on the ground at its new position, clamped to the map edge under MM6 (`Outdoor.cpp`). Only the edge
+  case is aligned.
+- **Fall damage.** The port measures fall damage from the height fallen at landing (`Outdoor.cpp`). MM6.exe's check at
+  0x464F85 runs at the start of the frame. The two aren't compared.
+- **Floor portals.** `BLV_GetFloorLevel` returns -29000 inside a vertical portal. MM6.exe's floor lookup 0x45DD10 isn't
+  compared for that case.
+- **Quick-cast target pick.** The body of MM6.exe's closest-monster pick 0x42A430 isn't disassembled. Its call at
+  0x422700 passes no undead filter, and the port no longer applies one.
+- **Enchant Item strength.** Enchant Item's bonus strength assumes the strength table is indexed from treasure level 1,
+  as the item generator (0x448790) indexes it.
+- **Guild learn speech.** Ordinary guild learning follows MM6.exe's spell-guild (0x49B790) and skill-guild (0x49C420)
+  routines. The generic client-click learn branch at 0x4A4D09, with speech 78, has no known player route. See
+  [houses and services](mm6-houses-and-services.md).
+- **Event variable 18.** A `d17` script command adds to event variable 18, which the port logs as unsupported. The
+  side-quests lane read MM6.exe as ignoring it.
 
 ## MM7
 

@@ -5,16 +5,19 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough.** Source reviewed at `76a10936c`, 2026-11-26.
+**NO-GO for an end-to-end owner playthrough, until the staged helper is installed.** Candidate `6e779e1dd`,
+2026-11-27.
 
-Conditions 1 and 2 below hold in source. B1 to B9 are closed by input-driven game tests, and every *Required* system
-row is GO except the installed helper, which is condition 4. Conditions 3 and 4 are open, because no commit has been
-frozen as the candidate yet:
-- **Condition 3.** The fresh-process C0 to C9 chain and the first-map gate have not run on one frozen commit. The last
-  full chain passed on 2026-11-22, before this round's any-item roll fix moved chest contents on every map. The
-  first-map gate's fresh-process children last passed on the lane tips `5f9e34213` and `487d2e3c5`.
-- **Condition 4.** No Release MM6 helper has been built from a frozen commit. The installed helper is still
-  `626f5f431`, which predates every fix this round.
+Conditions 1 to 3 hold on the candidate. Condition 4 is the only one open:
+- **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
+  headless.
+- **Condition 3.** The fresh-process C0 to C9 chain passed on `6e779e1dd`. The first-map gate, the full MM6 suite of
+  601 tests and 1137 unit tests passed on `8bf46bef1`, whose MM6 and MM7 helpers are byte-identical to the
+  candidate's. `6e779e1dd` changes only campaign test code, and its unit tests and the two regular tests that use that
+  code passed again.
+- **Condition 4.** A Release MM6 helper was built from `6e779e1dd` with the owned dependencies and staged in a signed
+  Atlas candidate, not installed. Installing it is the owner's call. The installed helper is still `626f5f431`, which
+  predates every fix of round six.
 
 Headless results do not establish visible acceptance. The owner's visible play is the separate M5 row on
 [campaign status](mm6-campaign-status.md#working-gate-rows).
@@ -79,19 +82,19 @@ nothing about the installed helper or visible play.
 | Houses, shops, guilds, temples, training, banks, taverns | Yes | GO headless | `MM6Houses.*`, including temple donation blessings, resident topics and news, and the already-known guild skill refusal |
 | Street NPCs and hirelings | Yes | GO headless | B6 closed. `MM6StreetNpcs.*`, `MM6Hirelings.*`, `MM6NpcDialogue.*`, including `StreetNewsResetsOnMapLoad` |
 | Melee and bows | Yes | GO headless | B4 and B5 closed. `MM6WeaponEnchants.*`, `MM6Melee.*`, `MM6Bow.*` |
-| Monsters and encounters | Yes | GO headless | B7 closed. `MM6MonsterSpells.*`, `MM6MonsterAi.*`, `MM6MonsterFamilies.*`, `MM6Encounters.*`, `MM6Dungeons.MonsterFallsOffRetractingLavaBridge`. The combat sweep over all 67 maps threw nothing at `5d268fe07`. |
+| Monsters and encounters | Yes | GO headless | B7 closed. `MM6MonsterSpells.*`, `MM6MonsterAi.*`, `MM6MonsterFamilies.*`, `MM6Encounters.*`, `MM6Dungeons.MonsterFallsOffRetractingLavaBridge`. The combat sweep over all 67 maps threw nothing at `5d268fe07`. Monsters a map places enter with their `monsters.txt` hostility, as MM6.exe 0x408F80 does, `MM6Dungeons.HittingAnUnawareMonsterCostsNoReputation`. |
 | Learning spells | Yes | GO headless | B1 closed. All 99 books are learned by input in one session. |
 | Casting spells | Yes | GO headless | All 99 regular player spells are admitted, see [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h). `MM6ElementalSpells.*`, `MM6SpiritMindBodySpells.*`, `MM6LightDarkSpells.*`, `MM6TravelSpells.*`, `MM6Beacons.*`, `MM6PlayerSpells.*`. The debug all-magic switch casts at Master instead of throwing. |
 | Scrolls and wands | Yes | GO headless | B2 and B3 closed |
 | Potions | No | GO headless | `MM6Potion.*`, including native mixing |
 | Event item rewards | Yes | GO headless | B8 and B9 closed. `MM6GiveItemEvent.*` routes a displaced held item to the member the event runs for. |
-| Main quest | Yes | GO headless | Chain C0 to C9 in fresh processes, with the strength, positioning and no-damage fixtures. Its rerun is condition 3. |
+| Main quest | Yes | GO headless | Chain C0 to C9 in fresh processes, with the strength, positioning and no-damage fixtures. Passed fresh on `6e779e1dd`. |
 | Class promotions | Yes | GO headless | `MM6Promotions.*` covers both promotions of all six classes |
 | Side quests | No | GO headless | The side-quests lane (`15e526724`) found every journal quest covered by input, by the chain, promotion and dungeon tests or by the `MM6SideQuests*` suites. The circus games and the collectible buyers have no test. |
 | Party death and respawn | Yes | GO headless | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
-| Installed Atlas MM6 helper | Yes | Open | `626f5f431`, installed 2026-11-22 and launched in the owner's 2026-11-23 session. It predates every fix this round. Condition 4. |
+| Installed Atlas MM6 helper | Yes | Open | A Release helper from `6e779e1dd` is staged, not installed. The installed one is `626f5f431`, which predates every fix this round. Condition 4. |
 
 ## Source
 

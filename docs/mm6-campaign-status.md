@@ -20,14 +20,18 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
-## Before a candidate
+## Candidate
 
-The thumbnail and Dark spell checkpoints of the 2026-11-25 wrap-up are merged, the west-edge landing and lava-bridge
-questions it left open are fixed, and `76a10936c` carries the MM6 core and current MM7 source together. A candidate
-still needs, on one frozen commit:
-- the full MM6 and unit suites and the MM7 controls,
-- the fresh-process C0 to C9 chain and the first-map gate, which last ran before the any-item roll fix,
-- a Release MM6 helper built from that commit, installed and launched from the Atlas.
+`6e779e1dd` is the frozen MM6 and MM7 candidate, 2026-11-27. Its fresh-process C0 to C9 chain passed. The full MM6
+suite, unit tests, first-map gate and the MM7 matrix passed on `8bf46bef1`, whose helpers are byte-identical, and
+`6e779e1dd` adds only campaign test code. A signed Atlas candidate with both helpers is staged under the main
+checkout's ignored `local-game-data/mm6/consolidation-2026-11-26/`, not installed. What remains is the owner's call
+to install it and the owner's visible play, the M5 row.
+
+The final chain found two things on the way. Map-placed monsters had entered maps friendly, so hitting one before it
+moved cost 50 reputation, fixed to MM6.exe 0x408F80. The C4 and C7 tests then needed to act more like a player: click
+a corpse that other corpses hide from Space, hand both Temple of Baa keys to one character, and step on the Oracle's
+plate before each visit.
 
 ## What a player can do today
 
@@ -104,9 +108,9 @@ The last map sweep on record loaded all 67 MM6 maps and ran every phase on all 2
 | M1 | Production New Game, Save, fresh-process Load | Done (first-map gate) |
 | M2 | Live travel, Save on any map, fresh-process Load restoring chests, dead monsters and doors on active and parked maps | Done headless |
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
-| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed with Fortune's Turn and All Artifacts enabled (2026-11-22). The any-item roll fix since then moves chest contents on every map, so the chain reruns on the frozen commit. |
+| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed on the candidate `6e779e1dd` (2026-11-27). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is `626f5f431`, older than this round's fixes. |
+| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is `626f5f431`, older than this round's fixes. A helper from `6e779e1dd` is staged, not installed. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
 | M8 | Player-blocking defects from M1 to M7 fixed | Done in source, B1 to B9 closed by input tests, see the [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). Not in the installed helper. |
 

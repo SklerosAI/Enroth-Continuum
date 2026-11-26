@@ -8,10 +8,9 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Frozen candidate.** B1 to B9 are closed and every regular player spell is admitted in source, but no commit has
-  been frozen as the candidate. The fresh C0 to C9 chain and the first-map gate have to pass on it, and a Release
-  helper built from it has to be installed. The installed helper, `626f5f431`, predates every fix of round six. See
-  [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- **Install the candidate.** The staged Atlas candidate from `6e779e1dd` passed every automated gate. Installing it,
+  and the owner's visible play on it, are the owner's call. The installed helper, `626f5f431`, predates every fix of
+  round six. See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 ## MM6: campaign and gates
 
@@ -44,6 +43,12 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   frame. No test raises such a character, and the outcome isn't checked in MM6.exe.
 - **Telekinesis picker.** Telekinesis uses the shared object picker, and MM6.exe's isn't traced. MM6.exe adds a picked
   item to the party even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
+- **Oracle's wall.** On every entry the Oracle's script sends the wall in front of her (door 2) back into place, and it
+  slides slowly, so Space reaches her only while it is still open. Which trigger runs that event, and whether MM6.exe
+  keeps a moving door's progress across visits, are not traced. The chain steps on her plate first.
+- **Event item removal.** A retried event that skips its `ForPartyMember` step takes items from the active member
+  only, as MM6.exe's default target does (0x43C87C). MM6.exe's subtraction routine itself was not traced, the port
+  relies on `planEventItemRemoval`.
 
 ## MM6: media and UI
 
@@ -84,8 +89,8 @@ Each was found by reading source or test logs, and no player has seen a symptom.
   enable/disable/relaunch, owner recording with permission, and long graphical play with installed save/reload and
   title succession remain open. See [MM7 audit](mm7-audit.md) and [playthrough verdict](mm7-playthrough-go-no-go.md).
 - **Candidate provenance.** The recorded installed `abc24bdafc65` helper predates the later Dragoon revisions and
-  shared rest-overlay lifetime repair. The consolidated candidate needs its final combined gates and replacement.
-  Dated artifact test counts do not describe later source. See [MM7 status](mm7-status.md).
+  shared rest-overlay lifetime repair. The combined MM7 gates pass on the consolidated source, and a signed candidate
+  from `6e779e1dd` is staged. Replacing the installed app waits for the owner. See [MM7 status](mm7-status.md).
 - **Strange Temple exit.** Static owner-native review corroborates raw-coordinate handoff. The first settled native
   outdoor position remains unobserved. Keep the bounded current landing until that reference exists.
 - **Native intent limits.** Reviewed trainer gates and Archer/Warrior Mage Disarm caps have native table/consumer

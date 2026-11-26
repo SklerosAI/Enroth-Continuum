@@ -56,3 +56,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-26: Current MM7 source and the verified MM6 core consolidate with canonical docs and native Atlas controls.
   Focused source gates pass, including both titles and the surviving Dragoon checks. The installed app and live saves
   remain unchanged while the remaining MM6 lanes and final common-binary gates continue.
+- 2026-11-26: MM6 round six merged into `claude/mm6` through `76a10936c`. B1 to B9 closed with input tests, all 99
+  player spells admitted, Town Portal, Lloyd's Beacon, save thumbnails, side quests, promotions, the west-edge landing
+  and the lava bridges covered, and the MM6 core joined with current MM7 source. The playthrough stays NO-GO until the
+  chain, the first-map gate and a new installed helper pass on one frozen commit.

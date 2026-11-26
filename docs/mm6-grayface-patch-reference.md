@@ -199,7 +199,8 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   The hook sits after MM6.exe's `rand() % total` at 0x448A33 and adds 1 (`inc edx`), on the requested-kind path that
   shops and `GiveItem` use. A total of 0 jumps past it and still takes the first candidate. MM6.exe's any-item roll at
   0x448AFA has the same off-by-one, a roll of 0 takes item 1, and the patch leaves it. The owner decided on 2026-11-22
-  that we fix it too, without a config flag. Done 2026-11-24, `pickChestBaseItemId` adds 1 to the roll. In the
+  that we fix it too, without a config flag. Done 2026-11-25, `pickChestBaseItemId` adds 1 to the roll, unit test
+  `MM6ChestGenerationGuard.BasePickerGivesEveryItemItsWeight`. In the
   MM6 data the last kind 22 candidate at treasure levels 4 to 6 has weight 1, the Toxic Cloud, Day of Protection and
   Armageddon books, so vanilla magic shops 36 to 41 and the `global.evt` level 4 and 6 kind 22 rewards never give
   them, and a roll of 0 gives a Helm, which has weight 0 there. Fixed 2026-11-19 behind `fix_item_generation`. Tests
@@ -288,9 +289,13 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   `MM6MapTravel.FlyingLowOverTheEdgeOffersNoTrip`.
 - **W10**. Lloyd's Beacon autosaved after taking SP and recovery, Town Portal autosaved after recovery and even within
   the same map, Town Portal wasted the turn on cancel, Town Portal and Enchant Item didn't pause (`Hooks.pas:1705-1750`,
-  `2461-2508`, `TPFixHook`). State: **absent, decide at admission**.
-  Spells 29, 31 and 33 are not admitted, refused in `MM6SpellEffectGuard.h` and `refuseUnverifiedMM6Spell` in `Game.cpp`. The shared books keep
-  the vanilla order and MM7 town data.
+  `2461-2508`, `TPFixHook`). State: **fixed, config**.
+  `gameplay.fix_travel_spells` (default on, MM6 only). Master Town Portal's town screen pauses the game, closing it
+  costs no turn, and the autosave runs only when the trip changes the map, before the recovery is set
+  (`CastSpellInfo.cpp`, `MM6TownPortalBook.cpp`). Lloyd's Beacon's cross-map autosave runs before its SP and recovery
+  charge (`MM6LloydsBook.cpp`). Off, both keep the vanilla order. Tests
+  `MM6TravelSpells.ClosingTheTownScreenCostsNoTurn` and `MasterAutosaveKeepsTheUnspentCast`. No test covers the
+  Beacon's order. Enchant Item's item screen pauses through the shared `GetCastSpellInInventoryWindow`, without a flag.
 - **W11**. Ground items from one map appeared on another after walking across a border (`FixItemDuplicates=1`). State:
   **fixed by design**.
   `Outdoor.cpp:545` and `MM6IndoorSnapshot.cpp:490` rebuild sprite objects from the map's own data,
@@ -506,7 +511,7 @@ Rules for every fix in this backlog:
 - **C25**. Item roll favours the first candidate. Fix the off-by-one in the cumulative compare so every candidate gets
   its weight.
   Same as GrayFace. Done 2026-11-19 behind `fix_item_generation`. The any-item roll has the same off-by-one, which the
-  patch leaves. Owner decision 2026-11-22: fix it without a flag. Done 2026-11-24.
+  patch leaves. Owner decision 2026-11-22: fix it without a flag. Done 2026-11-25.
 - **W9**. Border dialog offered while flying low. Don't offer the map-crossing dialog while flying.
   Same as GrayFace. Flips `ConfirmationChecksFlyingSeparately`. Done 2026-11-18 behind `fix_flying_border_offer`.
 - **C6**. Recovery enchant at the MM7 +50%. +10% recovery rate for MM6, the GrayFace default.
@@ -548,11 +553,14 @@ Rules for every fix in this backlog:
   behind `fix_knocked_out_border_offer`, see [Travel and maps](mm6-travel-and-maps.md#outdoor-borders). Tests
   `MM6MapTravel.NoBorderTripForAPartyKnockedOutPastTheEdge` and `NoBorderTripForAPartyKnockedOutAtTheEdge`.
 
-**Admission-time fixes.** C9 Finger of Death awards experience. C19 Starburst and Meteor Shower refuse targets beyond arrow range. W10 Lloyd's Beacon and Town Portal
-autosave before taking spell points and recovery, Town Portal doesn't autosave within the same map and doesn't waste the
-turn on cancel, and Town Portal and Enchant Item pause the game. W20 an empty wand stays in the inventory. W21 scrolls
-don't repeat on the paper doll in turn-based mode, and a right-click scroll asks for its target. Enchant Item 29 and
-Golden Touch 79 use the MM6 item-target path, covered on [characters, items and spells](mm6-characters-items-spells.md).
+**Admission-time fixes.** Each landed with the spell or feature that needed it. C9 Finger of Death awards experience
+(`fix_finger_death_bug`). C19 Starburst and Meteor Shower refuse targets beyond arrow range (`fix_starburst`). W10
+Lloyd's Beacon and Town Portal autosave before taking spell points and recovery, Town Portal doesn't autosave within
+the same map and doesn't waste the turn on cancel, and Town Portal and Enchant Item pause the game
+(`fix_travel_spells`, see the W10 row). W20 an empty wand stays in the inventory (`destroy_discharged_wands` off). W21
+scrolls don't repeat on the paper doll in turn-based mode, and a right-click scroll asks for its target
+(`fix_infinite_scrolls`). Enchant Item 29 and Golden Touch 79 use the MM6 item-target path, covered on
+[characters, items and spells](mm6-characters-items-spells.md).
 
 **Data fixes.** Better than GrayFace's override archives, in two parts:
 - The 34 script fixes use an engine-side patch table in `MM6DataFixes.cpp`. Each entry names the original file's

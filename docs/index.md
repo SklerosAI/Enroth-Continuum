@@ -19,7 +19,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [MM7 audit](mm7-audit.md): reviewed behavior, native dispositions, hidden references and the finite headless boundary.
 - [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
 - [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md): whether MM6 is ready for an end-to-end playthrough, the
-  player-reachable crashes that block it and what flips the verdict.
+  player-reachable crashes it tracks, the system rows and the conditions that flip the verdict.
 - [Open questions](open-questions.md): open questions and known bugs across MM6 and MM7.
 - [Releases](releases.md): release tags, their provenance, how a release is built and checked.
 

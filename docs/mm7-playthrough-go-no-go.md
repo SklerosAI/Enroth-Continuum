@@ -4,18 +4,18 @@ Whether MM7 is ready for an end-to-end playthrough and what the recorded automat
 
 ## Verdict
 
-**November 25 recorded artifact: automated playthrough GO. Consolidated candidate: final gates pending.**
+**November 26 `fe4cdeab7` source: automated MM7 playthrough GO. Installed replacement remains pending.**
 
 Full ordinary Mac, audible and long graphical acceptance remain open.
 
-The default and enabled-mod gates, private-fixture checks, fresh save pairs and Light, Dark and war-dark ending
-chains pass for that frozen source-owned artifact. Installed identity, strict signatures, system linkage and
-bounded helper loads pass. [MM7 status](mm7-status.md) holds the dated results.
+The default and enabled-mod gates, fresh save pairs and Light, Dark and war-dark ending chains pass for the
+November 26 source-owned Release test artifact. The November 25 installed identity, strict signatures and bounded
+helper loads remain a separate historical record. [MM7 status](mm7-status.md) holds both dated results.
 
 The later owner revision removes Dragoon promotion elemental damage and retires its damage test. It preserves the
 class's creation, progression and save behavior. The consolidation also includes a shared rest-overlay lifetime
-repair with an MM7 input regression. These source changes require combined validation and replacement before they
-describe the installed helper. See [Dragoon](mm7-dragoon.md).
+repair with an MM7 input regression. These source changes pass the MM7 matrix and fresh-process durability gates
+at `fe4cdeab7`. Replacement is still required before they describe the installed helper. See [Dragoon](mm7-dragoon.md).
 
 ## Systems
 

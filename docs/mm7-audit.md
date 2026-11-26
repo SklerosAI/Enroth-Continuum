@@ -9,6 +9,9 @@ The November 24–25 audit passes its automated, component-build and installed-h
 executable headless gate after the diagnostic follow-ups. The [status page](mm7-status.md) holds the dated results
 and the complete 138-reference accounting.
 
+The November 26 source-owned Release at `fe4cdeab7` also passes its MM7 default/enabled matrix and fresh-process
+save and campaign gates, without changing the recorded installed identity.
+
 Full ordinary Mac, audible, recording and long graphical acceptance remain open. Representative tests do not prove
 every entity, spell source, equipment combination, display scale or world state. Generic non-exhaustiveness does not
 create an endless queue of tests. A new repair needs a reproduced defect or a concrete unresolved requirement.

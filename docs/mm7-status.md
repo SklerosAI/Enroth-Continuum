@@ -18,8 +18,8 @@ build wrapper is a separate check.
 Later MM7 source at `5a018ce4f` includes the owner's removal of the final Dragoon promotions' Air and Water melee
 bonuses and deletion of their damage regression. The class family, growth, skills, promotions and save handling
 remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
-Those source changes have not replaced the recorded installed helper. The combined candidate needs its final gates
-and replacement before it inherits a current installed verdict. See [Dragoon](mm7-dragoon.md).
+Those changes pass the November 26 MM7 matrix and durability gates at `fe4cdeab7`. They have not replaced the
+recorded installed helper. See [Dragoon](mm7-dragoon.md).
 
 ## November 26 source consolidation
 
@@ -37,8 +37,20 @@ title-specific profiles and mod settings. The two Dragoon elemental packets and 
 | Atlas | Page controls, profile and lifecycle tests, and full Swift type check pass |
 | Hidden rendering | Both title reference frames pass and are inspected whole |
 
-The combined build, style and focused checks establish this source checkpoint. Final common-binary validation
-follows the remaining MM6 quest and rules lanes. This checkpoint changes neither the installed app nor live saves.
+The combined build, style and focused checks establish the initial source checkpoint above. The final MM7 gates
+below use the source-owned Release test binary at `fe4cdeab7`, after the MM6 quest and rules lanes merge.
+
+| Final MM7 source gate | Result |
+|---|---|
+| Default MM7 GameTest | 787 passes, 19 expected opt-in skips and zero failures |
+| Enabled complement | 28 passes and one off-only skip. All 19 default-skipped cases pass enabled |
+| Durability and campaigns | 28 writer/reader pairs and Light, Dark and war-dark C0–C7 chains pass, 80 fresh children |
+
+The off-only case passes in the default run. Movement, combat and Barrow harness cases pass within the default
+suite. The common Release build also passes style and all 1,137 unit checks without skips. Both helpers are arm64,
+link only system dynamic libraries and use the validated source-owned static dependency set. Two fresh hidden
+title reference frames pass and are inspected whole. MM6 campaign validation is separate. These checks change
+neither the installed app nor live saves, and do not establish a new installed verdict.
 
 ## November 25 frozen-artifact acceptance
 

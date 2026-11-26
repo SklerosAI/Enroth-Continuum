@@ -60,3 +60,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   player spells admitted, Town Portal, Lloyd's Beacon, save thumbnails, side quests, promotions, the west-edge landing
   and the lava bridges covered, and the MM6 core joined with current MM7 source. The playthrough stays NO-GO until the
   chain, the first-map gate and a new installed helper pass on one frozen commit.
+- 2026-11-26: Consolidated `fe4cdeab7` passes the final source-owned Release MM7 default and enabled matrix, all 28
+  save pairs and all three ending chains. The installed app and live saves stay unchanged. MM6 campaign validation
+  and ordinary Mac acceptance remain separate.

@@ -19,8 +19,6 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 - **Consolidated spell casting.** No casting suite shares one session the way
   `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` does for learning. Group compatible cases without losing focused
   regressions. See [testing](testing.md#consolidated-coverage).
-- **Side quests without a test.** The circus games and prizes and the collectible buyers have no input-driven test.
-  `MM6FortunesTurn.CircusPrizeTrade*` covers only the mod's prize popup.
 - **Cell plates.** The cell plates of Sharry in `d03` and Sherell in `t3` can't be walked onto in a test, so
   `MM6SideQuestsNewSorpigal` and `MM6SideQuestsFreeHaven` teleport onto them. Why isn't known.
 - **Seer counter in saves.** The Seer's pilgrimage keeps its next month in day counter slot 6 (`MM6Seer.h`). No test

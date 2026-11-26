@@ -36,29 +36,6 @@ static constexpr int kSeerDoor = 18;
 static constexpr int kCircusInBlackshire = 84; // March 28, the first day Blackshire's circus door opens.
 static constexpr int kFebruary = 29;
 
-static int dayOfYear() {
-    const CivilTime time = pParty->GetPlayingTime().toCivilTime();
-    return (time.month - 1) * 28 + time.day;
-}
-
-static void restUntilDay(EngineController &game, int day) {
-    // Rests eight hours at a time in New Sorpigal until the day of the year comes. Fixtures: the trip to New Sorpigal,
-    // food for the rests, and no monster breaks a rest.
-    pParty->SetFood(1000);
-    engine->config->debug.NoActors.setValue(true);
-    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), Vec3f(-10346, -9472, 161), 180); // By the stable.
-    for (int rest = 0; rest < 300 && dayOfYear() < day; rest++) {
-        game.pressAndReleaseKey(PlatformKey::KEY_R);
-        game.tick();
-        game.pressGuiButton("Rest_RestAndHeal");
-        game.tick();
-        while (current_screen_type == SCREEN_REST)
-            game.tick(); // The party rests eight hours, and the rest screen closes.
-        closeMM6SideQuestDialogue(game);
-    }
-    ASSERT_GE(dayOfYear(), day);
-}
-
 GAME_TEST(MM6SideQuestsIronfist, NicolaiComesHome) {
     // Prince Nicolai, who left the party for the circus while it rested, joins it again when the circus comes to
     // Blackshire at the end of March, and Castle Ironfist's door takes him home and gives experience for it.
@@ -73,7 +50,7 @@ GAME_TEST(MM6SideQuestsIronfist, NicolaiComesHome) {
     test.startTaping();
 
     askMM6SideQuestNpc(game, "outd3.odm", kCastleDoor, kNicolai, 18); // Boredom, he joins the party.
-    restUntilDay(game, kCircusInBlackshire); // After the first rest, Nicolai is gone.
+    restMM6SideQuestPartyUntilDay(game, kCircusInBlackshire); // After the first rest, Nicolai is gone.
     ASSERT_EQ(pParty->GetPlayingTime().toCivilTime().month, 3);
     ASSERT_EQ(pParty->GetPlayingTime().toCivilTime().day, 28);
     askMM6SideQuestNpc(game, "outb2.odm", 30, kNicolai, 21); // The circus.
@@ -176,7 +153,7 @@ GAME_TEST(MM6SideQuestsIronfist, SeerSendsOnMonthlyPilgrimages) {
     useMM6SideQuestOutdoorEvent(game, "outd2.odm", 261); // The Shrine of Might.
     useMM6SideQuestOutdoorEvent(game, "outd2.odm", 261);
     askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
-    restUntilDay(game, kFebruary);
+    restMM6SideQuestPartyUntilDay(game, kFebruary);
     ASSERT_EQ(pParty->GetPlayingTime().toCivilTime().month, 2);
     askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
     useMM6SideQuestOutdoorEvent(game, "oute2.odm", 261); // The Shrine of Intellect.

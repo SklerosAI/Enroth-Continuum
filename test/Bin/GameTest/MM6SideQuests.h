@@ -83,6 +83,15 @@ void useMM6SideQuestIndoorEvent(EngineController &game, int eventId);
 void teleportOntoMM6SideQuestIndoorPlate(EngineController &game, int eventId);
 
 /**
+ * Rests the party eight hours at a time by the New Sorpigal stable until a day of the year comes. Fixtures: the trip
+ * to New Sorpigal, food for the rests, and no monster breaks a rest.
+ *
+ * @param game                          Engine controller of the running test.
+ * @param day                           One-based day of the 336-day year.
+ */
+void restMM6SideQuestPartyUntilDay(EngineController &game, int day);
+
+/**
  * Fixture for a quest item the party would find far away, put into the first character's backpack.
  *
  * @param itemId                        Item to add.

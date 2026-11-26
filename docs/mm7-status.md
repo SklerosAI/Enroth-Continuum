@@ -18,8 +18,8 @@ build wrapper is a separate check.
 Later MM7 source at `5a018ce4f` includes the owner's removal of the final Dragoon promotions' Air and Water melee
 bonuses and deletion of their damage regression. The class family, growth, skills, promotions and save handling
 remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
-Those changes pass the November 26 MM7 matrix and durability gates at `fe4cdeab7`. They have not replaced the
-recorded installed helper. See [Dragoon](mm7-dragoon.md).
+Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` is staged
+with both title helpers and has not replaced the recorded installed app. See [Dragoon](mm7-dragoon.md).
 
 ## November 26 source consolidation
 
@@ -49,8 +49,21 @@ below use the source-owned Release test binary at `fe4cdeab7`, after the MM6 que
 The off-only case passes in the default run. Movement, combat and Barrow harness cases pass within the default
 suite. The common Release build also passes style and all 1,137 unit checks without skips. Both helpers are arm64,
 link only system dynamic libraries and use the validated source-owned static dependency set. Two fresh hidden
-title reference frames pass and are inspected whole. MM6 campaign validation is separate. These checks change
+title reference frames pass and are inspected whole. MM6 has its own [campaign results](mm6-campaign-status.md). These checks change
 neither the installed app nor live saves, and do not establish a new installed verdict.
+
+The final common candidate is `6e779e1dd`. After the MM6-only actor initialization repair, the default MM7 suite
+passes again at `8bf46bef1` with 787 passes and the same 19 opt-in skips. The final candidate changes only MM6 test
+fixtures and native-event documentation after that checkpoint. Its MM6 and MM7 helper inputs and UnitTest binary
+are byte-identical to `8bf46bef1`. The final GameTest contains the fixture corrections, and its fresh MM6 C0–C9 chain
+and two affected helper callers pass. All 1,137 unit checks also pass. Earlier matrix and durability results keep the
+artifact identities recorded above.
+
+The staged Atlas contains both title helpers and the current native launcher controls. All three executables are
+arm64 and link only system dynamic libraries. Both helper links use the nine validated source-owned static
+archives. Strict helper signatures, the deep strict Atlas signature, both build records, the source HTML and project
+notices, and all 23 dependency notices pass verification. It bundles no game data or saves. The component route
+reuses validated dependencies, and no fresh end-to-end wrapper run or installation is claimed.
 
 ## November 25 frozen-artifact acceptance
 

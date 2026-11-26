@@ -271,7 +271,7 @@ The Seer (NPC 9, house 169, `outd3` 18) has three topics. 46 is a global event, 
   Poison and Magic. Each outdoor map's event 261 is the shrine of one month. It sets bit 206 and rewards a prayer only
   while 206 is clear, so the Seer has to be asked again each month. No shrine reads bit 205.
 - **I lost it (45)**: 0x496570. Puts back on the cursor the first quest item the party has lost: the Ritual of the
-  Void (544) while bit 177 is set and 237 is clear, then the 25 pairs of the table at 0x4C3CAC, each a quest bit that
+  Void (544) while bit 177 is set and 237 is clear, then the 25 pairs of the table at 0x4C3DAC, each a quest bit that
   says the party carries the item, in order. An item counts as kept when a character has it in the backpack or on the
   cursor (variable 17). The text is npctext 176 with the item's name in Sunflower, or 175 when nothing is lost. One
   item per question.

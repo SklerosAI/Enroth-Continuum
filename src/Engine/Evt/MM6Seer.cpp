@@ -31,7 +31,7 @@ constexpr int PILGRIMAGE_DONE_TEXT = 55;
 constexpr int NOTHING_LOST_TEXT = 175;
 constexpr int ITEM_RETURNED_TEXT = 176;
 
-/** Quest bit that says the party carries a quest item, and the item, in MM6.exe's order at 0x4C3CAC. */
+/** Quest bit that says the party carries a quest item, and the item, in MM6.exe's order at 0x4C3DAC. */
 constexpr std::array<std::pair<int, int>, 25> LOST_ITEMS = {{
     {181, 505}, {182, 499}, {183, 433}, {184, 506}, {185, 455}, {186, 457}, {187, 508}, {188, 434}, {189, 486},
     {190, 502}, {191, 550}, {192, 551}, {193, 552}, {194, 553}, {195, 456}, {196, 446}, {197, 461}, {198, 544},

@@ -26,7 +26,7 @@ std::string seerPilgrimage(Party &party);
 /**
  * The Seer's topic for lost quest items, MM6.exe 0x496570. Puts back on the cursor the first quest item the party
  * has lost, checked against its quest bit: the Ritual of the Void once Archibald is free and the Hive not yet
- * destroyed, then the 25 items of the table at 0x4C3CAC in order. One item per question.
+ * destroyed, then the 25 items of the table at 0x4C3DAC in order. One item per question.
  *
  * @param party                         The party.
  * @param activeIndex                   Character the topic runs for, -1 for nobody, see `holdEventItem`.

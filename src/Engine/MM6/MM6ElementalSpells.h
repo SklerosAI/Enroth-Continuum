@@ -14,6 +14,8 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Interaction.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/LocalizationEnums.h"
@@ -66,7 +68,7 @@ using enum ElementalTarget;
 inline ElementalTarget elementalTarget(SpellId spell, Mastery mastery) {
     switch (std::to_underlying(spell)) {
         case 6: case 11: case 20: case 24: case 26: case 30: case 32: case 34: case 37: case 39: case 42: case 44:
-        case 58: case 61: case 63: case 65: case 70: case 76: case 81: case 82: case 86: case 87:
+        case 58: case 61: case 63: case 65: case 70: case 76: case 81: case 82: case 86: case 87: case 90: case 92: case 93: case 95: case 97: case 99:
             return ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED;
         case 5: case 17: case 38:
             return mastery == MASTERY_NOVICE ? ELEMENTAL_TARGET_CHARACTER : ELEMENTAL_TARGET_NONE;
@@ -182,6 +184,63 @@ inline void launch(SpriteObject &sprite, int yaw, int pitch, int casterSlot) {
     const int speed = pObjectTable->pObjects[sprite.uObjectDescID].uSpeed;
     if (sprite.Create(yaw, pitch, speed, casterSlot) != -1 && pParty->bTurnBasedModeOn)
         ++pTurnEngine->pending_actions;
+}
+
+/**
+ * @offset 0x45BF20
+ * @return                              Nearest visible MM6 corpse within 4096, or null when there is none.
+ */
+inline Actor *corpseInViewport() {
+    Actor *nearest = nullptr;
+    float nearestDepth = 4096;
+    for (int index = 0; index < render->uNumBillboardsToDraw; index++) {
+        const int billboard = render->pSortedBillboardRenderListD3D[index]->sParentBillboardID;
+        if (billboard == -1)
+            continue;
+        const Pid pid = pBillboardRenderList[billboard].object_pid;
+        if (pid.type() != OBJECT_Actor)
+            continue;
+        Actor &actor = pActors[pid.id()];
+        if (actor.aiState != Dead && !(actor.aiState == Summoned && actor.hp <= 0))
+            continue;
+        const float depth = pBillboardRenderList[billboard].view_space_z;
+        if (depth <= nearestDepth && engine->vis->DoesRayIntersectBillboard(4096, index)) {
+            nearest = &actor;
+            nearestDepth = depth;
+        }
+    }
+    return nearest;
+}
+
+/**
+ * @offset 0x429179
+ * @param actor                         Visible corpse to animate.
+ * @param sprite                        Reanimate effect with its spell fields set.
+ * @param mastery                       Dark mastery, Normal to Master.
+ * @param level                         Dark skill level.
+ * @return                              Whether the corpse was weak enough to rise.
+ */
+inline bool reanimateCorpse(Actor &actor, SpriteObject &sprite, Mastery mastery, int level) {
+    setObject(sprite, 9001);
+    sprite.vPosition = actor.pos + Vec3f(0, 0, actor.height * 0.8);
+    sprite.spell_target_pid = Pid::actor(actor.id);
+    sprite.Create(0, 0, 0, 0);
+    if (actor.monsterInfo.hp > 10 * masteryRank(mastery) * level)
+        return false;
+    actor.currentActionTime = 0_ticks;
+    actor.aiState = Resurrected;
+    actor.currentActionAnimation = ANIM_Dying;
+    actor.currentActionLength = pSpriteFrameTable->pSpriteSFrames[actor.spriteIds[ANIM_Dying]].animationLength;
+    actor.hp = actor.monsterInfo.hp;
+    Actor::playSound(actor.id, ACTOR_DEATH_SOUND);
+    actor.UpdateAnimation();
+    actor.monsterInfo.hostilityType = pMonsterStats->infos[actor.monsterInfo.id].hostilityType;
+    actor.monsterInfo.treasureDropChance = 0;
+    actor.monsterInfo.goldDiceRolls = 0;
+    actor.monsterInfo.goldDiceSides = 0;
+    actor.monsterInfo.treasureLevel = ITEM_TREASURE_LEVEL_INVALID;
+    actor.monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    return true;
 }
 
 inline void burnInPlace(SpriteObject &sprite, Actor &actor) {
@@ -429,6 +488,75 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
                 if (!isUndead(actor->monsterInfo.id) && failsMagicSave(actor->monsterInfo, *grng))
                     actor->buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(3 * level), cast.mastery, 0, 0, -1);
             break;
+        case 91: {
+            detail::setObject(sprite, 9021);
+            int affected = 0;
+            for (Actor *actor : render->getActorsInViewport(4096)) {
+                if (affected++ == 100)
+                    break;
+                if (!failsMagicSave(actor->monsterInfo, *grng))
+                    continue;
+                sprite.vPosition = actor->pos + Vec3f(0, 0, actor->height * 0.8);
+                sprite.spell_target_pid = Pid::actor(actor->id);
+                sprite.Create(0, 0, 0, 0);
+                actor->buffs[static_cast<ActorBuff>(2)].Apply(pParty->GetPlayingTime() + Duration::fromMinutes((masteryRank(cast.mastery) + 1) * level),
+                                                           cast.mastery, 0, 0, -1);
+            }
+            break;
+        }
+        case 92: {
+            const int count = 2 * masteryRank(cast.mastery) + 1;
+            const int arc = 60 * TrigLUT.uIntegerDoublePi / 360;
+            for (int offset = -arc / 2; offset <= arc / 2; offset += arc / (count - 1))
+                detail::launch(sprite, cast.yaw + offset, cast.pitch, cast.casterIndex + 1);
+            break;
+        }
+        case 94:
+            applyDayOfProtection(pParty, cast.mastery, level);
+            break;
+        case 96: {
+            if (indoors || (pParty->uCurrentHour >= 5 && pParty->uCurrentHour < 21))
+                return LSTR_SPELL_FAILED;
+            detail::setObject(sprite, 9071);
+            const int amount = grng->randomDice(level, 4);
+            int affected = 0;
+            for (Actor *actor : render->getActorsInViewport(4096)) {
+                if (affected++ == 100)
+                    break;
+                sprite.vPosition = actor->pos + Vec3f(0, 0, actor->height * 0.8);
+                sprite.spell_target_pid = Pid::actor(actor->id);
+                sprite.Create(0, 0, 0, 0);
+                actor->hp -= amount; // MM6.exe 0x429933 bypasses resistance and awards no experience.
+                if (actor->hp < 0)
+                    Actor::Die(actor->id);
+                else
+                    Actor::AI_Pain(actor->id, Pid::character(cast.casterIndex), 0);
+            }
+            for (Character &character : pParty->pCharacters)
+                character.Heal(amount);
+            break;
+        }
+        case 98: {
+            Character &caster = pParty->pCharacters[cast.casterIndex];
+            if (indoors)
+                return LSTR_CANT_CAST_ARMAGEDDON_INDOORS;
+            if (caster.uNumArmageddonCasts >= masteryRank(cast.mastery) || pParty->armageddon_timer)
+                return LSTR_SPELL_FAILED;
+            pParty->armageddon_timer = 256_ticks;
+            pParty->armageddonDamage = level;
+            pParty->armageddonForceCount = 0;
+            ++caster.uNumArmageddonCasts;
+            if (pParty->bTurnBasedModeOn)
+                ++pTurnEngine->pending_actions;
+            for (int rock = 0; rock < 50; rock++) {
+                const int x = grng->random(4096) - 2048;
+                const int y = grng->random(4096) - 2048;
+                const Vec3f pos = pParty->pos + Vec3f(x, y, 0);
+                const int height = pOutdoor->pTerrain.heightByPos(pos);
+                SpriteObject::dropItemAt(static_cast<SpriteId>(4070), Vec3f(pos.x, pos.y, height + 16), 500 + grng->random(500));
+            }
+            break;
+        }
         case 84: {
             if (!indoors)
                 return LSTR_CANT_CAST_PRISMATIC_LIGHT_OUTDOORS;
@@ -482,7 +610,7 @@ inline std::optional<LstrId> castElementalSpell(const ElementalCast &cast, Sprit
             detail::telekinesis(cast.target);
             break;
         case 6: case 11: case 20: case 24: case 30: case 32: case 34: case 37: case 39: case 42: case 44: case 58: case 61:
-        case 63: case 65: case 70: case 76: case 81: case 82: case 86:
+        case 63: case 65: case 70: case 76: case 81: case 82: case 86: case 90: case 93: case 95: case 97: case 99:
             detail::launch(sprite, cast.yaw, cast.pitch, cast.casterIndex + 1);
             break;
         case 8: case 26: {
@@ -587,7 +715,7 @@ inline bool isElementalObject(const SpriteObject &sprite) {
     switch (std::to_underlying(sprite.spriteId)) {
         case 1050: case 1070: case 1080: case 1100: case 2080: case 2100: case 3010: case 3030: case 3070: case 3090:
         case 3092: case 4000: case 4030: case 4050: case 4070: case 4080: case 4090: case 4100: case 6020: case 6050:
-        case 6070: case 6090: case 7030: case 7090: case 8030: case 8040: case 8080: case 8090:
+        case 6070: case 6090: case 7030: case 7090: case 8030: case 8040: case 8080: case 8090: case 9010: case 9030: case 9040: case 9060: case 9080: case 9100:
             return true;
         default:
             return false;
@@ -623,7 +751,7 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             if (target.type() == OBJECT_Actor)
                 return true;
             [[fallthrough]];
-        case 1050: case 4090:
+        case 1050: case 4090: case 9080:
             becomeImpact(objectId + 1);
             pushAoeAttack(self, 512, object.vPosition, ABILITY_ATTACK1);
             break;
@@ -647,12 +775,28 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             becomeImpact(3091);
             applySpellSpriteDamage(spriteIndex, target);
             break;
+        case 9010:
+            if (target.type() == OBJECT_Face || target.type() == OBJECT_Decoration || target.type() == OBJECT_None)
+                return true;
+            applySpellSpriteDamage(spriteIndex, target);
+            becomeImpact(objectId + 1);
+            break;
+        case 9060:
+            if (target.type() == OBJECT_Actor && grng->random(100) < (masteryRank(object.spell_skill) + 2) * object.spell_level &&
+                failsMagicSave(pActors[target.id()].monsterInfo, *grng)) {
+                Actor &actor = pActors[target.id()];
+                if (engine->config->gameplay.FixFingerDeathBug.value())
+                    pParty->GivePartyExp(pMonsterStats->infos[actor.monsterInfo.id].exp);
+                Actor::Die(actor.id);
+            }
+            becomeImpact(objectId + 1);
+            break;
         case 8040:
             if (target.type() == OBJECT_Actor && isUndead(pActors[target.id()].monsterInfo.id))
                 applySpellSpriteDamage(spriteIndex, target);
             becomeImpact(objectId + 1);
             break;
-        case 4080: case 6050: case 6070: case 8030: case 8080: {
+        case 4080: case 6050: case 6070: case 8030: case 8080: case 9040: {
             if (target.type() != OBJECT_Actor || !failsMagicSave(pActors[target.id()].monsterInfo, *grng)) {
                 SpriteObject::Remove(spriteIndex);
                 return false;
@@ -667,6 +811,9 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
                 actor.buffs[buff].Apply(now + duration, object.spell_skill, 0, 0, -1);
             } else if (objectId == 6050) {
                 actor.buffs[ACTOR_BUFF_CHARM].Apply(now + charmDuration(object.spell_skill, object.spell_level), object.spell_skill, 0, 0, -1);
+            } else if (objectId == 9040) {
+                actor.buffs[ACTOR_BUFF_SHRINK].Apply(now + Duration::fromMinutes(5 * object.spell_level), object.spell_skill,
+                                                  masteryRank(object.spell_skill) + 1, 0, -1);
             } else if (objectId == 8030) {
                 actor.buffs[ACTOR_BUFF_SLOWED].Apply(now + Duration::fromMinutes(3 * object.spell_level), object.spell_skill, 0, 0, -1);
             } else {
@@ -680,7 +827,7 @@ inline bool processPlayerObjectImpact(int spriteIndex, Pid target) {
             becomeImpact(objectId + 1);
             break;
     }
-    const bool statusEffect = objectId == 4080 || objectId == 6050 || objectId == 6070 || objectId == 8030 || objectId == 8080;
+    const bool statusEffect = objectId == 4080 || objectId == 6050 || objectId == 6070 || objectId == 8030 || objectId == 8080 || objectId == 9040;
     pAudioPlayer->playSpellSound(object.uSpellID, !statusEffect, SOUND_MODE_PID, self);
     return false;
 }

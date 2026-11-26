@@ -281,7 +281,9 @@ adds base Endurance instead. The party dies when no character can act, outside t
 6. A character says the "cheated death" line.
 
 MM6 buffs keep their original slot numbers in a few places (Guardian Angel is party buff 8, monster Curse is actor buff
-2), which the code marks where it relies on them.
+2), which the code marks where it relies on them. Native Curse adds a separate fifty-percent miss roll before
+melee and weapon missile hit rolls. Its expiry resets the buff, without removing the actor as MM7's Summoned slot
+would. Shrinking Ray's actor buff 3 divides monster damage by its power.
 
 ## GrayFace combat fixes
 
@@ -295,6 +297,7 @@ Landed, matching the GrayFace patch:
 | Recovery enchantment works, at +10% | `gameplay.fix_recovery_enchant` |
 | Relic and elemental enchantment damage goes through the monster's resistance, none to a stoned monster | `gameplay.fix_bonus_damage_resistance` |
 | Monster Paralyze paralyzes a character | `gameplay.fix_monster_paralyze` |
+| Finger of Death awards table XP before normal death, without a copied-XP guard | `gameplay.fix_finger_death_bug` |
 | Scholar gives +5% experience | `Party::GivePartyExp` |
 | Turn-based round is 50 game seconds | `gameplay.fix_turn_based_turn_time` |
 | Party can't hit a monster in its dying animation | Shared `CanBeDamaged` checks |
@@ -304,8 +307,7 @@ Landed, matching the GrayFace patch:
 | Arms Master, Weapons Master and Squire points shorten Expert sword, axe and bow recovery | `gameplay.fix_weapon_skill_hirelings` |
 | Armor and shield recovery penalty halved at Expert, gone at Master | Port bug against MM6.exe, no flag |
 
-Not yet: Finger of Death experience for
-the party, and the lava drop limit for monsters. That one hasn't reproduced, MM6.exe's
+Not yet: the lava drop limit for monsters. That one hasn't reproduced, MM6.exe's
 walking edge check, ported in `ProcessActorCollisionsBLV`, already keeps a walking monster from stepping more than 100
 units down. Spell-side fixes (condition cures, Water Walk drain, stronger shorter buffs, Quick Spell school) are on
 [characters, items and spells](mm6-characters-items-spells.md). The full list is on the

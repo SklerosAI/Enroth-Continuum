@@ -4125,6 +4125,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
         if (engine->gameTitle() == GameTitle::MM6)
             mm6::requireVerifiedMonsterHit(*actorPtr, dmgSource, pParty->pCharacters);
         healthBeforeRecvdDamage = playerPtr->health;
+        if (engine->gameTitle() == GameTitle::MM6 && actorPtr->buffs[static_cast<ActorBuff>(2)].Active() && grng->random(100) < 50)
+            return; // MM6.exe 0x431C48 checks Curse before the melee hit roll.
         if (uObjID.type() != OBJECT_Actor || !actorPtr->ActorHitOrMiss(playerPtr))
             return;
 

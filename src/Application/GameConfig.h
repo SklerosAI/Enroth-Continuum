@@ -310,6 +310,9 @@ class GameConfig : public Config {
             "MM6 only. Send the elemental extra damage of the relics Hades, Ares and Artemis through the monster's resistance, "
             "and keep it off a stoned monster, as the GrayFace patch does. In vanilla it ignored both."};
 
+        Bool FixFingerDeathBug = {this, "fix_finger_death_bug", true,
+            "MM6 only. Award monster experience when Finger of Death kills, as GrayFace C9 does. Vanilla awards none."};
+
         Bool FixMonsterParalyze = {this, "fix_monster_paralyze", true,
             "MM6 only. Let a monster's Paralyze spell try to paralyze the character it picks, as the GrayFace patch does. "
             "In vanilla the spell flew at the party and did nothing."};

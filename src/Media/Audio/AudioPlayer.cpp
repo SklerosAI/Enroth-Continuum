@@ -462,6 +462,10 @@ void PlayLevelMusic() {
 }
 
 Blob AudioPlayer::LoadSound(std::string_view pSoundName) {
+    // MM6's native sound table misspells Dragon Breath's existing impact sample.
+    if (!_sndReader.exists(pSoundName) && engine && engine->gameTitle() == GameTitle::MM6 &&
+        pSoundName == "09meteorshowwe03" && _sndReader.exists("09metoershower03"))
+        pSoundName = "09metoershower03";
     if (!_sndReader.exists(pSoundName)) {
         MM_WARNING("AudioPlayer: {} can't load sound header!", pSoundName);
         return Blob();

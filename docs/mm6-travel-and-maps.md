@@ -93,12 +93,9 @@ MM6.exe's outdoor party move (0x464E40) lands a party only on the floor that was
   lower one. The fall is measured to where the move left it, below the floor.
 - A rising party's fall starts from its highest point (0x465D27).
 - The damage is a tenth of the character's maximum HP, times the fall, over 256, for every character. It isn't
-  resisted. Feather Fall prevents it, and so does flag 0x100 after the Jump spell or the end of a flight. MM6.exe keeps
-  that flag through short landings until a long one uses it up, the port clears it on any landing.
+  resisted. Feather Fall prevents it, and so does flag 0x100 after the Jump spell or the end of a flight.
 
-The port follows this under MM6 (`MM6PartyFall.h`, hooks in `ODM_ProcessPartyActions`). Indoors the port keeps the
-shared landing. MM6.exe's indoor party move has the same damage loop (0x463BEC), its landing isn't traced. Tests:
-`MM6PartyFall.*`.
+The port follows this under MM6 (`MM6PartyFall.h`, hooks in `ODM_ProcessPartyActions`). Tests: `MM6PartyFall.*`.
 
 ## Indoor format
 

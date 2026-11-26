@@ -1531,7 +1531,14 @@ void ODM_ProcessPartyActions() {
     }
 
     // new ground level
-    float newFloorLevel = ODM_GetFloorLevel(partyNewPos, &partyIsOnWater, &floorFaceId);
+    Vec3f groundProbePos = partyNewPos;
+    if (engine->gameTitle() == GameTitle::MM6) {
+        // MM6.exe 0x4668E2 lands the party on the floor under it at the start of the frame. Past the map edge that is
+        // the floor of the edge line the party gets held at, not the ground beyond it.
+        groundProbePos.x = std::clamp(groundProbePos.x, -maxPartyAxisDistance, maxPartyAxisDistance);
+        groundProbePos.y = std::clamp(groundProbePos.y, -maxPartyAxisDistance, maxPartyAxisDistance);
+    }
+    float newFloorLevel = ODM_GetFloorLevel(groundProbePos, &partyIsOnWater, &floorFaceId);
     float newGroundLevel = newFloorLevel + 1;
     partyNewPos.z = std::max(partyNewPos.z, newGroundLevel);
 

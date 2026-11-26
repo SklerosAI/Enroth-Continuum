@@ -25,6 +25,7 @@ set(ENGINE_EVENTS_SOURCES
         MM6ReputationEvent.cpp
         MM6EventVariableDispatch.cpp
         MM6GiveItemEvent.cpp
+        MM6Seer.cpp
         MM6DoorSwitch.cpp
         EvtInterpreter.cpp
         Processor.cpp)
@@ -59,6 +60,7 @@ set(ENGINE_EVENTS_HEADERS
         MM6ReputationEvent.h
         MM6EventVariableDispatch.h
         MM6GiveItemEvent.h
+        MM6Seer.h
         MM6DoorSwitch.h
         Processor.h
         EvtEnumFunctions.h)

@@ -240,7 +240,8 @@ MM7 special handlers are skipped in MM6. A topic with no global function logs an
 dialogue.
 
 Some topics have no script because MM6.exe answers them itself: guild membership (381 to 397), expert and master
-teachers (200 to 259) and the town hall bounty (399). `mm6SelectHouseTopic` handles those inside the MM6 house window,
+teachers (200 to 259), the town hall bounty (399) and the Seer's pilgrimage below. MM6.exe's topic click (0x496B9B)
+checks 45, 399 and 41 before it runs a global event. `mm6SelectHouseTopic` handles those inside the MM6 house window,
 see [houses and services](mm6-houses-and-services.md). `SpeakNPC` (22) opens an NPC dialogue, or during map load records the NPC for later.
 
 `StatusText` (29) and `ShowMessage` (30) read local strings for map events and NPC topic text for global events.
@@ -256,6 +257,19 @@ hired runs global event 20. It moves him to house 166, dismisses him, shows "It 
 while you were resting.", clears bit 90, sets bit 95, Find and return Prince Nicolai, and moves his first topic to 21.
 The port marks the rest in the same places and checks once per frame on the game screen outside a map change
 (`mm6::notePartyRested` and `mm6::runPartyRestedEvent` in `MM6PartyRest.h`).
+
+### The Seer
+
+The Seer (NPC 9, house 169, `outd3` 18) has three topics. 46 is a global event, 41 MM6.exe answers itself
+(`MM6Seer.h`).
+
+- **Pilgrimage (41)**: 0x4A2F20. global.evt's event 41 is an unfinished stand-in that MM6.exe never runs. When the
+  playing time has passed the time kept in day counter slot 6 (0x90E88C, the six slots the event variables use come
+  first), MM6.exe stores the start of the next month there and clears quest bits 205 and 206. The text (0x49784A) is
+  npctext 55 while bit 206 is set, otherwise npctext 54 with the month's name and its shrine twice. The shrines go
+  Might, Intellect, Personality, Endurance, Accuracy, Speed and Luck for January to July, then Fire, Electricity, Cold,
+  Poison and Magic. Each outdoor map's event 261 is the shrine of one month. It sets bit 206 and rewards a prayer only
+  while 206 is clear, so the Seer has to be asked again each month. No shrine reads bit 205.
 
 ### Class promotions
 

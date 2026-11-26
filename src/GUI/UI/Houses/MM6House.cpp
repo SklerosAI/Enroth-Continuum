@@ -20,6 +20,7 @@
 #include "Engine/Evt/MM6EventVariableDispatch.h"
 #include "Engine/Evt/MM6ItemEventCompare.h"
 #include "Engine/Evt/MM6ReputationEvent.h"
+#include "Engine/Evt/MM6Seer.h"
 #include "Engine/Localization.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Graphics/Camera.h"
@@ -1221,6 +1222,10 @@ void mm6SelectHouseTopic(DialogueId topic) {
     }
     if (event == kBountyHuntTopic) {
         house->huntBounty();
+        return;
+    }
+    if (event == mm6::SEER_PILGRIMAGE_TOPIC) {
+        current_npc_text = mm6::seerPilgrimage(*pParty);
         return;
     }
     handleScriptedNPCTopicSelection(topic, npc);

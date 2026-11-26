@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "MM6CampaignChain.h"
 #include "MM6SideQuests.h"
@@ -27,7 +29,10 @@ static constexpr int kHumphrey = 4;
 static constexpr int kNicolai = 13;
 static constexpr int kAndrewBesper = 77;
 static constexpr int kSilvertongue = 304;
+static constexpr int kSeer = 9;
+static constexpr int kSeerDoor = 18;
 static constexpr int kCircusInBlackshire = 84; // March 28, the first day Blackshire's circus door opens.
+static constexpr int kFebruary = 29;
 
 static int dayOfYear() {
     const CivilTime time = pParty->GetPlayingTime().toCivilTime();
@@ -151,4 +156,34 @@ GAME_TEST(MM6SideQuestsIronfist, SilvertongueLetterThroughHumphrey) {
     EXPECT_EQ(reputationTape, tape(0, 800)); // 200 for each character.
     EXPECT_EQ(humphreyTape, tape(9u, 101u, 102u, 103u));
     EXPECT_EQ(silvertongueTape, tape(165, 0));
+}
+
+GAME_TEST(MM6SideQuestsIronfist, SeerSendsOnMonthlyPilgrimages) {
+    // The Seer's pilgrimage topic showed its text with %s left in it and was replaced for good by a topic that says to
+    // wait for the next month. MM6 names the month and its shrine, and a new month sends the party on a new
+    // pilgrimage.
+    startMM6SideQuestGame(game);
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto statusTape = tapes.statusBar();
+    auto bitsTape = tapes.custom([] { return mm6SideQuestBits({205, 206, 207, 208}); });
+    auto mightTape = tapes.custom([] { return pParty->pCharacters[0]._stats[ATTRIBUTE_MIGHT]; });
+    auto intellectTape = tapes.custom([] { return pParty->pCharacters[0]._stats[ATTRIBUTE_INTELLIGENCE]; });
+    test.startTaping();
+
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
+    useMM6SideQuestOutdoorEvent(game, "outd2.odm", 261); // The Shrine of Might.
+    useMM6SideQuestOutdoorEvent(game, "outd2.odm", 261);
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
+    restUntilDay(game, kFebruary);
+    ASSERT_EQ(pParty->GetPlayingTime().toCivilTime().month, 2);
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
+    useMM6SideQuestOutdoorEvent(game, "oute2.odm", 261); // The Shrine of Intellect.
+
+    EXPECT_CONTAINS(textTape, std::string("This is January, the month of Might.  Journey to the Shrine of Might and pray there to be rewarded."));
+    EXPECT_CONTAINS(textTape, std::string("You must wait until the new month to undergo a pilgrimage."));
+    EXPECT_CONTAINS(textTape, std::string("This is February, the month of Intellect.  Journey to the Shrine of Intellect and pray there to be rewarded."));
+    EXPECT_CONTAINS(statusTape, std::string("You pray at the shrine."));
+    EXPECT_EQ(bitsTape, tape(Ids{}, Ids{206, 207}, Ids{207}, Ids{206, 207, 208}));
+    EXPECT_EQ(mightTape.delta(), 10);
+    EXPECT_EQ(intellectTape.delta(), 10);
 }

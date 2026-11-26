@@ -1228,6 +1228,10 @@ void mm6SelectHouseTopic(DialogueId topic) {
         current_npc_text = mm6::seerPilgrimage(*pParty);
         return;
     }
+    if (event == mm6::SEER_LOST_ITEM_TOPIC) {
+        current_npc_text = mm6::seerReturnLostItem(*pParty, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1);
+        return;
+    }
     handleScriptedNPCTopicSelection(topic, npc);
     if (GUIWindow_MM6House *house = mm6HouseWindow())
         house->refreshTopics(); // The event may have closed the house.

@@ -16,6 +16,8 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 
+#include "Library/Color/ColorTable.h"
+
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -186,4 +188,26 @@ GAME_TEST(MM6SideQuestsIronfist, SeerSendsOnMonthlyPilgrimages) {
     EXPECT_EQ(bitsTape, tape(Ids{}, Ids{206, 207}, Ids{207}, Ids{206, 207, 208}));
     EXPECT_EQ(mightTape.delta(), 10);
     EXPECT_EQ(intellectTape.delta(), 10);
+}
+
+GAME_TEST(MM6SideQuestsIronfist, SeerReturnsLostQuestItem) {
+    // The Seer's "I lost it" topic did nothing. MM6 puts a quest item the party found and lost back in its hands.
+    // Fixture: the quest bit that Lord Kilburn's chest sets for his shield, which the party then lost.
+    startMM6SideQuestGame(game);
+    pParty->_questBits.set(static_cast<QuestBit>(182));
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto shieldTape = tapes.hasItem(static_cast<ItemId>(499));
+    test.startTaping();
+
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 45);
+    game.pressGuiButton("Game_Character1"); // The shield goes into the first character's backpack.
+    game.tick();
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 45);
+
+    EXPECT_CONTAINS(textTape, fmt::format("Here is the {::}Lord Kilburn's Shield\f00000 you have misplaced.  You must be more careful in the future.",
+                                       colorTable.Sunflower.tag()));
+    EXPECT_CONTAINS(textTape, std::string("You never found it."));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(499), ITEM_NULL));
+    EXPECT_EQ(shieldTape, tape(false, true));
 }

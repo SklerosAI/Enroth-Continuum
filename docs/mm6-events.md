@@ -240,7 +240,7 @@ MM7 special handlers are skipped in MM6. A topic with no global function logs an
 dialogue.
 
 Some topics have no script because MM6.exe answers them itself: guild membership (381 to 397), expert and master
-teachers (200 to 259), the town hall bounty (399) and the Seer's pilgrimage below. MM6.exe's topic click (0x496B9B)
+teachers (200 to 259), the town hall bounty (399) and the Seer's two topics below. MM6.exe's topic click (0x496B9B)
 checks 45, 399 and 41 before it runs a global event. `mm6SelectHouseTopic` handles those inside the MM6 house window,
 see [houses and services](mm6-houses-and-services.md). `SpeakNPC` (22) opens an NPC dialogue, or during map load records the NPC for later.
 
@@ -260,7 +260,7 @@ The port marks the rest in the same places and checks once per frame on the game
 
 ### The Seer
 
-The Seer (NPC 9, house 169, `outd3` 18) has three topics. 46 is a global event, 41 MM6.exe answers itself
+The Seer (NPC 9, house 169, `outd3` 18) has three topics. 46 is a global event, the other two MM6.exe answers itself
 (`MM6Seer.h`).
 
 - **Pilgrimage (41)**: 0x4A2F20. global.evt's event 41 is an unfinished stand-in that MM6.exe never runs. When the
@@ -270,6 +270,11 @@ The Seer (NPC 9, house 169, `outd3` 18) has three topics. 46 is a global event, 
   Might, Intellect, Personality, Endurance, Accuracy, Speed and Luck for January to July, then Fire, Electricity, Cold,
   Poison and Magic. Each outdoor map's event 261 is the shrine of one month. It sets bit 206 and rewards a prayer only
   while 206 is clear, so the Seer has to be asked again each month. No shrine reads bit 205.
+- **I lost it (45)**: 0x496570. Puts back on the cursor the first quest item the party has lost: the Ritual of the
+  Void (544) while bit 177 is set and 237 is clear, then the 25 pairs of the table at 0x4C3CAC, each a quest bit that
+  says the party carries the item, in order. An item counts as kept when a character has it in the backpack or on the
+  cursor (variable 17). The text is npctext 176 with the item's name in Sunflower, or 175 when nothing is lost. One
+  item per question.
 
 ### Class promotions
 

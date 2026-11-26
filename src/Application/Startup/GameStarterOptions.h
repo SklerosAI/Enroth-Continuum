@@ -10,6 +10,7 @@
 
 struct GameStarterOptions {
     GameTitle gameTitle = GameTitle::MM7;
+    bool mm7AppIdentity = false; // Mac title-locked MM7 helper's startup identity; other executables retain upstream diagnostics.
     Path dataPath; // Path to game data.
     Path userPath; // Path to user data.
     std::optional<LogLevel> logLevel; // Override log level.

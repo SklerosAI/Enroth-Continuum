@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -177,13 +178,15 @@ GAME_TEST(MM6SaveThumbnails, V5AndV7PreviewsAndOlderSlotsLoadThroughInput) {
         const auto pixels = mm6::decodeSaveThumbnailSection(container, GameTitle::MM6);
         ASSERT_EQ(pixels.size(), mm6::SAVE_THUMBNAIL_BYTES);
         if (heldItem) {
-            const auto fields = mm6::decodeSessionSave(bytes, GameTitle::MM6);
-            EXPECT_EQ(fields.thumbnailRgba, pixels);
-            EXPECT_EQ(mm6::encodeSessionSave(fields, GameTitle::MM6), bytes);
+            const std::unique_ptr<mm6::SessionSaveFields> fields(
+                new mm6::SessionSaveFields(mm6::decodeSessionSave(bytes, GameTitle::MM6)));
+            EXPECT_EQ(fields->thumbnailRgba, pixels);
+            EXPECT_EQ(mm6::encodeSessionSave(*fields, GameTitle::MM6), bytes);
         } else {
-            const auto fields = mm6::decodeV5Save(bytes, GameTitle::MM6);
-            EXPECT_EQ(fields.thumbnailRgba, pixels);
-            EXPECT_EQ(mm6::encodeV5Save(fields, GameTitle::MM6), bytes);
+            const std::unique_ptr<mm6::V5SaveFields> fields(
+                new mm6::V5SaveFields(mm6::decodeV5Save(bytes, GameTitle::MM6)));
+            EXPECT_EQ(fields->thumbnailRgba, pixels);
+            EXPECT_EQ(mm6::encodeV5Save(*fields, GameTitle::MM6), bytes);
         }
         openLoadMenu(game);
         EXPECT_EQ(menuThumbnail(), pixels);

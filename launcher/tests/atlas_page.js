@@ -37,6 +37,7 @@ function state(overrides) {
     recordingPath: '', recordingSession: '', modsEnabled: false, vendorRefreshOnEntry: false,
     mm6VendorRefreshOnEntry: false, allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
     mm6AllArtifacts: false, mm6ChestReroll: false, mm6MonsterLootReroll: false,
+    dragoonClass: false,
     portraits: [false, false, false, false], portraitMoods: [{}, {}, {}, {}],
     armor: {saved: false}, ...overrides,
   };
@@ -100,6 +101,7 @@ assert.match(document.getElementById('all-artifacts-storage-status').textContent
 document.getElementById('all-artifacts-storage-toggle').click();
 assert.strictEqual(sent.at(-1), 'all-artifacts-storage-on');
 
+assert(!html.includes('id="chest-reroll-toggle"'), 'Chest reroll is part of Fortune\'s Turn');
 // A saved chest-only preference migrates to the unified Fortune control.
 window.Atlas.receive(state({chestReroll: true}));
 assert.strictEqual(document.getElementById('monster-loot-reroll-toggle').textContent, 'Turn off');
@@ -130,8 +132,7 @@ assert.strictEqual(mm6ArtifactsStatus.textContent, 'Off · normal artifact cap')
 mm6ArtifactsToggle.click();
 assert.strictEqual(sent.at(-1), 'mm6-all-artifacts-on');
 
-// The MM6 chest reroll and Fortune's Turn toggles save MM6's own choices, apply without Private mods and leave MM7's
-// toggles alone.
+// MM6 Fortune's Turn applies without Private mods and leaves MM7's choice alone.
 for (const [name, key, mm7Name, off] of [['mm6-monster-loot-reroll', 'mm6MonsterLootReroll', 'monster-loot-reroll',
                                            'Off · normal rewards']]) {
   const toggle = document.getElementById(`${name}-toggle`);
@@ -177,4 +178,15 @@ assert.strictEqual(vendorStatus.textContent, 'Off · normal refresh schedule');
 vendorToggle.click();
 assert.strictEqual(sent.at(-1), 'vendor-refresh-on');
 
+
+assert(html.includes('id="dragoon-class-toggle"'), 'Dragoon stays a separate MM7 option');
+window.Atlas.receive(state({dragoonClass: true, modsEnabled: false}));
+assert.strictEqual(document.getElementById('dragoon-class-toggle').textContent, 'Turn off');
+assert.match(document.getElementById('dragoon-class-status').textContent, /enable Private mods/);
+document.getElementById('dragoon-class-toggle').click();
+assert.strictEqual(sent.at(-1), 'dragoon-class-off');
+window.Atlas.receive(state({dragoonClass: false, modsEnabled: true}));
+assert.strictEqual(document.getElementById('dragoon-class-toggle').textContent, 'Turn on');
+document.getElementById('dragoon-class-toggle').click();
+assert.strictEqual(sent.at(-1), 'dragoon-class-on');
 console.log('Atlas page checks passed');

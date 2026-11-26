@@ -53,3 +53,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   unchanged. The shared Golden Touch cleanup prevents later inventory clicks from remaining locked.
 - 2026-11-25: Current MM7 audit, acceptance, Dragoon and source-owned build facts move into canonical docs. The
   138-reference installed assessment remains dated, and later source still requires its combined candidate gates.
+- 2026-11-26: Current MM7 source and the verified MM6 core consolidate with canonical docs and native Atlas controls.
+  Focused source gates pass, including both titles and the surviving Dragoon checks. The installed app and live saves
+  remain unchanged while the remaining MM6 lanes and final common-binary gates continue.

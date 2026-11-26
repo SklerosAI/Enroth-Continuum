@@ -1013,6 +1013,13 @@ static bool isOriginalHiddenTombReloadEvent(const EvtContext &context,
            hidesWall && opensWall && showsEntrance;
 }
 
+EvtTargetCharacter EvtInterpreter::resolveTarget(EvtTargetCharacter who) const {
+    if (engine->gameTitle() == GameTitle::MM7 && who == CHOOSE_ACTIVE &&
+        _context.actingCharacterIndex >= 0 && _context.actingCharacterIndex < 4)
+        return static_cast<EvtTargetCharacter>(_context.actingCharacterIndex);
+    return who;
+}
+
 void EvtInterpreter::prepare(EvtContext context) {
     _context = context;
 
@@ -1054,7 +1061,9 @@ EvtTransition EvtInterpreter::execute(int startStep) {
 
     _pickActiveStandIn = engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixInactivePartyEvents.value();
     _activeStandIn.reset();
-    _who = pParty->hasActiveCharacter() || _pickActiveStandIn ? CHOOSE_ACTIVE : CHOOSE_RANDOM;
+    _who = resolveTarget(CHOOSE_ACTIVE);
+    if (_who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && !_pickActiveStandIn)
+        _who = CHOOSE_RANDOM;
 
     while (step != -1)
         step = executeStep(step);
@@ -1184,11 +1193,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 engine->_persistentVariables.mapVars[barrowLanternMapVariable] = 1;
             break;
         case EVENT_ShowFace:
-            for (Character &character : iterateCharacters(ir.who, vrng))
+            for (Character &character : iterateCharacters(resolveTarget(ir.who), vrng))
                 character.playEmotion(ir.data.portrait_id, 0_ticks);
             break;
         case EVENT_ReceiveDamage:
-            for (Character &character : iterateCharacters(ir.who, grng))
+            for (Character &character : iterateCharacters(resolveTarget(ir.who), grng))
                 character.receiveDamage(ir.data.damage_descr.damage, ir.data.damage_descr.damage_type);
             break;
         case EVENT_SetSnow:
@@ -1434,7 +1443,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (!validateVariableValue(ir))
                 break;
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
-                if (compareEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value))
+                if (compareEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value,
+                                      _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76))
                     return {EVT_FLOW_JUMP, ir.target_step};
             break;
         case EVENT_ChangeDoorState:
@@ -1625,7 +1635,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (!validateVariableValue(ir))
                 break;
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
-                setEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value);
+                setEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value,
+                               _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76);
             break;
         case EVENT_SummonMonsters:
             if (engine->gameTitle() == GameTitle::MM6) {
@@ -1781,7 +1792,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                                      ir.data.summon_item_descr.speed, ir.data.summon_item_descr.count, ir.data.summon_item_descr.random_rotate);
             break;
         case EVENT_ForPartyMember:
-            _who = ir.who;
+            _who = resolveTarget(ir.who);
             break;
         case EVENT_Jmp:
             return {EVT_FLOW_JUMP, ir.target_step};
@@ -2016,7 +2027,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             Chest::toggleFlag(ir.data.chest_flag_descr.chest_id, ir.data.chest_flag_descr.flag, ir.data.chest_flag_descr.is_set);
             break;
         case EVENT_CharacterAnimation:
-            for (Character &character : iterateCharacters(ir.who, vrng))
+            for (Character &character : iterateCharacters(resolveTarget(ir.who), vrng))
                 character.playReaction(ir.data.speech_id);
             break;
         case EVENT_SetActorItem:
@@ -2134,7 +2145,8 @@ int EvtInterpreter::checkTopicStep(int step) {
         if (!validateVariableValue(*ir))
             break;
         for (Character &player : pParty->pCharacters)
-            if (compareEvtVariable(player, ir->data.variable_descr.type, ir->data.variable_descr.value))
+            if (compareEvtVariable(player, ir->data.variable_descr.type, ir->data.variable_descr.value,
+                                   _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76))
                 return ir->target_step;
         break;
     case EVENT_SetCanShowDialogItem:

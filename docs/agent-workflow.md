@@ -67,8 +67,8 @@ takes 20 to 30 minutes. A reused build recompiles only what changed.
 
 - A slot is a worktree under `../enroth-worktrees/` with its own Debug build, next to the integration worktree. A round
   has as many slots as the owner's cap on working lanes.
-- A slot hosts about six lanes in turn. Once a lane is merged, its slot starts the next lane from the current
-  `claude/mm6`:
+- A temporary worktree carries at most three major thrusts before its verified changes merge into the title
+  branch. Once a lane is merged, its slot starts the next lane from the current `claude/mm6`:
   ```bash
   git -C ../enroth-worktrees/<slot> switch -c claude/mm6-<next-lane> claude/mm6
   ```

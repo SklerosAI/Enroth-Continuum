@@ -130,7 +130,8 @@ GAME_TEST(MM7PitCubeAcquisition, KillLootAndHandIn) {
     } catch (const std::exception &error) {
         FAIL() << "initial target: " << error.what();
     }
-    for (int attack = 0; attack < 400 && !pActors[carrierId].IsNotAlive(); ++attack) {
+    // Correct Hour of Power armor can prolong this authored self-healing fight; retain all enemy abilities.
+    for (int attack = 0; attack < 1200 && !pActors[carrierId].IsNotAlive(); ++attack) {
         SCOPED_TRACE(fmt::format("attack {}", attack));
         // Keep the party in melee range as the live actor moves; every hit still comes from the attack key.
         if (attack && attack % 10 == 0)

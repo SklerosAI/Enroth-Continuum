@@ -25,7 +25,7 @@ private func rollingVideoHotKeyHandler(_ nextHandler: EventHandlerCallRef?, _ ev
     return noErr
 }
 
-final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandler, WKNavigationDelegate {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var game: Process?
@@ -185,6 +185,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installNativeMenus()
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), rollingVideoHotKeyHandler, 1, &eventType, nil, nil)
         let configuration = WKWebViewConfiguration()
@@ -199,6 +200,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                           styleMask: [.titled, .closable, .miniaturizable, .resizable],
                           backing: .buffered, defer: false)
         window.title = "Enroth Continuum · The Atlas"
+        window.delegate = self
+        window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.fullScreenPrimary)
         window.minSize = NSSize(width: 900, height: 620)
         window.contentView = webView
         window.center()
@@ -212,7 +216,118 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         webView.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    private var lifecyclePolicy: AtlasLifecyclePolicy {
+        AtlasLifecyclePolicy(hasGameProcess: game != nil, recordingFinalizing: recordingFinalizing,
+                             recorderIsRunning: recorder?.isRunning == true)
+    }
+
+    private func activateRunningGame() {
+        if let game, game.isRunning {
+            NSRunningApplication(processIdentifier: game.processIdentifier)?.activate()
+        }
+    }
+
+    private func showAtlas() {
+        window.deminiaturize(nil)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard lifecyclePolicy.canQuit else {
+            if game != nil {
+                sendState(message: "Quit the running game first, then quit The Atlas after returning.")
+                activateRunningGame()
+            } else {
+                showAtlas()
+                sendState(message: "The recording is still finishing. Quit will be available when it finishes.")
+            }
+            return .terminateCancel
+        }
+        return .terminateNow
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        lifecyclePolicy.canQuit
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard lifecyclePolicy.canQuit else {
+            if game != nil {
+                sender.orderOut(nil)
+                activateRunningGame()
+            } else {
+                sendState(message: "The recording is still finishing. You can close The Atlas when it finishes.")
+            }
+            return false
+        }
+        return true
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if game != nil {
+            activateRunningGame()
+        } else {
+            showAtlas()
+        }
+        return false
+    }
+
+    private func installNativeMenus() {
+        let mainMenu = NSMenu()
+        func submenu(_ title: String) -> NSMenu {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let menu = NSMenu(title: title)
+            item.submenu = menu
+            mainMenu.addItem(item)
+            return menu
+        }
+        func item(_ title: String, _ action: Selector, _ key: String = "",
+                  modifiers: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+            item.keyEquivalentModifierMask = modifiers
+            return item
+        }
+
+        let appMenu = submenu("Enroth Continuum")
+        appMenu.addItem(item("About Enroth Continuum", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+        appMenu.addItem(.separator())
+        let services = NSMenu(title: "Services")
+        let servicesItem = NSMenuItem(title: "Services", action: nil, keyEquivalent: "")
+        servicesItem.submenu = services
+        appMenu.addItem(servicesItem)
+        NSApp.servicesMenu = services
+        appMenu.addItem(.separator())
+        appMenu.addItem(item("Hide Enroth Continuum", #selector(NSApplication.hide(_:)), "h"))
+        appMenu.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h",
+                             modifiers: [.command, .option]))
+        appMenu.addItem(item("Show All", #selector(NSApplication.unhideAllApplications(_:))))
+        appMenu.addItem(.separator())
+        appMenu.addItem(item("Quit Enroth Continuum", #selector(NSApplication.terminate(_:)), "q"))
+
+        let fileMenu = submenu("File")
+        fileMenu.addItem(item("Close Window", #selector(NSWindow.performClose(_:)), "w"))
+
+        let editMenu = submenu("Edit")
+        // WebKit supplies these standard responder-chain actions dynamically.
+        editMenu.addItem(item("Undo", NSSelectorFromString("undo:"), "z"))
+        editMenu.addItem(item("Redo", NSSelectorFromString("redo:"), "z", modifiers: [.command, .shift]))
+        editMenu.addItem(.separator())
+        editMenu.addItem(item("Cut", #selector(NSText.cut(_:)), "x"))
+        editMenu.addItem(item("Copy", #selector(NSText.copy(_:)), "c"))
+        editMenu.addItem(item("Paste", #selector(NSText.paste(_:)), "v"))
+        editMenu.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a"))
+
+        let windowMenu = submenu("Window")
+        windowMenu.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
+        windowMenu.addItem(item("Zoom", #selector(NSWindow.performZoom(_:))))
+        windowMenu.addItem(item("Toggle Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f",
+                               modifiers: [.command, .control]))
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:))))
+        NSApp.windowsMenu = windowMenu
+        NSApp.mainMenu = mainMenu
+    }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { sendState() }
 
@@ -256,14 +371,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         else if action == "mm6-all-artifacts-on" { preferences.set(true, forKey: "mods.mm6.allArtifacts"); sendState(message: "All Artifacts will apply on the next MM6 launch.") }
         else if action == "mm6-all-artifacts-off" { preferences.set(false, forKey: "mods.mm6.allArtifacts"); sendState(message: "MM6 will use its normal artifact cap on the next launch.") }
         else if action == "all-artifacts-storage-off" { preferences.set(false, forKey: "mods.mm7.allArtifactsStorage"); sendState(message: "MM7 will use its normal artifact cap and chest behavior on the next launch.") }
-        else if action == "chest-reroll-on" { preferences.set(true, forKey: "mods.mm7.chestReroll"); preferences.set(true, forKey: "mods.mm7.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is on for the next MM7 launch.") }
-        else if action == "chest-reroll-off" { preferences.set(false, forKey: "mods.mm7.chestReroll"); preferences.set(false, forKey: "mods.mm7.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is off for the next MM7 launch.") }
-        else if action == "monster-loot-reroll-on" { preferences.set(true, forKey: "mods.mm7.chestReroll"); preferences.set(true, forKey: "mods.mm7.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is on for the next MM7 launch.") }
-        else if action == "monster-loot-reroll-off" { preferences.set(false, forKey: "mods.mm7.chestReroll"); preferences.set(false, forKey: "mods.mm7.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is off for the next MM7 launch.") }
-        else if action == "mm6-chest-reroll-on" { preferences.set(true, forKey: "mods.mm6.chestReroll"); preferences.set(true, forKey: "mods.mm6.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is on for the next MM6 launch.") }
-        else if action == "mm6-chest-reroll-off" { preferences.set(false, forKey: "mods.mm6.chestReroll"); preferences.set(false, forKey: "mods.mm6.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is off for the next MM6 launch.") }
-        else if action == "mm6-monster-loot-reroll-on" { preferences.set(true, forKey: "mods.mm6.chestReroll"); preferences.set(true, forKey: "mods.mm6.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is on for the next MM6 launch.") }
-        else if action == "mm6-monster-loot-reroll-off" { preferences.set(false, forKey: "mods.mm6.chestReroll"); preferences.set(false, forKey: "mods.mm6.monsterLootReroll"); sendState(message: "Fortune's Turn, including chest reroll, is off for the next MM6 launch.") }
+        else if action == "monster-loot-reroll-on" || action == "chest-reroll-on" { setFortunesTurn(true, title: "mm7") }
+        else if action == "monster-loot-reroll-off" || action == "chest-reroll-off" { setFortunesTurn(false, title: "mm7") }
+        else if action == "mm6-monster-loot-reroll-on" || action == "mm6-chest-reroll-on" { setFortunesTurn(true, title: "mm6") }
+        else if action == "mm6-monster-loot-reroll-off" || action == "mm6-chest-reroll-off" { setFortunesTurn(false, title: "mm6") }
+        else if action == "dragoon-class-on" { preferences.set(true, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon will be available in MM7 party creation on the next private-mods launch.") }
+        else if action == "dragoon-class-off" { preferences.set(false, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon is off for the next MM7 launch.") }
         else if action.hasPrefix("choose-portrait-") {
             if let slot = Int(action.dropFirst("choose-portrait-".count)), (1...4).contains(slot) { choosePortrait(slot) }
         }
@@ -329,11 +442,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
             "mm6VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm6.vendorRefreshOnEntry"),
             "allArtifactsStorage": preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
-            "chestReroll": (preferences.bool(forKey: "mods.mm7.chestReroll") || preferences.bool(forKey: "mods.mm7.monsterLootReroll")),
-            "monsterLootReroll": (preferences.bool(forKey: "mods.mm7.chestReroll") || preferences.bool(forKey: "mods.mm7.monsterLootReroll")),
+            "chestReroll": fortunesTurnEnabled("mm7"),
+            "monsterLootReroll": fortunesTurnEnabled("mm7"),
             "mm6AllArtifacts": preferences.bool(forKey: "mods.mm6.allArtifacts"),
-            "mm6ChestReroll": (preferences.bool(forKey: "mods.mm6.chestReroll") || preferences.bool(forKey: "mods.mm6.monsterLootReroll")),
-            "mm6MonsterLootReroll": (preferences.bool(forKey: "mods.mm6.chestReroll") || preferences.bool(forKey: "mods.mm6.monsterLootReroll")),
+            "mm6ChestReroll": fortunesTurnEnabled("mm6"),
+            "mm6MonsterLootReroll": fortunesTurnEnabled("mm6"),
+            "dragoonClass": preferences.bool(forKey: "mods.mm7.dragoonClass"),
             "portraits": (1...4).map { validPortraitURL($0, mood: "normal") != nil },
             "portraitNormalFiles": (1...4).map { portraitExists($0, mood: "normal") },
             "legacyPortraits": (1...4).map { FileManager.default.fileExists(atPath: portraitURL($0).path) },
@@ -724,16 +838,22 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
             process.executableURL = engine
             process.arguments = build.arguments(dataPath: dataPath, profilePath: profilePath)
             let modsEnabled = build == .fork && preferences.bool(forKey: "mods.mm7.enabled")
-            if modsEnabled { try FileManager.default.createDirectory(at: modRoot, withIntermediateDirectories: true) }
+            if modsEnabled {
+                try FileManager.default.createDirectory(at: modRoot, withIntermediateDirectories: true)
+                if preferences.bool(forKey: "mods.mm7.dragoonClass") {
+                    try seedDragoonClassIconIfNeeded()
+                }
+            }
             process.environment = build.environment(base: ProcessInfo.processInfo.environment,
                                                     modRoot: modsEnabled ? modRoot : nil,
                                                     vendorRefresh: preferences.bool(forKey: build == .mm6 ? "mods.mm6.vendorRefreshOnEntry" : "mods.vendorRefreshOnEntry"),
                                                     allArtifactsStorage: preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
-                                                    chestReroll: (preferences.bool(forKey: "mods.mm7.chestReroll") || preferences.bool(forKey: "mods.mm7.monsterLootReroll")),
-                                                    monsterLootReroll: (preferences.bool(forKey: "mods.mm7.chestReroll") || preferences.bool(forKey: "mods.mm7.monsterLootReroll")),
+                                                    chestReroll: fortunesTurnEnabled("mm7"),
+                                                    monsterLootReroll: fortunesTurnEnabled("mm7"),
+                                                    dragoonClass: preferences.bool(forKey: "mods.mm7.dragoonClass"),
                                                     mm6AllArtifacts: preferences.bool(forKey: "mods.mm6.allArtifacts"),
-                                                    mm6ChestReroll: (preferences.bool(forKey: "mods.mm6.chestReroll") || preferences.bool(forKey: "mods.mm6.monsterLootReroll")),
-                                                    mm6MonsterLootReroll: (preferences.bool(forKey: "mods.mm6.chestReroll") || preferences.bool(forKey: "mods.mm6.monsterLootReroll")))
+                                                    mm6ChestReroll: fortunesTurnEnabled("mm6"),
+                                                    mm6MonsterLootReroll: fortunesTurnEnabled("mm6"))
             let startedAt = Date()
             process.terminationHandler = { [weak self] finished in
                 DispatchQueue.main.async {
@@ -887,6 +1007,23 @@ final class AtlasApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         } catch {
             sendState(message: "Could not open MM7 mods folder: \(error.localizedDescription)")
         }
+    }
+
+    private func fortunesTurnEnabled(_ title: String) -> Bool {
+        preferences.bool(forKey: "mods.\(title).chestReroll") || preferences.bool(forKey: "mods.\(title).monsterLootReroll")
+    }
+
+    private func setFortunesTurn(_ enabled: Bool, title: String) {
+        preferences.set(enabled, forKey: "mods.\(title).chestReroll")
+        preferences.set(enabled, forKey: "mods.\(title).monsterLootReroll")
+        sendState(message: "Fortune's Turn is \(enabled ? "on" : "off") for the next \(title.uppercased()) launch.")
+    }
+
+    private func seedDragoonClassIconIfNeeded() throws {
+        let destination = modRoot.appendingPathComponent("dragoon-class-icon.png")
+        guard !FileManager.default.fileExists(atPath: destination.path),
+              let source = Bundle.main.resourceURL?.appendingPathComponent("Atlas/dragoon-class-icon.png") else { return }
+        try FileManager.default.copyItem(at: source, to: destination)
     }
 
     private func createModGuideIfNeeded() throws {

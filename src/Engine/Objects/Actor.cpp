@@ -2136,7 +2136,6 @@ void Actor::AI_Pursue3(unsigned int uActorID, Pid a2,
 //----- (00401221) --------------------------------------------------------
 void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
                           bool can_target_party) {
-    int v5;                     // ecx@1
     MonsterHostility v10;             // eax@13
     unsigned v11;                   // ebx@16
     unsigned v12;                   // eax@16
@@ -2151,7 +2150,6 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
     //unsigned v28;                   // [sp+2Ch] [bp-4h]@45
 
     lowestRadius = UINT_MAX;
-    v5 = 0;
     // TODO(pskelton): change to PID_INVALID and sort logic in calling funcs
     *OutTargetPID = Pid();
     closestId = 0;
@@ -2166,7 +2164,10 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
             actor->aiState == Disabled || uActorID == i)
             continue;
 
-        if (!thisActor->lastCharacterIdToHit || Pid(OBJECT_Actor, v5) != thisActor->lastCharacterIdToHit) {
+        // MM7 retaliation follows the actor being considered, including actor zero.
+        // Keep MM6's inherited behavior pending its separate combat audit.
+        unsigned retaliationActorId = engine->gameTitle() == GameTitle::MM7 ? i : 0;
+        if (!thisActor->lastCharacterIdToHit || Pid(OBJECT_Actor, retaliationActorId) != thisActor->lastCharacterIdToHit) {
             v10 = thisActor->GetActorsRelation(actor);
             if (v10 == HOSTILITY_FRIENDLY) continue;
         } else if (thisActor->IsNotAlive()) {
@@ -2510,9 +2511,11 @@ void Actor::SummonMinion(int summonerId) {
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         int sectorId = pIndoor->GetSector(v15, v17, this->pos.z);
         if (sectorId != actorSector) return;
-        int z = BLV_GetFloorLevel(Vec3f(v15, v17, v27), sectorId);
+        // v27 is the horizontal summon radius, not the summoner's elevation.
+        float summonHeight = engine->gameTitle() == GameTitle::MM7 ? this->pos.z : v27;
+        int z = BLV_GetFloorLevel(Vec3f(v15, v17, summonHeight), sectorId);
         if (z == -30000) return;
-        if (std::abs(z - v27) > 1024) return;
+        if (std::abs(z - summonHeight) > 1024) return;
     }
 
     extraSummonLevel = this->monsterInfo.specialAbilityDamageDiceRolls;

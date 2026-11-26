@@ -106,6 +106,9 @@ class EvtInterpreter {
       */
      [[nodiscard]] const EvtInstruction *instructionAt(int step) const;
 
+     /** Resolve an MM7 Telekinesis active target without changing explicit fixed, party or random targets. */
+     [[nodiscard]] EvtTargetCharacter resolveTarget(EvtTargetCharacter who) const;
+
      /**
       * @return                         Index of the character the event runs for as the active one. With nobody
       *                                 active an MM6 event uses its stand-in, see `iterateCharacters`, and otherwise

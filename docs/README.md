@@ -44,7 +44,8 @@ llm-wiki-memory-template), `project/` (per-packet reverse-engineering notes, spe
 `agent_comms/` (Codex and Claude coordination, claims, handoffs and reviews). This folder replaced all three. Their
 durable facts were distilled into the pages above, and the per-packet narratives were left in history.
 
-The last commit that has the old trees is `a927bd004`. Read any old file with `git show`, for example:
+The MM6 branch kept its old trees through `a927bd004`. Later MM7 audit and mod facts live in the current
+MM7 status, audit and Dragoon pages. Read older files with `git show`, for example:
 
 ```
 git show a927bd004:project/MM6_SAVE_SPEC.md

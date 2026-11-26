@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-25: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-11-26: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -20,6 +20,25 @@ bonuses and deletion of their damage regression. The class family, growth, skill
 remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
 Those source changes have not replaced the recorded installed helper. The combined candidate needs its final gates
 and replacement before it inherits a current installed verdict. See [Dragoon](mm7-dragoon.md).
+
+## November 26 source consolidation
+
+The continuing MM7 source incorporates the verified MM6 core at `c5bec6aa7`, including its save previews and Dark
+spells. Shared event targeting retains the MM7 caster context and MM6 inactive-party stand-ins. Collision reporting
+keeps floor plates on the step-on path and wall contacts active for both titles. Atlas retains its native controls,
+title-specific profiles and mod settings. The two Dragoon elemental packets and their retired tests remain absent.
+
+| Source checkpoint gate | Result |
+|---|---|
+| Build and style | GameTest, UnitTest and full style pass |
+| Unit checks | 1,137 pass with no skips |
+| Focused title checks | 35 MM6 and 39 MM7 pass |
+| Enabled Dragoon | Five input tests and two module checks pass |
+| Atlas | Page controls, profile and lifecycle tests, and full Swift type check pass |
+| Hidden rendering | Both title reference frames pass and are inspected whole |
+
+The combined build, style and focused checks establish this source checkpoint. Final common-binary validation
+follows the remaining MM6 quest and rules lanes. This checkpoint changes neither the installed app nor live saves.
 
 ## November 25 frozen-artifact acceptance
 

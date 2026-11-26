@@ -56,45 +56,36 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM7
 
-- **Strange Temple exit.** Event 501 carries an out-of-bounds Harmondale X, so OpenEnroth loads the map but skips the
-  placement. Static evidence says the original executable copies the value and lets its first outdoor update handle
-  it. A private native trace of the settled position decides between clamping, travel handling or no change.
-  `MM7StrangeTemple` pins both the out-of-bounds source coordinate and today's in-bounds landing.
-- **Ordinary movement and combat.** Chains still use approach teleports. The audit wants representative regions walked
-  and fought through input. Movement before the Colony Zod entrance still needs a stable route.
-  `tools/run_mm7_gameplay_harness.py`.
-- **Graphical Mac play.** The audit's interface, media, mods and long-session rows need visible play on the Mac. See
-  [MM7 status](mm7-status.md) for the rows. The chest reroll button and the Fortune's Turn popup, checkbox, bounty, ore
-  smith and enchant flows were checked headlessly and in hidden captures, not by clicking in the installed app.
-- **Full audit.** The archive, map, spell, item and monster audit has not started. Its plan names the week of
-  2026-11-23, the delivery order puts it after the MM6 working gate. Owner's call. See
-  [MM7 status](mm7-status.md#full-audit-plan).
-- **In-game mod panel.** A read-only panel of the Atlas launch options and the Fortune's Turn checkbox is on the
-  owner's backlog, not implemented.
-- **Scroll targeting exits.** Cancel returns the scroll. Attacking, passing the turn, stealing, a full spell queue and
-  turn-based wait still use it up. `src/Engine/Objects/Character.cpp`, `GameTests_MM7Scrolls.cpp`.
-- **5:00 AM sunlight.** MM7 has the same `UpdateSunlightVectors` minute check MM6 fixed behind `fix_sunrise_light`.
-  MM7 owner's call. `src/Engine/Graphics/Outdoor.cpp`.
-- **Wall pressure plates.** Original MM7 fires a pressure plate the party runs into. Upstream's fix for #2244 dropped
-  wall plates along with the lift retrigger. MM7 keeps upstream's behaviour. `BLV_ProcessPartyActions` in `Indoor.cpp`.
-- **2026-11-07 audit items still open on 2026-11-23.** A wand charge is spent before the outcome. Monster Haste and
-  Day of Protection are never read. The Hour of Power hit check reads the Shield buff's power. The `_SelectTarget`
-  index never advances. The Assassins' and Barbarians' enchantments add no elemental damage. Artifacts 530, 531 and
-  536 lack their Sleep, elf-slaying and drowning effects. Two grandmaster teacher requirements differ from their text,
-  and the Archer and Warrior Mage Disarm Trap caps are unresolved against MM7.exe.
-- **Upstream issues still present at the audit.** #2867, #2502, #1463, #2770, #2763, #2786, #2071, #920 and #2003,
-  #1530, #682, #586, #1917, #1918, #843, #2268, #2232. Mac: #1201 (HiDPI), #2171 (window size after fullscreen) and
-  #1591 (signing).
-- **All Artifacts and Storage.** The owner's own transaction with the opt-in mod is still to be run.
-- **Shoals pixels.** The dense green fog is authored. An exact comparison with the original executable is optional.
+- **Ordinary Mac acceptance.** The finite November 24–25 headless audit and recorded source-owned component/install
+  gates pass. Current physical keyboard/mouse/focus/window/fullscreen and display behavior, heard media, visible mod
+  enable/disable/relaunch, owner recording with permission, and long graphical play with installed save/reload and
+  title succession remain open. See [MM7 audit](mm7-audit.md) and [playthrough verdict](mm7-playthrough-go-no-go.md).
+- **Candidate provenance.** The recorded installed `abc24bdafc65` helper predates the later Dragoon revisions and
+  shared rest-overlay lifetime repair. The consolidated candidate needs its final combined gates and replacement.
+  Dated artifact test counts do not describe later source. See [MM7 status](mm7-status.md).
+- **Strange Temple exit.** Static owner-native review corroborates raw-coordinate handoff. The first settled native
+  outdoor position remains unobserved. Keep the bounded current landing until that reference exists.
+- **Native intent limits.** Reviewed trainer gates and Archer/Warrior Mage Disarm caps have native table/consumer
+  support. Reviewed monster recovery/resistance and preference-count consumers support the preserved behavior.
+  Description intent, unreviewed dynamic interactions and whole-program equivalence remain separate questions.
+  These dispositions do not justify new eligibility rules, buff multipliers or target fanout.
+- **Unmatched historical reports.** Inventory report #2068 is not exactly reproduced. Haunted Mansion's prior crash
+  and malformed/localized texture data have distinct scopes. Temple of the Moon walking, jump and natural trap cases
+  pass, while the reporter's exact location remains unknown. Old issue identifiers alone are not confirmed defects.
+- **In-game mod panel.** A read-only panel of Atlas launch options remains an unimplemented owner backlog item.
+- **Owner mod and class play.** An actual owner All Artifacts/Storage transaction and a graphical Dragoon campaign
+  remain unestablished. Headless and hidden coverage retain their recorded scope.
+
+Sunlight, wall-pressure-plate, scroll-exit, Zombie appearance and item-effect repairs are described in
+[MM7 audit](mm7-audit.md). Source-owned personal Mac component acceptance is
+complete. A fresh wrapper invocation and optional public-distribution review are separate activities, not new
+mandatory headless acceptance gates.
 
 ## Platform and release
 
 - **Screen Recording permission.** Atlas is ad-hoc signed, so macOS may ask for Screen Recording again after each
   install before rolling video works.
 - **Lint.** `check_tidy` needs clang-tidy 22, which is not installed on the owner's Mac.
-- **Build page.** `build-and-dev-setup.md` is linked from the index, the README and most process pages, but the page
-  was never written.
 
 ## Source
 

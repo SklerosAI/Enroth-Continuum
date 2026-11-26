@@ -15,6 +15,8 @@
 #include "Library/Image/Image.h"
 #include "Library/Image/Png.h"
 
+#include "Media/MediaPlayer.h"
+
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
 
@@ -31,11 +33,15 @@ inline RgbaImage drawOffscreenGameFrame(EngineController &game, bool preserveScr
         if (!preserveScreen)
             current_screen_type = SCREEN_GAME;
         render->ClearTarget(Color(0, 0, 0));
+        pMediaPlayer->HouseMovieLoop(); // House backgrounds are drawn before the world and HUD in the normal loop.
         engine->drawWorld();
         engine->drawHUD();
         render->flushAndScale();
         engine->drawOverlay();
         frame = render->MakeFullScreenshot(); // Read before swap; no display presentation.
+        // A displayed framebuffer is opaque. Its cleared alpha must not turn uncovered black areas white in PNG viewers.
+        for (Color &pixel : frame.pixels())
+            pixel.a = 255;
     });
     return frame;
 }

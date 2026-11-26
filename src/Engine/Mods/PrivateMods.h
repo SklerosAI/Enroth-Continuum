@@ -17,13 +17,20 @@ namespace mm7::mods {
 bool allArtifactsStorageEnabled(GameTitle title, const char *flag);
 bool allArtifactsStorageEnabled(GameTitle title);
 
-/** Exact, MM7-only opt-in for rerolling unclaimed random chest loot. */
+/** MM7 chest rerolls accept Fortune's Turn or the legacy chest-only launch flag. */
 bool chestRerollEnabled(GameTitle title, const char *flag);
 bool chestRerollEnabled(GameTitle title);
 
-/** Exact, MM7-only opt-in for Fortune's Turn, including chest reroll. */
+/** Exact, MM7-only opt-in for Fortune's Turn. Its HUD checkbox controls non-chest rewards. */
 bool monsterLootRerollEnabled(GameTitle title, const char *flag);
 bool monsterLootRerollEnabled(GameTitle title);
+
+/** Exact, MM7-only opt-in for the private Dragoon class expansion. */
+bool dragoonClassEnabled(GameTitle title, const char *flag);
+bool dragoonClassEnabled(GameTitle title);
+
+/** Loads the optional Dragoon creation icon from the private MM7 mod directory. */
+std::unique_ptr<GraphicsImage> loadDragoonClassIcon(PathView directory);
 void armMonsterLootNewGameDragon(GameTitle title);
 void cancelMonsterLootNewGameDragon();
 bool consumeMonsterLootNewGameDragon();

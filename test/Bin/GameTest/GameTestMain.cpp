@@ -58,7 +58,12 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_QuestionCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_TurnBasedCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_MenusCapture";
-    return filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture";
+    return filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
+           filter == "MM7InterfaceCapture.DISABLED_CharacterScreens" ||
+           filter == "MM7InterfaceCapture.DISABLED_BooksAndSpellbook" ||
+           filter == "MM7TempleOfMoon.WalkingAcrossTimedTrapRemainsMobile" ||
+           filter == "MM7TempleOfMoon.JumpingAcrossTimedTrapLandsAndRemainsMobile" ||
+           filter == "MM7FrontendCapture.DISABLED_MenusCapture";
 }
 
 /**

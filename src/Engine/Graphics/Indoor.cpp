@@ -1690,8 +1690,8 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
         if (!isAboveGround && pIndoor->faces[faceId].attributes & FACE_IsLava)
             pParty->uFlags |= PARTY_FLAG_BURNING;
 
-    if (wallPlateEvent && engine->gameTitle() == GameTitle::MM6)
-        faceEvent = wallPlateEvent; // MM6 runs a wall plate on every frame the party pushes against it.
+    if (wallPlateEvent && (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM7))
+        faceEvent = wallPlateEvent;
 
     if (faceEvent)
         runEvent(EvtContext(EVT_SOURCE_MAP, faceEvent));

@@ -37,14 +37,26 @@ else()
         set(OpenEnroth_ASSETS_CAR ${CMAKE_CURRENT_SOURCE_DIR}/Assets.car)
         set_source_files_properties(${OpenEnroth_ASSETS_CAR} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 
+        # Preserve the upstream catalog selection for the general and MM6 apps.
+        # Leave CMake's ${MACOSX_BUNDLE_*} placeholders for per-target generation.
+        set(EC_BUNDLE_ICON_NAME_ENTRY "\t<key>CFBundleIconName</key>\n\t<string>OpenEnroth</string>")
+        configure_file(Info.plist.in OpenEnrothInfo.plist.in @ONLY)
+
         add_executable(OpenEnroth MACOSX_BUNDLE ${OpenEnroth_ICON} ${OpenEnroth_ASSETS_CAR} ${BIN_OPENENROTH_HEADERS} ${BIN_OPENENROTH_SOURCES})
-        set_target_properties(OpenEnroth PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
+        set_target_properties(OpenEnroth PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/OpenEnrothInfo.plist.in)
 
         # Atlas packages the playable MM7 runtime in its own immutable helper
         # slot. Keep the general OpenEnroth binary available for development.
-        add_executable(MM7 MACOSX_BUNDLE ${OpenEnroth_ICON} ${OpenEnroth_ASSETS_CAR} ${BIN_OPENENROTH_HEADERS} ${BIN_OPENENROTH_SOURCES})
+        # MM7 uses the tracked Atlas artwork on every macOS version. Omit the
+        # catalog name and upstream Assets.car so Tahoe also selects this .icns.
+        set(MM7_ICON ${PROJECT_SOURCE_DIR}/launcher/AtlasIcon.icns)
+        set_source_files_properties(${MM7_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+        set(EC_BUNDLE_ICON_NAME_ENTRY "")
+        configure_file(Info.plist.in MM7Info.plist.in @ONLY)
+        add_executable(MM7 MACOSX_BUNDLE ${MM7_ICON} ${BIN_OPENENROTH_HEADERS} ${BIN_OPENENROTH_SOURCES})
         set_target_properties(MM7 PROPERTIES
-            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
+            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/MM7Info.plist.in
+            MACOSX_BUNDLE_ICON_FILE "AtlasIcon"
             MACOSX_BUNDLE_BUNDLE_NAME "Enroth Continuum MM7"
             MACOSX_BUNDLE_BUNDLE_VERSION "0.1.1"
             MACOSX_BUNDLE_SHORT_VERSION_STRING "0.1.1"
@@ -55,13 +67,19 @@ else()
         target_compile_definitions(MM7 PRIVATE EC_MM7_ONLY=1)
         target_link_libraries(MM7 PUBLIC application library_cli library_platform_main library_stack_trace)
         target_check_style(MM7)
+        # Resource removal is also needed when an existing MM7.app is rebuilt.
+        add_custom_command(TARGET MM7 POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E rm -f
+                "$<TARGET_BUNDLE_DIR:MM7>/Contents/Resources/Assets.car"
+                "$<TARGET_BUNDLE_DIR:MM7>/Contents/Resources/OpenEnroth.icns"
+            VERBATIM)
 
         # The personal MM6 runtime is an independent sibling app. It never
         # selects MM7 data or profile paths, and the Atlas only stages it after
         # the separate MM6 play/save gate passes.
         add_executable(MM6 MACOSX_BUNDLE ${OpenEnroth_ICON} ${OpenEnroth_ASSETS_CAR} ${BIN_OPENENROTH_HEADERS} ${BIN_OPENENROTH_SOURCES})
         set_target_properties(MM6 PROPERTIES
-            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in
+            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/OpenEnrothInfo.plist.in
             MACOSX_BUNDLE_BUNDLE_NAME "Might and Magic VI"
             MACOSX_BUNDLE_GUI_IDENTIFIER "org.sklerosai.enrothcontinuum.mm6"
             MACOSX_BUNDLE_INFO_STRING "Personal Might and Magic VI runtime based on OpenEnroth."

@@ -226,6 +226,9 @@ class Character {
      */
     void ResetCondition(Condition condition);
 
+    /** Clears every condition, restoring an MM7 zombie's original face, voice and portrait first. */
+    void ResetAllConditions();
+
     /**
      * @offset 0x49327B
      */

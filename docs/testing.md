@@ -167,7 +167,7 @@ tests write several frames and take a `/private/tmp/` prefix instead.
 | `MM6_OFFSCREEN_<PART>_CAPTURE_PATH`, `<PART>` one of `CHEST`, `CHARACTER`, `ARMOR`, `WEAPON`, `WEARABLE`, `CLOAK` | `FirstOutdoorCapture`. Optional extra frames. |
 | `MM6_OFFSCREEN_SELECTION_ANIMATION_CHECK` | `FirstOutdoorCapture`. Set to `1` to also check the selected-portrait animation. |
 | `MM7_OFFSCREEN_CAPTURE_PATH` | Both MM7 capture tests. |
-| `MM7_OFFSCREEN_CAPTURE_MAP` | MM7 `MapCapture`. Map to capture from its first start point. |
+| `MM7_OFFSCREEN_CAPTURE_MAP` | MM7 `MapCapture`. Indoor captures prefer a valid shipped incoming placement, with named starts as fallback. Outdoor captures use named starts. |
 | `MM7_OFFSCREEN_CAPTURE_SCENE` | MM7 `FirstOutdoorCapture`. Optional scene such as `breeding-zone`. |
 
 Example:

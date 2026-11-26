@@ -2471,6 +2471,10 @@ void CastSpellInfoHelpers::castSpell() {
                         continue;
                     }
 
+                    // Intentionally correct an inherited quirk: picker recovery can select another active member
+                    // before the event runs. Keep that recovery, but let MM7 active-target events use the caster.
+                    // Chest disarm and the other Telekinesis interactions retain their existing targeting.
+                    const int eventCaster = engine->gameTitle() == GameTitle::MM7 ? pCastSpell->casterCharacterIndex : -1;
                     int obj_id = spell_targeted_at.id();
                     if (spell_targeted_at.type() == OBJECT_Sprite) {
                         if (pSpriteObjects[obj_id].containing_item.isGold()) {
@@ -2489,11 +2493,11 @@ void CastSpellInfoHelpers::castSpell() {
                     if (spell_targeted_at.type() == OBJECT_Decoration) {
                         OpenedTelekinesis = true;
                         if (pLevelDecorations[obj_id].uEventID) {
-                            runEvent(EvtContext(EVT_SOURCE_MAP, pLevelDecorations[obj_id].uEventID, spell_targeted_at));
+                            runEvent(EvtContext(EVT_SOURCE_MAP, pLevelDecorations[obj_id].uEventID, spell_targeted_at, false, eventCaster));
                             pLevelDecorations[obj_id].uFlags |= LEVEL_DECORATION_VISIBLE_ON_MAP;
                         } else if (pLevelDecorations[obj_id].IsInteractive()) {
                             int eventId = engine->_persistentVariables.decorVars[pLevelDecorations[obj_id].eventVarId] + decorationEventBase();
-                            runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId, spell_targeted_at));
+                            runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId, spell_targeted_at, false, eventCaster));
                         }
                     }
                     if (spell_targeted_at.type() == OBJECT_Face) {
@@ -2504,7 +2508,7 @@ void CastSpellInfoHelpers::castSpell() {
                         } else {
                             event = pOutdoor->face(spell_targeted_at).eventId;
                         }
-                        runEvent(EvtContext(EVT_SOURCE_MAP, event, spell_targeted_at));
+                        runEvent(EvtContext(EVT_SOURCE_MAP, event, spell_targeted_at, false, eventCaster));
                     }
                     break;
                 }
@@ -3341,7 +3345,7 @@ void CastSpellInfoHelpers::cancelSpellCastInProgress() {
     }
 }
 
-void pushSpellOrRangedAttack(SpellId spell,
+bool pushSpellOrRangedAttack(SpellId spell,
                              int casterIndex,
                              CombinedSkillValue skill_value,
                              SpellCastFlags flags,
@@ -3351,7 +3355,7 @@ void pushSpellOrRangedAttack(SpellId spell,
     if (pParty->bTurnBasedModeOn) {
         if (pTurnEngine->turn_stage == TE_WAIT ||
             pTurnEngine->turn_stage == TE_MOVEMENT) {
-            return;
+            return false;
         }
     }
 
@@ -3544,44 +3548,43 @@ void pushSpellOrRangedAttack(SpellId spell,
 
     int result = pushCastSpellInfo(spell, casterIndex, skill_value, flags, target);
 
-    // TODO: if no more place for spells in queue then spell is just ignored?
-    //       Need assert?
     if (result != -1 && pGUIWindow_CastTargetedSpell == nullptr) {
         Sizei renDims = render->GetRenderDimensions();
         if (flags & ON_CAST_TargetedCharacter) {
             pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_Character>(Pointi(0, 0), renDims, &pCastSpellInfo[result]);
             pParty->placeHeldItemInInventoryOrDrop();
-            return;
+            return true;
         }
         if (flags & ON_CAST_TargetedActor) {
             pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_Actor>(Pointi(0, 0), renDims, &pCastSpellInfo[result]);
             pParty->placeHeldItemInInventoryOrDrop();
-            return;
+            return true;
         }
         if (flags & ON_CAST_TargetedTelekinesis) {
             pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_Telekinesis>(Pointi(0, 0), renDims, &pCastSpellInfo[result]);
             pParty->placeHeldItemInInventoryOrDrop();
-            return;
+            return true;
         }
         if (flags & ON_CAST_TargetedEnchantment) {
             pGUIWindow_CastTargetedSpell = pCastSpellInfo[result].GetCastSpellInInventoryWindow();
             IsEnchantingInProgress = true;
             enchantingActiveCharacter = pParty->activeCharacterIndex();
             pParty->placeHeldItemInInventoryOrDrop();
-            return;
+            return true;
         }
         if (flags & ON_CAST_TargetedActorOrCharacter) {
             pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_ActorOrCharacter>(Pointi(0, 0), renDims, &pCastSpellInfo[result]);
             pParty->placeHeldItemInInventoryOrDrop();
-            return;
+            return true;
         }
         if (flags & ON_CAST_TargetedHireling) {
             pGUIWindow_CastTargetedSpell = std::make_unique<TargetedSpellUI_Hirelings>(Pointi(0, 0), renDims, &pCastSpellInfo[result]);
             // Next line was added to do something with picked item on Sacrifice cast
             pParty->placeHeldItemInInventoryOrDrop();
-            return;
+            return true;
         }
     }
+    return result != -1;
 }
 
 void pushTempleSpell(SpellId spell) {
@@ -3596,7 +3599,11 @@ void pushNPCSpell(SpellId spell) {
 }
 
 void pushScrollSpell(SpellId spell, int casterIndex, const Item &scroll) {
-    pushSpellOrRangedAttack(spell, casterIndex, SCROLL_OR_NPC_SPELL_SKILL_VALUE, ON_CAST_CastViaScroll);
+    if (!pushSpellOrRangedAttack(spell, casterIndex, SCROLL_OR_NPC_SPELL_SKILL_VALUE, ON_CAST_CastViaScroll)) {
+        if (engine->gameTitle() == GameTitle::MM7)
+            pParty->setHoldingItem(scroll);
+        return;
+    }
     if (pGUIWindow_CastTargetedSpell && (pGUIWindow_CastTargetedSpell->spellInfo()->flags & ON_CAST_CastingInProgress))
         pGUIWindow_CastTargetedSpell->spellInfo()->scroll = scroll;
 }

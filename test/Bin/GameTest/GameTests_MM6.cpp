@@ -1063,4 +1063,3 @@ TEST(MM6HeadlessMenuAssets, TitleSpecificLookup) {
     EXPECT_EQ(mm7.buttons[2].position, Pointi(495, 282));
     EXPECT_EQ(mm7.buttons[3].position, Pointi(495, 337));
 }
-

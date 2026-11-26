@@ -309,8 +309,12 @@ void Game::closeTargetedSpellWindow() {
             mouse->SetCursorImage("MICON2");
         } else {
             CastSpellInfo *spellInfo = pGUIWindow_CastTargetedSpell->spellInfo();
-            if ((spellInfo->flags & ON_CAST_CastingInProgress) && spellInfo->scroll.itemId != ITEM_NULL)
-                pParty->setHoldingItem(std::exchange(spellInfo->scroll, Item()));
+            if (spellInfo->flags & ON_CAST_CastingInProgress) {
+                if (spellInfo->scroll.itemId != ITEM_NULL)
+                    pParty->setHoldingItem(std::exchange(spellInfo->scroll, Item()));
+                if (engine->gameTitle() == GameTitle::MM7)
+                    spellInfo->uSpellID = SPELL_NONE; // Closing canceled targeting must also release its queued cast.
+            }
             pGUIWindow_CastTargetedSpell = nullptr;
             mouse->SetCursorImage("MICON1");
             engine->_statusBar->clearEvent();
@@ -1646,7 +1650,10 @@ void Game::gameLoop() {
         uGameState = GAME_STATE_PLAYING;
         assert(!engine->_pendingLoadFileName.empty());
         try {
-            loadGame(std::exchange(engine->_pendingLoadFileName, {}));
+            if (!loadGame(std::exchange(engine->_pendingLoadFileName, {}))) {
+                uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
+                return;
+            }
         } catch (...) {
             if (mm6::abandonMainMenuLoad())
                 return;
@@ -1828,7 +1835,7 @@ void Game::gameLoop() {
                     pParty->bTurnBasedModeOn = false;
                 }
                 for (Character &character : pParty->pCharacters) {
-                    character.conditions.resetAll();
+                    character.ResetAllConditions();
                     character.pCharacterBuffs.fill(
                         SpellBuff());  // ???
                                        // memset(pParty->pCharacters[i].conditions_times.data(),

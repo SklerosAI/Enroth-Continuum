@@ -8,8 +8,10 @@
  */
 struct EvtContext {
     EvtContext() = default;
-    EvtContext(EvtSource source, int eventId, Pid objectPid = Pid(), bool duringMapLoad = false)
-        : source(source), eventId(eventId), objectPid(objectPid), duringMapLoad(duringMapLoad) {}
+    EvtContext(EvtSource source, int eventId, Pid objectPid = Pid(), bool duringMapLoad = false,
+               int actingCharacterIndex = -1)
+        : source(source), eventId(eventId), objectPid(objectPid), duringMapLoad(duringMapLoad),
+          actingCharacterIndex(actingCharacterIndex) {}
 
     EvtSource source = EVT_SOURCE_MAP;
     int eventId = 0;
@@ -20,4 +22,7 @@ struct EvtContext {
     /** The loading screen is still up, so status texts are dropped and an NPC dialogue waits for the first frame,
      * like Archibald's on entering MM7's Land of the Giants, out12.evt event 1. */
     bool duringMapLoad = false;
+
+    /** MM7 Telekinesis caster, 0-based. Replaces CHOOSE_ACTIVE only; -1 keeps ordinary event targeting. */
+    int actingCharacterIndex = -1;
 };

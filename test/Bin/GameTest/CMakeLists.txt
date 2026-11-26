@@ -18,6 +18,11 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp
+        GameTests_MM7ConditionClearing.cpp
+        GameTests_MM7EnvironmentAudit.cpp
+        GameTests_MM7ActorAudit.cpp
+        GameTests_MM7ItemEffects.cpp
+        GameTests_MM7EventAudit.cpp
         GameTests_MM7CombatHarness.cpp
         GameTests_MM7Campaign.cpp
         GameTests_MM7CastlePath.cpp
@@ -91,7 +96,10 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7WarlockPromotion.cpp
         GameTests_MM7BarrowTraversal.cpp
         GameTests_MM7DarkGuild.cpp
+        GameTests_MM7Telekinesis.cpp
         GameTests_MM7Scrolls.cpp
+        GameTests_MM7PaperdollReplacement.cpp
+        GameTests_MM7InterfaceCapture.cpp
         GameTests_MM6.cpp
         GameTests_MM6CampaignChainC0.cpp
         GameTests_MM6CampaignChainC1.cpp
@@ -154,6 +162,8 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PortraitSelection.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6OffscreenFrame.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Transition.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7OffscreenFrame.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7FrontendCapture.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7CastAdmission.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7DisposableSave.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Combat.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6GiveItemEvent.cpp)
@@ -203,6 +213,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsMist.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsDarkmoor.cpp)
 target_link_libraries(OpenEnroth_GameTest PUBLIC application testing_game library_cli library_platform_main library_stack_trace
         engine_mm6_save_runtime engine_mm6_spawn_actor_section)
+target_link_libraries(OpenEnroth_GameTest PRIVATE sol2::sol2 libluajit)
 
 target_check_style(OpenEnroth_GameTest)
 

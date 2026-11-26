@@ -8,6 +8,7 @@
 #include <sol/sol.hpp>
 
 #include "Engine/Party.h"
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Random/Random.h"
@@ -185,9 +186,12 @@ void GameBindings::_registerPartyBindings(sol::state_view &solState, sol::table 
         "clearCondition", sol::as_function([](int characterIndex, std::optional<Condition> conditionToClear) {
             if (Character *character = getCharacterByIndex(characterIndex - 1)) {
                 if (conditionToClear) {
-                    character->conditions.reset(*conditionToClear);
+                    if (engine->gameTitle() == GameTitle::MM7)
+                        character->ResetCondition(*conditionToClear);
+                    else
+                        character->conditions.reset(*conditionToClear);
                 } else {
-                    character->conditions.resetAll();
+                    character->ResetAllConditions();
                 }
             }
         }),

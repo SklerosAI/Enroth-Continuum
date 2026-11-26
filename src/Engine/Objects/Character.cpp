@@ -214,7 +214,11 @@ static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseHealthByClass =
     {CLASS_SORCERER,          20},
     {CLASS_WIZARD,            20},
     {CLASS_ARCHAMGE,          20},
-    {CLASS_LICH,              20}
+    {CLASS_LICH,              20},
+    {CLASS_DRAGOON,           40},
+    {CLASS_LANCER,            40},
+    {CLASS_DRAGON_KNIGHT,     40},
+    {CLASS_DREAD_LANCER,      40}
 };
 static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseManaByClass = {
     {CLASS_KNIGHT,            0},
@@ -252,7 +256,11 @@ static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseManaByClass = {
     {CLASS_SORCERER,          15},
     {CLASS_WIZARD,            15},
     {CLASS_ARCHAMGE,          15},
-    {CLASS_LICH,              15}
+    {CLASS_LICH,              15},
+    {CLASS_DRAGOON,            5},
+    {CLASS_LANCER,             5},
+    {CLASS_DRAGON_KNIGHT,      5},
+    {CLASS_DREAD_LANCER,       5}
 };
 
 static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseHealthPerLevelByClass = {
@@ -291,7 +299,11 @@ static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseHealthPerLevelB
     {CLASS_SORCERER,          2},
     {CLASS_WIZARD,            3},
     {CLASS_ARCHAMGE,          3},
-    {CLASS_LICH,              3}
+    {CLASS_LICH,              3},
+    {CLASS_DRAGOON,           4},
+    {CLASS_LANCER,            6},
+    {CLASS_DRAGON_KNIGHT,     8},
+    {CLASS_DREAD_LANCER,      8}
 };
 static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseManaPerLevelByClass = {
     {CLASS_KNIGHT,            0},
@@ -329,7 +341,11 @@ static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseManaPerLevelByC
     {CLASS_SORCERER,          3},
     {CLASS_WIZARD,            4},
     {CLASS_ARCHAMGE,          6},
-    {CLASS_LICH,              6}
+    {CLASS_LICH,              6},
+    {CLASS_DRAGOON,           2},
+    {CLASS_LANCER,            3},
+    {CLASS_DRAGON_KNIGHT,     5},
+    {CLASS_DREAD_LANCER,      5}
 };
 
 static constexpr IndexedArray<std::array<int, 19>, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> pConditionAttributeModifier = {
@@ -687,6 +703,12 @@ void Character::ResetCondition(Condition condition) {
         default:
             break;
     }
+}
+
+void Character::ResetAllConditions() {
+    if (engine->gameTitle() == GameTitle::MM7)
+        ResetCondition(CONDITION_ZOMBIE);
+    conditions.resetAll();
 }
 
 //----- (00492700) --------------------------------------------------------
@@ -1055,7 +1077,8 @@ int Character::CalculateMeleeDmgToEnemyWithWeapon(Item *weapon,
                    (enchType == ITEM_ENCHANTMENT_DRAGON_SLAYING || itemId == ITEM_ARTIFACT_GIBBET)) {
             totalDmg *= 2;  // double damage vs dragons
         } else if (supertypeForMonsterId(uTargetActorID) == MONSTER_SUPERTYPE_ELF &&
-                   (enchType == ITEM_ENCHANTMENT_ELF_SLAYING || itemId == ITEM_RELIC_OLD_NICK)) {
+                   (enchType == ITEM_ENCHANTMENT_ELF_SLAYING || itemId == ITEM_RELIC_OLD_NICK ||
+                    (engine->gameTitle() == GameTitle::MM7 && itemId == ITEM_ARTIFACT_ELFBANE))) {
             totalDmg *= 2;  // double damage vs elf
         } else if (supertypeForMonsterId(uTargetActorID) == MONSTER_SUPERTYPE_TITAN &&
                    (enchType == ITEM_ENCHANTMENT_TITAN_SLAYING)) {
@@ -2033,6 +2056,10 @@ int Character::GetMaxMana() const {
         case CLASS_WIZARD:
         case CLASS_ARCHAMGE:
         case CLASS_LICH:
+        case CLASS_DRAGOON:
+        case CLASS_LANCER:
+        case CLASS_DRAGON_KNIGHT:
+        case CLASS_DREAD_LANCER:
             // intelligence based mana
             mainmanastat = GetActualIntelligence();
             statbonus = GetParameterBonus(mainmanastat);
@@ -2079,8 +2106,9 @@ int Character::GetMaxMana() const {
     int maxmana = uFullManaBonus + pBaseManaByClass[classType] +
                   GetSkillBonus(ATTRIBUTE_MANA) + itembonus;
 
-    if (maxmana < 0)  // min of 0
-        maxmana = 0;
+    // Keep a usable base pool for the magic-using Dragoon family even when
+    // low Intelligence would otherwise erase its level-one spell points.
+    maxmana = std::max(maxmana, getTier1Class(classType) == CLASS_DRAGOON ? 5 : 0);
 
     return maxmana;
 }
@@ -3588,7 +3616,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
                 Time deadTime = playerAffected->conditions.get(CONDITION_DEAD);
                 Time petrifedTime = playerAffected->conditions.get(CONDITION_PETRIFIED);
                 Time eradicatedTime = playerAffected->conditions.get(CONDITION_ERADICATED);
-                playerAffected->conditions.resetAll();
+                playerAffected->ResetAllConditions();
                 playerAffected->conditions.set(CONDITION_DEAD, deadTime);
                 playerAffected->conditions.set(CONDITION_PETRIFIED, petrifedTime);
                 playerAffected->conditions.set(CONDITION_ERADICATED, eradicatedTime);
@@ -4562,7 +4590,7 @@ bool Character::characterHitOrMiss(Actor *pActor, int distancemod, int skillmod)
         naturalArmor /= 2;
 
     if (pActor->buffs[ACTOR_BUFF_HOUR_OF_POWER].Active())
-        armorBuff = pActor->buffs[ACTOR_BUFF_SHIELD].power;
+        armorBuff = pActor->buffs[engine->gameTitle() == GameTitle::MM7 ? ACTOR_BUFF_HOUR_OF_POWER : ACTOR_BUFF_SHIELD].power;
 
     if (pActor->buffs[ACTOR_BUFF_STONESKIN].Active() &&
         pActor->buffs[ACTOR_BUFF_STONESKIN].power > armorBuff)
@@ -4674,7 +4702,9 @@ void Character::_42ECB5_CharacterAttacksActor() {
         shooting_wand = true;
 
         const SpellId wandSpell = engine->gameTitle() == GameTitle::MM6 ? mm6::wandSpell(wand_item_id) : spellForWand(wand_item_id);
-        pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        const bool admitted = pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        if (!admitted && engine->gameTitle() == GameTitle::MM7)
+            return;
 
         // reduce wand charges
         if (!--main_hand->numCharges && engine->config->gameplay.DestroyDischargedWands.value()) {

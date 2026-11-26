@@ -26,6 +26,10 @@ const std::string &StatusBar::get() {
 void StatusBar::draw() {
     render->DrawQuad2D(game_ui_statusbar, {0, 352});
 
+    // The loot preview covers the status strip; background HUD text must not paint over its contents.
+    if (current_screen_type == SCREEN_MONSTER_LOOT)
+        return;
+
     const std::string &status = get();
     if (status.empty())
         return;

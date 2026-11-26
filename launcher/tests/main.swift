@@ -78,56 +78,58 @@ precondition(GameBuild.mm6.arguments(dataPath: URL(fileURLWithPath: "/data/MM6")
 
 let base = ["OPENENROTH_MM7_PATH": "/elsewhere", "ENROTH_MM7_MOD_DIR": "/mods",
             "ENROTH_MM7_ALL_ARTIFACTS_STORAGE": "1", "ENROTH_MM7_CHEST_REROLL": "1",
-            "ENROTH_MM7_MONSTER_LOOT_REROLL": "1", "HOME": "/home"]
+            "ENROTH_MM7_MONSTER_LOOT_REROLL": "1", "ENROTH_MM7_DRAGOON_CLASS": "1", "HOME": "/home"]
 let mods = URL(fileURLWithPath: "/mods/MM7", isDirectory: true)
 let upstreamEnvironment = GameBuild.upstream.environment(base: base, modRoot: mods, vendorRefresh: true,
-                                                         allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true)
+                                                         allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: true)
 precondition(upstreamEnvironment == ["HOME": "/home"])
 let forkEnvironment = GameBuild.fork.environment(base: base, modRoot: mods, vendorRefresh: true,
-                                                 allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true)
+                                                 allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: true)
 precondition(forkEnvironment["ENROTH_MM7_MOD_DIR"] == "/mods/MM7")
 precondition(forkEnvironment["ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY"] == "1")
 precondition(forkEnvironment["ENROTH_MM7_ALL_ARTIFACTS_STORAGE"] == "1")
 precondition(forkEnvironment["ENROTH_MM7_CHEST_REROLL"] == "1")
 precondition(forkEnvironment["ENROTH_MM7_MONSTER_LOOT_REROLL"] == "1")
+precondition(forkEnvironment["ENROTH_MM7_DRAGOON_CLASS"] == "1")
 let vanillaEnvironment = GameBuild.fork.environment(base: base, modRoot: nil, vendorRefresh: true,
-                                                    allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true)
+                                                    allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: true)
 precondition(vanillaEnvironment["ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY"] == "0")
 precondition(vanillaEnvironment["ENROTH_MM7_ALL_ARTIFACTS_STORAGE"] == "0")
 precondition(vanillaEnvironment["ENROTH_MM7_CHEST_REROLL"] == "0")
 precondition(vanillaEnvironment["ENROTH_MM7_MONSTER_LOOT_REROLL"] == "0")
+precondition(vanillaEnvironment["ENROTH_MM7_DRAGOON_CLASS"] == "0")
 precondition(GameBuild.fork.environment(base: base, modRoot: mods, vendorRefresh: false,
-                                        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false)["ENROTH_MM7_MONSTER_LOOT_REROLL"] == "0")
+                                        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)["ENROTH_MM7_MONSTER_LOOT_REROLL"] == "0")
 precondition(GameBuild.mm6.environment(base: base, modRoot: mods, vendorRefresh: true,
-                                       allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true)
+                                       allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: false)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false,
-                                       allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false)
+                                       allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
-                                       chestReroll: false, monsterLootReroll: false, mm6AllArtifacts: true)
+                                       chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6AllArtifacts: true)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "1",
                  "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
-                                       chestReroll: false, monsterLootReroll: false, mm6ChestReroll: true)
+                                       chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6ChestReroll: true)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
-                                       chestReroll: false, monsterLootReroll: false, mm6MonsterLootReroll: true)
+                                       chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6MonsterLootReroll: true)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
                  "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1"])
 let mm6FlagBase = base.merging(["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "1",
                                  "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1"]) { $1 }
 let mm6FromFlagBase = GameBuild.mm6.environment(base: mm6FlagBase, modRoot: nil, vendorRefresh: false,
-                                                allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false)
+                                                allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
 precondition(mm6FromFlagBase["ENROTH_MM6_ALL_ARTIFACTS"] == "0")
 precondition(mm6FromFlagBase["ENROTH_MM6_CHEST_REROLL"] == "0")
 precondition(mm6FromFlagBase["ENROTH_MM6_MONSTER_LOOT_REROLL"] == "0")
 for modRoot in [mods, nil] {
     let forkWithMM6Flags = GameBuild.fork.environment(base: mm6FlagBase, modRoot: modRoot, vendorRefresh: true,
-                                                      allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true,
+                                                      allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: false,
                                                       mm6AllArtifacts: true, mm6ChestReroll: true, mm6MonsterLootReroll: true)
     precondition(forkWithMM6Flags["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY"] == nil)
     precondition(forkWithMM6Flags["ENROTH_MM6_ALL_ARTIFACTS"] == nil)
@@ -137,17 +139,39 @@ for modRoot in [mods, nil] {
     precondition(forkWithMM6Flags["ENROTH_MM7_MONSTER_LOOT_REROLL"] == (modRoot == nil ? "0" : "1"))
 }
 precondition(GameBuild.upstream.environment(base: mm6FlagBase, modRoot: mods, vendorRefresh: true,
-                                            allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true,
+                                            allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: false,
                                             mm6AllArtifacts: true, mm6ChestReroll: true, mm6MonsterLootReroll: true)
              == ["HOME": "/home"])
 
-// Either old MM7 reroll choice enables the complete mod; vanilla still suppresses both.
+// Either old MM7 reroll choice enables the complete mod. Vanilla still suppresses both.
 for choices in [(true, false), (false, true)] {
     let merged = GameBuild.fork.environment(base: base, modRoot: mods, vendorRefresh: false,
                                              allArtifactsStorage: false, chestReroll: choices.0,
-                                             monsterLootReroll: choices.1)
+                                             monsterLootReroll: choices.1, dragoonClass: false)
     precondition(merged["ENROTH_MM7_CHEST_REROLL"] == "1")
     precondition(merged["ENROTH_MM7_MONSTER_LOOT_REROLL"] == "1")
 }
 
 print("MM7 profile path and game build checks passed")
+
+// Either legacy choice migrates to the merged mod. MM6 flags never leak into another helper.
+for (chests, loot) in [(true, false), (false, true), (false, false)] {
+    let mm7 = GameBuild.fork.environment(base: base, modRoot: mods, vendorRefresh: false,
+                                       allArtifactsStorage: false, chestReroll: chests, monsterLootReroll: loot, dragoonClass: false)
+    precondition(mm7["ENROTH_MM7_CHEST_REROLL"] == (chests || loot ? "1" : "0"))
+    precondition(mm7["ENROTH_MM7_MONSTER_LOOT_REROLL"] == mm7["ENROTH_MM7_CHEST_REROLL"])
+    let mm6 = GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false,
+                                       allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: true,
+                                       mm6AllArtifacts: true, mm6ChestReroll: chests, mm6MonsterLootReroll: loot)
+    precondition(mm6["ENROTH_MM6_ALL_ARTIFACTS"] == "1")
+    precondition(mm6["ENROTH_MM6_CHEST_REROLL"] == (chests || loot ? "1" : "0"))
+    precondition(mm6["ENROTH_MM6_MONSTER_LOOT_REROLL"] == mm6["ENROTH_MM6_CHEST_REROLL"])
+    precondition(mm6["ENROTH_MM7_DRAGOON_CLASS"] == nil)
+    for build in [GameBuild.fork, .upstream] {
+        let clean = build.environment(base: mm6, modRoot: mods, vendorRefresh: false, allArtifactsStorage: false,
+                                      chestReroll: false, monsterLootReroll: false, dragoonClass: false,
+                                      mm6AllArtifacts: true, mm6ChestReroll: true, mm6MonsterLootReroll: true)
+        precondition(clean.keys.allSatisfy { !$0.hasPrefix("ENROTH_MM6_") })
+    }
+}
+print("Merged Fortune's Turn and MM6 mod isolation checks passed")

@@ -62,6 +62,8 @@ data path and user path. It does not package original Might & Magic data.
   setting for MM6 and MM7, the MM7-only **All Artifacts + Storage** option,
   one Fortune's Turn row including chest reroll for each of MM7 and MM6, an MM6-only
   **All Artifacts** option, and a Vanilla/Private mods switch.
+  The MM7-only Dragoon switch is separate, off by default, and stages its supplied
+  class-selection icon into the private local mod folder only when enabled.
   Portrait moods can replace normal, condition and reaction art in party creation
   and game play. Voices and body art remain original; death and eradication art
   remain original unless their own mood PNGs are supplied. An armor AC change
@@ -78,7 +80,8 @@ data path and user path. It does not package original Might & Magic data.
 Game data, saves, backups, and mod files stay in the user's home folder.
 The launcher never writes game archives. The mod folder is
 `~/Library/Application Support/Enroth Continuum/Mods/MM7` and may contain
-`portraits/<slot>/<mood>.png`, legacy `portrait-N.png`, and `armor.tsv`. Supported
+`portraits/<slot>/<mood>.png`, legacy `portrait-N.png`, `armor.tsv`, and the
+launcher-staged `dragoon-class-icon.png` when the Dragoon option is enabled. Supported
 moods are normal, talk, smile, sad, hurt, pain, afraid, cast, sleep, unconscious,
 weak, cursed, drunk, insane, sick, paralyzed, stone, zombie, dead and eradicated.
 Each slot needs a valid normal PNG; the legacy file supplies normal when the new
@@ -115,12 +118,15 @@ no active MM7 artifact/storage flag. Play MM6 passes `ENROTH_MM6_ALL_ARTIFACTS`
 as `1` or `0` from its own toggle (`mods.mm6.allArtifacts`), with or without
 Private mods. MM7 and upstream never receive it.
 Fortune's Turn includes chest reroll. Atlas passes both title-local reroll flags together:
-`ENROTH_MM7_CHEST_REROLL` and `ENROTH_MM7_MONSTER_LOOT_REROLL` for a Private mods MM7 launch;
+`ENROTH_MM7_CHEST_REROLL` and `ENROTH_MM7_MONSTER_LOOT_REROLL` for a Private mods MM7 launch.
 `ENROTH_MM6_CHEST_REROLL` and `ENROTH_MM6_MONSTER_LOOT_REROLL` for an MM6 launch.
 Each is explicitly `1` or `0`, and the other titles never receive it. Either legacy saved reroll preference
-initially enables the unified option; switching it off clears both. The small chest Reroll button stays
+initially enables the unified option. Switching it off clears both. The small chest Reroll button stays
 independent of the bottom-left X, which controls non-chest reward previews. Old generated chests without
 reroll markers remain ineligible until map respawn. See [mods and Atlas](../docs/mods-and-atlas.md).
+
+Atlas passes `ENROTH_MM7_DRAGOON_CLASS=1` only when Dragoon and MM7 Private mods are both on.
+Vanilla MM7 sets the option to `0`. MM6 and upstream receive no Dragoon flag.
 
 The source defaults for a future MM7 Atlas build are
 `~/Library/Application Support/Enroth Continuum/Game Data/MM7` and the fresh
@@ -178,6 +184,12 @@ The assembler carries forward any existing sibling helper not replaced by an
 explicit input. It always writes a staged bundle, never directly to
 `/Applications`; install only after verifying the playable title's launch and
 save/load behavior.
+
+Unless the owner explicitly says otherwise, once a rebuilt app has passed that
+verification, remove all superseded installed and staged Enroth Continuum app
+bundles completely. Do not retain an old app version as rollback protection:
+repair or migrate saves for the new build if necessary. Profiles and saves are
+not deleted by this app-bundle policy unless separately scoped for cleanup.
 
 The source of OpenEnroth and its contributor history remain part of this
 fork. See [../CREDITS.md](../CREDITS.md) and [../docs/upstream.md](../docs/upstream.md).

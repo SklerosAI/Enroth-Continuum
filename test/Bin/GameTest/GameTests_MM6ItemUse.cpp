@@ -10,7 +10,6 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ShopStockIdentity.h"
-#include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ShopTitleState.h"
 #include "Engine/Objects/Actor.h"
@@ -140,7 +139,7 @@ GAME_TEST(MM6ItemUse, ClericLearnsFirstAidFromBackpack) {
     EXPECT_EQ(heldTape, tape(ITEM_NULL, kFirstAidBook, ITEM_NULL));
     EXPECT_CONTAINS(speechTape.flatten(), SPEECH_LEARN_SPELL);
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_SPELL_BOOK)); // Learning leaves the character screen open.
-    EXPECT_EQ(selectedTape.back(), kFirstAid);
+    EXPECT_EQ(selectedTape, tape(SPELL_NONE, kFirstAid));
 }
 
 GAME_TEST(MM6ItemUse, AllSpellbooksAreLearnedInOneSession) {
@@ -268,7 +267,7 @@ GAME_TEST(MM6ItemUse, GuildSpellbookIsLearnedOnce) {
     EXPECT_EQ(soundTape.flatten().count(SOUND_error), 1);
     EXPECT_CONTAINS(statusTape, "You already know the Flame Arrow spell");
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME, SCREEN_CHARACTERS, SCREEN_GAME, SCREEN_SPELL_BOOK));
-    EXPECT_EQ(selectedTape.back(), kFlameArrow);
+    EXPECT_EQ(selectedTape, tape(SPELL_NONE, kFlameArrow));
 }
 
 GAME_TEST(MM6ItemUse, KnightCantLearnSpellbook) {
@@ -448,33 +447,6 @@ GAME_TEST(MM6ItemUse, RecoveringCharacterCantReadScroll) {
     }
 }
 
-GAME_TEST(MM6ItemUse, UnadmittedScrollIsKept) {
-    // A scroll of a spell that can't be cast from the spellbook yet is turned down the same way and stays in the hand.
-    int spell = 99;
-    while (spell > 0 && !mm6::shouldRefusePlayerSpell(static_cast<SpellId>(spell)))
-        spell--;
-    if (!spell)
-        return; // Every spell casts.
-    const ItemId scroll = static_cast<ItemId>(199 + spell);
-    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
-    auto statusTape = tapes.statusBar();
-    auto soundTape = tapes.sounds();
-    auto screenTape = tapes.screen();
-    startNewGameThroughInput(game);
-    pParty->pCharacters[KNIGHT].inventory.add(Item(scroll));
-    test.startTaping();
-
-    openBackpack(game, KNIGHT);
-    pickUpFromBackpack(game, KNIGHT, scroll);
-    game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
-    game.tick();
-
-    EXPECT_EQ(heldTape, tape(ITEM_NULL, scroll));
-    EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
-    EXPECT_CONTAINS(soundTape.flatten(), SOUND_error);
-    EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS));
-}
-
 GAME_TEST(MM6ItemUse, HirelingBuffsTheParty) {
     // Using a hired Acolyte's Bless or a Piper's Heroism ended the game.
     for (NpcProfession profession : {NPC_PROFESSION_CHAPLAIN, NPC_PROFESSION_PIPER}) {
@@ -647,30 +619,4 @@ GAME_TEST(MM6ItemUse, WandHolderPassesHisTurn) {
     EXPECT_EQ(turnBasedTape, tape(false, true));
     EXPECT_EQ(chargesTape, tape(-1, 5));
     EXPECT_EQ(activeTape, tape(0, -1)); // The Knight passed.
-}
-
-GAME_TEST(MM6ItemUse, UnadmittedWandKeepsItsCharge) {
-    // A wand of a spell that can't be cast from the spellbook yet is turned down the same way and keeps its charge.
-    int wand = 159;
-    while (wand >= 135 && !mm6::shouldRefusePlayerSpell(mm6::wandSpell(static_cast<ItemId>(wand))))
-        wand--;
-    if (wand < 135)
-        return; // Every wand spell casts.
-    startNewGameThroughInput(game);
-    emptyHands(KNIGHT);
-    pParty->pCharacters[KNIGHT].inventory.add(chargedWand(static_cast<ItemId>(wand), 3));
-    auto chargesTape = tapes.custom([] { return wandCharges(KNIGHT); });
-    auto recoveringTape = charTapes.isRecovering(KNIGHT);
-    auto statusTape = tapes.statusBar();
-    auto soundTape = tapes.sounds();
-    test.startTaping();
-
-    equipFromBackpack(game, KNIGHT, static_cast<ItemId>(wand));
-    game.pressAndReleaseKey(PlatformKey::KEY_A);
-    game.tick();
-
-    EXPECT_EQ(chargesTape, tape(-1, 3));
-    EXPECT_EQ(recoveringTape, tape(false));
-    EXPECT_CONTAINS(statusTape, "This Might & Magic VI spell is not available yet");
-    EXPECT_CONTAINS(soundTape.flatten(), SOUND_error);
 }

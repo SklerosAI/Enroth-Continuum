@@ -16,6 +16,7 @@
 #include "Engine/Spells/CastSpellInfo.h"
 
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UISpellbook.h"
 
 #include "Io/KeyboardController.h"
 #include "Io/Mouse.h"
@@ -155,6 +156,7 @@ void TestController::prepareForNextTestInternal() {
     adjustMaxFps(); // Set max fps AFTER going to the main menu, so that the latter one is done quickly.
 
     *gameTimer = Timer(); // A new game keeps the game clock, and AI and walking animations run off it.
+    spellbookSelectedSpell = SPELL_NONE; // Outlives the spellbook window, and tapes read it.
 
     // Menu transition might depend on the previous test's state and consume rng calls. We don't want that, so restart
     // the deterministic component last.

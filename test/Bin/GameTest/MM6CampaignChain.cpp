@@ -34,6 +34,7 @@
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
+#include "Io/Mouse.h"
 #include "Library/Platform/Interface/PlatformEnumFunctions.h"
 
 #include "Utility/Exception.h"
@@ -69,6 +70,33 @@ static std::vector<std::pair<Vec3f, int>> placesNextTo(Vec3f target) {
             result.emplace_back(position, std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi));
     }
     return result;
+}
+
+static bool pointMouseAtCorpse(EngineController &game, int actorId) {
+    // pointMouseAtActor aims at the middle of a standing monster, a corpse lies on the floor below that.
+    auto viewport = std::ranges::find(pPrimaryWindow->vButtons, "Game_Viewport", &GUIButton::id);
+    if (viewport == pPrimaryWindow->vButtons.end())
+        return false;
+    const auto reaches = [actorId](Pointi point) { // The pick and the range of a click in the game view.
+        const Vis_PIDAndDepth picked = engine->PickMouse(engine->config->gameplay.RangedAttackDepth.value(), point.x, point.y,
+                                                         &vis_anything_filter, &vis_face_filter);
+        return picked.pid == Pid::actor(actorId) && picked.depth < engine->config->gameplay.MouseInteractionDepth.value();
+    };
+    const Recti rect = (*viewport)->rect;
+    std::vector<Pointi> points;
+    for (int y = rect.y; y < rect.y + rect.h; y += 8)
+        for (int x = rect.x; x < rect.x + rect.w; x += 8)
+            if (reaches(Pointi(x, y)))
+                points.emplace_back(x, y);
+    if (points.empty())
+        return false;
+    Pointi center;
+    for (Pointi point : points)
+        center += point;
+    center = center / static_cast<int>(points.size());
+    game.moveMouse(std::ranges::min(points, {}, [center](Pointi point) { return (point - center).lengthSqr(); }));
+    game.tick(); // The mouse move is a queued event.
+    return reaches(mouse->position());
 }
 
 static void standNextTo(EngineController &game, Vec3f target, int pitch) {
@@ -310,14 +338,6 @@ void lootMM6CampaignChainCorpse(EngineController &game, int actorId) {
                 game.tick();
                 return;
             }
-            try {
-                game.pointMouseAtActor(actorId); // Space takes the nearest corpse, a click reaches one lying behind it.
-                game.pressAndReleaseButton(BUTTON_LEFT);
-                game.tick();
-                return;
-            } catch (const Exception &) {
-                // No part of the corpse shows from this side.
-            }
             if (target.type() == OBJECT_Actor && !pActors[target.id()].IsNotAlive())
                 blocker = target.id(); // A living monster stands between the party and the corpse.
             const Pid caster = target.type() == OBJECT_Sprite ? pSpriteObjects[target.id()].spell_caster_pid : Pid();
@@ -327,6 +347,15 @@ void lootMM6CampaignChainCorpse(EngineController &game, int actorId) {
         if (blocker < 0)
             break;
         killMM6CampaignChainActor(game, blocker);
+    }
+    for (auto [position, yaw] : placesNextTo(pActors[actorId].pos)) { // Space takes the nearest corpse, a click reaches one behind it.
+        game.teleportTo(engine->_currentLoadedMapId, position, yaw, -20);
+        game.tick();
+        if (pointMouseAtCorpse(game, actorId)) {
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            return;
+        }
     }
     FAIL() << "No side of the corpse where Space or a click reaches it";
 }

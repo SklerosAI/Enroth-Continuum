@@ -498,15 +498,15 @@ goes through the Expert doubling right after, so on the GOG executable it gives 
 MM6.exe's durations and has no flag for C11.
 
 None of these casts has a target that can turn it down, so each takes its spell points and recovery once cast. The
-portrait overlays and Turn Undead's sprite on each monster are not ported. Telekinesis's picker is the shared one,
-MM6.exe's isn't traced. MM6.exe adds a picked item to the party even while the party holds one, where the shared
-`ItemInteraction` leaves it on the ground.
+portrait sparkles come from MM6.exe's per-spell table (`MM6ScreenOverlays.cpp`). Turn Undead's sprite on each monster
+is not ported. Telekinesis's picker is the shared one, MM6.exe's isn't traced. MM6.exe adds a picked item to the party
+even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
 
 ### Spells that pick an item
 
 MM6.exe's cast routine (0x422000) sends two spells to an item in the caster's backpack: Enchant Item 29 and Golden
-Touch 79 (`mm6::isItemTargetSpell`). Golden Touch is refused. Enchant Item opens the item screen and runs
-`mm6::enchantItem` on the item the player clicks.
+Touch 79 (`mm6::isItemTargetSpell`). Both open the item screen and run on the item the player clicks, Enchant Item
+through `mm6::enchantItem` and Golden Touch as the Light spells table describes.
 
 Enchant Item's case is 0x4254C3. The spell points are spent first. The item must be a regular item (id up to 134)
 with no bonus that isn't broken, and at Normal and Expert not a weapon. A weapon worth less than 250 gold or
@@ -515,15 +515,15 @@ roll or a low value breaks the item. On success Normal gives a standard bonus wi
 level 2. Expert and Master give a standard bonus with the range of level 3 four times in five, and otherwise a
 special bonus of level code 0 or 1. A Master's weapon always gets the special bonus. Every failure keeps the spell
 points and the recovery. The treasure levels assume the strength table is indexed from level 1, as the item generator
-(0x448790) indexes it. The portrait reaction on a failure and GrayFace's pause on the item screen (W10) are not
-ported. MM7's item spells,
-Fire Aura 4, Recharge Item 28, Enchant Item 30 and Vampiric Weapon 91, share their numbers with MM6's Fire Bolt, Ice
-Bolt, Acid Burst and Mass Curse. The MM6 cast push clears MM7's item flag and sets it only for MM6's two.
+(0x448790) indexes it. The portrait reaction on a failure is not ported. The item screen pauses the game, as
+GrayFace's W10 fix does, through the shared `GetCastSpellInInventoryWindow`, with no flag. MM7's item spells, Fire
+Aura 4, Recharge Item 28, Enchant Item 30 and Vampiric Weapon 91, share their numbers with MM6's Fire Bolt, Ice Bolt,
+Acid Burst and Mass Curse. The MM6 cast push clears MM7's item flag and sets it only for MM6's two.
 
 The item screen is MM6.exe's window 0x1F: `leather` at (8, 8), `fr_inven` and the backpack, `border5` and `border6`,
 and Cancel at (392, 318), 74 by 32, drawn with `buttesc1` and `buttesc2` when pressed. There is no paperdoll. The
 cursor is `MICON2` and the status line says "Select Target". A click on the backpack (0x420370) picks the item. Cancel
-uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6.exe's effect of Golden Touch.
+uses the shared cancel path, which is not traced against MM6.exe.
 
 ### Spellbooks, scrolls and wands
 
@@ -567,8 +567,12 @@ uses the shared cancel path, which is not traced against MM6.exe. Neither is MM6
 ### Buffs
 
 MM6 buffs use the shared `PartyBuff` and `CharacterBuff` slots, not MM6's own slot numbers. Every writer, the HUD,
-the stat getters and the save's `BUFF` section agree on that. A monster's Dispel Magic resets every shared slot, as the
-original clears every buff it has. Arrow halving reads the shared Shield slot.
+the stat getters and the save's `BUFF` section agree on that. The exception is Guardian Angel, which MM6 keeps in
+persisted party slot 8, the slot the shared enum calls `PARTY_BUFF_HASTE` (`mm6::guardianAngelBuff`). Under MM6 that
+slot has its own semantics: the party Haste recovery cut doesn't apply, its expiry doesn't weaken the party, and the
+buff popup names it Guardian Angel (`MM6Houses.GuardianAngelExpiryDoesNotWeakenParty`). MM6 Haste is a character
+buff, `CHARACTER_BUFF_HASTE`. A monster's Dispel Magic resets every shared slot, as the original clears every buff it
+has. Arrow halving reads the shared Shield slot.
 
 `SpellBuff::Apply` refuses a buff that would end sooner than the one in place, as the original does.
 `gameplay.fix_stronger_shorter_buff` lets a strictly stronger buff replace it anyway. Power alone is compared.

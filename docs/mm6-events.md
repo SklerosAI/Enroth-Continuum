@@ -112,7 +112,14 @@ in `MM6SpellEffectGuard.h` is the allow list. Anything else throws.
 ## Target character
 
 Commands that act on characters use the selector set by `ForPartyMember` (35): one member, the active member, the whole
-party or a random member. `EvtInterpreter::iterateCharacters` resolves it.
+party or a random member. `EvtInterpreter::iterateCharacters` resolves it. Every run starts on the active member
+(MM6.exe 0x43C87C reads CurrentMember at 0x4D50E8), so a run that jumps past the script's `ForPartyMember` step acts on
+the active member alone.
+
+`OpenChest` (7) ends the run when the chest doesn't open, because nobody is active or its trap went off (MM6.exe
+0x43DD1E jumps to the `Exit` handler). The Temple of Baa (`t7`) chest event sets its map variable before `OpenChest`,
+and on the next try jumps straight to `OpenChest` and the two key subtractions. Those then look only at the active
+member, so a key another member carries stays in the party.
 
 MM6 lets a click or Space on an event face or decoration run with nobody active (`canRunInteractionEvent` in
 `Interaction.cpp`). MM7 refuses. With nobody active, vanilla MM6.exe picks a fresh random member for every command, so a

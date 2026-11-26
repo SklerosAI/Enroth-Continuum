@@ -5,17 +5,25 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough.** Source reviewed through `bbcd6ef02`, 2026-11-25.
+**NO-GO for an end-to-end owner playthrough.** Source reviewed at `76a10936c`, 2026-11-26.
 
-The B1 to B9 crash paths below are fixed in source with input-driven coverage. The installed MM6 helper remains
-`626f5f431`, which predates those fixes. The final combined checks, remaining player spells, fresh campaign chain and
-Release packaging gates have not closed on one revision. Headless lane results do not establish visible acceptance.
+Conditions 1 and 2 below hold in source. B1 to B9 are closed by input-driven game tests, and every *Required* system
+row is GO except the installed helper, which is condition 4. Conditions 3 and 4 are open, because no commit has been
+frozen as the candidate yet:
+- **Condition 3.** The fresh-process C0 to C9 chain and the first-map gate have not run on one frozen commit. The last
+  full chain passed on 2026-11-22, before this round's any-item roll fix moved chest contents on every map. The
+  first-map gate's fresh-process children last passed on the lane tips `5f9e34213` and `487d2e3c5`.
+- **Condition 4.** No Release MM6 helper has been built from a frozen commit. The installed helper is still
+  `626f5f431`, which predates every fix this round.
+
+Headless results do not establish visible acceptance. The owner's visible play is the separate M5 row on
+[campaign status](mm6-campaign-status.md#working-gate-rows).
 
 The verdict flips to **GO** only when all of these hold, on one commit named here:
 1. Every row under [Blockers](#blockers) is closed, each by a game test that does what the player does and checks that
    the game goes on.
 2. Every row marked *Required* under [Systems](#systems) is GO.
-3. The fresh-process campaign chain C0 to C9 passes on that commit.
+3. The fresh-process campaign chain C0 to C9 and the first-map gate pass on that commit.
 4. A Release MM6 helper built from that commit is installed and launches from the Atlas.
 
 A blocker closes either by implementing the behaviour from MM6.exe, or by refusing it the way an unadmitted spellbook
@@ -23,69 +31,67 @@ cast does, with a status line and no throw. A refusal keeps the game alive but l
 
 ## Blockers
 
-Player-reachable paths that end the game. *Seen* means the crash happened in play. *Code* means the path was read in
+Player-reachable paths that ended the game. *Seen* means the crash happened in play. *Code* means the path was read in
 source and, where it says so, in the shipped MM6 data, but not run.
 
 | # | Player action | Source state | Input coverage |
 | --- | --- | --- | --- |
-| B1 | Learn a spellbook | Closed in source | `MM6ItemUse` First Aid, guild purchase, all 99 books and missing-skill rejection |
-| B2 | Use a scroll | Closed in source | `MM6ItemUse` Bless, Cure Wounds, recovering and unadmitted cases |
-| B3 | Attack or pass with a wand | Closed in source | `MM6ItemUse` wand casting, depletion, Pass and refused charge retention |
-| B4 | Hit with a specially enchanted weapon or arrow | Closed in source | `MM6WeaponEnchants.*` |
-| B5 | Hit through the stun channel | Closed in source | `MM6WeaponEnchants.OnlyForceStunsAndMagicResistsIt` |
-| B6 | Use an Acolyte or Piper ability | Closed in source | `MM6ItemUse.HirelingBuffsTheParty` |
-| B7 | Fight Paralyze or Toxic Cloud monsters | Closed in source | `MM6MonsterSpells.*` |
-| B8 | Pull Excalibur from the stone | Closed in source | `MM6EventRewards.ExcaliburComesOutOfTheStone` |
-| B9 | Receive an item with full backpacks and an occupied cursor | Closed in source | `MM6EventRewards` Excalibur and bones drop cases |
+| B1 | Learn a spellbook | Closed | `MM6ItemUse.ClericLearnsFirstAidFromBackpack`, `GuildSpellbookIsLearnedOnce`, `KnightCantLearnSpellbook`, `AllSpellbooksAreLearnedInOneSession` |
+| B2 | Use a scroll | Closed | `MM6ItemUse.BlessScrollBlessesTheParty`, `CureWoundsScrollAsksForItsTarget`, `RecoveringCharacterCantReadScroll` |
+| B3 | Attack or pass with a wand | Closed | `MM6ItemUse.WandCastsItsSpellAndRunsDry`, `WandHolderPassesHisTurn` |
+| B4 | Hit with a specially enchanted weapon or arrow | Closed | `MM6WeaponEnchants.*` |
+| B5 | Hit through the stun channel | Closed | `MM6WeaponEnchants.OnlyForceStunsAndMagicResistsIt` |
+| B6 | Use an Acolyte or Piper ability | Closed | `MM6ItemUse.HirelingBuffsTheParty` |
+| B7 | Fight Paralyze or Toxic Cloud monsters | Closed | `MM6MonsterSpells.ParalyzeHoldsOneCharacter`, `ToxicCloudHurtsParty` |
+| B8 | Pull Excalibur from the stone | Closed | `MM6EventRewards.ExcaliburComesOutOfTheStone` |
+| B9 | Receive an item with full backpacks and an occupied cursor | Closed | `MM6EventRewards.HeldItemDropsWhenTheStoneGivesExcalibur`, `HeldItemDropsWhenBonesGiveAWeapon` |
 
-The campaign chain does not replace these regressions. Its fixtures grant items and spells directly and its party
-does not exercise every enchanted weapon.
+The campaign chain does not replace these regressions. Its fixtures grant items and spells directly.
 
 ### B1 crash report
 
-Historical installed-build report. The source learning path is now covered, including every book in one session.
+Historical report from the installed build. The source learning path and the abort at exit are fixed.
 
 - **Build.** Installed Atlas, Release arm64 MM6 helper from `626f5f431`, reporting `ECv0.1.1-255-g626f5f431`.
 - **Steps.** A Cleric reads the First Aid spellbook from the character screen. Body Magic is a Cleric school and the
   Cleric has the skill, so the prerequisite check passes.
-- **What happens.** `Character::useItem` throws "MM6 spellbook learning rules are not implemented". The profile log
+- **What happened.** `Character::useItem` threw "MM6 spellbook learning rules are not implemented". The profile log
   `logs/openenroth_2026_11_23_13_50_34.log` ends with `[critical] Terminated with exception: MM6 spellbook learning
   rules are not implemented`, written by `GameStarter::run`, which rethrows.
-- **Second failure.** `main` returns with the character screen still open in `pGUIWindow_CurrentMenu`. During static
-  destruction `GUIWindow::~GUIWindow` lets an exception escape, so `std::terminate` aborts with SIGABRT and macOS
-  shows a crash report instead of a clean exit. Which call inside the destructor throws is not traced. The candidates
-  are `MM_TRACE`, which then goes to the fallback logger at trace level, and `lWindowList`, which is destroyed before
-  the window that removes itself from it. The destructor carries an upstream TODO about `cxa_finalize`.
-- **What a fix needs.** MM6.exe's spellbook learn rule (school, mastery and class gates, the already-known check,
-  speech and sound), a game test that reads a guild-bought book by input and checks the spellbook page, and a clean
-  exit when the game ends with a window open.
+- **Second failure.** `main` returned with the character screen still open in `pGUIWindow_CurrentMenu`. During static
+  destruction `GUIWindow::~GUIWindow` logs a trace line, which went to the fallback logger after that logger had been
+  destroyed. Locking its dead mutex threw out of the destructor, so `std::terminate` aborted with SIGABRT and macOS
+  showed a crash report instead of a clean exit. The fallback logger is now never destroyed (`Logger.cpp`).
 
 ## Systems
 
+*GO headless* means input-driven game tests against the owner's MM6 data pass on the lane that landed the work. It says
+nothing about the installed helper or visible play.
+
 | System | Required | State | Evidence or gap |
 | --- | --- | --- | --- |
-| Launch, New Game, party creation | Yes | GO | `MM6PartyCreationHeadless.*`, `MM6NewGameHeadless.*`, installed app 2026-11-23 |
-| Save, load, autosave, quick save | Yes | GO | `MM6InGameSave.*`, `MM6SaveAnywhereHeadless.*`, first-map gate, chain saves |
-| HUD, books, character screen | Yes | GO | `MM6Hud.*`, `MM6BooksHeadless.*`, `MM6CharacterScreenHeadless.*` |
-| Walking, map edges, dungeons, stables and boats | Yes | GO | `MM6MapTravel.*`, `MM6Transport.*`, `MM6Dungeons.*`, the map sweep loads all 67 maps |
-| Houses, shops, guilds, temples, training, banks, taverns | Yes | GO | `MM6Houses.*`. Temple blessings and resident topics and news are implemented. |
-| Street NPCs and hirelings | Yes | GO in source | B6 closed. Combined and installed acceptance pending. |
-| Melee and bows | Yes | GO in source | B4 and B5 closed. |
-| Monsters and encounters | Yes | GO in source | B7 closed, plus combat, encounter and family tests. |
-| Learning spells | Yes | GO in source | B1 closed. All 99 books learned by input in one session. |
-| Casting spells | Yes | Partial | Town Portal, Lloyd's Beacon and all Light spells merged. Dark casts pending. |
-| Scrolls and wands | Yes | GO in source | B2 and B3 closed. Unadmitted effects are refused without consuming the item. |
-| Potions | No | GO in source | Drinking and native mixing covered by `MM6Potion.*`. |
-| Event item rewards | Yes | GO in source | B8 and B9 closed, including inactive-member routing. |
-| Main quest | Yes | GO headless | Chain C0 to C9 in fresh processes, with the strength, positioning and no-damage fixtures |
-| Class promotions | Yes | GO headless | `MM6Promotions.*` covers both promotions for all six starting classes. |
-| Side quests | No | Unverified | Only those on the chain's route are covered |
-| Party death and respawn | Yes | GO | `MM6PartyDeath.*` |
+| Launch, New Game, party creation | Yes | GO headless | `MM6PartyCreationHeadless.*`, `MM6ZCreationHeadless.*`, `MM6NewGameHeadless.*` |
+| Save, load, autosave, quick save | Yes | GO headless | `MM6InGameSave.*`, `MM6SaveAnywhereHeadless.*`, `MM6AutosaveHeadless.*`, `MM6SaveStates.*` (turn-based mode, an item in hand, a quick load during a rest), chain saves. The first-map gate is part of condition 3. |
+| Save thumbnails | No | GO headless | `MM6SaveThumbnails.*`: v5 and v7 previews in the Save and Load menus, older slots without one, replacement backups |
+| HUD, books, character screen | Yes | GO headless | `MM6Hud.*`, `MM6BooksHeadless.*`, `MM6CharacterScreenHeadless.*` |
+| Portraits, overlays, fog, menus and credits | No | GO headless | `MM6PortraitOverlays.*`, `MM6ViewOverlays.*`, `MM6Trails.*`, `MM6Fog.*`, `MM6GameMenu.*`, `MM6MainMenu.*`, `MM6MonsterPopup.*` |
+| Walking, map edges, dungeons, stables and boats | Yes | GO headless | `MM6MapTravel.*`, including `BorderTripForAPartyLandingOnTheEdge`, `MM6Transport.*`, `MM6Dungeons.*`. The map sweep loads all 67 maps. |
+| Houses, shops, guilds, temples, training, banks, taverns | Yes | GO headless | `MM6Houses.*`, including temple donation blessings, resident topics and news, and the already-known guild skill refusal |
+| Street NPCs and hirelings | Yes | GO headless | B6 closed. `MM6StreetNpcs.*`, `MM6Hirelings.*`, `MM6NpcDialogue.*`, including `StreetNewsResetsOnMapLoad` |
+| Melee and bows | Yes | GO headless | B4 and B5 closed. `MM6WeaponEnchants.*`, `MM6Melee.*`, `MM6Bow.*` |
+| Monsters and encounters | Yes | GO headless | B7 closed. `MM6MonsterSpells.*`, `MM6MonsterAi.*`, `MM6MonsterFamilies.*`, `MM6Encounters.*`, `MM6Dungeons.MonsterFallsOffRetractingLavaBridge`. The combat sweep over all 67 maps threw nothing at `5d268fe07`. |
+| Learning spells | Yes | GO headless | B1 closed. All 99 books are learned by input in one session. |
+| Casting spells | Yes | GO headless | All 99 regular player spells are admitted, see [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h). `MM6ElementalSpells.*`, `MM6SpiritMindBodySpells.*`, `MM6LightDarkSpells.*`, `MM6TravelSpells.*`, `MM6Beacons.*`, `MM6PlayerSpells.*`. The debug all-magic switch casts at Master instead of throwing. |
+| Scrolls and wands | Yes | GO headless | B2 and B3 closed |
+| Potions | No | GO headless | `MM6Potion.*`, including native mixing |
+| Event item rewards | Yes | GO headless | B8 and B9 closed. `MM6GiveItemEvent.*` routes a displaced held item to the member the event runs for. |
+| Main quest | Yes | GO headless | Chain C0 to C9 in fresh processes, with the strength, positioning and no-damage fixtures. Its rerun is condition 3. |
+| Class promotions | Yes | GO headless | `MM6Promotions.*` covers both promotions of all six classes |
+| Side quests | No | GO headless | The side-quests lane (`15e526724`) found every journal quest covered by input, by the chain, promotion and dungeon tests or by the `MM6SideQuests*` suites. The circus games and the collectible buyers have no test. |
+| Party death and respawn | Yes | GO headless | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
-| Installed Atlas MM6 helper | Yes | GO | `626f5f431` installed and launched 2026-11-23 |
-
-The active completion work includes the remaining player spells. Refusal alone does not close that work.
+| Installed Atlas MM6 helper | Yes | Open | `626f5f431`, installed 2026-11-22 and launched in the owner's 2026-11-23 session. It predates every fix this round. Condition 4. |
 
 ## Source
 
@@ -93,6 +99,7 @@ The active completion work includes the remaining player spells. Refusal alone d
 - [MM6CombatRules.h](../src/Engine/MM6/MM6CombatRules.h), [MM6MonsterDamage.h](../src/Engine/MM6/MM6MonsterDamage.h)
 - [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h)
 - [MM6ItemEventWrite.cpp](../src/Engine/Evt/MM6ItemEventWrite.cpp)
-- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp), [GUIWindow.cpp](../src/GUI/GUIWindow.cpp)
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp), [GUIWindow.cpp](../src/GUI/GUIWindow.cpp),
+  [Logger.cpp](../src/Library/Logger/Logger.cpp)
 
 See also: [MM6 campaign status](mm6-campaign-status.md), [Open questions](open-questions.md), [MM6 characters, items and spells](mm6-characters-items-spells.md), [Testing](testing.md)

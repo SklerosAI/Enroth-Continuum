@@ -1,47 +1,33 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands on `claude/mm6` (2026-11-25): what a player can do, how it is verified,
-the campaign chain, GrayFace fix progress and the latest lane results.
+Where Might and Magic VI stands on `claude/mm6` at `76a10936c` (2026-11-26): what a player can do, how it is
+verified, the campaign chain, GrayFace fix progress and the latest lane results.
 
 ## Summary
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries a newer Release helper built
-from `claude/mm6`, see [Owner playtest build](#owner-playtest-build).
+from `claude/mm6` at `626f5f431`, see [Owner playtest build](#owner-playtest-build).
 
-An end-to-end playthrough remains **NO-GO** pending combined validation, the remaining player spells and a rebuilt
-installed helper. The B1 to B9 crash paths are fixed in source with input coverage. The installed MM6 helper still
-predates those fixes. The verdict and acceptance gates are on [playthrough go/no-go](mm6-playthrough-go-no-go.md).
-The planned MM6 release is `ECv0.2.0`, date undecided.
+An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
+admitted and every required system has input-driven coverage. What is still open is a fresh C0 to C9 chain and
+first-map gate on one frozen commit, and a Release helper built from that commit and installed. The installed helper
+predates every fix this round. The verdict and its four conditions are on
+[playthrough go/no-go](mm6-playthrough-go-no-go.md). The planned MM6 release is `ECv0.2.0`, date undecided.
 Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
 
 The owner's delivery order puts MM6 working second, after MM7 working (closed 2026-11-11). "Working" means a separate
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
-## Resume point, 2026-11-25
+## Before a candidate
 
-The owner requested a rapid wrap-up. The integrated checkpoint is `9a899203b` on `claude/mm6`. All working trees are
-clean. New work is stopped, and these committed lane checkpoints remain for review:
-
-| Checkpoint | State |
-|---|---|
-| `487d2e3c5`, save thumbnails | All lane gates pass, including legacy v5/v7 loads, replacement backups, hidden previews and the fresh-process gate. Parent review and merge remain. |
-| `2bafb9a8f`, Dark spells | Focused spell, learning, item, unit, MM7 and style checks pass. Its already-started full MM6 run is still pending at wrap-up. Check that run before restarting it or merging. |
-| `codex/mm6-border-bridges` at `9a899203b` | Clean investigation branch. No production changes. West-edge landing and native retracting-bridge behavior remain to reproduce and resolve. |
-
-After Dark integration, retire or replace the two obsolete unadmitted-item cases that otherwise return without
-assertions once every regular spell is admitted. Preserve Beacon 33 and the current data-correction policy when
-resolving the older spell branch.
-
-The later consolidation must combine current MM7 source with this MM6 core, preserve the Dragoon elemental-bonus
-and retired-test removals, resolve the canonical documentation migration, run the combined title and campaign gates,
-and finish the source-owned build and worktree cleanup. The thumbnail and Dark branches must not be treated as
-already merged. No new installed candidate is claimed.
-
-Private process handles, evidence paths and the exact restart order are saved under the main checkout's ignored
-`local-game-data/mm6/consolidation-2026-11-25/resume-state.json`. Check live process identity and completed result
-files before restarting the pending Dark run. Needed ignored evidence must be preserved before retiring checkouts.
+The thumbnail and Dark spell checkpoints of the 2026-11-25 wrap-up are merged, the west-edge landing and lava-bridge
+questions it left open are fixed, and `76a10936c` carries the MM6 core and current MM7 source together. A candidate
+still needs, on one frozen commit:
+- the full MM6 and unit suites and the MM7 controls,
+- the fresh-process C0 to C9 chain and the first-map gate, which last ran before the any-item roll fix,
+- a Release MM6 helper built from that commit, installed and launched from the Atlas.
 
 ## What a player can do today
 
@@ -62,11 +48,17 @@ Every item below has input-driven game tests against the owner's real MM6 data. 
 - **NPCs.** Street NPC talk with weekday, news and Join topics, Beg, Threat and Bribe, hiring two followers, house
   NPC topics, hiring house residents with Join. `MM6NpcDialogue.*`, `MM6StreetNpcs.*`, `MM6Hirelings.*`,
   `MM6Nicolai.*`.
-- **Combat.** Melee, bows (Percival arrows explode), admitted player spells, monster missiles, spells and special
-  attacks, trap and event damage, turn-based mode, potions, rest and wait. Skill bonuses from MM6.exe's routine,
-  artifact and relic effects, MM6 monster families and the encounter spawner. `MM6Melee.*`, `MM6Bow.*`,
-  `MM6PlayerSpells.*`, `MM6TurnBased.*`, `MM6Potion.*`, `MM6Rest.*`, `MM6CombatHeadless.*`, `MM6SkillBonus.*`,
-  `MM6ArtifactEffects.*`, `MM6MonsterFamilies.*`, `MM6Encounters.*`.
+- **Combat.** Melee, bows (Percival arrows explode), weapon enchantments, slaying and the Force stun, monster
+  missiles, spells and special attacks, trap and event damage, turn-based mode, potions, rest and wait. Skill bonuses
+  from MM6.exe's routine, artifact and relic effects, MM6 monster families, MM6.exe's monster hostility steps and the
+  encounter spawner. `MM6Melee.*`, `MM6Bow.*`, `MM6WeaponEnchants.*`, `MM6MonsterSpells.*`, `MM6MonsterAi.*`,
+  `MM6TurnBased.*`, `MM6Potion.*`, `MM6Rest.*`, `MM6CombatHeadless.*`, `MM6SkillBonus.*`, `MM6ArtifactEffects.*`,
+  `MM6MonsterFamilies.*`, `MM6Encounters.*`.
+- **Spells.** All 99 player spells cast with MM6.exe's effects, Town Portal and Lloyd's Beacon through MM6's own books,
+  Enchant Item and Golden Touch through the item screen. `MM6PlayerSpells.*`, `MM6ElementalSpells.*`,
+  `MM6SpiritMindBodySpells.*`, `MM6LightDarkSpells.*`, `MM6TravelSpells.*`, `MM6Beacons.*`.
+- **Quests.** The main quest through chain C0 to C9, both promotions of all six classes, and the side quests off the
+  chain's route. `MM6Promotions.*`, `MM6SideQuests*.*`.
 - **Death.** A party that dies in a dungeon or outdoors wakes in New Sorpigal by MM6 rules. `MM6PartyDeath.*`.
 - **Dungeons.** Goblinwatch (d01), the Abandoned Temple (d02) and Gharik's Forge (d18): doors, switches, chests, traps
   and wall plates. `MM6Dungeons.*`, `MM6WallPlate.*`, `MM6Chest*`.
@@ -74,16 +66,16 @@ Every item below has input-driven game tests against the owner's real MM6 data. 
   map state kept across a return, map timers that count while the party is away. `MM6MapTravel.*`, `MM6Transport.*`,
   `MM6MapVisit.*`.
 - **Save and load.** Save on any map in the EC6 container, autosave on map change, quick save, in-game Load and load
-  in a fresh process, with artifacts, relics and specially enchanted items carried or worn. `MM6InGameSave.*`,
-  `MM6InGameLoad.*`, `MM6SaveAnywhereHeadless.*`, `MM6AutosaveHeadless.*`, `MM6ItemSaveHeadless.*`.
+  in a fresh process, with artifacts, relics and specially enchanted items carried or worn, beacons and the last Town
+  Portal town. Saving works in turn-based mode and with an item in hand, and slots show a thumbnail. `MM6InGameSave.*`,
+  `MM6InGameLoad.*`, `MM6SaveAnywhereHeadless.*`, `MM6AutosaveHeadless.*`, `MM6ItemSaveHeadless.*`,
+  `MM6SaveStates.*`, `MM6SaveThumbnails.*`.
 - **Finale.** The hive is won with the ritual and lost on the scripted failure paths. `MM6Finale.*`.
 - **Mods.** Fortune's Turn, chest reroll and All Artifacts, each an Atlas option. `MM6FortunesTurn.*`,
   `MM6ChestReroll.*`, `MM6AllArtifacts.*`.
 
 Learning, scrolls and wands use MM6 rules. `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` learns all 99 books through
-input on one party without restarting between books. Unadmitted casts retain the book, scroll or wand charge as
-appropriate and show a status line instead of running inherited MM7 effects. Player casts 1 to 88 are admitted.
-Dark 89 to 99 remains in progress. The authoritative
+input on one party without restarting between books. Every regular player spell is admitted. The authoritative
 admission list is [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h).
 
 Rules come from the original `MM6.exe` in the data folder through `mm6::Executable`, see
@@ -112,11 +104,11 @@ The last map sweep on record loaded all 67 MM6 maps and ran every phase on all 2
 | M1 | Production New Game, Save, fresh-process Load | Done (first-map gate) |
 | M2 | Live travel, Save on any map, fresh-process Load restoring chests, dead monsters and doors on active and parked maps | Done headless |
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
-| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed with Fortune's Turn and All Artifacts enabled (2026-11-22) |
+| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed with Fortune's Turn and All Artifacts enabled (2026-11-22). The any-item roll fix since then moves chest contents on every map, so the chain reruns on the frozen commit. |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`, a `claude/mm6` build is installed. |
+| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is `626f5f431`, older than this round's fixes. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
-| M8 | Player-blocking defects from M1 to M7 fixed | Open, see the [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers) |
+| M8 | Player-blocking defects from M1 to M7 fixed | Done in source, B1 to B9 closed by input tests, see the [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). Not in the installed helper. |
 
 ## Campaign chain
 
@@ -246,7 +238,14 @@ Landed:
 | Items | How |
 | --- | --- |
 | C3, C5, C7, C17, C20, C21, C27, C28, C29, W3, W6, W11, W14, W16, W17, W24, W27 | Already right in code. Those without an MM6 test got one in `GameTests_MM6GrayFaceShared.cpp`. |
-| C10, C13, C14 | `fix_condition_spells`, `fix_water_walk_mana_drain`, `fix_stronger_shorter_buff` |
+| C10, C13, C14 | `fix_condition_spells` for all eight condition cures, `fix_water_walk_mana_drain`, `fix_stronger_shorter_buff` |
+| C2 | `fix_monster_paralyze`. Test `MM6MonsterSpells.ParalyzeHoldsOneCharacter`. |
+| C9 | `fix_finger_death_bug`. Test `MM6LightDarkSpells.FingerOfDeath`. |
+| C19 | `fix_starburst`. No game test casts at a monster beyond the 5120-unit limit, see [open questions](open-questions.md). |
+| W3, W21 | `fix_infinite_scrolls` for W3's scroll part and W21. W3's chest and attack parts were already right. Tests `MM6ItemUse.RecoveringCharacterCantReadScroll` and `CureWoundsScrollAsksForItsTarget`. |
+| W20 | The shared `destroy_discharged_wands`, off by default, keeps an empty wand that breaks on the next attack. Test `MM6ItemUse.WandCastsItsSpellAndRunsDry`. |
+| W10 | `fix_travel_spells`. Master Town Portal pauses, costs no turn when its screen is closed, autosaves only across maps and takes recovery after the autosave. Lloyd's Beacon autosaves before its charge. Tests `MM6TravelSpells.ClosingTheTownScreenCostsNoTurn` and `MasterAutosaveKeepsTheUnspentCast`. Enchant Item's item screen pauses through the shared `GetCastSpellInInventoryWindow`, with no flag. |
+| C11 | Not applicable on the GOG executable, checked again 2026-11-26. The patch's doubled Master value goes through the Expert doubling, so Charm keeps MM6.exe's durations with no flag. |
 | C6, C18 | `fix_recovery_enchant`, `fix_turn_based_turn_time` |
 | C8 | `fix_weapon_skill_hirelings` for the Expert recovery cut. The attack, damage and armor points and the dropped Armsmaster route follow MM6.exe, no flag. |
 | C26 | No flag. MM6.exe plays the mace swing for clubs, the port was wrong. |
@@ -258,8 +257,9 @@ Landed:
 | W22, W26 | `fix_wasted_black_potion`, `fix_shops_buying_blasters` |
 | W15 | `fix_door_state_switch`. No shipped script uses door action 3, so it is unit tested only. |
 | C12 | `fix_spells_cost` |
-| C4 | `fix_bonus_damage_resistance` for the relics Hades, Ares and Artemis. The elemental enchantments wait for their admission. |
-| C25 | `fix_item_generation`. Shop stock and `GiveItem` kinds only. The patch leaves the any-item roll alone, the owner decided to fix it without a flag, see [open questions](open-questions.md). |
+| C4 | `fix_bonus_damage_resistance` for the relics Hades, Ares and Artemis and the elemental weapon enchantments. Tests `MM6ArtifactEffects.RelicsAddElementalDamage` and `MM6WeaponEnchants.ElementalEnchantmentsAddDamage`. |
+| C25 | `fix_item_generation` for the filtered kind rolls that shops and `GiveItem` kinds use, as the patch does. The any-item roll that chests and `GiveItem` kind 0 use is corrected unconditionally in `pickChestBaseItemId`, owner decision 2026-11-22, which the patch leaves alone. Unit test `MM6ChestGenerationGuard.BasePickerGivesEveryItemItsWeight`. |
+| Data fixes | `fix_data_files`. Recognized script and text table corrections by file hash in `MM6DataFixes.cpp`, map fixes through owner-provided `*.games.lod` overlays with original map indices, W29 included. `MM6DataFixes.*`. |
 | W28 | `fix_incapacitated_skill_identify` for the skill half, in the item info box. The paid shop half has no flag, MM6.exe already refused it. |
 | W12 | `fix_unopened_chest_artifacts` for the respawn refund. Event opcode 69 `RefundChestArtifacts` runs without a flag, no shipped script uses it. |
 | W13 | `fix_chest_overflow`. Reorder by value and compaction, only for a chest that overflows, and what still has no room on a second page. Beyond GrayFace, whose reopen step pages replace. |
@@ -273,32 +273,40 @@ Open:
 | Items | What is left |
 | --- | --- |
 | C24 | Doesn't reproduce. MM6.exe's own walking edge check, which we port, keeps chasing monsters on their ledges. Needs a vanilla case that falls. |
-| C2, C4, C9, C11, C19, W10, W20, W21 | Fixed when the spell or feature is admitted, not before |
-| Data fixes | Script fixes as an engine-side patch table keyed by file hash. Map fixes through `*.games.lod` override archives. |
 
 ## Latest lane results
 
-The 2026-11-25 source checkpoint includes these verified lane merges. Combined transaction gates still follow:
+Round six, merged into `claude/mm6` through `76a10936c`. Each merge message records the checks its lane ran. None of
+them ran the chain, and the combined gates follow on a frozen commit.
 
-- **Houses.** `94f98289d` integrates resident topics and news and the native known-skill guild behavior. Temple
-  donation blessings are implemented separately from player spell admission.
-- **Rules.** `252885fdd` integrates the AI, water, spawner, melee, blaster, hireling, monster-cast, potion, timer,
-  nested-question, well-RNG and inactive-event corrections with input and MM7 controls.
-- **Travel.** `5308c3681` integrates Town Portal. `eb03a82d5` integrates safe rest cancellation and native dropped-item
-  direction. `5f9e34213` completes Lloyd's Beacon and durable previews. First-map v5 saves retain generated NPC,
-  gameplay RNG, last-town and Beacon owners together. The combined input regression, full lane suite and every
-  fresh-process first-map child pass. These results precede the final combined source gate.
+- **Blockers.** items-use `8c49703e9` closes B1, B2, B3 and B6: spellbooks, scrolls, wands and the Acolyte and Piper
+  abilities follow MM6.exe, and a throw with a window open now exits instead of aborting. combat-channels `5db437287`
+  closes B4, B5 and B7: weapon enchantments, bow slaying, the Force stun and the Paralyze and Toxic Cloud monster
+  spells.
+  events-saves `bcd337126` closes B8 and B9 and adds saving in turn-based mode and with an item in hand, the any-item
+  roll correction and tests for every class promotion.
+- **Spells.** spells-elemental `cd6e23901`, spells-spirit-body `39d9e659c`, the Light spells `0b0f9b54e` and
+  `8566482ab`, Town Portal and the Gate Master `5308c3681`, Lloyd's Beacon `aee09ad8b` and the Dark spells `c5bec6aa7`
+  admit every regular player spell. `b188eb762` releases the item target after Golden Touch consumes it.
+- **Houses.** Codex's temple blessings `8112f57ae` grant MM6.exe's donation blessings and keep Guardian Angel in party
+  slot 8. houses `94f98289d` restores resident weekday and news topics, refreshes street news on map load and reports
+  an already-known guild skill.
+- **Rules.** `252885fdd` integrates the monster AI hostility steps, water, spawner, melee, blaster, hireling,
+  monster-cast, potion, timer, nested-question, well-RNG and inactive-event corrections. `eb03a82d5` fixes the rest
+  screen crashes and throws a dropped item toward the mouse, as MM6.exe does.
+- **Edges.** edges-final `34e464f58` lands a party on oute3's west edge line and offers the border trip, lets a monster
+  fall off a retracting lava bridge in the Supreme Temple of Baa, drops the MM7 undead filter from the quick-cast pick,
+  casts debug all-magic at Master and resets the selected spell between tests.
 - **Media.** `622fcdaaa` integrates portraits, buff overlays, fog, torch light, spell trails and impacts, chest art,
-  voice feedback, title music offset and pressed menu art. `bbcd6ef02` adds the inventory character-cycle policy with
-  independently checked enabled, disabled and world controls. `5e884609f` adds well visibility, native credits with
-  retained project attribution and MM6 monster popup offsets and animation. Hidden native house frames establish the
-  Oracle, Circus and King's Library presentations. Save thumbnails remain pending.
-- **Spells.** `0b0f9b54e` and `8566482ab` integrate all eleven Light spells. `b2fecfc73` adds the single-session
-  learning sweep. Dark player casts remain in progress.
-- **Data corrections.** `61d09737b` completes the three data thrusts: recognized script and text corrections and
-  owner-provided Games overlays with stable map indices. The integrated lane passes 559 regular MM6 cases, 1,131
-  private-data units and MM7 controls. Every supplied base map loads in one session. Geometry changes require the
-  owner's overlay archive and are not bundled or installed by the source change.
+  voice feedback, title music offset and pressed menu art. `bbcd6ef02` adds the inventory character-cycle policy.
+  `715718978` adds well visibility, native credits with project attribution and MM6 monster popup offsets.
+  save thumbnails `24413b494` shows a viewport thumbnail in the Save and Load menus.
+- **Data corrections.** `f5282bd60` applies recognized script and text table corrections in memory and loads
+  owner-provided map overlays with original map indices. Local archives stay unchanged.
+- **Side quests.** side-quests `15e526724` covers the journal's side quests by town in `MM6SideQuests*`, and the Seer's
+  pilgrimage and lost-item topics now follow MM6.exe, see [MM6 events](mm6-events.md).
+- **Union.** `b8aae5acb` and `76a10936c` combine the verified MM6 core with current MM7 source, so both titles share
+  one revision for the final gates.
 
 Earlier integrated work:
 

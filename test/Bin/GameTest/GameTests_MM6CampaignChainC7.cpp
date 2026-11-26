@@ -45,7 +45,12 @@ static const BLVDoor &door(int doorId) {
 
 static void askOracle(EngineController &game, std::initializer_list<int> topics) {
     enterMM6CampaignChainOracle(game);
-    useMM6CampaignChainIndoorEventFace(game, 3); // The Oracle. Her screen is still raised from C5.
+    for (int frame = 0; frame < 100 && door(2).state != DOOR_OPEN; frame++)
+        game.tick(); // The wall in front of the Oracle slides back into place whenever the party comes in.
+    walkOntoMM6CampaignChainIndoorEventPlate(game, 2); // The floor plate before the chamber.
+    for (int frame = 0; frame < 100 && door(2).state != DOOR_CLOSED; frame++)
+        game.tick(); // The wall slides away.
+    useMM6CampaignChainIndoorEventFace(game, 3); // The Oracle.
     talkToMM6CampaignChainNpc(game, 8);
     for (int topic : topics)
         ASSERT_TRUE(selectMM6CampaignChainTopic(game, topic));
@@ -130,8 +135,8 @@ static void takeControlCube(EngineController &game) {
 
 GAME_TEST(MM6CampaignChain, DISABLED_Chapter7) {
     // Fixtures: C1's party strength. Teleports to the High Council door and the tomb's door on outb3, inside the Oracle
-    // to the Oracle and the way out, and inside the tomb in front of the switch, doors, chests, bookshelves, pools and
-    // the well, into the control room and to the way out.
+    // next to the floor plate before her chamber, to the Oracle and the way out, and inside the tomb in front of the
+    // switch, doors, chests, bookshelves, pools and the well, into the control room and to the way out.
     assertMM6CampaignChainProfile();
     loadMM6CampaignChainSlot(game, 6);
     const MapId outc2 = pMapTable->GetMapInfo("outc2.odm");

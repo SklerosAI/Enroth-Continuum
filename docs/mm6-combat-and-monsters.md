@@ -71,9 +71,11 @@ MM6 has no `hostile.txt`. The AI reads each actor's own hostility byte, rather t
 loop (0x401C5A to 0x40267D) targets only the party. Hostility 4 pursues within 5120 and never calms by distance. The
 proximity step (0x40203A) turns hostility 1 into 4 within melee range and leaves 0, 2 and 3 unchanged.
 
-A random walk restores the `monsters.txt` hostility (0x403CC7), except that a monster in the party's faction stays
-friendly. A wimp flees only below 40 percent health (0x4020C0). `HostilityTable::InitializeMm6` keeps the shared
-monster-to-monster relations friendly.
+On a map entry that doesn't load a save, every actor takes its `monsters.txt` hostility (0x408F80, called from the
+indoor entry at 0x455447, tail 0x4090CC). MM7 makes them all friendly there instead. `Actor::InitializeActors` follows
+MM6.exe under MM6. A random walk restores the `monsters.txt` hostility (0x403CC7), except that a monster in the
+party's faction stays friendly. A wimp flees only below 40 percent health (0x4020C0). `HostilityTable::InitializeMm6`
+keeps the shared monster-to-monster relations friendly.
 
 Alert gems (MM6.exe 0x401134): yellow within 5120 units of a hostile monster, red within 307.2.
 

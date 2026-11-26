@@ -24,6 +24,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ChestTable.h"
@@ -375,6 +376,30 @@ GAME_TEST(MM6Dungeons, TempleEntranceRaisesTheAlert) {
     game.tick();
 
     EXPECT_EQ(yellowTape, tape(true));
+}
+
+GAME_TEST(MM6Dungeons, HittingAnUnawareMonsterCostsNoReputation) {
+    // Hitting the Abandoned Temple's spider queen before she had moved cost 50 reputation. The monsters a map places
+    // entered it friendly, until they set off on a walk.
+    startNewGameThroughInput(game);
+    enterD02(game);
+    const int queen = 0;
+    ASSERT_EQ(pActors[queen].monsterInfo.id, static_cast<MonsterId>(162)); // Huge Spider.
+    ASSERT_TRUE(standAwayFrom(game, pActors[queen].pos, 300));
+    auto hpTape = actorTapes.hp(queen);
+    auto hostilityTape = actorTapes.custom(queen, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+    auto reputationTape = tapes.custom([] { return pParty->mm6Reputation; });
+    test.startTaping();
+
+    game.pointMouseAtActor(queen);
+    for (int attack = 0; attack < 100 && hpTape.size() == 1; attack++) { // Blows can miss.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+
+    EXPECT_LT(hpTape.delta(), 0);
+    EXPECT_EQ(hostilityTape, tape(HOSTILITY_LONG));
+    EXPECT_EQ(reputationTape, tape(0));
 }
 
 GAME_TEST(MM6Dungeons, AngelaGreeting) {

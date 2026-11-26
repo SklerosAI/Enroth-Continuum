@@ -1,0 +1,250 @@
+# MM7 status
+
+Where Might and Magic VII stands through 2026-11-26: what is playable and verified, the audit and its fixes, the
+harnesses that prove it, the runtime paths and what remains.
+
+## Summary
+
+MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
+The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
+interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
+and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
+
+The November 25 installed record is the source-owned Release `abc24bdafc65cf20bbe1ebb398bfd72b21748248`, with
+sixteen audit repairs and native Atlas controls. It comes from a fresh complete tracked-source archive with the
+validated source-owned dependencies. The component route is proven. A fresh end-to-end invocation of the current
+build wrapper is a separate check.
+
+Later MM7 source at `5a018ce4f` includes the owner's removal of the final Dragoon promotions' Air and Water melee
+bonuses and deletion of their damage regression. The class family, growth, skills, promotions and save handling
+remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
+Those source changes have not replaced the recorded installed helper. The combined candidate needs its final gates
+and replacement before it inherits a current installed verdict. See [Dragoon](mm7-dragoon.md).
+
+## November 26 source consolidation
+
+The continuing MM7 source incorporates the verified MM6 core at `c5bec6aa7`, including its save previews and Dark
+spells. Shared event targeting retains the MM7 caster context and MM6 inactive-party stand-ins. Collision reporting
+keeps floor plates on the step-on path and wall contacts active for both titles. Atlas retains its native controls,
+title-specific profiles and mod settings. The two Dragoon elemental packets and their retired tests remain absent.
+
+| Source checkpoint gate | Result |
+|---|---|
+| Build and style | GameTest, UnitTest and full style pass |
+| Unit checks | 1,137 pass with no skips |
+| Focused title checks | 35 MM6 and 39 MM7 pass |
+| Enabled Dragoon | Five input tests and two module checks pass |
+| Atlas | Page controls, profile and lifecycle tests, and full Swift type check pass |
+| Hidden rendering | Both title reference frames pass and are inspected whole |
+
+The combined build, style and focused checks establish this source checkpoint. Final common-binary validation
+follows the remaining MM6 quest and rules lanes. This checkpoint changes neither the installed app nor live saves.
+
+## November 25 frozen-artifact acceptance
+
+These results belong to the installed `abc24bdafc65` artifact. Later source changes require their own combined gates.
+
+| Gate | Recorded result |
+|---|---|
+| Default MM7 GameTest | 786 passes and 20 expected opt-in skips, zero failures |
+| Enabled complement | 54 passes and one off-only skip. Every default-skipped case passes enabled |
+| Unit and encoding | 1,125 default passes and 45 expected private-fixture skips. All 45 pass enabled. Encoding passes |
+| Shared-title controls | Explicit MM6 controls pass without skips |
+| Durability and campaigns | 28 writer/reader pairs and Light, Dark and war-dark C0–C7 chains pass, 80 fresh test children |
+| Owner compatibility | Copied primary/backup admissions and expected Dragoon-off refusal pass without changing originals |
+| Sealed helper loads | Externally compared exposed party/world snapshots agree across the writer and helper loads |
+| Hidden references | 138 inspected references, with failed attempts kept separate |
+| Installed candidate | Strict signatures, arm64/system linkage, title locks, ledger comparison and NPC smoke pass |
+
+The reference set comprises 22 earlier frames, 29 final interface frames, 76 map references, one normal-dialogue
+world reference and ten hidden Atlas WebKit viewports. Normal Escape input closes the previously obscuring dialogue.
+The fractional sector query is reproduced by encounter-spawn candidate arithmetic. Its caller attribution is
+source-supported inference without a dynamic stack. Several starts remain dark or close to geometry.
+
+Replay smoke bypasses built-in expected-state and RNG comparisons. The helper probes compare their actual exposed
+snapshots externally. These checks cover the observed fields and do not establish every serialized field or a
+production-helper Save action. Profiles, recordings and the inherited MM6 helper remain unchanged in that audit.
+
+## Working gate (closed 2026-11-11)
+
+| Row | Evidence |
+| --- | --- |
+| W1 | The integrated source builds a staged app. A headless Save, quit, relaunch and Load passes in an isolated profile. |
+| W2 | The Harmondale raid test passes on the real quest route |
+| W3 | Owner session on the installed candidate: title music, NPC voice, combat sound, an NPC talk and a fight |
+| W4 | Chapters C0 to C7 run from New Game through the shared opening and the Light branch to its ending, through real saves |
+| W5 | The candidate replaced the installed app under The Atlas, relaunched and loaded a new save with existing saves intact |
+| W6 | No known player-blocking MM7 defect |
+
+## Playable and verified
+
+- **Both endings.** The Light chain (`GameTests_MM7CampaignChainC0.cpp` to `C7`) and the Dark chain (common C0 to C2,
+  then `GameTests_MM7DarkCampaignChainC3.cpp` to `C7`) each run eight fresh processes from New Game to their ending.
+  Both endings clear their final quest bit from the Quest Book. Named fixtures remain: C5 party strength and some
+  approach teleports.
+- **Malwick and Niles in the chains.** Both chains accept Malwick's Wand in Emerald C0, carry it through the Arbiter
+  choice in C3 and in C4 reach the six-week letter, Niles's real offer, the physical allied-castle tapestry (Lambent
+  on Light, Gloaming on Dark) and its return. Dark C6 uses the real rest UI to reach Gloaming's throne at dawn.
+- **Measured approaches.** Dark C3 walks toward Harmondale castle, Light C5 toward Crag Hack's Celeste house and Dark
+  C5 toward Kastore's Pit door through bounded forward input. Light C6 measures movement in Colony Zod after the
+  Xenofex fight.
+- **War and Dark chain.** The optional `mm7-war-dark` chain branches at C3 (`MM7WarCampaignChain`), completes both
+  real war assignments, takes the neutral trumpet path and installs the Dark Arbiter, then continues through the Dark
+  ending.
+- **Promotions.** All 27 promotion endpoints (nine first promotions, eighteen Light and Dark second promotions) are
+  covered through their real offers, objectives, refusals, rewards and duplicate checks. `GameTests_MM7*Promotion*.cpp`.
+- **Maps.** All 76 shipped MM7 maps have runtime game test coverage. The Barrow Downs region is covered through its
+  27 authored transitions. `GameTests_MM7BarrowTraversal.cpp`.
+- **Side quests and contests.** The opening contest acquires all six items physically. The war alternatives resolve
+  all 27 result and recipient states under both arbiters. Malwick and Niles, the tapestries, Stone City, the Griffin
+  hunt, Haldar, Darron, the Lantern, Davrik and the other regional quests have focused behavior tests.
+- **Durable save boundaries.** Twenty-three independent quest routes have exact production Save and fresh-process
+  normal Load pairs with byte-identical slots. With five older technical seams the registry holds 28 writer and reader
+  pairs. The owner capped it at 48 pairs, as a limit, not a target. The routes are listed below.
+- **Walls of Mist.** The shipped map has no group-1 actor, spawn or remap, so the protected-group failure branch is
+  dormant there. `MM7LightWalls.ProtectedGroupFailureBranch` injects a killed group-1 actor and checks that the real
+  exit refuses the pass bit. No engine change is needed.
+
+Durable quest routes: Season's Stole, Kerrid and the Faerie King, Parsons' Quill, Missing Contestants, Three Paintings,
+Three Statuettes, Arcomage Champion, the obelisk puzzle, the balanced war with neutral trumpet and Dark Arbiter,
+Malwick and Niles success, failure and the 1,007-hour pre-trigger boundary, Stone City Troglodytes, Haldar's Remains,
+Darron's deck, the Lantern of Light, Davrik's Signet Ring, the Griffin hunt, the Evenmorn map taken from Tidewater
+before Falk's first Priest promotion, the Moon altar before Rebecca's Priest of Light, the Sun altar before Falk's
+Priest of Dark, the four Lich jars taken from the Walls of Mist chest and Markham's Vase before the Rogue hand-in.
+
+## Audit and results
+
+The earlier source audit and GrayFace reconciliation supply the baseline for the November 24–25 review. The finite
+headless audit has no remaining demonstrated runtime defect or mandatory executable headless gate after its
+recorded diagnostic follow-ups. The broader acceptance boundary remains open. See [MM7 audit](mm7-audit.md).
+
+The latest installed repairs include retaliation, indoor summons, rejected and canceled consumables, composite
+weapon effects, artifact effects, sunrise, collision pressure plates and Zombie appearance. Telekinesis event
+commands use the caster as their implicit recipient, and main-hand spear replacement checks the chosen destination.
+Those last two are intentional improvements to inherited behavior. They preserve recovery, admission, explicit
+event targets and actual offhand restrictions.
+
+The older integrated repairs below remain part of the baseline.
+
+### Combat audit fixes
+
+All MM7-only behind title checks, each with a focused test that failed first:
+
+- Break Weapon picks an equipped weapon, and an unarmed target is safe.
+- MM7 liches take no Mind or Body damage.
+- Divine Restoration clears the target's conditions, not the drinker's.
+- `FireAr` resolves to the flaming archer arrow.
+- Divine Intervention: higher Light skill shortens recovery. A Zombie keeps its Zombie condition.
+- Monster spell projectiles carry the selected spell's ability, not the first slot's.
+- `Ener` in a monster attack field parses as Energy, not Earth.
+- Event Day of the Gods at Master and Grandmaster matches the ordinary cast's power.
+- Death explosions use their own special damage dice and type.
+- Spirit Lash out of range keeps its mana and takes failure recovery.
+- Charged wands use the novice recovery row for both cast and display.
+- Character Fate adds its one-use hit bonus, monster Fate subtracts it.
+- Squire adds 2 to every weapon and armor skill, Sage adds 6 to Item ID and Monster ID.
+- The turn queue no longer skips actor index 10.
+
+### GrayFace reconciliation
+
+GrayFace MM7 Patch 2.5.7 is a bug index and compatibility oracle, never code to copy. Each finding is reproduced
+against shipped data first, then fixed with an exact-signature compatibility seam that disengages on patched or custom
+data. Closed so far: the Wine Cellar Vampire's Cape carrier, Loren Steel and Riverstride timeouts, Roland's key and the
+Colony Zod movie replay, Castle Harmondale banners, advisor flags and early golem, the quest-item chests in Titan's
+Stronghold, the Breeding Zone, Tidewater and Barrow II, reappearing paintings, Haldar's Remains, the Champion Arena
+total, the Avlee rock, Mount Nighon doors and peasants, the final quest left in the journal, Deyja's guards, the
+Giants' wishing well charge, Kastore's swapped texts, the Spy greeting, Lady Carmine's dagger, Tor Anwyn's greeting and
+the Lich jars.
+
+### Items, artifacts and scrolls
+
+- Level-seven treasure marks its artifact found and honours the artifact cap. An indoor spawned artifact keeps its
+  item so it can be picked up. `GameTests_0500.cpp`.
+- Item-, actor- and character-target scrolls return to the cursor when the target pick is cancelled, also when the
+  caster is knocked out. `GameTests_MM7Scrolls.cpp`.
+
+### Transition crash repair
+
+An owner playtest on 2026-11-15 crashed when the Enter that accepted the Dragon's Cave transition also reached the
+turn-based toggle. The nearby-AI list still held Emerald Island actor IDs, which indexed the smaller indoor actor list.
+World preparation now clears that list before replacing actors, and turn-based admission rejects out-of-range IDs.
+`MM7TransitionCombat.StalePreviousMapActorIsIgnoredAtTurnBasedStart`.
+
+## Harnesses and runners
+
+- **Gameplay harness.** `driveMovementInput` presses, holds and releases a real key for a bounded number of frames.
+  `fightActorWithAttackInput` attacks through the attack key and records the target's HP. Setup may teleport, the
+  measured segment may not. `tools/run_mm7_gameplay_harness.py` runs the `MM7GameplayHarness`, `MM7CombatHarness`
+  and optional `MM7BarrowTraversal` suites in fresh headless processes.
+- **Campaign chain runner.** `tools/run_mm7_campaign_chain.py` runs chain chapters in order in fresh processes, each
+  loading the previous chapter's save from a marked disposable profile. `--title mm7-dark` and `--title mm7-war-dark`
+  run the Dark chains, `--title mm6` the MM6 chain.
+- **Disposable save gate.** A writer saves into an owner-only temporary profile and a reader in a separate process
+  loads it through the normal Load menu and checks the slot is byte-identical. `GameTests_MM7DisposableSave.cpp`.
+- **Pre-tag checkpoint sweep.** `tools/run_mm7_pretag_checkpoints.py` reads the pair registry in
+  `test/Bin/GameTest/GameTestMain.cpp` and runs every writer and reader pair one at a time, each in a fresh marked
+  temporary profile, stopping at the first failure. It is a local gate before a new tag, never part of ordinary
+  builds, default game tests or CI. `--list` prints the pairs. `tools/run_mm7_priest_checkpoints.py` and
+  `tools/run_mm7_lich_checkpoint.py` run the promotion pairs alone. A measured Lich pair peaked near 118 MB resident
+  per process with a 720 KiB profile. Writer and reader run in turn, so memory doesn't grow with the pair count.
+- **Owned-save probe.** `tools/probe_mm7_owned_save.py` copies one owner slot into a marked owner-only temporary
+  profile and loads it in fresh processes through the normal menu, once as the primary and once as the backup behind
+  a corrupt primary. It fingerprints the source before and after. A probe is not a checkpoint pair.
+- **Hidden captures.** `MM7OffscreenFrame.*` renders frames offscreen without a visible window. Every image is
+  inspected whole before it counts as evidence.
+
+## Saves
+
+MM7 native saves are written atomically: complete bytes are staged beside the slot and one valid previous primary is
+kept as `.bak`. Loading runs a bounded structural preflight over framing, decompression, map deltas, images, item,
+actor and door references. A corrupt primary falls back to a valid backup without rewriting either file. Serialization
+no longer mutates live state until the write succeeds. `src/Engine/MM7/MM7AtomicSaveFile.cpp`,
+`src/Engine/MM7/MM7SaveValidation.cpp`.
+
+## Runtime paths and save migration
+
+The Atlas and the direct MM7 helper default to `Game Data/MM7` and `Profiles/MM7-Atlas` under
+`~/Library/Application Support/Enroth Continuum/`. `ENROTH_CONTINUUM_MM7_PATH` overrides the data path, the older
+`OPENENROTH_MM7_PATH` still works when the new one is unset. The helper writes `enroth-continuum-mm7.ini` and a rotating
+`enroth-continuum-mm7` log, and reads a legacy `openenroth.ini` once without touching it. Startup no longer copies saves
+out of the data folder.
+
+Older save folders hold different saves with colliding names. They are never merged by filename. Saves move into
+`Profiles/MM7-Atlas/saves` by hand, one explicit choice per collision, with both originals kept.
+
+## Mods
+
+The Atlas Atelier offers opt-in MM7 mods for a Private mods launch only: portrait moods, an armor AC override, vendor
+stock refreshed on entry, All Artifacts + Storage (every spawnable artifact obtainable once, Castle Harmondale's
+chests as storage), Fortune's Turn (one choice since 2026-11-22 that covers the chest reroll button and rerolls of random
+monster and click loot, bounty targets, ore smith rewards and weapon enchantments) and the default-off Dragoon class.
+Details are in [Mods and Atlas](mods-and-atlas.md) and [Dragoon](mm7-dragoon.md).
+
+## Full audit plan
+
+- Ordinary Mac keyboard, mouse, focus, window, fullscreen and display-scale acceptance on the installed candidate.
+- Heard music, voices, sound and movies, with owner recording and macOS permission acceptance.
+- Long graphical play through an ending, with installed save/reload and successive title sessions.
+- The Strange Temple's settled native exit position and the named reference questions in [MM7 audit](mm7-audit.md).
+- A fresh current end-to-end wrapper invocation if that build-route check is wanted. The accepted personal Mac
+  component milestone already passes.
+
+The [playthrough verdict](mm7-playthrough-go-no-go.md) names what changes invalidate the recorded automated GO.
+Raw evidence, saves, original engine bytes, images and logs remain private and ignored.
+
+## Source
+
+- [MM7AtomicSaveFile.cpp](../src/Engine/MM7/MM7AtomicSaveFile.cpp), [MM7SaveValidation.cpp](../src/Engine/MM7/MM7SaveValidation.cpp)
+- [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp), [MM7ProfilePath.swift](../launcher/MM7ProfilePath.swift)
+- [MM7CampaignChain.h](../test/Bin/GameTest/MM7CampaignChain.h), [MM7GameplayHarness.h](../test/Bin/GameTest/MM7GameplayHarness.h)
+- [GameTests_MM7TransitionCombat.cpp](../test/Bin/GameTest/GameTests_MM7TransitionCombat.cpp)
+- [GameTests_MM7Scrolls.cpp](../test/Bin/GameTest/GameTests_MM7Scrolls.cpp)
+- [GameTests_MM6RestRobustness.cpp](../test/Bin/GameTest/GameTests_MM6RestRobustness.cpp), including the MM7 rest control
+- [run_mm7_campaign_chain.py](../tools/run_mm7_campaign_chain.py), [run_mm7_gameplay_harness.py](../tools/run_mm7_gameplay_harness.py)
+- [run_mm7_pretag_checkpoints.py](../tools/run_mm7_pretag_checkpoints.py), [probe_mm7_owned_save.py](../tools/probe_mm7_owned_save.py),
+  [GameTests_MM7DisposableSave.cpp](../test/Bin/GameTest/GameTests_MM7DisposableSave.cpp)
+- [GameTests_MM7LightWalls.cpp](../test/Bin/GameTest/GameTests_MM7LightWalls.cpp),
+  [GameTests_MM7WarAlternatives.cpp](../test/Bin/GameTest/GameTests_MM7WarAlternatives.cpp),
+  [MM7MalwickCampaign.cpp](../test/Bin/GameTest/MM7MalwickCampaign.cpp)
+
+See also: [MM7 audit](mm7-audit.md), [Playthrough verdict](mm7-playthrough-go-no-go.md), [Mods and Atlas](mods-and-atlas.md), [Testing](testing.md)

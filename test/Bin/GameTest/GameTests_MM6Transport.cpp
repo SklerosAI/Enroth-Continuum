@@ -1,9 +1,16 @@
+#include <unistd.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/NPCEnums.h"
 #include "Engine/Party.h"
@@ -14,6 +21,9 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UISaveLoad.h"
+
+#include "Utility/ScopeGuard.h"
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -76,7 +86,7 @@ static void takeCoachFromNewSorpigal(EngineController &game) {
     // Space at the door of the New Sorpigal stable, then its only route to outd3.
     enterNewSorpigalStable(game);
     game.pressGuiButton("HouseDialogue_Option0");
-    game.tick(17); // The coach leaves a second and a half after the party pays, then the house closes.
+    game.tick(12); // The horseman says farewell, the coach leaves and the house closes.
     game.skipLoadingScreen();
     game.tick();
 }
@@ -92,6 +102,30 @@ static void boardShip(EngineController &game, Vec3f dock, int yaw, int decoratio
 static void sail(EngineController &game, int slot) {
     game.pressGuiButton(fmt::format("HouseDialogue_Option{}", slot));
     game.tick(27); // The ship leaves two and a half seconds after the party pays, then the house closes.
+    game.skipLoadingScreen();
+    game.tick();
+}
+
+static std::filesystem::path createTempProfile() {
+    // An owner-only mm6-restart- folder in the system temp folder, the only kind of profile a test saves into.
+    const std::filesystem::path tempRoot = std::filesystem::canonical(std::filesystem::temp_directory_path());
+    std::string created = (tempRoot / "mm6-restart-transport-XXXXXX").string();
+    if (!mkdtemp(created.data()))
+        throw std::runtime_error("Can't create a temporary MM6 profile");
+    return std::filesystem::canonical(created);
+}
+
+static void loadAutosaveFromMenu(EngineController &game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto slot = std::ranges::find(slots, std::string("autosave.ec6"), &SavegameSlot::fileName);
+    ASSERT_NE(slot, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", slot - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
     game.skipLoadingScreen();
     game.tick();
 }
@@ -280,4 +314,74 @@ GAME_TEST(MM6Transport, HiredHorsemanShortensCoach) {
     EXPECT_CONTAINS(optionsTape, std::vector<std::string>{routeLabel(1, "outd3.odm")});
     EXPECT_CONTAINS(timeTape.adjacentDeltas(), Duration::fromDays(1).ticks());
     EXPECT_MISSES(timeTape.adjacentDeltas(), Duration::fromDays(2).ticks());
+}
+
+GAME_TEST(MM6Transport, CoachAutosaveKeepsTheFare) {
+    // The autosave of a coach trip was written after the fare and the trip's days, so loading it put the party back at
+    // the stable two days later and without the fare.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    const MapId outd3 = pMapTable->GetMapInfo("outd3.odm");
+    auto mapTape = tapes.map();
+    auto goldTape = tapes.gold();
+    auto timeTape = tapes.custom([] { return pParty->GetPlayingTime().ticks(); });
+    auto positionTape = tapes.custom([] { return Vec2f(pParty->pos.x, pParty->pos.y); });
+    test.startTaping();
+
+    takeCoachFromNewSorpigal(game);
+    loadAutosaveFromMenu(game);
+
+    EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
+    EXPECT_EQ(goldTape, tape(200, 175, 200));
+    EXPECT_CONTAINS(timeTape.adjacentDeltas(), Duration::fromDays(2).ticks()); // The trip.
+    EXPECT_LT(timeTape.back() - timeTape.front(), Duration::fromHours(1).ticks());
+    EXPECT_EQ(positionTape.back(), Vec2f(-10346, -9472)); // At the stable door.
+    game.runGameRoutine([&] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    });
+}
+
+GAME_TEST(MM6Transport, CoachLeavesWhenTheHorsemanIsDone) {
+    // The coach always left after the original's fixed second and a half. With the GrayFace fix it leaves as soon as
+    // the horseman's farewell ends, a second in New Sorpigal.
+    auto screenTape = tapes.screen();
+    auto soundsTape = tapes.sounds();
+    std::vector<int> waits;
+    for (bool fix : {true, false}) {
+        engine->config->gameplay.FixTravelSpeechDelay.setValue(fix);
+        startNewGameThroughInput(game);
+        test.startTaping();
+        enterNewSorpigalStable(game);
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick();
+        int frames = 0;
+        for (; frames < 100 && current_screen_type == SCREEN_HOUSE; frames++)
+            game.tick(); // The party waits in the stable until the coach leaves.
+        waits.push_back(frames);
+        test.stopTaping();
+        game.goToMainMenu();
+    }
+
+    EXPECT_EQ(waits, std::vector<int>({11, 16})); // The house closes a frame after the coach leaves.
+    EXPECT_EQ(soundsTape.flatten().count(static_cast<SoundId>(31102)), 2); // The horseman's farewell, 11_02.
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
+}
+
+GAME_TEST(MM6Transport, CoachClearsRecovery) {
+    // A coach trip clears the recovery of a character who has just attacked, as MM6's travel rest does.
+    startNewGameThroughInput(game);
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    auto recoveringTape = tapes.custom([] { return std::pair(pParty->uCurrentDayOfMonth, pParty->pCharacters[0].timeToRecovery > 0_ticks); });
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_A); // A swing at the air, nobody is in reach.
+    game.tick();
+    takeCoachFromNewSorpigal(game);
+
+    EXPECT_EQ(recoveringTape, tape(std::pair(0, true), std::pair(2, false))); // Still recovering when the coach leaves.
 }

@@ -5,10 +5,12 @@
 #include <algorithm>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
@@ -17,7 +19,9 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -116,6 +120,8 @@ void Party::zero(bool resetMouseCursor) {
     mm6Reputation = 0;
     mm6TavernDrinks.fill(false);
     mm6TavernTips.fill(0);
+    mm6Bribes = 0;
+    mm6LastTown = MAP_INVALID;
     monster_id_for_hunting.fill(MONSTER_INVALID);
     monster_for_hunting_killed.fill(false);
     days_played_without_rest = 1;
@@ -932,7 +938,7 @@ void Party::GivePartyExp(int pEXPNum) {
     }
 }
 
-void Party::partyFindsGold(int amount, GoldReceivePolicy policy) {
+FoundGold Party::foundGold(int amount, GoldReceivePolicy policy) const {
     int hirelingSalaries = 0;
     unsigned int goldToGain = amount;
 
@@ -960,7 +966,10 @@ void Party::partyFindsGold(int amount, GoldReceivePolicy policy) {
             goldToGain += (signed int)(10 * goldToGain) / 100;
         }
         if (hirelingSalaries) {
-            hirelingSalaries = (signed int)(goldToGain * hirelingSalaries / 100) / 100;
+            if (engine->gameTitle() == GameTitle::MM6)
+                hirelingSalaries = hirelingSalaries / 100 * static_cast<int>(goldToGain) / 100; // MM6.exe 0x41EFA5.
+            else
+                hirelingSalaries = (signed int)(goldToGain * hirelingSalaries / 100) / 100;
             if (hirelingSalaries < 1) {
                 hirelingSalaries = 1;
             }
@@ -969,9 +978,14 @@ void Party::partyFindsGold(int amount, GoldReceivePolicy policy) {
             status = localization->format(LSTR_YOU_FOUND_LU_GOLD, amount);
         }
     }
-    AddGold(goldToGain - hirelingSalaries);
-    if (status.length() > 0) {
-        engine->_statusBar->setEvent(status);
+    return FoundGold{static_cast<int>(goldToGain), hirelingSalaries, std::move(status)};
+}
+
+void Party::partyFindsGold(int amount, GoldReceivePolicy policy) {
+    FoundGold found = foundGold(amount, policy);
+    AddGold(found.gold - found.hirelingShare);
+    if (found.status.length() > 0) {
+        engine->_statusBar->setEvent(found.status);
     }
 }
 
@@ -990,7 +1004,8 @@ void Party::dropHeldItem() {
     sprite.uSectorID = pBLVRenderParams->uPartyEyeSectorID;
     sprite.timeSinceCreated = 0_ticks;
     sprite.containing_item = pPickedItem;
-    sprite.Create(_viewYaw, 184, 200, 0);
+    const int yaw = engine->gameTitle() == GameTitle::MM6 ? mm6::droppedItemYaw(_viewYaw, mouse->position().x, pCamera3D->screenCenterX) : _viewYaw;
+    sprite.Create(yaw, 184, 200, 0);
 
     pParty->takeHoldingItem();
 }
@@ -1052,6 +1067,10 @@ void Party::initializeCollectedArtifactsFromOwnedItems() {
 }
 
 void Party::recordArtifactAcquisition(const Item &item) {
+    if (this == pParty && engine && engine->gameTitle() == GameTitle::MM6) {
+        mm6::recordArtifactAcquisition(item.itemId);
+        return;
+    }
     if (!engine || !mm7::mods::allArtifactsStorageEnabled(engine->gameTitle()))
         return;
     if (!artifactCollectionInitialized)

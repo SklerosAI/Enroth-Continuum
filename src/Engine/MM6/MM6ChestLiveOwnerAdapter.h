@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +16,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestMapLoadHandoff.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6OutdoorWire.h"
@@ -31,6 +33,8 @@ struct ChestLiveBinding {
     std::vector<std::uint8_t> *deltaBytes = nullptr;
     ChestTitleState *titleState = nullptr;
     const MM6IndoorSnapshot *indoorBase = nullptr;  // Required only indoors.
+    ChestOverflow overflow = ChestOverflow::Hidden;
+    const std::array<std::uint8_t, 30> *collectedArtifactFlags = nullptr; // Set under the All Artifacts mod.
 };
 
 struct ChestLiveCandidate {
@@ -39,6 +43,7 @@ struct ChestLiveCandidate {
     std::uint32_t nextLcgState = 0;
     std::array<std::uint8_t, 30> generatedArtifactFlags = {};
     int markersVisited = 0;
+    ChestRecordSet rolledFrom = {}; // The chest records before the roll.
 };
 
 inline bool copyChestRecords(std::span<const std::uint8_t> section, ChestRecordSet *records) {
@@ -58,7 +63,7 @@ inline bool liveChestsMatchSidecar(GameTitle title, const std::vector<Chest> &ch
         if (chests[index].position)  // UpdateChestPositions follows the load-time generator call.
             return false;
         Chest_MM7 live{};
-        snapshot(chests[index], &live);
+        snapshotChest(chests[index], &live);
         const ChestRecord &raw = records[index];
         if (live.chestTypeId != readChest16(raw, 0) || live.flags != readChest16(raw, 2))
             return false;
@@ -66,7 +71,7 @@ inline bool liveChestsMatchSidecar(GameTitle title, const std::vector<Chest> &ch
             if (std::memcmp(&live.items[slot], raw.data() + 4 + slot * 28, 24) != 0)
                 return false;
         const auto grid = decodeChestGridWire(title, raw);
-        if (!grid || live.inventoryMatrix != *grid)
+        if (!grid || !std::equal(grid->begin(), grid->begin() + CHEST_PAGE_CELLS, live.inventoryMatrix.begin()))
             return false;
     }
     return true;
@@ -89,6 +94,8 @@ inline std::optional<ChestLiveCandidate> stageChestLiveOwnerHandoff(
         owners.title = binding.title;
         owners.rngState = binding.titleState->lcgState;
         owners.generatedArtifactFlags = binding.titleState->generatedArtifactFlags;
+        if (binding.collectedArtifactFlags)
+            owners.collectedArtifactFlags = *binding.collectedArtifactFlags;
         MM6IndoorSnapshot indoorWire;
         OutdoorDeltaWire outdoorWire;
         if (binding.levelType == LEVEL_INDOOR) {
@@ -115,6 +122,7 @@ inline std::optional<ChestLiveCandidate> stageChestLiveOwnerHandoff(
         result.nextLcgState = staged->nextRngState;
         result.generatedArtifactFlags = staged->generatedArtifactFlags;
         result.markersVisited = staged->markersVisited;
+        result.rolledFrom = owners.records;
         if (binding.levelType == LEVEL_INDOOR) {
             const auto &section = indoorWire.section(MM6IndoorSectionKind::Chests);
             std::string bytes(static_cast<const char *>(section.bytes.data()), section.bytes.size());
@@ -145,7 +153,7 @@ static_assert(noexcept(std::declval<std::vector<std::uint8_t> &>().swap(
 inline bool applyChestLiveOwnerHandoff(
     const ChestLiveBinding &binding, MapTreasureLevel mapLevel, const ItemTable &table,
     const std::array<std::uint8_t, 30> &partyOwnedArtifactFlags,
-    bool preserveMarkerFree = false) {
+    bool preserveMarkerFree = false, std::optional<ChestRecordSet> *rolledFrom = nullptr) {
     auto staged = stageChestLiveOwnerHandoff(binding, mapLevel, table, partyOwnedArtifactFlags);
     if (!staged)
         return false;
@@ -167,6 +175,8 @@ inline bool applyChestLiveOwnerHandoff(
     binding.deltaBytes->swap(staged->deltaBytes);
     binding.titleState->lcgState = staged->nextLcgState;
     binding.titleState->generatedArtifactFlags = staged->generatedArtifactFlags;
+    if (rolledFrom)
+        *rolledFrom = staged->rolledFrom;
     return true;
 }
 
@@ -176,7 +186,7 @@ inline bool applyChestLiveOwnerHandoff(
 inline bool applyActiveChestLiveOwnerHandoff(
     GameTitle title, MapTreasureLevel mapLevel, const ItemTable &table,
     const std::array<std::uint8_t, 30> &partyOwnedArtifactFlags,
-    bool preserveMarkerFree = false) {
+    bool preserveMarkerFree = false, std::optional<ChestRecordSet> *rolledFrom = nullptr) {
     if (title != GameTitle::MM6)
         return false;
     ChestLiveBinding binding;
@@ -184,6 +194,7 @@ inline bool applyActiveChestLiveOwnerHandoff(
     binding.levelType = uCurrentlyLoadedLevelType;
     binding.chests = &vChests;
     binding.titleState = &chestTitleState();
+    binding.collectedArtifactFlags = collectedArtifactExclusion();
     if (binding.levelType == LEVEL_OUTDOOR && pOutdoor) {
         binding.deltaBytes = &pOutdoor->mm6DeltaBytes;
     } else if (binding.levelType == LEVEL_INDOOR && pIndoor &&
@@ -194,12 +205,12 @@ inline bool applyActiveChestLiveOwnerHandoff(
         base.sections.push_back({MM6IndoorSectionKind::DoorSlots, Blob(), 200});
         binding.indoorBase = &base;
         return applyChestLiveOwnerHandoff(binding, mapLevel, table,
-                                         partyOwnedArtifactFlags, preserveMarkerFree);
+                                         partyOwnedArtifactFlags, preserveMarkerFree, rolledFrom);
     } else {
         return false;
     }
     return applyChestLiveOwnerHandoff(binding, mapLevel, table,
-                                     partyOwnedArtifactFlags, preserveMarkerFree);
+                                     partyOwnedArtifactFlags, preserveMarkerFree, rolledFrom);
 }
 
 }  // namespace mm6

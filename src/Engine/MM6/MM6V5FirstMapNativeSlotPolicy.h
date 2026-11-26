@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -20,6 +21,8 @@ struct V5FirstMapNativeRoot {
     std::filesystem::path startupResolvedMm6Root;
     std::filesystem::path requestedRoot;
 };
+
+using SaveThumbnailCapture = std::function<std::vector<std::uint8_t>()>;
 
 inline constexpr std::string_view AUTOSAVE_SLOT = "autosave.ec6";
 
@@ -85,13 +88,15 @@ V5FirstMapSaveOutcome writeNumberedSlotCandidate(
  * @param title                         Must be MM6.
  * @param validate                      Full semantic validator for the candidate and the files of the slot.
  * @param fault                         Fault injection for tests, empty otherwise.
+ * @param captureThumbnail              Optional viewport capture, invoked after gameplay capture. Empty yields no preview.
  * @return                              Written candidate and the atomic outcome. Anything but `Committed` leaves
  *                                      the slot for read-only preflight before a retry.
  */
 V5FirstMapSaveAttempt writeV5FirstMapNativeLiveSave(
     const V5FirstMapNativeRoot &root, std::string_view slotName,
     std::span<const std::uint8_t> sourceV4, std::string_view displayName, V5FirstMapCaptureBoundary boundary,
-    GameTitle title, const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault = {});
+    GameTitle title, const SaveCandidateValidator &validate, const detail::AtomicSaveFault &fault = {},
+    const SaveThumbnailCapture &captureThumbnail = {});
 
 /**
  * Read-only list of the slots under the startup MM6 root. Disk is never repaired.

@@ -24,15 +24,18 @@
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/mm7_data.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/String/Format.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UISpell.h"
 
 static void completeEditableMM6Party() {
     for (Character &character : pParty->pCharacters) {
@@ -77,21 +80,28 @@ static void enterFirstMapFromNewGame(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static constexpr int KNIGHT = 0;
+static constexpr int CLERIC = 1;
 static constexpr int SORCERER = 2;
+static constexpr int DRUID = 3;
 
 static PlatformKey characterKey(int characterIndex) {
     return static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_DIGIT_1) + characterIndex);
 }
 
-static void teachSorcerer(SpellId spell, CombinedSkillValue value) {
-    Character &sorcerer = pParty->pCharacters[SORCERER];
-    sorcerer.pActiveSkills[skillForSpell(spell)] = value;
-    sorcerer.bHaveSpell[spell] = true;
-    sorcerer.mana = 100;
+static void teachSpell(int characterIndex, SpellId spell, CombinedSkillValue value) {
+    Character &character = pParty->pCharacters[characterIndex];
+    character.pActiveSkills[skillForSpell(spell)] = value;
+    character.bHaveSpell[spell] = true;
+    character.mana = 100;
 }
 
-static void selectInSpellbook(EngineController &game, SpellId spell) {
-    game.pressAndReleaseKey(characterKey(SORCERER));
+static void teachSorcerer(SpellId spell, CombinedSkillValue value) {
+    teachSpell(SORCERER, spell, value);
+}
+
+static void selectInSpellbook(EngineController &game, SpellId spell, int caster = SORCERER) {
+    game.pressAndReleaseKey(characterKey(caster));
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_C);
     game.tick();
@@ -101,8 +111,8 @@ static void selectInSpellbook(EngineController &game, SpellId spell) {
     game.tick();
 }
 
-static void castFromSpellbook(EngineController &game, SpellId spell) {
-    selectInSpellbook(game, spell);
+static void castFromSpellbook(EngineController &game, SpellId spell, int caster = SORCERER) {
+    selectInSpellbook(game, spell, caster);
     game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(spell))); // A second click casts it.
     game.tick(2); // The book closes, the spell takes effect or opens the target picker on the next frame.
 }
@@ -175,6 +185,30 @@ static Vec3f waterAhead() {
             return position;
     }
     throw std::runtime_error("No water ahead of the party");
+}
+
+static void openCharacterScreen(EngineController &game, int characterIndex) {
+    game.pressAndReleaseKey(characterKey(characterIndex));
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+}
+
+static void drinkFromBackpack(EngineController &game, int characterIndex, Pointi cell) {
+    // The character picks the potion up in the backpack and drops it on the paperdoll.
+    openCharacterScreen(game, characterIndex);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + cell * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200}); // The paperdoll.
+    game.tick();
+}
+
+static void lookAtStats(EngineController &game, int characterIndex) {
+    openCharacterScreen(game, characterIndex);
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
 }
 
 GAME_TEST(MM6PlayerSpells, Fly) {
@@ -333,6 +367,70 @@ GAME_TEST(MM6PlayerSpells, AttackSpells) {
     }
 }
 
+GAME_TEST(MM6PlayerSpells, BoltsDontPickAnItem) {
+    // Fire Bolt and Ice Bolt share their numbers with MM7's Fire Aura and Recharge Item, which pick an item in the
+    // backpack. Cast from the spellbook, they fly at the monster and never open the item screen.
+    for (SpellId spell : {mm6::SPELL_FIRE_BOLT, mm6::SPELL_ICE_BOLT}) {
+        SCOPED_TRACE(fmt::format("spell={}", std::to_underlying(spell)));
+        test.prepareForNextTest();
+        enterFirstMapFromNewGame(game);
+        teachSorcerer(spell, CombinedSkillValue(10, MASTERY_NOVICE));
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int monster = game.spawnMonster(pParty->pos + ahead * 1000, sturdyMonster(), SPAWN_DUMMY)->id;
+        auto hpTape = actorTapes.hp(monster);
+        auto screenTape = tapes.screen();
+        auto targetWindowTape = tapes.custom([] { return pGUIWindow_CastTargetedSpell ? pGUIWindow_CastTargetedSpell->eWindowType : WINDOW_NULL; });
+        test.startTaping();
+
+        castFromSpellbook(game, spell);
+        for (int frame = 0; frame < 20 && hpTape.size() == 1; frame++)
+            game.tick(); // The bolt flies to the monster.
+
+        EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_SPELL_BOOK, SCREEN_GAME));
+        EXPECT_EQ(targetWindowTape, tape(WINDOW_NULL));
+        EXPECT_EQ(hpTape.size(), 2);
+    }
+}
+
+GAME_TEST(MM6PlayerSpells, ItemScreenHasMM6Art) {
+    // The screen where a spell picks an item drew MM7's paperdoll and fr_strip and x_x_u, which MM6's icons.lod lacks.
+    // MM6.exe draws leather, the backpack, the side borders and buttesc1 under Cancel. The screen opens in code, as
+    // the cast queue opens it for Enchant Item.
+    enterFirstMapFromNewGame(game);
+    CastSpellInfo enchantItem;
+    enchantItem.uSpellID = mm6::SPELL_ENCHANT_ITEM;
+    enchantItem.casterCharacterIndex = SORCERER;
+    enchantItem.flags = ON_CAST_TargetedEnchantment;
+    auto quadTape = tapes.hudQuads();
+    auto screenTape = tapes.screen();
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    game.runGameRoutine([&] {
+        pGUIWindow_CastTargetedSpell = enchantItem.GetCastSpellInInventoryWindow();
+        IsEnchantingInProgress = true;
+        enchantingActiveCharacter = pParty->activeCharacterIndex();
+    });
+    game.tick();
+    const AccessibleVector<DrawnQuad> screen = quadTape.back();
+    game.pressAndReleaseButton(BUTTON_LEFT, {420, 330}); // Cancel.
+    game.tick();
+
+    AccessibleVector<std::string> textures;
+    for (const DrawnQuad &quad : screen)
+        textures.push_back(quad.texture);
+    EXPECT_EQ(screenTape, tape(SCREEN_CASTING, SCREEN_GAME));
+    EXPECT_CONTAINS(statusTape, std::string("Select Target"));
+    EXPECT_CONTAINS(screen, (DrawnQuad{"leather", {8, 8}}));
+    EXPECT_CONTAINS(screen, (DrawnQuad{"fr_inven", {14, 17}}));
+    EXPECT_CONTAINS(screen, (DrawnQuad{"border5", {7, 8}}));
+    EXPECT_CONTAINS(screen, (DrawnQuad{"border6", {461, 8}}));
+    EXPECT_CONTAINS(screen, (DrawnQuad{"buttesc1", {392, 318}}));
+    EXPECT_MISSES(textures, std::string("fr_strip"));
+    EXPECT_MISSES(textures, std::string("backdoll"));
+    EXPECT_MISSES(textures, std::string("x_x_u"));
+}
+
 GAME_TEST(MM6PlayerSpells, PartyBuffs) {
     // MM6 Torch Light, Wizard Eye and the protection spells were turned down as not available, and MM6 Protection from
     // Magic has the ID of MM7 Protection from Earth.
@@ -440,6 +538,61 @@ GAME_TEST(MM6PlayerSpells, BlessAndHeroism) {
     }
 }
 
+GAME_TEST(MM6PlayerSpells, StrongerShorterBlessReplacesLongerOne) {
+    // A Bless that would end sooner was refused even when it was stronger, so casting Bless after drinking a Bless
+    // potion left the attack bonus at the potion's. A weaker Bless that would end sooner is still refused.
+    for (bool stronger : {true, false}) {
+        SCOPED_TRACE(fmt::format("stronger={}", stronger));
+        test.prepareForNextTest();
+        auto powerTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.pCharacterBuffs[CHARACTER_BUFF_BLESS].power; });
+        auto timeLeftTape = buffDurationTape(tapes, []() -> const SpellBuff & { return pParty->pCharacters[KNIGHT].pCharacterBuffs[CHARACTER_BUFF_BLESS]; });
+        auto clericMpTape = charTapes.mp(CLERIC);
+        auto textTape = tapes.drawnTexts();
+        enterFirstMapFromNewGame(game);
+        teachSpell(CLERIC, mm6::SPELL_BLESS, CombinedSkillValue(1, MASTERY_NOVICE));
+        Pointi potion;
+        if (stronger) {
+            potion = pParty->pCharacters[KNIGHT].inventory.add(Item(static_cast<ItemId>(177))).geometry().topLeft();
+        } else {
+            teachSpell(DRUID, mm6::SPELL_BLESS, CombinedSkillValue(2, MASTERY_NOVICE));
+        }
+        test.startTaping();
+
+        if (stronger) {
+            drinkFromBackpack(game, KNIGHT, potion);
+            for (int frame = 0; frame < 100 && pParty->pCharacters[KNIGHT].timeToRecovery > 0_ticks; frame++)
+                game.tick(); // The knight recovers from the drink, a recovering character can't be selected.
+        } else {
+            castFromSpellbook(game, mm6::SPELL_BLESS, DRUID);
+            game.pressAndReleaseKey(characterKey(KNIGHT));
+            game.tick();
+        }
+        lookAtStats(game, KNIGHT);
+        castFromSpellbook(game, mm6::SPELL_BLESS, CLERIC);
+        game.pressAndReleaseKey(characterKey(KNIGHT));
+        game.tick();
+        lookAtStats(game, KNIGHT);
+
+        auto attackRows = textTape.flatten()
+            .map([](const DrawnText &text) { return text.text; })
+            .filter([](const std::string &text) { return text.starts_with("Attack"); })
+            .unique();
+        EXPECT_LT(clericMpTape.back(), clericMpTape.front());
+        if (stronger) {
+            EXPECT_EQ(powerTape, tape(0, 5, 6));
+            EXPECT_CONTAINS(timeLeftTape, Duration::fromHours(6));
+            EXPECT_CONTAINS(timeLeftTape, Duration::fromMinutes(69));
+            EXPECT_CONTAINS(attackRows, "Attack\t100+5\n");
+            EXPECT_EQ(attackRows.back(), "Attack\t100+6\n");
+        } else {
+            EXPECT_EQ(powerTape, tape(0, 7));
+            EXPECT_CONTAINS(timeLeftTape, Duration::fromMinutes(74));
+            EXPECT_MISSES(timeLeftTape, Duration::fromMinutes(69));
+            EXPECT_EQ(attackRows, tape(std::string("Attack\t100+7\n")));
+        }
+    }
+}
+
 GAME_TEST(MM6PlayerSpells, HealingSpells) {
     // MM6 Healing Touch has the ID of MM7 Fate and Cure Wounds the ID of MM7 Regeneration, both were turned down as not
     // available.
@@ -490,6 +643,29 @@ GAME_TEST(MM6PlayerSpells, FirstAidShortensTargetRecovery) {
     EXPECT_EQ(recoveryTape, tape(Duration(), Duration::fromTicks(4)));
 }
 
+GAME_TEST(MM6PlayerSpells, CureWeaknessWindow) {
+    // Expert Cure Weakness cured a weakness 2 hours old at skill 1, where its description promises 1 hour per skill
+    // point. MM6.exe allows 3 hours, which fix_condition_spells turns off.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixConditionSpells.setValue(fix);
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto mpTape = charTapes.mp(SORCERER);
+        enterFirstMapFromNewGame(game);
+        teachSorcerer(SPELL_BODY_CURE_WEAKNESS, CombinedSkillValue(1, MASTERY_EXPERT));
+        pParty->pCharacters[KNIGHT].conditions.set(CONDITION_WEAK, pParty->GetPlayingTime() - Duration::fromHours(2));
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_BODY_CURE_WEAKNESS);
+        game.pressAndReleaseKey(characterKey(KNIGHT));
+        game.tick();
+
+        EXPECT_EQ(mpTape.size(), 2);
+        EXPECT_EQ(conditionTape, fix ? tape(CONDITION_WEAK) : tape(CONDITION_WEAK, CONDITION_GOOD));
+    }
+}
+
 GAME_TEST(MM6PlayerSpells, MonsterDispelMagicEndsEveryBuff) {
     // A monster's Dispel Magic left Protection from Magic on the party, with its icon on the buff shelf.
     auto partyBuffsTape = tapes.custom([] { return activePartyBuffs(); });
@@ -534,5 +710,72 @@ GAME_TEST(MM6PlayerSpells, ShieldHalvesArrows) {
 
         EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(500));
         EXPECT_EQ(hpTape, tape({38, 22, 22, 20}, {38, 22, shield ? 20 : 18, 20}));
+    }
+}
+
+GAME_TEST(MM6PlayerSpells, ExpertStaticChargeCost) {
+    // Expert Static Charge cost 2 spell points, where spells.txt and the spell's description say 1. MM6.exe charges
+    // from its own table, which fix_spells_cost replaces with spells.txt.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixSpellsCost.setValue(fix);
+        auto mpTape = charTapes.mp(SORCERER);
+        enterFirstMapFromNewGame(game);
+        teachSorcerer(mm6::SPELL_STATIC_CHARGE, CombinedSkillValue(4, MASTERY_EXPERT));
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int monster = game.spawnMonster(pParty->pos + ahead * 1000, sturdyMonster(), SPAWN_DUMMY)->id;
+        auto hpTape = actorTapes.hp(monster);
+        test.startTaping();
+
+        setQuickSpellFromSpellbook(game, mm6::SPELL_STATIC_CHARGE);
+        game.pointMouseAtActor(monster);
+        game.pressAndReleaseKey(PlatformKey::KEY_S);
+        for (int frame = 0; frame < 20 && hpTape.size() == 1; frame++)
+            game.tick(); // The spark flies to the monster.
+
+        EXPECT_EQ(mpTape, tape(100, fix ? 99 : 98));
+        EXPECT_EQ(hpTape.size(), 2);
+    }
+}
+
+GAME_TEST(MM6PlayerSpells, ArtifactsBoostSpellSkill) {
+    // Morgan and Igraine didn't boost their schools' spells. Morgan casts Fire, Air, Water and Earth spells, Igraine
+    // Spirit, Mind and Body spells at half again the skill, which Feather Fall's and Heroism's power show.
+    struct Case {
+        int artifact;
+        SpellId spell;
+        int power;
+    };
+    const Case cases[] = {
+        {0, mm6::SPELL_FEATHER_FALL, 10},
+        {414, mm6::SPELL_FEATHER_FALL, 15}, // Morgan.
+        {0, mm6::SPELL_HEROISM, 15},
+        {413, mm6::SPELL_HEROISM, 20}, // Igraine.
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(fmt::format("artifact={} spell={}", c.artifact, std::to_underlying(c.spell)));
+        test.prepareForNextTest();
+        auto powerTape = tapes.custom([&] {
+            return c.spell == mm6::SPELL_HEROISM ? pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_HEROISM].power :
+                                                   pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].power;
+        });
+        enterFirstMapFromNewGame(game);
+        teachSorcerer(c.spell, CombinedSkillValue(10, MASTERY_NOVICE));
+        if (c.artifact) {
+            const Pointi cell = pParty->pCharacters[SORCERER].inventory.add(Item(static_cast<ItemId>(c.artifact))).geometry().topLeft();
+            drinkFromBackpack(game, SORCERER, cell); // Dropped on the paperdoll, the jewelry goes on.
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+        test.startTaping();
+
+        castFromSpellbook(game, c.spell);
+        if (c.spell == mm6::SPELL_HEROISM) {
+            game.pressAndReleaseKey(characterKey(0));
+            game.tick();
+        }
+
+        EXPECT_EQ(powerTape, tape(0, c.power));
     }
 }

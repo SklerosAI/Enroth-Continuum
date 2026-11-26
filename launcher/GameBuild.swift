@@ -72,10 +72,15 @@ enum GameBuild: String {
      *
      * @param base                      Atlas's own environment.
      * @param modRoot                   Private mods folder when Private mods is on, else nil.
-     * @param vendorRefresh             Whether Private mods asks for fresh vendor stock.
+     * @param vendorRefresh             Whether this title's saved vendor choice asks for fresh stock on entry. MM7
+     *                                  applies it only together with Private mods.
      * @param allArtifactsStorage       Whether Private mods asks for collection-based artifact eligibility and storage support.
-     * @param chestReroll               Whether Private mods allows rerolling unclaimed MM7 chest loot.
-     * @param monsterLootReroll          Whether Private mods allows MM7 monster loot previews and rerolls.
+     * @param chestReroll               Legacy MM7 chest choice, merged into Fortune's Turn.
+     * @param monsterLootReroll          MM7 Fortune's Turn choice, including chest and non-chest rerolls.
+     * @param dragoonClass              Whether Private mods enables the MM7 Dragoon class.
+     * @param mm6AllArtifacts           Whether MM6's saved choice asks for the All Artifacts mod. Only MM6 reads it.
+     * @param mm6ChestReroll            Legacy MM6 chest choice, merged into Fortune's Turn. Only MM6 reads it.
+     * @param mm6MonsterLootReroll      MM6 Fortune's Turn choice, including chest reroll. Only MM6 reads it.
      * @return                          The environment to launch the helper with.
      */
     func environment(base: [String: String], modRoot: URL?, vendorRefresh: Bool,

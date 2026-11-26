@@ -9,8 +9,10 @@ set(GUI_UI_SOURCES
         MM6CharacterScreen.cpp
         MM6Spellbook.cpp
         MM6NpcDialogue.cpp
+        MM6StreetNpcTalk.cpp
         UIChest.cpp
         UIMonsterLoot.cpp
+        MM6FortunesTurn.cpp
         UICredits.cpp
         UIDialogue.cpp
         UIBranchlessDialogue.cpp
@@ -40,11 +42,14 @@ set(GUI_UI_HEADERS
         UIBooks.h
         UICharacter.h
         MM6CharacterScreen.h
+        MM6MonsterPopup.h
         MM6Spellbook.h
         MM6NpcDialogue.h
+        MM6StreetNpcTalk.h
         MM6PaperdollArt.h
         UIChest.h
         UIMonsterLoot.h
+        MM6FortunesTurn.h
         UICredits.h
         UIDialogue.h
         UIBranchlessDialogue.h

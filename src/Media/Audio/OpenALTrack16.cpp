@@ -20,7 +20,11 @@ OpenALTrack16::OpenALTrack16() {
 OpenALTrack16::~OpenALTrack16() { Close(); }
 
 bool OpenALTrack16::Open(PAudioDataSource data_source) {
-    pDataSource = data_source;
+    return Open(std::move(data_source), 0);
+}
+
+bool OpenALTrack16::Open(PAudioDataSource data_source, float startSeconds) {
+    pDataSource = std::move(data_source);
     if (!pDataSource) {
         return false;
     }
@@ -28,6 +32,9 @@ bool OpenALTrack16::Open(PAudioDataSource data_source) {
     if (!pDataSource->Open()) {
         return false;
     }
+
+    _startSeconds = startSeconds;
+    _pendingBuffer = skipAudio(pDataSource.get(), _startSeconds);
 
     alGenSources((ALuint)1, &al_source);
     if (checkOpenALError()) {
@@ -157,6 +164,8 @@ void OpenALTrack16::Close() {
     al_sample_rate = 0;
     uiReservedData = 0;
     uiReservedDataMinimum = 0;
+    _pendingBuffer = Blob();
+    _startSeconds = 0;
 }
 
 void OpenALTrack16::DrainBuffers() {
@@ -188,14 +197,16 @@ bool OpenALTrack16::Update() {
     DrainBuffers();
 
     while (uiReservedData < uiReservedDataMinimum) {
-        Blob buffer = pDataSource->GetNextBuffer();
+        Blob buffer = _pendingBuffer ? std::exchange(_pendingBuffer, Blob()) : pDataSource->GetNextBuffer();
 
         if (!buffer) {
             pDataSource->Close();
             if (!pDataSource->Open())
                 return false;
 
-            buffer = pDataSource->GetNextBuffer();
+            buffer = skipAudio(pDataSource.get(), _startSeconds);
+            if (!buffer)
+                buffer = pDataSource->GetNextBuffer();
             if (!buffer)
                 return false;
         }
@@ -222,11 +233,9 @@ bool OpenALTrack16::Update() {
     return true;
 }
 
-PAudioTrack CreateAudioTrack(Blob data) {
-    PAudioTrack track = std::make_shared<OpenALTrack16>();
-
-    PAudioDataSource source = CreateAudioBufferDataSource(std::move(data));
-    if (!track->Open(source)) {
+PAudioTrack CreateAudioTrack(Blob data, float startSeconds) {
+    auto track = std::make_shared<OpenALTrack16>();
+    if (!track->Open(CreateAudioBufferDataSource(std::move(data)), startSeconds)) {
         track = nullptr;
     }
 

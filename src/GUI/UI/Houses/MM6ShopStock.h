@@ -9,12 +9,13 @@
 #include "Engine/MM6/MM6ShopStockFields.h"
 #include "Engine/MM6/MM6ShopStockIdentity.h"
 
-class Blob;
 struct ItemTable;
 
 namespace mm6 {
 
+class Executable;
 struct ChestTitleState;
+enum class ItemKindRoll;
 
 /**
  * Fills a cleared 28-byte record with a random item of the given kind and treasure level. Throws when it can't.
@@ -32,8 +33,8 @@ struct ShopStockRow {
 };
 
 /**
- * Stock generation table of one shop bank, from the private MM6 rules profile. Weapon, magic and general shops have
- * one row. Armor shops have two, the second one for slots 4 and up.
+ * Stock generation table of one shop bank. Weapon, magic and general shops have one row. Armor shops have two, the
+ * second one for slots 4 and up.
  */
 struct ShopStockHouse {
     std::vector<ShopStockRow> rows;
@@ -45,10 +46,14 @@ struct ShopStockRules {
     std::array<int, 22> guildBooks = {}; // Books per school a spell guild offers, by MM6 house id from 119.
 };
 
-ShopStockRules decodeShopStockRules(const Blob &source);
+/**
+ * @param exe                           `MM6.exe` to read the stock tables from.
+ * @return                              Shop stock rules.
+ */
+ShopStockRules decodeShopStockRules(const Executable &exe);
 
 /**
- * @return                              Shop stock rules loaded once from `rules/shop-stock.json` in the MM6 profile.
+ * @return                              Shop stock rules loaded once from `MM6.exe`.
  */
 const ShopStockRules &shopStockRules();
 
@@ -84,9 +89,10 @@ void generateShopBank(ShopStockFields *stock, const ShopStockRules &rules, ShopS
  * @param type                          Shop's house type.
  * @param rng                           Gameplay LCG and artifact flags, advanced by every draw.
  * @param table                         MM6 item table.
+ * @param kindRoll                      Roll for the requested item kinds, MM6.exe's or the GrayFace patch's.
  */
 void generateShopBankWithTitleRng(ShopStockFields *stock, const ShopStockRules &rules, ShopStockBank bank, int houseId,
-                                  HouseType type, ChestTitleState *rng, const ItemTable &table);
+                                  HouseType type, ChestTitleState *rng, const ItemTable &table, ItemKindRoll kindRoll);
 
 /**
  * Regenerates the twelve spellbook slots of a spell guild the way the original game does. A guild of one school offers

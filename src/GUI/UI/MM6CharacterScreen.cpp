@@ -7,10 +7,16 @@
 #include <string_view>
 #include <vector>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
+#include "Engine/MM6/MM6ActualStatCondition.h"
+#include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Party.h"
 #include "Engine/Spells/Spells.h"
 
 #include "GUI/GUIButton.h"
@@ -49,6 +55,14 @@ static const std::array<MM6CharacterScreenButton, 5> mm6CharacterScreenButtons =
     {&pCharacterScreen_ExitBtn, "CharacterWindow_Exit", WINDOW_NULL, 394, UIMSG_ClickExitCharacterWindowBtn,
      INPUT_ACTION_INVALID, LSTR_EXIT_DIALOGUE, "buttexi1", "buttexi2", {}},
 }};
+
+std::optional<int> mm6InventoryCycleTarget(bool backwards) {
+    if (engine->gameTitle() != GameTitle::MM6 || current_screen_type != SCREEN_CHARACTERS ||
+        !engine->config->gameplay.FixInventoryCharacterCycle.value() || !pParty->hasActiveCharacter())
+        return std::nullopt;
+    const int count = static_cast<int>(pParty->pCharacters.size());
+    return (pParty->activeCharacterIndex() + (backwards ? count - 1 : 1)) % count;
+}
 
 void createMM6CharacterScreenButtons(GUIWindow *window) {
     for (const MM6CharacterScreenButton &entry : mm6CharacterScreenButtons) {
@@ -114,6 +128,8 @@ void drawMM6StatsTab(GUIWindow *window, Character *character) {
     draw(26, y += rowStep, leftRow(LSTR_ARMOR_CLASS, character->GetActualAC(), character->GetBaseAC()));
 
     Condition condition = character->GetMajorConditionIdx();
+    if (engine->config->gameplay.FixStatsScreenCondition.value()) // MM6.exe's stats screen reads the stat order (0x4145C0).
+        condition = mm6::actualStatCondition(GameTitle::MM6, [&](Condition candidate) { return character->conditions.has(candidate); });
     window->DrawTextInRect(font, {26, 268}, colorTable.White,
                            fmt::format("{}: {::}{}\n", localization->str(LSTR_CONDITION), GetConditionDrawColor(condition).tag(),
                                        localization->characterConditionName(condition)), 226, 0);
@@ -150,7 +166,7 @@ void drawMM6StatsTab(GUIWindow *window, Character *character) {
         draw(273, y, resistanceRow(label, character->GetActualResistance(attribute), character->GetBaseResistance(attribute)));
         y += rowStep;
     }
-    draw(273, y, resistanceRow(LSTR_MAGIC, character->sResMagicBase + character->sResMagicBonus, character->sResMagicBase));
+    draw(273, y, resistanceRow(LSTR_MAGIC, mm6::characterResistance(*character, DAMAGE_MAGIC, *pParty, 0), character->sResMagicBase));
 }
 
 std::vector<GraphicsImage *> mm6CharacterScreenExitTextures() {

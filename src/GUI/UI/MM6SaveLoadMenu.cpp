@@ -11,6 +11,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
+#include "Engine/MM6/MM6SaveThumbnailSection.h"
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
 #include "Engine/MM6/MM6V5FirstMapNativeSlotPolicy.h"
 #include "Engine/SaveLoad.h"
@@ -63,6 +64,16 @@ std::vector<SavegameSlot> mm6LoadMenuSlots() {
         }
         slot.header.locationName = info.header.mapFileName;
         slot.header.playingTime = Time::fromTicks(info.header.playingTicks);
+        if (info.thumbnailRgba.size() == mm6::SAVE_THUMBNAIL_BYTES) {
+            RgbaImage image = RgbaImage::uninitialized(mm6::SAVE_THUMBNAIL_WIDTH, mm6::SAVE_THUMBNAIL_HEIGHT);
+            std::size_t offset = 0;
+            for (Color &color : image.pixels()) {
+                color = Color(info.thumbnailRgba[offset], info.thumbnailRgba[offset + 1],
+                              info.thumbnailRgba[offset + 2], info.thumbnailRgba[offset + 3]);
+                offset += 4;
+            }
+            slot.thumbnail = GraphicsImage::Create(std::move(image));
+        }
         result.push_back(std::move(slot));
     }
     std::ranges::sort(result, [](const SavegameSlot &l, const SavegameSlot &r) {

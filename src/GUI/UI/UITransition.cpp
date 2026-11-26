@@ -58,8 +58,8 @@ int getSpecialTransferMessageIndex(std::string_view locationName) {
 GUIWindow_Transition::GUIWindow_Transition(WindowType windowType, ScreenType screenType) : GUIWindow(windowType, {0, 0}, render->GetRenderDimensions()) {
     gameTimer->setPaused(true);
 
-    _dialogueBackground = windowType == WINDOW_INDOOR_ENTRY_EXIT && engine->gameTitle() == GameTitle::MM6
-        ? assets->getIcon("backevt") : dialogueBackground(pParty->alignment);
+    if (engine->gameTitle() != GameTitle::MM6)
+        _dialogueBackground = dialogueBackground(pParty->alignment);
     prev_screen_type = current_screen_type;
     current_screen_type = screenType;
 }
@@ -91,10 +91,20 @@ GUIWindow_Travel::GUIWindow_Travel() : GUIWindow_Transition(WINDOW_TRAVEL, SCREE
         hint = localization->str(LSTR_EXIT_DIALOGUE);
     }
 
+    if (engine->gameTitle() == GameTitle::MM6) {
+        initializeMM6(hint);
+        return;
+    }
+
     createButtons(hint, localization->str(LSTR_STAY_IN_THIS_AREA), UIMSG_OnTravelByFoot, UIMSG_CancelTravelByFoot);
 }
 
 void GUIWindow_Travel::Update() {
+    if (engine->gameTitle() == GameTitle::MM6) {
+        updateMM6();
+        return;
+    }
+
     MapId destinationMap = pOutdoor->getTravelDestination(pParty->pos.x, pParty->pos.y).map();
 
     render->DrawQuad2D(_dialogueBackground, {477, 0});

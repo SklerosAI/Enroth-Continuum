@@ -9,7 +9,9 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
+#include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Party.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -221,11 +223,19 @@ int UseNPCSkill(NpcProfession profession, int id) {
             engine->_messageQueue->addMessageNextFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pParty->pCharacters.size() + id).packed(), 0);
         } break;
 
-        case NPC_PROFESSION_CHAPLAIN:
-            pushNPCSpell(SPELL_SPIRIT_BLESS);
+        case NPC_PROFESSION_CHAPLAIN: // The Acolyte in MM6.
+            if (engine->gameTitle() == GameTitle::MM6) {
+                mm6::castHirelingBuff(mm6::SPELL_BLESS);
+            } else {
+                pushNPCSpell(SPELL_SPIRIT_BLESS);
+            }
             break;
         case NPC_PROFESSION_PIPER:
-            pushNPCSpell(SPELL_SPIRIT_HEROISM);
+            if (engine->gameTitle() == GameTitle::MM6) {
+                mm6::castHirelingBuff(mm6::SPELL_HEROISM);
+            } else {
+                pushNPCSpell(SPELL_SPIRIT_HEROISM);
+            }
             break;
         case NPC_PROFESSION_FALLEN_WIZARD:
             pushNPCSpell(SPELL_LIGHT_HOUR_OF_POWER);

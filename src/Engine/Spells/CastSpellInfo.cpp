@@ -33,14 +33,19 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/MM6FirstAidRules.h"
-#include "Engine/Spells/MM6PowerCureRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
+#include "Engine/MM6/MM6ArtifactEffects.h"
+#include "Engine/MM6/MM6CombatRules.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
+#include "Engine/MM6/MM6TravelSpells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/Houses/MM6ShopPrices.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UISpell.h"
 #include "GUI/UI/UIMonsterLoot.h"
@@ -50,6 +55,7 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Segment.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
@@ -131,11 +137,13 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
 /**
  * Runs the effect of an MM6 player spell that MM6 casts differently from the shared case with its ID, see
  * `mm6::hasOwnPlayerCast`.
- * A cast that fails shows its reason and sets the full spell recovery, as MM6 does.
+ * A cast that fails shows its reason and sets the full spell recovery, as MM6 does. A cast that MM6 turns down shows
+ * its reason and costs nothing.
  *
  * @param pCastSpell                    Queued cast.
  * @param spellLevel                    Caster's spell level.
  * @param mastery                       Caster's mastery.
+ * @param[in,out] mana                  Spell points still due after the effect. Divine Intervention pays before restoring SP.
  * @param[in,out] recoveryTime          Spell recovery, Healing Touch shortens it.
  * @param sprite                        Spell sprite with the spell's object set, for the attack spells.
  * @param target                        Monster the spell aims at, or none.
@@ -143,7 +151,7 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
  * @return                              Whether the spell took effect, the caller then spends the mana, sets the
  *                                      recovery and plays the spell sound.
  */
-static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, Duration &recoveryTime,
+static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, int &mana, Duration &recoveryTime,
                                SpriteObject &sprite, Pid target, const AIDirection &direction) {
     auto fail = [&](LstrId reason) {
         spellFailed(pCastSpell, reason);
@@ -152,7 +160,74 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
     };
 
     const SpellId spell = pCastSpell->uSpellID;
-    if (spell == mm6::SPELL_FEATHER_FALL) {
+    if (spell == mm6::SPELL_REANIMATE) {
+        pParty->pCharacters[pCastSpell->casterCharacterIndex].SpendMana(mana);
+        mana = 0;
+        Actor *corpse = mm6::detail::corpseInViewport();
+        if (!corpse) {
+            spellFailed(pCastSpell, LSTR_NO_VALID_TARGET_EXISTS);
+            return false;
+        }
+        if (!mm6::detail::reanimateCorpse(*corpse, sprite, mastery, spellLevel)) {
+            setSpellRecovery(pCastSpell, recoveryTime);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+    } else if (spell == mm6::SPELL_DIVINE_INTERVENTION) {
+        Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+        if ((pParty->uCurrentHour != 5 && pParty->uCurrentHour != 20) ||
+            caster.uNumDivineInterventionCastsThisDay >= mm6::masteryRank(mastery)) {
+            spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+            return false;
+        }
+        caster.SpendMana(mana);
+        mana = 0;
+        for (Character &character : pParty->pCharacters) {
+            for (Condition condition : Segment(CONDITION_CURSED, CONDITION_ERADICATED))
+                character.conditions.reset(condition);
+            character.health = character.GetMaxHealth();
+            character.mana = character.GetMaxMana();
+        }
+        caster.sAgeModifier = std::min<int>(120, caster.sAgeModifier + 10);
+        ++caster.uNumDivineInterventionCastsThisDay;
+        recoveryTime -= Duration::fromTicks(5 * spellLevel);
+    } else if (spell == mm6::SPELL_CREATE_FOOD) {
+        recoveryTime -= Duration::fromTicks(spellLevel);
+        const int food = 1 + mm6::masteryRank(mastery) * spellLevel / 10;
+        if (food <= pParty->GetFood()) {
+            pParty->pCharacters[pCastSpell->casterCharacterIndex].SpendMana(mana);
+            pAudioPlayer->playUISound(SOUND_spellfail0201);
+            setSpellRecovery(pCastSpell, recoveryTime);
+            pParty->pCharacters[pCastSpell->casterCharacterIndex].playReaction(SPEECH_SPELL_FAILED);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+        pParty->SetFood(food);
+    } else if (spell == mm6::SPELL_GOLDEN_TOUCH) {
+        Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+        Character &owner = pParty->pCharacters[pCastSpell->targetCharacterIndex];
+        InventoryEntry entry = owner.inventory.entry(pCastSpell->targetInventoryIndex);
+        if (entry->itemId >= static_cast<ItemId>(400) || entry->IsBroken()) {
+            caster.SpendMana(mana);
+            setSpellRecovery(pCastSpell, recoveryTime);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+        if (grng->random(100) >= 10 * spellLevel) {
+            entry->SetBroken();
+            if (entry->mm6RawRecord)
+                entry->mm6RawRecord->setWord(20, entry->mm6RawRecord->conditionRaw() | 2);
+            caster.SpendMana(mana);
+            pAudioPlayer->playUISound(SOUND_spellfail0201);
+            setSpellRecovery(pCastSpell, recoveryTime);
+            caster.playReaction(SPEECH_SPELL_FAILED);
+            pCastSpell->uSpellID = SPELL_NONE;
+            return false;
+        }
+        const int gold = mm6::itemValue(*entry, *pItemTable) * (20 + 20 * mm6::masteryRank(mastery)) / 100;
+        owner.inventory.take(entry);
+        pParty->partyFindsGold(gold, GOLD_RECEIVE_SHARE);
+    } else if (spell == mm6::SPELL_FEATHER_FALL) {
         pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Apply(pParty->GetPlayingTime() + mm6::travelBuffDuration(mastery, spellLevel),
                                                             mastery, mm6::masteryRank(mastery) * spellLevel, 0, -1);
     } else if (spell == mm6::SPELL_JUMP) {
@@ -198,10 +273,80 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
             if (sprite.Create(yaw, direction.uPitchAngle, speed, pCastSpell->casterCharacterIndex + 1) != -1 && pParty->bTurnBasedModeOn)
                 ++pTurnEngine->pending_actions;
         }
+    } else if (spell == mm6::SPELL_ENCHANT_ITEM) {
+        Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+        Item *item = pParty->pCharacters[pCastSpell->targetCharacterIndex].inventory.entry(pCastSpell->targetInventoryIndex).get();
+        if (std::optional<LstrId> failure = mm6::enchantItem(*item, spellLevel, mastery, *pItemTable, *grng)) {
+            caster.SpendMana(mana); // MM6 takes the spell points before it looks at the item.
+            return fail(*failure);
+        }
+    } else if (mm6::isElementalCast(spell)) {
+        if (spell == mm6::SPELL_DISPEL_MAGIC)
+            recoveryTime -= Duration::fromTicks(spellLevel);
+        initSpellSprite(&sprite, spellLevel, mastery, pCastSpell);
+        mm6::ElementalCast cast;
+        cast.spell = spell;
+        cast.casterIndex = pCastSpell->casterCharacterIndex;
+        cast.targetCharacterIndex = pCastSpell->targetCharacterIndex;
+        cast.target = target;
+        cast.yaw = direction.uYawAngle;
+        cast.pitch = direction.uPitchAngle;
+        cast.distance = direction.uDistance;
+        cast.spellLevel = spellLevel;
+        cast.mastery = mastery;
+        cast.starburstRangeFix = engine->config->gameplay.FixStarburst.value();
+        cast.cureWindow = engine->config->gameplay.FixConditionSpells.value() ? mm6::TIMED_CURE_WINDOW_DESCRIBED : mm6::TIMED_CURE_WINDOW_ORIGINAL;
+        if (std::optional<LstrId> refusal = mm6::castElementalSpell(cast, sprite)) {
+            spellFailed(pCastSpell, *refusal);
+            return false;
+        }
     } else {
         throw std::runtime_error("MM6 spell has no own player cast");
     }
     return true;
+}
+
+/**
+ * Runs MM6 Town Portal. Normal fails indoors, and any cast works with a 10 percent chance per skill level. A failure
+ * costs nothing. Normal and Expert take the party to its last town, Master opens the town screen, which takes the
+ * spell points.
+ *
+ * @offset 0x425D3E
+ *
+ * @param pCastSpell                    Queued cast.
+ * @param spellLevel                    Caster's spell level.
+ * @param mastery                       Caster's mastery.
+ * @param mana                          Spell points the cast costs.
+ * @param recoveryTime                  Spell recovery.
+ */
+static void castMM6TownPortal(CastSpellInfo *pCastSpell, int spellLevel, Mastery mastery, int mana, Duration recoveryTime) {
+    if (mastery == MASTERY_NOVICE && uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+        return;
+    }
+    if (!mm6::isTownPortalTown(pParty->mm6LastTown))
+        pParty->mm6LastTown = mm6::MAP_NEW_SORPIGAL;
+    if (grng->random(100) >= 10 * spellLevel) {
+        spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+        return;
+    }
+
+    Character &caster = pParty->pCharacters[pCastSpell->casterCharacterIndex];
+    if (mastery == MASTERY_MASTER) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), 0);
+        if (engine->config->gameplay.FixTravelSpells.value()) {
+            mm6::pendingTownPortalRecovery() = recoveryTime;
+            caster.playReaction(SPEECH_CAST_SPELL);
+        } else {
+            setSpellRecovery(pCastSpell, recoveryTime);
+        }
+    } else {
+        caster.SpendMana(mana);
+        const mm6::TownPortalDestination &town = mm6::lastTownDestination(pParty->mm6LastTown);
+        mm6::travelTo(town.map, town.position, town.yaw, town.pitch);
+        setSpellRecovery(pCastSpell, recoveryTime);
+    }
+    pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
 }
 
 // TODO(pskelton): caster index not supplied to buffs ".Apply"
@@ -292,6 +437,8 @@ void CastSpellInfoHelpers::castSpell() {
             CombinedSkillValue val = pPlayer->getActualSkillValue(which_skill);
             spell_level = val.level();
             spell_mastery = val.mastery();
+            if (engine->gameTitle() == GameTitle::MM6)
+                spell_level = mm6::artifactSpellSkillLevel(*pPlayer, which_skill, spell_level);
 
             if (engine->config->debug.AllMagic.value()) {
                 spell_level = 10;
@@ -301,12 +448,11 @@ void CastSpellInfoHelpers::castSpell() {
 
         if (isRegularSpell(pCastSpell->uSpellID)) {
             if (engine->gameTitle() == GameTitle::MM6) {
-                // Scroll/NPC overrides and debug Grandmaster casts have no
-                // verified MM6 cost/recovery policy yet.
-                if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value())
-                    throw std::runtime_error("MM6 overridden spell cast lacks a verified cost/recovery rule");
+                // A debug Grandmaster cast has no row in MM6's cost and recovery table.
+                if (!pCastSpell->overrideSkillValue && engine->config->debug.AllMagic.value())
+                    throw std::runtime_error("MM6 Grandmaster spell cast has no cost and recovery rule");
                 const mm6::SpellManaRecovery rule = mm6::spellManaRecovery(pCastSpell->uSpellID, spell_mastery);
-                uRequiredMana = rule.mana;
+                uRequiredMana = pCastSpell->overrideSkillValue ? 0 : rule.mana; // MM6.exe 0x422BE0, a scroll or a wand casts for free at its own mastery's recovery.
                 recoveryTime = Duration::fromTicks(rule.recoveryTicks);
             } else {
                 if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value()) {
@@ -334,8 +480,9 @@ void CastSpellInfoHelpers::castSpell() {
             continue;
         }
 
-        if (!pCastSpell->overrideSkillValue // temple or NPC spells must not fail because of curse
+        if ((!pCastSpell->overrideSkillValue // temple or NPC spells must not fail because of curse
                                                   // TODO(Nik-RE-dev): does scrolls must fail?
+                || engine->gameTitle() == GameTitle::MM6) // MM6.exe 0x422C56 fails a cursed caster's scroll and wand casts too.
                 && pPlayer->IsCursed()
             && isRegularSpell(pCastSpell->uSpellID)
             && grng->random(100) < 50) {  // character is cursed and have a chance to fail spell casting
@@ -385,7 +532,9 @@ void CastSpellInfoHelpers::castSpell() {
             // TODO(pskelton): was pParty->uPartyHeight / 2
             pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
             pSpellSprite.spell_target_pid = spell_targeted_at;
-            pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;
+            pSpellSprite.field_60_distance_related_prolly_lod = engine->gameTitle() == GameTitle::MM6
+                ? static_cast<char>(mm6::projectileDistanceByte(target_direction.uDistance))
+                : target_direction.uDistance;
             pSpellSprite.uFacing = target_direction.uYawAngle;
             pSpellSprite.containing_item = *pPlayer->inventory.entry(ITEM_SLOT_MAIN_HAND);
             // &pParty->pCharacters[pCastSpell->uPlayerID].spellbook.pDarkSpellbook.bIsSpellAvailable[36
@@ -403,6 +552,8 @@ void CastSpellInfoHelpers::castSpell() {
             }
 
             setSpellRecovery(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
+        } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == mm6::SPELL_TOWN_PORTAL) {
+            castMM6TownPortal(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime);
         } else if (pCastSpell->uSpellID == SPELL_WATER_TOWN_PORTAL) {
             int success_chance_percent = 10 * spell_level;
             bool castSuccessful = true;
@@ -422,6 +573,14 @@ void CastSpellInfoHelpers::castSpell() {
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastTownPortal, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), param2);
                 pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
             }
+        } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {
+            if (mm6::lloydsBeaconFailsOn(pMapTable->pInfos[engine->_currentLoadedMapId].fileName)) {
+                spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+            } else {
+                mm6::pendingLloydsBeaconCast() = {mm6::lloydsBeaconDuration(spell_mastery, spell_level), uRequiredMana, recoveryTime};
+                engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastLloydsBeacon, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), 0);
+                pCastSpell->flags |= ON_CAST_NoRecoverySpell;
+            }
         } else if (pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {
             if (engine->_currentLoadedMapId == MAP_ARENA) {
                 spellFailed(pCastSpell, LSTR_SPELL_FAILED);
@@ -430,8 +589,9 @@ void CastSpellInfoHelpers::castSpell() {
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_OnCastLloydsBeacon, Pid(OBJECT_Character, pCastSpell->casterCharacterIndex).packed(), param2);
                 pCastSpell->flags |= ON_CAST_NoRecoverySpell;
             }
-        } else if (engine->gameTitle() == GameTitle::MM6 && mm6::hasOwnPlayerCast(pCastSpell->uSpellID)) {
-            if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))
+        } else if (engine->gameTitle() == GameTitle::MM6 &&
+                   (mm6::hasOwnPlayerCast(pCastSpell->uSpellID) || mm6::isElementalCast(pCastSpell->uSpellID))) {
+            if (!castMM6PlayerSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime, pSpellSprite, spell_targeted_at, target_direction))
                 continue;
             pPlayer->SpendMana(uRequiredMana);
             setSpellRecovery(pCastSpell, recoveryTime);
@@ -442,7 +602,8 @@ void CastSpellInfoHelpers::castSpell() {
                 throw std::runtime_error("MM6 timed cure requires one party member target");
             mm6::applyTimedCure(pCastSpell->uSpellID, spell_mastery, spell_level,
                                  pParty->GetPlayingTime(),
-                                 pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions);
+                                 pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions,
+                                 engine->config->gameplay.FixConditionSpells.value() ? mm6::TIMED_CURE_WINDOW_DESCRIBED : mm6::TIMED_CURE_WINDOW_ORIGINAL);
             pPlayer->SpendMana(uRequiredMana);
             setSpellRecovery(pCastSpell, recoveryTime);
         } else if (engine->gameTitle() == GameTitle::MM6 && mm6::isCombatBuffSpell(pCastSpell->uSpellID)) {
@@ -2534,16 +2695,6 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_BODY_POWER_CURE:
                 {
-                    if (engine->gameTitle() == GameTitle::MM6) {
-                        if (pCastSpell->targetPid)
-                            throw std::runtime_error("MM6 Power Cure requires a party target");
-                        const int amount = mm6::powerCureHealAmount(pCastSpell->uSpellID, spell_mastery,
-                                                                     spell_level);
-                        for (Character &character : pParty->pCharacters)
-                            character.Heal(amount);
-                        break;
-                    }
-
                     for (Character &character : pParty->pCharacters) {
                         character.Heal(5 * spell_level + 10);
                     }
@@ -3125,6 +3276,8 @@ void CastSpellInfoHelpers::castSpell() {
             }
         }
 
+        if (engine->gameTitle() == GameTitle::MM6)
+            mm6::sparkleSpellPortraits(pCastSpell->uSpellID, spell_mastery, pCastSpell->targetCharacterIndex);
         pCastSpell->uSpellID = SPELL_NONE;
     }
 }
@@ -3196,8 +3349,6 @@ bool pushSpellOrRangedAttack(SpellId spell,
                              SpellCastFlags flags,
                              Pid target) {
     mm6::requireVerifiedSpellEffect(engine->gameTitle(), spell, mm6::SpellEffectSource::PlayerQueue);
-    if (engine->gameTitle() == GameTitle::MM6)
-        mm6::requireVerifiedPlayerCastSkill(spell, static_cast<bool>(skill_value));
 
     if (pParty->bTurnBasedModeOn) {
         if (pTurnEngine->turn_stage == TE_WAIT ||
@@ -3330,13 +3481,20 @@ bool pushSpellOrRangedAttack(SpellId spell,
                 break;
         }
 
+        if (engine->gameTitle() == GameTitle::MM6) {
+            flags &= ~ON_CAST_TargetedEnchantment;
+            if (mm6::isItemTargetSpell(spell)) {
+                flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedActorOrCharacter | ON_CAST_TargetedCharacter);
+                flags |= ON_CAST_TargetedEnchantment;
+            }
+        }
         if (engine->gameTitle() == GameTitle::MM6 && spell == mm6::SPELL_HEALING_TOUCH) {
             flags &= ~ON_CAST_TargetedActorOrCharacter;
             flags |= ON_CAST_TargetedCharacter;
         }
         if (engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerAttackSpell(spell)) {
-            flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedEnchantment);
-            if (pParty->bTurnBasedModeOn && !target && spell != mm6::SPELL_SPARKS)
+            flags &= ~ON_CAST_TargetedActor;
+            if (pParty->bTurnBasedModeOn && !target && spell != mm6::SPELL_SPARKS && !(flags & ON_CAST_CastViaWand)) // A wand finds its own target.
                 flags |= ON_CAST_TargetedActor;
         }
         if (engine->gameTitle() == GameTitle::MM6 && mm6::isTimedCureSpell(spell)) {
@@ -3349,6 +3507,18 @@ bool pushSpellOrRangedAttack(SpellId spell,
                 character->pActiveSkills[skillForSpell(spell)].mastery();
             if (mastery == MASTERY_NOVICE)
                 flags |= ON_CAST_TargetedCharacter;
+        }
+        if (engine->gameTitle() == GameTitle::MM6 && mm6::isElementalCast(spell)) {
+            flags &= ~(ON_CAST_TargetedActor | ON_CAST_TargetedActorOrCharacter | ON_CAST_TargetedCharacter |
+                       ON_CAST_TargetedTelekinesis | ON_CAST_TargetedHireling);
+            const Mastery mastery = checkSkill ? checkSkill.mastery() : character->pActiveSkills[skillForSpell(spell)].mastery();
+            const mm6::ElementalTarget kind = mm6::elementalTarget(spell, mastery);
+            if (kind == mm6::ELEMENTAL_TARGET_CHARACTER)
+                flags |= ON_CAST_TargetedCharacter;
+            if (kind == mm6::ELEMENTAL_TARGET_OBJECT)
+                flags |= ON_CAST_TargetedTelekinesis;
+            if (kind == mm6::ELEMENTAL_TARGET_MONSTER_IN_TURN_BASED && pParty->bTurnBasedModeOn && !target)
+                flags |= ON_CAST_TargetedActor;
         }
     }
 

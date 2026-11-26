@@ -18,9 +18,12 @@ enum class EngineCall {
     CALL_PROCESS_UIMSG,
     CALL_PAUSE_MUSIC,
     CALL_PLAY_MUSIC,
+    CALL_MUSIC_START_SECONDS,
+    CALL_PLAY_SPEECH,
+    CALL_VIDEO_REQUEST,
 
     CALL_FIRST = CALL_PLAY_SOUND,
-    CALL_LAST = CALL_PLAY_MUSIC
+    CALL_LAST = CALL_VIDEO_REQUEST
 };
 using enum EngineCall;
 
@@ -36,8 +39,8 @@ struct DrawnQuad {
 };
 
 /**
- * Payload of `CALL_GUIWINDOW_DRAWN_TEXT`, a string drawn by `GUIWindow::DrawText`, the color it was drawn in and the
- * position it was drawn at.
+ * Payload of `CALL_GUIWINDOW_DRAWN_TEXT`, a string drawn by `GUIWindow::DrawText` or `GUIWindow::DrawTextInRect`, the
+ * color it was drawn in and the position it was drawn at.
  */
 struct DrawnText {
     std::string text;

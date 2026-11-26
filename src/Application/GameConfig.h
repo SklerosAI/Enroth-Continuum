@@ -177,6 +177,9 @@ class GameConfig : public Config {
         Bool MonsterLootRerollInGame = {this, "mm7_monster_loot_reroll_in_game", true,
             "In-game dice checkbox for the opt-in MM7 Fortune's Turn reroll mod."};
 
+        Bool MM6MonsterLootRerollInGame = {this, "mm6_monster_loot_reroll_in_game", true,
+            "In-game dice checkbox for the opt-in MM6 Fortune's Turn reroll mod."};
+
         Int Gravity = {this, "gravity", 5,
             "Gravity strength, the higher the more gravity, 0 disables gravity completely."};
 
@@ -251,6 +254,152 @@ class GameConfig : public Config {
         Bool FixWaterWalkManaDrain = {this, "fix_water_walk_mana_drain", true,
             "Change water walk mana drain interval to 20 minutes. "
             "Spell description says that mana is drained every 20 minutes, but in vanilla, it was every 5 minutes."};
+
+        Bool FixStrongerShorterBuff = {this, "fix_stronger_shorter_buff", true,
+            "Let a stronger buff replace a weaker one of the same kind even when it ends sooner, as the GrayFace patch does. "
+            "In vanilla MM6 a buff that would end sooner was refused whatever its power. MM6 only."};
+
+        Bool FixInventoryCharacterCycle = {this, "fix_inventory_character_cycle", true,
+            "MM6 only. Let Tab select recovering members on the character screen, as the GrayFace patch does. "
+            "In vanilla, only recovered members could be selected by Tab."};
+
+        Bool FixInactivePartyEvents = {this, "fix_inactive_party_events", true,
+            "MM6 only. With nobody active, run each event for one member who can act, picked once for the whole event. "
+            "In vanilla, every command of the event picked its own random member, so a check could read one member and "
+            "a reward land on another, and a fountain could be drunk more than once."};
+
+        Bool FixWastedBlackPotion = {this, "fix_wasted_black_potion", true,
+            "MM6 only. An Essence the drinker already drank stays in the hand with an error sound, as the GrayFace patch does. "
+            "In vanilla it was used up and did nothing."};
+
+        Bool FixInfiniteScrolls = {this, "fix_infinite_scrolls", true,
+            "MM6 only. A spell scroll is used up when it is read, a character who is recovering or waits for a turn can't read one, "
+            "and a scroll used on a portrait asks for its target, as the GrayFace patch does. "
+            "In vanilla a scroll whose spell asked for a target went back into the backpack."};
+
+        Bool FixShopsBuyingBlasters = {this, "fix_shops_buying_blasters", true,
+            "MM6 only. Shops refuse to buy an item with no value, a blaster, as the GrayFace patch does. "
+            "In vanilla a weapon shop or the general store bought a blaster for 1 gold."};
+
+        Bool FixIncapacitatedSkillIdentify = {this, "fix_incapacitated_skill_identify", true,
+            "MM6 only. An item info box doesn't let an active character who can't act identify or repair the item with his "
+            "skills, as the GrayFace patch does. In vanilla an unconscious or dead character still did."};
+
+        Bool FixDoorStateSwitch = {this, "fix_door_state_switch", true,
+            "MM6 only. Event scripts can pass door action 3 to switch a door even while it's moving, as the GrayFace patch does. "
+            "In vanilla action 3 did nothing. No shipped script uses it, it is there for modded scripts."};
+
+        Bool FixConditionSpells = {this, "fix_condition_spells", true,
+            "Let Awaken, Remove Fear, Cure Paralysis, Cure Insanity and Cure Weakness cure a condition up to 1 hour per skill point old at Expert and 1 day at Master, "
+            "as their descriptions say and the GrayFace patch does. In vanilla MM6 they took 3 hours and 3 days. MM6 only."};
+
+        Bool FixStarburst = {this, "fix_starburst", true,
+            "MM6 only. Meteor Shower and Starburst fall 2048 units ahead of the party when the monster under the cursor is farther than 5120 units, "
+            "as the GrayFace patch does. In vanilla MM6 they fell on a monster at any distance."};
+
+        Bool FixTurnBasedTurnTime = {this, "fix_turn_based_turn_time", true,
+            "MM6 only. Advance the clock by 50 game seconds per turn-based round, as the GrayFace patch does. "
+            "In vanilla MM6 a round took 100 game seconds, so buffs and other timed effects ran out in half the rounds."};
+
+        Bool FixRecoveryEnchant = {this, "fix_recovery_enchant", true,
+            "MM6 only. Make the 'Increases rate of Recovery' enchantment shorten every recovery by 10%, in real time and "
+            "in turn-based mode, as the GrayFace patch does. Without it recovery runs 50% faster in real time only, as MM6.exe's "
+            "own code and MM7 have it."};
+
+        Bool FixBonusDamageResistance = {this, "fix_bonus_damage_resistance", true,
+            "MM6 only. Send the elemental extra damage of the relics Hades, Ares and Artemis through the monster's resistance, "
+            "and keep it off a stoned monster, as the GrayFace patch does. In vanilla it ignored both."};
+
+        Bool FixFingerDeathBug = {this, "fix_finger_death_bug", true,
+            "MM6 only. Award monster experience when Finger of Death kills, as GrayFace C9 does. Vanilla awards none."};
+
+        Bool FixMonsterParalyze = {this, "fix_monster_paralyze", true,
+            "MM6 only. Let a monster's Paralyze spell try to paralyze the character it picks, as the GrayFace patch does. "
+            "In vanilla the spell flew at the party and did nothing."};
+
+        Bool FixValeriaShield = {this, "fix_valeria_shield", true,
+            "MM6 only. Let the shield Valeria halve the arrows that hit its bearer, as its description says. In vanilla MM6.exe "
+            "looked for it in the armor slot, where a shield can't go, so it never did. The GrayFace patch doesn't fix it."};
+
+        Bool FixExpertBlaster = {this, "fix_expert_blaster", true,
+            "MM6 only. Add the blaster skill to attack twice at Expert, as its description says. In vanilla MM6.exe "
+            "added it once at Novice and Expert and three times at Master. The GrayFace patch doesn't fix it."};
+
+        Bool FixWeaponSkillHirelings = {this, "fix_weapon_skill_hirelings", true,
+            "MM6 only. Let the weapon skill points of a hired Arms Master, Weapons Master or Squire also shorten the "
+            "recovery of Expert Sword, Axe and Bow, as the GrayFace patch does. In vanilla they counted for attack, damage and shooting only."};
+
+        Bool FixNewDayAtMonthStart = {this, "fix_new_day_at_month_start", true,
+            "MM6 only. Start a new day when time jumps past 3 am into the next month, as the GrayFace patch does. "
+            "In vanilla, pressing Esc during \"Wait until Dawn\" on the last day of a month skipped the New Day effects."};
+
+        Bool FixSunriseLight = {this, "fix_sunrise_light", true,
+            "MM6 only. Move the outdoor sunlight to sunrise at 5:00 AM, as the GrayFace patch does. "
+            "In vanilla, the first minute after 5:00 AM could keep the light of an earlier daytime hour."};
+
+        Bool FixBuffDurationText = {this, "fix_buff_duration_text", true,
+            "MM6 only. Show the two largest units of a buff's remaining time, as the GrayFace patch does. "
+            "In vanilla, a buff with a day and some minutes left showed only the day."};
+
+        Bool FixStatsScreenCondition = {this, "fix_stats_screen_condition", true,
+            "MM6 only. Show the condition that sets the stats on the stats screen, as the GrayFace patch does. Without it the "
+            "stats screen shows the most severe condition of alternative_condition_priorities, as the portraits do."};
+
+        Bool FixMapTimers = {this, "fix_map_timers", true,
+            "MM6 only. Keep each map's periodic timers counting from their last firing while the party is away, and start a "
+            "daily timer today when its time hasn't come yet, as the GrayFace patch does. In vanilla, every visit restarted "
+            "the countdown, so a fountain the party left just before its refill waited another whole day."};
+
+        Bool FixTravelAutosave = {this, "fix_travel_autosave", true,
+            "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "
+            "autosave was written after, so loading it lost the fare and the days without the trip."};
+
+        Bool FixTravelSpells = {this, "fix_travel_spells", true,
+            "MM6 only. Master Town Portal autosaves only when it changes the map and sets the caster's recovery once a town "
+            "is picked. Its town screen pauses the game, as the GrayFace patch does. In vanilla, Town Portal autosaved within "
+            "the same map, cost a turn even when the town screen was closed, and did not pause the game. Lloyd's Beacon "
+            "autosaves before taking SP and recovery, instead of after taking them as in vanilla."};
+
+        Bool FixTravelSpeechDelay = {this, "fix_travel_speech_delay", true,
+            "MM6 only. Leave by coach or boat as soon as the active character's travel speech ends, but never later than "
+            "the vanilla 1.5 and 2.5 seconds, as the GrayFace patch does. Without a speech the vanilla delay applies."};
+
+        Bool FixFlyingBorderOffer = {this, "fix_flying_border_offer", true,
+            "MM6 only. Don't offer the trip to the next map while the party flies, as the GrayFace patch does. In vanilla, "
+            "flying low over the map edge offered the trip, and accepting it did nothing."};
+
+        Bool FixBorderAutosave = {this, "fix_border_autosave", true,
+            "MM6 only. Write the autosave of a walk to the next map with the party standing inside the edge it crossed, in "
+            "the middle of the nearest terrain tile it can stand on. In vanilla, the autosave held the party past the edge, "
+            "so loading it offered the trip again at once."};
+
+        Bool FixKnockedOutBorderOffer = {this, "fix_knocked_out_border_offer", true,
+            "MM6 only. Don't offer the trip to the next map when no character can act, so a party knocked out as it walks "
+            "over the map edge dies there. In vanilla, a fall that knocked out the whole party as it landed past the edge "
+            "still offered the trip, the trip's rest woke the party, and the trip's autosave held the knocked-out party, "
+            "which died as soon as it was loaded."};
+
+        Bool FixSpellsCost = {this, "fix_spells_cost", true,
+            "MM6 only. Take every spell's cost from spells.txt, as the GrayFace patch does. In vanilla the costs came from a "
+            "table in MM6.exe, where Expert Static Charge costs 2 spell points and its description says 1."};
+
+        Bool FixItemGeneration = {this, "fix_item_generation", true,
+            "MM6 only. Give every candidate of a shop's or an event's random item its own chance, as the GrayFace patch does. "
+            "In vanilla, the first candidate got one chance more, even an item with no chance at that treasure level, and the last one "
+            "got one less."};
+
+        Bool FixUnopenedChestArtifacts = {this, "fix_unopened_chest_artifacts", true,
+            "MM6 only. When a map respawns, artifacts its chests rolled that the party never saw can be found again, as the "
+            "GrayFace patch does. In vanilla they stayed on the found list, so the respawned chests and every chest after "
+            "them rolled something else."};
+        Bool FixChestOverflow = {this, "fix_chest_overflow", true,
+            "MM6 only. When a chest's items don't all fit on first opening, place the most valuable first and pack them into rows "
+            "when that shows more of them, as the GrayFace patch does, and put the rest on further pages, which a button on the "
+            "chest screen turns. In vanilla, an item that didn't fit was never shown."};
+
+        Bool FixDataFiles = {this, "fix_data_files", true,
+            "MM6 only. Apply recognized script and table corrections when loading original game data. "
+            "Modified or unrecognized files are left as supplied."};
 
         Float SpellFailureRecoveryMod = {this, "spell_failure_recovery_mod", 0.5f, &ValidateSpellFailureRecoveryMod,
             "Recovery time modifier when spell casting ended in failure for the reason where spell cannot be cast at all in current context. "

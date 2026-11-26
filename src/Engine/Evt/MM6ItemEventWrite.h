@@ -15,11 +15,10 @@ struct ItemRemovalStep {
 };
 
 // MM6's fixed-item Add creates an identified, otherwise empty item, with the raw record the original writes.
-// The generated-artifact band stays guarded until its state is durable.
 Item makeEventItem(int rawId, int value);
 
-// The original cursor setter tries the active character first, then characters
-// 0..3 in order. Ground-drop fallback stays guarded until it is safe to persist.
+// The original cursor setter (0x41FE70) tries the active character first, then characters 0..3 in order. Null when
+// nobody has room, the original then drops the held item on the ground.
 Character *planEventItemRelocation(std::span<Character *> party, int activeIndex,
                                    const Item &heldItem);
 

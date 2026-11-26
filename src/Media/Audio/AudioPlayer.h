@@ -30,7 +30,11 @@ class AudioPlayer {
     void SetVoiceVolume(int level);
     void SetMusicVolume(int level);
 
-    void MusicPlayTrack(MusicId eTrack);
+    /**
+     * @param eTrack                    Track to play.
+     * @param startSeconds              Where in the track to start.
+     */
+    void MusicPlayTrack(MusicId eTrack, float startSeconds = 0);
     void MusicStart();
     void MusicStop();
     void MusicPause();

@@ -10,14 +10,19 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM6/MM6ChestRecordTransaction.h"
+#include "Engine/MM6/MM6ChestRuntimeProjection.h"
+#include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6EventRuntimeRestoreForTest.h"
 #include "Engine/MM6/MM6MapTransition.h"
 #include "Engine/MM6/MM6MapVisit.h"
+#include "Engine/MM6/MM6MonsterRules.h"
 #include "Engine/MM6/MM6OutdoorBorderEligibility.h"
+#include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/MM6/MM6OutdoorSky.h"
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
-#include "Engine/MM6/MM6VisitedReturnPreEventProbeForTest.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Camera.h"
@@ -347,8 +352,9 @@ void OutdoorLocation::UpdateSunlightVectors() {
     unsigned int minutes;  // edi@3
     double v8;        // st7@4
 
-    // MM7's sunrise must not reuse a minute cached before a night spent in the Rest screen.
-    if (engine->gameTitle() == GameTitle::MM7)
+    // Stored by night too, or a matching minute at 5:00 AM skips the sunrise update.
+    if (engine->gameTitle() == GameTitle::MM7 ||
+        (engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixSunriseLight.value()))
         this->uLastSunlightUpdateMinute = pParty->uCurrentMinute;
 
     if (pParty->uCurrentHour >= 5 && pParty->uCurrentHour < 21) {
@@ -384,11 +390,24 @@ int OutdoorLocation::getNumFoodRequiredToRestInCurrentPos(const Vec3f &pos) {
 }
 
 //----- (00489487) --------------------------------------------------------
+static void setMM6Fog(MapWeather *weather, const mm6::OutdoorFog &fog) {
+    if (fog.foggy) {
+        weather->flags |= MAP_WEATHER_FOGGY;
+    } else {
+        weather->flags &= ~MAP_WEATHER_FOGGY;
+    }
+    weather->fogWeakDistance = fog.weakDistance;
+    weather->fogStrongDistance = fog.strongDistance;
+}
+
 void OutdoorLocation::SetFog() {
-    // MM7's map-indexed fog table also consumes a random draw. MM6 weather
-    // must use title-specific map rules before this path can run.
-    if (engine->gameTitle() == GameTitle::MM6)
+    if (engine->gameTitle() == GameTitle::MM6) {
+        const mm6::OutdoorFog fog = mm6::rollOutdoorFog(mm6::fogChances(), pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
+                                                        mm6::mapVisitFog(mm6DeltaBytes), vrng);
+        setMM6Fog(&weather, fog);
+        mm6::recordMapVisitFog(mm6DeltaBytes, fog);
         return;
+    }
 
     MapId map_id = engine->_currentLoadedMapId;
     if (map_id == MAP_INVALID || map_id == MAP_CELESTE ||
@@ -516,6 +535,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             Blob original = decodeMM6ArchiveEntry(pGames_LOD->read(ddm_filename));
             MM6OutdoorDeltaSnapshot fresh = decodeMM6OutdoorDelta(original);
             if (respawnTimed) {
+                if (engine->config->gameplay.FixUnopenedChestArtifacts.value())
+                    mm6::refundRespawnedChestArtifacts(delta.wire.part(mm6::OutdoorDeltaPart::Chests), &mm6::chestTitleState().generatedArtifactFlags);
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
                 fresh.fullyRevealedCells = delta.fullyRevealedCells;
@@ -546,14 +567,14 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             pActors[i].monsterInfo.mm6Resistances = mm6::MonsterResistances{
                 res[0], res[1], res[2], res[3], res[4], res[5]};
         }
-        reconstruct(delta.spriteObjects, &pSpriteObjects);
+        reconstructMM6GroundItems(delta.wire.part(mm6::OutdoorDeltaPart::GroundItems).subspan(4), &pSpriteObjects);
         vChests.resize(delta.chests.size());
         for (size_t i = 0; i < delta.chests.size(); ++i) {
             // This location's position is derived later from its own chest
             // events. Reusing the vector must not carry the previous map's
             // position into the pre-generation MM6 chest/sidecar join.
             vChests[i].position.reset();
-            reconstruct(delta.chests[i], &vChests[i], tags::context<int>(i));
+            mm6::reconstructChest(delta.chests[i], &vChests[i], i);
         }
 
         if (respawnInitial || respawnTimed) {
@@ -632,6 +653,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     // LABEL_150:
     if (engine->gameTitle() == GameTitle::MM6) {
         weather.skyTextureName = mm6::outdoorSky(mm6DeltaBytes, pParty->uCurrentDayOfMonth, vrng);
+        setMM6Fog(&weather, mm6::mapVisitFog(mm6DeltaBytes));
     } else if (pWeather->bRenderSnow) {  // Ritor1: it's include for snow
         weather.skyTextureName = "sky19";
     } else if (lastVisitTime) {
@@ -740,8 +762,8 @@ bool OutdoorLocation::InitalizeActors(MapId a1) {
                 actor.velocity.y = 0;
                 actor.velocity.z = 0;
                 actor.UpdateAnimation();
-                actor.monsterInfo.hostilityType =
-                    HOSTILITY_FRIENDLY;
+                if (engine->gameTitle() != GameTitle::MM6) // MM6.exe keeps the hostility, 0x46E880.
+                    actor.monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
                 actor.PrepareSprites(0);
             } else {
                 actor.aiState = AIState::Disabled;
@@ -764,8 +786,8 @@ bool OutdoorLocation::InitalizeActors(MapId a1) {
             actor.velocity.y = 0;
             actor.velocity.z = 0;
             actor.UpdateAnimation();
-            actor.monsterInfo.hostilityType =
-                HOSTILITY_FRIENDLY;
+            if (engine->gameTitle() != GameTitle::MM6)
+                actor.monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
             actor.PrepareSprites(0);
         } else {
             actor.aiState = AIState::Disabled;
@@ -970,8 +992,12 @@ void ODM_UpdateUserInputAndOther() {
     if (pParty->pos.x < -maxPartyAxisDistance || pParty->pos.x > maxPartyAxisDistance ||
         pParty->pos.y < -maxPartyAxisDistance || pParty->pos.y > maxPartyAxisDistance) {
         MapDestination destination = pOutdoor->getTravelDestination(pParty->pos.x, pParty->pos.y);
+        const bool mm6PartyStatePermits = engine->config->gameplay.FixFlyingBorderOffer.value()
+            ? mm6::borderOfferPartyStatePermits(GameTitle::MM6, pParty->uFlags, pParty->bFlying)
+            : mm6::borderOfferPartyFlagsPermit(GameTitle::MM6, pParty->uFlags);
+        const bool mm6PartyKnockedOut = engine->config->gameplay.FixKnockedOutBorderOffer.value() && pParty->canActCount() == 0; // The open dialog would hold off the party death check.
         const bool partyStateBlocks = engine->gameTitle() == GameTitle::MM6
-            ? !mm6::borderOfferPartyFlagsPermit(GameTitle::MM6, pParty->uFlags)
+            ? !mm6PartyStatePermits || mm6PartyKnockedOut
             : !engine->IsUnderwater() && (pParty->isAirborne() || (pParty->uFlags & (PARTY_FLAG_STANDING_ON_WATER | PARTY_FLAG_WATER_DAMAGE)) ||
                                           pParty->uFlags & PARTY_FLAG_BURNING || pParty->bFlying);
         if (partyStateBlocks || destination.map() == MAP_INVALID) {
@@ -1780,7 +1806,8 @@ void UpdateActors_ODM() {
         }
 
         // ARMAGEDDON PANIC
-        if (pParty->armageddon_timer && actor.CanBeDamaged() && pParty->armageddonForceCount > 0) {
+        if (pParty->armageddon_timer && (engine->gameTitle() == GameTitle::MM6 ? mm6::armageddonAffectsActor(actor) :
+            actor.CanBeDamaged() && pParty->armageddonForceCount > 0)) {
             actor.velocity.x += grng->random(100) - 50;
             actor.velocity.y += grng->random(100) - 50;
             actor.velocity.z += grng->random(100) - 20;
@@ -1797,10 +1824,24 @@ void UpdateActors_ODM() {
         }
 
         // COLLISIONS
+        const Vec3f positionBeforeMove = actor.pos;
         ProcessActorCollisionsODM(actor, uIsFlying);
 
         // WATER TILE CHECKING
-        if (!Water_Walk) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            const bool keepsToWater = mm6::keepsToWater(actor.monsterInfo.id);
+            if (!uIsFlying && Actor_On_Terrain && pOutdoor->pTerrain.isWaterByPos(positionBeforeMove) == keepsToWater &&
+                pOutdoor->pTerrain.isWaterByPos(actor.pos) != keepsToWater) {
+                actor.pos.x = positionBeforeMove.x; // MM6 undoes a step off a monster's own ground, it never steers back.
+                actor.pos.y = positionBeforeMove.y;
+                if (actor.CanAct()) {
+                    actor.yawAngle -= 32;
+                    actor.currentActionTime = 0_ticks;
+                    actor.currentActionLength = 128_ticks;
+                    actor.aiState = Fleeing;
+                }
+            }
+        } else if (!Water_Walk) {
             // tile on (1) tile heading (2)
             bool tile1IsLand, tile2IsLand;
             tile1IsLand = !pOutdoor->pTerrain.isWaterByPos(actor.pos);
@@ -1920,9 +1961,6 @@ void loadAndPrepareODM(MapId mapid, bool bLoading) {
     uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
 
     loadAndPrepareODMInternal(mapid, bLoading);
-    if (!bLoading && engine->gameTitle() == GameTitle::MM6)
-        mm6::testing::runArmedVisitedReturnPreEventProbeForTest(
-            GameTitle::MM6, mapid);
     if (!bLoading) {
         if (std::optional<PartyPlacement> placement = engine->_pendingTransition->resolvePlacement()) {
             if (engine->gameTitle() == GameTitle::MM6)

@@ -1,30 +1,33 @@
 #pragma once
 
-#include <stdexcept>
-#include <utility>
-
-#include "Engine/MM6/MM6CreationRules.h"
-#include "Engine/Spells/SpellEnums.h"
-
 namespace mm6 {
 
-// Necessary class/school condition from the private F3 creation matrix.
-// This does not establish an individual spell's required mastery.
-inline bool classCanLearnSpellSchool(int classId, SpellId spell, const CreationRules &rules) {
-    const int spellId = std::to_underlying(spell);
-    if (!isValidClass(classId) || spellId < 1 || spellId > 99)
-        throw std::out_of_range("Invalid MM6 class or spell ID for learning");
+enum class SpellbookRead {
+    SPELLBOOK_READ_ALREADY_KNOWN,
+    SPELLBOOK_READ_CANT_ACT,
+    SPELLBOOK_READ_NO_SKILL,
+    SPELLBOOK_READ_LEARNED,
+};
+using enum SpellbookRead;
 
-    const int sourceSkill = 12 + (spellId - 1) / 11;
-    const uint8_t availability = rules.startingSkills[classFamily(classId)][sourceSkill];
-    if (availability > 3)
-        throw std::runtime_error("Invalid MM6 school availability code");
-    return availability != 0;
-}
-
-inline bool hasKnownSpellLearningPrerequisites(int classId, SpellId spell, bool schoolSkillTrained,
-                                               const CreationRules &rules) {
-    return classCanLearnSpellSchool(classId, spell, rules) && schoolSkillTrained;
+/**
+ * Outcome of a character reading a spellbook. MM6 has no class or mastery gate, any level of the school skill learns
+ * every spell of the school.
+ *
+ * @offset 0x4598DA
+ * @param known                         Whether the reader already knows the spell.
+ * @param canAct                        Whether the reader can act.
+ * @param hasSchoolSkill                Whether the reader has the skill of the spell's school.
+ * @return                              The first outcome that applies, in the order MM6 checks them.
+ */
+inline SpellbookRead readSpellbook(bool known, bool canAct, bool hasSchoolSkill) {
+    if (known)
+        return SPELLBOOK_READ_ALREADY_KNOWN;
+    if (!canAct)
+        return SPELLBOOK_READ_CANT_ACT;
+    if (!hasSchoolSkill)
+        return SPELLBOOK_READ_NO_SKILL;
+    return SPELLBOOK_READ_LEARNED;
 }
 
 }  // namespace mm6

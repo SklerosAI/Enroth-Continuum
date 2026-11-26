@@ -11,11 +11,13 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM6/MM6ChestRecordTransaction.h"
+#include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6EventRuntimeRestoreForTest.h"
-#include "Engine/MM6/MM6DoorMotionTraceForTest.h"
 #include "Engine/MM6/MM6EncounterMonster.h"
 #include "Engine/MM6/MM6MapTransition.h"
 #include "Engine/MM6/MM6MapVisit.h"
+#include "Engine/MM6/MM6RandomTreasure.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/BspRenderer.h"
@@ -307,6 +309,11 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
             MM6IndoorRuntimeDelta fresh = decodeMM6IndoorRuntimeDelta(
                 decodeMM6ArchiveEntry(pGames_LOD->read(dlv_filename)), base);
             if (respawnTimed) {
+                if (engine->config->gameplay.FixUnopenedChestArtifacts.value()) {
+                    const Blob &chests = delta.wire.section(MM6IndoorSectionKind::Chests).bytes;
+                    mm6::refundRespawnedChestArtifacts({static_cast<const std::uint8_t *>(chests.data()), chests.size()},
+                                                       &mm6::chestTitleState().generatedArtifactFlags);
+                }
                 fresh.respawnCount = delta.respawnCount;
                 fresh.lastRespawnDay = delta.lastRespawnDay;
                 fresh.visibleOutlines = delta.visibleOutlines;
@@ -727,7 +734,6 @@ void BLV_UpdateDoors() {
         }
 
         BLV_UpdateDoorGeometry(door, closeDistance);
-        mm6::testing::noteDoorMotionForTest(engine->gameTitle(), *door);
     }
 }
 
@@ -832,7 +838,6 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
         }
         door.state = DOOR_CLOSING;
     }
-    mm6::testing::noteDoorMotionForTest(engine->gameTitle(), door);
 }
 
 //----- (0046F90C) --------------------------------------------------------
@@ -1047,7 +1052,8 @@ void loadAndPrepareBLV(MapId mapid, bool bLoading) {
 
         if (!v28) {
             actor.PrepareSprites(0);
-            actor.monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
+            if (engine->gameTitle() != GameTitle::MM6) // MM6.exe keeps the hostility, 0x455703.
+                actor.monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
             if (actor.monsterInfo.field_3E != 11 &&
                 actor.monsterInfo.field_3E != 19 &&
                 (!actor.hp || !actor.monsterInfo.hp)) {
@@ -1675,8 +1681,8 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
         if (!isAboveGround && pIndoor->faces[faceId].attributes & FACE_IsLava)
             pParty->uFlags |= PARTY_FLAG_BURNING;
 
-    if (engine->gameTitle() == GameTitle::MM7 && wallPlateEvent)
-        faceEvent = wallPlateEvent; // Native MM7 runs a wall or ceiling plate on contact, once per movement frame.
+    if (wallPlateEvent && (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM7))
+        faceEvent = wallPlateEvent;
 
     if (faceEvent)
         runEvent(EvtContext(EVT_SOURCE_MAP, faceEvent));
@@ -1803,6 +1809,10 @@ int DropTreasureAt(ItemTreasureLevel trs_level, RandomItemType trs_type, Vec3f p
 
 void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn) {
     assert(spawn->type == OBJECT_Sprite);
+    if (engine->gameTitle() == GameTitle::MM6) {
+        mm6::spawnRandomTreasure(mapData->mapTreasureLevel, *spawn);
+        return;
+    }
 
     SpriteObject spawnedObject;
     spawnedObject.containing_item.Reset();

@@ -31,8 +31,6 @@ InventoryEntry firstGridItem(Character &character, ItemId itemId) {
 
 Item makeEventItem(int rawId, int value) {
     ItemId itemId = checkedItemId(rawId, value);
-    if (value >= 400 && value <= 429)
-        throw std::runtime_error("MM6 generated-artifact state is not yet durable");
     Item item;
     item.itemId = itemId;
     item.flags = ITEM_IDENTIFIED;
@@ -59,7 +57,7 @@ Character *planEventItemRelocation(std::span<Character *> party, int activeIndex
     for (Character *character : party)
         if (character->inventory.canAdd(size))
             return character;
-    throw std::runtime_error("MM6 item reward requires unproved ground-drop fallback");
+    return nullptr;
 }
 
 InventoryEntry relocateEventItemToInventory(Character &recipient, Item &heldItem) {

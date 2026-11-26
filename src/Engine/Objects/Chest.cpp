@@ -29,7 +29,10 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Party.h"
+#include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestOpenOwnerTransaction.h"
+#include "Engine/MM6/MM6ChestReroll.h"
+#include "Engine/MM6/MM6ChestSeedAndOwnership.h"
 #include "Engine/MM6/MM6ChestTrap.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
@@ -58,6 +61,7 @@ bool bindMm6Chests(mm6::ChestLiveBinding *binding, MM6IndoorSnapshot *indoorBase
     binding->levelType = uCurrentlyLoadedLevelType;
     binding->chests = &vChests;
     binding->titleState = &mm6::chestTitleState();
+    binding->overflow = engine->config->gameplay.FixChestOverflow.value() ? mm6::ChestOverflow::Paged : mm6::ChestOverflow::Hidden;
     if (binding->levelType == LEVEL_OUTDOOR && pOutdoor) {
         binding->deltaBytes = &pOutdoor->mm6DeltaBytes;
     } else if (binding->levelType == LEVEL_INDOOR && pIndoor &&
@@ -176,17 +180,62 @@ void takeMm6ChestItem(int chestId, Pointi mousePos) {
     if (inGrid.x < 0 || inGrid.y < 0)
         return;
     const Pointi gridPoint = inGrid / 32;
-    auto staged = mm6::stageChestOpenOwner(binding, chestId, rawTypes, mm6ChestIconSize,
-                                           mm6::ChestInteractionAction::TakeGridItem, gridPoint);
+    std::optional<FoundGold> found;
+    if (InventoryEntry entry = mm6::chestPageEntry(vChests[chestId], pGUIWindow_CurrentChest->page(), gridPoint); entry && entry->isGold())
+        found = pParty->foundGold(entry->goldAmount, GOLD_RECEIVE_SHARE);
+    auto staged = mm6::stageChestOpenOwner(binding, chestId, rawTypes, mm6ChestIconSize, mm6::ChestInteractionAction::TakeGridItem,
+                                           gridPoint, std::nullopt, pGUIWindow_CurrentChest->page(), pParty->GetGold(),
+                                           found ? std::optional(found->gold - found->hirelingShare) : std::nullopt);
     if (!staged)
-        return; // An empty cell takes nothing, and neither does gold.
+        return;
+
+    binding.chests->swap(staged->chests);
+    binding.deltaBytes->swap(staged->deltaBytes);
+    mm6::chestRerollLayouts().erase({pMapTable->pInfos[engine->_currentLoadedMapId].fileName, chestId});
+    if (found) {
+        pParty->SetGold(staged->partyGold);
+        engine->_statusBar->setEvent(found->status);
+        return;
+    }
 
     Pointi offset = inGrid - gridPoint * 32;
     GraphicsImage *icon = assets->getIcon(staged->heldItem.GetIconName());
     offset -= Pointi(itemOffset(icon->width()), itemOffset(icon->height()));
+    pParty->setHoldingItem(staged->heldItem, -offset);
+}
+
+const mm6::ChestRerollLayout *mm6ChestRerollLayout(int chestId) {
+    if (!mm6::mods::chestRerollEnabled(engine->gameTitle()) || engine->_currentLoadedMapId == MAP_INVALID)
+        return nullptr;
+    const auto layout = mm6::chestRerollLayouts().find({pMapTable->pInfos[engine->_currentLoadedMapId].fileName, chestId});
+    return layout == mm6::chestRerollLayouts().end() ? nullptr : &layout->second;
+}
+
+bool rerollMm6Chest(int chestId) {
+    const mm6::ChestRerollLayout *layout = mm6ChestRerollLayout(chestId);
+    mm6::ChestLiveBinding binding;
+    MM6IndoorSnapshot indoorBase;
+    if (!layout || current_screen_type != SCREEN_CHEST || pParty->pPickedItem.itemId != ITEM_NULL ||
+        !bindMm6Chests(&binding, &indoorBase))
+        return false;
+    binding.collectedArtifactFlags = mm6::collectedArtifactExclusion();
+    const Blob dchest = engine->resources()->eventsData("dchest.bin");
+    const auto owned = mm6::scanPartyOwnedChestArtifacts(GameTitle::MM6, *pParty);
+    if (!owned)
+        return false;
+    auto staged = mm6::stageChestReroll(binding, chestId, *layout, pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel,
+                                        *pItemTable, std::span(static_cast<const std::uint8_t *>(dchest.data()), dchest.size()),
+                                        mm6ChestIconSize, *owned);
+    if (!staged) {
+        MM_WARNING("MM6 chest {} doesn't match its loot layout and can't be rerolled", chestId);
+        mm6::chestRerollLayouts().erase({pMapTable->pInfos[engine->_currentLoadedMapId].fileName, chestId});
+        return false;
+    }
     binding.chests->swap(staged->chests);
     binding.deltaBytes->swap(staged->deltaBytes);
-    pParty->setHoldingItem(staged->heldItem, -offset);
+    binding.titleState->lcgState = staged->nextLcgState;
+    binding.titleState->generatedArtifactFlags = staged->generatedArtifactFlags;
+    return true;
 }
 
 constexpr uint8_t kRerollMarker = 255;
@@ -369,7 +418,8 @@ bool Chest::ChestUI_WritePointedObjectStatusString() {
     // TODO(captainurist): need to use mouse->pickedItemOffset here?
     Pointi inventoryPos = mapToInventoryGrid(mousePos, chestTable[chest->chestTypeId].inventoryOffset);
 
-    InventoryEntry entry = chest->inventory.entry(inventoryPos);
+    InventoryEntry entry = engine->gameTitle() == GameTitle::MM6 ? mm6::chestPageEntry(*chest, pGUIWindow_CurrentChest->page(), inventoryPos)
+                                                                  : chest->inventory.entry(inventoryPos);
     if (entry) {
         engine->_statusBar->setPermanent(entry->GetDisplayName());
         uLastPointedObjectID = Pid::dummy();
@@ -581,6 +631,8 @@ void GenerateItemsInChest() {
 }
 
 bool Chest::canReroll(int chestId) {
+    if (engine && engine->gameTitle() == GameTitle::MM6)
+        return mm6ChestRerollLayout(chestId) != nullptr;
     if (!engine || !mm7::mods::chestRerollEnabled(engine->gameTitle()) ||
         chestId < 0 || chestId >= static_cast<int>(vChests.size()))
         return false;
@@ -591,6 +643,8 @@ bool Chest::canReroll(int chestId) {
 }
 
 bool Chest::reroll(int chestId) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return rerollMm6Chest(chestId);
     if (!canReroll(chestId) || current_screen_type != SCREEN_CHEST ||
         pParty->pPickedItem.itemId != ITEM_NULL || engine->_currentLoadedMapId == MAP_INVALID)
         return false;

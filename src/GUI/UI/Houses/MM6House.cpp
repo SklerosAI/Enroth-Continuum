@@ -43,7 +43,9 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/MM6TopPanelResources.h"
 #include "GUI/UI/MM6CharacterScreen.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIMonsterLoot.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/Houses/MM6Guild.h"
 #include "GUI/UI/Houses/MM6Shop.h"
@@ -235,6 +237,43 @@ static MonsterId randomBountyMonster() {
     }
 }
 
+static constexpr HouseId kJail = static_cast<HouseId>(167);
+static constexpr int kJailSentenceText = 173; // npctext.txt "For your numerous crimes and evil deeds...".
+static constexpr int kPrisonTermsAward = 83; // awards.txt "Served %u Prison Terms".
+
+static HouseId jailedFrom = HOUSE_INVALID; // Throne room that `mm6EnterHouse` last turned into the jail.
+
+/**
+ * @offset 0x43C598
+ *
+ * @param house                         House the party enters.
+ * @return                              Whether MM6 sends the party to jail instead. The stored reputation is compared,
+ *                                      hirelings don't change it here.
+ */
+static bool sendsToJail(const mm6::HouseServiceRow &house) {
+    return house.type == HOUSE_TYPE_THRONE_ROOM && pParty->mm6Reputation <= -1000;
+}
+
+/**
+ * @offset 0x43C5C4
+ *
+ * A year passes in jail. Recovery and the daily casts are cleared, but the party doesn't rest, so nobody heals.
+ * Reputation is cleared, and every character gets the prison terms award.
+ */
+static void serveJailSentence() {
+    pParty->GetPlayingTime() += Duration::fromYears(1);
+    for (Character &character : pParty->pCharacters) {
+        character.timeToRecovery = 0_ticks;
+        character.uNumDivineInterventionCastsThisDay = 0;
+        character.uNumArmageddonCasts = 0;
+        character.uNumFireSpikeCasts = 0;
+    }
+    pParty->mm6Reputation = 0;
+    ++pParty->uNumPrisonTerms;
+    for (Character &character : pParty->pCharacters)
+        mm6::writeCharacterEventVariable(character, EVENT_Set, std::to_underlying(VAR_Award), kPrisonTermsAward);
+}
+
 static Pointi portraitPosition(size_t count, size_t index) {
     return kPortraitPositions[count - 1][index];
 }
@@ -251,6 +290,15 @@ static int mm6TextHeight(GUIFont *font, std::string_view text, int width) {
 
 static bool isResidentNpc(const NPCData &npc, HouseId houseId) {
     return npc.house == houseId && !(npc.flags & NPC_HIRED);
+}
+
+/**
+ * @param text                          What the NPC says, with dialogue codes.
+ * @param npc                           NPC who says it.
+ * @return                              The text with its codes filled in for the NPC and the active character.
+ */
+static std::string npcLine(std::string_view text, NPCData *npc) {
+    return BuildDialogueString(text, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : 0, npc);
 }
 
 /**
@@ -297,6 +345,24 @@ static int newsRegion() {
     return 1;
 }
 
+/**
+ * Plays the room's greeting, or its members only line at a guild the active character hasn't joined. A stable or boat
+ * with no route today stays silent.
+ *
+ * @offset 0x43C71C
+ * @param houseId                       House the party enters.
+ */
+static void playHouseEntrySound(HouseId houseId) {
+    if (mm6::isTransportIdleToday(houseId))
+        return;
+    const Character &character = pParty->hasActiveCharacter() ? pParty->activeCharacter() : pParty->pCharacters[0]; // MM6.exe asks the first character with nobody active.
+    if (mm6::guildMembershipAward(std::to_underlying(houseId)) && !mm6::isGuildMember(houseId, character)) {
+        mm6PlayHouseSound(houseId, HOUSE_SOUND_MAGIC_GUILD_MEMBERS_ONLY);
+        return;
+    }
+    mm6PlayHouseSound(houseId, HOUSE_SOUND_GENERAL_GREETING);
+}
+
 static std::string exitLabel(MapId map) {
     return localization->format(LSTR_ENTER_S, pMapTable->pInfos[map].name);
 }
@@ -309,8 +375,15 @@ GUIWindow_MM6House::GUIWindow_MM6House(HouseId houseId, const mm6::HousePresenta
                               houseTable[houseId].pProprieterName, houseTable[houseId].pProprieterTitle});
     for (int i = 1; i < pNPCStats->uNumNewNPCs; ++i) {
         NPCData &npc = pNPCStats->pNPCData[i];
-        if (isResidentNpc(npc, houseId))
+        if (isResidentNpc(npc, houseId)) {
+            const NPCData &original = pNPCStats->pOriginalNPCData[i];
+            if (original.field_24 && !npc.field_24 && npc.newsTopic == original.field_24) { // Old EC6 RESC stored News in the cache field.
+                npc.field_24 = original.field_24;
+                npc.newsTopic = 0;
+            }
+            mm6::pickStreetNpcNews(&npc, pMapTable->pInfos[engine->_currentLoadedMapId].fileName);
             _residents.push_back({&npc, assets->getIcon(fmt::format("npc{:03}", npc.portraitId)), npc.name, ""});
+        }
     }
     if (mm6::isHouseExitOffered(_house.exit, pParty->_questBits) && _residents.size() < 6) // The original lays out at most six portraits.
         _residents.push_back({nullptr, assets->getIcon(mm6::houseExitIcon(_house.exit.picture)), "", "", true});
@@ -343,7 +416,10 @@ void GUIWindow_MM6House::Update() {
     pBtn_ExitCancel->label = localization->str(_selected == -1 ? LSTR_MM6_EXIT_BUILDING : LSTR_MM6_END_CONVERSATION);
     DrawTitleText(assets->pFontCreate.get(), 490, 2, colorTable.White, houseTable[houseId()].name, 3, Recti(0, 0, 622, screenHeight));
 
-    if (_selected == -1) {
+    if (_selected == -1 && _house.type == HOUSE_TYPE_JAIL) {
+        const std::string_view sentence = pNPCTopics[kJailSentenceText - 1].pText;
+        drawPanelText(sentence, (310 - panelTextHeight(sentence)) / 2 + 18, colorTable.PaleCanary);
+    } else if (_selected == -1) {
         drawResidents();
     } else {
         const Resident &resident = _residents[_selected];
@@ -358,9 +434,12 @@ void GUIWindow_MM6House::Update() {
             if (_optionButtons[i]->rect.h > 0 && _optionButtons[i]->Contains(mouse))
                 _focusedOption = static_cast<int>(i);
 
+        const bool turnedAway = turnsAwayActiveCharacter();
         std::vector<std::string> labels;
         for (GUIButton *button : _optionButtons) {
-            if (resident.npc && _membershipOffer) {
+            if (turnedAway) {
+                labels.emplace_back();
+            } else if (resident.npc && _membershipOffer) {
                 labels.push_back(membershipLabel());
             } else if (resident.npc && _teacherOffer) {
                 bool approved = false;
@@ -375,6 +454,10 @@ void GUIWindow_MM6House::Update() {
             drawOptionLabels(labels); // MM6 keeps the bank's buttons but draws the how much prompt instead of their lines.
         if (isProprietorSelected() && _house.type == HOUSE_TYPE_BANK)
             drawPanelText(fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->GetBankGold()), 220, colorTable.PaleCanary);
+        if (turnedAway) {
+            const std::string refusal = localization->format(LSTR_S_IS_IN_NO_CONDITION_TO_S, pParty->activeCharacter().name, localization->str(LSTR_DO_ANYTHING));
+            drawPanelText(refusal, (212 - panelTextHeight(refusal)) / 2 + 101, colorTable.PaleCanary);
+        }
     }
 
     DrawDialoguePanel(current_npc_text);
@@ -389,6 +472,7 @@ void GUIWindow_MM6House::selectResident(int index) {
     _membershipOffer.reset();
     _teacherOffer.reset();
     _bountyShown = false;
+    _joinOffer = false;
     _selected = index;
     if (_residents[index].npc) {
         refreshTopics();
@@ -403,7 +487,7 @@ void GUIWindow_MM6House::selectResident(int index) {
 }
 
 void GUIWindow_MM6House::selectService(int index) {
-    if (!isProprietorSelected() || index < 0 || index >= static_cast<int>(_services.size()))
+    if (!isProprietorSelected() || turnsAwayActiveCharacter() || index < 0 || index >= static_cast<int>(_services.size()))
         return;
     if (_services[index] == mm6::HouseServiceOption::TempleHeal) {
         healActiveCharacter();
@@ -449,26 +533,23 @@ void GUIWindow_MM6House::refreshTopics() {
         return;
     clearOptionButtons();
     _focusedOption = 0;
-    if (_membershipOffer) {
-        _optionButtons.push_back(CreateButton("HouseNpcDialogue_Option0", {480, 160}, {139, 29}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectHouseNPCDialogueOption,
-                                              std::to_underlying(DIALOGUE_MAGIC_GUILD_JOIN)));
-        return;
-    }
     if (_bountyShown)
         return;
-    if (_teacherOffer) {
-        _optionButtons.push_back(CreateButton("HouseNpcDialogue_Option0", {480, 160}, {139, 29}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectHouseNPCDialogueOption,
-                                              std::to_underlying(DIALOGUE_MASTERY_TEACHER_LEARN)));
-        return;
+    std::vector<DialogueId> topics;
+    if (_membershipOffer) {
+        topics = {DIALOGUE_MAGIC_GUILD_JOIN};
+    } else if (_teacherOffer) {
+        topics = {DIALOGUE_MASTERY_TEACHER_LEARN};
+    } else if (_joinOffer) {
+        if (!pNPCStats->pProfessions[npc->profession].pBenefits.empty())
+            topics.push_back(DIALOGUE_PROFESSION_DETAILS);
+        topics.push_back(DIALOGUE_HIRE_FIRE);
+    } else {
+        topics = prepareScriptedNPCDialogueTopics(npc);
     }
-    int row = 0;
-    for (DialogueId topic : prepareScriptedNPCDialogueTopics(npc)) {
-        if (topic < DIALOGUE_SCRIPTED_LINE_1 || topic > DIALOGUE_SCRIPTED_LINE_6)
-            continue;
-        _optionButtons.push_back(CreateButton(fmt::format("HouseNpcDialogue_Option{}", row), {480, 160 + 30 * row}, {139, 29},
-                                              BUTTON_TYPE_NORMAL, 0, UIMSG_SelectHouseNPCDialogueOption, std::to_underlying(topic)));
-        ++row;
-    }
+    for (size_t row = 0; row < topics.size(); ++row)
+        _optionButtons.push_back(CreateButton(fmt::format("HouseNpcDialogue_Option{}", row), {480, 160 + 30 * static_cast<int>(row)}, {139, 29},
+                                              BUTTON_TYPE_NORMAL, 0, UIMSG_SelectHouseNPCDialogueOption, std::to_underlying(topics[row])));
 }
 
 void GUIWindow_MM6House::offerGuildMembership(int guild) {
@@ -527,10 +608,10 @@ void GUIWindow_MM6House::huntBounty() {
         pParty->monster_id_for_hunting[slot] = randomBountyMonster();
     }
     const MonsterId monster = pParty->monster_id_for_hunting[slot];
-    const int level = monster == MONSTER_INVALID ? 0 : pMonsterStats->infos[monster].level;
     int text = monster == MONSTER_INVALID ? 369 : 367; // "Someone has already claimed the bounty", or "This month's bounty is on a %s".
     if (pParty->monster_for_hunting_killed[slot]) {
         if (monster != MONSTER_INVALID) {
+            const int level = pMonsterStats->infos[monster].level;
             pParty->partyFindsGold(100 * level, GOLD_RECEIVE_SHARE);
             for (Character &character : pParty->pCharacters)
                 mm6::writeCharacterEventVariable(character, EVENT_Set, std::to_underlying(VAR_Award), kBountiesAward);
@@ -541,14 +622,53 @@ void GUIWindow_MM6House::huntBounty() {
         }
         text = 368; // "Congratulations on defeating the %s!"
     }
+    showBounty(text, monster);
+    openBountyRerollPopup(slot);
+}
+
+void GUIWindow_MM6House::rerollBounty() {
+    const HouseId slot = bountySlot(houseId());
+    pParty->monster_id_for_hunting[slot] = randomBountyMonster();
+    showBounty(367, pParty->monster_id_for_hunting[slot]);
+}
+
+void GUIWindow_MM6House::showBounty(int text, MonsterId monster) {
     if (monster == MONSTER_INVALID) {
         current_npc_text = pNPCTopics[text].pText;
     } else {
         const std::string name = fmt::format("{::}{}{::}", colorTable.PaleCanary.tag(), pMonsterStats->infos[monster].name, colorTable.White.tag());
-        current_npc_text = fmt::sprintf(pNPCTopics[text].pText, name, 100 * level); // NOLINT: this is not ::sprintf.
+        current_npc_text = fmt::sprintf(pNPCTopics[text].pText, name, 100 * pMonsterStats->infos[monster].level); // NOLINT: this is not ::sprintf.
     }
     _bountyShown = true;
     refreshTopics();
+}
+
+void GUIWindow_MM6House::offerToJoin() {
+    NPCData *npc = selectedNpc();
+    _joinOffer = true;
+    dialogue_show_profession_details = false;
+    current_npc_text = npcLine(pNPCStats->pProfessions[npc->profession].pJoinText, npc);
+    refreshTopics();
+}
+
+void GUIWindow_MM6House::toggleJoinDetails() {
+    NPCData *npc = selectedNpc();
+    const NPCProfession &profession = pNPCStats->pProfessions[npc->profession];
+    dialogue_show_profession_details = !dialogue_show_profession_details;
+    current_npc_text = npcLine(dialogue_show_profession_details ? profession.pBenefits : profession.pJoinText, npc);
+}
+
+void GUIWindow_MM6House::hireResident() {
+    NPCData *npc = selectedNpc();
+    const bool partyFull = !pParty->pHirelings[0].name.empty() && !pParty->pHirelings[1].name.empty();
+    selectSpecialNPCTopicSelection(DIALOGUE_HIRE_FIRE, npc);
+    if (!npc->Hired()) {
+        if (!partyFull)
+            current_npc_text = npcLine(pNPCStats->pProfessions[npc->profession].pJoinText, npc);
+        return;
+    }
+    _joinOffer = false;
+    std::erase_if(_residents, [](const Resident &resident) { return resident.npc && resident.npc->Hired(); }); // `_selected` stays until the hire's Escape reaches `goBack`.
 }
 
 NPCData *GUIWindow_MM6House::selectedNpc() const {
@@ -557,14 +677,15 @@ NPCData *GUIWindow_MM6House::selectedNpc() const {
 
 bool GUIWindow_MM6House::goBack() {
     current_npc_text.clear();
-    if (_membershipOffer || _teacherOffer || _bountyShown) {
+    if (_membershipOffer || _teacherOffer || _bountyShown || _joinOffer) {
         _membershipOffer.reset();
         _teacherOffer.reset();
         _bountyShown = false;
+        _joinOffer = false;
         refreshTopics();
         return true;
     }
-    if (_selected == -1 || _residents.size() < 2)
+    if (_selected == -1 || _residents.size() == 1) // MM6 leaves a house of one person, and stays in one whose only resident was hired.
         return false;
     _selected = -1;
     clearOptionButtons();
@@ -776,9 +897,11 @@ void GUIWindow_MM6House::donate() {
     pParty->TakeGold(price);
     if (pParty->mm6Reputation < 200)
         pParty->mm6Reputation = std::min(pParty->mm6Reputation + 200, 200);
-    // TODO(_): with an effective reputation above 200, the donation whose count this visit matches the day of the
-    // month mod 7 casts spells at master rank day mod 7 + 1: Guardian Angel above 200, Wizard Eye above 400, Day of the
-    // Gods above 600, Hour of Power above 800, Day of Protection above 1000. MM6 temple casts aren't verified yet.
+    const int day = pParty->GetPlayingTime().toDays() % 28;
+    uint8_t &donations = _donationCounts[pParty->activeCharacterIndex()];
+    if (donations == day % 7)
+        mm6::applyTempleDonationBlessings(pParty, mm6::effectiveReputation(pParty->mm6Reputation, CheckHiredNPCSpeciality), day % 7 + 1);
+    ++donations;
     if (houseId() == static_cast<HouseId>(78) && pParty->mm6Reputation > -800)
         pParty->mm6Reputation -= 200; // Temple Baa.
     pParty->activeCharacter().playReaction(SPEECH_TEMPLE_DONATE);
@@ -895,6 +1018,14 @@ int GUIWindow_MM6House::stackedMenuTop() const {
     return 146;
 }
 
+bool GUIWindow_MM6House::menuNeedsActingCharacter() const {
+    return isProprietorSelected() && (_house.type == HOUSE_TYPE_TAVERN || _house.type == HOUSE_TYPE_TRAINING_GROUND);
+}
+
+bool GUIWindow_MM6House::turnsAwayActiveCharacter() const {
+    return menuNeedsActingCharacter() && pParty->hasActiveCharacter() && !pParty->activeCharacter().CanAct();
+}
+
 int GUIWindow_MM6House::panelTextHeight(std::string_view text) {
     return mm6TextHeight(assets->pFontArrus.get(), text, kOptionTextWidth);
 }
@@ -960,8 +1091,8 @@ void GUIWindow_MM6House::drawOptionLabels(const std::vector<std::string> &labels
     }
 }
 
-bool mm6EnterHouse(HouseId houseId) {
-    const int id = std::to_underlying(houseId);
+bool mm6EnterHouse(HouseId requestedHouse) {
+    int id = std::to_underlying(requestedHouse);
     const mm6::HouseServiceData *houses = nullptr;
     try {
         houses = &mm6::houseServiceData();
@@ -970,7 +1101,7 @@ bool mm6EnterHouse(HouseId houseId) {
         engine->_statusBar->setEvent("This place is unavailable.");
         return false;
     }
-    const mm6::HouseEntryPlan entry = mm6::planHouseEntry(*houses, id);
+    mm6::HouseEntryPlan entry = mm6::planHouseEntry(*houses, id);
     if (entry.kind != mm6::HouseEntryKind::TableBacked) {
         if (entry.kind == mm6::HouseEntryKind::Terminal) {
             engine->_statusBar->setEvent("This passage is unavailable.");
@@ -986,6 +1117,12 @@ bool mm6EnterHouse(HouseId houseId) {
         if (pParty->hasActiveCharacter())
             pParty->activeCharacter().playReaction(SPEECH_STORE_CLOSED);
         return false;
+    }
+    const bool jailed = sendsToJail(houses->at(id));
+    const HouseId houseId = jailed ? kJail : requestedHouse;
+    if (jailed) {
+        id = std::to_underlying(houseId);
+        entry = mm6::planHouseEntry(*houses, id);
     }
     const mm6::HousePresentationState presentation = mm6::planHousePresentation(GameTitle::MM6, *houses, id);
     const auto [movie, loops] = roomMovie(houseId, presentation.videoName);
@@ -1005,14 +1142,22 @@ bool mm6EnterHouse(HouseId houseId) {
     currentHouseNpc = -1;
     uCurrentHouse_Animation = 0; // The MM7 jail sentinel in event dispatch must not remap this house.
     const bool showsExit = mm6::isHouseExitOffered(houses->at(id).exit, pParty->_questBits);
-    if (!pMediaPlayer->tryOpenHouseMovie(movie, loops) && !presentation.proprietorIconName && !hasResidentNpc(houseId) && !showsExit) {
+    if (!pMediaPlayer->tryOpenHouseMovie(movie, loops) && !presentation.proprietorIconName && !hasResidentNpc(houseId) && !showsExit && !jailed) {
         engine->_statusBar->setEvent("This place is unavailable.");
         return false;
     }
+    jailedFrom = jailed ? requestedHouse : HOUSE_INVALID;
+    if (jailed)
+        serveJailSentence();
+    playHouseEntrySound(houseId);
+    if (id >= 204 && id <= 550 && pParty->hasActiveCharacter()) // MM6.exe 0x43C7A5, the residences.
+        pParty->activeCharacter().playReaction(SPEECH_HELLO_HOUSE);
     return true;
 }
 
 void mm6CreateHouseUI(HouseId houseId) {
+    if (houseId == jailedFrom)
+        houseId = kJail;
     const mm6::HousePresentationState presentation =
         mm6::planHousePresentation(GameTitle::MM6, mm6::houseServiceData(), std::to_underlying(houseId));
     const mm6::HouseServiceRow &house = mm6::houseServiceData().at(std::to_underlying(houseId));
@@ -1033,12 +1178,32 @@ void mm6CreateHouseUI(HouseId houseId) {
 void mm6SelectHouseTopic(DialogueId topic) {
     GUIWindow_MM6House *house = mm6HouseWindow();
     NPCData *npc = house->selectedNpc();
+    if (npc && topic == DIALOGUE_WEEKDAY_TOPIC) {
+        current_npc_text = mm6::streetNpcWeekdayText(*npc, pParty->uCurrentDayOfMonth);
+        return;
+    }
+    if (npc && topic == DIALOGUE_NEWS) {
+        current_npc_text = mm6::streetNpcNewsText(*npc);
+        return;
+    }
     if (npc && topic == DIALOGUE_MAGIC_GUILD_JOIN) {
         house->joinGuild();
         return;
     }
     if (npc && topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
         house->learnFromTeacher();
+        return;
+    }
+    if (npc && topic == DIALOGUE_13_hiring_related) {
+        house->offerToJoin();
+        return;
+    }
+    if (npc && topic == DIALOGUE_PROFESSION_DETAILS) {
+        house->toggleJoinDetails();
+        return;
+    }
+    if (npc && topic == DIALOGUE_HIRE_FIRE) {
+        house->hireResident();
         return;
     }
     if (!npc || topic < DIALOGUE_SCRIPTED_LINE_1 || topic > DIALOGUE_SCRIPTED_LINE_6)
@@ -1095,8 +1260,11 @@ void mm6OnNpcMoved() {
         house->stopRoomMovieLoop();
 }
 
-void mm6PlayHouseSound(HouseId houseId, HouseSoundType type) {
+SoundId mm6PlayHouseSound(HouseId houseId, HouseSoundType type) {
     const mm6::HouseServiceRow &house = mm6::houseServiceData().at(std::to_underlying(houseId));
-    if (house.room.room && house.room.room->soundGroup)
-        pAudioPlayer->playHouseSound(static_cast<SoundId>(30000 + 100 * house.room.room->soundGroup + std::to_underlying(type)), true);
+    if (!house.room.room || !house.room.room->soundGroup)
+        return SOUND_Invalid;
+    const SoundId sound = static_cast<SoundId>(30000 + 100 * house.room.room->soundGroup + std::to_underlying(type));
+    pAudioPlayer->playHouseSound(sound, true);
+    return sound;
 }

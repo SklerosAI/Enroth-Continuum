@@ -54,11 +54,14 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/Books/LloydsBook.h"
+#include "GUI/UI/Books/MM6TownPortalBook.h"
+#include "GUI/UI/Books/MM6LloydsBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UISpellbook.h"
+#include "GUI/UI/MM6FortunesTurn.h"
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/MM6GameMenuLayout.h"
 
@@ -239,6 +242,14 @@ void GUIWindow_GameMenu::Update() {
     // -----------------------------------
     // 004156F0 GUI_UpdateWindows --- part
     render->DrawQuad2D(game_ui_menu_options, pViewport.topLeft());
+    if (engine->gameTitle() == GameTitle::MM6) {
+        for (GUIButton *button : vButtons) {
+            if (button->field_2C_is_pushed) {
+                render->DrawQuad2D(button->vTextures[0], button->rect.topLeft());
+                button->field_2C_is_pushed = false;
+            }
+        }
+    }
 }
 
 //----- (00491CB5) --------------------------------------------------------
@@ -1459,6 +1470,8 @@ void GameUI_DrawPortraits() {
         render->FillRect({16, 455, 2, 2}, colorTable.PaleCanary);
         render->FillRect({13, 452, 2, 2}, colorTable.PaleCanary);
     }
+    if (engine->gameTitle() == GameTitle::MM6)
+        mm6::updateFortunesTurnToggle();
 }
 
 //----- (00441D38) --------------------------------------------------------
@@ -1931,14 +1944,18 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_HintBeaconSlot: {
-            if (pGUIWindow_CurrentMenu) {
+            if (auto *book = dynamic_cast<GUIWindow_MM6LloydsBook *>(pGUIWindow_CurrentMenu.get())) {
+                book->hintBeaconSlot(param);
+            } else if (pGUIWindow_CurrentMenu) {
                 (dynamic_cast<GUIWindow_LloydsBook*>(pGUIWindow_CurrentMenu.get()))->hintBeaconSlot(param);
             }
             break;
         }
 
         case UIMSG_HintTownPortal: {
-            if (pGUIWindow_CurrentMenu) {
+            if (auto *mm6Book = dynamic_cast<GUIWindow_MM6TownPortalBook *>(pGUIWindow_CurrentMenu.get())) {
+                mm6Book->hintTown(param);
+            } else if (pGUIWindow_CurrentMenu) {
                 (dynamic_cast<GUIWindow_TownPortalBook*>(pGUIWindow_CurrentMenu.get()))->hintTown(param);
             }
             break;

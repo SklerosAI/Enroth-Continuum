@@ -1,6 +1,9 @@
+#include <unistd.h>
+
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -19,6 +22,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
+#include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6ShopStockIdentity.h"
 #include "Engine/MM6/MM6ShopTitleState.h"
 #include "Engine/Localization.h"
@@ -29,6 +33,7 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -40,13 +45,17 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM6HouseServiceData.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UISaveLoad.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/Houses/MM6Shop.h"
 
+#include "Library/Environment/Interface/Environment.h"
 #include "Library/Image/Png.h"
 
 #include "Media/MediaPlayer.h"
 
 #include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
 #include "Utility/Streams/FileOutputStream.h"
 #include "Utility/System/Path.h"
 
@@ -133,6 +142,26 @@ static void clickHouseOption(EngineController &game, std::string_view label) {
     game.tick();
 }
 
+static std::vector<DialogueId> houseTopicIds() {
+    std::vector<DialogueId> result;
+    if (window_SpeakInHouse)
+        for (GUIButton *button : window_SpeakInHouse->vButtons)
+            if (button->id.starts_with("HouseNpcDialogue_Option") && button->rect.h > 0)
+                result.push_back(static_cast<DialogueId>(button->msg_param));
+    return result;
+}
+
+static void clickHouseTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(window_SpeakInHouse, nullptr);
+    std::optional<Pointi> center;
+    for (GUIButton *button : window_SpeakInHouse->vButtons)
+        if (button->id.starts_with("HouseNpcDialogue_Option") && button->msg_param == std::to_underlying(topic))
+            center = button->rect.center();
+    ASSERT_TRUE(center) << "No house topic " << std::to_underlying(topic);
+    game.pressAndReleaseButton(BUTTON_LEFT, *center);
+    game.tick();
+}
+
 static void typeAmount(EngineController &game, std::string_view digits) {
     // Types a number into the text input and confirms it with Enter.
     for (char digit : digits) {
@@ -169,8 +198,122 @@ static std::vector<int> backpackItems(int character) {
     return result;
 }
 
+static InventoryEntry knightSword() {
+    // The sword in the first character's backpack.
+    for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+        if (entry->itemId == static_cast<ItemId>(1))
+            return entry;
+    return {};
+}
+
+static void clickBackpackItem(EngineController &game, int item) {
+    // Left click on the first item with this id in the backpack a shop screen shows.
+    InventoryEntry entry;
+    for (InventoryEntry candidate : pParty->pCharacters[0].inventory.entries())
+        if (candidate.zone() == INVENTORY_ZONE_GRID && candidate->itemId == static_cast<ItemId>(item) && !entry)
+            entry = candidate;
+    ASSERT_TRUE(entry) << "No item " << item << " in the backpack";
+    game.pressAndReleaseButton(BUTTON_LEFT, mapFromInventoryGrid(entry.geometry().topLeft(), Pointi(14, 17)) + Pointi(16, 16));
+    game.tick();
+}
+
+static void clickKnightSword(EngineController &game) {
+    // Left click on the sword in the backpack a shop screen shows.
+    ASSERT_TRUE(knightSword());
+    game.pressAndReleaseButton(BUTTON_LEFT, mapFromInventoryGrid(knightSword().geometry().topLeft(), Pointi(14, 17)) + Pointi(16, 16));
+    game.tick();
+}
+
+struct ScopedVendorRefresh {
+    // Sets the MM6 vendor refresh on entry switch the way Atlas does, and clears it when the test is done with it.
+    explicit ScopedVendorRefresh(bool on) {
+        set(on);
+    }
+    ~ScopedVendorRefresh() {
+        environment->setenv("ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY", "");
+    }
+    void set(bool on) {
+        environment->setenv("ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY", on ? "1" : "0");
+    }
+    std::unique_ptr<Environment> environment = Environment::createStandardEnvironment();
+};
+
+static std::filesystem::path createTempProfile() {
+    // An owner-only mm6-restart- folder in the system temp folder, the only kind of profile a test saves into.
+    const std::filesystem::path tempRoot = std::filesystem::canonical(std::filesystem::temp_directory_path());
+    std::string created = (tempRoot / "mm6-restart-houses-XXXXXX").string();
+    if (!mkdtemp(created.data()))
+        throw std::runtime_error("Can't create a temporary MM6 profile");
+    return std::filesystem::canonical(created);
+}
+
+static void startNewGameThroughInput(EngineController &game) {
+    // Each character takes its first three optional skills and up to three points in every attribute, then the party
+    // enters the first map.
+    constexpr PlatformKey characterKeys[] = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3,
+                                             PlatformKey::KEY_DIGIT_4};
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (PlatformKey key : characterKeys) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+        for (int skill = 0; skill < 3; skill++) {
+            game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
+            game.tick();
+        }
+        for (int attribute = 0; attribute < 7; attribute++) {
+            for (int point = 0; point < 3; point++) {
+                game.pressAndReleaseKey(PlatformKey::KEY_ADD);
+                game.tick();
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+            game.tick();
+        }
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick();
+}
+
+static void saveFromMenu(EngineController &game) {
+    // Saves into a new slot from the Escape menu.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(2);
+    game.doubleClickGuiButton("SaveMenu_Slot0"); // The new save slot.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_T);
+    game.tick();
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(3); // The button animates for a frame, then posts the save for the next one.
+}
+
+static void loadFromMenu(EngineController &game, std::string_view fileName = "save000.ec6") {
+    // Loads a numbered save from the Escape menu.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto slot = std::ranges::find(slots, std::string(fileName), &SavegameSlot::fileName);
+    ASSERT_NE(slot, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", slot - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.skipLoadingScreen();
+    game.tick();
+}
+
+static void knockOut(Character *character) {
+    character->health = 0;
+    character->conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+}
+
 static const Vec3f kTempleDoor(-9744, -1862, 700); // New Sorpigal Temple, facing north.
 static const Vec3f kWeaponShopDoor(-8422, -7392, 300); // Weapon shop, facing east.
+static constexpr SoundId kWeaponShopGreeting = static_cast<SoundId>(33301);
+static constexpr SoundId kWeaponShopNotEnoughGold = static_cast<SoundId>(33302);
 static const Vec3f kTownHallDoor(-11090, -6536, 300); // Town Hall, facing west.
 static const Vec3f kGeneralStoreDoor(-10333, -8532, 300); // General store, facing south.
 static const Vec3f kGuildDoor(-5384, -1276, 700); // Elemental guild.
@@ -185,7 +328,10 @@ static const Vec3f kHaroldHessDoor(-5976, -8068, 160); // Harold Hess's house, f
 static const Vec3f kBladesEndDoor(-6504, -6090, 300); // Blades' End, a mercenary guild.
 static const Vec3f kBuccaneersLairDoor(-12632, -5946, 300); // Buccaneers' Lair, a thieves' guild.
 static const Vec3f kIsaoHouseDoor(-12528, -5814, 300); // In front of Isao Magistrus' house, facing north.
+static const Vec3f kOdysseyDock(1600, -10224, 160); // On the New Sorpigal dock, facing the Odyssey.
+static constexpr int kOdysseyDecoration = 477;
 static const Vec3f kJezebelHouseDoor(4688, -17668, 192); // In front of Jezebel's house on the Misty Islands, facing south.
+static const Vec3f kNaomiHighlandDoor(12498, 18464, 86); // In front of Naomi Highland's house, facing east.
 static constexpr AwardId kElementalGuildMember = static_cast<AwardId>(64);
 static constexpr AwardId kSelfGuildMember = static_cast<AwardId>(65);
 static constexpr AwardId kBuccaneersLairMember = static_cast<AwardId>(66);
@@ -218,6 +364,12 @@ static bool isHousePanelQuad(const DrawnQuad &quad) {
 static DrawnLine panelLine(std::string_view text, int y, Color color) {
     // A line centred in the right panel's text column the way MM6 centres it.
     return DrawnLine{std::string(text), {483 + assets->pFontArrus->AlignText_Center(148, text), y}, color};
+}
+
+static std::vector<DrawnLine> noConditionLines() {
+    // The first character's no condition refusal, wrapped in the right panel and centred on it the way MM6 places it.
+    const Color yellow = colorTable.PaleCanary;
+    return {panelLine("Zoltan is in no", 183, yellow), panelLine("condition to do", 199, yellow), panelLine("anything", 215, yellow)};
 }
 
 GAME_TEST(MM6Houses, EnterAndExit) {
@@ -289,7 +441,7 @@ GAME_TEST(MM6Houses, HouseNpcTopic) {
     enterThroughDoor(game, kTownHallDoor, 180);
     game.pressGuiButton("House_Npc0"); // Frank Fairchild.
     game.tick();
-    game.pressGuiButton("HouseNpcDialogue_Option0");
+    clickHouseTopic(game, DIALOGUE_SCRIPTED_LINE_1);
     game.tick();
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
     EXPECT_EQ(questBitsTape, tape(std::vector<int>{81, 181}, std::vector<int>{81, 138, 181}));
@@ -402,11 +554,63 @@ GAME_TEST(MM6Houses, WeaponShopBuyAndSellBack) {
     EXPECT_EQ(clockTape, tape(false, true));
 }
 
+GAME_TEST(MM6Houses, WeaponShopRefusesBlaster) {
+    // The New Sorpigal weapon shop bought a blaster for 1 gold.
+    auto goldTape = tapes.gold();
+    auto backpackTape = tapes.custom([] { return backpackItems(0); });
+    startMM6NewGame(game);
+    pParty->pCharacters[0].inventory.add(Item(static_cast<ItemId>(64)));
+    test.startTaping();
+    enterThroughDoor(game, kWeaponShopDoor, 0);
+    game.pressGuiButton("HouseDialogue_Option1"); // Sell Items.
+    game.tick();
+    for (ItemId item : {static_cast<ItemId>(64), static_cast<ItemId>(1)}) { // The blaster, then the knight's sword.
+        InventoryEntry entry;
+        for (InventoryEntry candidate : pParty->pCharacters[0].inventory.entries())
+            if (candidate->itemId == item)
+                entry = candidate;
+        ASSERT_TRUE(entry);
+        game.pressAndReleaseButton(BUTTON_LEFT, mapFromInventoryGrid(entry.geometry().topLeft(), Pointi(14, 17)) + Pointi(16, 16));
+        game.tick();
+    }
+    EXPECT_EQ(backpackTape, tape(std::vector<int>{124, 1, 15, 23, 66, 505, 64}, std::vector<int>{124, 15, 23, 66, 505, 64}));
+    EXPECT_EQ(goldTape, tape(200, 214)); // The sword alone.
+}
+
+GAME_TEST(MM6Houses, WeaponShopStockGivesEveryCandidateItsWeight) {
+    // The roll for a shop item of a given kind started at 0, so the first candidate got one chance more than its weight
+    // and the last one one less. On a new game, the draw for the sixth weapon of New Sorpigal's weapon shop is the Dark
+    // Hammer's last number, and the fixed roll, one higher, is the Club's first. The sixth special item moves from the
+    // Dagger to the Blood Dagger the same way.
+    for (bool fix : {false, true}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixItemGeneration.setValue(fix);
+        auto stockTape = tapes.custom([] { return shopStock(1); });
+        auto quadsTape = tapes.hudQuads();
+        startNewGameThroughInput(game);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(539))); // Buy Items.
+
+        const int sixthWeapon = fix ? 58 : 56; // Club or Dark Hammer.
+        const int sixthSpecial = fix ? 16 : 15; // Blood Dagger or Dagger.
+        EXPECT_EQ(stockTape, tape(std::vector<int>(24, 0),
+                                  std::vector<int>{51, 15, 58, 31, 31, sixthWeapon, 0, 0, 0, 0, 0, 0, 21, 16, 15, 15, 15, sixthSpecial, 0, 0, 0, 0, 0, 0}));
+        const auto shelfCount = [&](std::string_view icon) {
+            return quadsTape.back().count([icon](const DrawnQuad &quad) { return quad.texture == icon; });
+        };
+        EXPECT_EQ(shelfCount("hammer2"), fix ? 0 : 1);
+        EXPECT_EQ(shelfCount("club1"), fix ? 2 : 1);
+    }
+}
+
 GAME_TEST(MM6Houses, GuildBuySpellbook) {
     // A New Sorpigal spell guild sells a spellbook from its generated stock for gold.
     auto goldTape = tapes.gold();
     auto stockTape = tapes.custom([] { return guildStock(137); });
     auto backpackTape = tapes.custom([] { return backpackItems(0); });
+    auto speechTape = tapes.speeches();
     startMM6NewGame(game);
     pParty->pCharacters[0]._achievedAwardsBits.set(kElementalGuildMember);
     test.startTaping();
@@ -423,6 +627,147 @@ GAME_TEST(MM6Houses, GuildBuySpellbook) {
     EXPECT_EQ(stockTape, tape(std::vector<int>(12, 0), generated, afterSale));
     EXPECT_EQ(backpackTape, tape(std::vector<int>{124, 1, 15, 23, 66, 505}, std::vector<int>{124, 1, 15, 23, 66, 505, 322}));
     EXPECT_EQ(goldTape, tape(200, 50));
+    EXPECT_MISSES(speechTape.flatten(), SPEECH_ITEM_BUY); // A guild sells without the bought line.
+}
+
+GAME_TEST(MM6Houses, WeaponShopVendorRefreshOnEntry) {
+    // With vendor refresh on entry the New Sorpigal weapon shop restocks once per visit, so the slot the party bought
+    // out is filled again on its next visit. Without it the slot stays empty until the stock deadline.
+    for (bool refresh : {false, true}) {
+        SCOPED_TRACE(fmt::format("refresh={}", refresh));
+        test.prepareForNextTest();
+        ScopedVendorRefresh vendorRefresh(refresh);
+        auto goldTape = tapes.gold();
+        auto stockTape = tapes.custom([] { return shopStock(1); });
+        auto backpackTape = tapes.custom([] { return backpackItems(0); });
+        auto deadlineTape = tapes.custom([] { return mm6::shopTitleState().clocks.deadlineWords[mm6::shopClockSlot(1)]; });
+        auto houseTape = tapes.house();
+        startMM6NewGame(game);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(539))); // Buy Items.
+        GUIWindow_MM6Shop *shop = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+        ASSERT_NE(shop, nullptr);
+        game.pressAndReleaseButton(BUTTON_LEFT, shop->stockItemRect(0).center());
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("House_Exit");
+        game.tick();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(539))); // Buy Items.
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        clickHouseOption(game, localization->str(static_cast<LstrId>(543))); // Special Items.
+
+        const std::vector<int> generated = {50, 55, 31, 1, 20, 24, 0, 0, 0, 0, 0, 0, 20, 20, 16, 20, 17, 15, 0, 0, 0, 0, 0, 0};
+        std::vector<int> afterSale = generated;
+        afterSale[0] = 0;
+        EXPECT_EQ(houseTape, tape(HOUSE_INVALID, static_cast<HouseId>(1), HOUSE_INVALID, static_cast<HouseId>(1)));
+        EXPECT_EQ(goldTape, tape(200, 125));
+        EXPECT_EQ(backpackTape, tape(std::vector<int>{124, 1, 15, 23, 66, 505}, std::vector<int>{124, 1, 15, 23, 66, 505, 50}));
+        if (refresh) {
+            const std::vector<int> restocked = {12, 12, 15, 50, 31, 51, 0, 0, 0, 0, 0, 0, 20, 21, 17, 16, 20, 16, 0, 0, 0, 0, 0, 0};
+            EXPECT_EQ(stockTape, tape(std::vector<int>(24, 0), generated, afterSale, restocked));
+            ASSERT_EQ(deadlineTape.size(), 3);
+            EXPECT_GT(deadlineTape.back(), deadlineTape[1]);
+        } else {
+            EXPECT_EQ(stockTape, tape(std::vector<int>(24, 0), generated, afterSale));
+            EXPECT_EQ(deadlineTape.size(), 2);
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, GuildVendorRefreshOnEntry) {
+    // With vendor refresh on entry a New Sorpigal spell guild restocks once per visit, so the book the party bought is
+    // replaced on its next visit. Without it the slot stays empty until the stock deadline.
+    for (bool refresh : {false, true}) {
+        SCOPED_TRACE(fmt::format("refresh={}", refresh));
+        test.prepareForNextTest();
+        ScopedVendorRefresh vendorRefresh(refresh);
+        auto goldTape = tapes.gold();
+        auto stockTape = tapes.custom([] { return guildStock(137); });
+        auto backpackTape = tapes.custom([] { return backpackItems(0); });
+        auto houseTape = tapes.house();
+        startMM6NewGame(game);
+        pParty->pCharacters[0]._achievedAwardsBits.set(kElementalGuildMember);
+        test.startTaping();
+        enterThroughDoor(game, kGuildDoor, 1536);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(400))); // Buy Spells.
+        GUIWindow_MM6Shop *guild = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+        ASSERT_NE(guild, nullptr);
+        game.pressAndReleaseButton(BUTTON_LEFT, guild->stockItemRect(0).center());
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("House_Exit");
+        game.tick();
+        enterThroughDoor(game, kGuildDoor, 1536);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(400))); // Buy Spells.
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        clickHouseOption(game, localization->str(static_cast<LstrId>(400))); // Buy Spells.
+
+        const std::vector<int> generated = {322, 322, 301, 336, 333, 301, 313, 333, 314, 300, 325, 314};
+        std::vector<int> afterSale = generated;
+        afterSale[0] = 0;
+        EXPECT_EQ(houseTape, tape(HOUSE_INVALID, static_cast<HouseId>(137), HOUSE_INVALID, static_cast<HouseId>(137)));
+        EXPECT_EQ(goldTape, tape(200, 50));
+        EXPECT_EQ(backpackTape, tape(std::vector<int>{124, 1, 15, 23, 66, 505}, std::vector<int>{124, 1, 15, 23, 66, 505, 322}));
+        if (refresh) {
+            const std::vector<int> restocked = {323, 335, 312, 301, 324, 334, 314, 314, 322, 325, 314, 336};
+            EXPECT_EQ(stockTape, tape(std::vector<int>(12, 0), generated, afterSale, restocked));
+        } else {
+            EXPECT_EQ(stockTape, tape(std::vector<int>(12, 0), generated, afterSale));
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, VendorRefreshStockSavesAsStock) {
+    // Stock that vendor refresh on entry rolled is saved and loaded like any other stock, and with the switch off the
+    // shop keeps it until its deadline.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    ScopedVendorRefresh vendorRefresh(true);
+    auto goldTape = tapes.gold();
+    auto stockTape = tapes.custom([] { return shopStock(1); });
+    auto statusTape = tapes.statusBar();
+    startNewGameThroughInput(game);
+    test.startTaping();
+    const auto visitWeaponShop = [&](bool buy) {
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(539))); // Buy Items.
+        if (buy) {
+            GUIWindow_MM6Shop *shop = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+            ASSERT_NE(shop, nullptr);
+            game.pressAndReleaseButton(BUTTON_LEFT, shop->stockItemRect(0).center());
+            game.tick();
+        }
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("House_Exit");
+        game.tick();
+    };
+    visitWeaponShop(false);
+    visitWeaponShop(false);
+    saveFromMenu(game);
+    vendorRefresh.set(false);
+    visitWeaponShop(true);
+    loadFromMenu(game);
+    visitWeaponShop(false);
+
+    const std::vector<int> generated = {51, 15, 58, 31, 31, 58, 0, 0, 0, 0, 0, 0, 21, 16, 15, 15, 15, 16, 0, 0, 0, 0, 0, 0};
+    const std::vector<int> restocked = {15, 50, 15, 12, 58, 51, 0, 0, 0, 0, 0, 0, 15, 20, 16, 15, 21, 16, 0, 0, 0, 0, 0, 0};
+    std::vector<int> restockedAfterSale = restocked;
+    restockedAfterSale[0] = 0;
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
+    EXPECT_EQ(stockTape, tape(std::vector<int>(24, 0), generated, restocked, restockedAfterSale, restocked));
+    EXPECT_EQ(goldTape, tape(200, 188, 200));
 }
 
 GAME_TEST(MM6Houses, Training) {
@@ -466,7 +811,8 @@ GAME_TEST(MM6Houses, Training) {
     const std::string needMore = localization->format(LSTR_YOU_NEED_D_MORE_EXPERIENCE_TO_TRAIN_TO, 2000, 3);
     EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}, std::vector<std::string>{train}, std::vector<std::string>{needMore},
                                 std::vector<std::string>{train}, std::vector<std::string>{needMore}));
-    EXPECT_EQ(soundsTape.flatten(), tape(SOUND_gold01, static_cast<SoundId>(30702), SOUND_gold01, static_cast<SoundId>(30702))); // Paying, then the trainer.
+    // The trainer's greeting, then paying and the trainer twice.
+    EXPECT_EQ(soundsTape.flatten(), tape(static_cast<SoundId>(30701), SOUND_gold01, static_cast<SoundId>(30702), SOUND_gold01, static_cast<SoundId>(30702)));
 }
 
 GAME_TEST(MM6Houses, TavernMenu) {
@@ -530,6 +876,36 @@ GAME_TEST(MM6Houses, GeneralStoreShelf) {
     EXPECT_EQ(backpackTape, tape(std::vector<int>{124, 1, 15, 23, 66, 505}, std::vector<int>{124, 1, 15, 23, 66, 505, 115}));
     EXPECT_EQ(otherBackpackTape.size(), 1);
     EXPECT_EQ(goldTape, tape(200, 100));
+}
+
+GAME_TEST(MM6Houses, GuildKnownSkillFeedback) {
+    // A stale spell-guild skill button silently ignored an already-known request.
+    startMM6NewGame(game);
+    pParty->pCharacters[2]._achievedAwardsBits.set(kElementalGuildMember);
+    pParty->SetGold(1000);
+    auto goldTape = tapes.gold();
+    auto airTape = charTapes.custom(2, [](const Character &character) { return character.pActiveSkills[SKILL_AIR].level(); });
+    auto otherAirTape = charTapes.custom(0, [](const Character &character) { return character.pActiveSkills[SKILL_AIR].level(); });
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto optionsTape = tapes.custom(houseOptionLabels);
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    enterThroughDoor(game, kGuildDoor, 1536);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    pParty->pCharacters[2].pActiveSkills[SKILL_AIR] = CombinedSkillValue::novice();
+    game.pressGuiButton("HouseDialogue_Option2");
+    game.tick();
+
+    EXPECT_EQ(goldTape, tape(1000));
+    EXPECT_EQ(airTape, tape(0, 1));
+    EXPECT_EQ(otherAirTape, tape(0));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_ALREADY_KNOW_THE_S_SKILL, localization->skillName(SKILL_AIR)));
+    EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_error), 1);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
+    using Lines = std::vector<std::string>;
+    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Buy Spells", "Air Magic", "Water Magic", "Earth Magic"}, Lines{"Buy Spells", "Water Magic", "Earth Magic"}));
 }
 
 GAME_TEST(MM6Houses, GuildMenu) {
@@ -689,7 +1065,7 @@ GAME_TEST(MM6Houses, MercenaryGuildMenu) {
                                std::vector<int>{1, 1, 1, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1},
                                std::vector<int>{1, 1, 1, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1}));
     EXPECT_EQ(goldTape, tape(1000, 625, 250));
-    EXPECT_EQ(soundsTape.flatten(), tape(SOUND_gold01, static_cast<SoundId>(32902))); // The room's learn sound.
+    EXPECT_EQ(soundsTape.flatten(), tape(static_cast<SoundId>(32901), SOUND_gold01, static_cast<SoundId>(32902))); // The room's greeting and learn sound.
 }
 
 GAME_TEST(MM6Houses, ThievesGuildMenu) {
@@ -737,7 +1113,7 @@ GAME_TEST(MM6Houses, ThievesGuildMenu) {
                                std::vector<int>{1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
     EXPECT_EQ(goldTape, tape(200, 50)); // Zoltan's new Merchant skill takes the price down to 135.
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
-    EXPECT_EQ(soundsTape.flatten(), tape(SOUND_gold01, static_cast<SoundId>(32602), static_cast<SoundId>(32604))); // The room's learn and no gold sounds.
+    EXPECT_EQ(soundsTape.flatten(), tape(static_cast<SoundId>(32601), SOUND_gold01, static_cast<SoundId>(32602), static_cast<SoundId>(32604))); // The room's greeting, learn and no gold sounds.
 }
 
 GAME_TEST(MM6Houses, SelfGuildDoor) {
@@ -818,11 +1194,11 @@ GAME_TEST(MM6Houses, GuildMembership) {
     EXPECT_EQ(goldTape, tape(200, 175));
     EXPECT_EQ(membersTape, tape(std::vector<bool>(4, false), std::vector<bool>(4, true)));
     using Lines = std::vector<std::string>;
-    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Blade's End Membership"}, Lines{"Join Blades' End for 25 gold"}, Lines()));
+    EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Work", "Blade's End Membership"}, Lines{"Join Blades' End for 25 gold"}, Lines{"Work"}));
     EXPECT_EQ(textTape, tape(std::string(), std::string("HEY!  The Blades' En"), std::string()));
     EXPECT_EQ(topicsTape, tape(std::vector<unsigned>{0, 0, 386}, std::vector<unsigned>{0, 0, 0}));
     EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_quest), 4); // Each new member's award chime.
-    EXPECT_EQ(portraitsTape.back(), std::vector<PortraitId>(4, PORTRAIT_WIDE_SMILE)); // The award reaction, the portraits idle before it.
+    EXPECT_EQ(portraitsTape.back(), std::vector<PortraitId>({PORTRAIT_SMILE, PORTRAIT_WIDE_SMILE, PORTRAIT_WIDE_SMILE, PORTRAIT_WIDE_SMILE})); // The award reaction, the portraits idle before it.
 }
 
 GAME_TEST(MM6OffscreenFrame, DISABLED_HousesCapture) {
@@ -973,6 +1349,549 @@ GAME_TEST(MM6Houses, WeaponShopRepair) {
     EXPECT_CONTAINS(statusTape, localization->str(static_cast<LstrId>(570))); // "Good as New!"
 }
 
+GAME_TEST(MM6Houses, WeaponShopBuySpeech) {
+    // The New Sorpigal weapon shop sold an item in silence and turned a short purse away without the shopkeeper's line.
+    // A purchase plays the bought line, a short purse the shopkeeper's not enough gold sound, and a full pack the no
+    // room line.
+    enum class Case { Bought, ShortPurse, FullPack };
+    for (Case buyCase : {Case::Bought, Case::ShortPurse, Case::FullPack}) {
+        SCOPED_TRACE(fmt::format("case={}", std::to_underlying(buyCase)));
+        test.prepareForNextTest();
+        auto goldTape = tapes.gold();
+        auto speechTape = tapes.speeches();
+        auto soundsTape = tapes.sounds();
+        auto statusTape = tapes.statusBar();
+        startMM6NewGame(game);
+        if (buyCase == Case::ShortPurse)
+            pParty->SetGold(0);
+        if (buyCase == Case::FullPack)
+            while (pParty->pCharacters[0].inventory.tryAdd(Item(static_cast<ItemId>(15)))) {}
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(539))); // Buy Items.
+        GUIWindow_MM6Shop *shop = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+        ASSERT_NE(shop, nullptr);
+        game.pressAndReleaseButton(BUTTON_LEFT, shop->stockItemRect(0).center());
+        game.tick();
+
+        switch (buyCase) {
+            case Case::Bought:
+                EXPECT_EQ(goldTape, tape(200, 125));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_ITEM_BUY));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_gold01));
+                break;
+            case Case::ShortPurse:
+                EXPECT_EQ(goldTape, tape(0));
+                EXPECT_TRUE(speechTape.flatten().empty());
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, kWeaponShopNotEnoughGold));
+                EXPECT_CONTAINS(statusTape, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+                break;
+            case Case::FullPack:
+                EXPECT_EQ(goldTape, tape(200));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_NO_ROOM));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, static_cast<SoundId>(5042))); // Zoltan saying the no room line.
+                EXPECT_CONTAINS(statusTape, localization->str(static_cast<LstrId>(563))); // "Pack is full!"
+                break;
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopSaleSpeech) {
+    // The New Sorpigal weapon shop bought and refused items in silence. A sale plays the sold line, and an item the shop
+    // doesn't deal in gets the wrong shop line with the error sound.
+    for (int item : {1, 66}) { // The knight's sword, then his leather armor.
+        SCOPED_TRACE(fmt::format("item={}", item));
+        test.prepareForNextTest();
+        auto goldTape = tapes.gold();
+        auto speechTape = tapes.speeches();
+        auto soundsTape = tapes.sounds();
+        startMM6NewGame(game);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(540))); // Sell Items.
+        clickBackpackItem(game, item);
+
+        if (item == 1) {
+            EXPECT_EQ(goldTape, tape(200, 214));
+            EXPECT_EQ(speechTape.flatten(), tape(SPEECH_ITEM_SOLD));
+            EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_gold01));
+        } else {
+            EXPECT_EQ(goldTape, tape(200));
+            EXPECT_EQ(speechTape.flatten(), tape(SPEECH_WRONG_SHOP));
+            EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_error));
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopIdentifySpeech) {
+    // The New Sorpigal weapon shop identified in silence and ignored every click it turned down. Identifying plays the
+    // identify line, an identified item the already identified line, an item the shop doesn't deal in the wrong shop
+    // line with the error sound, and a short purse the shopkeeper's not enough gold sound.
+    enum class Case { Identified, AlreadyKnown, WrongShop, ShortPurse };
+    for (Case identifyCase : {Case::Identified, Case::AlreadyKnown, Case::WrongShop, Case::ShortPurse}) {
+        SCOPED_TRACE(fmt::format("case={}", std::to_underlying(identifyCase)));
+        test.prepareForNextTest();
+        auto goldTape = tapes.gold();
+        auto speechTape = tapes.speeches();
+        auto soundsTape = tapes.sounds();
+        auto statusTape = tapes.statusBar();
+        startMM6NewGame(game);
+        for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+            if (identifyCase != Case::AlreadyKnown)
+                entry->flags &= ~ITEM_IDENTIFIED;
+        if (identifyCase == Case::ShortPurse)
+            pParty->SetGold(0);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(541))); // Identify Items.
+        clickBackpackItem(game, identifyCase == Case::WrongShop ? 66 : 1);
+
+        const std::string done = localization->str(static_cast<LstrId>(569)); // "Done!"
+        switch (identifyCase) {
+            case Case::Identified:
+                EXPECT_EQ(goldTape, tape(200, 125));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_SHOP_IDENTIFY));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_gold01));
+                EXPECT_CONTAINS(statusTape, done);
+                break;
+            case Case::AlreadyKnown:
+                EXPECT_EQ(goldTape, tape(200));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_ALREADY_INDENTIFIED));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting));
+                EXPECT_MISSES(statusTape, done);
+                break;
+            case Case::WrongShop:
+                EXPECT_EQ(goldTape, tape(200));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_WRONG_SHOP));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_error));
+                EXPECT_MISSES(statusTape, done);
+                break;
+            case Case::ShortPurse:
+                EXPECT_EQ(goldTape, tape(0));
+                EXPECT_TRUE(speechTape.flatten().empty());
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, kWeaponShopNotEnoughGold));
+                EXPECT_MISSES(statusTape, done);
+                break;
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopRepairSpeech) {
+    // The New Sorpigal weapon shop repaired in silence and ignored every click it turned down. Repairing plays the
+    // repair line, an unbroken item the already identified line, an item the shop doesn't deal in the wrong shop line
+    // with the error sound, and a short purse the shopkeeper's not enough gold sound.
+    enum class Case { Repaired, NotBroken, WrongShop, ShortPurse };
+    for (Case repairCase : {Case::Repaired, Case::NotBroken, Case::WrongShop, Case::ShortPurse}) {
+        SCOPED_TRACE(fmt::format("case={}", std::to_underlying(repairCase)));
+        test.prepareForNextTest();
+        auto goldTape = tapes.gold();
+        auto speechTape = tapes.speeches();
+        auto soundsTape = tapes.sounds();
+        auto statusTape = tapes.statusBar();
+        startMM6NewGame(game);
+        for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+            if (repairCase != Case::NotBroken)
+                entry->flags |= ITEM_BROKEN;
+        if (repairCase == Case::ShortPurse)
+            pParty->SetGold(0);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(542))); // Repair Items.
+        clickBackpackItem(game, repairCase == Case::WrongShop ? 66 : 1);
+
+        const std::string goodAsNew = localization->str(static_cast<LstrId>(570)); // "Good as New!"
+        switch (repairCase) {
+            case Case::Repaired:
+                EXPECT_EQ(goldTape, tape(200, 189));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_SHOP_REPAIR));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_gold01));
+                EXPECT_CONTAINS(statusTape, goodAsNew);
+                break;
+            case Case::NotBroken:
+                EXPECT_EQ(goldTape, tape(200));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_ALREADY_INDENTIFIED));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting));
+                EXPECT_MISSES(statusTape, goodAsNew);
+                break;
+            case Case::WrongShop:
+                EXPECT_EQ(goldTape, tape(200));
+                EXPECT_EQ(speechTape.flatten(), tape(SPEECH_WRONG_SHOP));
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, SOUND_error));
+                EXPECT_MISSES(statusTape, goodAsNew);
+                break;
+            case Case::ShortPurse:
+                EXPECT_EQ(goldTape, tape(0));
+                EXPECT_TRUE(speechTape.flatten().empty());
+                EXPECT_EQ(soundsTape.flatten(), tape(kWeaponShopGreeting, kWeaponShopNotEnoughGold));
+                EXPECT_MISSES(statusTape, goodAsNew);
+                break;
+        }
+    }
+}
+
+static Pointi backpackItemCenter(int item) {
+    // The middle of the first item with this id in the backpack a shop screen shows.
+    for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && entry->itemId == static_cast<ItemId>(item))
+            return mapFromInventoryGrid(entry.geometry().topLeft(), Pointi(14, 17)) + Pointi(16, 16);
+    return {};
+}
+
+static std::vector<std::string> panelSentences(const TestMultiTape<DrawnLine> &tape) {
+    // What the right panel says in each frame, its lines joined by spaces, without repeating the frame before.
+    std::vector<std::string> result;
+    for (const AccessibleVector<DrawnLine> &frame : tape) {
+        std::string sentence;
+        for (const DrawnLine &line : panelLines(frame))
+            sentence += (sentence.empty() ? "" : " ") + line.text;
+        if (result.empty() || result.back() != sentence)
+            result.push_back(sentence);
+    }
+    return result;
+}
+
+static const std::string kWeaponShopMenu = "Buy Items Sell Items Identify Items Repair Items Special Items";
+
+static void openWeaponShopScreen(EngineController &game, int label) {
+    // Enters the New Sorpigal weapon shop and opens the screen behind this house option line.
+    enterThroughDoor(game, kWeaponShopDoor, 0);
+    clickHouseOption(game, localization->str(static_cast<LstrId>(label)));
+}
+
+GAME_TEST(MM6Houses, WeaponShopBuyHover) {
+    // Hovering an item on the New Sorpigal weapon shop's table said nothing. The shopkeeper quotes it in the right
+    // panel, and a character with the merchant skill hears the haggling line.
+    for (bool merchant : {false, true}) {
+        SCOPED_TRACE(fmt::format("merchant={}", merchant));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        if (merchant)
+            pParty->pCharacters[0].pActiveSkills[SKILL_MERCHANT] = CombinedSkillValue::novice();
+        test.startTaping();
+        openWeaponShopScreen(game, 539); // Buy Items.
+        GUIWindow_MM6Shop *shop = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+        ASSERT_NE(shop, nullptr);
+        game.moveMouse(shop->stockItemRect(0).center());
+        game.tick();
+        const std::string quote = merchant ? "Ordinarily I sell things like this \f65523Mace\f00000 for 75 gold.  But you drive a hard bargain-- I'll sell it to you for 67."
+                                           : "An excellent choice!  This \f65523Mace\f00000 is of the finest quality.  I am willing to virtually give it away for 75 gold.";
+        EXPECT_EQ(panelSentences(linesTape), std::vector<std::string>({"", kWeaponShopMenu, "", quote}));
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopSellHover) {
+    // Hovering an item in the backpack on the New Sorpigal weapon shop's sell screen said nothing. The shopkeeper offers
+    // a price for a weapon and turns his nose up at armor.
+    for (int item : {1, 66}) { // The knight's sword, then his leather armor.
+        SCOPED_TRACE(fmt::format("item={}", item));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        test.startTaping();
+        openWeaponShopScreen(game, 540); // Sell Items.
+        game.moveMouse(backpackItemCenter(item));
+        game.tick();
+        const std::string quote = item == 1 ? "Hmph.  Looks like junk to me. <yawn> I suppose I could give you oh, say, 14 gold pieces for it."
+                                            : "Sorry, I am a Blacksmith.  I'm not interested in such things.";
+        EXPECT_EQ(panelSentences(linesTape), std::vector<std::string>({"", kWeaponShopMenu, "", quote}));
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopIdentifyHover) {
+    // Hovering an item on the New Sorpigal weapon shop's identify screen said nothing. The shopkeeper names his price for
+    // an unidentified weapon, and an identified one shows its name alone.
+    for (bool identified : {false, true}) {
+        SCOPED_TRACE(fmt::format("identified={}", identified));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        if (!identified)
+            knightSword()->flags &= ~ITEM_IDENTIFIED;
+        test.startTaping();
+        openWeaponShopScreen(game, 541); // Identify Items.
+        game.moveMouse(backpackItemCenter(1));
+        game.tick();
+        const std::string quote = identified ? "\f65523Longsword\f00000" : "I'll tell you what it is for 75 gold pieces.";
+        EXPECT_EQ(panelSentences(linesTape), std::vector<std::string>({"", kWeaponShopMenu, "", quote}));
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopRepairHover) {
+    // Hovering a broken weapon on the New Sorpigal weapon shop's repair screen said nothing. The shopkeeper names his
+    // price for it, and says nothing about a weapon that isn't broken.
+    for (bool broken : {false, true}) {
+        SCOPED_TRACE(fmt::format("broken={}", broken));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        if (broken)
+            knightSword()->flags |= ITEM_BROKEN;
+        test.startTaping();
+        openWeaponShopScreen(game, 542); // Repair Items.
+        game.moveMouse(backpackItemCenter(1));
+        game.tick();
+        if (broken) {
+            const std::string quote = "This \f65523Longsword\f00000 is nearly beyond repair.  It will take a superhuman effort to fix it!  I'll have to charge 11 gold.";
+            EXPECT_EQ(panelSentences(linesTape), std::vector<std::string>({"", kWeaponShopMenu, "", quote}));
+        } else {
+            EXPECT_EQ(panelSentences(linesTape), std::vector<std::string>({"", kWeaponShopMenu, ""}));
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopBlasterHover) {
+    // The New Sorpigal weapon shop offered gold for a blaster when the mouse was over it, and then refused to buy it.
+    // With fix_shops_buying_blasters the shopkeeper says the blaster is beyond him, without it he quotes 1 gold.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        engine->config->gameplay.FixShopsBuyingBlasters.setValue(fix);
+        startMM6NewGame(game);
+        pParty->pCharacters[0].inventory.add(Item(static_cast<ItemId>(64)));
+        test.startTaping();
+        openWeaponShopScreen(game, 540); // Sell Items.
+        game.moveMouse(backpackItemCenter(64));
+        game.tick();
+        const std::string quote = fix ? "I'm a simple Blacksmith and that \f65523Ancient Weapon\f00000 is beyond my meager knowledge."
+                                      : "Hmph.  Looks like junk to me. <yawn> I suppose I could give you oh, say, 1 gold pieces for it.";
+        EXPECT_EQ(panelSentences(linesTape), std::vector<std::string>({"", kWeaponShopMenu, "", quote}));
+    }
+}
+
+static void rightClickAt(EngineController &game, Pointi point) {
+    // Holds the right button down for a frame, then lets it go.
+    game.pressButton(BUTTON_RIGHT, point);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+}
+
+static AccessibleVector<std::string> boxTitles(const TestMultiTape<DrawnLine> &tape) {
+    // Title lines drawn left of the right panel, where an item info box goes.
+    return tape.flatten().filter([](const DrawnLine &line) { return line.position.x < 468; }).map([](const DrawnLine &line) { return line.text; });
+}
+
+GAME_TEST(MM6Houses, WeaponShopItemInfoBox) {
+    // Right-clicking an item in the New Sorpigal weapon shop showed no info box, on the table or in the backpack.
+    for (bool buy : {true, false}) {
+        SCOPED_TRACE(fmt::format("buy={}", buy));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        test.startTaping();
+        openWeaponShopScreen(game, buy ? 539 : 540); // Buy Items or Sell Items.
+        GUIWindow_MM6Shop *shop = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+        ASSERT_NE(shop, nullptr);
+        rightClickAt(game, buy ? shop->stockItemRect(0).center() : backpackItemCenter(1));
+        EXPECT_EQ(boxTitles(linesTape).unique(), tape(std::string(buy ? "Mace" : "Longsword")));
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopItemInfoBoxUnconscious) {
+    // An unconscious character identified a weapon with his own skill by right-clicking it in the New Sorpigal weapon
+    // shop. The info box leaves the weapon unidentified for him and still lets a conscious character identify it, and
+    // without fix_incapacitated_skill_identify it lets him too.
+    struct Case { bool conscious; bool fix; };
+    for (Case c : {Case{false, true}, Case{true, true}, Case{false, false}}) {
+        SCOPED_TRACE(fmt::format("conscious={} fix={}", c.conscious, c.fix));
+        test.prepareForNextTest();
+        auto linesTape = tapes.titleLines();
+        auto identifiedTape = tapes.custom([] { return knightSword() && knightSword()->IsIdentified(); });
+        engine->config->gameplay.FixIncapacitatedSkillIdentify.setValue(c.fix);
+        startMM6NewGame(game);
+        knightSword()->flags &= ~ITEM_IDENTIFIED;
+        pParty->pCharacters[0].pActiveSkills[SKILL_ITEM_ID] = CombinedSkillValue::novice();
+        if (!c.conscious)
+            knockOut(&pParty->pCharacters[0]);
+        test.startTaping();
+        openWeaponShopScreen(game, 540); // Sell Items.
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+        rightClickAt(game, backpackItemCenter(1));
+        const bool identifies = c.conscious || !c.fix;
+        EXPECT_EQ(identifiedTape, identifies ? tape(false, true) : tape(false));
+        if (identifies) {
+            EXPECT_EQ(boxTitles(linesTape).unique(), tape(std::string("Longsword")));
+        } else {
+            EXPECT_EQ(boxTitles(linesTape).unique(), tape(std::string("Longsword"), std::string("Not Identified")));
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopIdentifyUnconscious) {
+    // An unconscious character had a weapon identified at the New Sorpigal weapon shop. The shop turns him away with
+    // the no condition line and the error sound, and a conscious one still pays and gets it identified.
+    for (bool conscious : {false, true}) {
+        SCOPED_TRACE(fmt::format("conscious={}", conscious));
+        test.prepareForNextTest();
+        auto goldTape = tapes.gold();
+        auto identifiedTape = tapes.custom([] { return knightSword() && knightSword()->IsIdentified(); });
+        auto unconsciousTape = tapes.custom([] { return pParty->pCharacters[0].conditions.has(CONDITION_UNCONSCIOUS); });
+        auto activeTape = tapes.activeCharacterIndex();
+        auto statusTape = tapes.statusBar();
+        auto soundsTape = tapes.sounds();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        knightSword()->flags &= ~ITEM_IDENTIFIED;
+        if (!conscious)
+            knockOut(&pParty->pCharacters[0]);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(541))); // Identify Items.
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+        clickKnightSword(game);
+
+        EXPECT_EQ(unconsciousTape, tape(!conscious));
+        EXPECT_EQ(activeTape.back(), 0);
+        EXPECT_EQ(goldTape, conscious ? tape(200, 125) : tape(200));
+        EXPECT_EQ(identifiedTape, conscious ? tape(false, true) : tape(false));
+        if (conscious) {
+            EXPECT_CONTAINS(statusTape, localization->str(static_cast<LstrId>(569))); // "Done!"
+            EXPECT_MISSES(soundsTape.flatten(), SOUND_error);
+            EXPECT_EQ(panelLines(linesTape.back()), std::vector<DrawnLine>({{"\f65523Longsword\f00000", {510, 217}, colorTable.White}})); // The identified sword under the mouse.
+        } else {
+            EXPECT_MISSES(statusTape, localization->str(static_cast<LstrId>(569)));
+            EXPECT_CONTAINS(soundsTape.flatten(), SOUND_error);
+            EXPECT_EQ(panelLines(linesTape.back()), noConditionLines());
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopRepairUnconscious) {
+    // An unconscious character had a broken weapon repaired at the New Sorpigal weapon shop. The shop turns him away
+    // with the no condition line and the error sound, and a conscious one still pays and gets it repaired.
+    for (bool conscious : {false, true}) {
+        SCOPED_TRACE(fmt::format("conscious={}", conscious));
+        test.prepareForNextTest();
+        auto goldTape = tapes.gold();
+        auto brokenTape = tapes.custom([] { return knightSword() && knightSword()->IsBroken(); });
+        auto unconsciousTape = tapes.custom([] { return pParty->pCharacters[0].conditions.has(CONDITION_UNCONSCIOUS); });
+        auto activeTape = tapes.activeCharacterIndex();
+        auto statusTape = tapes.statusBar();
+        auto soundsTape = tapes.sounds();
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        knightSword()->flags |= ITEM_BROKEN;
+        if (!conscious)
+            knockOut(&pParty->pCharacters[0]);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        clickHouseOption(game, localization->str(static_cast<LstrId>(542))); // Repair Items.
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+        clickKnightSword(game);
+
+        EXPECT_EQ(unconsciousTape, tape(!conscious));
+        EXPECT_EQ(activeTape.back(), 0);
+        EXPECT_EQ(goldTape, conscious ? tape(200, 189) : tape(200));
+        EXPECT_EQ(brokenTape, conscious ? tape(true, false) : tape(true));
+        if (conscious) {
+            EXPECT_CONTAINS(statusTape, localization->str(static_cast<LstrId>(570))); // "Good as New!"
+            EXPECT_MISSES(soundsTape.flatten(), SOUND_error);
+            EXPECT_EQ(panelLines(linesTape.back()), std::vector<DrawnLine>());
+        } else {
+            EXPECT_MISSES(statusTape, localization->str(static_cast<LstrId>(570)));
+            EXPECT_CONTAINS(soundsTape.flatten(), SOUND_error);
+            EXPECT_EQ(panelLines(linesTape.back()), noConditionLines());
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, WeaponShopMenuUnconscious) {
+    // The New Sorpigal weapon shop listed its services to an unconscious character, and Identify Items opened. The shop
+    // hides its menu behind the no condition line until a conscious character is selected.
+    for (bool conscious : {false, true}) {
+        SCOPED_TRACE(fmt::format("conscious={}", conscious));
+        test.prepareForNextTest();
+        auto optionsTape = tapes.custom([] { return houseOptionLabels(); });
+        auto activeTape = tapes.activeCharacterIndex();
+        auto linesTape = tapes.titleLines();
+        auto screenTape = tapes.custom([] {
+            GUIWindow_MM6Shop *shop = dynamic_cast<GUIWindow_MM6Shop *>(window_SpeakInHouse.get());
+            return shop ? shop->screen() : std::nullopt;
+        });
+        startMM6NewGame(game);
+        if (!conscious)
+            knockOut(&pParty->pCharacters[0]);
+        test.startTaping();
+        enterThroughDoor(game, kWeaponShopDoor, 0);
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+        std::optional<Pointi> identify;
+        for (const auto &[label, rect] : houseOptions())
+            if (label == localization->str(static_cast<LstrId>(541))) // Identify Items.
+                identify = rect.center();
+        ASSERT_TRUE(identify);
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+        const std::vector<DrawnLine> zoltanPanel = panelLines(linesTape.back());
+        game.pressAndReleaseButton(BUTTON_LEFT, *identify);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+
+        const std::vector<std::string> menu = {"Buy Items", "Sell Items", "Identify Items", "Repair Items", "Special Items"};
+        using Labels = std::vector<std::string>;
+        if (conscious) {
+            EXPECT_EQ(optionsTape, tape(Labels(), menu, Labels()));
+            EXPECT_EQ(screenTape, tape(std::optional<mm6::HouseServiceOption>(), std::optional(mm6::HouseServiceOption::IdentifyItems)));
+            EXPECT_EQ(zoltanPanel.size(), menu.size());
+        } else {
+            EXPECT_EQ(optionsTape, tape(Labels(), menu, Labels(), menu));
+            EXPECT_EQ(screenTape, tape(std::optional<mm6::HouseServiceOption>()));
+            EXPECT_EQ(zoltanPanel, noConditionLines());
+        }
+        EXPECT_EQ(activeTape, conscious ? tape(0, 1, 0, 1) : tape(1, 0, 1)); // An unconscious Zoltan loses the focus on the street.
+    }
+}
+
+GAME_TEST(MM6Houses, TrainingUnconscious) {
+    // An unconscious character trained to the next level at the New Sorpigal Training Grounds, and came out with full
+    // hit points. The trainer hides the offer behind the no condition line.
+    for (bool conscious : {false, true}) {
+        SCOPED_TRACE(fmt::format("conscious={}", conscious));
+        test.prepareForNextTest();
+        auto levelsTape = charTapes.levels();
+        auto hpTape = charTapes.hps();
+        auto goldTape = tapes.gold();
+        auto optionsTape = tapes.custom([] { return houseOptionLabels(); });
+        auto linesTape = tapes.titleLines();
+        startMM6NewGame(game);
+        pParty->pCharacters[0].experience = 1000;
+        pParty->pCharacters[1].experience = 1000;
+        if (!conscious)
+            knockOut(&pParty->pCharacters[0]);
+        test.startTaping();
+        enterThroughDoor(game, kTrainingDoor, 180);
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+        ASSERT_EQ(houseOptions().size(), 1);
+        const Pointi train = houseOptions().front().second.center();
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+        game.pressAndReleaseButton(BUTTON_LEFT, train);
+        game.tick();
+
+        using Labels = std::vector<std::string>;
+        const Labels offer = {localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, 10)};
+        const Labels needMore = {localization->format(LSTR_YOU_NEED_D_MORE_EXPERIENCE_TO_TRAIN_TO, 2000, 3)};
+        if (conscious) {
+            EXPECT_EQ(levelsTape, tape({1, 1, 1, 1}, {2, 1, 1, 1}));
+            EXPECT_EQ(goldTape, tape(200, 190));
+            EXPECT_EQ(optionsTape.back(), needMore);
+        } else {
+            EXPECT_EQ(levelsTape, tape({1, 1, 1, 1}));
+            EXPECT_EQ(hpTape.size(), 1);
+            EXPECT_EQ(goldTape, tape(200));
+            EXPECT_EQ(optionsTape.back(), Labels());
+            EXPECT_EQ(panelLines(linesTape.back()), noConditionLines());
+        }
+    }
+}
+
 GAME_TEST(MM6Houses, BankDepositAndWithdraw) {
     // The New Sorpigal bank answered Deposit and Withdraw with a not available line instead of moving gold.
     auto goldTape = tapes.gold();
@@ -1085,11 +2004,11 @@ GAME_TEST(MM6Houses, ExpertTeacher) {
     EXPECT_EQ(goldTape, tape(2000, 1000));
     EXPECT_EQ(fireTape, tape(std::pair(4, MASTERY_NOVICE), std::pair(4, MASTERY_EXPERT)));
     EXPECT_EQ(textTape, tape(std::string(), std::string(pNPCTopics[223].pText), std::string())); // The offer, text 224 of npctext.txt.
-    EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}, std::vector<std::string>{"Fire Magic Expertise", "Jezebel"},
+    EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}, std::vector<std::string>{"Skills", "Fire Magic Expertise", "Jezebel"},
                                 std::vector<std::string>{pNPCTopics[261].pText}, // "You must know the skill before you can become an expert in it!"
                                 std::vector<std::string>{"Become Expert in Fire Magic for 1000 gold"},
-                                std::vector<std::string>{"Fire Magic Expertise", "Jezebel"}));
-    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_SMILE));
+                                std::vector<std::string>{"Skills", "Fire Magic Expertise", "Jezebel"}));
+    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_WIDE_SMILE));
 }
 
 GAME_TEST(MM6Houses, MasterTeacher) {
@@ -1128,10 +2047,10 @@ GAME_TEST(MM6Houses, MasterTeacher) {
     EXPECT_EQ(fireTape, tape(std::pair(12, MASTERY_EXPERT), std::pair(12, MASTERY_MASTER)));
     EXPECT_EQ(textTape, tape(std::string(), std::string(pNPCTopics[224].pText), std::string())); // The offer, text 225 of npctext.txt.
     using Lines = std::vector<std::string>;
-    EXPECT_EQ(optionsTape, tape(Lines{"Master of Fire ", "Fire Guild Membership"}, Lines{pNPCTopics[261].pText}, // "You must know the skill before you can become an expert in it!"
+    EXPECT_EQ(optionsTape, tape(Lines{"Kriegspire", "Master of Fire ", "Fire Guild Membership"}, Lines{pNPCTopics[261].pText}, // "You must know the skill before you can become an expert in it!"
                                 Lines{pNPCTopics[260].pText}, // "You don't meet the requirements, and cannot be taught until you do."
-                                Lines{"Become Master in Fire Magic for 4000 gold"}, Lines{"Master of Fire ", "Fire Guild Membership"}));
-    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_WIDE_SMILE)); // The mastery reaction.
+                                Lines{"Become Master in Fire Magic for 4000 gold"}, Lines{"Kriegspire", "Master of Fire ", "Fire Guild Membership"}));
+    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_SMILE)); // The mastery reaction.
 }
 
 static void talkTo(EngineController &game, std::string_view name) {
@@ -1186,17 +2105,17 @@ GAME_TEST(MM6Houses, BountyHunt) {
     game.tick();
     clickHouseOption(game, "Bounty Hunt");
 
-    const MonsterId ooze = static_cast<MonsterId>(116);
-    const std::string name = fmt::format("{::}Acidic Ooze{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
-    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(ooze, false), std::pair(ooze, true), std::pair(MONSTER_INVALID, false)));
-    EXPECT_EQ(textTape, tape(std::string(), "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 1800 gold reward.",
-                             std::string(), "Congratulations on defeating the " + name + "!  Here is the 1800 gold reward.  Come back next month for a new bounty.",
+    const MonsterId targetMonster = static_cast<MonsterId>(140);
+    const std::string name = fmt::format("{::}Mystic of Baa{::}", colorTable.PaleCanary.tag(), colorTable.White.tag());
+    EXPECT_EQ(bountyTape, tape(std::pair(MONSTER_INVALID, false), std::pair(targetMonster, false), std::pair(targetMonster, true), std::pair(MONSTER_INVALID, false)));
+    EXPECT_EQ(textTape, tape(std::string(), "This month's bounty is on a " + name + ".  Kill it and return before the end of the month to collect the 500 gold reward.",
+                             std::string(), "Congratulations on defeating the " + name + "!  Here is the 500 gold reward.  Come back next month for a new bounty.",
                              std::string(), "Someone has already claimed the bounty this month.  Come back next month for a new bounty."));
     using Lines = std::vector<std::string>;
-    const Lines topics = {"Goblinwatch", "Bounty Hunt"};
+    const Lines topics = {"Tuesday", "Goblinwatch", "Bounty Hunt"};
     EXPECT_EQ(optionsTape, tape(Lines(), topics, Lines(), topics, Lines(), topics, Lines(), topics, Lines())); // The bounty takes the place of her topics, escape brings them back.
-    EXPECT_EQ(goldTape, tape(200, 2000)); // A level 18 monster.
-    EXPECT_EQ(reputationTape, tape(0, 18));
+    EXPECT_EQ(goldTape, tape(200, 700)); // A level 5 monster.
+    EXPECT_EQ(reputationTape, tape(0, 5));
     EXPECT_EQ(awardsTape, tape({false, false, false, false}, {true, true, true, true}));
     EXPECT_EQ(std::ranges::count(soundsTape.flatten(), SOUND_quest), 4); // Each character's award chime.
 }
@@ -1219,6 +2138,219 @@ GAME_TEST(MM6Houses, TempleDonate) {
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_THANK_YOU));
     EXPECT_MISSES(statusTape, "This service is not available yet.");
     EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_PURSE_LIPS_3)); // The donation reaction.
+}
+
+GAME_TEST(MM6Houses, TempleDonationBlessingThresholds) {
+    // Temple donations never gave the blessings earned by a party with a good reputation.
+    const std::vector<std::pair<int, std::vector<bool>>> cases = {
+        {200, {false, false, false, false, false}},
+        {201, {true, false, false, false, false}},
+        {400, {true, false, false, false, false}},
+        {401, {true, true, false, false, false}},
+        {600, {true, true, false, false, false}},
+        {601, {true, true, true, false, false}},
+        {800, {true, true, true, false, false}},
+        {801, {true, true, true, true, false}},
+        {1000, {true, true, true, true, false}},
+        {1001, {true, true, true, true, true}},
+    };
+    for (const auto &[reputation, expected] : cases) {
+        SCOPED_TRACE(reputation);
+        test.prepareForNextTest();
+        startMM6NewGame(game);
+        pParty->mm6Reputation = reputation;
+        auto buffs = tapes.custom([] {
+            return std::vector<bool>{pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Active(),
+                                     pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Active(),
+                                     pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_STRENGTH].Active(),
+                                     pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_BLESS].Active(),
+                                     pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE].Active()};
+        });
+        auto gold = tapes.gold();
+        auto rep = tapes.custom([] { return pParty->mm6Reputation; });
+        auto mana = charTapes.mps();
+        auto screen = tapes.screen();
+        auto recovery = tapes.custom([] { return pParty->pCharacters[0].GetAttackRecoveryTime(false); });
+        test.startTaping();
+        enterThroughDoor(game, kTempleDoor, 90);
+        clickHouseOption(game, localization->str(LSTR_DONATE));
+        EXPECT_EQ(buffs.front(), std::vector<bool>(5, false));
+        EXPECT_EQ(buffs.back(), expected);
+        EXPECT_EQ(gold, tape(200, 190));
+        EXPECT_EQ(rep, tape(reputation));
+        EXPECT_EQ(mana.size(), 1);
+        EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_HOUSE));
+        if (reputation == 201)
+            EXPECT_EQ(recovery.size(), 1);
+    }
+}
+
+GAME_TEST(MM6Houses, TempleDonationBlessingPowersAndDurations) {
+    // Temple blessings need their MM6 effects and Master strength without spending the characters' spell points.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 1001;
+    auto buffs = tapes.custom([] {
+        std::vector<int> values;
+        auto append = [&](const SpellBuff &buff) {
+            values.push_back(std::to_underlying(buff.skillMastery));
+            values.push_back(buff.power);
+            values.push_back(buff.Active() ? (buff.expireTime - pParty->GetPlayingTime()).minutes() : 0);
+        };
+        for (PartyBuff buff : {static_cast<PartyBuff>(8), PARTY_BUFF_WIZARD_EYE, PARTY_BUFF_RESIST_FIRE,
+                              PARTY_BUFF_RESIST_AIR, PARTY_BUFF_RESIST_WATER, PARTY_BUFF_RESIST_BODY,
+                              PARTY_BUFF_PROTECTION_FROM_MAGIC, PARTY_BUFF_FEATHER_FALL})
+            append(pParty->pPartyBuffs[buff]);
+        for (const Character &character : pParty->pCharacters)
+            for (CharacterBuff buff : {CHARACTER_BUFF_STRENGTH, CHARACTER_BUFF_INTELLIGENCE, CHARACTER_BUFF_PERSONALITY,
+                                      CHARACTER_BUFF_ENDURANCE, CHARACTER_BUFF_ACCURACY, CHARACTER_BUFF_SPEED, CHARACTER_BUFF_LUCK,
+                                      CHARACTER_BUFF_BLESS, CHARACTER_BUFF_HEROISM, CHARACTER_BUFF_STONESKIN,
+                                      CHARACTER_BUFF_SHIELD, CHARACTER_BUFF_HASTE})
+                append(character.pCharacterBuffs[buff]);
+        return values;
+    });
+    auto gold = tapes.gold();
+    auto mana = charTapes.mps();
+    auto status = tapes.statusBar();
+    auto might = charTapes.stats(ATTRIBUTE_MIGHT);
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    std::vector<int> expected = {3, 0, 60};
+    for (int i = 0; i < 7; ++i)
+        expected.insert(expected.end(), {3, 4, 300});
+    for (int i = 0; i < 4; ++i) {
+        for (int stat = 0; stat < 7; ++stat)
+            expected.insert(expected.end(), {3, 14, 240});
+        for (int buff = 0; buff < 3; ++buff)
+            expected.insert(expected.end(), {3, 6, 124});
+        expected.insert(expected.end(), {3, 0, 124, 3, 0, 76});
+    }
+    EXPECT_EQ(buffs.back(), expected);
+    EXPECT_EQ(gold, tape(200, 190));
+    EXPECT_EQ(mana.size(), 1);
+    EXPECT_EQ(might.delta(), tape(14, 14, 14, 14));
+    EXPECT_CONTAINS(status, localization->str(LSTR_THANK_YOU));
+}
+
+GAME_TEST(MM6Houses, TempleDonationCountersBelongToCharactersAndVisit) {
+    // Each character's first matching donation earns the blessing, and reentering the temple resets the counters.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 201;
+    auto sounds = tapes.sounds();
+    auto gold = tapes.gold();
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    enterThroughDoor(game, kTempleDoor, 90);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    const SoundId angel = static_cast<SoundId>(SpellSoundIds[static_cast<SpellId>(50)]);
+    EXPECT_EQ(sounds.flatten().filter([angel](SoundId sound) { return sound == angel; }).size(), 3);
+    EXPECT_EQ(gold, tape(200, 190, 180, 170, 160));
+}
+
+GAME_TEST(MM6Houses, TempleDonationMatchesCalendarDay) {
+    // On the second day the second paid donation earns a two-hour Guardian Angel.
+    startMM6NewGame(game);
+    pActors.clear();
+    game.tick(28800);
+    ASSERT_EQ(pParty->GetPlayingTime().toDays() % 28, 1);
+    pParty->mm6Reputation = 201;
+    auto duration = tapes.custom([] {
+        const SpellBuff &buff = pParty->pPartyBuffs[static_cast<PartyBuff>(8)];
+        return buff.Active() ? (buff.expireTime - pParty->GetPlayingTime()).minutes() : 0;
+    });
+    auto gold = tapes.gold();
+    auto reputation = tapes.custom([] { return pParty->mm6Reputation; });
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    EXPECT_EQ(duration, tape(int64_t(0)));
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    EXPECT_EQ(duration, tape(int64_t(0), int64_t(120)));
+    EXPECT_EQ(gold, tape(200, 190, 180));
+    EXPECT_EQ(reputation, tape(201));
+}
+
+GAME_TEST(MM6Houses, TempleDonationUsesHirelingReputation) {
+    // The Bard and Pirate change the reputation that earns a temple blessing.
+    for (auto [reputation, profession] : {std::pair(200, NPC_PROFESSION_BARD), std::pair(401, NPC_PROFESSION_PIRATE)}) {
+        SCOPED_TRACE(reputation);
+        test.prepareForNextTest();
+        startMM6NewGame(game);
+        pParty->mm6Reputation = reputation;
+        pParty->pHirelings[0].profession = profession;
+        auto buffs = tapes.custom([] {
+            return std::vector<bool>{pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Active(),
+                                     pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Active()};
+        });
+        auto gold = tapes.gold();
+        test.startTaping();
+        enterThroughDoor(game, kTempleDoor, 90);
+        clickHouseOption(game, localization->str(LSTR_DONATE));
+        EXPECT_EQ(buffs, tape(std::vector<bool>{false, false}, std::vector<bool>{true, false}));
+        EXPECT_EQ(gold, tape(200, 190));
+    }
+}
+
+GAME_TEST(MM6Houses, TempleBlessingPopupUsesMM6Names) {
+    // The temple's protection buffs displayed unrelated MM7 string indices in the MM6 popup.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 1001;
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, Pointi(580, 265));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    for (int spell : {14, 69, 16, 3, 50, 36, 25, 12}) {
+        SCOPED_TRACE(spell);
+        EXPECT_CONTAINS(text.flatten(), pSpellStats->pInfos[static_cast<SpellId>(spell)].name);
+    }
+    EXPECT_MISSES(text.flatten(), "\r020" + localization->format(LSTR_REMAINING_POWER, 4));
+}
+
+GAME_TEST(MM6Houses, TempleHourOfPowerSkipsOnlyWeakHaste) {
+    // Hour of Power blesses a weak character but does not hasten that character.
+    startMM6NewGame(game);
+    pParty->mm6Reputation = 801;
+    pParty->pCharacters[1].SetCondition(CONDITION_WEAK, 0);
+    auto haste = charTapes.haveBuffs(CHARACTER_BUFF_HASTE);
+    auto bless = charTapes.haveBuffs(CHARACTER_BUFF_BLESS);
+    auto weak = charTapes.custom([](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+    auto mana = charTapes.mps();
+    test.startTaping();
+    enterThroughDoor(game, kTempleDoor, 90);
+    clickHouseOption(game, localization->str(LSTR_DONATE));
+    EXPECT_EQ(haste.back(), tape(true, false, true, true));
+    EXPECT_EQ(bless.back(), tape(true, true, true, true));
+    EXPECT_EQ(weak.size(), 1);
+    EXPECT_EQ(mana.size(), 1);
+}
+
+GAME_TEST(MM6Houses, GuardianAngelExpiryDoesNotWeakenParty) {
+    // Expiring Guardian Angel shared the MM7 party Haste slot and made every character weak.
+    startMM6NewGame(game);
+    pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Apply(pParty->GetPlayingTime() + Duration::fromSeconds(6), MASTERY_MASTER, 0, 0, -1);
+    auto angel = tapes.custom([] { return pParty->pPartyBuffs[static_cast<PartyBuff>(8)].Active(); });
+    auto weak = charTapes.custom([](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+    auto gold = tapes.gold();
+    test.startTaping();
+    game.tick(3);
+    EXPECT_EQ(angel, tape(true, false));
+    EXPECT_FALSE(weak.flatten().contains(true));
+    EXPECT_EQ(gold, tape(200));
 }
 
 GAME_TEST(MM6Houses, TavernDrink) {
@@ -1248,7 +2380,7 @@ GAME_TEST(MM6Houses, TavernDrink) {
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_HIC));
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(32003)); // The tavern keeper serving.
     EXPECT_EQ(drunkTape, tape(false, true));
-    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_DRUNK));
+    EXPECT_EQ(portraitTape, tape(PORTRAIT_NORMAL, PORTRAIT_52, PORTRAIT_SMILE, PORTRAIT_DRUNK));
     EXPECT_EQ(bonusesTape.size(), 1); // These drinks rolled no stat bonus.
 }
 
@@ -1275,12 +2407,172 @@ GAME_TEST(MM6Houses, TavernTip) {
     clickHouseOption(game, tip);
     clickHouseOption(game, tip);
 
-    const std::string news = pNPCStats->pCatchPhrases[30]; // The last of New Sorpigal's news.
+    const std::string news = pNPCStats->pCatchPhrases[15];
     EXPECT_EQ(goldTape, tape(200, 199, 198, 197));
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_HAVE_A_DRINK_FIRST));
     EXPECT_MISSES(statusTape, "This service is not available yet.");
     EXPECT_EQ(textTape, tape(std::string(), news));
-    EXPECT_EQ(tipsTape, tape(0, 29));
+    EXPECT_EQ(tipsTape, tape(0, 14));
     EXPECT_CONTAINS(portraitTape, PORTRAIT_45); // The tip reaction.
-    EXPECT_CONTAINS(drawnTape.flatten(), "Berserker's Fury in Castle Ironfist can teach you\nbow, shield, chain, plate, and repair item.");
+    EXPECT_TRUE(std::ranges::any_of(drawnTape.flatten(), [&news](std::string text) {
+        std::ranges::replace(text, '\n', ' ');
+        return text == news;
+    }));
+}
+
+GAME_TEST(MM6Houses, ResidentWeekdayAndNews) {
+    // House residents lacked the profession topic of the day and local news.
+    startMM6NewGame(game);
+    auto topicsTape = tapes.custom(houseTopicIds);
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto newsTextTape = tapes.custom([] { return std::string(mm6::streetNpcNewsText(pNPCStats->pNPCData[88])); });
+    auto goldTape = tapes.gold();
+    auto screenTape = tapes.screen();
+    const std::string weekdayText(mm6::streetNpcWeekdayText(pNPCStats->pNPCData[88], pParty->uCurrentDayOfMonth));
+    ASSERT_FALSE(weekdayText.empty());
+    test.startTaping();
+    enterThroughDoor(game, kNaomiHighlandDoor, 0);
+    clickHouseTopic(game, DIALOGUE_WEEKDAY_TOPIC);
+    clickHouseTopic(game, DIALOGUE_NEWS);
+    clickHouseTopic(game, DIALOGUE_WEEKDAY_TOPIC);
+
+    EXPECT_EQ(topicsTape, tape(std::vector<DialogueId>(), std::vector<DialogueId>{DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_13_hiring_related, DIALOGUE_NEWS}));
+    const std::string newsText = newsTextTape.back();
+    EXPECT_FALSE(newsText.empty());
+    EXPECT_EQ(textTape, tape(std::string(), weekdayText, newsText, weekdayText));
+    EXPECT_EQ(goldTape, tape(200));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
+}
+
+GAME_TEST(MM6Houses, ResidentTopicsRespectFlags) {
+    // A resident without Join or News still offers his profession topic before his scripted topic.
+    startMM6NewGame(game);
+    auto topicsTape = tapes.custom(houseTopicIds);
+    auto goldTape = tapes.gold();
+    test.startTaping();
+    enterThroughDoor(game, kHaroldHessDoor, 270);
+
+    EXPECT_EQ(topicsTape, tape(std::vector<DialogueId>(), std::vector<DialogueId>{DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_SCRIPTED_LINE_3}));
+    EXPECT_EQ(goldTape, tape(200));
+}
+
+GAME_TEST(MM6Houses, ResidentNewsSurvivesOldSave) {
+    // Saves made with the News flag in the cache field left house residents unable to offer news.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startNewGameThroughInput(game);
+    game.runGameRoutine([] {
+        NPCData &naomi = pNPCStats->pNPCData[88];
+        naomi.field_24 = 0;
+        naomi.newsTopic = 1;
+    });
+    saveFromMenu(game);
+    loadFromMenu(game);
+    auto topicsTape = tapes.custom(houseTopicIds);
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto newsTextTape = tapes.custom([] { return std::string(mm6::streetNpcNewsText(pNPCStats->pNPCData[88])); });
+    auto goldTape = tapes.gold();
+    test.startTaping();
+    enterThroughDoor(game, kNaomiHighlandDoor, 0);
+    clickHouseTopic(game, DIALOGUE_NEWS);
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    saveFromMenu(game);
+    loadFromMenu(game, "save001.ec6");
+    enterThroughDoor(game, kNaomiHighlandDoor, 0);
+    clickHouseTopic(game, DIALOGUE_NEWS);
+
+    using Topics = std::vector<DialogueId>;
+    const Topics residentTopics = {DIALOGUE_WEEKDAY_TOPIC, DIALOGUE_13_hiring_related, DIALOGUE_NEWS};
+    EXPECT_EQ(topicsTape, tape(Topics(), residentTopics, Topics(), residentTopics));
+    const std::string newsText = newsTextTape.back();
+    EXPECT_FALSE(newsText.empty());
+    EXPECT_EQ(textTape, tape(std::string(), newsText, std::string(), newsText));
+    EXPECT_EQ(goldTape, tape(200));
+}
+
+GAME_TEST(MM6Houses, HireHouseResident) {
+    // Naomi Highland, a healer who joins, showed only her scripted topics in her house and couldn't be hired. She offers
+    // Join, and once hired she leaves her house. Harold Hess doesn't join and has no Join topic.
+    using Lines = std::vector<std::string>;
+    struct Case {
+        Vec3f door;
+        int yaw;
+        bool joins;
+    };
+    for (auto [door, yaw, joins] : {Case{kNaomiHighlandDoor, 0, true}, Case{kHaroldHessDoor, 270, false}}) {
+        SCOPED_TRACE(joins ? "Naomi Highland" : "Harold Hess");
+        test.prepareForNextTest();
+        engine->config->debug.NoVideo.setValue(false); // With Naomi hired, her house has only its room movie to open for.
+        startMM6NewGame(game);
+        pParty->SetGold(1000);
+        auto screenTape = tapes.screen();
+        auto optionsTape = tapes.custom([] { return houseOptionLabels(); });
+        auto goldTape = tapes.gold();
+        auto hirelingsTape = tapes.custom([] { return Lines{pParty->pHirelings[0].name, pParty->pHirelings[1].name}; });
+        auto quadsTape = tapes.hudQuads();
+        test.startTaping();
+
+        enterThroughDoor(game, door, yaw);
+        if (joins) {
+            clickHouseOption(game, "Join");
+            clickHouseOption(game, "Hire");
+        }
+        game.pressGuiButton("House_Exit");
+        game.tick();
+        enterThroughDoor(game, door, yaw);
+        game.pressGuiButton("House_Exit");
+        game.tick();
+
+        auto portraitsTape = quadsTape.map([](const AccessibleVector<DrawnQuad> &frame) {
+            Lines result; // The house's portraits. The hireling portraits beside the game view sit at other columns.
+            for (const DrawnQuad &quad : frame)
+                if (quad.texture.starts_with("npc") && (quad.position.x == 486 || quad.position.x == 525 || quad.position.x == 564))
+                    result.push_back(quad.texture);
+            return result;
+        }).unique();
+        EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
+        if (joins) {
+            EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Unconscious", "Join", "Regnan Pirates"}, Lines{"More Information", "Hire"}, Lines()));
+            EXPECT_EQ(goldTape, tape(1000, 500));
+            EXPECT_EQ(hirelingsTape, tape(Lines{"", ""}, Lines{"Naomi Highland", ""}));
+            EXPECT_EQ(portraitsTape, tape(Lines(), Lines{"npc069"}, Lines()));
+        } else {
+            EXPECT_EQ(optionsTape, tape(Lines(), Lines{"Work", "Blade's End Membership"}, Lines(), Lines{"Work", "Blade's End Membership"}, Lines()));
+            EXPECT_EQ(goldTape, tape(1000));
+            EXPECT_EQ(hirelingsTape, tape(Lines{"", ""}));
+            EXPECT_EQ(portraitsTape, tape(Lines(), Lines{"npc014"}, Lines(), Lines{"npc014"}, Lines()));
+        }
+    }
+}
+
+GAME_TEST(MM6Houses, EntrySounds) {
+    // MM6 houses greeted nobody. The proprietor greets the party at the door, a guild tells a non-member it serves
+    // members only, a stable or boat with no route today stays silent, and the party says hello in a residence.
+    auto houseTape = tapes.house();
+    auto soundsTape = tapes.sounds();
+    auto speechTape = tapes.speeches();
+    startMM6NewGame(game);
+    test.startTaping();
+    for (const auto &[door, yaw] : {std::pair(kWeaponShopDoor, 0), std::pair(kGuildDoor, 1536), std::pair(kStableDoor, 180), std::pair(kBufordHouseDoor, 90)}) {
+        enterThroughDoor(game, door, yaw);
+        game.pressGuiButton("House_Exit");
+        game.tick();
+    }
+    game.teleportTo(engine->_currentLoadedMapId, kOdysseyDock, 0);
+    game.pointMouseAtDecoration(kOdysseyDecoration);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    auto house = [](int id) { return static_cast<HouseId>(id); };
+    auto isRoomSound = [](SoundId sound) { return std::to_underlying(sound) >= 30000; }; // 30000 + 100 * the room's sound group + the line.
+    EXPECT_EQ(houseTape, tape(HOUSE_INVALID, house(1), HOUSE_INVALID, house(137), HOUSE_INVALID, house(48), HOUSE_INVALID, house(470), HOUSE_INVALID,
+                              house(57)));
+    EXPECT_EQ(soundsTape.flatten().filter(isRoomSound), tape(static_cast<SoundId>(33301), static_cast<SoundId>(35603), static_cast<SoundId>(31101)));
+    EXPECT_EQ(speechTape.flatten(), tape(SPEECH_HELLO_HOUSE));
 }

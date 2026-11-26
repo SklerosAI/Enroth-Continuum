@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <string>
@@ -14,6 +15,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
@@ -74,6 +76,18 @@ static void drinkFromBackpack(EngineController &game, PlatformKey characterKey, 
     game.tick();
 }
 
+static void mixInBackpack(EngineController &game, Pointi held, Pointi target) {
+    // The knight opens the backpack, picks one item up and right-clicks the other with it.
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + held * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, Pointi(14, 17) + target * 32 + Pointi(16, 16));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+}
+
 static Vec3f nearestGround(int sourceTileset, float minDistance = 0) {
     // Center of the nearest tile of the given MM6 tileset at least minDistance away from the party.
     Vec3f result;
@@ -129,8 +143,165 @@ GAME_TEST(MM6Melee, KillGoblinAndLootIt) {
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("hits Goblin for"); }));
     EXPECT_TRUE(std::ranges::any_of(statusTape, [](const std::string &status) { return status.contains("killing Goblin"); }));
     EXPECT_EQ(experienceTape.delta(), 56); // The goblin's experience, split between the four.
-    EXPECT_CONTAINS(statusTape, "You found 8 gold!");
-    EXPECT_EQ(goldTape.delta(), 8);
+    EXPECT_CONTAINS(statusTape, "You found 12 gold!");
+    EXPECT_EQ(goldTape.delta(), 12);
+}
+
+GAME_TEST(MM6Melee, CheapHirelingsTakeAShareInWholeHundreds) {
+    // A Jester and a Scribe, 10 gold each, took a fiftieth of a gold find, their share was worked out from their full
+    // fees. MM6 counts the fees in whole hundreds, here none, and takes at least 1.
+    startNewGameThroughInput(game);
+    game.runGameRoutine([] {
+        pParty->pHirelings[0].name = "Jester";
+        pParty->pHirelings[0].profession = static_cast<NpcProfession>(65);
+        pParty->pHirelings[1].name = "Scribe";
+        pParty->pHirelings[1].profession = static_cast<NpcProfession>(70);
+        pParty->CountHirelings();
+    });
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    Actor *goblin = game.spawnMonster(pParty->pos + ahead * 300, static_cast<MonsterId>(76), SPAWN_DUMMY);
+    goblin->hp = 1;
+    goblin->monsterInfo.goldDiceRolls = 250; // Two thousand gold or so.
+    goblin->monsterInfo.goldDiceSides = 16;
+    auto goldTape = tapes.gold();
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    for (int i = 0; i < 200 && !goblin->IsNotAlive(); i++) { // Blows can miss.
+        game.pointMouseAtActor(goblin->id);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+    }
+    while (goblin->aiState != Dead)
+        game.tick(); // The goblin falls.
+    game.pointMouseAtActor(goblin->id);
+    game.pressAndReleaseButton(BUTTON_LEFT); // Search the body.
+    game.tick();
+
+    int found = 0;
+    ASSERT_EQ(std::sscanf(statusTape.back().c_str(), "You found %d gold", &found), 1);
+    EXPECT_GE(found, 1000);
+    EXPECT_EQ(statusTape.back(), localization->format(LSTR_YOU_FOUND_LU_GOLD_FOLLOWERS_TAKE_LU, found, 1));
+    EXPECT_EQ(goldTape, tape(200, 200 + found - 1));
+}
+
+GAME_TEST(MM6Melee, ClubAndEmptyHandSwingLikeAMace) {
+    // A club swung in silence and an empty hand swung with the staff's sound. MM6 plays the mace swing for both.
+    startNewGameThroughInput(game);
+    const ItemId mainHands[] = {static_cast<ItemId>(58), static_cast<ItemId>(50), ITEM_NULL}; // Club, Mace, nothing.
+    for (int i = 0; i < 3; i++) {
+        auto &inventory = pParty->pCharacters[i].inventory;
+        if (InventoryEntry mainHand = inventory.entry(ITEM_SLOT_MAIN_HAND))
+            inventory.take(mainHand);
+        if (mainHands[i] != ITEM_NULL)
+            inventory.equip(ITEM_SLOT_MAIN_HAND, Item(mainHands[i]));
+    }
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int goblin = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+    auto soundsTape = tapes.sounds();
+    auto recoveringTape = charTapes.areRecovering();
+    test.startTaping();
+
+    game.pointMouseAtActor(goblin);
+    for (int i = 0; i < 3; i++) { // Each swing hands the turn to the next member.
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        game.tick(); // A silent frame keeps two equal swings apart on the tape.
+    }
+
+    auto swings = soundsTape.flatten().filter([](SoundId sound) {
+        return sound >= SOUND_shoot_blaster01 && sound <= SOUND_swing_with_sword02;
+    });
+    EXPECT_EQ(swings, tape(SOUND_swing_with_blunt_weapon03, SOUND_swing_with_blunt_weapon03, SOUND_swing_with_blunt_weapon03));
+    EXPECT_EQ(recoveringTape.back(), std::vector<bool>({true, true, true, false}));
+}
+
+GAME_TEST(MM6Melee, RecoveryEnchantShortensRecoveryByTenPercent) {
+    // The "Increases rate of Recovery" enchantment ran recovery 50% faster, MM7's rate. GrayFace's MM6 patch makes it
+    // shorten every recovery by 10%.
+    for (bool enchanted : {false, true}) {
+        SCOPED_TRACE(fmt::format("enchanted={}", enchanted));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        if (enchanted) {
+            Item helm(static_cast<ItemId>(89)); // Helm.
+            helm.specialEnchantment = ITEM_ENCHANTMENT_OF_RECOVERY;
+            auto &inventory = pParty->pCharacters[0].inventory;
+            if (InventoryEntry oldHelm = inventory.entry(ITEM_SLOT_HELMET))
+                inventory.take(oldHelm);
+            inventory.equip(ITEM_SLOT_HELMET, helm);
+        }
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int goblin = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery.ticks(); });
+        test.startTaping();
+
+        game.pointMouseAtActor(goblin);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        while (pParty->pCharacters[0].timeToRecovery > 0_ticks)
+            game.tick(); // The knight recovers.
+
+        EXPECT_EQ(recoveryTape.max(), enchanted ? 187 : 206); // 206 / 1.1, rounded.
+        EXPECT_EQ(recoveryTape.size(), enchanted ? 32 : 35);
+        EXPECT_EQ(recoveryTape.back(), 0);
+    }
+}
+
+GAME_TEST(MM6Melee, ArmorRecoveryPenaltyFollowsMastery) {
+    // Armor and shields slowed recovery by MM7's table, Expert leather and shields lost all of their penalty and Master
+    // plate kept half. MM6 halves the penalty of every armor kind at Expert and removes it at Master.
+    struct Case {
+        ItemSlot slot;
+        int item;
+        Skill skill;
+        Mastery mastery;
+        int recovery;
+        int frames;
+    };
+    const Case cases[] = {
+        {ITEM_SLOT_ARMOUR, 0, SKILL_LEATHER, MASTERY_NOVICE, 185, 31}, // Nothing worn.
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_NOVICE, 206, 35}, // Leather Armor.
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_EXPERT, 195, 33},
+        {ITEM_SLOT_ARMOUR, 66, SKILL_LEATHER, MASTERY_MASTER, 185, 31},
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_NOVICE, 227, 38}, // Chain Mail.
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_EXPERT, 206, 35},
+        {ITEM_SLOT_ARMOUR, 71, SKILL_CHAIN, MASTERY_MASTER, 185, 31},
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_NOVICE, 249, 41}, // Plate Armor.
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_EXPERT, 217, 36},
+        {ITEM_SLOT_ARMOUR, 76, SKILL_PLATE, MASTERY_MASTER, 185, 31},
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_NOVICE, 206, 35}, // Kite Shield.
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_EXPERT, 195, 33},
+        {ITEM_SLOT_OFF_HAND, 79, SKILL_SHIELD, MASTERY_MASTER, 185, 31},
+    };
+    for (const auto &[slot, item, skill, mastery, recovery, frames] : cases) {
+        SCOPED_TRACE(fmt::format("item={} mastery={}", item, std::to_underlying(mastery)));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        Character &knight = pParty->pCharacters[0];
+        for (ItemSlot worn : {ITEM_SLOT_MAIN_HAND, ITEM_SLOT_OFF_HAND, ITEM_SLOT_ARMOUR})
+            if (InventoryEntry old = knight.inventory.entry(worn))
+                knight.inventory.take(old);
+        knight.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(static_cast<ItemId>(1))); // Longsword.
+        if (item) {
+            knight.inventory.equip(slot, Item(static_cast<ItemId>(item)));
+            knight.pActiveSkills[skill] = CombinedSkillValue(1, mastery);
+        }
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int goblin = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery.ticks(); });
+        test.startTaping();
+
+        game.pointMouseAtActor(goblin);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        while (pParty->pCharacters[0].timeToRecovery > 0_ticks)
+            game.tick(); // The knight recovers.
+
+        EXPECT_EQ(recoveryTape.max(), recovery);
+        EXPECT_EQ(recoveryTape.size(), frames);
+        EXPECT_EQ(recoveryTape.back(), 0);
+    }
 }
 
 GAME_TEST(MM6Potion, DrinkCureWoundsAndMagicPotion) {
@@ -199,6 +370,35 @@ GAME_TEST(MM6Potion, EmptyBottleStaysInHand) {
     EXPECT_MISSES(soundsTape.flatten(), SOUND_drink);
 }
 
+GAME_TEST(MM6Potion, RepeatedEssenceIsNotWasted) {
+    // A second Essence of Might did nothing and was used up anyway.
+    startNewGameThroughInput(game);
+    const Pointi first = giveToBackpack(0, static_cast<ItemId>(181));
+    const Pointi second = giveToBackpack(0, static_cast<ItemId>(181));
+    auto mightTape = charTapes.stat(0, ATTRIBUTE_MIGHT);
+    auto intellectTape = charTapes.stat(0, ATTRIBUTE_INTELLIGENCE);
+    auto essenceTape = tapes.totalItemCount(static_cast<ItemId>(181));
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    drinkFromBackpack(game, PlatformKey::KEY_DIGIT_1, first);
+    while (pParty->pCharacters[0].timeToRecovery)
+        game.tick(); // A recovering character can't be selected.
+    drinkFromBackpack(game, PlatformKey::KEY_DIGIT_1, second);
+
+    EXPECT_EQ(mightTape.delta(), 15);
+    EXPECT_EQ(mightTape.size(), 2);
+    EXPECT_EQ(intellectTape.delta(), -5);
+    EXPECT_EQ(intellectTape.size(), 2);
+    EXPECT_EQ(essenceTape, tape(2, 1));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(181), ITEM_NULL, static_cast<ItemId>(181)));
+    EXPECT_EQ(soundsTape.flatten().count(SOUND_drink), 1);
+    EXPECT_EQ(soundsTape.flatten().count(SOUND_error), 1);
+    EXPECT_EQ(statusTape, tape(""));
+}
+
 GAME_TEST(MM6TurnBased, PartyAndMonstersTakeTurns) {
     // MM6 drew no turn-based indicator, the party had MM7's movement phase between the rounds, and every monster waited
     // for the party's first turn.
@@ -252,8 +452,8 @@ GAME_TEST(MM6TurnBased, PartyAndMonstersTakeTurns) {
     for (const DrawnQuad &quad : hourglass)
         EXPECT_EQ(quad.position, Pointi(433, 306));
     EXPECT_EQ(positionTape.size(), 1); // The party can't walk in turn-based mode.
-    EXPECT_CONTAINS(timeTape.adjacentDeltas(), 426); // A round is 100 game seconds.
-    EXPECT_MISSES(timeTape.adjacentDeltas(), 213); // MM7's movement phase.
+    EXPECT_CONTAINS(timeTape.adjacentDeltas(), 213); // A round is 50 game seconds.
+    EXPECT_MISSES(timeTape.adjacentDeltas(), 426);
     EXPECT_LT(goblinHpTape.min(), 13);
     const std::vector<std::pair<ObjectType, int>> &startQueue = *std::ranges::find_if(queueTape, [](const auto &queue) { return !queue.empty(); });
     const auto firstCharacter = std::ranges::find(startQueue, OBJECT_Character, &std::pair<ObjectType, int>::first);
@@ -262,6 +462,83 @@ GAME_TEST(MM6TurnBased, PartyAndMonstersTakeTurns) {
         EXPECT_LE(initiative, 5);
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(207)); // Entering turn-based mode.
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(206)); // Leaving it.
+}
+
+GAME_TEST(MM6TurnBased, RoundTakesFiftyGameSeconds) {
+    // A turn-based round moved the clock by 100 game seconds, twice what the GrayFace patch does, while the monsters
+    // only got one round's worth of moving.
+    std::vector<std::vector<Vec3f>> goblinPaths;
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixTurnBasedTurnTime.setValue(fix);
+        startNewGameThroughInput(game);
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int goblin = game.spawnMonster(pParty->pos + ahead * 3000, static_cast<MonsterId>(76))->id;
+        auto turnBasedTape = tapes.turnBasedMode();
+        auto timeTape = tapes.custom([] { return pParty->GetPlayingTime().ticks(); });
+        auto goblinTape = actorTapes.custom(goblin, [](const Actor &actor) { return actor.pos; });
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        for (int round = 0; round < 3; round++) {
+            while (!(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN))
+                game.tick(); // The goblin walks towards the party.
+            while (pTurnEngine->turn_stage != TE_WAIT) {
+                game.pressAndReleaseKey(PlatformKey::KEY_B);
+                game.tick();
+            }
+        }
+
+        EXPECT_EQ(turnBasedTape, tape(true));
+        EXPECT_EQ(timeTape.adjacentDeltas().count(fix ? 213 : 426), 3);
+        EXPECT_EQ(timeTape.adjacentDeltas().count(fix ? 426 : 213), 0);
+        EXPECT_GT(goblinTape.size(), 1);
+        goblinPaths.emplace_back(goblinTape.begin(), goblinTape.end());
+    }
+    EXPECT_EQ(goblinPaths[0], goblinPaths[1]); // The clock is all that changes.
+}
+
+GAME_TEST(MM6TurnBased, RecoveryEnchantShortensWaitForNextTurn) {
+    // In turn-based mode the "Increases rate of Recovery" enchantment did nothing. GrayFace's MM6 patch shortens the
+    // wait for the next turn by 10%.
+    for (bool enchanted : {false, true}) {
+        SCOPED_TRACE(fmt::format("enchanted={}", enchanted));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        if (enchanted) {
+            for (Character &character : pParty->pCharacters) {
+                Item helm(static_cast<ItemId>(89)); // Helm.
+                helm.specialEnchantment = ITEM_ENCHANTMENT_OF_RECOVERY;
+                if (InventoryEntry oldHelm = character.inventory.entry(ITEM_SLOT_HELMET))
+                    character.inventory.take(oldHelm);
+                character.inventory.equip(ITEM_SLOT_HELMET, helm);
+            }
+        }
+        const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+        const int goblin = game.spawnMonster(pParty->pos + ahead * 150, static_cast<MonsterId>(76), SPAWN_DUMMY)->id;
+        auto initiativeTape = tapes.custom([] {
+            std::vector<int> initiatives;
+            for (const TurnBased_QueueElem &element : pTurnEngine->pQueue)
+                if (element.uPackedID.type() == OBJECT_Character)
+                    initiatives.push_back(element.actor_initiative);
+            return initiatives;
+        });
+        auto activeTape = tapes.activeCharacterIndex();
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick();
+        while (!(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN))
+            game.tick(); // The monsters finish their opening move.
+        game.pointMouseAtActor(goblin);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+
+        EXPECT_EQ(activeTape, tape(-1, 0, 2)); // The knight swings, then the turn passes on.
+        EXPECT_EQ(initiativeTape.back(), std::vector<int>({0, 1, 2, enchanted ? 90 : 99})); // The knight waits 99 / 1.1, rounded.
+    }
 }
 
 GAME_TEST(MM6Rest, RestAndHealOnGrass) {
@@ -647,4 +924,63 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_TurnBasedCapture) {
     FileOutputStream output{Path(capturePath)};
     output.write(png::encode(frame));
     output.close();
+}
+
+GAME_TEST(MM6Potion, MixPotionsInTheBackpack) {
+    // Right-clicking a potion with another in hand said it couldn't be used that way. In MM6 the two mix by the
+    // useitems.txt table: Cure Wounds into Magic Potion makes Cure Poison and leaves an empty bottle, a herb into an
+    // empty bottle makes a potion and leaves no bottle.
+    for (bool herb : {false, true}) {
+        SCOPED_TRACE(herb);
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        const ItemId heldId = static_cast<ItemId>(herb ? 162 : 164); // Widoweeps Berries or Cure Wounds.
+        const ItemId targetId = static_cast<ItemId>(herb ? 163 : 165); // Empty bottle or Magic Potion.
+        const Pointi held = giveToBackpack(0, heldId);
+        const Pointi target = giveToBackpack(0, targetId);
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto targetTape = tapes.custom([target] { return pParty->pCharacters[0].inventory.entry(target)->itemId; });
+        auto bottleTape = tapes.totalItemCount(static_cast<ItemId>(163));
+        auto speechTape = tapes.speeches();
+        test.startTaping();
+
+        mixInBackpack(game, held, target);
+
+        EXPECT_EQ(heldTape, tape(ITEM_NULL, heldId, ITEM_NULL));
+        EXPECT_CONTAINS(speechTape.flatten(), SPEECH_POTION_SUCCESS);
+        if (herb) {
+            EXPECT_EQ(targetTape, tape(targetId, static_cast<ItemId>(164))); // Cure Wounds.
+            EXPECT_EQ(bottleTape, tape(1, 0));
+        } else {
+            EXPECT_EQ(targetTape, tape(targetId, static_cast<ItemId>(169))); // Cure Poison.
+            EXPECT_EQ(bottleTape, tape(0, 1));
+        }
+    }
+}
+
+GAME_TEST(MM6Potion, MixThatDoesNotGoTogetherExplodes) {
+    // Right-clicking a potion with another in hand said it couldn't be used that way. Cure Wounds and Resistance don't
+    // go together, both are lost and the mix blows up in the knight's face for 10 to 20 fire damage.
+    startNewGameThroughInput(game);
+    const Pointi held = giveToBackpack(0, static_cast<ItemId>(164)); // Cure Wounds.
+    const Pointi target = giveToBackpack(0, static_cast<ItemId>(168)); // Resistance.
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto cureWoundsTape = tapes.totalItemCount(static_cast<ItemId>(164));
+    auto resistanceTape = tapes.totalItemCount(static_cast<ItemId>(168));
+    auto hpTape = charTapes.hp(0);
+    auto statusTape = tapes.statusBar();
+    auto speechTape = tapes.speeches();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    mixInBackpack(game, held, target);
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, static_cast<ItemId>(164), ITEM_NULL));
+    EXPECT_EQ(cureWoundsTape, tape(1, 0));
+    EXPECT_EQ(resistanceTape, tape(1, 0));
+    EXPECT_LT(hpTape.delta(), 0);
+    EXPECT_GE(hpTape.delta(), -20);
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_OOOPS));
+    EXPECT_CONTAINS(speechTape.flatten(), SPEECH_POTION_EXPLODE);
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME); // The explosion closes the character screen.
 }

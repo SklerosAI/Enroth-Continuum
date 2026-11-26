@@ -1,8 +1,10 @@
 #pragma once
 
-#include "Engine/MM6/MM6ItemRecord28.h"
+#include "Engine/MM6/MM6ItemValue.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Objects/ItemEnums.h"
+
+#include "GUI/UI/MM6HouseServiceData.h"
 
 class Character;
 struct Item;
@@ -32,16 +34,6 @@ int hirelingMerchantPoints();
  * @return                              The character's merchant percentage, with the party's hirelings.
  */
 int merchantPercent(const Character &character);
-
-/**
- * MM6 item value. A standard bonus adds 100 gold per point of strength. A special bonus whose value is above 10 adds
- * that much gold, otherwise it multiplies the base value.
- *
- * @param record                        Original 28-byte item record.
- * @param table                         MM6 item table.
- * @return                              Item value in gold.
- */
-int itemValue(const ItemRecord28 &record, const ItemTable &table);
 
 /**
  * MM6 item value of a live item. Uses the item's original record when it has one, otherwise its bonus fields. A potion
@@ -94,6 +86,18 @@ int itemRepairPrice(int value, float multiplier, int merchant);
  *                                      general store pays half.
  */
 int itemSalePayment(int value, float multiplier, int merchant, bool broken, bool generalStore);
+
+/**
+ * Full price of a shop service before the merchant discount, the number a merchant line quotes as its usual price.
+ *
+ * @param option                        Shop screen: a buy screen, Sell Items, Identify Items or Repair Items.
+ * @param value                         Item value.
+ * @param multiplier                    Shop's `Val` column in 2DEvents.txt.
+ * @param generalStore                  Whether the shop is a general store, which quotes half for a sale.
+ * @return                              Gold, at least 1 except for a general store's half.
+ * @offset 0x49EBD0, 0x49EBA0, 0x49EBF0, 0x49EC10 (MM6)
+ */
+int itemBaseServicePrice(HouseServiceOption option, int value, float multiplier, bool generalStore);
 
 /**
  * Whether a shop buys, identifies and repairs an item. MM6 decides this by house id, not by shop type: weapon shops

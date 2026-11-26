@@ -10,6 +10,10 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Party.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -55,6 +59,7 @@ GAME_TEST(MM6MainMenu, ButtonArtAndMusic) {
     // hover image as the pressed one.
     auto quadsTape = tapes.hudQuads();
     auto musicTape = tapes.music();
+    auto musicStartTape = tapes.musicStartSeconds();
     test.startTaping();
 
     game.pressAndReleaseButton(BUTTON_LEFT, 500, 90); // Load Game.
@@ -72,10 +77,84 @@ GAME_TEST(MM6MainMenu, ButtonArtAndMusic) {
 
     auto art = quadsTape.flatten().filter(isMainMenuButtonArt);
     EXPECT_EQ(musicTape.flatten(), tape(MusicId(13)));
+    EXPECT_EQ(musicStartTape.flatten(), tape(18.5f));
     EXPECT_EQ(art, tape(DrawnQuad{"start00b", {482, 71}}, DrawnQuad{"mmloa1", {482, 71}}, DrawnQuad{"start00b", {482, 71}},
                         DrawnQuad{"start00a", {482, 9}}, DrawnQuad{"start01a", {482, 9}}, DrawnQuad{"start02a", {482, 9}},
                         DrawnQuad{"start03a", {482, 9}}, DrawnQuad{"start04a", {482, 9}}, DrawnQuad{"start05a", {482, 9}},
                         DrawnQuad{"start06a", {482, 9}}, DrawnQuad{"start05a", {482, 9}}, DrawnQuad{"mmnew1", {482, 9}}));
+}
+
+GAME_TEST(MM6MainMenu, CreditsPreserveProjectAttribution) {
+    auto musicTape = tapes.music();
+    auto videoTape = tapes.videoRequests();
+    auto screenTape = tapes.screen();
+    auto textTape = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.tick();
+    game.pressGuiButton("MainMenu_Credits");
+    game.tick(4);
+    EXPECT_EQ(current_screen_type, SCREEN_CREATORS);
+    EXPECT_EQ(videoTape.flatten(), tape("credits"));
+    EXPECT_MISSES(musicTape.flatten(), MUSIC_CREDITS);
+    EXPECT_CONTAINS(textTape.flatten(), "Enroth Continuum\n\nBuilt on OpenEnroth\n\nEngine by the OpenEnroth\nteam and contributors.\n\n"
+                    "Fork changes by SklerosAI.\n\nLGPL-3.0-or-later\n\nOriginal game credits\nappear in the movie.");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CREATORS, SCREEN_GAME));
+}
+
+GAME_TEST(MM6MainMenu, CreditsMovieCanBeSkippedToProjectAttribution) {
+    auto screenTape = tapes.screen();
+    auto videoTape = tapes.videoRequests();
+    test.startTaping();
+    engine->config->debug.NoVideo.setValue(false);
+    game.tick();
+    game.pressGuiButton("MainMenu_Credits");
+    game.tick(3);
+    EXPECT_EQ(current_screen_type, SCREEN_VIDEO);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_CREATORS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(3);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_EQ(videoTape.flatten(), tape("credits"));
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_VIDEO, SCREEN_CREATORS, SCREEN_GAME));
+}
+
+GAME_TEST(MM6MonsterPopup, NativeOffsetsAndAttackAnimation) {
+    auto quadsTape = tapes.hudQuads();
+    for (int monster : {115, 40}) {
+        game.goToMainMenu();
+        startNewGameThroughInput(game);
+        const Vec3f position = pParty->pos;
+        const int actor = game.spawnMonster(position + Vec3f(300, 0, 0), static_cast<MonsterId>(monster), SPAWN_DUMMY)->id;
+        game.teleportTo(engine->_currentLoadedMapId, position, 0);
+        game.tick(2);
+        game.pointMouseAtActor(actor);
+        const std::string bored = pSpriteFrameTable->GetFrame(pActors[actor].spriteIds[ANIM_Bored], 0_ticks)->sprites[0]->name();
+        const std::string attack = pSpriteFrameTable->GetFrame(pActors[actor].spriteIds[ANIM_AtkMelee], 0_ticks)->sprites[0]->name();
+        test.startTaping();
+        game.pressButton(BUTTON_RIGHT);
+        game.tick(2400);
+        game.releaseButton(BUTTON_RIGHT);
+        game.tick();
+        test.stopTaping();
+        const auto boredFrames = quadsTape.flatten().filter([&](const DrawnQuad &quad) { return quad.texture == bored; });
+        const auto attackFrames = quadsTape.flatten().filter([&](const DrawnQuad &quad) { return quad.texture == attack; });
+        ASSERT_FALSE(boredFrames.empty());
+        EXPECT_EQ(boredFrames[0].position.y, monster == 115 ? 22 : -48);
+        EXPECT_FALSE(attackFrames.empty());
+        bool sawAttack = false, boredAfterAttack = false;
+        for (const DrawnQuad &quad : quadsTape.flatten()) {
+            if (quad.texture == attack)
+                sawAttack = true;
+            if (quad.texture == bored && sawAttack)
+                boredAfterAttack = true;
+        }
+        EXPECT_TRUE(boredAfterAttack);
+    }
 }
 
 GAME_TEST(MM6GameMenu, ButtonsMatchArt) {
@@ -98,6 +177,39 @@ GAME_TEST(MM6GameMenu, ButtonsMatchArt) {
 
     EXPECT_EQ(screenTape, tape(SCREEN_MENU, SCREEN_GAME, SCREEN_MENU, SCREEN_OPTIONS, SCREEN_GAME, SCREEN_MENU, SCREEN_LOADGAME, SCREEN_GAME,
                                SCREEN_MENU, SCREEN_SAVEGAME, SCREEN_GAME));
+}
+
+GAME_TEST(MM6GameMenu, PressedButtonArt) {
+    // The Escape menu buttons showed no pressed art before their action.
+    auto quadsTape = tapes.hudQuads();
+    auto screenTape = tapes.screen();
+    for (int input : {0, 1, 2}) {
+        SCOPED_TRACE(input);
+        startNewGameThroughInput(game);
+        test.startTaping();
+
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2); // The game stops on the first frame, the menu opens on the second.
+        if (input == 0) {
+            game.pressAndReleaseButton(BUTTON_LEFT, 350, 180); // Controls.
+        } else if (input == 1) {
+            game.pressAndReleaseKey(PlatformKey::KEY_C);
+        } else {
+            game.moveMouse(639, 479);
+            for (int button = 0; button < 4; button++) {
+                game.pressAndReleaseKey(PlatformKey::KEY_DOWN);
+                game.tick();
+            }
+            game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        }
+        game.tick(2); // The menu presents the pressed button, then acts on the input.
+        test.stopTaping();
+        game.goToMainMenu();
+    }
+
+    auto pressed = quadsTape.flatten().filter([](const DrawnQuad &quad) { return quad.texture == "control1"; });
+    EXPECT_EQ(pressed, tape(DrawnQuad{"control1", {242, 160}}, DrawnQuad{"control1", {242, 160}}, DrawnQuad{"control1", {242, 160}}));
+    EXPECT_EQ(screenTape, tape(SCREEN_MENU, SCREEN_OPTIONS, SCREEN_MENU, SCREEN_OPTIONS, SCREEN_MENU, SCREEN_OPTIONS));
 }
 
 GAME_TEST(MM6GameMenu, Controls) {
@@ -144,6 +256,25 @@ GAME_TEST(MM6GameMenu, Controls) {
     EXPECT_CONTAINS(art, (DrawnQuad{"convol40", {326, 212}}));
     EXPECT_CONTAINS(art, (DrawnQuad{"convol20", {294, 262}}));
     EXPECT_MISSES(art, (DrawnQuad{"con_16x", {22, 270}}));
+}
+
+GAME_TEST(MM6GameMenu, VoiceVolumeSample) {
+    // Turning the voice volume up played MM7's sample 5788, MM6 plays its first male voice's line 22.
+    startNewGameThroughInput(game);
+    auto soundsTape = tapes.sounds();
+    auto voiceTape = tapes.config(engine->config->settings.VoiceLevel);
+    test.startTaping();
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2); // The game stops on the first frame, the menu opens on the second.
+    game.pressAndReleaseButton(BUTTON_LEFT, 350, 180); // Controls.
+    game.tick(2); // The menu takes the click on the second frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, 446, 270); // Voice volume right arrow.
+    game.tick(2); // The menu takes the click on the second frame.
+
+    EXPECT_EQ(voiceTape, tape(1, 2));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(5044));
+    EXPECT_MISSES(soundsTape.flatten(), SOUND_hf445a);
 }
 
 GAME_TEST(MM6GameMenu, SaveAndLoadScreens) {

@@ -35,7 +35,9 @@ function state(overrides) {
     data: titles, paths: {}, saves: [], running: false, runningBuild: '', mm6Available: false, upstreamAvailable: false,
     recordingFinalizing: false, recordingEnabled: false, recordVideo: false, recordDiagnostics: false,
     recordingPath: '', recordingSession: '', modsEnabled: false, vendorRefreshOnEntry: false,
-    allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false,
+    mm6VendorRefreshOnEntry: false, allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false,
+    mm6AllArtifacts: false, mm6ChestReroll: false, mm6MonsterLootReroll: false,
+    dragoonClass: false,
     portraits: [false, false, false, false], portraitMoods: [{}, {}, {}, {}],
     armor: {saved: false}, ...overrides,
   };
@@ -100,6 +102,12 @@ document.getElementById('all-artifacts-storage-toggle').click();
 assert.strictEqual(sent.at(-1), 'all-artifacts-storage-on');
 
 assert(!html.includes('id="chest-reroll-toggle"'), 'Chest reroll is part of Fortune\'s Turn');
+// A saved chest-only preference migrates to the unified Fortune control.
+window.Atlas.receive(state({chestReroll: true}));
+assert.strictEqual(document.getElementById('monster-loot-reroll-toggle').textContent, 'Turn off');
+document.getElementById('monster-loot-reroll-toggle').click();
+assert.strictEqual(sent.at(-1), 'monster-loot-reroll-off');
+
 window.Atlas.receive(state({modsEnabled: false, monsterLootReroll: true}));
 assert.strictEqual(document.getElementById('monster-loot-reroll-toggle').textContent, 'Turn off');
 assert.match(document.getElementById('monster-loot-reroll-status').textContent, /enable Private mods/);
@@ -109,24 +117,45 @@ window.Atlas.receive(state({modsEnabled: true, monsterLootReroll: false}));
 document.getElementById('monster-loot-reroll-toggle').click();
 assert.strictEqual(sent.at(-1), 'monster-loot-reroll-on');
 
-console.log('Atlas page checks passed');
+// The MM6 All Artifacts toggle saves MM6's own choice, which applies without Private mods and leaves MM7's alone.
+const mm6ArtifactsToggle = document.getElementById('mm6-all-artifacts-toggle');
+const mm6ArtifactsStatus = document.getElementById('mm6-all-artifacts-status');
+window.Atlas.receive(state({mm6AllArtifacts: true}));
+assert.strictEqual(mm6ArtifactsToggle.textContent, 'Turn off');
+assert.strictEqual(mm6ArtifactsStatus.textContent, 'On for next MM6 launch');
+assert.strictEqual(document.getElementById('all-artifacts-storage-toggle').textContent, 'Turn on');
+mm6ArtifactsToggle.click();
+assert.strictEqual(sent.at(-1), 'mm6-all-artifacts-off');
+window.Atlas.receive(state({modsEnabled: true, allArtifactsStorage: true}));
+assert.strictEqual(mm6ArtifactsToggle.textContent, 'Turn on');
+assert.strictEqual(mm6ArtifactsStatus.textContent, 'Off · normal artifact cap');
+mm6ArtifactsToggle.click();
+assert.strictEqual(sent.at(-1), 'mm6-all-artifacts-on');
 
-for (const [name, key, off] of [['mm6-all-artifacts', 'mm6AllArtifacts', 'Off · normal artifact cap'],
-                                ['mm6-monster-loot-reroll', 'mm6MonsterLootReroll', 'Off · normal rewards']]) {
+// MM6 Fortune's Turn applies without Private mods and leaves MM7's choice alone.
+for (const [name, key, mm7Name, off] of [['mm6-monster-loot-reroll', 'mm6MonsterLootReroll', 'monster-loot-reroll',
+                                           'Off · normal rewards']]) {
   const toggle = document.getElementById(`${name}-toggle`);
   const status = document.getElementById(`${name}-status`);
-  window.Atlas.receive(state({[key]: true, modsEnabled: false}));
+  window.Atlas.receive(state({[key]: true}));
   assert.strictEqual(toggle.textContent, 'Turn off');
   assert.strictEqual(status.textContent, 'On for next MM6 launch');
-  assert.strictEqual(document.getElementById('monster-loot-reroll-toggle').textContent, 'Turn on');
+  assert.strictEqual(document.getElementById(`${mm7Name}-toggle`).textContent, 'Turn on');
   toggle.click();
   assert.strictEqual(sent.at(-1), `${name}-off`);
-  window.Atlas.receive(state({[key]: false, modsEnabled: true, monsterLootReroll: true}));
+  window.Atlas.receive(state({modsEnabled: true, chestReroll: true, monsterLootReroll: true}));
   assert.strictEqual(toggle.textContent, 'Turn on');
   assert.strictEqual(status.textContent, off);
   toggle.click();
   assert.strictEqual(sent.at(-1), `${name}-on`);
 }
+
+// A chest-only MM6 preference also migrates to Fortune without enabling MM7.
+window.Atlas.receive(state({mm6ChestReroll: true}));
+assert.strictEqual(document.getElementById('mm6-monster-loot-reroll-toggle').textContent, 'Turn off');
+assert.strictEqual(document.getElementById('monster-loot-reroll-toggle').textContent, 'Turn on');
+document.getElementById('mm6-monster-loot-reroll-toggle').click();
+assert.strictEqual(sent.at(-1), 'mm6-monster-loot-reroll-off');
 
 // The vendor toggle saves a choice for each title. MM6 applies its own without Private mods, MM7 only with them.
 const vendorToggle = document.getElementById('vendor-refresh-toggle');
@@ -148,3 +177,16 @@ assert.strictEqual(vendorToggle.textContent, 'Turn on');
 assert.strictEqual(vendorStatus.textContent, 'Off · normal refresh schedule');
 vendorToggle.click();
 assert.strictEqual(sent.at(-1), 'vendor-refresh-on');
+
+
+assert(html.includes('id="dragoon-class-toggle"'), 'Dragoon stays a separate MM7 option');
+window.Atlas.receive(state({dragoonClass: true, modsEnabled: false}));
+assert.strictEqual(document.getElementById('dragoon-class-toggle').textContent, 'Turn off');
+assert.match(document.getElementById('dragoon-class-status').textContent, /enable Private mods/);
+document.getElementById('dragoon-class-toggle').click();
+assert.strictEqual(sent.at(-1), 'dragoon-class-off');
+window.Atlas.receive(state({dragoonClass: false, modsEnabled: true}));
+assert.strictEqual(document.getElementById('dragoon-class-toggle').textContent, 'Turn on');
+document.getElementById('dragoon-class-toggle').click();
+assert.strictEqual(sent.at(-1), 'dragoon-class-on');
+console.log('Atlas page checks passed');

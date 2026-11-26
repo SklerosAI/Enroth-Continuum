@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <exception>
@@ -31,6 +32,7 @@ struct ChestOpenOwnerCandidate {
     std::uint32_t nextLcgState = 0;
     bool placed = false;
     Item heldItem; // The item taken out of the chest, for `ChestInteractionAction::TakeGridItem`.
+    int partyGold = 0; // With the gold pile taken out of the chest, if one was.
     std::optional<ChestTrapDecision> trap; // The disarm attempt, if the opening made one.
     bool trapFired = false; // The trap went off instead of the chest opening.
 };
@@ -39,11 +41,11 @@ struct ChestOpenOwnerCandidate {
 // still agree with the authoritative raw map record before first placement.
 inline bool chestMatchesOpenRecord(const Chest &chest, const ChestRecord &record) {
     Chest_MM7 live{};
-    snapshot(chest, &live);
+    snapshotChest(chest, &live);
     if (live.chestTypeId != readChest16(record, 0) || live.flags != readChest16(record, 2))
         return false;
     const auto grid = decodeChestGridWire(GameTitle::MM6, record);
-    if (!grid || live.inventoryMatrix != *grid)
+    if (!grid || !std::equal(grid->begin(), grid->begin() + CHEST_PAGE_CELLS, live.inventoryMatrix.begin()))
         return false;
     for (int slot = 0; slot < 140; ++slot)
         if (std::memcmp(&live.items[slot], record.data() + 4 + slot * 28, 24) != 0)
@@ -52,14 +54,14 @@ inline bool chestMatchesOpenRecord(const Chest &chest, const ChestRecord &record
 }
 
 /**
- * Stages opening one MM6 chest, or taking a non-gold item out of its grid, against the decoded active sidecar. No GUI,
+ * Stages opening one MM6 chest, or taking an item off one of its pages, against the decoded active sidecar. No GUI,
  * trap effect or inherited MM7 generator is invoked.
  *
  * Opening places the items first. A trapped chest then makes the active character's disarm attempt. A disarmed trap
  * is gone and the chest opens. A trap that goes off is gone too, but the chest stays shut. When the chest wasn't
  * clicked through a decoration or a face, a trap that would go off stays armed and the chest opens.
  *
- * @param binding                       Live chests, sidecar and chest title state.
+ * @param binding                       Live chests, sidecar, chest title state and overflow policy.
  * @param chestIndex                    Chest to open.
  * @param dchest                        Contents of `dchest.bin`.
  * @param iconLookup                    Item icon sizes, for the first placement.
@@ -67,13 +69,18 @@ inline bool chestMatchesOpenRecord(const Chest &chest, const ChestRecord &record
  * @param gridPoint                     Grid cell of the item to take.
  * @param trapCheck                     Disarm inputs for opening a trapped chest. Without them a trapped chest
  *                                      refuses to open.
- * @return                              The chests, sidecar, chest RNG, taken item and trap outcome after the action,
- *                                      or empty if anything refuses.
+ * @param page                          Chest page of `gridPoint`, 0 for the first.
+ * @param partyGold                     Party's gold before the action.
+ * @param netGoldCredit                 What the party keeps of the gold pile at `gridPoint`, empty unless the cell
+ *                                      holds one.
+ * @return                              The chests, sidecar, chest RNG, taken item, party gold and trap outcome after
+ *                                      the action, or empty if anything refuses.
  */
 inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
     const ChestLiveBinding &binding, int chestIndex, std::span<const std::uint8_t> dchest,
     const ChestIconLookup &iconLookup, ChestInteractionAction action = ChestInteractionAction::OpenOnly,
-    Pointi gridPoint = {}, const std::optional<ChestTrapCheck> &trapCheck = std::nullopt) {
+    Pointi gridPoint = {}, const std::optional<ChestTrapCheck> &trapCheck = std::nullopt, int page = 0, int partyGold = 0,
+    std::optional<int> netGoldCredit = std::nullopt) {
     if (binding.title != GameTitle::MM6 || !binding.chests || binding.chests->size() != 20 ||
         !binding.deltaBytes || binding.deltaBytes->empty() || !binding.titleState ||
         !binding.titleState->ready || chestIndex < 0 || chestIndex >= 20 ||
@@ -109,7 +116,11 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
         input.lcgState = binding.titleState->lcgState;
         input.iconLookup = iconLookup;
         input.action = action;
+        input.overflow = binding.overflow;
+        input.page = page;
         input.gridPoint = gridPoint;
+        input.partyGold = partyGold;
+        input.netGoldCredit = netGoldCredit;
         const auto opened = stageChestFirstOpenInteraction(input);
         if (!opened || opened->itemTaken != (action == ChestInteractionAction::TakeGridItem))
             return std::nullopt;
@@ -141,6 +152,7 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
         result.chests[chestIndex] = std::move(projection->chest);
         result.placed = opened->placed;
         result.heldItem = opened->heldItem;
+        result.partyGold = opened->partyGold;
         if (binding.levelType == LEVEL_INDOOR) {
             const auto &section = indoorWire.section(MM6IndoorSectionKind::Chests);
             std::string bytes(static_cast<const char *>(section.bytes.data()), section.bytes.size());

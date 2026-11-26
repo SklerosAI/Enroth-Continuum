@@ -60,15 +60,16 @@ data path and user path. It does not package original Might & Magic data.
 - The Atelier provides private portrait moods for four party positions,
   one MM7 armor template AC override, an optional fresh-vendor-stock-on-entry
   setting for MM6 and MM7, the MM7-only **All Artifacts + Storage** option,
-  and a Vanilla/Private mods switch. The MM7-only Dragoon switch is separate,
-  off by default, and stages its supplied class-selection icon into the private
-  local mod folder only when enabled.
+  one Fortune's Turn row including chest reroll for each of MM7 and MM6, an MM6-only
+  **All Artifacts** option, and a Vanilla/Private mods switch.
+  The MM7-only Dragoon switch is separate, off by default, and stages its supplied
+  class-selection icon into the private local mod folder only when enabled.
   Portrait moods can replace normal, condition and reaction art in party creation
   and game play. Voices and body art remain original; death and eradication art
   remain original unless their own mood PNGs are supplied. An armor AC change
   applies to every copy of that item type while the profile is active.
-  MM7's vendor option applies on the next Private mods launch. The MM6 choice
-  is retained locally for its future playable engine; MM6 shops are not live yet.
+  MM7's vendor option applies on the next Private mods launch. MM6 keeps its
+  own saved choice and applies it on its next launch, without Private mods.
   All Artifacts + Storage removes MM7's normal cap on randomly spawnable
   artifacts and relics and excludes each one only after the party collects it.
   Castle Harmondale's existing chests remain the persistent storage location.
@@ -108,23 +109,24 @@ app keeps the active game data paths and mod switch in local macOS preferences.
 The vendor, All Artifacts + Storage, and MM7 chest reroll options are stored in preferences
 and do not edit game archives, the MM7 configuration file or existing saves.
 When MM7 Private mods is active, Atlas passes
-`ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY=1` to its bundled engine. The corresponding
-MM6 engine setting is `ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY=1` once MM6 launches.
-Atlas also passes `ENROTH_MM7_ALL_ARTIFACTS_STORAGE=1` only when its MM7 toggle
-and Private mods are both on; vanilla MM7, MM6 and upstream OpenEnroth receive
-no active MM7 artifact/storage flag.
-The merged **Fortune's Turn** choice supplies both the chest and non-chest
-launch flags for the selected title. MM7 applies it with Private mods; MM6
-applies its own saved choice on every MM6 launch. The chest’s small Reroll
-button works independently of the in-game X, which controls the other reward
-popups. Either earlier reroll preference preserves an enabled setting; changing
-the merged choice writes both earlier keys, so Off disables both on relaunch.
-MM6 **All Artifacts** is a separate saved choice and passes only
-`ENROTH_MM6_ALL_ARTIFACTS=1` to MM6. It removes the random artifact cap and
-keeps uncollected artifacts eligible; it does not add storage. All MM6 flags
-are removed from MM7 and upstream environments, and all MM7 mod flags are
-removed from MM6. See [the chest contract](../project/MM7_CHEST_REROLL_MOD.md)
-and [the Fortune's Turn contract](../project/MM7_MONSTER_LOOT_REROLL_MOD.md).
+`ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY=1` to its bundled engine. Play MM6 passes
+`ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY` as `1` or `0` from its own saved choice
+(`mods.mm6.vendorRefreshOnEntry`), which the same toggle writes. Atlas also
+passes `ENROTH_MM7_ALL_ARTIFACTS_STORAGE=1` only when its MM7 toggle
+and Private mods are both on. Vanilla MM7, MM6 and upstream OpenEnroth receive
+no active MM7 artifact/storage flag. Play MM6 passes `ENROTH_MM6_ALL_ARTIFACTS`
+as `1` or `0` from its own toggle (`mods.mm6.allArtifacts`), with or without
+Private mods. MM7 and upstream never receive it.
+Fortune's Turn includes chest reroll. Atlas passes both title-local reroll flags together:
+`ENROTH_MM7_CHEST_REROLL` and `ENROTH_MM7_MONSTER_LOOT_REROLL` for a Private mods MM7 launch.
+`ENROTH_MM6_CHEST_REROLL` and `ENROTH_MM6_MONSTER_LOOT_REROLL` for an MM6 launch.
+Each is explicitly `1` or `0`, and the other titles never receive it. Either legacy saved reroll preference
+initially enables the unified option. Switching it off clears both. The small chest Reroll button stays
+independent of the bottom-left X, which controls non-chest reward previews. Old generated chests without
+reroll markers remain ineligible until map respawn. See [mods and Atlas](../docs/mods-and-atlas.md).
+
+Atlas passes `ENROTH_MM7_DRAGOON_CLASS=1` only when Dragoon and MM7 Private mods are both on.
+Vanilla MM7 sets the option to `0`. MM6 and upstream receive no Dragoon flag.
 
 The source defaults for a future MM7 Atlas build are
 `~/Library/Application Support/Enroth Continuum/Game Data/MM7` and the fresh
@@ -190,4 +192,4 @@ repair or migrate saves for the new build if necessary. Profiles and saves are
 not deleted by this app-bundle policy unless separately scoped for cleanup.
 
 The source of OpenEnroth and its contributor history remain part of this
-fork. See [../CREDITS.md](../CREDITS.md) and [../project/UPSTREAM.md](../project/UPSTREAM.md).
+fork. See [../CREDITS.md](../CREDITS.md) and [../docs/upstream.md](../docs/upstream.md).

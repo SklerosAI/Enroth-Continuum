@@ -123,13 +123,13 @@ void ProcessActorCollisionsBLV(Actor &actor, bool isAboveGround, bool isFlying);
 void ProcessActorCollisionsODM(Actor &actor, bool isFlying);
 
 /**
- * Moves the party through indoor geometry and reports a pressure plate touched during collision.
+ * Moves the party through an indoor level by its velocity, sliding along whatever it runs into.
  *
- * @param sectorId                      Starting indoor sector.
- * @param min_party_move_delta_sqr       Squared movement threshold.
- * @param[out] faceId                   Floor face under the party after movement.
- * @param[out] wallPlateEvent           Last touched plate event; MM7 excludes floors and walkable slopes,
- *                                      which use the separate step-on path. Other titles retain their existing output.
+ * @param sectorId                      Sector the party starts in.
+ * @param min_party_move_delta_sqr      Squared distance below which the party doesn't move.
+ * @param[out] faceId                   Floor face under the party's new position.
+ * @param[out] wallPlateEvent           Event of the last pressure plate wall or ceiling the party ran into,
+ *                                      left as is if there was none. Floor plates aren't reported here.
  */
 void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *faceId, int *wallPlateEvent);
 

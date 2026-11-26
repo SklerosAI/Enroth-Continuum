@@ -5,7 +5,6 @@ set(GAME_TEST_MAIN_SOURCES
         GameTestMain.cpp
         GameTestOptions.cpp
         MM6CampaignChain.cpp
-        MM6HeadlessRules.cpp
         MM7CampaignChain.cpp
         MM7MalwickCampaign.cpp
         MM7CombatHarness.cpp
@@ -108,8 +107,12 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM6CampaignChainC4.cpp
         GameTests_MM6CampaignChainC5.cpp
         GameTests_MM6CampaignChainC6.cpp
+        GameTests_MM6CampaignChainC7.cpp
+        GameTests_MM6CampaignChainC8.cpp
+        GameTests_MM6CampaignChainC9.cpp
         GameTests_MM6CharacterBitEvent.cpp
         GameTests_MM6EventVariables.cpp
+        GameTests_MM6WallPlate.cpp
         GameTests_MM6Creation.cpp
         GameTests_MM6FlyingEvent.cpp
         GameTests_MM6IndoorFacetEvent.cpp
@@ -123,48 +126,37 @@ set(GAME_TEST_MAIN_HEADERS
         GameTestCommon.h
         GameTestOptions.h
         MM6CampaignChain.h
-        MM6HeadlessRules.h
         MM7CampaignChain.h
         MM7CombatHarness.h)
 
 add_executable(OpenEnroth_GameTest ${GAME_TEST_MAIN_SOURCES} ${GAME_TEST_MAIN_HEADERS})
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Chest.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6AllArtifacts.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6FortunesTurn.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Artifacts.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6WeaponEnchants.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MonsterSpells.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SkillBonus.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveDispatch.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MainMenuQuickLoadGuard.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Menus.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Hirelings.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6GrayFaceShared.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6CreationItemSeed.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PostWorldAbort.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PreEventCheckpoint.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V3PreEventReplay.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6RawV2FirstMap.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SpawnedActorSection.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V3PostEntryMapOwners.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V3PostEntryCandidate.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V4PostEntryCandidate.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE MM6V4AfterActionCaptureForTest.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V4FreshChildReplay.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V4AfterActionFreshChildReplay.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5AfterActionFreshChildReplay.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5SecondFreshChildReplay.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6IndoorFaceFreshChild.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5OutdoorSourceAudit.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5LaterOutdoorLoadProbe.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6WorldLoadProbe.cpp MM6MapEntranceForTest.h)
+target_sources(OpenEnroth_GameTest PRIVATE MM6MapEntranceForTest.h)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MapSweep.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5NormalLoadMenu.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6IndoorPreEventFaceOwner.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V6IndoorStage.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5LaterOutdoorCandidate.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V6IndoorFreshChild.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6V5LaterOutdoorFreshChildReplay.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6LocationChangeLifecycle.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6NpcResourceIdentity.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6HudAudit.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6TopPanel.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PortraitAlert.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PortraitOverlays.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PortraitSelection.cpp)
-target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6DrawGUI.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6OffscreenFrame.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Transition.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM7OffscreenFrame.cpp)
@@ -181,7 +173,14 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Calendar.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Books.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6CharacterScreen.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Spellbook.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6ItemUse.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6TravelSpells.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Beacons.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6RestRobustness.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PlayerSpells.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6ElementalSpells.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SpiritMindBodySpells.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6LightDarkSpells.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6NewGame.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MapTravel.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MapVisit.cpp)
@@ -189,13 +188,21 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6PartyDeath.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveAnywhere.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Decorations.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Transport.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Nicolai.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Autosave.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6HouseExit.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Jail.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6ControlCenter.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Finale.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Bow.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6FirstCombat.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Dungeons.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MonsterFamilies.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Encounters.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6EventRewards.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveStates.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveThumbnails.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Promotions.cpp)
 target_link_libraries(OpenEnroth_GameTest PUBLIC application testing_game library_cli library_platform_main library_stack_trace
         engine_mm6_save_runtime engine_mm6_spawn_actor_section)
 target_link_libraries(OpenEnroth_GameTest PRIVATE sol2::sol2 libluajit)

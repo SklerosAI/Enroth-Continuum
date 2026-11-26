@@ -158,12 +158,12 @@
     safeText('vendor-refresh-status',mm6Vendor?(mm7Vendor?(state.modsEnabled?'On for next MM6 and MM7 launch':'On for next MM6 launch · enable Private mods for MM7'):'On for next MM6 launch'):mm7Vendor?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · normal refresh schedule');
     safeText('all-artifacts-storage-toggle',state.allArtifactsStorage?'Turn off':'Turn on');
     safeText('all-artifacts-storage-status',state.allArtifactsStorage?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · normal artifact cap');
-    safeText('monster-loot-reroll-toggle',state.monsterLootReroll?'Turn off':'Turn on');
-    safeText('monster-loot-reroll-status',state.monsterLootReroll?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · normal rewards');
+    safeText('monster-loot-reroll-toggle',(state.monsterLootReroll||state.chestReroll)?'Turn off':'Turn on');
+    safeText('monster-loot-reroll-status',(state.monsterLootReroll||state.chestReroll)?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · normal rewards');
     safeText('mm6-all-artifacts-toggle',state.mm6AllArtifacts?'Turn off':'Turn on');
     safeText('mm6-all-artifacts-status',state.mm6AllArtifacts?'On for next MM6 launch':'Off · normal artifact cap');
-    safeText('mm6-monster-loot-reroll-toggle',state.mm6MonsterLootReroll?'Turn off':'Turn on');
-    safeText('mm6-monster-loot-reroll-status',state.mm6MonsterLootReroll?'On for next MM6 launch':'Off · normal rewards');
+    safeText('mm6-monster-loot-reroll-toggle',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'Turn off':'Turn on');
+    safeText('mm6-monster-loot-reroll-status',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'On for next MM6 launch':'Off · normal rewards');
     safeText('dragoon-class-toggle',state.dragoonClass?'Turn off':'Turn on');
     safeText('dragoon-class-status',state.dragoonClass?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · vanilla classes only');
     const slots=document.getElementById('portrait-slots');slots.replaceChildren();

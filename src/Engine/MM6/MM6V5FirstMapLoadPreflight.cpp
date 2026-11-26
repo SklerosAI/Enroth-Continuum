@@ -26,6 +26,8 @@
 #include "MM6RawCursorShopStage.h"
 #include "MM6SaveMetadata.h"
 #include "MM6V5FullSessionPreflight.h"
+#include "MM6TravelSpells.h"
+#include "MM6BeaconRuntime.h"
 
 namespace mm6 {
 namespace {
@@ -85,6 +87,11 @@ std::unique_ptr<V5FullSessionPreflight> stageV5FirstMapLoadPreflight(
         !staged->v4.v3.represented.outdoorPlan ||
         staged->v4.v3.represented.outdoorPlan->mapName != FIRST_MAP)
         throw std::runtime_error("MM6 v5 first-map load lacks exact active owners");
+    const MapId town = staged->lastTown.empty() ? MAP_INVALID : pMapTable->GetMapInfo(staged->lastTown);
+    if (!staged->lastTown.empty() && !isTownPortalTown(town))
+        throw std::runtime_error("MM6 v5 last town is no Town Portal destination");
+    staged->v4.v3.represented.party.party.mm6LastTown = town;
+    stageBeacons(staged->beacons, &staged->v4.v3.represented.party.party, *pMapTable, title);
     return staged;
 }
 

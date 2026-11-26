@@ -89,6 +89,7 @@ UNIT_TEST(MM6ShopPrices, LiveItemValue) {
     ItemTable table;
     table.items[static_cast<ItemId>(5)].baseValue = 40;
     table.items[static_cast<ItemId>(6)].type = ITEM_TYPE_POTION;
+    table.items[static_cast<ItemId>(6)].baseValue = 60;
     table.specialEnchantments[static_cast<ItemEnchantment>(3)].valueAdd = 500;
     Item item;
     item.itemId = static_cast<ItemId>(5);
@@ -104,7 +105,7 @@ UNIT_TEST(MM6ShopPrices, LiveItemValue) {
 
     Item potion;
     potion.itemId = static_cast<ItemId>(6);
-    EXPECT_THROW(mm6::itemValue(potion, table), std::runtime_error);
+    EXPECT_EQ(mm6::itemValue(potion, table), 60);
 }
 
 UNIT_TEST(MM6ShopPrices, ShopTradesItem) {

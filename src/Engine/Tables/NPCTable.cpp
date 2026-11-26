@@ -13,6 +13,7 @@
 #include "Engine/Objects/NPC.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Objects/NPCEnumFunctions.h"
+#include "Engine/MM6/MM6NativeActorNpcPolicy.h"
 #include "Engine/MM6/MM6StreetNpcPortraits.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Random/Random.h"
@@ -227,7 +228,7 @@ void NPCStats::InitializeMm6Static(const Blob &npcData, const Blob &npcNews,
         npc.house = static_cast<HouseId>(fromString<int>(cells[6]));
         npc.profession = static_cast<NpcProfession>(fromString<int>(cells[7]));
         npc.canJoin = cells[8] == "1";
-        npc.newsTopic = fromString<int>(cells[9]);
+        npc.field_24 = fromString<int>(cells[9]);
         npc.dialogue_1_evt_id = fromString<int>(cells[10]);
         npc.dialogue_2_evt_id = fromString<int>(cells[11]);
         npc.dialogue_3_evt_id = fromString<int>(cells[12]);
@@ -311,7 +312,7 @@ void NPCStats::InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid
     int uPortretMax;
 
     MonsterType monsterType = monsterTypeForMonsterId(npc_uid);
-    Sex uNPCSex = sexForMonsterType(monsterType);
+    Sex uNPCSex = engine->gameTitle() == GameTitle::MM6 ? mm6::nativeStreetNpcSex(npc_uid) : sexForMonsterType(monsterType);
     uRace = raceForMonsterType(monsterType);
     pNPCDataBuff->sex = uNPCSex;
     pNPCDataBuff->name = grng->randomSample(pNPCNames[uNPCSex]);
@@ -406,6 +407,8 @@ void NPCStats::InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid
         chance, engine->gameTitle(), grng->random(chance.total));
     pNPCDataBuff->house = uLocation2D;
     pNPCDataBuff->field_24 = 1;
+    if (engine->gameTitle() == GameTitle::MM6)
+        pNPCDataBuff->newsTopic = 0;
     pNPCDataBuff->canJoin = 1;
     pNPCDataBuff->dialogue_1_evt_id = 0;
     pNPCDataBuff->dialogue_2_evt_id = 0;

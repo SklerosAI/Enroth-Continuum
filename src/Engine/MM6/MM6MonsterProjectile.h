@@ -99,7 +99,9 @@ enum class MonsterObjectImpact {
     Explosion, ///< Stops, turns into its explosion object and damages everyone around it.
     Meteor, ///< Flies through monsters and explodes on anything else.
     FingerOfDeath, ///< Can strike what it hit dead, then stops and turns into its explosion object.
-    Unverified,
+    Paralyze, ///< Disappears. MM6.exe does nothing else, the GrayFace patch has it try to paralyze a character.
+    Cloud, ///< Flies on along walls and decorations, damages a character and turns into its explosion object.
+    None, ///< Not something a monster launches, an explosion object for one.
 };
 
 /**
@@ -122,8 +124,12 @@ inline MonsterObjectImpact monsterObjectImpact(SpriteId object) {
             return MonsterObjectImpact::Meteor;
         case 9060:
             return MonsterObjectImpact::FingerOfDeath;
+        case 8080:
+            return MonsterObjectImpact::Paralyze;
+        case 9010:
+            return MonsterObjectImpact::Cloud;
         default:
-            return MonsterObjectImpact::Unverified;
+            return MonsterObjectImpact::None;
     }
 }
 

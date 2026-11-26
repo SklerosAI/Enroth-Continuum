@@ -1,13 +1,10 @@
 #include <array>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 
+#include "Testing/Unit/MM6TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/MM6/MM6MonsterDamage.h"
@@ -50,26 +47,18 @@ UNIT_TEST(MM6MonsterDamage, RejectsUnknownActiveAndIgnoresZeroChancePlaceholder)
     EXPECT_EQ(mm6::damageTypeForMonsterAttack("0", false), DAMAGE_PHYSICAL);
 }
 
-UNIT_TEST(MM6MonsterDamage, GatesUnverifiedEffectsByTitle) {
-    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_FIRE, DAMAGE_ENERGY})
+UNIT_TEST(MM6MonsterDamage, AdmitsTheSevenChannelsForMonstersAndCharacters) {
+    // Electricity, Cold, Poison and Magic damage to a monster used to refuse and end the game.
+    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_ENERGY}) {
         EXPECT_NO_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type));
-    for (DamageType type : {DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_MAGIC}) {
+        EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type));
+    }
+    for (DamageType type : {DAMAGE_SPIRIT, DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK}) {
         EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type), std::runtime_error);
         EXPECT_NO_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM7, type));
-    }
-    EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, DAMAGE_MIND), std::runtime_error);
-}
-
-UNIT_TEST(MM6MonsterDamage, GatesCharacterChannelsSeparatelyFromMonsterChannels) {
-    // Characters take all seven MM6 channels, monsters don't have a verified rule for most of them yet.
-    for (DamageType type : {DAMAGE_PHYSICAL, DAMAGE_MAGIC, DAMAGE_FIRE, DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_ENERGY})
-        EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type));
-    for (DamageType type : {DAMAGE_SPIRIT, DAMAGE_MIND, DAMAGE_BODY, DAMAGE_LIGHT, DAMAGE_DARK}) {
         EXPECT_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM6, type), std::runtime_error);
         EXPECT_NO_THROW(mm6::requireVerifiedCharacterDamage(GameTitle::MM7, type));
     }
-    for (DamageType type : {DAMAGE_AIR, DAMAGE_WATER, DAMAGE_EARTH, DAMAGE_MAGIC})
-        EXPECT_THROW(mm6::requireVerifiedMonsterDamage(GameTitle::MM6, type), std::runtime_error);
 }
 
 UNIT_TEST(MM6MonsterDamage, EventKindsFollowTheMonsterLabelNumbering) {
@@ -106,16 +95,12 @@ UNIT_TEST(MM6MonsterDamage, ReadsSixExplicitMonsterResistanceColumns) {
     EXPECT_THROW(mm6::monsterResistanceForAttack(monster, mm6::MonsterDamageLabel::Energy), std::runtime_error);
 }
 
-UNIT_TEST(MM6MonsterDamage, RetainsSixF3MatchedMonsterResistanceColumns) {
-    const char *research = std::getenv("ENROTH_MM6_F3_RESEARCH_DIR");
-    if (!research)
-        GTEST_SKIP() << "Set ignored MM6 F3 research directory";
-    const std::filesystem::path path = std::filesystem::path(research) / "icons/monsters.txt";
-    std::ifstream stream(path, std::ios::binary);
-    ASSERT_TRUE(stream.is_open());
-    std::string data(std::istreambuf_iterator<char>{stream}, {});
+UNIT_TEST(MM6MonsterDamage, ReadsSixShippedMonsterResistanceColumns) {
+    const auto data = MM6TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm6TestDataMissing;
     MonsterStats stats;
-    stats.Initialize(Blob::fromString(std::move(data)), GameTitle::MM6);
+    stats.Initialize(data->iconsData("monsters.txt"), GameTitle::MM6);
 
     std::array<int, 6> immuneCounts{};
     int rows = 0;
@@ -154,16 +139,12 @@ UNIT_TEST(MM6MonsterSpecialAttack, ReadsTheFirstNameTheCellContains) {
     EXPECT_EQ(mm6::parseMonsterSpecialAttackName("unsupported"), SPECIAL_ATTACK_NONE);
 }
 
-UNIT_TEST(MM6MonsterSpecialAttack, CoversAllF3MatchedActiveMonsterRows) {
-    const char *research = std::getenv("ENROTH_MM6_F3_RESEARCH_DIR");
-    if (!research)
-        GTEST_SKIP() << "Set ignored MM6 F3 research directory";
-    const std::filesystem::path path = std::filesystem::path(research) / "icons/monsters.txt";
-    std::ifstream stream(path, std::ios::binary);
-    ASSERT_TRUE(stream.is_open());
-    std::string data(std::istreambuf_iterator<char>{stream}, {});
+UNIT_TEST(MM6MonsterSpecialAttack, CoversAllShippedActiveMonsterRows) {
+    const auto data = MM6TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm6TestDataMissing;
     MonsterStats stats;
-    stats.Initialize(Blob::fromString(std::move(data)), GameTitle::MM6);
+    stats.Initialize(data->iconsData("monsters.txt"), GameTitle::MM6);
     int active = 0;
     int fear = 0;
     int mediumPoison = 0;
@@ -204,8 +185,9 @@ UNIT_TEST(MM6MonsterSpells, SpellsUseOriginalMonsterDiceAndOwnElement) {
         EXPECT_EQ(dice.sides, 2) << id;
     }
     EXPECT_TRUE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(91)));
-    EXPECT_FALSE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(86)));
-    EXPECT_FALSE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(90)));
+    EXPECT_TRUE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(86)));
+    EXPECT_TRUE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(90)));
+    EXPECT_FALSE(mm6::isVerifiedMonsterSpell(static_cast<SpellId>(1)));
 
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Physical), DAMAGE_PHYSICAL);
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Fire), DAMAGE_FIRE);
@@ -213,7 +195,7 @@ UNIT_TEST(MM6MonsterSpells, SpellsUseOriginalMonsterDiceAndOwnElement) {
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Cold), DAMAGE_WATER);
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Poison), DAMAGE_EARTH);
     EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::Magic), DAMAGE_MAGIC);
-    EXPECT_THROW(mm6::monsterSpellDamageType(mm6::SpellDamageTag::None), std::runtime_error);
+    EXPECT_EQ(mm6::monsterSpellDamageType(mm6::SpellDamageTag::None), DAMAGE_PHYSICAL);
 }
 
 UNIT_TEST(MM6MonsterSpells, SpellsLaunchTheirOriginalObjects) {
@@ -221,6 +203,8 @@ UNIT_TEST(MM6MonsterSpells, SpellsLaunchTheirOriginalObjects) {
     EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(6)), static_cast<SpriteId>(1050));
     EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(37)), static_cast<SpriteId>(4030));
     EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(95)), static_cast<SpriteId>(9060));
+    EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(86)), static_cast<SpriteId>(8080));
+    EXPECT_EQ(mm6::monsterSpellObject(static_cast<SpellId>(90)), static_cast<SpriteId>(9010));
     EXPECT_THROW(mm6::monsterSpellObject(static_cast<SpellId>(80)), std::runtime_error);
     EXPECT_EQ(mm6::monsterMeteorCount(CombinedSkillValue(10, MASTERY_NOVICE)), 8);
     EXPECT_EQ(mm6::monsterMeteorCount(CombinedSkillValue(10, MASTERY_EXPERT)), 16);
@@ -229,22 +213,18 @@ UNIT_TEST(MM6MonsterSpells, SpellsLaunchTheirOriginalObjects) {
     EXPECT_EQ(mm6::monsterSkillByte(CombinedSkillValue(10, MASTERY_MASTER)), 0x8A);
 }
 
-UNIT_TEST(MM6MonsterSpells, RetainsAllF3MatchedActiveMonsterCasts) {
-    const char *research = std::getenv("ENROTH_MM6_F3_RESEARCH_DIR");
-    if (!research)
-        GTEST_SKIP() << "Set ignored MM6 F3 research directory";
-    const std::filesystem::path path = std::filesystem::path(research) / "icons/monsters.txt";
-    std::ifstream stream(path, std::ios::binary);
-    ASSERT_TRUE(stream.is_open());
-    std::string data(std::istreambuf_iterator<char>{stream}, {});
+UNIT_TEST(MM6MonsterSpells, ReadsAllShippedActiveMonsterCasts) {
+    const auto data = MM6TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm6TestDataMissing;
     MonsterStats stats;
-    stats.Initialize(Blob::fromString(std::move(data)), GameTitle::MM6);
+    stats.Initialize(data->iconsData("monsters.txt"), GameTitle::MM6);
     int active = 0;
     for (int rawId = 1; rawId <= 173; ++rawId) {
         const MonsterInfo &info = stats.infos[static_cast<MonsterId>(rawId)];
         active += info.spell1UseChance > 0;
         if (info.spell1UseChance > 0)
-            EXPECT_NE(info.spell1Id, SPELL_NONE) << "monster ID " << rawId;
+            EXPECT_TRUE(mm6::isVerifiedMonsterSpell(info.spell1Id)) << "monster ID " << rawId;
     }
     EXPECT_EQ(active, 55);
 }
@@ -299,21 +279,19 @@ UNIT_TEST(MM6MonsterProjectile, ObjectsLandAsTheOriginalCollisionDecides) {
         EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(object)), mm6::MonsterObjectImpact::Missile) << object;
     EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(1050)), mm6::MonsterObjectImpact::Explosion);
     EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(1080)), mm6::MonsterObjectImpact::Meteor);
-    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(8080)), mm6::MonsterObjectImpact::Unverified);
+    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(8080)), mm6::MonsterObjectImpact::Paralyze);
+    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(9010)), mm6::MonsterObjectImpact::Cloud);
+    EXPECT_EQ(mm6::monsterObjectImpact(static_cast<SpriteId>(9011)), mm6::MonsterObjectImpact::None);
     EXPECT_EQ(mm6::monsterObjectExplosion(static_cast<SpriteId>(520)), static_cast<SpriteId>(521));
     EXPECT_EQ(mm6::monsterObjectExplosion(static_cast<SpriteId>(590)), static_cast<SpriteId>(561));
 }
 
-UNIT_TEST(MM6MonsterProjectile, RetainsAllF3MatchedRangedAttackCells) {
-    const char *research = std::getenv("ENROTH_MM6_F3_RESEARCH_DIR");
-    if (!research)
-        GTEST_SKIP() << "Set ignored MM6 F3 research directory";
-    const std::filesystem::path path = std::filesystem::path(research) / "icons/monsters.txt";
-    std::ifstream stream(path, std::ios::binary);
-    ASSERT_TRUE(stream.is_open());
-    std::string data(std::istreambuf_iterator<char>{stream}, {});
+UNIT_TEST(MM6MonsterProjectile, ReadsAllShippedRangedAttackCells) {
+    const auto data = MM6TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm6TestDataMissing;
     MonsterStats stats;
-    stats.Initialize(Blob::fromString(std::move(data)), GameTitle::MM6);
+    stats.Initialize(data->iconsData("monsters.txt"), GameTitle::MM6);
 
     std::array<int, 9> counts{};
     for (int rawId = 1; rawId <= 173; ++rawId) {
@@ -330,23 +308,16 @@ UNIT_TEST(MM6MonsterProjectile, RetainsAllF3MatchedRangedAttackCells) {
     EXPECT_EQ(counts, (std::array<int, 9>{6, 18, 17, 10, 12, 3, 4, 3, 3}));
 }
 
-UNIT_TEST(MM6MonsterProjectile, NineLabelsResolveToRetainedMM6ObjectAndSpriteRows) {
-    const char *research = std::getenv("ENROTH_MM6_F3_RESEARCH_DIR");
-    if (!research)
-        GTEST_SKIP() << "Set ignored MM6 F3 research directory";
-    const std::filesystem::path path = std::filesystem::path(research) / "icons/dobjlist.bin";
-    std::ifstream stream(path, std::ios::binary);
-    ASSERT_TRUE(stream.is_open());
-    std::string data(std::istreambuf_iterator<char>{stream}, {});
+UNIT_TEST(MM6MonsterProjectile, NineLabelsResolveToShippedObjectAndSpriteRows) {
+    const auto data = MM6TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm6TestDataMissing;
     ObjectTable objects;
-    deserialize(Blob::fromString(std::move(data)), &objects, GameTitle::MM6);
+    deserialize(data->iconsData("dobjlist.bin"), &objects, GameTitle::MM6);
     ASSERT_EQ(objects.pObjects.size(), 232);
 
-    std::ifstream frameStream(std::filesystem::path(research) / "icons/dsft.bin", std::ios::binary);
-    ASSERT_TRUE(frameStream.is_open());
-    std::string frameData(std::istreambuf_iterator<char>{frameStream}, {});
     SpriteFrameTable frames;
-    deserialize(Blob::fromString(std::move(frameData)), &frames, GameTitle::MM6);
+    deserialize(data->iconsData("dsft.bin"), &frames, GameTitle::MM6);
     ASSERT_EQ(frames.pSpriteSFrames.size(), 6455);
 
     constexpr std::array labels = {

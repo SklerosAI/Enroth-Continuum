@@ -1,10 +1,15 @@
 #include "MM6Temple.h"
 
 #include <algorithm>
+#include <cassert>
 #include <vector>
 
 #include "Engine/MM6/MM6ActualStatCondition.h"
+#include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Party.h"
+
+#include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Segment.h"
 
@@ -78,4 +83,36 @@ void mm6::templeHeal(int houseId, Character *character) {
         character->conditions.set(condition, oldConditions.get(condition));
     character->health = oldHealth;
     character->mana = oldMana;
+}
+
+void mm6::applyTempleDonationBlessings(Party *party, int reputation, int spellLevel) {
+    assert(spellLevel >= 1 && spellLevel <= 7);
+    const Time now = party->GetPlayingTime();
+    auto applyParty = [&](PartyBuff buff, Duration duration, int power) {
+        party->pPartyBuffs[buff].Apply(now + duration, MASTERY_MASTER, power, 0, -1);
+    };
+    auto playSound = [](int spell) {
+        pAudioPlayer->playSpellSound(static_cast<SpellId>(spell), false, SOUND_MODE_EXCLUSIVE);
+    };
+
+    if (reputation > 200) {
+        applyParty(guardianAngelBuff, Duration::fromHours(spellLevel), 0);
+        playSound(50);
+    }
+    if (reputation > 400) {
+        applyParty(PARTY_BUFF_WIZARD_EYE, Duration::fromHours(spellLevel), 0);
+        playSound(12);
+    }
+    if (reputation > 600) {
+        mm6::applyDayOfGods(party, MASTERY_MASTER, spellLevel);
+        playSound(83);
+    }
+    if (reputation > 800) {
+        mm6::applyHourOfPower(party, MASTERY_MASTER, spellLevel);
+        playSound(85);
+    }
+    if (reputation > 1000) {
+        mm6::applyDayOfProtection(party, MASTERY_MASTER, spellLevel);
+        playSound(94);
+    }
 }

@@ -1014,10 +1014,8 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
             // set movement speed along sliding plane
             pParty->velocity = newDirection * dot(newDirection, pParty->velocity);
 
-            // MM7 floor plates belong to the step-on path, or lifts retrigger during collision resolution (#2244).
-            bool floorPlate = pFace->polygonType == POLYGON_Floor || pFace->polygonType == POLYGON_InBetweenFloorAndWall;
             if (pParty->floor_face_id != collision_state.pid.id() && pFace->Pressure_Plate() &&
-                (engine->gameTitle() != GameTitle::MM7 || !floorPlate))
+                pFace->polygonType != POLYGON_Floor && pFace->polygonType != POLYGON_InBetweenFloorAndWall)
                 *wallPlateEvent = pFace->eventId;
 
             if (pFace->polygonType == POLYGON_Floor) {

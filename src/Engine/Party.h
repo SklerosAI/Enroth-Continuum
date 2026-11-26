@@ -45,6 +45,15 @@ struct PartyTimeStruct {
     std::array<Time, 20> _s_times;  // 5d8 440h+8*51     //(0xACD44Ch in Silvo's binary)
 };
 
+/**
+ * Gold the party finds, as `Party::foundGold` works it out.
+ */
+struct FoundGold {
+    int gold = 0; // With the Factor, Banker and Pirate bonuses.
+    int hirelingShare = 0; // The hirelings' cut of `gold`.
+    std::string status; // Empty for a silent find.
+};
+
 struct Party {
     Party() : playing_time(), last_regenerated() {
         zero(false);
@@ -131,6 +140,14 @@ struct Party {
     void GivePartyExp(int pEXPNum);
 
     int GetPartyReputation();
+
+    /**
+     * @param amount                    Gold found.
+     * @param policy                    Whether the hirelings share in it, and whether the status bar tells.
+     * @return                          The gold, the hirelings' share of it and the status bar message, without giving
+     *                                  the party anything.
+     */
+    FoundGold foundGold(int amount, GoldReceivePolicy policy) const;
 
     /**
      * @offset 0x420C05
@@ -362,6 +379,8 @@ struct Party {
     int mm6Reputation = 0; // MM6 keeps one party-wide reputation and positive is good. MM7 keeps it per location.
     std::array<bool, 21> mm6TavernDrinks = {}; // MM6 taverns 92 to 112 where the party had a drink.
     std::array<int, 21> mm6TavernTips = {}; // npcnews.txt entry each MM6 tavern's barkeep tells for a tip, 0 for none yet.
+    int mm6Bribes = 0; // Street NPCs the party has bribed, every bribe raises the price of the next one.
+    MapId mm6LastTown = MAP_INVALID; // Town where the party last walked into a house, MM6 Town Portal goes there.
     float TorchLightLastIntensity = 0.0f;
 
     Duration _roundingDt;  // keeps track of rounding remainder for recovery

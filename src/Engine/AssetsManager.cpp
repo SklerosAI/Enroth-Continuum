@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/MM6/MM6SpriteArt.h"
 #include "Engine/Graphics/ImageLoader.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Sprites.h"
@@ -55,6 +56,8 @@ void AssetsManager::releaseAllTextures() {
             image->releaseRenderId();
     for (const auto &[name, image] : mm6SelectionFrames)
         image->releaseRenderId();
+    if (mm6ParticleDot)
+        mm6ParticleDot->releaseRenderId();
     if (customPortraits)
         customPortraits->releaseRenderIds();
 
@@ -115,6 +118,12 @@ GraphicsImage *AssetsManager::getMM6SelectionFrame(Duration elapsed) {
     return mm6SelectionFrames.emplace(name, GraphicsImage::Create(std::move(image))).first->second.get();
 }
 
+GraphicsImage *AssetsManager::getMM6ParticleDot() {
+    if (!mm6ParticleDot)
+        mm6ParticleDot = GraphicsImage::Create(RgbaImage::solid(Color(255, 255, 255), 2, 2));
+    return mm6ParticleDot.get();
+}
+
 GraphicsImage *AssetsManager::getCustomPortrait(int partySlot, PortraitId portrait, Condition condition) {
     if (!engine || engine->gameTitle() != GameTitle::MM7)
         return nullptr;
@@ -173,6 +182,12 @@ GraphicsImage *AssetsManager::getBitmap(std::string_view name, bool generated) {
 
 GraphicsImage *AssetsManager::getSprite(std::string_view name) {
     std::string filename = ascii::toLower(name);
+    if (engine->gameTitle() == GameTitle::MM6 && !engine->resources()->hasSprite(filename)) {
+        std::string fallback = mm6::fallbackSpriteName(engine->gameTitle(), filename);
+        if (!fallback.empty() && engine->resources()->hasSprite(fallback))
+            filename = std::move(fallback);
+    }
+
 
     auto i = sprites.find(filename);
     if (i == sprites.end()) {

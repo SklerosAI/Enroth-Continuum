@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <numbers>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <utility>
@@ -8,14 +11,21 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/MM6/MM6GameArchives.h"
+#include "Engine/MM6/MM6ChestMapLoadRoute.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Resources/LOD.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -24,9 +34,43 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIRest.h"
 
+#include "Library/Color/ColorTable.h"
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Lod/LodWriter.h"
+
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/String/Ascii.h"
+#include "Utility/Streams/BlobOutputStream.h"
+#include "Utility/System/Path.h"
 
 #include "MM6CampaignChain.h"
+#include "MM6MapEntranceForTest.h"
+
+static Blob referenceMapArchive(std::string_view name = {}) {
+    const char *reference = std::getenv("ENROTH_MM6_PATCH_REFERENCE");
+    assert(reference);
+    Blob result;
+    BlobOutputStream stream(&result, "reference.games.lod");
+    LodWriter writer(&stream, {LOD_VERSION_MM6_GAME, "owner reference", "maps"});
+    int count = 0;
+    for (const auto &entry : std::filesystem::directory_iterator(std::filesystem::path(reference) / "games")) {
+        if (!entry.is_regular_file())
+            continue;
+        const std::string filename = ascii::toLower(entry.path().filename().string());
+        if (!name.empty() && filename != name)
+            continue;
+        if (!(filename.ends_with(".blv") || filename.ends_with(".dlv") || filename.ends_with(".odm") || filename.ends_with(".ddm")))
+            continue;
+        writer.write(filename, Blob::fromFile(Path(entry.path().string())));
+        ++count;
+    }
+    if (!count)
+        throw Exception("Local map reference is missing '{}'", name);
+    writer.close();
+    stream.close();
+    return result;
+}
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -104,7 +148,7 @@ static bool standAwayFrom(EngineController &game, Vec3f target, float distance) 
         Vec3f position = target + distance * direction;
         int sectorId = 0;
         position.z = GetIndoorFloorZ(position + Vec3f(0, 0, 40), &sectorId);
-        if (sectorId != targetSector)
+        if (position.z == -30000 || sectorId != targetSector)
             continue;
         game.teleportTo(engine->_currentLoadedMapId, position, std::lround(std::atan2(-direction.y, -direction.x) * 180 / std::numbers::pi));
         return true;
@@ -331,6 +375,20 @@ GAME_TEST(MM6Dungeons, TempleEntranceRaisesTheAlert) {
     game.tick();
 
     EXPECT_EQ(yellowTape, tape(true));
+}
+
+GAME_TEST(MM6Dungeons, AngelaGreeting) {
+    // Angela's conversation, which the plate under her opens, had no greeting. MM6 greets in every conversation.
+    startNewGameThroughInput(game);
+    enterD02(game);
+    auto speechTape = tapes.speeches();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    walkOntoMM6CampaignChainIndoorEventPlate(game, 14);
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_NPC_DIALOGUE));
+    EXPECT_EQ(speechTape.flatten(), tape(SPEECH_GOOD_DAY));
 }
 
 GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
@@ -577,8 +635,285 @@ GAME_TEST(MM6Dungeons, GharikForgeFloorAndChests) {
     EXPECT_CONTAINS(statusTape, "Found something!");
     EXPECT_EQ(letterTape, tape(false, true));
     EXPECT_EQ(journalTape, tape(false, true));
-    EXPECT_EQ(itemCountTape.delta(), 5); // The bookcase's item, the letter, the journal scrap and two more chest items.
+    EXPECT_EQ(itemCountTape.delta(), 6); // The bookcase's item, the letter, the journal scrap and three more chest items.
     // Every character takes the timer's 25 fire damage at least once while the party stands on the hot floor.
     for (int i = 0; i < 4; i++)
         EXPECT_LT(std::ranges::min(hpTape, {}, [i](const auto &hps) { return hps[i]; })[i], 2000) << i;
+}
+
+GAME_TEST(MM6Dungeons, TempleDoorDialogArt) {
+    // The MM6 dungeon door dialogue drew its Yes and No buttons over the HUD menu buttons, left a gap between the view
+    // and its panel while the door's movie played, and titled the exit dialogue with the map outside the dungeon.
+    startNewGameThroughInput(game);
+    engine->config->debug.NoVideo.setValue(false); // The HUD leaves the top panel out while the temple's movie plays.
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    const MapId d02 = pMapTable->GetMapInfo("d02.blv");
+    auto mapTape = tapes.map();
+    auto screenTape = tapes.screen();
+    auto quadsTape = tapes.hudQuads();
+    auto linesTape = tapes.titleLines();
+    test.startTaping();
+
+    for (bool confirm : {false, true}) {
+        game.teleportTo(oute3, Vec3f(-21456, -286, 193), 90); // In front of the d02 door, facing it.
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        ASSERT_EQ(screenTape.back(), SCREEN_INPUT_BLV) << confirm;
+        game.pressAndReleaseButton(BUTTON_LEFT, confirm ? Pointi(516, 327) : Pointi(596, 327)); // The middle of the Yes or the No art.
+        game.tick();
+        if (!confirm)
+            ASSERT_EQ(screenTape.back(), SCREEN_GAME);
+    }
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_currentLoadedMapId, d02);
+
+    useIndoorEventFace(game, 50); // The way out.
+    ASSERT_EQ(screenTape.back(), SCREEN_INPUT_BLV);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(516, 327)); // The middle of the Yes art.
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+
+    auto art = quadsTape.flatten();
+    auto missing = art.filter([](const DrawnQuad &quad) { return !quad.texture.empty() && !engine->resources()->iconSize(quad.texture); });
+    EXPECT_EQ(mapTape, tape(oute3, d02, oute3));
+    EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+    EXPECT_CONTAINS(art, (DrawnQuad{"evpan020", {481, 0}})); // The panel of the temple's room.
+    EXPECT_CONTAINS(art, (DrawnQuad{"castle", {525, 34}}));
+    EXPECT_CONTAINS(art, (DrawnQuad{"evpan004", {481, 0}}));
+    EXPECT_CONTAINS(art, (DrawnQuad{"istairup", {525, 34}}));
+    EXPECT_CONTAINS(art, (DrawnQuad{"buttyes1", {486, 313}}));
+    EXPECT_CONTAINS(art, (DrawnQuad{"buttesc1", {566, 313}}));
+    EXPECT_EQ(missing, AccessibleVector<DrawnQuad>());
+    auto isPanel = [](const DrawnQuad &quad) { return quad.texture.starts_with("evpan"); };
+    auto isTopPanel = [](const DrawnQuad &quad) { return quad.texture.starts_with("tap") && quad.position == Pointi(468, 0); };
+    for (const AccessibleVector<DrawnQuad> &frame : quadsTape) // The hour's top panel fills the gap between the view and the dialogue panel.
+        if (frame.contains(isPanel))
+            EXPECT_TRUE(frame.contains(isTopPanel));
+    auto lines = linesTape.flatten();
+    EXPECT_CONTAINS(lines, (DrawnLine{"Abandoned", {514, 2}, colorTable.White}));
+    EXPECT_CONTAINS(lines, (DrawnLine{"Strange squeaking", {490, 147}, colorTable.White}));
+    EXPECT_CONTAINS(lines, (DrawnLine{"Do you wish to", {501, 184}, colorTable.White}));
+    EXPECT_CONTAINS(lines, (DrawnLine{"leave Abandoned", {494, 199}, colorTable.White}));
+}
+
+GAME_TEST(MM6Dungeons, DragonsLairDoorText) {
+    // The Dragon's Lair door asked "Do you wish to leave Dragon's Lair?" instead of showing the cave's trans.txt line.
+    // MM6 picks that line by the map's name, the door's event has no house.
+    startNewGameThroughInput(game);
+    auto screenTape = tapes.screen();
+    auto linesTape = tapes.titleLines();
+    test.startTaping();
+
+    useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("outc3.odm"), 93); // The Dragon's Lair.
+    ASSERT_EQ(screenTape.back(), SCREEN_INPUT_BLV);
+
+    auto lines = linesTape.flatten();
+    EXPECT_CONTAINS(lines, (DrawnLine{"Dragon's Lair", {509, 2}, colorTable.White}));
+    EXPECT_CONTAINS(lines, (DrawnLine{"A large dragon", {504, 139}, colorTable.White}));
+    EXPECT_CONTAINS(lines, (DrawnLine{"dragon's treasure.", {493, 259}, colorTable.White}));
+}
+
+GAME_TEST(MM6Dungeons, DoorDialogSound) {
+    // The dungeon door dialogue played no sound. The Castle Ironfist door plays its room's greeting, the Abandoned
+    // Temple door's room has none.
+    auto screenTape = tapes.screen();
+    auto soundsTape = tapes.sounds();
+    auto speechTape = tapes.speeches();
+    startNewGameThroughInput(game);
+    test.startTaping();
+    for (const auto &[map, eventId] : {std::pair("outd3.odm", 43), std::pair("oute3.odm", 102)}) {
+        useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo(map), eventId);
+        ASSERT_EQ(screenTape.back(), SCREEN_INPUT_BLV) << map;
+        game.pressGuiButton("Transition_No");
+        game.tick();
+    }
+
+    auto isRoomSound = [](SoundId sound) { return std::to_underlying(sound) >= 30000; }; // 30000 + 100 * the room's sound group + the line.
+    EXPECT_EQ(soundsTape.flatten().filter(isRoomSound), tape(static_cast<SoundId>(30901)));
+    EXPECT_TRUE(speechTape.flatten().empty());
+}
+
+GAME_TEST(MM6Dungeons, LeaveTempleUnderAlert) {
+    // Nobody spoke at the dungeon door dialogue. Leaving the Abandoned Temple with its bats about, the active character
+    // says so. The way in, under the open sky, is silent.
+    auto screenTape = tapes.screen();
+    auto speechTape = tapes.speeches();
+    auto alertTape = tapes.custom([] { return pParty->GetRedOrYellowAlert(); });
+    startNewGameThroughInput(game);
+    test.startTaping();
+    enterD02(game);
+    useIndoorEventFace(game, 50); // The way out.
+
+    EXPECT_EQ(screenTape.back(), SCREEN_INPUT_BLV);
+    EXPECT_EQ(alertTape.back(), true);
+    EXPECT_EQ(speechTape.flatten(), tape(SPEECH_LEAVE_DUNGEON));
+}
+
+GAME_TEST(MM6Dungeons, MoonAltarTouchedPast255Times) {
+    // The 86th touch of the Altar of Might in the Temple of the Moon threw. Once its trap is sprung, each touch hurts
+    // the party and adds 3 to a map byte, which MM6 stops at 255.
+    // Fixture: the party gets 2000 HP, as for the other dungeon walks.
+    startNewGameThroughInput(game);
+    const MapId t5 = pMapTable->GetMapInfo("t5.blv");
+    useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("outc2.odm"), 152); // The Temple of the Moon.
+    confirmTransition(game);
+    ASSERT_EQ(engine->_currentLoadedMapId, t5);
+    strengthenParty();
+    auto pointsTape = tapes.custom([] {
+        int points = 0;
+        while (points < 255 && MM6MapByteState(pIndoor->mm6DeltaBytes).compare(111, points + 1))
+            points++;
+        return points;
+    });
+    auto hpTape = tapes.totalHp();
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    clickIndoorEventFace(game, 16);
+    for (int touch = 1; touch < 86; touch++) {
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+    }
+
+    AccessibleVector<int> points;
+    for (int value = 0; value <= 255; value += 3)
+        points.push_back(value);
+    EXPECT_EQ(pointsTape, points);
+    EXPECT_EQ(hpTape.size(), 87); // Every touch hurts, the 86th too.
+    EXPECT_CONTAINS(statusTape, "Ouch!");
+}
+
+GAME_TEST(MM6DataFixes, PromotedPersonalityAltar) {
+    // The Monolith's Personality altar skipped promoted Clerics and Druids.
+    for (bool enabled : {false, true}) {
+        game.goToMainMenu();
+        engine->config->gameplay.FixDataFiles.setValue(enabled);
+        engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                                  GameTitle::MM6, enabled);
+        startNewGameThroughInput(game);
+        useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("outd1.odm"), 151);
+        confirmTransition(game);
+        ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d13.blv"));
+        constexpr int classes[] = {4, 17, 3, 0};
+        for (int i = 0; i < 4; ++i) {
+            pParty->pCharacters[i].classType = static_cast<Class>(classes[i]);
+            pParty->pCharacters[i]._stats[ATTRIBUTE_PERSONALITY] = 20;
+            pParty->pCharacters[i].health = 2000;
+        }
+        auto personality = charTapes.stats(ATTRIBUTE_PERSONALITY);
+        auto gold = tapes.gold();
+        auto screen = tapes.screen();
+        test.startTaping();
+        clickIndoorEventFace(game, 24);
+        clickIndoorEventFace(game, 24);
+        EXPECT_EQ(personality, enabled ? tape({20, 20, 20, 20}, {25, 25, 25, 20}) : tape({20, 20, 20, 20}, {20, 20, 25, 20}));
+        EXPECT_EQ(gold, tape(200));
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
+        test.stopTaping();
+    }
+    engine->config->gameplay.FixDataFiles.setValue(true);
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
+}
+
+GAME_TEST(MM6DataFixes, GoldHintIncludesTotal) {
+    // The MM6 gold hint omitted the word total.
+    for (bool enabled : {false, true}) {
+        game.goToMainMenu();
+        engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(),
+                                  GameTitle::MM6, enabled);
+        ASSERT_TRUE(localization->initialize());
+        startNewGameThroughInput(game);
+        auto status = tapes.statusBar();
+        auto gold = tapes.gold();
+        auto screen = tapes.screen();
+        test.startTaping();
+        game.moveMouse(616, 369);
+        game.tick();
+        EXPECT_EQ(status.back().contains("total gold"), enabled);
+        EXPECT_EQ(gold, tape(200));
+        EXPECT_EQ(screen, tape(SCREEN_GAME));
+        test.stopTaping();
+    }
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), GameTitle::MM6, true);
+    ASSERT_TRUE(localization->initialize());
+}
+
+GAME_TEST(MM6DataFixes, MapOverrideOpensSmugglersGuildDoor) {
+    const char *reference = std::getenv("ENROTH_MM6_PATCH_REFERENCE");
+    if (!reference || !*reference)
+        GTEST_SKIP() << "Set ENROTH_MM6_PATCH_REFERENCE to the local decoded patch reference";
+    MemoryFileSystem data("map-overrides");
+    data.write("data/10 reference.games.lod", referenceMapArchive("outc2.odm"));
+    auto restore = ScopeGuard([&] { pGames_LOD->open(dfs->read("data/games.lod")); });
+    for (bool enabled : {false, true}) {
+        SCOPED_TRACE(fmt::format("enabled={}", enabled));
+        game.goToMainMenu();
+        pGames_LOD->open(dfs->read("data/games.lod"));
+        mm6::applyGameArchives(pGames_LOD.get(), data, GameTitle::MM6, enabled);
+        startNewGameThroughInput(game);
+        strengthenParty();
+        pParty->GetPlayingTime() += Duration::fromHours(10);
+        game.teleportTo(pMapTable->GetMapInfo("outc2.odm"), Vec3f(10928, 16632, 416), 0);
+        game.tick();
+        ASSERT_EQ(pParty->uCurrentHour, 19);
+        auto screen = tapes.screen();
+        auto gold = tapes.gold();
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (enabled) {
+            ASSERT_EQ(screen.back(), SCREEN_HOUSE);
+            ASSERT_NE(window_SpeakInHouse, nullptr);
+            EXPECT_EQ(std::to_underlying(window_SpeakInHouse->houseId()), 151);
+        } else if (window_SpeakInHouse) {
+            EXPECT_NE(std::to_underlying(window_SpeakInHouse->houseId()), 151);
+        } else {
+            EXPECT_EQ(screen, tape(SCREEN_GAME));
+        }
+        EXPECT_EQ(gold, tape(200));
+        test.stopTaping();
+    }
+    game.goToMainMenu();
+}
+
+GAME_TEST(MM6DataFixes, AllMapOverridesLoadInOneSession) {
+    const char *reference = std::getenv("ENROTH_MM6_PATCH_REFERENCE");
+    if (!reference || !*reference)
+        GTEST_SKIP() << "Set ENROTH_MM6_PATCH_REFERENCE to the local decoded patch reference";
+    const Blob archive = referenceMapArchive();
+    LodReader overrides(Blob::share(archive));
+    std::vector<std::string> maps;
+    for (const std::string &name : overrides.ls())
+        if (name.ends_with(".blv") || name.ends_with(".odm"))
+            maps.push_back(name);
+    ASSERT_EQ(maps.size(), 24);
+    MemoryFileSystem data("map-overrides");
+    data.write("data/10 reference.games.lod", archive);
+    auto restore = ScopeGuard([&] { pGames_LOD->open(dfs->read("data/games.lod")); });
+    pGames_LOD->open(dfs->read("data/games.lod"));
+    mm6::applyGameArchives(pGames_LOD.get(), data, GameTitle::MM6, true);
+    startNewGameThroughInput(game);
+    strengthenParty();
+    for (const std::string &name : maps) {
+        SCOPED_TRACE(name);
+        const MapId map = pMapTable->GetMapInfo(name);
+        ASSERT_NE(map, MAP_INVALID);
+        const std::optional<MM6ShippedEntrance> entrance = findShippedMM6Entrance(name);
+        bool loaded = false;
+        game.runGameRoutine([&] {
+            for (Chest &chest : vChests)
+                chest.position.reset();
+            engine->_pendingTransition = entrance ? MapDestination(map, entrance->placement) : MapDestination(map, MAP_START_POINT_PARTY);
+            mm6::ScopedChestMapLoadOptIn chestOptIn;
+            PrepareWorld(0);
+            loaded = true;
+        });
+        while (!loaded)
+            game.tick();
+        ASSERT_EQ(engine->_currentLoadedMapId, map);
+        EXPECT_EQ(uCurrentlyLoadedLevelType, name.ends_with(".blv") ? LEVEL_INDOOR : LEVEL_OUTDOOR);
+    }
+    game.goToMainMenu();
 }

@@ -135,8 +135,12 @@ void saveMM6CampaignChainSlot(EngineController &game, int chapter) {
     const auto &slots = saveLoadMenu()->slots();
     ASSERT_EQ(std::ssize(slots), chapter + 1); // The new save slot, then the slots of the earlier chapters.
     ASSERT_TRUE(slots.front().fileName.empty());
-    const int selected = std::ranges::find(slots, saveLoadMenu()->selectedSlot().fileName, &SavegameSlot::fileName) - slots.begin();
-    clickArrow(game, UIMSG_ArrowUp, std::min(selected, std::max(0, static_cast<int>(slots.size()) - 7))); // The menu scrolled to the loaded slot.
+    for (int i = 0; i < std::ssize(slots) && !saveLoadMenu()->selectedSlot().fileName.empty(); i++) {
+        clickArrow(game, UIMSG_ArrowUp, 1); // The menu opens scrolled to the loaded slot.
+        game.pressGuiButton("SaveMenu_Slot0");
+        game.tick();
+    }
+    ASSERT_TRUE(saveLoadMenu()->selectedSlot().fileName.empty());
     game.doubleClickGuiButton("SaveMenu_Slot0");
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_C);
@@ -191,13 +195,41 @@ void useMM6CampaignChainIndoorEventFace(EngineController &game, int eventId) {
     game.tick();
 }
 
+void clickMM6CampaignChainIndoorEventFace(EngineController &game, int eventId) {
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    for (size_t faceId = 0; faceId < pIndoor->faces.size(); faceId++) {
+        const BLVFace &face = pIndoor->faces[faceId];
+        if (face.eventId != eventId || std::abs(face.facePlane.normal.z) > 0.1f)
+            continue;
+        const Vec3f front = face.boundingBox.center() + 150 * face.facePlane.normal;
+        int sectorId = 0;
+        Vec3f position = front;
+        position.z = GetIndoorFloorZ(front + Vec3f(0, 0, 40), &sectorId);
+        if (position.z <= -29000)
+            position.z = GetIndoorFloorZ(front - Vec3f(0, 0, 150), &sectorId); // A face above eye level.
+        if (position.z <= -29000)
+            continue;
+        const int yaw = std::lround(std::atan2(-face.facePlane.normal.y, -face.facePlane.normal.x) * 180 / std::numbers::pi);
+        const int pitch = std::lround(std::atan2(face.boundingBox.center().z - position.z - pParty->eyeLevel, 150) * 180 / std::numbers::pi);
+        game.teleportTo(engine->_currentLoadedMapId, position, yaw, pitch);
+        game.tick();
+        game.pointMouseAtFace(faceId);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        return;
+    }
+    FAIL() << "No face of event " << eventId << " to click";
+}
+
 void walkOntoMM6CampaignChainIndoorEventPlate(EngineController &game, int eventId) {
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
     auto plate = std::ranges::find_if(pIndoor->faces, [&](const BLVFace &face) {
         return face.eventId == eventId && face.Pressure_Plate() && face.facePlane.normal.z > 0.9f;
     });
     ASSERT_NE(plate, pIndoor->faces.end());
-    const int plateId = plate - pIndoor->faces.begin();
+    const auto onPlate = [eventId] { // An event can have several plates side by side.
+        return pParty->floor_face_id >= 0 && pIndoor->faces[pParty->floor_face_id].eventId == eventId;
+    };
     const Vec3f center = plate->boundingBox.center();
     const float reach = std::max(plate->boundingBox.x2 - plate->boundingBox.x1, plate->boundingBox.y2 - plate->boundingBox.y1) / 2 + 100;
     for (Vec3f direction : {Vec3f(0, -1, 0), Vec3f(-1, 0, 0), Vec3f(0, 1, 0), Vec3f(1, 0, 0)}) {
@@ -208,10 +240,10 @@ void walkOntoMM6CampaignChainIndoorEventPlate(EngineController &game, int eventI
             continue; // No floor there.
         game.teleportTo(engine->_currentLoadedMapId, start, std::lround(std::atan2(-direction.y, -direction.x) * 180 / std::numbers::pi));
         game.pressKey(PlatformKey::KEY_UP);
-        for (int i = 0; i < 30 && pParty->floor_face_id != plateId; i++)
+        for (int i = 0; i < 30 && !onPlate(); i++)
             game.tick();
         game.releaseKey(PlatformKey::KEY_UP);
-        ASSERT_EQ(pParty->floor_face_id, plateId);
+        ASSERT_TRUE(onPlate());
         return;
     }
     FAIL() << "No floor next to the plate of event " << eventId;
@@ -280,6 +312,9 @@ void lootMM6CampaignChainCorpse(EngineController &game, int actorId) {
             }
             if (target.type() == OBJECT_Actor && !pActors[target.id()].IsNotAlive())
                 blocker = target.id(); // A living monster stands between the party and the corpse.
+            const Pid caster = target.type() == OBJECT_Sprite ? pSpriteObjects[target.id()].spell_caster_pid : Pid();
+            if (caster.type() == OBJECT_Actor && !pActors[caster.id()].IsNotAlive())
+                blocker = caster.id(); // A monster's spell flies between the party and the corpse.
         }
         if (blocker < 0)
             break;
@@ -314,6 +349,33 @@ void enterMM6CampaignChainCastle(EngineController &game, MapId map, int eventId)
     game.pressGuiButton("Transition_Yes");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+void confirmMM6CampaignChainTransition(EngineController &game) {
+    ASSERT_EQ(current_screen_type, SCREEN_INPUT_BLV);
+    game.pressGuiButton("Transition_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+}
+
+void enterMM6CampaignChainOracle(EngineController &game) {
+    const MapId oracle = pMapTable->GetMapInfo("oracle.blv");
+    useMM6CampaignChainEventFace(game, pMapTable->GetMapInfo("outc2.odm"), 49);
+    takeMM6CampaignChainHouseExit(game, oracle);
+}
+
+void takeMM6CampaignChainHouseExit(EngineController &game, MapId map) {
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    auto button = std::ranges::find(window_SpeakInHouse->vButtons, localization->format(LSTR_ENTER_S, pMapTable->pInfos[map].name), &GUIButton::label);
+    ASSERT_NE(button, window_SpeakInHouse->vButtons.end());
+    game.pressGuiButton((*button)->id);
+    game.tick();
+    game.pressGuiButton("HouseExit_Yes");
+    game.tick();
+    game.skipLoadingScreen();
+    game.tick();
+    ASSERT_EQ(engine->_currentLoadedMapId, map);
 }
 
 void talkToMM6CampaignChainNpc(EngineController &game, int npcId) {

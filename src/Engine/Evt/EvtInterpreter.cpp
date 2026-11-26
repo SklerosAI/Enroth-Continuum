@@ -30,7 +30,9 @@
 #include "Engine/Evt/MM6ItemEventCompare.h"
 #include "Engine/Evt/MM6ItemEventWrite.h"
 #include "Engine/Evt/MM6GiveItemEvent.h"
+#include "Engine/Evt/MM6CircusPrizeEvent.h"
 #include "Engine/Evt/MM6EventVariableDispatch.h"
+#include "Engine/Evt/MM6DoorSwitch.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
@@ -39,6 +41,7 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/MM6/MM6ChestArtifactRefund.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/PartyPlacement.h"
@@ -836,37 +839,17 @@ void spawnMonsters(int16_t typeindex, int16_t level, int count,
     }
 }
 
-static tl::generator<Character &> iterateCharacters(EvtTargetCharacter who, RandomEngine *rng) {
-    if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
-        co_yield pParty->pCharacters[std::to_underlying(who)];
-    } else if (who == CHOOSE_ACTIVE) {
-        if (pParty->hasActiveCharacter()) {
-            co_yield pParty->activeCharacter();
-        } else {
-            co_yield pParty->pCharacters[rng->random(4)]; // Nobody is active while all four characters recover.
-        }
-    } else if (who == CHOOSE_PARTY) {
-        for (Character &player : pParty->pCharacters)
-            co_yield player;
-    } else {
-        assert(who == CHOOSE_RANDOM);
-        co_yield pParty->pCharacters[rng->random(4)];
-    }
-}
-
 /**
- * @param who                           Characters that a variable command targets.
- * @param variable                      Variable of the command.
- * @param rng                           Random engine for `CHOOSE_RANDOM`.
- * @return                              Characters to run the command for. For a party variable this is just the first
- *                                      targeted character, since the whole party shares one value.
+ * @param rng                           Random engine for the pick.
+ * @return                              Member an MM6 event runs for when nobody is active, a random one among those who
+ *                                      can act, or the first one when nobody can.
  */
-static tl::generator<Character &> iterateCharacters(EvtTargetCharacter who, EvtVariable variable, RandomEngine *rng) {
-    for (Character &character : iterateCharacters(who, rng)) {
-        co_yield character;
-        if (isPartyVariable(variable))
-            co_return;
-    }
+static EvtTargetCharacter mm6InactivePartyEventTarget(RandomEngine *rng) {
+    std::vector<EvtTargetCharacter> candidates;
+    for (EvtTargetCharacter who : {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4})
+        if (pParty->pCharacters[std::to_underlying(who)].CanAct())
+            candidates.push_back(who);
+    return candidates.empty() ? CHOOSE_PLAYER1 : rng->randomSample(candidates);
 }
 
 /**
@@ -1076,8 +1059,10 @@ EvtTransition EvtInterpreter::execute(int startStep) {
 
     int step = startStep;
 
+    _pickActiveStandIn = engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixInactivePartyEvents.value();
+    _activeStandIn.reset();
     _who = resolveTarget(CHOOSE_ACTIVE);
-    if (_who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter())
+    if (_who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && !_pickActiveStandIn)
         _who = CHOOSE_RANDOM;
 
     while (step != -1)
@@ -1463,41 +1448,18 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     return {EVT_FLOW_JUMP, ir.target_step};
             break;
         case EVENT_ChangeDoorState:
-            switchDoorAnimation(ir.data.door_descr.door_id, ir.data.door_descr.door_action);
+            if (engine->gameTitle() == GameTitle::MM6 && ir.data.door_descr.door_action == DOOR_ACTION_SWITCH &&
+                engine->config->gameplay.FixDoorStateSwitch.value()) {
+                mm6::switchDoorEvenIfMoving(ir.data.door_descr.door_id);
+            } else {
+                switchDoorAnimation(ir.data.door_descr.door_id, ir.data.door_descr.door_action);
+            }
             break;
         case EVENT_Add:
             if (engine->gameTitle() == GameTitle::MM6 &&
                 ir.data.variable_descr.type == VAR_PlayerItemInHands) {
-                if (_who == CHOOSE_PARTY)
-                    throw Exception("MM6 party-selected item reward needs repeated-grant preflight");
-                Item item = mm6::makeEventItem(17, ir.data.variable_descr.value);
-                if (pParty->pPickedItem.itemId == ITEM_NULL) {
-                    pParty->setHoldingItem(item);
-                } else {
-                    std::array<Character *, 4> party;
-                    for (int i = 0; i < 4; ++i)
-                        party[i] = &pParty->pCharacters[i];
-                    Character *recipient = mm6::planEventItemRelocation(
-                        party, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1,
-                        pParty->pPickedItem);
-                    Item previous = pParty->pPickedItem;
-                    Pointi previousOffset = mouse->pickedItemOffset;
-                    InventoryEntry stored = mm6::relocateEventItemToInventory(*recipient, pParty->pPickedItem);
-                    try {
-                        pParty->setHoldingItem(item);
-                    } catch (...) {
-                        pParty->pPickedItem = previous;
-                        recipient->inventory.take(stored);
-                        // Icon loading may fail after setHoldingItem has changed its name.
-                        // Restoring the already displayed item is best effort only.
-                        try {
-                            mouse->SetCursorBitmapFromItemID(previous.itemId);
-                        } catch (...) {
-                        }
-                        mouse->pickedItemOffset = previousOffset;
-                        throw;
-                    }
-                }
+                for (int grant = 0; grant < (_who == CHOOSE_PARTY ? 4 : 1); grant++) // MM6.exe 0x43D392 runs the Add once per member of a whole-party target.
+                    mm6::addEventItem(ir.data.variable_descr.value, activeMemberIndex());
                 break;
             }
             if (engine->gameTitle() == GameTitle::MM6 &&
@@ -1753,6 +1715,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
             if (engine->gameTitle() == GameTitle::MM6) {
+                if (pGUIWindow_BranchlessDialogue)
+                    return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.
                 const auto &question = ir.data.mm6_question_descr;
                 auto stringAt = [&](int id) -> std::string {
                     if (id < 0 || static_cast<size_t>(id) >= engine->_levelStrings.size())
@@ -1895,8 +1859,16 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_GiveItem:
         {
             if (engine->gameTitle() == GameTitle::MM6) {
+                if (mm6::isCircusPrizeTrade(_context, _events, ir) && fortuneRerollActive() &&
+                    (current_screen_type == SCREEN_HOUSE || current_screen_type == SCREEN_NPC_DIALOGUE)) {
+                    openOreRerollPopup(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type);
+                    break;
+                }
+                if (ir.data.give_item_descr.item_id == ITEM_NULL &&
+                    captureClickedRandomLoot(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type))
+                    break;
                 mm6::giveEventItem(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type,
-                                   ir.data.give_item_descr.item_id);
+                                   ir.data.give_item_descr.item_id, activeMemberIndex());
                 break;
             }
             if (isOriginalOreSmithReward(_context, _events, ir) && fortuneRerollActive() &&
@@ -2072,6 +2044,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_IsNPCInParty:
             assert(false);
             break;
+        case EVENT_RefundChestArtifacts:
+            if (engine->gameTitle() != GameTitle::MM6 || ir.gameTitle != GameTitle::MM6)
+                throw Exception("MM6-only evt opcode {} in another title", std::to_underlying(ir.opcode));
+            mm6::refundActiveChestArtifacts(ir.data.chest_id);
+            break;
         default:
             break;
     }
@@ -2222,4 +2199,47 @@ bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {
 const EvtInstruction *EvtInterpreter::instructionAt(int step) const {
     auto pos = std::ranges::find(_events, step, &EvtInstruction::step);
     return pos == _events.end() ? nullptr : &*pos;
+}
+
+int EvtInterpreter::activeMemberIndex() {
+    if (pParty->hasActiveCharacter())
+        return pParty->activeCharacterIndex();
+    if (!_pickActiveStandIn)
+        return -1;
+    return std::to_underlying(activeStandIn());
+}
+
+EvtTargetCharacter EvtInterpreter::activeStandIn() {
+    if (!_activeStandIn)
+        _activeStandIn = mm6InactivePartyEventTarget(grng);
+    return *_activeStandIn;
+}
+
+tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter who, RandomEngine *rng) {
+    if (who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && _pickActiveStandIn)
+        who = activeStandIn();
+
+    if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
+        co_yield pParty->pCharacters[std::to_underlying(who)];
+    } else if (who == CHOOSE_ACTIVE) {
+        if (pParty->hasActiveCharacter()) {
+            co_yield pParty->activeCharacter();
+        } else {
+            co_yield pParty->pCharacters[rng->random(4)]; // Nobody is active while all four characters recover.
+        }
+    } else if (who == CHOOSE_PARTY) {
+        for (Character &player : pParty->pCharacters)
+            co_yield player;
+    } else {
+        assert(who == CHOOSE_RANDOM);
+        co_yield pParty->pCharacters[rng->random(4)];
+    }
+}
+
+tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter who, EvtVariable variable, RandomEngine *rng) {
+    for (Character &character : iterateCharacters(who, rng)) {
+        co_yield character;
+        if (isPartyVariable(variable))
+            co_return;
+    }
 }

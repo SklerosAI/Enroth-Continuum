@@ -26,6 +26,10 @@ class GUIWindow_Travel : public GUIWindow_Transition {
     virtual ~GUIWindow_Travel() {}
 
     virtual void Update() override;
+
+ private:
+    void initializeMM6(const std::string &leaveHint);
+    void updateMM6();
 };
 
 class GUIWindow_IndoorEntryExit : public GUIWindow_Transition {
@@ -53,6 +57,7 @@ class GUIWindow_IndoorEntryExit : public GUIWindow_Transition {
     void initializeMM6(HouseId transitionHouse, unsigned exitPictureId);
     void updateMM6();
     bool _mm6Unsupported = false;
+    MapId _mm6TitleMap = MAP_INVALID;
 
     MapDestination _destination;
     EvtContinuation _continuation;

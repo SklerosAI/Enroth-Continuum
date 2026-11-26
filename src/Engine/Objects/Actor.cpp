@@ -9,17 +9,21 @@
 #include <optional>
 
 #include "Engine/Engine.h"
-#include "Engine/Mods/PrivateMods.h"
+#include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PartyHostility.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
 #include "Engine/MM6/MM6EncounterMonster.h"
+#include "Engine/MM6/MM6EncounterPlacement.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6EventSpell.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterProjectile.h"
+#include "Engine/MM6/MM6MonsterRules.h"
 #include "Engine/MM6/MM6MonsterSpellEffect.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6RandomTreasure.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnumFunctions.h"
@@ -51,6 +55,7 @@
 
 #include "Utility/Exception.h"
 
+#include "GUI/UI/MM6FortunesTurn.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -743,7 +748,9 @@ void Actor::AggroSurroundingPeasants(unsigned int uActorID, int a2) {
         Actor *actor = &pActors[i];
         if (!actor->CanAct() || i == uActorID) continue;
 
-        if (Actor::ArePeasantsOfSameFaction(victim, actor)) {
+        const bool joins = engine->gameTitle() == GameTitle::MM6 ? mm6::bystanderTurnsHostile(victim->monsterInfo.id, actor->monsterInfo.id)
+                                                                 : Actor::ArePeasantsOfSameFaction(victim, actor);
+        if (joins) {
             int deltaX = actor->pos.x - victim->pos.x;
             int deltaY = actor->pos.y - victim->pos.y;
             int deltaZ = actor->pos.z - victim->pos.z;
@@ -1117,6 +1124,9 @@ void Actor::AI_MeleeAttack(unsigned int uActorID, Pid sTargetPid,
 
 //----- (00438CF3) --------------------------------------------------------
 void Actor::ApplyFineForKillingPeasant(unsigned int uActorID) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return; // MM6 has no fines, Actor::Die charges reputation instead.
+
     if (engine->_currentLoadedMapId == MAP_INVALID || !pActors[uActorID].IsPeasant())
         return;
 
@@ -1311,6 +1321,10 @@ void Actor::StealFrom(unsigned int uActorID) {
 //----- (00403A60) --------------------------------------------------------
 void Actor::AI_SpellAttack2(unsigned int uActorID, Pid edx0,
                             AIDirection *pDir) {
+    if (engine->gameTitle() == GameTitle::MM6 && pActors[uActorID].buffs[mm6::kFeeblemindBuff].Active()) {
+        Actor::AI_Pursue1(uActorID, edx0, uActorID, 64_ticks, pDir); // MM6.exe 0x4041E4.
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::requireVerifiedSpellEffect(engine->gameTitle(), pActors[uActorID].monsterInfo.spell2Id,
                                          mm6::SpellEffectSource::Monster);
@@ -1389,6 +1403,10 @@ void Actor::AI_SpellAttack2(unsigned int uActorID, Pid edx0,
 //----- (00403854) --------------------------------------------------------
 void Actor::AI_SpellAttack1(unsigned int uActorID, Pid sTargetPid,
                             AIDirection *pDir) {
+    if (engine->gameTitle() == GameTitle::MM6 && pActors[uActorID].buffs[mm6::kFeeblemindBuff].Active()) {
+        Actor::AI_Pursue1(uActorID, sTargetPid, uActorID, 64_ticks, pDir); // MM6.exe 0x4041E4.
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::requireVerifiedSpellEffect(engine->gameTitle(), pActors[uActorID].monsterInfo.spell1Id,
                                          mm6::SpellEffectSource::Monster);
@@ -1656,6 +1674,8 @@ void Actor::AI_RandomMove(unsigned int uActor_id, Pid uTarget_id,
         pActors[uActor_id].currentActionLength = 0_ticks;
     pActors[uActor_id].currentActionTime = 0_ticks;
     pActors[uActor_id].aiState = Tethered;
+    if (engine->gameTitle() == GameTitle::MM6)
+        pActors[uActor_id].monsterInfo.hostilityType = mm6::walkingHostility(pActors[uActor_id]);
     if (vrng->random(100) < 2) {
         Actor::playSound(uActor_id, ACTOR_BORED_SOUND);
     }
@@ -1732,6 +1752,8 @@ void Actor::AI_Pain(unsigned int uActorID, Pid edx0,
     if (pActors[uActorID].aiState == Fleeing)
         pActors[uActorID].attributes |= ACTOR_FLEEING;
     if (pActors[uActorID].monsterInfo.hostilityType != HOSTILITY_LONG) {
+        if (engine->gameTitle() == GameTitle::MM6)
+            pParty->mm6Reputation = mm6::reputationAfterPain(pParty->mm6Reputation, pActors[uActorID].monsterInfo.hostilityType);
         pActors[uActorID].attributes &= ~ACTOR_UNKNOWN_4;
         pActors[uActorID].monsterInfo.hostilityType = HOSTILITY_LONG;
     }
@@ -1850,9 +1872,14 @@ void Actor::Die(unsigned int uActorID) {
     for (SpellBuff &buff : actor->buffs)
         buff.Reset();
 
+    if (engine->gameTitle() == GameTitle::MM6)
+        pParty->mm6Reputation = mm6::reputationAfterMonsterDeath(pParty->mm6Reputation, pMonsterStats->infos[actor->monsterInfo.id].hostilityType,
+                                                                 pParty->arenaLevel != ARENA_LEVEL_INVALID);
+
     Item drop;
     drop.Reset();
-    drop.itemId = itemDropForMonsterType(monsterTypeForMonsterId(actor->monsterInfo.id));
+    if (engine->gameTitle() != GameTitle::MM6) // MM6 monsters drop no reagents.
+        drop.itemId = itemDropForMonsterType(monsterTypeForMonsterId(actor->monsterInfo.id));
 
     if (grng->random(100) < 20 && drop.itemId != ITEM_NULL) {
         SpriteObject::dropItemAt(pItemTable->items[drop.itemId].spriteId,
@@ -2129,7 +2156,8 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
     assert(uActorID < pActors.size());
     Actor *thisActor = &pActors[uActorID];
 
-    for (unsigned i = 0; i < pActors.size(); ++i) {
+    const size_t candidateCount = engine->gameTitle() == GameTitle::MM6 ? 0 : pActors.size(); // MM6 monsters only ever go for the party.
+    for (unsigned i = 0; i < candidateCount; ++i) {
         Actor *actor = &pActors[i];
         if (actor->aiState == Dead || actor->aiState == Dying ||
             actor->aiState == Removed || actor->aiState == Summoned ||
@@ -2173,13 +2201,13 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
     }
 
     if (can_target_party && !pParty->Invisible()) {
-        if (thisActor->ActorEnemy() &&
+        if (engine->gameTitle() == GameTitle::MM6)
+            v14 = thisActor->monsterInfo.hostilityType; // MM6 has no faction table, a monster hunts the party by its own hostility byte.
+        else if (thisActor->ActorEnemy() &&
             !thisActor->buffs[ACTOR_BUFF_ENSLAVED].Active() &&
             !thisActor->buffs[ACTOR_BUFF_CHARM].Active() &&
             !thisActor->buffs[ACTOR_BUFF_SUMMONED].Active())
             v14 = HOSTILITY_LONG;
-        else if (engine->gameTitle() == GameTitle::MM6)
-            v14 = pMonsterStats->infos[thisActor->monsterInfo.id].hostilityType; // MM6 has no faction table, monsters.txt says whether a monster hunts the party.
         else
             v14 = thisActor->GetActorsRelation(0);
         if (v14 != HOSTILITY_FRIENDLY) {
@@ -2654,7 +2682,8 @@ void Actor::UpdateActorAI() {
 
         Actor::_SelectTarget(actor_id, &ai_near_actors_targets_pid[actor_id], true);
 
-        if (pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY && !ai_near_actors_targets_pid[actor_id])
+        if (pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY && !ai_near_actors_targets_pid[actor_id] &&
+            engine->gameTitle() != GameTitle::MM6)
             pActor->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
 
         target_pid = ai_near_actors_targets_pid[actor_id];
@@ -2688,8 +2717,12 @@ void Actor::UpdateActorAI() {
         // If actor is summoned and buff expired: continue and set state to
         // Removed
         if (pActor->buffs[ACTOR_BUFF_SUMMONED].Expired()) {
-            pActor->aiState = Removed;
-            continue;
+            if (engine->gameTitle() == GameTitle::MM6) {
+                pActor->buffs[ACTOR_BUFF_SUMMONED].Reset(); // Native MM6 slot 2 is Curse.
+            } else {
+                pActor->aiState = Removed;
+                continue;
+            }
         }
 
         if (pActor->buffs[ACTOR_BUFF_STONED].Active() ||
@@ -2735,7 +2768,10 @@ void Actor::UpdateActorAI() {
         int distanceToTarget = pDir->uDistance;
 
         MonsterHostility relationToTarget;
-        if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            if (target_pid_type == OBJECT_Character)
+                pActor->monsterInfo.hostilityType = mm6::hostilityNearParty(pActor->monsterInfo.hostilityType, std::max(0.0f, pDir->uDistance - pActor->radius));
+        } else if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY) {
             if (target_pid_type == OBJECT_Actor) {
                 relationToTarget = pHostilityTable->relations[monsterTypeForMonsterId(pActor->monsterInfo.id)]
                                                            [monsterTypeForMonsterId(pActors[target_pid.id()].monsterInfo.id)];
@@ -2764,7 +2800,7 @@ void Actor::UpdateActorAI() {
 
         if (pActor->monsterInfo.hostilityType == HOSTILITY_LONG &&
             target_pid) {
-            if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP) {
+            if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP && engine->gameTitle() != GameTitle::MM6) {
                 if (pActor->monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY) {
                     Actor::AI_Stand(actor_id, target_pid, pActor->monsterInfo.recoveryTime * flt_debugrecmod3, pDir);
                 } else {
@@ -2773,7 +2809,12 @@ void Actor::UpdateActorAI() {
                 }
             }
             if (!(pActor->attributes & ACTOR_FLEEING)) {
-                if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL || pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE) {
+                if (engine->gameTitle() == GameTitle::MM6 && pActor->monsterInfo.aiType == MONSTER_AI_WIMP) {
+                    if (pActor->hp < pActor->monsterInfo.hp * 0.4 && distanceToTarget < 10240) { // MM6.exe 0x40211E.
+                        Actor::AI_Flee(actor_id, target_pid, 0_ticks, pDir);
+                        continue;
+                    }
+                } else if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL || pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE) {
                     if (pActor->monsterInfo.aiType == MONSTER_AI_NORMAL)
                         v43 = pActor->monsterInfo.hp * 0.2;
                     if (pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE)
@@ -3072,7 +3113,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     pMonster = &pActors[uActorID_Monster];
     if (pMonster->IsNotAlive()) return 0;
     if (engine->gameTitle() == GameTitle::MM6)
-        mm6::requireVerifiedPartyAttack(*character, projectileSprite);
+        mm6::requireVerifiedPartyAttack(projectileSprite);
     if (engine->gameTitle() == GameTitle::MM7 && projectileSprite &&
         !isRegularSpell(projectileSprite->uSpellID) &&
         projectileSprite->uSpellID != SPELL_BOW_ARROW &&
@@ -3085,7 +3126,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     bool hit_will_stun = false, hit_will_paralyze = false, hit_will_halve_armor = false;
     if (!projectileSprite) {
         IsAdditionalDamagePossible = true;
-        if (InventoryEntry mainHandItem = character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND)) {
+        InventoryEntry mainHandItem = character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
+        if (mainHandItem && engine->gameTitle() != GameTitle::MM6) { // MM6.exe has no skill effects on a hit, see mm6::meleeHitStuns.
             Skill main_hand_skill = mainHandItem->skill();
             Mastery main_hand_mastery = character->getSkillValue(main_hand_skill).mastery();
             switch (main_hand_skill) {
@@ -3140,10 +3182,14 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 v61 = 1;
         }
 
-        switch (projectileSprite->uSpellID) {
+        const bool mm6DamageSpell = engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerDamageSpell(projectileSprite->uSpellID);
+        switch (mm6DamageSpell ? SPELL_NONE : projectileSprite->uSpellID) { // MM6 Stun and Blades share their IDs with the cases below.
             case SPELL_BLASTER_PROJECTILE:
                 // TODO: should be changed to GetActual* equivalents?
                 v61 = 1;
+                if (engine->gameTitle() == GameTitle::MM6)
+                    v61 = mm6::blasterRangeFactor(character->getSkillValue(SKILL_BLASTER).mastery(),
+                                                  static_cast<uint8_t>(projectileSprite->field_60_distance_related_prolly_lod));
                 if (character->getSkillValue(SKILL_BLASTER).mastery() >= MASTERY_MASTER)
                     skillLevel = character->getSkillValue(SKILL_BLASTER).level();
                 attackElement = engine->gameTitle() == GameTitle::MM6 ? DAMAGE_ENERGY : DAMAGE_PHYSICAL;
@@ -3194,7 +3240,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                 if (pMonster->buffs[ACTOR_BUFF_SHIELD].Active())
                     uDamageAmount /= 2;
                 IsAdditionalDamagePossible = true;
-                if (projectileSprite->containing_item.itemId != ITEM_NULL &&
+                if (engine->gameTitle() != GameTitle::MM6 && projectileSprite->containing_item.itemId != ITEM_NULL &&
                     projectileSprite->containing_item.specialEnchantment == ITEM_ENCHANTMENT_OF_CARNAGE) {
                     attackElement = DAMAGE_FIRE;
                 } else if (!character->characterHitOrMiss(pMonster, v61, skillLevel)) {
@@ -3205,12 +3251,12 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
 
             default:
                 IsAdditionalDamagePossible = false;
-                if (engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerAttackSpell(projectileSprite->uSpellID)) {
+                if (mm6DamageSpell) {
                     const SpellId spell = projectileSprite->uSpellID;
                     if (mm6::playerSpellRollsToHit(spell) && !character->characterHitOrMiss(pMonster, v61, 5 * projectileSprite->spell_level))
                         return 0; // MM6 says nothing on a miss.
                     attackElement = mm6::spellDamageType(*pSpellStats->pInfos[spell].mm6DamageTag);
-                    uDamageAmount = mm6::playerSpellDamage(spell, projectileSprite->spell_level, *grng);
+                    uDamageAmount = mm6::playerSpellDamage(spell, projectileSprite->spell_level, pMonster->hp, *grng);
                     break;
                 }
                 attackElement = pSpellStats->pInfos[projectileSprite->uSpellID].damageType;
@@ -3232,7 +3278,16 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             character->pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].power);
     }
     uDamageAmount = v61;
-    if (IsAdditionalDamagePossible) {
+    std::vector<int> extraDamageOverlays;
+    if (IsAdditionalDamagePossible && engine->gameTitle() == GameTitle::MM6) {
+        const bool resisted = engine->config->gameplay.FixBonusDamageResistance.value();
+        if (projectileSprite) {
+            uDamageAmount += mm6::weaponHitEffects(*character, projectileSprite->containing_item, *pMonster, v61, 0, resisted, *grng,
+                                                   &extraDamageOverlays);
+        } else {
+            uDamageAmount += mm6::weaponMeleeHit(*character, *pMonster, v61, resisted, *grng, &extraDamageOverlays);
+        }
+    } else if (IsAdditionalDamagePossible) {
         if (projectileSprite) {
             skillLevel =
                 projectileSprite->containing_item._439DF3_get_additional_damage(
@@ -3260,7 +3315,19 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
             }
         }
     }
+    if (engine->gameTitle() == GameTitle::MM6 && projectileSprite && projectileSprite->uSpellID == mm6::SPELL_STUN) {
+        mm6::stunMonster(*pMonster, *projectileSprite, pVelocity);
+        Actor::AddOnDamageOverlay(uActorID_Monster, 1, 0);
+        return 0;
+    }
     pMonster->hp -= uDamageAmount;
+    if (engine->gameTitle() == GameTitle::MM6 && !projectileSprite && v61 == 0 && pMonster->hp > 0) {
+        character->playReaction(SPEECH_ATTACK_MISS); // MM6.exe 0x4312FF judges a blow by its own damage, whatever its weapon added.
+        Actor::AddOnDamageOverlay(uActorID_Monster, 1, 0);
+        for (int overlay : extraDamageOverlays)
+            Actor::AddOnDamageOverlay(uActorID_Monster, overlay, 0);
+        return uDamageAmount;
+    }
     if (uDamageAmount == 0 && !hit_will_stun) {
         character->playReaction(SPEECH_ATTACK_MISS);
         return 0;
@@ -3293,14 +3360,17 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     if (pMonster->buffs[ACTOR_BUFF_PAIN_REFLECTION].Active() && uDamageAmount != 0)
         character->receiveDamage(uDamageAmount, attackElement);
     int knockbackValue = 20 * v61 / (signed int)pMonster->monsterInfo.hp;
-    if ((character->GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE) ||
-         hit_will_stun) && pMonster->DoesDmgTypeDoDamage(DAMAGE_EARTH)) {
+    const bool stuns = engine->gameTitle() == GameTitle::MM6
+        ? (projectileSprite ? hit_will_stun && mm6::monsterFailsEffectRoll(pMonster->monsterInfo, DAMAGE_MAGIC, *grng)
+                            : mm6::meleeHitStuns(*character, pMonster->monsterInfo, *grng))
+        : (character->GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_FORCE) || hit_will_stun) && pMonster->DoesDmgTypeDoDamage(DAMAGE_EARTH);
+    if (stuns) {
         extraRecoveryTime = 20_ticks;
         knockbackValue = 10;
         if (!pParty->bTurnBasedModeOn)
             extraRecoveryTime = debug_combat_recovery_mul * flt_debugrecmod3 * 20_ticks;
         pMonster->monsterInfo.recoveryTime += extraRecoveryTime;
-        if (engine->config->settings.ShowHits.value()) {
+        if (engine->config->settings.ShowHits.value() && engine->gameTitle() != GameTitle::MM6) { // MM6.exe stuns without a word.
             engine->_statusBar->setEvent(LSTR_S_STUNS_S, character->name, pMonster->GetDisplayName());
         }
     }
@@ -3324,6 +3394,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         pMonster->velocity = 50 * knockbackValue * pVelocity;
     }
     Actor::AddOnDamageOverlay(uActorID_Monster, 1, v61);
+    for (int overlay : extraDamageOverlays)
+        Actor::AddOnDamageOverlay(uActorID_Monster, overlay, 0);
 
     return uDamageAmount;
 }
@@ -3681,7 +3753,11 @@ void Actor::LootActor() {
         }
     } else {
         if (grng->random(100) < this->monsterInfo.treasureDropChance && this->monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID) {
-            pItemTable->generateItem(this->monsterInfo.treasureLevel, this->monsterInfo.treasureType, &Dst);
+            if (engine->gameTitle() == GameTitle::MM6) {
+                Dst = mm6::generateTitleItem(this->monsterInfo.treasureLevel, this->monsterInfo.treasureType); // MM6.exe 0x4218E0.
+            } else {
+                pItemTable->generateItem(this->monsterInfo.treasureLevel, this->monsterInfo.treasureType, &Dst);
+            }
 
             StatusBarItemFound(foundGold, pItemTable->items[Dst.itemId].unidentifiedName);
 
@@ -3713,9 +3789,7 @@ void Actor::LootActor() {
 }
 
 bool Actor::canRerollLoot() const {
-    if (!engine || !mm7::mods::monsterLootRerollEnabled(engine->gameTitle()) ||
-        !engine->config->gameplay.MonsterLootRerollInGame.value() ||
-        current_screen_type != SCREEN_GAME || aiState != Dead || ActorHasItem() ||
+    if (!fortunesTurnSwitchedOn() || current_screen_type != SCREEN_GAME || aiState != Dead || ActorHasItem() ||
         carriedItemId != ITEM_NULL ||
         ((monsterInfo.treasureDropChance == 0 || monsterInfo.treasureLevel == ITEM_TREASURE_LEVEL_INVALID) &&
          (monsterInfo.goldDiceRolls == 0 || monsterInfo.goldDiceSides == 0)))
@@ -3730,6 +3804,8 @@ MonsterLootOffer Actor::rollRerollLoot() {
     MonsterLootOffer offer;
     if (aiState != Dead || ActorHasItem() || carriedItemId != ITEM_NULL)
         return offer;
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::rollCorpseFortune(*this);
 
     MersenneTwisterRandomEngine seeded;
     seeded.seed(grng->random(INT_MAX) + 1);
@@ -3768,7 +3844,9 @@ void Actor::takeRerollLoot(const MonsterLootOffer &offer) {
         pParty->partyFindsGold(offer.gold, GOLD_RECEIVE_SHARE);
     if (offer.item.itemId != ITEM_NULL) {
         Item item = offer.item;
-        if (isSpawnableArtifact(item.itemId))
+        if (engine->gameTitle() == GameTitle::MM6)
+            mm6::claimFortuneItem(item.itemId);
+        else if (isSpawnableArtifact(item.itemId))
             pParty->isArtifactGenerated[item.itemId] = true;
         StatusBarItemFound(offer.gold, pItemTable->items[item.itemId].unidentifiedName);
         if (!pParty->addItemToParty(&item))
@@ -3779,6 +3857,8 @@ void Actor::takeRerollLoot(const MonsterLootOffer &offer) {
 
 //----- (00427102) --------------------------------------------------------
 bool Actor::_427102_IsOkToCastSpell(SpellId spell) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return spell != SPELL_NONE; // MM6.exe 0x421C50 casts whenever the use roll says so.
     if (engine->gameTitle() == GameTitle::MM7 && !isRegularSpell(spell))
         return false;
 
@@ -3857,7 +3937,7 @@ bool Actor::_4273BB_DoesHitOtherActor(Actor *defender, int a3, int a4) {
     v6 = defender->monsterInfo.ac;
     v7 = 0;
     a2a = 0;
-    if (defender->buffs[ACTOR_BUFF_HALVED_ARMOR].Active())
+    if (engine->gameTitle() != GameTitle::MM6 && defender->buffs[ACTOR_BUFF_HALVED_ARMOR].Active()) // MM6 keeps Feeblemind in this slot.
         v6 /= 2;
     if (defender->buffs[ACTOR_BUFF_HOUR_OF_POWER].Active())
         v7 = defender->buffs[ACTOR_BUFF_HOUR_OF_POWER].power;
@@ -3973,7 +4053,8 @@ int Actor::CalcMagicalDamageToActor(DamageType dmgType,
 
 //----- (00427662) --------------------------------------------------------
 bool Actor::DoesDmgTypeDoDamage(DamageType uType) {
-    mm6::requireVerifiedMonsterDamage(engine->gameTitle(), uType);
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::monsterFailsEffectRoll(monsterInfo, uType, *grng);
     signed int resist;  // esi@2
 
     switch (uType) {
@@ -4412,7 +4493,7 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
         v8 = (spawn->attributes & 1) == 0;
     else
         v8 = (spawn->attributes & 1) == 1;
-    if (v8) return;
+    if (v8 && engine->gameTitle() != GameTitle::MM6) return; // MM6.exe 0x455910 spawns whatever the alert status.
 
     int NumToSpawn = 1;
     std::string baseInternalName;
@@ -4467,12 +4548,15 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
     if (baseInternalName.empty() || baseInternalName[0] == '0') return;
 
     monsterCategoryOddsSet += monsterCatMod;
-    if (monsterCategoryOddsSet > 5) monsterCategoryOddsSet = 5;
+    const int maxCategoryOddsSet = engine->gameTitle() == GameTitle::MM6 ? mm6::MAX_ENCOUNTER_LEVEL_ODDS : 5;
+    if (monsterCategoryOddsSet > maxCategoryOddsSet) monsterCategoryOddsSet = maxCategoryOddsSet;
 
     if (countOverride) NumToSpawn = countOverride;
     if (NumToSpawn <= 0) return;
 
     NumToSpawn = std::max(1, static_cast<int>(std::ceil(NumToSpawn * engine->config->gameplay.SpawnCountMultiplier.value())));
+    if (engine->gameTitle() == GameTitle::MM6 && pActors.size() + NumToSpawn >= mm6::MAX_ENCOUNTER_ACTORS)
+        return;
 
     std::array<MonsterId, 3> mm6EncounterIds{MONSTER_INVALID, MONSTER_INVALID, MONSTER_INVALID};
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -4494,12 +4578,13 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
     int pSector = 0;
     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
         pSector = pIndoor->GetSector(spawn->position);
-        if (pSector == 0)
-            return; // Vanilla MM7 drops indoor spawn points outside every sector.
+        if (pSector == 0 && engine->gameTitle() != GameTitle::MM6)
+            return; // Vanilla MM7 drops indoor spawn points outside every sector, MM6 spawns there.
     }
 
     // spawning loop
     std::string fullInternalName = baseInternalName;
+    Vec3f mm6Position = spawn->position;
     for (int i = 0; i < NumToSpawn; ++i) {
         Actor *pMonster = AllocateActor();
         if (!pMonster)
@@ -4547,17 +4632,23 @@ void SpawnEncounter(MapData *mapData, SpawnPoint *spawn, int monsterCatMod, int 
         pMonster->radius = monsterDesc->monsterRadius;
         pMonster->height = monsterDesc->monsterHeight;
         pMonster->moveSpeed = monsterDesc->movementSpeed;
-        pMonster->initialPosition = spawn->position;
-        pMonster->pos = spawn->position;
+        pMonster->initialPosition = engine->gameTitle() == GameTitle::MM6 ? mm6Position : spawn->position;
+        pMonster->pos = pMonster->initialPosition;
         pMonster->tetherDistance = 256;
         pMonster->sectorId = pSector;
         pMonster->hostilityGroup = monsterTypeForMonsterId(pMonster->monsterInfo.id);
         pMonster->group = spawn->group;
         pMonster->PrepareSprites(0);
-        pMonster->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
+        if (engine->gameTitle() != GameTitle::MM6)
+            pMonster->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
+
+        int randomAngle = grng->random(2048);
+        if (engine->gameTitle() == GameTitle::MM6) {
+            mm6Position = mm6::encounterRingPosition(spawn->position, randomAngle, uCurrentlyLoadedLevelType == LEVEL_OUTDOOR, pSector);
+            continue;
+        }
 
         // TODO(pskelton): We calculate a new position for the monster, but we never use it.
-        int randomAngle = grng->random(2048);
         int distance = (((uCurrentlyLoadedLevelType != LEVEL_OUTDOOR) - 1) & 0x40) + 64; // 64 indoor or 128 outdoor
 
         Vec3f newPos;

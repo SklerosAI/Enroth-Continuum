@@ -1,89 +1,56 @@
 #include "Engine/Spells/MM6TimedCureRules.h"
 
 #include <array>
-#include <cctype>
-#include <cstdint>
-#include <optional>
+#include <span>
 #include <stdexcept>
-#include <string>
 #include <utility>
 
-#include "Library/Json/Json.h"
-
-#include "Utility/Memory/Blob.h"
+#include "Engine/MM6/MM6ArtifactBonus.h"
 
 namespace mm6 {
-namespace {
 
-constexpr std::array<int, 6> kSpellIds = {40, 49, 57, 60, 64, 67};
-std::optional<std::array<int, 3>> loadedSecondsPerSkill;
+static constexpr std::array<int, 11> kSpellIds = {23, 40, 49, 53, 55, 57, 60, 64, 67, 72, 74};
 
-Condition conditionForSpell(SpellId spellId) {
+static constexpr std::array kSleep = {CONDITION_SLEEP};
+static constexpr std::array kPetrified = {CONDITION_PETRIFIED};
+static constexpr std::array kCursed = {CONDITION_CURSED};
+static constexpr std::array kDead = {CONDITION_DEAD};
+static constexpr std::array kEradicated = {CONDITION_ERADICATED};
+static constexpr std::array kFear = {CONDITION_FEAR};
+static constexpr std::array kParalyzed = {CONDITION_PARALYZED};
+static constexpr std::array kInsane = {CONDITION_INSANE};
+static constexpr std::array kWeak = {CONDITION_WEAK};
+static constexpr std::array kPoison = {CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM, CONDITION_POISON_SEVERE};
+static constexpr std::array kDisease = {CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE};
+
+static std::span<const Condition> conditionsForSpell(SpellId spellId) {
     switch (std::to_underlying(spellId)) {
-        case 40: return CONDITION_PETRIFIED;
-        case 49: return CONDITION_CURSED;
-        case 57: return CONDITION_FEAR;
-        case 60: return CONDITION_PARALYZED;
-        case 64: return CONDITION_INSANE;
-        case 67: return CONDITION_WEAK;
+        case 23: return kSleep;
+        case 40: return kPetrified;
+        case 49: return kCursed;
+        case 53: return kDead;
+        case 55: return kEradicated;
+        case 57: return kFear;
+        case 60: return kParalyzed;
+        case 64: return kInsane;
+        case 67: return kWeak;
+        case 72: return kPoison;
+        case 74: return kDisease;
         default: throw std::runtime_error("Unsupported MM6 timed cure spell ID");
     }
 }
 
-void requireHash(const Json &document, const char *key) {
-    const Json &value = document.at(key);
-    if (!value.is_string())
-        throw std::runtime_error("MM6 timed cure source fingerprint must be a string");
-    const std::string hash = value.get<std::string>();
-    if (hash.size() != 64)
-        throw std::runtime_error("MM6 timed cure source fingerprint has wrong length");
-    for (unsigned char character : hash)
-        if (!std::isxdigit(character))
-            throw std::runtime_error("MM6 timed cure source fingerprint is not hexadecimal");
-}
-
-int checkedPositive(const Json &value, int maximum) {
-    if (!value.is_number_integer())
-        throw std::runtime_error("MM6 timed cure field is not an integer");
-    if (value.is_number_unsigned()) {
-        const auto number = value.get<std::uint64_t>();
-        if (number < 1 || number > static_cast<std::uint64_t>(maximum))
-            throw std::runtime_error("MM6 timed cure field is outside bounds");
-        return static_cast<int>(number);
+static int secondsPerSkill(SpellId spellId, Mastery mastery, TimedCureWindow window) {
+    // MM6.exe cases 0x424EBC (23), 0x426355 (40), 0x426B01 (49), 0x427009 (53), 0x427275 (55), 0x427534 (57),
+    // 0x427741 (60), 0x4279FC (64), 0x427D8C (67), 0x42800D (72) and 0x428288 (74).
+    const int id = std::to_underlying(spellId);
+    const bool tripled = window == TIMED_CURE_WINDOW_ORIGINAL && id != 40 && id != 49 && id != 53;
+    switch (mastery) {
+        case MASTERY_NOVICE: return 180;
+        case MASTERY_EXPERT: return tripled ? 10800 : 3600;
+        case MASTERY_MASTER: return tripled ? 259200 : 86400;
+        default: throw std::runtime_error("MM6 timed cure has invalid mastery");
     }
-    const auto number = value.get<std::int64_t>();
-    if (number < 1 || number > maximum)
-        throw std::runtime_error("MM6 timed cure field is outside bounds");
-    return static_cast<int>(number);
-}
-
-}  // namespace
-
-void loadTimedCureRules(const Blob &source) {
-    if (source.size() > 1024)
-        throw std::runtime_error("MM6 timed cure manifest is too large");
-    const Json document = Json::parse(source.str());
-    if (!document.is_object() || document.size() != 5 || document.at("format") != 1)
-        throw std::runtime_error("Invalid MM6 timed cure manifest header");
-    requireHash(document, "spell_report_sha256");
-    requireHash(document, "guide_report_sha256");
-
-    const Json &ids = document.at("ids");
-    if (!ids.is_array() || ids.size() != kSpellIds.size())
-        throw std::runtime_error("MM6 timed cure manifest has wrong ID set");
-    for (size_t i = 0; i < kSpellIds.size(); ++i)
-        if (checkedPositive(ids[i], 99) != kSpellIds[i])
-            throw std::runtime_error("MM6 timed cure manifest has wrong ID order");
-
-    const Json &values = document.at("seconds_per_skill");
-    if (!values.is_array() || values.size() != 3)
-        throw std::runtime_error("MM6 timed cure requires three rank windows");
-    std::array<int, 3> candidate{};
-    for (size_t rank = 0; rank < candidate.size(); ++rank)
-        candidate[rank] = checkedPositive(values[rank], 604800);
-    if (candidate[0] > candidate[1] || candidate[1] > candidate[2])
-        throw std::runtime_error("MM6 timed cure window falls with mastery");
-    loadedSecondsPerSkill = candidate;
 }
 
 bool isTimedCureSpell(SpellId spellId) {
@@ -93,24 +60,28 @@ bool isTimedCureSpell(SpellId spellId) {
     return false;
 }
 
-bool applyTimedCure(SpellId spellId, Mastery mastery, int skillLevel,
-                    Time now, CharacterConditions &conditions) {
-    const Condition condition = conditionForSpell(spellId);
+Condition timedCureCondition(SpellId spellId) {
+    return conditionsForSpell(spellId).front();
+}
+
+bool applyTimedCure(SpellId spellId, Mastery mastery, int skillLevel, Time now, CharacterConditions &conditions,
+                    TimedCureWindow window) {
+    const std::span<const Condition> cured = conditionsForSpell(spellId);
     const int rank = std::to_underlying(mastery);
-    if (rank < 1 || rank > 3 || skillLevel < 1 || skillLevel > 63 || !now.isValid())
+    if (rank < 1 || rank > 3 || skillLevel < 1 || skillLevel > kMaxCastSkillLevel || !now.isValid())
         throw std::runtime_error("MM6 timed cure has invalid mastery, skill or time");
-    if (!loadedSecondsPerSkill)
-        throw std::runtime_error("MM6 timed cure rules have not been loaded");
-    if (!conditions.has(condition))
-        return false;
-    const Time onset = conditions.get(condition);
-    if (onset > now)
-        throw std::runtime_error("MM6 timed cure condition starts in the future");
-    const int seconds = (*loadedSecondsPerSkill)[rank - 1] * skillLevel;
-    if (now - onset >= Duration::fromSeconds(seconds))
-        return false;
-    conditions.reset(condition);
-    return true;
+    for (Condition condition : cured)
+        if (conditions.has(condition) && conditions.get(condition) > now)
+            throw std::runtime_error("MM6 timed cure condition starts in the future");
+    const Duration limit = Duration::fromSeconds(secondsPerSkill(spellId, mastery, window) * skillLevel);
+    bool result = false;
+    for (Condition condition : cured) {
+        if (!conditions.has(condition) || now - conditions.get(condition) >= limit)
+            continue;
+        conditions.reset(condition);
+        result = true;
+    }
+    return result;
 }
 
 }  // namespace mm6

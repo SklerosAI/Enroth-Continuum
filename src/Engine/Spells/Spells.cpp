@@ -8,6 +8,7 @@
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
 #include "Engine/MM6/MM6EventSpell.h"
+#include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
@@ -462,15 +463,18 @@ bool SpellBuff::IsBuffExpiredToTime(Time time) {
     return false;
 }
 
+static bool strongerBuffReplacesLonger() {
+    return engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixStrongerShorterBuff.value();
+}
+
 bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
                       int uPower, int uOverlayID,
                       int caster) {
     // For bug catching
     assert(uSkillMastery >= MASTERY_NOVICE && uSkillMastery <= MASTERY_GRANDMASTER);
 
-    if (this->expireTime && (expire_time < this->expireTime)) {
+    if (this->expireTime && expire_time < this->expireTime && !(uPower > this->power && strongerBuffReplacesLonger()))
         return false;
-    }
 
     this->skillMastery = uSkillMastery;
     this->power = uPower;
@@ -882,22 +886,25 @@ void armageddonProgress() {
 
     if (pParty->armageddon_timer > 417_ticks) {
         pParty->armageddon_timer = 0_ticks;
-        return; // TODO(captainurist): wtf? Looks like a quick hack for some bug.
+        return; // MM6.exe 0x4017E1 also rejects a timer above 417.
     }
 
     if (pTurnEngine->pending_actions) {
         --pTurnEngine->pending_actions;
     }
 
-    pParty->_viewYaw = TrigLUT.uDoublePiMask & (pParty->_viewYaw + grng->randomInSegment(-8, 8)); // Was RandomInSegment(-8, 7)
-    pParty->_viewPitch = std::clamp(pParty->_viewPitch + grng->randomInSegment(-8, 8), -128, 128); // Was RandomInSegment(-8, 7)
+    const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
+    const int shakeMaximum = isMM6 ? 7 : 8;
+    pParty->_viewYaw = TrigLUT.uDoublePiMask & (pParty->_viewYaw + grng->randomInSegment(-8, shakeMaximum));
+    pParty->_viewPitch = std::clamp(pParty->_viewPitch + grng->randomInSegment(-8, shakeMaximum), -128, 128);
     pParty->armageddon_timer = std::max(0_ticks, pParty->armageddon_timer - gameTimer->dt()); // Was animTimer
 
     // TODO(pskelton): ignore if gameTimer->uTimeElapsed is zero?
     // TODO(captainurist): See the logic in Outdoor.cpp, right now the force is applied in fixed amounts per frame,
     // while it should be applied in amounts relative to frame time --- basically, armageddon should provide some
     // acceleration, and then this acceleration should be applied to actors over a brief period of time.
-    --pParty->armageddonForceCount;
+    if (!isMM6)
+        --pParty->armageddonForceCount;
     if (pParty->armageddon_timer) {
         return; // Deal damage only when timer gets to 0.
     }
@@ -905,9 +912,8 @@ void armageddonProgress() {
     int outgoingDamage = pParty->armageddonDamage + 50;
 
     for (Actor &actor : pActors) {
-        if (!actor.CanBeDamaged()) {
+        if (isMM6 ? !mm6::armageddonAffectsActor(actor) : !actor.CanBeDamaged())
             continue;
-        }
 
         int incomingDamage = actor.CalcMagicalDamageToActor(DAMAGE_MAGIC, outgoingDamage);
         if (incomingDamage > 0) {
@@ -917,7 +923,7 @@ void armageddonProgress() {
                 Actor::AI_Pain(actor.id, Pid::character(0), 0);
             } else {
                 Actor::Die(actor.id);
-                if (actor.monsterInfo.exp) {
+                if (isMM6 || actor.monsterInfo.exp) {
                     pParty->GivePartyExp(pMonsterStats->infos[actor.monsterInfo.id].exp);
                 }
             }

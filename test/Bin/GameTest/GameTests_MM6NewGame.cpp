@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -30,8 +31,11 @@
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/QuestTable.h"
 #include "Engine/mm7_data.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIDialogues.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
 
 #include "MM6CampaignChain.h"
@@ -158,7 +162,12 @@ GAME_TEST(MM6NewGameHeadless, PotbelloPaysForTheLetter) {
     game.tick();
     game.pressGuiButton("House_Npc1"); // Andover Potbello.
     game.tick();
-    game.pressGuiButton("HouseNpcDialogue_Option0"); // The Letter.
+    GUIButton *letterTopic = nullptr;
+    for (GUIButton *button : window_SpeakInHouse->vButtons)
+        if (button->id.starts_with("HouseNpcDialogue_Option") && button->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_1))
+            letterTopic = button;
+    ASSERT_NE(letterTopic, nullptr);
+    game.pressAndReleaseButton(BUTTON_LEFT, letterTopic->rect.center());
     game.tick();
 
     EXPECT_EQ(goldTape, tape(200, 1200));

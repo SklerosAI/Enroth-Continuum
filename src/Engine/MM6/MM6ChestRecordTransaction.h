@@ -16,6 +16,7 @@
 #include "Engine/MM6/MM6ChestOuterPlan.h"
 #include "Engine/MM6/MM6ChestPlacement.h"
 #include "Engine/MM6/MM6ChestTypeLayout.h"
+#include "Engine/MM6/MM6ItemValue.h"
 
 namespace mm6 {
 
@@ -29,6 +30,7 @@ struct ChestRecordGenerationInput {
     ChestRecordSet records = {};
     std::array<std::uint8_t, 30> partyOwnedArtifactFlags = {};
     std::array<std::uint8_t, 30> generatedArtifactFlags = {};
+    std::optional<std::array<std::uint8_t, 30>> collectedArtifactFlags; // Set under the All Artifacts mod, see `pickChestBaseItemId`.
 };
 
 struct ChestRecordGenerationResult {
@@ -60,6 +62,87 @@ inline void writeChest32(std::span<std::uint8_t> bytes, std::size_t offset, std:
     const auto bits = std::bit_cast<std::uint32_t>(value);
     for (int i = 0; i < 4; ++i)
         bytes[offset + i] = static_cast<std::uint8_t>(bits >> (i * 8));
+}
+
+/**
+ * Condition bit of an artifact that a chest's generation put on the found list, kept until the chest is first opened
+ * with the artifact in its grid. It is the GrayFace patch's `_ItemCond_ChestArtifact`.
+ */
+inline constexpr std::uint32_t CHEST_ARTIFACT_CONDITION = 0x400;
+
+/**
+ * @param item                          28-byte item record a chest generation just wrote.
+ * @param foundBefore                   Found artifacts before the generation.
+ */
+inline void markGeneratedChestArtifact(std::span<std::uint8_t> item, const std::array<std::uint8_t, 30> &foundBefore) {
+    const int id = readChest32(item, 0);
+    if (id >= 400 && id <= 429 && !foundBefore[id - 400])
+        writeChest32(item, 20, readChest32(item, 20) | std::bit_cast<std::int32_t>(CHEST_ARTIFACT_CONDITION));
+}
+
+/**
+ * Clears `CHEST_ARTIFACT_CONDITION` from every item that is on one of the chest's pages.
+ *
+ * @param[in,out] record                Chest record.
+ */
+inline void unmarkPlacedChestArtifacts(std::span<std::uint8_t, CHEST_WIRE_SIZE> record) {
+    const auto grid = decodeChestGridWire(GameTitle::MM6, record);
+    std::vector<int> slots;
+    for (int cell = 0; cell < CHEST_PAGE_CELLS; ++cell)
+        if ((*grid)[cell] > 0 && (*grid)[cell] <= 140)
+            slots.push_back((*grid)[cell] - 1);
+    if (const auto pages = decodeChestPages(*grid, CHEST_PAGE_CELLS))
+        for (const ChestPageItem &item : *pages)
+            slots.push_back(item.slot);
+    for (int slot : slots) {
+        const auto item = record.subspan(4 + slot * 28, 28);
+        writeChest32(item, 20, readChest32(item, 20) & ~std::bit_cast<std::int32_t>(CHEST_ARTIFACT_CONDITION));
+    }
+}
+
+/**
+ * Takes every artifact the chest's generation found, and that no one saw since, off the found list, and clears its
+ * `CHEST_ARTIFACT_CONDITION`. The artifacts stay in the chest.
+ *
+ * @param[in,out] record                Chest record.
+ * @param[in,out] found                 Found artifacts.
+ * @return                              Whether any item had the condition.
+ */
+inline bool refundChestRecordArtifacts(std::span<std::uint8_t, CHEST_WIRE_SIZE> record, std::array<std::uint8_t, 30> *found) {
+    bool refunded = false;
+    for (int slot = 0; slot < 140; ++slot) {
+        const auto item = record.subspan(4 + slot * 28, 28);
+        const auto condition = std::bit_cast<std::uint32_t>(readChest32(item, 20));
+        if (!(condition & CHEST_ARTIFACT_CONDITION))
+            continue;
+        writeChest32(item, 20, std::bit_cast<std::int32_t>(condition & ~CHEST_ARTIFACT_CONDITION));
+        const int id = readChest32(item, 0);
+        if (id >= 400 && id <= 429)
+            (*found)[id - 400] = 0;
+        refunded = true;
+    }
+    return refunded;
+}
+
+/**
+ * Takes the artifacts that a map's chests generated, and that no one saw, off the found list. A respawn throws those
+ * chests away.
+ *
+ * @param chestSection                  Chest part of the map's delta before the respawn, a 32-bit count, then the
+ *                                      records.
+ * @param[in,out] found                 Found artifacts.
+ */
+inline void refundRespawnedChestArtifacts(std::span<const std::uint8_t> chestSection, std::array<std::uint8_t, 30> *found) {
+    if (chestSection.size() < 4)
+        return;
+    const auto count = static_cast<std::uint32_t>(readChest32(chestSection, 0));
+    if ((chestSection.size() - 4) / CHEST_WIRE_SIZE != count || (chestSection.size() - 4) % CHEST_WIRE_SIZE != 0)
+        return;
+    for (std::size_t index = 0; index < count; ++index) {
+        ChestRecord record;
+        std::copy_n(chestSection.begin() + 4 + index * CHEST_WIRE_SIZE, CHEST_WIRE_SIZE, record.begin());
+        refundChestRecordArtifacts(record, found);
+    }
 }
 
 // Stages all twenty original-size chest records, preserving fixed-item bytes
@@ -106,8 +189,9 @@ inline std::optional<ChestRecordGenerationResult> stageChestRecordGeneration(
     };
     std::vector<PickedFields> picks;
     auto generated = input.generatedArtifactFlags;
+    const auto *collected = input.collectedArtifactFlags ? &*input.collectedArtifactFlags : nullptr;
     auto any = [&](ItemTreasureLevel tier, std::uint32_t state) -> std::optional<ChestOuterReward> {
-        const auto item = stageChestAnyFromItemTable(input.title, tier, table, generated, state);
+        const auto item = stageChestAnyFromItemTable(input.title, tier, table, generated, state, collected);
         if (!item)
             return std::nullopt;
         generated = item->generatedArtifactFlags;
@@ -116,7 +200,7 @@ inline std::optional<ChestRecordGenerationResult> stageChestRecordGeneration(
     };
     auto direct = [&](ItemTreasureLevel, std::uint32_t state) -> std::optional<ChestOuterReward> {
         const auto item = pickDirectChestArtifactSafePolicy(input.title, input.partyOwnedArtifactFlags,
-                                                            generated, state);
+                                                            generated, state, collected);
         if (!item)
             return std::nullopt;
         generated = item->generatedArtifactFlags;
@@ -150,6 +234,7 @@ inline std::optional<ChestRecordGenerationResult> stageChestRecordGeneration(
         if (selection.source == ChestRewardSource::DirectArtifact) {
             if (selection.itemId != picked.directId)
                 return std::nullopt;
+            markGeneratedChestArtifact(item, input.generatedArtifactFlags);
             continue;
         }
         if (selection.itemId != picked.item.itemId)
@@ -159,6 +244,7 @@ inline std::optional<ChestRecordGenerationResult> stageChestRecordGeneration(
         writeChest32(item, 12, picked.item.specialEnchantmentId);
         writeChest32(item, 16, picked.item.numCharges);
         writeChest32(item, 20, std::bit_cast<std::int32_t>(picked.item.flags));
+        markGeneratedChestArtifact(item, input.generatedArtifactFlags);
     }
     if (nextPick != picks.size())
         return std::nullopt;
@@ -180,10 +266,12 @@ struct ChestRecordPlacementResult {
 
 // Original placement runs at first chest-open, after map-level generation.
 // It is deliberately a separate transaction and does not mutate a live chest.
+// With `ChestOverflow::Paged`, the items on later pages go into the grid cells
+// past the first page, see `encodeChestPages`.
 inline std::optional<ChestRecordPlacementResult> stageFirstChestRecordPlacement(
     GameTitle title, const ChestRecord &record, std::span<const std::uint8_t> dchest,
-    std::uint32_t rngState, const ChestIconLookup &iconLookup) {
-    if (title != GameTitle::MM6 || !iconLookup)
+    std::uint32_t rngState, const ChestIconLookup &iconLookup, ChestOverflow overflow = ChestOverflow::Hidden) {
+    if (title != GameTitle::MM6 || !iconLookup || (overflow == ChestOverflow::Paged && !pItemTable))
         return std::nullopt;
     const auto layout = chestTypeLayout(title, readChest16(record, 0), dchest);
     const auto grid = decodeChestGridWire(title, record);
@@ -196,6 +284,7 @@ inline std::optional<ChestRecordPlacementResult> stageFirstChestRecordPlacement(
     input.flags = readChest16(record, 2);
     input.rngState = rngState;
     input.grid = *grid;
+    input.overflow = overflow;
     for (int slot = 0; slot < 140; ++slot) {
         const auto item = std::span(record).subspan(4 + slot * 28, 28);
         const int id = readChest32(item, 0);
@@ -210,11 +299,20 @@ inline std::optional<ChestRecordPlacementResult> stageFirstChestRecordPlacement(
             input.items[slot].iconWidth = icon->width;
             input.items[slot].iconHeight = icon->height;
         }
+        if (id != 0 && overflow == ChestOverflow::Paged) {
+            ItemRecord28 raw;
+            std::copy(item.begin(), item.end(), raw.begin());
+            const bool gold = id >= 197 && id <= 199;
+            input.items[slot].value = gold ? readChest32(item, 12) : itemValue(raw, *pItemTable);
+        }
     }
     const auto placed = placeChestItemsDetached(input);
     if (!placed)
         return std::nullopt;
-    const auto encoded = encodeChestGridWire(title, record, placed->grid);
+    const auto pagedGrid = encodeChestPages(placed->grid, input.width * input.height, placed->pages);
+    if (!pagedGrid)
+        return std::nullopt;
+    const auto encoded = encodeChestGridWire(title, record, *pagedGrid);
     if (!encoded)
         return std::nullopt;
     ChestRecordPlacementResult result;

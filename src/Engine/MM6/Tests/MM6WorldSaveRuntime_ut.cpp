@@ -514,18 +514,11 @@ UNIT_TEST(MM6WorldSaveRuntime, StagesRepresentedPartyFamiliesWithWorldAndRejects
     EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
     localTable.items[ITEM_BRASS_RING].iconName = "ring";
 
-    // Recovery is the final Party adapter; rejecting active turn state here
-    // must not expose any earlier staged owner to the caller.
-    liveParty.bTurnBasedModeOn = true;
-    EXPECT_THROW((void) stage(), std::exception);
-    EXPECT_EQ(liveParty.uNumGold, 19);
-    EXPECT_EQ(liveParty.pCharacters[0].name, "Prior Hero");
-    EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
-    EXPECT_EQ(liveTimer.time().ticks(), 0);
-
-    liveParty.bTurnBasedModeOn = false;
     liveParty.pCharacters[0].vBeacons[0] = LloydBeacon{};
     EXPECT_THROW((void) stage(), std::exception);
+    EXPECT_EQ(liveParty.uNumGold, 19);
+    EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
+    EXPECT_EQ(liveTimer.time().ticks(), 0);
     EXPECT_THROW((void) mm6::captureKnownPartyFields(source, liveParty, GameTitle::MM6), std::exception);
     EXPECT_EQ(liveParty.pCharacters[0].name, "Prior Hero");
     EXPECT_TRUE(liveParty.pCharacters[0].vBeacons[0].has_value());
@@ -549,8 +542,14 @@ UNIT_TEST(MM6WorldSaveRuntime, StagesRepresentedPartyFamiliesWithWorldAndRejects
     liveParty.PartyTimes.guildNextRefreshTime[HOUSE_FIRST_MAGIC_GUILD] = Time();
 
     liveParty.PartyTimes.bountyHuntNextGenTime[HOUSE_FIRST_TOWN_HALL] = Time::fromTicks(702);
-    EXPECT_THROW((void) stage(), std::exception);
-    EXPECT_EQ(liveParty.PartyTimes.bountyHuntNextGenTime[HOUSE_FIRST_TOWN_HALL].ticks(), 702);
+    liveParty.monster_id_for_hunting[HOUSE_LAST_TOWN_HALL] = static_cast<MonsterId>(49);
+    Party loaded = stage().party;
+    EXPECT_EQ(loaded.PartyTimes.bountyHuntNextGenTime[HOUSE_FIRST_TOWN_HALL].ticks(), 0); // The save's bounties replace the live ones.
+    EXPECT_EQ(loaded.monster_id_for_hunting[HOUSE_LAST_TOWN_HALL], MONSTER_INVALID);
+    loaded.PartyTimes.bountyHuntNextGenTime[HOUSE_FIRST_TOWN_HALL] = Time::fromTicks(702);
+    EXPECT_EQ(mm6::captureKnownPartyFields(source, loaded, GameTitle::MM6).core.party.bounties[0].nextRollTicks, 702);
+    loaded.monster_id_for_hunting[HOUSE_LAST_TOWN_HALL] = static_cast<MonsterId>(49);
+    EXPECT_THROW((void) mm6::captureKnownPartyFields(source, loaded, GameTitle::MM6), std::exception); // MM6 has three town halls.
     EXPECT_EQ(liveNpcs.pNPCData[70].name, "Prior NPC");
 }
 

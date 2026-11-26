@@ -44,11 +44,13 @@ extern OpenALSoundProvider *provider;
 
 AudioPlayer::~AudioPlayer() = default;
 
-void AudioPlayer::MusicPlayTrack(MusicId eTrack) {
-    if (engine->callObserver)
+void AudioPlayer::MusicPlayTrack(MusicId eTrack, float startSeconds) {
+    if (engine->callObserver) {
         engine->callObserver->notify(CALL_PLAY_MUSIC, eTrack);
+        engine->callObserver->notify(CALL_MUSIC_START_SECONDS, startSeconds);
+    }
 
-    if (currentMusicTrack == eTrack) {
+    if (currentMusicTrack == eTrack && startSeconds == 0) {
         return;
     }
 
@@ -64,7 +66,7 @@ void AudioPlayer::MusicPlayTrack(MusicId eTrack) {
             return;
         }
 
-        pCurrentMusicTrack = CreateAudioTrack(dfs->read(file_path));
+        pCurrentMusicTrack = CreateAudioTrack(dfs->read(file_path), startSeconds);
         if (pCurrentMusicTrack) {
             currentMusicTrack = eTrack;
 
@@ -460,6 +462,10 @@ void PlayLevelMusic() {
 }
 
 Blob AudioPlayer::LoadSound(std::string_view pSoundName) {
+    // MM6's native sound table misspells Dragon Breath's existing impact sample.
+    if (!_sndReader.exists(pSoundName) && engine && engine->gameTitle() == GameTitle::MM6 &&
+        pSoundName == "09meteorshowwe03" && _sndReader.exists("09metoershower03"))
+        pSoundName = "09metoershower03";
     if (!_sndReader.exists(pSoundName)) {
         MM_WARNING("AudioPlayer: {} can't load sound header!", pSoundName);
         return Blob();

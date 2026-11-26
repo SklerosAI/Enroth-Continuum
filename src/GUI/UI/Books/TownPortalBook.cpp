@@ -5,6 +5,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
+#include "Engine/MM6/MM6MapTransition.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Pid.h"
@@ -167,6 +168,8 @@ void GUIWindow_TownPortalBook::clickTown(int townId) {
         pParty->_viewPitch = townPortalList[townId].viewPitch;
     } else {  // if change map
         onMapLeave();
+        if (engine->gameTitle() == GameTitle::MM6)
+            mm6::leaveMap(townPortalList[townId].mapInfoID);
         engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
         uGameState = GAME_STATE_CHANGE_LOCATION;
         engine->_pendingTransition = MapDestination(townPortalList[townId].mapInfoID,

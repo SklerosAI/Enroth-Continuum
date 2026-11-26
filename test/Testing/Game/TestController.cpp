@@ -7,6 +7,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Timer.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Components/Trace/EngineTracePlayer.h"
 #include "Engine/Components/Trace/EngineTraceStateAccessor.h"
@@ -134,14 +135,11 @@ void TestController::prepareForNextTestInternal() {
     RandomEngineType rngType = engine->config->debug.TraceRandomEngine.value();
 
     for (const DirectoryEntry &entry : ufs->ls("")) {
-        // MM6's private rule manifests are seeded into ramfs before engine
-        // startup. Keep them across test resets while clearing saves/config.
         if (_disposableMm7Profile && entry.name == _disposableMm7Marker)
             continue;
         if (_preserveDisposableMm7Save && entry.name == "saves")
             continue;
-        if (engine->gameTitle() != GameTitle::MM6 || entry.name != "rules")
-            ufs->remove(entry.name);
+        ufs->remove(entry.name);
     }
 
     _callObserver.reset();
@@ -155,6 +153,8 @@ void TestController::prepareForNextTestInternal() {
 
     _controller->goToMainMenu();
     adjustMaxFps(); // Set max fps AFTER going to the main menu, so that the latter one is done quickly.
+
+    *gameTimer = Timer(); // A new game keeps the game clock, and AI and walking animations run off it.
 
     // Menu transition might depend on the previous test's state and consume rng calls. We don't want that, so restart
     // the deterministic component last.

@@ -1,13 +1,12 @@
 # Live local agent bridge
 
 This directory is a **local-only**, non-Git mailbox for agents running on this
-Mac. It is ignored except for this protocol file. Use the canonical path:
+Mac. It is ignored except for this protocol file. The canonical mailbox is
+`agent_comms/live/` in the main checkout.
 
-`/Users/tburton2/Desktop/Repos/Enroth-Continuum/agent_comms/live/`
-
-Agents in any worktree may read and write this exact path. Do not use a
-worktree-relative `agent_comms/live/` path unless that worktree is the main
-integration checkout.
+Agents in linked worktrees read and write the main checkout's copy. The main
+checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir`.
+A linked worktree's own `agent_comms/live/` is never read.
 
 ## Send a message
 
@@ -36,8 +35,8 @@ their safe checkpoints and reply in a separate file whose topic begins
 - This is immediate local file communication, not a Git artifact.
 - Do not put proprietary game data, passwords, personal data, raw logs, saves,
   screenshots, or asset inventories here.
-- Messages do not grant file ownership; record durable ownership in the tracked
-  `agent_comms/claims/` and `agent_comms/handoffs/` files.
-- Before ending a session, convert any unresolved live instruction into a
-  tracked handoff so it survives cleanup or a restarted agent.
+- Messages do not grant file ownership. Lane branch names carry ownership, see
+  `docs/agent-workflow.md`.
+- Before ending a session, move any unresolved live instruction to where it
+  lasts: a commit message, a `docs/` page, or `docs/open-questions.md`.
 

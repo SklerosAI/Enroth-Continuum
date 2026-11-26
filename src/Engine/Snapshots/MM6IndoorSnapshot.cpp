@@ -487,11 +487,12 @@ void reconstructMM6IndoorDelta(const MM6IndoorRuntimeDelta &delta, IndoorLocatio
         pActors[i].monsterInfo.mm6Resistances = mm6::MonsterResistances{
             res[0], res[1], res[2], res[3], res[4], res[5]};
     }
-    reconstruct(delta.spriteObjects, &pSpriteObjects);
+    const Blob &groundItems = delta.wire.section(MM6IndoorSectionKind::GroundItems).bytes;
+    reconstructMM6GroundItems(std::span(static_cast<const uint8_t *>(groundItems.data()), groundItems.size()).subspan(4), &pSpriteObjects);
     vChests.resize(delta.chests.size());
     for (size_t i = 0; i < delta.chests.size(); ++i) {
         vChests[i].position.reset(); // Derived later from this map's own chest events, the vector still holds the previous map's.
-        reconstruct(delta.chests[i], &vChests[i], tags::context<int>(i));
+        mm6::reconstructChest(delta.chests[i], &vChests[i], i);
     }
 
     reconstruct(delta.doors, &dst->doors);
@@ -712,10 +713,10 @@ static Blob encodeIndoorLiveState(const IndoorLocation &location, IndoorActorAnd
     }
     for (size_t i = 0; i < current.chests.size(); ++i) {
         Chest_MM7 live{};
-        snapshot(vChests[i], &live);
+        mm6::snapshotChest(vChests[i], &live);
         if (!mm6::validChestRuntimeGrid(GameTitle::MM6, live))
             throw Exception("MM6 indoor chest {} has invalid active grid", i);
-        current.chests[i].inventoryMatrix = live.inventoryMatrix;
+        std::copy_n(live.inventoryMatrix.begin(), mm6::CHEST_PAGE_CELLS, current.chests[i].inventoryMatrix.begin()); // The later pages stay as the delta has them.
         current.chests[i].flags = live.flags;
         for (size_t j = 0; j < live.items.size(); ++j)
             std::memcpy(&current.chests[i].items[j], &live.items[j], 24);

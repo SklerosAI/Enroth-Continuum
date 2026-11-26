@@ -4,6 +4,17 @@
 
 namespace mm6 {
 
+ItemRecord28 generatedItemRecord(const ChestFinalizedItem &fields) {
+    ItemRecord28 result;
+    result.setWord(0, fields.itemId);
+    result.setWord(4, fields.standardAttributeIndex);
+    result.setWord(8, fields.standardStrength);
+    result.setWord(12, fields.specialEnchantmentId);
+    result.setWord(16, fields.numCharges);
+    result.setWord(20, fields.flags);
+    return result;
+}
+
 Item generatedRuntimeItem(const ChestFinalizedItem &fields) {
     if (fields.itemId < 1 || fields.itemId > 429 ||
         (fields.standardAttributeIndex && !attributeForStandardBonus(fields.standardAttributeIndex)) ||
@@ -18,15 +29,17 @@ Item generatedRuntimeItem(const ChestFinalizedItem &fields) {
     item.specialEnchantment = static_cast<ItemEnchantment>(fields.specialEnchantmentId);
     item.numCharges = fields.numCharges;
     item.flags = ItemFlags(fields.flags);
+    item.mm6RawRecord = generatedItemRecord(fields);
     return item;
 }
 
 StagedTitleItem stageTitleItem(const ChestTitleState &state, const ItemTable &table, ItemTreasureLevel treasureLevel,
-                               RandomItemType requestedKind) {
+                               RandomItemType requestedKind, ItemKindRoll kindRoll,
+                               const std::array<std::uint8_t, 30> *collectedArtifactFlags) {
     if (!state.ready)
         throw std::runtime_error("MM6 random item needs a restored gameplay LCG");
-    const auto fields = generateItem(GameTitle::MM6, table, treasureLevel, requestedKind,
-                                     state.generatedArtifactFlags, state.lcgState);
+    const auto fields = generateItem(GameTitle::MM6, table, treasureLevel, requestedKind, kindRoll,
+                                     state.generatedArtifactFlags, state.lcgState, collectedArtifactFlags);
     if (!fields)
         throw std::runtime_error("MM6 random item request is outside the original generator's tables");
 

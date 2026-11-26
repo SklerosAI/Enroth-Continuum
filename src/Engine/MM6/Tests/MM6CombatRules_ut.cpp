@@ -1,8 +1,11 @@
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Monsters.h"
@@ -126,4 +129,67 @@ UNIT_TEST(MM6CombatRules, MonsterResistanceReadsItsOwnColumn) {
     EXPECT_EQ(rng.state(), 30);
 
     EXPECT_THROW(mm6::monsterIncomingDamage(monster, DAMAGE_MIND, 100, rng), std::runtime_error);
+}
+
+UNIT_TEST(MM6CombatRules, MonsterEffectRollAddsLevelToResistance) {
+    // A stun lands when a roll below level plus resistance plus 30 stays under 30, and never at a resistance of 200.
+    MonsterInfo monster;
+    monster.level = 10;
+    monster.mm6Resistances = mm6::MonsterResistances{.fire = 0, .electricity = 0, .cold = 0, .poison = 0, .physical = 0, .magic = 20};
+    SequentialRandomEngine rng;
+
+    rng.seed(28);
+    EXPECT_TRUE(mm6::monsterFailsEffectRoll(monster, DAMAGE_MAGIC, rng));
+    EXPECT_FALSE(mm6::monsterFailsEffectRoll(monster, DAMAGE_MAGIC, rng));
+    rng.seed(59);
+    EXPECT_TRUE(mm6::monsterFailsEffectRoll(monster, DAMAGE_MAGIC, rng));
+
+    monster.mm6Resistances->magic = 200;
+    rng.seed(0);
+    EXPECT_FALSE(mm6::monsterFailsEffectRoll(monster, DAMAGE_MAGIC, rng));
+    EXPECT_EQ(rng.state(), 0);
+}
+
+UNIT_TEST(MM6CombatRules, EnchantmentsRollTheirOwnElementAndRange) {
+    // Weapon enchantments added no damage. Each rolls MM6.exe's range in its own channel, the poisons are fixed.
+    struct Case {
+        ItemEnchantment enchantment;
+        DamageType type;
+        int min;
+        int max;
+    };
+    const Case cases[] = {
+        {ITEM_ENCHANTMENT_OF_COLD, DAMAGE_WATER, 3, 4},
+        {ITEM_ENCHANTMENT_OF_FROST, DAMAGE_WATER, 6, 8},
+        {ITEM_ENCHANTMENT_OF_ICE, DAMAGE_WATER, 9, 12},
+        {ITEM_ENCHANTMENT_OF_SPARKS, DAMAGE_AIR, 2, 5},
+        {ITEM_ENCHANTMENT_OF_LIGHTNING, DAMAGE_AIR, 4, 10},
+        {ITEM_ENCHANTMENT_OF_THUNDERBOLTS, DAMAGE_AIR, 6, 15},
+        {ITEM_ENCHANTMENT_OF_FIRE, DAMAGE_FIRE, 1, 5},
+        {ITEM_ENCHANTMENT_OF_FLAME, DAMAGE_FIRE, 2, 12},
+        {ITEM_ENCHANTMENT_OF_INFERNOS, DAMAGE_FIRE, 16, 18},
+        {ITEM_ENCHANTMENT_OF_POISON, DAMAGE_EARTH, 5, 5},
+        {ITEM_ENCHANTMENT_OF_VENOM, DAMAGE_EARTH, 8, 8},
+        {ITEM_ENCHANTMENT_OF_ACID, DAMAGE_EARTH, 12, 12},
+        {ITEM_ENCHANTMENT_OF_DRAGON, DAMAGE_FIRE, 10, 20},
+    };
+    SequentialRandomEngine rng;
+    for (const Case &c : cases) {
+        int min = 1000;
+        int max = 0;
+        for (int i = 0; i < 100; i++) {
+            const mm6::EnchantmentDamage damage = mm6::enchantmentDamage(c.enchantment, rng);
+            EXPECT_EQ(damage.type, c.type);
+            min = std::min(min, damage.damage);
+            max = std::max(max, damage.damage);
+        }
+        EXPECT_EQ(min, c.min) << std::to_underlying(c.enchantment);
+        EXPECT_EQ(max, c.max) << std::to_underlying(c.enchantment);
+    }
+    for (ItemEnchantment enchantment : {ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_OF_CARNAGE, ITEM_ENCHANTMENT_VAMPIRIC, ITEM_ENCHANTMENT_OF_FORCE,
+                                        ITEM_ENCHANTMENT_DEMON_SLAYING, ITEM_ENCHANTMENT_ANTIQUE, ITEM_ENCHANTMENT_SWIFT})
+        EXPECT_EQ(mm6::enchantmentDamage(enchantment, rng).damage, 0);
+    EXPECT_TRUE(mm6::enchantmentDrainsLife(ITEM_ENCHANTMENT_VAMPIRIC));
+    EXPECT_TRUE(mm6::enchantmentDrainsLife(ITEM_ENCHANTMENT_OF_DARKNESS));
+    EXPECT_FALSE(mm6::enchantmentDrainsLife(ITEM_ENCHANTMENT_SWIFT));
 }

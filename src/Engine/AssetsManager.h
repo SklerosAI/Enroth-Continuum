@@ -31,6 +31,8 @@ class AssetsManager {
     /** Decodes MM6's selected-portrait sprite for the two-dimensional UI. */
     GraphicsImage *getMM6SelectionFrame();
     GraphicsImage *getMM6SelectionFrame(Duration elapsed);
+    /** Plain white square that MM6's object trail dots are tinted from. */
+    GraphicsImage *getMM6ParticleDot();
     /** MM7-only local portrait, with condition fallback. Null retains the original art. */
     GraphicsImage *getCustomPortrait(int partySlot, PortraitId portrait, Condition condition);
     GraphicsImage *getDragoonClassIcon();
@@ -64,6 +66,7 @@ class AssetsManager {
     std::unique_ptr<mm7::mods::PrivatePortraits> customPortraits;
     std::unique_ptr<GraphicsImage> dragoonClassIcon;
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> mm6SelectionFrames;
+    std::unique_ptr<GraphicsImage> mm6ParticleDot;
     bool customPortraitsLoaded = false;
     bool dragoonClassIconLoaded = false;
 };

@@ -14,7 +14,8 @@ FsmAction CreditsState::enter() {
     pAudioPlayer->MusicStop();
     engine->_messageQueue->clear();
 
-    pAudioPlayer->MusicPlayTrack(MUSIC_CREDITS);
+    if (engine->gameTitle() != GameTitle::MM6)
+        pAudioPlayer->MusicPlayTrack(MUSIC_CREDITS);
 
     _uiCredits = std::make_unique<GUICredits>();
     current_screen_type = SCREEN_CREATORS;

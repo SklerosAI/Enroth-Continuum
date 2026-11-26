@@ -28,6 +28,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -571,6 +572,14 @@ std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData) {
         }
       case DIALOGUE_PROFESSION_DETAILS:
         return localization->str(LSTR_MORE_INFORMATION);
+      case DIALOGUE_WEEKDAY_TOPIC:
+        return std::string(mm6::streetNpcWeekdayTopic(*npcData, pParty->uCurrentDayOfMonth));
+      case DIALOGUE_NEWS:
+        return std::string(mm6::streetNpcNewsTopic(*npcData));
+      case DIALOGUE_BEG:
+      case DIALOGUE_THREAT:
+      case DIALOGUE_BRIBE:
+        return mm6::streetNpcActionLabel(topic);
       case DIALOGUE_MASTERY_TEACHER_LEARN:
         return masteryTeacherOptionString();
       case DIALOGUE_MAGIC_GUILD_JOIN:
@@ -593,16 +602,23 @@ std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData) {
 std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData) {
     std::vector<DialogueId> optionList;
 
+    const bool mm6 = engine && engine->gameTitle() == GameTitle::MM6;
+    if (mm6 && npcData->profession != NPC_PROFESSION_NONE)
+        optionList.push_back(DIALOGUE_WEEKDAY_TOPIC);
+
     const bool invalidMm7Profession = engine && engine->gameTitle() == GameTitle::MM7 &&
         (npcData->profession < NPC_PROFESSION_FIRST || npcData->profession > NPC_PROFESSION_LAST);
     if (npcData->canJoin && !invalidMm7Profession) {
         optionList.push_back(DIALOGUE_13_hiring_related);
     }
 
+    if (mm6 && npcData->field_24)
+        optionList.push_back(DIALOGUE_NEWS);
+
     // TODO(Nik-RE-dev): place NPC events in array
 #define ADD_NPC_SCRIPTED_DIALOGUE(EVENT_ID, MSG_PARAM) \
     if (EVENT_ID) { \
-        if (optionList.size() < 4 && canShowTopic(EVENT_ID)) { \
+        if (optionList.size() < (mm6 ? 6 : 4) && canShowTopic(EVENT_ID)) { \
             optionList.push_back(MSG_PARAM); \
         } \
     }
@@ -610,9 +626,11 @@ std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData) {
     ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_1_evt_id, DIALOGUE_SCRIPTED_LINE_1);
     ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_2_evt_id, DIALOGUE_SCRIPTED_LINE_2);
     ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_3_evt_id, DIALOGUE_SCRIPTED_LINE_3);
-    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_4_evt_id, DIALOGUE_SCRIPTED_LINE_4);
-    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_5_evt_id, DIALOGUE_SCRIPTED_LINE_5);
-    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_6_evt_id, DIALOGUE_SCRIPTED_LINE_6);
+    if (!mm6) {
+        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_4_evt_id, DIALOGUE_SCRIPTED_LINE_4);
+        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_5_evt_id, DIALOGUE_SCRIPTED_LINE_5);
+        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_6_evt_id, DIALOGUE_SCRIPTED_LINE_6);
+    }
 
 #undef ADD_NPC_SCRIPTED_DIALOGUE
 

@@ -12,9 +12,11 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/AttackList.h"
 #include "Engine/MM6/MM6ChestTrap.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterProjectile.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -49,10 +51,11 @@ static std::shared_ptr<ParticleEngine> particle_engine = EngineIocContainer::Res
 std::vector<SpriteObject> pSpriteObjects;
 
 int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
-    // check for valid sprite object
-    if (!uObjectDescID) {
+    // Native MM6 Create (0x42A730) accepts descriptor zero. Prismatic Light's invisible marker has no object record.
+    const bool mm6PrismaticMarker = !uObjectDescID && engine && engine->gameTitle() == GameTitle::MM6 &&
+        uSpellID == mm6::SPELL_PRISMATIC_LIGHT && spriteId == static_cast<SpriteId>(8061);
+    if (!uObjectDescID && !mm6PrismaticMarker)
         return -1;
-    }
 
     // TODO(pskelton): refactor this so check isnt needed
     // To prevent memory corruption this function should never be called for any item in pSpriteObjects
@@ -118,7 +121,12 @@ int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
     return sprite_slot;
 }
 
-static void createSpriteTrailParticle(Vec3f pos, ObjectDescFlags flags) {
+static void createSpriteTrailParticle(Vec3f pos, ObjectDescFlags flags, Color color) {
+    if (engine->gameTitle() == GameTitle::MM6) {
+        mm6::createTrailDot(pos, flags, color);
+        return;
+    }
+
     if (flags & OBJECT_DESC_TRAIL_FIRE) {
         spell_fx_renderer->addFireParticle(pos);
         return;
@@ -208,7 +216,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
             if (pSpriteObjects[uLayingItemID].vVelocity.xy().lengthSqr() < 400) {
                 pSpriteObjects[uLayingItemID].vVelocity.x = 0;
                 pSpriteObjects[uLayingItemID].vVelocity.y = 0;
-                createSpriteTrailParticle(pSpriteObjects[uLayingItemID].vPosition, object->uFlags);
+                createSpriteTrailParticle(pSpriteObjects[uLayingItemID].vPosition, object->uFlags, object->uParticleTrailColor);
                 return;
             }
         }
@@ -282,7 +290,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
         if (collision_state.adjusted_move_distance >= collision_state.move_distance) {
             pSpriteObjects[uLayingItemID].vPosition = collision_state.new_position_lo - Vec3f(0, 0, collision_state.radius_lo);
             pSpriteObjects[uLayingItemID].uSectorID = collision_state.uSectorID;
-            createSpriteTrailParticle(pSpriteObjects[uLayingItemID].vPosition, object->uFlags);
+            createSpriteTrailParticle(pSpriteObjects[uLayingItemID].vPosition, object->uFlags, object->uParticleTrailColor);
             return;
         }
 
@@ -427,7 +435,7 @@ LABEL_25:
                 if (!(pObject->uFlags & OBJECT_DESC_TRAIL_PARTICLE)) {
                     return;
                 }
-                createSpriteTrailParticle(pSpriteObject->vPosition, pObject->uFlags);
+                createSpriteTrailParticle(pSpriteObject->vPosition, pObject->uFlags, pObject->uParticleTrailColor);
                 return;
             }
 
@@ -509,7 +517,7 @@ LABEL_25:
             if (!(pObject->uFlags & OBJECT_DESC_NO_SPRITE)) {
                 return;
             }
-            createSpriteTrailParticle(pSpriteObject->vPosition, pObject->uFlags);
+            createSpriteTrailParticle(pSpriteObject->vPosition, pObject->uFlags, pObject->uParticleTrailColor);
             return;
         }
         // TODO(Nik-RE-dev): is this correct?
@@ -750,7 +758,7 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
     }
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Actor &&
-        mm6::monsterObjectImpact(object->spriteId) != mm6::MonsterObjectImpact::Unverified)
+        mm6::monsterObjectImpact(object->spriteId) != mm6::MonsterObjectImpact::None)
         return mm6::processMonsterObjectImpact(uLayingItemID, pid);
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spriteId == static_cast<SpriteId>(590)) { // The party's blaster shot.
@@ -775,6 +783,9 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
         pAudioPlayer->playSound(SOUND_fireBall, SOUND_MODE_PID, Pid(OBJECT_Sprite, uLayingItemID));
         return 0;
     }
+
+    if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Character && mm6::isElementalObject(*object))
+        return mm6::processPlayerObjectImpact(uLayingItemID, pid);
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Character &&
         mm6::isPlayerAttackSpell(object->uSpellID) && object->uSpellID != mm6::SPELL_SPARKS) {

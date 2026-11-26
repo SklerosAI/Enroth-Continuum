@@ -1,0 +1,143 @@
+# Build and dev setup on macOS
+
+The local toolchain, configured development targets and source-owned Apple silicon MM7 build route.
+
+## Toolchain and private data
+
+Read [HACKING.md](../HACKING.md) before changing source. The project requires CMake 3.27 or newer, Python 3 and a
+supported C++ compiler. The documented Apple minimum is Xcode 16.3 with Apple Clang 16. The Mac MM7 wrapper requires
+native arm64 macOS and the installed Apple SDK, compiler, `lipo` and `otool` tools.
+
+On the owner's Mac the configured tools live under `~/enroth-tools`. Source its environment when using that setup:
+
+```sh
+source "$HOME/enroth-tools/env.sh"
+```
+
+Keep compiler, linker and dependency-prefix settings from unrelated environments out of the build. The MM7 wrapper
+selects the compiler and SDK through `xcrun`, clears inherited compiler/linker overrides and verifies the helper's
+dynamic dependencies. Its accepted dynamic links are Apple system libraries and frameworks.
+
+Original game installations, saves, private mods, captures and logs remain outside Git. The Atlas uses separate
+`Game Data/<title>` and `Profiles/<title>-Atlas` folders under the Enroth Continuum support folder. Direct MM7 uses
+that MM7 profile too. See [runtime paths](engine-architecture.md#data-paths-and-filesystems) and
+[source and privacy](source-and-privacy.md). Build output never includes original game data.
+
+## Runtime paths on macOS
+
+`--data-path` selects an explicit data folder first. Without it, an environment override becomes the only candidate.
+MM7 prefers `ENROTH_CONTINUUM_MM7_PATH`, then accepts `OPENENROTH_MM7_PATH`. MM6 uses `OPENENROTH_MM6_PATH`.
+Without an override, MM7 checks its support-folder data root before the working directory. MM6 checks the working
+directory before its support-folder data root. Each candidate must satisfy the title's own data validation.
+
+| Entry | Data root under the support folder | Default profile under the support folder |
+|---|---|---|
+| Direct MM7 and Atlas MM7 | `Game Data/MM7` | `Profiles/MM7-Atlas` |
+| Direct MM6 | `Game Data/MM6/app` | `Profiles/MM6` |
+| Atlas MM6 | `Game Data/MM6/app` | `Profiles/MM6-Atlas` |
+| Upstream helper through Atlas | The separately selected MM7 data folder | `Profiles/MM7-OpenEnroth` |
+
+The support folder is `~/Library/Application Support/Enroth Continuum/`. An explicit `--user-path` replaces the
+engine's default profile. Atlas passes its own explicit data and profile paths, so its configured folder takes
+precedence. Profiles, title data and recordings remain separate.
+
+MM7 uses `enroth-continuum-mm7.ini` and `logs/enroth-continuum-mm7.log`. It can read a selected profile's legacy
+`openenroth.ini` when the new config is absent, and writes the new name without modifying the legacy file. MM6 uses
+`openenroth.ini` and `logs/openenroth.log`. MM7 startup does not import saves from the data folder. Existing saves with
+colliding names require an explicit transfer choice with both originals preserved.
+
+## Configured development checkout
+
+A configured `build/` belongs to its checkout. Reuse a suitable existing tree and its known configuration before
+creating another. Ordinary shared CMake configuration retains inherited dependency choices. The source-owned MM7
+route below explicitly selects local-only inputs.
+
+Typical configured targets are:
+
+```sh
+cmake --build build --target MM7 --parallel 3
+cmake --build build --target OpenEnroth_GameTest OpenEnroth_UnitTest --parallel 3
+cmake --build build --target check_style --parallel 3
+```
+
+`MM6` builds the separate title-locked MM6 helper. Tests require `OE_BUILD_TESTS=ON`. Style and tidy targets require
+their corresponding CMake options. `check_tidy` needs clang-tidy 22 and `run-clang-tidy` on the configured path.
+Its absence is an explicit unchecked gate, not a successful tidy run.
+
+The owner's `enroth-build <target> ...` helper enforces the shared build slots and three-job limit. Use the current
+lane coordination policy from [agent workflow](agent-workflow.md). Keep at least 10 GB free disk space and check
+load and swap before long runs. A source-owned wrapper invoked directly also needs coordinated build capacity.
+
+The test binaries run from the checkout root. `--headless` uses the null platform and renderer. `--offscreen-gl`
+creates hidden graphics output and has stricter destination guards. Neither mode establishes ordinary Mac input or
+heard audio. [Testing](testing.md) owns the exact options, environment variables, gate runners and capture policy.
+
+## Source-owned MM7 build and stage
+
+From the exact checkout or clean tracked-source export to be built:
+
+```sh
+python3 tools/build_mm7_macos.py /absolute/new/mm7-build \
+  --cmake /absolute/path/to/cmake \
+  --ninja /absolute/path/to/ninja \
+  --jobs 3
+```
+
+CMake and Ninja options may be omitted when the intended executables are on `PATH`. The output root must be new,
+absolute and separate from the source checkout, Applications and private game/profile storage. The wrapper refuses
+an existing root. It creates dependency output, an engine build, logs and a staged
+`Atlas/Enroth Continuum.app`. It never installs or copies game data or saves.
+
+The route builds the tracked dependency recipe, then selects `EC_LOCAL_ONLY_CONFIGURE=ON`,
+`EC_MM7_MAC_ICONV_ADAPTER=ON`, `OE_USE_PREBUILT_DEPENDENCIES=OFF` and the recipe's validated
+`EC_LOCAL_DEPS_PREFIX`. It checks the actual link inputs, arm64 identity and system-only dynamic dependencies before
+assembling Atlas. It bypasses the ordinary dependency-release archives and ztd.text input on this scoped Mac route.
+Other configurations retain their own dependency paths.
+
+The wrapper disables tests and style in its helper build. A test-capable component configuration must enable those
+targets explicitly while retaining the validated local-only inputs. The November 25 audit separately built the
+helper, both test targets and style with network denied and caches disabled, then verified the installed candidate.
+It reused its complete validated dependency build. That component acceptance does not claim a fresh end-to-end
+invocation of the current wrapper. [MM7 status](mm7-status.md) holds the dated artifact result.
+
+The Mac encoding adapter covers the production UTF-8, Windows-1251 and ASCII calls. It does not claim parity for
+every legacy or CJK encoding. Other configurations retain their existing encoding implementation.
+
+## Atlas assembly and title preservation
+
+`launcher/assemble.py` accepts explicit `--mm7-app`, `--mm6-app` and optional upstream helper inputs. With
+`--reuse-from APP`, helpers and their build records are carried forward unless explicitly replaced. Rebuilding one
+title is not an instruction to replace another helper. The MM7 wrapper stages its MM7 candidate. A combined
+replacement must deliberately preserve or supply each other playable helper.
+
+The assembler verifies helper identity and title locks, copies build records, builds the Swift launcher and signs
+the staged bundle. Stage first, validate exact identities and the relevant runtime gates, then handle installation
+as a separate operation. A source revision, published tag, staged helper and installed helper can have different
+identities. A Git-free export may report an unknown startup revision, so retain the source/build provenance ledger.
+A personal build does not require publishing or changing a tag.
+
+## Notices and attribution
+
+OpenEnroth supplies the engine foundation, history and LGPL-3.0-or-later license. Preserve `LICENSE`, contributor
+credit and [CREDITS.md](../CREDITS.md). The fork's upstream relationship is documented in [upstream](upstream.md).
+
+The dependency recipe records its source identities, archive hashes, configuration and notice hashes in its build
+report. The assembler's `--mm7-deps-build-root` input verifies those records and the complete source-notice set.
+It rejects missing, changed, extra or symlinked notices. Atlas carries the project notices under
+`Contents/Resources/Notices/` and media notices under `Contents/Resources/Notices/MM7-Media/`.
+
+Original game assets are excluded. Public binary-distribution review is a separate optional activity. The accepted
+personal Mac build milestone does not claim that review has been completed.
+
+## Source
+
+- [HACKING.md](../HACKING.md), [CMakeLists.txt](../CMakeLists.txt)
+- [build_mm7_macos.py](../tools/build_mm7_macos.py),
+  [build_mm7_macos_dependencies.py](../tools/build_mm7_macos_dependencies.py)
+- [SOURCES.json](../thirdparty/repo-source/SOURCES.json)
+- [assemble.py](../launcher/assemble.py), [build.sh](../launcher/build.sh)
+- [EncodingMac.cpp](../src/Utility/String/EncodingMac.cpp),
+  [src/Bin/OpenEnroth/CMakeLists.txt](../src/Bin/OpenEnroth/CMakeLists.txt)
+- [LICENSE](../LICENSE), [CREDITS.md](../CREDITS.md)
+
+See also: [Testing](testing.md), [MM7 status](mm7-status.md), [Releases](releases.md), [Mods and Atlas](mods-and-atlas.md), [Source and privacy](source-and-privacy.md)

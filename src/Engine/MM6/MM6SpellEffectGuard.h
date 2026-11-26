@@ -20,13 +20,10 @@ enum class SpellEffectSource {
 /**
  * @param spell                         MM6 spell ID.
  * @return                              Whether a player cast of this spell from the spellbook has a verified target,
- *                                      cost, recovery and effect. These are the attack spells of `isPlayerAttackSpell`,
- *                                      the travel spells Feather Fall, Jump, Fly and Water Walk, and the support spells
- *                                      Torch Light, Wizard Eye, the five protections, Bless, Healing Touch, Heroism,
- *                                      Cure Weakness, First Aid and Cure Wounds.
+ *                                      cost, recovery and effect.
  */
 inline bool isVerifiedPlayerSpell(SpellId spell) {
-    if (isPlayerAttackSpell(spell))
+    if (isPlayerAttackSpell(spell) || isElementalCast(spell))
         return true;
     switch (static_cast<int>(spell)) {
         case 1:
@@ -38,6 +35,9 @@ inline bool isVerifiedPlayerSpell(SpellId spell) {
         case 21:
         case 25:
         case 27:
+        case 29:
+        case 31:
+        case 33:
         case 36:
         case 46:
         case 47:
@@ -46,6 +46,7 @@ inline bool isVerifiedPlayerSpell(SpellId spell) {
         case 68:
         case 69:
         case 71:
+        case 79:
             return true;
         default:
             return false;
@@ -107,21 +108,9 @@ inline void requireVerifiedSpellEffect(GameTitle title, SpellId spell, SpellEffe
         return;
     if (source == SpellEffectSource::Event && isVerifiedEventSpell(spell))
         return;
-    if (source == SpellEffectSource::Damage && isPlayerAttackSpell(spell))
+    if (source == SpellEffectSource::Damage && isPlayerDamageSpell(spell))
         return;
     throw std::runtime_error("MM6 spell target and effect dispatch are not implemented");
-}
-
-/**
- * Refuses an MM6 player cast that uses a fixed skill instead of the caster's own, as scrolls, NPCs and temples do.
- * Only the spellbook cost and recovery rule is verified.
- *
- * @param spell                         Spell being queued.
- * @param hasSkillOverride              Whether the cast supplies its own skill.
- */
-inline void requireVerifiedPlayerCastSkill(SpellId spell, bool hasSkillOverride) {
-    if (hasSkillOverride && isRegularSpell(spell))
-        throw std::runtime_error("MM6 scroll, NPC and temple casts lack a verified cost and recovery rule");
 }
 
 /**

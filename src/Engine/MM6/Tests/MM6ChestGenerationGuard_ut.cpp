@@ -1,5 +1,8 @@
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <stdexcept>
+#include <vector>
 
 #include "Testing/Unit/UnitTest.h"
 
@@ -51,7 +54,8 @@ UNIT_TEST(MM6ChestGenerationGuard, RejectsUnprovedMarkerAndMapLevels) {
     EXPECT_FALSE(mm6::chestTreasureLevelRangeForMarker(-1, static_cast<MapTreasureLevel>(7)));
 }
 
-UNIT_TEST(MM6ChestGenerationGuard, BasePickerKeepsOriginalZeroRemainder) {
+UNIT_TEST(MM6ChestGenerationGuard, BasePickerGivesEveryItemItsWeight) {
+    // The any-item roll gave item 1 a chance at weight 0 and the last weighted item one chance less than its weight.
     std::array<int, 399> weights{};
     weights[4] = 3;  // Item 5.
     weights[9] = 2;  // Item 10.
@@ -59,7 +63,7 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerKeepsOriginalZeroRemainder) {
 
     auto zero = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_4, weights, artifacts, 4);
     ASSERT_TRUE(zero.has_value());
-    EXPECT_EQ(zero->itemId, 1);  // The original remainder-zero branch ignores item 1's zero weight.
+    EXPECT_EQ(zero->itemId, 5);  // Remainder 0.
     EXPECT_EQ(zero->drawsConsumed, 2);  // Artifact candidate is drawn even below tier 6.
     EXPECT_EQ(zero->nextRngState, 3323539102u);
     EXPECT_EQ(zero->generatedArtifactFlags, artifacts);
@@ -69,6 +73,18 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerKeepsOriginalZeroRemainder) {
     EXPECT_EQ(weighted->itemId, 10);
     EXPECT_EQ(weighted->drawsConsumed, 2);
     EXPECT_EQ(weighted->nextRngState, 505908858u);
+
+    std::array<int, 11> picks{};
+    std::uint32_t state = 1;
+    for (int i = 0; i < 5000; i++) {
+        auto pick = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_4, weights, artifacts, state);
+        ASSERT_TRUE(pick.has_value());
+        ASSERT_TRUE(pick->itemId == 5 || pick->itemId == 10);
+        picks[pick->itemId]++;
+        state = pick->nextRngState;
+    }
+    EXPECT_NEAR(picks[5], 3000, 100);
+    EXPECT_NEAR(picks[10], 2000, 100);
 }
 
 UNIT_TEST(MM6ChestGenerationGuard, BasePickerStagesTierSixArtifactAndFallback) {
@@ -100,6 +116,40 @@ UNIT_TEST(MM6ChestGenerationGuard, BasePickerStagesTierSixArtifactAndFallback) {
     ASSERT_TRUE(limited.has_value());
     EXPECT_EQ(limited->itemId, 5);
     EXPECT_EQ(limited->generatedArtifactFlags, artifacts);
+}
+
+UNIT_TEST(MM6ChestGenerationGuard, BasePickerUnderAllArtifactsSkipsCollectedWithNoCap) {
+    // Under the All Artifacts mod the tier-6 roll skips collected artifacts instead of generated ones, past the cap of
+    // 13, with the same draws.
+    std::array<int, 399> weights{};
+    weights[4] = 3;
+    weights[9] = 2;
+    std::array<std::uint8_t, 30> generated{};
+    for (int i = 5; i < 18; ++i)
+        generated[i] = 1;
+    std::array<std::uint8_t, 30> collected{};
+
+    auto pastCap = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_6, weights, generated, 17, &collected);
+    ASSERT_TRUE(pastCap.has_value());
+    EXPECT_EQ(pastCap->itemId, 404);
+    EXPECT_EQ(pastCap->drawsConsumed, 2);
+    EXPECT_EQ(pastCap->nextRngState, 1743419155u);
+    EXPECT_EQ(pastCap->generatedArtifactFlags[4], 1);
+
+    generated[4] = 1;
+    auto again = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_6, weights, generated, 17, &collected);
+    ASSERT_TRUE(again.has_value());
+    EXPECT_EQ(again->itemId, 404);  // Generated but never collected.
+
+    collected[4] = 1;
+    auto skipped = mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_6, weights, generated, 17, &collected);
+    ASSERT_TRUE(skipped.has_value());
+    EXPECT_EQ(skipped->itemId, 5);
+    EXPECT_EQ(skipped->drawsConsumed, 3);
+    EXPECT_EQ(skipped->nextRngState, 1967211914u);
+
+    collected[4] = 2;
+    EXPECT_FALSE(mm6::pickChestBaseItemId(GameTitle::MM6, ITEM_TREASURE_LEVEL_6, weights, generated, 17, &collected));
 }
 
 UNIT_TEST(MM6ChestGenerationGuard, BasePickerFailsClosedForInvalidInputsAndMM7) {
@@ -333,6 +383,106 @@ UNIT_TEST(MM6ChestGenerationGuard, PlacementRejectsMalformedOrRepeatedInputAtomi
     EXPECT_FALSE(mm6::placeChestItemsDetached(input));
 }
 
+UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementLeavesFittingChestAsVanilla) {
+    // A chest whose items all fit is laid out as MM6.exe does, with the same random draws.
+    mm6::ChestPlacementInput input;
+    input.title = GameTitle::MM6;
+    input.width = 3;
+    input.height = 2;
+    input.rngState = 67;
+    input.items[0] = {10, 16, 16, 0, 1};
+    input.items[1] = {135, 50, 16, 0, 2};
+    input.items[2] = {200, 16, 16, 0, 3};
+    const auto vanilla = mm6::placeChestItemsDetached(input);
+    input.overflow = mm6::ChestOverflow::Paged;
+    const auto fixed = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(vanilla && fixed);
+    EXPECT_EQ(fixed->grid, vanilla->grid);
+    EXPECT_EQ(fixed->items[1].currentCharges, 28);
+    EXPECT_EQ(fixed->drawsConsumed, 206);
+    EXPECT_EQ(fixed->nextRngState, 4188316497u);
+}
+
+UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementPutsMostValuableItemFirst) {
+    // Only one of the two items fits. MM6.exe showed the first slot's, the fix shows the more valuable one on the first
+    // page, and a quest item before anything.
+    mm6::ChestPlacementInput input;
+    input.title = GameTitle::MM6;
+    input.width = 2;
+    input.height = 1;
+    input.rngState = 4;
+    input.overflow = mm6::ChestOverflow::Paged;
+    input.items[0] = {10, 16, 16, 0, 1};
+    input.items[1] = {20, 50, 16, 0, 50};
+    auto placed = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(placed);
+    EXPECT_EQ(placed->grid[0], 2);
+    EXPECT_EQ(placed->grid[1], -1);
+    EXPECT_EQ(placed->pages, (std::vector<mm6::ChestPageItem>{{1, 0, 0}}));
+    EXPECT_EQ(placed->placedCount, 2);
+    EXPECT_EQ(placed->unplacedCount, 0);
+    EXPECT_EQ(placed->drawsConsumed, 192);
+
+    input.items[0] = {10, 16, 16, 0, 1000};
+    input.items[1] = {450, 50, 16, 0, 0};
+    placed = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(placed);
+    EXPECT_EQ(placed->grid[0], 2);
+    EXPECT_EQ(placed->grid[1], -1);
+}
+
+UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementCompactsWhenScatterShowsLess) {
+    // The shuffle puts the first two-cell item in the middle of a four-cell row, leaving no room for the second. Packed
+    // from the left, both fit.
+    mm6::ChestPlacementInput input;
+    input.title = GameTitle::MM6;
+    input.width = 4;
+    input.height = 1;
+    input.rngState = 2;
+    input.items[0] = {10, 50, 16, 0, 5};
+    input.items[1] = {11, 50, 16, 0, 5};
+    const auto vanilla = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(vanilla);
+    EXPECT_EQ(vanilla->placedCount, 1);
+    EXPECT_EQ(vanilla->grid[1], 1);
+
+    input.overflow = mm6::ChestOverflow::Paged;
+    const auto fixed = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(fixed);
+    EXPECT_EQ(fixed->placedCount, 2);
+    EXPECT_EQ(fixed->unplacedCount, 0);
+    EXPECT_EQ(fixed->grid, (std::array<std::int16_t, 140>{1, -1, 2, -3}));
+    EXPECT_EQ(fixed->drawsConsumed, 166);
+    EXPECT_EQ(fixed->nextRngState, 3573641392u);
+}
+
+UNIT_TEST(MM6ChestGenerationGuard, OverflowPlacementPutsTheRestOnLaterPages) {
+    // A chest with room for one of its four items. Each takes a page of its own, most valuable first, and the wand on
+    // the second page draws its charges.
+    mm6::ChestPlacementInput input;
+    input.title = GameTitle::MM6;
+    input.width = 2;
+    input.height = 2;
+    input.rngState = 4;
+    input.items[0] = {10, 50, 50, 0, 1};
+    input.items[1] = {135, 50, 50, 0, 5};
+    input.items[2] = {11, 50, 50, 0, 9};
+    input.items[3] = {12, 50, 50, 0, 3};
+    const auto vanilla = mm6::placeChestItemsDetached(input);
+    input.overflow = mm6::ChestOverflow::Paged;
+    const auto paged = mm6::placeChestItemsDetached(input);
+    ASSERT_TRUE(vanilla && paged);
+    EXPECT_TRUE(vanilla->pages.empty());
+    EXPECT_EQ(vanilla->items[1].currentCharges, 0);
+    EXPECT_EQ(paged->grid, (std::array<std::int16_t, 140>{3, -1, -1, -1}));
+    EXPECT_EQ(paged->pages, (std::vector<mm6::ChestPageItem>{{1, 1, 0}, {2, 3, 0}, {3, 0, 0}}));
+    EXPECT_EQ(paged->placedCount, 4);
+    EXPECT_EQ(paged->unplacedCount, 0);
+    EXPECT_GE(paged->items[1].currentCharges, 10);
+    EXPECT_LE(paged->items[1].currentCharges, 30);
+    EXPECT_EQ(paged->drawsConsumed, vanilla->drawsConsumed + 1);
+}
+
 UNIT_TEST(MM6ChestGenerationGuard, DirectArtifactPickerIncludesOriginalExtraCandidate) {
     mm6::DirectArtifactScanMemory memory{};
     auto picked = mm6::pickDirectChestArtifactDetached(GameTitle::MM6, memory, 0);
@@ -432,4 +582,30 @@ UNIT_TEST(MM6ChestGenerationGuard, SafeDirectArtifactPolicyCapsUnionAndRejectsMa
     owned[12] = 0;
     generated[12] = 2;
     EXPECT_FALSE(mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 17));
+}
+
+UNIT_TEST(MM6ChestGenerationGuard, SafeDirectArtifactPolicyUnderAllArtifactsSkipsOwnedAndCollected) {
+    // Under the All Artifacts mod the direct picker has no cap and skips what the party carries or collected, not what
+    // was generated.
+    std::array<std::uint8_t, 30> owned{};
+    std::array<std::uint8_t, 30> generated{};
+    std::array<std::uint8_t, 30> collected{};
+    for (int i = 0; i < 12; ++i)
+        generated[i] = 1;
+    owned[12] = 1;
+    auto uncapped = mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 0, &collected);
+    ASSERT_TRUE(uncapped.has_value());
+    EXPECT_FALSE(uncapped->capped);
+    EXPECT_EQ(uncapped->candidateCount, 29);
+    EXPECT_EQ(uncapped->itemId, 409);
+    EXPECT_EQ(uncapped->generatedArtifactFlags, generated);  // 409 was generated before and never collected.
+
+    collected[9] = 1;
+    auto skipped = mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 0, &collected);
+    ASSERT_TRUE(skipped.has_value());
+    EXPECT_EQ(skipped->candidateCount, 28);
+    EXPECT_EQ(skipped->itemId, 411);
+
+    collected[9] = 2;
+    EXPECT_FALSE(mm6::pickDirectChestArtifactSafePolicy(GameTitle::MM6, owned, generated, 0, &collected));
 }

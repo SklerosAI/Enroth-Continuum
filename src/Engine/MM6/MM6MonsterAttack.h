@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cassert>
 #include <cmath>
 #include <stdexcept>
 #include <initializer_list>
@@ -79,13 +80,18 @@ inline bool wearsUnbrokenItem(const Character &character, ItemSlot slot, int ite
 /**
  * @param character                     Character an arrow hits.
  * @return                              How many times the original halves the arrow's damage for this character. The
- *                                      Shield buff, any Shielding item, the artifact 408 in the armor slot and the
- *                                      artifact 423 in either hand halve it once each.
+ *                                      Shield buff, any Shielding item, Valeria (408) and Aegis (423) in either hand
+ *                                      halve it once each. MM6.exe looks for Valeria in the armor slot, where a shield
+ *                                      can't go, `gameplay.fix_valeria_shield` off keeps that.
  */
 inline int arrowHalvings(const Character &character) {
     int result = character.pCharacterBuffs[CHARACTER_BUFF_SHIELD].Active();
     result += wearsUnbrokenEnchantment(character, ITEM_ENCHANTMENT_OF_SHIELDING);
-    result += wearsUnbrokenItem(character, ITEM_SLOT_ARMOUR, 408);
+    if (engine->config->gameplay.FixValeriaShield.value()) {
+        result += wearsUnbrokenItem(character, ITEM_SLOT_MAIN_HAND, 408) || wearsUnbrokenItem(character, ITEM_SLOT_OFF_HAND, 408);
+    } else {
+        result += wearsUnbrokenItem(character, ITEM_SLOT_ARMOUR, 408); // MM6.exe 0x431F7E.
+    }
     result += wearsUnbrokenItem(character, ITEM_SLOT_MAIN_HAND, 423) || wearsUnbrokenItem(character, ITEM_SLOT_OFF_HAND, 423);
     return result;
 }
@@ -329,7 +335,9 @@ inline void damageCharacterFromMonsterObject(const SpriteObject &object, int tar
 /**
  * Handles an object that a monster launched hitting something, as the original object collision routine does.
  *
- * @param spriteIndex                   Index of the object in `pSpriteObjects`.
+ * @offset 0x45C670
+ *
+ * @param spriteIndex                   Index of the object in `pSpriteObjects`, its `monsterObjectImpact` isn't `None`.
  * @param target                        What it hit.
  * @return                              Whether the object flies on.
  */
@@ -346,15 +354,29 @@ inline bool processMonsterObjectImpact(int spriteIndex, Pid target) {
         return false;
     }
 
-    if (impact == MonsterObjectImpact::Missile) {
+    if (impact == MonsterObjectImpact::Paralyze) {
+        if (target.type() == OBJECT_Character && engine->config->gameplay.FixMonsterParalyze.value()) {
+            Actor &actor = pActors[object.spell_caster_pid.id()];
+            receiveSpecialAttack(pParty->pCharacters[stru_50C198.which_player_to_attack(&actor)], SPECIAL_ATTACK_PARALYZED, *grng);
+        }
+        SpriteObject::Remove(spriteIndex);
+        return false;
+    }
+
+    if (impact == MonsterObjectImpact::Cloud) {
+        if (target.type() == OBJECT_Face || target.type() == OBJECT_Decoration || target.type() == OBJECT_None)
+            return true;
+        if (target.type() != OBJECT_Sprite)
+            applySpellSpriteDamage(spriteIndex, target);
+    } else if (impact == MonsterObjectImpact::Missile) {
         applySpellSpriteDamage(spriteIndex, target);
     } else if (impact == MonsterObjectImpact::FingerOfDeath) {
         if (target.type() == OBJECT_Character && grng->random(100) < object.spell_level) {
             Actor &actor = pActors[object.spell_caster_pid.id()];
             receiveSpecialAttack(pParty->pCharacters[stru_50C198.which_player_to_attack(&actor)], SPECIAL_ATTACK_DEAD, *grng);
         }
-    } else if (impact != MonsterObjectImpact::Explosion && impact != MonsterObjectImpact::Meteor) {
-        throw std::runtime_error("MM6 monster object impact is not verified");
+    } else {
+        assert(impact == MonsterObjectImpact::Explosion || impact == MonsterObjectImpact::Meteor);
     }
     object.spriteId = monsterObjectExplosion(object.spriteId);
     object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);

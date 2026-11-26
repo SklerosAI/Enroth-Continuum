@@ -12,8 +12,6 @@ private let portraitMoods = ["normal", "talk", "smile", "sad", "hurt", "pain", "
                              "paralyzed", "stone", "zombie", "dead", "eradicated"]
 private let rollingVideoHotKeyID: UInt32 = 1
 private weak var rollingVideoHotKeyOwner: AtlasApp?
-private let mm6RuleNames = ["creation.json", "spells.json", "first-aid.json", "power-cure.json", "timed-cures.json",
-                            "combat-buffs.json", "house-rooms.json", "transport.json", "shop-stock.json"]
 
 private func rollingVideoHotKeyHandler(_ nextHandler: EventHandlerCallRef?, _ event: EventRef?,
                                        _ userData: UnsafeMutableRawPointer?) -> OSStatus {
@@ -59,31 +57,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
 
     /**
-     * Atlas profiles are isolated from the MM6 integration profile, but the current MM6 runtime needs its local rule
-     * JSON. Seed only missing files so a player-owned Atlas profile is never overwritten.
+     * Atlas profiles are isolated from the MM6 integration profile. Seed its config only when missing, so a
+     * player-owned Atlas profile is never overwritten.
      */
     private func seedMM6Profile(_ profilePath: URL) throws {
         let fileManager = FileManager.default
         let source = supportPath.appendingPathComponent("Profiles/MM6", isDirectory: true)
-        let sourceRules = source.appendingPathComponent("rules", isDirectory: true)
-        let targetRules = profilePath.appendingPathComponent("rules", isDirectory: true)
-        var isDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: sourceRules.path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            throw NSError(domain: "AtlasMM6Profile", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                "The local MM6 rule set is missing. Restore Profiles/MM6/rules before launching MM6."])
-        }
-        try fileManager.createDirectory(at: targetRules, withIntermediateDirectories: true)
-        for name in mm6RuleNames {
-            let input = sourceRules.appendingPathComponent(name)
-            let output = targetRules.appendingPathComponent(name)
-            guard fileManager.fileExists(atPath: input.path) else {
-                throw NSError(domain: "AtlasMM6Profile", code: 2, userInfo: [NSLocalizedDescriptionKey:
-                    "The local MM6 rule set is incomplete (missing \(name))."])
-            }
-            if !fileManager.fileExists(atPath: output.path) {
-                try fileManager.copyItem(at: input, to: output)
-            }
-        }
         let sourceConfig = source.appendingPathComponent("openenroth.ini")
         let targetConfig = profilePath.appendingPathComponent("openenroth.ini")
         if fileManager.fileExists(atPath: sourceConfig.path), !fileManager.fileExists(atPath: targetConfig.path) {
@@ -386,16 +365,16 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "backup-saves" { backupSaves() }
         else if action == "mods-on" { preferences.set(true, forKey: "mods.mm7.enabled"); sendState(message: "MM7 private mods will apply at the next launch.") }
         else if action == "mods-off" { preferences.set(false, forKey: "mods.mm7.enabled"); sendState(message: "Vanilla MM7 will run at the next launch.") }
-        else if action == "vendor-refresh-on" { preferences.set(true, forKey: "mods.vendorRefreshOnEntry"); preferences.set(true, forKey: "mods.mm6.vendorRefreshOnEntry"); sendState(message: "Fresh vendor stock is saved for MM6 and MM7. MM7 applies on the next private-mods launch.") }
+        else if action == "vendor-refresh-on" { preferences.set(true, forKey: "mods.vendorRefreshOnEntry"); preferences.set(true, forKey: "mods.mm6.vendorRefreshOnEntry"); sendState(message: "Fresh vendor stock is saved for MM6 and MM7. MM6 applies on its next launch, MM7 on the next private-mods launch.") }
         else if action == "vendor-refresh-off" { preferences.set(false, forKey: "mods.vendorRefreshOnEntry"); preferences.set(false, forKey: "mods.mm6.vendorRefreshOnEntry"); sendState(message: "Vendor stock will use its normal refresh schedule on the next launch.") }
         else if action == "all-artifacts-storage-on" { preferences.set(true, forKey: "mods.mm7.allArtifactsStorage"); sendState(message: "All Artifacts + Storage will apply on the next private-mods MM7 launch.") }
+        else if action == "mm6-all-artifacts-on" { preferences.set(true, forKey: "mods.mm6.allArtifacts"); sendState(message: "All Artifacts will apply on the next MM6 launch.") }
+        else if action == "mm6-all-artifacts-off" { preferences.set(false, forKey: "mods.mm6.allArtifacts"); sendState(message: "MM6 will use its normal artifact cap on the next launch.") }
         else if action == "all-artifacts-storage-off" { preferences.set(false, forKey: "mods.mm7.allArtifactsStorage"); sendState(message: "MM7 will use its normal artifact cap and chest behavior on the next launch.") }
         else if action == "monster-loot-reroll-on" || action == "chest-reroll-on" { setFortunesTurn(true, title: "mm7") }
         else if action == "monster-loot-reroll-off" || action == "chest-reroll-off" { setFortunesTurn(false, title: "mm7") }
         else if action == "mm6-monster-loot-reroll-on" || action == "mm6-chest-reroll-on" { setFortunesTurn(true, title: "mm6") }
         else if action == "mm6-monster-loot-reroll-off" || action == "mm6-chest-reroll-off" { setFortunesTurn(false, title: "mm6") }
-        else if action == "mm6-all-artifacts-on" { preferences.set(true, forKey: "mods.mm6.allArtifacts"); sendState(message: "All Artifacts will apply on the next MM6 launch.") }
-        else if action == "mm6-all-artifacts-off" { preferences.set(false, forKey: "mods.mm6.allArtifacts"); sendState(message: "MM6 will use its normal artifact cap on the next launch.") }
         else if action == "dragoon-class-on" { preferences.set(true, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon will be available in MM7 party creation on the next private-mods launch.") }
         else if action == "dragoon-class-off" { preferences.set(false, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon is off for the next MM7 launch.") }
         else if action.hasPrefix("choose-portrait-") {
@@ -463,8 +442,10 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "vendorRefreshOnEntry": preferences.bool(forKey: "mods.vendorRefreshOnEntry"),
             "mm6VendorRefreshOnEntry": preferences.bool(forKey: "mods.mm6.vendorRefreshOnEntry"),
             "allArtifactsStorage": preferences.bool(forKey: "mods.mm7.allArtifactsStorage"),
+            "chestReroll": fortunesTurnEnabled("mm7"),
             "monsterLootReroll": fortunesTurnEnabled("mm7"),
             "mm6AllArtifacts": preferences.bool(forKey: "mods.mm6.allArtifacts"),
+            "mm6ChestReroll": fortunesTurnEnabled("mm6"),
             "mm6MonsterLootReroll": fortunesTurnEnabled("mm6"),
             "dragoonClass": preferences.bool(forKey: "mods.mm7.dragoonClass"),
             "portraits": (1...4).map { validPortraitURL($0, mood: "normal") != nil },
@@ -871,6 +852,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     monsterLootReroll: fortunesTurnEnabled("mm7"),
                                                     dragoonClass: preferences.bool(forKey: "mods.mm7.dragoonClass"),
                                                     mm6AllArtifacts: preferences.bool(forKey: "mods.mm6.allArtifacts"),
+                                                    mm6ChestReroll: fortunesTurnEnabled("mm6"),
                                                     mm6MonsterLootReroll: fortunesTurnEnabled("mm6"))
             let startedAt = Date()
             process.terminationHandler = { [weak self] finished in

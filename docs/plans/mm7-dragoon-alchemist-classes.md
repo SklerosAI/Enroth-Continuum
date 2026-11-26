@@ -7,7 +7,7 @@
 > *Dragoon class · MM7* switch, and a load refusal by class ID range with no
 > save marker. Only the Knight promotion route is bridged. The class registry
 > refactor of checkpoint A was skipped. Current source and
-> [MM7 Dragoon Mod](../../.llm-wiki/MM7-Dragoon-Mod.md) supersede the entire
+> [MM7 Dragoon](../mm7-dragoon.md) supersede the entire
 > numbered proposal below, which is preserved as historical design. Alchemist,
 > Samurai, Berserker and Sage are not implemented. This reviewed MM7 plan is
 > tracked; preserving it does not authorize or begin the remaining class work.

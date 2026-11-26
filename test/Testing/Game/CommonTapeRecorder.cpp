@@ -53,6 +53,14 @@ TestMultiTape<MusicId> CommonTapeRecorder::music() {
     return _controller->recordFunctionTape<MusicId>(CALL_PLAY_MUSIC);
 }
 
+TestMultiTape<float> CommonTapeRecorder::musicStartSeconds() {
+    return _controller->recordFunctionTape<float>(CALL_MUSIC_START_SECONDS);
+}
+
+TestMultiTape<std::string> CommonTapeRecorder::videoRequests() {
+    return _controller->recordFunctionTape<std::string>(CALL_VIDEO_REQUEST);
+}
+
 TestTape<int64_t> CommonTapeRecorder::totalExperience() {
     return custom([] {
         int64_t result = 0;
@@ -228,6 +236,10 @@ TestMultiTape<DoorState> CommonTapeRecorder::doorStates(std::initializer_list<in
 
 TestMultiTape<SoundId> CommonTapeRecorder::sounds() {
     return _controller->recordFunctionTape<SoundId>(CALL_PLAY_SOUND);
+}
+
+TestMultiTape<SpeechId> CommonTapeRecorder::speeches() {
+    return _controller->recordFunctionTape<SpeechId>(CALL_PLAY_SPEECH);
 }
 
 TestMultiTape<std::string> CommonTapeRecorder::hudTextures() {

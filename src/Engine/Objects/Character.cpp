@@ -22,20 +22,27 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ActualStatCondition.h"
+#include "Engine/MM6/MM6ArtifactBonus.h"
 #include "Engine/MM6/MM6Calendar.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6EventSpell.h"
+#include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6MonsterPreferences.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6Potion.h"
+#include "Engine/MM6/MM6SkillBonus.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6SpellLearning.h"
+#include "Engine/MM6/MM6VoiceRules.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
@@ -69,72 +76,30 @@
 #include "GUI/UI/ItemGrid.h"
 
 #include "Library/Logger/Logger.h"
-#include "Library/Json/Json.h"
 
 #include "Utility/IndexedArray.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
 namespace mm6 {
-namespace {
 
-std::optional<CreationRules> loadedCreationRules;
+static std::optional<CreationRules> loadedCreationRules;
 
-template <size_t N>
-std::array<int, N> readIntArray(const Json &rows, int maximum) {
-    if (!rows.is_array() || rows.size() != N)
-        throw std::runtime_error("Invalid MM6 creation rules array shape");
-    std::array<int, N> result{};
-    for (size_t i = 0; i < N; ++i) {
-        if (!rows[i].is_number_integer())
-            throw std::runtime_error("Invalid MM6 creation rules value type");
-        const int value = rows[i].get<int>();
-        if (value < 0 || value > maximum)
-            throw std::runtime_error("Invalid MM6 creation rules value");
-        result[i] = value;
+void loadCreationRules(const Executable &exe) {
+    CreationRules rules;
+    for (int family = 0; family < kClassFamilyCount; family++) {
+        rules.hpBase[family] = exe.u8(0x4C2630 + family);
+        rules.spBase[family] = exe.u8(0x4C2638 + family);
+        for (int stat = 0; stat < kAttributeCount; stat++)
+            rules.startingStats[family][stat] = exe.u8(0x4C2668 + kAttributeCount * family + stat);
+        for (int skill = 0; skill < kSkillCount; skill++)
+            rules.startingSkills[family][skill] = exe.u8(0x4C2694 + kSkillCount * family + skill);
     }
-    return result;
-}
-
-}  // namespace
-
-void loadCreationRules(const Blob &source) {
-    if (source.size() > 16384)
-        throw std::runtime_error("MM6 creation rules manifest is too large");
-    const Json document = Json::parse(source.str());
-    if (!document.is_object() || document.at("format") != 1 ||
-        !document.at("source_report_sha256").is_string() ||
-        document.at("source_report_sha256").get<std::string>().size() != 64)
-        throw std::runtime_error("Invalid MM6 creation rules manifest header");
-
-    CreationRules candidate;
-    candidate.hpBase = readIntArray<kClassFamilyCount>(document.at("hp_base"), 255);
-    candidate.spBase = readIntArray<kClassFamilyCount>(document.at("sp_base"), 255);
-    candidate.hpFactor = readIntArray<kClassCount>(document.at("hp_factor"), 255);
-    candidate.spFactor = readIntArray<kClassCount>(document.at("sp_factor"), 255);
-
-    const Json &stats = document.at("starting_stats");
-    const Json &skills = document.at("starting_skills");
-    if (!stats.is_array() || stats.size() != kClassFamilyCount ||
-        !skills.is_array() || skills.size() != kClassFamilyCount)
-        throw std::runtime_error("Invalid MM6 creation family count");
-    for (int family = 0; family < kClassFamilyCount; ++family) {
-        candidate.startingStats[family] = readIntArray<kAttributeCount>(stats[family], 255);
-        const std::array<int, kSkillCount> codes = readIntArray<kSkillCount>(skills[family], 3);
-        int statTotal = 0;
-        int granted = 0;
-        int selectable = 0;
-        for (int stat : candidate.startingStats[family])
-            statTotal += stat;
-        for (int skill = 0; skill < kSkillCount; ++skill) {
-            candidate.startingSkills[family][skill] = codes[skill];
-            granted += codes[skill] == 1;
-            selectable += codes[skill] == 2;
-        }
-        if (statTotal != 73 || granted != 2 || selectable != 9)
-            throw std::runtime_error("Invalid MM6 creation family shape");
+    for (int classId = 0; classId < kClassCount; classId++) {
+        rules.hpFactor[classId] = exe.u8(0x4C2640 + classId);
+        rules.spFactor[classId] = exe.u8(0x4C2654 + classId);
     }
-    loadedCreationRules = std::move(candidate);
+    loadedCreationRules = rules;
 }
 
 const CreationRules &creationRules() {
@@ -1094,7 +1059,10 @@ int Character::CalculateMeleeDmgToEnemyWithWeapon(Item *weapon,
     int totalDmg =
             pItemTable->items[itemId].damageMod + diceResult;  // add modifer
 
-    if (uTargetActorID > MONSTER_INVALID) {  // if an actor has been provided
+    if (engine->gameTitle() == GameTitle::MM6) {
+        if (uTargetActorID > MONSTER_INVALID && mm6::weaponSlays(itemId, weapon->specialEnchantment, std::to_underlying(uTargetActorID)))
+            totalDmg *= 2;
+    } else if (uTargetActorID > MONSTER_INVALID) {  // if an actor has been provided
         ItemEnchantment enchType =
             weapon->specialEnchantment;  // check against enchantments
 
@@ -1189,7 +1157,10 @@ int Character::CalculateRangedDamageTo(MonsterId uMonsterInfoID) {
     damage = pItemTable->items[bow->itemId].damageMod +
              damagefromroll;  // total damage
 
-    if (uMonsterInfoID != MONSTER_INVALID) {  // check against bow enchantments
+    if (engine->gameTitle() == GameTitle::MM6) {
+        if (uMonsterInfoID != MONSTER_INVALID && mm6::weaponSlays(bow->itemId, itemenchant, std::to_underlying(uMonsterInfoID)))
+            damage *= 2;
+    } else if (uMonsterInfoID != MONSTER_INVALID) {  // check against bow enchantments
         if (itemenchant == ITEM_ENCHANTMENT_UNDEAD_SLAYING &&
             supertypeForMonsterId(uMonsterInfoID) == MONSTER_SUPERTYPE_UNDEAD) {  // double damage vs undead
             damage *= 2;
@@ -1858,6 +1829,14 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
 
 // 48DCF6: using guessed type char var_94[140];
 
+static int hiredWeaponSkillBonus() {
+    return engine->gameTitle() == GameTitle::MM6 ? mm6::weaponSkillHirelingBonus() : 0;
+}
+
+static int hiredWeaponSkillRecoveryBonus() {
+    return engine->config->gameplay.FixWeaponSkillHirelings.value() ? hiredWeaponSkillBonus() : 0;
+}
+
 //----- (0048E1B5) --------------------------------------------------------
 Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     InventoryConstEntry weapon;
@@ -1871,12 +1850,10 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     } else {
         weapon = inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
         if (weapon) {
-            if (weapon->isWand()) {
-                if (engine->gameTitle() == GameTitle::MM6)
-                    throw std::runtime_error("MM6 wand spell and recovery rules are not implemented");
+            if (weapon->isWand() && engine->gameTitle() != GameTitle::MM6) {
                 weapon_recovery = pSpellDatas[spellForWand(weapon->itemId)].recovery_per_skill[MASTERY_NOVICE];
             } else {
-                weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()];
+                weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()]; // An MM6 wand is a Misc item, MM6.exe 0x481B45 reads no recovery for it.
             }
         }
     }
@@ -1889,8 +1866,12 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
         if (offHandItem->isShield()) {
             Skill skill_type = offHandItem->skill();
             Duration shield_base_recovery = base_recovery_times_per_weapon_type[skill_type];
-            float multiplier = GetArmorRecoveryMultiplierFromSkillLevel(skill_type, 1.0f, 0, 0, 0);
-            shield_recovery = shield_base_recovery * multiplier;
+            if (engine->gameTitle() == GameTitle::MM6) {
+                shield_recovery = mm6::armorRecoveryPenalty(shield_base_recovery, getSkillValue(skill_type).mastery());
+            } else {
+                float multiplier = GetArmorRecoveryMultiplierFromSkillLevel(skill_type, 1.0f, 0, 0, 0);
+                shield_recovery = shield_base_recovery * multiplier;
+            }
         } else {
             if (base_recovery_times_per_weapon_type[offHandItem->skill()] > weapon_recovery) {
                 weapon = offHandItem;
@@ -1903,20 +1884,23 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     if (InventoryConstEntry armor = inventory.functionalEntry(ITEM_SLOT_ARMOUR)) {
         Skill armour_skill_type = armor->skill();
         Duration base_armour_recovery = base_recovery_times_per_weapon_type[armour_skill_type];
-        float multiplier;
 
-        if (armour_skill_type == SKILL_LEATHER) {
-            multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0, 0, 0);
-        } else if (armour_skill_type == SKILL_CHAIN) {
-            multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0.5f, 0, 0);
-        } else if (armour_skill_type == SKILL_PLATE) {
-            multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0.5f, 0.5f, 0);
+        if (engine->gameTitle() == GameTitle::MM6) {
+            armour_recovery = mm6::armorRecoveryPenalty(base_armour_recovery, getSkillValue(armour_skill_type).mastery());
         } else {
-            assert(armour_skill_type == SKILL_MISC && armor->itemId == ITEM_QUEST_WETSUIT);
-            multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 1.0f, 1.0f, 1.0f);
+            float multiplier;
+            if (armour_skill_type == SKILL_LEATHER) {
+                multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0, 0, 0);
+            } else if (armour_skill_type == SKILL_CHAIN) {
+                multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0.5f, 0, 0);
+            } else if (armour_skill_type == SKILL_PLATE) {
+                multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 0.5f, 0.5f, 0);
+            } else {
+                assert(armour_skill_type == SKILL_MISC && armor->itemId == ITEM_QUEST_WETSUIT);
+                multiplier = GetArmorRecoveryMultiplierFromSkillLevel(armour_skill_type, 1.0f, 1.0f, 1.0f, 1.0f);
+            }
+            armour_recovery = base_armour_recovery * multiplier;
         }
-
-        armour_recovery = base_armour_recovery * multiplier;
     }
 
     Duration player_speed_recovery_reduction = Duration::fromTicks(GetParameterBonus(GetActualSpeed()));
@@ -1930,7 +1914,7 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
              weapon->skill() == SKILL_BOW)) {
             // Expert Sword, Axe & Bow reduce recovery
             if (weaponSkill.mastery() >= MASTERY_EXPERT)
-                sword_axe_bow_recovery_reduction = Duration::fromTicks(weaponSkill.level());
+                sword_axe_bow_recovery_reduction = Duration::fromTicks(weaponSkill.level() + hiredWeaponSkillRecoveryBonus());
         }
     }
 
@@ -1950,14 +1934,15 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
     Duration hasteRecoveryReduction;
     if (pCharacterBuffs[CHARACTER_BUFF_HASTE].Active())
         hasteRecoveryReduction = 25_ticks;
-    if (pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active())
+    if (engine->gameTitle() != GameTitle::MM6 && pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active())
         hasteRecoveryReduction = 25_ticks;
 
     Duration weapon_enchantment_recovery_reduction;
     if (weapon) {
         if (weapon->specialEnchantment == ITEM_ENCHANTMENT_SWIFT ||
             weapon->specialEnchantment == ITEM_ENCHANTMENT_OF_DARKNESS ||
-            weapon->itemId == ITEM_ARTIFACT_PUCK)
+            weapon->itemId == ITEM_ARTIFACT_PUCK ||
+            (engine->gameTitle() == GameTitle::MM6 && mm6::isSwiftArtifact(weapon->itemId)))
             weapon_enchantment_recovery_reduction = 20_ticks;
     }
 
@@ -2262,10 +2247,14 @@ int Character::GetActualResistance(Attribute resistance) const {
     return result;
 }
 
+static bool recoveryEnchantShortensRecovery() {
+    return engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixRecoveryEnchant.value();
+}
+
 //----- (0048E8F5) --------------------------------------------------------
 bool Character::Recover(Duration dt) {
-    Duration timepassed =
-        dt * (100 + GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_RECOVERY)) / 100;
+    const int rateBonus = recoveryEnchantShortensRecovery() ? 0 : GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_RECOVERY);
+    Duration timepassed = dt * (100 + rateBonus) / 100;
 
     if (timeToRecovery > timepassed) {  // need more time till recovery
         timeToRecovery -= timepassed;
@@ -2285,11 +2274,18 @@ void Character::SetRecoveryTime(Duration rec) {
     // to avoid switching characters if endurance eliminates hit recovery
     if (rec <= 0_ticks) return;
 
+    rec = recoveryAfterEnchant(rec);
     if (rec > timeToRecovery) timeToRecovery = rec;
 
     if (pParty->hasActiveCharacter() && &pParty->activeCharacter() == this &&
         enchantingActiveCharacter == -1)
         pParty->switchToNextActiveCharacter();
+}
+
+Duration Character::recoveryAfterEnchant(Duration recovery) const {
+    if (!recoveryEnchantShortensRecovery())
+        return recovery;
+    return mm6::recoveryShortenedByEnchant(recovery, GetSpecialItemBonus(ITEM_ENCHANTMENT_OF_RECOVERY));
 }
 
 //----- (0048E9B7) --------------------------------------------------------
@@ -2324,7 +2320,7 @@ int Character::GetSpecialItemBonus(ItemEnchantment enchantment) const {
         if (enchantment == ITEM_ENCHANTMENT_OF_RECOVERY) {
             if (entry->specialEnchantment == ITEM_ENCHANTMENT_OF_RECOVERY ||
                 entry->itemId == ITEM_ARTIFACT_ELVEN_CHAINMAIL)
-                return 50;
+                return recoveryEnchantShortensRecovery() ? 10 : 50; // GrayFace's IncreaseRecoveryRateStrength default.
         }
 
         if (enchantment == ITEM_ENCHANTMENT_OF_FORCE) {
@@ -2574,7 +2570,11 @@ int Character::GetItemsBonus(Attribute attr, bool getOnlyMainHandDmg /*= false*/
                 }
 
                 if (entry->rarity() == RARITY_ARTIFACT || entry->rarity() == RARITY_RELIC) {
-                    entry->GetItemBonusArtifact(this, attr, &v62);
+                    if (engine->gameTitle() == GameTitle::MM6) {
+                        v62 += mm6::artifactAttributeBonus(entry->itemId, attr);
+                    } else {
+                        entry->GetItemBonusArtifact(this, attr, &v62);
+                    }
                 } else if (entry->standardEnchantment == attr) {
                     v5 += entry->standardEnchantmentStrength;
                 } else {
@@ -2699,8 +2699,10 @@ int Character::actualSkillLevel(Skill skill) const {
         } break;
 
         case SKILL_ARMSMASTER: {
-            if (CheckHiredNPCSpeciality(NPC_PROFESSION_ARMS_MASTER)) bonus = 2;
-            if (CheckHiredNPCSpeciality(NPC_PROFESSION_WEAPONS_MASTER)) bonus += 3;
+            if (engine->gameTitle() != GameTitle::MM6) { // MM6 has no Armsmaster, its masters add to the weapon skills.
+                if (CheckHiredNPCSpeciality(NPC_PROFESSION_ARMS_MASTER)) bonus = 2;
+                if (CheckHiredNPCSpeciality(NPC_PROFESSION_WEAPONS_MASTER)) bonus += 3;
+            }
             bonus += GetItemsBonus(ATTRIBUTE_SKILL_ARMSMASTER);
         } break;
 
@@ -2844,6 +2846,9 @@ CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
 
 //----- (0048FC00) --------------------------------------------------------
 int Character::GetSkillBonus(Attribute inSkill) const {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::skillBonus(*this, inSkill);
+
                     // TODO(_): move the individual implementations to attribute
                     // classes once possible ?? check
     int armsMasterBonus = 0;
@@ -2868,24 +2873,12 @@ int Character::GetSkillBonus(Attribute inSkill) const {
             return 0;
 
         case ATTRIBUTE_HEALTH: {
-            if (engine->gameTitle() == GameTitle::MM6) {
-                const int classId = std::to_underlying(classType);
-                if (!mm6::isValidClass(classId))
-                    throw std::runtime_error("Invalid MM6 class ID for Bodybuilding bonus");
-                return mm6::creationRules().hpFactor[classId] * GetBodybuilding();
-            }
             int base_value = pBaseHealthPerLevelByClass[classType];
             int attrib_modif = GetBodybuilding();
             return base_value * attrib_modif;
         }
 
         case ATTRIBUTE_MANA: {
-            if (engine->gameTitle() == GameTitle::MM6) {
-                const int classId = std::to_underlying(classType);
-                if (!mm6::isValidClass(classId))
-                    throw std::runtime_error("Invalid MM6 class ID for Meditation bonus");
-                return mm6::creationRules().spFactor[classId] * GetMeditation();
-            }
             int base_value = pBaseManaPerLevelByClass[classType];
             int attrib_modif = GetMeditation();
             return base_value * attrib_modif;
@@ -3424,11 +3417,16 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
     }
     if (engine->gameTitle() == GameTitle::MM6 &&
         mm6::shouldBlockDirectUse(pParty->pPickedItem.itemId, pParty->pPickedItem.type())) {
+        if (engine->config->gameplay.FixWastedBlackPotion.value() && mm6::isRepeatedEssence(*playerAffected, pParty->pPickedItem.itemId)) {
+            pAudioPlayer->playUISound(SOUND_error);
+            return;
+        }
         if (!mm6::drinkPotion(*playerAffected, pParty->pPickedItem.itemId, pParty->GetPlayingTime())) {
             engine->_statusBar->setEvent(LSTR_S_CAN_NOT_BE_USED_THAT_WAY, pParty->pPickedItem.GetDisplayName());
             pAudioPlayer->playUISound(SOUND_error);
             return;
         }
+        mm6::sparklePotionPortrait(pParty->pPickedItem.itemId, targetCharacter);
         pAudioPlayer->playUISound(pParty->pPickedItem.type() == ITEM_TYPE_REAGENT ? SOUND_eat : SOUND_drink);
         if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
@@ -3725,10 +3723,8 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
 
     if (pParty->pPickedItem.isSpellScroll()) {
         if (engine->gameTitle() == GameTitle::MM6) {
-            (void) mm6::spellForScroll(pParty->pPickedItem.itemId);
-            // The inherited item-target and effect paths are not MM6 rules.
-            // Reject before the scroll is consumed or a cast is queued.
-            throw std::runtime_error("MM6 scroll targeting and effects are not implemented");
+            mm6::useHeldScroll(targetCharacter, isPortraitClick);
+            return;
         }
         if (current_screen_type == SCREEN_CASTING) {
             return;
@@ -3768,17 +3764,27 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
     if (pParty->pPickedItem.isBook()) {
         if (engine->gameTitle() == GameTitle::MM6) {
             const SpellId spell = mm6::spellForSpellbook(pParty->pPickedItem.itemId);
-            const Skill school = skillForSpell(spell);
-            if (!mm6::hasKnownSpellLearningPrerequisites(std::to_underlying(playerAffected->classType), spell,
-                                                          playerAffected->getSkillValue(school).level() > 0,
-                                                          mm6::creationRules())) {
-                engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_THE_SKILL_TO_LEARN_S,
-                                             pParty->pPickedItem.GetDisplayName());
-                playerAffected->playReaction(SPEECH_CANT_LEARN_SPELL);
-                return;
+            switch (mm6::readSpellbook(playerAffected->bHaveSpell[spell], playerAffected->CanAct(),
+                                       playerAffected->getSkillValue(skillForSpell(spell)).level() > 0)) {
+                case mm6::SPELLBOOK_READ_ALREADY_KNOWN:
+                    engine->_statusBar->setEvent(LSTR_YOU_ALREADY_KNOW_THE_S_SPELL, pParty->pPickedItem.GetDisplayName());
+                    pAudioPlayer->playUISound(SOUND_error);
+                    break;
+                case mm6::SPELLBOOK_READ_CANT_ACT:
+                    engine->_statusBar->setEvent(LSTR_THAT_PLAYER_IS_S, localization->characterConditionName(playerAffected->GetMajorConditionIdx()));
+                    pAudioPlayer->playUISound(SOUND_error);
+                    break;
+                case mm6::SPELLBOOK_READ_NO_SKILL:
+                    engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_THE_SKILL_TO_LEARN_S, pParty->pPickedItem.GetDisplayName());
+                    playerAffected->playReaction(SPEECH_CANT_LEARN_SPELL);
+                    break;
+                case mm6::SPELLBOOK_READ_LEARNED:
+                    playerAffected->bHaveSpell[spell] = true;
+                    playerAffected->playReaction(SPEECH_LEARN_SPELL);
+                    pParty->takeHoldingItem();
+                    break;
             }
-            // The inherited required-mastery table is not MM6's learn gate.
-            throw std::runtime_error("MM6 spellbook learning rules are not implemented");
+            return;
         }
         SpellId bookSpellId = spellForSpellbook(pParty->pPickedItem.itemId);
         if (playerAffected->bHaveSpell[bookSpellId]) {
@@ -4147,6 +4153,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
         if (engine->gameTitle() == GameTitle::MM6)
             mm6::requireVerifiedMonsterHit(*actorPtr, dmgSource, pParty->pCharacters);
         healthBeforeRecvdDamage = playerPtr->health;
+        if (engine->gameTitle() == GameTitle::MM6 && actorPtr->buffs[static_cast<ActorBuff>(2)].Active() && grng->random(100) < 50)
+            return; // MM6.exe 0x431C48 checks Curse before the melee hit roll.
         if (uObjID.type() != OBJECT_Actor || !actorPtr->ActorHitOrMiss(playerPtr))
             return;
 
@@ -4386,6 +4394,10 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
             return;
         } else {
             // party hits self
+            if (engine->gameTitle() == GameTitle::MM6 && mm6::isPlayerDamageSpell(spritefrom->uSpellID)) {
+                mm6::damageCharacterFromPartySpell(*spritefrom, targetchar);
+                return;
+            }
             Character *playerPtr = &pParty->pCharacters[targetchar];
             int damage;
             DamageType damagetype;
@@ -4397,7 +4409,11 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                                          spritefrom->spell_skill, playerMaxHp);
                 damagetype = pSpellStats->pInfos[spritefrom->uSpellID].damageType;
             } else {
-                damage = pParty->pCharacters[uActorID].CalculateRangedDamageTo(MONSTER_INVALID);
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    damage = 0; // MM6.exe 0x432AD0 rolls no damage for an arrow, so its explosion spares the party.
+                } else {
+                    damage = pParty->pCharacters[uActorID].CalculateRangedDamageTo(MONSTER_INVALID);
+                }
                 damagetype = DAMAGE_FIRE; // TODO(captainurist): another weird default.
             }
 
@@ -4570,7 +4586,7 @@ bool Character::characterHitOrMiss(Actor *pActor, int distancemod, int skillmod)
     int naturalArmor = pActor->monsterInfo.ac;  // actor usual armour
     int armorBuff = 0;
 
-    if (pActor->buffs[ACTOR_BUFF_HALVED_ARMOR].Active())
+    if (engine->gameTitle() != GameTitle::MM6 && pActor->buffs[ACTOR_BUFF_HALVED_ARMOR].Active()) // MM6 keeps Feeblemind in this slot.
         naturalArmor /= 2;
 
     if (pActor->buffs[ACTOR_BUFF_HOUR_OF_POWER].Active())
@@ -4618,8 +4634,9 @@ void Character::_42ECB5_CharacterAttacksActor() {
 
     if (engine->gameTitle() == GameTitle::MM6) {
         InventoryEntry heldWand = character->inventory.entry(ITEM_SLOT_MAIN_HAND);
-        if (heldWand && !heldWand->IsBroken() && heldWand->isWand())
-            throw std::runtime_error("MM6 wand spell and effect dispatch are not implemented");
+        if (heldWand && !heldWand->IsBroken() && heldWand->isWand() && heldWand->numCharges > 0 &&
+            mm6::refuseUnadmittedSpell(mm6::wandSpell(heldWand->itemId)))
+            return;
     }
 
     CastSpellInfoHelpers::cancelSpellCastInProgress();
@@ -4642,6 +4659,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
                 if (main_hand->numCharges <= 0) {
                     if (engine->config->gameplay.DestroyDischargedWands.value()) {
                         character->inventory.take(main_hand);
+                    } else if (engine->gameTitle() == GameTitle::MM6) {
+                        main_hand->SetBroken(); // The GrayFace patch breaks an empty MM6 wand on the next attack.
                     }
                 } else {
                     wand_item_id = main_hand->itemId;
@@ -4682,8 +4701,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else if (wand_item_id != ITEM_NULL) {
         shooting_wand = true;
 
-        const bool admitted = pushSpellOrRangedAttack(spellForWand(wand_item_id), pParty->activeCharacterIndex(),
-                                                      WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
+        const SpellId wandSpell = engine->gameTitle() == GameTitle::MM6 ? mm6::wandSpell(wand_item_id) : spellForWand(wand_item_id);
+        const bool admitted = pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
         if (!admitted && engine->gameTitle() == GameTitle::MM7)
             return;
 
@@ -4728,6 +4747,8 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else {
         if (character->inventory.functionalEntry(ITEM_SLOT_MAIN_HAND) && main_hand)
             skill = main_hand->skill();
+        else if (engine->gameTitle() == GameTitle::MM6)
+            skill = SKILL_CLUB; // MM6.exe swings an empty or broken hand with the club's sound (0x42A36A).
 
         pTurnEngine->ApplyPlayerAction();
     }
@@ -4753,6 +4774,10 @@ void Character::_42ECB5_CharacterAttacksActor() {
             break;
         case SKILL_MACE:
             pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03);
+            break;
+        case SKILL_CLUB:
+            if (engine->gameTitle() == GameTitle::MM6)
+                pAudioPlayer->playUISound(SOUND_swing_with_blunt_weapon03); // MM6.exe's jump table at 0x42A408 gives clubs the mace swing.
             break;
         case SKILL_BLASTER:
             pAudioPlayer->playUISound(SOUND_shoot_blaster01);
@@ -4833,12 +4858,19 @@ void Character::tickRegeneration(int tick5, const RegenData &rData) {
     }
 }
 
-void Character::playReaction(SpeechId speech, int a3) {
+SoundId Character::playReaction(SpeechId speech, int a3) {
+    if (engine->callObserver)
+        engine->callObserver->notify(CALL_PLAY_SPEECH, speech);
+
     int speechCount = 0;
     int portraitCount = 0;
     int pickedSoundID = 0;
 
-    if (engine->config->settings.VoiceLevel.value() > 0) {
+    if (engine->config->settings.VoiceLevel.value() > 0 && engine->gameTitle() == GameTitle::MM6) {
+        pickedSoundID = std::to_underlying(mm6::speechSound(mm6::voiceRules(), speech, uVoiceID, vrng));
+        if (pickedSoundID)
+            pAudioPlayer->playSound(static_cast<SoundId>(pickedSoundID), SOUND_MODE_PID, Pid(OBJECT_Character, characterIndex()));
+    } else if (engine->config->settings.VoiceLevel.value() > 0) {
         for (int i = 0; i < speechVariants[speech].size(); i++) {
             if (speechVariants[speech][i]) {
                 speechCount++;
@@ -4855,13 +4887,12 @@ void Character::playReaction(SpeechId speech, int a3) {
         }
     }
 
-    for (int i = 0; i < portraitVariants[speech].size(); i++) {
-        if (portraitVariants[speech][i] != PORTRAIT_INVALID) {
+    const std::array<PortraitId, 5> portraits = engine->gameTitle() == GameTitle::MM6 ? mm6::speechPortraits(mm6::voiceRules(), speech) : portraitVariants[speech];
+    for (PortraitId candidate : portraits)
+        if (candidate != PORTRAIT_INVALID)
             portraitCount++;
-        }
-    }
     if (portraitCount) {
-        PortraitId portrait = portraitVariants[speech][vrng->random(portraitCount)];
+        PortraitId portrait = portraits[vrng->random(portraitCount)];
         Duration expressionDuration;
         if (portrait == PORTRAIT_TALK && pickedSoundID) {
             if (pickedSoundID >= 0) {
@@ -4870,6 +4901,7 @@ void Character::playReaction(SpeechId speech, int a3) {
         }
         playEmotion(portrait, expressionDuration);
     }
+    return static_cast<SoundId>(pickedSoundID);
 }
 
 void Character::playEmotion(PortraitId newPortrait, Duration duration) {

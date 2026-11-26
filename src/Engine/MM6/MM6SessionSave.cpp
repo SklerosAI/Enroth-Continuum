@@ -22,15 +22,21 @@
 #include "Engine/Tables/TileTable.h"
 #include "Engine/Timer.h"
 
+#include "Utility/String/Ascii.h"
+
 #include "MM6Archive.h"
+#include "MM6ArtifactCollection.h"
 #include "MM6BuffSaveFields.h"
+#include "MM6BeaconRuntime.h"
 #include "MM6ChestMapLoadRoute.h"
+#include "MM6ChestReroll.h"
 #include "MM6ChestSaveFields.h"
 #include "MM6ChestTitleState.h"
 #include "MM6CoreSaveRuntime.h"
 #include "MM6DurableSaveFields.h"
 #include "MM6HirelingSaveRuntime.h"
 #include "MM6LoadedMapSource.h"
+#include "MM6MapTimerSection.h"
 #include "MM6MapTransition.h"
 #include "MM6NpcSaveFields.h"
 #include "MM6NpcStaticBaseline.h"
@@ -42,7 +48,9 @@
 #include "MM6RecoverySaveRuntime.h"
 #include "MM6ResistanceSaveFields.h"
 #include "MM6SaveMetadata.h"
+#include "MM6SaveThumbnailSection.h"
 #include "MM6ShopTitleState.h"
+#include "MM6TravelSpells.h"
 
 namespace mm6 {
 
@@ -72,6 +80,17 @@ std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, Gam
     SaveContainer container = decodeSaveContainer(encodeRawSave(fields.raw, title));
     container.version = SESSION_SAVE_VERSION;
     container.sections.push_back(encodeParkedMapSection(fields.maps, title));
+    container.sections.push_back(encodeMapTimerSection(fields.timers, title));
+    if (auto artifacts = encodeArtifactCollectionSection(fields.artifacts, title))
+        container.sections.push_back(std::move(*artifacts));
+    if (auto rerolls = encodeChestRerollSection(fields.rerolls, title))
+        container.sections.push_back(std::move(*rerolls));
+    if (auto town = encodeLastTownSection(fields.lastTown, title))
+        container.sections.push_back(std::move(*town));
+    if (auto beacons = encodeBeaconSection(fields.beacons, title))
+        container.sections.push_back(std::move(*beacons));
+    if (auto thumbnail = encodeSaveThumbnailSection(fields.thumbnailRgba, title))
+        container.sections.push_back(std::move(*thumbnail));
     return encodeSaveContainer(container);
 }
 
@@ -80,9 +99,18 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     SaveContainer container = decodeSaveContainer(bytes);
     if (container.version != SESSION_SAVE_VERSION)
         throw std::runtime_error("MM6 session save has another EC6 version");
+    SessionSaveFields result;
+    result.thumbnailRgba = decodeSaveThumbnailSection(container, title);
+    removeSaveThumbnailSection(&container, title);
+    result.timers = decodeMapTimerSection(container, title);
+    result.artifacts = decodeArtifactCollectionSection(container, title);
+    result.rerolls = decodeChestRerollSection(container, title);
+    result.lastTown = decodeLastTownSection(container, title);
+    result.beacons = decodeBeaconSection(container, title);
+    constexpr std::array<std::array<char, 4>, 5> optionalTags = {{{'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}, {'L', 'T', 'W', 'N'}, {'B', 'E', 'A', 'C'}}};
+    std::erase_if(container.sections, [&](const SaveSection &section) { return std::ranges::contains(optionalTags, section.tag); });
     if (container.sections.size() != RAW_SECTIONS + 1)
         throw std::runtime_error("MM6 session save has a missing or extra section");
-    SessionSaveFields result;
     result.maps = decodeParkedMapSection(container, title);
     std::erase_if(container.sections, [](const SaveSection &section) { return section.tag == std::array{'P', 'R', 'K', 'M'}; });
     container.version = 2;
@@ -109,6 +137,8 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
         for (const SpriteObject &sprite : map.sprites)
             requireKnownItem(sprite.containing_item);
     }
+    if (!fields.lastTown.empty() && !isTownPortalTown(pMapTable->GetMapInfo(fields.lastTown)))
+        throw std::runtime_error("MM6 session save's last town is no Town Portal town");
 
     const LoadedMapSource maps(*pGames_LOD, *pMapTable, title);
     const NpcStaticBaseline freshNpcs = loadNpcStaticBaseline(*engine->resources(), title);
@@ -116,7 +146,8 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
         stageRawSessionFields(encodeRawSave(fields.raw, title), freshNpcs, maps.expectedNames(),
                               [&maps](std::string_view name) { return maps.readBase(name); }, isMM6ItemTemplate,
                               *pItemTable, pOverlayTable->overlays.size(), pTileTable->tileCount(), title),
-        std::move(fields.maps)});
+        std::move(fields.maps), std::move(fields.timers), fields.artifacts, std::move(fields.rerolls), std::move(fields.lastTown)});
+    stageBeacons(fields.beacons, &result->represented.party.party, *pMapTable, title);
     if (result->represented.needsRecovery)
         throw std::runtime_error("MM6 session save needs recovery");
     return result;
@@ -128,9 +159,10 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
     if (!engine || engine->gameTitle() != title || !pGames_LOD || !pMapTable || !pItemTable || !pParty || !pNPCStats ||
         engine->_currentLoadedMapId == MAP_INVALID || engine->_pendingTransition)
         throw std::runtime_error("MM6 session save needs a settled MM6 map");
-    if (pParty->pPickedItem.itemId != ITEM_NULL)
-        throw std::runtime_error("MM6 session save refuses an item held on the cursor");
-    requireRawV2RepresentableState(*pParty, {}, title);
+    Party rawParty = *pParty;
+    for (Character &character : rawParty.pCharacters)
+        character.vBeacons.fill(std::nullopt);
+    requireRawV2RepresentableState(rawParty, {}, title);
     (void) stageRawCursorImagePlan(*pParty, rawHeldCursorState(title), *pItemTable, title);
     const LoadedMapSource maps(*pGames_LOD, *pMapTable, title);
     if (pMapDeltas.size() != maps.expectedNames().size())
@@ -177,6 +209,12 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
         throw std::runtime_error("MM6 session save has no delta for its active map");
     for (SessionMap &map : session)
         fields.maps.push_back(std::move(map.runtime));
+    fields.timers = mapTimerFirings();
+    fields.artifacts = artifactCollection();
+    fields.rerolls = chestRerollLayouts();
+    if (pParty->mm6LastTown != MAP_INVALID)
+        fields.lastTown = ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName);
+    fields.beacons = captureBeacons(*pParty, *pMapTable, title);
     return encodeSessionSave(fields, title);
 }
 
@@ -187,6 +225,7 @@ void publishSessionSave(StagedSessionSave *staged, GameTitle title) {
     StagedRawSessionFields &represented = staged->represented;
     const MapId activeMap = pMapTable->GetMapInfo(represented.raw.saved.metadata.header.mapFileName);
     *pParty = represented.party.party;
+    pParty->mm6LastTown = staged->lastTown.empty() ? MAP_INVALID : pMapTable->GetMapInfo(staged->lastTown);
     *pNPCStats = represented.world.world.npcs;
     *gameTimer = represented.world.visuals.timer;
     *pActiveOverlayList = represented.world.visuals.overlays;
@@ -205,6 +244,9 @@ void publishSessionSave(StagedSessionSave *staged, GameTitle title) {
         maps.push_back(std::move(map));
     }
     restoreSessionMaps(std::move(maps));
+    mapTimerFirings() = std::move(staged->timers);
+    artifactCollection() = staged->artifacts;
+    chestRerollLayouts() = std::move(staged->rerolls);
     admitChestMapLoad(activeMap);
     engine->_pendingTransition = MapDestination(activeMap, MAP_START_POINT_PARTY);
     engineFlags |= ENGINE_LOADING_SAVEGAME | ENGINE_SKIP_NEXT_WORLD_UPDATE;

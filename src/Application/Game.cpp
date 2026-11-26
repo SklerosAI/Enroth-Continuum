@@ -36,6 +36,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/MM6ItemUse.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -71,6 +72,8 @@
 #include "GUI/UI/Books/CalendarBook.h"
 #include "GUI/UI/Books/JournalBook.h"
 #include "GUI/UI/Books/LloydsBook.h"
+#include "GUI/UI/Books/MM6TownPortalBook.h"
+#include "GUI/UI/Books/MM6LloydsBook.h"
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/Books/QuestBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
@@ -78,6 +81,7 @@
 #include "GUI/UI/Houses/MM6Tavern.h"
 #include "GUI/UI/UISpellbook.h"
 #include "GUI/UI/MM6Spellbook.h"
+#include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/UIBooks.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIDialogue.h"
@@ -577,9 +581,9 @@ void Game::processQueuedMessages() {
                                         AfterEnchClickEventSecondParam = 0;
                                         AfterEnchClickEventTimeout = 0_ticks;
                                     }
-                                    if (ptr_50C9A4_ItemToEnchant &&
-                                        ptr_50C9A4_ItemToEnchant->itemId != ITEM_NULL) {
-                                        ptr_50C9A4_ItemToEnchant->flags &= ~ITEM_ENCHANT_ANIMATION_MASK;
+                                    if (ptr_50C9A4_ItemToEnchant) {
+                                        if (ptr_50C9A4_ItemToEnchant->itemId != ITEM_NULL)
+                                            ptr_50C9A4_ItemToEnchant->flags &= ~ITEM_ENCHANT_ANIMATION_MASK;
                                         ItemEnchantmentTimer = 0_ticks;
                                         ptr_50C9A4_ItemToEnchant = nullptr;
                                     }
@@ -619,6 +623,8 @@ void Game::processQueuedMessages() {
                                     }
                                     remainingRestTime = Duration();
                                     currentRestType = REST_NONE;
+                                    if (engine->gameTitle() == GameTitle::MM6)
+                                        mm6::notePartyRested(); // Also when the screen closes without a rest.
                                     onEscape();
                                     continue;
                                 case SCREEN_SHOP_INVENTORY:
@@ -781,7 +787,12 @@ void Game::processQueuedMessages() {
                 continue;
             case UIMSG_CycleCharacters:
                 if (pParty->hasActiveCharacter()) {
-                    pParty->setActiveCharacterIndex(cycleCharacter(keyboardInputHandler->IsAdventurerBackcycleToggled()));
+                    const bool backwards = keyboardInputHandler->IsAdventurerBackcycleToggled();
+                    if (auto target = mm6InventoryCycleTarget(backwards)) {
+                        pParty->setActiveCharacterIndex(*target);
+                    } else {
+                        pParty->setActiveCharacterIndex(cycleCharacter(backwards));
+                    }
                 }
                 continue;
             case UIMSG_OnTravelByFoot: {
@@ -914,15 +925,25 @@ void Game::processQueuedMessages() {
                 continue;
             }
             case UIMSG_OnCastTownPortal:
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM6TownPortalBook>(Pid::fromPacked(uMessageParam));
+                    continue;
+                }
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_TownPortalBook>(Pid::fromPacked(uMessageParam), static_cast<SpellCastFlags>(uMessageParam2));
                 continue;
 
             case UIMSG_OnCastLloydsBeacon:
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM6LloydsBook>(Pid::fromPacked(uMessageParam));
+                    continue;
+                }
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_LloydsBook>(Pid::fromPacked(uMessageParam), static_cast<SpellCastFlags>(uMessageParam2));
                 continue;
 
             case UIMSG_LloydBookFlipButton:
-                if (pGUIWindow_CurrentMenu) {
+                if (auto *book = dynamic_cast<GUIWindow_MM6LloydsBook *>(pGUIWindow_CurrentMenu.get())) {
+                    book->flipButtonClicked(uMessageParam != 0);
+                } else if (pGUIWindow_CurrentMenu) {
                     (dynamic_cast<GUIWindow_LloydsBook*>(pGUIWindow_CurrentMenu.get()))->flipButtonClicked(uMessageParam != 0);
                 }
                 continue;
@@ -933,13 +954,17 @@ void Game::processQueuedMessages() {
                 continue;
 
             case UIMSG_InstallOrRecallBeacon:
-                if (pGUIWindow_CurrentMenu) {
+                if (auto *book = dynamic_cast<GUIWindow_MM6LloydsBook *>(pGUIWindow_CurrentMenu.get())) {
+                    book->installOrRecallBeacon(uMessageParam);
+                } else if (pGUIWindow_CurrentMenu) {
                     (dynamic_cast<GUIWindow_LloydsBook*>(pGUIWindow_CurrentMenu.get()))->installOrRecallBeacon(uMessageParam);
                 }
                 continue;
 
             case UIMSG_ClickTownInTP:
-                if (pGUIWindow_CurrentMenu) {
+                if (auto *mm6Book = dynamic_cast<GUIWindow_MM6TownPortalBook *>(pGUIWindow_CurrentMenu.get())) {
+                    mm6Book->clickTown(uMessageParam);
+                } else if (pGUIWindow_CurrentMenu) {
                     (dynamic_cast<GUIWindow_TownPortalBook*>(pGUIWindow_CurrentMenu.get()))->clickTown(uMessageParam);
                 }
                 continue;
@@ -1364,8 +1389,13 @@ void Game::processQueuedMessages() {
 
             case UIMSG_SpellScrollUse: {
                 ItemId scrollId = static_cast<ItemId>(uMessageParam);
-                if (pTurnEngine->turn_stage != TE_MOVEMENT && pParty->pPickedItem.itemId == scrollId) // The scroll stays on the cursor until here.
-                    pushScrollSpell(spellForScroll(scrollId), uMessageParam2, pParty->takeHoldingItem());
+                if (pTurnEngine->turn_stage != TE_MOVEMENT && pParty->pPickedItem.itemId == scrollId) { // The scroll stays on the cursor until here.
+                    if (engine->gameTitle() == GameTitle::MM6) {
+                        mm6::castHeldScroll(scrollId, uMessageParam2);
+                    } else {
+                        pushScrollSpell(spellForScroll(scrollId), uMessageParam2, pParty->takeHoldingItem());
+                    }
+                }
                 continue;
             }
 
@@ -1501,6 +1531,9 @@ void Game::processQueuedMessages() {
                 }
                 Chest::OnChestLeftClick();
                 continue;
+            case UIMSG_CHEST_NextPage:
+                pGUIWindow_CurrentChest->showNextPage();
+                continue;
             case UIMSG_CHEST_Reroll:
                 if (current_screen_type == SCREEN_CHEST && pGUIWindow_CurrentChest)
                     Chest::reroll(pGUIWindow_CurrentChest->chestId());
@@ -1516,6 +1549,8 @@ void Game::processQueuedMessages() {
                     current_screen_type == SCREEN_GAME)
                     engine->config->gameplay.MonsterLootRerollInGame.setValue(
                         !engine->config->gameplay.MonsterLootRerollInGame.value());
+                if (mm6::mods::monsterLootRerollEnabled(engine->gameTitle()) && current_screen_type == SCREEN_GAME)
+                    engine->config->gameplay.MM6MonsterLootRerollInGame.toggle();
                 continue;
             case UIMSG_InventoryLeftClick:
                 pParty->activeCharacter().OnInventoryLeftClick();
@@ -1577,6 +1612,9 @@ void Game::processQueuedMessages() {
     }
 
     engine->_messageQueue->swapFrames();
+
+    if (engine->gameTitle() == GameTitle::MM6 && current_screen_type == SCREEN_GAME && uGameState == GAME_STATE_PLAYING)
+        mm6::runPartyRestedEvent();
 
     if (AfterEnchClickEventId != UIMSG_0) {
         AfterEnchClickEventTimeout = std::max(0_ticks, AfterEnchClickEventTimeout - gameTimer->dt());

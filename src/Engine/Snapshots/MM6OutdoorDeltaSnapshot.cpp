@@ -153,6 +153,22 @@ Chest_MM7 projectMM6ChestRecord(std::span<const std::uint8_t> record) {
     return chestForRuntime(record);
 }
 
+void reconstructMM6GroundItems(std::span<const std::uint8_t> records, std::vector<SpriteObject> *dst) {
+    if (records.size() % 100)
+        throw std::runtime_error("MM6 ground item records must be 100 bytes each");
+    dst->clear();
+    dst->reserve(records.size() / 100);
+    for (size_t offset = 0; offset < records.size(); offset += 100) {
+        const auto record = records.subspan(offset, 100);
+        SpriteObject &sprite = dst->emplace_back();
+        reconstruct(projectMM6GroundItemRecord(record), &sprite);
+        mm6::ItemRecord28 item;
+        std::copy_n(record.begin() + 36, item.size(), item.begin());
+        if (item.itemNumberRaw())
+            sprite.containing_item.mm6RawRecord = item;
+    }
+}
+
 MM6OutdoorDeltaSnapshot decodeMM6OutdoorDelta(const Blob &source) {
     MM6OutdoorDeltaSnapshot result;
     result.wire = mm6::decodeOutdoorDelta({static_cast<const std::uint8_t *>(source.data()), source.size()});
@@ -298,10 +314,10 @@ static Blob encodeOutdoorLiveState(const OutdoorLocation &location, OutdoorActor
     }
     for (size_t i = 0; i < current.chests.size(); ++i) {
         Chest_MM7 live{};
-        snapshot(vChests[i], &live);
+        mm6::snapshotChest(vChests[i], &live);
         if (!mm6::validChestRuntimeGrid(GameTitle::MM6, live))
             throw std::runtime_error("MM6 outdoor live chest has invalid active grid");
-        current.chests[i].inventoryMatrix = live.inventoryMatrix;
+        std::copy_n(live.inventoryMatrix.begin(), mm6::CHEST_PAGE_CELLS, current.chests[i].inventoryMatrix.begin()); // The later pages stay as the delta has them.
         current.chests[i].flags = live.flags;
         for (size_t j = 0; j < live.items.size(); ++j)
             std::memcpy(&current.chests[i].items[j], &live.items[j], 24);

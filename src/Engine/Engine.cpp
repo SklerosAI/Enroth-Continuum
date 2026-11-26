@@ -51,10 +51,6 @@
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM6SpellRules.h"
-#include "Engine/Spells/MM6FirstAidRules.h"
-#include "Engine/Spells/MM6PowerCureRules.h"
-#include "Engine/Spells/MM6TimedCureRules.h"
-#include "Engine/Spells/MM6CombatBuffRules.h"
 #include "Engine/Tables/AwardTable.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
@@ -75,7 +71,11 @@
 #include "Engine/AttackList.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/MapEnumFunctions.h"
+#include "Engine/MM6/MM6ArtifactBonus.h"
+#include "Engine/MM6/MM6ArtifactEffects.h"
+#include "Engine/MM6/MM6ScreenOverlays.h"
 #include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6NewDay.h"
@@ -85,16 +85,10 @@
 #include "Engine/MM6/MM6EventRuntimeRestoreForTest.h"
 #include "Engine/MM6/MM6V3PreEventReplayForTest.h"
 #include "Engine/MM6/MM6V5PreEventActorReplayForTest.h"
-#include "Engine/MM6/MM6V6PreEventIndoorActorReplayForTest.h"
 #include "Engine/MM6/MM6V5PreEventDecorationReplayForTest.h"
-#include "Engine/MM6/MM6V6PreEventIndoorDecorationReplayForTest.h"
-#include "Engine/MM6/MM6V6PreEventIndoorSpriteReplayForTest.h"
 #include "Engine/MM6/MM6V5PreEventSpriteReplayForTest.h"
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
 #include "Engine/MM6/MM6MapTransition.h"
-#include "Engine/MM6/MM6TransitionAutosaveInterceptForTest.h"
-#include "Engine/MM6/MM6TransitionPostWorldCaptureForTest.h"
-#include "Engine/MM6/MM6VisitedReturnPreEventProbeForTest.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
@@ -244,7 +238,10 @@ void Engine::DrawGUI() {
     if (_44100D_should_alter_right_panel()) GameUI_DrawRightPanel();
 
     if (!pMovie_Track) {
-        spell_fx_renedrer->DrawPlayerBuffAnims();
+        if (gameTitle() == GameTitle::MM6)
+            mm6::drawScreenOverlays();
+        else
+            spell_fx_renedrer->DrawPlayerBuffAnims();
         turnBasedOverlay.draw();
         GameUI_DrawTorchlightAndWizardEye();
     }
@@ -335,7 +332,7 @@ void Engine::DrawParticles() {
 void Engine::StackPartyTorchLight() {
     int TorchLightDistance = engine->config->graphics.TorchlightDistance.value();
     // TODO(pskelton): set this on level load
-    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) TorchLightDistance = 1024;
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR || gameTitle() == GameTitle::MM6) TorchLightDistance = 1024; // MM6.exe 0x46B798 lights 1024 units per point of Torch Light power.
     if (TorchLightDistance > 0) {  // lightspot around party
         if (pParty->TorchlightActive()) {
             // max is 800 * torchlight
@@ -566,8 +563,7 @@ void Engine::onGameViewportClick() {
     } else if (pid.type() == OBJECT_Decoration) {
         int id = pid.id();
         if (distance - pDecorationTable->decoration(pLevelDecorations[id].uDecorationDescID)->uRadius < clickable_distance) {
-            if (pParty->hasActiveCharacter()) {
-                // Do not interact with decoration with no active character
+            if (canRunInteractionEvent()) {
                 DecorationInteraction(id, pid);
             } else {
                 engine->_statusBar->setEvent(LSTR_NOBODY_IS_IN_CONDITION);
@@ -603,10 +599,9 @@ void Engine::onGameViewportClick() {
             }
         }
 
-        if (pParty->hasActiveCharacter()) {
+        if (canRunInteractionEvent()) {
             runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));
         } else {
-            // Do not interact with faces with no active character
             engine->_statusBar->setEvent(LSTR_NOBODY_IS_IN_CONDITION);
         }
     } else {
@@ -680,10 +675,6 @@ void PrepareWorld(int _0_box_loading_1_fullscreen) {
     gameTimer->setPaused(true);
     animTimer->setPaused(true);
     DoPrepareWorld(false, (_0_box_loading_1_fullscreen == 0) + 1);
-
-    if (engine->gameTitle() == GameTitle::MM6)
-        mm6::testing::runArmedTransitionPostWorldCaptureForTest(
-            GameTitle::MM6, engine->_currentLoadedMapId);
 
     assert(gameTimer->isPaused()); // DoPrepareWorld shouldn't un-pause.
     assert(animTimer->isPaused());
@@ -768,12 +759,6 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
         engine->_pendingTransition.reset();
         pGameLoadingUI_ProgressBar->Release();
         throw mm6::testing::PreEventCheckpointAbortForTest();
-    } catch (const mm6::testing::VisitedReturnProbeAbortForTest &) {
-        // A test-only return probe observed the target before Party placement
-        // and events. The partial world has no rollback owner: abandon it.
-        engine->_pendingTransition.reset();
-        pGameLoadingUI_ProgressBar->Release();
-        throw mm6::testing::PreEventCheckpointAbortForTest();
     }
 
     // After the load, because the map delta overwrites face attributes.
@@ -808,20 +793,9 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
                 (eventRuntimeScope && eventRuntimeScope->restored()) ||
                 (engine->_mm6FirstMapLoadAttempt &&
                  engine->_mm6FirstMapLoadAttempt->eventRestored());
-            (void) mm6::testing::runArmedV6PreEventIndoorActorReplayForTest(
-                checkpoint, pActors, &pActors, pNPCStats,
-                application->component<EngineRandomComponent>()->type(),
-                eventRuntimeRestored,
-                pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
-                GameTitle::MM6);
             (void) mm6::testing::runArmedV5PreEventDecorationReplayForTest(
                 checkpoint, pLevelDecorations, &pLevelDecorations,
                 actorPublished && dynamicActorPublished,
-                eventRuntimeRestored,
-                pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
-                GameTitle::MM6);
-            (void) mm6::testing::runArmedV6PreEventIndoorDecorationReplayForTest(
-                checkpoint, pLevelDecorations, &pLevelDecorations,
                 eventRuntimeRestored,
                 pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
                 GameTitle::MM6);
@@ -829,11 +803,6 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
                 checkpoint, pSpriteObjects, &pSpriteObjects, actorPublished,
                 pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
                 pOutdoor->mm6DeltaBytes, GameTitle::MM6);
-            (void) mm6::testing::runArmedV6PreEventIndoorSpriteReplayForTest(
-                checkpoint, pSpriteObjects, &pSpriteObjects,
-                eventRuntimeRestored,
-                pMapTable->pInfos[engine->_currentLoadedMapId].fileName,
-                GameTitle::MM6);
         } catch (...) {
             // This test-only early exit precedes the usual progress release.
             // Leave no pending transition for the resumed main menu.
@@ -894,11 +863,6 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
                 &mm6::chestTitleState(), pOutdoor->mm6DeltaBytes,
                 GameTitle::MM6);
             mm6::testing::requireV3ReplayBeforeMapLoadForTest(GameTitle::MM6);
-            mm6::testing::restoreV6IndoorRngBeforeMapLoadForTest(
-                [](const GameplayRandomState &state) {
-                    application->component<EngineRandomComponent>()->restoreGameplayState(state);
-                }, GameTitle::MM6);
-            mm6::testing::requireV6IndoorReplayBeforeMapLoadForTest(GameTitle::MM6);
         } catch (...) {
             engine->_pendingTransition.reset();
             pGameLoadingUI_ProgressBar->Release();
@@ -937,7 +901,8 @@ void FinalInitialization() {
 }
 
 void MM7_LoadLods() {
-    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), engine->gameTitle());
+    engine->resources()->open(engine->config->graphics.Saturation.value(), engine->config->graphics.Lightness.value(), engine->gameTitle(),
+                              engine->config->gameplay.FixDataFiles.value());
 
     // TODO(captainurist):
     // on error in `open` we had this:
@@ -952,12 +917,8 @@ void Engine::MM7_Initialize() {
     vrng->seed(platform->tickCount());
 
     if (gameTitle() == GameTitle::MM6) {
-        mm6::loadCreationRules(ufs->read("rules/creation.json"));
-        mm6::loadSpellRules(ufs->read("rules/spells.json"));
-        mm6::loadFirstAidRules(ufs->read("rules/first-aid.json"));
-        mm6::loadPowerCureRules(ufs->read("rules/power-cure.json"));
-        mm6::loadTimedCureRules(ufs->read("rules/timed-cures.json"));
-        mm6::loadCombatBuffRules(ufs->read("rules/combat-buffs.json"));
+        mm6::loadCreationRules(mm6::executable());
+        mm6::loadSpellRules(mm6::decodeSpellRules(mm6::executable()));
     }
 
     gameTimer = new Timer();
@@ -1042,6 +1003,8 @@ void Engine::SecondaryInitialization() {
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 spell table.");
     pSpellStats->Initialize(engine->resources()->eventsData("spells.txt"), gameTitle());
+    if (gameTitle() == GameTitle::MM6)
+        mm6::loadSpellCosts(mm6::decodeSpellCosts(engine->resources()->eventsData("spells.txt")));
 
     pHostilityTable = new HostilityTable();
     if (gameTitle() == GameTitle::MM6)
@@ -1200,15 +1163,9 @@ void Engine::_461103_load_level_sub() {
         _mm6FirstMapLoadAttempt->keepGeneratedNpcsAtNativeMap(gameTitle());
     const bool v3NpcBypass = gameTitle() == GameTitle::MM6 && !firstMapNpcs &&
         mm6::testing::consumeV3GeneratedNpcBypassForTest(GameTitle::MM6);
-    const bool v6NpcBypass = gameTitle() == GameTitle::MM6 && !firstMapNpcs && !v3NpcBypass &&
-        mm6::testing::consumeV6IndoorGeneratedNpcBypassForTest(GameTitle::MM6);
-    if (firstMapNpcs || v3NpcBypass || v6NpcBypass) {
+    if (firstMapNpcs || v3NpcBypass) {
         const std::vector<Actor> restoredActors(pActors.begin(), pActors.end());
-        const std::vector<std::size_t> clearedNativeSlots = v6NpcBypass ?
-            mm6::testing::nativeClearedIndoorActorSlotsForTest(GameTitle::MM6) :
-            std::vector<std::size_t>{};
-        mm6::requirePostMapGeneratedNpcLinks(
-            restoredActors, *pNPCStats, gameTitle(), clearedNativeSlots);
+        mm6::requirePostMapGeneratedNpcLinks(restoredActors, *pNPCStats, gameTitle());
     } else if (gameTitle() == GameTitle::MM6) {
         mm6::requirePreMapGeneratedNpcCapacity(pActors, *pNPCStats, gameTitle());
         pNPCStats->uNewlNPCBufPos = 0;
@@ -1385,7 +1342,8 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     // New day dawns at 3am.
     Time next3am = Time::fromDurationSinceSilence((oldTime.toDurationSinceSilence() - Duration::fromHours(3)).roundedUp(Duration::fromDays(1)) + Duration::fromHours(3));
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
-    if (isMM6 ? mm6::isNewDay(oldHour, oldDayOfMonth, pParty->uCurrentHour, pParty->uCurrentDayOfMonth) : oldTime < next3am && newTime >= next3am) {
+    const mm6::MonthStartRule monthStartRule = engine->config->gameplay.FixNewDayAtMonthStart.value() ? mm6::MONTH_START_GRAYFACE : mm6::MONTH_START_VANILLA;
+    if (isMM6 ? mm6::isNewDay(oldHour, oldDayOfMonth, pParty->uCurrentHour, pParty->uCurrentDayOfMonth, monthStartRule) : oldTime < next3am && newTime >= next3am) {
         pParty->pHirelings[0].hasUsedAbility = false;
         pParty->pHirelings[1].hasUsedAbility = false;
 
@@ -1510,8 +1468,9 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     }
 
     if (pParty->pPartyBuffs[PARTY_BUFF_HASTE].Expired()) {
-        for (Character &character : pParty->pCharacters)
-            character.SetCondition(CONDITION_WEAK, 0);
+        if (engine->gameTitle() != GameTitle::MM6)
+            for (Character &character : pParty->pCharacters)
+                character.SetCondition(CONDITION_WEAK, 0);
         pParty->pPartyBuffs[PARTY_BUFF_HASTE].Reset();
     }
 
@@ -1712,9 +1671,15 @@ void RegeneratePartyHealthMana() {
             continue; // No HP/MP regen/drain for dead characters.
 
         RegenData thisChar;
+        bool drainedByHades = false;
         // Item regeneration
         for (InventoryEntry item : character.inventory.functionalEquipment()) {
-            if (!isRegular(item->itemId)) {
+            if (engine->gameTitle() == GameTitle::MM6 && mm6::isArtifactOrRelic(item->itemId)) {
+                if (std::to_underlying(item->itemId) == 407) // Pellinore, MM6.exe 0x487BB5.
+                    thisChar.hpRegen++;
+                if (std::to_underlying(item->itemId) == 415) // Hades.
+                    drainedByHades = true;
+            } else if (!isRegular(item->itemId)) {
                 if (item->itemId == ITEM_RELIC_ETHRICS_STAFF) {
                     bool undead = character.classType == CLASS_LICH || character.conditions.has(CONDITION_ZOMBIE);
                     if (!undead) // Vanilla bug: the staff drained every wielder, while its description only has it drain mortals.
@@ -1789,6 +1754,12 @@ void RegeneratePartyHealthMana() {
         if (character.health > 0 && character.conditions.has(CONDITION_UNCONSCIOUS))
             character.conditions.reset(CONDITION_UNCONSCIOUS);
 
+        if (engine->gameTitle() == GameTitle::MM6) {
+            if (drainedByHades)
+                mm6::drainHadesWielder(character, ticks5, pParty->GetPlayingTime());
+            continue;
+        }
+
         // Knock out / kill chars due to hp drain.
         if (character.health <= 0) {
             int enduranceCheck = character.health + character.GetBaseEndurance();
@@ -1846,12 +1817,10 @@ void startMapTransition(const MapDestination &destination) {
 
     // pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_None);
 
-    if (engine->_currentLoadedMapId != destination.map()) {
-        if (engine->gameTitle() == GameTitle::MM6)
-            mm6::leaveMap(destination.map());
-        if (!mm6::testing::interceptTransitionAutosaveForTest(engine->gameTitle(), engine->_currentLoadedMapId, destination.map()))
-            autoSave();
-    }
+    if (engine->gameTitle() == GameTitle::MM6)
+        mm6::leaveMap(destination.map());
+    if (engine->_currentLoadedMapId != destination.map())
+        autoSave();
 
     uGameState = GAME_STATE_CHANGE_LOCATION;
     engine->_pendingTransition = destination;

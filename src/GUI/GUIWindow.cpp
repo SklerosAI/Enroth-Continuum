@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <string>
 #include <sstream>
+#include <string_view>
 #include <utility>
 #include <list>
 #include <memory>
@@ -47,6 +48,7 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/UISpell.h"
@@ -160,6 +162,8 @@ GUIButton *GUI_HandleHotkey(PlatformKey hotkey) {
     for (GUIWindow *pWindow : lWindowList) {
         for (GUIButton *result : pWindow->vButtons) {
             if (result->action != INPUT_ACTION_INVALID && keyboardActionMapping->isBound(result->action, hotkey)) {
+                if (engine->gameTitle() == GameTitle::MM6 && pWindow->eWindowType == WINDOW_GAME_MENU)
+                    result->field_2C_is_pushed = true;
                 engine->_messageQueue->addMessageCurrentFrame(result->msg, result->msg_param, 0);
                 return result;
             }
@@ -372,6 +376,8 @@ void GUIWindow::DrawText(GUIFont *font, Pointi position, Color color, std::strin
 int GUIWindow::DrawTextInRect(GUIFont *pFont, Pointi position,
                               Color uColor, std::string_view text, int rect_width,
                               int reverse_text) {
+    if (engine->callObserver)
+        engine->callObserver->notify(CALL_GUIWINDOW_DRAWN_TEXT, DrawnText{std::string(text), uColor, position});
     return pFont->DrawTextInRect(frameRect, position, uColor, text, rect_width, reverse_text);
 }
 
@@ -473,7 +479,19 @@ void DialogueEnding() {
     gameTimer->setPaused(false);
 }
 
+static bool isLiveButton(const GUIButton *button) {
+    for (const GUIWindow *window : lWindowList)
+        for (const GUIButton *candidate : window->vButtons)
+            if (candidate == button)
+                return true;
+    return false;
+}
+
 void OnButtonClick::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (_playSound) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -500,6 +518,10 @@ void OnButtonClick3::Update() {
 }
 
 void OnSaveLoad::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (!sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -518,6 +540,10 @@ void OnSaveLoad::Update() {
 }
 
 void OnCancel::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -532,6 +558,10 @@ void OnCancel::Update() {
 }
 
 void OnCancel2::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (!sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -546,6 +576,10 @@ void OnCancel2::Update() {
 }
 
 void OnCancel3::Update() {
+    if (!isLiveButton(_button)) {
+        delete this;
+        return;
+    }
     if (!sHint.empty()) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
@@ -633,7 +667,7 @@ void SetUserInterface(PartyAlignment align) {
         game_ui_btn_rest = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m2d-c");
         game_ui_btn_quickref = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m3d-c");
         game_ui_btn_settings = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m4d-c");
-        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-c");
+        ui_exit_cancel_button_background = assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "buttesc1" : "ib-bcu-c");
 
         game_ui_playerbuff_bless = assets->getIcon("isg-01-c");
         game_ui_playerbuff_preservation = assets->getIcon("isg-02-c");
@@ -693,7 +727,7 @@ void SetUserInterface(PartyAlignment align) {
         game_ui_btn_settings = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m4d-a");
         game_ui_btn_zoomin = assets->getIcon(navigation.zoomIn);
         game_ui_btn_zoomout = assets->getIcon(navigation.zoomOut);
-        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-a");
+        ui_exit_cancel_button_background = assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "buttesc1" : "ib-bcu-a");
 
         game_ui_playerbuff_bless = assets->getIcon("isg-01-a");
         game_ui_playerbuff_preservation = assets->getIcon("isg-02-a");
@@ -752,7 +786,7 @@ void SetUserInterface(PartyAlignment align) {
         game_ui_btn_rest = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m2d-b");
         game_ui_btn_quickref = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m3d-b");
         game_ui_btn_settings = engine->gameTitle() == GameTitle::MM6 ? nullptr : assets->getIcon("ib-m4d-b");
-        ui_exit_cancel_button_background = assets->getIcon("ib-bcu-b");
+        ui_exit_cancel_button_background = assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "buttesc1" : "ib-bcu-b");
 
         game_ui_playerbuff_bless = assets->getIcon("isg-01-b");
         game_ui_playerbuff_preservation = assets->getIcon("isg-02-b");
@@ -784,8 +818,36 @@ void SetUserInterface(PartyAlignment align) {
     UI_Create();
 }
 
+/**
+ * @param time                          Time left.
+ * @return                              The two largest nonzero units of the time, as the GrayFace patch shows a buff's
+ *                                      time left.
+ */
+static std::string makeTwoUnitDurationString(Duration time) {
+    const CivilDuration d = time.toCivilDuration();
+    const std::pair<int, std::string_view> units[] = {
+        {d.days, localization->str(d.days <= 1 ? LSTR_DAY_CAPITALIZED : LSTR_DAYS)},
+        {d.hours, localization->str(d.hours <= 1 ? LSTR_HOUR : LSTR_HOURS)},
+        {d.minutes, localization->str(d.minutes <= 1 ? LSTR_MINUTE : LSTR_MINUTES)},
+        {d.seconds, localization->str(d.seconds <= 1 ? LSTR_SECOND : LSTR_SECONDS)},
+    };
+
+    std::string str;
+    int shown = 0;
+    for (const auto &[value, unit] : units) {
+        if (!value || shown == 2)
+            continue;
+        if (shown++)
+            str += ' ';
+        str += fmt::format("{} {}", value, unit);
+    }
+    return str;
+}
+
 void DrawBuff_remaining_time_string(int uY, Recti window, Duration remaining_time, GUIFont *Font) {
-    GUIWindow::DrawText(Font, {32, uY}, colorTable.White, "\r020" + MakeDateTimeString(remaining_time), window);
+    const bool twoUnits = engine->gameTitle() == GameTitle::MM6 && engine->config->gameplay.FixBuffDurationText.value();
+    const std::string time = twoUnits ? makeTwoUnitDurationString(remaining_time) : MakeDateTimeString(remaining_time);
+    GUIWindow::DrawText(Font, {32, uY}, colorTable.White, "\r020" + time, window);
 }
 
 bool isHoldingMouseRightButton() {
@@ -828,11 +890,18 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
                 break;
             case 2:
                 result += pPlayer->name;
-                i += 2;
+                if (engine->gameTitle() != GameTitle::MM6)
+                    i += 2;
                 break;
             case 3:
-            case 4:
                 result += v1;
+                break;
+            case 4:
+                if (engine->gameTitle() == GameTitle::MM6) {
+                    result += fmt::format("{}", mm6::streetNpcBribePrice(*pPlayer));
+                } else {
+                    result += v1;
+                }
                 break;
             case 5:
                 time = pParty->GetPlayingTime().toCivilTime();
@@ -862,14 +931,14 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
             case 8:
                 // #mm6 remnant, this code simply won't work in mm7, relevant bits don't look like they are related
                 // to titles.
-                assert(false);
+                assert(engine->gameTitle() == GameTitle::MM6);
                 for (int bit : possibleAddressingAwardBits) {
                     if (pPlayer->_achievedAwardsBits[static_cast<AwardId>(bit)]) {
                         addressingBits.push_back(static_cast<AwardId>(bit));
                     }
                 }
                 if (!addressingBits.empty()) {
-                    AwardId currentAddressingAwardBit = addressingBits[vrng->random(addressingBits.size())];
+                    AwardId currentAddressingAwardBit = addressingBits[mm6::addressingAwardChoice(addressingBits.size())];
                     result += pAwards[currentAddressingAwardBit].pText;
                 } else {
                     result += pNPCTopics[55].pText; // #mm6 remnant, in mm7 that's a dialogue text for Thieves to Rogues promotion.

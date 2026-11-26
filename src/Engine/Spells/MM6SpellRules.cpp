@@ -1,91 +1,82 @@
 #include "Engine/Spells/MM6SpellRules.h"
 
-#include <array>
-#include <cctype>
-#include <cstdint>
 #include <optional>
 #include <stdexcept>
-#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
-#include "Library/Json/Json.h"
+#include "Engine/Engine.h"
+#include "Engine/MM6/MM6Executable.h"
+
+#include "Library/Serialization/Serialization.h"
 
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Split.h"
+#include "Utility/String/Transformations.h"
 
 namespace mm6 {
-namespace {
 
-using SpellRows = std::array<std::array<SpellManaRecovery, 3>, 100>;
-std::optional<SpellRows> loadedSpellRows;
+static std::optional<SpellRules> loadedSpellRules;
+static std::optional<SpellCosts> loadedSpellCosts;
 
-int checkedNumber(const Json &value, int minimum, int maximum) {
-    if (!value.is_number_integer())
-        throw std::runtime_error("MM6 spell rule field is not an integer");
-    if (value.is_number_unsigned()) {
-        const std::uint64_t number = value.get<std::uint64_t>();
-        if (number > static_cast<std::uint64_t>(maximum))
-            throw std::runtime_error("MM6 spell rule field exceeds range");
-        return static_cast<int>(number);
+SpellRules decodeSpellRules(const Executable &exe) {
+    SpellRules result{};
+    for (int spellId = 1; spellId <= 99; spellId++) {
+        const std::uint32_t row = 0x4BDD70 + 14 * spellId; // Cost by mastery, recovery by mastery, flags.
+        for (int rank = 0; rank < 3; rank++)
+            result[spellId][rank] = {static_cast<std::uint16_t>(exe.i16(row + 2 * rank)), exe.i16(row + 6 + 2 * rank)};
     }
-    const std::int64_t number = value.get<std::int64_t>();
-    if (number < minimum || number > maximum)
-        throw std::runtime_error("MM6 spell rule field exceeds range");
-    return static_cast<int>(number);
-}
-
-std::array<int, 3> checkedTriple(const Json &row, const char *name, int minimum, int maximum) {
-    const Json &values = row.at(name);
-    if (!values.is_array() || values.size() != 3)
-        throw std::runtime_error("MM6 spell rule triple has wrong shape");
-    std::array<int, 3> result{};
-    for (size_t rank = 0; rank < result.size(); ++rank)
-        result[rank] = checkedNumber(values[rank], minimum, maximum);
     return result;
 }
 
-} // namespace
-
-void loadSpellRules(const Blob &source) {
-    if (source.size() > 16384)
-        throw std::runtime_error("MM6 spell rule manifest is too large");
-    const Json document = Json::parse(source.str());
-    if (!document.is_object() || document.size() != 3 || document.at("format") != 1 ||
-        !document.at("source_report_sha256").is_string())
-        throw std::runtime_error("Invalid MM6 spell rule manifest header");
-    const std::string hash = document.at("source_report_sha256").get<std::string>();
-    if (hash.size() != 64)
-        throw std::runtime_error("Invalid MM6 spell rule report hash");
-    for (unsigned char character : hash)
-        if (!std::isxdigit(character))
-            throw std::runtime_error("Invalid MM6 spell rule report hash");
-
-    const Json &rows = document.at("spells");
-    if (!rows.is_array() || rows.size() != 99)
-        throw std::runtime_error("MM6 spell rule manifest requires 99 rows");
-    SpellRows candidate{};
-    for (int spellId = 1; spellId <= 99; ++spellId) {
-        const Json &row = rows[spellId - 1];
-        if (!row.is_object() || row.size() != 3 || checkedNumber(row.at("id"), 1, 99) != spellId)
-            throw std::runtime_error("MM6 spell rule IDs are incomplete or out of order");
-        const auto mana = checkedTriple(row, "mana", 0, 32767);
-        const auto recovery = checkedTriple(row, "recovery", 1, 32767);
-        if (recovery[0] < recovery[1] || recovery[1] < recovery[2])
-            throw std::runtime_error("MM6 spell recovery rises with mastery");
-        for (int rank = 0; rank < 3; ++rank)
-            candidate[spellId][rank] = {static_cast<std::uint16_t>(mana[rank]),
-                                        static_cast<std::int16_t>(recovery[rank])};
+SpellCosts decodeSpellCosts(const Blob &spellsTxt) {
+    SpellCosts result{};
+    std::array<bool, 100> seen{};
+    for (std::string_view line : split(spellsTxt.str()).by("\r\n")) {
+        const std::vector<std::string_view> tokens = split(line).by('\t');
+        int spellId = 0;
+        if (!tryDeserialize(trim(tokens[0]), &spellId))
+            continue; // Blank lines and school headers.
+        if (spellId < 1 || spellId > 99 || tokens.size() < 8 || seen[spellId])
+            throw std::runtime_error("MM6 spells.txt has an unexpected spell row");
+        seen[spellId] = true;
+        for (int rank = 0; rank < 3; rank++)
+            if (!tryDeserialize(trim(tokens[5 + rank]), &result[spellId][rank]))
+                throw std::runtime_error("MM6 spells.txt has a spell cost that isn't a number");
     }
-    loadedSpellRows = std::move(candidate);
+    for (int spellId = 1; spellId <= 99; spellId++)
+        if (!seen[spellId])
+            throw std::runtime_error("MM6 spells.txt misses a spell");
+    return result;
 }
 
-SpellManaRecovery spellManaRecovery(SpellId spellId, Mastery mastery) {
+void loadSpellRules(const SpellRules &rules) {
+    loadedSpellRules = rules;
+}
+
+void loadSpellCosts(const SpellCosts &costs) {
+    loadedSpellCosts = costs;
+}
+
+SpellManaRecovery spellManaRecovery(SpellId spellId, Mastery mastery, SpellCostSource costSource) {
     const int id = std::to_underlying(spellId);
     const int rank = std::to_underlying(mastery);
     if (id < 1 || id > 99 || rank < 1 || rank > 3)
         throw std::runtime_error("MM6 spell rule lookup has invalid spell ID or mastery");
-    if (!loadedSpellRows)
+    if (!loadedSpellRules)
         throw std::runtime_error("MM6 spell rules have not been loaded");
-    return (*loadedSpellRows)[id][rank - 1];
+    SpellManaRecovery result = (*loadedSpellRules)[id][rank - 1];
+    if (costSource == SPELL_COST_FROM_SPELLS_TXT) {
+        if (!loadedSpellCosts)
+            throw std::runtime_error("MM6 spell costs from spells.txt have not been loaded");
+        result.mana = (*loadedSpellCosts)[id][rank - 1];
+    }
+    return result;
+}
+
+SpellManaRecovery spellManaRecovery(SpellId spellId, Mastery mastery) {
+    return spellManaRecovery(spellId, mastery, engine->config->gameplay.FixSpellsCost.value() ? SPELL_COST_FROM_SPELLS_TXT : SPELL_COST_FROM_EXECUTABLE);
 }
 
 } // namespace mm6

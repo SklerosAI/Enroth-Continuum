@@ -3068,7 +3068,10 @@ void Actor::InitializeActors() {
             }
         }
 
-        actor->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
+        if (engine->gameTitle() == GameTitle::MM6)
+            actor->monsterInfo.hostilityType = pMonsterStats->infos[actor->monsterInfo.id].hostilityType; // MM6.exe 0x4090CC.
+        else
+            actor->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
 
         if (!bCelestia || good)
             if (!bPit || evil)

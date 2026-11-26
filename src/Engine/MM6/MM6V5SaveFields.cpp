@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "MM6LastTownSection.h"
+#include "MM6SaveThumbnailSection.h"
 
 namespace mm6 {
 namespace {
@@ -75,6 +76,8 @@ std::vector<std::uint8_t> encodeV5Save(const V5SaveFields &fields, GameTitle tit
         container.sections.push_back(std::move(*town));
     if (auto beacons = encodeBeaconSection(fields.beacons, title))
         container.sections.push_back(std::move(*beacons));
+    if (auto thumbnail = encodeSaveThumbnailSection(fields.thumbnailRgba, title))
+        container.sections.push_back(std::move(*thumbnail));
     return encodeSaveContainer(container);
 }
 
@@ -83,6 +86,8 @@ V5SaveFields decodeV5Save(std::span<const std::uint8_t> bytes, GameTitle title) 
         throw std::runtime_error("MM6 v5 save requires MM6 title");
     SaveContainer container = decodeSaveContainer(bytes);
     V5SaveFields result;
+    result.thumbnailRgba = decodeSaveThumbnailSection(container, title);
+    removeSaveThumbnailSection(&container, title);
     result.beacons = decodeBeaconSection(container, title);
     result.lastTown = decodeLastTownSection(container, title);
     if (!container.sections.empty() && container.sections.back().tag == BEAC && !container.sections.back().required)

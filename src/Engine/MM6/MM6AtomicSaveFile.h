@@ -39,6 +39,7 @@ struct SaveSlotInfo {
     std::string fileName;
     SaveHeaderFields header;
     bool needsRecovery = false;
+    std::vector<std::uint8_t> thumbnailRgba;
 };
 
 // Structural-only inventory. It is not a playable-slot list: a well-formed

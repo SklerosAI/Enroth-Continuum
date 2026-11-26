@@ -48,6 +48,7 @@
 #include "MM6RecoverySaveRuntime.h"
 #include "MM6ResistanceSaveFields.h"
 #include "MM6SaveMetadata.h"
+#include "MM6SaveThumbnailSection.h"
 #include "MM6ShopTitleState.h"
 #include "MM6TravelSpells.h"
 
@@ -88,6 +89,8 @@ std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, Gam
         container.sections.push_back(std::move(*town));
     if (auto beacons = encodeBeaconSection(fields.beacons, title))
         container.sections.push_back(std::move(*beacons));
+    if (auto thumbnail = encodeSaveThumbnailSection(fields.thumbnailRgba, title))
+        container.sections.push_back(std::move(*thumbnail));
     return encodeSaveContainer(container);
 }
 
@@ -97,6 +100,8 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     if (container.version != SESSION_SAVE_VERSION)
         throw std::runtime_error("MM6 session save has another EC6 version");
     SessionSaveFields result;
+    result.thumbnailRgba = decodeSaveThumbnailSection(container, title);
+    removeSaveThumbnailSection(&container, title);
     result.timers = decodeMapTimerSection(container, title);
     result.artifacts = decodeArtifactCollectionSection(container, title);
     result.rerolls = decodeChestRerollSection(container, title);

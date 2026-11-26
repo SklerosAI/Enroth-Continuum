@@ -75,7 +75,7 @@ nothing about the installed helper or visible play.
 | Save thumbnails | No | GO headless | `MM6SaveThumbnails.*`: v5 and v7 previews in the Save and Load menus, older slots without one, replacement backups |
 | HUD, books, character screen | Yes | GO headless | `MM6Hud.*`, `MM6BooksHeadless.*`, `MM6CharacterScreenHeadless.*` |
 | Portraits, overlays, fog, menus and credits | No | GO headless | `MM6PortraitOverlays.*`, `MM6ViewOverlays.*`, `MM6Trails.*`, `MM6Fog.*`, `MM6GameMenu.*`, `MM6MainMenu.*`, `MM6MonsterPopup.*` |
-| Walking, map edges, dungeons, stables and boats | Yes | GO headless | `MM6MapTravel.*`, including `BorderTripForAPartyLandingOnTheEdge`, `MM6Transport.*`, `MM6Dungeons.*`. The map sweep loads all 67 maps. |
+| Walking, map edges, dungeons, stables and boats | Yes | GO headless | `MM6MapTravel.*`, including `BorderTripForAPartyLandingOnTheEdge`, `MM6PartyFall.*` for outdoor landing and fall damage, `MM6Transport.*`, `MM6Dungeons.*`. The map sweep loads all 67 maps. |
 | Houses, shops, guilds, temples, training, banks, taverns | Yes | GO headless | `MM6Houses.*`, including temple donation blessings, resident topics and news, and the already-known guild skill refusal |
 | Street NPCs and hirelings | Yes | GO headless | B6 closed. `MM6StreetNpcs.*`, `MM6Hirelings.*`, `MM6NpcDialogue.*`, including `StreetNewsResetsOnMapLoad` |
 | Melee and bows | Yes | GO headless | B4 and B5 closed. `MM6WeaponEnchants.*`, `MM6Melee.*`, `MM6Bow.*` |

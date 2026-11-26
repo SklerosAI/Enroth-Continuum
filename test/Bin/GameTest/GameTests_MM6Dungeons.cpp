@@ -751,6 +751,24 @@ GAME_TEST(MM6Dungeons, LeaveTempleUnderAlert) {
     EXPECT_EQ(speechTape.flatten(), tape(SPEECH_LEAVE_DUNGEON));
 }
 
+GAME_TEST(MM6Dungeons, MonsterFallsOffRetractingLavaBridge) {
+    // A monster on one of the Supreme Temple of Baa's lava bridges hung in the air when the bridge slid back from under
+    // it, the floor lookup took a face above it over the lava below.
+    startNewGameThroughInput(game);
+    game.teleportTo(pMapTable->GetMapInfo("t6.blv"), Vec3f(0, 0, 0), 0); // The platform between the four bridges.
+    const int monster = game.spawnMonster(Vec3f(-400, 0, 0), static_cast<MonsterId>(18), SPAWN_DUMMY)->id; // On the west bridge.
+    auto zTape = actorTapes.custom(monster, [](const Actor &actor) { return actor.pos.z; });
+    auto westBridgeTape = tapes.custom([] { return pIndoor->doors[12].state; });
+    test.startTaping();
+
+    useIndoorEventFace(game, 14); // The south lever pulls the west bridge back and runs the east one out.
+    game.tick(28); // The bridge slides from under the monster and it falls.
+
+    EXPECT_EQ(westBridgeTape, tape(DOOR_CLOSED, DOOR_OPENING));
+    EXPECT_EQ(zTape.front(), 0.5f);
+    EXPECT_EQ(zTape.back(), -1023.5f); // On the lava.
+}
+
 GAME_TEST(MM6Dungeons, MoonAltarTouchedPast255Times) {
     // The 86th touch of the Altar of Might in the Temple of the Moon threw. Once its trap is sprung, each touch hurts
     // the party and adds 3 to a map byte, which MM6 stops at 255.

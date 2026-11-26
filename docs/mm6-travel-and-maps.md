@@ -143,6 +143,12 @@ Walking off an outdoor map's edge offers the neighbouring map (`MM6OutdoorBorder
   frame it dies, and in the port the dialog then stayed open over the party at New Sorpigal. With
   `gameplay.fix_knocked_out_border_offer` (default on, not a GrayFace fix) the offer also needs a character who can
   act, so the party dies at the edge.
+- The border check (0x45C560) runs after the party moves (0x464E40) and clamps a refused party back to the edge.
+  MM6.exe lands a falling party on the floor under it at the start of the frame (0x4668E2), not on the ground it moved
+  over, so a party that falls onto the edge line lands on the edge line's ground and walks over on the next frame. The
+  port's movement lands on the ground at the new position, which past the west edge of New Sorpigal is a slope about
+  45 units higher. The clamp then left the party in the air over the edge line, airborne again on every frame, and the
+  trip was never offered. Under MM6 the port samples the landing ground at the position the clamp holds it to.
 - Travel takes 5 days, less 1 for a Guide, 2 for a Tracker, 3 for a Pathfinder and 1 for an Explorer, at least 1.
 
 Confirming (`confirmBorderTravel`) parks the map, autosaves, then applies the trip on a copy of the party

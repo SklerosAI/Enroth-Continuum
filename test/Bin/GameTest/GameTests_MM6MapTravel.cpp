@@ -535,7 +535,7 @@ GAME_TEST(MM6MapTravel, NoBorderTripForAPartyKnockedOutPastTheEdge) {
     game.teleportTo(oute3, Vec3f(-22500, -10000, 2800), 180); // In the air above the west edge, facing it.
     game.tick(19); // The party falls to just above the ground.
     game.pressKey(PlatformKey::KEY_UP);
-    game.tick(); // It lands past the edge with two characters knocked out, and the travel dialogue opens.
+    game.tick(); // It lands past the edge with three characters knocked out, and the travel dialogue opens.
     game.releaseKey(PlatformKey::KEY_UP);
     confirmTransition(game);
     game.teleportTo(oute3, Vec3f(-22500, -10000, 100), 180); // Back on the ground of New Sorpigal.
@@ -548,7 +548,7 @@ GAME_TEST(MM6MapTravel, NoBorderTripForAPartyKnockedOutPastTheEdge) {
 
     EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHANGE_LOCATION, SCREEN_GAME));
-    EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {1, 2, 0, 0}, {42, 22, 20, 20}, {-4, -1, -3, -3}, {1, 1, 1, 1}));
+    EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {0, 1, -1, -1}, {42, 22, 20, 20}, {-4, -1, -3, -3}, {1, 1, 1, 1}));
     EXPECT_EQ(deathsTape, tape(0, 1));
     EXPECT_EQ(positionTape.back(), Vec3f(-9728, -11319, 161));
 }
@@ -577,4 +577,28 @@ GAME_TEST(MM6MapTravel, NoBorderTripForAPartyKnockedOutAtTheEdge) {
     EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {-3, 0, -2, -2}, {1, 1, 1, 1}));
     EXPECT_EQ(deathsTape, tape(0, 1));
     EXPECT_EQ(positionTape.back(), Vec3f(-9728, -11319, 161));
+}
+
+GAME_TEST(MM6MapTravel, BorderTripForAPartyLandingOnTheEdge) {
+    // A party that fell onto the map edge line while holding forward stayed in the air over the line. Each frame it
+    // landed on the slope past the edge and was pulled back to the line, so the trip to the next map was never offered.
+    startNewGameThroughInput(game);
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    const MapId oute3 = pMapTable->GetMapInfo("oute3.odm");
+    for (Character &character : pParty->pCharacters)
+        character.health = 1000; // Nobody is knocked out by the fall.
+    auto screenTape = tapes.screen();
+    auto airborneTape = tapes.custom([] { return pParty->isAirborne(); });
+    auto zTape = tapes.custom([] { return pParty->pos.z; });
+    test.startTaping();
+
+    game.teleportTo(oute3, Vec3f(-22528, -10000, 3000), 180); // In the air above the west edge line, facing it.
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(20); // The party falls onto the edge line.
+    game.tick(); // It walks over the edge and the travel dialogue opens.
+    game.releaseKey(PlatformKey::KEY_UP);
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHANGE_LOCATION));
+    EXPECT_EQ(airborneTape, tape(true, false));
+    EXPECT_CONTAINS(zTape, 110); // On the ground of the edge line, not on the slope past it.
 }

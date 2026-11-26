@@ -442,17 +442,17 @@ void CastSpellInfoHelpers::castSpell() {
 
             if (engine->config->debug.AllMagic.value()) {
                 spell_level = 10;
-                spell_mastery = MASTERY_GRANDMASTER;
+                spell_mastery = engine->gameTitle() == GameTitle::MM6 ? MASTERY_MASTER : MASTERY_GRANDMASTER; // MM6 has no Grandmaster.
             }
         }
 
         if (isRegularSpell(pCastSpell->uSpellID)) {
             if (engine->gameTitle() == GameTitle::MM6) {
-                // A debug Grandmaster cast has no row in MM6's cost and recovery table.
-                if (!pCastSpell->overrideSkillValue && engine->config->debug.AllMagic.value())
-                    throw std::runtime_error("MM6 Grandmaster spell cast has no cost and recovery rule");
                 const mm6::SpellManaRecovery rule = mm6::spellManaRecovery(pCastSpell->uSpellID, spell_mastery);
-                uRequiredMana = pCastSpell->overrideSkillValue ? 0 : rule.mana; // MM6.exe 0x422BE0, a scroll or a wand casts for free at its own mastery's recovery.
+                if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value())
+                    uRequiredMana = 0; // MM6.exe 0x422BE0, a scroll or a wand casts for free at its own mastery's recovery.
+                else
+                    uRequiredMana = rule.mana;
                 recoveryTime = Duration::fromTicks(rule.recoveryTicks);
             } else {
                 if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value()) {

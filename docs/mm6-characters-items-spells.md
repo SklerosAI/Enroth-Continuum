@@ -333,12 +333,13 @@ otherwise. They differ only for Static Charge at Expert, 1 against 2. The cast p
 The spellbook popup always shows `spells.txt`'s cost, as `MM6.exe`'s does. A cast that brings its own skill, a scroll
 or a wand, costs no spell points and takes the spell table's recovery at that skill's mastery (MM6.exe 0x422BE0). A
 cursed caster fails half of these casts too (0x422C56). Temple donations apply the native Master blessings, see [houses and services](mm6-houses-and-services.md). The debug all-magic
-switch still throws in the cast queue, because Grandmaster has no row in MM6's table.
+switch casts at Master with skill 10 and no spell points, since MM6 has no Grandmaster row.
 
 ### What can be cast
 
 `mm6::isVerifiedPlayerSpell` (`MM6SpellEffectGuard.h`) is the list of spells the player can cast from the spellbook.
-The interface turns down any other regular spell (`shouldRefusePlayerSpell`), and the cast queue throws on one.
+It holds all 99. The interface would turn down any other regular spell (`shouldRefusePlayerSpell`), and the cast queue
+would throw on one.
 
 | Kind | Spells (ids) |
 |---|---|

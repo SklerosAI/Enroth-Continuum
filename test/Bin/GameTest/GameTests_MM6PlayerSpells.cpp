@@ -739,6 +739,25 @@ GAME_TEST(MM6PlayerSpells, ExpertStaticChargeCost) {
     }
 }
 
+GAME_TEST(MM6PlayerSpells, DebugAllMagicCastsAtMaster) {
+    // The debug all-magic switch cast at Grandmaster, which MM6 doesn't have, and the cast queue threw. It casts at
+    // Master with skill 10 and costs no spell points, so a Knight can cast too.
+    engine->config->debug.AllMagic.setValue(true);
+    auto timeLeftTape = partyBuffDurationTape(tapes, PARTY_BUFF_RESIST_FIRE);
+    auto powerTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE].power; });
+    auto masteryTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE].skillMastery; });
+    auto mpTape = charTapes.mp(KNIGHT);
+    enterFirstMapFromNewGame(game);
+    test.startTaping();
+
+    castFromSpellbook(game, static_cast<SpellId>(3), KNIGHT); // Protection from Fire.
+
+    EXPECT_EQ(timeLeftTape.max(), Duration::fromHours(10));
+    EXPECT_EQ(powerTape, tape(0, 30));
+    EXPECT_EQ(masteryTape, tape(MASTERY_NONE, MASTERY_MASTER));
+    EXPECT_EQ(mpTape, tape(0));
+}
+
 GAME_TEST(MM6PlayerSpells, ArtifactsBoostSpellSkill) {
     // Morgan and Igraine didn't boost their schools' spells. Morgan casts Fire, Air, Water and Earth spells, Igraine
     // Spirit, Mind and Body spells at half again the skill, which Feather Fall's and Heroism's power show.

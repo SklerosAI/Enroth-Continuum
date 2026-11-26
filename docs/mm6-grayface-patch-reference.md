@@ -128,7 +128,10 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
 - **C11**. Charm had the wrong Master duration (`FixCharm`, `Hooks.pas:2901`, doubles the Master value). State:
   **n/a on the GOG executable**. MM6.exe gives Charm 3, 6 and 12 minutes per point. The hook runs after the compare
   at 0x4235B7 and doubles the Master value, which the Expert doubling at 0x4235C4 then doubles again, so the Master
-  duration stays 12 minutes per point. Charm (61) is admitted with MM6.exe's durations and no flag.
+  duration stays 12 minutes per point. The hook is `RShtAfter` (`RSCodeHook.pas`), a plain jump to the copied compare
+  and store, then the hook, then back to 0x4235BE with the hook's flags. Its own `cmp esi, 3` leaves ZF set for
+  Master, so the original `jne` falls through to 0x4235C4 instead of the Master branch at 0x42365B, which would have
+  multiplied the doubled value by four. Charm (61) is admitted with MM6.exe's durations and no flag.
 - **C12**. Static Charge Expert cost wrong, costs not read from `spells.txt` (`FixSpellsCost`, `Hooks.pas:2857`, copies
   the Normal, Expert and Master cost bytes of every `spells.txt` record over the cost words of MM6.exe's table for
   spells 1 to 99, recovery untouched). State: **fixed, flag**.

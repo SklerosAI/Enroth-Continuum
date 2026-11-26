@@ -15,6 +15,8 @@
 
 #include "GUI/GUIWindow.h"
 
+#include "Library/Platform/Interface/PlatformEnumFunctions.h"
+
 #include "MM6CampaignChain.h"
 
 static std::vector<int> councilBits() {
@@ -42,6 +44,44 @@ static void confirmTransition(EngineController &game) {
     game.tick();
     game.skipLoadingScreen();
     game.tick();
+}
+
+static bool partyHolds(ItemId item) {
+    // In a backpack or on the cursor.
+    return pParty->hasItem(item) || pParty->pPickedItem.itemId == item;
+}
+
+static void selectFirstCharacter(EngineController &game) {
+    for (int frame = 0; frame < 20 && pParty->pCharacters[0].timeToRecovery > 0_ticks; frame++)
+        game.tick(); // The fight leaves a short recovery.
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+}
+
+static void handToFirstCharacter(EngineController &game, ItemId item) {
+    // Moves the item from another character's backpack into the first character's.
+    for (int owner = 1; owner < 4; owner++) {
+        const InventoryEntry entry = pParty->pCharacters[owner].inventory.find(item);
+        if (!entry)
+            continue;
+        for (int frame = 0; frame < 20 && pParty->pCharacters[owner].timeToRecovery > 0_ticks; frame++)
+            game.tick(); // The fight leaves a short recovery.
+        game.pressAndReleaseKey(platformKeyForDigit(owner + 1));
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_I);
+        game.tick(2); // The key queues the character screen for the next frame.
+        ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + entry.geometry().topLeft() * 32 + Pointi(16, 16));
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("Game_Character1"); // The held item goes into the first character's backpack.
+        game.tick();
+    }
 }
 
 static void talkInCastle(EngineController &game, MapId map, int doorEvent, int npcId, std::initializer_list<int> topics) {
@@ -80,8 +120,8 @@ GAME_TEST(MM6CampaignChain, DISABLED_Chapter4) {
     auto awardsTape = tapes.custom([] { return councilAwards(); });
     auto plansTape = tapes.hasItem(static_cast<ItemId>(506));
     auto cloakTape = tapes.hasItem(static_cast<ItemId>(485));
-    auto clericKeyTape = tapes.hasItem(static_cast<ItemId>(567));
-    auto sorcererKeyTape = tapes.hasItem(static_cast<ItemId>(492));
+    auto clericKeyTape = tapes.custom([] { return partyHolds(static_cast<ItemId>(567)); });
+    auto sorcererKeyTape = tapes.custom([] { return partyHolds(static_cast<ItemId>(492)); });
     auto letterTape = tapes.hasItem(static_cast<ItemId>(502));
     auto silvertongueTape = tapes.custom([] { return pNPCStats->pNPCData[304].house; });
     auto reputationTape = tapes.custom([] { return pParty->mm6Reputation; });
@@ -116,7 +156,12 @@ GAME_TEST(MM6CampaignChain, DISABLED_Chapter4) {
         killMM6CampaignChainActor(game, priest);
         lootMM6CampaignChainCorpse(game, priest);
     }
-    useMM6CampaignChainIndoorEventFace(game, 40); // The chest the two keys open.
+    for (ItemId key : {static_cast<ItemId>(567), static_cast<ItemId>(492)})
+        handToFirstCharacter(game, key); // A chest that stays shut on the first try takes both keys from the active character on the next.
+    for (int attempt = 0; attempt < 3 && current_screen_type != SCREEN_CHEST; attempt++) {
+        selectFirstCharacter(game);
+        useMM6CampaignChainIndoorEventFace(game, 40); // The chest the two keys open. A trap that goes off keeps it shut for that try.
+    }
     takeMM6CampaignChainChestItem(game, 7, static_cast<ItemId>(502));
     useMM6CampaignChainIndoorEventFace(game, 60); // The way out.
     confirmTransition(game);

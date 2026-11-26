@@ -307,7 +307,8 @@ class GameConfig : public Config {
             "own code and MM7 have it."};
 
         Bool FixBonusDamageResistance = {this, "fix_bonus_damage_resistance", true,
-            "MM6 only. Send the elemental extra damage of the relics Hades, Ares and Artemis through the monster's resistance, "
+            "MM6 only. Send the elemental extra damage of weapon enchantments and of the relics Hades, Ares and Artemis "
+            "through the monster's resistance, "
             "and keep it off a stoned monster, as the GrayFace patch does. In vanilla it ignored both."};
 
         Bool FixFingerDeathBug = {this, "fix_finger_death_bug", true,

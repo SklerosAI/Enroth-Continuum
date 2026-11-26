@@ -498,8 +498,12 @@ MM6.exe's durations and has no flag for C11.
 
 None of these casts has a target that can turn it down, so each takes its spell points and recovery once cast. The
 portrait sparkles come from MM6.exe's per-spell table (`MM6ScreenOverlays.cpp`). Turn Undead's sprite on each monster
-is not ported. Telekinesis's picker is the shared one, MM6.exe's isn't traced. MM6.exe adds a picked item to the party
-even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
+is not ported. Telekinesis's picker is the shared one. MM6.exe's object case (0x427B92, dispatched through the table at
+0x429E0C) adds a picked item to the party without looking at the cursor, where the click pickup (0x45BB97) and the
+shared `ItemInteraction` skip an item while the party holds one. The difference can't be reached. MM6.exe's cast push
+(0x422000) gives spell 66 its picker flag 64 and stows a held item into a backpack, or drops it, before the picker
+opens (0x422302, calling 0x41FE70). The port's `pushSpellOrRangedAttack` stows it the same way. Test
+`MM6SpiritMindBodySpells.TelekinesisWhileHoldingAnItem`.
 
 ### Spells that pick an item
 

@@ -39,8 +39,6 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   do, and the MM6 per-frame check in `Engine.cpp` follows MM6.exe's time update (0x488787), which sets a character at
   or below minus its maximum hit points dead. Read together, a character raised at that low dies again on the next
   frame. No test raises such a character, and the outcome isn't checked in MM6.exe.
-- **Telekinesis picker.** Telekinesis uses the shared object picker, and MM6.exe's isn't traced. MM6.exe adds a picked
-  item to the party even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
 - **Oracle's wall.** On every entry the Oracle's script sends the wall in front of her (door 2) back into place, and it
   slides slowly, so Space reaches her only while it is still open. Which trigger runs that event, and whether MM6.exe
   keeps a moving door's progress across visits, are not traced. The chain steps on her plate first.

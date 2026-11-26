@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <functional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -7,6 +9,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
@@ -65,9 +68,7 @@ static void teachCleric(SpellId spell, CombinedSkillValue value) {
     cleric.mana = 100;
 }
 
-static void castFromSpellbook(EngineController &game, SpellId spell) {
-    game.pressAndReleaseKey(characterKey(CLERIC));
-    game.tick();
+static void castFromActiveCharactersSpellbook(EngineController &game, SpellId spell) {
     game.pressAndReleaseKey(PlatformKey::KEY_C);
     game.tick();
     game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(spell))));
@@ -76,6 +77,12 @@ static void castFromSpellbook(EngineController &game, SpellId spell) {
     game.tick();
     game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(spell))); // A second click casts it.
     game.tick(2); // The book closes, the spell takes effect or opens the target picker on the next frame.
+}
+
+static void castFromSpellbook(EngineController &game, SpellId spell) {
+    game.pressAndReleaseKey(characterKey(CLERIC));
+    game.tick();
+    castFromActiveCharactersSpellbook(game, spell);
 }
 
 static void pickCharacter(EngineController &game, int characterIndex) {
@@ -657,4 +664,47 @@ GAME_TEST(MM6SpiritMindBodySpells, Telekinesis) {
     EXPECT_EQ(goldTape, tape(200, 250));
     EXPECT_EQ(pileTape, tape(true, false));
     EXPECT_EQ(mpTape.delta(), -30);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, TelekinesisWhileHoldingAnItem) {
+    // Telekinesis puts an item the party holds on the cursor into a backpack when its target picker opens, as MM6 does,
+    // and then picks up the floor item into a backpack the same way as with an empty cursor.
+    constexpr ItemId kTorchLightScroll = static_cast<ItemId>(200);
+    for (bool holding : {false, true}) {
+        SCOPED_TRACE(fmt::format("holding={}", holding));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_TELEKINESIS, CombinedSkillValue(2, MASTERY_NOVICE));
+        const SpriteId swordSprite = pItemTable->items[static_cast<ItemId>(1)].spriteId; // A longsword.
+        SpriteObject::dropItemAt(swordSprite, aheadOfParty(1000, 0), 0, 1, false);
+        int floorSword = -1;
+        for (int i = 0; i < pSpriteObjects.size(); i++)
+            if (pSpriteObjects[i].uObjectDescID != 0 && pSpriteObjects[i].spriteId == swordSprite)
+                floorSword = i;
+        ASSERT_NE(floorSword, -1);
+        const ItemId floorItem = pSpriteObjects[floorSword].containing_item.itemId;
+        pickCharacter(game, CLERIC);
+        if (holding)
+            game.runGameRoutine([&] { pParty->setHoldingItem(Item(kTorchLightScroll)); });
+        auto floorTape = tapes.custom([floorSword] { return pSpriteObjects[floorSword].uObjectDescID != 0; });
+        auto backpackTape = tapes.custom([floorItem] {
+            return std::ranges::count_if(pParty->pCharacters, [&](const Character &character) { return std::ranges::distance(character.inventory.entries(floorItem)) > 0; });
+        });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto statusTape = tapes.statusBar();
+        auto scrollTape = tapes.totalItemCount(kTorchLightScroll);
+        game.tick(); // The sword lands and shows up on screen.
+        test.startTaping();
+
+        castFromActiveCharactersSpellbook(game, mm6::SPELL_TELEKINESIS);
+        game.pointMouseAtSprite(floorSword);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+
+        EXPECT_EQ(floorTape, tape(true, false));
+        EXPECT_EQ(backpackTape, tape(0, 1));
+        EXPECT_EQ(heldTape, holding ? tape(kTorchLightScroll, ITEM_NULL) : tape(ITEM_NULL));
+        EXPECT_EQ(scrollTape, tape(holding ? 1 : 0));
+        EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FOUND_AN_ITEM_S, pItemTable->items[floorItem].unidentifiedName));
+    }
 }

@@ -101,7 +101,12 @@ is undone and the monster turns away. `mm6::keepsToWater`, used in the water che
 
 The shared MM7 type helpers (`monsterTypeForMonsterId`, `isPeasant`, `supertypeForMonsterId`, `sexForMonsterType`)
 map an MM6 family onto whatever MM7 type has its number, so MM6 ID 115 onwards (oozes, rats, sea serpents, the hive
-bosses) lands on MM7's peasants. MM6 paths that still reach them are listed in [open questions](open-questions.md).
+bosses) lands on MM7's peasants. No MM6 path decides anything on `supertypeForMonsterId` any more. The cast queue's
+undead-only target pick doesn't run under MM6, since MM6.exe's (0x422700) picks the closest monster of any kind. The
+MM7 spell cases with undead checks (Destroy Undead, Turn Undead, Enslave, Mass Fear, Control Undead) and MM7's Destroy
+Undead impact are never reached, MM6's own casts and impacts run first and use `mm6::isUndead`. Weapon slaying uses
+`mm6::weaponSlays`. `UpdateActors_ODM` still computes MM7's water-elemental flag, but its MM6 branch reads
+`mm6::keepsToWater` instead, and MM7's treant IDs (253 to 255) are past MM6's 173 `monsters.txt` rows.
 
 ## Monster attacks
 
@@ -306,6 +311,14 @@ Landed, matching the GrayFace patch:
 | Clubs swing with the mace sound | Port bug against MM6.exe, no flag |
 | Arms Master, Weapons Master and Squire points shorten Expert sword, axe and bow recovery | `gameplay.fix_weapon_skill_hirelings` |
 | Armor and shield recovery penalty halved at Expert, gone at Master | Port bug against MM6.exe, no flag |
+
+A door that moves out from under a monster leaves it to fall. MM6.exe's door update (0x4603E0) never touches actors,
+and its indoor actor update (0x460780) takes the floor under the actor every frame. Where a sector lists more than one
+floor face under a point, MM6.exe's floor lookup (0x45DD10, choice at 0x45E289) takes the highest one at most 5 above
+the point, and a lower one only while the one it holds is above that. The port took the nearest face, so a monster on
+a retracted lava bridge in the Supreme Temple of Baa (`t6.blv`, doors 12 to 15) took a face 528 units above it over the
+lava below and hung in the air. Under MM6 `BLV_GetFloorLevel` makes MM6.exe's choice, and the monster falls into the
+lava (`MM6Dungeons.MonsterFallsOffRetractingLavaBridge`).
 
 Not yet: the lava drop limit for monsters. That one hasn't reproduced, MM6.exe's
 walking edge check, ported in `ProcessActorCollisionsBLV`, already keeps a walking monster from stepping more than 100

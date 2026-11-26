@@ -1172,7 +1172,16 @@ float BLV_GetFloorLevel(const Vec3f &pos, int uSectorID, int *pFaceID) {
     for (unsigned i = 1; i < FacesFound; ++i) {
         float v38 = blv_floor_z[i];
 
-        if (std::abs(pos.z - v38) <= std::abs(pos.z - result)) {
+        bool better;
+        if (engine->gameTitle() == GameTitle::MM6) {
+            // MM6.exe 0x45E289 takes the highest floor at most 5 above the point. It takes a lower one only while the
+            // floor it holds is above that, so a ceiling over a drop never wins over the floor at the bottom.
+            const float limit = pos.z + 5;
+            better = result > limit ? v38 < result : v38 > result && v38 <= limit;
+        } else {
+            better = std::abs(pos.z - v38) <= std::abs(pos.z - result);
+        }
+        if (better) {
             result = blv_floor_z[i];
             faceId = blv_floor_id[i];
         }

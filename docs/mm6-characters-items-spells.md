@@ -337,9 +337,8 @@ switch casts at Master with skill 10 and no spell points, since MM6 has no Grand
 
 ### What can be cast
 
-`mm6::isVerifiedPlayerSpell` (`MM6SpellEffectGuard.h`) is the list of spells the player can cast from the spellbook.
-It holds all 99. The interface would turn down any other regular spell (`shouldRefusePlayerSpell`), and the cast queue
-would throw on one.
+The player can cast all 99 regular spells from the spellbook, the quick spell, scrolls and wands. The cast queue throws
+on anything else that isn't a bow or blaster shot (`requireVerifiedSpellEffect` in `MM6SpellEffectGuard.h`).
 
 | Kind | Spells (ids) |
 |---|---|
@@ -545,8 +544,6 @@ uses the shared cancel path, which is not traced against MM6.exe.
   vanilla, the wand vanishes with its last charge. With it off (default, GrayFace `KeepEmptyWands`) the empty wand
   stays and is marked broken on the next attack, which is then an unarmed swing. For the attack recovery shown on the
   stats screen and used by Pass and turn-based mode a wand is a Misc item with no recovery of its own (0x481B45).
-- **Admission.** A scroll or a wand of a spell that `mm6::isVerifiedPlayerSpell` doesn't admit is turned down with the
-  spellbook's status line (`mm6::refuseUnadmittedSpell`). The scroll stays in the hand and the wand keeps its charge.
 - Tests: `MM6ItemUse.*` (`GameTests_MM6ItemUse.cpp`).
 
 ### Durations and cure windows

@@ -18,42 +18,6 @@ enum class SpellEffectSource {
 };
 
 /**
- * @param spell                         MM6 spell ID.
- * @return                              Whether a player cast of this spell from the spellbook has a verified target,
- *                                      cost, recovery and effect.
- */
-inline bool isVerifiedPlayerSpell(SpellId spell) {
-    if (isPlayerAttackSpell(spell) || isElementalCast(spell))
-        return true;
-    switch (static_cast<int>(spell)) {
-        case 1:
-        case 3:
-        case 12:
-        case 14:
-        case 16:
-        case 19:
-        case 21:
-        case 25:
-        case 27:
-        case 29:
-        case 31:
-        case 33:
-        case 36:
-        case 46:
-        case 47:
-        case 51:
-        case 67:
-        case 68:
-        case 69:
-        case 71:
-        case 79:
-            return true;
-        default:
-            return false;
-    }
-}
-
-/**
  * @param spell                         MM6 spell ID from an event's CastSpell.
  * @return                              Whether an event cast of this spell launches a projectile with a verified
  *                                      launch, impact and damage. These are Flame Arrow, Fireball, Static Charge,
@@ -90,7 +54,7 @@ inline bool isVerifiedEventSpell(SpellId spell) {
 
 /**
  * Refuses an MM6 spell whose target and effect are not verified for the given source, before anything changes.
- * Player bow and blaster projectiles are not spells and keep their queue behavior.
+ * A player cast passes for every regular spell and for bow and blaster projectiles.
  *
  * @param title                         Running game title, everything passes outside MM6.
  * @param spell                         Spell about to take effect.
@@ -102,7 +66,7 @@ inline void requireVerifiedSpellEffect(GameTitle title, SpellId spell, SpellEffe
     if (source == SpellEffectSource::PlayerQueue &&
         (spell == SPELL_NONE || spell == SPELL_BOW_ARROW || spell == SPELL_BLASTER_PROJECTILE))
         return;
-    if (source == SpellEffectSource::PlayerQueue && isVerifiedPlayerSpell(spell))
+    if (source == SpellEffectSource::PlayerQueue && isRegularSpell(spell))
         return;
     if (source == SpellEffectSource::Monster && isVerifiedMonsterSpell(spell))
         return;
@@ -111,14 +75,6 @@ inline void requireVerifiedSpellEffect(GameTitle title, SpellId spell, SpellEffe
     if (source == SpellEffectSource::Damage && isPlayerDamageSpell(spell))
         return;
     throw std::runtime_error("MM6 spell target and effect dispatch are not implemented");
-}
-
-/**
- * @param spell                         Spell the player picked in the spellbook or set as the quick spell.
- * @return                              Whether the MM6 interface should turn the cast down instead of queueing it.
- */
-inline bool shouldRefusePlayerSpell(SpellId spell) {
-    return isRegularSpell(spell) && !isVerifiedPlayerSpell(spell);
 }
 
 }  // namespace mm6

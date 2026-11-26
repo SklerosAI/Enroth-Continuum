@@ -52,8 +52,8 @@ MM6 map IDs reuse the `MapId` type but not the MM7 enum values. Use the title-aw
 An MM6 path whose original behaviour is not established is refused rather than left to fall through to MM7 code. Some
 examples from the source:
 
-- `refuseUnverifiedMM6Spell` in [Game.cpp](../src/Application/Game.cpp) shows "This Might & Magic VI spell is not
-  available yet" for a spell `mm6::shouldRefusePlayerSpell` rejects.
+- `requireVerifiedSpellEffect` in [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h) throws for an
+  event or monster spell whose MM6 effect isn't ported, before anything changes.
 - [MM6CombatRules.h](../src/Engine/MM6/MM6CombatRules.h) refuses a party attack that could reach an unverified damage
   channel before it touches the monster, the party or the RNG.
 - An MM6 house service without a port shows "This service is not available yet"

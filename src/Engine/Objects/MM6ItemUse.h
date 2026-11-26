@@ -6,15 +6,6 @@
 namespace mm6 {
 
 /**
- * Turns down a scroll, wand or hireling cast of a spell that `isVerifiedPlayerSpell` doesn't admit, with the status
- * line the spellbook shows for it and the error sound.
- *
- * @param spell                         Spell about to be cast.
- * @return                              Whether the cast was turned down.
- */
-bool refuseUnadmittedSpell(SpellId spell);
-
-/**
  * Uses the held spell scroll on a character, who casts its spell at Master with skill 5 for no spell points. The
  * cast is queued for the next frame, see `castHeldScroll`.
  *

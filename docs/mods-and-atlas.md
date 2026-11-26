@@ -430,9 +430,9 @@ The checkbox sits at the bottom left beside the first portrait, with a dice unde
 config as `mm6_monster_loot_reroll_in_game`. Its button exists only while the launch flag is set. In both titles the
 chest's Reroll button follows the launch flag, not this checkbox (`chestRerollEnabled` in `PrivateMods.cpp`). Turning
 the checkbox off restores the ordinary non-chest rewards and leaves the chest button until a chest item is taken. The
-older chest-only launch flags still enable the chest button on their own. MM6 has no Enchant
-Item player spell (`mm6::isVerifiedPlayerSpell`), so the enchantment reroll has no MM6 counterpart, and there is no
-new-game corpse setup.
+older chest-only launch flags still enable the chest button on their own. The enchantment reroll
+follows only an MM7 Enchant Item cast (`CastSpellInfo.cpp`), so it has no MM6 counterpart, and there is no new-game
+corpse setup.
 
 ### Dragoon
 

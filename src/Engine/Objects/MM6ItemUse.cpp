@@ -10,7 +10,6 @@
 #include "Engine/MM6/MM6Executable.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6ScreenOverlays.h"
-#include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
@@ -25,14 +24,6 @@
 namespace mm6 {
 
 static constexpr int kScrollTargetsReader = 0x100; // Bit of the queued scroll request, the spell lands on the reader.
-
-bool refuseUnadmittedSpell(SpellId spell) {
-    if (!shouldRefusePlayerSpell(spell))
-        return false;
-    engine->_statusBar->setEvent("This Might & Magic VI spell is not available yet");
-    pAudioPlayer->playUISound(SOUND_error);
-    return true;
-}
 
 void useHeldScroll(int readerIndex, bool isPortraitClick) {
     Character &reader = pParty->pCharacters[readerIndex];
@@ -53,8 +44,6 @@ void useHeldScroll(int readerIndex, bool isPortraitClick) {
         pAudioPlayer->playUISound(SOUND_error);
         return;
     }
-    if (refuseUnadmittedSpell(spell))
-        return;
 
     if (isItemTargetSpell(spell)) {
         pParty->takeHoldingItem(); // The item screen needs a free cursor.

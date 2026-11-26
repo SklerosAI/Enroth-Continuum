@@ -196,6 +196,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveStates.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveThumbnails.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Promotions.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsNewSorpigal.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsIronfist.cpp)
 target_link_libraries(OpenEnroth_GameTest PUBLIC application testing_game library_cli library_platform_main library_stack_trace
         engine_mm6_save_runtime engine_mm6_spawn_actor_section)
 

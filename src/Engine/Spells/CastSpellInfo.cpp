@@ -398,7 +398,9 @@ void CastSpellInfoHelpers::castSpell() {
         // Otherwise pick closest live actor
         if (!spell_targeted_at) {
             bool target_undead;
-            if (pCastSpell->uSpellID == SPELL_LIGHT_DESTROY_UNDEAD ||
+            if (engine->gameTitle() == GameTitle::MM6) {
+                target_undead = false; // MM6.exe 0x422700 picks the closest monster of any kind.
+            } else if (pCastSpell->uSpellID == SPELL_LIGHT_DESTROY_UNDEAD ||
                     pCastSpell->uSpellID == SPELL_SPIRIT_TURN_UNDEAD ||
                     pCastSpell->uSpellID == SPELL_DARK_CONTROL_UNDEAD) {
                 target_undead = true;

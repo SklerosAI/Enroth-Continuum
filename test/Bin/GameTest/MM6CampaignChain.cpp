@@ -310,6 +310,14 @@ void lootMM6CampaignChainCorpse(EngineController &game, int actorId) {
                 game.tick();
                 return;
             }
+            try {
+                game.pointMouseAtActor(actorId); // Space takes the nearest corpse, a click reaches one lying behind it.
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+                return;
+            } catch (const Exception &) {
+                // No part of the corpse shows from this side.
+            }
             if (target.type() == OBJECT_Actor && !pActors[target.id()].IsNotAlive())
                 blocker = target.id(); // A living monster stands between the party and the corpse.
             const Pid caster = target.type() == OBJECT_Sprite ? pSpriteObjects[target.id()].spell_caster_pid : Pid();
@@ -320,7 +328,7 @@ void lootMM6CampaignChainCorpse(EngineController &game, int actorId) {
             break;
         killMM6CampaignChainActor(game, blocker);
     }
-    FAIL() << "No side of the corpse where Space reaches it";
+    FAIL() << "No side of the corpse where Space or a click reaches it";
 }
 
 void pickUpMM6CampaignChainFloorItem(EngineController &game, ItemId itemId) {

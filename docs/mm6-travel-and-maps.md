@@ -82,6 +82,24 @@ smaller than MM7's (548 against 836, 100 against 112, 28-byte items against 36).
   old distances. `mm6::rollOutdoorFog` in `MM6OutdoorFog.h` holds the rule, and the roll writes the visit block so the
   delta saves it.
 
+### Landing and falls
+
+MM6.exe's outdoor party move (0x464E40) lands a party only on the floor that was under it at the start of the frame.
+
+- At the start of a frame a party standing at or below its floor plus one after a fall of more than 512 takes fall
+  damage (0x464F85). A fall that ends on rising ground leaves the party below the ground there, and it lands here.
+- A move that takes the party below the start-of-frame floor puts it one above that floor (0x4668E2), even where the
+  ground at its new position is higher or lower. The next frame lifts it onto a higher ground or lets it fall to a
+  lower one. The fall is measured to where the move left it, below the floor.
+- A rising party's fall starts from its highest point (0x465D27).
+- The damage is a tenth of the character's maximum HP, times the fall, over 256, for every character. It isn't
+  resisted. Feather Fall prevents it, and so does flag 0x100 after the Jump spell or the end of a flight. MM6.exe keeps
+  that flag through short landings until a long one uses it up, the port clears it on any landing.
+
+The port follows this under MM6 (`MM6PartyFall.h`, hooks in `ODM_ProcessPartyActions`). Indoors the port keeps the
+shared landing. MM6.exe's indoor party move has the same damage loop (0x463BEC), its landing isn't traced. Tests:
+`MM6PartyFall.*`.
+
 ## Indoor format
 
 `MM6IndoorSnapshot` (`src/Engine/Snapshots/MM6IndoorSnapshot.h`) reads `.blv` and `.dlv`:
@@ -145,10 +163,8 @@ Walking off an outdoor map's edge offers the neighbouring map (`MM6OutdoorBorder
   act, so the party dies at the edge.
 - The border check (0x45C560) runs after the party moves (0x464E40) and clamps a refused party back to the edge.
   MM6.exe lands a falling party on the floor under it at the start of the frame (0x4668E2), not on the ground it moved
-  over, so a party that falls onto the edge line lands on the edge line's ground and walks over on the next frame. The
-  port's movement lands on the ground at the new position, which past the west edge of New Sorpigal is a slope about
-  45 units higher. The clamp then left the party in the air over the edge line, airborne again on every frame, and the
-  trip was never offered. Under MM6 the port samples the landing ground at the position the clamp holds it to.
+  over, so a party that falls onto the edge line lands on the edge line's ground and walks over on the next frame. See
+  [Landing and falls](#landing-and-falls).
 - Travel takes 5 days, less 1 for a Guide, 2 for a Tracker, 3 for a Pathfinder and 1 for an Explorer, at least 1.
 
 Confirming (`confirmBorderTravel`) parks the map, autosaves, then applies the trip on a copy of the party

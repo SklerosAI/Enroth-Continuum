@@ -532,23 +532,24 @@ GAME_TEST(MM6MapTravel, NoBorderTripForAPartyKnockedOutPastTheEdge) {
     auto deathsTape = tapes.custom([] { return pParty->uNumDeaths; });
     test.startTaping();
 
-    game.teleportTo(oute3, Vec3f(-22500, -10000, 2800), 180); // In the air above the west edge, facing it.
-    game.tick(19); // The party falls to just above the ground.
+    game.teleportTo(oute3, Vec3f(-22500, -10000, 2600), 180); // In the air above the west edge, facing it.
+    game.tick(18); // The party falls to just above the ground.
     game.pressKey(PlatformKey::KEY_UP);
-    game.tick(); // It lands past the edge with three characters knocked out, and the travel dialogue opens.
+    game.tick(); // It lands on the edge line with three characters knocked out.
+    game.tick(); // It walks over the edge and the travel dialogue opens.
     game.releaseKey(PlatformKey::KEY_UP);
     confirmTransition(game);
     game.teleportTo(oute3, Vec3f(-22500, -10000, 100), 180); // Back on the ground of New Sorpigal.
     game.teleportTo(oute3, Vec3f(-22500, -10000, 3090), 180);
     game.tick(20); // The party falls to just above the ground.
     game.pressKey(PlatformKey::KEY_UP);
-    game.tick(); // It lands past the edge with everyone knocked out.
+    game.tick(); // It lands on the edge line with everyone knocked out.
     game.releaseKey(PlatformKey::KEY_UP);
     game.tick(); // The party dies and wakes at New Sorpigal.
 
     EXPECT_EQ(mapTape, tape(oute3, outd3, oute3));
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHANGE_LOCATION, SCREEN_GAME));
-    EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {0, 1, -1, -1}, {42, 22, 20, 20}, {-4, -1, -3, -3}, {1, 1, 1, 1}));
+    EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {0, 1, -1, -1}, {42, 22, 20, 20}, {-8, -3, -5, -5}, {1, 1, 1, 1}));
     EXPECT_EQ(deathsTape, tape(0, 1));
     EXPECT_EQ(positionTape.back(), Vec3f(-9728, -11319, 161));
 }
@@ -574,7 +575,7 @@ GAME_TEST(MM6MapTravel, NoBorderTripForAPartyKnockedOutAtTheEdge) {
 
     EXPECT_EQ(mapTape, tape(oute3));
     EXPECT_EQ(screenTape, tape(SCREEN_GAME));
-    EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {-3, 0, -2, -2}, {1, 1, 1, 1}));
+    EXPECT_EQ(hpTape, tape({42, 22, 20, 20}, {-4, -1, -3, -3}, {1, 1, 1, 1}));
     EXPECT_EQ(deathsTape, tape(0, 1));
     EXPECT_EQ(positionTape.back(), Vec3f(-9728, -11319, 161));
 }

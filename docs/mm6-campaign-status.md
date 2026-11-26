@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands on `claude/mm6` at `76a10936c` (2026-11-26): what a player can do, how it is
+Where Might and Magic VI stands at the common candidate `6e779e1dd` (2026-11-26): what a player can do, how it is
 verified, the campaign chain, GrayFace fix progress and the latest lane results.
 
 ## Summary
@@ -10,9 +10,9 @@ behind the Atlas **Play MM6** button for owner playtests only. The installed Atl
 from `claude/mm6` at `626f5f431`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
-admitted and every required system has input-driven coverage. What is still open is a fresh C0 to C9 chain and
-first-map gate on one frozen commit, and a Release helper built from that commit and installed. The installed helper
-predates every fix this round. The verdict and its four conditions are on
+admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
+and a Release helper is staged. Installation, its Atlas launch and the owner's visible working gate remain open.
+The installed helper predates every fix this round. The verdict and its four conditions are on
 [playthrough go/no-go](mm6-playthrough-go-no-go.md). The planned MM6 release is `ECv0.2.0`, date undecided.
 Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
 
@@ -22,9 +22,10 @@ with durable saves, while MM7 keeps working. Headless tests alone never close th
 
 ## Candidate
 
-`6e779e1dd` is the frozen MM6 and MM7 candidate, 2026-11-27. Its fresh-process C0 to C9 chain passed. The full MM6
-suite, unit tests, first-map gate and the MM7 matrix passed on `8bf46bef1`, whose helpers are byte-identical, and
-`6e779e1dd` adds only campaign test code. A signed Atlas candidate with both helpers is staged under the main
+`6e779e1dd` is the frozen MM6 and MM7 candidate, 2026-11-26. Its fresh-process C0 to C9 chain passed. The full MM6
+suite, unit tests, first-map gate and the MM7 default suite passed on `8bf46bef1`, whose helpers are byte-identical.
+`6e779e1dd` adds only campaign tests and native-event documentation. Its unit checks and affected helper callers
+also pass. A signed Atlas candidate with both helpers is staged under the main
 checkout's ignored `local-game-data/mm6/consolidation-2026-11-26/`, not installed. What remains is the owner's call
 to install it and the owner's visible play, the M5 row.
 
@@ -99,6 +100,8 @@ Rules come from the original `MM6.exe` in the data folder through `mm6::Executab
 | Owner playtests | Visible play of the installed helper | 2026-11-15 short playtest, 2026-11-17 playtest and tour, 2026-11-23 session (spellbook crash) |
 
 The last map sweep on record loaded all 67 MM6 maps and ran every phase on all 26 main-quest maps without a crash.
+The recorded combat sweep runs all 67 maps without a throw at `5d268fe07`. Map-entry hostility also has the focused
+`MM6Dungeons.HittingAnUnawareMonsterCostsNoReputation` regression.
 `check_tidy` needs clang-tidy 22, which the owner's Mac lacks, so MM6 lanes run `check_style` only.
 
 ## Working-gate rows
@@ -108,7 +111,7 @@ The last map sweep on record loaded all 67 MM6 maps and ran every phase on all 2
 | M1 | Production New Game, Save, fresh-process Load | Done (first-map gate) |
 | M2 | Live travel, Save on any map, fresh-process Load restoring chests, dead monsters and doors on active and parked maps | Done headless |
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
-| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed on the candidate `6e779e1dd` (2026-11-27). |
+| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed on the candidate `6e779e1dd` (2026-11-26). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
 | M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is `626f5f431`, older than this round's fixes. A helper from `6e779e1dd` is staged, not installed. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |

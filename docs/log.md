@@ -63,6 +63,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-26: Consolidated `fe4cdeab7` passes the final source-owned Release MM7 default and enabled matrix, all 28
   save pairs and all three ending chains. The installed app and live saves stay unchanged. MM6 campaign validation
   and ordinary Mac acceptance remain separate.
-- 2026-11-27: Frozen candidate `6e779e1dd` passes both titles' automated gates: the fresh MM6 C0 to C9 chain, and the
-  MM6 suite, unit tests, first-map gate and MM7 matrix on byte-identical helpers at `8bf46bef1`. A signed Atlas
-  candidate is staged, not installed. MM6 stays NO-GO only until the owner installs it.
+- 2026-11-26: Common candidate `6e779e1dd` passes the fresh MM6 C0 to C9 chain. Its byte-identical runtime helpers
+  retain the MM6 suite, first-map gate and MM7 default repeat at `8bf46bef1`. Earlier MM7 enabled and durability
+  gates keep their recorded artifact identities. The signed Atlas candidate is staged. Installation, Atlas launch
+  and ordinary visible acceptance remain deferred.

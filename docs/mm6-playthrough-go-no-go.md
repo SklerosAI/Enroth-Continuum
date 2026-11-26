@@ -5,18 +5,18 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough, until the staged helper is installed.** Candidate `6e779e1dd`,
-2026-11-27.
+**NO-GO for an end-to-end owner playthrough, until installation and its Atlas launch are verified.** Candidate `6e779e1dd`,
+2026-11-26.
 
 Conditions 1 to 3 hold on the candidate. Condition 4 is the only one open:
 - **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
   headless.
 - **Condition 3.** The fresh-process C0 to C9 chain passed on `6e779e1dd`. The first-map gate, the full MM6 suite of
   601 tests and 1137 unit tests passed on `8bf46bef1`, whose MM6 and MM7 helpers are byte-identical to the
-  candidate's. `6e779e1dd` changes only campaign test code, and its unit tests and the two regular tests that use that
-  code passed again.
+  candidate's. `6e779e1dd` changes only campaign tests and documentation, and its unit tests and the two regular
+  tests that use that code passed again.
 - **Condition 4.** A Release MM6 helper was built from `6e779e1dd` with the owned dependencies and staged in a signed
-  Atlas candidate, not installed. Installing it is the owner's call. The installed helper is still `626f5f431`, which
+  Atlas candidate. Installation and its Atlas launch remain deferred. The installed helper is still `626f5f431`, which
   predates every fix of round six.
 
 Headless results do not establish visible acceptance. The owner's visible play is the separate M5 row on
@@ -82,7 +82,7 @@ nothing about the installed helper or visible play.
 | Houses, shops, guilds, temples, training, banks, taverns | Yes | GO headless | `MM6Houses.*`, including temple donation blessings, resident topics and news, and the already-known guild skill refusal |
 | Street NPCs and hirelings | Yes | GO headless | B6 closed. `MM6StreetNpcs.*`, `MM6Hirelings.*`, `MM6NpcDialogue.*`, including `StreetNewsResetsOnMapLoad` |
 | Melee and bows | Yes | GO headless | B4 and B5 closed. `MM6WeaponEnchants.*`, `MM6Melee.*`, `MM6Bow.*` |
-| Monsters and encounters | Yes | GO headless | B7 closed. `MM6MonsterSpells.*`, `MM6MonsterAi.*`, `MM6MonsterFamilies.*`, `MM6Encounters.*`, `MM6Dungeons.MonsterFallsOffRetractingLavaBridge`. The combat sweep over all 67 maps threw nothing at `5d268fe07`. Monsters a map places enter with their `monsters.txt` hostility, as MM6.exe 0x408F80 does, `MM6Dungeons.HittingAnUnawareMonsterCostsNoReputation`. |
+| Monsters and encounters | Yes | GO headless | B7 closed. Monster and combat regressions pass, including native map-entry hostility. See [combat](mm6-combat-and-monsters.md). |
 | Learning spells | Yes | GO headless | B1 closed. All 99 books are learned by input in one session. |
 | Casting spells | Yes | GO headless | All 99 regular player spells are admitted, see [MM6SpellEffectGuard.h](../src/Engine/MM6/MM6SpellEffectGuard.h). `MM6ElementalSpells.*`, `MM6SpiritMindBodySpells.*`, `MM6LightDarkSpells.*`, `MM6TravelSpells.*`, `MM6Beacons.*`, `MM6PlayerSpells.*`. The debug all-magic switch casts at Master instead of throwing. |
 | Scrolls and wands | Yes | GO headless | B2 and B3 closed |

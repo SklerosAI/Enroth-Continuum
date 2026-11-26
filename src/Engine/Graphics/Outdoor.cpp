@@ -22,6 +22,7 @@
 #include "Engine/MM6/MM6OutdoorBorderEligibility.h"
 #include "Engine/MM6/MM6OutdoorFog.h"
 #include "Engine/MM6/MM6OutdoorSky.h"
+#include "Engine/MM6/MM6PartyFall.h"
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Evt/Processor.h"
@@ -1068,6 +1069,8 @@ void ODM_ProcessPartyActions() {
         pParty->uFallStartZ = floorZ;
     else
         floorZ = pParty->uFallStartZ;
+    if (engine->gameTitle() == GameTitle::MM6)
+        mm6::hurtPartyLandedAtFrameStart(currentGroundLevel, partyHasFeatherFall);
 
     // face id of any model ceiling face above party
     int ceilingFaceID = 0;
@@ -1410,6 +1413,8 @@ void ODM_ProcessPartyActions() {
     }
 
     if (partyNotTouchingFloor) {
+        if (engine->gameTitle() == GameTitle::MM6 && !pParty->bFlying && partyInputSpeed.z > 0)
+            pParty->uFallStartZ = partyNewPos.z; // MM6.exe 0x465D27, a fall starts at the top of the jump.
         if (!engine->IsUnderwater() && partyInputSpeed.z <= 0) {
             if (partyInputSpeed.z < -500 && !pParty->bFlying &&
                 pParty->pos.z - currentGroundLevel > 1000 &&
@@ -1541,13 +1546,20 @@ void ODM_ProcessPartyActions() {
     }
     float newFloorLevel = ODM_GetFloorLevel(groundProbePos, &partyIsOnWater, &floorFaceId);
     float newGroundLevel = newFloorLevel + 1;
-    partyNewPos.z = std::max(partyNewPos.z, newGroundLevel);
+    if (engine->gameTitle() != GameTitle::MM6)
+        partyNewPos.z = std::max(partyNewPos.z, newGroundLevel);
 
     // Falling damage
     if (!triggerID ||
         (runEvent(EvtContext(EVT_SOURCE_MAP, triggerID)), pParty->pos.x == partyNewPos.x) &&
         pParty->pos.y == partyNewPos.y && pParty->pos.z == partyNewPos.z) {
-        if (((pParty->pos.z <= newGroundLevel || partyHasHitModel) && savedZSpeed < 0)) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            if (pParty->pos.z < currentGroundLevel - 1) {
+                if (partyIsOnWater && savedZSpeed < -400.0f)
+                    pAudioPlayer->playSound(SOUND_splash, SOUND_MODE_EXCLUSIVE, Pid::character(0));
+                mm6::landPartyOnFrameStartFloor(currentGroundLevel, partyNewPos.z, partyHasFeatherFall);
+            }
+        } else if (((pParty->pos.z <= newGroundLevel || partyHasHitModel) && savedZSpeed < 0)) {
             pParty->velocity.z = 0;
 
             if (partyIsOnWater && savedZSpeed < -400.0f) { // Require that we have a bit of impact into water surface to cause a splash

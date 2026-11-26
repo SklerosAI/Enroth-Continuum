@@ -4632,13 +4632,6 @@ void Character::_42ECB5_CharacterAttacksActor() {
     Character *character = &pParty->activeCharacter();
     if (!character->CanAct()) return;
 
-    if (engine->gameTitle() == GameTitle::MM6) {
-        InventoryEntry heldWand = character->inventory.entry(ITEM_SLOT_MAIN_HAND);
-        if (heldWand && !heldWand->IsBroken() && heldWand->isWand() && heldWand->numCharges > 0 &&
-            mm6::refuseUnadmittedSpell(mm6::wandSpell(heldWand->itemId)))
-            return;
-    }
-
     CastSpellInfoHelpers::cancelSpellCastInProgress();
     // v3 = 0;
     if (pParty->Invisible())

@@ -55,20 +55,20 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 Each was found by reading source or test logs, and no player has seen a symptom. None is scheduled until one shows.
 
-- **Unreachable spell refusal.** `mm6::shouldRefusePlayerSpell`, `refuseUnverifiedMM6Spell` in `Game.cpp` and
-  `mm6::refuseUnadmittedSpell` can't trigger now that every regular spell is admitted. Kept as the guard for an id
-  that drops off the admission list.
 - **Event casts of spells 4, 18, 34 and 94.** These still throw (`mm6::isVerifiedEventSpell`). The combat lane found
   them only in the scripts of `lwspiral` and `zdwj2`, which no map loads. Left refused until a loaded script casts one.
-- **Outdoor landing.** MM6.exe lands a falling party on the floor under it at the start of the frame (0x4668E2). The
-  port lands it on the ground at its new position, clamped to the map edge under MM6 (`Outdoor.cpp`). Only the edge
-  case is aligned.
-- **Fall damage.** The port measures fall damage from the height fallen at landing (`Outdoor.cpp`). MM6.exe's check at
-  0x464F85 runs at the start of the frame. The two aren't compared.
-- **Floor portals.** `BLV_GetFloorLevel` returns -29000 inside a vertical portal. MM6.exe's floor lookup 0x45DD10 isn't
-  compared for that case.
-- **Quick-cast target pick.** The body of MM6.exe's closest-monster pick 0x42A430 isn't disassembled. Its call at
-  0x422700 passes no undead filter, and the port no longer applies one.
+- **Landing flag after a jump or flight.** MM6.exe sets flag 0x100 when the Jump spell is cast (0x42497E) or a
+  flight ends (0x465B00), and only a fall of more than 512 clears it, so it can spare a later long fall. The port
+  clears it on any landing. Indoors the port keeps the shared landing, MM6.exe's indoor move isn't traced beyond its
+  damage loop (0x463BEC), which matches.
+- **Indoor floor lookup.** `BLV_GetFloorLevel`'s -29000 for a floor portal and -30000 for no face match MM6.exe
+  (0x45DD10, 0x45E21A). MM6.exe collects up to 50 faces and doesn't skip ethereal floors, the port stops at 5 and skips
+  them. Sector floor lists in `d02.blv` (32), `cd1.blv` (1) and `pyramid.blv` (3) hold ethereal floors.
+- **Quick-cast target pick.** MM6.exe's pick 0x42A430, called from 0x422700 with depth 5120 and flag 1, walks the
+  screen's object buffer, skips monsters in AI states 4, 5 and 11, and with the flag keeps only monsters whose own
+  hostility byte (actor offset 62) is set. It has no undead filter. The port's flag tests MM7's relation instead. A
+  throwaway test that quick-cast Static Charge with a peaceful peasant (monster 121) nearer than a hostile monster hit
+  the peasant, also with the pick reading the byte, so the cause lies elsewhere and is untraced.
 - **Enchant Item strength.** Enchant Item's bonus strength assumes the strength table is indexed from treasure level 1,
   as the item generator (0x448790) indexes it.
 - **Guild learn speech.** Ordinary guild learning follows MM6.exe's spell-guild (0x49B790) and skill-guild (0x49C420)

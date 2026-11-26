@@ -96,7 +96,7 @@ add_library(engine_mm6_save_runtime STATIC MM6CoreSaveRuntime.cpp MM6CoreSaveRun
     MM6BeaconSection.cpp MM6BeaconSection.h MM6BeaconRuntime.cpp MM6BeaconRuntime.h
     MM6SessionSave.cpp MM6SessionSave.h
     MM6ScopedNewGameSave.cpp MM6ScopedNewGameSave.h
-    MM6PartyDeath.cpp MM6PartyDeath.h MM6PartyBuffs.h MM6SpriteArt.h MM6NewDay.h MM6DroppedItem.h
+    MM6PartyDeath.cpp MM6PartyDeath.h MM6PartyBuffs.h MM6PartyFall.h MM6SpriteArt.h MM6NewDay.h MM6DroppedItem.h
     MM6ScreenOverlays.cpp MM6ScreenOverlays.h
     MM6Finale.cpp MM6Finale.h
     MM6PartyRest.cpp MM6PartyRest.h MM6PartyHostility.h MM6MonsterRules.h MM6MonsterFamily.h

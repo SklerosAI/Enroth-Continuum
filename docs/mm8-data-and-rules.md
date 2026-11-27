@@ -148,8 +148,8 @@ array bound and empty number cells do make parsers fail.
 | `autonote.txt`, `trans.txt`, `npcdata.txt`, `npctext.txt` | IDs beyond MM7's fixed arrays | Loaded, arrays reach MM8's rows |
 | `2devents.txt` | Same columns. A proprietor-picture column MM7 leaves empty is filled. New house types: spell shop, elemental guild, the inn. | New house types |
 | `npcdist.txt`, `npcnames.txt`, `npcprof.txt` | Absent | Skipped for MM8. Street NPC generation refuses MM8. |
-| `roster.txt` | MM8 only. One header row of field labels, then 51 numbered character records with stats, skills, spells and equipment. | New parser |
-| `pcnames.txt` | MM8 only. Random names by species and sex. | New parser |
+| `roster.txt` | MM8 only. A header row, then 51 numbered character records with stats, skills, spells and equipment. | Loaded by `mm8::parseRoster` |
+| `pcnames.txt` | MM8 only. Random names by class family and sex. | Loaded by `mm8::parsePcNames` |
 
 Running each MM8 table through the loader `Engine::SecondaryInitialization` calls showed which shapes hold, and every
 table it loads now reads MM8's data. `mapstats.txt` numbers 76 rows, but only the first 61 name a map, one per map in
@@ -218,7 +218,7 @@ provisional until a native MM8 save is inspected.
 | InputString | The question layout MM6 already has | Read into `question_descr` | Refused for MM8 |
 | SummonItem | First operand is an item ID, including random-item codes | Read into `item` | Refused for MM8 |
 | StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Layouts from MMExtension | Read, refused in other titles | Refused for MM8 |
-| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Racial skills, Regeneration and MMExtension's "Players" are refused for MM8 |
+| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Racial skills, Regeneration and "Players" (`Add` recruits) refused for MM8 |
 | Character selector | 0 to 4 are the five members, then all, random and current | Translated by `mm8EvtTarget` | A fifth member is refused until the party has one |
 | ChangeEvent | Piecewise decoration-to-event mapping, see the note in [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp) | Read | Refused for MM8 |
 | ToggleIndoorLight | Light group | Read | Refused for MM8 |
@@ -287,9 +287,12 @@ The rules that follow from the executable tables:
 - Starting skills come per family, starting stats per class. Species follows class.
 - The Dragon family can learn its racial ability and a handful of non-combat skills, and no weapon, armor or magic
   school skill.
-- `roster.txt` holds complete character templates, including equipment. It numbers 51 of them from 0, while the
-  reference reports 50 live roster records. How a template ID maps to a roster record, whether one is a placeholder,
-  and which templates a player can recruit are open. A loader must not take a template ID as a roster index.
+- `roster.txt` is the party's 50-character array at new game. MM8-Rel.exe's loader at `0x49680A` reads records 0 to
+  49 by position into roster index 0 to 49, so the shipped file's 51st record is never read. Record 0 is the
+  protagonist placeholder that creation overwrites, apart from its biography. Index n carries quest bit 400 + n,
+  which is set when the character leaves the party. Records 1 to 49 join through NPC topic 600 + n or an event `Add`
+  on variable `0x13E`, both through `0x48DC48`. An item cell is the item number plus 1000 times the treasure level
+  MM8 rolls its enchantment at. `pcnames.txt` gives creation a random name by class family and sex (`0x48FC58`).
 
 In our source `Party::pCharacters` is `std::array<Character, 4>`, and most of its many uses are range-for loops,
 `size()` calls and indexing. A small active-member view over roster storage, with `begin`, `end`, `size` and
@@ -387,8 +390,7 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 - Regeneration, racial ability effects and other rules found in code rather than tables.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
 - The map and decoration variable split, from the executable's variable dispatch.
-- The mapping from the 51 roster template IDs to the 50 live roster records, which templates a player can recruit,
-  and the protagonist and inn rules.
+- The inn and dismissal screens, and how a recruit's starting equipment is placed when its skills don't allow it.
 
 ## Source
 

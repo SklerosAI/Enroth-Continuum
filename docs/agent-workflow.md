@@ -59,6 +59,10 @@ process at a time, and check `uptime` and `sysctl vm.swapusage` before adding a 
 the next lane, see [Lane slots](#lane-slots), or is retired, never kept for its own sake. Before removing one, save its
 uncommitted changes, local-only commits and ignored private files, and keep its branch ref.
 
+The November 26 pre-playtest round is consolidated: both continuing title branches contain the same final work,
+with one MM7 checkout and one MM6 checkout. The current chat retains its neutral `master` checkout. The two merged
+MM6 temporary checkouts and their refs are removed. `mm8-isolated-runtime` remains a reserved ref without a checkout.
+
 ### Lane slots
 
 Since 2026-11-21, MM6 lanes run in a few long-lived slot worktrees instead of a new worktree per lane. MM8 lanes follow

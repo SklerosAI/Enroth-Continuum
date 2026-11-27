@@ -59,7 +59,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 ## Process
 
 - [Agent workflow](agent-workflow.md): Codex and Claude ownership, lanes and worktrees, integration branches, the live
-  mailbox, and where results are recorded.
+  mailbox, minimal pre-playtest checkout state, and where results are recorded.
 - [Upstream relationship](upstream.md): the OpenEnroth upstream, attribution and how upstream changes come in.
 - [Source and privacy](source-and-privacy.md): what never goes in git, `local-game-data/`, and how tools find
   private data.

@@ -95,9 +95,6 @@ mandatory headless acceptance gates.
 
 ## Platform and release
 
-- **Temporary checkout retirement.** The merged `codex/mm6-houses` and `codex/mm6-border-bridges` checkouts await
-  the managed archive action. Both continuing title branches contain their work. Keep their refs until actual
-  checkout removal is observed. Neutral `master` and the reserved MM8 ref remain separate.
 - **Screen Recording permission.** Atlas is ad-hoc signed, so macOS may ask for Screen Recording again after each
   install before rolling video works.
 - **Lint scope.** Clang-tidy 22 is now available in an isolated local environment. The repository configuration and

@@ -44,7 +44,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [MM6 travel and maps](mm6-travel-and-maps.md): map formats, terrain, sky, borders, transport, parked maps, timers,
   doors, decorations and chests.
 - [MM6 media and UI](mm6-media-and-ui.md): main menu, movies, HUD, minimap, portraits, voice and cursors.
-- [MM6 save format](mm6-save-format.md): the `.ec6` container, its sections and versions, save and load paths,
+- [MM6 save format](mm6-save-format.md): the `.ec6` container, v7 NPC/RNG owners, legacy compatibility, save and load paths,
   autosaves and atomic writes.
 - [MM6 GrayFace patch reference](mm6-grayface-patch-reference.md): GrayFace Patch 2.5.7 fixes cross-referenced against
   our runtime, the fix-them-all decision and the data-fix inventory.

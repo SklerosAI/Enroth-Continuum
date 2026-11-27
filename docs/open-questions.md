@@ -16,8 +16,11 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain
   checkpoints and the ending.
-- **Save-path refusals.** The MM6 save path refuses, with a throw, state its sections can't represent. Nobody has read
-  every refusal for one a player can reach, and no test saves with a projectile in flight.
+
+The bounded save-path review found no uncaught ordinary-save crash. V5 representation refusals retry v7, and final
+failures return a menu refusal. Source `ddba49b22` repairs missing v7 generated NPC and gameplay RNG owners. A real
+in-flight bolt survives menu Save and Load with ordinary damage, one impact and no extra mana charge. Legacy v7
+codec/slot controls remain accepted. See [save format](mm6-save-format.md). Final common-artifact gates remain pending.
 
 ## MM6: rules and combat
 

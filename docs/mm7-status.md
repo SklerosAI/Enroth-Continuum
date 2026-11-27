@@ -48,6 +48,10 @@ on nine changed C++ files pass. The engine-module cases register in GameTest, se
 The absent-entry negative control fails as expected. Four hidden before/after and panel frames are inspected whole.
 This panel is source-verified and is not part of the installed `6e779e1dd` artifact.
 
+Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native map-load boundaries. Six focused MM7
+controls and panel cases pass with the repair. The final common owned build and complete MM7 matrix/durability
+repeat remain pending, separately from the installed artifact and its earlier accepted gates.
+
 ## November 26 source consolidation
 
 The continuing MM7 source incorporates the verified MM6 core at `c5bec6aa7`, including its save previews and Dark

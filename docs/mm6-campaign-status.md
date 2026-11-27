@@ -1,7 +1,7 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands at the common candidate `6e779e1dd` (2026-11-26): what a player can do, how it is
-verified, the campaign chain, GrayFace fix progress and the latest lane results.
+Where Might and Magic VI stands through 2026-11-26: the installed `6e779e1dd` candidate, later verified source,
+the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
@@ -33,6 +33,23 @@ The final chain found two things on the way. Map-placed monsters had entered map
 moved cost 50 reputation, fixed to MM6.exe 0x408F80. The C4 and C7 tests then needed to act more like a player: click
 a corpse that other corpses hide from Space, hand both Temple of Baa keys to one character, and step on the Oracle's
 plate before each visit.
+
+## Later source checkpoint
+
+The circus, collectible buyers, held-item Telekinesis, deeply negative Raise Dead and Resurrection, distant
+Starburst, Stun movement, Feeblemind armor and Seer counter checks are added. Both rescue-cell routes now open the
+keyed door by input and walk onto the authored plate. Their original quest and reward assertions remain. These
+lanes change tests and documentation, with their own full MM6 and MM7 control results.
+
+`8b860dc2a` adds seven compatible buffs cast through the spellbook in one session, retaining the all-99 learning
+sweep and focused regressions. `ddba49b22` then preserves v7 generated NPC identity and gameplay RNG owners through
+staged replay, keeps legacy v7 admission, and adds real in-flight projectile Save/Load coverage. Its 27 focused MM6
+cases, six MM7 controls, all 1,140 unit checks without skips, style and scoped clang-tidy pass. Separate replay
+negatives reproduce the NPC and RNG failures. Projectile state already survived, and its ordinary continuation
+check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
+
+This later source is merged into `codex/mm7`. Its final common owned-build metadata refresh, combined title gates,
+fresh chains and next stage remain pending. It is not yet the installed `6e779e1dd` artifact.
 
 ## What a player can do today
 

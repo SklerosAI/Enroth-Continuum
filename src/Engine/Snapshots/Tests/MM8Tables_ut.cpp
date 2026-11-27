@@ -121,3 +121,23 @@ UNIT_TEST(MM8Tables, OwnedTextTablesSkipBlankRows) {
     ASSERT_NO_THROW(initializeAutonotes(data->textData("autonote.txt")));
     EXPECT_FALSE(pAutonoteTxt[295].pText.empty());
 }
+
+UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {
+    // MM8's monsters.txt writes grandmaster as "GM", has its own spell names and blank rows after its 198 monsters.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    MonsterStats stats;
+    ASSERT_NO_THROW(stats.Initialize(data->textData("monsters.txt"), GameTitle::MM8));
+    EXPECT_FALSE(stats.infos[static_cast<MonsterId>(198)].name.empty());
+    EXPECT_TRUE(stats.infos[static_cast<MonsterId>(199)].name.empty());
+    EXPECT_TRUE(stats.infos[static_cast<MonsterId>(103)].flying); // Its fly cell is "0", which isn't "n".
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(18)].spell1Id, SPELL_FIRE_FIRE_BOLT); // Spelled "Firebolt".
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(47)].spell1Id, SPELL_LIGHT_DAY_OF_THE_GODS);
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(75)].spell1SkillMastery.mastery(), MASTERY_GRANDMASTER); // Written "GM".
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(145)].spell1Id, SPELL_LIGHT_PARALYZE);
+
+    ASSERT_NO_THROW(stats.InitializePlacements(data->textData("placemon.txt")));
+    EXPECT_FALSE(stats.uniqueNames[130].empty()); // MM7's placemon.txt stops at 30.
+}

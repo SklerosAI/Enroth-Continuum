@@ -38,30 +38,38 @@ SpellId ParseSpellType(std::string_view name) {
         {"Blades",             SPELL_EARTH_BLADES},
         {"Bless",              SPELL_SPIRIT_BLESS},
         {"Day of Protection",  SPELL_LIGHT_DAY_OF_PROTECTION},
+        {"Day of the Gods",    SPELL_LIGHT_DAY_OF_THE_GODS},
         {"Dispel Magic",       SPELL_LIGHT_DISPEL_MAGIC},
         {"Dragon Breath",      SPELL_DARK_DRAGON_BREATH},
         {"Fate",               SPELL_SPIRIT_FATE},
         {"Fire Bolt",          SPELL_FIRE_FIRE_BOLT},
+        {"Firebolt",           SPELL_FIRE_FIRE_BOLT}, // MM8's spelling in monsters.txt.
         {"Fireball",           SPELL_FIRE_FIREBALL},
         {"Hammerhands",        SPELL_BODY_HAMMERHANDS},
         {"Harm",               SPELL_BODY_HARM},
+        {"Heal",               SPELL_BODY_FIRST_AID}, // MM8's name for the spell.
         {"Haste",              SPELL_FIRE_HASTE},
         {"Heroism",            SPELL_SPIRIT_HEROISM},
         {"Hour of Power",      SPELL_LIGHT_HOUR_OF_POWER},
         {"Ice Blast",          SPELL_WATER_ICE_BLAST},
         {"Ice Bolt",           SPELL_WATER_ICE_BOLT},
+        {"Implosion",          SPELL_AIR_IMPLOSION},
         {"Incinerate",         SPELL_FIRE_INCINERATE},
         {"Light Bolt",         SPELL_LIGHT_LIGHT_BOLT},
         {"Lightning Bolt",     SPELL_AIR_LIGHTNING_BOLT},
+        {"Mass Distortion",    SPELL_EARTH_MASS_DISTORTION},
         {"Meteor Shower",      SPELL_FIRE_METEOR_SHOWER},
         {"Mind Blast",         SPELL_MIND_MIND_BLAST},
         {"Pain Reflection",    SPELL_DARK_PAIN_REFLECTION},
+        {"Paralyze",           SPELL_LIGHT_PARALYZE},
+        {"Poison Spray",       SPELL_WATER_POISON_SPRAY},
         {"Power Cure",         SPELL_BODY_POWER_CURE},
         {"Psychic Shock",      SPELL_MIND_PSYCHIC_SHOCK},
         {"Rock Blast",         SPELL_EARTH_ROCK_BLAST},
         {"Shield",             SPELL_AIR_SHIELD},
         {"Shrapmetal",         SPELL_DARK_SHARPMETAL},
         {"Sparks",             SPELL_AIR_SPARKS},
+        {"Spirit Lash",        SPELL_SPIRIT_SPIRIT_LASH},
         {"Stone Skin",         SPELL_EARTH_STONESKIN},
         {"Toxic Cloud",        SPELL_DARK_TOXIC_CLOUD},
     };
@@ -85,7 +93,7 @@ CombinedSkillValue ParseSkillValue(std::string_view skillString, std::string_vie
         mastery = MASTERY_EXPERT;
     } else if (masteryString == "M") {
         mastery = MASTERY_MASTER;
-    } else if (masteryString == "G") {
+    } else if (masteryString == "G" || masteryString == "GM") { // MM7 writes "G", MM8 "GM".
         mastery = MASTERY_GRANDMASTER;
     } else {
         throw Exception("Invalid character skill mastery string '{}'", masteryString);
@@ -246,7 +254,7 @@ void MonsterStats::InitializePlacements(const Blob &placements) {
     for (std::string_view line : split(placements.str()).by("\r\n").drop(1).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]);
-        uniqueNames[i] = unquote(tokens[1]);
+        uniqueNames.at(i) = unquote(tokens[1]);
     }
 }
 
@@ -533,6 +541,9 @@ void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle) {
             tokens[38] = mm6[32];
         }
 
+        if (gameTitle == GameTitle::MM8 && tokens[1].empty())
+            continue; // MM8's rows after its 198 monsters are unused.
+
         MonsterId id = static_cast<MonsterId>(fromString<int>(tokens[0]));
         MonsterInfo &info = infos[id];
         info.id = id;
@@ -544,7 +555,11 @@ void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle) {
         info.exp = parseThousand(tokens[6]);
         parseTreasure(tokens[7], info);
         info.bloodSplatOnDeath = fromString<int>(tokens[8]) != 0;
-        info.flying = parseYesNo(tokens[9]);
+        if (gameTitle == GameTitle::MM8) {
+            info.flying = !tokens[9].starts_with('n') && !tokens[9].starts_with('N'); // MM8-Rel.exe 0x454256 compares the cell with "n" only.
+        } else {
+            info.flying = parseYesNo(tokens[9]);
+        }
         info.movementType = valueOr(movementMap, tokens[10], MONSTER_MOVEMENT_TYPE_FREE);
         info.aiType = valueOr(aiMap, tokens[11], MONSTER_AI_AGGRESSIVE);
         info.hostilityType = static_cast<MonsterHostility>(fromString<int>(tokens[12]));

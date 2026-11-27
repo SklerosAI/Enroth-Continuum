@@ -998,7 +998,7 @@ void Engine::SecondaryInitialization() {
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 monster table.");
     pMonsterStats->Initialize(engine->resources()->eventsData("monsters.txt"), gameTitle());
-    if (gameTitle() == GameTitle::MM7)
+    if (gameTitle() != GameTitle::MM6)
         pMonsterStats->InitializePlacements(engine->resources()->eventsData("placemon.txt"));
 
     pSpellStats = new SpellStats();

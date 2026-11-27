@@ -106,7 +106,7 @@ struct MonsterStats {
     MonsterId FindMonsterByInternalName(std::string_view internalName);
 
     IndexedArray<MonsterInfo, MONSTER_FIRST, MONSTER_LAST> infos;
-    std::array<std::string, 31> uniqueNames; // Names of unique monsters, see Actor::uniqueNameIndex. Element 0 is unused.
+    std::array<std::string, 131> uniqueNames; // Names of unique monsters, see Actor::uniqueNameIndex. Element 0 is unused. MM7 has 30, MM8 130.
 };
 
 struct MonsterDesc {

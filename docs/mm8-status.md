@@ -30,8 +30,25 @@ native save continuation or playable map behavior.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. The fifth member, unknown variables and instructions whose
-MM8 execution differs from the shared handlers still refuse execution. C5 text-table loading remains active.
+MM8 execution differs from the shared handlers still refuse execution. C5 map metadata, transitions and autonote
+texts are integrated. Map rows are bounded and their populated filenames match the native base-map set. Remaining
+text-table and semantic-ID work stays active.
 Roster-dependent event execution and runtime admission stay gated.
+
+Autonote text coverage does not imply persistence. The shared Party stores 208 bits and MM7 snapshots use 26 bytes.
+MM8 needs a larger title-owned state and codec contract before higher notes can be recorded or saved.
+
+## Active headless boot goal
+
+The owner selects this next acceptance gate on 2026-11-27: a headless game test runs `--game mm8` against the owned
+MM8 installation, creates the starting party through creation-screen input, enters the first outdoor map, walks
+and turns, then opens and closes a house dialogue. No crashes or unsupported-path refusals occur in that session.
+The test must prove its data comes from MM8, with no MM7 data fallback, and the MM6/MM7 test suites still pass.
+
+This gate is not yet achieved. Complete text/catalog prerequisites, occupied-member roster ownership, MM8 creation,
+new-game setup, first-map events and explicit presentation bindings before allowing the headless session. Keep
+general CLI/Atlas gameplay unavailable until its own admission gate passes. A successful boot will not establish
+native MM8 saves, combat coverage, a completed campaign or the requested mods.
 
 ## First runtime gate
 

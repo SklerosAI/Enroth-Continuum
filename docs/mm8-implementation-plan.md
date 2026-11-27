@@ -167,6 +167,15 @@ the event dialect and text-table parsers, coordinated through the local mailbox.
 At integration, run all units with owned data and references, the full MM6/MM7 game suites and their current
 campaign/durability gates. Neither parser milestone proves the later input-driven first-map boot gate or native saves.
 
+### Active M8-BOOT acceptance
+
+The owner sets the headless first-map session as the immediate goal after these prerequisites. Run `--game mm8`
+against the owned MM8 data, create the starting party through ordinary creation-screen input, enter the first
+outdoor map, walk/turn and open/close a house dialogue. Verify actual party/map and position/orientation changes,
+dialogue entry/exit, absence of crashes/refusals, and exclusive MM8 data provenance. Keep full MM6/MM7 suites green.
+Do not substitute an injected party, MM7 data, a parser-only test or a title-screen check. This boot gate precedes
+full campaign, native-save and mod acceptance. The [status page](mm8-status.md) owns the current verdict.
+
 An owned native reference session may need a Windows environment. It is a future evidence option, not a dependency
 already installed or permission to add a VM, modify the game, or launch it during this planning task.
 

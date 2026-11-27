@@ -119,3 +119,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   widths and malformed-input refusals. Unported execution stays explicit and gated. C5 text-table work continues.
 - 2026-11-27: The owner selects Dragoon and Minotaur as the first Atlas transfer cohort and plans both families for
   MM6/MM7/MM8. Minotaur gets full Self/Light, with Dark on MM7's evil route. This addition is planning only.
+- 2026-11-27: Integrated the first C5 map, transition and autonote text readers, with bounded map indexes and native
+  base-map coverage checks. The owner sets the input-driven headless MM8 first-map and house session as the active
+  boot goal. Remaining tables, roster/creation/runtime bindings and higher-note persistence stay open.

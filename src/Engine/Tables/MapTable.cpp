@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include <string>
+#include <utility>
 
 #include "Library/Lod/LodReader.h"
 #include "Library/Serialization/Serialization.h"
@@ -65,9 +66,11 @@ void MapTable::Initialize(const Blob &mapStats, GameTitle gameTitle) {
         std::array<std::string_view, 30> tokens = split(line).by('\t');
         if ((gameTitle == GameTitle::MM6 || gameTitle == GameTitle::MM8) && trim(tokens[0]).empty())
             continue; // MM6 and MM8 have tab-filled trailing rows.
+        MapId mapId = static_cast<MapId>(fromString<int>(tokens[0]));
+        if (!pInfos.indices().contains(mapId))
+            throw Exception("Map table map id {} is outside the supported range", std::to_underlying(mapId));
         if (gameTitle == GameTitle::MM8 && trim(tokens[2]).empty())
             continue; // MM8's rows after its 61 maps are unused slots with no map file.
-        MapId mapId = static_cast<MapId>(fromString<int>(tokens[0]));
         MapData &info = pInfos[mapId];
         info.name = unquote(tokens[1]);
         info.fileName = ascii::toLower(unquote(tokens[2]));

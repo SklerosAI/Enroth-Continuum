@@ -268,6 +268,11 @@ Decode into detached runtime state, preserve native identities and opaque fields
 model back through explicit MM8 wire structs. Do not assume that extending `Party_MM7` in memory is a native MM8 codec.
 The roster and active-slot map must be represented in their own verified native layout.
 
+Autonote capacity is another title-owned boundary. The current shared Party has 208 bits, matching the MM7 snapshot's
+26-byte field and the MM6 durable-field adapter. MM8 text and the pinned public reference require higher logical
+note IDs, through 300. Preserve older wire widths while adding MM8 storage and serialization. Text-array growth is
+not proof that higher notes survive runtime mutation, detached staging or a save round trip.
+
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
 re-saves and drops those extensions. Required fork-only state must never disappear silently.

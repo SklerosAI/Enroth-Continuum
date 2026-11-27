@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "Engine/Resources/GameResourceArchive.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Tables/MapTable.h"
 #include "Media/Audio/GameSoundArchive.h"
 
 #include "Library/Compression/Compression.h"
@@ -155,4 +157,40 @@ UNIT_TEST(MM8ResourceArchives, OwnedTablesAndSoundUseRuntimeProviders) {
         ++wavCount;
     }
     EXPECT_GT(wavCount, 0);
+}
+
+UNIT_TEST(MM8ResourceArchives, MapRowsRejectInvalidIndexesBeforeAccessOrUnusedRowSkipping) {
+    for (int id : {-1, 0, 999}) {
+        for (const std::string &fileName : {std::string(), std::string("map.odm")}) {
+            const Blob table = Blob::fromString("header\r\nheader\r\nheader\r\n" + std::to_string(id) + "\tname\t" + fileName + "\r\n");
+            MapTable maps;
+            EXPECT_THROW_MESSAGE(maps.Initialize(table, GameTitle::MM8), "map id");
+        }
+    }
+}
+
+UNIT_TEST(MM8ResourceArchives, OwnedMapMetadataCoversEveryBaseMap) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    NativeFileSystem native{Path(path)};
+    LowercaseFileSystem files(&native);
+    GameResourceArchive tables;
+    tables.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
+    MapTable maps;
+    maps.Initialize(lod::decodeMaybeCompressed(tables.read("mapstats.txt")), GameTitle::MM8);
+    std::set<std::string> declared;
+    for (const MapData &map : maps.pInfos) {
+        if (map.fileName.empty())
+            continue;
+        EXPECT_TRUE(declared.insert(map.fileName).second) << map.fileName;
+        EXPECT_NE(maps.GetMapInfo(map.fileName), MAP_INVALID) << map.fileName;
+    }
+    LodReader games(files.read("data/games.lod"));
+    std::set<std::string> actual;
+    for (const std::string &name : games.ls())
+        if (name.ends_with(".blv") || name.ends_with(".odm"))
+            actual.insert(name);
+    ASSERT_FALSE(actual.empty());
+    EXPECT_EQ(declared, actual);
 }

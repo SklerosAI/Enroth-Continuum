@@ -95,13 +95,15 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Vanilla runtime foundation.** Local assets are verified, but there is no MM8 title adapter, helper or save/profile
-  contract. The first gate is an isolated vanilla runtime with fresh-process save/reload and visible Mac acceptance.
+- **Vanilla runtime foundation.** Startup identity and independent path/profile metadata exist. There is no MM8 helper,
+  playable session or native save codec. The first gate needs fresh-process save/reload and visible Mac acceptance.
   See [MM8 status](mm8-status.md).
-- **Payload and rules validation.** Archive and structural checks pass. MM8-specific consumers, executable rule behavior,
-  complete media decoding and runtime behavior remain unverified. See [asset readiness](mm8-assets.md).
-- **Language archive format.** Source currently truncates the format's 64-byte names and does not decode its 96-byte
-  payload headers. The data is present. Repair both layouts and their round-trip tests before runtime resource loading.
+- **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
+  checks. Resource/audio providers use MM8 archive roles. Rule execution, media presentation and runtime behavior
+  remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
+- **C4/C5 foundation.** Event-dialect and text-table integration remain active. The language name/header repair is
+  complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Roster ownership, native ID translation,
+  unresolved event execution and explicit localized-art bindings still block gameplay admission.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 

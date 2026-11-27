@@ -122,3 +122,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: Integrated the first C5 map, transition and autonote text readers, with bounded map indexes and native
   base-map coverage checks. The owner sets the input-driven headless MM8 first-map and house session as the active
   boot goal. Remaining tables, roster/creation/runtime bindings and higher-note persistence stay open.
+- 2026-11-27: Added the owner's standalone Atlas Arcomage goal after MM8 delivery, independent of MM7/MM8 campaign
+  sessions and state. This is deferred planning and does not change the active MM8 boot goal.

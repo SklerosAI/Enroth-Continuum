@@ -20,6 +20,24 @@ macOS user defaults and manages local files. The Atlas never packages or writes 
 | `launcher/assemble.py`, `launcher/build.sh` | Stage a signed Atlas bundle from verified helper apps |
 | `launcher/tests/` | Swift checks for `GameBuild` and `MM7ProfilePath`, Node checks for the page controls |
 
+## Deferred standalone Arcomage
+
+The owner requests a standalone Arcomage minigame in Atlas on 2026-11-27, **after MM8 delivery**. This is a backlog
+goal, with no implementation requested now. It does not preempt the active MM8 boot, campaign or required mod work.
+
+Launch a match directly from Atlas, independently of the MM7/MM8 campaigns and engine sessions. Give it its own
+match state and local settings. Cover match setup, opponent AI, legal card actions, costs and production, victory
+or defeat, restart/resign and return to Atlas. Keep campaign saves, quest flags and tavern rewards separate.
+
+Review the existing [Arcomage code](../src/Arcomage/Arcomage.cpp), [cards](../src/Arcomage/ArcomageCards.cpp) and
+[interface](../src/Arcomage/Arcomage.h) for reusable rules. Extract the match mechanism from campaign/global state
+instead of cloning a full MM7/MM8 runtime. Choose Atlas hosting, input presentation and resource sourcing when this
+goal starts. Preserve the project's upstream attribution and private-data boundary.
+
+Acceptance requires starting and completing matches from Atlas without launching MM7 or MM8, correct rule/AI
+behavior and independent settings/state. The relative order of other deferred Atlas features can be reviewed after
+MM8. The [cross-game character plan](cross-game-characters.md) remains its own later project.
+
 ## Helpers and title locks
 
 The Atlas launches one of three helpers from `Contents/Helpers/<Name>.app`:

@@ -65,7 +65,10 @@ Set by the owner on 2026-11-10:
 3. **Full MM7 audit.** In progress in parallel under the MM7 owner.
 4. **Full MM6 audit.**
 
-MM8 and cross-game transfer follow these four. Mac polish, packaging and public release work do not block them.
+The owner authorizes MM8 foundation work on 2026-11-27 and selects the headless first-map session as its active gate.
+The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
+scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).
+Mac polish, packaging and public release work do not block the title work.
 
 ## Ownership
 

@@ -322,8 +322,12 @@ icons, minimap zoom and the character-screen tabs. MM8 ships replacement art und
 NPC portraits are numbered with four digits in MM8 and three in MM7, so the `npc{:03}` name format in the dialogue
 and house code needs a title width. MM8 has no image for most MM7 portrait numbers.
 
-The MM8 interface is a full skin: names and positions. One per-title table can hold it and absorb the seven title
-functions MM6 added in `GUI/Hud*Resources.h`.
+MM8-Rel.exe draws its HUD from `icons.lod` only. Its icon loader takes a flag that tries `EnglishD.lod` first, and
+only localized screens such as rest, options and the title screen set it. The HUD is a 640x29 top bar with the buff
+panels, food and gold, compass and four buttons, and a 640x114 base bar at y 367 with five party slots and the minimap.
+The executable still requests several MM7 HUD names that neither MM8 archive has, and gets its placeholder for them.
+[MM8HudLayout.h](../src/GUI/MM8HudLayout.h) holds MM8's names and positions, and its tests pin each position to the
+executable.
 
 ## Shared code audit
 

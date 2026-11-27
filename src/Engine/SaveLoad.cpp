@@ -170,7 +170,7 @@ bool loadGame(std::string_view fileName) {
     *pParty = std::move(state.party);
     *gameTimer = std::move(state.eventTimer);
     *pActiveOverlayList = std::move(state.overlays);
-    pNPCStats->pNPCData = std::move(state.npcData);
+    pNPCStats->pNPCData.assign(state.npcData.begin(), state.npcData.end());
     pNPCStats->pGroups = std::move(state.npcGroups);
     pMapDeltas = std::move(state.mapDeltas);
 
@@ -278,7 +278,9 @@ StagedSaveData stageSaveData(bool resetWorld, std::string_view title) {
     state.party = *pParty;
     state.eventTimer = *gameTimer;
     state.overlays = *pActiveOverlayList;
-    state.npcData = pNPCStats->pNPCData;
+    if (pNPCStats->pNPCData.size() != state.npcData.size())
+        throw std::runtime_error("NPC table size doesn't match the save layout");
+    std::ranges::copy(pNPCStats->pNPCData, state.npcData.begin());
     state.npcGroups = pNPCStats->pGroups;
 
     // Populate map deltas.

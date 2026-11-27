@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdint>
 #include <exception>
 #include <string>
@@ -58,7 +59,8 @@ UNIT_TEST(MM6NpcSaveFields, RoundTripsAllRuntimeFieldsAndOpaqueBits) {
 
 UNIT_TEST(MM6NpcSaveFields, StagesOnCopyAndRetainsOriginalTables) {
     NPCStats live{};
-    live.pNPCData = exampleFields().npcData;
+    const std::array<NPCData, 501> npcData = exampleFields().npcData;
+    live.pNPCData.assign(npcData.begin(), npcData.end());
     live.pGroups[50] = 6;
     live.uNumNewNPCs = 71;
     live.pOriginalNPCData[1].name = "Original table";

@@ -102,8 +102,8 @@ struct NPCStats {
     void InitializeNPCText(const Blob &npcText);
     void InitializeNPCTopics(const Blob &npcTopics);
     void InitializeNPCDist(const Blob &npcDist);
-    void InitializeNPCData(const Blob &npcData);
-    void InitializeNPCGreets(const Blob &npcGreets);
+    void InitializeNPCData(const Blob &npcData, GameTitle title);
+    void InitializeNPCGreets(const Blob &npcGreets, GameTitle title);
     void InitializeNPCGroups(const Blob &npcGroups);
     void InitializeNPCNews(const Blob &npcNews);
     void InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid,
@@ -126,13 +126,13 @@ struct NPCStats {
      */
     const std::string &sub_495366_MispronounceName(char firstLetter, Sex gender);
 
-    std::array<NPCData, 501> pOriginalNPCData; // NPC data as read from npcdata.txt.
-    std::array<NPCData, 501> pNPCData; // NPC data used during the game.
+    std::vector<NPCData> pOriginalNPCData = std::vector<NPCData>(501); // NPC data as read from npcdata.txt.
+    std::vector<NPCData> pNPCData = std::vector<NPCData>(501); // NPC data used during the game.
     IndexedArray<std::vector<std::string>, SEX_FIRST, SEX_LAST> pNPCNames = {};
     IndexedArray<NPCProfession, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST> pProfessions = {};
     std::array<NPCData, 100> pAdditionalNPC = {{}};
     std::array<std::string, 300> pCatchPhrases{};  // MM6 npcnews.txt extends past the MM7 range.
-    std::array<std::string, 501> pNPCUnicNames{};  // NPC names from npcdata.txt, 1-based like the data above.
+    std::vector<std::string> pNPCUnicNames = std::vector<std::string>(501); // NPC names from npcdata.txt, 1-based like the data above.
     IndexedArray<NPCProfessionChance, MAP_FIRST, MAP_LAST> pProfessionChance;
     int field_17884 = 0;
     int field_17888 = 0;
@@ -148,5 +148,5 @@ struct NPCStats {
     static int dword_AE3370_LastMispronouncedNameResult;
 };
 
-extern std::array<NPCTopic, 789> pNPCTopics;
+extern std::array<NPCTopic, 1000> pNPCTopics;
 extern NPCStats *pNPCStats;

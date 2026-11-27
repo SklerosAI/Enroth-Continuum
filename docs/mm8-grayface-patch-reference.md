@@ -1,0 +1,391 @@
+# MM8 GrayFace patch reference
+
+The GrayFace MM8 Patch 2.5.7 as a catalog for the MM8 port: every bug fix its readme lists for MM8, what kind of fix
+it is, whether our engine already has it, and what the patched data changes against the GOG originals. The MM6 page,
+[MM6 GrayFace patch reference](mm6-grayface-patch-reference.md), is the model and holds the shared history.
+
+## Pinned copies
+
+Nothing from the patch is redistributed through this repository. The copies live under the git-ignored
+`local-game-data/public-references/`, each with a `PROVENANCE.txt`.
+
+- **Release.** `GrayFace-MM8Patch-2.5.7-official/`, the official installer of GitHub release `MM8Patch-2.5.7`,
+  2022-03-04, unpacked with innoextract without running it. `extracted/app/` holds the readme, `MM8patch.dll`, the
+  1.1 `mm8.exe` and the data archives. The installer script maps them to tasks: `Data/` is the "LOD archives with
+  fixes" task, `01 mon pal.bitmaps.lod` and `01 roc.sprites.lod` are the optional "Improved Monsters" task,
+  `00 patch.icons.lod` is the optional "one interface fix" task and `01 water.bitmaps.lwd` is better water.
+- **Source.** `GrayFace-Misc-MM8Patch-2.5.7/`, tag `MM8Patch-2.5.7` of [GrayFace/Misc](https://github.com/GrayFace/Misc),
+  commit `c790a96329b2fd06e369641d76405ef0821b5219`. The hook tables are `MMPatches/MM8Patch/Hooks.pas` `HooksList`
+  (line 3106), `MMPatches/MMCommon/MMHooks.pas` `HooksCommon` (line 4018, the `m8*` term) and its MM8 `Hooks` array
+  (line 4420). Option defaults are in `MMPatches/MMCommon/MMCommon.pas` from line 971. Each hook row is a 1.1 address
+  and a one-line comment naming the fix.
+- **Readme.** `extracted/app/MM8Patch ReadMe.TXT`, identical to the copy in the source tag. Its sections are
+  "MM6 - MM8", "MM7, MM8", "MM8", "Fixes in maps", an older MM8 list ("Other Changes") and Mok's patch.
+
+The owner's GOG install is unpatched. It runs `MM8-Rel.exe` 1.0 and the official data.
+
+## Decision and porting convention
+
+The owner decided on 2026-11-27 that GrayFace fixes default on for MM8, as they do for MM6. A fix is ported as
+behavior, never by patching the executable:
+
+- A fix that changes game logic is a `gameplay.fix_*` entry in [GameConfig.h](../src/Application/GameConfig.h) that
+  defaults to `true`, following the rules in [MM6 port architecture](mm6-port-architecture.md#grayface-fix-flags). A
+  flag read only for MM8 says "MM8 only" in its description. A flag that today says "MM6 only" and is widened to MM8
+  names both titles.
+- A shared-code fix that would change MM7 is gated to the titles that want it. MM7 behavior changes only by its own
+  decision.
+- A port bug, where MM8-Rel.exe already behaves correctly, gets no flag.
+- A data or script fix follows MM6's `mm6::patchedDataFile` pattern in
+  [MM6DataFixes.h](../src/Engine/MM6/MM6DataFixes.h): the correction applies only to the exact recognized GOG file and
+  leaves patched or modded files alone, behind a flag like `fix_data_files`.
+- Every fix lands with a test that reproduces the player-visible symptom.
+
+## Executable addresses
+
+The patch hooks the 1.1 `mm8.exe` it installs. The GOG image is `MM8-Rel.exe` 1.0, a different link with no constant
+offset, see [MM8 data and rules](mm8-data-and-rules.md#the-executable). Some functions were also compiled
+differently: around the New Day compare 1.1 addresses the stack through `esp` where 1.0 uses an `ebp` frame.
+
+A 1.0 address was located by taking the 1.1 bytes around the hook, masking `call`, `jmp` and `jcc` displacements and
+any dword that looks like an image address, and searching 1.0's `.text` for a single match. 320 of the 518 distinct
+hook addresses in the three tables match uniquely. Five of those break the smooth drift between the builds and are
+treated as wrong. The rest fail, some because the compiled code differs. Hook sites the port needs, with their match:
+
+| Item | Hook | 1.1 | 1.0 |
+| --- | --- | --- | --- |
+| E1 | clubs generated as sword 0 | `0x454F51` | `0x456380` |
+| E3 | Lloyd's Beacon image names | `0x45D46E`, `0x45D439`, `0x45C93A` | `0x45E919`, `0x45E8E4`, `0x45DDE4` |
+| E4 | vampire Mind immunity, 10 bytes removed | `0x48CDF6` | `0x48E9B7` |
+| E7 | hiring in turn-based mode | `0x48C0A4` | `0x48DC4D` |
+| E14, E21 | monster spells that waste the turn | `0x4254BA` | `0x425DB4` |
+| E18 | sky bitmap reset on load | `0x47E27A` | `0x47FD74` |
+| E19 | Flute sound | `0x466990` | `0x467EDC` |
+| E20 | quick spell set to -1 | `0x431F0E`, `0x43217D` | `0x432972`, `0x432BD8` |
+| E22 | Unicorn King and the obelisks | `0x479B04`, `0x424E55` | `0x47B5D5`, `0x4256CE` |
+| H2 | `CheckItemsCount` compare | `0x44985F` | `0x44A9E1` |
+| O19 | Herald's Boots swiftness | `0x48D992` | `0x48F597` |
+| M14 | Acid Burst damage kind | `0x45119B` | `0x45252B` |
+| M23 | Armageddon damage kind | `0x401B9B` | `0x401BC2` |
+| H6 | club swing sound | `0x42DB91` | `0x42E626` |
+| H10 | `FireAr` and `Rock` missiles | `0x452670` | `0x453A03` |
+| S5 | area damage on paralyzed monsters | `0x436CB3` | `0x437779` |
+| S15 | New Day at month start, the `jbe` | `0x49236F` | `0x49410F`, found by hand |
+| S16 | random item roll | `0x4540CF` | `0x4554CD` |
+
+Not located: E5 (`0x40546F`), H1 (`0x446BBA`), O18 (`0x437948`), M17 (`0x49270A`), M24 (`0x430BC3`), H5 (`0x437150`).
+
+## How to read the tables
+
+Class says what kind of fix it is:
+
+- **engine**: game logic, combat, spells, AI, timers, items.
+- **interface**: what the player sees or clicks, rendering included.
+- **data**: a table or text parse, or a patched data file.
+- **script**: an event script, or how the engine runs one.
+- **crash**: a crash, hang or out-of-bounds read.
+- **feature**: not a vanilla bug. A new option or behavior the patch adds.
+
+Ours says where our engine stands today and what MM8 needs:
+
+- **shared**: shared code already behaves as the fix. MM8 inherits it when it runs.
+- **gated**: the fix exists behind a title check for MM6 or MM7. MM8 needs the check widened.
+- **open**: shared code keeps the vanilla behavior. The fix goes into shared code, gated to MM8 unless MM7 decides too.
+- **mm8**: MM8-only content or code that doesn't exist yet. The fix lands with it.
+- **differs**: our engine does something that is neither vanilla nor the patch.
+- **port**: a data or script fix to carry over.
+- **n/a**: the original's renderers and platform layer, DirectDraw, Direct3D 7, software rendering, Smack, MSS, the
+  registry, its error log or its own file loaders, which our engine replaces.
+- **unchecked**: nobody has read our path yet.
+
+## Shared by MM6 to MM8
+
+| Id | Bug | Class | Ours | Evidence |
+| --- | --- | --- | --- | --- |
+| S1 | Ground items of one map appeared on another after walking across (`FixItemDuplicates`) | engine | unchecked | MM6 path fixed by design, MM6 W11 |
+| S2 | Artifacts rolled in never-opened chests stayed on the found list after a respawn | engine | gated | MM6 only, `Indoor.cpp:312`, `Outdoor.cpp:542` |
+| S3 | Changing an item's picture corrupted the inventory | engine | unchecked | |
+| S4 | Monster Poison Spray, Shrapmetal and second spell did wrong damage, Shrapmetal flew straight | engine | open | Poison Spray in 7 MM8 rows, E14 |
+| S5 | Area damage skipped paralyzed monsters | engine | shared | `Actor::CanBeDamaged`, `Actor.cpp:199` |
+| S6 | Element hints stayed up after the mouse left (`HintStayTime`) | interface | unchecked | |
+| S7 | A stronger but shorter buff was refused while a weaker longer one ran | engine | gated | MM6 only, `Spells.cpp:469` |
+| S8 | Item spells misbehaved on the first inventory item | engine | unchecked | |
+| S9 | Recovering a stolen item from a thief's corpse wasn't reported | interface | unchecked | |
+| S10 | A monster hit switched the active character although Endurance removed the hit recovery | engine | unchecked | |
+| S11 | Quick Spell checked spell points with another school's mastery | engine | shared | `KeyboardInputHandler.cpp:260` |
+| S12 | The game failed when started from another folder | crash | n/a | |
+| S13 | Unconscious characters identified and repaired items in shops (`FixDeadPlayerIdentifyItem`) | engine | gated | MM6 only, `UIPopup.cpp:368` |
+| S14 | Crash on a facet without vertices | crash | unchecked | |
+| S15 | New Day effects skipped at month start after "Wait until Dawn" and Esc | engine | shared | 3 AM crossing, `Engine.cpp:1349` |
+| S16 | Full outdoor brightness for a minute at 5:00 AM | interface | gated | MM6 only, `Outdoor.cpp:358` |
+| S17 | Random item generation favored the first candidate | engine | shared | roll + 1, `ItemTable.cpp:430` and `:475` |
+| S18 | Buff duration shown as "1 day" when a day and minutes were left | interface | gated | MM6 only, `GUIWindow.cpp:848` |
+| S19 | Item spell duration and ranged "N/A" strings weren't localizable | interface | n/a | |
+| S20 | Water Walk drained mana every 5 minutes instead of 20 | engine | shared | `fix_water_walk_mana_drain`, `Engine.cpp:1623` |
+| S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
+| S22 | Inactive characters couldn't use chests | engine | unchecked | |
+| S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
+| S24 | Timer countdown reset on revisits, and MM8 timers not tied to refills ran differently (`FixTimers`) | engine | gated | MM6 only, `Processor.cpp:312` |
+| S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
+| S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
+| S27 | Dragons and some spells couldn't target rats | engine | unchecked | |
+| S28 | Crash on sprites with a tiny scale | crash | unchecked | |
+| S29 | Town Portal cost a turn when its dialog was cancelled | engine | gated | MM6 only, `CastSpellInfo.cpp:337` |
+| S30 | Event commands couldn't operate on some skills | script | unchecked | |
+| S31 | Crash on exit | crash | n/a | |
+
+## Shared by MM7 and MM8
+
+| Id | Bug | Class | Ours | Evidence |
+| --- | --- | --- | --- | --- |
+| M1 | "Nothing here" shown after a simple message dialog such as a guard's | interface | unchecked | |
+| M2 | Indoors, enemy monsters' bodies stopped each other's shots (`FixMonstersBlockingShots`, patch default off) | engine | unchecked | |
+| M3 | Direct3D 7 couldn't run big resolutions | crash | n/a | |
+| M4 | Windows 10 compatibility | crash | n/a | |
+| M5 | A script switching a static texture to an animated one crashed the next load | crash | unchecked | |
+| M6 | Monsters shot from beyond the active radius showed as green minimap dots | interface | unchecked | |
+| M7 | The Display Inventory screen did nothing with unconscious characters | interface | unchecked | |
+| M8 | Assassins' and Barbarians' enchantments added no damage | engine | gated | MM7 only, `Item.cpp:73`, `:79` |
+| M9 | Grand mastery written "GM" in `monsters.txt` wasn't read | data | shared | `Monsters.cpp:96` |
+| M10 | `monsters.txt` Ice Bolt read as Ice Blast | data | shared | exact names, `Monsters.cpp:55` |
+| M11 | `monsters.txt` Energy damage read as Earth | data | shared | `Monsters.cpp:119` |
+| M12 | `gamma.pcx` written whenever the menu opened | interface | n/a | |
+| M13 | Souldrinker hit monsters beyond the party's range | engine | shared | `mass_spell_depth`, `GameConfig.h:208` |
+| M14 | Acid Burst did Physical damage | engine | open | `spells.txt` school `none` falls to Physical, `Spells.cpp:541` |
+| M15 | A sword or dagger couldn't be equipped beside a spear below Master | engine | unchecked | |
+| M16 | Arcomage hung or crashed | crash | unchecked | our Arcomage is our own |
+| M17 | Walking on water dealt Fire damage | engine | open | `DAMAGE_FIRE`, `Engine.cpp:1405` |
+| M18 | Bow skill bonus from items was dropped from damage at Grandmaster | engine | unchecked | |
+| M19 | A monster's spell at another monster used the wrong spell for damage | engine | unchecked | |
+| M20 | Berserk melee monsters hit the party from afar after their target died | engine | unchecked | |
+| M21 | Failed alchemy broke Hardened items | engine | unchecked | |
+| M22 | "of Acid" did Water damage instead of Body | engine | shared | `Item.cpp:129` |
+| M23 | Armageddon was unresistable, the patch makes it Dark | engine | differs | Magic resistance, `Spells.cpp:928` |
+| M24 | `OnMapLeave` didn't run for stable and boat trips | script | open | `Transport.cpp:196` changes map without it |
+| M25 | Summoning crashed at the monster limit | crash | unchecked | |
+| M26 | `monsters.txt` Body attack type read as Physical | data | shared | `Monsters.cpp:116` |
+| M27 | Decorations with an ID counted as interactive | interface | unchecked | |
+| M28 | Grandmaster Axe didn't halve armor class | engine | shared | GrayFace's rate, `Actor.cpp:3157` |
+| M29 | Monster Disease 2 and 3 did nothing, Disease 1 worked as 3, Poison 2 and 3 swapped | engine | shared | `Character.cpp:1694` to `:1730` |
+| M30 | Hardware 3D sprite bottoms didn't take clicks off center | interface | n/a | |
+| M31 | Cosmetic icon fixes | data | port | see D20 |
+| M32 | `IsWater` with `AnimateTFT` changed the texture in Direct3D | interface | unchecked | |
+| M33 | Rare crash on a facet without a vertex | crash | unchecked | |
+| M34 | Dark contour around sprites and shores in Direct3D | interface | n/a | |
+| M35 | Broken unidentified items shown green instead of red at a repair shop | interface | unchecked | |
+| M36 | Telepathy or a theft left a corpse without its random items | engine | unchecked | |
+| M37 | Light gray blinking in full screen | interface | n/a | |
+| M38 | Loading a save in the turn-based movement phase blocked spells | engine | unchecked | |
+| M39 | Monsters summoned by monsters got the wrong ally | engine | unchecked | |
+| M40 | Asynchronous mouse broke mouse look | interface | n/a | |
+| M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | unchecked | |
+| M42 | Shops couldn't repair or sell some artifacts | engine | unchecked | |
+| M43 | Lava hurt a party in the air | engine | unchecked | lava damage, `Engine.cpp:1414` |
+| M44 | Memory leak in mipmap generation | crash | n/a | |
+
+## MM8 only
+
+| Id | Bug | Class | Ours | Evidence |
+| --- | --- | --- | --- | --- |
+| E1 | Ogre corpses held a basic sword instead of a club (`FixClubsGeneration`) | engine | mm8 | item generation for MM8 kinds |
+| E2 | The intro couldn't be skipped on the first launch | interface | n/a | |
+| E3 | Lloyd's Beacon images weren't saved for roster indexes above 10 | engine | mm8 | roster and save layout |
+| E4 | Vampires weren't immune to Mind | engine | mm8 | |
+| E5 | Monster Spirit Lash, Inferno and Prismatic Light hit the first member repeatedly and members outside the party | engine | open | E14, Spirit Lash in 1 MM8 row, the other two in none |
+| E6 | `voltylX` bitmap had a black border | data | port | see D19 |
+| E7 | A character hired in turn-based mode went to the Adventurers' Inn | engine | mm8 | roster |
+| E8 | Buildings weren't drawn at the sides of the view | interface | n/a | |
+| E9 | Indoor field of view wasn't widened with the wider view | interface | n/a | |
+| E10 | R, R, Esc to rest glitched when monsters attacked in sleep | engine | unchecked | |
+| E11 | Enter pressed in the main menu reached the new game | interface | unchecked | |
+| E12 | Save screenshots shrunk horizontally | interface | n/a | |
+| E13 | Bumpy water shore in software rendering | interface | n/a | |
+| E14 | Monster Mass Distortion and Implosion wasted the turn and did nothing | engine | open | 1 MM8 row each, `assert(false)`, `Actor.cpp:722` |
+| E15 | Leftmost 8 pixels of the paper doll ignored clicks | interface | mm8 | |
+| E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
+| E17 | Party not centered on the minimap | interface | unchecked | |
+| E18 | Sky bitmap reset on every load, sky names limited to 12 bytes (`FixSkyBitmap`) | engine | mm8 | |
+| E19 | The Flute made the Heal sound | interface | mm8 | |
+| E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | unchecked | |
+| E21 | Monster Paralyze did nothing and wasted the turn | engine | differs | casts Dispel Magic instead, `Actor.cpp:578` |
+| E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | mm8 | |
+
+## Older MM8 list and Mok's patch
+
+| Id | Bug | Class | Ours | Evidence |
+| --- | --- | --- | --- | --- |
+| O1 | Smacker animation glitches and crashes in houses | crash | n/a | |
+| O2 | Events ran incorrectly with every member inactive | engine | gated | MM6 only, `EvtInterpreter.cpp:1062` |
+| O3 | Inactive members could attack (`FixInactivePlayersActing`) | engine | unchecked | |
+| O4 | Save and load slot not preserved | interface | unchecked | |
+| O5 | Windows XP needed a compatibility mode | crash | n/a | |
+| O6 | Inactive members could read scrolls (`FixInfiniteScrolls`) | engine | gated | MM6 only, `MM6ItemUse.cpp:32` |
+| O7 | Item bonuses to weapon skills were ignored in recovery time | engine | unchecked | |
+| O8 | Protection from Magic didn't stop Poison | engine | shared | `Conditions.cpp:43` |
+| O9 | "of Feather Falling" and the Archangel Wings didn't work | engine | shared | enchantment `Party.cpp:1150`, the wings are mm8 |
+| O10 | An off-hand dagger tripled damage at Expert | engine | shared | Master check, `Character.cpp:1093` |
+| O11 | Dagger triple damage was a flat 10% (`ProgressiveDaggerTrippleDamage`) | engine | shared | skill percent, `Character.cpp:1090` |
+| O12 | Haste failed with dead and weak members at once | engine | unchecked | |
+| O13 | Buggy autosave and quicksave name localization | interface | n/a | |
+| O14 | Temporary resistance bonuses didn't work | engine | unchecked | |
+| O15 | Crash in the Temple of the Sun, an out-of-bounds member in the party-hits-monster routine | crash | unchecked | |
+| O16 | Mok's delay before videos replaced | interface | n/a | |
+| O17 | Artifact bonus damage ranges one short (4 to 9 instead of 4 to 10) | engine | shared | MM7 artifacts, `Item.cpp:57`, MM8 artifacts are mm8 |
+| O18 | Elderaxe dealt Fire instead of Water | engine | mm8 | MM8 artifact |
+| O19 | Herald's Boots swiftness didn't work | engine | mm8 | MM8 artifact |
+| O20 | Items that didn't fit a chest never appeared (`FixChests`, patch default off) | engine | gated | MM6 only, `Chest.cpp:64` |
+| O21 | DirectDraw error reports | interface | n/a | |
+| O22 | Melee on big monsters in Direct3D shot instead | interface | n/a | |
+| O23 | Credits scrolled too fast | interface | unchecked | |
+| O24 | Party creation animation ran too fast | interface | unchecked | |
+| O25 | Uncompressed sounds didn't load | data | n/a | |
+| O26 | "Invalid ID reached!" log spam | interface | n/a | |
+| O27 | Plane of Air ran slowly with "Too many stationary lights!" | interface | n/a | |
+| O28 | A couple of index-out-of-bounds errors | crash | unchecked | see H13 |
+| O29 | Death in the arena crashed | crash | unchecked | |
+| O30 | Autosave was written after the transport fare was paid | engine | shared | `Transport.cpp:173` |
+| O31 | Waiting in the Rest dialog recovered characters twice as fast | engine | unchecked | |
+| O32 | Town Portal and Lloyd's Beacon dialogs took spellbook clicks in mouse look | interface | n/a | |
+| O33 | A "negative/0" crash in the stats screen | crash | unchecked | |
+| O34 | Lloyd's Beacon autosaved after taking spell points and recovery | engine | open | `LloydsBook.cpp:188`, autosave at `:198` |
+| O35 | Town Portal autosaved after setting recovery | engine | unchecked | autosave at `TownPortalBook.cpp:161` |
+| O36 | A Prismatic Light beam that didn't disappear | interface | unchecked | |
+| O37 | Movement rounding made walking imprecise and jumps low | engine | unchecked | see S26 |
+| O38 | Save failures on some systems | crash | n/a | |
+| O39 | `games.lod` needed a special sort order | data | n/a | name lookup, `LodReader.cpp:116` |
+| K1 | Hour of Power's Haste part didn't work (Mok) | engine | unchecked | |
+| K2 | Psychic Shock dealt 12 + 1 instead of 12 + 1d12 (Mok) | data | mm8 | 1.0 spell table keeps the vanilla dice |
+| K3 | Rare crash after an Arcomage duel (Mok) | crash | n/a | |
+| K4 | Buggy free disk space check removed (Mok) | crash | n/a | |
+
+## Hook-only fixes
+
+Hook rows whose fix has no readme line, or a line too general to tell.
+
+| Id | Bug | Class | Ours | Evidence |
+| --- | --- | --- | --- | --- |
+| H1 | A Heroism pedestal cast Haste (`FixHeroismPedestal`, one constant 8 to 9) | engine | mm8 | |
+| H2 | `CheckItemsCount` compared the wrong value | script | mm8 | opcode 64 throws, `EvtInterpreter.cpp:2065` |
+| H3 | Artifact skill bonuses stacked | engine | unchecked | |
+| H4 | Two compares in the party-hits-monster routine, `> 50` for `>= 50` and an or for an and | engine | unchecked | |
+| H5 | Light Bolt didn't double damage on undead | engine | open | no undead check found |
+| H6 | Clubs swung without a sound | interface | open | MM6 only, `Character.cpp:4771` |
+| H7 | Clubs had no recovery | engine | shared | 100 ticks, `mm7_data.cpp:378` |
+| H8 | `OnMapLeave` didn't run on party death | script | unchecked | |
+| H9 | Monsters couldn't cast Fire Spike, Deadly Swarm and Flying Fist | engine | open | `Actor.cpp:722`, no MM8 row uses them |
+| H10 | `monsters.txt` missiles `FireAr` and `Rock` weren't read, the patch maps `Rock` to Earth | data | open | `FireAr` `Monsters.cpp:159`, no `Rock` branch |
+| H11 | A theft that took nothing still played, recovered items allowed looting twice | engine | unchecked | |
+| H12 | Monsters attacked corpses | engine | unchecked | |
+| H13 | Out-of-bounds reads in the `history.txt` and `spells.txt` parsers, `rnditems.txt` freed early | crash | n/a | our parsers |
+| H14 | A crash in the Adventurers' Inn | crash | mm8 | |
+
+## Data and script fixes
+
+The "LOD archives with fixes" task ships `00 patch.T.lod` (16 entries, `MMVIII` layout like `EnglishT.lod`),
+`00 patch.games.lod` (6 map files) and `00 patch.bitmaps.lod` (36 bitmaps). Each entry was inflated and compared
+with the GOG original: the decoded `EnglishT.lod` tables under
+`local-game-data/mm8/plan-research-2026-11-27/tables-decoded/` and the inflated maps under `.../maps/mm8/`. Scripts
+were compared record by record per event, maps by section with the MM8 map layout. Every patched entry differs from
+the original. No patched MM8 script uses the patch's opcode 69, `RefundChestArtifacts`.
+
+| Id | Readme fix | Files | Change |
+| --- | --- | --- | --- |
+| D1 | d38: an artifact rolled in an inaccessible chest | `d38.dlv` | chest 2's six random-item slots drop from levels 6 and 7 to level 5 |
+| D2 | d19, d22: clerics and necromancers never calmed down after two months | `d19.evt`, `d22.evt` | d19 event 1 and d22 events 5 to 7 and 451, see D11 |
+| D3 | out07, global: rescuing Cauri without talking to her broke the promotion | `global.evt`, `out07.evt` | global 23 and 733 test a quest bit, not two awards, global 25 and out07 132 move NPC 55 |
+| D4 | d16: Quixote's "Dragon Hunting" topic was never set | `d16.evt` | event 10 gains a `SetNPCTopic` |
+| D5 | Juggernauts too fat for doorways | `dmonlist.bin` | the three Juggernaut records' radius 175 to 166 |
+| D6 | d19: Dyson Leland could be hired before any quest needs him | `d19.evt` | event 203 checks two quest bits first |
+| D7 | d27: the 100000 experience for the Heart of Air could be skipped by Town Portal | `d27.evt` | map-leave event 6 gains the reward the Plane of Air's map-leave gives, same quest-bit guard |
+| D8 | d29: the same for the Heart of Fire | `d29.evt` | the same change |
+| D9 | out03: wrong facing entering the Ogre Raiding Fort | `out03.evt` | event 502 `MoveToMap` direction |
+| D10 | out01: wrong facing entering the Uplifted Library | `out01.evt` | event 503 `MoveToMap` direction |
+| D11 | d07, d16, d17, d19, d22: angry guards calmed after save and reload | the five `.evt` | map-reload events gain early exits, map-leave events reset map variable 9 when calm |
+| D12 | d07: wererats hostile after the Blackmail letter | `global.evt` | event 32 clears the quest bit d07's map reload reads |
+| D13 | Trash heaps checked Repair instead of Perception and gave the wrong message | `global.evt` | events 281 to 284 and 598 test Perception, two status texts become one |
+| D14 | out01 to out06: secrets in trees, flowers and rocks checked Repair | five `outNN.evt` | 11 events test Perception, out03 event 496 also sets its own quest bit, not 495's |
+| D15 | out02: the pirate invasion came at once, the Vault of Time vanished | `out02.evt` | event 4 jump waits for the two-month counter, event 100 keeps the vault open with a map variable |
+| D16 | eleme, d32: duplicate chest | `eleme.blv`, `d32.blv`, `d32.dlv` | chest faces point at their own chest's event, two d32 chests' item lists change |
+| D17 | d46: the chest's front didn't react to the mouse | `d46.blv`, `d46.dlv` | three front faces get the chest's event and the event flag, one face record added |
+| D18 | Monster variants looked alike, thunderbirds and plane guardians drawn wrong | `dsft.bin`, palettes | see below |
+| D19 | `voltylX` black border | `00 patch.bitmaps.lod` | `voltylX` replaced |
+| D20 | Cosmetic icons | `00 patch.icons.lod`, optional | `scoreBG` and `topbar` replaced |
+
+D18 in detail. `dsft.bin` changes the palette of 1115 sprite frames, moving 31 monster variants from a shared
+palette to their own, and the scale of four frames of two sprites from 64 to 2 and 1. Six entries of the name lookup
+index are ordered differently with the same names. `00 patch.bitmaps.lod` adds the 28 palettes those frames name and
+replaces three, plus water, lava and oil animation frames. The optional "Improved Monsters" task ships its own
+versions of those 31 palettes and replaces 13 more, and redraws the 125 frames of sprite group `m552` in
+`01 roc.sprites.lod`.
+
+Script fixes D2, D11 and D12 clear their state in `OnMapLeave`, so they rely on map leave running on every exit,
+M24 and H8.
+
+## Patch features
+
+Gameplay-relevant `[+]` items, a vanilla behavior the patch changes on purpose.
+
+| Id | Feature | Ours | Evidence |
+| --- | --- | --- | --- |
+| P1 | Condition priorities show the worst condition (`FixConditionPriorities`) | shared | `alternative_condition_priorities`, `Conditions.cpp:140` |
+| P2 | Stats screen shows the condition that sets the stats | gated | MM6 only, `MM6CharacterScreen.cpp:131` |
+| P3 | Inactive members selectable, the attack key picks an active one | unchecked | |
+| P4 | House animation no longer restarts on a topic click (`FixHouseAnimationRestart`) | unchecked | |
+| P5 | Empty wands break instead of vanishing (`KeepEmptyWands`) | shared | `destroy_discharged_wands`, `GameConfig.h:428` |
+| P6 | A Black Potion with no effect isn't used up | gated | MM6 only, `Character.cpp:3418` |
+| P7 | Harden, Recharge and similar potions aren't used up on improper items | unchecked | |
+| P8 | Harden Item works on artifacts (`HardenArtifacts`) | unchecked | |
+| P9 | Resting on shipyards | unchecked | |
+| P10 | Identify Monster shows resistance numbers | unchecked | |
+| P11 | Recovery time in the Attack and Shoot descriptions, numeric reputation | unchecked | |
+| P12 | Steep mountains climbable as at release (`ClimbBetter`) | unchecked | |
+| P13 | Chest filling by value, compacting and vertical stacking | gated | MM6 only, `Chest.cpp:64` |
+| P14 | Horseman and boatman leave when their speech ends | shared | `Transport.cpp:188` |
+| P15 | Door action 3 switches a moving door | gated | MM6 only, `EvtInterpreter.cpp:1475` |
+| P16 | Event opcode 69 `RefundChestArtifacts` | gated | MM6 only, `EvtEnums.h:81`, no MM8 script uses it |
+| P17 | Attack spell, shooter mode, right-click hints and green items, keyboard dialogs, Esc by right click | unchecked | interface options |
+
+Presentation and platform options, quick saves, double speed, MP3 music, mouse look, window and renderer settings,
+custom LODs, `DataFiles` and `ExeMods`, map onto the engine as the [MM6 QoL table](mm6-grayface-patch-reference.md#qol-and-platform-options)
+describes. They aren't repeated here.
+
+## Counts
+
+The tables hold 172 bug fixes, the S, M, E, O, K and H rows and D1 to D18, and 17 patch features. D19 and D20 are
+the files of E6 and M31 and aren't counted twice.
+
+| Class | shared | gated | open | mm8 | differs | port | n/a | unchecked | Total |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| engine | 16 | 9 | 8 | 9 | 2 | 0 | 0 | 32 | 76 |
+| interface | 0 | 2 | 1 | 2 | 0 | 0 | 19 | 16 | 40 |
+| data | 4 | 0 | 1 | 1 | 0 | 7 | 2 | 1 | 16 |
+| script | 0 | 0 | 1 | 1 | 0 | 13 | 0 | 2 | 17 |
+| crash | 0 | 0 | 0 | 1 | 0 | 0 | 11 | 11 | 23 |
+| feature | 3 | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 17 |
+| Total | 23 | 16 | 11 | 14 | 2 | 20 | 32 | 71 | 189 |
+
+Every gated, open, mm8, differs and port item is work for MM8. Gated items need a title check widened and a test,
+open and differs items a shared-code change gated to MM8, mm8 items land with the MM8 feature they belong to, and port
+items with an MM8 data-fix table.
+
+## Left out
+
+- **The patch's own bugs.** The readme marks 31 `[-]` items in the sections that apply to MM8 as GrayFace's own bugs.
+  They fix earlier patch versions, not the game, and have no vanilla counterpart.
+- **`UI.txt` items.** The flexible interface layout is a patch feature. Its two `[-]` lines fix that layout.
+- **MM7-only lines.** The Tatalia crash in "MM6 - MM8" 2.2 names MM7.
+
+## Source
+
+- [GameConfig.h](../src/Application/GameConfig.h), the `gameplay.fix_*` flags
+- [MM6DataFixes.h](../src/Engine/MM6/MM6DataFixes.h), the recognized-file data fix pattern
+- [Monsters.cpp](../src/Engine/Objects/Monsters.cpp), `monsters.txt` parsing
+- [Actor.cpp](../src/Engine/Objects/Actor.cpp), monster spells and the paralyze substitution
+- [Item.cpp](../src/Engine/Objects/Item.cpp), enchantment damage
+- [Spells.cpp](../src/Engine/Spells/Spells.cpp), `spells.txt` schools and Armageddon
+- [Transport.cpp](../src/GUI/UI/Houses/Transport.cpp), stable and boat departure
+- [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp), MM8 opcodes
+- [MM8Executable.h](../src/Engine/MM8/MM8Executable.h), the accepted 1.0 image
+- [GrayFace MM8 Patch 2.5.7](https://github.com/GrayFace/Misc/releases/tag/MM8Patch-2.5.7)
+
+See also: [MM6 GrayFace reference](mm6-grayface-patch-reference.md), [Data and rules](mm8-data-and-rules.md), [Implementation plan](mm8-implementation-plan.md), [MM6 port](mm6-port-architecture.md)

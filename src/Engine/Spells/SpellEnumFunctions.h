@@ -34,6 +34,20 @@ inline bool isRegularSpell(SpellId uSpellID) {
     return uSpellID >= SPELL_FIRST_REGULAR && uSpellID <= SPELL_LAST_REGULAR;
 }
 
+/**
+ * @return                              Whether the spell is one of MM8's own, which have no regular spell slot.
+ */
+inline bool isMM8Spell(SpellId spell) {
+    return spell >= SPELL_FIRST_MM8 && spell <= SPELL_LAST_MM8;
+}
+
+/**
+ * @return                              Whether the spell is a Dark Elf, Vampire or Dragon ability.
+ */
+inline bool isRacialSpell(SpellId spell) {
+    return spell >= SPELL_DARK_ELF_GLAMOUR && spell <= SPELL_DRAGON_WING_BUFFET;
+}
+
 
 //
 // MagicSchool

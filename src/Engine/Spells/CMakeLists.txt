@@ -7,6 +7,7 @@ set(ENGINE_SPELLS_SOURCES
         MM6PowerCureRules.cpp
         MM6TimedCureRules.cpp
         MM6CombatBuffRules.cpp
+        MM8SpellCasts.cpp
         MM8SpellData.cpp
         Spells.cpp)
 
@@ -17,6 +18,7 @@ set(ENGINE_SPELLS_HEADERS
         MM6PowerCureRules.h
         MM6TimedCureRules.h
         MM6CombatBuffRules.h
+        MM8SpellCasts.h
         MM8SpellData.h
         SpellBuff.h
         SpellEnums.h

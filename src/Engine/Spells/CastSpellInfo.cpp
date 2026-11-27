@@ -35,6 +35,7 @@
 #include "Engine/Spells/MM6FirstAidRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
+#include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -53,6 +54,8 @@
 #include "Io/Mouse.h"
 
 #include "Media/Audio/AudioPlayer.h"
+
+#include "Library/Logger/Logger.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/Segment.h"
@@ -103,10 +106,10 @@ static void spellFailed(CastSpellInfo *pCastSpell, LstrId error_str_id) {
 }
 
 /**
- * Set recovery time for spell casting
+ * Set recovery time for spell casting, without the cast reaction.
  */
-static void setSpellRecovery(CastSpellInfo *pCastSpell,
-                             Duration recoveryTime) {
+static void setSpellRecoveryWithoutReaction(CastSpellInfo *pCastSpell,
+                                            Duration recoveryTime) {
     if (pCastSpell->flags & ON_CAST_NoRecoverySpell) {
         return;
     }
@@ -128,10 +131,22 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
     } else {
         pPlayer->SetRecoveryTime(debug_combat_recovery_mul * flt_debugrecmod3 * recoveryTime);
     }
+}
+
+/**
+ * Set recovery time for spell casting
+ */
+static void setSpellRecovery(CastSpellInfo *pCastSpell,
+                             Duration recoveryTime) {
+    if (pCastSpell->flags & ON_CAST_NoRecoverySpell) {
+        return;
+    }
+
+    setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime);
 
     // It's here to set character portrain emotion on spell cast.
     // There's no actual spell speech.
-    pPlayer->playReaction(SPEECH_CAST_SPELL);
+    pParty->pCharacters[pCastSpell->casterCharacterIndex].playReaction(SPEECH_CAST_SPELL);
 }
 
 /**
@@ -448,7 +463,7 @@ void CastSpellInfoHelpers::castSpell() {
             }
         }
 
-        if (isRegularSpell(pCastSpell->uSpellID)) {
+        if (isRegularSpell(pCastSpell->uSpellID) || isMM8Spell(pCastSpell->uSpellID)) {
             if (engine->gameTitle() == GameTitle::MM6) {
                 const mm6::SpellManaRecovery rule = mm6::spellManaRecovery(pCastSpell->uSpellID, spell_mastery);
                 if (pCastSpell->overrideSkillValue || engine->config->debug.AllMagic.value())
@@ -477,7 +492,11 @@ void CastSpellInfoHelpers::castSpell() {
             }
         }
 
-        if (isRegularSpell(pCastSpell->uSpellID) && !pPlayer->CanCastSpell(uRequiredMana)) {
+        // MM8 checks the spell points of its racial abilities in each spell's own case, with no text and no curse roll.
+        const bool checksCasterUpFront = (isRegularSpell(pCastSpell->uSpellID) || isMM8Spell(pCastSpell->uSpellID)) &&
+                                         !isRacialSpell(pCastSpell->uSpellID);
+
+        if (checksCasterUpFront && !pPlayer->CanCastSpell(uRequiredMana)) {
             spellFailed(pCastSpell, LSTR_NOT_ENOUGH_SPELL_POINTS);
             continue;
         }
@@ -486,12 +505,19 @@ void CastSpellInfoHelpers::castSpell() {
                                                   // TODO(Nik-RE-dev): does scrolls must fail?
                 || engine->gameTitle() == GameTitle::MM6) // MM6.exe 0x422C56 fails a cursed caster's scroll and wand casts too.
                 && pPlayer->IsCursed()
-            && isRegularSpell(pCastSpell->uSpellID)
+            && checksCasterUpFront
             && grng->random(100) < 50) {  // character is cursed and have a chance to fail spell casting
             setSpellRecovery(pCastSpell, SPELL_FAILURE_RECOVERY_TIME_ON_CURSE);
             spellFailed(pCastSpell, LSTR_SPELL_FAILED);
             pPlayer->SpendMana(uRequiredMana);
             return;
+        }
+
+        if (isRacialSpell(pCastSpell->uSpellID) && !pPlayer->CanCastSpell(uRequiredMana)) {
+            pAudioPlayer->playUISound(spellFailSound());
+            setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime); // MM8-Rel.exe 0x42637D, then 0x42DE28.
+            pCastSpell->uSpellID = SPELL_NONE;
+            continue;
         }
 
         assert(pCastSpell->uSpellID != SPELL_101 && "Unknown spell effect #101 (prolly flaming bow arrow");
@@ -626,6 +652,22 @@ void CastSpellInfoHelpers::castSpell() {
             }
             pPlayer->SpendMana(uRequiredMana);
             setSpellRecovery(pCastSpell, recoveryTime);
+        } else if (engine->gameTitle() == GameTitle::MM8 && isMM8Spell(pCastSpell->uSpellID)) {
+            switch (mm8::castSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime, pSpellSprite, spell_targeted_at, target_direction)) {
+            case mm8::CAST_RESULT_NOT_IMPLEMENTED:
+                MM_WARNING("MM8 spell {} is not implemented yet", std::to_underlying(pCastSpell->uSpellID));
+                spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+                continue;
+            case mm8::CAST_RESULT_SUCCEEDED:
+                setSpellRecovery(pCastSpell, recoveryTime);
+                pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
+                break;
+            case mm8::CAST_RESULT_FAILED:
+                setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime);
+                break;
+            case mm8::CAST_RESULT_REFUSED:
+                break;
+            }
         } else {
             switch (pCastSpell->uSpellID) {
                 case SPELL_FIRE_TORCH_LIGHT:

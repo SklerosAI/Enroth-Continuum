@@ -5,21 +5,22 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough, until the owner launches MM6 from the Atlas.** Candidate `6e779e1dd`,
-installed 2026-11-26.
+**NO-GO for an end-to-end owner playthrough, until the owner launches MM6 from the Atlas.** Runtime candidate
+`0c6f95bab` is installed and verified headless. The earlier `6e779e1dd` installation is historical.
 
 Conditions 1 to 3 hold on the candidate. Condition 4 is the only one open:
+
 - **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
   headless.
-- **Condition 3.** The fresh-process C0 to C9 chain passed on `6e779e1dd`. The first-map gate, the full MM6 suite of
-  601 tests and 1137 unit tests passed on `8bf46bef1`, whose MM6 and MM7 helpers are byte-identical to the
-  candidate's. `6e779e1dd` changes only campaign tests and documentation, and its unit tests and the two regular
-  tests that use that code passed again.
-- **Condition 4.** The signed Atlas candidate built from `6e779e1dd` with the owned dependencies is installed, with
-  the owner's app closed. The installed bundle matches the tested one file for file, its signatures pass, both helpers'
-  BUILD-INFO name `6e779e1dd`, and the MM6 helper passed a headless title and data startup check. Those are headless
-  checks of the installed files. A launch of MM6 from the Atlas itself has not happened, because this round ran
-  headless, so the owner's first launch closes the condition.
+- **Condition 3.** The `0c6f95bab` runtime passes the first-map gate and the full MM6 and unit suites. The test-only
+  C7 fixture behavior later committed at `4cb8f3c89` passes fresh C0 to C9 and resumed C7 to C9 without production
+  changes.
+  Gate counts and the validated-draft versus committed-comment boundary are on
+  [campaign status](mm6-campaign-status.md#final-installed-candidate).
+- **Condition 4.** The signed Atlas candidate built from `0c6f95bab` with the owned dependencies is installed, with
+  current helper build records and compiled version labels. Exact bundle identity, deep strict signatures, bounded
+  MM6 startup and wrong-title rejection pass. Protected saves and settings remain unchanged. A launch of MM6 from
+  the Atlas itself has not happened, so this condition still waits for the owner's first launch.
 
 Headless results do not establish visible acceptance. The owner's visible play is the separate M5 row on
 [campaign status](mm6-campaign-status.md#working-gate-rows).
@@ -90,13 +91,13 @@ nothing about the installed helper or visible play.
 | Scrolls and wands | Yes | GO headless | B2 and B3 closed |
 | Potions | No | GO headless | `MM6Potion.*`, including native mixing |
 | Event item rewards | Yes | GO headless | B8 and B9 closed. `MM6GiveItemEvent.*` routes a displaced held item to the member the event runs for. |
-| Main quest | Yes | GO headless | Chain C0 to C9 in fresh processes, with the strength, positioning and no-damage fixtures. Passed fresh on `6e779e1dd`. |
+| Main quest | Yes | GO headless | Fresh C0 to C9 passes on `0c6f95bab` with the test-only C7 correction. Strength, positioning and no-damage fixtures remain. |
 | Class promotions | Yes | GO headless | `MM6Promotions.*` covers both promotions of all six classes |
-| Side quests | No | GO headless | The side-quests lane (`15e526724`) found every journal quest covered by input, by the chain, promotion and dungeon tests or by the `MM6SideQuests*` suites. The circus games and the collectible buyers have no test. |
+| Side quests | No | GO headless | Journal quests have chain or focused input coverage, as do circus games and collectible buyers. See [campaign status](mm6-campaign-status.md). |
 | Party death and respawn | Yes | GO headless | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
-| Installed Atlas MM6 helper | Yes | Partial | `6e779e1dd` installed 2026-11-26 and checked headless. The Atlas launch waits for the owner. Condition 4. |
+| Installed Atlas MM6 helper | Yes | Partial | `0c6f95bab` installed 2026-11-26 and checked headless. The Atlas launch waits for the owner. Condition 4. |
 
 ## Source
 

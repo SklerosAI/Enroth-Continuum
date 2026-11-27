@@ -4,17 +4,23 @@ Whether MM7 is ready for an end-to-end playthrough and what the recorded automat
 
 ## Verdict
 
-**November 26 installed `6e779e1dd`: automated MM7 playthrough GO. Installed identity and copied-save loads pass.**
+**November 26 installed `0c6f95bab`: automated MM7 playthrough GO. Identity and copied-save loads pass.**
+
+The earlier installed `6e779e1dd` identity and copied-save evidence remain historical.
 
 Full ordinary Mac, audible and long graphical acceptance remain open.
 
 The default and enabled-mod gates, fresh save pairs and Light, Dark and war-dark ending chains pass for the
 November 26 source-owned Release test artifact. The default suite also passes after the MM6-only initialization
-repair at `8bf46bef1`. The final `6e779e1dd` helper inputs are byte-identical to that runtime, and the remaining
-changes are MM6 test fixtures and documentation. The installed app matches that candidate and passes signature,
+repair at `8bf46bef1`. The earlier `6e779e1dd` helper inputs are byte-identical to that runtime, and the remaining
+changes are MM6 test fixtures and documentation. That earlier installed app matched its candidate and passed signature,
 architecture, linkage and provenance checks. Copied-save production-helper snapshots match staging, and original
 saves and settings remain unchanged. The November 25 installed record remains historical.
-[MM7 status](mm7-status.md) holds the dated results and distinguishes later source from the installed artifact.
+The later frozen `0c6f95bab` runtime repeats the full default/enabled MM7 matrix and established baseline durability
+and ending chains, with the session status panel included. Its refreshed metadata, signed installation and bounded
+copied-save checks pass. Original protected files are unchanged, and a fresh verified safety copy is retained.
+[MM7 status](mm7-status.md#final-installed-candidate) holds the current results and each artifact's identity.
+Ordinary graphical acceptance remains separate.
 
 The later owner revision removes Dragoon promotion elemental damage and retires its damage test. It preserves the
 class's creation, progression and save behavior. The consolidation also includes a shared rest-overlay lifetime

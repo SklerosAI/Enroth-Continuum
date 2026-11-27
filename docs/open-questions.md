@@ -8,7 +8,7 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner Atlas launch.** The `6e779e1dd` replacement is installed and passes exact bundle and headless helper
+- **Owner Atlas launch.** The `0c6f95bab` replacement is installed and passes exact bundle and headless helper
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
@@ -20,7 +20,8 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 The bounded save-path review found no uncaught ordinary-save crash. V5 representation refusals retry v7, and final
 failures return a menu refusal. Source `ddba49b22` repairs missing v7 generated NPC and gameplay RNG owners. A real
 in-flight bolt survives menu Save and Load with ordinary damage, one impact and no extra mana charge. Legacy v7
-codec/slot controls remain accepted. See [save format](mm6-save-format.md). Final common-artifact gates remain pending.
+codec/slot controls remain accepted, including an actual old-v7 menu-load continuation. Final common-artifact gates and
+installation pass. See [save format](mm6-save-format.md) and [campaign status](mm6-campaign-status.md).
 
 ## MM6: rules and combat
 
@@ -83,11 +84,10 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 - **Unmatched historical reports.** Inventory report #2068 is not exactly reproduced. Haunted Mansion's prior crash
   and malformed/localized texture data have distinct scopes. Temple of the Moon walking, jump and natural trap cases
   pass, while the reporter's exact location remains unknown. Old issue identifiers alone are not confirmed defects.
-- **Session panel installation.** The read-only MM7 pause-menu panel is source-verified at `5f10b478b` and awaits
-  the next app update. The installed `6e779e1dd` artifact predates it. See [session mods](mods-and-atlas.md#mm7-session-mods-panel).
 - **Owner mod and class play.** An actual owner All Artifacts/Storage transaction and a graphical Dragoon campaign
   remain unestablished. Headless and hidden coverage retain their recorded scope.
 
+The read-only session mods panel is installed in `0c6f95bab`. See [session mods](mods-and-atlas.md#mm7-session-mods-panel).
 Sunlight, wall-pressure-plate, scroll-exit, Zombie appearance and item-effect repairs are described in
 [MM7 audit](mm7-audit.md). Source-owned personal Mac component acceptance is
 complete. A fresh wrapper invocation and optional public-distribution review are separate activities, not new

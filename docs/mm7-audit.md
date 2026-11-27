@@ -10,10 +10,20 @@ executable headless gate after the diagnostic follow-ups. The [status page](mm7-
 and the complete 138-reference accounting.
 
 The November 26 source-owned Release passes its recorded MM7 matrix and fresh-process save and campaign gates.
-The common `6e779e1dd` candidate is installed with verified signatures and provenance. Its helper inputs are
+The historical `6e779e1dd` installation passes its recorded signatures and provenance checks. Its helper inputs are
 byte-identical to the runtime that passes the later MM7 default repeat. The installed bundle matches staging,
 copied-save helper snapshots agree, and original saves and settings are unchanged. The
-[status page](mm7-status.md) preserves each gate's artifact identity and distinguishes later panel source.
+[status page](mm7-status.md) preserves each gate's artifact identity.
+
+The later frozen `0c6f95bab` runtime repeats the default/enabled MM7 matrix and established baseline durability and
+ending chains. It includes the session panel and the later MM6 replay changes. Refreshed metadata and signed
+installation checks pass. The installed bundle matches the accepted stage, copied-save helper states agree, and
+protected originals remain unchanged with a fresh verified safety copy retained. MM6's subsequent C7 correction
+changes only its input fixture, with fresh and resumed campaign validation and no production repair. Later validation revisions do not relabel the
+frozen helpers.
+
+The baseline durability gate and enabled complement are distinct. An extra all-mods Obelisk attempt includes hidden
+random source markers in its expected-item oracle. That fixture mismatch does not establish runtime loot loss.
 
 Full ordinary Mac, audible, recording and long graphical acceptance remain open. Representative tests do not prove
 every entity, spell source, equipment combination, display scale or world state. Generic non-exhaustiveness does not

@@ -6,6 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
+The installed common runtime is `0c6f95bab`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -19,16 +20,16 @@ Later MM7 source at `5a018ce4f` includes the owner's removal of the final Dragoo
 bonuses and deletion of their damage regression. The class family, growth, skills, promotions and save handling
 remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
 Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` replaced
-the installed Atlas on November 26 with both title helpers. Dragoon's removed bonuses are absent from this installed
-version. See [Dragoon](mm7-dragoon.md).
+the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
+Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
 
-## November 26 installed replacement
+## Historical November 26 replacement
 
-The installed Atlas exactly matches the verified `6e779e1dd` candidate, including file contents, modes and symlinks.
+The earlier installed Atlas exactly matched the verified `6e779e1dd` candidate, including file contents, modes and symlinks.
 Deep strict signatures, all three arm64 executables, system-only dynamic linkage, both helper build records and
-bundled notices pass. The helper's compiled version label still reads `ECv0.1.1-564-gfe4cdeab7` from an earlier
+bundled notices pass. That helper's compiled version label reads `ECv0.1.1-564-gfe4cdeab7` from an earlier
 CMake configure. External build records and verified executable hashes identify the accepted `6e779e1dd` candidate.
-The next common build must refresh configure-time version metadata before staging.
+The later `0c6f95bab` candidate refreshes configure-time version metadata before staging.
 The same-volume app exchange changes no title profile. Protected saves, settings, private
 mods and recording save snapshots remain byte-identical, with a verified safety copy outside Git. The superseded
 app and duplicate staged bundle were removed after verification.
@@ -46,11 +47,43 @@ Later source `5f10b478b` adds the read-only MM7 pause-menu session status panel.
 isolation case, two changed engine-module cases, all 1,137 unit checks without skips, full style and clang-tidy 22
 on nine changed C++ files pass. The engine-module cases register in GameTest, separately from the unit binary.
 The absent-entry negative control fails as expected. Four hidden before/after and panel frames are inspected whole.
-This panel is source-verified and is not part of the installed `6e779e1dd` artifact.
+This panel is source-verified and is absent from the historical `6e779e1dd` artifact. The installed replacement includes it.
 
 Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native map-load boundaries. Six focused MM7
-controls and panel cases pass with the repair. The final common owned build and complete MM7 matrix/durability
-repeat remain pending, separately from the installed artifact and its earlier accepted gates.
+controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
+
+## Final installed candidate
+
+The common Release runtime is frozen at `0c6f95bab`, with compiled version `ECv0.1.1-599-g0c6f95bab` and matching
+helper build records. Its signed Atlas bundle is installed, replacing the historical `6e779e1dd` artifact.
+The installed tree matches the accepted stage, and deep strict signatures pass. All protected files retain their
+bytes, metadata and inventory, with a fresh verified safety copy retained outside Git.
+
+| Final MM7 gate on `0c6f95bab` | Result |
+|---|---|
+| Default GameTest | 791 pass, 19 expected opt-in skips and zero failures |
+| Enabled complement | 29 pass and one off-only skip. All 19 default-skipped cases pass enabled |
+| Baseline durability and campaigns | 28 writer/reader pairs and Light, Dark and war-dark C0–C7 pass, 80 fresh children |
+| Common unit checks | 1,140 pass without skips |
+| Copied-save menu loads | 20 primary/backup GameTest loads pass for ten distinct MM7 payloads |
+| Production-helper copies | Ten staged and ten installed MM7 loads agree on exposed state, using copied preferences and private mods |
+| Protected owner files | All 119 retain bytes, metadata and inventory after installation |
+
+The durability repeat uses the established vanilla baseline. The enabled complement separately covers its named
+mod behaviors. An extra all-mods Obelisk attempt has an invalid expected-item oracle that includes deliberately
+hidden random source markers. It is retained separately and does not demonstrate real-loot loss.
+
+Both helpers remain the exact frozen production inputs. Both links use the nine validated source-owned static
+archives. Staging verifies all three executables as arm64 with system-only dynamic links, strict helper and deep
+strict Atlas signatures, matching source HTML and project notices, and all 23 dependency notices. No game data or
+saves are bundled. MM6 C7 needs only a test-fixture correction, with its fresh and resumed chain results recorded on
+[MM6 status](mm6-campaign-status.md#final-installed-candidate). Later test/docs revisions do not relabel this runtime.
+
+The installed candidate includes the session status panel, the Dragoon bonus removal and the shared rest-overlay
+repair. The installed MM6 helper also passes scratch-profile startup and wrong-title rejection. The superseded app
+and duplicate stage are removed. Copied-save checks compare exposed state, not every serialized field or a
+production-helper Save action. These automated gates do not close ordinary Mac, audible, recording or long
+graphical acceptance.
 
 ## November 26 source consolidation
 
@@ -83,7 +116,7 @@ link only system dynamic libraries and use the validated source-owned static dep
 title reference frames pass and are inspected whole. MM6 has its own [campaign results](mm6-campaign-status.md). These checks change
 neither the installed app nor live saves, and do not establish a new installed verdict.
 
-The final common candidate is `6e779e1dd`. After the MM6-only actor initialization repair, the default MM7 suite
+The earlier common candidate is `6e779e1dd`. After the MM6-only actor initialization repair, the default MM7 suite
 passes again at `8bf46bef1` with 787 passes and the same 19 opt-in skips. The final candidate changes only MM6 test
 fixtures and native-event documentation after that checkpoint. Its MM6 and MM7 helper inputs and UnitTest binary
 are byte-identical to `8bf46bef1`. The final GameTest contains the fixture corrections, and its fresh MM6 C0–C9 chain

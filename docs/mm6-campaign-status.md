@@ -1,13 +1,13 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-11-26: the installed `6e779e1dd` candidate, later verified source,
+Where Might and Magic VI stands through 2026-11-26: the installed `0c6f95bab` runtime and earlier `6e779e1dd` evidence,
 the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `6e779e1dd`, see [Owner playtest build](#owner-playtest-build).
+from the candidate `0c6f95bab`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
@@ -20,10 +20,11 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
-## Candidate
+## Historical installed candidate
 
-`6e779e1dd` is the frozen MM6 and MM7 candidate, 2026-11-26. Its fresh-process C0 to C9 chain passed. The full MM6
-suite, unit tests, first-map gate and the MM7 default suite passed on `8bf46bef1`, whose helpers are byte-identical.
+`6e779e1dd` was the earlier frozen MM6 and MM7 candidate, installed 2026-11-26. Its fresh-process C0 to C9 chain
+passed. The full MM6 suite, unit tests, first-map gate and the MM7 default suite passed on `8bf46bef1`, whose
+helpers are byte-identical.
 `6e779e1dd` adds only campaign tests and native-event documentation. Its unit checks and affected helper callers
 also pass. The signed Atlas candidate with both helpers was installed on 2026-11-26 with the owner's app closed,
 and every MM6 and MM7 save, setting and recording file stayed byte-identical. What remains is the owner's first Atlas
@@ -48,8 +49,34 @@ cases, six MM7 controls, all 1,140 unit checks without skips, style and scoped c
 negatives reproduce the NPC and RNG failures. Projectile state already survived, and its ordinary continuation
 check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
 
-This later source is merged into `codex/mm7`. Its final common owned-build metadata refresh, combined title gates,
-fresh chains and next stage remain pending. It is not yet the installed `6e779e1dd` artifact.
+## Final installed candidate
+
+The common Release runtime is frozen at `0c6f95bab`, with both helper build records and the compiled version label
+`ECv0.1.1-599-g0c6f95bab` refreshed. It includes the MM7 session panel and the later MM6 lanes above. Its signed
+Atlas bundle is now installed, replacing the historical `6e779e1dd` artifact. Exact bundle identity and deep strict
+signatures pass. The installed MM6 helper passes bounded headless startup and wrong-title rejection. The protected
+save and settings inventory remains unchanged, with a fresh verified safety copy retained outside Git. See
+[MM7 status](mm7-status.md#final-installed-candidate) for the shared installation receipt and its limits.
+
+| Final common gate | Result |
+|---|---|
+| Unit checks | 1,140 pass without skips |
+| Default MM6 GameTest | 616 pass without skips. Disabled cases are separate |
+| First-map gate | All required children pass |
+| MM6 campaign | Fresh C0–C9 and resumed C7–C9 pass with the corrected C7 fixture |
+| Legacy v7 runtime | An old v7 checkpoint without NPC/RNG sections loads through the existing C2 menu reader, continues and saves paired v7 |
+| MM7 controls | Full default/enabled matrix and baseline save/campaign durability pass, see [MM7 status](mm7-status.md#final-installed-candidate) |
+
+The original frozen GameTest passes C0–C6, then fails to select a sleeping key carrier in C7. The test-only
+`4cb8f3c89` correction uses inventory input to put each code scroll on the cursor and the real wait UI to wake the
+party. Original quest, key, reward and HP assertions remain. Fresh and resumed chains pass on that behavior.
+The committed file differs from the validated draft only in two comments. Later validation builds and docs commits
+are recorded separately and do not change or relabel the frozen production helpers. This is a fixture correction,
+not a runtime repair.
+
+Legacy admission and continuation use an immutable older test checkpoint copied into a disposable marked profile.
+The new save has the required generated-NPC and gameplay-RNG pair. The original profile is unchanged and the copy
+is removed. This proves bounded compatibility, not recovery of owners absent from the older save.
 
 ## What a player can do today
 
@@ -128,11 +155,11 @@ The recorded combat sweep runs all 67 maps without a throw at `5d268fe07`. Map-e
 | M1 | Production New Game, Save, fresh-process Load | Done (first-map gate) |
 | M2 | Live travel, Save on any map, fresh-process Load restoring chests, dead monsters and doors on active and parked maps | Done headless |
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
-| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed on the candidate `6e779e1dd` (2026-11-26). |
+| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Passes with the test-only C7 correction, see [final candidate](#final-installed-candidate). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is the candidate `6e779e1dd` since 2026-11-26. |
+| M6 | Sibling MM6 helper, separate profile, MM7 untouched | Done. Installed `0c6f95bab` uses `Profiles/MM6-Atlas`. Protected files are unchanged. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
-| M8 | Player-blocking defects from M1 to M7 fixed | Done in source, B1 to B9 closed by input tests, see the [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). Not in the installed helper. |
+| M8 | Player-blocking defects from M1 to M7 fixed | B1 to B9 fixes are installed. See [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). |
 
 ## Campaign chain
 
@@ -159,14 +186,15 @@ each chapter stay in the ignored `local-game-data/private-wiki/mm6/`.
 
 ### C7 route
 
-C7 passes on the real C6 save, run through C0 to C6 in fresh processes, with no fixture beyond C1's party strength.
+C7 passes on the real C6 save after fresh-process C0 to C6, with C1's party strength and named positioning fixtures.
 
-- Starts on `outc2`. The Oracle's screen (`oracle.blv` door 2) is already raised from C5, and her floor plate
-  (event 2) toggles it, so the party walks up without the plate. Face event 3, NPC 8, topic 76: award 33, quest bit
+- Starts on `outc2`. The party steps on the Oracle's floor plate (event 2) and waits for door 2 to clear before
+  approaching her. Face event 3, NPC 8, topic 76: award 33, quest bit
   166, bits 162 to 165 cleared. Out through event 50.
 - `outb3` event 90 leads into `pyramid.blv`. The keyed doors, chests and pools check the active character's items,
-  and the first character carries every key and scroll, so the chapter selects it with the 1 key before each check
-  and tries a check again when a monster's hit moved the active character off it.
+  or the cursor. The first character carries every key and scroll. The chapter selects that carrier for keyed
+  checks, then moves each pool scroll to the cursor through the inventory screen. The cursor survives changes of
+  active character caused by monster hits. A real five-minute wait wakes the party before the chapter saves.
 - Switch event 29 is a mouse click, Space from in front of it finds nothing. It opens doors 37 and 38 over chest 44
   (keys 574, 537, bit 231). Flame Door event 31 takes 574. Chest 42 holds 573 and 538 (bit 229), the Water Temple door
   (event 11) takes 573. Chest 45 holds 576 and 539 (bit 232). Chest 43 takes 576 and holds 577 and 542 (bit 230).
@@ -179,7 +207,7 @@ C7 passes on the real C6 save, run through C0 to C6 in fresh processes, with no 
   event 17. The Oracle's topic 76 takes the cube for award 34 and 500,000 experience each, topic 77 sets bits 169 and
   235 and moves Nicolai (NPC 13) from topic 25 to 26.
 
-The guardians at switch 29, a Djinn and two Genies, are not fought. The party works the switch with them next to it,
+The guardians at switch 29, two Djinn and an Efreet, are not fought. The party works the switch with them next to it,
 takes the chest and moves on, and the chapter's experience is exactly the Oracle's 2,000,000. Fighting isn't a way
 past them for C1's party, whose weapons are at skill 1. Its hits on VARN's guardians land for 2 to 18 after the
 physical resistance roll, and each character attacks about once every 180 recovery ticks. Their hits stop a route that
@@ -358,10 +386,10 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper is the Release arm64 build from `6e779e1dd`, installed 2026-11-26 with the owned
-dependencies. Every fix of round six is in it. Its BUILD-INFO names `6e779e1dd`, but the version string compiled into
-both helpers reads `ECv0.1.1-564-gfe4cdeab7`: CMake fills it in at configure time, and the build was configured at
-`fe4cdeab7` and then rebuilt incrementally. The next candidate reconfigures before its final build.
+The installed MM6 helper is the Release arm64 build from `0c6f95bab`, installed 2026-11-26 with the owned
+dependencies. It includes the later gap, consolidated-spell and v7 durability work. Both helper BUILD-INFO records
+name `0c6f95bab`, and both compiled version labels read `ECv0.1.1-599-g0c6f95bab`. The earlier `6e779e1dd`
+installation's stale configure-time version label is historical.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
 was deleted without a backup, profiles and saves were left in place.

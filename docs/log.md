@@ -88,3 +88,10 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Independent replay omissions reproduce the intended NPC and RNG observations. Three hidden NPC references pass
   whole-frame inspection. They are reference views, not save-replay or owner-play evidence. Final common-artifact
   rebuild and full gates remain pending. The installed `6e779e1dd` and owner saves remain unchanged by source work.
+- 2026-11-26: Final common `0c6f95bab` Release gates pass and the refreshed Atlas replaces the installed app.
+  Both helper build records and compiled version labels identify the frozen runtime. The complete MM6 suite,
+  first-map gate, MM7 default/enabled matrix and baseline fresh-process durability pass. MM6 fresh and resumed
+  chains pass after a test-only C7 input correction. Old-v7 continuation remains accepted. Installed copied-save
+  checks match staging, all protected originals remain unchanged and a fresh verified safety copy is retained.
+  The superseded app and duplicate stage are removed. Ordinary Mac, audible, recording and long graphical
+  acceptance remain owner-only. Later test/docs commits do not change or relabel the frozen production helpers.

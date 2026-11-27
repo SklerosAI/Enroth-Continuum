@@ -38,6 +38,16 @@ Acceptance requires starting and completing matches from Atlas without launching
 behavior and independent settings/state. The relative order of other deferred Atlas features can be reviewed after
 MM8. The [cross-game character plan](cross-game-characters.md) remains its own later project.
 
+## Deferred MM6 Arcomage quest
+
+The owner requests an MM6 Arcomage quest on 2026-11-27, for later implementation. Let the party play Arcomage at
+every MM6 inn and track a win at each inn. Winning at all inns unlocks a chest in New Sorpigal containing a custom
+artifact. The artifact's name, properties and exact chest location remain to be designed.
+
+Keep the quest's win ledger, chest unlock and claimed reward durable in the MM6 save. Repeated wins and revisits
+must not grant additional copies of the reward. This campaign quest is a separate goal from the standalone Atlas
+minigame above. Both remain deferred behind the current MM8 work.
+
 ## Helpers and title locks
 
 The Atlas launches one of three helpers from `Contents/Helpers/<Name>.app`:

@@ -68,6 +68,8 @@ Set by the owner on 2026-11-10:
 The owner authorizes MM8 foundation work on 2026-11-27 and selects the headless first-map session as its active gate.
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).
+The deferred [MM6 Arcomage quest](mods-and-atlas.md#deferred-mm6-arcomage-quest) adds a win-at-every-inn challenge
+that unlocks a custom-artifact chest in New Sorpigal. No implementation is requested now.
 Mac polish, packaging and public release work do not block the title work.
 
 ## Ownership

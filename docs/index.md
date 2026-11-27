@@ -71,7 +71,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Build and dev setup on macOS](build-and-dev-setup.md): toolchain, targets, style checks, the offline MM7 build and
   local game data.
 - [Mods and the Atlas launcher](mods-and-atlas.md): Atlas, session mods, Fortune rerolls, artifact/storage features
-  and the standalone Arcomage backlog after MM8.
+  and the deferred standalone Arcomage and MM6 inn-challenge quest goals after MM8.
 
 ## Process
 

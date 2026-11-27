@@ -124,3 +124,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   boot goal. Remaining tables, roster/creation/runtime bindings and higher-note persistence stay open.
 - 2026-11-27: Added the owner's standalone Atlas Arcomage goal after MM8 delivery, independent of MM7/MM8 campaign
   sessions and state. This is deferred planning and does not change the active MM8 boot goal.
+- 2026-11-27: Added the deferred MM6 Arcomage quest goal: win at every inn to unlock a New Sorpigal chest with a
+  custom artifact. Implementation and artifact design remain deferred.

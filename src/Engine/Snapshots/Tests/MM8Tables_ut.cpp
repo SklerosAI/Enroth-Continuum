@@ -10,6 +10,8 @@
 #include "Engine/GameTitle.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/AutonoteTable.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -140,4 +142,33 @@ UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {
 
     ASSERT_NO_THROW(stats.InitializePlacements(data->textData("placemon.txt")));
     EXPECT_FALSE(stats.uniqueNames[130].empty()); // MM7's placemon.txt stops at 30.
+}
+
+UNIT_TEST(MM8Tables, OwnedHostilityTableLoads) {
+    // MM8's hostile.txt covers 67 monster types and pads with empty cells.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    HostilityTable table;
+    ASSERT_NO_THROW(table.Initialize(data->textData("hostile.txt")));
+    EXPECT_EQ(table.relations[static_cast<MonsterType>(3)][MONSTER_TYPE_INVALID], HOSTILITY_LONG); // The party row.
+    EXPECT_EQ(table.relations[static_cast<MonsterType>(70)][MONSTER_TYPE_INVALID], HOSTILITY_FRIENDLY); // Past MM8's types.
+}
+
+UNIT_TEST(MM8Tables, OwnedHouseTableLoads) {
+    // MM8's 2devents.txt adds spell shops and the inn, and leaves a space in some hour cells.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    ASSERT_NO_THROW(initializeHouses(data->textData("2devents.txt"), GameTitle::MM8));
+    int spellShops = 0;
+    int inns = 0;
+    for (const HouseData &house : houseTable) {
+        spellShops += house.uType == HOUSE_TYPE_SPELL_SHOP;
+        inns += house.uType == HOUSE_TYPE_ADVENTURERS_INN;
+    }
+    EXPECT_EQ(spellShops, 25);
+    EXPECT_EQ(inns, 5);
 }

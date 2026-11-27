@@ -23,8 +23,12 @@ void HostilityTable::Initialize(const Blob &factions) {
     for (auto &line : relations)
         line.fill(HOSTILITY_FRIENDLY);
 
+    // MM8's table covers 67 monster types and pads its rows and its end with empty cells.
     for (auto [line, row] : split(factions.str()).by("\r\n").drop(1).skip("").zip(Segment(0, 88))) {
-        for (auto [cell, col] : split(line).by('\t').drop(1).zip(Segment(0, 88)))
+        for (auto [cell, col] : split(line).by('\t').drop(1).zip(Segment(0, 88))) {
+            if (cell.empty())
+                break;
             relations[static_cast<MonsterType>(col)][static_cast<MonsterType>(row)] = static_cast<MonsterHostility>(fromString<int>(cell));
+        }
     }
 }

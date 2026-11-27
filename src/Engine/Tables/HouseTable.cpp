@@ -18,6 +18,7 @@
 IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> houseTable;
 
 static int intOrZero(std::string_view token) {
+    token = trim(token); // MM8 leaves a single space in some hour cells.
     return token.empty() ? 0 : fromString<int>(token);
 }
 
@@ -61,6 +62,17 @@ HouseType parseHouseType(std::string_view label, GameTitle gameTitle) {
         if (gameTitle == GameTitle::MM6 && ascii::toLower(label) == "mercenary guild")
             return HOUSE_TYPE_MERCENARY_GUILD;
         return known->second;
+    }
+
+    if (gameTitle == GameTitle::MM8) {
+        static const std::map<std::string, HouseType, ascii::NoCaseLess> mm8Types = {
+            {"Spell Shop", HOUSE_TYPE_SPELL_SHOP},
+            {"The Adventurer's Inn", HOUSE_TYPE_ADVENTURERS_INN},
+            {"Elemental Guild", HOUSE_TYPE_ELEMENTAL_GUILD},
+            {"Seer", HOUSE_TYPE_SEER},
+        };
+        if (auto mm8 = mm8Types.find(std::string(label)); mm8 != mm8Types.end())
+            return mm8->second;
     }
 
     if (gameTitle != GameTitle::MM6)

@@ -275,6 +275,7 @@ class Actor {
     IndexedArray<uint16_t, ANIM_First, ANIM_Last> spriteIds = {{}};
     IndexedArray<SoundId, ACTOR_SOUND_FIRST, ACTOR_SOUND_LAST> soundSampleIds = {{}};
     IndexedArray<SpellBuff, ACTOR_BUFF_FIRST, ACTOR_BUFF_LAST> buffs;
+    IndexedArray<SpellBuff, ACTOR_BUFF_FIRST_MM8, ACTOR_BUFF_LAST_MM8> mm8Buffs; // Outside the legacy array and its snapshot segments.
     std::array<Item, 4> items;
     unsigned int group = 0;
     MonsterType hostilityGroup = MONSTER_TYPE_INVALID; // Determines which row/column of the hostility table to use

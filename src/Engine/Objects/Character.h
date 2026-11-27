@@ -386,6 +386,7 @@ class Character {
     int16_t sResLightBonus = 0;
     int16_t sResDarkBonus = 0;
     IndexedArray<SpellBuff, CHARACTER_BUFF_FIRST, CHARACTER_BUFF_LAST> pCharacterBuffs;
+    IndexedArray<SpellBuff, CHARACTER_BUFF_FIRST_MM8, CHARACTER_BUFF_LAST_MM8> mm8CharacterBuffs; // Outside the legacy array and its snapshot segments.
     int uVoiceID = 0;
     int uPrevVoiceID = 0;
     int uPrevFace = 0;

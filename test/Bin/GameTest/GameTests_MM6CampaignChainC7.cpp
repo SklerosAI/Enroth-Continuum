@@ -17,6 +17,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UIRest.h"
 
 #include "MM6CampaignChain.h"
 
@@ -62,8 +63,9 @@ static void askOracle(EngineController &game, std::initializer_list<int> topics)
 static void selectKeyCarrier(EngineController &game) {
     // The first character carries every key and scroll, and a keyed check reads the active character's items. A
     // monster's hit before the check can still move the active character off the carrier, so callers try again.
-    for (int frame = 0; frame < 20 && pParty->pCharacters[0].timeToRecovery > 0_ticks; frame++)
-        game.tick(); // A monster's hit leaves a short recovery.
+    const Character &carrier = pParty->pCharacters[0];
+    for (int frame = 0; frame < 200 && (!carrier.CanAct() || carrier.timeToRecovery > 0_ticks); frame++)
+        game.tick(); // A Djinn's hit can put the carrier to sleep, and the next hit wakes the carrier.
     if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
         game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
         game.tick();
@@ -91,12 +93,29 @@ static void useKeyedDoor(EngineController &game, int eventId, int keyId) {
     ASSERT_FALSE(pParty->hasItem(static_cast<ItemId>(keyId)));
 }
 
-static void speakCode(EngineController &game, int plateEvent, std::string_view code) {
-    for (int attempt = 0; attempt < 3 && !pGUIWindow_BranchlessDialogue; attempt++) {
-        selectKeyCarrier(game);
-        walkOntoMM6CampaignChainIndoorEventPlate(game, plateEvent);
-    }
+static void holdFromCarrier(EngineController &game, ItemId item) {
+    // Takes the item out of the first character's backpack onto the cursor.
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // The key queues the character screen for the next frame.
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    const InventoryEntry entry = pParty->pCharacters[0].inventory.find(item);
+    ASSERT_TRUE(entry);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + entry.geometry().topLeft() * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+}
+
+static void speakCode(EngineController &game, int plateEvent, int scrollId, std::string_view code) {
+    // A pool asks for its word when the active character carries its scroll or the scroll is on the cursor. Monsters
+    // hitting the party move the active character off the carrier, the cursor stays.
+    holdFromCarrier(game, static_cast<ItemId>(scrollId));
+    walkOntoMM6CampaignChainIndoorEventPlate(game, plateEvent);
     answerMM6CampaignChainQuestion(game, code);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // The pool takes the scroll.
 }
 
 static void enterTomb(EngineController &game) {
@@ -107,7 +126,7 @@ static void enterTomb(EngineController &game) {
 
 static void takeControlCube(EngineController &game) {
     // The keys, scrolls and codes of the tomb in the order they open each other, then out with the cube.
-    clickMM6CampaignChainIndoorEventFace(game, 29); // The switch by the chest, where a Djinn and two Genies stand guard.
+    clickMM6CampaignChainIndoorEventFace(game, 29); // The switch by the chest, where two Djinn and an Efreet stand guard.
     for (int frame = 0; frame < 50 && door(38).state != DOOR_OPEN; frame++)
         game.tick(); // The cover over the chest slides away.
     takeChestItems(game, 44, 4, {574, 537});
@@ -121,16 +140,32 @@ static void takeControlCube(EngineController &game) {
         game.pressGuiButton("Game_Character1"); // The scroll comes in hand and goes into the first character's backpack.
         game.tick();
     }
-    speakCode(game, 21, "kcops");
-    speakCode(game, 22, "ulus");
-    speakCode(game, 23, "aruhu");
-    speakCode(game, 24, "yttocs");
-    speakCode(game, 25, "yoccm");
-    speakCode(game, 1, "krik"); // The Well of VARN.
+    speakCode(game, 21, 538, "kcops");
+    speakCode(game, 22, 539, "ulus");
+    speakCode(game, 23, 540, "aruhu");
+    speakCode(game, 24, 541, "yttocs");
+    speakCode(game, 25, 542, "yoccm");
+    speakCode(game, 1, 537, "krik"); // The Well of VARN.
     useMM6CampaignChainIndoorEventFace(game, 35); // The control room entry.
     takeChestItems(game, 41, 1, {456});
     useMM6CampaignChainIndoorEventFace(game, 17); // The way out.
     confirmMM6CampaignChainTransition(game);
+}
+
+static void waitOffSleep(EngineController &game) {
+    // Any wait in MM6 wakes the party, here whoever a Djinn put to sleep in the tomb. C9 selects every character.
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    game.pressAndReleaseKey(PlatformKey::KEY_M); // Wait 5 minutes.
+    game.tick();
+    for (int frame = 0; frame < 100 && currentRestType != REST_NONE; frame++)
+        game.tick();
+    ASSERT_EQ(currentRestType, REST_NONE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    for (const Character &character : pParty->pCharacters)
+        ASSERT_FALSE(character.conditions.has(CONDITION_SLEEP));
 }
 
 GAME_TEST(MM6CampaignChain, DISABLED_Chapter7) {
@@ -167,6 +202,7 @@ GAME_TEST(MM6CampaignChain, DISABLED_Chapter7) {
     enterTomb(game);
     takeControlCube(game);
     askOracle(game, {76, 77}); // The cube, then the Kreegan.
+    waitOffSleep(game);
 
     EXPECT_EQ(mapTape, tape(outc2, oracle, outc2, outb3, pyramid, outb3, outc2, oracle, outc2));
     EXPECT_EQ(bitsTape, tape(std::vector<int>{162, 163, 164, 165}, std::vector<int>{166}, std::vector<int>{166, 231}, std::vector<int>{166, 229, 231},

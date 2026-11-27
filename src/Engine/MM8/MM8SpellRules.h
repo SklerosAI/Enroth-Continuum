@@ -7,6 +7,7 @@ namespace mm8 {
 class Executable;
 
 inline constexpr int kSpellRowCount = 133;
+inline constexpr int kSpellObjectRowCount = 138;
 
 /**
  * One row of MM8's spell table in `MM8-Rel.exe`. Index 0 is unused, the rest are MM8's own spell numbers, see
@@ -25,5 +26,22 @@ struct SpellRule {
  * @throws Exception                    When a row has a negative cost or recovery.
  */
 std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe);
+
+/**
+ * Sounds and sprite objects of MM8's spells in `MM8-Rel.exe`, indexed by MM8's spell numbers. Index 0 is unused.
+ * Object rows 133 to 137 are projectiles MM8 launches through its spell queue without being spells, such as the bow's
+ * arrow and the Dragon classes' ranged attack. They have no sound row.
+ */
+struct SpellPresentation {
+    std::array<int, kSpellRowCount> sounds = {};
+    std::array<int, kSpellObjectRowCount> objects = {}; // Object ids, as MM7's `SpellSpriteMapping` holds them.
+};
+
+/**
+ * @param exe                           `MM8-Rel.exe`.
+ * @return                              The spell sound and sprite object tables.
+ * @throws Exception                    When a sound or object id is negative.
+ */
+SpellPresentation decodeSpellPresentation(const Executable &exe);
 
 } // namespace mm8

@@ -12,6 +12,16 @@ namespace {
 
 constexpr std::uint32_t spellTableAddress = 0x4F6860;
 constexpr std::uint32_t spellRowSize = 20;
+constexpr std::uint32_t spellSoundAddress = 0x50012E;
+constexpr std::uint32_t spellObjectAddress = 0x4F6638;
+constexpr std::uint32_t spellObjectRowSize = 4; // The exe reads the low half only.
+
+int presentationId(const Executable &exe, std::uint32_t address, int spell) {
+    const int value = exe.i16(address);
+    if (value < 0)
+        throw Exception("'{}' spell {} has a negative sound or object id at 0x{:X}", exe.displayPath(), spell, address);
+    return value;
+}
 
 } // namespace
 
@@ -29,6 +39,15 @@ std::array<SpellRule, kSpellRowCount> decodeSpellRules(const Executable &exe) {
         rule.damageAdd = exe.u8(row + 16);
         rule.damageDiceSides = exe.u8(row + 17);
     }
+    return result;
+}
+
+SpellPresentation decodeSpellPresentation(const Executable &exe) {
+    SpellPresentation result;
+    for (int spell = 1; spell < kSpellRowCount; spell++)
+        result.sounds[spell] = presentationId(exe, spellSoundAddress + 2 * (spell - 1), spell);
+    for (int spell = 1; spell < kSpellObjectRowCount; spell++)
+        result.objects[spell] = presentationId(exe, spellObjectAddress + spellObjectRowSize * (spell - 1), spell);
     return result;
 }
 

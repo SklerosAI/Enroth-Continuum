@@ -27,6 +27,7 @@
 #include "GUI/UI/MM6GameMenuLayout.h"
 #include "GUI/UI/MM6SaveLoadMenu.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/MM7SessionMods.h"
 #include "GUI/UI/UISaveLoad.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -204,6 +205,14 @@ void Menu::EventLoop() {
 
                 continue;
             }
+
+            case UIMSG_OpenMM7SessionMods:
+                if (engine->gameTitle() == GameTitle::MM7) {
+                    engine->_messageQueue->clear();
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM7SessionMods>();
+                    current_screen_type = SCREEN_OPTIONS;
+                }
+                continue;
 
             case UIMSG_OpenKeyMappingOptions:  // Open
             {

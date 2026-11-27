@@ -375,6 +375,15 @@ GAME_TEST(MM7OffscreenFrame, DISABLED_FirstOutdoorCapture) {
                 ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
             }
         }
+    } else if (scene && (std::string_view(scene) == "pause-menu" || std::string_view(scene) == "session-mods")) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_MENU);
+        if (std::string_view(scene) == "session-mods") {
+            game.pressGuiButton("GameMenu_SessionMods");
+            game.tick(2);
+            ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+        }
     } else if (scene && std::string_view(scene) == "breeding-zone") {
         game.teleportTo(MAP_BREEDING_ZONE, Vec3f(), 0);
         ASSERT_EQ(engine->_currentLoadedMapId, MAP_BREEDING_ZONE);
@@ -433,6 +442,8 @@ GAME_TEST(MM7OffscreenFrame, DISABLED_FirstOutdoorCapture) {
     const RgbaImage frame = drawOffscreenGameFrame(game, scene && (std::string_view(scene) == "chest-reroll" ||
                                                                   std::string_view(scene) == "click-loot-popup" ||
                                                                   std::string_view(scene) == "weapon-shop" ||
+                                                                  std::string_view(scene) == "pause-menu" ||
+                                                                  std::string_view(scene) == "session-mods" ||
                                                                   std::string_view(scene) == "shop-stock"));
 
     ASSERT_FALSE(window->isVisible());

@@ -141,6 +141,10 @@ GraphicsImage *AssetsManager::getCustomPortrait(int partySlot, PortraitId portra
     return customPortraits ? customPortraits->get(partySlot, portrait, condition) : nullptr;
 }
 
+int AssetsManager::customPortraitCount() const {
+    return customPortraits ? customPortraits->loadedSlotCount() : 0;
+}
+
 GraphicsImage *AssetsManager::getDragoonClassIcon() {
     if (!engine || !mm7::mods::dragoonClassEnabled(engine->gameTitle()))
         return nullptr;

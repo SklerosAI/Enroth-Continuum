@@ -259,6 +259,7 @@ void ItemTable::Initialize(ResourceManager *resourceManager) {
 }
 
 void ItemTable::ApplyPrivateArmorOverrides() {
+    _privateArmorOverrideCount = 0;
     if (!engine || engine->gameTitle() != GameTitle::MM7)
         return;
     const char *directory = std::getenv("ENROTH_MM7_MOD_DIR");
@@ -309,6 +310,7 @@ void ItemTable::ApplyPrivateArmorOverrides() {
         MM_INFO("Applied private armor template override for item id {} (base AC {}, bonus AC {}).",
                 std::to_underlying(id), base, bonus);
     }
+    _privateArmorOverrideCount = static_cast<int>(overrides.size());
 }
 
 //----- (00453B3C) --------------------------------------------------------

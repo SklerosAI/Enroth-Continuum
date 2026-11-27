@@ -40,6 +40,7 @@ struct ItemTable {
     void LoadItemSizes();
     /** Applies optional local MM7 armor template values after the original item table is loaded. */
     void ApplyPrivateArmorOverrides();
+    int privateArmorOverrideCount() const { return _privateArmorOverrideCount; }
 
     /**
      * @offset 0x456620
@@ -101,6 +102,9 @@ struct ItemTable {
 
     /** Ranges of standard enchantment strength by item treasure level. */
     IndexedArray<Segment<int>, ITEM_TREASURE_LEVEL_FIRST_RANDOM, ITEM_TREASURE_LEVEL_LAST_RANDOM> standardEnchantmentRangeByTreasureLevel;
+
+ private:
+    int _privateArmorOverrideCount = 0;
 };
 
 extern ItemTable *pItemTable;

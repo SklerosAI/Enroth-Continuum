@@ -25,7 +25,7 @@
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
 
-std::array<NPCTopic, 789> pNPCTopics;
+std::array<NPCTopic, 1000> pNPCTopics; // MM8 has 1000 texts, MM7 789.
 NPCStats *pNPCStats = nullptr;
 
 int NPCStats::dword_AE336C_LastMispronouncedNameFirstLetter = -1;
@@ -34,10 +34,11 @@ int NPCStats::dword_AE3370_LastMispronouncedNameResult = -1;
 //----- (00476977) --------------------------------------------------------
 void NPCStats::InitializeNPCText(const Blob &npcText) {
     // npctext.txt table structure: index | text (localized) | dev notes | npc name (localized, not used).
-    for (std::string_view line : split(npcText.str()).by("\r\n").drop(1).skip("")) {
+    // MM8-Rel.exe reads 1000 rows in its loader at 0x4774AD. MM8's rows past those are empty.
+    for (std::string_view line : split(npcText.str()).by("\r\n").drop(1).skip("").take(pNPCTopics.size())) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]) - 1; // File indices are 1-based, array is 0-based.
-        pNPCTopics[i].pText = unquote(tokens[1]);
+        pNPCTopics.at(i).pText = unquote(tokens[1]);
     }
 }
 
@@ -47,7 +48,7 @@ void NPCStats::InitializeNPCTopics(const Blob &npcTopics) {
     for (std::string_view line : split(npcTopics.str()).by("\r\n").drop(1).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]);
-        pNPCTopics[i].pTopic = unquote(tokens[1]);
+        pNPCTopics.at(i).pTopic = unquote(tokens[1]);
     }
 }
 
@@ -106,31 +107,36 @@ NpcProfession selectAdditionalNpcProfession(const NPCProfessionChance &chance, G
 }
 
 //----- (00476CB5) --------------------------------------------------------
-void NPCStats::InitializeNPCData(const Blob &npcData) {
+void NPCStats::InitializeNPCData(const Blob &npcData, GameTitle title) {
     // npcdata.txt table structure: index | name (localized) | portrait id | groups (not used) | house | profession |
     //                              greeting index | can join (y/n) | event ids 1-6 | dev notes |
     //                              map id (optional, not used).
-    for (std::string_view line : split(npcData.str()).by("\r\n").drop(2).skip("").take(500)) {
+    int rows = title == GameTitle::MM8 ? 550 : 500; // MM8-Rel.exe reads 550 rows in its loader at 0x47766D.
+    pOriginalNPCData.assign(rows + 1, NPCData());
+    pNPCData.assign(rows + 1, NPCData());
+    pNPCUnicNames.assign(rows + 1, std::string());
+    for (std::string_view line : split(npcData.str()).by("\r\n").drop(2).skip("").take(rows)) {
         std::array<std::string_view, 16> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]); // File indices are 1-based.
+        NPCData &npc = pOriginalNPCData.at(i);
         pNPCUnicNames[i] = unquote(tokens[1]);
-        pOriginalNPCData[i].name = pNPCUnicNames[i];
-        pOriginalNPCData[i].portraitId = fromString<int>(tokens[2]);
-        pOriginalNPCData[i].house = static_cast<HouseId>(fromString<int>(tokens[6]));
-        pOriginalNPCData[i].profession = static_cast<NpcProfession>(fromString<int>(tokens[7]));
-        pOriginalNPCData[i].greetingIndex = fromString<int>(tokens[8]);
-        pOriginalNPCData[i].canJoin = tokens[9][0] == 'y' ? 1 : 0;
-        pOriginalNPCData[i].dialogue_1_evt_id = fromString<int>(tokens[10]);
-        pOriginalNPCData[i].dialogue_2_evt_id = fromString<int>(tokens[11]);
-        pOriginalNPCData[i].dialogue_3_evt_id = fromString<int>(tokens[12]);
-        pOriginalNPCData[i].dialogue_4_evt_id = fromString<int>(tokens[13]);
-        pOriginalNPCData[i].dialogue_5_evt_id = fromString<int>(tokens[14]);
-        pOriginalNPCData[i].dialogue_6_evt_id = fromString<int>(tokens[15]);
+        npc.name = pNPCUnicNames[i];
+        npc.portraitId = fromString<int>(tokens[2]);
+        npc.house = static_cast<HouseId>(fromString<int>(tokens[6]));
+        npc.profession = static_cast<NpcProfession>(fromString<int>(tokens[7]));
+        npc.greetingIndex = fromString<int>(tokens[8]);
+        npc.canJoin = tokens[9][0] == 'y' ? 1 : 0;
+        npc.dialogue_1_evt_id = fromString<int>(tokens[10]);
+        npc.dialogue_2_evt_id = fromString<int>(tokens[11]);
+        npc.dialogue_3_evt_id = fromString<int>(tokens[12]);
+        npc.dialogue_4_evt_id = fromString<int>(tokens[13]);
+        npc.dialogue_5_evt_id = fromString<int>(tokens[14]);
+        npc.dialogue_6_evt_id = fromString<int>(tokens[15]);
     }
-    uNumNewNPCs = 501;
+    uNumNewNPCs = rows + 1;
 }
 
-void NPCStats::InitializeNPCGreets(const Blob &npcGreets) {
+void NPCStats::InitializeNPCGreets(const Blob &npcGreets, GameTitle title) {
     // npcgreet.txt table structure: index | greeting 1 (localized) | greeting 2 (localized) |
     //                               notes (not localized, not used) | owner (not localized, not used).
     for (std::string_view line : split(npcGreets.str()).by("\r\n").drop(1).skip("")) {
@@ -139,8 +145,8 @@ void NPCStats::InitializeNPCGreets(const Blob &npcGreets) {
             continue; // Trailing orphan row with no index column.
 
         int i = fromString<int>(tokens[0]); // File indices are 1-based.
-        pNPCGreetings[i].pGreeting1 = unquote(tokens[1]);
-        pNPCGreetings[i].pGreeting2 = unquote(tokens[2]);
+        pNPCGreetings.at(i).pGreeting1 = unquote(tokens[1]);
+        pNPCGreetings.at(i).pGreeting2 = unquote(tokens[2]);
     }
 
     // MM7's Spy-promotion event switches William Lasker to greeting 39, whose shipped text still addresses the
@@ -150,7 +156,7 @@ void NPCStats::InitializeNPCGreets(const Blob &npcGreets) {
     constexpr std::string_view originalGreeting = "Greetings Rogues, how may I be of service?";
     constexpr std::string_view correctedGreeting = "Greetings Spies, how may I be of service?";
     NPCGreeting &greeting = pNPCGreetings[williamLaskerSpyGreeting];
-    if (engine->gameTitle() == GameTitle::MM7 && greeting.pGreeting1 == originalGreeting &&
+    if (title == GameTitle::MM7 && greeting.pGreeting1 == originalGreeting &&
         greeting.pGreeting2 == originalGreeting) {
         greeting.pGreeting1 = correctedGreeting;
         greeting.pGreeting2 = correctedGreeting;
@@ -162,7 +168,7 @@ void NPCStats::InitializeNPCGroups(const Blob &npcGroups) {
     for (std::string_view line : split(npcGroups.str()).by("\r\n").drop(1).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]); // File indices are 0-based.
-        pOriginalGroups[i] = fromString<int>(tokens[1]);
+        pOriginalGroups.at(i) = fromString<int>(tokens[1]);
     }
 }
 
@@ -171,19 +177,21 @@ void NPCStats::InitializeNPCNews(const Blob &npcNews) {
     for (std::string_view line : split(npcNews.str()).by("\r\n").drop(1).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         int i = fromString<int>(tokens[0]); // File indices are 0-based.
-        pCatchPhrases[i] = unquote(tokens[1]);
+        pCatchPhrases.at(i) = unquote(tokens[1]);
     }
 }
 
 //----- (0047702F) --------------------------------------------------------
 void NPCStats::Initialize(ResourceManager *resourceManager) {
-    pOriginalNPCData.fill(NPCData());
-    InitializeNPCData(resourceManager->eventsData("npcdata.txt"));
-    InitializeNPCGreets(resourceManager->eventsData("npcgreet.txt"));
+    GameTitle title = engine->gameTitle();
+    InitializeNPCData(resourceManager->eventsData("npcdata.txt"), title);
+    InitializeNPCGreets(resourceManager->eventsData("npcgreet.txt"), title);
     InitializeNPCGroups(resourceManager->eventsData("npcgroup.txt"));
     InitializeNPCNews(resourceManager->eventsData("npcnews.txt"));
     InitializeNPCText(resourceManager->eventsData("npctext.txt"));
     InitializeNPCTopics(resourceManager->eventsData("npctopic.txt"));
+    if (title == GameTitle::MM8)
+        return; // MM8 ships no npcdist.txt, npcnames.txt or npcprof.txt.
     InitializeNPCDist(resourceManager->eventsData("npcdist.txt"));
     InitializeNPCNames(resourceManager->eventsData("npcnames.txt"));
     InitializeNPCProfs(resourceManager->eventsData("npcprof.txt"));
@@ -214,7 +222,7 @@ void NPCStats::InitializeMm6(ResourceManager *resourceManager) {
 
 void NPCStats::InitializeMm6Static(const Blob &npcData, const Blob &npcNews,
                                    const Blob &npcNames, const Blob &npcProfs) {
-    pOriginalNPCData.fill(NPCData());
+    std::ranges::fill(pOriginalNPCData, NPCData());
     pProfessionChance.fill({});
     for (std::string_view line : split(npcData.str()).by("\r\n").drop(2).skip("")) {
         std::array<std::string_view, 14> cells = split(line).by('\t');
@@ -310,6 +318,9 @@ void NPCStats::InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid
     signed int gen_attempts;  // [sp+14h] [bp-4h]@1
     int uPortretMin;          // [sp+24h] [bp+Ch]@1
     int uPortretMax;
+
+    if (engine->gameTitle() == GameTitle::MM8)
+        throw Exception("MM8 street NPC generation is not implemented, MM8 has no npcnames.txt or npcprof.txt");
 
     MonsterType monsterType = monsterTypeForMonsterId(npc_uid);
     Sex uNPCSex = engine->gameTitle() == GameTitle::MM6 ? mm6::nativeStreetNpcSex(npc_uid) : sexForMonsterType(monsterType);

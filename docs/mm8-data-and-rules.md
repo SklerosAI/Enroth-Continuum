@@ -153,20 +153,34 @@ array bound and empty number cells do make parsers fail.
 | `class.txt` | Same rows and columns, 16 real classes, the rest placeholders | Translate class IDs |
 | `skilldes.txt` | 39 skills, racial abilities inserted after Dark Magic, Regeneration added, Diplomacy and Thievery gone | Translate skill IDs |
 | `spells.txt` | 132 spells in 12 schools. IDs 100 to 132 are the Dark Elf, Vampire and Dragon schools, 22 of those slots unused. A few changes within 1 to 99. | Translate spell IDs |
-| `items.txt`, `rnditems.txt` | One more header line, items to 802. `rnditems.txt` hardcodes MM7's section length. | Title bounds |
+| `items.txt`, `rnditems.txt` | A note line above the header, items to 802, ores as gems, four padding lines in `rnditems.txt` | Loaded, see below |
 | `monsters.txt`, `hostile.txt`, `placemon.txt` | Fewer real monsters, new attack-preference letters, 67 monster types, unique names to 130 | Title bounds, blank rows, preference letters |
-| `autonote.txt`, `trans.txt`, `npcdata.txt`, `npctext.txt` | IDs beyond MM7's fixed arrays (`npctext` to 1007 against 789) | Title bounds. Today some would write out of bounds. |
+| `autonote.txt`, `trans.txt`, `npcdata.txt`, `npctext.txt` | IDs beyond MM7's fixed arrays | Loaded, arrays reach MM8's rows |
 | `2devents.txt` | Same columns. A proprietor-picture column MM7 leaves empty is filled. New house types: spell shop, elemental guild, the inn. | New house types |
-| `npcdist.txt`, `npcnames.txt`, `npcprof.txt` | Absent. `LodReader::read` throws on a missing entry. | Skip for MM8 |
+| `npcdist.txt`, `npcnames.txt`, `npcprof.txt` | Absent | Skipped for MM8. Street NPC generation refuses MM8. |
 | `roster.txt` | MM8 only. One header row of field labels, then 51 numbered character records with stats, skills, spells and equipment. | New parser |
 | `pcnames.txt` | MM8 only. Random names by species and sex. | New parser |
 
-Running each MM8 table through the loader `Engine::SecondaryInitialization` calls showed which shapes hold. The
-history, quest, award, merchant and scroll tables load unchanged. The map, transition and autonote loaders skip MM8's
-tab-filled rows, and the transition and autonote arrays reach MM8's highest rows. `mapstats.txt` numbers 76 rows, but
-only the first 61 name a map, one per map in `games.lod`. The other rows are unused slots the loader skips. The
-monster, placement, spell, hostility, item, house and NPC loaders still throw, hang or crash on MM8 data. Two
-`spcitems.txt` enchantments change their target monster kind, so the slaying logic keyed on them is title data.
+Running each MM8 table through the loader `Engine::SecondaryInitialization` calls showed which shapes hold, and every
+table it loads now reads MM8's data. `mapstats.txt` numbers 76 rows, but only the first 61 name a map, one per map in
+`games.lod`. The other rows are unused slots the loader skips. Two `spcitems.txt` enchantments change their target
+monster kind, so the slaying logic keyed on them is title data.
+
+`monsters.txt` writes grandmaster as "GM", has blank rows after its 198 monsters, and names eight spells MM7's monster
+table doesn't. Three efreeti rows have "0" in the fly column. MM8-Rel.exe at `0x454256` compares that cell with "n"
+only, so they fly. `placemon.txt` numbers unique monsters to 130.
+
+`items.txt` has a note line above the header and numbers items 0 to 802, item 0 empty. MM8-Rel.exe's parser near
+`0x455E20` reads 803 records, and its equip-stat chain gives "ore" the gem stat (`0x4561E1`). `rnditems.txt` pads its
+802 rows with four tab-filled lines before the enchantment chances, which the parser at `0x456699` skips. `ItemTable`
+stores rows up to `ITEM_LAST_TABLE_ROW` (802) for every title, and MM8 item ids are MM8's own numbers, as MM6's are.
+`ITEM_LAST_VALID` stays 799, so the engine still refuses items 800 to 802 wherever it checks ids. MM7's wetsuit patch
+and artifact bonuses aren't applied to MM8.
+
+MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527 are real NPCs, and the runtime NPC
+arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
+and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC
+save section. Saving refuses a table of the wrong size, so MM8 needs its own NPC save layout.
 
 MM8 also ships the source spreadsheets of its binary tables (`sounds.txt`, `sft.txt` and others). The engine reads
 the binary tables and doesn't need them. `quest.txt` beside `quests.txt` looks like a leftover and nothing needs it.
@@ -255,6 +269,12 @@ For classes, skills and spells, append the new MM8 meanings to the engine enums 
 at decode, with one table per space per title. MM7's translation is the identity, so MM7 saves, traces and tests never
 move. Loops over a whole enum range consult a per-title set of the values that exist, which MM6 also needs.
 `getTier1Class` and the other four-tier arithmetic become lookups in a class-family table.
+
+Classes and skills follow the same pattern. MM8's 16 classes are `CLASS_MM8_*` values in MM8's own order, and its
+three racial abilities and Regeneration are new `Skill` values. Both sit past `CLASS_LAST` and `SKILL_LAST`, so no
+MM6 or MM7 table, loop or save covers them. `mm8::engineClass`, `mm8::nativeClass`, `mm8::engineSkill` and
+`mm8::nativeSkill` in [MM8Classes.h](../src/Engine/MM8/MM8Classes.h) and [MM8Skills.h](../src/Engine/MM8/MM8Skills.h)
+translate in both directions. Which classes a new character may pick isn't established yet.
 
 Spells are translated this way today. `mm8::engineSpell` in [MM8Spells.h](../src/Engine/MM8/MM8Spells.h) keeps
 MM7's numbers for 1 to 99 except three reordered Mind spells and two MM8 spells in MM7's Summon Elemental and

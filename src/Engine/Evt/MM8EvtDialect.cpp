@@ -1,6 +1,5 @@
 #include "MM8EvtDialect.h"
 
-#include <optional>
 #include <utility>
 
 #include "Engine/MM8/MM8Skills.h"
@@ -22,14 +21,13 @@ EvtVariable mm8EvtVariable(int raw) {
         return static_cast<EvtVariable>(raw);
 
     if (raw <= mm8LastSkill) {
-        const int nativeSkill = raw - mm8FirstSkill;
-        if (std::optional<Skill> skill = mm8::engineSkill(nativeSkill))
-            return static_cast<EvtVariable>(std::to_underlying(VAR_FIRST_SKILL) + std::to_underlying(*skill));
-        switch (nativeSkill) {
-        case 21: return VAR_MM8_DarkElfAbilitySkill;
-        case 22: return VAR_MM8_VampireAbilitySkill;
-        case 23: return VAR_MM8_DragonAbilitySkill;
-        default: return VAR_MM8_RegenerationSkill;
+        const Skill skill = *mm8::engineSkill(raw - mm8FirstSkill);
+        switch (skill) {
+        case SKILL_DARK_ELF_ABILITY: return VAR_MM8_DarkElfAbilitySkill;
+        case SKILL_VAMPIRE_ABILITY: return VAR_MM8_VampireAbilitySkill;
+        case SKILL_DRAGON_ABILITY: return VAR_MM8_DragonAbilitySkill;
+        case SKILL_REGENERATION: return VAR_MM8_RegenerationSkill;
+        default: return static_cast<EvtVariable>(std::to_underlying(VAR_FIRST_SKILL) + std::to_underlying(skill));
         }
     }
 

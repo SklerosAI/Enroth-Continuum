@@ -71,15 +71,22 @@ void deserialize(const Blob &src, MonsterList *dst) {
 }
 
 void deserialize(const Blob &src, MonsterList *dst, GameTitle gameTitle) {
-    if (gameTitle != GameTitle::MM6) {
+    if (gameTitle == GameTitle::MM7) {
         deserialize(src, dst);
         return;
     }
 
     std::vector<MonsterDesc> monsters;
-    deserialize(src, &monsters, tags::append, tags::each, tags::via<MonsterDesc_MM6>);
-    if (monsters.size() != 173)
-        throw Exception("Invalid MM6 monster list size, expected 173, got {}", monsters.size());
+    if (gameTitle == GameTitle::MM6) {
+        deserialize(src, &monsters, tags::append, tags::each, tags::via<MonsterDesc_MM6>);
+        if (monsters.size() != 173)
+            throw Exception("Invalid MM6 monster list size, expected 173, got {}", monsters.size());
+    } else {
+        assert(gameTitle == GameTitle::MM8);
+        deserialize(src, &monsters, tags::append, tags::each, tags::via<MonsterDesc_MM8>);
+        if (monsters.size() != 198)
+            throw Exception("Invalid MM8 monster list size, expected 198, got {}", monsters.size());
+    }
 
     dst->monsters.fill(MonsterDesc());
     for (size_t i = 0; i < monsters.size(); i++)
@@ -159,15 +166,22 @@ void deserialize(const Blob &src, SoundList *dst) {
 }
 
 void deserialize(const Blob &src, SoundList *dst, GameTitle gameTitle) {
-    if (gameTitle != GameTitle::MM6) {
+    if (gameTitle == GameTitle::MM7) {
         deserialize(src, dst);
         return;
     }
 
     std::vector<SoundInfo> sounds;
-    deserialize(src, &sounds, tags::append, tags::each, tags::via<SoundInfo_MM6>);
-    for (const SoundInfo &sound : sounds)
-        dst->_mapSounds[sound.soundId] = sound;
+    if (gameTitle == GameTitle::MM6) {
+        deserialize(src, &sounds, tags::append, tags::each, tags::via<SoundInfo_MM6>);
+        for (const SoundInfo &sound : sounds)
+            dst->_mapSounds[sound.soundId] = sound;
+    } else {
+        assert(gameTitle == GameTitle::MM8);
+        deserialize(src, &sounds, tags::append, tags::each, tags::via<SoundInfo_MM8>);
+        for (const SoundInfo &sound : sounds)
+            dst->_mapSounds.try_emplace(sound.soundId, sound); // Ten voice sounds share id 0 with the "null" entry that comes first.
+    }
 }
 
 void deserialize(const Blob &src, TileTable *dst) {

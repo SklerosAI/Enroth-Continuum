@@ -764,6 +764,23 @@ void snapshot(const MonsterDesc &src, MonsterDesc_MM7 *dst);
 void reconstruct(const MonsterDesc_MM7 &src, MonsterDesc *dst);
 
 
+struct MonsterDesc_MM8 {
+    uint16_t monsterHeight;
+    uint16_t monsterRadius;
+    uint16_t movementSpeed;
+    int16_t toHitRadius;
+    uint32_t tintColor;
+    std::array<uint16_t, 4> soundSampleIds;
+    std::array<char, 64> internalMonsterName;
+    std::array<std::array<char, 10>, 8> spriteNames;
+    std::array<std::array<char, 10>, 2> spriteNamesUnused;
+};
+static_assert(sizeof(MonsterDesc_MM8) == 184);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(MonsterDesc_MM8)
+
+void reconstruct(const MonsterDesc_MM8 &src, MonsterDesc *dst);
+
+
 struct ActorJob_MM7 {
     Vec3s pos;
     uint16_t attributes = 0;
@@ -1312,6 +1329,21 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(SoundInfo_MM7)
 
 void reconstruct(const SoundInfo_MM6 &src, SoundInfo *dst);
 void reconstruct(const SoundInfo_MM7 &src, SoundInfo *dst);
+
+
+struct SoundInfo_MM8 {
+    std::array<char, 64> name; // Entry name in EnglishD.lod, without the .wav extension.
+    uint32_t soundId;
+    uint32_t type;
+    uint32_t flags;
+    std::array<uint32_t, 17> soundData; // Runtime sample pointers, see `SoundInfo_MM6`.
+    uint32_t sound3dId;
+    uint32_t decompressed;
+};
+static_assert(sizeof(SoundInfo_MM8) == 152);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(SoundInfo_MM8)
+
+void reconstruct(const SoundInfo_MM8 &src, SoundInfo *dst);
 
 
 struct LocationInfo_MM7 {

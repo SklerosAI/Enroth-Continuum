@@ -122,8 +122,8 @@ count. The verdicts below are about framing. Field meanings still need checking 
 | `dchest`, `doverlay`, `dpft`, `dtft` | MM7 | MM7, same contents | Reuse |
 | `ddeclist`, `dift`, `dobjlist`, `dsft`, `dtile` | MM7 | MM7, different counts | Reuse |
 | `dtile2`, `dtile3` | absent | MM7 tile record | Reuse the tile parser. Each outdoor map picks `dtile`, `dtile2` or `dtile3` by a byte of its header. |
-| `dmonlist` | 152 bytes | 184 bytes | New struct. The name field grows from 32 to 64 bytes. Drop the hard 277-record check. |
-| `dsounds` | 120 bytes | 152 bytes | New struct, also a 64-byte name. MM7's sound-ID corrections in the same file must not apply. |
+| `dmonlist` | 152 bytes | 184 bytes | `MonsterDesc_MM8`, a 64-byte name. 198 records numbered from 1, as MM6 numbers its monsters. |
+| `dsounds` | 120 bytes | 152 bytes | `SoundInfo_MM8`, a 64-byte name, without MM7's sound-ID corrections. Ten voice sounds share id 0 with the `null` record, which keeps it. |
 
 ## Text tables
 

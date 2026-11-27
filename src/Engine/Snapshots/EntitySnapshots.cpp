@@ -1384,6 +1384,17 @@ void reconstruct(const MonsterDesc_MM7 &src, MonsterDesc *dst) {
     reconstruct(src.spriteNames, &dst->spriteNames);
 }
 
+void reconstruct(const MonsterDesc_MM8 &src, MonsterDesc *dst) {
+    dst->monsterHeight = src.monsterHeight;
+    dst->monsterRadius = src.monsterRadius;
+    dst->movementSpeed = src.movementSpeed;
+    dst->toHitRadius = src.toHitRadius;
+    dst->tintColor = Color::fromC32(src.tintColor);
+    reconstruct(src.soundSampleIds, &dst->soundSampleIds, tags::cast<uint16_t, SoundId>);
+    reconstruct(src.internalMonsterName, &dst->internalMonsterName);
+    reconstruct(src.spriteNames, &dst->spriteNames);
+}
+
 void snapshot(const ActorJob &src, ActorJob_MM7 *dst) {
     memzero(dst);
 
@@ -1965,6 +1976,13 @@ void reconstruct(const SoundInfo_MM6 &src, SoundInfo *dst) {
 
 void reconstruct(const SoundInfo_MM7 &src, SoundInfo *dst) {
     reconstruct(static_cast<const SoundInfo_MM6 &>(src), dst);
+}
+
+void reconstruct(const SoundInfo_MM8 &src, SoundInfo *dst) {
+    reconstruct(src.name, &dst->name);
+    dst->soundId = static_cast<SoundId>(src.soundId);
+    dst->type = static_cast<SoundType>(src.type);
+    dst->flags = static_cast<SoundFlags>(src.flags);
 }
 
 void snapshot(const LocationInfo &src, LocationInfo_MM7 *dst) {

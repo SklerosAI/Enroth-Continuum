@@ -51,6 +51,7 @@
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM6SpellRules.h"
+#include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Tables/AwardTable.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
@@ -90,6 +91,7 @@
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
 #include "Engine/MM6/MM6SessionSave.h"
 #include "Engine/MM6/MM6MapTransition.h"
+#include "Engine/MM8/MM8Executable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
@@ -923,6 +925,8 @@ void Engine::MM7_Initialize() {
         mm6::loadCreationRules(mm6::executable());
         mm6::loadSpellRules(mm6::decodeSpellRules(mm6::executable()));
     }
+    if (gameTitle() == GameTitle::MM8)
+        mm8::loadSpellRules(mm8::decodeSpellRules(mm8::executable()));
 
     gameTimer = new Timer();
 

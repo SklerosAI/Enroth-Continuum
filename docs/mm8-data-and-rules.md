@@ -122,6 +122,23 @@ position, yaw, pitch and map. Each town's quest bit is an immediate in the click
 decoder reads there, and the icon positions are separate X and Y tables at `0x503B48` and `0x503B54`. MM8 has no icon
 size tables. The fare, a base of 25 or 50 by house type times the house's price multiplier, is not decoded yet.
 
+`mm8::decodeServiceRules` in [MM8ServiceRules.h](../src/Engine/MM8/MM8ServiceRules.h) reads the shop, guild and
+training tables, indexed by MM8 house id, the row number of `2dEvents.txt`. MM8 keeps MM7's ranges: weapon shops 1 to
+14, armor shops 15 to 28, magic shops 29 to 41, alchemists 42 to 53, training halls 89 to 101 and guilds 139 to 172.
+The exe picks a shop row by house id range, not by house type, and fills as many slots as a byte per house type says.
+Each slot rolls one of its row's item kinds at the row's treasure level through the item generator at `0x4552CA`.
+Armor slots 0 to 3 use the first of two rows. An alchemist's first six slots hold fixed items. After generating
+standard magic shop stock the exe replaces clubs with an empty potion bottle, which MM7 doesn't do. The exe reads
+standard alchemist levels six bytes into the magic shop levels (`0x50294E`), in 1.0 and 1.1 alike, and the twelve-entry
+table after the magic levels is never read. GrayFace Patch 2.5.7 doesn't fix this, and the decoder returns what the
+exe reads. Guild membership costs are keyed by NPC topic 400 to 410, not by house. A guild's spell count is how many
+spells of each school it sells, not a mastery: every house of type 12 to 15 stocks books for all twelve schools from
+the first that-many spells. The training cap is read unsigned, so the no-limit hall decodes as 65535, and a character
+trains while below it. The `2dEvents.txt` parser at `0x4414E8` types a house by the first three letters of its Type
+column, so a Spell Shop gets type 14, the Elemental Guild's. Spell Shop rows have a spell count of 0, which the guild stock
+code divides by. No enter-house record in the 62 MM8 event scripts names a Spell Shop house, read with MM7's record
+layout for that opcode.
+
 Both titles read their executable through [PeImage](../src/Library/Pe/PeImage.h), a reader by virtual address.
 `mm8::decodeClassRules` in [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h) reads the class tables above, HP
 and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of-range starting-skill and mastery

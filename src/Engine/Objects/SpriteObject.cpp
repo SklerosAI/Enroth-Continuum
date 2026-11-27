@@ -17,6 +17,7 @@
 #include "Engine/MM6/MM6MonsterProjectile.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6ScreenOverlays.h"
+#include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -801,6 +802,11 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
             object->spellSpriteStop();
         }
         pAudioPlayer->playSpellSound(object->uSpellID, true, SOUND_MODE_PID, Pid(OBJECT_Sprite, uLayingItemID));
+        return 0;
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8 && mm8::isFlameBlastProjectile(uLayingItemID)) {
+        mm8::explodeFlameBlast(uLayingItemID);
         return 0;
     }
 

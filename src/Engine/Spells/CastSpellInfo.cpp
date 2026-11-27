@@ -3450,6 +3450,7 @@ bool pushSpellOrRangedAttack(SpellId spell,
             case SPELL_DARK_SHRINKING_RAY:
             case SPELL_DARK_SHARPMETAL:
             case SPELL_DARK_DRAGON_BREATH:
+            case SPELL_DRAGON_FLAME_BLAST:
                 if (!(flags & (ON_CAST_CastViaQuickSpell | ON_CAST_CastViaWand))) { // Both find their own target.
                     flags |= ON_CAST_TargetedActor;
                 }

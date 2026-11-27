@@ -10,12 +10,15 @@
 #include "Engine/GameTitle.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/AutonoteTable.h"
 #include "Engine/Tables/IconFrameTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Tables/TextureFrameTable.h"
 #include "Engine/Tables/TileTable.h"
+#include "Engine/Tables/TransitionTable.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/TableSerialization.h"
@@ -97,4 +100,24 @@ UNIT_TEST(MM8Tables, OwnedBinaryTablesLoad) {
     EXPECT_NO_THROW(deserialize(data->textData("dpft.bin"), &portraits));
     OverlayTable overlays;
     EXPECT_NO_THROW(deserialize(data->textData("doverlay.bin"), &overlays));
+}
+
+UNIT_TEST(MM8Tables, OwnedTextTablesSkipBlankRows) {
+    // MM8's map, transition and autonote tables have tab-filled and unused rows and number past MM7's highest rows.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    MapTable maps;
+    ASSERT_NO_THROW(maps.Initialize(data->textData("mapstats.txt"), GameTitle::MM8));
+    int mapCount = 0;
+    for (const MapData &map : maps.pInfos)
+        mapCount += !map.fileName.empty();
+    EXPECT_EQ(mapCount, 61); // One per MM8 map file in games.lod.
+
+    ASSERT_NO_THROW(initializeTransitions(data->textData("trans.txt")));
+    EXPECT_FALSE(pTransitionStrings[500].empty());
+
+    ASSERT_NO_THROW(initializeAutonotes(data->textData("autonote.txt")));
+    EXPECT_FALSE(pAutonoteTxt[295].pText.empty());
 }

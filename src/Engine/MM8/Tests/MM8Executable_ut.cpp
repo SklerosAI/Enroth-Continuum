@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -8,6 +9,7 @@
 
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8SpellRules.h"
 
 #include "Utility/Exception.h"
 #include "Utility/System/Path.h"
@@ -84,4 +86,27 @@ UNIT_TEST(MM8Executable, OwnedExecutable) {
             EXPECT_NE(std::string(e.what()).find(other), std::string::npos) << e.what();
         }
     }
+}
+
+UNIT_TEST(MM8Executable, SpellTableRefusesNegativeValues) {
+    // A negative spell cost or recovery means the table isn't where MM8-Rel.exe keeps it.
+    std::string data(kDataSize, '\0');
+    data[0x4F6860 - kDataAddress + 20 * 5 + 8] = '\xFF';
+    data[0x4F6860 - kDataAddress + 20 * 5 + 9] = '\xFF';
+    EXPECT_THROW((void) mm8::decodeSpellRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+}
+
+UNIT_TEST(MM8Executable, OwnedSpellTable) {
+    // MM8-Rel.exe keeps MM7's costs for shared spells and real costs for the racial schools, and leaves unused rows zero.
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+
+    const std::array<mm8::SpellRule, mm8::kSpellRowCount> rules = mm8::decodeSpellRules(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    EXPECT_EQ(rules[2].mana, (std::array<int, 4>{2, 2, 2, 2})); // Fire Bolt.
+    EXPECT_EQ(rules[2].recovery, (std::array<int, 4>{110, 110, 100, 90}));
+    EXPECT_EQ(rules[2].damageDiceSides, 3);
+    EXPECT_EQ(rules[100].mana[0], 5); // Glamour, the first Dark Elf spell.
+    EXPECT_EQ(rules[103].damageDiceSides, 17); // Darkfire Bolt.
+    EXPECT_EQ(rules[104].mana, (std::array<int, 4>{})); // An unused racial slot.
 }

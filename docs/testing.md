@@ -114,6 +114,12 @@ learned count, book consumption and empty cursor after every book. Fixture setup
 then clears the starting learned spells. It does not grant learned spells. Player casting admission remains a separate
 check from book learning.
 
+`MM6ConsolidatedSpells.SevenPartyBuffsShareOneSession` casts seven compatible party buffs through the spellbook in
+one input-created game. Earlier effects keep their power, mastery and expiration while later spells take their own
+mana and recovery. The test checks the HUD draw calls, effect durations and conserved party state after each cast.
+Its fixture grants the seven learned spells, Expert school skills and one initial mana pool. It never resets effects
+or recovery or refills mana between casts. The focused spell regressions and the all-99 learning sweep remain.
+
 ### Tapes
 
 A tape records one value every frame while taping is on. `GAME_TEST` hands the body three recorders: `tapes`

@@ -6,6 +6,7 @@ set(ENGINE_EVENTS_SOURCES
         EvtProgram.cpp
         EvtVariables.cpp
         MM8EvtDialect.cpp
+        MM8EvtRules.cpp
         MM6ConditionVariables.cpp
         MM6SkillEvent.cpp
         MM6MapByteState.cpp
@@ -36,6 +37,7 @@ set(ENGINE_EVENTS_HEADERS
         EvtProgram.h
         EvtVariables.h
         MM8EvtDialect.h
+        MM8EvtRules.h
         EvtInterpreter.h
         EvtContext.h
         EvtContinuation.h
@@ -94,4 +96,9 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_events PUBLIC testing_unit engine_events)
     target_check_style(test_engine_events)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_events)
+
+    add_library(test_engine_events_mm8_rules OBJECT Tests/MM8EvtRules_ut.cpp)
+    target_link_libraries(test_engine_events_mm8_rules PUBLIC testing_unit engine_events engine_serialization engine_tables)
+    target_check_style(test_engine_events_mm8_rules)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_events_mm8_rules)
 endif()

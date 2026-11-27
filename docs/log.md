@@ -81,3 +81,10 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   learning sweep remain. The omission negative fails as expected, focused MM6 and MM7 controls, style and scoped
   clang-tidy pass. The installed helpers' older configure-time version string is recorded separately from the
   verified candidate hashes and build records. The next common build will refresh that metadata.
+- 2026-11-26: Merged Claude's tested small-gap and rescue-cell lanes with the verified MM7 panel, consolidated
+  casting and save repair. The cell routes now walk through keyed doors. `ddba49b22` preserves v7 generated NPC
+  and gameplay RNG owners, retains legacy v7 admission and adds ordinary in-flight projectile Save/Load coverage.
+  Its 27 focused MM6 cases, six MM7 controls, all 1,140 units without skips, style and scoped clang-tidy pass.
+  Independent replay omissions reproduce the intended NPC and RNG observations. Three hidden NPC references pass
+  whole-frame inspection. They are reference views, not save-replay or owner-play evidence. Final common-artifact
+  rebuild and full gates remain pending. The installed `6e779e1dd` and owner saves remain unchanged by source work.

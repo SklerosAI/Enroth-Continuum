@@ -76,3 +76,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-26: MM7 source `5f10b478b` adds a read-only Session mods panel to the pause menu. Six MM7 cases, one MM6
   isolation case, all 1,137 unit checks without skips, style and scoped clang-tidy 22 pass. An absent-entry negative
   control fails as expected, and four hidden frames are inspected whole. The installed `6e779e1dd` predates this panel.
+- 2026-11-26: `8b860dc2a` adds seven compatible MM6 party buffs cast through the spellbook in one session. Continuous
+  tapes check prior effects, exact mana, recovery and HUD draw calls. The original focused cases and all-99 book
+  learning sweep remain. The omission negative fails as expected, focused MM6 and MM7 controls, style and scoped
+  clang-tidy pass. The installed helpers' older configure-time version string is recorded separately from the
+  verified candidate hashes and build records. The next common build will refresh that metadata.

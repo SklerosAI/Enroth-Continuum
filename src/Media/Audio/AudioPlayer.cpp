@@ -476,6 +476,6 @@ Blob AudioPlayer::LoadSound(std::string_view pSoundName) {
 
 void AudioPlayer::playSpellSound(SpellId spell, bool is_impact, SoundPlaybackMode mode, Pid pid) {
     if (spell != SPELL_NONE)
-        playSound(static_cast<SoundId>(SpellSoundIds[spell] + is_impact), mode, pid);
+        playSound(static_cast<SoundId>(std::to_underlying(soundForSpell(spell)) + is_impact), mode, pid);
 }
 

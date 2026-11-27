@@ -75,9 +75,9 @@ class AudioPlayer {
     /**
      * Play sound of spell casting or spell sprite impact.
      *
-     * @param spell                     Spell ID of spell. Indexes into `SpellSoundIds`.
+     * @param spell                     Spell ID of spell, see `soundForSpell`.
      * @param is_impact                 Indicates sound of spell impact, if true sound ID
-     *                                  will be SpellSoundIds[spell] + 1.
+     *                                  will be soundForSpell(spell) + 1.
      * @param mode                      Playback mode.
      * @param pid                       `Pid` of sound originator. See `playSound` description.
      */

@@ -7,6 +7,7 @@ set(ENGINE_SPELLS_SOURCES
         MM6PowerCureRules.cpp
         MM6TimedCureRules.cpp
         MM6CombatBuffRules.cpp
+        MM8SpellData.cpp
         Spells.cpp)
 
 set(ENGINE_SPELLS_HEADERS
@@ -16,13 +17,14 @@ set(ENGINE_SPELLS_HEADERS
         MM6PowerCureRules.h
         MM6TimedCureRules.h
         MM6CombatBuffRules.h
+        MM8SpellData.h
         SpellBuff.h
         SpellEnums.h
         SpellEnumFunctions.h
         Spells.h)
 
 add_library(engine_spells STATIC ${ENGINE_SPELLS_SOURCES} ${ENGINE_SPELLS_HEADERS})
-target_link_libraries(engine_spells PUBLIC engine)
+target_link_libraries(engine_spells PUBLIC engine engine_mm8_executable)
 target_check_style(engine_spells)
 
 if(OE_BUILD_TESTS)
@@ -33,6 +35,11 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm6_spell_rules PUBLIC testing_unit engine_spells)
     target_check_style(test_engine_mm6_spell_rules)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm6_spell_rules)
+
+    add_library(test_engine_mm8_spell_data OBJECT Tests/MM8SpellData_ut.cpp)
+    target_link_libraries(test_engine_mm8_spell_data PUBLIC testing_unit engine_spells)
+    target_check_style(test_engine_mm8_spell_data)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_spell_data)
 
     set(TEST_ENGINE_SPELLS_SOURCES Tests/Spells_ut.cpp)
     add_library(test_engine_spells OBJECT ${TEST_ENGINE_SPELLS_SOURCES})

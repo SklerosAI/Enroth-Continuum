@@ -12,6 +12,7 @@
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Random/Random.h"
@@ -20,7 +21,6 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
-#include "Engine/Spells/SpellEnumFunctions.h"
 
 #include "Library/Serialization/Serialization.h"
 
@@ -196,7 +196,7 @@ SpellData::SpellData(int16_t inNormalMana,
  *                                                 |   |   |   |     |     |     |     |   |   |  |  Required skill mastery
  *                                                 |   |   |   |     |     |     |     |   |   |  |  |
  */
-IndexedArray<SpellData, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> pSpellDatas = {
+IndexedArray<SpellData, SPELL_FIRST_REGULAR, SPELL_LAST_MM8> pSpellDatas = {
     {SPELL_FIRE_TORCH_LIGHT,            SpellData( 1,  1,  1,  1,   60,   60,   60,   40,  0,  0, 0, MASTERY_NOVICE)},
     {SPELL_FIRE_FIRE_BOLT,              SpellData( 2,  2,  2,  2,  110,  110,  100,   90,  0,  3, 0, MASTERY_NOVICE)},
     {SPELL_FIRE_PROTECTION_FROM_FIRE,   SpellData( 3,  3,  3,  3,  120,  120,  120,  120,  0,  0, 0, MASTERY_NOVICE)},
@@ -303,7 +303,26 @@ IndexedArray<SpellData, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> pSpellDatas = {
     {SPELL_DARK_SACRIFICE,              SpellData(45, 45, 45, 45,  200,  200,  200,  150,  0,  0, 0, MASTERY_MASTER)},
     {SPELL_DARK_DRAGON_BREATH,          SpellData(50, 50, 50, 50,  120,  120,  120,  100,  0, 25, 0, MASTERY_MASTER)},
     {SPELL_DARK_ARMAGEDDON,             SpellData(55, 55, 55, 55,  250,  250,  250,  250, 50,  1, 0, MASTERY_MASTER)},
-    {SPELL_DARK_SOULDRINKER,            SpellData(60, 60, 60, 60,  300,  300,  300,  300, 25,  8, 0, MASTERY_GRANDMASTER)}
+    {SPELL_DARK_SOULDRINKER,            SpellData(60, 60, 60, 60,  300,  300,  300,  300, 25,  8, 0, MASTERY_GRANDMASTER)},
+
+    // MM8's own spells get their rows from `mm8::loadSpellRules`.
+    {SPELL_BOW_ARROW,                     SpellData()},
+    {SPELL_101,                           SpellData()},
+    {SPELL_BLASTER_PROJECTILE,            SpellData()},
+    {SPELL_LIGHT_SUMMON_WISP,             SpellData()},
+    {SPELL_DARK_DARK_GRASP,               SpellData()},
+    {SPELL_DARK_ELF_GLAMOUR,              SpellData()},
+    {SPELL_DARK_ELF_TRAVELERS_BOON,       SpellData()},
+    {SPELL_DARK_ELF_BLIND,                SpellData()},
+    {SPELL_DARK_ELF_DARKFIRE_BOLT,        SpellData()},
+    {SPELL_VAMPIRE_LIFEDRAIN,             SpellData()},
+    {SPELL_VAMPIRE_LEVITATE,              SpellData()},
+    {SPELL_VAMPIRE_CHARM,                 SpellData()},
+    {SPELL_VAMPIRE_MISTFORM,              SpellData()},
+    {SPELL_DRAGON_FEAR,                   SpellData()},
+    {SPELL_DRAGON_FLAME_BLAST,            SpellData()},
+    {SPELL_DRAGON_FLIGHT,                 SpellData()},
+    {SPELL_DRAGON_WING_BUFFET,            SpellData()}
 };
 
 IndexedArray<std::array<struct SpellBookIconPos, 12>, MAGIC_SCHOOL_FIRST, MAGIC_SCHOOL_LAST> pIconPos = {
@@ -442,6 +461,24 @@ const IndexedArray<uint16_t, SPELL_FIRST_WITH_SPRITE, SPELL_LAST_WITH_SPRITE> Sp
     {SPELL_BLASTER_PROJECTILE, 00000}
 }};
 
+SpriteId spriteForSpell(SpellId spell) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::spriteForSpell(mm8::spellPresentation(), spell);
+    return SpellSpriteMapping[spell];
+}
+
+SoundId soundForSpell(SpellId spell) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::soundForSpell(mm8::spellPresentation(), spell);
+    return static_cast<SoundId>(SpellSoundIds[spell]);
+}
+
+SoundId spellFailSound() {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return static_cast<SoundId>(142);
+    return SOUND_spellfail0201;
+}
+
 void SpellBuff::Reset() {
     skillMastery = MASTERY_NONE;
     power = 0;
@@ -545,8 +582,6 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle) {
         pInfos[uSpellID].pExpertSkillDesc = unquote(tokens[7]);
         pInfos[uSpellID].pMasterSkillDesc = unquote(tokens[8]);
         pInfos[uSpellID].pGrandmasterSkillDesc = unquote(tokens[9]);
-        if (!isRegularSpell(uSpellID))
-            continue; // MM8's own spells have no SpellData yet.
         pSpellDatas[uSpellID].flags |= tokens[10].contains('m') || tokens[10].contains('M') ? SPELL_CASTABLE_BY_MONSTER : SpellFlags();
         pSpellDatas[uSpellID].flags |= tokens[10].contains('e') || tokens[10].contains('E') ? SPELL_CASTABLE_BY_EVENT : SpellFlags();
         pSpellDatas[uSpellID].flags |= tokens[10].contains('c') || tokens[10].contains('C') ? SPELL_SHIFT_CLICK_CASTABLE : SpellFlags();

@@ -98,7 +98,7 @@ static void initSpellSprite(SpriteObject *spritePtr,
  */
 static void spellFailed(CastSpellInfo *pCastSpell, LstrId error_str_id) {
     engine->_statusBar->setEvent(error_str_id);
-    pAudioPlayer->playUISound(SOUND_spellfail0201);
+    pAudioPlayer->playUISound(spellFailSound());
     pCastSpell->uSpellID = SPELL_NONE;
 }
 
@@ -411,7 +411,7 @@ void CastSpellInfoHelpers::castSpell() {
             spell_targeted_at = stru_50C198.FindClosestActor(engine->config->gameplay.RangedAttackDepth.value(), 1, target_undead);
         }
 
-        pSpellSprite.spriteId = SpellSpriteMapping[pCastSpell->uSpellID];
+        pSpellSprite.spriteId = spriteForSpell(pCastSpell->uSpellID);
         if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == SPELL_BLASTER_PROJECTILE)
             pSpellSprite.spriteId = static_cast<SpriteId>(590); // MM6 blasters fire the laser bolt, MM6 has no object 555.
         if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == SPELL_BOW_ARROW)

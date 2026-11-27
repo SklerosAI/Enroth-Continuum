@@ -6,6 +6,7 @@
 #include <string>
 
 #include "Engine/Objects/ItemEnums.h"
+#include "Engine/Data/SoundEnums.h"
 #include "Engine/GameTitle.h"
 #include "Engine/MM6/MM6SpellDamageTag.h"
 #include "Engine/Objects/CharacterEnums.h"
@@ -73,8 +74,25 @@ extern SpellStats *pSpellStats;
 extern IndexedArray<std::array<struct SpellBookIconPos, 12>, MAGIC_SCHOOL_FIRST, MAGIC_SCHOOL_LAST> pIconPos;
 
 extern const IndexedArray<SpriteId, SPELL_FIRST_WITH_SPRITE, SPELL_LAST_WITH_SPRITE> SpellSpriteMapping;  // 4E3ACC
-extern IndexedArray<SpellData, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> pSpellDatas;
+extern IndexedArray<SpellData, SPELL_FIRST_REGULAR, SPELL_LAST_MM8> pSpellDatas;
 extern const IndexedArray<uint16_t, SPELL_FIRST_WITH_SPRITE, SPELL_LAST_WITH_SPRITE> SpellSoundIds;
+
+/**
+ * @param spell                         Spell, or the bow, blaster or unused 101 projectile.
+ * @return                              Sprite object of the spell's projectile or effect in the running title.
+ */
+SpriteId spriteForSpell(SpellId spell);
+
+/**
+ * @param spell                         Spell, or the bow, blaster or unused 101 projectile.
+ * @return                              Cast sound of the spell in the running title. Its impact sound is the next id.
+ */
+SoundId soundForSpell(SpellId spell);
+
+/**
+ * @return                              The `spellfail0201` sound a refused spell plays, MM8 numbers it differently.
+ */
+SoundId spellFailSound();
 
 /**
  * @offset 0x43AFE3

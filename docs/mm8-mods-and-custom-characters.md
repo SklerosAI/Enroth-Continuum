@@ -139,6 +139,10 @@ Missing art falls back safely. Invalid override data leaves native templates int
 
 ## Shared implementation and save compatibility
 
+The owner also plans an [adjustable creation-point mod](mods-and-atlas.md#planned-character-creation-bonus-point-mod)
+for all three titles. MM8's native protagonist pool is 15 points. A future title-specific Atlas setting may raise or
+lower it without changing native stat exchange rules, recruited characters or existing saves. This is planning only.
+
 Reuse the existing popup, transaction and validation mechanisms, with providers for MM8 reward pools, IDs, RNG,
 inventory and persistence. Extract shared behavior only where its semantics match. Do not clone a full reroll engine,
 and do not enable MM8 by removing a title check from an MM7-only function.

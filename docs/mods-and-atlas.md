@@ -82,6 +82,38 @@ Pinned references:
 - [License](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/LICENSE.md)
 - [Credits](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/CREDIT.md)
 
+## Planned character-creation bonus-point mod
+
+The owner requests an adjustable creation-point budget on 2026-11-27, to increase or decrease the normal bonus
+points for a new game. Record this as future mod work for MM6, MM7 and MM8. No engine setting is implemented yet.
+
+| Title | Native budget | Applies to |
+| --- | --- | --- |
+| MM6 | 50 | The four-character party's shared pool. |
+| MM7 | 50 | The four-character party's shared pool. |
+| MM8 | 15 | The starting protagonist. |
+
+Atlas will offer an independent Vanilla/Custom budget per title, showing the native default and a custom integer.
+Default to Vanilla. Support values above and below the native budget, including zero bonus points. Validate a
+bounded nonnegative integer and reject a budget that the chosen creation rules cannot spend legally. Choose the
+upper limit during implementation, using each title's legal stat maxima and exchange rates.
+
+Change only the available creation-point pool. Preserve native starting stats, stat minimums/maximums, class/race
+exchange costs and skill-selection rules. The creation screen must display the selected budget honestly and keep
+its ordinary spending validation. Resetting creation retains the selected launch budget. Returning to Vanilla
+restores the native budget for the next new game.
+
+Existing characters and loaded saves retain their earned stats. Do not recalculate them from a later Atlas setting,
+give points to recruited Inn characters, or grant the budget again during cross-game transfer. Per-title preferences
+and launch configuration stay isolated. Vanilla tests must keep their original budgets and results.
+
+Future acceptance covers lower/higher/zero budgets, native defaults, legal spending and refund costs, reset and
+class changes, invalid/unspendable values, title isolation and unchanged existing saves.
+
+Rule sources: [MM6 creation](mm6-characters-items-spells.md),
+[MM6/MM7 point accounting](../src/Engine/Objects/Character.cpp), and
+[MM8 data and rules](mm8-data-and-rules.md). The MM8 budget is established from GOG `0x49170C`.
+
 ## Helpers and title locks
 
 The Atlas launches one of three helpers from `Contents/Helpers/<Name>.app`:

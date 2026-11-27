@@ -132,3 +132,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   standalone Atlas versions, preserving MM7 and separating campaign adapters from common rules, cards and AI.
 - 2026-11-27: Added the planned ArcoMage HD AI adaptation to docs and Atlas, with pinned decision-code and license
   references. OpenEnroth remains the shared Arcomage implementation. No AI code is imported.
+- 2026-11-27: Added the planned per-title character-creation bonus-point mod to docs and Atlas, supporting higher or
+  lower native budgets for new games while preserving native stat rules and existing saves. No override is active.

@@ -86,6 +86,9 @@ and separate presentation, quest/reward and persistence adapters. Existing MM7 b
 Additional opponent strategies/difficulty profiles adapted from ArcoMage HD are also planned, with pinned-source
 and license references in [the AI plan](../docs/mods-and-atlas.md#deferred-additional-arcomage-ai-opponents).
 [The collection specification](../docs/arcomage-three-rings.md) owns the complete requirements.
+The Mods view also records a future per-title creation-point budget override. It will allow more or fewer attribute
+bonus points while retaining each title's native stat rules. The informational entry has no active setting.
+See [the creation-point mod plan](../docs/mods-and-atlas.md#planned-character-creation-bonus-point-mod).
 
 ## Private data
 

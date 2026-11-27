@@ -276,6 +276,67 @@ GAME_TEST(MM6SpiritMindBodySpells, ResurrectionWindow) {
     }
 }
 
+GAME_TEST(MM6SpiritMindBodySpells, RaiseDeadAtMinusMaxHitPoints) {
+    // Raise Dead leaves hit points as they are, as MM6 does. A character raised at minus his maximum hit points dies
+    // again at once, one hit point above that he stays unconscious. Fixture: the blow that killed him.
+    for (int aboveMinusMax : {0, 1}) {
+        SCOPED_TRACE(fmt::format("aboveMinusMax={}", aboveMinusMax));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_RAISE_DEAD, CombinedSkillValue(1, MASTERY_NOVICE));
+        Character &knight = pParty->pCharacters[KNIGHT];
+        const int health = -knight.GetMaxHealth() + aboveMinusMax;
+        knight.health = health;
+        knight.conditions.set(CONDITION_DEAD, pParty->GetPlayingTime() - Duration::fromMinutes(1));
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto deathTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.get(CONDITION_DEAD); });
+        auto weakTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+        auto hpTape = charTapes.hp(KNIGHT);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_RAISE_DEAD);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(conditionTape, aboveMinusMax ? tape(CONDITION_DEAD, CONDITION_UNCONSCIOUS) : tape(CONDITION_DEAD));
+        ASSERT_EQ(deathTape.size(), 2);
+        if (aboveMinusMax)
+            EXPECT_EQ(deathTape.back(), Time());
+        else
+            EXPECT_GT(deathTape.back(), deathTape.front()); // He died again.
+        EXPECT_EQ(weakTape, tape(false, true));
+        EXPECT_EQ(hpTape, tape(health));
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, ResurrectionAtMinusMaxHitPoints) {
+    // Resurrection leaves hit points as they are, as MM6 does. A character eradicated at minus his maximum hit points
+    // is dead too, which Resurrection doesn't cure, one hit point above that he comes back unconscious.
+    for (int aboveMinusMax : {0, 1}) {
+        SCOPED_TRACE(fmt::format("aboveMinusMax={}", aboveMinusMax));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_RESURRECTION, CombinedSkillValue(1, MASTERY_EXPERT));
+        Character &knight = pParty->pCharacters[KNIGHT];
+        const int health = -knight.GetMaxHealth() + aboveMinusMax;
+        knight.health = health;
+        knight.conditions.set(CONDITION_ERADICATED, pParty->GetPlayingTime() - Duration::fromMinutes(1));
+        game.tick(); // MM6 sets a character at minus his maximum hit points dead.
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto deadTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_DEAD); });
+        auto weakTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+        auto hpTape = charTapes.hp(KNIGHT);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_RESURRECTION);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(conditionTape, tape(CONDITION_ERADICATED, aboveMinusMax ? CONDITION_UNCONSCIOUS : CONDITION_DEAD));
+        EXPECT_EQ(deadTape, tape(aboveMinusMax == 0));
+        EXPECT_EQ(weakTape, tape(false, true));
+        EXPECT_EQ(hpTape, tape(health));
+    }
+}
+
 GAME_TEST(MM6SpiritMindBodySpells, SharedLife) {
     // Shared Life was turned down as not available. It pools the hit points of the characters who are awake, adds 1
     // per skill point at Normal, and deals the pool out evenly. A sleeping character keeps its own.

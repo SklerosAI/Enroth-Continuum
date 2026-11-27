@@ -610,7 +610,7 @@ void stru262_TurnBased::AIAttacks(unsigned int queue_index) {
             if (pActors[actor_id].currentActionTime >= pActors[actor_id].currentActionLength) {
                 switch (pActors[actor_id].aiState) {
                     case AttackingMelee:
-                        v19 = pActors[actor_id].special_ability_use_check(actor_id);
+                        v19 = pActors[actor_id].special_ability_use_check(actor_id, 1);
                         pushMeleeAttack(pQueue[queue_index].uPackedID, pActors[actor_id].pos + Vec3f(0, 0, pActors[actor_id].height / 2), v19);
                         Actor::AI_Stand(actor_id, ai_near_actors_targets_pid[actor_id], 0_ticks, &a4);
                         break;
@@ -717,7 +717,7 @@ void stru262_TurnBased::AI_Action_(int queue_index) {
             }
             if (pActors[actor_id].monsterInfo.hostilityType == HOSTILITY_LONG && v22 &&
                 (signed int)v9 < 5120) {
-                v14 = pActors[actor_id].special_ability_use_check(actor_id);
+                v14 = pActors[actor_id].special_ability_use_check(actor_id, v9);
                 pQueue[queue_index].AI_action_type = TE_AI_STAND;
                 switch (v14) {
                     case ABILITY_ATTACK1:

@@ -234,6 +234,17 @@ void Actor::SetRandomGoldIfTheresNoItem() {
     this->attributes |= ACTOR_HAS_ITEM;
 }
 
+/**
+ * @param spell                         Spell a monster may pick.
+ * @return                              Whether the original monster spell routine has no case for the spell and the
+ *                                      GrayFace patch keeps monsters from picking it.
+ */
+static bool isUnimplementedMonsterSpell(SpellId spell) {
+    if (spell == SPELL_LIGHT_PARALYZE)
+        return engine->gameTitle() == GameTitle::MM8;
+    return spell == SPELL_AIR_IMPLOSION || spell == SPELL_EARTH_MASS_DISTORTION;
+}
+
 //----- (00404AC7) --------------------------------------------------------
 void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                            SpellId uSpellID, ActorAbility a4, CombinedSkillValue uSkillMastery) {
@@ -250,7 +261,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
     SpriteObject sprite;
     Actor *actorPtr = &pActors[uActorID];
     int realPoints = uSkillMastery.level();
-    Mastery masteryLevel = uSkillMastery.mastery();
+    Mastery masteryLevel = std::max(uSkillMastery.mastery(), MASTERY_NOVICE); // MM7.exe and MM8-Rel.exe read a skill of 0 as Novice, MM8's out07.odm has such casters.
     int distancemod = 3;
     int spriteId = -1;
 
@@ -282,6 +293,37 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
         sprite.spellCasterAbility = a4;
 
         spriteId = sprite.Create(pDir->uYawAngle, pDir->uPitchAngle, pObjectTable->pObjects[sprite.uObjectDescID].uSpeed, 0);
+        if (spriteId != -1) {
+            pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Sprite, spriteId));
+        }
+    };
+
+    auto launchSpray = [&](int pieces) {
+        sprite.spriteId = SpellSpriteMapping[uSpellID];
+        sprite.uObjectDescID = GetObjDescId(uSpellID);
+        sprite.containing_item.Reset();
+        sprite.uSpellID = uSpellID;
+        sprite.spell_level = uSkillMastery.level();
+        sprite.spell_skill = MASTERY_NONE; // TODO(captainurist): why do we ignore passed skill mastery?
+        sprite.vPosition = actorPtr->pos + Vec3f(0, 0, actorPtr->height / 2);
+        sprite.uFacing = pDir->uYawAngle;
+        sprite.uAttributes = 0;
+        sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
+        sprite.spell_caster_pid = Pid(OBJECT_Actor, uActorID);
+        sprite.timeSinceCreated = 0_ticks;
+        sprite.spell_target_pid = Pid();
+        sprite.field_60_distance_related_prolly_lod = 3;
+        sprite.spellCasterAbility = a4;
+
+        int spell_spray_angle_start = ONE_THIRD_PI / -2;
+        int spell_spray_angle_end = ONE_THIRD_PI / 2;
+        if (spell_spray_angle_start <= spell_spray_angle_end) {
+            do {
+                sprite.uFacing = spell_spray_angle_start + pDir->uYawAngle;
+                spriteId = sprite.Create(sprite.uFacing, pDir->uPitchAngle, pObjectTable->pObjects[sprite.uObjectDescID].uSpeed, 0);
+                spell_spray_angle_start += ONE_THIRD_PI / (pieces - 1);
+            } while (spell_spray_angle_start <= spell_spray_angle_end);
+        }
         if (spriteId != -1) {
             pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Sprite, spriteId));
         }
@@ -411,33 +453,34 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     break;
             }
 
-            sprite.spriteId = SpellSpriteMapping[uSpellID];
-            sprite.uObjectDescID = GetObjDescId(uSpellID);
-            sprite.containing_item.Reset();
-            sprite.uSpellID = SPELL_AIR_SPARKS;
-            sprite.spell_level = uSkillMastery.level();
-            sprite.spell_skill = MASTERY_NONE; // TODO(captainurist): why do we ignore passed skill mastery?
-            sprite.vPosition = actorPtr->pos + Vec3f(0, 0, actorPtr->height / 2);
-            sprite.uFacing = pDir->uYawAngle;
-            sprite.uAttributes = 0;
-            sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
-            sprite.spell_caster_pid = Pid(OBJECT_Actor, uActorID);
-            sprite.timeSinceCreated = 0_ticks;
-            sprite.spell_target_pid = Pid();
-            sprite.field_60_distance_related_prolly_lod = 3;
-            sprite.spellCasterAbility = a4;
+            launchSpray(sparks);
+            break;
+        }
 
-            int spell_spray_angle_start = ONE_THIRD_PI / -2;
-            int spell_spray_angle_end = ONE_THIRD_PI / 2;
-            if (spell_spray_angle_start <= spell_spray_angle_end) {
-                do {
-                    sprite.uFacing = spell_spray_angle_start + pDir->uYawAngle;
-                    spriteId = sprite.Create(sprite.uFacing, pDir->uPitchAngle, pObjectTable->pObjects[sprite.uObjectDescID].uSpeed, 0);
-                    spell_spray_angle_start += ONE_THIRD_PI / (sparks - 1);
-                } while (spell_spray_angle_start <= spell_spray_angle_end);
+        case SPELL_WATER_POISON_SPRAY:
+        {
+            int shots;
+            switch (masteryLevel) {
+                default:
+                    assert(false);
+                case MASTERY_NOVICE:
+                    shots = 1;
+                    break;
+                case MASTERY_EXPERT:
+                    shots = 3;
+                    break;
+                case MASTERY_MASTER:
+                    shots = 5;
+                    break;
+                case MASTERY_GRANDMASTER:
+                    shots = 7;
+                    break;
             }
-            if (spriteId != -1) {
-                pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Sprite, spriteId));
+
+            if (shots == 1) {
+                launchProjectile();
+            } else {
+                launchSpray(shots);
             }
             break;
         }
@@ -566,6 +609,12 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
             pAudioPlayer->playSound(SOUND_51heroism03, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
             break;
 
+        case SPELL_BODY_FIRST_AID:
+            actorPtr->hp = std::min<int>(actorPtr->hp + 5 + grng->randomDice(realPoints, std::to_underlying(masteryLevel) + 1), actorPtr->monsterInfo.hp);
+            spell_fx_renderer->sparklesOnActorAfterItCastsBuff(actorPtr, colorTable.JazzberryJam);
+            pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
+            break;
+
         case SPELL_BODY_POWER_CURE:
             actorPtr->hp += 5 * realPoints + 10;
             if (actorPtr->hp >= actorPtr->monsterInfo.hp) {
@@ -576,6 +625,8 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
             break;
 
         case SPELL_LIGHT_PARALYZE:
+            if (engine->gameTitle() == GameTitle::MM8)
+                break; // MM8-Rel.exe has no monster Paralyze, the turn is lost.
             // TODO(pskelton): This is a vanilla bug - monsters with instant targeting spells can't actually use them - #1246
             MM_INFO("Spell Paralyze cast - replaced with dispel");
             [[fallthrough]];
@@ -668,34 +719,7 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                     break;
             }
 
-            sprite.spriteId = SpellSpriteMapping[uSpellID];
-            sprite.uObjectDescID = GetObjDescId(uSpellID);
-            sprite.containing_item.Reset();
-            sprite.uSpellID = uSpellID;
-            sprite.spell_level = uSkillMastery.level();
-            sprite.spell_skill = MASTERY_NONE; // TODO(captainurist): why do we ignore passed skill mastery?
-            sprite.vPosition = actorPtr->pos + Vec3f(0, 0, actorPtr->height / 2);
-            sprite.uFacing = pDir->uYawAngle;
-            sprite.uAttributes = 0;
-            sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
-            sprite.spell_caster_pid = Pid(OBJECT_Actor, uActorID);
-            sprite.timeSinceCreated = 0_ticks;
-            sprite.spell_target_pid = Pid();
-            sprite.field_60_distance_related_prolly_lod = 3;
-            sprite.spellCasterAbility = a4;
-
-            int spell_spray_angle_start = ONE_THIRD_PI / -2;
-            int spell_spray_angle_end = ONE_THIRD_PI / 2;
-            if (spell_spray_angle_start <= spell_spray_angle_end) {
-                do {
-                    sprite.uFacing = spell_spray_angle_start + pDir->uYawAngle;
-                    spriteId = sprite.Create(sprite.uFacing, pDir->uPitchAngle, pObjectTable->pObjects[sprite.uObjectDescID].uSpeed, 0);
-                    spell_spray_angle_start += ONE_THIRD_PI / (pieces - 1);
-                } while (spell_spray_angle_start <= spell_spray_angle_end);
-            }
-            if (spriteId != -1) {
-                pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Sprite, spriteId));
-            }
+            launchSpray(pieces);
             break;
         }
 
@@ -718,6 +742,50 @@ void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
             spell_fx_renderer->sparklesOnActorAfterItCastsBuff(actorPtr, colorTable.MediumGrey);
             pAudioPlayer->playSound(SOUND_Sacrifice2, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
             break;
+
+        case SPELL_FIRE_INFERNO:
+        case SPELL_SPIRIT_SPIRIT_LASH:
+        case SPELL_LIGHT_PRISMATIC_LIGHT:
+        {
+            sprite.spriteId = SpellSpriteMapping[uSpellID];
+            sprite.uObjectDescID = GetObjDescId(uSpellID);
+            sprite.containing_item.Reset();
+            sprite.uSpellID = uSpellID;
+            sprite.spell_level = uSkillMastery.level();
+            sprite.spell_skill = MASTERY_NONE;
+            sprite.uAttributes = 0;
+            sprite.timeSinceCreated = 0_ticks;
+            sprite.spell_caster_pid = Pid(OBJECT_Actor, uActorID);
+            sprite.field_60_distance_related_prolly_lod = 0;
+            sprite.spellCasterAbility = a4;
+
+            Pid target = ai_near_actors_targets_pid[uActorID];
+            if (target.type() == OBJECT_Character) {
+                sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 2);
+                sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
+                sprite.spell_target_pid = Pid();
+                spriteId = sprite.Create(0, 0, 0, 0);
+                if (spriteId != -1) {
+                    for (int i = 0; i < pParty->pCharacters.size(); i++)
+                        DamageCharacterFromMonster(Pid(OBJECT_Sprite, spriteId), a4, i);
+                }
+            } else if (target.type() == OBJECT_Actor) {
+                const Actor &victim = pActors[target.id()];
+                sprite.vPosition = victim.pos + Vec3f(0, 0, victim.height * 0.8f);
+                sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
+                sprite.spell_target_pid = target;
+                spriteId = sprite.Create(0, 0, 0, 0);
+                if (spriteId != -1)
+                    ActorDamageFromMonster(Pid(OBJECT_Sprite, spriteId), target.id(), Vec3f(), a4);
+            }
+            pAudioPlayer->playSpellSound(uSpellID, false, SOUND_MODE_PID, Pid(OBJECT_Actor, uActorID));
+            break;
+        }
+
+        case SPELL_AIR_IMPLOSION:
+        case SPELL_EARTH_MASS_DISTORTION:
+        case SPELL_LIGHT_DAY_OF_THE_GODS:
+            break; // The original monster spell routine has no case for these, the turn is lost.
 
         default:
             assert(false);
@@ -2751,7 +2819,7 @@ void Actor::UpdateActorAI() {
             if (pActor->currentActionTime < pActor->currentActionLength) {
                 continue;
             } else if (pActor->aiState == AttackingMelee) {
-                pushMeleeAttack(actorPid, pActor->pos + Vec3f(0, 0, pActor->height / 2), pActor->special_ability_use_check(actor_id));
+                pushMeleeAttack(actorPid, pActor->pos + Vec3f(0, 0, pActor->height / 2), pActor->special_ability_use_check(actor_id, 1));
             } else if (pActor->aiState == AttackingRanged1) {
                 Actor::AI_RangedAttack(actor_id, pDir, pActor->monsterInfo.attack1MissileType, ABILITY_ATTACK1);  // light missile
             } else if (pActor->aiState == AttackingRanged2) {
@@ -2835,7 +2903,7 @@ void Actor::UpdateActorAI() {
             // rand();
             pActor->attributes &= ~ACTOR_LAST_SPELL_MISSED;  // ~0x40000
             if (v81 < 5120) {
-                v45 = pActor->special_ability_use_check(actor_id);
+                v45 = pActor->special_ability_use_check(actor_id, v81);
                 if (v45 == ABILITY_ATTACK1) {
                     if (pActor->monsterInfo.attack1MissileType != MONSTER_PROJECTILE_NONE) {
                         if (pActor->monsterInfo.recoveryTime <= 0_ticks) {
@@ -3859,17 +3927,23 @@ void Actor::takeRerollLoot(const MonsterLootOffer &offer) {
 }
 
 //----- (00427102) --------------------------------------------------------
-bool Actor::_427102_IsOkToCastSpell(SpellId spell) {
+bool Actor::_427102_IsOkToCastSpell(SpellId spell, float distance) {
     if (engine->gameTitle() == GameTitle::MM6)
         return spell != SPELL_NONE; // MM6.exe 0x421C50 casts whenever the use roll says so.
     if (engine->gameTitle() == GameTitle::MM7 && !isRegularSpell(spell))
         return false;
+    if (engine->config->gameplay.FixUnimplementedMonsterSpells.value() && isUnimplementedMonsterSpell(spell))
+        return false;
 
     switch (spell) {
+        case SPELL_BODY_FIRST_AID:
         case SPELL_BODY_POWER_CURE: { // TODO(pskelton): Only cure below half health?
             if (this->hp >= this->monsterInfo.hp) return false;
             return true;
         }
+
+        case SPELL_SPIRIT_SPIRIT_LASH:
+            return distance <= 384; // MM8-Rel.exe 0x425DEF.
 
         case SPELL_LIGHT_DISPEL_MAGIC: {
             for (SpellBuff &buff : pParty->pPartyBuffs) {
@@ -3915,12 +3989,12 @@ bool Actor::_427102_IsOkToCastSpell(SpellId spell) {
 }
 
 //----- (0042704B) --------------------------------------------------------
-ActorAbility Actor::special_ability_use_check(int a2) {
+ActorAbility Actor::special_ability_use_check(int a2, float distance) {
     if (this->monsterInfo.specialAbilityType == MONSTER_SPECIAL_ABILITY_SUMMON && this->monsterInfo.specialAbilityDamageDiceBonus < 3 && grng->random(100) < 5)
         this->SummonMinion(a2);
 
-    bool okToCastSpell1 = this->_427102_IsOkToCastSpell(this->monsterInfo.spell1Id);
-    bool okToCastSpell2 = this->_427102_IsOkToCastSpell(this->monsterInfo.spell2Id);
+    bool okToCastSpell1 = this->_427102_IsOkToCastSpell(this->monsterInfo.spell1Id, distance);
+    bool okToCastSpell2 = this->_427102_IsOkToCastSpell(this->monsterInfo.spell2Id, distance);
     if (okToCastSpell1 && this->monsterInfo.spell1UseChance && grng->random(100) < this->monsterInfo.spell1UseChance)
         return ABILITY_SPELL1;
     if (okToCastSpell2 && this->monsterInfo.spell2UseChance && grng->random(100) < this->monsterInfo.spell2UseChance)

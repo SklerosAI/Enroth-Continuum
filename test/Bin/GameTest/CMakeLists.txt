@@ -18,6 +18,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp
+        GameTests_MonsterSpells.cpp
         GameTests_MM7SessionMods.cpp
         GameTests_MM7ConditionClearing.cpp
         GameTests_MM7EnvironmentAudit.cpp

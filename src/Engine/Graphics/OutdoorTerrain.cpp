@@ -32,8 +32,9 @@ void OutdoorTerrain::createDebugTerrain() {
 
 void OutdoorTerrain::changeSeason(int month, GameTitle gameTitle) {
     assert(month >= 0 && month <= 11);
-    if (gameTitle == GameTitle::MM6) {
-        _tileMap = Image<int16_t>::copy(_originalTileMap); // MM6 draws every map as authored in every month.
+    if (gameTitle == GameTitle::MM6 || gameTitle == GameTitle::MM8) {
+        // MM7's enum-based seasonal substitutions do not preserve native MM6/MM8 tile identities.
+        _tileMap = Image<int16_t>::copy(_originalTileMap);
         return;
     }
 

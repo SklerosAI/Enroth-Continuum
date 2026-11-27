@@ -9,6 +9,7 @@
 #include "Engine/Objects/Item.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/PartyCharacters.h"
 #include "Engine/Timer.h"
 
 #include "Engine/Data/SoundEnums.h"
@@ -268,9 +269,8 @@ struct Party {
      * @param character     `Character` pointer.
      * @return              0-based index of the given character in party.
      */
-    int getCharacterIdInParty(Character *character) {
-        assert(character >= pCharacters.data() && character < pCharacters.data() + pCharacters.size());
-        return character - pCharacters.data();
+    int getCharacterIdInParty(const Character *character) const {
+        return pCharacters.activeIndexOf(character);
     }
 
     Time &GetPlayingTime() { return this->playing_time; }
@@ -358,7 +358,7 @@ struct Party {
     PARTY_FLAGS_2 uFlags2 = {};
     PartyAlignment alignment = PartyAlignment_Neutral;
     IndexedArray<SpellBuff, PARTY_BUFF_FIRST, PARTY_BUFF_LAST> pPartyBuffs;
-    std::array<Character, 4> pCharacters;
+    PartyCharacters pCharacters;
     std::array<NPCData, 2> pHirelings;
     std::array<NPCSacrificeStatus, 2> pHirelingsSacrifice;
     Item pPickedItem;

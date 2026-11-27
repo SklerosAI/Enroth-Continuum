@@ -4,8 +4,9 @@ Proposed shared-engine boundaries for a complete MM8 campaign with minimal dupli
 
 ## Evidence and status
 
-This is a design, not an implemented interface. The inspected baseline is `4d1e9c714`, with the local data checks
-described in [MM8 assets](mm8-assets.md). Names such as `TitleSpec` below describe proposed responsibilities.
+Most interfaces below remain design proposals. Implemented seams are identified explicitly. The inspected planning
+baseline is `4d1e9c714`, with the local data checks described in [MM8 assets](mm8-assets.md).
+Names such as `TitleSpec` below describe proposed responsibilities.
 The [implementation plan](mm8-implementation-plan.md) orders the work and defines acceptance.
 
 The inspected planning baseline establishes a two-title engine. Initial implementation adds explicit MM8 startup
@@ -138,6 +139,17 @@ Otherwise a correct mastery table can coexist with a UI that refuses learning or
 ## Character roster and active party
 
 ### Ownership
+
+The implemented [PartyCharacters](../src/Engine/PartyCharacters.h) owns each party's records and exposes an ordered
+active-member range. MM6/MM7 retain four records and four occupied slots. MM8 has 50 roster records, initially one
+occupied slot and a maximum of five. An active slot resolves to its roster record, even when the records are not
+adjacent. Invalid or duplicate mappings fail before replacing the active mapping.
+
+Copies own independent active and inactive records. Moving a staged party into an equal-sized live roster retains
+existing character addresses. The range deliberately has no contiguous `data()` interface. The MM7 snapshot adapter
+continues to encode exactly four characters and rejects an MM8 roster, including one with four active members.
+[Ownership tests](../src/Engine/Tests/PartyCharacters_ut.cpp) cover these boundaries and detached Party copies.
+Recruitment, dismissal, protagonist rules, five-slot presentation and the MM8 save codec remain unimplemented.
 
 One roster owns persistent character records. Active party slots are an ordered, bounded mapping to those records.
 MM6/MM7 expose four permanent members through the same traversal surface. MM8 exposes only occupied slots, up to

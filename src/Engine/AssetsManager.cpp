@@ -51,7 +51,7 @@ AssetsManager::~AssetsManager() = default;
 void AssetsManager::releaseAllTextures() {
     MM_TRACE("Render - Releasing Textures.");
     // clears any textures from gpu
-    for (auto *cache : {&images, &bitmaps, &sprites})
+    for (auto *cache : {&images, &localizedImages, &bitmaps, &sprites})
         for (const auto &[name, image] : *cache)
             image->releaseRenderId();
     for (const auto &[name, image] : mm6SelectionFrames)
@@ -70,7 +70,7 @@ void AssetsManager::releaseImage(GraphicsImage *image) {
             mm6SelectionFrames.erase(it);
             return;
         }
-    for (auto *cache : {&images, &bitmaps, &sprites}) {
+    for (auto *cache : {&images, &localizedImages, &bitmaps, &sprites}) {
         auto pos = cache->find(image->name());
         if (pos != cache->end() && pos->second.get() == image) {
             cache->erase(pos);
@@ -89,6 +89,15 @@ GraphicsImage *AssetsManager::getIcon(std::string_view name) {
         i = images.emplace(filename, GraphicsImage::Create(std::make_unique<Icon_LOD_Loader>(engine->resources(), filename))).first;
 
     return i->second.get();
+}
+
+GraphicsImage *AssetsManager::getLocalizedIcon(std::string_view name) {
+    std::string filename = ascii::toLower(name);
+    auto entry = localizedImages.find(filename);
+    if (entry == localizedImages.end())
+        entry = localizedImages.emplace(filename, GraphicsImage::Create(
+            std::make_unique<LocalizedIcon_LOD_Loader>(engine->resources(), filename))).first;
+    return entry->second.get();
 }
 
 GraphicsImage *AssetsManager::getMM6SelectionFrame() {

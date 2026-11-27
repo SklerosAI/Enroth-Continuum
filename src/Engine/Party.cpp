@@ -174,7 +174,8 @@ void Party::zero(bool resetMouseCursor) {
     _roundingDt = 0_ticks;
 
     // Characters
-    for (Character &player : this->pCharacters) {
+    pCharacters.configureForTitle(engine ? engine->gameTitle() : pCharacters.gameTitle());
+    for (Character &player : pCharacters.roster()) {
         player.Zero();
         if (engine && engine->gameTitle() == GameTitle::MM6)
             player.inventory = CharacterInventory::forMM6();
@@ -415,7 +416,7 @@ unsigned int Party::fame() {
         UINT_MAX);  // min wasn't present, but could be incorrect without it
 }
 
-static void setProvisionalMM6Portraits(std::array<Character, 4> &characters) {
+static void setProvisionalMM6Portraits(PartyCharacters &characters) {
     // The original Quick Start fixture is still under investigation. These
     // creation defaults only keep every face and voice in the verified MM6 range.
     constexpr std::array<int, 4> faces = {0, 1, mm6::kMasculineFaceCount, mm6::kMasculineFaceCount + 1};

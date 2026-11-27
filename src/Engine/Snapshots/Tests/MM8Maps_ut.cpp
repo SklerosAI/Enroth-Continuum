@@ -1,18 +1,81 @@
 #include <cstring>
+#include <array>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
+#include <utility>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/TableSerialization.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
+#include "Engine/Graphics/OutdoorTerrain.h"
+#include "Engine/Graphics/OutdoorTileProjection.h"
+#include "Engine/Tables/TileTable.h"
 
 #include "Library/Binary/BlobSerialization.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/MemSet.h"
+#include "Utility/ScopedRollback.h"
+
+UNIT_TEST(MM8Maps, OutdoorTileBanksAndExtendedFourthSelector) {
+    EXPECT_EQ(mm8::outdoorTileTable(0), "dtile.bin");
+    EXPECT_EQ(mm8::outdoorTileTable(1), "dtile2.bin");
+    EXPECT_EQ(mm8::outdoorTileTable(2), "dtile3.bin");
+    EXPECT_THROW(mm8::outdoorTileTable(-1), Exception);
+    EXPECT_THROW(mm8::outdoorTileTable(3), Exception);
+    constexpr std::array<int, 4> bases = {400, 800, 1200, 1600};
+    constexpr auto cases = std::to_array<std::pair<int, int>>({
+        {0, 0}, {89, 89}, {90, 400}, {125, 435}, {126, 800}, {161, 835}, {162, 1200}, {197, 1235},
+        {198, 1600}, {233, 1635}, {234, 1636}, {255, 1657}});
+    for (auto [local, expected] : cases)
+        EXPECT_EQ(mm8::outdoorTileId(bases, local, 2000), expected) << local;
+    EXPECT_EQ(outdoorGlobalTileId(bases, 255), 0); // Legacy titles retain their reserved-range rule.
+    EXPECT_THROW(mm8::outdoorTileId(bases, 255, 1657), Exception);
+    EXPECT_THROW(mm8::outdoorTileId({-1, 0, 0, 0}, 90, 2000), Exception);
+    EXPECT_THROW(mm8::outdoorTileId(bases, -1, 2000), Exception);
+    EXPECT_THROW(mm8::outdoorTileId(bases, 256, 2000), Exception);
+}
+
+UNIT_TEST(MM8Maps, OwnedTerrainUsesAuthoredTilesFromEachMapsBank) {
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    std::array<TileTable, 3> banks;
+    std::array<bool, 3> used{};
+    for (int i = 0; i < banks.size(); ++i)
+        deserialize(data->textData(mm8::outdoorTileTable(i)), &banks[i], GameTitle::MM8);
+    for (const std::string &name : data->mapNames(".odm")) {
+        SCOPED_TRACE(name);
+        auto location = std::make_unique<OutdoorLocation_MM8>();
+        deserialize(data->gamesData(name), location.get());
+        const int bank = static_cast<unsigned char>(location->description.back());
+        ASSERT_LT(bank, banks.size());
+        used[bank] = true;
+        ScopedRollback currentTiles(&pTileTable, &banks[bank]);
+        auto terrain = std::make_unique<OutdoorTerrain>();
+        ASSERT_NO_THROW(reconstruct(*location, terrain.get(), GameTitle::MM8));
+        std::array<int, 4> bases;
+        for (int i = 0; i < bases.size(); ++i)
+            bases[i] = location->tileTypes[i].tileId;
+        for (int month : {0, 6}) {
+            terrain->changeSeason(month, GameTitle::MM8);
+            for (int y = 0; y < 127; ++y) {
+                for (int x = 0; x < 127; ++x) {
+                    const int expected = mm8::outdoorTileId(bases, location->tileMap[y * 128 + x], banks[bank].tileCount());
+                    ASSERT_EQ(terrain->tileIdByGrid({x, y}), expected);
+                }
+            }
+        }
+    }
+    EXPECT_TRUE(used[0] && used[1] && used[2]);
+}
 
 UNIT_TEST(MM8Maps, SectorKeepsMM7FieldsAfterItsExtraField) {
     // An MM8 sector has one more field after the flags, every other field keeps MM7's layout.

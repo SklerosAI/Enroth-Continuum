@@ -32,7 +32,7 @@ static std::unique_ptr<Party> makeDeadParty(Mastery guardianAngel) {
 }
 
 static int maxHealthByIndex(const Party &party, const Character &character) {
-    return 21 + 20 * static_cast<int>(&character - party.pCharacters.data());
+    return 21 + 20 * party.getCharacterIdInParty(&character);
 }
 
 UNIT_TEST(MM6PartyDeath, PartyWakesInNewSorpigalWithNothing) {

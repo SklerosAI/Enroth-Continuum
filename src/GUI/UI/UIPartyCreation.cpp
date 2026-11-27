@@ -92,7 +92,7 @@ bool PlayerCreation_Choose4Skills() {
 }
 
 void CreateParty_EventLoop() {
-    auto pPlayer = pParty->pCharacters.data();
+    auto &pPlayer = pParty->pCharacters;
     while (engine->_messageQueue->haveMessages()) {
         UIMessageType msg;
         int param, param2;

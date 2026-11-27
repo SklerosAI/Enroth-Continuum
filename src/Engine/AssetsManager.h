@@ -28,6 +28,8 @@ class AssetsManager {
     void releaseImage(GraphicsImage *image);
 
     GraphicsImage *getIcon(std::string_view name);
+    /** Explicit localized art with a cache separate from same-named icons.lod entries. */
+    GraphicsImage *getLocalizedIcon(std::string_view name);
     /** Decodes MM6's selected-portrait sprite for the two-dimensional UI. */
     GraphicsImage *getMM6SelectionFrame();
     GraphicsImage *getMM6SelectionFrame(Duration elapsed);
@@ -64,6 +66,7 @@ class AssetsManager {
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> bitmaps;
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> sprites;
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> images;
+    std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> localizedImages;
     std::unique_ptr<mm7::mods::PrivatePortraits> customPortraits;
     std::unique_ptr<GraphicsImage> dragoonClassIcon;
     std::unordered_map<std::string, std::unique_ptr<GraphicsImage>> mm6SelectionFrames;

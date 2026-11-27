@@ -7,13 +7,15 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8Executable.h"
 
 #include "Utility/Exception.h"
 #include "Utility/System/Path.h"
 
-static constexpr std::uint32_t kDataAddress = 0x4F2000;
-static constexpr std::uint32_t kDataSize = 0xE000;
+// One synthetic section spans both the switch byte table in code and the class arrays in data.
+static constexpr std::uint32_t kDataAddress = 0x48F000;
+static constexpr std::uint32_t kDataSize = 0x71000;
 
 static Blob makeImage(std::uint32_t timestamp, std::uint32_t imageSize, const std::string &data) {
     return makeSyntheticPe(timestamp, imageSize, kDataAddress, Blob::fromString(data), kDataSize).withDisplayPath("test/MM8-Rel.exe");
@@ -46,6 +48,8 @@ UNIT_TEST(MM8Executable, DecodesClassTables) {
     at(0x4FFA2C + (3 * 7 + 6) * 4 + 1) = 25; // Max Luck of class 3.
     at(0x4FFBEC + 7 * 39 + 23) = 2; // Family 7 is given skill 23.
     at(0x4FFD24 + 15 * 39 + 38) = 4; // Class 15 reaches grandmaster in skill 38.
+    at(0x48F6AE + 2) = 1; // Select the Personality branch.
+    at(0x48F6AE + 4) = 2; // Select the immediate zero-SP branch.
 
     mm8::ClassRules rules = mm8::decodeClassRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data)));
     EXPECT_EQ(rules.hpBase[14], 50);
@@ -53,6 +57,13 @@ UNIT_TEST(MM8Executable, DecodesClassTables) {
     EXPECT_EQ(rules.startingStats[3][6].max, 25);
     EXPECT_EQ(rules.startingSkills[7][23], 2);
     EXPECT_EQ(rules.masteryCaps[15][38], 4);
+    EXPECT_EQ(rules.manaAttribute[0], mm8::ManaAttribute::Intellect);
+    EXPECT_EQ(rules.manaAttribute[2], mm8::ManaAttribute::Personality);
+    EXPECT_EQ(rules.manaAttribute[4], mm8::ManaAttribute::None);
+
+    at(0x48F6AE + 4) = 3;
+    EXPECT_THROW((void) mm8::decodeClassRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+    at(0x48F6AE + 4) = 2;
 
     at(0x4FFD24) = 5;
     EXPECT_THROW((void) mm8::decodeClassRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
@@ -74,6 +85,9 @@ UNIT_TEST(MM8Executable, OwnedExecutable) {
     for (int skill = 0; skill <= 20; skill++)
         EXPECT_EQ(rules.masteryCaps[14][skill], 0) << skill; // A Dragon learns no weapon, armor or magic skill.
     EXPECT_EQ(rules.spPerLevel[4], 0); // Knight.
+    EXPECT_EQ(rules.manaAttribute[4], mm8::ManaAttribute::None);
+    EXPECT_EQ(rules.manaAttribute[0], mm8::ManaAttribute::Intellect); // Necromancer.
+    EXPECT_EQ(rules.manaAttribute[2], mm8::ManaAttribute::Personality); // Cleric.
 
     for (const char *other : {"MM8.exe", "MM8.ICD"}) {
         SCOPED_TRACE(other);
@@ -84,4 +98,41 @@ UNIT_TEST(MM8Executable, OwnedExecutable) {
             EXPECT_NE(std::string(e.what()).find(other), std::string::npos) << e.what();
         }
     }
+}
+
+UNIT_TEST(MM8Creation, ProtagonistBudgetUsesClassExchangeRates) {
+    std::array<mm8::StartingStat, mm8::kStatCount> rules;
+    rules.fill({10, 25, 1, 1});
+    std::array<int, mm8::kStatCount> stats;
+    stats.fill(10);
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, stats), 15);
+    rules[0] = {10, 25, 2, 1}; // Raising this stat costs two points.
+    stats[0] = 13;
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, stats), 9);
+    stats[0] = 8;
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, stats), 16);
+    rules[0] = {10, 25, 1, 2}; // Raising this stat grants two stat points.
+    stats[0] = 14;
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, stats), 13);
+    stats[0] = 8;
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, stats), 19);
+    rules[0].gain = 0;
+    EXPECT_THROW(mm8::creationPointsRemaining(rules, stats), Exception);
+}
+
+UNIT_TEST(MM8Creation, StatButtonsRespectInvestmentFloorAndMaximum) {
+    const mm8::StartingStat expensive{10, 25, 2, 1};
+    EXPECT_EQ(mm8::increasedCreationStat(expensive, 10, 1), 10);
+    EXPECT_EQ(mm8::increasedCreationStat(expensive, 10, 2), 11);
+    EXPECT_EQ(mm8::increasedCreationStat(expensive, 25, 15), 25);
+    EXPECT_EQ(mm8::decreasedCreationStat(expensive, 10), 8);
+    EXPECT_EQ(mm8::decreasedCreationStat(expensive, 8), 8);
+    EXPECT_EQ(mm8::increasedCreationStat(expensive, 8, 1), 10);
+    const mm8::StartingStat generous{10, 25, 1, 2};
+    EXPECT_EQ(mm8::increasedCreationStat(generous, 10, 1), 12);
+    EXPECT_EQ(mm8::decreasedCreationStat(generous, 12), 10);
+    EXPECT_EQ(mm8::decreasedCreationStat(generous, 9), 8);
+    EXPECT_EQ(mm8::decreasedCreationStat(generous, 8), 8);
+    EXPECT_EQ(mm8::increasedCreationStat(generous, 8, 1), 8);
+    EXPECT_EQ(mm8::increasedCreationStat(generous, 8, 2), 9);
 }

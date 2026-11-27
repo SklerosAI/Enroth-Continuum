@@ -21,12 +21,22 @@ The LOD library preserves full MM8 language-entry names. Its archive-aware heade
 decode language payloads, including the locally checked text, image and audio entries. Runtime resource/audio
 providers now select EnglishT for MM8 tables/events and EnglishD for sound data, with header conversion chosen by
 archive metadata. MM6/MM7 keep their original archive roles and the MM6 sound-name repair. Localized interface art
-still needs explicit UI bindings. MM8 does not use the MM7 resource-mask table.
+now has an explicit EnglishD image loader and separate cache, including owned-data checks for the title and creation
+backgrounds. Screen-specific UI bindings remain open. MM8 does not use the MM7 resource-mask table.
 
 The shared PE reader and MM8-owned class-rule decoder are integrated. MM8 base/delta map and binary monster/sound
 record readers are integrated behind title dispatch. Unknown extra actor buffs and unrepresentable resistance values
 are refused. Map notes are parsed but have no runtime owner or write-back path yet. These readers do not establish
 native save continuation or playable map behavior.
+
+Outdoor terrain now selects the map's native tile bank and reconstructs authored tile IDs, including MM8's extended
+fourth selector range. Its owned-map tests cover all three banks and avoid MM7 seasonal substitutions.
+The native mana-attribute dispatch and 15-point protagonist creation helpers are decoded or verified from the
+original executable. Their Character and creation-screen consumers still need integration.
+
+The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
+container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal
+tests pass. This does not implement MM8 recruitment, five-slot presentation, native saves or creation behavior.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. The fifth member, unknown variables and instructions whose
@@ -45,7 +55,7 @@ MM8 installation, creates the starting party through creation-screen input, ente
 and turns, then opens and closes a house dialogue. No crashes or unsupported-path refusals occur in that session.
 The test must prove its data comes from MM8, with no MM7 data fallback, and the MM6/MM7 test suites still pass.
 
-This gate is not yet achieved. Complete text/catalog prerequisites, occupied-member roster ownership, MM8 creation,
+This gate is not yet achieved. Complete text/catalog prerequisites, title-owned roster behavior, MM8 creation,
 new-game setup, first-map events and explicit presentation bindings before allowing the headless session. Keep
 general CLI/Atlas gameplay unavailable until its own admission gate passes. A successful boot will not establish
 native MM8 saves, combat coverage, a completed campaign or the requested mods.

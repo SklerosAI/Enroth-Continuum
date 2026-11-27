@@ -42,6 +42,14 @@ class Icon_LOD_Loader : public ImageLoader {
     virtual Sizei loadSize() override;
 };
 
+class LocalizedIcon_LOD_Loader : public ImageLoader {
+ public:
+    using ImageLoader::ImageLoader;
+
+    virtual RgbaImage loadRgba() override;
+    virtual Sizei loadSize() override;
+};
+
 class Buff_LOD_Loader : public ImageLoader {
  public:
     using ImageLoader::ImageLoader;

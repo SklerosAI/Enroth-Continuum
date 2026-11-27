@@ -572,6 +572,8 @@ void reconstruct(const Item_MM7 &src, Item *dst) {
 }
 
 void snapshot(const Party &src, Party_MM7 *dst) {
+    if (src.pCharacters.gameTitle() == GameTitle::MM8 || src.pCharacters.size() != 4)
+        throw std::runtime_error("MM7 party snapshot cannot represent an MM8 roster");
     if (engine && engine->gameTitle() == GameTitle::MM6)
         throw std::runtime_error("MM7 party snapshot cannot represent MM6 party state");
     for (const Character &character : src.pCharacters)
@@ -669,7 +671,8 @@ void snapshot(const Party &src, Party_MM7 *dst) {
     dst->alignment = align;
 
     snapshot(src.pPartyBuffs, &dst->partyBuffs);
-    snapshot(src.pCharacters, &dst->characters);
+    for (size_t i = 0; i < dst->characters.size(); ++i)
+        snapshot(src.pCharacters[i], &dst->characters[i]);
     snapshot(src.pHirelings, &dst->hirelings);
 
     // Vanilla stored NPC sacrifice status in NPC evt values.
@@ -704,6 +707,8 @@ void snapshot(const Party &src, Party_MM7 *dst) {
 }
 
 void reconstruct(const Party_MM7 &src, Party *dst) {
+    if (dst->pCharacters.gameTitle() == GameTitle::MM8)
+        throw std::runtime_error("MM7 party reconstruction cannot replace an MM8 roster");
     if (engine && engine->gameTitle() == GameTitle::MM6)
         throw std::runtime_error("MM7 party reconstruction cannot represent MM6 party state");
     for (const Character &character : dst->pCharacters)

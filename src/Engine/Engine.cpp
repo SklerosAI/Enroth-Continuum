@@ -979,7 +979,7 @@ void Engine::MM7_Initialize() {
     pMediaPlayer = new MPlayer();
     pMediaPlayer->Initialize();
 
-    if (engine->config->graphics.GenerateTiles.value())
+    if (gameTitle() != GameTitle::MM8 && engine->config->graphics.GenerateTiles.value())
         engine->resources()->addGeneratedTiles(pTileTable);
 
     engineFlags |= ENGINE_ESCAPE_ENABLED;

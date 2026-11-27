@@ -107,14 +107,20 @@ Rule tables located in `MM8-Rel.exe`, with the 1.1 address for cross-checking ag
 | Player faces, face animations, voice counts | `0x4FEB88`, `0x4FF670`, `0x4FF0B0` | `0x4FCB78`, `0x4FD660`, `0x4FD0A0` | 30 pointers, 110 × 8, 49 × 30 | Arrays in `mm7_data.cpp` |
 | Condition order, condition and ageing modifiers, stat bonus steps | `0x4FFFB0` to `0x5000F0` | not in MMExtension | see private notes | `Conditions.cpp`, `Character.cpp` |
 
-The last row was found by value. Those six tables hold the same values as the MM7 tables OpenEnroth hardcodes. Which
-stat feeds spell points is a `switch` in code, not a table: Intellect for Necromancer, Dark Elf and Dragon,
-Personality for Cleric, Minotaur and Vampire, none for Knight and Troll. Regeneration was not found as a table.
+The last row was found by value. Those six tables hold the same values as the MM7 tables OpenEnroth hardcodes.
+The spell-point switch at GOG `0x48F61D` uses a class-indexed byte table at `0x48F6AE`. Its branches select
+Intellect for Necromancer, Dark Elf and Dragon, Personality for Cleric, Minotaur and Vampire, or no mana for Knight
+and Troll. `ClassRules` decodes that dispatch and refuses unknown branch indexes. Regeneration was not found as a table.
 
 Both titles read their executable through [PeImage](../src/Library/Pe/PeImage.h), a reader by virtual address.
 `mm8::decodeClassRules` in [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h) reads the class tables above, HP
 and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of-range starting-skill and mastery
 values. Translating them into the engine's `Class` and `Skill` values is a later step.
+
+GOG `0x49170C` starts creation with 15 attribute points for the protagonist, then applies the selected class's
+base/cost/gain tuples across seven stats. The plus button at `0x491516` requires the full exchange cost and respects
+the class's maximum. The minus button stops two stat points below base. These are isolated in
+[MM8CreationRules.h](../src/Engine/MM8/MM8CreationRules.h), pending creation-screen integration.
 
 ## Binary tables
 
@@ -177,8 +183,12 @@ bytes and then failed, so the sizes are the only fits near MM7's.
 
 The weather block keeps its size. Bytes MM7 leaves unused hold MM8 environment flags and a ceiling height. Faces,
 vertices, BSP nodes, decorations, spawn points, chests, sprite objects, doors, outdoor models and terrain maps keep
-MM7's layouts. MM8 outdoor tile IDs look like direct tile indexes, as in MM6, rather than MM7's tileset lookup. That
-is inferred from the values and still needs a render check.
+MM7's layouts. GOG's tile lookup at `0x47FE7D` confirms that MM8 uses the ODM's authored global tile bases.
+Local values below 90 are already global. Values 90–197 select three 36-tile ranges. Values 198–255 select the
+fourth range, including the bytes the shared legacy helper treats as reserved. The map header selects its own
+`dtile`, `dtile2` or `dtile3` bank before terrain reconstruction. The bank is replaced, never appended to the old one.
+[MM8OutdoorTiles.h](../src/Engine/Graphics/MM8OutdoorTiles.h) owns that bounded projection. MM7 seasonal substitutions
+are not applied to MM8's authored IDs. Native-code and owned-map checks do not establish rendered acceptance.
 
 The world codec is therefore MM7's with three new structs, a new section and two parameters.
 `IndoorLocation_MM8` and `OutdoorLocation_MM8` in [CompositeSnapshots.h](../src/Engine/Snapshots/CompositeSnapshots.h)
@@ -281,7 +291,9 @@ Fewer than a third of the interface image names that shared GUI code requests by
 A few more resolve after dropping MM7's `-a`, `-b` and `-c` alignment-theme suffix, which MM8 doesn't use. The
 majority are absent: the main HUD frame and its buttons, menus, rest, save and load, the party-creation class
 icons, minimap zoom and the character-screen tabs. MM8 ships replacement art under other names, some of it in
-`EnglishD.lod`, which our icon loader doesn't search. It also ships twelve spellbook school sets against MM7's nine.
+`EnglishD.lod`. An explicit localized-image provider and separate asset cache can read that archive without changing
+the ordinary icons source or resolving same-name entries implicitly. Screen bindings still need integration.
+MM8 also ships twelve spellbook school sets against MM7's nine.
 
 NPC portraits are numbered with four digits in MM8 and three in MM7, so the `npc{:03}` name format in the dialogue
 and house code needs a title width. MM8 has no image for most MM7 portrait numbers.
@@ -356,7 +368,7 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
 - The effects of the eight MM8-only actor buff slots, and a runtime owner for map notes.
 - The native MM8 save container and its party record. No native save was inspected.
-- Outdoor tile ID resolution, which the values suggest is MM6-style. Needs a render check.
+- Outdoor terrain bank selection and native tile projection still need in-session and rendered acceptance.
 - Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.
 - Regeneration, racial ability effects and other rules found in code rather than tables.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.

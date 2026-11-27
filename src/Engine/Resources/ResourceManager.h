@@ -53,6 +53,10 @@ class ResourceManager {
      */
     Sizei iconSize(std::string_view filename);
 
+    /** Explicit MM8 EnglishD image source. Never searches icons.lod for a missing localized image. */
+    RgbaImage localizedIcon(std::string_view filename);
+    Sizei localizedIconSize(std::string_view filename);
+
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
      * @return                          The desaturated bitmap, or an empty image if there is no such bitmap.
@@ -138,10 +142,13 @@ class ResourceManager {
 
  private:
     void desaturate(std::span<Color> colors) const;
+    RgbaImage readIcon(const GameResourceArchive &archive, std::string_view filename);
+    Sizei readIconSize(const GameResourceArchive &archive, std::string_view filename);
 
  private:
     GameResourceArchive _eventsLodReader;
     GameResourceArchive _iconsLodReader;
+    GameResourceArchive _localizedLodReader;
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

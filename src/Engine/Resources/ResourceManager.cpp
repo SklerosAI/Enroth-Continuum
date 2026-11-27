@@ -20,6 +20,7 @@
 #include "Library/FileSystem/Interface/FileSystem.h"
 
 #include "Utility/Math/Float.h"
+#include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/String/Format.h"
 #include "Utility/Lambda.h"
@@ -124,6 +125,10 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _mm6DataFixes = mm6DataFixes;
     _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
     _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
+    if (gameTitle == GameTitle::MM8)
+        _localizedLodReader.open(*dfs, gameTitle, GameResourceRole::LOCALIZED_MEDIA);
+    else
+        _localizedLodReader.close();
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
     _masks = {};
@@ -151,15 +156,35 @@ Blob ResourceManager::eventsData(std::string_view filename) {
 }
 
 RgbaImage ResourceManager::icon(std::string_view filename) {
+    return readIcon(_iconsLodReader, filename);
+}
+
+Sizei ResourceManager::iconSize(std::string_view filename) {
+    return readIconSize(_iconsLodReader, filename);
+}
+
+RgbaImage ResourceManager::localizedIcon(std::string_view filename) {
+    if (_gameTitle != GameTitle::MM8)
+        throw Exception("Localized images require the MM8 media archive");
+    return readIcon(_localizedLodReader, filename);
+}
+
+Sizei ResourceManager::localizedIconSize(std::string_view filename) {
+    if (_gameTitle != GameTitle::MM8)
+        throw Exception("Localized images require the MM8 media archive");
+    return readIconSize(_localizedLodReader, filename);
+}
+
+RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (!_iconsLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
+    if (!archive.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", archive.displayPath(name));
         return {};
     }
 
     ResourceMask mask = valueOr(_masks.icons, name);
     if (name.ends_with(".pcx")) {
-        RgbaImage result = pcx::decode(lod::decodeMaybeCompressed(_iconsLodReader.read(name)));
+        RgbaImage result = pcx::decode(lod::decodeMaybeCompressed(archive.read(name)));
         if (mask.mode == MASK_COLOR)
             for (Color &pixel : result.pixels())
                 if (pixel == mask.color)
@@ -167,22 +192,22 @@ RgbaImage ResourceManager::icon(std::string_view filename) {
         return result;
     }
 
-    LodImage image = lod::decodeImage(_iconsLodReader.read(name));
+    LodImage image = lod::decodeImage(archive.read(name));
     if (_gameTitle == GameTitle::MM6 && mask.mode == MASK_DEFAULT && isMM6IconBackground(image.palette.colors[0]))
         mask.mode = MASK_ZERO; // Hands, buttons, tabs and class icons have no transparency flag but a cyan background.
     return makeRgbaImage(image.image, maskedPalette(image, mask));
 }
 
-Sizei ResourceManager::iconSize(std::string_view filename) {
+Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (!_iconsLodReader.exists(name)) {
-        MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
+    if (!archive.exists(name)) {
+        MM_ERROR("Trying to load non-existent LOD entry '{}'.", archive.displayPath(name));
         return {};
     }
 
     if (name.ends_with(".pcx"))
-        return pcx::decodeSize(lod::decodeMaybeCompressed(_iconsLodReader.read(name)));
-    return lod::decodeImageSize(_iconsLodReader.read(name));
+        return pcx::decodeSize(lod::decodeMaybeCompressed(archive.read(name)));
+    return lod::decodeImageSize(archive.read(name));
 }
 
 RgbaImage ResourceManager::bitmap(std::string_view filename) {

@@ -47,7 +47,7 @@ bool comparePartyEventVariable(int rawId, int value) {
         return CheckHiredNPCSpeciality(static_cast<NpcProfession>(value));
     }
     if (rawId == 224)
-        return circusPrizeScore(pParty->pCharacters) >= value;
+        return circusPrizeScore(pParty->pCharacters.roster()) >= value;
     return compareDayCounter(pParty->PartyTimes.CounterEventValues[dayCounterIndex(rawId)], pParty->GetPlayingTime(), value);
 }
 

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <span>
 #include <utility>
 #include <type_traits>
 
 #include "Engine/Objects/Character.h"
+#include "Engine/PartyCharacters.h"
 
 #include "TestController.h"
 
@@ -94,7 +94,7 @@ class CharacterTapeRecorder {
     TestMultiTape<bool> areRecovering();
 
  private:
-    static std::span<Character> characters();
+    static PartyCharacters &characters();
 
  private:
     TestController *_controller = nullptr;

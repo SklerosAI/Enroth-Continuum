@@ -15,6 +15,7 @@ set(ENGINE_SOURCES
         MM7/MM7SaveValidation.cpp
         Mods/PrivateMods.cpp
         Party.cpp
+        PartyCharacters.cpp
         PartyEnums.cpp
         PartyPlacement.cpp
         PriceCalculator.cpp
@@ -48,6 +49,7 @@ set(ENGINE_HEADERS
         MM7/MM7SaveValidation.h
         Mods/PrivateMods.h
         Party.h
+        PartyCharacters.h
         PartyEnums.h
         PartyPlacement.h
         Pid.h
@@ -115,6 +117,11 @@ add_subdirectory(Tables)
 add_subdirectory(TurnEngine)
 
 if(OE_BUILD_TESTS)
+    add_library(test_engine_party_characters OBJECT Tests/PartyCharacters_ut.cpp)
+    target_link_libraries(test_engine_party_characters PUBLIC testing_unit engine)
+    target_check_style(test_engine_party_characters)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_party_characters)
+
     set(TEST_ENGINE_SOURCES
             Tests/Mm7TextRu_ut.cpp
             MM7/Tests/MM7AtomicSaveFile_ut.cpp

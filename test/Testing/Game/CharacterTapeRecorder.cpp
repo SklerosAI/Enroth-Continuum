@@ -11,7 +11,7 @@ CharacterTapeRecorder::CharacterTapeRecorder(TestController *controller) : _cont
     assert(controller);
 }
 
-std::span<Character> CharacterTapeRecorder::characters() {
+PartyCharacters &CharacterTapeRecorder::characters() {
     return pParty->pCharacters;
 }
 

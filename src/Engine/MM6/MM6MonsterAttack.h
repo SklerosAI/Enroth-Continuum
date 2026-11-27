@@ -303,7 +303,7 @@ inline bool receiveSpecialAttack(Character &character, MonsterSpecialAttack type
 inline void damageCharacterFromMonsterObject(const SpriteObject &object, int targetCharacter) {
     Actor &actor = pActors[object.spell_caster_pid.id()];
     const ActorAbility ability = object.spellCasterAbility;
-    requireVerifiedMonsterHit(actor, ability, pParty->pCharacters);
+    requireVerifiedMonsterHit(actor, ability, pParty->pCharacters.roster());
     if (targetCharacter == -1)
         targetCharacter = stru_50C198.which_player_to_attack(&actor);
     Character &character = pParty->pCharacters[targetCharacter];

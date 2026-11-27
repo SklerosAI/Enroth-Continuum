@@ -134,3 +134,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   references. OpenEnroth remains the shared Arcomage implementation. No AI code is imported.
 - 2026-11-27: Added the planned per-title character-creation bonus-point mod to docs and Atlas, supporting higher or
   lower native budgets for new games while preserving native stat rules and existing saves. No override is active.
+- 2026-11-27: Added occupied-member roster ownership, MM8 native terrain-bank projection, creation-rule helpers and
+  explicit localized-image loading. Native creation, roster gameplay and headless runtime admission remain gated.

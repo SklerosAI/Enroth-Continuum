@@ -19,6 +19,14 @@ Sizei Icon_LOD_Loader::loadSize() {
     return result;
 }
 
+RgbaImage LocalizedIcon_LOD_Loader::loadRgba() {
+    return resources()->localizedIcon(name());
+}
+
+Sizei LocalizedIcon_LOD_Loader::loadSize() {
+    return resources()->localizedIconSize(name());
+}
+
 RgbaImage Buff_LOD_Loader::loadRgba() {
     LodImage tex = resources()->rawIcon(name());
     if (!tex.image)

@@ -287,7 +287,7 @@ GAME_TEST(MM6SideQuestsBlackshire, CircusGamesAndPrizes) {
         askMM6SideQuestNpc(game, "outb2.odm", kCircusGames[0].door, kCircusGames[0].npc, kCircusGames[0].topic);
         askMM6SideQuestNpc(game, "outb2.odm", kCircusDoor, kBlaze, 105);
     }
-    for (; mm6::circusPrizeScore(pParty->pCharacters) < 30 && games < 40; games++)
+    for (; mm6::circusPrizeScore(pParty->pCharacters.roster()) < 30 && games < 40; games++)
         askMM6SideQuestNpc(game, "outb2.odm", kCircusGames[0].door, kCircusGames[0].npc, kCircusGames[0].topic);
     askMM6SideQuestNpc(game, "outb2.odm", kCircusDoor, kBlaze, 105);
 

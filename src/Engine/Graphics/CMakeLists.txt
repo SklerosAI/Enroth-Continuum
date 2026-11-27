@@ -43,6 +43,7 @@ set(ENGINE_GRAPHICS_HEADERS
         LightsStack.h
         LocationFunctions.h
         MapWeather.h
+        MM8OutdoorTiles.h
         Outdoor.h
         Overlays.h
         ParticleEngine.h

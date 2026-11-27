@@ -32,6 +32,7 @@
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/Lighting.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Sprites.h"
@@ -48,6 +49,8 @@
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/TableSerialization.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM6OutdoorSnapshot.h"
 #include "Engine/Snapshots/MM6OutdoorDeltaSnapshot.h"
 #include "Engine/SpellFxRenderer.h"
@@ -511,6 +514,13 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         deserialize(mapData, &location);
     else
         deserialize(mapData, static_cast<OutdoorLocation_MM7 *>(&location));
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Publish a complete bank, never append to the previous map's tile table.
+        TileTable selected;
+        deserialize(engine->resources()->eventsData(mm8::outdoorTileTable(static_cast<unsigned char>(location.description.back()))),
+                    &selected, GameTitle::MM8);
+        *pTileTable = std::move(selected);
+    }
     const OutdoorLocation_MM7 &base = location;
     reconstruct(location, this, engine->gameTitle());
 

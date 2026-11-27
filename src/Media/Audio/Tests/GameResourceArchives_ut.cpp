@@ -13,6 +13,9 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/Resources/GameResourceArchive.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Graphics/ImageLoader.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/MapTable.h"
@@ -27,6 +30,7 @@
 #include "Library/LodFormats/LodFormats.h"
 #include "Library/LodFormats/LodFormatSnapshots.h"
 #include "Library/Snd/SndSnapshots.h"
+#include "Utility/ScopedRollback.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Streams/BlobOutputStream.h"
@@ -193,4 +197,30 @@ UNIT_TEST(MM8ResourceArchives, OwnedMapMetadataCoversEveryBaseMap) {
             actual.insert(name);
     ASSERT_FALSE(actual.empty());
     EXPECT_EQ(declared, actual);
+}
+
+UNIT_TEST(MM8ResourceArchives, LocalizedImagesRefuseForeignTitle) {
+    ResourceManager resources;
+    EXPECT_THROW_MESSAGE((void)resources.localizedIcon("title.pcx"), "MM8 media archive");
+    EXPECT_THROW_MESSAGE((void)resources.localizedIconSize("title.pcx"), "MM8 media archive");
+}
+
+UNIT_TEST(MM8ResourceArchives, OwnedLocalizedImagesUseTheExplicitMediaSource) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    NativeFileSystem native{Path(path)};
+    LowercaseFileSystem files(&native);
+    ScopedRollback<FileSystem *> dataFiles(&dfs, &files);
+    ResourceManager resources;
+    resources.open(1.0f, 1.0f, GameTitle::MM8);
+    for (std::string_view name : {"makeme.pcx", "title.pcx"}) {
+        SCOPED_TRACE(name);
+        LocalizedIcon_LOD_Loader loader(&resources, name);
+        const RgbaImage image = loader.loadRgba();
+        ASSERT_TRUE(image);
+        EXPECT_EQ(image.size(), loader.loadSize());
+        EXPECT_EQ(image.width(), 640);
+        EXPECT_EQ(image.height(), 480);
+    }
 }

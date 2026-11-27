@@ -11,6 +11,8 @@ inline constexpr int kClassFamilyCount = 8;
 inline constexpr int kSkillCount = 39;
 inline constexpr int kStatCount = 7;
 
+enum class ManaAttribute { Intellect, Personality, None };
+
 /**
  * How one stat starts at character creation.
  */
@@ -31,6 +33,7 @@ struct ClassRules {
     std::array<int, kClassCount> spBase = {};
     std::array<int, kClassCount> hpPerLevel = {};
     std::array<int, kClassCount> spPerLevel = {};
+    std::array<ManaAttribute, kClassCount> manaAttribute = {};
     std::array<std::array<StartingStat, kStatCount>, kClassCount> startingStats = {};
     std::array<std::array<int, kSkillCount>, kClassFamilyCount> startingSkills = {}; // 0 unavailable, 1 choosable, 2 given.
     std::array<std::array<int, kSkillCount>, kClassCount> masteryCaps = {}; // 0 unavailable, 1 novice up to 4 grandmaster.
@@ -42,5 +45,8 @@ struct ClassRules {
  * @throws Exception                    When a starting skill or mastery value is out of range.
  */
 ClassRules decodeClassRules(const Executable &exe);
+
+/** Original MM8 rules, decoded from the validated executable on first use. */
+const ClassRules &classRules();
 
 } // namespace mm8

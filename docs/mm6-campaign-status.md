@@ -342,7 +342,9 @@ Earlier integrated work:
 ## Owner playtest build
 
 The installed MM6 helper is the Release arm64 build from `6e779e1dd`, installed 2026-11-26 with the owned
-dependencies. Every fix of round six is in it.
+dependencies. Every fix of round six is in it. Its BUILD-INFO names `6e779e1dd`, but the version string compiled into
+both helpers reads `ECv0.1.1-564-gfe4cdeab7`: CMake fills it in at configure time, and the build was configured at
+`fe4cdeab7` and then rebuilt incrementally. The next candidate reconfigures before its final build.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
 was deleted without a backup, profiles and saves were left in place.

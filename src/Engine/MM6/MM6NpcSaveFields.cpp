@@ -1,5 +1,6 @@
 #include "MM6NpcSaveFields.h"
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -213,7 +214,10 @@ void loadNpcFieldsBeforeMutation(std::span<const std::uint8_t> bytes, NpcSaveFie
 
 NpcSaveFields captureNpcFields(const NPCStats &stats, GameTitle title) {
     requireMM6(title);
-    NpcSaveFields fields{stats.pNPCData, stats.pGroups, stats.uNumNewNPCs};
+    NpcSaveFields fields{{}, stats.pGroups, stats.uNumNewNPCs};
+    if (stats.pNPCData.size() != fields.npcData.size())
+        throw std::runtime_error("MM6 NPC table size doesn't match RESC");
+    std::ranges::copy(stats.pNPCData, fields.npcData.begin());
     (void) encodeNpcSection(fields);
     return fields;
 }
@@ -223,7 +227,7 @@ NPCStats stageNpcStats(const NPCStats &live, std::span<const std::uint8_t> bytes
     NpcSaveFields fields;
     loadNpcFieldsBeforeMutation(bytes, &fields);
     NPCStats staged = live;
-    staged.pNPCData = std::move(fields.npcData);
+    staged.pNPCData.assign(fields.npcData.begin(), fields.npcData.end());
     staged.pGroups = fields.groups;
     staged.uNumNewNPCs = fields.activeCount;
     return staged;

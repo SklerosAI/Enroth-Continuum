@@ -54,7 +54,7 @@ StagedWorldFields stageWorldFromFields(const NPCStats &liveNpcs,
                                       const MapSaveFields &maps) {
     StagedWorldFields staged;
     staged.npcs = liveNpcs;
-    staged.npcs.pNPCData = npcs.npcData;
+    staged.npcs.pNPCData.assign(npcs.npcData.begin(), npcs.npcData.end());
     staged.npcs.pGroups = npcs.groups;
     staged.npcs.uNumNewNPCs = npcs.activeCount;
     for (const SavedMapDelta &delta : maps.deltas)

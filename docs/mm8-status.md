@@ -69,9 +69,9 @@ new-game civil date and time. This metadata does not start an MM8 session.
 Autonote text coverage does not imply persistence. The shared Party stores 208 bits and MM7 snapshots use 26 bytes.
 MM8 needs a larger title-owned state and codec contract before higher notes can be recorded or saved.
 
-## Active headless boot goal
+## Completed headless boot gate
 
-The owner selects this next acceptance gate on 2026-11-27: a headless game test runs `--game mm8` against the owned
+The owner selects this acceptance gate on 2026-11-27: a headless game test runs `--game mm8` against the owned
 MM8 installation, creates the starting party through creation-screen input, enters the first outdoor map, walks
 and turns, then opens and closes a house dialogue. No crashes or unsupported-path refusals occur in that session.
 The test must prove its data comes from MM8, with no MM7 data fallback, and the MM6/MM7 test suites still pass.
@@ -79,7 +79,9 @@ The test must prove its data comes from MM8, with no MM7 data fallback, and the 
 `MM8Headless.CreationWalksAndOpensHouse` passes the input portion against the owned MM8 installation. It names the
 protagonist, selects skills, spends the native point budget, enters the first outdoor map, walks, dismisses an
 introductory NPC conversation, turns and approaches a clickable house door before entering and leaving it.
-It does not inject the party, map, position or house outcome. The sibling regression gate is pending.
+It does not inject the party, map, position or house outcome. The gate is achieved at source checkpoint `5a8ef6f22`.
+The MM6/MM7 default and enabled-mod suites match the frozen baseline. All registered MM7 fresh-process save pairs,
+the MM7 Light, Dark and war-Dark campaign chains and the MM6 C0 to C9 campaign chain pass on the same binary.
 
 This bounded headless path still logs unresolved interface and speech requests. Native HUD bindings and media
 presentation remain open. Keep general CLI/Atlas gameplay unavailable until its own admission gate passes.

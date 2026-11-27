@@ -65,7 +65,9 @@ Set by the owner on 2026-11-10:
 3. **Full MM7 audit.** In progress in parallel under the MM7 owner.
 4. **Full MM6 audit.**
 
-The owner authorizes MM8 foundation work on 2026-11-27 and selects the headless first-map session as its active gate.
+The owner prioritizes MM8 foundation work on 2026-11-27 and defers the new MM6 playtest defects. The selected
+headless creation, first-map movement and house gate passes. Full vanilla MM8 runtime acceptance remains open.
+See [MM8 status](mm8-status.md) and [the deferred defects](open-questions.md#mm6-high-priority).
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).
 The deferred [MM6 Arcomage quest](mods-and-atlas.md#deferred-mm6-arcomage-quest) adds a win-at-every-inn challenge

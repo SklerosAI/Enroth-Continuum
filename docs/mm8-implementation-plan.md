@@ -260,7 +260,7 @@ At transaction milestones run the full affected title suites and the current MM6
 Do not rerun full chains after each documentation or tiny local change. A failed gate gets a focused reproducer
 before the next broad run.
 
-### Test infrastructure that must change for MM8
+### Test infrastructure for MM8
 
 `GameTestOptions` and `GameTestMain` now recognize MM8 explicitly, with positive MM8-only filter admission and
 RAM-only user data. The internal foundation flag requires headless mode and an explicit MM8 data path.

@@ -110,8 +110,8 @@ mandatory headless acceptance gates.
   behavior remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
 - **C5 text-table foundation.** C4 parsing and C5 map/transition/autonote, monster, hostility, house and spell readers
   are integrated. Remaining text tables stay active. The language
-  name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Roster ownership, native ID translation,
-  unresolved event execution and explicit localized-art bindings still block gameplay admission.
+  name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Recruitment, remaining
+  runtime ID consumers, unresolved event execution and explicit localized-art bindings still block gameplay admission.
 - **Autonote persistence.** MM8 note IDs exceed the Party's 208-bit storage. Add title-owned capacity and preserve
   the MM7 26-byte snapshot contract. Decoding the larger text table alone does not implement higher notes or saves.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)

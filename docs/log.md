@@ -141,3 +141,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-11-27: Added an isolated MM8 headless creation, first-map movement and house entry/exit path using native
   creation, portrait, starter-item, chest and house metadata. General MM8 launch and native saves remain closed.
+- 2026-11-27: The isolated MM8 creation, walking and house gate passes with unchanged MM6/MM7 suite, save and
+  campaign controls. General MM8 launch and native saves remain closed.

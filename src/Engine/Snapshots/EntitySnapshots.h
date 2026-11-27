@@ -847,6 +847,103 @@ void snapshot(const Actor &src, Actor_MM7 *dst);
 void reconstruct(const Actor_MM7 &src, Actor *dst);
 
 
+/**
+ * `MonsterInfo_MM7` with 16-bit resistances, where 65000 means immune, and without the 16-bit field before `hp`.
+ */
+struct MonsterInfo_MM8 {
+    Pointer_MM7 name;
+    Pointer_MM7 internalName;
+    std::array<uint8_t, 10> levelToHostilityType; // `MonsterInfo_MM7` from `level` to `hostilityType`.
+    char field_12;
+    std::array<uint8_t, 17> specialAttackToSpell2Id; // `MonsterInfo_MM7` from `specialAttackType` to `spell2Id`.
+    std::array<uint16_t, 10> resistances; // Fire, air, water, earth, mind, spirit, body, light, dark, physical.
+    std::array<uint8_t, 5> specialAbility; // `MonsterInfo_MM7` from `specialAbilityType` on.
+    char _pad;
+    uint16_t id;
+    uint16_t bloodSplatOnDeath;
+    uint16_t spell1SkillMastery;
+    uint16_t spell2SkillMastery;
+    int16_t field_3C_some_special_attack;
+    uint32_t hp;
+    uint32_t ac;
+    uint32_t exp;
+    uint32_t baseSpeed;
+    int32_t recoveryTime;
+    uint32_t attackPreferences;
+};
+static_assert(sizeof(MonsterInfo_MM8) == 0x60);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(MonsterInfo_MM8)
+
+/**
+ * @throws Exception                    When a resistance is above 199 and isn't MM8's immunity value.
+ */
+void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst);
+
+
+/**
+ * `Actor_MM7` with an `MonsterInfo_MM8` and eight more buff slots.
+ */
+struct Actor_MM8 {
+    std::array<char, 32> name;
+    int16_t npcId;
+    int16_t field_22;
+    uint32_t attributes;
+    int16_t hp;
+    std::array<char, 2> _pad;
+    MonsterInfo_MM8 monsterInfo;
+    int16_t field_84;
+    int16_t monsterId;
+    uint16_t radius;
+    uint16_t height;
+    uint16_t moveSpeed;
+    Vec3s pos;
+    Vec3s velocity;
+    uint16_t yawAngle;
+    uint16_t pitchAngle;
+    int16_t sectorId;
+    uint16_t currentActionLength;
+    Vec3s initialPosition;
+    Vec3s guardingPosition;
+    uint16_t tetherDistance;
+    int16_t aiState;
+    uint16_t currentActionAnimation;
+    uint16_t carriedItemId;
+    std::array<char, 2> _pad2;
+    uint32_t currentActionTime;
+    std::array<uint16_t, 8> spriteIds;
+    std::array<uint16_t, 4> soundSampleIds;
+    SpellBuff_MM7 actorBuffZeroUnused;
+    std::array<SpellBuff_MM7, 29> buffs; // The first 21 are MM7's.
+    std::array<Item_MM7, 4> items;
+    uint32_t group;
+    uint32_t hostilityGroup;
+    std::array<ActorJob_MM7, 8> scheduledJobs;
+    uint32_t summonerId;
+    uint32_t lastCharacterIdToHit;
+    int32_t uniqueNameIndex;
+    std::array<char, 12> field_338;
+};
+static_assert(sizeof(Actor_MM8) == 0x3CC);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(Actor_MM8)
+
+/**
+ * @throws Exception                    When one of the MM8-only buffs is active, or a resistance can't be converted.
+ */
+void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst);
+
+
+struct MapNote_MM8 {
+    uint8_t active;
+    uint8_t _pad;
+    int16_t x;
+    int16_t y;
+    std::array<char, 298> text;
+    int16_t id;
+};
+static_assert(sizeof(MapNote_MM8) == 306);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(MapNote_MM8)
+
+
 struct BLVDoor_MM7 {
     uint32_t attributes;
     uint32_t doorId;

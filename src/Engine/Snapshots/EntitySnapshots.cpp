@@ -1,6 +1,9 @@
 #include "EntitySnapshots.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -42,6 +45,7 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Snapshots/CommonSnapshots.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Memory/MemSet.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/MapAccess.h"
@@ -1610,6 +1614,61 @@ void reconstruct(const Actor_MM7 &src, Actor *dst) {
     dst->summonerId = Pid::fromPacked(src.summonerId);
     dst->lastCharacterIdToHit = Pid::fromPacked(src.lastCharacterIdToHit);
     dst->uniqueNameIndex = src.uniqueNameIndex;
+}
+
+void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst) {
+    static_assert(offsetof(MonsterInfo_MM7, hostilityType) - offsetof(MonsterInfo_MM7, level) + 1 == sizeof(src.levelToHostilityType));
+    static_assert(offsetof(MonsterInfo_MM7, spell2Id) - offsetof(MonsterInfo_MM7, specialAttackType) + 1 == sizeof(src.specialAttackToSpell2Id));
+    static_assert(offsetof(MonsterInfo_MM7, numCharactersAttackedPerSpecialAbility) - offsetof(MonsterInfo_MM7, specialAbilityType) + 1 ==
+                  sizeof(src.specialAbility));
+
+    memzero(dst);
+    dst->name = src.name;
+    dst->internalName = src.internalName;
+    memcpy(&dst->level, src.levelToHostilityType.data(), src.levelToHostilityType.size());
+    dst->field_12 = src.field_12;
+    memcpy(&dst->specialAttackType, src.specialAttackToSpell2Id.data(), src.specialAttackToSpell2Id.size());
+    std::array<uint8_t *, 10> resistances = {&dst->resFire, &dst->resAir, &dst->resWater, &dst->resEarth, &dst->resMind,
+                                             &dst->resSpirit, &dst->resBody, &dst->resLight, &dst->resDark, &dst->resPhysical};
+    for (size_t i = 0; i < resistances.size(); i++) {
+        if (src.resistances[i] == 65000) {
+            *resistances[i] = 200; // MM8's immunity in the encoding MM7's monster table loader uses.
+        } else if (src.resistances[i] < 200) {
+            *resistances[i] = src.resistances[i];
+        } else {
+            throw Exception("MM8 monster {} has resistance {}, which has no MM7 encoding", src.id, src.resistances[i]);
+        }
+    }
+    memcpy(&dst->specialAbilityType, src.specialAbility.data(), src.specialAbility.size());
+    dst->id = src.id;
+    dst->bloodSplatOnDeath = src.bloodSplatOnDeath;
+    dst->spell1SkillMastery = src.spell1SkillMastery;
+    dst->spell2SkillMastery = src.spell2SkillMastery;
+    dst->field_3C_some_special_attack = src.field_3C_some_special_attack;
+    dst->hp = src.hp;
+    dst->ac = src.ac;
+    dst->exp = src.exp;
+    dst->baseSpeed = src.baseSpeed;
+    dst->recoveryTime = src.recoveryTime;
+    dst->attackPreferences = src.attackPreferences;
+}
+
+void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst) {
+    static_assert(offsetof(Actor_MM8, monsterInfo) == offsetof(Actor_MM7, monsterInfo));
+    static_assert(offsetof(Actor_MM8, items) - offsetof(Actor_MM8, field_84) ==
+                  offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84) + 8 * sizeof(SpellBuff_MM7));
+    static_assert(sizeof(Actor_MM8) - offsetof(Actor_MM8, items) == sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+
+    for (size_t i = dst->buffs.size(); i < src.buffs.size(); i++)
+        if (src.buffs[i].expireTime != 0)
+            throw Exception("MM8 actor buff slot {} is active, its effect isn't known", i + 1);
+
+    const auto *from = reinterpret_cast<const char *>(&src);
+    auto *to = reinterpret_cast<char *>(dst);
+    memcpy(to, from, offsetof(Actor_MM7, monsterInfo));
+    reconstruct(src.monsterInfo, &dst->monsterInfo);
+    memcpy(to + offsetof(Actor_MM7, field_84), from + offsetof(Actor_MM8, field_84), offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84));
+    memcpy(to + offsetof(Actor_MM7, items), from + offsetof(Actor_MM8, items), sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
 }
 
 void snapshot(const BLVDoor &src, BLVDoor_MM7 *dst) {

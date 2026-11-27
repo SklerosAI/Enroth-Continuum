@@ -502,13 +502,16 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     std::string odm_filename = std::string(filename);
     odm_filename.replace(odm_filename.length() - 4, 4, ".odm");
 
-    OutdoorLocation_MM7 location;
+    OutdoorLocation_MM8 location;
     Blob mapEntry = pGames_LOD->read(odm_filename); // read throws.
     Blob mapData = engine->gameTitle() == GameTitle::MM6 ? decodeMM6ArchiveEntry(mapEntry) : lod::decodeMaybeCompressed(mapEntry);
     if (engine->gameTitle() == GameTitle::MM6)
         deserializeMM6Outdoor(mapData, &location);
-    else
+    else if (engine->gameTitle() == GameTitle::MM8)
         deserialize(mapData, &location);
+    else
+        deserialize(mapData, static_cast<OutdoorLocation_MM7 *>(&location));
+    const OutdoorLocation_MM7 &base = location;
     reconstruct(location, this, engine->gameTitle());
 
     // ****************.ddm file*********************//
@@ -596,10 +599,16 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     } else {
         bool respawnInitial = false; // Perform initial location respawn?
         bool respawnTimed = false; // Perform timed location respawn?
-        OutdoorDelta_MM7 delta;
+        OutdoorDelta_MM8 delta;
+        auto readDelta = [&](const Blob &blob) {
+            if (engine->gameTitle() == GameTitle::MM8)
+                deserialize(blob, &delta, tags::context(base));
+            else
+                deserialize(blob, static_cast<OutdoorDelta_MM7 *>(&delta), tags::context(base));
+        };
         if (Blob blob = lod::decodeMaybeCompressed(pMapDeltas.at(ddm_filename))) {
             try {
-                deserialize(blob, &delta, tags::context(location));
+                readDelta(blob);
 
                 size_t totalFaces = 0;
                 for (BSPModel &model : pBModels)
@@ -628,13 +637,13 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         assert(respawnInitial + respawnTimed <= 1);
 
         if (respawnInitial) {
-            deserialize(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)), &delta, tags::context(location));
+            readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             *outdoors_was_respawned = true;
         } else if (respawnTimed) {
             auto header = delta.header;
             auto fullyRevealedCells = delta.fullyRevealedCells;
             auto partiallyRevealedCells = delta.partiallyRevealedCells;
-            deserialize(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)), &delta, tags::context(location));
+            readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(ddm_filename)));
             delta.header = header;
             delta.fullyRevealedCells = fullyRevealedCells;
             delta.partiallyRevealedCells = partiallyRevealedCells;

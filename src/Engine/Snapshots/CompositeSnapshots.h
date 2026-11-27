@@ -85,6 +85,17 @@ void serialize(const IndoorDelta_MM7 &src, OutputStream *dst);
 void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocation_MM7> ctx);
 
 
+/**
+ * An MM8 indoor map delta. Its actors are wider than MM7's and are kept here in their MM7 form. MM8 adds the automap
+ * notes after the weather.
+ */
+struct IndoorDelta_MM8 : IndoorDelta_MM7 {
+    std::array<MapNote_MM8, 100> mapNotes;
+};
+
+void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocation_MM7> ctx);
+
+
 struct BSPModelExtras_MM7 {
     std::vector<Vec3i> vertices;
     std::vector<ODMFace_MM7> faces;
@@ -153,6 +164,16 @@ void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst);
 void reconstruct(const OutdoorDelta_MM7 &src, OutdoorLocation *dst);
 void serialize(const OutdoorDelta_MM7 &src, OutputStream *dst);
 void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLocation_MM7> ctx);
+
+
+/**
+ * An MM8 outdoor map delta, laid out like `IndoorDelta_MM8` against `OutdoorDelta_MM7`.
+ */
+struct OutdoorDelta_MM8 : OutdoorDelta_MM7 {
+    std::array<MapNote_MM8, 100> mapNotes;
+};
+
+void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLocation_MM7> ctx);
 
 
 struct SaveGame_MM7 {

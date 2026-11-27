@@ -176,7 +176,12 @@ is inferred from the values and still needs a render check.
 The world codec is therefore MM7's with three new structs, a new section and two parameters.
 `IndoorLocation_MM8` and `OutdoorLocation_MM8` in [CompositeSnapshots.h](../src/Engine/Snapshots/CompositeSnapshots.h)
 read the base maps. They convert MM8 sectors and lights to their MM7 form so the MM7 reconstruction builds the map, and
-keep the light groups and the tile table choice beside them. The runtime `BLVLight` carries the group. MM7 saves carry map
+keep the light groups and the tile table choice beside them. The runtime `BLVLight` carries the group.
+`IndoorDelta_MM8` and `OutdoorDelta_MM8` read the deltas the same way. An MM8 actor converts to its MM7 form: a
+resistance of 65000 becomes the 200 that means immune, and a value MM7 can't hold is refused. The eight extra buff
+slots are refused while active, since their effects aren't known, and every shipped actor has them empty. Map notes
+are read but have no runtime owner yet, so a save or a map change drops them. `Indoor.cpp` and `Outdoor.cpp` pick the
+MM8 readers when the title is MM8. MM7 saves carry map
 deltas in the same format as the shipped `.dlv` and `.ddm` files, so MM8 saves likely do too. That stays
 provisional until a native MM8 save is inspected.
 
@@ -344,6 +349,7 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 ## Open data questions
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
+- The effects of the eight MM8-only actor buff slots, and a runtime owner for map notes.
 - The native MM8 save container and its party record. No native save was inspected.
 - Outdoor tile ID resolution, which the values suggest is MM6-style. Needs a render check.
 - Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.

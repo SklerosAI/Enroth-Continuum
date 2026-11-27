@@ -318,6 +318,43 @@ void deserialize(InputStream &src, IndoorLocation_MM7 *dst) {
     deserialize(src, &dst->mapOutlines);
 }
 
+void reconstruct(const IndoorLocation_MM8 &src, IndoorLocation *dst) {
+    reconstruct(static_cast<const IndoorLocation_MM7 &>(src), dst);
+    for (size_t i = 0; i < dst->lights.size(); i++)
+        dst->lights[i].group = src.lightGroups[i];
+}
+
+void deserialize(InputStream &src, IndoorLocation_MM8 *dst) {
+    std::vector<BLVSector_MM8> sectors;
+    std::vector<BLVLight_MM8> lights;
+
+    deserialize(src, &dst->header);
+    deserialize(src, &dst->vertices);
+    deserialize(src, &dst->faces);
+    deserialize(src, &dst->faceData, tags::presized(dst->header.faceDataSizeBytes / sizeof(uint16_t)));
+    deserialize(src, &dst->faceTextures, tags::presized(dst->faces.size()));
+    deserialize(src, &dst->faceExtras);
+    deserialize(src, &dst->faceExtraTextures, tags::presized(dst->faceExtras.size()));
+    deserialize(src, &sectors);
+    deserialize(src, &dst->sectorData, tags::presized(dst->header.sectorDataSizeBytes / sizeof(uint16_t)));
+    deserialize(src, &dst->sectorLightData, tags::presized(dst->header.sectorLightDataSizeBytes / sizeof(uint16_t)));
+    deserialize(src, &dst->doorCount);
+    deserialize(src, &dst->decorations);
+    deserialize(src, &dst->decorationNames, tags::presized(dst->decorations.size()));
+    deserialize(src, &lights);
+    deserialize(src, &dst->bspNodes);
+    deserialize(src, &dst->spawnPoints);
+    deserialize(src, &dst->mapOutlines);
+
+    dst->sectors.resize(sectors.size());
+    for (size_t i = 0; i < sectors.size(); i++)
+        reconstruct(sectors[i], &dst->sectors[i]);
+    dst->lights.assign(lights.begin(), lights.end());
+    dst->lightGroups.clear();
+    for (const BLVLight_MM8 &light : lights)
+        dst->lightGroups.push_back(light.group);
+}
+
 void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
     snapshot(src.dlv, &dst->header.info);
     dst->header.totalFacesCount = src.faces.size();
@@ -478,6 +515,30 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
     deserialize(src, &dst->weather);
 }
 
+static void deserializeMM8Actors(InputStream &src, std::vector<Actor_MM7> *dst) {
+    std::vector<Actor_MM8> actors;
+    deserialize(src, &actors);
+    dst->resize(actors.size());
+    for (size_t i = 0; i < actors.size(); i++)
+        reconstruct(actors[i], &(*dst)[i]);
+}
+
+void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocation_MM7> ctx) {
+    deserialize(src, &dst->header);
+    deserialize(src, &dst->visibleOutlines);
+    deserialize(src, &dst->faceAttributes, tags::presized(ctx->faces.size()));
+    deserialize(src, &dst->decorationFlags, tags::presized(ctx->decorations.size()));
+    deserializeMM8Actors(src, &dst->actors);
+    deserialize(src, &dst->spriteObjects);
+    deserialize(src, &dst->chests);
+    deserialize(src, &dst->doors, tags::presized(ctx->doorCount));
+    deserialize(src, &dst->doorsData, tags::presized(ctx->header.doorsDataSizeBytes / sizeof(int16_t)));
+    deserialize(src, &dst->eventVariables);
+    deserialize(src, &dst->lastVisitTime);
+    deserialize(src, &dst->weather);
+    deserialize(src, &dst->mapNotes);
+}
+
 void reconstruct(std::tuple<const BSPModelData_MM7 &, const BSPModelExtras_MM7 &> src, BSPModel *dst,
                  std::vector<Vec3f> *locationVertices, std::vector<BLVFace> *locationFaces) {
     const auto &[srcData, srcExtras] = src;
@@ -605,13 +666,16 @@ void reconstruct(const OutdoorLocation_MM7 &src, OutdoorLocation *dst, GameTitle
     reconstruct(src.spawnPoints, &dst->pSpawnPoints);
 }
 
-void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
+static void deserializeOutdoorHeader(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->name);
     deserialize(src, &dst->fileName);
     deserialize(src, &dst->description);
     deserialize(src, &dst->skyTexture);
     deserialize(src, &dst->groundTilesetUnused);
     deserialize(src, &dst->tileTypes);
+}
+
+static void deserializeOutdoorBody(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->heightMap);
     deserialize(src, &dst->tileMap);
     deserialize(src, &dst->attributeMap);
@@ -636,6 +700,17 @@ void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->decorationPidList);
     deserialize(src, &dst->decorationMap);
     deserialize(src, &dst->spawnPoints);
+}
+
+void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
+    deserializeOutdoorHeader(src, dst);
+    deserializeOutdoorBody(src, dst);
+}
+
+void deserialize(InputStream &src, OutdoorLocation_MM8 *dst) {
+    deserializeOutdoorHeader(src, dst);
+    deserialize(src, &dst->unk_0);
+    deserializeOutdoorBody(src, dst);
 }
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst) {
@@ -727,6 +802,25 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
     deserialize(src, &dst->eventVariables);
     deserialize(src, &dst->lastVisitTime);
     deserialize(src, &dst->weather);
+}
+
+void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLocation_MM7> ctx) {
+    size_t totalFaces = 0;
+    for (const BSPModelData_MM7 &model : ctx->models)
+        totalFaces += model.numFaces;
+
+    deserialize(src, &dst->header);
+    deserialize(src, &dst->fullyRevealedCells);
+    deserialize(src, &dst->partiallyRevealedCells);
+    deserialize(src, &dst->faceAttributes, tags::presized(totalFaces));
+    deserialize(src, &dst->decorationFlags, tags::presized(ctx->decorations.size()));
+    deserializeMM8Actors(src, &dst->actors);
+    deserialize(src, &dst->spriteObjects);
+    deserialize(src, &dst->chests);
+    deserialize(src, &dst->eventVariables);
+    deserialize(src, &dst->lastVisitTime);
+    deserialize(src, &dst->weather);
+    deserialize(src, &dst->mapNotes);
 }
 
 void snapshot(const SaveGame &src, SaveGame_MM7 *dst) {

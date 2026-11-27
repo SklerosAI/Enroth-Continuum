@@ -28,7 +28,8 @@ load.
 
 ## How it reads
 
-`mm6::Executable` (`src/Engine/MM6/MM6Executable.h`) takes the whole file as a `Blob`:
+`mm6::Executable` (`src/Engine/MM6/MM6Executable.h`) takes the whole file as a `Blob`. It checks the hash, and the
+shared `PeImage` it derives from (`src/Library/Pe/PeImage.h`) does the rest. MM8 uses the same reader:
 
 1. It hashes the file with `sha256` from `src/Utility/Sha256.h` and compares it to the GOG 1.2 hash.
 2. It checks the `MZ` and `PE\0\0` signatures and that the optional header is PE32.

@@ -1,6 +1,9 @@
 #include "EntitySnapshots.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -42,6 +45,7 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Snapshots/CommonSnapshots.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Memory/MemSet.h"
 #include "Utility/String/Ascii.h"
 #include "Utility/MapAccess.h"
@@ -1384,6 +1388,17 @@ void reconstruct(const MonsterDesc_MM7 &src, MonsterDesc *dst) {
     reconstruct(src.spriteNames, &dst->spriteNames);
 }
 
+void reconstruct(const MonsterDesc_MM8 &src, MonsterDesc *dst) {
+    dst->monsterHeight = src.monsterHeight;
+    dst->monsterRadius = src.monsterRadius;
+    dst->movementSpeed = src.movementSpeed;
+    dst->toHitRadius = src.toHitRadius;
+    dst->tintColor = Color::fromC32(src.tintColor);
+    reconstruct(src.soundSampleIds, &dst->soundSampleIds, tags::cast<uint16_t, SoundId>);
+    reconstruct(src.internalMonsterName, &dst->internalMonsterName);
+    reconstruct(src.spriteNames, &dst->spriteNames);
+}
+
 void snapshot(const ActorJob &src, ActorJob_MM7 *dst) {
     memzero(dst);
 
@@ -1601,6 +1616,61 @@ void reconstruct(const Actor_MM7 &src, Actor *dst) {
     dst->uniqueNameIndex = src.uniqueNameIndex;
 }
 
+void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst) {
+    static_assert(offsetof(MonsterInfo_MM7, hostilityType) - offsetof(MonsterInfo_MM7, level) + 1 == sizeof(src.levelToHostilityType));
+    static_assert(offsetof(MonsterInfo_MM7, spell2Id) - offsetof(MonsterInfo_MM7, specialAttackType) + 1 == sizeof(src.specialAttackToSpell2Id));
+    static_assert(offsetof(MonsterInfo_MM7, numCharactersAttackedPerSpecialAbility) - offsetof(MonsterInfo_MM7, specialAbilityType) + 1 ==
+                  sizeof(src.specialAbility));
+
+    memzero(dst);
+    dst->name = src.name;
+    dst->internalName = src.internalName;
+    memcpy(&dst->level, src.levelToHostilityType.data(), src.levelToHostilityType.size());
+    dst->field_12 = src.field_12;
+    memcpy(&dst->specialAttackType, src.specialAttackToSpell2Id.data(), src.specialAttackToSpell2Id.size());
+    std::array<uint8_t *, 10> resistances = {&dst->resFire, &dst->resAir, &dst->resWater, &dst->resEarth, &dst->resMind,
+                                             &dst->resSpirit, &dst->resBody, &dst->resLight, &dst->resDark, &dst->resPhysical};
+    for (size_t i = 0; i < resistances.size(); i++) {
+        if (src.resistances[i] == 65000) {
+            *resistances[i] = 200; // MM8's immunity in the encoding MM7's monster table loader uses.
+        } else if (src.resistances[i] < 200) {
+            *resistances[i] = src.resistances[i];
+        } else {
+            throw Exception("MM8 monster {} has resistance {}, which has no MM7 encoding", src.id, src.resistances[i]);
+        }
+    }
+    memcpy(&dst->specialAbilityType, src.specialAbility.data(), src.specialAbility.size());
+    dst->id = src.id;
+    dst->bloodSplatOnDeath = src.bloodSplatOnDeath;
+    dst->spell1SkillMastery = src.spell1SkillMastery;
+    dst->spell2SkillMastery = src.spell2SkillMastery;
+    dst->field_3C_some_special_attack = src.field_3C_some_special_attack;
+    dst->hp = src.hp;
+    dst->ac = src.ac;
+    dst->exp = src.exp;
+    dst->baseSpeed = src.baseSpeed;
+    dst->recoveryTime = src.recoveryTime;
+    dst->attackPreferences = src.attackPreferences;
+}
+
+void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst) {
+    static_assert(offsetof(Actor_MM8, monsterInfo) == offsetof(Actor_MM7, monsterInfo));
+    static_assert(offsetof(Actor_MM8, items) - offsetof(Actor_MM8, field_84) ==
+                  offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84) + 8 * sizeof(SpellBuff_MM7));
+    static_assert(sizeof(Actor_MM8) - offsetof(Actor_MM8, items) == sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+
+    for (size_t i = dst->buffs.size(); i < src.buffs.size(); i++)
+        if (src.buffs[i].expireTime != 0)
+            throw Exception("MM8 actor buff slot {} is active, its effect isn't known", i + 1);
+
+    const auto *from = reinterpret_cast<const char *>(&src);
+    auto *to = reinterpret_cast<char *>(dst);
+    memcpy(to, from, offsetof(Actor_MM7, monsterInfo));
+    reconstruct(src.monsterInfo, &dst->monsterInfo);
+    memcpy(to + offsetof(Actor_MM7, field_84), from + offsetof(Actor_MM8, field_84), offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84));
+    memcpy(to + offsetof(Actor_MM7, items), from + offsetof(Actor_MM8, items), sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+}
+
 void snapshot(const BLVDoor &src, BLVDoor_MM7 *dst) {
     memzero(dst);
 
@@ -1656,6 +1726,12 @@ void reconstruct(const BLVSector_MM7 &src, BLVSector *dst) {
     dst->minAmbientLightLevel = src.minAmbientLightLevel;
     dst->firstBspNode = src.firstBspNode;
     reconstruct(src.boundingBox, &dst->boundingBox);
+}
+
+void reconstruct(const BLVSector_MM8 &src, BLVSector_MM7 *dst) {
+    static_assert(offsetof(BLVSector_MM7, numFloors) == sizeof(int32_t));
+    dst->flags = src.flags;
+    memcpy(reinterpret_cast<char *>(dst) + sizeof(int32_t), src.mm7Fields.data(), src.mm7Fields.size());
 }
 
 void reconstruct(const ODMFace_MM7 &src, BLVFace *dst, ContextTag<int> faceIndex) {
@@ -1863,6 +1939,11 @@ void reconstruct(const BLVLight_MM7 &src, BLVLight *dst) {
     dst->uBrightness = src.uBrightness;
 }
 
+void reconstruct(const BLVLight_MM8 &src, BLVLight *dst) {
+    reconstruct(static_cast<const BLVLight_MM7 &>(src), dst);
+    dst->group = src.group;
+}
+
 void reconstruct(const OverlayData_MM7 &src, OverlayData *dst) {
     dst->uOverlayID = src.uOverlayID;
     dst->uOverlayType = src.uOverlayType;
@@ -1965,6 +2046,13 @@ void reconstruct(const SoundInfo_MM6 &src, SoundInfo *dst) {
 
 void reconstruct(const SoundInfo_MM7 &src, SoundInfo *dst) {
     reconstruct(static_cast<const SoundInfo_MM6 &>(src), dst);
+}
+
+void reconstruct(const SoundInfo_MM8 &src, SoundInfo *dst) {
+    reconstruct(src.name, &dst->name);
+    dst->soundId = static_cast<SoundId>(src.soundId);
+    dst->type = static_cast<SoundType>(src.type);
+    dst->flags = static_cast<SoundFlags>(src.flags);
 }
 
 void snapshot(const LocationInfo &src, LocationInfo_MM7 *dst) {

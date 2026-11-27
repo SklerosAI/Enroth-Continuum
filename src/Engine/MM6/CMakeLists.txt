@@ -111,7 +111,7 @@ add_library(engine_mm6_outdoor_wire STATIC MM6OutdoorWire.cpp MM6OutdoorWire.h
 target_check_style(engine_mm6_outdoor_wire)
 
 add_library(engine_mm6_executable STATIC MM6Executable.cpp MM6Executable.h)
-target_link_libraries(engine_mm6_executable PUBLIC engine_resources utility)
+target_link_libraries(engine_mm6_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm6_executable)
 
 add_library(engine_mm6_voice_rules STATIC MM6VoiceRules.cpp MM6VoiceRules.h)

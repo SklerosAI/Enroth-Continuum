@@ -1,0 +1,100 @@
+#include <array>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "Testing/Unit/MM8TestData.h"
+#include "Testing/Unit/UnitTest.h"
+
+#include "Engine/GameTitle.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/IconFrameTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+#include "Engine/Tables/TextureFrameTable.h"
+#include "Engine/Tables/TileTable.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Snapshots/TableSerialization.h"
+
+#include "Media/Audio/SoundList.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+
+template<class Record, size_t N>
+static Blob makeTable(const std::array<Record, N> &records) {
+    std::string data(4 + sizeof(records), '\0');
+    const uint32_t count = N;
+    std::memcpy(data.data(), &count, 4);
+    std::memcpy(data.data() + 4, records.data(), sizeof(records));
+    return Blob::fromString(std::move(data));
+}
+
+UNIT_TEST(MM8Tables, MonsterNamesUseSixtyFourBytes) {
+    // MM8 monster descriptors widen the internal name to 64 bytes and number monsters from 1.
+    std::array<MonsterDesc_MM8, 198> records{};
+    std::string longName = "A monster name longer than thirty-one characters";
+    std::memcpy(records.front().internalMonsterName.data(), longName.data(), longName.size());
+    records.back().monsterHeight = 198;
+
+    MonsterList list;
+    deserialize(makeTable(records), &list, GameTitle::MM8);
+    EXPECT_EQ(list.monsters[static_cast<MonsterId>(1)].internalMonsterName, longName);
+    EXPECT_EQ(list.monsters[static_cast<MonsterId>(198)].monsterHeight, 198);
+
+    std::array<MonsterDesc_MM8, 197> truncated{};
+    EXPECT_THROW(deserialize(makeTable(truncated), &list, GameTitle::MM8), Exception);
+}
+
+UNIT_TEST(MM8Tables, SoundIdZeroKeepsTheFirstRecord) {
+    // Several MM8 sound records share id 0. The first one, the "null" entry, keeps it.
+    std::array<SoundInfo_MM8, 3> records{};
+    std::memcpy(records[0].name.data(), "null", 4);
+    std::memcpy(records[1].name.data(), "01Female_Wince", 14);
+    std::memcpy(records[2].name.data(), "fountain", 8);
+    records[2].soundId = 10;
+
+    SoundList list;
+    deserialize(makeTable(records), &list, GameTitle::MM8);
+    EXPECT_EQ(list.soundInfo(static_cast<SoundId>(0))->name, "null");
+    EXPECT_EQ(list.soundInfo(static_cast<SoundId>(10))->name, "fountain");
+}
+
+UNIT_TEST(MM8Tables, OwnedBinaryTablesLoad) {
+    // Every binary table of the owner's MM8 loads through the parser the engine picks for MM8.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    MonsterList monsters;
+    deserialize(data->textData("dmonlist.bin"), &monsters, GameTitle::MM8);
+    for (int id = 1; id <= 198; id++)
+        EXPECT_FALSE(monsters.monsters[static_cast<MonsterId>(id)].internalMonsterName.empty()) << id;
+
+    SoundList sounds;
+    deserialize(data->textData("dsounds.bin"), &sounds, GameTitle::MM8);
+    EXPECT_EQ(sounds.soundInfo(static_cast<SoundId>(0))->name, "null");
+
+    for (const char *name : {"dtile.bin", "dtile2.bin", "dtile3.bin"}) {
+        TileTable tiles;
+        EXPECT_NO_THROW(deserialize(data->textData(name), &tiles, GameTitle::MM8)) << name;
+    }
+    DecorationTable decorations;
+    EXPECT_NO_THROW(deserialize(data->textData("ddeclist.bin"), &decorations, GameTitle::MM8));
+    ObjectTable objects;
+    EXPECT_NO_THROW(deserialize(data->textData("dobjlist.bin"), &objects, GameTitle::MM8));
+    SpriteFrameTable sprites;
+    EXPECT_NO_THROW(deserialize(data->textData("dsft.bin"), &sprites, GameTitle::MM8));
+    IconFrameTable icons;
+    EXPECT_NO_THROW(deserialize(data->textData("dift.bin"), &icons));
+    TextureFrameTable textures;
+    EXPECT_NO_THROW(deserialize(data->textData("dtft.bin"), &textures));
+    PortraitFrameTable portraits;
+    EXPECT_NO_THROW(deserialize(data->textData("dpft.bin"), &portraits));
+    OverlayTable overlays;
+    EXPECT_NO_THROW(deserialize(data->textData("doverlay.bin"), &overlays));
+}

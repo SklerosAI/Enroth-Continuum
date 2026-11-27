@@ -346,18 +346,32 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         return;
     }
 
-    IndoorLocation_MM7 location;
-    deserialize(lod::decodeMaybeCompressed(pGames_LOD->read(blv_filename)), &location); // read throws if file doesn't exist.
-    reconstruct(location, this);
+    const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+    IndoorLocation_MM8 location;
+    Blob baseBlob = lod::decodeMaybeCompressed(pGames_LOD->read(blv_filename)); // read throws if file doesn't exist.
+    if (mm8) {
+        deserialize(baseBlob, &location);
+        reconstruct(location, this);
+    } else {
+        deserialize(baseBlob, static_cast<IndoorLocation_MM7 *>(&location));
+        reconstruct(static_cast<const IndoorLocation_MM7 &>(location), this);
+    }
+    const IndoorLocation_MM7 &base = location;
 
     std::string dlv_filename = fmt::format("{}.dlv", filename.substr(0, filename.size() - 4));
 
     bool respawnInitial = false; // Perform initial location respawn?
     bool respawnTimed = false; // Perform timed location respawn?
-    IndoorDelta_MM7 delta;
+    IndoorDelta_MM8 delta;
+    auto readDelta = [&](const Blob &blob) {
+        if (mm8)
+            deserialize(blob, &delta, tags::context(base));
+        else
+            deserialize(blob, static_cast<IndoorDelta_MM7 *>(&delta), tags::context(base));
+    };
     if (Blob blob = lod::decodeMaybeCompressed(pMapDeltas.at(dlv_filename))) {
         try {
-            deserialize(blob, &delta, tags::context(location));
+            readDelta(blob);
 
             // Level was changed externally and we have a save there? Don't crash, just respawn.
             if (delta.header.totalFacesCount > 0 && delta.header.decorationCount > 0 &&
@@ -382,12 +396,12 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
     assert(respawnInitial + respawnTimed <= 1);
 
     if (respawnInitial) {
-        deserialize(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)), &delta, tags::context(location));
+        readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         *indoor_was_respawned = true;
     } else if (respawnTimed) {
         auto header = delta.header;
         auto visibleOutlines = delta.visibleOutlines;
-        deserialize(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)), &delta, tags::context(location));
+        readDelta(lod::decodeMaybeCompressed(pGames_LOD->read(dlv_filename)));
         delta.header = header;
         delta.visibleOutlines = visibleOutlines;
         *indoor_was_respawned = true;

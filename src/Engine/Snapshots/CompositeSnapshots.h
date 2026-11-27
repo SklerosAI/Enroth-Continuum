@@ -52,6 +52,18 @@ void reconstruct(const IndoorLocation_MM7 &src, IndoorLocation *dst);
 void deserialize(InputStream &src, IndoorLocation_MM7 *dst);
 
 
+/**
+ * An MM8 indoor map. Its sector and light records are wider than MM7's. They are kept here in their MM7 form, with
+ * the MM8 light groups beside them.
+ */
+struct IndoorLocation_MM8 : IndoorLocation_MM7 {
+    std::vector<int32_t> lightGroups;
+};
+
+void reconstruct(const IndoorLocation_MM8 &src, IndoorLocation *dst);
+void deserialize(InputStream &src, IndoorLocation_MM8 *dst);
+
+
 struct IndoorDelta_MM7 {
     LocationHeader_MM7 header;
     std::array<char, 875> visibleOutlines;
@@ -111,6 +123,17 @@ struct OutdoorLocation_MM7 {
 void reconstruct(const OutdoorLocation_MM7 &src, OutdoorTerrain *dst, GameTitle gameTitle = GameTitle::MM7);
 void reconstruct(const OutdoorLocation_MM7 &src, OutdoorLocation *dst, GameTitle gameTitle = GameTitle::MM7);
 void deserialize(InputStream &src, OutdoorLocation_MM7 *dst);
+
+
+/**
+ * An MM8 outdoor map, MM7's layout with one more field after the tile types. The last byte of `description` picks
+ * the tile table, 0 for `dtile.bin`, 1 for `dtile2.bin` and 2 for `dtile3.bin`.
+ */
+struct OutdoorLocation_MM8 : OutdoorLocation_MM7 {
+    uint32_t unk_0; // Zero in every shipped MM8 map.
+};
+
+void deserialize(InputStream &src, OutdoorLocation_MM8 *dst);
 
 struct OutdoorDelta_MM7 {
     LocationHeader_MM7 header;

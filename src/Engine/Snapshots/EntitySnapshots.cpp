@@ -1669,6 +1669,12 @@ void reconstruct(const BLVSector_MM7 &src, BLVSector *dst) {
     reconstruct(src.boundingBox, &dst->boundingBox);
 }
 
+void reconstruct(const BLVSector_MM8 &src, BLVSector_MM7 *dst) {
+    static_assert(offsetof(BLVSector_MM7, numFloors) == sizeof(int32_t));
+    dst->flags = src.flags;
+    memcpy(reinterpret_cast<char *>(dst) + sizeof(int32_t), src.mm7Fields.data(), src.mm7Fields.size());
+}
+
 void reconstruct(const ODMFace_MM7 &src, BLVFace *dst, ContextTag<int> faceIndex) {
     reconstruct(src.facePlane, &dst->facePlane);
     dst->zCalc.init(dst->facePlane);
@@ -1872,6 +1878,11 @@ void reconstruct(const BLVLight_MM7 &src, BLVLight *dst) {
     dst->uType = src.uType;
     dst->uAtributes = src.uAtributes;
     dst->uBrightness = src.uBrightness;
+}
+
+void reconstruct(const BLVLight_MM8 &src, BLVLight *dst) {
+    reconstruct(static_cast<const BLVLight_MM7 &>(src), dst);
+    dst->group = src.group;
 }
 
 void reconstruct(const OverlayData_MM7 &src, OverlayData *dst) {

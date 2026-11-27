@@ -41,6 +41,7 @@ struct BLVLight {
     char uType = 0;
     int16_t uAtributes = 0;  // & 0x08    doesn't light faces
     int16_t uBrightness = 0;
+    int group = 0; // MM8 switches lights by group, MM6 and MM7 maps leave it zero.
 };
 
 struct BLVDoor {

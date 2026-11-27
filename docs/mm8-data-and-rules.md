@@ -173,7 +173,10 @@ vertices, BSP nodes, decorations, spawn points, chests, sprite objects, doors, o
 MM7's layouts. MM8 outdoor tile IDs look like direct tile indexes, as in MM6, rather than MM7's tileset lookup. That
 is inferred from the values and still needs a render check.
 
-The world codec is therefore MM7's with three new structs, a new section and two parameters. MM7 saves carry map
+The world codec is therefore MM7's with three new structs, a new section and two parameters.
+`IndoorLocation_MM8` and `OutdoorLocation_MM8` in [CompositeSnapshots.h](../src/Engine/Snapshots/CompositeSnapshots.h)
+read the base maps. They convert MM8 sectors and lights to their MM7 form so the MM7 reconstruction builds the map, and
+keep the light groups and the tile table choice beside them. The runtime `BLVLight` carries the group. MM7 saves carry map
 deltas in the same format as the shipped `.dlv` and `.ddm` files, so MM8 saves likely do too. That stays
 provisional until a native MM8 save is inspected.
 

@@ -318,6 +318,43 @@ void deserialize(InputStream &src, IndoorLocation_MM7 *dst) {
     deserialize(src, &dst->mapOutlines);
 }
 
+void reconstruct(const IndoorLocation_MM8 &src, IndoorLocation *dst) {
+    reconstruct(static_cast<const IndoorLocation_MM7 &>(src), dst);
+    for (size_t i = 0; i < dst->lights.size(); i++)
+        dst->lights[i].group = src.lightGroups[i];
+}
+
+void deserialize(InputStream &src, IndoorLocation_MM8 *dst) {
+    std::vector<BLVSector_MM8> sectors;
+    std::vector<BLVLight_MM8> lights;
+
+    deserialize(src, &dst->header);
+    deserialize(src, &dst->vertices);
+    deserialize(src, &dst->faces);
+    deserialize(src, &dst->faceData, tags::presized(dst->header.faceDataSizeBytes / sizeof(uint16_t)));
+    deserialize(src, &dst->faceTextures, tags::presized(dst->faces.size()));
+    deserialize(src, &dst->faceExtras);
+    deserialize(src, &dst->faceExtraTextures, tags::presized(dst->faceExtras.size()));
+    deserialize(src, &sectors);
+    deserialize(src, &dst->sectorData, tags::presized(dst->header.sectorDataSizeBytes / sizeof(uint16_t)));
+    deserialize(src, &dst->sectorLightData, tags::presized(dst->header.sectorLightDataSizeBytes / sizeof(uint16_t)));
+    deserialize(src, &dst->doorCount);
+    deserialize(src, &dst->decorations);
+    deserialize(src, &dst->decorationNames, tags::presized(dst->decorations.size()));
+    deserialize(src, &lights);
+    deserialize(src, &dst->bspNodes);
+    deserialize(src, &dst->spawnPoints);
+    deserialize(src, &dst->mapOutlines);
+
+    dst->sectors.resize(sectors.size());
+    for (size_t i = 0; i < sectors.size(); i++)
+        reconstruct(sectors[i], &dst->sectors[i]);
+    dst->lights.assign(lights.begin(), lights.end());
+    dst->lightGroups.clear();
+    for (const BLVLight_MM8 &light : lights)
+        dst->lightGroups.push_back(light.group);
+}
+
 void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
     snapshot(src.dlv, &dst->header.info);
     dst->header.totalFacesCount = src.faces.size();
@@ -605,13 +642,16 @@ void reconstruct(const OutdoorLocation_MM7 &src, OutdoorLocation *dst, GameTitle
     reconstruct(src.spawnPoints, &dst->pSpawnPoints);
 }
 
-void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
+static void deserializeOutdoorHeader(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->name);
     deserialize(src, &dst->fileName);
     deserialize(src, &dst->description);
     deserialize(src, &dst->skyTexture);
     deserialize(src, &dst->groundTilesetUnused);
     deserialize(src, &dst->tileTypes);
+}
+
+static void deserializeOutdoorBody(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->heightMap);
     deserialize(src, &dst->tileMap);
     deserialize(src, &dst->attributeMap);
@@ -636,6 +676,17 @@ void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
     deserialize(src, &dst->decorationPidList);
     deserialize(src, &dst->decorationMap);
     deserialize(src, &dst->spawnPoints);
+}
+
+void deserialize(InputStream &src, OutdoorLocation_MM7 *dst) {
+    deserializeOutdoorHeader(src, dst);
+    deserializeOutdoorBody(src, dst);
+}
+
+void deserialize(InputStream &src, OutdoorLocation_MM8 *dst) {
+    deserializeOutdoorHeader(src, dst);
+    deserialize(src, &dst->unk_0);
+    deserializeOutdoorBody(src, dst);
 }
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst) {

@@ -928,6 +928,17 @@ void snapshot(const BLVSector &src, BLVSector_MM7 *dst);
 void reconstruct(const BLVSector_MM7 &src, BLVSector *dst);
 
 
+struct BLVSector_MM8 {
+    int32_t flags;
+    int32_t eaxEnvironment; // Zero in every shipped MM8 sector.
+    std::array<char, sizeof(BLVSector_MM7) - sizeof(int32_t)> mm7Fields; // `BLVSector_MM7` from `numFloors` on.
+};
+static_assert(sizeof(BLVSector_MM8) == 0x78);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVSector_MM8)
+
+void reconstruct(const BLVSector_MM8 &src, BLVSector_MM7 *dst);
+
+
 struct ODMFace_MM7 {
     Planei_MM7 facePlane;
     int32_t zCalc1; // Fixpoint face plane zcalc values. We recalculate these on load from face plane equation.
@@ -1105,6 +1116,15 @@ static_assert(sizeof(BLVLight_MM7) == 16);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVLight_MM7)
 
 void reconstruct(const BLVLight_MM7 &src, BLVLight *dst);
+
+
+struct BLVLight_MM8 : BLVLight_MM7 {
+    int32_t group;
+};
+static_assert(sizeof(BLVLight_MM8) == 20);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(BLVLight_MM8)
+
+void reconstruct(const BLVLight_MM8 &src, BLVLight *dst);
 
 
 struct OverlayData_MM7 {

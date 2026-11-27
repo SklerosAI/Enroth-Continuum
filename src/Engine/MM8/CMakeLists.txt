@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 add_library(engine_mm8_executable STATIC
     MM8Executable.cpp MM8Executable.h
     MM8ClassRules.cpp MM8ClassRules.h
-    MM8Skills.h)
+    MM8Skills.h MM8Spells.h)
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm8_executable)
 

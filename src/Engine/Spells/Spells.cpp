@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <optional>
 #include <string>
 
 #include "Engine/Party.h"
@@ -10,6 +11,7 @@
 #include "Engine/MM6/MM6EventSpell.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Random/Random.h"
@@ -528,6 +530,12 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle) {
         }
 
         SpellId uSpellID = static_cast<SpellId>(fromString<int>(tokens[0]));
+        if (gameTitle == GameTitle::MM8) {
+            std::optional<SpellId> engineSpell = mm8::engineSpell(std::to_underlying(uSpellID));
+            if (!engineSpell)
+                continue; // An unused racial slot.
+            uSpellID = *engineSpell;
+        }
         pInfos[uSpellID].name = unquote(tokens[2]);
         pInfos[uSpellID].mm6DamageTag.reset();
         pInfos[uSpellID].damageType = valueOr(spellSchoolMaps, tokens[3], DAMAGE_PHYSICAL);
@@ -537,6 +545,8 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle) {
         pInfos[uSpellID].pExpertSkillDesc = unquote(tokens[7]);
         pInfos[uSpellID].pMasterSkillDesc = unquote(tokens[8]);
         pInfos[uSpellID].pGrandmasterSkillDesc = unquote(tokens[9]);
+        if (!isRegularSpell(uSpellID))
+            continue; // MM8's own spells have no SpellData yet.
         pSpellDatas[uSpellID].flags |= tokens[10].contains('m') || tokens[10].contains('M') ? SPELL_CASTABLE_BY_MONSTER : SpellFlags();
         pSpellDatas[uSpellID].flags |= tokens[10].contains('e') || tokens[10].contains('E') ? SPELL_CASTABLE_BY_EVENT : SpellFlags();
         pSpellDatas[uSpellID].flags |= tokens[10].contains('c') || tokens[10].contains('C') ? SPELL_SHIFT_CLICK_CASTABLE : SpellFlags();

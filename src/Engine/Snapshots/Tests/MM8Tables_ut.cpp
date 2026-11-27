@@ -10,6 +10,8 @@
 #include "Engine/GameTitle.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Tables/DecorationTable.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/AutonoteTable.h"
 #include "Engine/Tables/IconFrameTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -20,7 +22,9 @@
 #include "Engine/Tables/TileTable.h"
 #include "Engine/Tables/TransitionTable.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Snapshots/TableSerialization.h"
 
 #include "Media/Audio/SoundList.h"
@@ -120,4 +124,82 @@ UNIT_TEST(MM8Tables, OwnedTextTablesSkipBlankRows) {
 
     ASSERT_NO_THROW(initializeAutonotes(data->textData("autonote.txt")));
     EXPECT_FALSE(pAutonoteTxt[295].pText.empty());
+}
+
+UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {
+    // MM8's monsters.txt writes grandmaster as "GM", has its own spell names and blank rows after its 198 monsters.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    MonsterStats stats;
+    ASSERT_NO_THROW(stats.Initialize(data->textData("monsters.txt"), GameTitle::MM8));
+    EXPECT_FALSE(stats.infos[static_cast<MonsterId>(198)].name.empty());
+    EXPECT_TRUE(stats.infos[static_cast<MonsterId>(199)].name.empty());
+    EXPECT_TRUE(stats.infos[static_cast<MonsterId>(103)].flying); // Its fly cell is "0", which isn't "n".
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(18)].spell1Id, SPELL_FIRE_FIRE_BOLT); // Spelled "Firebolt".
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(47)].spell1Id, SPELL_LIGHT_DAY_OF_THE_GODS);
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(75)].spell1SkillMastery.mastery(), MASTERY_GRANDMASTER); // Written "GM".
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(145)].spell1Id, SPELL_LIGHT_PARALYZE);
+
+    ASSERT_NO_THROW(stats.InitializePlacements(data->textData("placemon.txt")));
+    EXPECT_FALSE(stats.uniqueNames[130].empty()); // MM7's placemon.txt stops at 30.
+}
+
+UNIT_TEST(MM8Tables, OwnedHostilityTableLoads) {
+    // MM8's hostile.txt covers 67 monster types and pads with empty cells.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    HostilityTable table;
+    ASSERT_NO_THROW(table.Initialize(data->textData("hostile.txt")));
+    EXPECT_EQ(table.relations[static_cast<MonsterType>(3)][MONSTER_TYPE_INVALID], HOSTILITY_LONG); // The party row.
+    EXPECT_EQ(table.relations[static_cast<MonsterType>(70)][MONSTER_TYPE_INVALID], HOSTILITY_FRIENDLY); // Past MM8's types.
+}
+
+UNIT_TEST(MM8Tables, OwnedHouseTableLoads) {
+    // MM8's 2devents.txt adds spell shops and the inn, and leaves a space in some hour cells.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    ASSERT_NO_THROW(initializeHouses(data->textData("2devents.txt"), GameTitle::MM8));
+    int spellShops = 0;
+    int inns = 0;
+    for (const HouseData &house : houseTable) {
+        spellShops += house.uType == HOUSE_TYPE_SPELL_SHOP;
+        inns += house.uType == HOUSE_TYPE_ADVENTURERS_INN;
+    }
+    EXPECT_EQ(spellShops, 25);
+    EXPECT_EQ(inns, 5);
+}
+
+UNIT_TEST(MM8Tables, SpellNumbersTranslate) {
+    // MM8 reorders three Mind spells, replaces two MM7 spells and numbers its racial schools from 100.
+    EXPECT_EQ(mm8::engineSpell(2), SPELL_FIRE_FIRE_BOLT);
+    EXPECT_EQ(mm8::engineSpell(56), SPELL_MIND_TELEPATHY);
+    EXPECT_EQ(mm8::engineSpell(59), SPELL_MIND_MIND_BLAST);
+    EXPECT_EQ(mm8::engineSpell(82), SPELL_LIGHT_SUMMON_WISP);
+    EXPECT_EQ(mm8::engineSpell(96), SPELL_DARK_DARK_GRASP);
+    EXPECT_EQ(mm8::engineSpell(100), SPELL_DARK_ELF_GLAMOUR);
+    EXPECT_EQ(mm8::engineSpell(103), SPELL_DARK_ELF_DARKFIRE_BOLT);
+    EXPECT_EQ(mm8::engineSpell(104), std::nullopt);
+    EXPECT_EQ(mm8::engineSpell(111), SPELL_VAMPIRE_LIFEDRAIN);
+    EXPECT_EQ(mm8::engineSpell(125), SPELL_DRAGON_WING_BUFFET);
+    EXPECT_EQ(mm8::engineSpell(132), std::nullopt);
+}
+
+UNIT_TEST(MM8Tables, OwnedSpellTableLoads) {
+    // MM8's spells.txt numbers spells to 132, which the loader wrote past MM7's 99 spells.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    SpellStats stats;
+    ASSERT_NO_THROW(stats.Initialize(data->textData("spells.txt"), GameTitle::MM8));
+    EXPECT_EQ(stats.pInfos[SPELL_MIND_TELEPATHY].name, "Telepathy");
+    EXPECT_EQ(stats.pInfos[SPELL_DARK_DARK_GRASP].name, "Dark Grasp");
+    EXPECT_EQ(stats.pInfos[SPELL_DRAGON_WING_BUFFET].name, "Wing Buffet");
+    EXPECT_EQ(stats.pInfos[SPELL_BOW_ARROW].name, "");
 }

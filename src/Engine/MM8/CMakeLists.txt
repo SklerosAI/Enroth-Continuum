@@ -8,6 +8,17 @@ add_library(engine_mm8_executable STATIC
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm8_executable)
 
+add_library(engine_mm8_travel STATIC MM8TravelRules.cpp MM8TravelRules.h)
+target_link_libraries(engine_mm8_travel PUBLIC engine_mm8_executable library_geometry utility)
+target_check_style(engine_mm8_travel)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_travel OBJECT Tests/MM8TravelRules_ut.cpp)
+    target_link_libraries(test_engine_mm8_travel PUBLIC testing_unit engine_mm8_travel)
+    target_check_style(test_engine_mm8_travel)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_travel)
+endif()
+
 add_library(engine_mm8_roster STATIC
     MM8Roster.cpp MM8Roster.h
     MM8PcNames.cpp MM8PcNames.h)

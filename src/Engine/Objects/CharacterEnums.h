@@ -249,11 +249,20 @@ enum class Skill : int8_t {
     SKILL_CLUB = 37, // In vanilla clubs are using separate hidden & non-upgradable skill.
     SKILL_MISC = 38, // Hidden skill that's always 1. Used for wetsuits, for example.
 
+    // MM8's skills MM7 doesn't have, past SKILL_LAST so no MM6 or MM7 table covers them. See mm8::engineSkill.
+    SKILL_DARK_ELF_ABILITY = 39,
+    SKILL_VAMPIRE_ABILITY = 40,
+    SKILL_DRAGON_ABILITY = 41,
+    SKILL_REGENERATION = 42,
+
     SKILL_FIRST_VISIBLE = SKILL_STAFF,
     SKILL_LAST_VISIBLE = SKILL_LEARNING,
 
     SKILL_FIRST = SKILL_STAFF,
     SKILL_LAST = SKILL_MISC,
+
+    SKILL_FIRST_MM8 = SKILL_DARK_ELF_ABILITY,
+    SKILL_LAST_MM8 = SKILL_REGENERATION,
 };
 using enum Skill;
 
@@ -301,8 +310,29 @@ enum class Class : uint8_t {
     CLASS_DRAGON_KNIGHT = 38,
     CLASS_DREAD_LANCER = 39,
 
+    // MM8's classes in MM8's own order, past CLASS_LAST so no MM6 or MM7 table covers them. See mm8::engineClass.
+    CLASS_MM8_NECROMANCER = 40,
+    CLASS_MM8_LICH = 41,
+    CLASS_MM8_CLERIC = 42,
+    CLASS_MM8_PRIEST_OF_LIGHT = 43,
+    CLASS_MM8_KNIGHT = 44,
+    CLASS_MM8_CHAMPION = 45,
+    CLASS_MM8_TROLL = 46,
+    CLASS_MM8_WAR_TROLL = 47,
+    CLASS_MM8_MINOTAUR = 48,
+    CLASS_MM8_MINOTAUR_LORD = 49,
+    CLASS_MM8_DARK_ELF = 50,
+    CLASS_MM8_PATRIARCH = 51,
+    CLASS_MM8_VAMPIRE = 52,
+    CLASS_MM8_NOSFERATU = 53,
+    CLASS_MM8_DRAGON = 54,
+    CLASS_MM8_GREAT_WYRM = 55,
+
     CLASS_FIRST = CLASS_KNIGHT,
-    CLASS_LAST = CLASS_DREAD_LANCER
+    CLASS_LAST = CLASS_DREAD_LANCER,
+
+    CLASS_FIRST_MM8 = CLASS_MM8_NECROMANCER,
+    CLASS_LAST_MM8 = CLASS_MM8_GREAT_WYRM,
 };
 using enum Class;
 

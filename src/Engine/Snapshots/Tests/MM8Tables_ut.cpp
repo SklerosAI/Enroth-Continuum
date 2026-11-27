@@ -22,6 +22,8 @@
 #include "Engine/Tables/TileTable.h"
 #include "Engine/Tables/TransitionTable.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Spells/Spells.h"
@@ -202,4 +204,29 @@ UNIT_TEST(MM8Tables, OwnedSpellTableLoads) {
     EXPECT_EQ(stats.pInfos[SPELL_DARK_DARK_GRASP].name, "Dark Grasp");
     EXPECT_EQ(stats.pInfos[SPELL_DRAGON_WING_BUFFET].name, "Wing Buffet");
     EXPECT_EQ(stats.pInfos[SPELL_BOW_ARROW].name, "");
+}
+
+UNIT_TEST(MM8Tables, ClassAndSkillNumbersTranslate) {
+    // MM8's classes and skills translate into engine values and back, and MM8's own ones sit past MM7's ranges.
+    for (int native = 0; native < 16; native++) {
+        std::optional<Class> engine = mm8::engineClass(native);
+        ASSERT_TRUE(engine) << native;
+        EXPECT_GT(*engine, CLASS_LAST);
+        EXPECT_EQ(mm8::nativeClass(*engine), native);
+    }
+    EXPECT_EQ(mm8::engineClass(14), CLASS_MM8_DRAGON);
+    EXPECT_EQ(mm8::engineClass(16), std::nullopt);
+    EXPECT_EQ(mm8::nativeClass(CLASS_KNIGHT), std::nullopt);
+
+    for (int native = 0; native < 39; native++) {
+        std::optional<Skill> engine = mm8::engineSkill(native);
+        ASSERT_TRUE(engine) << native;
+        EXPECT_EQ(mm8::nativeSkill(*engine), native);
+    }
+    EXPECT_EQ(mm8::engineSkill(21), SKILL_DARK_ELF_ABILITY);
+    EXPECT_EQ(mm8::engineSkill(26), SKILL_REPAIR);
+    EXPECT_EQ(mm8::engineSkill(30), SKILL_REGENERATION);
+    EXPECT_EQ(mm8::engineSkill(31), SKILL_TRAP_DISARM);
+    EXPECT_EQ(mm8::nativeSkill(SKILL_DIPLOMACY), std::nullopt);
+    EXPECT_GT(SKILL_FIRST_MM8, SKILL_LAST);
 }

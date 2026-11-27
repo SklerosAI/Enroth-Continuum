@@ -242,6 +242,12 @@ at decode, with one table per space per title. MM7's translation is the identity
 move. Loops over a whole enum range consult a per-title set of the values that exist, which MM6 also needs.
 `getTier1Class` and the other four-tier arithmetic become lookups in a class-family table.
 
+Classes and skills follow the same pattern. MM8's 16 classes are `CLASS_MM8_*` values in MM8's own order, and its
+three racial abilities and Regeneration are new `Skill` values. Both sit past `CLASS_LAST` and `SKILL_LAST`, so no
+MM6 or MM7 table, loop or save covers them. `mm8::engineClass`, `mm8::nativeClass`, `mm8::engineSkill` and
+`mm8::nativeSkill` in [MM8Classes.h](../src/Engine/MM8/MM8Classes.h) and [MM8Skills.h](../src/Engine/MM8/MM8Skills.h)
+translate in both directions. Which classes a new character may pick isn't established yet.
+
 Spells are translated this way today. `mm8::engineSpell` in [MM8Spells.h](../src/Engine/MM8/MM8Spells.h) keeps
 MM7's numbers for 1 to 99 except three reordered Mind spells and two MM8 spells in MM7's Summon Elemental and
 Sacrifice slots, which get new engine values. The twelve racial spells get engine values 105 to 116, past the

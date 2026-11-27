@@ -19,7 +19,17 @@ These are startup boundaries, not an implemented save format or playable session
 
 The LOD library preserves full MM8 language-entry names. Its archive-aware header conversion and `LodTool` can
 decode language payloads, including the locally checked text, image and audio entries. Runtime resource/audio
-providers do not yet use these archives, so this establishes a format foundation only.
+providers now select EnglishT for MM8 tables/events and EnglishD for sound data, with header conversion chosen by
+archive metadata. MM6/MM7 keep their original archive roles and the MM6 sound-name repair. Localized interface art
+still needs explicit UI bindings. MM8 does not use the MM7 resource-mask table.
+
+The shared PE reader and MM8-owned class-rule decoder are integrated. MM8 base/delta map and binary monster/sound
+record readers are integrated behind title dispatch. Unknown extra actor buffs and unrepresentable resistance values
+are refused. Map notes are parsed but have no runtime owner or write-back path yet. These readers do not establish
+native save continuation or playable map behavior.
+
+C4 adds event-dialect parsing and C5 adds text-table loading. They remain active until their production readers,
+owned-data sweeps and regression checks land. Roster-dependent event execution and runtime admission stay gated.
 
 ## First runtime gate
 
@@ -53,6 +63,8 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 - [OpenEnroth build targets](../src/Bin/OpenEnroth/CMakeLists.txt)
 - [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
 - [Language entry conversion](../src/Library/LodFormats/LodFormats.cpp), [LodTool](../src/Bin/LodTool/LodTool.cpp)
+- [Resource archive roles](../src/Engine/Resources/GameResourceArchive.cpp), [Sound archive](../src/Media/Audio/GameSoundArchive.cpp)
+- [MM8 executable rules](../src/Engine/MM8/MM8ClassRules.cpp), [Map readers](../src/Engine/Snapshots/CompositeSnapshots.cpp)
 - [AtlasApp.swift](../launcher/AtlasApp.swift), [GameBuild.swift](../launcher/GameBuild.swift)
 - [Asset readiness](mm8-assets.md), checked locally on 2026-11-27
 

@@ -13,6 +13,9 @@ set(ENGINE_RESOURCES_HEADERS
         TileGenerator.h)
 
 add_library(engine_resources STATIC ${ENGINE_RESOURCES_SOURCES} ${ENGINE_RESOURCES_HEADERS})
+add_library(engine_resource_archive STATIC GameResourceArchive.cpp GameResourceArchive.h)
+target_link_libraries(engine_resource_archive PUBLIC library_lod library_lod_formats library_filesystem_interface utility)
+target_check_style(engine_resource_archive)
 target_link_libraries(engine_resources PUBLIC engine_tables library_image library_json library_lod library_lod_formats
-    library_logger library_filesystem_interface utility engine_mm6_data_fixes engine_mm6_game_archives)
+    library_logger library_filesystem_interface utility engine_mm6_data_fixes engine_mm6_game_archives engine_resource_archive)
 target_check_style(engine_resources)

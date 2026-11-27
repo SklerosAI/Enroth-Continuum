@@ -122,13 +122,13 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _lightness = lightness;
     _gameTitle = gameTitle;
     _mm6DataFixes = mm6DataFixes;
-    // MM6 stores its tables and event programs alongside images in icons.lod.
-    _eventsLodReader.open(dfs->read(gameTitle == GameTitle::MM6 ? "data/icons.lod" : "data/events.lod"));
-    _iconsLodReader.open(dfs->read("data/icons.lod"));
+    _eventsLodReader.open(*dfs, gameTitle, GameResourceRole::TABLES_AND_EVENTS);
+    _iconsLodReader.open(*dfs, gameTitle, GameResourceRole::ICONS);
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
     _masks = {};
-    from_json(Json::parse(dfs->read("data/resource_mask_table.json").str()), _masks);
+    if (gameTitle != GameTitle::MM8)
+        from_json(Json::parse(dfs->read("data/resource_mask_table.json").str()), _masks);
     if (gameTitle == GameTitle::MM6) {
         // The original MM6 top-panel blit skips palette index zero even though
         // these four LOD headers do not set the normal zero-transparency flag.

@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "Engine/GameTitle.h"
+#include "Engine/Resources/GameResourceArchive.h"
 #include "Engine/Tables/ResourceMaskTable.h"
 
 #include "Utility/Memory/Blob.h"
@@ -139,8 +140,8 @@ class ResourceManager {
     void desaturate(std::span<Color> colors) const;
 
  private:
-    LodReader _eventsLodReader;
-    LodReader _iconsLodReader;
+    GameResourceArchive _eventsLodReader;
+    GameResourceArchive _iconsLodReader;
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

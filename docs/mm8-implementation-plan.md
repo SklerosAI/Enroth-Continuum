@@ -151,6 +151,22 @@ These are the first bounded changes under the owner's implementation authorizati
 Each change has one owner and one baseline. Stop at a failing invariant and resolve it before combining the next
 change. The overall P0–P8 order remains authoritative when a prerequisite crosses these file groups.
 
+### Active C4 and C5 foundation milestones
+
+C1 establishes language archives, C2 executable rules and C3 map/binary records. C4 and C5 extend those foundations
+without admitting incomplete gameplay. Codex integrates the lanes and owns resource/audio providers. Claude owns
+the event dialect and text-table parsers, coordinated through the local mailbox.
+
+- **C4: event dialect.** Parse MM8 instruction widths, five-member selectors, extra opcodes and variable IDs through
+  production readers. Sweep the owned scripts and reject malformed framing and unknown semantics explicitly.
+  Roster-dependent execution and unresolved map/decoration backing remain gated until their owners exist.
+- **C5: text tables.** Load MM8 table rows and title bounds without MM7-only table assumptions. Parse roster and
+  character-name definitions, preserving the distinction between template IDs and live roster slots. Cover blank
+  rows, malformed or missing required records and the owned table set through the same APIs runtime consumers use.
+
+At integration, run all units with owned data and references, the full MM6/MM7 game suites and their current
+campaign/durability gates. Neither parser milestone proves the later input-driven first-map boot gate or native saves.
+
 An owned native reference session may need a Windows environment. It is a future evidence option, not a dependency
 already installed or permission to add a VM, modify the game, or launch it during this planning task.
 

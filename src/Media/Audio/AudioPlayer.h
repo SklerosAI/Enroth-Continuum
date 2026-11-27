@@ -9,7 +9,7 @@
 
 #include "Media/AudioTrack.h"
 
-#include "Library/Snd/SndReader.h"
+#include "Media/Audio/GameSoundArchive.h"
 
 #include "Utility/Memory/Blob.h"
 
@@ -154,7 +154,7 @@ class AudioPlayer {
     AudioSamplePool _regularSoundPool = AudioSamplePool(false);
     AudioSamplePool _loopingSoundPool = AudioSamplePool(true);
     PAudioSample _currentWalkingSample;
-    SndReader _sndReader;
+    GameSoundArchive _soundArchive;
 };
 
 extern std::unique_ptr<AudioPlayer> pAudioPlayer;

@@ -58,9 +58,14 @@ The two `English*` archives use a different LOD layout, version string `MMVIII` 
   the ordinary decoders read every entry of both archives. Only an archive of version `MMVIII` gets the conversion.
   `LodTool` applies it unless asked for raw entries.
 
-`games.lod` map entries use the usual compressed header and decode today. `ResourceManager::open` picks
-`data/events.lod` for every title but MM6, and `AudioPlayer` always opens `sounds/audio.snd`. Both become archive
-roles chosen per title, with a sound source that reads WAV entries out of a LOD.
+`games.lod` map entries use the usual compressed header and decode today.
+[GameResourceArchive](../src/Engine/Resources/GameResourceArchive.cpp) selects icons for MM6 tables/events,
+events for MM7 and EnglishT for MM8. Reads convert language headers only when the archive version requires it.
+[GameSoundArchive](../src/Media/Audio/GameSoundArchive.cpp) retains MM6/MM7 SND reading and reads MM8 WAV payloads
+from EnglishD. The ordinary ResourceManager and AudioPlayer use these providers. Localized image selection still
+needs title-specific UI bindings, rather than an unconditional EnglishD override of ordinary icons.
+MM8 sound descriptors omit the `.wav` suffix that their archive entries carry. The sound provider resolves either
+form case-insensitively. The table's null sentinel has no sample and is not a missing gameplay sound.
 
 ## The executable
 

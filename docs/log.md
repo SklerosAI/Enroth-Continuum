@@ -112,3 +112,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   MM6-to-MM7-to-MM8 party interpreter with case-by-case and procedural conversion policies.
 - 2026-11-27: Integrated Claude's MM8 language archive foundation, preserving full names and converting wide payload
   headers in library/tool consumers. Runtime archive-role and audio integration remain open.
+- 2026-11-27: Integrated MM8 executable rules and map/binary-record readers. Runtime resource providers now select
+  MM8 language archives and resolve sound-table names to WAV entries, with older-title routing preserved. C4 event
+  and C5 text-table foundation milestones remain active, with incomplete gameplay still refused at startup.

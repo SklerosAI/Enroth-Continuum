@@ -1,6 +1,6 @@
 # Testing
 
-This page covers how tests are built, run and filtered for MM6 and MM7: unit and game tests, tapes, data-path env vars,
+This page covers how tests are built, run and filtered for MM6, MM7 and the MM8 foundation: unit and game tests, tapes, data-path env vars,
 hidden frame captures, the gate runners in `tools/` and playtest recording.
 
 ## Rules live elsewhere
@@ -24,8 +24,8 @@ as `--test-path`.
 | `Run_RetraceTest`, `Run_RetraceTest_Headless`, `Run_RetraceTest_Parallel`, `Run_RetraceTest_Headless_Parallel` | `OpenEnroth_RetraceTest` over the traces in `test/Data`. |
 | `Run_AllTests_Headless_Parallel` | Unit tests, headless parallel game tests and headless parallel retrace tests. |
 
-The game-test targets pass no `--game`, so they run MM7 only. With no filter, an MM7 run selects `*-MM6*.*` and an MM6
-run selects `MM6*.*` ([GameTestMain.cpp](../test/Bin/GameTest/GameTestMain.cpp)). MM6 game tests are run by hand or by
+The game-test targets pass no `--game`, so they run MM7 only. With no filter, an MM7 run selects `*-MM6*.*:MM8*.*`,
+an MM6 run selects `MM6*.*` and MM8 selects `MM8*.*` ([GameTestMain.cpp](../test/Bin/GameTest/GameTestMain.cpp)). MM6 game tests are run by hand or by
 the gate runners below.
 
 MM7 game tests find their data through `ENROTH_CONTINUUM_MM7_PATH` or `OPENENROTH_MM7_PATH`, or `--data-path`.
@@ -45,6 +45,11 @@ exposes `games.lod`, `icons.lod`, decompressed table entries, map names and the 
 the variable these tests skip with "Set OPENENROTH_MM6_PATH to the MM6 data folder". CI has no MM6 data, so they skip
 there. Tests that read `MM6.exe` (for example `MM6Executable.*`) use the same helper.
 
+MM8 owned-data unit tests use `OPENENROTH_MM8_PATH` and
+[MM8TestData](../test/Testing/Unit/MM8TestData.h) or the runtime resource providers. They cover executable rules,
+map/table decoding and language/media reads without entering a live session. Missing owned data is an explicit CI
+skip and must be supplied for local acceptance. MM8 game-test selection currently refuses runtime startup.
+
 ## Game tests
 
 Game tests live in `test/Bin/GameTest/GameTests_*.cpp`. MM7 tests follow the upstream number-ranged files
@@ -60,8 +65,8 @@ full list.
 | Option | Meaning |
 |---|---|
 | `--test-path PATH` | Test data folder, normally `test/Data`. Required. |
-| `--game mm6\|mm7` | Title. Defaults to `mm7`. |
-| `--data-path PATH` | Game data. Required for MM6 and for MM7 `--offscreen-gl`. |
+| `--game mm6\|mm7\|mm8` | Title. Defaults to `mm7`. MM8 runtime admission is currently refused. |
+| `--data-path PATH` | Game data. Required for MM6/MM8 and for MM7 `--offscreen-gl`. |
 | `--headless` | Null platform and null renderer. |
 | `--offscreen-gl` | Hidden OpenGL window for a capture test. macOS only. |
 | `--mm7-disposable-profile PATH` | Real MM7 profile for the MM7 save gates and campaign chain. Needs `--headless` and `--data-path`. |

@@ -21,11 +21,23 @@ set(MEDIA_AUDIO_HEADERS
         SoundList.h)
 
 add_library(media_audio STATIC ${MEDIA_AUDIO_SOURCES} ${MEDIA_AUDIO_HEADERS})
+add_library(media_audio_archive STATIC GameSoundArchive.cpp GameSoundArchive.h)
+target_link_libraries(media_audio_archive PUBLIC engine_resource_archive library_snd utility)
+target_check_style(media_audio_archive)
 target_check_style(media_audio)
 target_link_libraries(media_audio
         PUBLIC
         utility
+        media_audio_archive
         library_snd
         application
         # PRIVATE # TODO(captainurist): should be private
         OpenAL::OpenAL)
+
+if(OE_BUILD_TESTS)
+    add_library(test_media_audio_archive OBJECT Tests/GameResourceArchives_ut.cpp)
+    target_link_libraries(test_media_audio_archive PUBLIC testing_unit media_audio_archive library_filesystem_memory
+        library_filesystem_native library_filesystem_lowercase)
+    target_check_style(test_media_audio_archive)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_media_audio_archive)
+endif()

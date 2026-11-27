@@ -1,0 +1,155 @@
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <initializer_list>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Unit/UnitTest.h"
+
+#include "Engine/Resources/GameResourceArchive.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
+#include "Media/Audio/GameSoundArchive.h"
+
+#include "Library/Compression/Compression.h"
+#include "Library/Binary/BinarySerialization.h"
+#include "Library/FileSystem/Lowercase/LowercaseFileSystem.h"
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/FileSystem/Native/NativeFileSystem.h"
+#include "Library/Lod/LodWriter.h"
+#include "Library/LodFormats/LodFormats.h"
+#include "Library/LodFormats/LodFormatSnapshots.h"
+#include "Library/Snd/SndSnapshots.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Streams/BlobOutputStream.h"
+
+namespace {
+
+Blob makeLod(LodVersion version, std::initializer_list<std::pair<std::string_view, Blob>> entries) {
+    Blob result;
+    BlobOutputStream stream(&result);
+    LodWriter writer(&stream, {version, "synthetic", "data"});
+    for (const auto &[name, data] : entries)
+        writer.write(name, data);
+    writer.close();
+    stream.close();
+    return result;
+}
+
+Blob languageEntry(std::string_view name, std::string_view content) {
+    std::array<char, 64> fullName{};
+    memcpy(fullName.data(), name.data(), name.size());
+    Blob compressed = zlib::compress(Blob::view(content));
+    LodImageHeader_MM6 header{};
+    header.dataSize = compressed.size();
+    header.decompressedSize = content.size();
+    header.flags = 0x100;
+    Blob tail = Blob::view(reinterpret_cast<const char *>(&header) + sizeof(header.name), sizeof(header) - sizeof(header.name));
+    return Blob::concat(Blob::concat(Blob::view(fullName.data(), fullName.size()), tail), compressed);
+}
+
+Blob makeSnd(std::string_view name, std::string_view content) {
+    const uint32_t count = 1;
+    SndEntry_MM7 entry{};
+    memcpy(entry.name.data(), name.data(), name.size());
+    entry.offset = sizeof(count) + sizeof(entry);
+    entry.size = content.size();
+    entry.decompressedSize = content.size();
+    return Blob::concat(Blob::concat(Blob::view(&count, sizeof(count)), Blob::view(&entry, sizeof(entry))), Blob::view(content));
+}
+
+} // namespace
+
+UNIT_TEST(GameResourceArchives, LegacyRolesKeepTheirOwnTables) {
+    MemoryFileSystem files("legacy");
+    files.write("data/icons.lod", makeLod(LOD_VERSION_MM6, {{"table.txt", Blob::fromString("MM6")}}));
+    files.write("data/events.lod", makeLod(LOD_VERSION_MM7, {{"table.txt", Blob::fromString("MM7")}}));
+    GameResourceArchive archive;
+    archive.open(files, GameTitle::MM6, GameResourceRole::TABLES_AND_EVENTS);
+    EXPECT_EQ(archive.read("TABLE.TXT").str(), "MM6");
+    archive.open(files, GameTitle::MM7, GameResourceRole::TABLES_AND_EVENTS);
+    EXPECT_EQ(archive.read("table.txt").str(), "MM7");
+    EXPECT_THROW(archive.open(files, GameTitle::MM7, GameResourceRole::LOCALIZED_MEDIA), Exception);
+    EXPECT_THROW(archive.open(files, static_cast<GameTitle>(99), GameResourceRole::TABLES_AND_EVENTS), Exception);
+}
+
+UNIT_TEST(MM8ResourceArchives, LanguageHeaderIsSelectedByArchiveMetadata) {
+    MemoryFileSystem files("mm8");
+    files.write("data/englisht.lod", makeLod(LOD_VERSION_MM8, {{"table.txt", languageEntry("table.txt", "MM8 table")}}));
+    // A legacy-version icons LOD in the same title must not have a language header stripped.
+    files.write("data/icons.lod", makeLod(LOD_VERSION_MM7, {{"icon", Blob::fromString("legacy header")}}));
+    GameResourceArchive archive;
+    archive.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
+    EXPECT_EQ(lod::decodeMaybeCompressed(archive.read("TABLE.TXT")).str(), "MM8 table");
+    archive.open(files, GameTitle::MM8, GameResourceRole::ICONS);
+    EXPECT_EQ(archive.read("icon").str(), "legacy header");
+}
+
+UNIT_TEST(MM8ResourceArchives, TruncatedLanguageEntryIsRefused) {
+    MemoryFileSystem files("mm8");
+    files.write("data/englisht.lod", makeLod(LOD_VERSION_MM8, {{"table.txt", Blob::fromString("bad header")}}));
+    files.write("data/events.lod", makeLod(LOD_VERSION_MM7, {{"table.txt", Blob::fromString("wrong-title fallback")}}));
+    GameResourceArchive archive;
+    archive.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
+    EXPECT_THROW_MESSAGE((void)archive.read("table.txt"), "shorter than its header");
+}
+
+UNIT_TEST(MM8ResourceArchives, SoundSourceChangesTitleWithoutReusingEntries) {
+    MemoryFileSystem files("sounds");
+    files.write("sounds/audio.snd", makeSnd("legacy.wav", "RIFF legacy sample"));
+    const std::string longName = "voice_shared_prefix_character_one.wav";
+    const std::string otherName = "voice_shared_prefix_character_two.wav";
+    files.write("data/englishd.lod", makeLod(LOD_VERSION_MM8, {
+        {longName, languageEntry(longName, "RIFF MM8 voice one")},
+        {otherName, languageEntry(otherName, "RIFF MM8 voice two")}
+    }));
+    GameSoundArchive archive;
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM8, GameTitle::MM7, GameTitle::MM8}) {
+        archive.open(files, title);
+        if (title == GameTitle::MM8) {
+            EXPECT_FALSE(archive.exists("legacy.wav"));
+            EXPECT_EQ(archive.read(longName).str(), "RIFF MM8 voice one");
+            EXPECT_EQ(archive.read(otherName).str(), "RIFF MM8 voice two");
+            EXPECT_TRUE(archive.exists("VOICE_SHARED_PREFIX_CHARACTER_ONE"));
+            EXPECT_EQ(archive.read("VOICE_SHARED_PREFIX_CHARACTER_ONE").str(), "RIFF MM8 voice one");
+        } else {
+            EXPECT_FALSE(archive.exists(longName));
+            EXPECT_EQ(archive.read("LEGACY.WAV").str(), "RIFF legacy sample");
+        }
+    }
+}
+
+UNIT_TEST(MM8ResourceArchives, OwnedTablesAndSoundUseRuntimeProviders) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    NativeFileSystem native{Path(path)};
+    LowercaseFileSystem files(&native);
+    GameResourceArchive tables;
+    tables.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
+    EXPECT_FALSE(lod::decodeMaybeCompressed(tables.read("global.evt")).empty());
+    EXPECT_FALSE(lod::decodeMaybeCompressed(tables.read("roster.txt")).empty());
+    std::vector<SoundInfo_MM8> descriptors;
+    deserialize(lod::decodeMaybeCompressed(tables.read("dsounds.bin")), &descriptors);
+    GameSoundArchive sounds;
+    sounds.open(files, GameTitle::MM8);
+    int wavCount = 0;
+    for (const SoundInfo_MM8 &descriptor : descriptors) {
+        const std::string name(descriptor.name.data(), std::find(descriptor.name.begin(), descriptor.name.end(), '\0'));
+        if (descriptor.soundId == 0 && name == "null")
+            continue;
+        SCOPED_TRACE(name);
+        ASSERT_TRUE(sounds.exists(name));
+        const Blob decoded = sounds.read(name);
+        ASSERT_GE(decoded.size(), 12);
+        EXPECT_EQ(decoded.str().substr(0, 4), "RIFF");
+        EXPECT_EQ(decoded.str().substr(8, 4), "WAVE");
+        ++wavCount;
+    }
+    EXPECT_GT(wavCount, 0);
+}

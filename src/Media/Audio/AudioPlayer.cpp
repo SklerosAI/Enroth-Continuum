@@ -444,7 +444,7 @@ void AudioPlayer::Initialize() {
     uMasterVolume = 127;
 
     UpdateVolumeFromConfig();
-    _sndReader.open(dfs->read("sounds/audio.snd"));
+    _soundArchive.open(*dfs, engine->gameTitle());
 
     bPlayerReady = true;
 }
@@ -463,15 +463,15 @@ void PlayLevelMusic() {
 
 Blob AudioPlayer::LoadSound(std::string_view pSoundName) {
     // MM6's native sound table misspells Dragon Breath's existing impact sample.
-    if (!_sndReader.exists(pSoundName) && engine && engine->gameTitle() == GameTitle::MM6 &&
-        pSoundName == "09meteorshowwe03" && _sndReader.exists("09metoershower03"))
+    if (!_soundArchive.exists(pSoundName) && engine && engine->gameTitle() == GameTitle::MM6 &&
+        pSoundName == "09meteorshowwe03" && _soundArchive.exists("09metoershower03"))
         pSoundName = "09metoershower03";
-    if (!_sndReader.exists(pSoundName)) {
+    if (!_soundArchive.exists(pSoundName)) {
         MM_WARNING("AudioPlayer: {} can't load sound header!", pSoundName);
         return Blob();
     }
 
-    return _sndReader.read(pSoundName);
+    return _soundArchive.read(pSoundName);
 }
 
 void AudioPlayer::playSpellSound(SpellId spell, bool is_impact, SoundPlaybackMode mode, Pid pid) {

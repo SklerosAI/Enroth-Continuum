@@ -64,6 +64,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 ## Tooling
 
+- [The Three Rings of Arcomage](arcomage-three-rings.md): planned trilogy championship rings, acquisition chests,
+  learned-skill bonuses, equipped mastery overrides, matching art and unique portable identities.
 - [Cross-game Dragoon and Minotaur plan](cross-game-characters.md): deferred class support in all three titles and
   the first manual/procedural Atlas character-transfer cohort, including Minotaur Self/Light and MM7's Dark branch.
 
@@ -71,7 +73,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Build and dev setup on macOS](build-and-dev-setup.md): toolchain, targets, style checks, the offline MM7 build and
   local game data.
 - [Mods and the Atlas launcher](mods-and-atlas.md): Atlas, session mods, Fortune rerolls, artifact/storage features
-  and the deferred standalone Arcomage and MM6 inn-challenge quest goals after MM8.
+  and deferred Arcomage goals after MM8: standalone play, the MM6 inn challenge and additional ArcoMage HD AI opponents.
 
 ## Process
 

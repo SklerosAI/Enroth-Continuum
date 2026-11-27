@@ -83,6 +83,10 @@ refuse the load or transfer before changing the running party. Never erase custo
 
 ## Deferred implementation order and acceptance
 
+The [Three Rings of Arcomage](arcomage-three-rings.md) are a planned portable collection for this interpreter.
+Their stable artifact identities, compatible effects and cross-game uniqueness require their own reviewed mappings
+and transfer receipts. Recording that requirement does not enable item transfer now.
+
 1. Finish the relevant vanilla title, class/catalog hooks and durable save boundaries.
 2. Specify and implement both families per title, retaining MM7 Dragoon's existing behavior. Include creation,
    promotions, ordinary training/casting, equipment, UI and native save extensions.

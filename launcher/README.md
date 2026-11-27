@@ -75,6 +75,18 @@ data path and user path. It does not package original Might & Magic data.
   Castle Harmondale's existing chests remain the persistent storage location.
   It does not grant quest artifacts, add backpack slots or affect MM6.
 
+## Planned collection
+
+The Mods view records **The Three Rings of Arcomage** as planned work associated with future MM6 Arcomage, after
+MM8 delivery. Its expandable entry covers each championship chest, ring effects, learned-skill and investment
+requirements, MM6's Master ceiling, matching sprite requirements and unique portable identities across the trilogy.
+It is an informational entry with no gameplay toggle or collection/transfer implementation.
+MM6, MM8 and standalone Atlas will use the inherited OpenEnroth Arcomage implementation, with shared rules/cards/AI
+and separate presentation, quest/reward and persistence adapters. Existing MM7 behavior remains the baseline.
+Additional opponent strategies/difficulty profiles adapted from ArcoMage HD are also planned, with pinned-source
+and license references in [the AI plan](../docs/mods-and-atlas.md#deferred-additional-arcomage-ai-opponents).
+[The collection specification](../docs/arcomage-three-rings.md) owns the complete requirements.
+
 ## Private data
 
 Game data, saves, backups, and mod files stay in the user's home folder.

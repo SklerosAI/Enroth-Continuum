@@ -37,7 +37,8 @@ first rule is that current source and tests outrank anything written here.
   [travel and maps](mm6-travel-and-maps.md), [media and UI](mm6-media-and-ui.md), [save format](mm6-save-format.md),
   [GrayFace patch reference](mm6-grayface-patch-reference.md)
 - **Tooling:** [testing](testing.md), [build and dev setup](build-and-dev-setup.md),
-  [mods and the Atlas launcher](mods-and-atlas.md), [cross-game character plan](cross-game-characters.md)
+  [mods and the Atlas launcher](mods-and-atlas.md), [cross-game character plan](cross-game-characters.md),
+  [The Three Rings of Arcomage](arcomage-three-rings.md)
 - **Process:** [agent workflow](agent-workflow.md), [upstream relationship](upstream.md),
   [source and privacy](source-and-privacy.md)
 

@@ -69,7 +69,9 @@ The owner authorizes MM8 foundation work on 2026-11-27 and selects the headless 
 The cross-game character interpreter remains deferred. A standalone Arcomage minigame in Atlas is a later goal,
 scheduled **after MM8 delivery**. See [the Atlas backlog](mods-and-atlas.md#deferred-standalone-arcomage).
 The deferred [MM6 Arcomage quest](mods-and-atlas.md#deferred-mm6-arcomage-quest) adds a win-at-every-inn challenge
-that unlocks a custom-artifact chest in New Sorpigal. No implementation is requested now.
+that unlocks the Magister's Ring in a New Sorpigal chest. It anchors
+[The Three Rings of Arcomage](arcomage-three-rings.md), a planned portable trilogy artifact collection with
+championship rewards in each game. No implementation is requested now.
 Mac polish, packaging and public release work do not block the title work.
 
 ## Ownership

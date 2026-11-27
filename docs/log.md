@@ -126,3 +126,9 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   sessions and state. This is deferred planning and does not change the active MM8 boot goal.
 - 2026-11-27: Added the deferred MM6 Arcomage quest goal: win at every inn to unlock a New Sorpigal chest with a
   custom artifact. Implementation and artifact design remain deferred.
+- 2026-11-27: Specified The Three Rings of Arcomage as a planned trilogy collection in docs and Atlas, associated
+  with future MM6 Arcomage. Ring effects, mastery limits, art, portability and uniqueness remain future implementation.
+- 2026-11-27: The owner selects inherited OpenEnroth Arcomage as the shared foundation for planned MM6, MM8 and
+  standalone Atlas versions, preserving MM7 and separating campaign adapters from common rules, cards and AI.
+- 2026-11-27: Added the planned ArcoMage HD AI adaptation to docs and Atlas, with pinned decision-code and license
+  references. OpenEnroth remains the shared Arcomage implementation. No AI code is imported.

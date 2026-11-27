@@ -29,9 +29,11 @@ Launch a match directly from Atlas, independently of the MM7/MM8 campaigns and e
 match state and local settings. Cover match setup, opponent AI, legal card actions, costs and production, victory
 or defeat, restart/resign and return to Atlas. Keep campaign saves, quest flags and tavern rewards separate.
 
-Review the existing [Arcomage code](../src/Arcomage/Arcomage.cpp), [cards](../src/Arcomage/ArcomageCards.cpp) and
-[interface](../src/Arcomage/Arcomage.h) for reusable rules. Extract the match mechanism from campaign/global state
-instead of cloning a full MM7/MM8 runtime. Choose Atlas hosting, input presentation and resource sourcing when this
+The owner selects the inherited OpenEnroth [Arcomage code](../src/Arcomage/Arcomage.cpp),
+[cards](../src/Arcomage/ArcomageCards.cpp) and [interface](../src/Arcomage/Arcomage.h) as the shared foundation for
+MM6, MM8 and standalone Atlas, preserving existing MM7 behavior. Reuse its rules and AI, extracting the match
+mechanism from campaign/global state. Add presentation, tavern, quest/reward and persistence adapters around that
+shared implementation. Choose Atlas hosting, input presentation and resource sourcing when this
 goal starts. Preserve the project's upstream attribution and private-data boundary.
 
 Acceptance requires starting and completing matches from Atlas without launching MM7 or MM8, correct rule/AI
@@ -41,12 +43,44 @@ MM8. The [cross-game character plan](cross-game-characters.md) remains its own l
 ## Deferred MM6 Arcomage quest
 
 The owner requests an MM6 Arcomage quest on 2026-11-27, for later implementation. Let the party play Arcomage at
-every MM6 inn and track a win at each inn. Winning at all inns unlocks a chest in New Sorpigal containing a custom
-artifact. The artifact's name, properties and exact chest location remain to be designed.
+every MM6 inn using the inherited implementation above, and track a win at each inn. Winning at all inns unlocks
+a chest in New Sorpigal containing a custom
+artifact: **The Magister's Ring**, the sapphire member of
+[The Three Rings of Arcomage](arcomage-three-rings.md). That plan owns the trilogy's ring effects, original
+MM7/MM8 reward preservation, matching sprites, portability and uniqueness requirements. The exact New Sorpigal
+chest location remains to be designed.
 
 Keep the quest's win ledger, chest unlock and claimed reward durable in the MM6 save. Repeated wins and revisits
 must not grant additional copies of the reward. This campaign quest is a separate goal from the standalone Atlas
 minigame above. Both remain deferred behind the current MM8 work.
+
+## Deferred additional Arcomage AI opponents
+
+The owner requests additional AI opponents from [ArcoMage HD](https://github.com/arcomage/arcomage-hd) on 2026-11-27.
+This remains planning only, alongside future MM6 Arcomage and standalone Atlas, after current MM8 delivery.
+Keep inherited OpenEnroth Arcomage as the common rules/card/match implementation. Adapt HD's decision logic into
+additional selectable opponent strategies or difficulty profiles for the shared implementation and its title adapters.
+
+Inspected revision `efa3ea4120ce2aef4625c50d492a733cf3afbbf7` exposes an `aiDecision` scoring pipeline with an
+`aiLevel` input. Review that pipeline, its coefficients, play/discard filtering and randomized selection before
+choosing the profiles. The number, names and strength of the eventual opponents remain to be designed and tested.
+
+Use a narrow match-state/legal-action adapter. OpenEnroth remains authoritative for card effects, costs, turn order
+and victory. Preserve the inherited opponent as a baseline. Verify each added opponent's legal decisions, play-again
+and discard behavior, reproducible seeded choices and performance under the relevant tavern rules. Atlas can offer
+opponent selection later. Campaign difficulty and championship qualification policy need an explicit design.
+
+The repository identifies its code as MIT-licensed and separately describes its original-game assets and text.
+Retain Tom Chen's copyright and MIT notice for reused code. Review the pinned source, dependencies and credit file
+when implementation begins. This plan imports no code, artwork, card text or web application.
+
+Pinned references:
+
+- [AI entry](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/src/ai/index.ts)
+- [Decision logic](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/src/ai/main.ts)
+- [Coefficients](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/src/ai/coefs.ts)
+- [License](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/LICENSE.md)
+- [Credits](https://github.com/arcomage/arcomage-hd/blob/efa3ea4120ce2aef4625c50d492a733cf3afbbf7/CREDIT.md)
 
 ## Helpers and title locks
 

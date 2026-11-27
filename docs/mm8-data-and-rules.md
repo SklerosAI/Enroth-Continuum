@@ -379,13 +379,10 @@ player's own executable, and `gameplay.fix_*` flags for patch fixes.
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
-provenance, like the MM6 and MM7 patches. Its readme lists 42 bug fixes shared by MM6 to MM8, 62 shared by MM7 and
-MM8, 28 MM8-only, an older MM8 list and map and script fixes. Many shared fixes may already be in our MM7 path.
-MM8-only examples include Vampire Mind immunity, monster casting of several spells, recruitment in turn-based mode,
-Lloyd's Beacon images for roster characters past the tenth, and campaign script fixes. The patch hooks 1.1
-addresses, so each fix is ported as behavior behind a `gameplay.fix_*` flag, never by patching the executable.
-Psychic Shock's dice is the one fix visible in the rule data. The owner specifies that MM8 fixes default on, with
-individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-patch-reference.md).
+provenance, like the MM6 and MM7 patches. The [MM8 GrayFace patch reference](mm8-grayface-patch-reference.md) catalogs
+every fix by class and status against our engine, with GOG 1.0 hook addresses and what the patched data changes. The
+owner decided that MM8 fixes default on. Each is ported as behavior behind a `gameplay.fix_*` flag, never by patching
+the executable.
 
 ## Open data questions
 

@@ -1,0 +1,348 @@
+# MM8 architecture plan
+
+Proposed shared-engine boundaries for a complete MM8 campaign with minimal duplicated code and unchanged MM6/MM7 behavior.
+
+## Evidence and status
+
+This is a design, not an implemented interface. The inspected baseline is `4d1e9c714`, with the local data checks
+described in [MM8 assets](mm8-assets.md). Names such as `TitleSpec` below describe proposed responsibilities.
+The [implementation plan](mm8-implementation-plan.md) orders the work and defines acceptance.
+
+Current source establishes a two-title engine. MM6 extends common services through title-specific helpers and
+branches. MM7 remains the default in many `else` paths. Adding an enum value alone silently selects MM7 behavior
+in startup, resources, tables, saves, presentation and tests.
+
+The public MMExtension reference describes a persistent MM8 character roster and a separate active-party mapping.
+Its capacities are 50 character records and five active slots. These are reference-reported native structures,
+not a runtime contract already verified in this fork. The executable research identifies the owned GOG 1.0 game
+image and locates its tables separately from the public reference's 1.1 relink. There is no constant address offset
+between those builds. See [data and rules](mm8-data-and-rules.md).
+
+## Shared engine, title-owned meaning
+
+Keep one renderer, platform layer, audio decoder, filesystem layer, frame loop, input/message infrastructure,
+inventory mechanics and common effect primitives. Add MM8 data decoders, rule catalogs and genuinely new behavior.
+Do not fork `Game.cpp`, `Character.cpp`, `Actor.cpp`, the renderer or the complete GUI tree.
+
+The useful boundary is between a mechanism and its title-specific meaning:
+
+| Responsibility | Shared mechanism to retain | Title-owned input or policy |
+| --- | --- | --- |
+| Startup | Process, filesystem, config and platform construction | Paths, title lock, calendar, startup resources and profile identity |
+| Assets | LOD indexing, decompression, image/sprite/font decoding and cache | Archive roles, filename/header widths, palettes and resource names |
+| Characters | Inventory, conditions, timed effects and action plumbing | Class, skill, equipment, stat, recovery, resistance and species rules |
+| Party | Active-member traversal, selection, target resolution | Capacity, recruitment, protagonist and dismissal rules |
+| Spells | Target selection, cost transaction, projectile and effect execution | Native spell identity, school, effect, costs, mastery and visuals |
+| World | Geometry, movement, collision, doors, actors and visibility | Wire layouts, map identity, travel, encounters, weather and respawn rules |
+| Events | Scheduling, flow control, dialogue and transaction primitives | Opcode/operand dialect, variable identities and special operations |
+| Saves | Bounded I/O, staging, atomic replacement and fault injection | Container, state owners, validators, slot names and compatibility |
+| Presentation | Rendering, widgets, buttons and hit maps | Layout, frames, portraits, paperdolls, books and title-specific screens |
+
+A policy belongs in a descriptor when it is data, in a narrow function when it is a rule, and in a dedicated module
+when it owns state. Avoid a universal plugin interface with one virtual method for every legacy engine operation.
+
+## Centralization seams
+
+### Startup specification
+
+A small immutable `TitleSpec`, selected once, supplies explicit startup choices. It contains the title identity,
+supported CLI actions, data-path resolver and validator, config/log names, calendar start, profile defaults and
+resource-role specification. It is not a mutable bag of gameplay flags.
+
+Replace two-title defaults at the boundaries in `GameStarter`, `PathResolver`, `OpenEnrothOptions` and test options
+with explicit title cases. Reject an unsupported title or action before mounting data or touching profiles.
+Keep MM6/MM7 path precedence and default values exactly as they are until an independently justified change.
+
+The Atlas needs the same explicit model in Swift: helper identity, data title, arguments, profile, environment and
+capabilities. A small authoritative metadata manifest can feed launcher/build validation, but introducing code
+generation is worthwhile only if it removes real drift. Do not build a new configuration framework for three titles.
+
+### Logical resource roles
+
+`GameResources` resolves logical roles such as tables, scripts, icons, bitmaps, sprites, maps, sound and movies.
+Consumers request a role or semantic resource, not a title-dependent archive filename.
+
+`ResourceManager::open` currently selects MM6 icons or MM7 events for tables/scripts. MM8 needs localized table and
+sound archives. `AudioPlayer` always opens an SND, so it needs a small sound-source provider capable of reading
+SND or LOD entries. Keep the OpenAL and FFmpeg paths after that provider unchanged.
+
+The current `LodFileEntry_MM8` reads only 16 filename bytes where the language format stores 64. The resulting
+truncation creates apparent collisions. Full-width names are unique in the owned archives. `LodTool` hides the
+problem by allowing duplicates and keeping the first truncated key. Repair the directory layout and reader/writer
+round trip, retain strict duplicate rejection, and test distinct names with the same first sixteen bytes.
+
+Language-entry payload headers also contain a 64-byte name, followed by the familiar 32-byte image/pseudoimage
+fields. Their header is 96 bytes, not the existing 48-byte form. Local in-memory inspection decodes those payloads
+with the same zlib primitive, including representative WAVs. Add an archive-aware entry decoder rather than assuming
+that `decodeMaybeCompressed` already recognizes language records. Preserve raw native names and never rewrite
+the owner's archives to make the old decoder accept them.
+Choose the decoder by archive format/role, not just `GameTitle::MM8`: the same MM8 installation also uses the older
+LOD forms for graphics and maps. Share the common 32-byte metadata body and compression implementation.
+
+The MM7 sound-table loader applies MM7 sound-ID corrections. An MM8 parser must not inherit them just because it
+uses the same record shape. Keep decoding, semantic reconstruction and title-specific corrections separate.
+
+### Native IDs and semantic catalogs
+
+Keep the engine's typed semantic enums and extend them only for genuinely new MM8 meanings. Use explicit forward
+and reverse maps between native IDs and those semantic IDs at table, event and save boundaries. Existing MM6/MM7
+wire encodings remain unchanged. A native number has meaning only with its title and namespace. Never cast an
+MM8 integer directly to the same-numbered MM7 enum member.
+
+This is smaller than adding title-bearing ID types to every shared consumer. A per-title valid-ID set constrains
+iteration, creation, training and UI. Extending a shared enum's end marker must not expose MM8 skills/classes to
+MM6/MM7 or make their fixed wire snapshots larger. Test both directions, absent IDs, out-of-range values and round trips.
+No new numerical enum assignments are reserved by this plan.
+
+Large item/map/NPC tables use title catalog indexes and metadata, not a generated source enum for every private
+asset. Sharing an equipment category does not make two titles' same-numbered items identical. Audit MM7 artifact,
+quest-item and map special cases separately. Reuse generic typed access without copying a proprietary mapping
+catalogue into source or routing MM8 data through MM7-specific switches.
+
+Examples of queries that need one authoritative answer:
+
+- Class family, promotion successor, selectable starting class and maximum skill mastery.
+- Skill identity, learned value encoding, visibility and its contribution to a rule.
+- Equipment eligibility, body model, resource anchor and allowed inventory operation.
+- Spell school/page, targeting kind, effect, cost, recovery, sound and projectile identity.
+- House service, guild inventory school and trainer eligibility.
+
+Current `getTier1Class` uses MM7 four-class arithmetic. Current MM7 skill IDs overlap MM8 racial skills and shift
+later ordinary skills. Current spell IDs 100–102 represent MM7 projectiles and overlap MM8 abilities. These must
+be catalog/dialect boundaries, not new ranges bolted onto MM7 loops.
+
+### Class and combat rules
+
+A title rule service supplies class ceilings, base/growth values, stat dispatch, equipment capabilities, recovery,
+resistance and damage/condition rules. Store executable-derived arrays in runtime catalogs loaded from owned files,
+not in public source. Validate the executable variant and each table's bounds before loading any of them.
+
+Extract the existing `mm6::Executable` PE mapper's small, generic byte/address reader and retain title-owned image
+recognition and table decoders around it. Avoid a second PE implementation. MM6's accepted image and behavior stay
+unchanged. MM8 initially accepts the owned GOG 1.0 `MM8-Rel.exe`, using private recognition evidence and the
+per-table addresses established in planning. The launcher stub, protected retail image and unmatched relinks are
+not rule sources. Reject them with a clear variant message rather than reading plausible bytes at the wrong address.
+
+Keep formulas as readable functions. Do not invent a formula interpreter. Share a primitive only when its inputs,
+rounding, signedness, caps, RNG draws and effect ordering match. A title-specific wrapper can call the same primitive
+with different verified policy. Complex MM8 species behavior belongs in MM8-owned functions.
+
+At each two-title branch, record whether MM8 is verified-same, different or unknown. A descriptor may select the
+existing MM7 implementation when the evidence supports it. Explicit selection need not create another helper.
+Unknown player-reachable behavior blocks admission of that operation rather than inheriting a silent `else` default.
+
+Trainer, guild, spellbook, inventory and promotion code must consult the same catalog as character calculations.
+Otherwise a correct mastery table can coexist with a UI that refuses learning or equips an illegal item.
+
+## Character roster and active party
+
+### Ownership
+
+One roster owns persistent character records. Active party slots are an ordered, bounded mapping to those records.
+MM6/MM7 expose four permanent members through the same traversal surface. MM8 exposes only occupied slots, up to
+the verified capacity. An empty slot is not a zero-initialized character who receives damage, experience or buffs.
+
+Preserve the `pCharacters` access surface as a small active-member view with indexing, occupied size and iterators
+that yield `Character` references. Most range-for and size-based consumers can then remain intact. Explicitly
+migrate uses of `data()`, pointer subtraction, owning-array assignment and fixed snapshot shapes. A view over roster
+handles is not contiguous character storage and must not pretend to be.
+
+Preserve detached-copy semantics too. MM6 border-travel staging and save staging copy a `Party` and mutate its
+characters. A copied view must rebind to the copied roster, not retain handles into the live original. Define
+copy/move/rebind or explicit clone behavior and test it before changing `Party` storage or publication.
+
+Roster storage must keep references stable or replace stored pointers with handles. Recruitment and reordering
+must not relocate live objects while GUI windows, spell casts, audio or turn queues still refer to them.
+Keep recruitment receipts, availability, dismissed characters and the original protagonist identity with roster state.
+Do not treat recruitable characters as MM6/MM7 profession hirelings.
+The decoded roster table numbers 51 templates, while the public reference describes 50 live records. Resolve that
+template-to-record mapping and any placeholder before using a table ID as an array index or recruit identity.
+
+### Four different identities
+
+| Identity | Lifetime | Uses |
+| --- | --- | --- |
+| Roster character ID | Stable across hire, dismissal, reordering and saves | Character state, inventory, progression, conditions and recruit history |
+| Active party slot | Current party composition only | HUD placement, hotkeys, current target and turn ordering |
+| Event player selector | One script dialect and event context | Individual, active, random or whole-party event target |
+| NPC/dialogue ID | Native NPC namespace | Topics, houses, quest state and the mapping to a recruit offer |
+
+Conversions are explicit and checked. A UI slot becomes a roster handle at action submission. A delayed operation
+either retains that identity safely or is cancelled before a roster transaction changes membership. It must never
+retarget the replacement occupant of the same slot.
+
+`Pid::character` currently mixes player IDs with old hireling values 4 and 5. Audit every producer and consumer.
+Preserve MM6/MM7 behavior, but give MM8 party targets a checked active-slot interpretation and distinguish any
+legacy NPC target path. Do not broaden an assertion and assume identity is solved.
+
+### Consumer migration list
+
+The initial migration covers all of these together:
+
+- Party selection, next-can-act logic, experience/gold sharing, rest, food, death and respawn.
+- Actor target preference, random victim choice, area damage, traps, party buffs and timed effects.
+- Turn-engine temporary arrays, queue membership, recovery state and pending actions.
+- Caster/target indices, healing and cure targets, inventory enchantment, scrolls and wands.
+- Event player iteration, random fallback, current-player fallback and script input continuations.
+- HUD portraits, vital bars, buff animations, alert/selection frames, mouse areas and fifth-member hotkeys.
+- Character/inventory/equipment windows, quick-cast state, reaction/voice state and open dialogue selection.
+- Creation, hire/dismiss/reorder UI, recruit inventories and Adventure Inn inspection of inactive characters.
+- Save capture, load staging, trace state and test tapes.
+
+Use occupied-member iteration for party effects and explicit roster traversal only when native behavior calls for it.
+Do not mechanically replace every literal four with five. Inventory dimensions, class families and projectile counts
+also contain unrelated fours.
+
+### Recruitment transaction
+
+Validate the offer, availability, capacity, protagonist restrictions and current UI/action state before changing
+anything. Commit roster membership and active mapping as one operation, then rebuild dependent caches and selection.
+On refusal, leave items, gold, quest bits, active character and time unchanged. Rehiring restores the same character,
+not a fresh template. Inn inspection and item transfers need explicit rules for characters outside the active party.
+
+The save contract must cover this before the first public recruit feature is accepted. A five-character test party
+constructed by direct assignment is not evidence that recruitment works.
+
+## Spells and abilities
+
+Use a title spell catalog with separate native IDs and semantic effect dispatch. Reuse an MM7 effect only after
+checking MM8 targeting, cost/recovery, mastery, resistance, damage and duration behavior. MM8 abilities need the same
+ordinary cast transaction as spells, with their own school/page/learnability rules.
+
+Remove the assumption that every castable ability belongs to nine contiguous groups of eleven ordinary spells.
+`SpellEnumFunctions`, `Character::bHaveSpell`, spellbook layout, cast queues, projectile IDs and save codecs all
+participate. Unused ability slots remain unavailable rather than becoming invented spells.
+
+A single transaction validates caster, target, equipment, learned ability, SP and world restrictions, then spends
+resources exactly once and schedules the effect. Cancellation, invalid targets and declined dialogs have no cost.
+Retain damage/source provenance so species immunity, reflection, draining and condition rules can be applied at
+the correct point without blanket immunity or duplicated hits.
+
+## World and event adaptation
+
+Keep geometry, rendering, pathfinding, actor scheduling and common interaction mechanisms. Decode title wire records
+into common runtime objects through explicit title overloads. A matching struct size is only a candidate for reuse.
+Validate fields, ranges, references, flags, full byte consumption and the behavior of every field a consumer reads.
+
+An MM8 event dialect owns framing, operands, player selectors, variables and opcode availability. Parse into a common
+instruction model only after interpreting that dialect. Add MM8 operations to explicit dispatch, with original-game
+behavior and tests. Do not feed unsupported operations into the MM7 default case or silently skip a loaded quest.
+
+The existing `ChangeEvent` comment describes MM8's piecewise decoration mapping from another platform and explicitly
+does not prove PC parity. Verify it against the owned executable and actual event uses. Persist the matching
+decoration state with maps. Similar scrutiny applies to NPC-party queries, item-count/removal commands, input strings,
+special jumps, date timers and animation operations.
+
+Variable translation also owns storage identity. The current engine separates 75 map bytes and 125 decoration
+bytes. MM8's reported event-variable range includes 100 map variables. Verify the native backing-state partition,
+then test the boundary around map variables 74, 75 and 99 alongside decoration changes and save/return. Renumbering
+an enum alone must not alias two different owners inside the same 200-byte wire block.
+If the native engine intentionally shares a byte between script and decoration access, preserve and test that
+alias explicitly instead of imposing a new partition.
+
+World persistence owns active and parked map deltas. Map departure, return, respawn, autosave and fresh load must all
+use the same captured state. Include faces, decorations, doors, chests, actors, ground items, generated NPC links,
+event variables, visit/respawn times and timer state. Keep map names canonical and bound to the title's map catalog.
+MM8 map notes need their own decoded/persisted section and automap editing path. Structural inspection accounts for
+the additional tail, and the public reference describes note records. It must not be discarded as unused weather data.
+
+## Save architecture
+
+### Design decision before the first writable slot
+
+Prefer a single native-MM8 snapshot/LOD codec for both reading and writing, following MM7's existing save model.
+Decode into detached runtime state, preserve native identities and opaque fields, and serialize the same staged
+model back through explicit MM8 wire structs. Do not assume that extending `Party_MM7` in memory is a native MM8 codec.
+The roster and active-slot map must be represented in their own verified native layout.
+
+Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
+reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
+re-saves and drops those extensions. Required fork-only state must never disappear silently.
+
+This one-codec approach avoids building both an importer and a parallel custom session format. Choose a separate
+EC8 container only if whole-session native representation or extension compatibility cannot be made reliable.
+Record the evidence for that fallback before committing to it. Native compatibility is unproven until real private
+fixtures decode, round-trip and continue. Never overwrite an owner's original native save during import or testing.
+
+Before coding the writer, document owners, versions, optional extensions, unknown-field retention, migration/refusal
+policy and ordinary-save restrictions. Avoid MM6's succession of first-map-only save versions by designing whole-session
+ownership from the start. Unsupported gameplay states remain unavailable before they can produce incomplete saves.
+
+### State ownership ledger
+
+| Owner | Required capture and restore invariant |
+| --- | --- |
+| Character roster | Every character's progression, items, conditions, buffs, beacons and identity survive inactive periods. |
+| Party mapping | Occupied order, active selection, protagonist, recruitment and availability agree with roster records. |
+| Party globals | Economy, quest/award/autonote state, clocks, buffs, travel, deaths, bounties and relevant counters agree. |
+| World | Current map plus all changed parked maps, timers and persistent interactions restore together. |
+| NPCs and shops | Authored/generated identities, topics, stock, bans, refresh times and guild inventories remain consistent. |
+| Random state | Gameplay RNG resumes at a defined admission point after native map setup and before gameplay scripts. |
+| Pending effects | A save either represents projectiles/effects fully or refuses the operation before modifying a slot. |
+| Presentation state | Necessary identity and previews persist. Transient windows are rebuilt under an explicit policy. |
+
+Stage a load into detached ownership, validate cross-references and allocate required resources before publication.
+A rejected load leaves the running game unchanged. Minimize fallible work after publication begins and define cleanup
+for any remaining failure. Round-trip tests include unrecognized native bytes where the importer retains them.
+
+### Reuse disk transactions without merging title policies
+
+MM6 and MM7 already have bounded, validated, fsynced temporary writes and atomic replacement. Extract the smallest
+byte-transaction primitive with validator and slot-policy inputs instead of writing a third filesystem transaction.
+Keep title wrappers responsible for extension, schema, backup admission, recovery and user messages.
+
+MM6 and MM7 currently differ in backup admission and load fallback. Preserve both through tests. Do not replace them
+with a common recovery policy just to share the writer. Read/list operations never silently repair an original save.
+Use the existing fault-injection pattern for partial writes, readback failure, rename and directory synchronization.
+
+Manual, quick, auto, initial-session and transition saves all go through the same MM8 capture/validate/commit route.
+Native import writes a new MM8-profile slot only after full staging and explicit import success. Profile isolation is enforced
+at startup, slot admission and the launcher, not only by using a different extension.
+
+## Presentation and media
+
+Share widget/input behavior, rendering and equipment hit maps. Use a title layout descriptor for geometry, resources,
+slot positions and navigation. MM8-specific screens such as recruitment and the inn can be dedicated views over the
+same services. Do not squeeze five portraits into the MM7 positions without auditing all related controls.
+
+Portrait/voice identity belongs to the character. Slot-dependent image arrays are caches that must be invalidated on
+membership changes. Paperdolls need species/body bindings, equipment anchors and restrictions. Existing MM6 human and
+MM7 human/dwarf art paths are not proof of MM8 Dragon, Minotaur, Troll, Vampire or Lich behavior.
+
+Resource discovery covers creation, HUD, inventory, stats, skills, awards, spellbooks, shops, dialogue, travel, books,
+menus, load/save, death and ending screens. Test clipping, target highlights and input areas against the same layout.
+Retina/scaling, focus, keyboard shortcuts and held-item behavior remain part of Mac acceptance.
+
+Reuse media decoders through title-aware source lookup and trigger routing. Check dialogue pauses, room movies,
+music selection, voices, combat sounds and movie skip/return behavior. Successful decoding in a hidden run cannot
+establish heard playback or owner-visible correctness.
+
+## Refactor boundaries and regression discipline
+
+Each shared extraction first proves unchanged MM6/MM7 behavior, then gains an MM8 consumer in a separate reviewable
+change. Start with small data/resource/startup seams, then the active-party traversal and identity contract.
+Do not migrate every subsystem before the first MM8 vertical slice.
+
+Keep one continuing title branch and consolidate temporary lanes. Split concurrent work by files and stable
+interfaces, not by assigning two people to `Character.cpp`. Reuse the single canonical data installation and existing
+dependency builds. The [implementation plan](mm8-implementation-plan.md) defines checkpoint gates and test cadence.
+
+## Source
+
+- [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp), [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
+- [ResourceManager.cpp](../src/Engine/Resources/ResourceManager.cpp), [LodReader.cpp](../src/Library/Lod/LodReader.cpp)
+- [ArchiveReader.cpp](../src/Bin/LodTool/ArchiveReader.cpp), [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp)
+- [AudioPlayer.cpp](../src/Media/Audio/AudioPlayer.cpp), [TableSerialization.cpp](../src/Engine/Snapshots/TableSerialization.cpp)
+- [Party.h](../src/Engine/Party.h), [Pid.h](../src/Engine/Pid.h), [NPC.h](../src/Engine/Objects/NPC.h)
+- [TurnEngine.cpp](../src/Engine/TurnEngine/TurnEngine.cpp), [CharacterEnumFunctions.h](../src/Engine/Objects/CharacterEnumFunctions.h)
+- [SpellEnums.h](../src/Engine/Spells/SpellEnums.h), [SpellEnumFunctions.h](../src/Engine/Spells/SpellEnumFunctions.h)
+- [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp), [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h)
+- [MM6SessionSave.h](../src/Engine/MM6/MM6SessionSave.h), [MM7AtomicSaveFile.cpp](../src/Engine/MM7/MM7AtomicSaveFile.cpp)
+- [GUIWindow.cpp](../src/GUI/GUIWindow.cpp), [UIGame.cpp](../src/GUI/UI/UIGame.cpp), [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp)
+- [GameBuild.swift](../launcher/GameBuild.swift), [assemble.py](../launcher/assemble.py)
+- [MMExtension structures](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Structs/00%20structs.lua)
+- [MMExtension constants](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Core/ConstAndBits.lua)
+- [MMExtension language LOD structures](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Structs/01%20common%20structs.lua)
+- [RSLod format reader](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Src/RSPak/Extra/RSLod.pas)
+
+See also: [Implementation plan](mm8-implementation-plan.md), [Data and rules](mm8-data-and-rules.md), [MM8 status](mm8-status.md), [MM6 port](mm6-port-architecture.md)

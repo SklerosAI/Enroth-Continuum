@@ -1,6 +1,6 @@
 # Open questions
 
-Open questions and known bugs across MM6 and MM7, grouped by title and area.
+Open questions and known bugs across MM6, MM7 and MM8, grouped by title and area.
 
 Each item names a source file or test where one exists. Remove an item when its fix or answer lands, and say where.
 The open GrayFace MM6 backlog is tracked in [MM6 GrayFace patch reference](mm6-grayface-patch-reference.md) and
@@ -92,6 +92,18 @@ Sunlight, wall-pressure-plate, scroll-exit, Zombie appearance and item-effect re
 [MM7 audit](mm7-audit.md). Source-owned personal Mac component acceptance is
 complete. A fresh wrapper invocation and optional public-distribution review are separate activities, not new
 mandatory headless acceptance gates.
+
+## MM8
+
+- **Vanilla runtime foundation.** Local assets are verified, but there is no MM8 title adapter, helper or save/profile
+  contract. The first gate is an isolated vanilla runtime with fresh-process save/reload and visible Mac acceptance.
+  See [MM8 status](mm8-status.md).
+- **Payload and rules validation.** Archive and structural checks pass. MM8-specific consumers, executable rule behavior,
+  complete media decoding and runtime behavior remain unverified. See [asset readiness](mm8-assets.md).
+- **Language archive format.** Source currently truncates the format's 64-byte names and does not decode its 96-byte
+  payload headers. The data is present. Repair both layouts and their round-trip tests before runtime resource loading.
+- **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
+  track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 
 ## Platform and release
 

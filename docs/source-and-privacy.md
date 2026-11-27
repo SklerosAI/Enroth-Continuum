@@ -71,7 +71,8 @@ command line.
 
 | Consumer | How it finds the data |
 | --- | --- |
-| The game | `OPENENROTH_MM6_PATH`, `OPENENROTH_MM7_PATH` or `OPENENROTH_MM8_PATH`. On macOS `ENROTH_CONTINUUM_MM7_PATH` wins for MM7. |
+| The game | `OPENENROTH_MM6_PATH` or `OPENENROTH_MM7_PATH`. On macOS `ENROTH_CONTINUUM_MM7_PATH` wins for MM7. |
+| Future MM8 consumers | `resolveMm8Paths` supports `OPENENROTH_MM8_PATH`. No MM8 runtime calls it yet. See [MM8 status](mm8-status.md). |
 | The game, no override | The current folder and a per-title folder under `~/Library/Application Support/` |
 | Unit tests | `MM6TestData` opens the folder in `OPENENROTH_MM6_PATH`. A test that needs it skips when the variable is unset, which is the CI case. |
 | Game tests | `OpenEnroth_GameTest --game mm6 --data-path <folder>`, or the same environment variables. |

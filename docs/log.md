@@ -99,3 +99,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   authorized an alternative to managed archival. Clean source and dependency checks precede removal, with a small
   public dependency-history bundle retained privately. One continuing checkout per title and the current chat's
   neutral checkout remain. Both titles' recorded pre-playtest gates pass. The installed app and saves are untouched.
+- 2026-11-27: Added the MM8 wiki section and verified the owned installer against the existing extracted installation.
+  Local assets are ready for discovery. The temporary comparison extraction is removed, and the MM8 runtime remains gated.
+- 2026-11-27: Codex and Claude cross-review a unified full-MM8 implementation plan, architecture and data/rules research.
+  Local inspection establishes language archive layouts, candidate map/table/event adaptations and GOG rule-table locations.
+  The plan favors shared mechanisms, translated IDs, a roster view and native-first saves. No runtime code changes.

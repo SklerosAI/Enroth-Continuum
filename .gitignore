@@ -74,9 +74,14 @@ local.properties
 /agent_comms/live/*
 !/agent_comms/live/README.md
 
-# Preserve the reviewed MM7 design plan without tracking generated Doxygen output or other title plans.
+# Allow reviewed wiki pages and design plans without tracking generated Doxygen output or other title plans.
 !/docs/
 /docs/*
+!/docs/mm8-status.md
+!/docs/mm8-assets.md
+!/docs/mm8-architecture.md
+!/docs/mm8-implementation-plan.md
+!/docs/mm8-data-and-rules.md
 !/docs/plans/
 /docs/plans/*
 !/docs/plans/mm7-dragoon-alchemist-classes.md

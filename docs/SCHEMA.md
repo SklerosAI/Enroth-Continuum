@@ -31,8 +31,8 @@ Commit messages hold the reasoning behind a change. `docs/` holds durable facts.
 | `*.md` | Topic pages, one subject each. |
 
 Topic page names are lowercase and hyphenated, like `mm6-save-format.md`. Title-specific pages start with the title,
-`mm6-` or `mm7-`. There are no subfolders. A page that grows past what one reader wants splits into two pages, not a
-folder.
+`mm6-`, `mm7-` or `mm8-`. There are no subfolders. A page that grows past what one reader wants splits into two pages,
+not a folder.
 
 ## Page format
 
@@ -53,7 +53,7 @@ original-executable evidence lives, how pieces fit together. It links into sourc
 - claim anything about game data or runtime behaviour that nobody checked. MM6, MM7 and MM8 claims name the title.
 
 Status lives on the status pages ([MM6 campaign status](mm6-campaign-status.md), [MM7 status](mm7-status.md),
-[open questions](open-questions.md)). Topic pages describe how things work.
+[MM8 status](mm8-status.md), [open questions](open-questions.md)). Topic pages describe how things work.
 
 ## Writing rules
 

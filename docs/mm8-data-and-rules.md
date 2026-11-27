@@ -234,12 +234,22 @@ provisional until a native MM8 save is inspected.
 `mm8::engineSkill` in [MM8Skills.h](../src/Engine/MM8/MM8Skills.h). A refusal throws when the instruction runs, so a
 script that never reaches it loads and runs. MM8 still can't start, so none of these handlers runs yet.
 
-The variable shift is not a complete translation. MM7 splits the hundred map-block variables into 75 map variables
-and 25 decoration variables, and the decoration ones are also reached by ChangeEvent and decoration events. MM8
-scripts use map-block indexes 0 to 53 only, so none touches the 75 to 99 boundary, and the scripts can't say whether
-MM8 keeps that split. MM7 scripts do reach index 98. The MM8 split has to come from the executable's variable
-dispatch. Tests then pin identity and backing storage at indexes 74, 75 and 99, and decoration state through
-leaving, returning and save.
+MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
+Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75
+(`0x44F66C`). So the plus-two shift translates every map-block variable, decoration ones included.
+
+[MM8EvtRules.h](../src/Engine/Evt/MM8EvtRules.h) holds MM8's rules for the refused opcodes, read from MM8-Rel.exe's
+event interpreter (jump table at `0x446744`). A decoration's event byte is piecewise: events 268 to 289 are states 0
+to 21 and events 531 to 570 are states 23 to 62 (`0x44F5B2`, `0x44F614`). SummonItem rolls a random item of kind
+`code % 1000` at level `code / 1000` when the code is above 1000, and marks the item identified. InputString answers
+compare with `_stricmp`, ASCII case only. ToggleIndoorLight switches every light of a group, and `d10.evt` switches
+three groups no light belongs to, which does nothing. StopAnimation pauses the door named by the operand's low byte
+until its next ChangeDoorState. IsActorKilled adds a policy matching unique names, and counts disabled actors as dead
+when its extra byte is set. CheckItemsCount counts an equipped item only when its id equals the range's first id, and
+RemoveItems takes the held item, then each member's backpack and equipment in order. The bounty range compares
+unsigned. IsNPCInParty checks whether a roster character can act, not whether it is in the party. The "Players"
+variable compares party membership, `Add` recruits into the first free slot and sets quest bit `400 + index`, and
+`Subtract` takes a party slot. SpecialJump launches the party as sprite object 570 and stays refused.
 
 ## Identity spaces
 
@@ -397,7 +407,6 @@ the executable.
 - Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.
 - Regeneration, racial ability effects and other rules found in code rather than tables.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
-- The map and decoration variable split, from the executable's variable dispatch.
 - The inn and dismissal screens, and how a recruit's starting equipment is placed when its skills don't allow it.
 
 ## Source

@@ -10,8 +10,6 @@ namespace {
 
 constexpr int mm8FirstSkill = 0x44;
 constexpr int mm8LastSkill = 0x6A;
-constexpr int mm8MapVariable75 = 0x7D + 75;
-constexpr int mm8LastMapVariable = 0x7D + 99;
 constexpr int mm8Players = 0x13E;
 
 } // namespace
@@ -30,9 +28,6 @@ EvtVariable mm8EvtVariable(int raw) {
         default: return static_cast<EvtVariable>(std::to_underlying(VAR_FIRST_SKILL) + std::to_underlying(skill));
         }
     }
-
-    if (raw >= mm8MapVariable75 && raw <= mm8LastMapVariable)
-        throw Exception("MM8 map variable {} has no engine storage yet", raw - 0x7D);
 
     if (raw == mm8Players)
         return VAR_MM8_Players;

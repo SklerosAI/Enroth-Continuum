@@ -59,6 +59,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   resource roles, native-first saves and title-specific behavior.
 - [MM8 data and rules](mm8-data-and-rules.md): source/data research on binary layouts, tables, events, executable
   rules and the MM6 port lessons that shape the implementation.
+- [MM8 mods and custom characters](mm8-mods-and-custom-characters.md): required mod ports, data-driven Inn recruits,
+  Dragoon and enhanced Minotaur Self/Light progression.
 
 ## Tooling
 

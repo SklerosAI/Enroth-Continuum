@@ -4,7 +4,8 @@ A source-linked roadmap from the verified local MM8 installation to a complete, 
 
 ## Scope and reading map
 
-This plan authorizes no runtime implementation. The owner requests research, inspection and planning only.
+The owner authorizes implementation on 2026-11-27 after the joint research and adds the requested mod suite below.
+The plan still distinguishes accepted design, implemented behavior and verified campaign results.
 The inspected code baseline is `4d1e9c714`. Codex reviews shared/MM7 integration, party, saves, UI and delivery.
 Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates document ownership and cross-review.
 
@@ -15,7 +16,10 @@ for wire-format and executable evidence, and [asset readiness](mm8-assets.md) fo
 The target is the complete original MM8 campaign on the owner's Apple Silicon Mac: creation, recruitment,
 exploration, combat, progression, all original content and branches, interface/media, ending and durable local saves.
 Preserve OpenEnroth attribution and MM6/MM7 behavior. Keep all proprietary files and detailed evidence private.
-Optional custom classes, art, cross-title transfers and a public release are separate from vanilla completion.
+The owner also requires [MM8 mods and custom-character support](mm8-mods-and-custom-characters.md): easy Inn recruit
+registration, enhanced Minotaur Self/Light progression, Fortune's Turn, Dragoon and the other existing mods.
+These are opt-in for play and required delivery after their vanilla foundations work. Vanilla completion remains
+a separate verdict. Cross-title transfers and a public release remain separate from this scope.
 
 ## What the research establishes
 
@@ -86,10 +90,14 @@ parameterization and new behavior. No line-count or time estimate substitutes fo
 | P6: vanilla systems | P2–P5, complete classes, abilities, services, travel and events | Full system matrix through ordinary actions and save/reload |
 | P7: campaign/compatibility | P6, native codec and all quest branches/endings | Fresh/resumed chains and private native-save continuation evidence |
 | P8: audit/install | P7, UI/media, owner Mac play and frozen common build | Installed input/audio/saves and MM6/MM7 isolation |
+| P9: requested mods | P3/P5 extension hooks, verified vanilla providers and P8 baseline | Full mod checklist, custom Inn registration and Minotaur progression |
 
 P0–P2 can overlap in research, not by making up missing contracts. P3's shared refactors proceed in small proven
 steps. P5 begins with the ownership design before P4 lands, so the slice never grows a disposable save format.
 The first graphical gate can precede broad content completion, but acceptance stays explicitly bounded.
+P3/P5 include extension connections from the start. Mod adapters can follow each verified vanilla provider, but P9
+closes only with the full [requested feature suite](mm8-mods-and-custom-characters.md), its combinations, installed
+controls and durable saves. A vanilla-only MM8 release does not satisfy the expanded implementation scope.
 
 ## P0: finish source discovery once
 
@@ -124,7 +132,7 @@ repeat the whole discovery pass merely because another coding session starts.
 
 ## First implementation changes after authorization
 
-These are bounded changes for a later implementation session, not work performed by this planning task:
+These are the first bounded changes under the owner's implementation authorization:
 
 1. **Language LOD boundary.** Start in `Library/Lod/LodSnapshots`, reader/writer tests and `Library/LodFormats`.
    Add full-width native names, archive-aware payload decoding and synthetic common-prefix/long-name/size/bounds
@@ -206,7 +214,7 @@ many one-use wrappers for individual table rows or event IDs.
 
 Record the exact candidate revision, enabled mod/fix configuration and relevant MM6/MM7 baseline checks. Use
 focused existing controls for the affected behavior. Retain the current source-owned dependency configuration.
-No full builds or game test runs are required for this planning-only document change.
+Documentation-only changes need link/format checks. Implementation changes run the focused and milestone checks below.
 
 ### Per implementation gate
 
@@ -250,7 +258,7 @@ Verify old slots and the running session after refusal, and truthful unconfirmed
 Hidden OpenGL captures verify full-frame composition and are private. Inspect related controls and all five slots.
 Headless results prove logic only. Owner-visible Mac acceptance separately covers focus, physical keyboard/mouse,
 window/fullscreen/Retina behavior, audible media and ordinary long play with installed save/reload.
-Do not launch a visible game during the current planning-only task.
+The initial library and rule-foundation work runs without visible game launches.
 
 The final candidate uses one frozen common build. Validate real MM8 title lock, bundle/profile metadata and notices,
 then stage Atlas with existing MM6/MM7 helpers preserved. `assemble.py` currently carries an MM8 placeholder whose
@@ -261,7 +269,7 @@ That policy never authorizes save/profile deletion.
 ## Parallel implementation without duplicate work
 
 Research can run across separate owned documents and private reports while the main code remains unchanged.
-Implementation begins only on a later owner instruction and follows [agent workflow](agent-workflow.md).
+Implementation is authorized and follows [agent workflow](agent-workflow.md).
 
 Start with one integration owner for shared interfaces. Reasonable later lanes are wire/data decoders, roster/rules,
 world/events, presentation/media and saves/tests, but activate only lanes whose interface dependencies are settled.
@@ -295,10 +303,11 @@ that MM8 is playable. Record a bounded prototype result honestly while continuin
 
 ## Completion criteria
 
-The implementation plan is ready when source/data claims are attributed, disagreements are resolved or explicitly
-gated, both agents cross-review the same pages, navigation reaches every MM8 page and no runtime code changes occur.
-The actual implementation is complete only when P0–P8 evidence covers the full-system matrix, including campaign,
-compatibility, installed saves and owner-visible behavior. Those two completion claims are distinct.
+The planning checkpoint is complete when source/data claims are attributed, disagreements are resolved or explicitly
+gated, both agents cross-review the same pages and navigation reaches every MM8 page. It precedes runtime implementation.
+The actual implementation is complete only when P0–P9 evidence covers the full-system matrix, including campaign,
+compatibility, installed saves, owner-visible behavior and the requested mod suite. Planning and implementation
+completion are distinct claims.
 
 ## Source
 

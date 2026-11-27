@@ -104,3 +104,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: Codex and Claude cross-review a unified full-MM8 implementation plan, architecture and data/rules research.
   Local inspection establishes language archive layouts, candidate map/table/event adaptations and GOG rule-table locations.
   The plan favors shared mechanisms, translated IDs, a roster view and native-first saves. No runtime code changes.
+- 2026-11-27: The owner authorizes MM8 implementation with custom Inn recruit connections, Dragoon, Minotaur
+  Self/Light progression to GM at Lord, Fortune's Turn and the other existing mod ports. The roadmap adds P9 and
+  a dedicated mod specification. Runtime acceptance remains open.

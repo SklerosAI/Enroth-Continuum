@@ -203,6 +203,18 @@ not a fresh template. Inn inspection and item transfers need explicit rules for 
 The save contract must cover this before the first public recruit feature is accepted. A five-character test party
 constructed by direct assignment is not evidence that recruitment works.
 
+### Custom recruit and class connections
+
+The owner requires easy additions to the Adventurer's Inn. Build a validated external-definition registration path
+into the roster/offer contract from the beginning. Stable namespaced identity, class/asset references, starting-state
+policy, availability and hire/dismissal receipts all flow through the same catalogs and save service. Adding a
+character of an existing class requires a definition, not edits across event/UI/save code.
+
+Custom classes and enabled class overlays feed the same trainer, guild, spellbook and promotion queries.
+The requested Minotaur option permits Novice through Master Body/Mind/Spirit/Light before promotion, then GM
+ceilings at Minotaur Lord. This is mod policy, not native behavior. The
+[owning mod specification](mm8-mods-and-custom-characters.md) also requires Fortune's Turn and the other mod ports.
+
 ## Spells and abilities
 
 Use a title spell catalog with separate native IDs and semantic effect dispatch. Reuse an MM7 effect only after

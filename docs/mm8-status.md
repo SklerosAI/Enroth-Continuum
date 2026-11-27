@@ -19,7 +19,8 @@ the MM8 runtime owns a consistent startup path. Data-path support is not a profi
 
 The [implementation plan](mm8-implementation-plan.md), [architecture](mm8-architecture.md) and
 [data/rules research](mm8-data-and-rules.md) describe the full vanilla scope and dependency order. They are
-planning documents. No new runtime implementation is authorized or implied by this research.
+design documents. The owner authorizes MM8 implementation on 2026-11-27, including the
+[requested mods and custom-character connections](mm8-mods-and-custom-characters.md). No MM8 runtime is implemented yet.
 Codex and Claude complete their planning cross-review on 2026-11-27. Language archive layouts, candidate map/table/
 event changes and the GOG rule-table locations are inspected. Native save continuation and gameplay remain unverified.
 
@@ -34,11 +35,11 @@ The next implementation milestone is a vanilla MM8 foundation:
 A parser, Atlas data indicator, title screen or partial map load does not close this gate. No MM8 graphical session,
 save durability or campaign completion is established by the asset audit.
 
-## Optional class work
+## Required mod delivery
 
-Optional Dragoon and Minotaur Cleric features remain design intent. They depend on the vanilla runtime and verified
-class, recruitment, promotion and save contracts. Custom portrait frames and the
-Aegis emblem are future assets with an unverified runtime contract, not missing vanilla installation files.
+The requested mod suite includes Dragoon, enhanced Minotaur Body/Mind/Spirit/Light progression to GM at Lord,
+easy custom Inn recruit registration, Fortune's Turn and the existing mod ports. They remain opt-in for play and
+depend on verified vanilla mechanisms and durable saves. See the [mod specification](mm8-mods-and-custom-characters.md).
 
 ## Source
 

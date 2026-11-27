@@ -149,17 +149,17 @@ array bound and empty number cells do make parsers fail.
 | Table | MM8 versus MM7 | Verdict |
 | --- | --- | --- |
 | About 15 tables, listed below | Same layout | Reuse |
-| `global.txt` | More IDs. Some MM7 IDs change meaning. MM8 class, racial skill and party strings sit above MM7's range. | Translate localization IDs |
-| `class.txt` | Same rows and columns, 16 real classes, the rest placeholders | Translate class IDs |
-| `skilldes.txt` | 39 skills, racial abilities inserted after Dark Magic, Regeneration added, Diplomacy and Thievery gone | Translate skill IDs |
+| `global.txt` | IDs to 757. Of MM7's 0 to 676 only 31 and 33 change meaning. 677 to 692 name classes, 693 to 695 racial abilities. | Loaded, see below |
+| `class.txt` | Same rows and columns, 16 real classes. MM8 reads descriptions from the first 16 rows only. | Loaded |
+| `skilldes.txt` | 39 skills in MM8's order. MM8 reads columns 1 to 5 and takes names from `global.txt`. | Loaded |
 | `spells.txt` | 132 spells in 12 schools. IDs 100 to 132 are the Dark Elf, Vampire and Dragon schools, 22 of those slots unused. A few changes within 1 to 99. | Translate spell IDs |
 | `items.txt`, `rnditems.txt` | A note line above the header, items to 802, ores as gems, four padding lines in `rnditems.txt` | Loaded, see below |
 | `monsters.txt`, `hostile.txt`, `placemon.txt` | Fewer real monsters, new attack-preference letters, 67 monster types, unique names to 130 | Title bounds, blank rows, preference letters |
 | `autonote.txt`, `trans.txt`, `npcdata.txt`, `npctext.txt` | IDs beyond MM7's fixed arrays | Loaded, arrays reach MM8's rows |
 | `2devents.txt` | Same columns. A proprietor-picture column MM7 leaves empty is filled. New house types: spell shop, elemental guild, the inn. | New house types |
 | `npcdist.txt`, `npcnames.txt`, `npcprof.txt` | Absent | Skipped for MM8. Street NPC generation refuses MM8. |
-| `roster.txt` | MM8 only. One header row of field labels, then 51 numbered character records with stats, skills, spells and equipment. | New parser |
-| `pcnames.txt` | MM8 only. Random names by species and sex. | New parser |
+| `roster.txt` | MM8 only. A header row, then 51 numbered character records with stats, skills, spells and equipment. | Loaded by `mm8::parseRoster` |
+| `pcnames.txt` | MM8 only. Random names by class family and sex. | Loaded by `mm8::parsePcNames` |
 
 Running each MM8 table through the loader `Engine::SecondaryInitialization` calls showed which shapes hold, and every
 table it loads now reads MM8's data. `mapstats.txt` numbers 76 rows, but only the first 61 name a map, one per map in
@@ -181,6 +181,13 @@ MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527
 arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
 and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC
 save section. Saving refuses a table of the wrong size, so MM8 needs its own NPC save layout.
+
+MM8-Rel.exe names class N by `global.txt` id 677 + N (table at `0xBB2ECC`, filled at `0x451ADE`, indexed by the
+character's class byte). Its skill names come from a 39-entry table at `0xBB2F58` in MM8's order, which uses MM7's ids
+for the shared skills, 693 to 695 for the racial abilities and 234 for Regeneration. Its spell school table at
+`0x51920C` uses MM7's nine ids, then 693 to 695. The engine's own strings occupy ids 677 to 692, so MM8's strings from
+677 on never enter the string table, and `Localization` names MM8 classes and skills from these tables. MM7 classes,
+Diplomacy and Thievery have no name in MM8. MM8 keeps a single ending text in both of MM7's ending ids.
 
 MM8 also ships the source spreadsheets of its binary tables (`sounds.txt`, `sft.txt` and others). The engine reads
 the binary tables and doesn't need them. `quest.txt` beside `quests.txt` looks like a leftover and nothing needs it.
@@ -232,7 +239,7 @@ provisional until a native MM8 save is inspected.
 | InputString | The question layout MM6 already has | Read into `question_descr` | Refused for MM8 |
 | SummonItem | First operand is an item ID, including random-item codes | Read into `item` | Refused for MM8 |
 | StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Layouts from MMExtension | Read, refused in other titles | Refused for MM8 |
-| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Racial skills, Regeneration and MMExtension's "Players" are refused for MM8 |
+| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Racial skills, Regeneration and "Players" (`Add` recruits) refused for MM8 |
 | Character selector | 0 to 4 are the five members, then all, random and current | Translated by `mm8EvtTarget` | A fifth member is refused until the party has one |
 | ChangeEvent | Piecewise decoration-to-event mapping, see the note in [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp) | Read | Refused for MM8 |
 | ToggleIndoorLight | Light group | Read | Refused for MM8 |
@@ -301,9 +308,12 @@ The rules that follow from the executable tables:
 - Starting skills come per family, starting stats per class. Species follows class.
 - The Dragon family can learn its racial ability and a handful of non-combat skills, and no weapon, armor or magic
   school skill.
-- `roster.txt` holds complete character templates, including equipment. It numbers 51 of them from 0, while the
-  reference reports 50 live roster records. How a template ID maps to a roster record, whether one is a placeholder,
-  and which templates a player can recruit are open. A loader must not take a template ID as a roster index.
+- `roster.txt` is the party's 50-character array at new game. MM8-Rel.exe's loader at `0x49680A` reads records 0 to
+  49 by position into roster index 0 to 49, so the shipped file's 51st record is never read. Record 0 is the
+  protagonist placeholder that creation overwrites, apart from its biography. Index n carries quest bit 400 + n,
+  which is set when the character leaves the party. Records 1 to 49 join through NPC topic 600 + n or an event `Add`
+  on variable `0x13E`, both through `0x48DC48`. An item cell is the item number plus 1000 times the treasure level
+  MM8 rolls its enchantment at. `pcnames.txt` gives creation a random name by class family and sex (`0x48FC58`).
 
 In our source `Party::pCharacters` is `std::array<Character, 4>`, and most of its many uses are range-for loops,
 `size()` calls and indexing. A small active-member view over roster storage, with `begin`, `end`, `size` and
@@ -407,8 +417,7 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 - Regeneration, racial ability effects and other rules found in code rather than tables.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
 - The map and decoration variable split, from the executable's variable dispatch.
-- The mapping from the 51 roster template IDs to the 50 live roster records, which templates a player can recruit,
-  and the protagonist and inn rules.
+- The inn and dismissal screens, and how a recruit's starting equipment is placed when its skills don't allow it.
 
 ## Source
 

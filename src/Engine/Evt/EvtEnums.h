@@ -258,7 +258,7 @@ enum class EvtVariable {
     VAR_MM8_VampireAbilitySkill = 0x1001,
     VAR_MM8_DragonAbilitySkill = 0x1002,
     VAR_MM8_RegenerationSkill = 0x1003,
-    VAR_MM8_Players = 0x1004, // MMExtension names it "Players" and nothing establishes what it holds.
+    VAR_MM8_Players = 0x1004, // Adding a roster index to it recruits that character, MM8-Rel.exe 0x449ED0.
 
     VAR_FIRST_SKILL = VAR_StaffSkill,
     VAR_LAST_SKILL = VAR_LearningSkill,

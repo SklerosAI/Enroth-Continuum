@@ -2,8 +2,11 @@
 
 #include <array>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
+#include "Engine/GameTitle.h"
 #include "Engine/Objects/ActorEnums.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
@@ -20,6 +23,18 @@
 class Localization {
  public:
     bool initialize();
+
+    /**
+     * Loads the strings from a title's text tables.
+     *
+     * @param title                     Title the tables come from.
+     * @param global                    Contents of `global.txt`.
+     * @param classes                   Contents of `class.txt`.
+     * @param skills                    Contents of `skilldes.txt`.
+     * @param stats                     Contents of `stats.txt`.
+     * @throws std::out_of_range        If `global.txt` has an id past what the title's string table holds.
+     */
+    void initialize(GameTitle title, std::string_view global, std::string_view classes, std::string_view skills, std::string_view stats);
 
     const std::string &str(LstrId index) const;
 
@@ -249,12 +264,14 @@ class Localization {
     void initializeSpellSchoolNames();
     void initializeSpellNames();
 
-    void initializeClassNames();
-    void initializeAttributeNames();
-    void initializeSkillNames();
+    void initializeClassNames(GameTitle title, std::string_view classes, const std::vector<std::string> &globalStrings);
+    void initializeMm8ClassNames(std::string_view classes, const std::vector<std::string> &globalStrings);
+    void initializeAttributeNames(std::string_view stats);
+    void initializeSkillNames(GameTitle title, std::string_view skills, const std::vector<std::string> &globalStrings);
+    void initializeMm8SkillNames(std::string_view skills, const std::vector<std::string> &globalStrings);
     void initializeCharacterConditionNames();
 
-    void initializeNpcProfessionNames();
+    void initializeNpcProfessionNames(GameTitle title);
 
  private:
     IndexedArray<std::string, LSTR_FIRST, LSTR_LAST> _localizationStrings;
@@ -268,16 +285,16 @@ class Localization {
     IndexedArray<std::string, PARTY_BUFF_FIRST, PARTY_BUFF_LAST> _partyBuffNames;
     IndexedArray<std::string, CHARACTER_BUFF_FIRST, CHARACTER_BUFF_LAST> _characterBuffNames;
     IndexedArray<std::string, ACTOR_BUFF_FIRST, ACTOR_BUFF_LAST> _actorBuffNames;
-    IndexedArray<std::string, CLASS_FIRST, CLASS_LAST> _classNames;
-    IndexedArray<std::string, CLASS_FIRST, CLASS_LAST> _classDescriptions;
+    IndexedArray<std::string, CLASS_FIRST, CLASS_LAST_MM8> _classNames;
+    IndexedArray<std::string, CLASS_FIRST, CLASS_LAST_MM8> _classDescriptions;
     IndexedArray<std::string, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _attributeNames;
     IndexedArray<std::string, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _attributeDescriptions;
-    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_VISIBLE> _skillNames;
-    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_VISIBLE> _skillDescriptions;
-    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_VISIBLE> _skillDescriptionsNormal;
-    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_VISIBLE> _skillDescriptionsExpert;
-    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_VISIBLE> _skillDescriptionsMaster;
-    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_VISIBLE> _skillDescriptionsGrand;
+    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_MM8> _skillNames;
+    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_MM8> _skillDescriptions;
+    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_MM8> _skillDescriptionsNormal;
+    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_MM8> _skillDescriptionsExpert;
+    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_MM8> _skillDescriptionsMaster;
+    IndexedArray<std::string, SKILL_INVALID, SKILL_LAST_MM8> _skillDescriptionsGrand;
     IndexedArray<std::string, CONDITION_FIRST, CONDITION_LAST> _characterConditions;
     IndexedArray<std::string, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST> _npcProfessionNames;
     IndexedArray<std::string, SPECIAL_ATTACK_FIRST, SPECIAL_ATTACK_LAST> _specialAttackNames;

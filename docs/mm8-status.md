@@ -28,8 +28,10 @@ record readers are integrated behind title dispatch. Unknown extra actor buffs a
 are refused. Map notes are parsed but have no runtime owner or write-back path yet. These readers do not establish
 native save continuation or playable map behavior.
 
-C4 adds event-dialect parsing and C5 adds text-table loading. They remain active until their production readers,
-owned-data sweeps and regression checks land. Roster-dependent event execution and runtime admission stay gated.
+C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
+Owned scripts parse and malformed layouts are refused. The fifth member, unknown variables and instructions whose
+MM8 execution differs from the shared handlers still refuse execution. C5 text-table loading remains active.
+Roster-dependent event execution and runtime admission stay gated.
 
 ## First runtime gate
 
@@ -65,6 +67,7 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 - [Language entry conversion](../src/Library/LodFormats/LodFormats.cpp), [LodTool](../src/Bin/LodTool/LodTool.cpp)
 - [Resource archive roles](../src/Engine/Resources/GameResourceArchive.cpp), [Sound archive](../src/Media/Audio/GameSoundArchive.cpp)
 - [MM8 executable rules](../src/Engine/MM8/MM8ClassRules.cpp), [Map readers](../src/Engine/Snapshots/CompositeSnapshots.cpp)
+- [MM8 event dialect](../src/Engine/Evt/MM8EvtDialect.cpp), [Parser tests](../src/Engine/Evt/Tests/MM8EvtDialect_ut.cpp)
 - [AtlasApp.swift](../launcher/AtlasApp.swift), [GameBuild.swift](../launcher/GameBuild.swift)
 - [Asset readiness](mm8-assets.md), checked locally on 2026-11-27
 

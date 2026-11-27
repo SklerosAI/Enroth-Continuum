@@ -208,8 +208,8 @@ provisional until a native MM8 save is inspected.
 | ToggleIndoorLight | Light group | Read | Refused for MM8 |
 
 [MM8EvtDialect.h](../src/Engine/Evt/MM8EvtDialect.h) holds the translations. Skill numbers go through
-`mm8::engineSkill` in [MM8Skills.h](../src/Engine/MM8/MM8Skills.h). A refusal throws when the instruction runs, so a
-script that never reaches it loads and runs. MM8 still can't start, so none of these handlers runs yet.
+`mm8::engineSkill` in [MM8Skills.h](../src/Engine/MM8/MM8Skills.h). Unsupported execution throws if reached.
+Parsing alone never certifies the MM8 handlers. MM8 startup remains refused.
 
 The variable shift is not a complete translation. MM7 splits the hundred map-block variables into 75 map variables
 and 25 decoration variables, and the decoration ones are also reached by ChangeEvent and decoration events. MM8

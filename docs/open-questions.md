@@ -101,8 +101,8 @@ mandatory headless acceptance gates.
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
   checks. Resource/audio providers use MM8 archive roles. Rule execution, media presentation and runtime behavior
   remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
-- **C4/C5 foundation.** Event-dialect and text-table integration remain active. The language name/header repair is
-  complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Roster ownership, native ID translation,
+- **C5 text-table foundation.** C4 event-dialect parsing is integrated. Text-table loading remains active. The language
+  name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Roster ownership, native ID translation,
   unresolved event execution and explicit localized-art bindings still block gameplay admission.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.

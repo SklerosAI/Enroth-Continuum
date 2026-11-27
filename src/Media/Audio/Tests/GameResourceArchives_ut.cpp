@@ -12,6 +12,7 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/Resources/GameResourceArchive.h"
+#include "Engine/Evt/EvtProgram.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Media/Audio/GameSoundArchive.h"
 
@@ -132,7 +133,9 @@ UNIT_TEST(MM8ResourceArchives, OwnedTablesAndSoundUseRuntimeProviders) {
     LowercaseFileSystem files(&native);
     GameResourceArchive tables;
     tables.open(files, GameTitle::MM8, GameResourceRole::TABLES_AND_EVENTS);
-    EXPECT_FALSE(lod::decodeMaybeCompressed(tables.read("global.evt")).empty());
+    const Blob globalEvents = lod::decodeMaybeCompressed(tables.read("global.evt"));
+    ASSERT_FALSE(globalEvents.empty());
+    EXPECT_NO_THROW((void)EvtProgram::load(globalEvents, GameTitle::MM8));
     EXPECT_FALSE(lod::decodeMaybeCompressed(tables.read("roster.txt")).empty());
     std::vector<SoundInfo_MM8> descriptors;
     deserialize(lod::decodeMaybeCompressed(tables.read("dsounds.bin")), &descriptors);

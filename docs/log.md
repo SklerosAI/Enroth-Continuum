@@ -115,3 +115,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: Integrated MM8 executable rules and map/binary-record readers. Runtime resource providers now select
   MM8 language archives and resolve sound-table names to WAV entries, with older-title routing preserved. C4 event
   and C5 text-table foundation milestones remain active, with incomplete gameplay still refused at startup.
+- 2026-11-27: Integrated C4 MM8 event-dialect parsing, including variable/selector translation, changed instruction
+  widths and malformed-input refusals. Unported execution stays explicit and gated. C5 text-table work continues.

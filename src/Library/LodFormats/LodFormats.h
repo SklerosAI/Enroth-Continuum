@@ -48,6 +48,17 @@ Blob decodeCompressedPseudoImage(const Blob &blob);
 Blob decodeMaybeCompressed(const Blob &blob);
 
 /**
+ * Entries of MM8 language archives (`LOD_VERSION_MM8`) start with the header of `LodImageHeader_MM6`, but with a
+ * 64-byte name instead of a 16-byte one. This function shortens the name so that the other functions in this
+ * namespace can process the entry. The name is cut to 15 characters, no decoder reads it.
+ *
+ * @param blob                          Entry `Blob` from an MM8 language archive.
+ * @return                              The same entry with a `LodImageHeader_MM6`.
+ * @throw Exception                     If `blob` is shorter than the header.
+ */
+Blob convertLanguageEntry(const Blob &blob);
+
+/**
  * This function compresses the provided `Blob` into the compressed lod data format.
  *
  * @param blob                          `Blob` to compress.

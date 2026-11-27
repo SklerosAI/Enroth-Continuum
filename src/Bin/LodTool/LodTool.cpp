@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <vector>
 #include <memory>
+#include <optional>
 
 #include "Library/Image/ImageFunctions.h"
 #include "Library/Image/Pcx.h"
@@ -111,6 +112,14 @@ DecodedEntries decodeLodEntry(Blob entry, std::string name, bool raw, ArchiveRea
     return result(std::move(entry), std::move(name));
 }
 
+static Blob readEntry(const ArchiveReader &reader, const std::string &name, bool raw) {
+    Blob entry = reader.read(name);
+    std::optional<LodInfo> info = reader.info();
+    if (!raw && info && info->version == LOD_VERSION_MM8)
+        return lod::convertLanguageEntry(entry);
+    return entry;
+}
+
 int runLs(const LodToolOptions &options) {
     std::unique_ptr<ArchiveReader> reader = ArchiveReader::createArchiveReader(options.path);
     fmt::println("{}", fmt::join(reader->ls(), "\n"));
@@ -129,7 +138,7 @@ int runDump(const LodToolOptions &options) {
     }
 
     for (const std::string &name : reader->ls()) {
-        Blob data = reader->read(name);
+        Blob data = readEntry(*reader, name, false);
         MagicFileFormat format = magic(data);
         bool isCompressed = format == MAGIC_LOD_COMPRESSED_DATA || format == MAGIC_LOD_COMPRESSED_PSEUDO_IMAGE;
         if (isCompressed)
@@ -154,7 +163,7 @@ int runDump(const LodToolOptions &options) {
 int runCat(const LodToolOptions &options) {
     std::unique_ptr<ArchiveReader> reader = ArchiveReader::createArchiveReader(options.path);
     std::unique_ptr<ArchiveReader> paletteReader = options.palettesLodPath.isEmpty() ? nullptr : ArchiveReader::createArchiveReader(options.palettesLodPath);
-    auto [data, _] = std::move(decodeLodEntry(reader->read(options.cat.entry), options.cat.entry, options.raw, paletteReader.get())[0]);
+    auto [data, _] = std::move(decodeLodEntry(readEntry(*reader, options.cat.entry, options.raw), options.cat.entry, options.raw, paletteReader.get())[0]);
     return fwrite(data.data(), data.size(), 1, stdout) != 1 ? 1 : 0;
 }
 
@@ -164,7 +173,7 @@ int runExtract(const LodToolOptions &options) {
     NativeFileSystem output(options.extract.output);
 
     for (const std::string &entryName : reader->ls())
-        for (const auto &[data, name] : decodeLodEntry(reader->read(entryName), entryName, options.raw, paletteReader.get()))
+        for (const auto &[data, name] : decodeLodEntry(readEntry(*reader, entryName, options.raw), entryName, options.raw, paletteReader.get()))
             output.write(name, data);
 
     return 0;

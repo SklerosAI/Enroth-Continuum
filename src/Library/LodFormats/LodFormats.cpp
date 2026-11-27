@@ -166,6 +166,22 @@ Blob lod::decodeMaybeCompressed(const Blob &blob) {
     return Blob::share(blob); // Not compressed.
 }
 
+Blob lod::convertLanguageEntry(const Blob &blob) {
+    constexpr size_t languageNameSize = 64;
+    constexpr size_t headerSize = languageNameSize + sizeof(LodImageHeader_MM6) - sizeof(LodImageHeader_MM6::name);
+    if (blob.size() < headerSize)
+        throw Exception("Cannot decode LOD entry '{}' as an MM8 language entry, it is shorter than its header", blob.displayPath());
+
+    std::array<char, languageNameSize> fullName;
+    memcpy(fullName.data(), blob.data(), languageNameSize);
+    std::string nameString;
+    reconstruct(fullName, &nameString);
+    decltype(LodImageHeader_MM6::name) name;
+    snapshot(nameString, &name);
+
+    return Blob::concat(Blob::view(name.data(), name.size()), blob.subBlob(languageNameSize)).withDisplayPath(blob.displayPath());
+}
+
 Blob lod::encodeCompressed(const Blob &blob) {
     Blob compressed = zlib::compress(blob);
 

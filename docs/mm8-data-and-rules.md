@@ -111,6 +111,17 @@ The last row was found by value. Those six tables hold the same values as the MM
 stat feeds spell points is a `switch` in code, not a table: Intellect for Necromancer, Dark Elf and Dragon,
 Personality for Cleric, Minotaur and Vampire, none for Knight and Troll. Regeneration was not found as a table.
 
+`mm8::decodeTravelRules` in [MM8TravelRules.h](../src/Engine/MM8/MM8TravelRules.h) reads the travel tables. Stables
+and boats share one 25-row route table (MM7 has 35 rows), each row holding a 1-based `mapstats.txt` row, seven day
+flags tested as day of the month modulo 7, travel days, arrival position and yaw, and a quest bit where 0 means always
+open. The departure code at `0x4B761B` travels at least one day, arrives level and applies no hireling reductions. The
+house route table is indexed by house minus 54 and by dialogue choice, with 255 for no route. Houses 54 to 62 are
+stables and 63 to 73 boats, and the departure sound follows the same split. The original reads day flags past the
+table for an empty choice before checking for 255, so a consumer checks 255 first. Town Portal rows hold the arrival
+position, yaw, pitch and map. Each town's quest bit is an immediate in the click handler at `0x431BA4`, which the
+decoder reads there, and the icon positions are separate X and Y tables at `0x503B48` and `0x503B54`. MM8 has no icon
+size tables. The fare, a base of 25 or 50 by house type times the house's price multiplier, is not decoded yet.
+
 Both titles read their executable through [PeImage](../src/Library/Pe/PeImage.h), a reader by virtual address.
 `mm8::decodeClassRules` in [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h) reads the class tables above, HP
 and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of-range starting-skill and mastery

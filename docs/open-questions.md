@@ -27,6 +27,11 @@ codec/slot controls remain accepted. See [save format](mm6-save-format.md). Fina
 - **Oracle's wall.** On every entry the Oracle's script sends the wall in front of her (door 2) back into place, and it
   slides slowly, so Space reaches her only while it is still open. Which trigger runs that event, and whether MM6.exe
   keeps a moving door's progress across visits, are not traced. The chain steps on her plate first.
+- **Chain runs depend on the autosave.** For the same saves and binary, C7 played out differently with and without an
+  `autosave.ec6` in the profile: different hit points at the end, and a party member asleep only with it. The likely
+  cause is the extra Load-menu row making `loadMM6CampaignChainSlot` scroll once more, with some state that loading
+  doesn't restore, an RNG or a timer, carrying those frames into play. Not proved. Fresh and resumed runs both keep an
+  autosave, so they agree today.
 - **Event item removal.** A retried event that skips its `ForPartyMember` step takes items from the active member
   only, as MM6.exe's default target does (0x43C87C). MM6.exe's subtraction routine itself was not traced, the port
   relies on `planEventItemRemoval`.

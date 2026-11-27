@@ -3,9 +3,11 @@ cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 if(OE_BUILD_TESTS)
     set(TESTING_UNIT_SOURCES
             MM6TestData.cpp
+            SyntheticPe.cpp
             UnitTest.cpp)
     set(TESTING_UNIT_HEADERS
             MM6TestData.h
+            SyntheticPe.h
             UnitTest.h)
 
     add_library(testing_unit ${TESTING_UNIT_SOURCES} ${TESTING_UNIT_HEADERS})

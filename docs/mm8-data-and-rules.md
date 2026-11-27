@@ -72,9 +72,10 @@ The GOG installation has three executable files, and only one holds rules:
 | `MM8.ICD` | The retail SafeDisc image of the same build. Its code and data sections are encrypted, so table reads return noise. |
 | `MM8-Rel.exe` | The decrypted game, version 1.0 (file version 1.0.0.1, PE timestamp 2000-02-10), image base `0x400000`. |
 
-Accept exactly this `MM8-Rel.exe`, recognized by the fingerprint recorded in the private evidence, the way
-[MM6 accepts one build](mm6-executable-rules.md#accepted-executable). A refusal should say which of the other files
-it found.
+`mm8::Executable` in [MM8Executable.h](../src/Engine/MM8/MM8Executable.h) accepts exactly this `MM8-Rel.exe`, as
+[MM6 accepts one build](mm6-executable-rules.md#accepted-executable). It recognizes the file by its PE timestamp and
+image size, which also tell the launcher, `MM8.ICD` and the 1.1 `mm8.exe` apart, and its refusal names whichever
+of those it found. `MM8-Rel.exe` is read from the MM8 data folder.
 
 Every MM8 address in MMExtension and in the GrayFace patch belongs to a different build, the version 1.1 `mm8.exe`
 that GrayFace Patch 2.5.7 installs over the launcher. It is a relink, not a byte patch, and its data section starts
@@ -105,9 +106,10 @@ The last row was found by value. Those six tables hold the same values as the MM
 stat feeds spell points is a `switch` in code, not a table: Intellect for Necromancer, Dark Elf and Dragon,
 Personality for Cleric, Minotaur and Vampire, none for Knight and Troll. Regeneration was not found as a table.
 
-`mm6::Executable` in [MM6Executable.h](../src/Engine/MM6/MM6Executable.h) is a generic reader by virtual address.
-Only its accepted hash is MM6's. Move it beside the shared code, give it an accepted-image list per title, and
-MM8 needs only decoders.
+Both titles read their executable through [PeImage](../src/Library/Pe/PeImage.h), a reader by virtual address.
+`mm8::decodeClassRules` in [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h) reads the class tables above, HP
+and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of-range starting-skill and mastery
+values. Translating them into the engine's `Class` and `Skill` values is a later step.
 
 ## Binary tables
 
@@ -356,6 +358,7 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 - [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h), [CompositeSnapshots.h](../src/Engine/Snapshots/CompositeSnapshots.h)
 - [EvtInstruction.cpp](../src/Engine/Evt/EvtInstruction.cpp), [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp)
 - [CharacterEnums.h](../src/Engine/Objects/CharacterEnums.h), [mm7_data.cpp](../src/Engine/mm7_data.cpp), [Party.h](../src/Engine/Party.h)
+- [PeImage.h](../src/Library/Pe/PeImage.h), [MM8Executable.h](../src/Engine/MM8/MM8Executable.h), [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h)
 - [MM6Executable.h](../src/Engine/MM6/MM6Executable.h), [Chest.cpp](../src/Engine/Objects/Chest.cpp)
 - [GameTitle.h](../src/Engine/GameTitle.h), [HudFrameResources.h](../src/GUI/HudFrameResources.h)
 - [MMExtension structures](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Structs/00%20structs.lua),

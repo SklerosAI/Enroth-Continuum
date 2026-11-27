@@ -122,6 +122,20 @@ position, yaw, pitch and map. Each town's quest bit is an immediate in the click
 decoder reads there, and the icon positions are separate X and Y tables at `0x503B48` and `0x503B54`. MM8 has no icon
 size tables. The fare, a base of 25 or 50 by house type times the house's price multiplier, is not decoded yet.
 
+`mm8::decodeSpellPresentation` in [MM8SpellRules.h](../src/Engine/MM8/MM8SpellRules.h) reads spell sounds and sprite
+objects by MM8 spell number, as the monster spell routine (`0x404E2F`) and the cast queue (`0x42685F`) index them, so a
+consumer looks them up by MM8 number, not through `mm8::engineSpell`. By number they equal MM7's for spells 1 to 99.
+Object rows 133 to 137 are projectiles that aren't spells and have no sound: 133 is the bow's arrow (`0x42E5D2`) and
+137 the Dragon classes' ranged attack. The damage code at `0x437A9B` treats 134 like MM7's flaming arrow and 135 like
+MM7's blaster, and 136 is a physical ranged hit on the bow skill. What launches 134 to 136 is not found yet.
+`mm8::decodeCombatRules` in [MM8CombatRules.h](../src/Engine/MM8/MM8CombatRules.h) reads the weapon recovery,
+condition order, condition and ageing modifier and stat bonus tables, which equal the MM7 tables OpenEnroth hardcodes.
+Recovery is indexed by the item's skill (`0x48F237`). Items parse only staff to plate as skills, so the last slot is
+never read, and an unarmed attack with the Unarmed skill reads the dagger slot. MM8-Rel.exe scales a stat by the single
+most important condition (`0x48FD62`) and by the first age bracket whose threshold is above the age (`0x48FD79`). The
+GrayFace patch's mm7.exe does the same at `0x48E9EC` and `0x48C93B`. OpenEnroth's MM7 `GetActualStat` multiplies all
+conditions and applies an age bracket from its threshold on, one bracket later than the exes.
+
 `mm8::decodeServiceRules` in [MM8ServiceRules.h](../src/Engine/MM8/MM8ServiceRules.h) reads the shop, guild and
 training tables, indexed by MM8 house id, the row number of `2dEvents.txt`. MM8 keeps MM7's ranges: weapon shops 1 to
 14, armor shops 15 to 28, magic shops 29 to 41, alchemists 42 to 53, training halls 89 to 101 and guilds 139 to 172.

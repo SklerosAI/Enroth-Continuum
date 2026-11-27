@@ -45,6 +45,7 @@ class EvtInstruction {
         int event_id;
         int movie_unknown_field;
         int can_show_npc_dialogue;
+        int roster_id;
         struct {
             std::array<int, 6> random_goto;  // TODO(yoctozepto): only a byte is read in
             int random_goto_len;
@@ -75,6 +76,7 @@ class EvtInstruction {
             ActorKillCheckPolicy policy;
             int param;
             int num;
+            int invisible_as_dead; // MM8 only.
         } actor_descr;
         struct {
             int id;
@@ -161,13 +163,14 @@ class EvtInstruction {
             int question;
             int answer1;
             int answer2;
-        } mm6_question_descr;
+        } question_descr;
         struct {
             std::array<uint8_t, 5> bytes;
             int length;
         } mm6_unknown_descr;
         struct {
             SpriteId sprite;
+            int item; // MM8 summons an item, coded like `ItemId` or above 1000 for a random item of a kind.
             int x;
             int y;
             int z;
@@ -198,6 +201,20 @@ class EvtInstruction {
             Mastery skill_mastery;
             int skill_level;
         } check_skill_descr;
+        struct {
+            int min_item;
+            int max_item;
+            int count;
+        } items_count_descr;
+        struct {
+            int yaw;
+            int pitch;
+            int speed;
+        } special_jump_descr;
+        struct {
+            int min;
+            int max;
+        } gold_range_descr;
     } data;
 };
 

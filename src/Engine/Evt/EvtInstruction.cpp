@@ -21,6 +21,7 @@
 #include "Utility/Exception.h"
 
 #include "EvtEnumFunctions.h"
+#include "MM8EvtDialect.h"
 
 static std::string getVariableSetStr(EvtVariable type, int value) {
     if (type >= VAR_MapPersistentVariable_0 && type <= VAR_MapPersistentVariable_74) {
@@ -680,8 +681,8 @@ std::string EvtInstruction::toString(EvtSource source) const {
                                data.mm6_outdoor_facet_descr.bit, data.mm6_outdoor_facet_descr.is_on);
         case EVENT_InputString:
             return fmt::format("{}: MM6Question({}, {}, {}) -> {}", step,
-                               data.mm6_question_descr.question, data.mm6_question_descr.answer1,
-                               data.mm6_question_descr.answer2, target_step);
+                               data.question_descr.question, data.question_descr.answer1,
+                               data.question_descr.answer2, target_step);
         case EVENT_MM6_Opcode20:
         case EVENT_MM6_Opcode27:
         case EVENT_MM6_Opcode28:
@@ -922,6 +923,22 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             throw Exception("Invalid evt record size for event '{}': expected at least {} bytes, got {} bytes", ::toString(ir.opcode), minSize, size);
     };
 
+    const bool mm8 = gameTitle == GameTitle::MM8;
+    const auto readTarget = [&] {
+        const int raw = fromStream<uint8_t>(stream);
+        return mm8 ? mm8EvtTarget(raw) : static_cast<EvtTargetCharacter>(raw);
+    };
+    const auto readVariable = [&] {
+        if (gameTitle == GameTitle::MM6)
+            return static_cast<EvtVariable>(fromStream<uint8_t>(stream));
+        const int raw = fromStream<uint16_t>(stream);
+        return mm8 ? mm8EvtVariable(raw) : static_cast<EvtVariable>(raw);
+    };
+    const auto requireMM8 = [&] {
+        if (!mm8)
+            throw Exception("MM8-only evt opcode {} in another title", std::to_underlying(ir.opcode));
+    };
+
     // TODO(captainurist): verify enum ranges here.
     // TODO(yoctozepto): which are present in global events and which in local?
     // TODO(yoctozepto): some types (marked with further TODOs) are not present in used MM7 data - their parsing might thus be wrong
@@ -953,14 +970,14 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             ir.step = -1; // A hint, same as EVENT_MouseOver.
             break;
         case EVENT_MoveToMap:
-            requireSize(32);
+            requireSize(mm8 ? 33 : 32);
             ir.data.move_map_descr.x = fromStream<uint32_t>(stream);
             ir.data.move_map_descr.y = fromStream<uint32_t>(stream);
             ir.data.move_map_descr.z = fromStream<uint32_t>(stream);
             ir.data.move_map_descr.yaw = fromStream<uint32_t>(stream);
             ir.data.move_map_descr.pitch = fromStream<uint32_t>(stream);
             ir.data.move_map_descr.zspeed = fromStream<uint32_t>(stream);
-            ir.data.move_map_descr.house_id = static_cast<HouseId>(fromStream<uint8_t>(stream)); // TODO(captainurist): Is this correct? Houses can have ids > 255.
+            ir.data.move_map_descr.house_id = static_cast<HouseId>(mm8 ? fromStream<uint16_t>(stream) : fromStream<uint8_t>(stream));
             ir.data.move_map_descr.exit_pic_id = fromStream<uint8_t>(stream);
             ir.str = fromStream<std::string>(stream, tags::nullTerminated);
             break;
@@ -970,12 +987,12 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             break;
         case EVENT_ShowFace:  // TODO(yoctozepto): not present in used MM7 data
             requireSize(7);
-            ir.who = static_cast<EvtTargetCharacter>(fromStream<uint8_t>(stream));
+            ir.who = readTarget();
             ir.data.portrait_id = static_cast<PortraitId>(fromStream<uint8_t>(stream));
             break;
         case EVENT_ReceiveDamage:
             requireSize(11);
-            ir.who = static_cast<EvtTargetCharacter>(fromStream<uint8_t>(stream));
+            ir.who = readTarget();
             if (gameTitle == GameTitle::MM6) {
                 ir.data.damage_descr.damage_type = mm6::damageTypeForEventKind(fromStream<uint8_t>(stream));
             } else {
@@ -1014,7 +1031,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             break;
         case EVENT_Compare:
             requireSize(gameTitle == GameTitle::MM6 ? 10 : 11);
-            ir.data.variable_descr.type = static_cast<EvtVariable>(gameTitle == GameTitle::MM6 ? fromStream<uint8_t>(stream) : fromStream<uint16_t>(stream));
+            ir.data.variable_descr.type = readVariable();
             ir.data.variable_descr.value = fromStream<uint32_t>(stream);
             ir.target_step = fromStream<uint8_t>(stream);
             break;
@@ -1027,7 +1044,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_Subtract:
         case EVENT_Set:
             requireSize(gameTitle == GameTitle::MM6 ? 10 : 8);
-            ir.data.variable_descr.type = static_cast<EvtVariable>(gameTitle == GameTitle::MM6 ? fromStream<uint8_t>(stream) : fromStream<uint16_t>(stream));
+            ir.data.variable_descr.type = readVariable();
             ir.data.variable_descr.value = fromStream<uint32_t>(stream);
             break;
         case EVENT_SummonMonsters:
@@ -1107,12 +1124,12 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
                 }
             }
             break;
-        case EVENT_InputString:  // TODO(yoctozepto): not present in used MM7 data; likely present in MM8 (e.g., Escaton's riddles)
-            if (gameTitle == GameTitle::MM6) {
+        case EVENT_InputString:  // MM6 and MM8 share this layout. Not present in used MM7 data.
+            if (gameTitle == GameTitle::MM6 || mm8) {
                 requireSize(18);
-                ir.data.mm6_question_descr.question = fromStream<uint32_t>(stream);
-                ir.data.mm6_question_descr.answer1 = fromStream<uint32_t>(stream);
-                ir.data.mm6_question_descr.answer2 = fromStream<uint32_t>(stream);
+                ir.data.question_descr.question = fromStream<uint32_t>(stream);
+                ir.data.question_descr.answer1 = fromStream<uint32_t>(stream);
+                ir.data.question_descr.answer2 = fromStream<uint32_t>(stream);
                 ir.target_step = fromStream<uint8_t>(stream);
             } else {
                 requireSize(9);
@@ -1150,7 +1167,11 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             break;
         case EVENT_SummonItem:  // TODO(yoctozepto): not present in used MM7 data
             requireSize(27);
-            ir.data.summon_item_descr.sprite = narrowToEnum<SpriteId>(fromStream<uint32_t>(stream), "sprite id");
+            if (mm8) {
+                ir.data.summon_item_descr.item = fromStream<uint32_t>(stream);
+            } else {
+                ir.data.summon_item_descr.sprite = narrowToEnum<SpriteId>(fromStream<uint32_t>(stream), "sprite id");
+            }
             ir.data.summon_item_descr.x = fromStream<uint32_t>(stream);
             ir.data.summon_item_descr.y = fromStream<uint32_t>(stream);
             ir.data.summon_item_descr.z = fromStream<uint32_t>(stream);
@@ -1160,7 +1181,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             break;
         case EVENT_ForPartyMember:
             requireSize(6);
-            ir.who = static_cast<EvtTargetCharacter>(fromStream<uint8_t>(stream));
+            ir.who = readTarget();
             break;
         case EVENT_Jmp:
             requireSize(6);
@@ -1200,7 +1221,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             break;
         case EVENT_OnCanShowDialogItemCmp:
             requireSize(gameTitle == GameTitle::MM6 ? 11 : 12);
-            ir.data.variable_descr.type = static_cast<EvtVariable>(gameTitle == GameTitle::MM6 ? fromStream<uint8_t>(stream) : fromStream<uint16_t>(stream));
+            ir.data.variable_descr.type = readVariable();
             ir.data.variable_descr.value = fromStream<uint32_t>(stream);
             ir.target_step = fromStream<uint8_t>(stream);
             break;
@@ -1233,21 +1254,25 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             ir.data.npc_descr.greeting = fromStream<uint32_t>(stream);
             break;
         case EVENT_IsActorKilled:
-            requireSize(12);
+            requireSize(mm8 ? 13 : 12);
             ir.data.actor_descr.policy = static_cast<ActorKillCheckPolicy>(fromStream<uint8_t>(stream));
             ir.data.actor_descr.param = fromStream<uint32_t>(stream);
             if (ir.data.actor_descr.policy == KILL_CHECK_MONSTERID)
                 ir.data.actor_descr.param++; // Evt scripts count monster ids from 0.
             ir.data.actor_descr.num = fromStream<uint8_t>(stream);
+            if (mm8)
+                ir.data.actor_descr.invisible_as_dead = fromStream<uint8_t>(stream);
             ir.target_step = fromStream<uint8_t>(stream);
             break;
         case EVENT_CanShowTopic_IsActorKilled:  // TODO(yoctozepto): not present in used MM7 data
-            requireSize(12);
+            requireSize(mm8 ? 13 : 12);
             ir.data.actor_descr.policy = static_cast<ActorKillCheckPolicy>(fromStream<uint8_t>(stream));
             ir.data.actor_descr.param = fromStream<uint32_t>(stream);
             if (ir.data.actor_descr.policy == KILL_CHECK_MONSTERID)
                 ir.data.actor_descr.param++; // Evt scripts count monster ids from 0.
             ir.data.actor_descr.num = fromStream<uint8_t>(stream);
+            if (mm8)
+                ir.data.actor_descr.invisible_as_dead = fromStream<uint8_t>(stream);
             ir.target_step = fromStream<uint8_t>(stream);
             break;
         case EVENT_OnMapLeave:
@@ -1279,7 +1304,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             break;
         case EVENT_CharacterAnimation:
             requireSize(7);
-            ir.who = static_cast<EvtTargetCharacter>(fromStream<uint8_t>(stream));
+            ir.who = readTarget();
             ir.data.speech_id = static_cast<SpeechId>(fromStream<uint8_t>(stream));
             break;
         case EVENT_OnDateTimer:  // TODO(yoctozepto): not present in used MM7 data
@@ -1288,23 +1313,40 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_EnableDateTimer:  // TODO(yoctozepto): not present in used MM7 data
             // TODO
             break;
-        case EVENT_StopAnimation:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_StopAnimation:
+            requireMM8();
+            requireSize(9);
+            ir.data.door_descr.door_id = fromStream<uint32_t>(stream);
             break;
-        case EVENT_CheckItemsCount:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_CheckItemsCount:
+        case EVENT_RemoveItems:
+            requireMM8();
+            requireSize(ir.opcode == EVENT_CheckItemsCount ? 12 : 11);
+            ir.data.items_count_descr.min_item = fromStream<uint16_t>(stream);
+            ir.data.items_count_descr.max_item = fromStream<uint16_t>(stream);
+            ir.data.items_count_descr.count = fromStream<uint16_t>(stream);
+            if (ir.opcode == EVENT_CheckItemsCount)
+                ir.target_step = fromStream<uint8_t>(stream);
             break;
-        case EVENT_RemoveItems:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_SpecialJump:
+            requireMM8();
+            requireSize(13);
+            ir.data.special_jump_descr.yaw = fromStream<int16_t>(stream);
+            ir.data.special_jump_descr.pitch = fromStream<int16_t>(stream);
+            ir.data.special_jump_descr.speed = fromStream<int32_t>(stream);
             break;
-        case EVENT_SpecialJump:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_IsTotalBountyHuntingAwardInRange:
+            requireMM8();
+            requireSize(14);
+            ir.data.gold_range_descr.min = fromStream<int32_t>(stream);
+            ir.data.gold_range_descr.max = fromStream<int32_t>(stream);
+            ir.target_step = fromStream<uint8_t>(stream);
             break;
-        case EVENT_IsTotalBountyHuntingAwardInRange:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
-            break;
-        case EVENT_IsNPCInParty:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_IsNPCInParty:
+            requireMM8();
+            requireSize(10);
+            ir.data.roster_id = fromStream<uint32_t>(stream);
+            ir.target_step = fromStream<uint8_t>(stream);
             break;
         case EVENT_RefundChestArtifacts:
             if (gameTitle != GameTitle::MM6)

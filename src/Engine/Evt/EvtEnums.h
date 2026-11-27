@@ -253,6 +253,13 @@ enum class EvtVariable {
     VAR_Invisible = 0x13A,
     VAR_ItemEquipped = 0x13B,
 
+    // MM8 variables with no engine meaning yet, see mm8EvtVariable. Using one in MM8 throws.
+    VAR_MM8_DarkElfAbilitySkill = 0x1000,
+    VAR_MM8_VampireAbilitySkill = 0x1001,
+    VAR_MM8_DragonAbilitySkill = 0x1002,
+    VAR_MM8_RegenerationSkill = 0x1003,
+    VAR_MM8_Players = 0x1004, // MMExtension names it "Players" and nothing establishes what it holds.
+
     VAR_FIRST_SKILL = VAR_StaffSkill,
     VAR_LAST_SKILL = VAR_LearningSkill,
 };
@@ -275,7 +282,8 @@ enum class EvtTargetCharacter {
 
     CHOOSE_ACTIVE = 4,
     CHOOSE_PARTY = 5,
-    CHOOSE_RANDOM = 6
+    CHOOSE_RANDOM = 6,
+    CHOOSE_PLAYER5 = 7, // MM8 only.
 };
 using enum EvtTargetCharacter;
 

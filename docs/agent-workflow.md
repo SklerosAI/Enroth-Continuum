@@ -14,7 +14,9 @@ without a new instruction from the owner.
 | Claude Code | All MM6 work: planning MM6 lanes, reviewing them and merging them into `claude/mm6`. | [.claude/CLAUDE.md](../.claude/CLAUDE.md) and [HACKING.md](../HACKING.md) |
 | Subagents | One bounded lane each, given by a parent agent. A subagent doesn't widen its task or touch another lane's files. | The parent's rule set |
 
-The overall order of work is in the [project overview](project-overview.md). MM8 has no runtime and no lanes.
+The overall order of work is in the [project overview](project-overview.md). MM8 foundation implementation is
+authorized on 2026-11-27. Codex integrates `codex/mm8` and coordinates startup/runtime seams with Claude's archive,
+executable and format lanes through the live mailbox. There is no playable MM8 runtime yet.
 
 Code that both titles run is shared core. The owner released shared MM6 and MM7 code to Claude while Codex is idle,
 so an MM6 fix may change a shared file when it has to. Check the live mailbox for Codex activity before relying on
@@ -43,7 +45,7 @@ branch in it, so a folder name often doesn't match its branch. `git worktree lis
 ### Budget
 
 Since 2026-11-20 temporary lane worktrees may exceed the old five-per-title cap during a round. At the end of a round
-each title keeps one branch and one worktree, `claude/mm6` for MM6 and `codex/mm7` for MM7. Temporary branches and
+each title keeps one branch and one worktree, `claude/mm6` for MM6, `codex/mm7` for MM7 and `codex/mm8` for MM8. Temporary branches and
 worktrees are retired once their work is merged or judged equivalent.
 [tools/check_worktree_budget.py](../tools/check_worktree_budget.py) assigns each worktree by its `claude/` or `codex/`
 branch prefix and prints both counts and any worktree without a prefix. Its exit code still enforces the old cap of
@@ -65,8 +67,8 @@ MM6 temporary checkouts and their refs are removed. `mm8-isolated-runtime` remai
 
 ### Lane slots
 
-Since 2026-11-21, MM6 lanes run in a few long-lived slot worktrees instead of a new worktree per lane. MM8 lanes follow
-the same rule once MM8 has a runtime. A worktree costs about 2.2 GB, nearly all of it the Debug build, and a first build
+Since 2026-11-21, MM6 lanes run in a few long-lived slot worktrees instead of a new worktree per lane. MM8 foundation
+lanes follow the same rule. A worktree costs about 2.2 GB, nearly all of it the Debug build, and a first build
 takes 20 to 30 minutes. A reused build recompiles only what changed.
 
 - A slot is a worktree under `../enroth-worktrees/` with its own Debug build, next to the integration worktree. A round

@@ -28,13 +28,13 @@
 #include "MM6CampaignChain.h"
 
 namespace {
-bool isMm6OnlyFilter(std::string_view filter) {
+bool isTitleOnlyFilter(std::string_view filter, std::string_view titlePrefix) {
     std::string_view positive = filter.substr(0, filter.find('-'));
     if (positive.empty())
         return false;
 
     for (std::string_view pattern : split(positive).by(':'))
-        if (!pattern.starts_with("MM6"))
+        if (!pattern.starts_with(titlePrefix))
             return false;
     return true;
 }
@@ -303,9 +303,12 @@ int platformMain(int argc, char **argv) {
         if (GTEST_FLAG_GET(filter) == "*") {
             // Keep the existing MM7 default while making an unfiltered MM6
             // run execute only tests that are safe for the MM6 engine.
-            GTEST_FLAG_SET(filter, opts.gameTitle == GameTitle::MM6 ? "MM6*.*" : "*-MM6*.*");
-        } else if (opts.gameTitle == GameTitle::MM6 && !isMm6OnlyFilter(GTEST_FLAG_GET(filter))) {
+            GTEST_FLAG_SET(filter, opts.gameTitle == GameTitle::MM6 ? "MM6*.*" :
+                                  opts.gameTitle == GameTitle::MM8 ? "MM8*.*" : "*-MM6*.*:MM8*.*");
+        } else if (opts.gameTitle == GameTitle::MM6 && !isTitleOnlyFilter(GTEST_FLAG_GET(filter), "MM6")) {
             throw Exception("MM6 game tests require an MM6-only --gtest_filter.");
+        } else if (opts.gameTitle == GameTitle::MM8 && !isTitleOnlyFilter(GTEST_FLAG_GET(filter), "MM8")) {
+            throw Exception("MM8 game tests require an MM8-only --gtest_filter.");
         }
         if (opts.offscreenCapture && (!isOffscreenCaptureFilter(opts.gameTitle, GTEST_FLAG_GET(filter)) || !GTEST_FLAG_GET(also_run_disabled_tests)))
             throw Exception("--offscreen-gl requires one of the title's isolated disabled capture test filters.");

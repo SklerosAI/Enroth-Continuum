@@ -19,7 +19,7 @@ Preserve OpenEnroth attribution and MM6/MM7 behavior. Keep all proprietary files
 The owner also requires [MM8 mods and custom-character support](mm8-mods-and-custom-characters.md): easy Inn recruit
 registration, enhanced Minotaur Self/Light progression, Fortune's Turn, Dragoon and the other existing mods.
 These are opt-in for play and required delivery after their vanilla foundations work. Vanilla completion remains
-a separate verdict. Cross-title transfers and a public release remain separate from this scope.
+a separate verdict. Cross-title party transfer is a deferred follow-on described below. A public release remains optional.
 
 ## What the research establishes
 
@@ -56,6 +56,9 @@ sharing a helper would hide different semantics. Sharing code is valuable only w
 
 ## Decisions to freeze before implementation
 
+The owner specifies that MM8 GrayFace gameplay fixes default on. Keep individual fix controls and the verified
+vanilla comparison route. The owner-requested custom mods remain opt-in and lower priority than the runtime foundation.
+
 | Decision | Recommended default | Evidence needed before freezing |
 | --- | --- | --- |
 | Asset location | Read the existing Atlas MM8 Game Data directory in place. | Confirm explicit-path startup and title validator use the same root. |
@@ -67,7 +70,7 @@ sharing a helper would hide different semantics. Sharing code is valuable only w
 | Fork-only state | Versioned extra save entries if proven compatible. EC8 only as a justified fallback. | Native tolerance, extension-loss policy and complete fork resume. |
 | Presentation | Shared widgets/rendering with title layout and art/body metadata. | Original resource/anchor/state contract and whole-frame references. |
 | Rule sources | Owned text/binary data and validated original-executable reads. | Variant recognition, table bounds and consumer-level native evidence. |
-| Fix policy | Separate verified vanilla behavior from opt-in changes. | MM8-specific fix catalog. Do not inherit MM6 fix defaults by accident. |
+| Fix policy | MM8 GrayFace fixes default on, with individual controls and a vanilla comparison route. | MM8-specific fix catalog and behavior controls. |
 
 Native-save compatibility is part of the full implementation track, not evidence supplied by the current asset audit.
 If native compatibility is intentionally deferred, record that limitation explicitly in the release verdict.
@@ -280,6 +283,22 @@ Use the single canonical installation through explicit paths. Reuse build depend
 at least 10 GB free and run heavy tests at a controlled concurrency. Retire temporary worktrees only after preserving
 their changes/private files and integrating or judging equivalent their commits. Never create or merge a separate
 experimental engine merely to make the branch layout look tidy.
+
+## Deferred Atlas party interpreter
+
+The owner wants Atlas to support party conversion along **MM6 → MM7 → MM8**, after the campaigns and durable saves
+work. Provide hooks through stable character identity, title catalogs and detached save staging, without delaying
+the current MM8 foundation. The eventual interpreter supports both case-by-case character/party mappings and
+procedural conversion rules with explicit overrides.
+
+Use a versioned title-neutral transfer model and separate source readers, mapping policies and destination writers.
+Map classes/promotions, skills/masteries, stats, experience, equipment and appearance according to the destination's
+legal rules. Preview losses, substitutions and unsupported mod dependencies before writing a new destination slot.
+Preserve the source save and party. Do not copy quest bits, native IDs, event state or file bytes between titles.
+Custom recruits and classes expose identity and conversion metadata through the same registration contracts.
+
+This is a low-priority future Atlas feature, not an additional condition for the present P0–P9 MM8 implementation.
+Its mapping/balance policies can be agreed per party and later generalized procedurally.
 
 ## Remaining research blockers and failure boundaries
 

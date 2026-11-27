@@ -62,19 +62,9 @@
 #include "Utility/System/Fs.h"
 
 #include "PathResolver.h"
+#include "GameTitleStartup.h"
 
 constexpr std::string_view legacyConfigName = "openenroth.ini";
-constexpr std::string_view mm7MacConfigName = "enroth-continuum-mm7.ini";
-constexpr std::string_view mm7MacLogName = "logs/enroth-continuum-mm7.log";
-
-static std::string_view configNameForTitle(GameTitle title) {
-#if defined(__APPLE__)
-    if (title == GameTitle::MM7)
-        return mm7MacConfigName;
-#endif
-    return legacyConfigName;
-}
-
 /**
  * Makes S and K the default stats and skills tab keys, the hotkeys `MM6.exe` gives those two tab buttons.
  *
@@ -116,6 +106,10 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
 };
 
 GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options)) {
+    const GameTitleStartupInfo info = gameTitleStartupInfo(_options.gameTitle);
+    if (!info.runtimeImplemented)
+        throw Exception("{} runtime is not implemented yet. MM8 data-format support is under development.", info.name);
+
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
     Engine::LogEngineBuildInfo(_options.gameTitle, _options.mm7AppIdentity);
 
@@ -150,7 +144,7 @@ void GameStarter::initialize() {
     _config = std::make_shared<GameConfig>();
     if (_options.gameTitle == GameTitle::MM6)
         setMM6KeybindingDefaults(_config.get());
-    const std::string_view configName = configNameForTitle(_options.gameTitle);
+    const std::string_view configName = gameTitleStartupInfo(_options.gameTitle).configName;
     std::string_view loadConfigName = configName;
 #if defined(__APPLE__)
     // An explicitly selected older MM7 profile can still supply its config.
@@ -193,11 +187,7 @@ void GameStarter::initialize() {
     }
 
     // Finish logger init now that we have user fs and know the desired log level.
-    std::string_view logName = "logs/openenroth.log";
-#if defined(__APPLE__)
-    if (_options.gameTitle == GameTitle::MM7)
-        logName = mm7MacLogName;
-#endif
+    const std::string_view logName = gameTitleStartupInfo(_options.gameTitle).logName;
     _logStarter.initialize(ufs, _options.logLevel ? *_options.logLevel : _config->debug.LogLevel.value(), logName);
 
     // Resolve data path, create data fs.
@@ -338,7 +328,7 @@ GameStarter::~GameStarter() {
 
 void GameStarter::resolveUserPath(Environment *environment, GameStarterOptions *options) {
     if (options->userPath.isEmpty())
-        options->userPath = options->gameTitle == GameTitle::MM6 ? resolveMm6UserPath(environment) : resolveMm7UserPath(environment);
+        options->userPath = resolveGameUserPath(options->gameTitle, environment);
 }
 
 void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *options) {
@@ -346,7 +336,7 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
     if (!options->dataPath.isEmpty()) {
         candidates.push_back(options->dataPath);
     } else {
-        candidates = options->gameTitle == GameTitle::MM6 ? resolveMm6Paths(environment) : resolveMm7Paths(environment);
+        candidates = resolveGameDataPaths(options->gameTitle, environment);
     }
     assert(!candidates.empty());
 
@@ -354,7 +344,7 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
         std::string missingFile;
         if (!fs::exists(candidates[i])) {
             MM_INFO("Data path #{} ('{}') doesn't exist.", i + 1, candidates[i]);
-        } else if (!(options->gameTitle == GameTitle::MM6 ? validateMm6Path(candidates[i], &missingFile) : validateMm7Path(candidates[i], &missingFile))) {
+        } else if (!validateGameDataPath(options->gameTitle, candidates[i], &missingFile)) {
             MM_INFO("Data path #{} ('{}') is missing file '{}'.", i + 1, candidates[i], missingFile);
         } else {
             MM_INFO("Data path #{} ('{}') is OK!", i + 1, candidates[i]);
@@ -370,7 +360,7 @@ void GameStarter::resolveDataPath(Environment *environment, GameStarterOptions *
 
 void GameStarter::failOnInvalidPath(PathView dataPath, GameTitle gameTitle, Platform *platform, bool allowDialog) {
     std::string missingFile;
-    if (gameTitle == GameTitle::MM6 ? validateMm6Path(dataPath, &missingFile) : validateMm7Path(dataPath, &missingFile))
+    if (validateGameDataPath(gameTitle, dataPath, &missingFile))
         return;
 
     std::string message = fmt::format(
@@ -378,7 +368,7 @@ void GameStarter::failOnInvalidPath(PathView dataPath, GameTitle gameTitle, Plat
         "\n"
         "Select a licensed M&M {} data folder at {}.",
         missingFile,
-        gameTitle == GameTitle::MM6 ? "VI" : "VII",
+        gameTitleStartupInfo(gameTitle).romanNumeral,
         dataPath
     );
     if (allowDialog)
@@ -409,7 +399,7 @@ void GameStarter::run() {
         _game->run();
 
         _application->component<GameWindowHandler>()->UpdateConfigFromWindow(_config.get());
-        const std::string_view configName = configNameForTitle(_options.gameTitle);
+        const std::string_view configName = gameTitleStartupInfo(_options.gameTitle).configName;
         _config->save(ufs->openForWriting(configName).get());
         MM_INFO("Configuration file '{}' saved!", ufs->displayPath(configName));
     } catch (const std::exception &e) {

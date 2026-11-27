@@ -31,7 +31,7 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
 #elif defined(EC_MM7_ONLY)
     app->add_option("--game", game, "Game to launch: mm7 only.")->option_text("GAME");
 #else
-    app->add_option("--game", game, "Game to launch: mm6 or mm7. Defaults to mm7.")->option_text("GAME");
+    app->add_option("--game", game, "Game to select: mm6, mm7 or mm8 (runtime unavailable). Defaults to mm7.")->option_text("GAME");
 #endif
 
     std::optional<bool> portable;
@@ -95,8 +95,10 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
 #else
     if (game == "mm6") {
         result.gameTitle = GameTitle::MM6;
+    } else if (game == "mm8") {
+        result.gameTitle = GameTitle::MM8;
     } else if (game != "mm7") {
-        throw Exception("Unsupported game '{}'; choose mm6 or mm7.", game);
+        throw Exception("Unsupported game '{}'; choose mm6, mm7 or mm8.", game);
     }
 #endif
 
@@ -104,6 +106,8 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
     // from interpreting one as an MM6 save until the EC6 trace path exists.
     if (result.gameTitle == GameTitle::MM6 && result.subcommand != SUBCOMMAND_GAME)
         throw Exception("MM6 trace playback is unavailable until EC6 snapshots are implemented.");
+    if (result.gameTitle == GameTitle::MM8 && result.subcommand != SUBCOMMAND_GAME)
+        throw Exception("MM8 trace playback is unavailable until MM8 snapshots are implemented.");
 
     if (!portable && fs::exists(".portable"))
         portable = true;

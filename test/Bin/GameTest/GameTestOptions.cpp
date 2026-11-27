@@ -21,7 +21,7 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
 
     auto testPathOption = app->add_option("--test-path", testPath,
                                           "Path to test data dir.")->check(CLI::ExistingDirectory)->option_text("PATH")->group(requiredOptions);
-    app->add_option("--game", game, "Game to test: mm6 or mm7. Defaults to mm7.")->option_text("GAME")->group(otherOptions);
+    app->add_option("--game", game, "Game to test: mm6, mm7 or mm8 (runtime unavailable). Defaults to mm7.")->option_text("GAME")->group(otherOptions);
     app->add_option(
         "--data-path", result.dataPath,
         "Path to game data dir.")->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
@@ -81,8 +81,16 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
 #endif
         if (result.dataPath.isEmpty() && !result.helpPrinted && !result.listRequested)
             throw Exception("MM6 game tests require an explicit --data-path.");
+    } else if (game == "mm8") {
+        result.gameTitle = GameTitle::MM8;
+        if (!result.headless && !result.helpPrinted && !result.listRequested)
+            throw Exception("MM8 foundation tests require --headless. The graphical runtime is not implemented yet.");
+        if (result.offscreenCapture)
+            throw Exception("MM8 offscreen capture is unavailable until the graphical runtime is implemented.");
+        if (result.dataPath.isEmpty() && !result.helpPrinted && !result.listRequested)
+            throw Exception("MM8 game tests require an explicit --data-path.");
     } else if (game != "mm7") {
-        throw Exception("Unsupported game '{}'; choose mm6 or mm7.", game);
+        throw Exception("Unsupported game '{}'; choose mm6, mm7 or mm8.", game);
     } else if (result.offscreenCapture) {
         if (result.headless)
             throw Exception("Choose either --headless or --offscreen-gl.");

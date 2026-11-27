@@ -7,13 +7,15 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-MM8 is not playable in this fork. `GameTitle` contains only MM6 and MM7, the build supplies no MM8 executable target,
-and the installed Atlas has no MM8 helper. Its MM8 card detects data only. The reserved `mm8-isolated-runtime` ref
-has no checkout and is not an implemented runtime.
+MM8 is not playable in this fork. Foundation source now declares `GameTitle::MM8`, with explicit path/profile/config
+metadata and CLI/test selection. `GameStarter` refuses the unavailable runtime before profile or data initialization,
+so it cannot enter the MM7 fallback path. The build supplies no MM8 app target and installed Atlas has no MM8 helper.
+Its MM8 card detects data only. The reserved `mm8-isolated-runtime` ref is not the implementation branch.
 
-`resolveMm8Paths` supports `OPENENROTH_MM8_PATH`, but its macOS fallback is the older `OpenEnroth` support folder.
-Atlas detects the separate `Enroth Continuum/Game Data/MM8` folder. Set an explicit data path for future tools until
-the MM8 runtime owns a consistent startup path. Data-path support is not a profile or save contract.
+`resolveMm8Paths` supports the exclusive `OPENENROTH_MM8_PATH` override and prefers Atlas's canonical
+`Enroth Continuum/Game Data/MM8` folder on macOS. Its independent default profile is `Profiles/MM8`. Required-file
+validation uses the MM8 language/graphics/map/movie archives and `MM8-Rel.exe`, not MM7's events/SND files.
+These are startup boundaries, not an implemented save format or playable session.
 
 ## First runtime gate
 

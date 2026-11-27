@@ -4,7 +4,7 @@ The project's knowledge base: how the engine and the MM6 port work, where each t
 and contribute. Start here.
 
 Enroth Continuum is a source fork of [OpenEnroth](https://github.com/OpenEnroth/OpenEnroth) that runs Might and Magic
-VII and is porting Might and Magic VI, with VIII to follow. The [project overview](project-overview.md) has the scope
+VII and is porting Might and Magic VI, with VIII foundation work underway. The [project overview](project-overview.md) has the scope
 and the title boundaries.
 
 ## Reading order

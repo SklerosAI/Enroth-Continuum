@@ -35,7 +35,7 @@ title selection.
 
 | Target | Source | Purpose |
 |---|---|---|
-| `OpenEnroth` | [src/Bin/OpenEnroth](../src/Bin/OpenEnroth/CMakeLists.txt) | Engine binary. `--game mm6` or `mm7` (default). `play` and `retrace` replay traces. |
+| `OpenEnroth` | [src/Bin/OpenEnroth](../src/Bin/OpenEnroth/CMakeLists.txt) | Engine binary. `--game mm6` or `mm7` (default). `mm8` refuses startup. `play` and `retrace` replay MM7 traces. |
 | `MM7` (macOS) | same sources, `EC_MM7_ONLY=1` | Title-locked MM7 app bundle that Atlas packages. Accepts only `--game mm7`. |
 | `MM6` (macOS) | same sources, `EC_MM6_ONLY=1` | Title-locked MM6 app bundle. Accepts only `--game mm6` and refuses `play` and `retrace`, since traces still read MM7 saves. |
 | `OpenEnroth_UnitTest` | [test/Bin/UnitTest](../test/Bin/UnitTest/CMakeLists.txt) | Google Test binary linking every `*_ut.cpp`. Run with `Run_UnitTest`. |
@@ -48,7 +48,9 @@ title selection.
 [OpenEnrothOptions.cpp](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp). The test targets and their options are covered
 in [Testing](testing.md). Build steps are in [Build and Dev Setup](build-and-dev-setup.md).
 
-There is no MM8 engine. `--game` accepts only `mm6` and `mm7`. `PathResolver` has an MM8 resolver, but nothing calls it.
+There is no MM8 engine. The general CLI recognizes `--game mm8`, but `GameStarter` refuses its unavailable runtime
+before profile/data initialization. Explicit MM8 startup metadata and path/profile/validation dispatch exist.
+The MM6/MM7 helpers retain their title locks. See [MM8 status](mm8-status.md).
 
 ## Mac MM7 build boundary
 
@@ -84,7 +86,8 @@ paths, log level, RAM user data, headless, offscreen capture, tracing RNG and qu
 
 ## Title selection
 
-`GameTitle` is a two-value enum, `MM6` and `MM7`, in [GameTitle.h](../src/Engine/GameTitle.h). It is chosen once on the
+`GameTitle` declares `MM6`, `MM7` and `MM8` in [GameTitle.h](../src/Engine/GameTitle.h). MM8 runtime startup is gated.
+The title is chosen once on the
 command line (or fixed at compile time for the `MM6` and `MM7` apps) and stored in the engine. Code reads it as
 `engine->gameTitle()`.
 

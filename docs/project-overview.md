@@ -27,8 +27,9 @@ shared code. Original game data never enters the repository (see [Source and pri
   run is one switch away.
 - **Durable saves.** Save, quit, relaunch and load must work in the real app, not only in tests.
 - **One source tree.** The end state is one worktree with MM6 and MM7 as separate engine code sections in one build.
-- **Later, optional.** Cross-game character transfer (a capped, opt-in export and import) comes only after both source
-  and destination games work. It is design intent, not code.
+- **Later party transfer.** The owner wants an Atlas interpreter for opt-in party conversion along
+  MM6 → MM7 → MM8, after the source and destination games work. Support case-by-case mappings and procedural rules.
+  Preserve source saves and write a new destination slot. See the [deferred interpreter plan](mm8-implementation-plan.md#deferred-atlas-party-interpreter).
 
 ## Title boundaries
 
@@ -40,7 +41,7 @@ shared code. Original game data never enters the repository (see [Source and pri
 
 MM7's working gate closed with the Light campaign chain to its ending. The Dark chain followed in the audit. MM6 New
 Game, New Sorpigal, its dungeons, services, travel, combat and save and load work in tests and owner playtests. MM8
-work starts after MM6 and MM7.
+foundation work is authorized on 2026-11-27 and proceeds in its own title branch.
 
 The Atlas can also carry an upstream OpenEnroth helper as a second MM7 button for comparison. It uses its own
 `Profiles/MM7-OpenEnroth` and never the fork's profile.

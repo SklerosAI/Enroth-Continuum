@@ -8,7 +8,8 @@ This is a design, not an implemented interface. The inspected baseline is `4d1e9
 described in [MM8 assets](mm8-assets.md). Names such as `TitleSpec` below describe proposed responsibilities.
 The [implementation plan](mm8-implementation-plan.md) orders the work and defines acceptance.
 
-Current source establishes a two-title engine. MM6 extends common services through title-specific helpers and
+The inspected planning baseline establishes a two-title engine. Initial implementation adds explicit MM8 startup
+identity while refusing its unavailable runtime. MM6 extends common services through title-specific helpers and
 branches. MM7 remains the default in many `else` paths. Adding an enum value alone silently selects MM7 behavior
 in startup, resources, tables, saves, presentation and tests.
 

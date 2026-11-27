@@ -107,3 +107,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: The owner authorizes MM8 implementation with custom Inn recruit connections, Dragoon, Minotaur
   Self/Light progression to GM at Lord, Fortune's Turn and the other existing mod ports. The roadmap adds P9 and
   a dedicated mod specification. Runtime acceptance remains open.
+- 2026-11-27: MM8 foundation adds explicit startup identity, data/profile/config dispatch and isolated CLI/test
+  selection. Startup refuses the unavailable runtime before touching profiles or data. The roadmap defers an Atlas
+  MM6-to-MM7-to-MM8 party interpreter with case-by-case and procedural conversion policies.

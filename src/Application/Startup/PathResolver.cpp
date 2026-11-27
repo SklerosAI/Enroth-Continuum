@@ -10,6 +10,7 @@
 #include "Library/FileSystem/Lowercase/LowercaseFileSystem.h"
 
 #include "Utility/System/Fs.h"
+#include "Utility/Exception.h"
 
 static const std::vector<std::string_view> mm7ValidateList = {
     {"anims/magic7.vid"},
@@ -32,6 +33,18 @@ static const std::vector<std::string_view> mm6ValidateList = {
     "data/icons.lod",
     "data/sprites.lod",
     "sounds/audio.snd"
+};
+
+static const std::vector<std::string_view> mm8ValidateList = {
+    "anims/magicdod.vid",
+    "anims/mightdod.vid",
+    "data/bitmaps.lod",
+    "data/englishd.lod",
+    "data/englisht.lod",
+    "data/games.lod",
+    "data/icons.lod",
+    "data/sprites.lod",
+    "mm8-rel.exe"
 };
 
 struct PathResolutionConfig {
@@ -72,8 +85,10 @@ static const PathResolutionConfig mm7Config = {
 static const PathResolutionConfig mm8Config = {
     mm8PathOverrideKey,
     {
+        "HKEY_LOCAL_MACHINE/SOFTWARE/GOG.com/Games/1207658918/Path",
         "HKEY_LOCAL_MACHINE/SOFTWARE/GOG.com/GOGMM8/PATH",
         "HKEY_LOCAL_MACHINE/SOFTWARE/New World Computing/Might and Magic Day of the Destroyer/1.0/AppPath",
+        "HKEY_LOCAL_MACHINE/SOFTWARE/WOW6432Node/GOG.com/Games/1207658918/Path",
         "HKEY_LOCAL_MACHINE/SOFTWARE/WOW6432Node/GOG.com/GOGMM8/PATH",
         "HKEY_LOCAL_MACHINE/SOFTWARE/WOW6432Node/New World Computing/Might and Magic Day of the Destroyer/1.0/AppPath"
     }
@@ -153,15 +168,16 @@ std::vector<Path> resolveMm7Paths(Environment *environment) {
 }
 
 std::vector<Path> resolveMm8Paths(Environment *environment) {
-    return resolvePaths(environment, mm8Config, "OpenEnroth");
+    return resolvePaths(environment, mm8Config, "Enroth Continuum/Game Data/MM8", true);
 }
 
-static bool validatePath(PathView dataPath, const std::vector<std::string_view> &files, std::string *missingFile) {
+static bool validatePath(PathView dataPath, const std::vector<std::string_view> &files, std::string *missingFile,
+                         bool regularFilesOnly = false) {
     NativeFileSystem dirFs(dataPath);
     LowercaseFileSystem lowerFs(&dirFs);
 
     for (std::string_view entry : files) {
-        if (!lowerFs.exists(entry)) {
+        if (regularFilesOnly ? lowerFs.stat(entry).type != FILE_REGULAR : !lowerFs.exists(entry)) {
             *missingFile = entry;
             return false;
         }
@@ -176,6 +192,10 @@ bool validateMm7Path(PathView dataPath, std::string *missingFile) {
 
 bool validateMm6Path(PathView dataPath, std::string *missingFile) {
     return validatePath(dataPath, mm6ValidateList, missingFile);
+}
+
+bool validateMm8Path(PathView dataPath, std::string *missingFile) {
+    return validatePath(dataPath, mm8ValidateList, missingFile, true);
 }
 
 Path resolveMm6UserPath(Environment *environment) {
@@ -204,4 +224,51 @@ Path resolveMm7UserPath(Environment *environment) {
 #else // Linux and other Unix-like hosts
     return Path(environment->path(PATH_HOME)) / ".openenroth";
 #endif
+}
+
+Path resolveMm8UserPath(Environment *environment) {
+#ifdef _WINDOWS
+    std::string savedGames = environment->path(PATH_WINDOWS_SAVED_GAMES);
+    if (!savedGames.empty())
+        return Path(std::move(savedGames)) / "Enroth Continuum/MM8";
+#endif
+#ifdef __ANDROID__
+    std::string home = environment->path(PATH_ANDROID_STORAGE_INTERNAL);
+#else
+    std::string home = environment->path(PATH_HOME);
+#endif
+    if (home.empty())
+        throw Exception("Cannot resolve a separate MM8 profile without a home directory");
+#ifdef __APPLE__
+    return Path(std::move(home)) / "Library/Application Support/Enroth Continuum/Profiles/MM8";
+#else
+    return Path(std::move(home)) / ".enroth-continuum/mm8";
+#endif
+}
+
+std::vector<Path> resolveGameDataPaths(GameTitle title, Environment *environment) {
+    switch (title) {
+    case GameTitle::MM6: return resolveMm6Paths(environment);
+    case GameTitle::MM7: return resolveMm7Paths(environment);
+    case GameTitle::MM8: return resolveMm8Paths(environment);
+    }
+    throw Exception("Cannot resolve data paths for an unknown game title");
+}
+
+Path resolveGameUserPath(GameTitle title, Environment *environment) {
+    switch (title) {
+    case GameTitle::MM6: return resolveMm6UserPath(environment);
+    case GameTitle::MM7: return resolveMm7UserPath(environment);
+    case GameTitle::MM8: return resolveMm8UserPath(environment);
+    }
+    throw Exception("Cannot resolve a profile for an unknown game title");
+}
+
+bool validateGameDataPath(GameTitle title, PathView dataPath, std::string *missingFile) {
+    switch (title) {
+    case GameTitle::MM6: return validateMm6Path(dataPath, missingFile);
+    case GameTitle::MM7: return validateMm7Path(dataPath, missingFile);
+    case GameTitle::MM8: return validateMm8Path(dataPath, missingFile);
+    }
+    throw Exception("Cannot validate data for an unknown game title");
 }

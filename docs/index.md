@@ -64,6 +64,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 ## Tooling
 
+- [Trilogy agent interface](trilogy-agent-interface.md): planned machine-readable state, actions, events and endings
+  across MM6, MM7 and MM8 for eventual agent play.
 - [The Three Rings of Arcomage](arcomage-three-rings.md): planned trilogy championship rings, acquisition chests,
   learned-skill bonuses, equipped mastery overrides, matching art and unique portable identities.
 - [Cross-game Dragoon and Minotaur plan](cross-game-characters.md): deferred class support in all three titles and

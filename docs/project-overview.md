@@ -72,6 +72,8 @@ The deferred [MM6 Arcomage quest](mods-and-atlas.md#deferred-mm6-arcomage-quest)
 that unlocks the Magister's Ring in a New Sorpigal chest. It anchors
 [The Three Rings of Arcomage](arcomage-three-rings.md), a planned portable trilogy artifact collection with
 championship rewards in each game. No implementation is requested now.
+The [trilogy agent interface](trilogy-agent-interface.md) is another deferred update after MM8 delivery. All three
+games should expose machine-readable state, actions, events and explicit endings for eventual agent-driven play.
 Mac polish, packaging and public release work do not block the title work.
 
 ## Ownership

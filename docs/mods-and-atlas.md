@@ -5,6 +5,10 @@ can switch on.
 
 ## The Atlas at a glance
 
+Atlas also records a [planned trilogy agent interface](trilogy-agent-interface.md) after MM8 delivery. This covers
+machine-readable gameplay state, actions, events and endings for eventual agent play in all three games. The source
+page shows a read-only plan. Session controls and agent execution remain future work.
+
 `Enroth Continuum.app` is a small AppKit window that hosts an HTML page in a `WKWebView`. The page posts named actions
 (`play-mm7`, `mods-on`, `open-mm7-mods` and so on) to the Swift host, which launches helper apps, stores settings in
 macOS user defaults and manages local files. The Atlas never packages or writes original game archives.

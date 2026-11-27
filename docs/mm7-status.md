@@ -10,7 +10,7 @@ The November 24–25 audit closes the finite automated, component-build and inst
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
 
-The November 25 installed record is the source-owned Release `abc24bdafc65cf20bbe1ebb398bfd72b21748248`, with
+The historical November 25 installed record is the source-owned Release `abc24bdafc65cf20bbe1ebb398bfd72b21748248`, with
 sixteen audit repairs and native Atlas controls. It comes from a fresh complete tracked-source archive with the
 validated source-owned dependencies. The component route is proven. A fresh end-to-end invocation of the current
 build wrapper is a separate check.
@@ -18,8 +18,31 @@ build wrapper is a separate check.
 Later MM7 source at `5a018ce4f` includes the owner's removal of the final Dragoon promotions' Air and Water melee
 bonuses and deletion of their damage regression. The class family, growth, skills, promotions and save handling
 remain. The consolidation also includes the shared rest-overlay lifetime repair with an MM7 input regression.
-Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` is staged
-with both title helpers and has not replaced the recorded installed app. See [Dragoon](mm7-dragoon.md).
+Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` replaced
+the installed Atlas on November 26 with both title helpers. Dragoon's removed bonuses are absent from this installed
+version. See [Dragoon](mm7-dragoon.md).
+
+## November 26 installed replacement
+
+The installed Atlas exactly matches the verified `6e779e1dd` candidate, including file contents, modes and symlinks.
+Deep strict signatures, all three arm64 executables, system-only dynamic linkage, both helper build records and
+bundled notices pass. The same-volume app exchange changes no title profile. Protected saves, settings, private
+mods and recording save snapshots remain byte-identical, with a verified safety copy outside Git. The superseded
+app and duplicate staged bundle were removed after verification.
+
+Copied MM7 saves pass normal primary and fallback menu loads in the frozen GameTest. The installed production
+helper loads every distinct copied payload, and its exposed snapshots match the same-version staged helper.
+These are bounded load checks, not a production-helper Save action or complete serialized-state equivalence.
+The installed MM6 helper passes headless title/data startup and wrong-title rejection. Its campaign and save-load
+claims retain the recorded input-test artifacts below. Ten hidden installed-HTML viewports also pass visual and
+navigation checks under a sandbox that denies owner-profile reads and network access. They use synthetic state
+and an inert bridge, so actual Atlas startup and native command dispatch remain unobserved. No visible Atlas or
+game launch is claimed.
+
+Later source `5f10b478b` adds the read-only MM7 pause-menu session status panel. Six focused MM7 cases, one MM6
+isolation case, all 1,137 unit checks without skips, full style and clang-tidy 22 on nine changed C++ files pass.
+The absent-entry negative control fails as expected. Four hidden before/after and panel frames are inspected whole.
+This panel is source-verified and is not part of the installed `6e779e1dd` artifact.
 
 ## November 26 source consolidation
 
@@ -63,7 +86,8 @@ The staged Atlas contains both title helpers and the current native launcher con
 arm64 and link only system dynamic libraries. Both helper links use the nine validated source-owned static
 archives. Strict helper signatures, the deep strict Atlas signature, both build records, the source HTML and project
 notices, and all 23 dependency notices pass verification. It bundles no game data or saves. The component route
-reuses validated dependencies, and no fresh end-to-end wrapper run or installation is claimed.
+reuses validated dependencies. The installation above is a separate verified transaction, and no fresh end-to-end
+wrapper invocation is claimed.
 
 ## November 25 frozen-artifact acceptance
 

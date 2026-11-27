@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <string_view>
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtEnumFunctions.h"
@@ -24,6 +25,21 @@
 
 
 #include "Library/Logger/Logger.h"
+
+#include "Utility/Exception.h"
+
+/**
+ * MM6 and MM7 log a variable the engine doesn't handle and go on. MM8 refuses it, because its unhandled variables are
+ * the ones `mm8EvtVariable` couldn't give an engine meaning.
+ *
+ * @param action                        What was done with the variable, e.g. "Comparing".
+ * @param variable                      The variable.
+ */
+static void reportUnsupportedVariable(std::string_view action, EvtVariable variable) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        throw Exception("{} MM8 evt variable {}, which isn't supported yet", action, std::to_underlying(variable));
+    MM_ERROR("{} unsupported evt variable {}", action, std::to_underlying(variable));
+}
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
@@ -502,7 +518,7 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
         case VAR_ItemEquipped:
             return character.wearsItem(static_cast<ItemId>(pValue));
         default:
-            MM_ERROR("Comparing unsupported evt variable {}", std::to_underlying(VarNum));
+            reportUnsupportedVariable("Comparing", VarNum);
             return false;
     }
 }
@@ -1076,7 +1092,7 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             character.SetSkillReaction();
             return;
         default:
-            MM_ERROR("Setting unsupported evt variable {}", std::to_underlying(var_type));
+            reportUnsupportedVariable("Setting", var_type);
             return;
     }
 }
@@ -1633,7 +1649,7 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.PlayAwardSound_Anim97();
             return;
         default:
-            MM_ERROR("Adding unsupported evt variable {}", std::to_underlying(var_type));
+            reportUnsupportedVariable("Adding", var_type);
             return;
     }
 }
@@ -2155,7 +2171,7 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
             pParty->uNumArenaWins[ARENA_LEVEL_LORD] -= pValue;
             return true;
         default:
-            MM_ERROR("Subtracting unsupported evt variable {}", std::to_underlying(VarNum));
+            reportUnsupportedVariable("Subtracting", VarNum);
             return true;
     }
 }

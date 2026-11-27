@@ -48,6 +48,12 @@ class MM8TestData {
      */
     std::vector<std::string> mapNames(std::string_view extension) const;
 
+    /**
+     * @param extension                 Entry extension, e.g. `.evt`.
+     * @return                          Lowercase names of the `EnglishT.lod` entries with that extension, sorted.
+     */
+    std::vector<std::string> textNames(std::string_view extension) const;
+
  private:
     MM8TestData() = default;
 

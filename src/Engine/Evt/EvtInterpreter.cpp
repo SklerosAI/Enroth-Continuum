@@ -1092,7 +1092,30 @@ bool EvtInterpreter::isValid() {
 }
 
 // TODO(captainurist): take a const reference once the MoveToMap data hacks below stop patching `ir`.
+/**
+ * @param opcode                        An event opcode.
+ * @return                              Whether MM8 gives it a meaning the shared interpreter doesn't implement: a
+ *                                      summoned item rather than a sprite, a question with answers, a light group,
+ *                                      a piecewise decoration mapping or actors counted dead while invisible.
+ */
+static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
+    switch (opcode) {
+    case EVENT_SummonItem:
+    case EVENT_InputString:
+    case EVENT_ToggleIndoorLight:
+    case EVENT_ChangeEvent:
+    case EVENT_IsActorKilled:
+    case EVENT_CanShowTopic_IsActorKilled:
+        return true;
+    default:
+        return false;
+    }
+}
+
 EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
+    if (engine->gameTitle() == GameTitle::MM8 && hasUnportedMM8Meaning(ir.opcode))
+        throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
+
     switch (ir.opcode) {
         case EVENT_Exit:
             return {EVT_FLOW_STOP};
@@ -1717,7 +1740,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (engine->gameTitle() == GameTitle::MM6) {
                 if (pGUIWindow_BranchlessDialogue)
                     return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.
-                const auto &question = ir.data.mm6_question_descr;
+                const auto &question = ir.data.question_descr;
                 auto stringAt = [&](int id) -> std::string {
                     if (id < 0 || static_cast<size_t>(id) >= engine->_levelStrings.size())
                         throw Exception("MM6 question string {} is outside the current map", id);
@@ -2036,14 +2059,15 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         // None of these appear in MM7 data.
         case EVENT_OnDateTimer:
         case EVENT_EnableDateTimer:
+            assert(false);
+            break;
         case EVENT_StopAnimation:
         case EVENT_CheckItemsCount:
         case EVENT_RemoveItems:
         case EVENT_SpecialJump:
         case EVENT_IsTotalBountyHuntingAwardInRange:
         case EVENT_IsNPCInParty:
-            assert(false);
-            break;
+            throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
         case EVENT_RefundChestArtifacts:
             if (engine->gameTitle() != GameTitle::MM6 || ir.gameTitle != GameTitle::MM6)
                 throw Exception("MM6-only evt opcode {} in another title", std::to_underlying(ir.opcode));
@@ -2083,6 +2107,9 @@ int EvtInterpreter::checkTopicStep(int step) {
     const EvtInstruction *ir = instructionAt(step);
     if (!ir)
         return -1;
+
+    if (engine->gameTitle() == GameTitle::MM8 && hasUnportedMM8Meaning(ir->opcode))
+        throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir->opcode));
 
     switch (ir->opcode) {
     case EVENT_Exit:
@@ -2221,6 +2248,8 @@ tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter 
 
     if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
         co_yield pParty->pCharacters[std::to_underlying(who)];
+    } else if (who == CHOOSE_PLAYER5) {
+        throw Exception("Evt scripts can't address a fifth party member yet");
     } else if (who == CHOOSE_ACTIVE) {
         if (pParty->hasActiveCharacter()) {
             co_yield pParty->activeCharacter();

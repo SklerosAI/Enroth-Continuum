@@ -192,26 +192,24 @@ provisional until a native MM8 save is inspected.
 
 ## Events and strings
 
-`.str` files are unchanged. Every MM8 `.evt` file frames cleanly under MMExtension's MM8 instruction layouts. A model
-of our parser's size checks predicts that it rejects 22 of the 62 MM8 scripts, `global.evt` among them, and
-misaligns 39 more. The parser itself was not run on them. The differences:
+`.str` files are unchanged. Every MM8 `.evt` file frames cleanly under MMExtension's MM8 instruction layouts, and
+`EvtInstruction::parse` reads them all with `GameTitle::MM8`. The MM8 differences, and where they stand:
 
-| Item | MM8 | Our parser today, as modeled |
-| --- | --- | --- |
-| MoveToMap | House ID is 16-bit | Reads 8 bits, then misaligns or throws |
-| IsActorKilled | One more byte before the jump target | Throws on leftover bytes |
-| InputString | Uses the question layout MM6 already has | Throws for MM7 framing |
-| SummonItem | First operand is an item ID, including random-item codes | Read as a sprite ID |
-| StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Used, layouts known from MMExtension | Empty cases that trip the `requireSize` assert |
-| Variable IDs | Match MM7 up to `0x43` and at `0x5E`. From `0x69` up each is MM7's plus two. One new variable, the party size. | Read as MM7 IDs, so most resolve wrong |
-| Character selector | 0 to 4 are the five members, then all, random and current | MM7 reads 4 as current. MM8 data uses 4 for the fifth member. |
-| ChangeEvent | Piecewise decoration-to-event mapping, see the note in [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp) | Linear MM7 mapping |
-| ToggleIndoorLight | Light group | Light index |
+| Item | MM8 | Parsing | Execution |
+| --- | --- | --- | --- |
+| MoveToMap | House ID is 16-bit | Read | Shared handler |
+| IsActorKilled and its topic form | One more byte before the jump target, counting invisible actors as dead | Read into `invisible_as_dead` | Refused for MM8 |
+| InputString | The question layout MM6 already has | Read into `question_descr` | Refused for MM8 |
+| SummonItem | First operand is an item ID, including random-item codes | Read into `item` | Refused for MM8 |
+| StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Layouts from MMExtension | Read, refused in other titles | Refused for MM8 |
+| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Racial skills, Regeneration and MMExtension's "Players" are refused for MM8 |
+| Character selector | 0 to 4 are the five members, then all, random and current | Translated by `mm8EvtTarget` | A fifth member is refused until the party has one |
+| ChangeEvent | Piecewise decoration-to-event mapping, see the note in [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp) | Read | Refused for MM8 |
+| ToggleIndoorLight | Light group | Read | Refused for MM8 |
 
-Variable IDs and selectors are a dialect translation at parse time, into the engine's existing variable enum, plus
-the new party-size variable. The six new opcodes and InputString need interpreter handlers. That covers framing.
-Light groups, ChangeEvent's mapping, whose PC parity the source comment already leaves open, and variable storage
-are semantic and need the executable.
+[MM8EvtDialect.h](../src/Engine/Evt/MM8EvtDialect.h) holds the translations. Skill numbers go through
+`mm8::engineSkill` in [MM8Skills.h](../src/Engine/MM8/MM8Skills.h). A refusal throws when the instruction runs, so a
+script that never reaches it loads and runs. MM8 still can't start, so none of these handlers runs yet.
 
 The variable shift is not a complete translation. MM7 splits the hundred map-block variables into 75 map variables
 and 25 decoration variables, and the decoration ones are also reached by ChangeEvent and decoration events. MM8

@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <set>
@@ -28,10 +29,15 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
+#include "Engine/MM6/MM6GeneratedNpcSaveFields.h"
+#include "Engine/MM6/MM6GameplayRngSaveFields.h"
+#include "Engine/MM6/MM6SessionSave.h"
+#include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
 #include "Engine/MM6/MM6SaveContainer.h"
 #include "Engine/MM6/MM6SaveMetadata.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
@@ -42,8 +48,11 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/MM6HouseServiceData.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIRest.h"
 #include "GUI/UI/UISaveLoad.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/ScopeGuard.h"
 
@@ -921,6 +930,93 @@ GAME_TEST(MM6InGameSave, BeaconAndStreetNpcStateSurviveLoad) {
         mm6::disarmFirstMapManualSave();
         mm6::testing::setNativeProfileRootForTest({});
     });
+}
+
+GAME_TEST(MM6InGameSave, HeldItemKeepsGeneratedNpcIdentityAndGameplayRng) {
+    // Saving an item held on the cursor discarded generated NPC identities and the gameplay random endpoint.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(mm6::disarmFirstMapManualSave(); mm6::testing::setNativeProfileRootForTest({}); std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+
+    pressSpaceAt(game, kGinoSpot, 0);
+    clickOption(game, pDialogueWindow.get(), "Bribe 50 Gold");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    const auto peasant = std::ranges::find_if(pActors, [](const Actor &actor) { return actor.npcId >= 5000; });
+    ASSERT_NE(peasant, pActors.end());
+    const int peasantSlot = peasant->id;
+    const int generatedId = peasant->npcId;
+    auto talkToGenerated = [&] {
+        game.teleportTo(engine->_currentLoadedMapId, pActors[peasantSlot].pos - Vec3f(200, 0, 0), 0);
+        game.pointMouseAtActor(peasantSlot);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+        ASSERT_EQ(speakingNpcId, generatedId);
+    };
+    talkToGenerated();
+    const std::string generatedName = getNPCData(generatedId)->name;
+    const auto generatedTopics = conversationOptions();
+    ASSERT_FALSE(generatedName.empty());
+    ASSERT_FALSE(generatedTopics.empty());
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.goToInventory(0);
+    InventoryEntry first;
+    for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && !first)
+            first = entry;
+    ASSERT_TRUE(first);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + first.geometry().topLeft() * 32 + Pointi(16, 16));
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+
+    auto generated = [] {
+        return mm6::encodeGeneratedNpcSection(mm6::captureGeneratedNpcFields(pActors, *pNPCStats, "oute3.odm", GameTitle::MM6), GameTitle::MM6);
+    };
+    const auto savedNpcs = generated();
+    const ItemId held = pParty->pPickedItem.itemId;
+    saveFromMenu(game);
+    ASSERT_EQ(slotSummary(profile / "saves/save000.ec6"), "v7 oute3.odm");
+    const auto saved = std::unique_ptr<mm6::SessionSaveFields>(
+        new mm6::SessionSaveFields(mm6::decodeSessionSave(fileBytes(profile / "saves/save000.ec6"), GameTitle::MM6)));
+    ASSERT_TRUE(saved->resume);
+    const auto savedRng = saved->resume->gameplayRng;
+    game.goToMainMenu();
+    startNewGameThroughInput(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    std::optional<GameplayRandomState> admittedRng;
+    std::unique_ptr<mm6::testing::ScopedPostWorldAdmissionForTest> admission;
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([&] { admission.reset(); }));
+    game.runGameRoutine([&] {
+        admission = std::make_unique<mm6::testing::ScopedPostWorldAdmissionForTest>(GameTitle::MM6, [&] {
+            admittedRng = mm6::captureGameplayRngFields(*application->component<EngineRandomComponent>(), GameTitle::MM6);
+        });
+    });
+    loadFromMenu(game, 1);
+    game.runGameRoutine([&] { admission.reset(); });
+
+    EXPECT_EQ(pParty->pPickedItem.itemId, held);
+    EXPECT_EQ(generated(), savedNpcs);
+    ASSERT_TRUE(admittedRng);
+    EXPECT_EQ(*admittedRng, savedRng);
+    EXPECT_EQ(admittedRng->sequentialState, savedRng.sequentialState);
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    talkToGenerated();
+    EXPECT_EQ(getNPCData(generatedId)->name, generatedName);
+    EXPECT_EQ(conversationOptions(), generatedTopics);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    pressSpaceAt(game, kGinoSpot, 0);
+    EXPECT_EQ(conversationOptions(), (std::vector<std::string>{"Beg", "Threat", "Bribe 100 Gold"}));
 }
 
 GAME_TEST(MM6InGameSave, BountySurvivesLoad) {

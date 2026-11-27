@@ -5,10 +5,12 @@
 #include <system_error>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #ifndef _WIN32
@@ -203,6 +205,12 @@ std::vector<std::uint8_t> sampleV7(std::uint8_t marker) {
     return mm6::encodeSessionSave(fields, GameTitle::MM6);
 }
 
+std::vector<std::uint8_t> sampleResumableV7(std::uint8_t marker) {
+    auto fields = std::unique_ptr<mm6::SessionSaveFields>(new mm6::SessionSaveFields(mm6::decodeSessionSave(sampleV7(marker), GameTitle::MM6)));
+    fields->resume = mm6::SessionResumeFields{{fields->raw.metadata.header.mapFileName, {}}, {RANDOM_ENGINE_SEQUENTIAL, {}, 47}};
+    return mm6::encodeSessionSave(*fields, GameTitle::MM6);
+}
+
 std::vector<std::uint8_t> read(const std::filesystem::path &path) {
     std::ifstream file(path, std::ios::binary);
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
@@ -345,6 +353,68 @@ UNIT_TEST(MM6AtomicSaveFile, NumberedSlotRotatesFirstMapAndAnyMapSaves) {
     EXPECT_THROW((void) mm6::writeNumberedSlotCandidate(binding, "save001.ec6", future, GameTitle::MM6, accept), std::exception);
     EXPECT_THROW((void) mm6::decodeSessionSave(sampleV5(133), GameTitle::MM6), std::exception);
     EXPECT_EQ(read(slot), firstMap);
+}
+
+UNIT_TEST(MM6AtomicSaveFile, V7ResumePairAndLegacySlotsKeepExactShellAndOwners) {
+    const auto legacy = sampleV7(136);
+    const auto resumable = sampleResumableV7(137);
+    const auto decoded = std::unique_ptr<mm6::SessionSaveFields>(new mm6::SessionSaveFields(mm6::decodeSessionSave(resumable, GameTitle::MM6)));
+    ASSERT_TRUE(decoded->resume);
+    EXPECT_EQ(decoded->resume->generatedNpcs.mapName, "d0.blv");
+    EXPECT_EQ(decoded->resume->gameplayRng.sequentialState, 47);
+    EXPECT_EQ(mm6::encodeSessionSave(*decoded, GameTitle::MM6), resumable);
+    EXPECT_FALSE(mm6::decodeSessionSave(legacy, GameTitle::MM6).resume);
+    auto older = mm6::decodeSaveContainer(legacy);
+    std::erase_if(older.sections, [](const mm6::SaveSection &section) { return section.tag == std::array{'T', 'I', 'M', 'R'}; });
+    EXPECT_NO_THROW((void) mm6::decodeSessionSave(mm6::encodeSaveContainer(older), GameTitle::MM6));
+
+    TestProfile profile;
+    const auto root = std::filesystem::canonical(profile.root());
+    const mm6::V5FirstMapNativeRoot binding{root, root};
+    const auto accept = [](std::span<const std::uint8_t> bytes) { (void) mm6::decodeSessionSave(bytes, GameTitle::MM6); };
+    using Outcome = mm6::V5FirstMapSaveOutcome;
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", legacy, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", resumable, GameTitle::MM6, accept), Outcome::Committed);
+    EXPECT_EQ(mm6::readV5FirstMapNativeLoadSlot(binding, "save001.ec6", GameTitle::MM6, accept), resumable);
+    EXPECT_EQ(read(root / "saves/save001.ec6.bak"), legacy);
+}
+
+UNIT_TEST(MM6AtomicSaveFile, V7RejectsIncompleteMisorderedAndMalformedResumeBeforeReplacingSlot) {
+    const auto valid = sampleResumableV7(138);
+    const auto container = mm6::decodeSaveContainer(valid);
+    TestProfile profile;
+    const auto root = std::filesystem::canonical(profile.root());
+    const mm6::V5FirstMapNativeRoot binding{root, root};
+    const auto accept = [](std::span<const std::uint8_t> bytes) { (void) mm6::decodeSessionSave(bytes, GameTitle::MM6); };
+    ASSERT_EQ(mm6::writeNumberedSlotCandidate(binding, "save001.ec6", valid, GameTitle::MM6, accept), mm6::V5FirstMapSaveOutcome::Committed);
+    for (int mutation = 0; mutation < 8; ++mutation) {
+        SCOPED_TRACE(mutation);
+        auto bad = container;
+        if (mutation == 0) {
+            bad.sections.erase(bad.sections.begin() + 20);
+        } else if (mutation == 1) {
+            bad.sections.erase(bad.sections.begin() + 21);
+        } else if (mutation == 2) {
+            std::swap(bad.sections[20], bad.sections[21]);
+        } else if (mutation == 3) {
+            bad.sections.insert(bad.sections.begin() + 21, bad.sections[20]);
+            EXPECT_THROW((void) mm6::encodeSaveContainer(bad), std::exception);
+            EXPECT_EQ(read(root / "saves/save001.ec6"), valid);
+            continue;
+        } else if (mutation == 4) {
+            bad.sections[20].required = false;
+        } else if (mutation == 5) {
+            bad.sections[21].payload[0] = 99;
+        } else if (mutation == 6) {
+            bad.sections[21].required = false;
+        } else {
+            bad.sections[20] = mm6::encodeGeneratedNpcSection({"other.blv", {}}, GameTitle::MM6);
+        }
+        const auto bytes = mm6::encodeSaveContainer(bad);
+        EXPECT_THROW((void) mm6::decodeSessionSave(bytes, GameTitle::MM6), std::exception);
+        EXPECT_THROW((void) mm6::writeNumberedSlotCandidate(binding, "save001.ec6", bytes, GameTitle::MM6, accept), std::exception);
+        EXPECT_EQ(read(root / "saves/save001.ec6"), valid);
+    }
 }
 
 UNIT_TEST(MM6AtomicSaveFile, AutosaveAndQuickSaveKeepTheirBackups) {

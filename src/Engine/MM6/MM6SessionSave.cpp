@@ -1,6 +1,7 @@
 #include "MM6SessionSave.h"
 
 #include <algorithm>
+#include <deque>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/PartyPlacement.h"
@@ -23,6 +25,8 @@
 #include "Engine/Timer.h"
 
 #include "Utility/String/Ascii.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "MM6Archive.h"
 #include "MM6ArtifactCollection.h"
@@ -41,6 +45,7 @@
 #include "MM6NpcSaveFields.h"
 #include "MM6NpcStaticBaseline.h"
 #include "MM6PersistentEventPublication.h"
+#include "MM6PreEventGeneratedNpcReplay.h"
 #include "MM6RawCursorImagePlan.h"
 #include "MM6RawCursorShopProcessOwner.h"
 #include "MM6RawPartyInventoryStage.h"
@@ -54,7 +59,33 @@
 
 namespace mm6 {
 
+static constexpr std::array<char, 4> GNPC = {'G', 'N', 'P', 'C'};
+static constexpr std::array<char, 4> RNGS = {'R', 'N', 'G', 'S'};
 static constexpr std::size_t RAW_SECTIONS = 19;
+static std::unique_ptr<StagedSessionResume> pendingResume;
+
+static std::optional<SessionResumeFields> decodeResumeFields(const SaveContainer &container) {
+    int generated = -1;
+    int random = -1;
+    for (int index = 0; index < container.sections.size(); ++index) {
+        const auto tag = container.sections[index].tag;
+        if (tag == GNPC) {
+            if (generated != -1)
+                throw std::runtime_error("duplicate MM6 v7 GNPC owner");
+            generated = index;
+        } else if (tag == RNGS) {
+            if (random != -1)
+                throw std::runtime_error("duplicate MM6 v7 RNGS owner");
+            random = index;
+        }
+    }
+    if (generated == -1 && random == -1)
+        return std::nullopt;
+    if (generated != RAW_SECTIONS + 1 || random != generated + 1)
+        throw std::runtime_error("MM6 v7 requires paired GNPC and RNGS after PRKM");
+    return SessionResumeFields{decodeGeneratedNpcSection(container, GameTitle::MM6), decodeGameplayRngSection(container, GameTitle::MM6)};
+}
+
 static constexpr int MAX_ITEM_ID = 580;
 
 static void requireMM6(GameTitle title) {
@@ -80,6 +111,12 @@ std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, Gam
     SaveContainer container = decodeSaveContainer(encodeRawSave(fields.raw, title));
     container.version = SESSION_SAVE_VERSION;
     container.sections.push_back(encodeParkedMapSection(fields.maps, title));
+    if (fields.resume) {
+        if (fields.resume->generatedNpcs.mapName != fields.raw.metadata.header.mapFileName)
+            throw std::runtime_error("MM6 v7 generated NPC map differs from HEAD");
+        container.sections.push_back(encodeGeneratedNpcSection(fields.resume->generatedNpcs, title));
+        container.sections.push_back(encodeGameplayRngSection(fields.resume->gameplayRng, title));
+    }
     container.sections.push_back(encodeMapTimerSection(fields.timers, title));
     if (auto artifacts = encodeArtifactCollectionSection(fields.artifacts, title))
         container.sections.push_back(std::move(*artifacts));
@@ -102,6 +139,8 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     SessionSaveFields result;
     result.thumbnailRgba = decodeSaveThumbnailSection(container, title);
     removeSaveThumbnailSection(&container, title);
+    result.resume = decodeResumeFields(container);
+    std::erase_if(container.sections, [](const SaveSection &section) { return section.tag == GNPC || section.tag == RNGS; });
     result.timers = decodeMapTimerSection(container, title);
     result.artifacts = decodeArtifactCollectionSection(container, title);
     result.rerolls = decodeChestRerollSection(container, title);
@@ -115,6 +154,8 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     std::erase_if(container.sections, [](const SaveSection &section) { return section.tag == std::array{'P', 'R', 'K', 'M'}; });
     container.version = 2;
     result.raw = decodeRawSave(encodeSaveContainer(container), title);
+    if (result.resume && result.resume->generatedNpcs.mapName != result.raw.metadata.header.mapFileName)
+        throw std::runtime_error("MM6 v7 generated NPC map differs from HEAD");
     return result;
 }
 
@@ -142,12 +183,26 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
 
     const LoadedMapSource maps(*pGames_LOD, *pMapTable, title);
     const NpcStaticBaseline freshNpcs = loadNpcStaticBaseline(*engine->resources(), title);
+    std::unique_ptr<StagedSessionResume> resume;
+    if (fields.resume) {
+        const auto active = std::ranges::find(fields.maps, activeMap, &ParkedMapRuntime::mapName);
+        const std::deque<Actor> actors(active->actors.begin(), active->actors.end());
+        const auto replay = stagePreEventGeneratedNpcReplay(fields.resume->generatedNpcs, fields.resume->gameplayRng,
+            actors, freshNpcs.stats(), activeMap, application->component<EngineRandomComponent>()->type(), title);
+        requireGeneratedNpcActorAgreement(replay.generated, actors, activeMap, title);
+        resume = std::make_unique<StagedSessionResume>();
+        resume->owners = std::move(*fields.resume);
+        resume->generatedRows = freshNpcs.stats().pAdditionalNPC;
+        for (std::size_t row = 0; row < replay.generatedCount; ++row)
+            resume->generatedRows[row] = replay.generated.rows[row].npc;
+    }
     auto result = std::make_unique<StagedSessionSave>(StagedSessionSave{
         stageRawSessionFields(encodeRawSave(fields.raw, title), freshNpcs, maps.expectedNames(),
                               [&maps](std::string_view name) { return maps.readBase(name); }, isMM6ItemTemplate,
                               *pItemTable, pOverlayTable->overlays.size(), pTileTable->tileCount(), title),
         std::move(fields.maps), std::move(fields.timers), fields.artifacts, std::move(fields.rerolls), std::move(fields.lastTown)});
     stageBeacons(fields.beacons, &result->represented.party.party, *pMapTable, title);
+    result->resume = std::move(resume);
     if (result->represented.needsRecovery)
         throw std::runtime_error("MM6 session save needs recovery");
     return result;
@@ -215,6 +270,9 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
     if (pParty->mm6LastTown != MAP_INVALID)
         fields.lastTown = ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName);
     fields.beacons = captureBeacons(*pParty, *pMapTable, title);
+    fields.resume = SessionResumeFields{
+        captureGeneratedNpcFields(pActors, *pNPCStats, fields.raw.metadata.header.mapFileName, title),
+        captureGameplayRngFields(*application->component<EngineRandomComponent>(), title)};
     return encodeSessionSave(fields, title);
 }
 
@@ -224,6 +282,7 @@ void publishSessionSave(StagedSessionSave *staged, GameTitle title) {
         throw std::runtime_error("MM6 session load needs a fresh MM6 session");
     StagedRawSessionFields &represented = staged->represented;
     const MapId activeMap = pMapTable->GetMapInfo(represented.raw.saved.metadata.header.mapFileName);
+    pendingResume = std::move(staged->resume);
     *pParty = represented.party.party;
     pParty->mm6LastTown = staged->lastTown.empty() ? MAP_INVALID : pMapTable->GetMapInfo(staged->lastTown);
     *pNPCStats = represented.world.world.npcs;
@@ -250,6 +309,32 @@ void publishSessionSave(StagedSessionSave *staged, GameTitle title) {
     admitChestMapLoad(activeMap);
     engine->_pendingTransition = MapDestination(activeMap, MAP_START_POINT_PARTY);
     engineFlags |= ENGINE_LOADING_SAVEGAME | ENGINE_SKIP_NEXT_WORLD_UPDATE;
+}
+
+bool restoreSessionGeneratedNpcsAtNativeMap() {
+    if (!pendingResume)
+        return false;
+    if (!engine || engine->gameTitle() != GameTitle::MM6 || !pNPCStats || pendingResume->rowsPublished)
+        throw std::runtime_error("MM6 v7 generated NPC replay is out of phase");
+    requireGeneratedNpcActorAgreement(pendingResume->owners.generatedNpcs, pActors,
+        pMapTable->pInfos[engine->_currentLoadedMapId].fileName, GameTitle::MM6);
+    pNPCStats->pAdditionalNPC.swap(pendingResume->generatedRows);
+    pNPCStats->uNewlNPCBufPos = static_cast<int>(pendingResume->owners.generatedNpcs.rows.size());
+    pendingResume->rowsPublished = true;
+    return true;
+}
+
+void restoreSessionRngBeforeEvents() {
+    if (!pendingResume)
+        return;
+    if (!pendingResume->rowsPublished)
+        throw std::runtime_error("MM6 v7 RNG replay precedes generated NPC publication");
+    application->component<EngineRandomComponent>()->restoreGameplayState(pendingResume->owners.gameplayRng);
+    pendingResume.reset();
+}
+
+void clearSessionReplay() {
+    pendingResume.reset();
 }
 
 } // namespace mm6

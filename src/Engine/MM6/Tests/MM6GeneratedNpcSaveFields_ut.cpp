@@ -101,6 +101,14 @@ UNIT_TEST(MM6GeneratedNpcSaveFields, RejectsLateRowAndActorDivergence) {
         actors, *npcs, "oute3.odm", GameTitle::MM7), std::exception);
 }
 
+UNIT_TEST(MM6GeneratedNpcSaveFields, ControlCenterMapNameRoundTripsWithNoGeneratedRows) {
+    mm6::SaveContainer container;
+    container.sections.push_back(mm6::encodeGeneratedNpcSection({"sci-fi.blv", {}}, GameTitle::MM6));
+    const auto fields = mm6::decodeGeneratedNpcSection(container, GameTitle::MM6);
+    EXPECT_EQ(fields.mapName, "sci-fi.blv");
+    EXPECT_TRUE(fields.rows.empty());
+}
+
 UNIT_TEST(MM6GeneratedNpcSaveFields, ExactV2ManifestStillRejectsExtraIdentity) {
     auto npcs = std::make_unique<NPCStats>();
     row(npcs.get(), 0, streetPeasantB);

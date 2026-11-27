@@ -185,6 +185,16 @@ SaveHeaderFields decodeV7SlotShell(std::span<const std::uint8_t> bytes) {
         container.sections.pop_back();
     if (!container.sections.empty() && container.sections.back().tag == timerTag && !container.sections.back().required)
         container.sections.pop_back();
+    constexpr std::array<char, 4> randomTag = {'R', 'N', 'G', 'S'};
+    constexpr std::array<char, 4> generatedTag = {'G', 'N', 'P', 'C'};
+    if (!container.sections.empty() && container.sections.back().tag == randomTag) {
+        if (!container.sections.back().required)
+            throw std::runtime_error("MM6 v7 RNGS owner must be required");
+        container.sections.pop_back();
+        if (container.sections.empty() || container.sections.back().tag != generatedTag || !container.sections.back().required)
+            throw std::runtime_error("MM6 v7 RNGS lacks paired GNPC");
+        container.sections.pop_back();
+    }
     if (container.version != 7 || container.sections.size() != 20 ||
         container.sections.back().tag != parkedTag || !container.sections.back().required)
         throw std::runtime_error("MM6 v7 slot lacks exact PRKM shell");

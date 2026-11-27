@@ -2,8 +2,13 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -11,7 +16,14 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
+#include "Engine/MM6/MM6SessionSave.h"
+#include "Engine/MM6/MM6PlayerSpell.h"
+#include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
@@ -19,6 +31,7 @@
 #include "GUI/UI/UIRest.h"
 
 #include "Utility/ScopeGuard.h"
+#include "Utility/Math/TrigLut.h"
 
 static void startNewGameThroughInput(EngineController &game) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
@@ -96,6 +109,117 @@ static int carriedItems() {
     for (const Character &character : pParty->pCharacters)
         count += character.inventory.size();
     return count;
+}
+
+GAME_TEST(MM6SaveStates, InFlightBoltResumesWithoutAnotherManaCharge) {
+    // A bolt saved in flight resumes ordinary damage once, without another mana charge.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(mm6::disarmFirstMapManualSave(); mm6::testing::setNativeProfileRootForTest({}); std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    constexpr int caster = 2;
+    constexpr SpellId spell = mm6::SPELL_COLD_BEAM;
+    pParty->pCharacters[caster].pActiveSkills[SKILL_WATER] = CombinedSkillValue(10, MASTERY_NOVICE);
+    pParty->pCharacters[caster].bHaveSpell[spell] = true;
+    pParty->pCharacters[caster].mana = 100;
+    MonsterId monster = MONSTER_FIRST;
+    for (MonsterId id : pMonsterStats->infos.indices()) {
+        if (pMonsterStats->infos[id].hp >= 100 && pMonsterStats->infos[id].ac <= 20) {
+            monster = id;
+            break;
+        }
+    }
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 1000, monster, SPAWN_NO_RESISTANCES | SPAWN_LEVEL_1)->id;
+    const int initialHp = pActors[target].hp;
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(spell))));
+    game.tick();
+    for (int click = 0; click < 2; ++click) {
+        game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(spell)));
+        game.tick();
+    }
+    game.tick();
+    const auto bolt = std::ranges::find_if(pSpriteObjects, [](const SpriteObject &sprite) {
+        return sprite.uObjectDescID != 0 && sprite.uSpellID == spell;
+    });
+    ASSERT_NE(bolt, pSpriteObjects.end());
+    const std::size_t slot = bolt - pSpriteObjects.begin();
+    const int spentMana = pParty->pCharacters[caster].mana;
+    ASSERT_LT(spentMana, 100);
+    ASSERT_EQ(pActors[target].hp, initialHp);
+    saveFromMenu(game);
+
+    std::ifstream input(profile / "saves/save000.ec6", std::ios::binary);
+    const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    ASSERT_EQ(mm6::decodeSaveContainer(bytes).version, 7);
+    const auto saved = std::unique_ptr<mm6::SessionSaveFields>(new mm6::SessionSaveFields(mm6::decodeSessionSave(bytes, GameTitle::MM6)));
+    const auto active = std::ranges::find(saved->maps, saved->raw.metadata.header.mapFileName, &mm6::ParkedMapRuntime::mapName);
+    ASSERT_NE(active, saved->maps.end());
+    ASSERT_LT(slot, active->sprites.size());
+    const SpriteObject expected = active->sprites[slot];
+    const Actor expectedTarget = active->actors[target];
+    ASSERT_EQ(expected.uSpellID, spell);
+    ASSERT_NE(expected.uObjectDescID, 0);
+    for (int frame = 0; frame < 100 && pActors[target].hp == initialHp; ++frame)
+        game.tick();
+    const int damage = initialHp - pActors[target].hp;
+    ASSERT_GE(damage, 2);
+    ASSERT_LE(damage, 6);
+
+    game.goToMainMenu();
+    startNewGameThroughInput(game);
+    std::optional<SpriteObject> admittedBolt;
+    std::optional<Actor> admittedTarget;
+    std::unique_ptr<mm6::testing::ScopedPostWorldAdmissionForTest> admission;
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([&] { admission.reset(); }));
+    game.runGameRoutine([&] {
+        admission = std::make_unique<mm6::testing::ScopedPostWorldAdmissionForTest>(GameTitle::MM6, [&] {
+            admittedBolt = pSpriteObjects.at(slot);
+            admittedTarget = pActors.at(target);
+        });
+    });
+    loadFromEscapeMenu(game, 1);
+    game.runGameRoutine([&] { admission.reset(); });
+    ASSERT_TRUE(admittedBolt);
+    ASSERT_TRUE(admittedTarget);
+    EXPECT_EQ(admittedBolt->uObjectDescID, expected.uObjectDescID);
+    EXPECT_EQ(admittedBolt->uAttributes, expected.uAttributes);
+    EXPECT_EQ(admittedBolt->timeSinceCreated, expected.timeSinceCreated);
+    EXPECT_EQ(admittedBolt->vPosition, expected.vPosition);
+    EXPECT_EQ(admittedTarget->pos, expectedTarget.pos);
+    EXPECT_EQ(admittedTarget->attributes, expectedTarget.attributes);
+    EXPECT_EQ(admittedTarget->aiState, expectedTarget.aiState);
+    EXPECT_EQ(admittedTarget->moveSpeed, expectedTarget.moveSpeed);
+    EXPECT_EQ(admittedTarget->monsterInfo.level, expectedTarget.monsterInfo.level);
+    EXPECT_EQ(admittedTarget->monsterInfo.hostilityType, expectedTarget.monsterInfo.hostilityType);
+    EXPECT_EQ(admittedTarget->radius, expectedTarget.radius);
+    EXPECT_EQ(admittedTarget->height, expectedTarget.height);
+    ASSERT_TRUE(admittedTarget->monsterInfo.mm6Resistances);
+    ASSERT_TRUE(expectedTarget.monsterInfo.mm6Resistances);
+    EXPECT_EQ(admittedTarget->monsterInfo.mm6Resistances->cold, expectedTarget.monsterInfo.mm6Resistances->cold);
+    ASSERT_LT(slot, pSpriteObjects.size());
+    EXPECT_EQ(pSpriteObjects[slot].uObjectDescID, expected.uObjectDescID);
+    EXPECT_EQ(pSpriteObjects[slot].uSpellID, expected.uSpellID);
+    EXPECT_EQ(pSpriteObjects[slot].spell_caster_pid, expected.spell_caster_pid);
+    EXPECT_EQ(pSpriteObjects[slot].spell_target_pid, expected.spell_target_pid);
+    EXPECT_EQ(pSpriteObjects[slot].spell_level, expected.spell_level);
+    EXPECT_EQ(pSpriteObjects[slot].spell_skill, expected.spell_skill);
+    EXPECT_EQ(pSpriteObjects[slot].vVelocity, expected.vVelocity);
+    EXPECT_GE(pSpriteObjects[slot].timeSinceCreated, expected.timeSinceCreated);
+    EXPECT_EQ(pParty->pCharacters[caster].mana, spentMana);
+    ASSERT_EQ(pActors[target].hp, initialHp);
+    for (int frame = 0; frame < 100 && pActors[target].hp == initialHp; ++frame)
+        game.tick();
+    const int resumedDamage = initialHp - pActors[target].hp;
+    EXPECT_GE(resumedDamage, 2);
+    EXPECT_LE(resumedDamage, 6);
+    game.tick(20);
+    EXPECT_EQ(initialHp - pActors[target].hp, resumedDamage);
+    EXPECT_EQ(pParty->pCharacters[caster].mana, spentMana);
 }
 
 GAME_TEST(MM6SaveStates, SavesAndLoadsInTurnBasedMode) {

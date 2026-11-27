@@ -88,6 +88,7 @@
 #include "Engine/MM6/MM6V5PreEventDecorationReplayForTest.h"
 #include "Engine/MM6/MM6V5PreEventSpriteReplayForTest.h"
 #include "Engine/MM6/MM6V5FirstMapLoadAttempt.h"
+#include "Engine/MM6/MM6SessionSave.h"
 #include "Engine/MM6/MM6MapTransition.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -856,6 +857,7 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
         try {
             if (engine->_mm6FirstMapLoadAttempt)
                 engine->_mm6FirstMapLoadAttempt->restoreRngBeforeEvents(GameTitle::MM6);
+            mm6::restoreSessionRngBeforeEvents();
             mm6::testing::restoreV3RngBeforeMapLoadForTest(
                 [](const GameplayRandomState &state) {
                     application->component<EngineRandomComponent>()->restoreGameplayState(state);
@@ -1163,7 +1165,8 @@ void Engine::_461103_load_level_sub() {
         _mm6FirstMapLoadAttempt->keepGeneratedNpcsAtNativeMap(gameTitle());
     const bool v3NpcBypass = gameTitle() == GameTitle::MM6 && !firstMapNpcs &&
         mm6::testing::consumeV3GeneratedNpcBypassForTest(GameTitle::MM6);
-    if (firstMapNpcs || v3NpcBypass) {
+    const bool sessionNpcs = gameTitle() == GameTitle::MM6 && mm6::restoreSessionGeneratedNpcsAtNativeMap();
+    if (firstMapNpcs || v3NpcBypass || sessionNpcs) {
         const std::vector<Actor> restoredActors(pActors.begin(), pActors.end());
         mm6::requirePostMapGeneratedNpcLinks(restoredActors, *pNPCStats, gameTitle());
     } else if (gameTitle() == GameTitle::MM6) {

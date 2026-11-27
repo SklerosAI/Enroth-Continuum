@@ -42,8 +42,10 @@ The container layer only frames bytes. Which sections a given version must hold 
 manifest decoders (`decodeRawSave`, `decodeSessionSave`, the v3 to v6 decoders and the slot shells in
 `MM6AtomicSaveFile.cpp`). Those decoders want an exact section set. A missing, extra or duplicate section is refused,
 and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN`,
-`BEAC` and final `THMB` after its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then optional `TIMR`, `ARTC`,
-`CHRL`, `LTWN`, `BEAC` and `THMB` sections in that order.
+`BEAC` and final `THMB` after its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then
+paired `GNPC` and `RNGS` when present, followed by optional `TIMR`, `ARTC`,
+`CHRL`, `LTWN`, `BEAC` and `THMB` sections in that order. The pair uses required owner flags, but older v7 saves without
+both owners remain readable. A partial or misordered pair is refused.
 
 ### Section payloads
 
@@ -62,7 +64,7 @@ version byte and deciding what happens to saves written before, see [Changing a 
 | 4 | v3 + `EVRT` (23) | The first-map anchor kept in memory, see [First-map saves](#first-map-saves-v5). |
 | 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN`, `BEAC`, `THMB` (26 to 29) | Written: a save on the first map of a session that never left it. |
 | 6 | Outdoor: v5 + `VIST` (27). Indoor: v2 + `GNPC`, `RNGS`, `EVRT`, `IFOV`, `IACR`, `ISCR`, `IDCR`, `IDRT`, `ISRT`, `IART` | No codecs. An unused outdoor slot shell and writer remain. |
-| 7 | v2 + `PRKM`, then optional `TIMR`, `ARTC`, `CHRL`, `LTWN`, `BEAC` and `THMB` (20 to 26) | Written: every other save. `SESSION_SAVE_VERSION`. |
+| 7 | v2 + `PRKM`, optional resume pair and suffixes (20 to 28) | Written: every other save. `SESSION_SAVE_VERSION`. |
 
 A slot file on disk is always v5 or v7. The slot shell (`decodeNumberedSlotShell`) picks v7 when the container version
 is 7 and v5 otherwise, and both validators run the full staging pass before a file is trusted.
@@ -189,8 +191,9 @@ and the indoor world plan. [Travel and maps](mm6-travel-and-maps.md) owns the de
 ## What is and isn't saved
 
 A v7 save holds the 19 raw owners, every map's delta and every parked map's live lists. A load rebuilds the active map
-from its parked delta and lists, the same way the party returning to a map in the same session does. So anything the
-return path restores, the load restores.
+from its parked delta and lists, the same way the party returning to a map in the same session does. The active map's
+generated NPC pool and the gameplay random endpoint are also captured in paired `GNPC` and `RNGS` owners. Saves written
+before the pair was added omit both and retain native NPC generation and random-state behavior on load.
 
 Not held by a v7 save:
 
@@ -203,8 +206,6 @@ Not held by a v7 save:
   `0x400` among them, goes back as it came. An item that came without a record, or whose record the projections
   don't accept, makes the capture throw and the save is refused. Items on the ground and in chests are not limited
   this way, they ride in `PRKM` and the map deltas.
-- Generated NPCs and the gameplay random state. v7 has no `GNPC` or `RNGS`. Street NPCs come back the way they do on
-  a map return.
 - Indoor face changes. v7 has no `IFOV`, so a face change survives only when the map's reload script reapplies it.
 - Transient state: screen overlays, an in-flight map change (refused), the turn-based queue and frame timing.
 
@@ -269,10 +270,9 @@ on the first map saves v5 again until it leaves.
 
 A v5 save keeps the first map's ground items and actors in their native slots, so it can't hold a picked-up ground
 item, whose slot is emptied, or an added one. When the v5 capture refuses, `saveSlot` writes a v7 save of the session
-instead, the same save it writes after the party has left. Compared with v5, that save has no `GNPC`, `RNGS` or `DECR`.
-Street NPCs come back the way they do on a map return, the gameplay random state isn't kept, and of the first map's
-decorations only their event variables are kept, in `PRKM`, as for every map of a v7 save. A session loaded from it
-has no anchor and saves v7.
+instead, the same save it writes after the party has left. This also covers an item held on the cursor. The new v7
+capture retains `GNPC` and `RNGS`, but has no `DECR`. Of the first map's decorations only their event variables are
+kept, in `PRKM`, as for every map of a v7 save. A session loaded from it has no anchor and saves v7.
 
 ### Autosaves
 
@@ -305,10 +305,23 @@ A load runs in two phases. Staging reads the primary, decodes it and builds ever
 archives without touching the running game: `stageSessionSave` for v7, `V5FirstMapLoadAttempt::fromNativeSlot` for v5.
 Staging checks that every map is in the title's map table, that every item is an MM6 item template, that the
 active map has `PRKM` lists, and that the raw owners agree with each other (clocks, active character, active map,
-chest delta). Publication then replaces the party, NPCs, timer, overlays, map deltas, chest and shop owners and the
+chest delta). When the v7 resume pair is present, staging also validates generated NPC rows and their links against the
+active `PRKM` actors and `HEAD` map, and validates the gameplay RNG type before publication. Publication then replaces
+the party, NPCs, timer, overlays, map deltas, chest and shop owners and the
 parked maps, and requests the active map as a savegame load. A load over a running game drops its parked maps and
 anchor only after staging succeeded. A throw during publication leaves the session partial and is reported as an
 error.
+
+The staged v7 NPC rows replace native NPC generation after the parked actors are restored. The one-shot gameplay RNG
+endpoint is restored after native map setup and before authored map-load events. Other native setup still runs. Ending
+the session or replacing a load discards any pending replay.
+
+Headless input checks save with a held item, start a fresh party and load through the menu, then compare the generated
+owner, a generated actor's dialogue name and topics, and the serialized RNG endpoint at post-world admission. Gino's
+bribe and topics survive both before and after this fix. Separate real-input coverage saves a live Cold Beam, checks its
+admitted projectile and target state, and observes ordinary damage without a second mana charge or duplicate impact. The
+projectile state was already represented by `PRKM`, so this is continuation coverage rather than a projectile
+serialization repair. Later damage rolls may differ because the menu helpers advance different world frames.
 
 ## Slots and atomic writes
 

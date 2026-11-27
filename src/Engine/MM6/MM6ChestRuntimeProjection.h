@@ -261,7 +261,7 @@ inline std::optional<ChestRecord> stageChestRuntimeRecord(
     const auto encoded = encodeChestGridWire(title, result, *grid);
     if (!encoded)
         return std::nullopt;
-    return *encoded;
+    return encoded;
 }
 
 }  // namespace mm6

@@ -97,6 +97,7 @@ void leaveFirstMapManualSave() {
 void disarmFirstMapManualSave() {
     armedSourceV4.reset();
     sessionTemplate.reset();
+    clearSessionReplay();
 }
 
 bool isFirstMapManualSaveArmed() {

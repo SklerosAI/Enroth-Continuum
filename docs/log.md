@@ -95,3 +95,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   checks match staging, all protected originals remain unchanged and a fresh verified safety copy is retained.
   The superseded app and duplicate stage are removed. Ordinary Mac, audible, recording and long graphical
   acceptance remain owner-only. Later test/docs commits do not change or relabel the frozen production helpers.
+- 2026-11-26: Removed both fully merged temporary MM6 worktrees and their refs through Git after the owner
+  authorized an alternative to managed archival. Clean source and dependency checks precede removal, with a small
+  public dependency-history bundle retained privately. One continuing checkout per title and the current chat's
+  neutral checkout remain. Both titles' recorded pre-playtest gates pass. The installed app and saves are untouched.

@@ -41,7 +41,7 @@ SpellId ParseSpellType(std::string_view name) {
         {"Blades",             SPELL_EARTH_BLADES},
         {"Bless",              SPELL_SPIRIT_BLESS},
         {"Day of Protection",  SPELL_LIGHT_DAY_OF_PROTECTION},
-        {"Day of the Gods",    SPELL_LIGHT_DAY_OF_THE_GODS},
+        {"Day of the Gods",    SPELL_LIGHT_DAY_OF_PROTECTION}, // MM8-Rel.exe 0x453404 matches by the first word only.
         {"Dispel Magic",       SPELL_LIGHT_DISPEL_MAGIC},
         {"Dragon Breath",      SPELL_DARK_DRAGON_BREATH},
         {"Fate",               SPELL_SPIRIT_FATE},

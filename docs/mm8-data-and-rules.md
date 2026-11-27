@@ -160,6 +160,15 @@ monster kind, so the slaying logic keyed on them is title data.
 table doesn't. Three efreeti rows have "0" in the fly column. MM8-Rel.exe at `0x454256` compares that cell with "n"
 only, so they fly. `placemon.txt` numbers unique monsters to 130.
 
+MM8-Rel.exe's monster spell routine (`0x404E2F`) casts Poison Spray as one bolt at novice and a spray of 3, 5 or 7
+above it, Heal as 5 + skill times d(mastery + 1), and Spirit Lash, Inferno and Prismatic Light as one hit on every
+party member or on the target monster. Implosion, Mass Distortion, Paralyze and Day of the Gods have no case and lose
+the turn. The spell picker (`0x425DB4`) takes the target distance: Spirit Lash only within 384 units, heals only when
+hurt. A skill without mastery bits counts as novice (`0x456F57`). The name parser (`0x453404`) matches monster spells
+by their first word, so "Day of the Gods" reads as Day of Protection, which is what `out07.odm`'s clerics carry.
+`gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
+Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
+
 `items.txt` has a note line above the header and numbers items 0 to 802, item 0 empty. MM8-Rel.exe's parser near
 `0x455E20` reads 803 records, and its equip-stat chain gives "ore" the gem stat (`0x4561E1`). `rnditems.txt` pads its
 802 rows with four tab-filled lines before the enchantment chances, which the parser at `0x456699` skips. `ItemTable`

@@ -140,7 +140,7 @@ UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {
     EXPECT_TRUE(stats.infos[static_cast<MonsterId>(199)].name.empty());
     EXPECT_TRUE(stats.infos[static_cast<MonsterId>(103)].flying); // Its fly cell is "0", which isn't "n".
     EXPECT_EQ(stats.infos[static_cast<MonsterId>(18)].spell1Id, SPELL_FIRE_FIRE_BOLT); // Spelled "Firebolt".
-    EXPECT_EQ(stats.infos[static_cast<MonsterId>(47)].spell1Id, SPELL_LIGHT_DAY_OF_THE_GODS);
+    EXPECT_EQ(stats.infos[static_cast<MonsterId>(47)].spell1Id, SPELL_LIGHT_DAY_OF_PROTECTION); // Written "Day of the Gods".
     EXPECT_EQ(stats.infos[static_cast<MonsterId>(75)].spell1SkillMastery.mastery(), MASTERY_GRANDMASTER); // Written "GM".
     EXPECT_EQ(stats.infos[static_cast<MonsterId>(145)].spell1Id, SPELL_LIGHT_PARALYZE);
 

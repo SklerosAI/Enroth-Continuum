@@ -26,6 +26,7 @@ static constexpr int kTownHall = 28;
 static constexpr int kJanice = 291;
 static constexpr int kFrankFairchild = 3;
 static constexpr int kSharry = 193;
+static constexpr ItemId kGuildKey = static_cast<ItemId>(560);
 static constexpr int kHejazMawsil = 288;
 static constexpr ItemId kCobraEgg = static_cast<ItemId>(474);
 
@@ -62,13 +63,15 @@ GAME_TEST(MM6SideQuestsNewSorpigal, ChimeOfHarmony) {
 }
 
 GAME_TEST(MM6SideQuestsNewSorpigal, SharryComesHome) {
-    // Teleport fixture onto the plate of Sharry's cell, which the party can't be walked onto. Frank Fairchild at the New
-    // Sorpigal Town Hall pays the party for bringing Sharry back from the Shadow Guild Hideout. The hideout has no
-    // monsters, also a fixture.
+    // Frank Fairchild at the New Sorpigal Town Hall pays the party for bringing Sharry back from the Shadow Guild
+    // Hideout, where the Guild Key opens her cell. Fixtures: the key, found in a chest of the hideout, and a hideout
+    // without monsters.
     startMM6SideQuestGame(game);
     auto bitsTape = tapes.custom([] { return mm6SideQuestBits({12, 138}); });
     auto awardTape = tapes.custom([] { return mm6SideQuestAwardHolders(48); });
     auto sharryTape = tapes.custom([] { return isMM6SideQuestNpcHired(kSharry); });
+    auto keyTape = tapes.hasItem(kGuildKey);
+    auto floorTape = tapes.custom([] { return mm6SideQuestIndoorFloorEvent(); });
     auto goldTape = tapes.gold();
     auto experienceTape = charTapes.experience(3);
     auto topicTape = tapes.custom([] { return mm6SideQuestTopics(kFrankFairchild)[0]; });
@@ -76,12 +79,15 @@ GAME_TEST(MM6SideQuestsNewSorpigal, SharryComesHome) {
 
     waitUntilHour(game, 10); // The Town Hall opens at 10 am.
     askMM6SideQuestNpc(game, "oute3.odm", kTownHall, kFrankFairchild, 324);
+    putMM6SideQuestItemInBackpack(kGuildKey);
     engine->config->debug.NoActors.setValue(true);
     enterMM6SideQuestDungeon(game, "outd3.odm", 90, "d03.blv");
-    teleportOntoMM6SideQuestIndoorPlate(game, 22); // Sharry's cell, she asks to go home and joins the party.
+    walkThroughMM6SideQuestIndoorDoor(game, 4, 22); // Sharry's cell, she asks to go home and joins the party.
     closeMM6SideQuestDialogue(game);
     askMM6SideQuestNpc(game, "oute3.odm", kTownHall, kFrankFairchild, 325);
 
+    EXPECT_EQ(keyTape, tape(false, true, false)); // The cell door takes the key.
+    EXPECT_EQ(floorTape, tape(0, 21, 22, 0)); // The fire trap in front of the cell, then the cell.
     EXPECT_EQ(bitsTape, tape(Ids{}, Ids{138}, Ids{12, 138}, Ids{12}));
     EXPECT_EQ(sharryTape, tape(false, true, false));
     EXPECT_EQ(awardTape, tape(Ids{}, Ids{0, 1, 2, 3}));

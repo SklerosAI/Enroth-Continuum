@@ -16,8 +16,6 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain
   checkpoints and the ending.
-- **Cell plates.** The cell plates of Sharry in `d03` and Sherell in `t3` can't be walked onto in a test, so
-  `MM6SideQuestsNewSorpigal` and `MM6SideQuestsFreeHaven` teleport onto them. Why isn't known.
 - **Save-path refusals.** The MM6 save path refuses, with a throw, state its sections can't represent. Nobody has read
   every refusal for one a player can reach, and no test saves with a projectile in flight.
 

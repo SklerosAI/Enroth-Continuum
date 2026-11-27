@@ -22,6 +22,7 @@ static constexpr int kGabrielCartman = 171;
 static constexpr int kZoltanPhelps = 76;
 static constexpr int kCarloTormini = 200;
 static constexpr int kSherell = 155;
+static constexpr ItemId kCellKey = static_cast<ItemId>(566);
 static constexpr int kWinstonSchezar = 290;
 static constexpr int kLordOfFire = 298;
 
@@ -98,24 +99,29 @@ GAME_TEST(MM6SideQuestsFreeHaven, ZoltansArtifact) {
 }
 
 GAME_TEST(MM6SideQuestsFreeHaven, SherellComesHome) {
-    // Teleport fixture onto the plate of Sherell's cell, which the party can't be walked onto. Carlo Tormini in Free
-    // Haven pays for bringing Sherell back from the cannibals' temple. The temple has no monsters, also a fixture.
+    // Carlo Tormini in Free Haven pays for bringing Sherell back from the cannibals' temple, where the Cell Key opens her
+    // cell. Fixtures: the key, found in a chest of the temple, and a temple without monsters.
     startMM6SideQuestGame(game);
     auto bitsTape = tapes.custom([] { return mm6SideQuestBits({6, 140}); });
     auto awardTape = tapes.custom([] { return mm6SideQuestAwardHolders(50); });
     auto sherellTape = tapes.custom([] { return std::pair(std::to_underlying(pNPCStats->pNPCData[kSherell].house), isMM6SideQuestNpcHired(kSherell)); });
+    auto keyTape = tapes.hasItem(kCellKey);
+    auto floorTape = tapes.custom([] { return mm6SideQuestIndoorFloorEvent(); });
     auto goldTape = tapes.gold();
     auto experienceTape = charTapes.experience(3);
     auto topicTape = tapes.custom([] { return mm6SideQuestTopics(kCarloTormini)[0]; });
     test.startTaping();
 
     askMM6SideQuestNpc(game, "outc2.odm", 70, kCarloTormini, 331);
+    putMM6SideQuestItemInBackpack(kCellKey);
     engine->config->debug.NoActors.setValue(true);
     enterMM6SideQuestDungeon(game, "outd2.odm", 93, "t3.blv");
-    teleportOntoMM6SideQuestIndoorPlate(game, 30); // Sherell's cell, she joins the party.
+    walkThroughMM6SideQuestIndoorDoor(game, 19, 30); // Sherell's cell, she joins the party.
     closeMM6SideQuestDialogue(game);
     askMM6SideQuestNpc(game, "outc2.odm", 70, kCarloTormini, 332);
 
+    EXPECT_EQ(keyTape, tape(false, true, false)); // The cell door takes the key.
+    EXPECT_EQ(floorTape, tape(0, 30, 0));
     EXPECT_EQ(bitsTape, tape(Ids{}, Ids{140}, Ids{6, 140}, Ids{6}));
     EXPECT_EQ(sherellTape.front().second, false);
     EXPECT_EQ(sherellTape.back(), std::pair(297, false));

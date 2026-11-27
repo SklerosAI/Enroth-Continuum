@@ -1,4 +1,6 @@
+#include <algorithm>
 #include <functional>
+#include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -7,6 +9,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
 #include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
@@ -15,6 +18,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -65,9 +69,7 @@ static void teachCleric(SpellId spell, CombinedSkillValue value) {
     cleric.mana = 100;
 }
 
-static void castFromSpellbook(EngineController &game, SpellId spell) {
-    game.pressAndReleaseKey(characterKey(CLERIC));
-    game.tick();
+static void castFromActiveCharactersSpellbook(EngineController &game, SpellId spell) {
     game.pressAndReleaseKey(PlatformKey::KEY_C);
     game.tick();
     game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(spell))));
@@ -76,6 +78,12 @@ static void castFromSpellbook(EngineController &game, SpellId spell) {
     game.tick();
     game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(spell))); // A second click casts it.
     game.tick(2); // The book closes, the spell takes effect or opens the target picker on the next frame.
+}
+
+static void castFromSpellbook(EngineController &game, SpellId spell) {
+    game.pressAndReleaseKey(characterKey(CLERIC));
+    game.tick();
+    castFromActiveCharactersSpellbook(game, spell);
 }
 
 static void pickCharacter(EngineController &game, int characterIndex) {
@@ -266,6 +274,67 @@ GAME_TEST(MM6SpiritMindBodySpells, ResurrectionWindow) {
         EXPECT_EQ(mpTape.delta(), -30);
         EXPECT_EQ(conditionTape, fix ? tape(CONDITION_ERADICATED) : tape(CONDITION_ERADICATED, CONDITION_UNCONSCIOUS));
         EXPECT_EQ(weakTape, tape(false, true));
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, RaiseDeadAtMinusMaxHitPoints) {
+    // Raise Dead leaves hit points as they are, as MM6 does. A character raised at minus his maximum hit points dies
+    // again at once, one hit point above that he stays unconscious. Fixture: the blow that killed him.
+    for (int aboveMinusMax : {0, 1}) {
+        SCOPED_TRACE(fmt::format("aboveMinusMax={}", aboveMinusMax));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_RAISE_DEAD, CombinedSkillValue(1, MASTERY_NOVICE));
+        Character &knight = pParty->pCharacters[KNIGHT];
+        const int health = -knight.GetMaxHealth() + aboveMinusMax;
+        knight.health = health;
+        knight.conditions.set(CONDITION_DEAD, pParty->GetPlayingTime() - Duration::fromMinutes(1));
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto deathTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.get(CONDITION_DEAD); });
+        auto weakTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+        auto hpTape = charTapes.hp(KNIGHT);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_RAISE_DEAD);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(conditionTape, aboveMinusMax ? tape(CONDITION_DEAD, CONDITION_UNCONSCIOUS) : tape(CONDITION_DEAD));
+        ASSERT_EQ(deathTape.size(), 2);
+        if (aboveMinusMax)
+            EXPECT_EQ(deathTape.back(), Time());
+        else
+            EXPECT_GT(deathTape.back(), deathTape.front()); // He died again.
+        EXPECT_EQ(weakTape, tape(false, true));
+        EXPECT_EQ(hpTape, tape(health));
+    }
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, ResurrectionAtMinusMaxHitPoints) {
+    // Resurrection leaves hit points as they are, as MM6 does. A character eradicated at minus his maximum hit points
+    // is dead too, which Resurrection doesn't cure, one hit point above that he comes back unconscious.
+    for (int aboveMinusMax : {0, 1}) {
+        SCOPED_TRACE(fmt::format("aboveMinusMax={}", aboveMinusMax));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_RESURRECTION, CombinedSkillValue(1, MASTERY_EXPERT));
+        Character &knight = pParty->pCharacters[KNIGHT];
+        const int health = -knight.GetMaxHealth() + aboveMinusMax;
+        knight.health = health;
+        knight.conditions.set(CONDITION_ERADICATED, pParty->GetPlayingTime() - Duration::fromMinutes(1));
+        game.tick(); // MM6 sets a character at minus his maximum hit points dead.
+        auto conditionTape = charTapes.condition(KNIGHT);
+        auto deadTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_DEAD); });
+        auto weakTape = charTapes.custom(KNIGHT, [](const Character &character) { return character.conditions.has(CONDITION_WEAK); });
+        auto hpTape = charTapes.hp(KNIGHT);
+        test.startTaping();
+
+        castFromSpellbook(game, mm6::SPELL_RESURRECTION);
+        pickCharacter(game, KNIGHT);
+
+        EXPECT_EQ(conditionTape, tape(CONDITION_ERADICATED, aboveMinusMax ? CONDITION_UNCONSCIOUS : CONDITION_DEAD));
+        EXPECT_EQ(deadTape, tape(aboveMinusMax == 0));
+        EXPECT_EQ(weakTape, tape(false, true));
+        EXPECT_EQ(hpTape, tape(health));
     }
 }
 
@@ -493,6 +562,81 @@ GAME_TEST(MM6SpiritMindBodySpells, Feeblemind) {
     }
 }
 
+static int feeblemindMonster(EngineController &game, Vec3f position, SpawnFlags flags) {
+    // Spawns a monster at armor class 100, and the cleric quick-casts Feeblemind at it.
+    Actor *monster = game.spawnMonster(position, static_cast<MonsterId>(76), flags);
+    monster->monsterInfo.ac = 100;
+    monster->hp = 10000;
+    const int id = monster->id;
+    teachCleric(mm6::SPELL_FEEBLEMIND, CombinedSkillValue(30, MASTERY_NOVICE)); // Two and a half hours.
+    pickCharacter(game, CLERIC);
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(mm6::SPELL_FEEBLEMIND))));
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(mm6::SPELL_FEEBLEMIND)));
+    game.tick();
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    game.pointMouseAtActor(id);
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    for (int frame = 0; frame < 20 && !pActors[id].buffs[mm6::kFeeblemindBuff].Active(); frame++)
+        game.tick(); // The spell flies to the monster.
+    return id;
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, FeeblemindKeepsArmorAgainstTheParty) {
+    // MM6 has no armor halving, and Feeblemind sits in the buff slot where MM7 keeps it. A feebleminded monster at armor
+    // class 100 dodges a skill 14 Spirit Arrow now and then, at half that armor no arrow would miss. Fixture: spell
+    // points for the arrows.
+    startNewGameThroughInput(game);
+    const int monster = feeblemindMonster(game, aheadOfParty(500, 0), SPAWN_DUMMY);
+    ASSERT_TRUE(pActors[monster].buffs[mm6::kFeeblemindBuff].Active());
+    teachCleric(mm6::SPELL_SPIRIT_ARROW, CombinedSkillValue(14, MASTERY_NOVICE));
+    pParty->pCharacters[CLERIC].mana = 1000;
+    auto hpTape = actorTapes.hp(monster);
+    auto arrowsTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uObjectDescID != 0 && sprite.spriteId == SpellSpriteMapping[mm6::SPELL_SPIRIT_ARROW];
+        });
+    });
+    test.startTaping();
+
+    constexpr int arrows = 20;
+    for (int arrow = 0; arrow < arrows; arrow++) {
+        for (int frame = 0; frame < 100 && pParty->pCharacters[CLERIC].timeToRecovery; frame++)
+            game.tick(); // The cleric recovers.
+        castFromSpellbook(game, mm6::SPELL_SPIRIT_ARROW);
+        for (int frame = 0; frame < 20 && arrowsTape.back() > 0; frame++)
+            game.tick(); // The arrow flies to the monster.
+    }
+
+    EXPECT_EQ(arrowsTape.count(0), arrows + 1);
+    const int hits = hpTape.size() - 1;
+    EXPECT_GT(hits, 0);
+    EXPECT_LT(hits, arrows);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, FeeblemindKeepsArmorAgainstMonsters) {
+    // MM6 has no armor halving, and Feeblemind sits in the buff slot where MM7 keeps it. A blessed Fire Archer misses a
+    // feebleminded monster at armor class 100 now and then, at half that armor it would never miss. MM6 monsters hit
+    // each other only with stray explosions, so the test rolls the monster-on-monster to-hit check directly. Fixture:
+    // the archer's blessing.
+    startNewGameThroughInput(game);
+    const int monster = feeblemindMonster(game, aheadOfParty(600, 0), SPAWN_DUMMY);
+    ASSERT_TRUE(pActors[monster].buffs[mm6::kFeeblemindBuff].Active());
+    Actor *archer = game.spawnMonster(aheadOfParty(1500, 0), static_cast<MonsterId>(3), SPAWN_DUMMY); // A Fire Archer.
+    archer->buffs[ACTOR_BUFF_BLESS].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 60, 0, -1);
+
+    int hits = 0;
+    constexpr int rolls = 50;
+    for (int roll = 0; roll < rolls; roll++)
+        hits += archer->_4273BB_DoesHitOtherActor(&pActors[monster], 0, 0);
+
+    EXPECT_GT(hits, 0);
+    EXPECT_LT(hits, rolls);
+}
+
 GAME_TEST(MM6SpiritMindBodySpells, SpeedAndPower) {
     // Speed and Power were turned down as not available. Below Master they raise the picked character's Speed, or Might
     // and Endurance, at Master the party's, by 10 plus 2 per skill point at Normal and 3 from Expert on.
@@ -657,4 +801,47 @@ GAME_TEST(MM6SpiritMindBodySpells, Telekinesis) {
     EXPECT_EQ(goldTape, tape(200, 250));
     EXPECT_EQ(pileTape, tape(true, false));
     EXPECT_EQ(mpTape.delta(), -30);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, TelekinesisWhileHoldingAnItem) {
+    // Telekinesis puts an item the party holds on the cursor into a backpack when its target picker opens, as MM6 does,
+    // and then picks up the floor item into a backpack the same way as with an empty cursor.
+    constexpr ItemId kTorchLightScroll = static_cast<ItemId>(200);
+    for (bool holding : {false, true}) {
+        SCOPED_TRACE(fmt::format("holding={}", holding));
+        test.prepareForNextTest();
+        startNewGameThroughInput(game);
+        teachCleric(mm6::SPELL_TELEKINESIS, CombinedSkillValue(2, MASTERY_NOVICE));
+        const SpriteId swordSprite = pItemTable->items[static_cast<ItemId>(1)].spriteId; // A longsword.
+        SpriteObject::dropItemAt(swordSprite, aheadOfParty(1000, 0), 0, 1, false);
+        int floorSword = -1;
+        for (int i = 0; i < pSpriteObjects.size(); i++)
+            if (pSpriteObjects[i].uObjectDescID != 0 && pSpriteObjects[i].spriteId == swordSprite)
+                floorSword = i;
+        ASSERT_NE(floorSword, -1);
+        const ItemId floorItem = pSpriteObjects[floorSword].containing_item.itemId;
+        pickCharacter(game, CLERIC);
+        if (holding)
+            game.runGameRoutine([&] { pParty->setHoldingItem(Item(kTorchLightScroll)); });
+        auto floorTape = tapes.custom([floorSword] { return pSpriteObjects[floorSword].uObjectDescID != 0; });
+        auto backpackTape = tapes.custom([floorItem] {
+            return std::ranges::count_if(pParty->pCharacters, [&](const Character &character) { return std::ranges::distance(character.inventory.entries(floorItem)) > 0; });
+        });
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto statusTape = tapes.statusBar();
+        auto scrollTape = tapes.totalItemCount(kTorchLightScroll);
+        game.tick(); // The sword lands and shows up on screen.
+        test.startTaping();
+
+        castFromActiveCharactersSpellbook(game, mm6::SPELL_TELEKINESIS);
+        game.pointMouseAtSprite(floorSword);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+
+        EXPECT_EQ(floorTape, tape(true, false));
+        EXPECT_EQ(backpackTape, tape(0, 1));
+        EXPECT_EQ(heldTape, holding ? tape(kTorchLightScroll, ITEM_NULL) : tape(ITEM_NULL));
+        EXPECT_EQ(scrollTape, tape(holding ? 1 : 0));
+        EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_FOUND_AN_ITEM_S, pItemTable->items[floorItem].unidentifiedName));
+    }
 }

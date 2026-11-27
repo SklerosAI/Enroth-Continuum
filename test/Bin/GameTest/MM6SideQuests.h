@@ -74,13 +74,29 @@ void enterMM6SideQuestDungeon(EngineController &game, std::string_view mapName, 
 void useMM6SideQuestIndoorEvent(EngineController &game, int eventId);
 
 /**
- * Fixture for travel onto a pressure plate the party can't be walked onto from outside its bounds: teleports onto the
- * middle of the first plate of the event, which runs it as stepping on it does.
+ * Stands in front of the door that leads to a pressure plate on the current indoor map, presses Space and walks
+ * through it onto the plate.
  *
  * @param game                          Engine controller of the running test.
- * @param eventId                       Local event of the plate on the current indoor map.
+ * @param doorEvent                     Local event of the door, the wall face of it nearest the plate is used.
+ * @param plateEvent                    Local event of the plate.
  */
-void teleportOntoMM6SideQuestIndoorPlate(EngineController &game, int eventId);
+void walkThroughMM6SideQuestIndoorDoor(EngineController &game, int doorEvent, int plateEvent);
+
+/**
+ * @return                              Local event of the indoor floor face the party stands on, or 0 when there's
+ *                                      none.
+ */
+int mm6SideQuestIndoorFloorEvent();
+
+/**
+ * Rests the party eight hours at a time by the New Sorpigal stable until a day of the year comes. Fixtures: the trip
+ * to New Sorpigal, food for the rests, and no monster breaks a rest.
+ *
+ * @param game                          Engine controller of the running test.
+ * @param day                           One-based day of the 336-day year.
+ */
+void restMM6SideQuestPartyUntilDay(EngineController &game, int day);
 
 /**
  * Fixture for a quest item the party would find far away, put into the first character's backpack.

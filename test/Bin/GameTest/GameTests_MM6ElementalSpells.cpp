@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -338,6 +339,56 @@ GAME_TEST(MM6ElementalSpells, MeteorShowerAndStarburst) {
     }
 }
 
+GAME_TEST(MM6ElementalSpells, StarburstRangeLimit) {
+    // With fix_starburst Starburst falls 2048 units ahead of the party when its monster is farther than 5120 units, as
+    // the GrayFace patch has it. MM6 drops the stars on the monster at any distance.
+    for (bool fix : {true, false}) {
+        SCOPED_TRACE(fmt::format("fix={}", fix));
+        test.prepareForNextTest();
+        engine->config->gameplay.FixStarburst.setValue(fix);
+        enterFirstMapFromNewGame(game);
+        teachSorcerer(mm6::SPELL_STARBURST, CombinedSkillValue(10, MASTERY_NOVICE));
+        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 281); // Nothing stands between the party and the monster.
+        const int monster = spawnDummyAhead(game, 4800, 1900);
+        pActors[monster].hp = 1000; // Enough to stand through every star.
+        const Vec3f ahead = aheadOfParty(2048);
+        ASSERT_GT((pActors[monster].pos - pParty->pos).length(), 5120);
+        auto hpTape = actorTapes.hp(monster);
+        auto starsTape = tapes.custom([monster, ahead] {
+            std::vector<std::pair<bool, bool>> result; // Whether each falling star is over the monster, or 2048 units ahead.
+            for (const SpriteObject &sprite : pSpriteObjects) {
+                if (sprite.uObjectDescID == 0 || std::to_underlying(sprite.spriteId) != 2100)
+                    continue;
+                result.emplace_back((sprite.vPosition.xy() - pActors[monster].pos.xy()).length() < 1600, (sprite.vPosition.xy() - ahead.xy()).length() < 1600);
+            }
+            return result;
+        });
+        auto explosionsTape = objectCountTape(tapes, 2101);
+        auto mpTape = charTapes.mp(SORCERER);
+        game.tick(); // The monster shows up on screen.
+        test.startTaping();
+
+        selectInSpellbook(game, mm6::SPELL_STARBURST);
+        game.pressGuiButton("SpellBook_SetQuickSpell");
+        game.tick();
+        game.pointMouseAtActor(monster);
+        game.pressAndReleaseKey(PlatformKey::KEY_S);
+        for (int frame = 0; frame < 10 && starsTape.back().empty(); frame++)
+            game.tick(); // The sorcerer casts.
+        for (int frame = 0; frame < 100 && (!starsTape.back().empty() || explosionsTape.back() > 0); frame++)
+            game.tick(); // The stars fall and burn out.
+
+        const auto stars = starsTape.flatten();
+        ASSERT_FALSE(stars.empty());
+        EXPECT_TRUE(std::ranges::all_of(stars, [fix](const std::pair<bool, bool> &star) { return star == std::pair(!fix, fix); }));
+        EXPECT_LT(mpTape.back(), mpTape.front());
+        if (fix)
+            EXPECT_EQ(hpTape.size(), 1);
+        else
+            EXPECT_LT(hpTape.back(), hpTape.front());
+    }
+}
+
 GAME_TEST(MM6ElementalSpells, IceBlast) {
     // Ice Blast was turned down as not available. The ball bursts into seven shards where it lands, and a shard deals
     // 12 plus 1 or 2 per skill point. Three of the seven hit the monster the ball landed on at once.
@@ -428,6 +479,29 @@ GAME_TEST(MM6ElementalSpells, StunAndTurnToStone) {
             EXPECT_LT(stoneLeftTape.max(), Duration::fromMinutes(51));
         }
     }
+}
+
+GAME_TEST(MM6ElementalSpells, StunThrowsMonsterBack) {
+    // A monster that fails its save against Stun is thrown back along the spell's path and slides to a stop. A walking
+    // monster's stride sets its speed every frame in MM6 too, so the test's monster holds its ground.
+    enterFirstMapFromNewGame(game);
+    teachSorcerer(mm6::SPELL_STUN, CombinedSkillValue(10, MASTERY_NOVICE));
+    Actor *guard = game.spawnMonster(aheadOfParty(1000), sturdyMonster(), SPAWN_NO_RESISTANCES | SPAWN_LEVEL_1);
+    guard->monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+    const int monster = guard->id;
+    auto distanceTape = actorTapes.custom(monster, [](const Actor &actor) { return std::lround((actor.pos.xy() - pParty->pos.xy()).length()); });
+    auto recoveryTape = actorTapes.custom(monster, [](const Actor &actor) { return actor.monsterInfo.recoveryTime.ticks(); });
+    auto impactTape = objectCountTape(tapes, 4001);
+    test.startTaping();
+
+    castFromSpellbook(game, mm6::SPELL_STUN);
+    for (int frame = 0; frame < 20 && impactTape.max() == 0; frame++)
+        game.tick(); // The spell flies to the monster.
+    game.tick(20); // The monster slides back.
+
+    ASSERT_GT(recoveryTape.adjacentDeltas().max(), 0); // It failed its save.
+    EXPECT_GT(distanceTape.back(), distanceTape.front() + 100);
+    EXPECT_EQ(distanceTape.max(), distanceTape.back());
 }
 
 GAME_TEST(MM6ElementalSpells, CharacterBuffs) {

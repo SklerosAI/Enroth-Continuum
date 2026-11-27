@@ -248,7 +248,7 @@ Landed:
 | C10, C13, C14 | `fix_condition_spells` for all eight condition cures, `fix_water_walk_mana_drain`, `fix_stronger_shorter_buff` |
 | C2 | `fix_monster_paralyze`. Test `MM6MonsterSpells.ParalyzeHoldsOneCharacter`. |
 | C9 | `fix_finger_death_bug`. Test `MM6LightDarkSpells.FingerOfDeath`. |
-| C19 | `fix_starburst`. No game test casts at a monster beyond the 5120-unit limit, see [open questions](open-questions.md). |
+| C19 | `fix_starburst`, covered with the flag on and off by `MM6ElementalSpells.StarburstRangeLimit`. |
 | W3, W21 | `fix_infinite_scrolls` for W3's scroll part and W21. W3's chest and attack parts were already right. Tests `MM6ItemUse.RecoveringCharacterCantReadScroll` and `CureWoundsScrollAsksForItsTarget`. |
 | W20 | The shared `destroy_discharged_wands`, off by default, keeps an empty wand that breaks on the next attack. Test `MM6ItemUse.WandCastsItsSpellAndRunsDry`. |
 | W10 | `fix_travel_spells`. Master Town Portal pauses, costs no turn when its screen is closed, autosaves only across maps and takes recovery after the autosave. Lloyd's Beacon autosaves before its charge. Tests `MM6TravelSpells.ClosingTheTownScreenCostsNoTurn` and `MasterAutosaveKeepsTheUnspentCast`. Enchant Item's item screen pauses through the shared `GetCastSpellInInventoryWindow`, with no flag. |

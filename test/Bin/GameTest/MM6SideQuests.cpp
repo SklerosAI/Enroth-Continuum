@@ -259,15 +259,61 @@ void useMM6SideQuestIndoorEvent(EngineController &game, int eventId) {
     }
 }
 
-void teleportOntoMM6SideQuestIndoorPlate(EngineController &game, int eventId) {
-    auto face = std::ranges::find_if(pIndoor->faces, [eventId](const BLVFace &face) {
-        return face.eventId == eventId && face.Pressure_Plate() && face.facePlane.normal.z > 0.9f;
+void walkThroughMM6SideQuestIndoorDoor(EngineController &game, int doorEvent, int plateEvent) {
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    auto plate = std::ranges::find_if(pIndoor->faces, [plateEvent](const BLVFace &face) {
+        return face.eventId == plateEvent && face.Pressure_Plate() && face.facePlane.normal.z > 0.9f;
     });
-    ASSERT_NE(face, pIndoor->faces.end());
-    Vec3f center = face->boundingBox.center();
+    ASSERT_NE(plate, pIndoor->faces.end());
+    const Vec3f plateCenter = plate->boundingBox.center();
+    const BLVFace *door = nullptr;
+    for (const BLVFace &face : pIndoor->faces) {
+        if (face.eventId != doorEvent || std::abs(face.facePlane.normal.z) > 0.1f || face.sectorId == plate->sectorId)
+            continue;
+        if (!door || (face.boundingBox.center() - plateCenter).length() < (door->boundingBox.center() - plateCenter).length())
+            door = &face;
+    }
+    ASSERT_NE(door, nullptr);
+    Vec3f position = door->boundingBox.center() + 150 * door->facePlane.normal;
     int sectorId = 0;
-    center.z = GetIndoorFloorZ(center + Vec3f(0, 0, 40), &sectorId);
-    game.teleportTo(engine->_currentLoadedMapId, center, 0);
+    position.z = GetIndoorFloorZ(position + Vec3f(0, 0, 40), &sectorId);
+    ASSERT_EQ(sectorId, door->sectorId);
+    const int yaw = std::lround(std::atan2(-door->facePlane.normal.y, -door->facePlane.normal.x) * 180 / std::numbers::pi);
+    game.teleportTo(engine->_currentLoadedMapId, position, yaw);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 100 && mm6SideQuestIndoorFloorEvent() != plateEvent; frame++)
+        game.tick(); // The door slides open, then the party walks through it.
+    game.releaseKey(PlatformKey::KEY_UP);
+    ASSERT_EQ(mm6SideQuestIndoorFloorEvent(), plateEvent);
+}
+
+int mm6SideQuestIndoorFloorEvent() {
+    if (uCurrentlyLoadedLevelType != LEVEL_INDOOR || pParty->floor_face_id < 0 || pParty->floor_face_id >= std::ssize(pIndoor->faces))
+        return 0;
+    return pIndoor->faces[pParty->floor_face_id].eventId;
+}
+
+static int dayOfYear() {
+    const CivilTime time = pParty->GetPlayingTime().toCivilTime();
+    return (time.month - 1) * 28 + time.day;
+}
+
+void restMM6SideQuestPartyUntilDay(EngineController &game, int day) {
+    pParty->SetFood(1000);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), Vec3f(-10346, -9472, 161), 180); // By the stable.
+    for (int rest = 0; rest < 300 && dayOfYear() < day; rest++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        game.pressGuiButton("Rest_RestAndHeal");
+        game.tick();
+        while (current_screen_type == SCREEN_REST)
+            game.tick(); // The party rests eight hours, and the rest screen closes.
+        closeMM6SideQuestDialogue(game);
+    }
+    ASSERT_GE(dayOfYear(), day);
 }
 
 void putMM6SideQuestItemInBackpack(ItemId itemId) {

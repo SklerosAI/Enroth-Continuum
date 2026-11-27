@@ -65,6 +65,16 @@ Skill skillForSpell(SpellId spell) {
         return SKILL_BOW;
     } else if (spell == SPELL_BLASTER_PROJECTILE) {
         return SKILL_BLASTER;
+    } else if (spell == SPELL_LIGHT_SUMMON_WISP) {
+        return SKILL_LIGHT;
+    } else if (spell == SPELL_DARK_DARK_GRASP) {
+        return SKILL_DARK;
+    } else if (spell >= SPELL_DARK_ELF_GLAMOUR && spell <= SPELL_DARK_ELF_DARKFIRE_BOLT) {
+        return SKILL_DARK_ELF_ABILITY;
+    } else if (spell >= SPELL_VAMPIRE_LIFEDRAIN && spell <= SPELL_VAMPIRE_MISTFORM) {
+        return SKILL_VAMPIRE_ABILITY;
+    } else if (spell >= SPELL_DRAGON_FEAR && spell <= SPELL_DRAGON_WING_BUFFET) {
+        return SKILL_DRAGON_ABILITY;
     } else {
         assert(false && "Unknown spell");
         return SKILL_INVALID;

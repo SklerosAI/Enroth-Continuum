@@ -1,13 +1,13 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-11-26: the installed `6e779e1dd` candidate, later verified source,
+Where Might and Magic VI stands through 2026-11-26: the installed `0c6f95bab` production build, its test validation,
 the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `6e779e1dd`, see [Owner playtest build](#owner-playtest-build).
+from `0c6f95bab`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
@@ -22,34 +22,24 @@ with durable saves, while MM7 keeps working. Headless tests alone never close th
 
 ## Candidate
 
-`6e779e1dd` is the frozen MM6 and MM7 candidate, 2026-11-26. Its fresh-process C0 to C9 chain passed. The full MM6
-suite, unit tests, first-map gate and the MM7 default suite passed on `8bf46bef1`, whose helpers are byte-identical.
-`6e779e1dd` adds only campaign tests and native-event documentation. Its unit checks and affected helper callers
-also pass. The signed Atlas candidate with both helpers was installed on 2026-11-26 with the owner's app closed,
-and every MM6 and MM7 save, setting and recording file stayed byte-identical. What remains is the owner's first Atlas
-launch of MM6 and the owner's visible play, the M5 row.
+`0c6f95bab` is the installed MM6 and MM7 production build, 2026-11-26. It carries every round six lane: the small gaps
+(circus games, collectible buyers, Telekinesis with a held item, Raise Dead and Resurrection below minus maximum hit
+points, Starburst range, Stun movement, Feeblemind armor, the Seer counter through a save), both rescue-cell routes
+walked by input, seven buffs cast in one session, Codex's MM7 session mods panel, and the v7 save fix that keeps
+generated NPCs and the gameplay RNG through a held-item save (`ddba49b22`).
 
-The final chain found two things on the way. Map-placed monsters had entered maps friendly, so hitting one before it
+On its owned Release build 1140 unit tests, 616 MM6 game tests and the first-map gate passed, and so did the MM7
+default and enabled matrices, the 28 save pairs and all three MM7 endings. A save from the earlier `6e779e1dd` build
+loaded and continued on it. The fresh MM6 chain needed one test fix in C7 (`4cb8f3c89`), with no production change,
+then passed C0 to C9. The signed Atlas was installed with the owner's app closed, and every MM6 and MM7 save, setting
+and recording file stayed byte-identical. What remains is the owner's first Atlas launch of MM6 and the owner's visible
+play, the M5 row.
+
+The final chains found three things on the way. Map-placed monsters had entered maps friendly, so hitting one before it
 moved cost 50 reputation, fixed to MM6.exe 0x408F80. The C4 and C7 tests then needed to act more like a player: click
-a corpse that other corpses hide from Space, hand both Temple of Baa keys to one character, and step on the Oracle's
-plate before each visit.
-
-## Later source checkpoint
-
-The circus, collectible buyers, held-item Telekinesis, deeply negative Raise Dead and Resurrection, distant
-Starburst, Stun movement, Feeblemind armor and Seer counter checks are added. Both rescue-cell routes now open the
-keyed door by input and walk onto the authored plate. Their original quest and reward assertions remain. These
-lanes change tests and documentation, with their own full MM6 and MM7 control results.
-
-`8b860dc2a` adds seven compatible buffs cast through the spellbook in one session, retaining the all-99 learning
-sweep and focused regressions. `ddba49b22` then preserves v7 generated NPC identity and gameplay RNG owners through
-staged replay, keeps legacy v7 admission, and adds real in-flight projectile Save/Load coverage. Its 27 focused MM6
-cases, six MM7 controls, all 1,140 unit checks without skips, style and scoped clang-tidy pass. Separate replay
-negatives reproduce the NPC and RNG failures. Projectile state already survived, and its ordinary continuation
-check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
-
-This later source is merged into `codex/mm7`. Its final common owned-build metadata refresh, combined title gates,
-fresh chains and next stage remain pending. It is not yet the installed `6e779e1dd` artifact.
+a corpse that other corpses hide from Space, hand both Temple of Baa keys to one character, step on the Oracle's plate
+before each visit, wait until a slept carrier can act, hold each pool's scroll on the cursor, and wait off sleep before
+C9.
 
 ## What a player can do today
 
@@ -128,9 +118,9 @@ The recorded combat sweep runs all 67 maps without a throw at `5d268fe07`. Map-e
 | M1 | Production New Game, Save, fresh-process Load | Done (first-map gate) |
 | M2 | Live travel, Save on any map, fresh-process Load restoring chests, dead monsters and doors on active and parked maps | Done headless |
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
-| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed on the candidate `6e779e1dd` (2026-11-26). |
+| M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed with `0c6f95bab` production and the `4cb8f3c89` C7 test (2026-11-26). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is the candidate `6e779e1dd` since 2026-11-26. |
+| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is `0c6f95bab` since 2026-11-26. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
 | M8 | Player-blocking defects from M1 to M7 fixed | Done in source, B1 to B9 closed by input tests, see the [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). Not in the installed helper. |
 
@@ -358,10 +348,10 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper is the Release arm64 build from `6e779e1dd`, installed 2026-11-26 with the owned
-dependencies. Every fix of round six is in it. Its BUILD-INFO names `6e779e1dd`, but the version string compiled into
-both helpers reads `ECv0.1.1-564-gfe4cdeab7`: CMake fills it in at configure time, and the build was configured at
-`fe4cdeab7` and then rebuilt incrementally. The next candidate reconfigures before its final build.
+The installed MM6 helper is the Release arm64 build from `0c6f95bab`, installed 2026-11-26 with the owned
+dependencies. Its BUILD-INFO and its compiled version, `ECv0.1.1-599-g0c6f95bab`, both name that commit, because the
+build was reconfigured at it before the final build. The `6e779e1dd` build installed earlier the same day carried a
+stale compiled version from `fe4cdeab7`.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
 was deleted without a backup, profiles and saves were left in place.

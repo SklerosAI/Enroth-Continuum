@@ -40,7 +40,7 @@ struct SpellStats {
      */
     void Initialize(const Blob &spells, GameTitle gameTitle = GameTitle::MM7);
 
-    IndexedArray<SpellInfo, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> pInfos;
+    IndexedArray<SpellInfo, SPELL_FIRST_REGULAR, SPELL_LAST_MM8> pInfos; // MM8's own spells are past the regular ones.
 };
 
 class SpellData {

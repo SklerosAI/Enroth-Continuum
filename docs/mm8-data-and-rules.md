@@ -242,6 +242,12 @@ at decode, with one table per space per title. MM7's translation is the identity
 move. Loops over a whole enum range consult a per-title set of the values that exist, which MM6 also needs.
 `getTier1Class` and the other four-tier arithmetic become lookups in a class-family table.
 
+Spells are translated this way today. `mm8::engineSpell` in [MM8Spells.h](../src/Engine/MM8/MM8Spells.h) keeps
+MM7's numbers for 1 to 99 except three reordered Mind spells and two MM8 spells in MM7's Summon Elemental and
+Sacrifice slots, which get new engine values. The twelve racial spells get engine values 105 to 116, past the
+projectile pseudo-spells, and the 22 unused racial slots map to nothing. MM7's spell ranges, and with them
+`bHaveSpell` and the saves, are unchanged, so learning an MM8-only spell still needs character storage.
+
 Large data spaces, such as items, monsters, NPCs and maps, don't get an enum value per MM8 record. They use per-title
 catalog indexes with generic metadata, and maps are looked up by file name, as MM6 does. MM8 item N is not MM7 item
 N even where both are swords. Every existing special case keyed on an MM7 item, artifact, monster, house or map needs

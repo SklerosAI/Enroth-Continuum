@@ -63,8 +63,10 @@ void MapTable::Initialize(const Blob &mapStats, GameTitle gameTitle) {
 
     for (std::string_view line : split(mapStats.str()).by("\r\n").drop(3).skip("")) {
         std::array<std::string_view, 30> tokens = split(line).by('\t');
-        if (gameTitle == GameTitle::MM6 && trim(tokens[0]).empty())
-            continue; // MM6 has tab-filled trailing rows.
+        if ((gameTitle == GameTitle::MM6 || gameTitle == GameTitle::MM8) && trim(tokens[0]).empty())
+            continue; // MM6 and MM8 have tab-filled trailing rows.
+        if (gameTitle == GameTitle::MM8 && trim(tokens[2]).empty())
+            continue; // MM8's rows after its 61 maps are unused slots with no map file.
         MapId mapId = static_cast<MapId>(fromString<int>(tokens[0]));
         MapData &info = pInfos[mapId];
         info.name = unquote(tokens[1]);

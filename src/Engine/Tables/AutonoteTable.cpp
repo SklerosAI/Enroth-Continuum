@@ -12,8 +12,7 @@
 #include "Utility/String/Split.h"
 #include "Utility/String/Transformations.h"
 
-// Expanded from 196 to 300 to accommodate empty entries in autonote.txt.
-std::array<AutonoteData, 300> pAutonoteTxt;
+std::array<AutonoteData, 301> pAutonoteTxt; // MM8's autonote.txt numbers its rows up to 300.
 
 void initializeAutonotes(const Blob &autonotes) {
     // autonote.txt table structure: index | text (localized) | type (not localized).
@@ -28,9 +27,11 @@ void initializeAutonotes(const Blob &autonotes) {
 
     for (std::string_view line : split(autonotes.str()).by("\r\n").drop(1).skip("")) {
         std::array<std::string_view, 3> tokens = split(line).by('\t'); // Truncated lines with just the index exist, tail defaults to "".
+        if (tokens[0].empty())
+            continue; // MM8 has tab-filled rows.
         int i = fromString<int>(tokens[0]);
         // TODO(captainurist): We have "0" in autonote texts, and it gets shown. Find out what it was supposed to be.
-        pAutonoteTxt[i].pText = tokens[1] == "0" ? "" : unquote(tokens[1]);
+        pAutonoteTxt.at(i).pText = tokens[1] == "0" ? "" : unquote(tokens[1]);
         pAutonoteTxt[i].eType = valueOr(autonoteTypeMap, tokens[2], AUTONOTE_MISC);
     }
 }

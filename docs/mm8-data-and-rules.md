@@ -151,10 +151,12 @@ array bound and empty number cells do make parsers fail.
 | `roster.txt` | MM8 only. One header row of field labels, then 51 numbered character records with stats, skills, spells and equipment. | New parser |
 | `pcnames.txt` | MM8 only. Random names by species and sex. | New parser |
 
-The tables reused as they are: `stats.txt`, `stditems.txt`, `spcitems.txt`, `potion.txt`, `potnotes.txt`,
-`merchant.txt`, `history.txt`, `awards.txt`, `quests.txt`, `scroll.txt`, `npcgreet.txt`, `npcgroup.txt`, `npcnews.txt`,
-`npctopic.txt` and `mapstats.txt`, which has blank rows to skip. Two `spcitems.txt` enchantments change their target
-monster kind, so the slaying logic keyed on them is title data.
+Running each MM8 table through the loader `Engine::SecondaryInitialization` calls showed which shapes hold. The
+history, quest, award, merchant and scroll tables load unchanged. The map, transition and autonote loaders skip MM8's
+tab-filled rows, and the transition and autonote arrays reach MM8's highest rows. `mapstats.txt` numbers 76 rows, but
+only the first 61 name a map, one per map in `games.lod`. The other rows are unused slots the loader skips. The
+monster, placement, spell, hostility, item, house and NPC loaders still throw, hang or crash on MM8 data. Two
+`spcitems.txt` enchantments change their target monster kind, so the slaying logic keyed on them is title data.
 
 MM8 also ships the source spreadsheets of its binary tables (`sounds.txt`, `sft.txt` and others). The engine reads
 the binary tables and doesn't need them. `quest.txt` beside `quests.txt` looks like a leftover and nothing needs it.

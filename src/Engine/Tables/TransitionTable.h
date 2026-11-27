@@ -10,4 +10,4 @@ class Blob;
  */
 void initializeTransitions(const Blob &transitions);
 
-extern std::array<std::string, 465> pTransitionStrings;
+extern std::array<std::string, 501> pTransitionStrings;

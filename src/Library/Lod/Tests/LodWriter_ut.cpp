@@ -45,3 +45,31 @@ UNIT_TEST(LodWriter, TestWrite) {
     EXPECT_EQ(reader.read("3").str(), file3);
     EXPECT_EQ(reader.read("4").str(), file4);
 }
+
+UNIT_TEST(LodWriter, MM8LongNames) {
+    // MM8 entry names were cut to 16 bytes, so names that shared their first 16 bytes collided.
+    LodInfo info;
+    info.version = LOD_VERSION_MM8;
+    info.description = "Language LOD";
+    info.rootName = "language";
+
+    std::string name1 = "01female_wince_long_name_a.wav";
+    std::string name2 = "01female_wince_long_name_b.wav";
+    std::string file1 = "first";
+    std::string file2 = "second";
+
+    Blob lod;
+    BlobOutputStream stream(&lod, "language.lod");
+
+    LodWriter writer(&stream, info);
+    writer.write(name1, Blob::view(file1));
+    writer.write(name2, Blob::view(file2));
+    writer.close();
+    stream.close();
+
+    LodReader reader(std::move(lod));
+    EXPECT_EQ(reader.info().version, LOD_VERSION_MM8);
+    EXPECT_EQ(reader.ls(), (std::vector<std::string>{name1, name2}));
+    EXPECT_EQ(reader.read(name1).str(), file1);
+    EXPECT_EQ(reader.read(name2).str(), file2);
+}

@@ -47,15 +47,16 @@ event scripts and binary tables move to `Data/EnglishT.lod`. Sounds and some int
 
 The two `English*` archives use a different LOD layout, version string `MMVIII` with root directory `language`:
 
-- A directory entry is 76 bytes: a 64-byte name, then offset, size and a zero word. `LodFileEntry_MM8` in
-  [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h) reads only 16 name bytes. In `EnglishD.lod` 350 names
-  are longer than that, and 41 are lost to collisions once cut. Every full name is unique and the directory is
-  sorted case-insensitively, so there are no native duplicate names to resolve. Fix the entry struct and the
-  writer, and keep strict duplicate checks.
+- A directory entry is 76 bytes: a 64-byte name, then offset, size and a zero word, as `LodFileEntry_MM8` in
+  [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h) reads it. In `EnglishD.lod` 350 names are longer than 16
+  bytes. Every full name is unique and the directory is sorted case-insensitively, so there are no native duplicate
+  names to resolve and readers keep strict duplicate checks.
 - An entry payload starts with a 96-byte header: a 64-byte name, then the same 32 bytes as the tail of
-  `LodImageHeader_MM6` (data size, decompressed size, flags `0x100`). `lod::detectCompressedPseudoImage` in
-  [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp) knows only the 48-byte header, so nothing in these
-  archives decodes today. With the wider header every entry in both archives decompresses to its declared size.
+  `LodImageHeader_MM6` (data size, decompressed size, flags). Most entries are compressed sounds and tables. Some
+  are interface images with a real width and height. `lod::convertLanguageEntry` in
+  [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp) shortens the header to the 48-byte form, after which
+  the ordinary decoders read every entry of both archives. Only an archive of version `MMVIII` gets the conversion.
+  `LodTool` applies it unless asked for raw entries.
 
 `games.lod` map entries use the usual compressed header and decode today. `ResourceManager::open` picks
 `data/events.lod` for every title but MM6, and `AudioPlayer` always opens `sounds/audio.snd`. Both become archive

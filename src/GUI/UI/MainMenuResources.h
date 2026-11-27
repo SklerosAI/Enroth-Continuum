@@ -29,9 +29,18 @@ struct MainMenuResources {
     MusicId music = MUSIC_MAIN_MENU;
     float musicStartSeconds = 0;
     bool exitHasHotkey = true;
+    bool localized = false;
 };
 
 inline constexpr MainMenuResources mainMenuResources(GameTitle title) {
+    if (title == GameTitle::MM8) {
+        return {
+            "title.pcx",
+            {{{"T_new_ht", "T_new_dn", {515, 205}}, {"T_load_ht", "T_load_dn", {515, 243}},
+              {"T_cred_ht", "T_cred_dn", {515, 281}}, {"T_quit_ht", "T_quit_dn", {515, 319}}}},
+            {106, 32}, 1, MUSIC_MAIN_MENU, 0, true, true
+        };
+    }
     if (title == GameTitle::MM6) {
         return {
             "title.pcx",

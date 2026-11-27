@@ -16,6 +16,7 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Graphics/ImageLoader.h"
+#include "GUI/UI/MainMenuResources.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/MapTable.h"
@@ -222,5 +223,18 @@ UNIT_TEST(MM8ResourceArchives, OwnedLocalizedImagesUseTheExplicitMediaSource) {
         EXPECT_EQ(image.size(), loader.loadSize());
         EXPECT_EQ(image.width(), 640);
         EXPECT_EQ(image.height(), 480);
+    }
+    const MainMenuResources menu = mainMenuResources(GameTitle::MM8);
+    ASSERT_TRUE(menu.localized);
+    EXPECT_FALSE(mainMenuResources(GameTitle::MM6).localized);
+    EXPECT_FALSE(mainMenuResources(GameTitle::MM7).localized);
+    for (const MainMenuButtonResource &button : menu.buttons) {
+        for (std::string_view name : {button.icon, button.pressedIcon}) {
+            SCOPED_TRACE(name);
+            const RgbaImage image = resources.localizedIcon(name);
+            ASSERT_TRUE(image);
+            EXPECT_EQ(image.size(), menu.buttonSize);
+            EXPECT_EQ(resources.localizedIconSize(name), menu.buttonSize);
+        }
     }
 }

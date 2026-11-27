@@ -101,7 +101,8 @@ mandatory headless acceptance gates.
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
   checks. Resource/audio providers use MM8 archive roles. Rule execution, media presentation and runtime behavior
   remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
-- **C5 text-table foundation.** C4 parsing and the first C5 map/transition/autonote readers are integrated. Remaining text tables stay active. The language
+- **C5 text-table foundation.** C4 parsing and C5 map/transition/autonote, monster, hostility, house and spell readers
+  are integrated. Remaining text tables stay active. The language
   name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Roster ownership, native ID translation,
   unresolved event execution and explicit localized-art bindings still block gameplay admission.
 - **Autonote persistence.** MM8 note IDs exceed the Party's 208-bit storage. Add title-owned capacity and preserve

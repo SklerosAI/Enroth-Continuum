@@ -9,11 +9,14 @@
 
 #include "Application/Startup/GameTitleStartup.h"
 #include "Application/Startup/PathResolver.h"
+#include "Core/Time/Time.h"
+#include "Engine/MM6/MM6Calendar.h"
 
 #include "Library/Environment/Interface/Environment.h"
 #include "Library/FileSystem/Native/NativeFileSystem.h"
 
 #include "Utility/System/Fs.h"
+#include "Utility/ScopedRollback.h"
 
 namespace {
 
@@ -104,6 +107,19 @@ UNIT_TEST(MM8Startup, MissingHomeDoesNotReuseCurrentDirectory) {
     StartupEnvironment environment;
     environment.paths.clear();
     EXPECT_THROW_MESSAGE((void)resolveGameUserPath(GameTitle::MM8, &environment), "separate MM8 profile");
+}
+
+UNIT_TEST(MM8Startup, NativeCalendarEpochsRetainCivilNewGameTime) {
+    EXPECT_EQ(gameTitleStartupInfo(GameTitle::MM6).startingYear, mm6::calendarStartingYear);
+    for (auto [title, year] : {std::pair{GameTitle::MM6, 1165}, std::pair{GameTitle::MM7, 1168},
+                              std::pair{GameTitle::MM8, 1172}}) {
+        ScopedRollback epoch(&gameStartingYear, gameTitleStartupInfo(title).startingYear);
+        CivilTime date = gameStartingTime.toCivilTime();
+        EXPECT_EQ(date.year, year);
+        EXPECT_EQ(date.month, 1);
+        EXPECT_EQ(date.day, 1);
+        EXPECT_EQ(date.hour, 9);
+    }
 }
 
 UNIT_TEST(MM8Startup, OwnAssetLayoutIsCaseInsensitive) {

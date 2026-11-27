@@ -16,7 +16,6 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/EngineIocContainer.h"
-#include "Engine/MM6/MM6Calendar.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/MM7/MM7AtomicSaveFile.h"
@@ -123,9 +122,9 @@ GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options
 }
 
 void GameStarter::initialize() {
+    gameStartingYear = gameTitleStartupInfo(_options.gameTitle).startingYear;
     if (_options.gameTitle == GameTitle::MM6) {
         mm6::resetRawCursorShopProcessOwners(GameTitle::MM6);
-        gameStartingYear = mm6::calendarStartingYear;
     }
 
     // Init environment.

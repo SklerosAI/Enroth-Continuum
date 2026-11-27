@@ -302,8 +302,12 @@ A few more resolve after dropping MM7's `-a`, `-b` and `-c` alignment-theme suff
 majority are absent: the main HUD frame and its buttons, menus, rest, save and load, the party-creation class
 icons, minimap zoom and the character-screen tabs. MM8 ships replacement art under other names, some of it in
 `EnglishD.lod`. An explicit localized-image provider and separate asset cache can read that archive without changing
-the ordinary icons source or resolving same-name entries implicitly. Screen bindings still need integration.
+the ordinary icons source or resolving same-name entries implicitly. The MM8 main-menu descriptor now uses this
+provider for its native title background and buttons. Other screen bindings still need integration.
 MM8 also ships twelve spellbook school sets against MM7's nine.
+
+The startup calendar epochs are explicit: MM6 1165, MM7 1168 and MM8 1172. The shared new-game timestamp still
+represents January 1 at 09:00 in each title's year.
 
 NPC portraits are numbered with four digits in MM8 and three in MM7, so the `npc{:03}` name format in the dialogue
 and house code needs a title width. MM8 has no image for most MM7 portrait numbers.

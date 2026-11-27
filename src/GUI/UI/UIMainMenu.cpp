@@ -1,6 +1,7 @@
 #include "GUI/UI/UIMainMenu.h"
 
 #include <string>
+#include <string_view>
 
 #include "GUI/UI/MainMenuResources.h"
 
@@ -25,18 +26,22 @@ static std::string hoverIcon(const MainMenuResources &resources, const MainMenuB
     return fmt::format("start{:02}{}", frame, button.icon.back());
 }
 
+static GraphicsImage *menuIcon(const MainMenuResources &resources, std::string_view name) {
+    return resources.localized ? assets->getLocalizedIcon(name) : assets->getIcon(name);
+}
+
 GUIWindow_MainMenu::GUIWindow_MainMenu() :
     GUIWindow(WINDOW_MAIN_MENU, {0, 0}, render->GetRenderDimensions()) {
     const MainMenuResources resources = mainMenuResources(engine->gameTitle());
-    main_menu_background = assets->getIcon(resources.background);
+    main_menu_background = menuIcon(resources, resources.background);
 
-    ui_mainmenu_new = assets->getIcon(resources.buttons[0].pressedIcon);
-    ui_mainmenu_load = assets->getIcon(resources.buttons[1].pressedIcon);
-    ui_mainmenu_credits = assets->getIcon(resources.buttons[2].pressedIcon);
-    ui_mainmenu_exit = assets->getIcon(resources.buttons[3].pressedIcon);
+    ui_mainmenu_new = menuIcon(resources, resources.buttons[0].pressedIcon);
+    ui_mainmenu_load = menuIcon(resources, resources.buttons[1].pressedIcon);
+    ui_mainmenu_credits = menuIcon(resources, resources.buttons[2].pressedIcon);
+    ui_mainmenu_exit = menuIcon(resources, resources.buttons[3].pressedIcon);
 
     auto buttonSize = [&](int button) {
-        Sizei size = resources.buttonSize.isEmpty() ? assets->getIcon(resources.buttons[button].icon)->size() : resources.buttonSize;
+        Sizei size = resources.buttonSize.isEmpty() ? menuIcon(resources, resources.buttons[button].icon)->size() : resources.buttonSize;
         return Sizei(size.w - 1, size.h - 1);
     };
     InputAction exitAction = resources.exitHasHotkey ? INPUT_ACTION_EXIT_GAME : INPUT_ACTION_INVALID;
@@ -64,7 +69,7 @@ void GUIWindow_MainMenu::Update() {
     for (GUIButton *pButton : vButtons) {
         if (pButton->Contains(pt.x, pt.y) && pButton->msg_param < resources.buttons.size()) {
             const MainMenuButtonResource &button = resources.buttons[pButton->msg_param];
-            render->DrawQuad2D(assets->getIcon(hoverIcon(resources, button, _hoverFrame)), button.position);
+            render->DrawQuad2D(menuIcon(resources, hoverIcon(resources, button, _hoverFrame)), button.position);
         }
     }
 

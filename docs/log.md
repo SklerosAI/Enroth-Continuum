@@ -136,3 +136,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   lower native budgets for new games while preserving native stat rules and existing saves. No override is active.
 - 2026-11-27: Added occupied-member roster ownership, MM8 native terrain-bank projection, creation-rule helpers and
   explicit localized-image loading. Native creation, roster gameplay and headless runtime admission remain gated.
+- 2026-11-27: MM8 native monster, hostility, house and spell catalog readers integrated; main-menu art and calendar epoch select MM8 explicitly. Runtime admission remains closed.

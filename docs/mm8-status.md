@@ -22,7 +22,8 @@ decode language payloads, including the locally checked text, image and audio en
 providers now select EnglishT for MM8 tables/events and EnglishD for sound data, with header conversion chosen by
 archive metadata. MM6/MM7 keep their original archive roles and the MM6 sound-name repair. Localized interface art
 now has an explicit EnglishD image loader and separate cache, including owned-data checks for the title and creation
-backgrounds. Screen-specific UI bindings remain open. MM8 does not use the MM7 resource-mask table.
+backgrounds. The main-menu descriptor selects MM8's localized background and button art explicitly. Other
+screen-specific UI bindings remain open. MM8 does not use the MM7 resource-mask table.
 Movie startup selects MM8's native VID pair, with owned-entry lookup checks. House-movie metadata and playback
 bindings still need MM8 integration.
 
@@ -43,9 +44,14 @@ tests pass. This does not implement MM8 recruitment, five-slot presentation, nat
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. The fifth member, unknown variables and instructions whose
 MM8 execution differs from the shared handlers still refuse execution. C5 map metadata, transitions and autonote
-texts are integrated. Map rows are bounded and their populated filenames match the native base-map set. Remaining
+texts are integrated. Monster, hostility, house and spell text readers also accept their native MM8 layouts.
+Spell numbers translate into shared or MM8-specific semantic IDs; this does not implement their effects or learned
+spell storage. Map rows are bounded and their populated filenames match the native base-map set. Remaining
 text-table and semantic-ID work stays active.
 Roster-dependent event execution and runtime admission stay gated.
+
+Startup metadata assigns MM8 its native 1172 calendar epoch. MM6 retains 1165 and MM7 retains 1168, with the same
+new-game civil date and time. This metadata does not start an MM8 session.
 
 Autonote text coverage does not imply persistence. The shared Party stores 208 bits and MM7 snapshots use 26 bytes.
 MM8 needs a larger title-owned state and codec contract before higher notes can be recorded or saved.

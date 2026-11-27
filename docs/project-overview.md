@@ -30,6 +30,8 @@ shared code. Original game data never enters the repository (see [Source and pri
 - **Later party transfer.** The owner wants an Atlas interpreter for opt-in party conversion along
   MM6 → MM7 → MM8, after the source and destination games work. Support case-by-case mappings and procedural rules.
   Preserve source saves and write a new destination slot. See the [deferred interpreter plan](mm8-implementation-plan.md#deferred-atlas-party-interpreter).
+  First support Dragoon and Minotaur, with class definitions for all three games. See the
+  [cross-game character plan](cross-game-characters.md), including full Minotaur Self/Light and MM7's evil/Dark route.
 
 ## Title boundaries
 

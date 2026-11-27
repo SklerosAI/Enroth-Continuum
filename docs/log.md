@@ -117,3 +117,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and C5 text-table foundation milestones remain active, with incomplete gameplay still refused at startup.
 - 2026-11-27: Integrated C4 MM8 event-dialect parsing, including variable/selector translation, changed instruction
   widths and malformed-input refusals. Unported execution stays explicit and gated. C5 text-table work continues.
+- 2026-11-27: The owner selects Dragoon and Minotaur as the first Atlas transfer cohort and plans both families for
+  MM6/MM7/MM8. Minotaur gets full Self/Light, with Dark on MM7's evil route. This addition is planning only.

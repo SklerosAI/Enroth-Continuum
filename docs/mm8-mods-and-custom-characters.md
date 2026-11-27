@@ -47,6 +47,10 @@ save/load. Check that adding a definition leaves existing vanilla and custom ide
 
 ## Minotaur and Minotaur Lord
 
+The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The
+[cross-game character plan](cross-game-characters.md) owns that planning-only extension, including MM7's evil/Dark
+Minotaur route. The MM8-specific progression below remains the required Light definition.
+
 The enhancement is a separate MM8 option over the existing Minotaur family. Self Magic means all three schools:
 **Body, Mind and Spirit**. The owner also requests the **full Light Magic progression**, with Grandmaster at Lord.
 
@@ -92,7 +96,7 @@ not statements that the MM7 hooks already work for MM8.
 | Enhanced Minotaur | The complete Self and Light progression above, plus the preserved earlier class targets. |
 | Atlas and session status | Separate MM8 launch choices, asset management and an accurate read-only session-mods view. |
 
-Dragoon uses an audited MM8 progression and promotion route. Do not copy MM7's four-tier family or native IDs into
+Dragoon uses an audited MM8 progression and promotion route. Do not copy MM7's four class forms or native IDs into
 MM8's two-tier model. Its Inn candidate and any conditional starting-class rule use the generic registration and
 campaign receipts, rather than another hard-coded recruit path.
 

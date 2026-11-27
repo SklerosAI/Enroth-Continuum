@@ -64,6 +64,9 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 ## Tooling
 
+- [Cross-game Dragoon and Minotaur plan](cross-game-characters.md): deferred class support in all three titles and
+  the first manual/procedural Atlas character-transfer cohort, including Minotaur Self/Light and MM7's Dark branch.
+
 - [Testing](testing.md): unit and game tests, consolidated spell batches, tapes, hidden captures and the gate runners.
 - [Build and dev setup on macOS](build-and-dev-setup.md): toolchain, targets, style checks, the offline MM7 build and
   local game data.

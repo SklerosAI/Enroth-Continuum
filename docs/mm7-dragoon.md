@@ -18,6 +18,10 @@ original portraits, voices and paperdolls, with a supplied Atlas icon staged int
 Original class IDs and their data remain intact. Dragoon is the implemented custom class. Alchemist and MM8 class
 proposals remain design material.
 
+The owner also requests future Dragoon support in MM6/MM8 and a Minotaur family across all three games. This is a
+[planning-only extension](cross-game-characters.md), with Dragoon and Minotaur as the first Atlas transfer cohort.
+It does not change the implemented MM7 definition below.
+
 ## Creation and progression
 
 Spear and Air are mandatory starting skills. Optional choices are Bow, Leather, Water, Repair, Meditation,

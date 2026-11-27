@@ -307,6 +307,11 @@ work. Provide hooks through stable character identity, title catalogs and detach
 the current MM8 foundation. The eventual interpreter supports both case-by-case character/party mappings and
 procedural conversion rules with explicit overrides.
 
+The initial cohort is the **Dragoon and Minotaur**, with both class families planned for all three titles.
+The Minotaur has full Body/Mind/Spirit plus Light, or Dark on MM7's evil route. The
+[cross-game character plan](cross-game-characters.md) owns these deferred class definitions, per-title mastery
+boundaries and the manual/procedural transfer sequence. No cross-game class or transfer code is requested now.
+
 Use a versioned title-neutral transfer model and separate source readers, mapping policies and destination writers.
 Map classes/promotions, skills/masteries, stats, experience, equipment and appearance according to the destination's
 legal rules. Preview losses, substitutions and unsupported mod dependencies before writing a new destination slot.

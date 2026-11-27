@@ -17,6 +17,10 @@ Its MM8 card detects data only. The reserved `mm8-isolated-runtime` ref is not t
 validation uses the MM8 language/graphics/map/movie archives and `MM8-Rel.exe`, not MM7's events/SND files.
 These are startup boundaries, not an implemented save format or playable session.
 
+The LOD library preserves full MM8 language-entry names. Its archive-aware header conversion and `LodTool` can
+decode language payloads, including the locally checked text, image and audio entries. Runtime resource/audio
+providers do not yet use these archives, so this establishes a format foundation only.
+
 ## First runtime gate
 
 The [implementation plan](mm8-implementation-plan.md), [architecture](mm8-architecture.md) and
@@ -48,6 +52,7 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 - [GameTitle.h](../src/Engine/GameTitle.h)
 - [OpenEnroth build targets](../src/Bin/OpenEnroth/CMakeLists.txt)
 - [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
+- [Language entry conversion](../src/Library/LodFormats/LodFormats.cpp), [LodTool](../src/Bin/LodTool/LodTool.cpp)
 - [AtlasApp.swift](../launcher/AtlasApp.swift), [GameBuild.swift](../launcher/GameBuild.swift)
 - [Asset readiness](mm8-assets.md), checked locally on 2026-11-27
 

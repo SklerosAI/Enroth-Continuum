@@ -110,3 +110,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: MM8 foundation adds explicit startup identity, data/profile/config dispatch and isolated CLI/test
   selection. Startup refuses the unavailable runtime before touching profiles or data. The roadmap defers an Atlas
   MM6-to-MM7-to-MM8 party interpreter with case-by-case and procedural conversion policies.
+- 2026-11-27: Integrated Claude's MM8 language archive foundation, preserving full names and converting wide payload
+  headers in library/tool consumers. Runtime archive-role and audio integration remain open.

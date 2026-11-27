@@ -304,8 +304,8 @@ Its mapping/balance policies can be agreed per party and later generalized proce
 
 - **Executable consumer validation.** Identity and static table location are resolved in planning. Implement bounded
   reads from the recognized GOG 1.0 image and verify formulas/consumers. The reference relink is not a drop-in rule source.
-- **Language archive decoding.** Current code truncates 64-byte names and misses 96-byte payload headers. The format
-  is established locally, but its reader/writer/consumer repair still needs implementation and tests.
+- **Language archive consumers.** Library and tool support now preserves 64-byte names and converts 96-byte payload
+  headers. Runtime archive roles and their consumer wiring still need implementation and tests.
 - **Roster identity and restrictions.** Native protagonist/inn/dismissal semantics need an authoritative contract,
   especially for inactive inventory, quest/recruit state and delayed actions.
   Resolve 51 numbered table templates against the reference's 50 live records before assigning roster indexes.

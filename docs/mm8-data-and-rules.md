@@ -274,12 +274,13 @@ and house code needs a title width. MM8 has no image for most MM7 portrait numbe
 The MM8 interface is a full skin: names and positions. One per-title table can hold it and absorb the seven title
 functions MM6 added in `GUI/Hud*Resources.h`.
 
-## Shared code today
+## Shared code audit
 
-`GameTitle` has two values and nothing switches on it. Every title branch in shared code is a binary `if` or
-ternary, so a third value gets no compiler help. The patterns, most common first:
+At the planning baseline, `GameTitle` has two values and shared title branches use binary `if` or ternary dispatch.
+The initial foundation adds MM8 identity and explicit startup switches, with runtime admission refused before
+profile/data initialization. Remaining gameplay consumers still need an audit of these patterns:
 
-| Pattern | What MM8 gets today |
+| Pattern | Risk if MM8 reaches this consumer |
 | --- | --- |
 | `== GameTitle::MM6`, MM7 in the `else` | The MM7 arm, wrong for paths, saves, archives and map IDs, and unverified for every rule. |
 | `!= GameTitle::MM6` | MM7 behavior, including the MM7 profile and party setup. |
@@ -332,8 +333,8 @@ MM8, 28 MM8-only, an older MM8 list and map and script fixes. Many shared fixes 
 MM8-only examples include Vampire Mind immunity, monster casting of several spells, recruitment in turn-based mode,
 Lloyd's Beacon images for roster characters past the tenth, and campaign script fixes. The patch hooks 1.1
 addresses, so each fix is ported as behavior behind a `gameplay.fix_*` flag, never by patching the executable.
-Psychic Shock's dice is the one fix visible in the rule data. Whether MM8 fixes default on is the owner's call, as
-it was for [MM6](mm6-grayface-patch-reference.md).
+Psychic Shock's dice is the one fix visible in the rule data. The owner specifies that MM8 fixes default on, with
+individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-patch-reference.md).
 
 ## Open data questions
 

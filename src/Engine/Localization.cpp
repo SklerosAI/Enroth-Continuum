@@ -2,11 +2,16 @@
 
 #include <algorithm>
 #include <array>
+#include <ranges>
+#include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/mm7text_ru.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -42,15 +47,43 @@ std::string Localization::skillValueShortString(CombinedSkillValue skillValue) c
     return fmt::sprintf(this->_skillValueShortTemplates[skillValue.mastery()], skillValue.level()); // NOLINT: not std::sprintf.
 }
 
-//----- (00452C49) --------------------------------------------------------
-bool Localization::initialize() {
-    Blob globalBlob = engine->resources()->eventsData("global.txt");
+/**
+ * @param global                        Contents of `global.txt`.
+ * @return                              Its strings by id, with an empty string for an id the table skips.
+ */
+static std::vector<std::string> parseGlobalStrings(std::string_view global) {
+    std::vector<std::string> result;
 
     // global.txt table structure: index | text (localized).
-    for (std::string_view line : split(globalBlob.str()).by("\r\n").drop(2).skip("")) {
+    for (std::string_view line : split(global).by("\r\n").drop(2).skip("")) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
-        LstrId i = static_cast<LstrId>(fromString<int>(tokens[0]));
-        _localizationStrings[i] = unquote(tokens[1]);
+        int id = fromString<int>(tokens[0]);
+        if (id < 0)
+            throw std::out_of_range(fmt::format("Negative global.txt id {}", id));
+        if (static_cast<size_t>(id) >= result.size())
+            result.resize(id + 1);
+        result[id] = unquote(tokens[1]);
+    }
+
+    return result;
+}
+
+//----- (00452C49) --------------------------------------------------------
+bool Localization::initialize() {
+    Blob global = engine->resources()->eventsData("global.txt");
+    Blob classes = engine->resources()->eventsData("class.txt");
+    Blob skills = engine->resources()->eventsData("skilldes.txt");
+    Blob stats = engine->resources()->eventsData("stats.txt");
+    initialize(engine->gameTitle(), global.str(), classes.str(), skills.str(), stats.str());
+    return true;
+}
+
+void Localization::initialize(GameTitle title, std::string_view global, std::string_view classes, std::string_view skills, std::string_view stats) {
+    const std::vector<std::string> globalStrings = parseGlobalStrings(global);
+    for (int id = 0; id < static_cast<int>(globalStrings.size()); id++) {
+        if (title == GameTitle::MM8 && id > std::to_underlying(LSTR_LAST_MM7))
+            break; // The engine keeps its own strings past MM7's ids. MM8's strings there are read from globalStrings.
+        _localizationStrings.at(static_cast<LstrId>(id)) = globalStrings[id];
     }
 
     // Only the Russian (Buka) localization uses `^`-tokens, see `sprintfex` in `mm7text_ru.h`.
@@ -113,17 +146,15 @@ bool Localization::initialize() {
     initializeDayNames();
     initializeMoonPhaseNames();
 
-    initializeClassNames();
-    initializeAttributeNames();
-    initializeSkillNames();
+    initializeClassNames(title, classes, globalStrings);
+    initializeAttributeNames(stats);
+    initializeSkillNames(title, skills, globalStrings);
     initializeCharacterConditionNames();
 
     initializeSpellSchoolNames();
     initializeSpellNames();
 
-    initializeNpcProfessionNames();
-
-    return true;
+    initializeNpcProfessionNames(title);
 }
 
 void Localization::initializeSpellNames() {
@@ -196,8 +227,8 @@ void Localization::initializeSpellNames() {
     this->_actorBuffNames[ACTOR_BUFF_HAMMERHANDS]              = this->_localizationStrings[LSTR_HAMMERHANDS];
 }
 
-void Localization::initializeNpcProfessionNames() {
-    if (engine->gameTitle() == GameTitle::MM6) {
+void Localization::initializeNpcProfessionNames(GameTitle title) {
+    if (title == GameTitle::MM6) {
         // MM6.exe's profession names, global.txt ids by npcprof.txt profession id.
         static constexpr std::array<int, 78> mm6ProfessionNameIds = {
             153, 308, 309, 7, 306, 310, 311, 312, 313, 314, 105, 315, 316, 317, 115, 318, 319, 320, 321, 322,
@@ -290,7 +321,12 @@ void Localization::initializeCharacterConditionNames() {
     this->_characterConditions[CONDITION_GOOD]              = this->_localizationStrings[LSTR_GOOD];
 }
 
-void Localization::initializeSkillNames() {
+void Localization::initializeSkillNames(GameTitle title, std::string_view skills, const std::vector<std::string> &globalStrings) {
+    if (title == GameTitle::MM8) {
+        initializeMm8SkillNames(skills, globalStrings);
+        return;
+    }
+
     this->_skillNames[SKILL_STAFF]       = this->_localizationStrings[LSTR_STAFF];
     this->_skillNames[SKILL_SWORD]       = this->_localizationStrings[LSTR_SWORD];
     this->_skillNames[SKILL_DAGGER]      = this->_localizationStrings[LSTR_DAGGER];
@@ -337,9 +373,8 @@ void Localization::initializeSkillNames() {
     //    "So don't expect to become thwonking killer and devastating anyone beyond weaklings.";
 
     // skilldes.txt table structure: name | description | normal | expert | master | grandmaster (all fields localized).
-    Blob skillDesBlob = engine->resources()->eventsData("skilldes.txt");
-    for (auto [line, i] : split(skillDesBlob.str()).by("\r\n").drop(1).skip("").zip(allVisibleSkills())) {
-        if (engine->gameTitle() == GameTitle::MM6) {
+    for (auto [line, i] : split(skills).by("\r\n").drop(1).skip("").zip(allVisibleSkills())) {
+        if (title == GameTitle::MM6) {
             std::array<std::string_view, 5> tokens = split(line).by('\t');
             const Skill skill = i == SKILL_DODGE ? SKILL_LEARNING : i;
             _skillDescriptions[skill] = unquote(tokens[1]);
@@ -358,7 +393,33 @@ void Localization::initializeSkillNames() {
     }
 }
 
-void Localization::initializeClassNames() {
+void Localization::initializeMm8SkillNames(std::string_view skills, const std::vector<std::string> &globalStrings) {
+    // MM8-Rel.exe's skill names, global.txt ids by native skill number.
+    static constexpr std::array<int, 39> mm8SkillNameIds = {
+        271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 289, 290, 291, 287,
+        288, 693, 694, 695, 292, 293, 294, 295, 296, 297, 234, 300, 50, 77, 88, 89, 90, 95, 301};
+    for (int native = 0; native < static_cast<int>(mm8SkillNameIds.size()); native++)
+        _skillNames[*mm8::engineSkill(native)] = globalStrings.at(mm8SkillNameIds[native]);
+    _skillNames[SKILL_INVALID] = globalStrings.at(std::to_underlying(LSTR_NONE));
+
+    // skilldes.txt table structure: name (not used) | description | normal | expert | master | grandmaster, by native skill number.
+    for (auto [line, native] : split(skills).by("\r\n").drop(1).skip("").zip(std::views::iota(0, static_cast<int>(mm8SkillNameIds.size())))) {
+        std::array<std::string_view, 6> tokens = split(line).by('\t');
+        const Skill skill = *mm8::engineSkill(native);
+        _skillDescriptions[skill] = unquote(tokens[1]);
+        _skillDescriptionsNormal[skill] = unquote(tokens[2]);
+        _skillDescriptionsExpert[skill] = unquote(tokens[3]);
+        _skillDescriptionsMaster[skill] = unquote(tokens[4]);
+        _skillDescriptionsGrand[skill] = unquote(tokens[5]);
+    }
+}
+
+void Localization::initializeClassNames(GameTitle title, std::string_view classes, const std::vector<std::string> &globalStrings) {
+    if (title == GameTitle::MM8) {
+        initializeMm8ClassNames(classes, globalStrings);
+        return;
+    }
+
     this->_classNames[CLASS_KNIGHT] = this->_localizationStrings[LSTR_KNIGHT];
     this->_classNames[CLASS_CAVALIER] = this->_localizationStrings[LSTR_CAVALIER];
     this->_classNames[CLASS_CHAMPION] = this->_localizationStrings[LSTR_CHAMPION];
@@ -409,9 +470,8 @@ void Localization::initializeClassNames() {
     this->_classNames[CLASS_DREAD_LANCER] = "Dread Lancer";
 
     // class.txt table structure: name (localized) | description (localized) | base class name (not localized, not used).
-    Blob classBlob = engine->resources()->eventsData("class.txt");
-    for (auto [line, i] : split(classBlob.str()).by("\r\n").drop(1).skip("").zip(_classDescriptions.indices())) {
-        if (engine->gameTitle() == GameTitle::MM6) {
+    for (auto [line, i] : split(classes).by("\r\n").drop(1).skip("").zip(Segment(CLASS_FIRST, CLASS_LAST))) {
+        if (title == GameTitle::MM6) {
             std::array<std::string_view, 2> tokens = split(line).by('\t');
             _classNames[i] = unquote(tokens[0]);
             _classDescriptions[i] = unquote(tokens[1]);
@@ -420,11 +480,23 @@ void Localization::initializeClassNames() {
         std::array<std::string_view, 3> tokens = split(line).by('\t');
         _classDescriptions[i] = unquote(tokens[1]);
     }
-    if (engine->gameTitle() == GameTitle::MM7) {
+    if (title == GameTitle::MM7) {
         _classDescriptions[CLASS_DRAGOON] = "Dragoons combine spear combat with Air magic, wearing light armor and using Intelligence for spell points.";
         _classDescriptions[CLASS_LANCER] = "Lancers advance the Dragoon's spear combat and Air magic through the Knight promotion quests.";
         _classDescriptions[CLASS_DRAGON_KNIGHT] = "Dragon Knights master the Dragoon's Light-path promotion.";
         _classDescriptions[CLASS_DREAD_LANCER] = "Dread Lancers master the Dragoon's Dark-path promotion.";
+    }
+}
+
+void Localization::initializeMm8ClassNames(std::string_view classes, const std::vector<std::string> &globalStrings) {
+    static constexpr int mm8FirstClassNameId = 677; // MM8-Rel.exe names native class N by global.txt id 677 + N.
+    for (Class classType : Segment(CLASS_FIRST_MM8, CLASS_LAST_MM8))
+        _classNames[classType] = globalStrings.at(mm8FirstClassNameId + *mm8::nativeClass(classType));
+
+    // class.txt table structure: name (not used) | description (localized) | notes. Only the first 16 rows are classes.
+    for (auto [line, classType] : split(classes).by("\r\n").drop(1).skip("").zip(Segment(CLASS_FIRST_MM8, CLASS_LAST_MM8))) {
+        std::array<std::string_view, 3> tokens = split(line).by('\t');
+        _classDescriptions[classType] = unquote(tokens[1]);
     }
 }
 
@@ -487,7 +559,7 @@ void Localization::initializeSpellSchoolNames() {
 }
 
 //----- (0041411B) --------------------------------------------------------
-void Localization::initializeAttributeNames() {
+void Localization::initializeAttributeNames(std::string_view stats) {
     this->_attributeNames[ATTRIBUTE_MIGHT]        = this->_localizationStrings[LSTR_MIGHT];
     this->_attributeNames[ATTRIBUTE_INTELLIGENCE] = this->_localizationStrings[LSTR_INTELLECT];
     this->_attributeNames[ATTRIBUTE_PERSONALITY]  = this->_localizationStrings[LSTR_PERSONALITY];
@@ -497,9 +569,8 @@ void Localization::initializeAttributeNames() {
     this->_attributeNames[ATTRIBUTE_LUCK]         = this->_localizationStrings[LSTR_LUCK];
 
     // stats.txt table structure: name | description (all fields localized).
-    Blob statsBlob = engine->resources()->eventsData("stats.txt");
     std::array<std::string, 26> statsDescs;
-    for (auto &&[line, desc] : split(statsBlob.str()).by("\r\n").drop(1).skip("").zip(statsDescs)) {
+    for (auto &&[line, desc] : split(stats).by("\r\n").drop(1).skip("").zip(statsDescs)) {
         std::array<std::string_view, 2> tokens = split(line).by('\t');
         desc = unquote(tokens[1]);
     }

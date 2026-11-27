@@ -1,4 +1,7 @@
+#include <algorithm>
 #include <cstdint>
+#include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -8,8 +11,12 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/MM6CircusPrizeEvent.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "MM6CampaignChain.h"
@@ -27,6 +34,81 @@ static constexpr int kYoungTwillen = 41;
 static constexpr int kEmilLime = 201;
 static constexpr ItemId kPearlOfPurity = static_cast<ItemId>(459);
 static constexpr ItemId kPearlOfPutrescence = static_cast<ItemId>(458);
+static constexpr int kBlaze = 392;
+static constexpr int kCircusDoor = 30;
+static constexpr int kCircusDay = 84; // March 28, the first day Blackshire's circus doors open.
+static constexpr ItemId kLodestone = static_cast<ItemId>(470);
+static constexpr ItemId kHarpyFeather = static_cast<ItemId>(471);
+static constexpr ItemId kGoldenPyramid = static_cast<ItemId>(472);
+static constexpr ItemId kKegOfWine = static_cast<ItemId>(473);
+static constexpr ItemId kFourLeafClover = static_cast<ItemId>(477);
+static constexpr ItemId kMagicLamp = static_cast<ItemId>(483);
+static constexpr ItemId kGems[] = {static_cast<ItemId>(436), static_cast<ItemId>(439), static_cast<ItemId>(442),
+                                   static_cast<ItemId>(443), static_cast<ItemId>(444), static_cast<ItemId>(445)};
+
+struct CircusGame {
+    int door;
+    int npc;
+    int topic;
+    Attribute attribute;
+};
+
+static constexpr CircusGame kCircusGames[] = {
+    {31, 393, 107, ATTRIBUTE_MIGHT},        // Sir William Tarquin.
+    {34, 394, 108, ATTRIBUTE_ENDURANCE},    // Pip Darkstone.
+    {32, 395, 109, ATTRIBUTE_SPEED},        // Shalaz Zalas.
+    {35, 396, 110, ATTRIBUTE_ACCURACY},     // Azure Windsong.
+    {36, 397, 111, ATTRIBUTE_LUCK},         // Gnimish Goroth.
+    {33, 398, 112, ATTRIBUTE_INTELLIGENCE}, // Teleron Prentice.
+};
+
+enum class TradeGoods {
+    Armor,
+    Weapon,
+    Accessory,
+    Gem,
+};
+
+struct CircusTrade {
+    int npc;
+    int door;
+    int topic;
+    ItemId prize;
+    TradeGoods goods;
+    int thanksText;
+};
+
+static constexpr CircusTrade kCircusTrades[] = {
+    {324, 57, 129, kGoldenPyramid, TradeGoods::Armor, 446},  // Najat Ramadi.
+    {380, 58, 130, kGoldenPyramid, TradeGoods::Weapon, 450}, // Kerman Murian.
+    {381, 59, 131, kGoldenPyramid, TradeGoods::Accessory, 451}, // Irbil Baktarian.
+    {324, 57, 132, kKegOfWine, TradeGoods::Armor, 446},
+    {380, 58, 133, kKegOfWine, TradeGoods::Weapon, 450},
+    {381, 59, 134, kKegOfWine, TradeGoods::Accessory, 451},
+    {219, 60, 135, kMagicLamp, TradeGoods::Gem, 453}, // Bandar Jahrom.
+};
+
+static int carriedCount(ItemId itemId) {
+    int result = pParty->pPickedItem.itemId == itemId;
+    for (const Character &character : pParty->pCharacters)
+        result += std::ranges::distance(character.inventory.entries(itemId));
+    return result;
+}
+
+static std::string npcText(int id) {
+    return pNPCTopics[id - 1].pText;
+}
+
+static bool isTradeGoods(ItemId itemId, TradeGoods goods) {
+    const ItemType type = pItemTable->items[itemId].type;
+    switch (goods) {
+    case TradeGoods::Armor: return isArmor(type);
+    case TradeGoods::Weapon: return isWeapon(type);
+    case TradeGoods::Accessory: return !isArmor(type) && !isWeapon(type);
+    case TradeGoods::Gem: return std::ranges::contains(kGems, itemId);
+    }
+    return false;
+}
 
 GAME_TEST(MM6SideQuestsBlackshire, EmmanuelComesHome) {
     // Joanne Cravitz in Blackshire pays for bringing her husband Emmanuel back from the Temple of the Snake, and he
@@ -173,4 +255,91 @@ GAME_TEST(MM6SideQuestsKriegspire, JeweledEgg) {
     EXPECT_EQ(experienceTape.adjacentDeltas(), tape<int64_t>(50000));
     EXPECT_EQ(reputationTape, tape(0, 100));
     EXPECT_EQ(emilTape, tape(std::pair(245, 355u), std::pair(245, 356u), std::pair(0, 0u)));
+}
+
+GAME_TEST(MM6SideQuestsBlackshire, CircusGamesAndPrizes) {
+    // The circus in Blackshire charges 50 gold a game, and a character at 200 in the game's attribute always wins a
+    // lodestone, a harpy feather or a four leaf clover, which lands on the cursor. Blaze the Circus Master turns down
+    // fewer than 10 points, and takes every prize for a keg of wine at 10 and for a golden pyramid at 30. Fixtures: the
+    // gold for the games, and a first character at 200 in every attribute.
+    startMM6SideQuestGame(game);
+    restMM6SideQuestPartyUntilDay(game, kCircusDay);
+    pParty->SetGold(5000);
+    for (const CircusGame &circusGame : kCircusGames)
+        pParty->pCharacters[0]._stats[circusGame.attribute] = 200;
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    auto goldTape = tapes.gold();
+    auto resultTape = tapes.custom([] { return std::pair(pParty->pPickedItem.itemId, current_npc_text); });
+    auto prizesTape = tapes.custom([] {
+        return std::tuple(carriedCount(kLodestone), carriedCount(kHarpyFeather), carriedCount(kFourLeafClover));
+    });
+    auto kegTape = tapes.totalItemCount(kKegOfWine);
+    auto pyramidTape = tapes.totalItemCount(kGoldenPyramid);
+    test.startTaping();
+
+    askMM6SideQuestNpc(game, "outb2.odm", kCircusDoor, kBlaze, 105);
+    for (const CircusGame &circusGame : kCircusGames)
+        askMM6SideQuestNpc(game, "outb2.odm", circusGame.door, circusGame.npc, circusGame.topic);
+    int games = static_cast<int>(std::size(kCircusGames));
+    for (askMM6SideQuestNpc(game, "outb2.odm", kCircusDoor, kBlaze, 105); pParty->pPickedItem.itemId != kKegOfWine && games < 20; games++) {
+        askMM6SideQuestNpc(game, "outb2.odm", kCircusGames[0].door, kCircusGames[0].npc, kCircusGames[0].topic);
+        askMM6SideQuestNpc(game, "outb2.odm", kCircusDoor, kBlaze, 105);
+    }
+    for (; mm6::circusPrizeScore(pParty->pCharacters) < 30 && games < 40; games++)
+        askMM6SideQuestNpc(game, "outb2.odm", kCircusGames[0].door, kCircusGames[0].npc, kCircusGames[0].topic);
+    askMM6SideQuestNpc(game, "outb2.odm", kCircusDoor, kBlaze, 105);
+
+    EXPECT_EQ(goldTape.adjacentDeltas().unique(), tape(-50));
+    EXPECT_EQ(goldTape.delta(), -50 * games);
+    EXPECT_EQ(resultTape[1].second, npcText(182)); // Too few points.
+    const std::pair<ItemId, int> prizes[] = {{kLodestone, 187}, {kHarpyFeather, 188}, {kFourLeafClover, 189}, {kKegOfWine, 183}, {kGoldenPyramid, 184}};
+    for (const auto &[held, text] : resultTape) {
+        if (text.empty() || text == npcText(182))
+            continue;
+        auto prize = std::ranges::find(prizes, held, &std::pair<ItemId, int>::first);
+        ASSERT_NE(prize, std::end(prizes)) << std::to_underlying(held);
+        EXPECT_EQ(text, npcText(prize->second));
+    }
+    EXPECT_EQ(prizesTape.front(), std::tuple(0, 0, 0));
+    EXPECT_EQ(prizesTape.back(), std::tuple(0, 0, 0));
+    EXPECT_EQ(kegTape, tape(0, 1));
+    EXPECT_EQ(pyramidTape, tape(0, 1));
+    EXPECT_EQ(resultTape.back().first, kGoldenPyramid);
+}
+
+GAME_TEST(MM6SideQuestsDragonsand, CircusPrizeTrades) {
+    // The circus tents in Dragonsand trade a golden pyramid or a keg of wine for armor with Najat Ramadi, a weapon with
+    // Kerman Murian and an accessory with Irbil Baktarian, and Bandar Jahrom trades a magic lamp for a gem. Each takes
+    // the prize from whoever carries it and puts the new item on the cursor. Bandar turns down a party without a lamp.
+    // Fixtures: three pyramids, three kegs and a lamp, spread over the party.
+    startMM6SideQuestGame(game);
+    auto tradeTape = tapes.custom([] {
+        return std::tuple(carriedCount(kGoldenPyramid), carriedCount(kKegOfWine), carriedCount(kMagicLamp), pParty->pPickedItem.itemId);
+    });
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    test.startTaping();
+
+    askMM6SideQuestNpc(game, "outb3.odm", kCircusTrades[6].door, kCircusTrades[6].npc, kCircusTrades[6].topic); // Bandar, without a lamp.
+    for (int i = 0; i < std::ssize(kCircusTrades); i++) {
+        Item item;
+        item.itemId = kCircusTrades[i].prize;
+        ASSERT_TRUE(pParty->pCharacters[(i + 1) % 4].inventory.tryAdd(item));
+    }
+    game.tick();
+    for (const CircusTrade &trade : kCircusTrades)
+        askMM6SideQuestNpc(game, "outb3.odm", trade.door, trade.npc, trade.topic);
+
+    ASSERT_EQ(tradeTape.size(), 2 + std::ssize(kCircusTrades));
+    EXPECT_EQ(tradeTape[0], std::tuple(0, 0, 0, ITEM_NULL));
+    EXPECT_EQ(tradeTape[1], std::tuple(3, 3, 1, ITEM_NULL));
+    for (int i = 0; i < std::ssize(kCircusTrades); i++) {
+        SCOPED_TRACE(kCircusTrades[i].topic);
+        const auto &[pyramids, kegs, lamps, held] = tradeTape[i + 2];
+        EXPECT_EQ(pyramids + kegs + lamps, std::ssize(kCircusTrades) - 1 - i);
+        EXPECT_TRUE(isTradeGoods(held, kCircusTrades[i].goods)) << std::to_underlying(held);
+        EXPECT_CONTAINS(textTape, npcText(kCircusTrades[i].thanksText));
+    }
+    EXPECT_CONTAINS(textTape, npcText(452)); // Bandar's offer.
 }

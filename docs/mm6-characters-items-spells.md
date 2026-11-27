@@ -390,7 +390,11 @@ points nor recovery. The party's own explosion deals the spell's monster damage 
 by the spell's element. Acid Burst and Blades launch from a third of the party's height like the other bolts, where
 MM6.exe uses half, see C20 in the [GrayFace reference](mm6-grayface-patch-reference.md).
 `gameplay.fix_starburst` drops a Meteor Shower or Starburst target farther than 5120 units, as the GrayFace patch
-does.
+does. Test `MM6ElementalSpells.StarburstRangeLimit`.
+
+Stun's throw sets the monster's speed (0x431A3E), and MM6.exe's outdoor movement sets a walking monster's speed from
+its stride every frame (0x4616C9), so only a monster that isn't walking slides back. Test
+`MM6ElementalSpells.StunThrowsMonsterBack`.
 
 Not ported: the portrait overlays of the buff and cure spells, and the 5020 unit range at which MM6.exe deletes a
 flying object.
@@ -479,7 +483,7 @@ routine (0x422580, jump table 0x429C74):
 | Remove Curse 49 | 0x426B01 | Timed cure, 3 minutes, 1 hour or 1 day per point. |
 | Guardian Angel 50 | 0x426B97 | Party buff slot 8 for an hour per point, power 0, read by the party death (`MM6PartyDeath.cpp`). The shared code reads that slot as MM7's party Haste, its recovery cut and the weakness when it ends are skipped for MM6. |
 | Turn Undead 52 | 0x426E16 | Every Ghost, Lich and Skeleton in view within 4096 units is afraid (actor buff 4) for 3 minutes per point and 3 seconds, at every mastery, with no save. The families come from `mm6::isUndead` (`MM6MonsterFamily.h`), the monster ID's family `(id - 1) / 3` being 24, 31 or 51. |
-| Raise Dead 53, Resurrection 55 | 0x427009, 0x427275 | Do nothing to a character who isn't dead or eradicated. Otherwise the character says the weak line if not weak yet, the condition is cured inside the window, and the character is left weak even when the spell came too late (0x427ADB). Hit points don't change, so a character below 0 is unconscious once raised. Raise Dead's window is 3 minutes, 1 hour or 1 day per point, Resurrection's 3 minutes, 3 hours or 3 days. |
+| Raise Dead 53, Resurrection 55 | 0x427009, 0x427275 | Timed cures of Dead and Eradicated that leave the character weak, see below. |
 | Remove Fear 57, Cure Paralysis 60 | 0x427534, 0x427741 | Timed cures. |
 | Cure Insanity 64 | 0x4279FC | Timed cure that leaves the character weak, as Raise Dead does. A weak and insane character's portrait shows the weakness. |
 | Mind Blast 58, Psychic Shock 65 | 0x4230E1 | Bolts (objects 6020 and 6090) that hit for 5 plus 1d2 per point and 12 plus 1d12 per point, as Magic. |
@@ -491,6 +495,18 @@ routine (0x422580, jump table 0x429C74):
 | Mass Fear 62 | 0x427819 | Every monster in view within 4096 units that isn't undead and fails its magic save is afraid for 3 minutes per point. |
 | Shared Life 54 | 0x4270EA | Pools the hit points of every character who isn't asleep, paralyzed, unconscious, dead, stone or eradicated, adds 1, 2 or 3 per point by mastery, and gives each the pool divided by their count, capped at the maximum. The descriptions say 1 at Expert and 2 at Master. |
 
+Raise Dead and Resurrection do nothing to a character who isn't dead or eradicated. Otherwise the character says the
+weak line if not weak yet, the condition is cured inside the window, and the character is left weak even when the spell
+came too late (0x427ADB). Raise Dead's window is 3 minutes, 1 hour or 1 day per point, Resurrection's 3 minutes, 3
+hours or 3 days. Hit points don't change, so a character below 0 is unconscious once raised. MM6.exe's time update
+(0x488787) sets a character at or below minus his maximum hit points dead on its next run, so one raised that low dies
+again at once, and a character eradicated that low stays dead after Resurrection. Damage (0x47FEE0) kills at minus the
+character's Endurance, so only a blow that went further leaves a character that low. Tests
+`MM6SpiritMindBodySpells.RaiseDeadAtMinusMaxHitPoints` and `ResurrectionAtMinusMaxHitPoints`.
+
+A feebleminded monster keeps its whole armor class against the party's to-hit roll and the monster-on-monster one,
+tests `MM6SpiritMindBodySpells.FeeblemindKeepsArmorAgainstTheParty` and `FeeblemindKeepsArmorAgainstMonsters`.
+
 Charm's descriptions say 3 minutes per point at Expert and 6 at Master. MM6.exe multiplies Normal's 3 by 2 at
 Expert and by 4 at Master. GrayFace's `FixCharm` (C11) hooks the Master branch at 0x4235B7, but its doubled value
 goes through the Expert doubling right after, so on the GOG executable it gives the same 12 minutes. The port keeps
@@ -498,8 +514,12 @@ MM6.exe's durations and has no flag for C11.
 
 None of these casts has a target that can turn it down, so each takes its spell points and recovery once cast. The
 portrait sparkles come from MM6.exe's per-spell table (`MM6ScreenOverlays.cpp`). Turn Undead's sprite on each monster
-is not ported. Telekinesis's picker is the shared one, MM6.exe's isn't traced. MM6.exe adds a picked item to the party
-even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
+is not ported. Telekinesis's picker is the shared one. MM6.exe's object case (0x427B92, dispatched through the table at
+0x429E0C) adds a picked item to the party without looking at the cursor, where the click pickup (0x45BB97) and the
+shared `ItemInteraction` skip an item while the party holds one. The difference can't be reached. MM6.exe's cast push
+(0x422000) gives spell 66 its picker flag 64 and stows a held item into a backpack, or drops it, before the picker
+opens (0x422302, calling 0x41FE70). The port's `pushSpellOrRangedAttack` stows it the same way. Test
+`MM6SpiritMindBodySpells.TelekinesisWhileHoldingAnItem`.
 
 ### Spells that pick an item
 

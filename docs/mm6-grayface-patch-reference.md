@@ -161,7 +161,7 @@ MM6 runs behind verification lists: `src/Engine/MM6/MM6SpellEffectGuard.h` for p
   64-tick AI timer. Tests `MM6TurnBased.PartyAndMonstersTakeTurns` (flipped) and `RoundTakesFiftyGameSeconds`.
 - **C19**. Starburst and Meteor Shower hit beyond arrow range (`FixStarburst=1`, `Hooks.pas:1048`). State: **fixed,
   flag**. `mm6::castElementalSpell` drops a target farther than 5120 units while `gameplay.fix_starburst` is on
-  (default), and the rocks fall 2048 units ahead of the party instead.
+  (default), and the rocks fall 2048 units ahead of the party instead. Test `MM6ElementalSpells.StarburstRangeLimit`.
 - **C20**. Blasters, Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal couldn't target rats, launch at
   height/2 while aim used height/3 (`FixDragonTargeting`, `Hooks.pas:2562`). State: **fixed by consistency**.
   MM6 attack spells and blasters launch from party height/3 (`CastSpellInfo.cpp`), aim uses /3 (`Actor.cpp`).

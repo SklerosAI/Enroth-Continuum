@@ -16,30 +16,13 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain
   checkpoints and the ending.
-- **Side quests without a test.** The circus games and prizes and the collectible buyers have no input-driven test.
-  `MM6FortunesTurn.CircusPrizeTrade*` covers only the mod's prize popup.
 - **Cell plates.** The cell plates of Sharry in `d03` and Sherell in `t3` can't be walked onto in a test, so
   `MM6SideQuestsNewSorpigal` and `MM6SideQuestsFreeHaven` teleport onto them. Why isn't known.
-- **Seer counter in saves.** The Seer's pilgrimage keeps its next month in day counter slot 6 (`MM6Seer.h`). No test
-  carries it through a save and a load.
 - **Save-path refusals.** The MM6 save path refuses, with a throw, state its sections can't represent. Nobody has read
   every refusal for one a player can reach, and no test saves with a projectile in flight.
 
 ## MM6: rules and combat
 
-- **Starburst range limit.** `gameplay.fix_starburst` (GrayFace C19) has no game test that casts at a monster beyond
-  5120 units. `MM6ElementalSpells.MeteorShowerAndStarburst` casts at 2500.
-- **Stun knockback.** Stun throws a monster back that fails its save. `MM6ElementalSpells.StunAndTurnToStone` checks
-  the recovery it adds, and no test watches the monster move.
-- **Feeblemind and armor halving.** Both shared to-hit routines skip MM7's armor halving on actor buff 8 under MM6,
-  the slot Feeblemind uses. `MM6SpiritMindBodySpells.Feeblemind` checks only that the monster stops casting, no test
-  hits a feebleminded monster.
-- **Raised below minus maximum hit points.** Raise Dead and Resurrection leave hit points unchanged, as MM6.exe's cases
-  do, and the MM6 per-frame check in `Engine.cpp` follows MM6.exe's time update (0x488787), which sets a character at
-  or below minus its maximum hit points dead. Read together, a character raised at that low dies again on the next
-  frame. No test raises such a character, and the outcome isn't checked in MM6.exe.
-- **Telekinesis picker.** Telekinesis uses the shared object picker, and MM6.exe's isn't traced. MM6.exe adds a picked
-  item to the party even while the party holds one, where the shared `ItemInteraction` leaves it on the ground.
 - **Oracle's wall.** On every entry the Oracle's script sends the wall in front of her (door 2) back into place, and it
   slides slowly, so Space reaches her only while it is still open. Which trigger runs that event, and whether MM6.exe
   keeps a moving door's progress across visits, are not traced. The chain steps on her plate first.

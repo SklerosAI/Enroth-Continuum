@@ -270,6 +270,27 @@ void teleportOntoMM6SideQuestIndoorPlate(EngineController &game, int eventId) {
     game.teleportTo(engine->_currentLoadedMapId, center, 0);
 }
 
+static int dayOfYear() {
+    const CivilTime time = pParty->GetPlayingTime().toCivilTime();
+    return (time.month - 1) * 28 + time.day;
+}
+
+void restMM6SideQuestPartyUntilDay(EngineController &game, int day) {
+    pParty->SetFood(1000);
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("oute3.odm"), Vec3f(-10346, -9472, 161), 180); // By the stable.
+    for (int rest = 0; rest < 300 && dayOfYear() < day; rest++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_R);
+        game.tick();
+        game.pressGuiButton("Rest_RestAndHeal");
+        game.tick();
+        while (current_screen_type == SCREEN_REST)
+            game.tick(); // The party rests eight hours, and the rest screen closes.
+        closeMM6SideQuestDialogue(game);
+    }
+    ASSERT_GE(dayOfYear(), day);
+}
+
 void putMM6SideQuestItemInBackpack(ItemId itemId) {
     Item item;
     item.itemId = itemId;

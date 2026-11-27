@@ -89,6 +89,7 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
             throw Exception("MM8 offscreen capture is unavailable until the graphical runtime is implemented.");
         if (result.dataPath.isEmpty() && !result.helpPrinted && !result.listRequested)
             throw Exception("MM8 game tests require an explicit --data-path.");
+        result.mm8FoundationTest = true;
     } else if (game != "mm7") {
         throw Exception("Unsupported game '{}'; choose mm6, mm7 or mm8.", game);
     } else if (result.offscreenCapture) {

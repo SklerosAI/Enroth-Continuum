@@ -349,6 +349,7 @@ struct Party {
     IndexedArray<uint8_t, ARENA_LEVEL_FIRST_VALID, ARENA_LEVEL_LAST_VALID> uNumArenaWins;
     IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactGenerated;  // 7ba
     IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactCollected;
+    std::array<bool, 43> mm8GeneratedArtifacts = {}; // Native MM8 artifact IDs 500..542, separate from legacy saves.
     bool artifactCollectionInitialized = false;
     uint8_t artifactCollectionVersion = 0;
     IndexedBitset<1, 208> _autonoteBits;

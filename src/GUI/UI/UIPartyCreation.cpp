@@ -30,6 +30,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM6PartyCreationLayout.h"
+#include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/UIPartyCreation.h"
 
 #include "Io/Mouse.h"
@@ -289,16 +290,20 @@ bool PartyCreationUI_Loop() {
     pTurnEngine->End(false);
 
     pParty->Reset();
-    pParty->createDefaultParty();
+    if (engine->gameTitle() != GameTitle::MM8)
+        pParty->createDefaultParty();
 
     pNPCStats->pNPCData = pNPCStats->pOriginalNPCData;
     pNPCStats->pGroups = pNPCStats->pOriginalGroups;
-    if (engine->gameTitle() != GameTitle::MM6)
+    if (engine->gameTitle() == GameTitle::MM7)
         pNPCStats->pNPCData[3].flags |= NPC_HIRED; // Lady Margaret. MM6's NPC 3 is Frank Fairchild in the Town Hall.
     if (engine->gameTitle() == GameTitle::MM6)
         pNPCStats->pAdditionalNPC.fill(NPCData()); // Street NPC generation keeps each slot's news topic, as MM6's 0x469210 does.
 
-    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_PartyCreation>();
+    if (engine->gameTitle() == GameTitle::MM8)
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM8PartyCreation>();
+    else
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_PartyCreation>();
     return !PartyCreationUI_LoopInternal();
 }
 
@@ -943,7 +948,10 @@ bool PartyCreationUI_LoopInternal() {
 
         // PlayerCreationUI_Draw();
         // MainMenu_EventLoop();
-        CreateParty_EventLoop();
+        if (engine->gameTitle() == GameTitle::MM8)
+            static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->processMessages();
+        else
+            CreateParty_EventLoop();
         render->BeginScene2D();
         GUI_UpdateWindows();
         render->Present();
@@ -963,6 +971,13 @@ bool PartyCreationUI_LoopInternal() {
     }
 
     pGUIWindow_CurrentMenu = nullptr;
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (!party_not_creation_flag)
+            finishMM8Creation();
+        pAudioPlayer->stopSounds();
+        return party_not_creation_flag;
+    }
 
     item.Reset();
     for (unsigned i = 0; i < 4; ++i) {

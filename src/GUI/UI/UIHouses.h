@@ -171,7 +171,8 @@ struct HouseAnimDescr {
 
 extern GraphicsImage *_591428_endcap;
 
-extern std::array<const HouseAnimDescr, 196> pAnimatedRooms;
+/** House presentation metadata from the current title, with no MM7 fallback for MM8. */
+HouseAnimDescr houseAnimation(int index);
 
 extern const IndexedArray<int, HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_DARK_GUILD> itemAmountInShop;
 

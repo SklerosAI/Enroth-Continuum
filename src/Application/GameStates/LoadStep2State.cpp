@@ -8,13 +8,15 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/MainMenuResources.h"
 
 FsmAction LoadStep2State::enter() {
     // TODO(Gerark) This specific value ENGINE_ESCAPE_ENABLED is checked only in UIPartyCreation.
     // So, this assignment might be removed after the Party Creation becomes part of the FSM
     engineFlags |= ENGINE_ESCAPE_ENABLED;
 
-    _fullscreenTexture = assets->getIcon("mm6title.pcx");
+    _fullscreenTexture = engine->gameTitle() == GameTitle::MM8 ?
+        assets->getLocalizedIcon(mainMenuResources(GameTitle::MM8).background) : assets->getIcon("mm6title.pcx");
     _isFirstPass = true;
     return FsmAction::none();
 }

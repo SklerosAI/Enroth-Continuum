@@ -246,7 +246,8 @@ provisional until a native MM8 save is inspected.
 
 [MM8EvtDialect.h](../src/Engine/Evt/MM8EvtDialect.h) holds the translations. Skill numbers go through
 `mm8::engineSkill` in [MM8Skills.h](../src/Engine/MM8/MM8Skills.h). Unsupported execution throws if reached.
-Parsing alone never certifies the MM8 handlers. MM8 startup remains refused.
+Parsing alone never certifies the MM8 handlers. General MM8 startup remains refused. A restricted headless GameTest
+path exercises the first-map creation/walk/house session with native data and RAM-only user data.
 
 The variable shift is not a complete translation. MM7 splits the hundred map-block variables into 75 map variables
 and 25 decoration variables, and the decoration ones are also reached by ChangeEvent and decoration events. MM8
@@ -281,13 +282,14 @@ Classes and skills follow the same pattern. MM8's 16 classes are `CLASS_MM8_*` v
 three racial abilities and Regeneration are new `Skill` values. Both sit past `CLASS_LAST` and `SKILL_LAST`, so no
 MM6 or MM7 table, loop or save covers them. `mm8::engineClass`, `mm8::nativeClass`, `mm8::engineSkill` and
 `mm8::nativeSkill` in [MM8Classes.h](../src/Engine/MM8/MM8Classes.h) and [MM8Skills.h](../src/Engine/MM8/MM8Skills.h)
-translate in both directions. Which classes a new character may pick isn't established yet.
+translate in both directions. The native portrait cycle permits the seven unpromoted non-Dragon classes at creation.
 
 Spells are translated this way today. `mm8::engineSpell` in [MM8Spells.h](../src/Engine/MM8/MM8Spells.h) keeps
 MM7's numbers for 1 to 99 except three reordered Mind spells and two MM8 spells in MM7's Summon Elemental and
 Sacrifice slots, which get new engine values. The twelve racial spells get engine values 105 to 116, past the
 projectile pseudo-spells, and the 22 unused racial slots map to nothing. MM7's spell ranges, and with them
-`bHaveSpell` and the saves, are unchanged, so learning an MM8-only spell still needs character storage.
+`bHaveSpell` and the saves, are unchanged. MM8-only learned spells have separate Character storage and checked
+accessors; the MM8 spellbook and casting consumers still need integration.
 
 Large data spaces, such as items, monsters, NPCs and maps, don't get an enum value per MM8 record. They use per-title
 catalog indexes with generic metadata, and maps are looked up by file name, as MM6 does. MM8 item N is not MM7 item
@@ -315,15 +317,26 @@ The rules that follow from the executable tables:
   on variable `0x13E`, both through `0x48DC48`. An item cell is the item number plus 1000 times the treasure level
   MM8 rolls its enchantment at. `pcnames.txt` gives creation a random name by class family and sex (`0x48FC58`).
 
-In our source `Party::pCharacters` is `std::array<Character, 4>`, and most of its many uses are range-for loops,
-`size()` calls and indexing. A small active-member view over roster storage, with `begin`, `end`, `size` and
-`operator[]`, keeps those compiling with the meaning "occupied members". A few loops use a literal 4, and most literal
-indexes are MM7's default-party setup in `Party.cpp`. Those are migrated by hand.
+`Party::pCharacters` now owns its records through `PartyCharacters`. Its range interface exposes occupied members;
+MM8 has 50 roster records and at most five occupied slots, while MM6/MM7 retain four records and four occupied slots.
+Roster storage is explicit, and active indexes resolve through that container's validated roster indexes.
+Copies own active and inactive records independently. Same-sized move publication retains live Character addresses.
+Legacy snapshot codecs refuse an MM8 roster even when it currently has four occupied members. Recruitment, native
+save codecs and the remaining fixed-four runtime consumers are still open.
 
-The view must resolve through the `Party` that owns it, never through a stale owner pointer or the global `pParty`.
-It holds roster indexes, and `Party` gets explicit copy and move that rebind it. Then a copied `Party`, as MM6 save
-staging makes, mutates only its own roster. Tests cover a mutated copy, a move and a publish with no aliasing of the
-live party. Code that uses `data()` or pointer arithmetic on `pCharacters` needs its own audit.
+MM8-only learned skills have a separate four-entry Character array, accessed through the shared skill getters and
+setters. The legacy learned-skill array, visible-skill ranges and snapshot segments retain their original bounds.
+MM8-only learned spells likewise have separate storage and checked accessors; projectile pseudo-spells cannot be learned.
+
+The native creation controls cycle faces 0–23 and derive their class through the original executable's face dispatch.
+That permits the seven unpromoted non-Dragon classes. Dragon faces lie beyond the creation cycle. Portrait stems,
+face classes and face/voice sex dispatch are read from the original executable; unknown dispatch targets refuse.
+Creation stat exchange, skill ordering, class base stats and HP/SP queries now have MM8 consumers. The original reset
+sets birth year 1152. A separate creation window uses these rules for one protagonist, with normal name, skill and
+stat-button input. Its post-creation equipment, book and racial-spell grants come from the native executable dispatch.
+The prototype new-game path stages MM8 archive deltas in memory and selects `out01.odm`, without a MM7 save.
+The headless input test exercises creation, first-map entry, walking, turning and house entry/exit. Broader gameplay,
+rendered presentation, recruitment and persistence remain unverified.
 
 ## Interface art and media names
 
@@ -340,7 +353,14 @@ The startup calendar epochs are explicit: MM6 1165, MM7 1168 and MM8 1172. The s
 represents January 1 at 09:00 in each title's year.
 
 NPC portraits are numbered with four digits in MM8 and three in MM7, so the `npc{:03}` name format in the dialogue
-and house code needs a title width. MM8 has no image for most MM7 portrait numbers.
+code needs a title width. The house proprietor/resident path now selects four digits for MM8.
+MM8 has no image for most MM7 portrait numbers.
+
+House animation lookup reads MM8's native 161-record movie table, including proprietor portraits and room sound sets,
+for house entry and movie restoration. Native house type 14 translates to Spell Shop. MM6/MM7 retain their existing
+lookup, and an invalid MM8 movie index or type refuses instead of selecting MM7 metadata. Movie resolution checks
+cover referenced ordinary houses. Unused records and dungeon pseudo-houses can name no shipped movie.
+House entry and exit pass through input in the headless test. Visible playback and audio remain unverified.
 
 The MM8 interface is a full skin: names and positions. One per-title table can hold it and absorb the seven title
 functions MM6 added in `GUI/Hud*Resources.h`.
@@ -359,10 +379,12 @@ profile/data initialization. Remaining gameplay consumers still need an audit of
 | Title-aware helpers and loaders | Whatever the helper's `else` does. |
 | Parameters defaulting to `GameTitle::MM7` | MM7 whenever a caller forgets the title. |
 
-Two existing guards would stop an MM8 process before silent misrouting gets far. An unhandled third title reaches
-`mm6::generateChestItemsForTitle` during world preparation, which throws for any title but MM7
-([Chest.cpp](../src/Engine/Objects/Chest.cpp)). And the empty MM8 opcode cases in
-[EvtInstruction.cpp](../src/Engine/Evt/EvtInstruction.cpp) trip the parser's `requireSize` assert.
+World preparation now dispatches MM8 chest generation explicitly. Its original routine at `0x44EC9D` reads the
+executable treasure-range table, shares the first loot-choice roll across map markers and fills later empty slots
+with additional rolls. Native gold IDs and the separate 43-artifact generated ledger avoid MM7 item identities and
+legacy save fields. Native chest opening, artifact effects and persistence still need acceptance.
+See [Chest.cpp](../src/Engine/Objects/Chest.cpp) and [MM8ChestRules.cpp](../src/Engine/MM8/MM8ChestRules.cpp).
+The MM6 chest guard remains closed outside its validated transaction, and unknown MM8 event layouts still refuse.
 
 The cheapest way to make the third title explicit:
 
@@ -428,6 +450,8 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 - [EvtInstruction.cpp](../src/Engine/Evt/EvtInstruction.cpp), [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp)
 - [CharacterEnums.h](../src/Engine/Objects/CharacterEnums.h), [mm7_data.cpp](../src/Engine/mm7_data.cpp), [Party.h](../src/Engine/Party.h)
 - [PeImage.h](../src/Library/Pe/PeImage.h), [MM8Executable.h](../src/Engine/MM8/MM8Executable.h), [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h)
+- [MM8ChestRules.cpp](../src/Engine/MM8/MM8ChestRules.cpp), [MM8CreationItems.cpp](../src/Engine/MM8/MM8CreationItems.cpp)
+- [MM8Portraits.cpp](../src/Engine/MM8/MM8Portraits.cpp), [MM8HouseMovies.cpp](../src/Engine/MM8/MM8HouseMovies.cpp)
 - [MM6Executable.h](../src/Engine/MM6/MM6Executable.h), [Chest.cpp](../src/Engine/Objects/Chest.cpp)
 - [GameTitle.h](../src/Engine/GameTitle.h), [HudFrameResources.h](../src/GUI/HudFrameResources.h)
 - [MMExtension structures](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Structs/00%20structs.lua),

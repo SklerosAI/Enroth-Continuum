@@ -20,6 +20,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6TravelSpells.h"
+#include "Engine/MM8/MM8HouseMovies.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
@@ -60,7 +61,7 @@ GraphicsImage *_591428_endcap = nullptr;
 std::vector<HouseNpcDesc> houseNpcs;
 int currentHouseNpc;
 
-std::array<const HouseAnimDescr, 196> pAnimatedRooms = { {  // 0x4E5F70
+static const std::array<const HouseAnimDescr, 196> pAnimatedRooms = { {  // 0x4E5F70
     { "", 0x4, 0x1F4, HOUSE_TYPE_INVALID, 0, 0 },
     { "Human Armor01", 0x20, 0x2C0, HOUSE_TYPE_ARMOR_SHOP, 58, 0 },
     { "Necromancer Armor01", 0x20, 0x2D7, HOUSE_TYPE_ARMOR_SHOP, 70, 0 },
@@ -259,6 +260,14 @@ std::array<const HouseAnimDescr, 196> pAnimatedRooms = { {  // 0x4E5F70
     { "Player Castle Bad", 0x24, 0, HOUSE_TYPE_CASTLE, 0, 0 }
 } };
 
+HouseAnimDescr houseAnimation(int index) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const mm8::HouseMovie &movie = mm8::houseMovie(index);
+        return {movie.name, movie.background, movie.portrait, movie.type, static_cast<uint8_t>(movie.soundSet), 0};
+    }
+    return pAnimatedRooms.at(index);
+}
+
 const IndexedArray<int, HOUSE_TYPE_WEAPON_SHOP, HOUSE_TYPE_DARK_GUILD> itemAmountInShop = {{
     {HOUSE_TYPE_WEAPON_SHOP,   6},
     {HOUSE_TYPE_ARMOR_SHOP,    8},
@@ -356,7 +365,7 @@ bool enterHouse(HouseId uHouseID) {
     }
 
     uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
-    if (pAnimatedRooms[uCurrentHouse_Animation].uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) {  // going to jail
+    if (houseAnimation(uCurrentHouse_Animation).uBuildingType == HOUSE_TYPE_THRONE_ROOM && pParty->uFine) {  // going to jail
         uHouseID = HOUSE_JAIL;
         uCurrentHouse_Animation = houseTable[uHouseID].uAnimationID;
         restAndHeal(Duration::fromYears(1));
@@ -376,7 +385,7 @@ bool enterHouse(HouseId uHouseID) {
     if (houseNpcs.size() == 1) {
         currentHouseNpc = 0;
     }
-    pMediaPlayer->OpenHouseMovie(pAnimatedRooms[uCurrentHouse_Animation].video_name, 1u);
+    pMediaPlayer->OpenHouseMovie(houseAnimation(uCurrentHouse_Animation).video_name, 1u);
     if (isMagicGuild(uHouseID)) {
         // TODO(pskelton): check this behaviour
         if (!pParty->hasActiveCharacter()) { // avoid nzi
@@ -398,12 +407,12 @@ void prepareHouse(HouseId house) {
     houseNpcs.clear();
 
     // Default proprietor of non-simple houses
-    int proprietorId = pAnimatedRooms[houseTable[house].uAnimationID].house_npc_id;
+    int proprietorId = houseAnimation(houseTable[house].uAnimationID).house_npc_id;
     if (proprietorId) {
         HouseNpcDesc desc;
         desc.type = HOUSE_PROPRIETOR;
         desc.label = localization->format(LSTR_CONVERSE_WITH_S, houseTable[house].pProprieterName);
-        desc.icon = assets->getIcon(fmt::format("npc{:03}", proprietorId));
+        desc.icon = assets->getIcon(fmt::format("npc{:0{}}", proprietorId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
 
         houseNpcs.push_back(desc);
     }
@@ -415,7 +424,7 @@ void prepareHouse(HouseId house) {
                 HouseNpcDesc desc;
                 desc.type = HOUSE_NPC;
                 desc.label = localization->format(LSTR_CONVERSE_WITH_S, pNPCStats->pNPCData[i].name);
-                desc.icon = assets->getIcon(fmt::format("npc{:03}", pNPCStats->pNPCData[i].portraitId));
+                desc.icon = assets->getIcon(fmt::format("npc{:0{}}", pNPCStats->pNPCData[i].portraitId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
                 desc.npc = &pNPCStats->pNPCData[i];
 
                 houseNpcs.push_back(desc);
@@ -728,14 +737,14 @@ static SoundId houseSoundId(int roomSoundId, HouseSoundType type) {
 }
 
 void playHouseSound(HouseId houseID, HouseSoundType type) {
-    if (houseID != HOUSE_INVALID && pAnimatedRooms[houseTable[houseID].uAnimationID].uRoomSoundId) {
-        int roomSoundId = pAnimatedRooms[houseTable[houseID].uAnimationID].uRoomSoundId;
+    if (houseID != HOUSE_INVALID && houseAnimation(houseTable[houseID].uAnimationID).uRoomSoundId) {
+        int roomSoundId = houseAnimation(houseTable[houseID].uAnimationID).uRoomSoundId;
         pAudioPlayer->playHouseSound(houseSoundId(roomSoundId, type), true);
     }
 }
 
 int64_t houseSoundLengthMs(HouseId houseId, HouseSoundType type) {
-    int roomSoundId = pAnimatedRooms[houseTable[houseId].uAnimationID].uRoomSoundId;
+    int roomSoundId = houseAnimation(houseTable[houseId].uAnimationID).uRoomSoundId;
     if (!roomSoundId)
         return 0;
     return static_cast<int64_t>(std::ceil(pAudioPlayer->getSoundLength(houseSoundId(roomSoundId, type)) * 1000));

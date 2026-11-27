@@ -8,6 +8,7 @@
 
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Engine.h"
@@ -934,6 +935,15 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         const int raw = fromStream<uint16_t>(stream);
         return mm8 ? mm8EvtVariable(raw) : static_cast<EvtVariable>(raw);
     };
+    const auto readVariableValue = [&](EvtVariable variable) -> uint32_t {
+        const uint32_t raw = fromStream<uint32_t>(stream);
+        if (mm8 && variable == VAR_Class) {
+            if (raw >= 16)
+                throw Exception("MM8 evt class {} is outside its native class range", raw);
+            return std::to_underlying(*::mm8::engineClass(raw));
+        }
+        return raw;
+    };
     const auto requireMM8 = [&] {
         if (!mm8)
             throw Exception("MM8-only evt opcode {} in another title", std::to_underlying(ir.opcode));
@@ -1032,7 +1042,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_Compare:
             requireSize(gameTitle == GameTitle::MM6 ? 10 : 11);
             ir.data.variable_descr.type = readVariable();
-            ir.data.variable_descr.value = fromStream<uint32_t>(stream);
+            ir.data.variable_descr.value = readVariableValue(ir.data.variable_descr.type);
             ir.target_step = fromStream<uint8_t>(stream);
             break;
         case EVENT_ChangeDoorState:
@@ -1045,7 +1055,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_Set:
             requireSize(gameTitle == GameTitle::MM6 ? 10 : 8);
             ir.data.variable_descr.type = readVariable();
-            ir.data.variable_descr.value = fromStream<uint32_t>(stream);
+            ir.data.variable_descr.value = readVariableValue(ir.data.variable_descr.type);
             break;
         case EVENT_SummonMonsters:
             requireSize(gameTitle == GameTitle::MM6 ? 20 : 28);
@@ -1222,7 +1232,7 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_OnCanShowDialogItemCmp:
             requireSize(gameTitle == GameTitle::MM6 ? 11 : 12);
             ir.data.variable_descr.type = readVariable();
-            ir.data.variable_descr.value = fromStream<uint32_t>(stream);
+            ir.data.variable_descr.value = readVariableValue(ir.data.variable_descr.type);
             ir.target_step = fromStream<uint8_t>(stream);
             break;
         case EVENT_EndCanShowDialogItem:

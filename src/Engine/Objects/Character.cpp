@@ -40,6 +40,10 @@
 #include "Engine/MM6/MM6SpellLearning.h"
 #include "Engine/MM6/MM6VoiceRules.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CreationRules.h"
+#include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/MM6ItemUse.h"
@@ -377,8 +381,22 @@ static constexpr int parameter_to_bonus_value[29] = {
     30, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8,
     7,  6,  5,  4,  3,  2,  1,  0,  -1, -2, -3, -4, -5, -6};
 
+static int requireMM8Class(Class classType) {
+    const auto native = mm8::nativeClass(classType);
+    if (!native)
+        throw std::runtime_error("Non-MM8 class in MM8 character rules");
+    return *native;
+}
+
 //----- (00490913) --------------------------------------------------------
 int CharacterCreation_GetUnspentAttributePointCount() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const Character &hero = pParty->pCharacters.rosterAt(0);
+        std::array<int, mm8::kStatCount> stats;
+        for (Attribute stat : allStatAttributes())
+            stats[std::to_underlying(stat)] = hero._stats[stat];
+        return mm8::creationPointsRemaining(mm8::classRules().startingStats[requireMM8Class(hero.classType)], stats);
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         int remaining = 50;
         const mm6::CreationRules &rules = mm6::creationRules();
@@ -713,7 +731,7 @@ void Character::ResetAllConditions() {
 
 //----- (00492700) --------------------------------------------------------
 bool Character::HasSkill(Skill skill) const {
-    if (this->pActiveSkills[skill]) {
+    if (getSkillValue(skill)) {
         return true;
     } else {
         // TODO(captainurist): this doesn't belong to a getter!!!
@@ -1988,6 +2006,13 @@ float Character::GetArmorRecoveryMultiplierFromSkillLevel(Skill armour_skill_typ
 
 //----- (0048E4F8) --------------------------------------------------------
 int Character::GetMaxHealth() const {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int native = requireMM8Class(classType);
+        const auto &rules = mm8::classRules();
+        // MM8-Rel.exe 0x48F5B9: full class ID, not a MM7 class-family index; minimum one HP.
+        const int perLevel = rules.hpPerLevel[native] * (GetActualLevel() + GetParameterBonus(GetActualEndurance()));
+        return std::max(1, rules.hpBase[native] + GetSkillBonus(ATTRIBUTE_HEALTH) + GetItemsBonus(ATTRIBUTE_HEALTH) + perLevel);
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         // The source arrays are exact; this combination with bonuses remains
         // provisional until original HP and promotion behavior is checked.
@@ -2014,6 +2039,18 @@ int Character::GetMaxHealth() const {
 
 //----- (0048E565) --------------------------------------------------------
 int Character::GetMaxMana() const {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int native = requireMM8Class(classType);
+        const auto &rules = mm8::classRules();
+        int statBonus = 0;
+        switch (rules.manaAttribute[native]) {
+        case mm8::ManaAttribute::None: return 0;
+        case mm8::ManaAttribute::Intellect: statBonus = GetParameterBonus(GetActualIntelligence()); break;
+        case mm8::ManaAttribute::Personality: statBonus = GetParameterBonus(GetActualPersonality()); break;
+        }
+        const int perLevel = rules.spPerLevel[native] * (GetActualLevel() + statBonus);
+        return std::max(0, rules.spBase[native] + GetSkillBonus(ATTRIBUTE_MANA) + GetItemsBonus(ATTRIBUTE_MANA) + perLevel);
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         // The mana attribute dispatch is executable-backed. The remaining
         // level/bonus formula still needs F5 character-sheet checks.
@@ -2667,6 +2704,8 @@ int Character::GetMagicalBonus(Attribute a2) const {
 
 //----- (0048F882) --------------------------------------------------------
 int Character::actualSkillLevel(Skill skill) const {
+    if (skill >= SKILL_FIRST_MM8 && skill <= SKILL_LAST_MM8)
+        return getSkillValue(skill).level();
     if (skill == SKILL_CLUB && engine->config->gameplay.TreatClubAsMace.value()) {
         // some items loaded in as clubs
         skill = SKILL_MACE;
@@ -2836,7 +2875,7 @@ int Character::actualSkillLevel(Skill skill) const {
 
 CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
     int level = actualSkillLevel(skill);
-    Mastery mastery = pActiveSkills[skill].mastery();
+    Mastery mastery = getSkillValue(skill).mastery();
 
     if (level > 0)
         mastery = std::max(mastery, MASTERY_NOVICE);
@@ -2873,13 +2912,15 @@ int Character::GetSkillBonus(Attribute inSkill) const {
             return 0;
 
         case ATTRIBUTE_HEALTH: {
-            int base_value = pBaseHealthPerLevelByClass[classType];
+            int base_value = engine->gameTitle() == GameTitle::MM8 ?
+                mm8::classRules().hpPerLevel[requireMM8Class(classType)] : pBaseHealthPerLevelByClass[classType];
             int attrib_modif = GetBodybuilding();
             return base_value * attrib_modif;
         }
 
         case ATTRIBUTE_MANA: {
-            int base_value = pBaseManaPerLevelByClass[classType];
+            int base_value = engine->gameTitle() == GameTitle::MM8 ?
+                mm8::classRules().spPerLevel[requireMM8Class(classType)] : pBaseManaPerLevelByClass[classType];
             int attrib_modif = GetMeditation();
             return base_value * attrib_modif;
         }
@@ -3097,6 +3138,8 @@ std::string Character::GetRaceName() const {
 
 //----- (00490141) --------------------------------------------------------
 Sex Character::GetSexByVoice() const {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::portraitRules().sexes.at(uVoiceID);
     if (engine->gameTitle() == GameTitle::MM6) {
         if (!mm6::isValidPortraitFace(uVoiceID)) {
             MM_WARNING("Invalid MM6 voice index: {}", uVoiceID);
@@ -3148,6 +3191,12 @@ BodyType Character::bodyType() const {
 
 //----- (00490188) --------------------------------------------------------
 void Character::SetInitialStats() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto &rules = mm8::classRules().startingStats[requireMM8Class(classType)];
+        for (Attribute stat : allStatAttributes())
+            _stats[stat] = rules[std::to_underlying(stat)].base;
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         const int classId = std::to_underlying(classType);
         if (!mm6::isValidClass(classId))
@@ -3164,7 +3213,7 @@ void Character::SetInitialStats() {
 
 //----- (004901FC) --------------------------------------------------------
 void Character::SetSexByVoice() {
-    if (engine->gameTitle() == GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8) {
         uSex = GetSexByVoice();
         return;
     }
@@ -3205,6 +3254,20 @@ void Character::SetSexByVoice() {
 
 //----- (0049024A) --------------------------------------------------------
 void Character::ChangeClass(Class cls) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int native = requireMM8Class(cls);
+        if (!mm8::isStartingClass(native))
+            throw std::runtime_error("Invalid MM8 starting class choice");
+        classType = cls;
+        uBirthYear = 1152; // ResetStartingPlayer, MM8-Rel.exe 0x4921C1.
+        const auto &codes = mm8::classRules().startingSkills[native / 2];
+        for (int source = 0; source < mm8::kSkillCount; ++source)
+            setSkillValue(*mm8::engineSkill(source), codes[source] == 2 ? CombinedSkillValue::novice() : CombinedSkillValue::none());
+        SetInitialStats();
+        health = GetMaxHealth();
+        mana = GetMaxMana();
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         const int classId = std::to_underlying(cls);
         if (!mm6::isStartingClass(classId))
@@ -3246,6 +3309,24 @@ void Character::ChangeClass(Class cls) {
 
 //----- (004903C9) --------------------------------------------------------
 Skill Character::GetSkillIdxByOrder(signed int order) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (order < 0 || order > 12)
+            return SKILL_INVALID;
+        const auto &codes = mm8::classRules().startingSkills[requireMM8Class(classType) / 2];
+        const bool primary = order <= 1;
+        const bool selected = order >= 2 && order <= 3;
+        const int wanted = primary ? order : selected ? order - 2 : order - 4;
+        int found = 0;
+        for (int source = 0; source < mm8::kSkillCount; ++source) {
+            const Skill skill = *mm8::engineSkill(source);
+            if ((primary && codes[source] == 2) || (!primary && codes[source] == 1 && (!selected || getSkillValue(skill)))) {
+                if (found == wanted)
+                    return skill;
+                ++found;
+            }
+        }
+        return SKILL_INVALID;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         const int classId = std::to_underlying(classType);
         if (!mm6::isValidClass(classId) || order < 0 || order > 12)
@@ -3301,6 +3382,11 @@ Skill Character::GetSkillIdxByOrder(signed int order) {
 //----- (0049048D) --------------------------------------------------------
 // uint16_t PartyCreation_BtnMinusClick(Character *_this, int eAttribute)
 void Character::DecreaseAttribute(Attribute eAttribute) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto &rule = mm8::classRules().startingStats[requireMM8Class(classType)][std::to_underlying(eAttribute)];
+        _stats[eAttribute] = mm8::decreasedCreationStat(rule, _stats[eAttribute]);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         const int classId = std::to_underlying(classType);
         if (!mm6::isValidClass(classId))
@@ -3328,6 +3414,11 @@ void Character::DecreaseAttribute(Attribute eAttribute) {
 //----- (004905F5) --------------------------------------------------------
 // signed int  PartyCreation_BtnPlusClick(Character *this, int eAttribute)
 void Character::IncreaseAttribute(Attribute eAttribute) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto &rule = mm8::classRules().startingStats[requireMM8Class(classType)][std::to_underlying(eAttribute)];
+        _stats[eAttribute] = mm8::increasedCreationStat(rule, _stats[eAttribute], CharacterCreation_GetUnspentAttributePointCount());
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         if (_stats[eAttribute] < 25 && CharacterCreation_GetUnspentAttributePointCount() > 0)
             ++_stats[eAttribute];
@@ -3388,7 +3479,9 @@ void Character::resetTempBonuses() {
 
 //----- (004907E7) --------------------------------------------------------
 Color Character::GetStatColor(Attribute uStat) const {
-    int base_attribute_value = StatTable[GetRace()][uStat].uBaseValue;
+    int base_attribute_value = engine->gameTitle() == GameTitle::MM8 ?
+        mm8::classRules().startingStats[requireMM8Class(classType)][std::to_underlying(uStat)].base :
+        StatTable[GetRace()][uStat].uBaseValue;
 
     int attribute_value = _stats[uStat];
     if (attribute_value == base_attribute_value)
@@ -4811,11 +4904,30 @@ void Character::_42FA66_do_explosive_impact(Vec3f pos, int a4, int16_t a5, int a
 }
 
 CombinedSkillValue Character::getSkillValue(Skill skill) const {
+    if (skill >= SKILL_FIRST_MM8 && skill <= SKILL_LAST_MM8)
+        return mm8ActiveSkills[skill];
     return pActiveSkills[skill];
 }
 
 void Character::setSkillValue(Skill skill, const CombinedSkillValue &value) {
+    if (skill >= SKILL_FIRST_MM8 && skill <= SKILL_LAST_MM8) {
+        mm8ActiveSkills[skill] = value;
+        return;
+    }
     pActiveSkills[skill] = value;
+}
+
+bool Character::knowsSpell(SpellId spell) const {
+    if (spell >= SPELL_FIRST_MM8 && spell <= SPELL_LAST_MM8)
+        return mm8KnownSpells[spell];
+    return bHaveSpell.at(spell);
+}
+
+void Character::setSpellKnown(SpellId spell, bool known) {
+    if (spell >= SPELL_FIRST_MM8 && spell <= SPELL_LAST_MM8)
+        mm8KnownSpells[spell] = known;
+    else
+        bHaveSpell.at(spell) = known;
 }
 
 void Character::setXP(int xp) {
@@ -5079,6 +5191,7 @@ void Character::Zero() {
     sResDarkBase = sResDarkBonus = 0;
     // Skills
     pActiveSkills.fill(CombinedSkillValue());
+    mm8ActiveSkills.fill(CombinedSkillValue());
     pActiveSkills[SKILL_CLUB] = CombinedSkillValue::novice(); // Hidden skills, always known.
     pActiveSkills[SKILL_MISC] = CombinedSkillValue::novice();
     // Inventory
@@ -5089,6 +5202,7 @@ void Character::Zero() {
     }
     // Spells
     bHaveSpell.fill(false);
+    mm8KnownSpells.fill(false);
     lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
     uQuickSpell = SPELL_NONE;
     uNumDivineInterventionCastsThisDay = 0;

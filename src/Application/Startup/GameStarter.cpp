@@ -104,10 +104,17 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
     PlatformWindow *nonNullWindow() const { return ProxyWindow::nonNullBase(); }
 };
 
-GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options)) {
-    const GameTitleStartupInfo info = gameTitleStartupInfo(_options.gameTitle);
-    if (!info.runtimeImplemented)
+void validateGameStarterOptions(const GameStarterOptions &options) {
+    const GameTitleStartupInfo info = gameTitleStartupInfo(options.gameTitle);
+    if (options.mm8FoundationTest && (options.gameTitle != GameTitle::MM8 || !options.headless || !options.ramFsUserData ||
+                                     options.dataPath.isEmpty() || !options.userPath.isEmpty() || options.offscreenCapture))
+        throw Exception("MM8 foundation admission requires headless tests, explicit MM8 data and RAM-only user data.");
+    if (!info.runtimeImplemented && !options.mm8FoundationTest)
         throw Exception("{} runtime is not implemented yet. MM8 data-format support is under development.", info.name);
+}
+
+GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options)) {
+    validateGameStarterOptions(_options);
 
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
     Engine::LogEngineBuildInfo(_options.gameTitle, _options.mm7AppIdentity);

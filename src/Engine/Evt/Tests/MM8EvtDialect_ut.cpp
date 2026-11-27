@@ -12,6 +12,7 @@
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/MM8EvtDialect.h"
+#include "Engine/Objects/CharacterEnums.h"
 
 #include "Library/Binary/BinarySerialization.h"
 #include "Library/Serialization/Serialization.h"
@@ -79,6 +80,16 @@ UNIT_TEST(MM8EvtDialect, SelectorsAddAFifthMember) {
     EXPECT_EQ(mm8EvtTarget(6), CHOOSE_RANDOM);
     EXPECT_EQ(mm8EvtTarget(7), CHOOSE_ACTIVE);
     EXPECT_THROW((void) mm8EvtTarget(8), Exception);
+}
+
+UNIT_TEST(MM8EvtDialect, ClassOperandsTranslateOnlyForMm8) {
+    const auto source = record(1, EVENT_Set, bytes({2, 0, 4, 0, 0, 0}));
+    const auto mm8 = loadMM8(source);
+    EXPECT_EQ(mm8.instruction(1, 0).data.variable_descr.type, VAR_Class);
+    EXPECT_EQ(mm8.instruction(1, 0).data.variable_descr.value, std::to_underlying(CLASS_MM8_KNIGHT));
+    const auto mm7 = EvtProgram::load(Blob::fromString(source), GameTitle::MM7);
+    EXPECT_EQ(mm7.instruction(1, 0).data.variable_descr.value, 4);
+    EXPECT_THROW(loadMM8(record(1, EVENT_Set, bytes({2, 0, 16, 0, 0, 0}))), Exception);
 }
 
 UNIT_TEST(MM8EvtDialect, OwnedScriptsParse) {

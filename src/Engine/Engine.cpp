@@ -114,6 +114,7 @@
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/String/Transformations.h"
+#include "Utility/Exception.h"
 
 /*
 
@@ -1153,10 +1154,13 @@ void Engine::_461103_load_level_sub() {
     const bool firstMapChest = gameTitle() == GameTitle::MM6 &&
         _mm6FirstMapLoadAttempt &&
         _mm6FirstMapLoadAttempt->applyChestAtNativeMap(gameTitle());
-    if (!firstMapChest &&
-        (gameTitle() != GameTitle::MM6 ||
-         !mm6::tryActiveChestMapLoad(gameTitle(), _currentLoadedMapId, pMapTable, pItemTable, pParty)))
+    if (gameTitle() == GameTitle::MM8) {
+        GenerateMM8ItemsInChest();
+    } else if (!firstMapChest &&
+               (gameTitle() != GameTitle::MM6 ||
+                !mm6::tryActiveChestMapLoad(gameTitle(), _currentLoadedMapId, pMapTable, pItemTable, pParty))) {
         mm6::generateChestItemsForTitle(gameTitle());
+    }
     UpdateChestPositions();
     pGameLoadingUI_ProgressBar->Progress();
     pParty->arenaState = ARENA_STATE_INITIAL;
@@ -1182,6 +1186,12 @@ void Engine::_461103_load_level_sub() {
             actor.npcId = pNPCStats->uNewlNPCBufPos + 5000;
             pNPCStats->uNewlNPCBufPos++;
         }
+    } else if (gameTitle() == GameTitle::MM8) {
+        // MM8 authors its NPC links against npcdata.txt; it has no MM7 street-NPC generation tables.
+        pNPCStats->uNewlNPCBufPos = 0;
+        for (const Actor &actor : pActors)
+            if (actor.npcId < 0 || static_cast<size_t>(actor.npcId) >= pNPCStats->pNPCData.size())
+                throw Exception("MM8 actor has an unsupported NPC link {}", actor.npcId);
     } else {
         pNPCStats->uNewlNPCBufPos = 0;
 

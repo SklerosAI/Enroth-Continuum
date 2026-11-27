@@ -9,8 +9,10 @@
 
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8CreationRules.h"
+#include "Engine/MM8/MM8CreationItems.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SpellRules.h"
+#include "Engine/MM8/MM8Portraits.h"
 
 #include "Utility/Exception.h"
 #include "Utility/System/Path.h"
@@ -100,6 +102,83 @@ UNIT_TEST(MM8Executable, OwnedExecutable) {
             EXPECT_NE(std::string(e.what()).find(other), std::string::npos) << e.what();
         }
     }
+}
+
+UNIT_TEST(MM8Portraits, NativeDispatchRefusesUnknownTargets) {
+    std::string data(kDataSize, '\0');
+    const auto put32 = [&data](std::uint32_t address, std::uint32_t value) {
+        for (int i = 0; i < 4; ++i)
+            data.at(address - kDataAddress + i) = static_cast<char>(value >> (i * 8));
+    };
+    data.replace(0x4FFF00 - kDataAddress, 14, "synthetic-face");
+    for (int face = 0; face < mm8::kPortraitCount; ++face)
+        put32(0x4FEB88 + face * 4, 0x4FFF00);
+    put32(0x4911D7, 0x4911D6); // Native default Knight branch.
+    for (int face = 0; face < mm8::kClassFaceCount; ++face)
+        put32(0x491240 + face * 4, 0x49123D);
+    put32(0x491240 + 4, 0x49123A);
+
+    const auto rules = mm8::decodePortraitRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data)));
+    EXPECT_EQ(rules.stems.back(), "synthetic-face");
+    EXPECT_EQ(rules.nativeClasses.front(), 4);
+    EXPECT_EQ(rules.sexes[0], SEX_MALE);
+    EXPECT_EQ(rules.sexes[1], SEX_FEMALE);
+    put32(0x4911D7, 0xFFFFFFFF);
+    EXPECT_THROW(mm8::decodePortraitRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+    put32(0x4911D7, 0x4911D6);
+    put32(0x491240, 0xFFFFFFFF);
+    EXPECT_THROW(mm8::decodePortraitRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+}
+
+UNIT_TEST(MM8Portraits, OwnedCreationFacesExcludeDragonsAndPromotions) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    const auto rules = mm8::decodePortraitRules(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    std::array<bool, mm8::kClassCount> selectable = {};
+    for (int face = 0; face < mm8::kStartingFaceCount; ++face) {
+        ASSERT_TRUE(mm8::isStartingClass(rules.nativeClasses[face])) << face;
+        selectable[rules.nativeClasses[face]] = true;
+    }
+    EXPECT_EQ(std::ranges::count(selectable, true), 7);
+    EXPECT_EQ(rules.nativeClasses[24], 14);
+    EXPECT_FALSE(mm8::isStartingClass(14));
+    EXPECT_FALSE(mm8::isStartingClass(1));
+    EXPECT_FALSE(mm8::isStartingClass(-2));
+    EXPECT_FALSE(mm8::isStartingClass(16));
+    for (const auto &stem : rules.stems)
+        EXPECT_FALSE(stem.empty());
+}
+
+UNIT_TEST(MM8CreationItems, OwnedDispatchIncludesRacialSpellsAndNativeEquipment) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+    const auto grants = mm8::decodeCreationItems(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    EXPECT_EQ(grants[0].item, 79); // Staff, different from MM7's starter staff.
+    EXPECT_EQ(grants[8].item, 99); // Shield.
+    EXPECT_EQ(grants[12].nativeSpell, 1);
+    EXPECT_EQ(grants[21].nativeSpell, 100);
+    EXPECT_EQ(grants[22].nativeSpell, 111);
+    EXPECT_EQ(grants[23].nativeSpell, 122);
+    EXPECT_EQ(grants[21].item, 0);
+    EXPECT_TRUE(grants[26].reagent);
+    EXPECT_FALSE(grants[25].reagent);
+}
+
+UNIT_TEST(MM8CreationItems, UnknownDispatchRefusesBeforePublishingAPlan) {
+    std::string data(kDataSize, '\0');
+    const auto put32 = [&data](std::uint32_t address, std::uint32_t value) {
+        for (int i = 0; i < 4; ++i)
+            data.at(address - kDataAddress + i) = static_cast<char>(value >> (i * 8));
+    };
+    for (int skill = 0; skill < mm8::kSkillCount; ++skill)
+        put32(0x4960EF + skill * 4, 0x496084);
+    EXPECT_NO_THROW(mm8::decodeCreationItems(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))));
+    put32(0x4960EF, 0xFFFFFFFF);
+    EXPECT_THROW(mm8::decodeCreationItems(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+    put32(0x4960EF, 0x495F36);
+    EXPECT_THROW(mm8::decodeCreationItems(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
 }
 
 UNIT_TEST(MM8Creation, ProtagonistBudgetUsesClassExchangeRates) {

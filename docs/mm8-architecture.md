@@ -149,7 +149,8 @@ Copies own independent active and inactive records. Moving a staged party into a
 existing character addresses. The range deliberately has no contiguous `data()` interface. The MM7 snapshot adapter
 continues to encode exactly four characters and rejects an MM8 roster, including one with four active members.
 [Ownership tests](../src/Engine/Tests/PartyCharacters_ut.cpp) cover these boundaries and detached Party copies.
-Recruitment, dismissal, protagonist rules, five-slot presentation and the MM8 save codec remain unimplemented.
+The protagonist creation path is wired to native rules and exercised by input. Recruitment, dismissal,
+five-slot presentation and the MM8 save codec remain unimplemented.
 
 One roster owns persistent character records. Active party slots are an ordered, bounded mapping to those records.
 MM6/MM7 expose four permanent members through the same traversal surface. MM8 exposes only occupied slots, up to

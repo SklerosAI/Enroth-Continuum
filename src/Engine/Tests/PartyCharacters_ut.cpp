@@ -84,6 +84,9 @@ UNIT_TEST(MM8PartyCharacters, CopyAndAssignmentOwnEveryRosterRecord) {
     select(&original, {49, 2});
     original.rosterAt(49).name = "active";
     original.rosterAt(40).name = "inactive";
+    original[0].setSkillValue(SKILL_DARK_ELF_ABILITY, CombinedSkillValue(7, MASTERY_EXPERT));
+    original[0].setSpellKnown(SPELL_DARK_ELF_GLAMOUR);
+    original.rosterAt(40).setSkillValue(SKILL_REGENERATION, CombinedSkillValue(8, MASTERY_MASTER));
     PartyCharacters copied(original);
     PartyCharacters assigned;
     assigned = original;
@@ -94,6 +97,13 @@ UNIT_TEST(MM8PartyCharacters, CopyAndAssignmentOwnEveryRosterRecord) {
         EXPECT_EQ(original[0].name, "active");
         EXPECT_EQ(original.rosterAt(40).name, "inactive");
         EXPECT_EQ(other->rosterIdAt(0), 49);
+        EXPECT_EQ((*other)[0].getSkillValue(SKILL_DARK_ELF_ABILITY), CombinedSkillValue(7, MASTERY_EXPERT));
+        EXPECT_TRUE((*other)[0].knowsSpell(SPELL_DARK_ELF_GLAMOUR));
+        other->rosterAt(40).setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+        EXPECT_EQ(original.rosterAt(40).getSkillValue(SKILL_REGENERATION), CombinedSkillValue(8, MASTERY_MASTER));
+        (*other)[0].Zero();
+        EXPECT_EQ((*other)[0].getSkillValue(SKILL_DARK_ELF_ABILITY), CombinedSkillValue::none());
+        EXPECT_FALSE((*other)[0].knowsSpell(SPELL_DARK_ELF_GLAMOUR));
     }
 }
 

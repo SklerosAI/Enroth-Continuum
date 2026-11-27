@@ -21,6 +21,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -131,6 +132,7 @@ void Party::zero(bool resetMouseCursor) {
     arenaLevel = ARENA_LEVEL_INVALID;
     uNumArenaWins.fill(0);
     isArtifactGenerated.fill(false);
+    mm8GeneratedArtifacts.fill(false);
     isArtifactCollected.fill(false);
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;
@@ -431,6 +433,22 @@ static void setProvisionalMM6Portraits(PartyCharacters &characters) {
 }
 
 void Party::createDefaultParty() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        Character &hero = pCharacters.rosterAt(0);
+        hero.uLevel = 1;
+        hero.uCurrentFace = hero.uPrevFace = 1;
+        hero.uVoiceID = hero.uPrevVoiceID = 1;
+        hero.ChangeClass(CLASS_MM8_KNIGHT);
+        hero.SetSexByVoice();
+        constexpr std::array<int, 7> nativeDefaults = {18, 9, 9, 15, 15, 15, 11};
+        for (Attribute stat : allStatAttributes())
+            hero._stats[stat] = nativeDefaults[std::to_underlying(stat)];
+        hero.setSkillValue(SKILL_BOW, CombinedSkillValue::novice());
+        hero.setSkillValue(SKILL_REPAIR, CombinedSkillValue::novice());
+        hero.health = hero.GetMaxHealth();
+        hero.mana = hero.GetMaxMana();
+        return;
+    }
     pHireling1Name.clear();
     pHireling2Name.clear();
     this->hirelingScrollPosition = 0;
@@ -552,45 +570,54 @@ void Party::Reset() {
 
     _activeCharacterIndex = 0;
 
-    pCharacters[0].ChangeClass(CLASS_KNIGHT);
-    pCharacters[0].uCurrentFace = 17;
-    pCharacters[0].uPrevVoiceID = 17;
-    pCharacters[0].uVoiceID = 17;
-    pCharacters[0].SetInitialStats();
-    // MM6 assigns its own valid face/voice IDs below before deriving sex.
-    if (engine->gameTitle() != GameTitle::MM6)
-        pCharacters[0].uSex = pCharacters[0].GetSexByVoice();
-    pCharacters[0].name = localization->str(LSTR_NAME_ZOLTAN);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        Character &hero = pCharacters.rosterAt(0);
+        hero.uLevel = 1;
+        hero.uCurrentFace = hero.uPrevFace = 1;
+        hero.uVoiceID = hero.uPrevVoiceID = 1;
+        hero.ChangeClass(CLASS_MM8_KNIGHT);
+        hero.SetSexByVoice();
+    } else {
+        pCharacters[0].ChangeClass(CLASS_KNIGHT);
+        pCharacters[0].uCurrentFace = 17;
+        pCharacters[0].uPrevVoiceID = 17;
+        pCharacters[0].uVoiceID = 17;
+        pCharacters[0].SetInitialStats();
+        // MM6 assigns its own valid face/voice IDs below before deriving sex.
+        if (engine->gameTitle() != GameTitle::MM6)
+            pCharacters[0].uSex = pCharacters[0].GetSexByVoice();
+        pCharacters[0].name = localization->str(LSTR_NAME_ZOLTAN);
 
-    pCharacters[1].ChangeClass(engine->gameTitle() == GameTitle::MM6 ? static_cast<Class>(3) : CLASS_THIEF);
-    pCharacters[1].uCurrentFace = 3;
-    pCharacters[1].uPrevVoiceID = 3;
-    pCharacters[1].uVoiceID = 3;
-    pCharacters[1].SetInitialStats();
-    if (engine->gameTitle() != GameTitle::MM6)
-        pCharacters[1].uSex = pCharacters[1].GetSexByVoice();
-    pCharacters[1].name = localization->str(LSTR_NAME_RODERICK);
+        pCharacters[1].ChangeClass(engine->gameTitle() == GameTitle::MM6 ? static_cast<Class>(3) : CLASS_THIEF);
+        pCharacters[1].uCurrentFace = 3;
+        pCharacters[1].uPrevVoiceID = 3;
+        pCharacters[1].uVoiceID = 3;
+        pCharacters[1].SetInitialStats();
+        if (engine->gameTitle() != GameTitle::MM6)
+            pCharacters[1].uSex = pCharacters[1].GetSexByVoice();
+        pCharacters[1].name = localization->str(LSTR_NAME_RODERICK);
 
-    pCharacters[2].ChangeClass(engine->gameTitle() == GameTitle::MM6 ? static_cast<Class>(6) : CLASS_CLERIC);
-    pCharacters[2].uCurrentFace = 14;
-    pCharacters[2].uPrevVoiceID = 14;
-    pCharacters[2].uVoiceID = 14;
-    pCharacters[2].SetInitialStats();
-    if (engine->gameTitle() != GameTitle::MM6)
-        pCharacters[2].uSex = pCharacters[3].GetSexByVoice();
-    pCharacters[2].name = localization->str(LSTR_NAME_SERENA);
+        pCharacters[2].ChangeClass(engine->gameTitle() == GameTitle::MM6 ? static_cast<Class>(6) : CLASS_CLERIC);
+        pCharacters[2].uCurrentFace = 14;
+        pCharacters[2].uPrevVoiceID = 14;
+        pCharacters[2].uVoiceID = 14;
+        pCharacters[2].SetInitialStats();
+        if (engine->gameTitle() != GameTitle::MM6)
+            pCharacters[2].uSex = pCharacters[3].GetSexByVoice();
+        pCharacters[2].name = localization->str(LSTR_NAME_SERENA);
 
-    pCharacters[3].ChangeClass(engine->gameTitle() == GameTitle::MM6 ? static_cast<Class>(15) : CLASS_SORCERER);
-    pCharacters[3].uCurrentFace = 10;
-    pCharacters[3].uPrevVoiceID = 10;
-    pCharacters[3].uVoiceID = 10;
-    pCharacters[3].SetInitialStats();
-    if (engine->gameTitle() != GameTitle::MM6)
-        pCharacters[3].uSex = pCharacters[3].GetSexByVoice();
-    pCharacters[3].name = localization->str(LSTR_NAME_ALEXIS);
+        pCharacters[3].ChangeClass(engine->gameTitle() == GameTitle::MM6 ? static_cast<Class>(15) : CLASS_SORCERER);
+        pCharacters[3].uCurrentFace = 10;
+        pCharacters[3].uPrevVoiceID = 10;
+        pCharacters[3].uVoiceID = 10;
+        pCharacters[3].SetInitialStats();
+        if (engine->gameTitle() != GameTitle::MM6)
+            pCharacters[3].uSex = pCharacters[3].GetSexByVoice();
+        pCharacters[3].name = localization->str(LSTR_NAME_ALEXIS);
 
-    if (engine->gameTitle() == GameTitle::MM6)
-        setProvisionalMM6Portraits(pCharacters);
+        if (engine->gameTitle() == GameTitle::MM6)
+            setProvisionalMM6Portraits(pCharacters);
+    }
 
     for (Character &player : this->pCharacters) {
         player.timeToRecovery = 0_ticks;
@@ -617,7 +644,7 @@ void Party::Reset() {
     if (engine->gameTitle() == GameTitle::MM6) { // The party reset in MM6.exe sets these two.
         _questBits.set(QBIT_MM6_LETTER_FOR_POTBELLO);
         _questBits.set(QBIT_MM6_LETTER_QUEST_OPEN);
-    } else { // MM6 dungeon scripts use bits 1-6 as their own run-once flags.
+    } else if (engine->gameTitle() == GameTitle::MM7) { // MM6/MM8 use their own quest-bit meanings.
         _questBits.set(QBIT_EMERALD_ISLAND_RED_POTION_ACTIVE);
         _questBits.set(QBIT_EMERALD_ISLAND_SEASHELL_ACTIVE);
         _questBits.set(QBIT_EMERALD_ISLAND_LONGBOW_ACTIVE);
@@ -627,6 +654,7 @@ void Party::Reset() {
     }
 
     isArtifactGenerated.fill(false);
+    mm8GeneratedArtifacts.fill(false);
     isArtifactCollected.fill(false);
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;

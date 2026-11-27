@@ -215,13 +215,16 @@ bool Game::loop() {
                 mm6::publishShopTitleState(&mm6::shopTitleState(), mm6::emptyNewGameShopTitleState(GameTitle::MM6), GameTitle::MM6);
                 engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("oute3.odm"), MAP_START_POINT_PARTY);
                 bFlashQuestBook = false;
+            } else if (engine->gameTitle() == GameTitle::MM8) {
+                engine->_pendingTransition = MapDestination(pMapTable->GetMapInfo("out01.odm"), MAP_START_POINT_PARTY);
+                bFlashQuestBook = false;
             } else {
                 engine->_pendingTransition = MapDestination(MAP_EMERALD_ISLAND, MAP_START_POINT_PARTY);
                 bFlashQuestBook = true;
                 pMediaPlayer->PlayFullscreenMovie("Intro Post");
             }
             saveNewGame();
-            if (engine->gameTitle() != GameTitle::MM6 && engine->config->debug.NoMargaret.value()) {
+            if (engine->gameTitle() == GameTitle::MM7 && engine->config->debug.NoMargaret.value()) {
                 pParty->_questBits.set(QBIT_EMERALD_ISLAND_MARGARET_TOUR_OFF);
             }
 

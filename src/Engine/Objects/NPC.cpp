@@ -47,6 +47,11 @@ mm6::NpcAddress mm6::resolveNpcAddress(int npcId, const NPCStats &stats, std::si
 }
 
 NPCData *getNPCData(int npcId) {
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
+        if (npcId < 0 || static_cast<size_t>(npcId) >= pNPCStats->pNPCData.size())
+            throw std::out_of_range("MM8 NPC id exceeds its native table");
+        return &pNPCStats->pNPCData.at(npcId);
+    }
     if (engine && engine->gameTitle() == GameTitle::MM6) {
         if (npcId < 0) {
             FlatHirelings buf;

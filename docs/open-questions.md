@@ -102,11 +102,12 @@ mandatory headless acceptance gates.
 ## MM8
 
 - **Vanilla runtime foundation.** Startup identity and independent path/profile metadata exist. There is no MM8 helper,
-  playable session or native save codec. The first gate needs fresh-process save/reload and visible Mac acceptance.
+  publicly admitted session or native save codec. A bounded headless creation/walk/house test passes. The full
+  runtime gate still needs recruitment, combat, fresh-process save/reload and visible Mac acceptance.
   See [MM8 status](mm8-status.md).
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
-  checks. Resource/audio providers use MM8 archive roles. Rule execution, media presentation and runtime behavior
-  remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
+  checks. Resource/audio providers use MM8 archive roles. Broader rule execution, media presentation and campaign
+  behavior remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
 - **C5 text-table foundation.** C4 parsing and C5 map/transition/autonote, monster, hostility, house and spell readers
   are integrated. Remaining text tables stay active. The language
   name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Roster ownership, native ID translation,

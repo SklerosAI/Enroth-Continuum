@@ -34,6 +34,7 @@
 #include "Engine/MM6/MM6ChestReroll.h"
 #include "Engine/MM6/MM6ChestSeedAndOwnership.h"
 #include "Engine/MM6/MM6ChestTrap.h"
+#include "Engine/MM8/MM8ChestRules.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ChestTable.h"
@@ -626,6 +627,55 @@ void GenerateItemsInChest() {
                 RemapTreasureLevel(randomItemTreasureLevel(entry->itemId), mapData->mapTreasureLevel));
             generateMarkerLoot(vChests[i], entry, resultTreasureLevel,
                                reroll ? static_cast<uint8_t>(entry.index() + 1) : 0);
+        }
+    }
+}
+
+void GenerateMM8ItemsInChest() {
+    // Native 0x44EC9D shares the first choice roll across all markers on this map.
+    const int firstChoice = grng->random(100);
+    const int mapLevel = std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel);
+    for (Chest &chest : vChests) {
+        for (int index = 0; index < Inventory::MAX_ITEMS; ++index) {
+            InventoryEntry marker = chest.inventory.entry(index);
+            if (!marker || !isRandomItem(marker->itemId))
+                continue;
+            const int count = grng->random(5) + 1;
+            const auto range = mm8::chestTreasureRange(std::to_underlying(marker->itemId), mapLevel);
+            const auto level = static_cast<ItemTreasureLevel>(grng->randomSample(range));
+            if (level == ITEM_TREASURE_LEVEL_7) {
+                Item artifact;
+                if (!artifact.GenerateArtifact())
+                    pItemTable->generateItem(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
+                *marker = artifact;
+                continue;
+            }
+            auto loot = [level](int choice, bool identifyGold) {
+                Item item;
+                if (choice >= 60) {
+                    pItemTable->generateItem(level, RANDOM_ITEM_ANY, &item);
+                } else if (choice >= 20) {
+                    item.generateGold(level);
+                    if (!identifyGold)
+                        item.flags &= ~ITEM_IDENTIFIED;
+                }
+                return item;
+            };
+            Item first = loot(firstChoice, true);
+            if (first.itemId != ITEM_NULL)
+                *marker = first;
+            else
+                chest.inventory.take(marker);
+            int freeIndex = 0;
+            for (int extra = 1; extra < count; ++extra) {
+                while (freeIndex < Inventory::MAX_ITEMS && chest.inventory.entry(freeIndex))
+                    ++freeIndex;
+                if (freeIndex == Inventory::MAX_ITEMS)
+                    break;
+                Item item = loot(grng->random(100), false);
+                if (item.itemId != ITEM_NULL)
+                    chest.inventory.stash(item);
+            }
         }
     }
 }

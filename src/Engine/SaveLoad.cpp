@@ -402,6 +402,17 @@ void doSavegame(std::string fileName, std::string_view title) {
 }
 
 void saveNewGame() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // A native MM8 session starts from its own archive deltas. There is no MM8 save encoder yet.
+        std::unordered_map<std::string, Blob> nativeDeltas;
+        for (const std::string &name : pGames_LOD->ls())
+            if (name.ends_with(".ddm") || name.ends_with(".dlv"))
+                nativeDeltas.emplace(name, pGames_LOD->read(name));
+        pMapDeltas = std::move(nativeDeltas);
+        engine->_currentLoadedMapId = pMapTable->GetMapInfo("out01.odm");
+        engine->_lastLoadedSaveFileName.clear();
+        return;
+    }
     mm7::mods::cancelMonsterLootNewGameDragon();
     if (engine->gameTitle() == GameTitle::MM6 && !mm6NewGameSaveOverride) {
         engine->_lastLoadedSaveFileName.clear();

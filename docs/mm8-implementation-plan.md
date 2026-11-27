@@ -262,8 +262,9 @@ before the next broad run.
 
 ### Test infrastructure that must change for MM8
 
-`GameTestOptions` and `GameTestMain` currently select only MM6/MM7. Add explicit MM8 acceptance/refusal and filter
-rules. Default MM7 test filtering must not accidentally run future MM8 suites with MM7 data.
+`GameTestOptions` and `GameTestMain` now recognize MM8 explicitly, with positive MM8-only filter admission and
+RAM-only user data. The internal foundation flag requires headless mode and an explicit MM8 data path.
+General startup stays closed. Preserve these admission and filter boundaries as MM8 coverage expands.
 Use `MM8`-prefixed suites and exclude both `MM6*` and `MM8*` from unfiltered MM7 runs. Test explicit filters too,
 including mixed-title filters and every offscreen/disposable-profile option.
 The trace player creates a `!!!save.mm7` entry and uses the current save/controller path. Keep MM8 trace playback

@@ -1278,7 +1278,7 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 }
 
                 if (current_screen_type == SCREEN_HOUSE) {
-                    pMediaPlayer->OpenHouseMovie(pAnimatedRooms[uCurrentHouse_Animation].video_name, 1);
+                    pMediaPlayer->OpenHouseMovie(houseAnimation(uCurrentHouse_Animation).video_name, 1);
                 }
             }
             break;
@@ -2200,6 +2200,14 @@ EvtContinuation EvtInterpreter::continuation(int step) const {
 }
 
 bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {
+    if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_Class) {
+        if (ir.opcode == EVENT_Subtract)
+            throw Exception("MM8 evt class subtraction is not implemented");
+        const int value = ir.data.variable_descr.value;
+        if (value < std::to_underlying(CLASS_FIRST_MM8) || value > std::to_underlying(CLASS_LAST_MM8))
+            throw Exception("MM8 evt class value is not a translated MM8 class");
+        return true;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         const int rawId = std::to_underlying(ir.data.variable_descr.type);
         if (!describeMM6Variable(rawId).canUseInheritedExecutor())
@@ -2247,21 +2255,29 @@ tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter 
         who = activeStandIn();
 
     if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
+        if (std::to_underlying(who) >= pParty->pCharacters.size())
+            throw Exception("Evt script addresses an unoccupied party slot");
         co_yield pParty->pCharacters[std::to_underlying(who)];
     } else if (who == CHOOSE_PLAYER5) {
-        throw Exception("Evt scripts can't address a fifth party member yet");
+        if (pParty->pCharacters.size() < 5)
+            throw Exception("Evt script addresses an unoccupied fifth party slot");
+        co_yield pParty->pCharacters[4];
     } else if (who == CHOOSE_ACTIVE) {
         if (pParty->hasActiveCharacter()) {
             co_yield pParty->activeCharacter();
         } else {
-            co_yield pParty->pCharacters[rng->random(4)]; // Nobody is active while all four characters recover.
+            if (pParty->pCharacters.empty())
+                throw Exception("Evt script cannot select an active member from an empty party");
+            co_yield pParty->pCharacters[rng->random(static_cast<int>(pParty->pCharacters.size()))];
         }
     } else if (who == CHOOSE_PARTY) {
         for (Character &player : pParty->pCharacters)
             co_yield player;
     } else {
         assert(who == CHOOSE_RANDOM);
-        co_yield pParty->pCharacters[rng->random(4)];
+        if (pParty->pCharacters.empty())
+            throw Exception("Evt script cannot select a random member from an empty party");
+        co_yield pParty->pCharacters[rng->random(static_cast<int>(pParty->pCharacters.size()))];
     }
 }
 

@@ -138,3 +138,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   explicit localized-image loading. Native creation, roster gameplay and headless runtime admission remain gated.
 - 2026-11-27: MM8 native monster, hostility, house and spell catalog readers integrated; main-menu art and calendar epoch select MM8 explicitly. Runtime admission remains closed.
 - 2026-11-27: Planned machine-readable gameplay interfaces and explicit endings across MM6/MM7/MM8 for eventual agent play, with a read-only Atlas roadmap entry after MM8.
+
+- 2026-11-27: Added an isolated MM8 headless creation, first-map movement and house entry/exit path using native
+  creation, portrait, starter-item, chest and house metadata. General MM8 launch and native saves remain closed.

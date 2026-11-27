@@ -27,6 +27,7 @@ set(GUI_UI_SOURCES
         UIInventory.cpp
         UIMainMenu.cpp
         UIPartyCreation.cpp
+        MM8PartyCreation.cpp
         UIPopup.cpp
         UIQuickReference.cpp
         UIRest.cpp
@@ -69,6 +70,7 @@ set(GUI_UI_HEADERS
         UIInventory.h
         UIMainMenu.h
         UIPartyCreation.h
+        MM8PartyCreation.h
         UIPopup.h
         UIQuickReference.h
         UIRest.h
@@ -87,6 +89,7 @@ target_link_libraries(gui_ui
         gui_ui_houses
         arcomage
         core_serialization
+        engine_mm8_executable
         engine_spells
         utility)
 

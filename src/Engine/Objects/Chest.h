@@ -54,6 +54,7 @@ struct Chest {
 
 void RemoveItemAtChestIndex(int index);
 void GenerateItemsInChest();
+void GenerateMM8ItemsInChest();
 void UpdateChestPositions();
 
 namespace mm6 {

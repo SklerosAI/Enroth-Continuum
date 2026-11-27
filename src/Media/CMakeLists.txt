@@ -33,7 +33,7 @@ add_subdirectory(Audio)
 
 if(OE_BUILD_TESTS)
     add_library(test_media_mm6_movie OBJECT Tests/MM6MovieLookup_ut.cpp Tests/MM8MovieArchives_ut.cpp)
-    target_link_libraries(test_media_mm6_movie PUBLIC testing_unit library_vid)
+    target_link_libraries(test_media_mm6_movie PUBLIC testing_unit library_vid engine_mm8_executable engine_tables)
     target_check_style(test_media_mm6_movie)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_media_mm6_movie)
 

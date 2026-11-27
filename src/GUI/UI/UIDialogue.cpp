@@ -88,7 +88,7 @@ void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor) {
     HouseNpcDesc desc;
     desc.type = HOUSE_NPC;
     desc.label = localization->format(LSTR_CONVERSE_WITH_S, pNPCInfo->name);
-    desc.icon = assets->getIcon(fmt::format("npc{:03}", pNPCInfo->portraitId));
+    desc.icon = assets->getIcon(fmt::format("npc{:0{}}", pNPCInfo->portraitId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
     desc.npc = pNPCInfo;
 
     houseNpcs.push_back(desc);

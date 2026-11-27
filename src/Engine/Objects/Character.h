@@ -329,6 +329,8 @@ class Character {
     // TODO(captainurist): check all usages, most should be using getActualSkillValue.
     CombinedSkillValue getSkillValue(Skill skill) const;
     void setSkillValue(Skill skill, const CombinedSkillValue &value);
+    bool knowsSpell(SpellId spell) const;
+    void setSpellKnown(SpellId spell, bool known = true);
 
     void setXP(int xp);
 
@@ -354,8 +356,11 @@ class Character {
     int16_t sLevelModifier = 0;
     int16_t sAgeModifier = 0;
     IndexedArray<CombinedSkillValue, SKILL_FIRST, SKILL_LAST> pActiveSkills;
+    // MM8-only learned skills stay outside the legacy array and its snapshot segments.
+    IndexedArray<CombinedSkillValue, SKILL_FIRST_MM8, SKILL_LAST_MM8> mm8ActiveSkills;
     IndexedBitset<AWARD_FIRST, AWARD_LAST> _achievedAwardsBits;
     IndexedArray<bool, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> bHaveSpell;
+    IndexedArray<bool, SPELL_FIRST_MM8, SPELL_LAST_MM8> mm8KnownSpells;
     IndexedArray<bool, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _pureStatPotionUsed;
     CharacterInventory inventory;
     int16_t sResFireBase = 0;

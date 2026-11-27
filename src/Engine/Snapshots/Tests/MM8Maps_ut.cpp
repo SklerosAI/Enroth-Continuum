@@ -199,8 +199,11 @@ UNIT_TEST(MM8Maps, OwnedDeltasLoad) {
         IndoorDelta_MM8 delta;
         ASSERT_NO_THROW(deserialize(data->gamesData(name.substr(0, name.size() - 3) + "dlv"), &delta,
                                     tags::context(static_cast<const IndoorLocation_MM7 &>(location))));
-        for (const Actor_MM7 &actor : delta.actors)
+        for (const Actor_MM7 &actor : delta.actors) {
             EXPECT_EQ(actor.pos, actor.initialPosition);
+            EXPECT_GE(actor.npcId, 0);
+            EXPECT_LE(actor.npcId, 550);
+        }
         for (const MapNote_MM8 &note : delta.mapNotes)
             EXPECT_EQ(note.active, 0);
         actorCount += delta.actors.size();
@@ -212,8 +215,11 @@ UNIT_TEST(MM8Maps, OwnedDeltasLoad) {
         OutdoorDelta_MM8 delta;
         ASSERT_NO_THROW(deserialize(data->gamesData(name.substr(0, name.size() - 3) + "ddm"), &delta,
                                     tags::context(static_cast<const OutdoorLocation_MM7 &>(location))));
-        for (const Actor_MM7 &actor : delta.actors)
+        for (const Actor_MM7 &actor : delta.actors) {
             EXPECT_EQ(actor.pos, actor.initialPosition);
+            EXPECT_GE(actor.npcId, 0);
+            EXPECT_LE(actor.npcId, 550);
+        }
         actorCount += delta.actors.size();
     }
     EXPECT_GT(actorCount, 0);

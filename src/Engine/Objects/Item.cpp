@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
@@ -245,6 +246,26 @@ std::string Item::GetIdentifiedName() const {
 
 //----- (004505CC) --------------------------------------------------------
 bool Item::GenerateArtifact() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native 0x44F074 selects uniformly among the 43 artifacts not yet generated.
+        std::vector<int> available;
+        for (int i = 0; i < 43; ++i)
+            if (!pParty->mm8GeneratedArtifacts[i])
+                available.push_back(i);
+        Reset();
+        if (available.empty())
+            return false;
+        const int index = grng->randomSample(available);
+        pParty->mm8GeneratedArtifacts[index] = true;
+        itemId = static_cast<ItemId>(500 + index);
+        const ItemData &data = pItemTable->items[itemId];
+        if (data.rarity == RARITY_SPECIAL) {
+            standardEnchantment = data.standardEnchantment;
+            standardEnchantmentStrength = data.standardEnchantmentStrength;
+            specialEnchantment = data.specialEnchantment;
+        }
+        return true;
+    }
     int uNumArtifactsNotGenerated;  // esi@1
     int artifactsGenerated = 0;
     std::array<ItemId, 32> artifacts_list;
@@ -314,6 +335,8 @@ void Item::generateGold(ItemTreasureLevel treasureLevel) {
         assert(false);
         break;
     }
+    if (engine->gameTitle() == GameTitle::MM8)
+        itemId = static_cast<ItemId>(std::to_underlying(itemId) - 10); // Native gold IDs 187..189.
 }
 
 template<class Key, class ActualKey>

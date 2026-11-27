@@ -438,7 +438,12 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         }
     } else {
         // Try to generate an artifact.
-        if (treasureLevel == ITEM_TREASURE_LEVEL_6) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            // Native generator 0x45555F draws this roll at every level, before selecting an ordinary item.
+            const int artifactRoll = grng->random(100);
+            if (treasureLevel == ITEM_TREASURE_LEVEL_6 && artifactRoll < 5 && outItem->GenerateArtifact())
+                return;
+        } else if (treasureLevel == ITEM_TREASURE_LEVEL_6) {
             const bool collectionMode = mm7::mods::allArtifactsStorageEnabled(engine->gameTitle());
             if (collectionMode) {
                 if (!pParty->artifactCollectionInitialized)
@@ -485,7 +490,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         outItem->potionPower = grng->randomDice(2, 4) * std::to_underlying(treasureLevel);
     }
 
-    if (outItem->itemId == ITEM_SPELLBOOK_DIVINE_INTERVENTION && !pParty->_questBits[QBIT_DIVINE_INTERVENTION_RETRIEVED])
+    if (engine->gameTitle() == GameTitle::MM7 && outItem->itemId == ITEM_SPELLBOOK_DIVINE_INTERVENTION && !pParty->_questBits[QBIT_DIVINE_INTERVENTION_RETRIEVED])
         outItem->itemId = ITEM_SPELLBOOK_SUNRAY;
     if (pItemTable->items[outItem->itemId].identifyAndRepairDifficulty) {
         outItem->flags = 0;

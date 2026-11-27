@@ -31,6 +31,7 @@
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/MM6/MM6Portraits.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
@@ -72,6 +73,7 @@
 #include "Core/Serialization/PlatformKeySerialization.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/Exception.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -259,6 +261,8 @@ void GUIWindow_GameMenu::Update() {
 
 //----- (00491CB5) --------------------------------------------------------
 static std::string playerPortraitStem(int face) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::portraitRules().stems.at(face);
     if (engine->gameTitle() == GameTitle::MM6) {
         if (auto stem = mm6::portraitStem(face))
             return *stem;
@@ -270,7 +274,9 @@ static std::string playerPortraitStem(int face) {
 
 void GameUI_LoadPlayerPortraitsAndVoices() {
     const unsigned frameCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFrameCount : 56;
-    for (unsigned i = 0; i < 4; ++i) {
+    if (pParty->pCharacters.size() > game_ui_player_faces.size())
+        throw Exception("Five-slot MM8 portrait presentation is not implemented yet");
+    for (unsigned i = 0; i < pParty->pCharacters.size(); ++i) {
         const std::string stem = playerPortraitStem(pParty->pCharacters[i].uCurrentFace);
         for (unsigned j = 0; j < frameCount; ++j) {
             game_ui_player_faces[i][j] = assets->getIcon(

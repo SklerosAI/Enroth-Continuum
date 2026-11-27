@@ -8,8 +8,10 @@ As of 2026-11-27, the owner's MM8 installation is extracted and verified. The lo
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
 MM8 is not playable in this fork. Foundation source now declares `GameTitle::MM8`, with explicit path/profile/config
-metadata and CLI/test selection. `GameStarter` refuses the unavailable runtime before profile or data initialization,
-so it cannot enter the MM7 fallback path. The build supplies no MM8 app target and installed Atlas has no MM8 helper.
+metadata and CLI/test selection. General `GameStarter` admission refuses MM8 before profile or data initialization.
+An internal GameTest flag permits only headless MM8 tests with explicit data and RAM-only user data. It has no normal
+CLI option. The input-based creation, walking and house test passes. The build supplies no MM8 app target
+and installed Atlas has no MM8 helper.
 Its MM8 card detects data only. The reserved `mm8-isolated-runtime` ref is not the implementation branch.
 
 `resolveMm8Paths` supports the exclusive `OPENENROTH_MM8_PATH` override and prefers Atlas's canonical
@@ -25,7 +27,8 @@ now has an explicit EnglishD image loader and separate cache, including owned-da
 backgrounds. The main-menu descriptor selects MM8's localized background and button art explicitly. Other
 screen-specific UI bindings remain open. MM8 does not use the MM7 resource-mask table.
 Movie startup selects MM8's native VID pair, with owned-entry lookup checks. House-movie metadata and playback
-bindings still need MM8 integration.
+are title-bound through the native executable table, including proprietor portraits and room sound sets.
+House entry and exit pass by input in the headless first-map test. Visible playback and audio remain unverified.
 
 The shared PE reader and MM8-owned class-rule decoder are integrated. MM8 base/delta map and binary monster/sound
 record readers are integrated behind title dispatch. Unknown extra actor buffs and unrepresentable resistance values
@@ -35,20 +38,30 @@ native save continuation or playable map behavior.
 Outdoor terrain now selects the map's native tile bank and reconstructs authored tile IDs, including MM8's extended
 fourth selector range. Its owned-map tests cover all three banks and avoid MM7 seasonal substitutions.
 The native mana-attribute dispatch and 15-point protagonist creation helpers are decoded or verified from the
-original executable. Their Character and creation-screen consumers still need integration.
+original executable. Character queries now use MM8 class rules for creation stats, skill choices and HP/SP. Portrait
+and sex dispatch use native tables. Creation excludes Dragon and promoted faces. A separate one-protagonist creation
+screen is wired to these queries. Native starter-item and starting-spell dispatch are decoded from the executable.
+Creation, starter grants, first-map entry, walking, turning and ordinary house entry/exit pass through input.
+Broader session behavior still needs verification.
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal
-tests pass. This does not implement MM8 recruitment, five-slot presentation, native saves or creation behavior.
+tests pass. This does not establish MM8 recruitment, five-slot presentation or native saves.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
-Owned scripts parse and malformed layouts are refused. The fifth member, unknown variables and instructions whose
-MM8 execution differs from the shared handlers still refuse execution. C5 map metadata, transitions and autonote
+Owned scripts parse and malformed layouts are refused. Event targets use occupied slots, including the fifth when
+present. Empty slots, unknown variables and unported MM8 instruction meanings refuse. C5 map metadata, transitions and autonote
 texts are integrated. Monster, hostility, house and spell text readers also accept their native MM8 layouts.
-Spell numbers translate into shared or MM8-specific semantic IDs; this does not implement their effects or learned
-spell storage. Map rows are bounded and their populated filenames match the native base-map set. Remaining
+Spell numbers translate into shared or MM8-specific semantic IDs. Separate learned-spell and learned-skill storage
+holds MM8-only values without changing legacy arrays or save segments. MM8-only spell effects remain open.
+Item and NPC readers also accept MM8 layouts. Legacy save layouts remain fixed and reject an MM8 NPC
+table. Classes and skills translate in both directions.
+Map rows are bounded and their populated filenames match the native base-map set. Remaining
 text-table and semantic-ID work stays active.
-Roster-dependent event execution and runtime admission stay gated.
+The new-game test path selects MM8's first map and stages its own native map deltas in memory. It writes no MM7
+new-game save. MM8 chest preparation reads its executable treasure ranges, native gold IDs and separate artifact ledger.
+MM8 actors retain validated authored NPC links instead of entering MM7 street-NPC generation.
+General runtime admission stays closed.
 
 Startup metadata assigns MM8 its native 1172 calendar epoch. MM6 retains 1165 and MM7 retains 1168, with the same
 new-game civil date and time. This metadata does not start an MM8 session.
@@ -63,17 +76,21 @@ MM8 installation, creates the starting party through creation-screen input, ente
 and turns, then opens and closes a house dialogue. No crashes or unsupported-path refusals occur in that session.
 The test must prove its data comes from MM8, with no MM7 data fallback, and the MM6/MM7 test suites still pass.
 
-This gate is not yet achieved. Complete text/catalog prerequisites, title-owned roster behavior, MM8 creation,
-new-game setup, first-map events and explicit presentation bindings before allowing the headless session. Keep
-general CLI/Atlas gameplay unavailable until its own admission gate passes. A successful boot will not establish
-native MM8 saves, combat coverage, a completed campaign or the requested mods.
+`MM8Headless.CreationWalksAndOpensHouse` passes the input portion against the owned MM8 installation. It names the
+protagonist, selects skills, spends the native point budget, enters the first outdoor map, walks, dismisses an
+introductory NPC conversation, turns and approaches a clickable house door before entering and leaving it.
+It does not inject the party, map, position or house outcome. The sibling regression gate is pending.
+
+This bounded headless path still logs unresolved interface and speech requests. Native HUD bindings and media
+presentation remain open. Keep general CLI/Atlas gameplay unavailable until its own admission gate passes.
+A successful boot does not establish native MM8 saves, combat coverage, a completed campaign or the requested mods.
 
 ## First runtime gate
 
 The [implementation plan](mm8-implementation-plan.md), [architecture](mm8-architecture.md) and
 [data/rules research](mm8-data-and-rules.md) describe the full vanilla scope and dependency order. They are
 design documents. The owner authorizes MM8 implementation on 2026-11-27, including the
-[requested mods and custom-character connections](mm8-mods-and-custom-characters.md). No MM8 runtime is implemented yet.
+[requested mods and custom-character connections](mm8-mods-and-custom-characters.md). General MM8 runtime admission remains closed.
 Codex and Claude complete their planning cross-review on 2026-11-27. Language archive layouts, candidate map/table/
 event changes and the GOG rule-table locations are inspected. Native save continuation and gameplay remain unverified.
 
@@ -96,6 +113,7 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 
 ## Source
 
+- [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
 - [GameTitle.h](../src/Engine/GameTitle.h)
 - [OpenEnroth build targets](../src/Bin/OpenEnroth/CMakeLists.txt)
 - [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)

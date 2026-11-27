@@ -65,7 +65,7 @@ UNIT_TEST(MM8EvtDialect, VariablesTranslateToEngineMeanings) {
     EXPECT_EQ(mm8EvtVariable(0x6B), VAR_Cursed);
     EXPECT_EQ(mm8EvtVariable(0x7D), VAR_MapPersistentVariable_0);
     EXPECT_EQ(mm8EvtVariable(0x7D + 74), static_cast<EvtVariable>(std::to_underlying(VAR_MapPersistentVariable_0) + 74));
-    EXPECT_THROW((void) mm8EvtVariable(0x7D + 75), Exception);
+    EXPECT_EQ(mm8EvtVariable(0x7D + 75), VAR_MapPersistentDecorVariable_0); // MM8 keeps MM7's decoration split.
     EXPECT_EQ(mm8EvtVariable(0x134), VAR_GoldInBank);
     EXPECT_EQ(mm8EvtVariable(0x13D), VAR_ItemEquipped);
     EXPECT_EQ(mm8EvtVariable(0x13E), VAR_MM8_Players);
@@ -143,6 +143,5 @@ UNIT_TEST(MM8EvtDialect, MalformedRecordsAreRefused) {
     EXPECT_THROW(loadMM8(record(1, EVENT_IsNPCInParty, bytes({12, 0, 0, 0}))), Exception);
     EXPECT_THROW(loadMM8(record(1, EVENT_CheckItemsCount, bytes({1, 0, 2, 0, 3, 0}))), Exception);
     EXPECT_THROW(loadMM8(record(1, EVENT_ForPartyMember, bytes({8}))), Exception);
-    EXPECT_THROW(loadMM8(record(1, EVENT_Compare, bytes({0x7D + 80, 0, 1, 0, 0, 0, 6}))), Exception);
     EXPECT_THROW(EvtProgram::load(Blob::fromString(record(1, EVENT_IsNPCInParty, bytes({12, 0, 0, 0, 9}))), GameTitle::MM7), Exception);
 }

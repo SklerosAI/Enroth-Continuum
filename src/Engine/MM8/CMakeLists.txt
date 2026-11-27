@@ -12,11 +12,26 @@ add_library(engine_mm8_executable STATIC
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm8_executable)
 
+add_library(engine_mm8_travel STATIC MM8TravelRules.cpp MM8TravelRules.h)
+target_link_libraries(engine_mm8_travel PUBLIC engine_mm8_executable library_geometry utility)
+target_check_style(engine_mm8_travel)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_travel OBJECT Tests/MM8TravelRules_ut.cpp)
+    target_link_libraries(test_engine_mm8_travel PUBLIC testing_unit engine_mm8_travel)
+    target_check_style(test_engine_mm8_travel)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_travel)
+endif()
+
 add_library(engine_mm8_roster STATIC
     MM8Roster.cpp MM8Roster.h
     MM8PcNames.cpp MM8PcNames.h)
 target_link_libraries(engine_mm8_roster PUBLIC engine_objects utility)
 target_check_style(engine_mm8_roster)
+
+add_library(engine_mm8_combat_rules STATIC MM8CombatRules.cpp MM8CombatRules.h)
+target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable)
+target_check_style(engine_mm8_combat_rules)
 
 if(OE_BUILD_TESTS)
     add_library(test_engine_mm8_executable OBJECT Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp)
@@ -28,4 +43,20 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_roster PUBLIC testing_unit engine_mm8_roster)
     target_check_style(test_engine_mm8_roster)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)
+
+    add_library(test_engine_mm8_combat_rules OBJECT Tests/MM8CombatRules_ut.cpp Tests/MM8SpellPresentation_ut.cpp)
+    target_link_libraries(test_engine_mm8_combat_rules PUBLIC testing_unit engine_mm8_combat_rules engine_spells)
+    target_check_style(test_engine_mm8_combat_rules)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_combat_rules)
+endif()
+
+add_library(engine_mm8_service_rules STATIC MM8ServiceRules.cpp MM8ServiceRules.h)
+target_link_libraries(engine_mm8_service_rules PUBLIC engine_mm8_executable utility)
+target_check_style(engine_mm8_service_rules)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_service_rules OBJECT Tests/MM8ServiceRules_ut.cpp)
+    target_link_libraries(test_engine_mm8_service_rules PUBLIC testing_unit engine_mm8_service_rules)
+    target_check_style(test_engine_mm8_service_rules)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_service_rules)
 endif()

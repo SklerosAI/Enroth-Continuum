@@ -116,6 +116,48 @@ The spell-point switch at GOG `0x48F61D` uses a class-indexed byte table at `0x4
 Intellect for Necromancer, Dark Elf and Dragon, Personality for Cleric, Minotaur and Vampire, or no mana for Knight
 and Troll. `ClassRules` decodes that dispatch and refuses unknown branch indexes. Regeneration was not found as a table.
 
+`mm8::decodeTravelRules` in [MM8TravelRules.h](../src/Engine/MM8/MM8TravelRules.h) reads the travel tables. Stables
+and boats share one 25-row route table (MM7 has 35 rows), each row holding a 1-based `mapstats.txt` row, seven day
+flags tested as day of the month modulo 7, travel days, arrival position and yaw, and a quest bit where 0 means always
+open. The departure code at `0x4B761B` travels at least one day, arrives level and applies no hireling reductions. The
+house route table is indexed by house minus 54 and by dialogue choice, with 255 for no route. Houses 54 to 62 are
+stables and 63 to 73 boats, and the departure sound follows the same split. The original reads day flags past the
+table for an empty choice before checking for 255, so a consumer checks 255 first. Town Portal rows hold the arrival
+position, yaw, pitch and map. Each town's quest bit is an immediate in the click handler at `0x431BA4`, which the
+decoder reads there, and the icon positions are separate X and Y tables at `0x503B48` and `0x503B54`. MM8 has no icon
+size tables. The fare, a base of 25 or 50 by house type times the house's price multiplier, is not decoded yet.
+
+`mm8::decodeSpellPresentation` in [MM8SpellRules.h](../src/Engine/MM8/MM8SpellRules.h) reads spell sounds and sprite
+objects by MM8 spell number, as the monster spell routine (`0x404E2F`) and the cast queue (`0x42685F`) index them, so a
+consumer looks them up by MM8 number, not through `mm8::engineSpell`. By number they equal MM7's for spells 1 to 99.
+Object rows 133 to 137 are projectiles that aren't spells and have no sound: 133 is the bow's arrow (`0x42E5D2`) and
+137 the Dragon classes' ranged attack. The damage code at `0x437A9B` treats 134 like MM7's flaming arrow and 135 like
+MM7's blaster, and 136 is a physical ranged hit on the bow skill. What launches 134 to 136 is not found yet.
+`mm8::decodeCombatRules` in [MM8CombatRules.h](../src/Engine/MM8/MM8CombatRules.h) reads the weapon recovery,
+condition order, condition and ageing modifier and stat bonus tables, which equal the MM7 tables OpenEnroth hardcodes.
+Recovery is indexed by the item's skill (`0x48F237`). Items parse only staff to plate as skills, so the last slot is
+never read, and an unarmed attack with the Unarmed skill reads the dagger slot. MM8-Rel.exe scales a stat by the single
+most important condition (`0x48FD62`) and by the first age bracket whose threshold is above the age (`0x48FD79`). The
+GrayFace patch's mm7.exe does the same at `0x48E9EC` and `0x48C93B`. OpenEnroth's MM7 `GetActualStat` multiplies all
+conditions and applies an age bracket from its threshold on, one bracket later than the exes.
+
+`mm8::decodeServiceRules` in [MM8ServiceRules.h](../src/Engine/MM8/MM8ServiceRules.h) reads the shop, guild and
+training tables, indexed by MM8 house id, the row number of `2dEvents.txt`. MM8 keeps MM7's ranges: weapon shops 1 to
+14, armor shops 15 to 28, magic shops 29 to 41, alchemists 42 to 53, training halls 89 to 101 and guilds 139 to 172.
+The exe picks a shop row by house id range, not by house type, and fills as many slots as a byte per house type says.
+Each slot rolls one of its row's item kinds at the row's treasure level through the item generator at `0x4552CA`.
+Armor slots 0 to 3 use the first of two rows. An alchemist's first six slots hold fixed items. After generating
+standard magic shop stock the exe replaces clubs with an empty potion bottle, which MM7 doesn't do. The exe reads
+standard alchemist levels six bytes into the magic shop levels (`0x50294E`), in 1.0 and 1.1 alike, and the twelve-entry
+table after the magic levels is never read. GrayFace Patch 2.5.7 doesn't fix this, and the decoder returns what the
+exe reads. Guild membership costs are keyed by NPC topic 400 to 410, not by house. A guild's spell count is how many
+spells of each school it sells, not a mastery: every house of type 12 to 15 stocks books for all twelve schools from
+the first that-many spells. The training cap is read unsigned, so the no-limit hall decodes as 65535, and a character
+trains while below it. The `2dEvents.txt` parser at `0x4414E8` types a house by the first three letters of its Type
+column, so a Spell Shop gets type 14, the Elemental Guild's. Spell Shop rows have a spell count of 0, which the guild stock
+code divides by. No enter-house record in the 62 MM8 event scripts names a Spell Shop house, read with MM7's record
+layout for that opcode.
+
 Both titles read their executable through [PeImage](../src/Library/Pe/PeImage.h), a reader by virtual address.
 `mm8::decodeClassRules` in [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h) reads the class tables above, HP
 and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of-range starting-skill and mastery
@@ -169,6 +211,15 @@ monster kind, so the slaying logic keyed on them is title data.
 `monsters.txt` writes grandmaster as "GM", has blank rows after its 198 monsters, and names eight spells MM7's monster
 table doesn't. Three efreeti rows have "0" in the fly column. MM8-Rel.exe at `0x454256` compares that cell with "n"
 only, so they fly. `placemon.txt` numbers unique monsters to 130.
+
+MM8-Rel.exe's monster spell routine (`0x404E2F`) casts Poison Spray as one bolt at novice and a spray of 3, 5 or 7
+above it, Heal as 5 + skill times d(mastery + 1), and Spirit Lash, Inferno and Prismatic Light as one hit on every
+party member or on the target monster. Implosion, Mass Distortion, Paralyze and Day of the Gods have no case and lose
+the turn. The spell picker (`0x425DB4`) takes the target distance: Spirit Lash only within 384 units, heals only when
+hurt. A skill without mastery bits counts as novice (`0x456F57`). The name parser (`0x453404`) matches monster spells
+by their first word, so "Day of the Gods" reads as Day of Protection, which is what `out07.odm`'s clerics carry.
+`gameplay.fix_unimplemented_monster_spells` keeps monsters from picking Implosion, Mass Distortion and, in MM8,
+Paralyze, and `gameplay.fix_monster_missiles` reads MM8's `Rock` and `FireAr` missiles, as the GrayFace patch does.
 
 `items.txt` has a note line above the header and numbers items 0 to 802, item 0 empty. MM8-Rel.exe's parser near
 `0x455E20` reads 803 records, and its equip-stat chain gives "ore" the gem stat (`0x4561E1`). `rnditems.txt` pads its
@@ -249,12 +300,22 @@ provisional until a native MM8 save is inspected.
 Parsing alone never certifies the MM8 handlers. General MM8 startup remains refused. A restricted headless GameTest
 path exercises the first-map creation/walk/house session with native data and RAM-only user data.
 
-The variable shift is not a complete translation. MM7 splits the hundred map-block variables into 75 map variables
-and 25 decoration variables, and the decoration ones are also reached by ChangeEvent and decoration events. MM8
-scripts use map-block indexes 0 to 53 only, so none touches the 75 to 99 boundary, and the scripts can't say whether
-MM8 keeps that split. MM7 scripts do reach index 98. The MM8 split has to come from the executable's variable
-dispatch. Tests then pin identity and backing storage at indexes 74, 75 and 99, and decoration state through
-leaving, returning and save.
+MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
+Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75
+(`0x44F66C`). So the plus-two shift translates every map-block variable, decoration ones included.
+
+[MM8EvtRules.h](../src/Engine/Evt/MM8EvtRules.h) holds MM8's rules for the refused opcodes, read from MM8-Rel.exe's
+event interpreter (jump table at `0x446744`). A decoration's event byte is piecewise: events 268 to 289 are states 0
+to 21 and events 531 to 570 are states 23 to 62 (`0x44F5B2`, `0x44F614`). SummonItem rolls a random item of kind
+`code % 1000` at level `code / 1000` when the code is above 1000, and marks the item identified. InputString answers
+compare with `_stricmp`, ASCII case only. ToggleIndoorLight switches every light of a group, and `d10.evt` switches
+three groups no light belongs to, which does nothing. StopAnimation pauses the door named by the operand's low byte
+until its next ChangeDoorState. IsActorKilled adds a policy matching unique names, and counts disabled actors as dead
+when its extra byte is set. CheckItemsCount counts an equipped item only when its id equals the range's first id, and
+RemoveItems takes the held item, then each member's backpack and equipment in order. The bounty range compares
+unsigned. IsNPCInParty checks whether a roster character can act, not whether it is in the party. The "Players"
+variable compares party membership, `Add` recruits into the first free slot and sets quest bit `400 + index`, and
+`Subtract` takes a party slot. SpecialJump launches the party as sprite object 570 and stays refused.
 
 ## Identity spaces
 
@@ -362,8 +423,12 @@ lookup, and an invalid MM8 movie index or type refuses instead of selecting MM7 
 cover referenced ordinary houses. Unused records and dungeon pseudo-houses can name no shipped movie.
 House entry and exit pass through input in the headless test. Visible playback and audio remain unverified.
 
-The MM8 interface is a full skin: names and positions. One per-title table can hold it and absorb the seven title
-functions MM6 added in `GUI/Hud*Resources.h`.
+MM8-Rel.exe draws its HUD from `icons.lod` only. Its icon loader takes a flag that tries `EnglishD.lod` first, and
+only localized screens such as rest, options and the title screen set it. The HUD is a 640x29 top bar with the buff
+panels, food and gold, compass and four buttons, and a 640x114 base bar at y 367 with five party slots and the minimap.
+The executable still requests several MM7 HUD names that neither MM8 archive has, and gets its placeholder for them.
+[MM8HudLayout.h](../src/GUI/MM8HudLayout.h) holds MM8's names and positions, and its tests pin each position to the
+executable.
 
 ## Shared code audit
 
@@ -421,13 +486,10 @@ player's own executable, and `gameplay.fix_*` flags for patch fixes.
 ## Fixes from the GrayFace patch
 
 GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
-provenance, like the MM6 and MM7 patches. Its readme lists 42 bug fixes shared by MM6 to MM8, 62 shared by MM7 and
-MM8, 28 MM8-only, an older MM8 list and map and script fixes. Many shared fixes may already be in our MM7 path.
-MM8-only examples include Vampire Mind immunity, monster casting of several spells, recruitment in turn-based mode,
-Lloyd's Beacon images for roster characters past the tenth, and campaign script fixes. The patch hooks 1.1
-addresses, so each fix is ported as behavior behind a `gameplay.fix_*` flag, never by patching the executable.
-Psychic Shock's dice is the one fix visible in the rule data. The owner specifies that MM8 fixes default on, with
-individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-patch-reference.md).
+provenance, like the MM6 and MM7 patches. The [MM8 GrayFace patch reference](mm8-grayface-patch-reference.md) catalogs
+every fix by class and status against our engine, with GOG 1.0 hook addresses and what the patched data changes. The
+owner decided that MM8 fixes default on. Each is ported as behavior behind a `gameplay.fix_*` flag, never by patching
+the executable.
 
 ## Open data questions
 
@@ -438,7 +500,6 @@ individual controls and a vanilla comparison route, as for [MM6](mm6-grayface-pa
 - Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.
 - Regeneration, racial ability effects and other rules found in code rather than tables.
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
-- The map and decoration variable split, from the executable's variable dispatch.
 - The inn and dismissal screens, and how a recruit's starting equipment is placed when its skills don't allow it.
 
 ## Source

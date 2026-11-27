@@ -100,8 +100,27 @@ struct MonsterInfo {
     MonsterAttackPreferences attackPreferences;
 };
 
+/**
+ * How `monsters.txt` missile names that MM8-Rel.exe doesn't know are read.
+ */
+enum class MonsterMissileNames {
+    MONSTER_MISSILE_NAMES_VANILLA,  // `FireAr` and `Rock` give no missile.
+    MONSTER_MISSILE_NAMES_GRAYFACE, // `FireAr` is a flaming arrow and `Rock` an Earth bolt, as the GrayFace patch reads them.
+};
+using enum MonsterMissileNames;
+
 struct MonsterStats {
+    /**
+     * Reads `monsters.txt`, MM8's missile names as `gameplay.fix_monster_missiles` says.
+     */
     void Initialize(const Blob &monsters, GameTitle gameTitle = GameTitle::MM7);
+
+    /**
+     * @param monsters                  Contents of `monsters.txt`.
+     * @param gameTitle                 Title the table belongs to.
+     * @param missileNames              How `FireAr` and `Rock` are read, MM6 ignores it.
+     */
+    void Initialize(const Blob &monsters, GameTitle gameTitle, MonsterMissileNames missileNames);
     void InitializePlacements(const Blob &placements);
     MonsterId FindMonsterByInternalName(std::string_view internalName);
 

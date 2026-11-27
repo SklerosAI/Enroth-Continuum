@@ -1,0 +1,108 @@
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "Testing/Unit/MM8TestData.h"
+#include "Testing/Unit/SyntheticPe.h"
+#include "Testing/Unit/UnitTest.h"
+
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8ServiceRules.h"
+
+#include "Utility/Exception.h"
+
+static constexpr std::uint32_t kDataAddress = 0x4F2000;
+static constexpr std::uint32_t kDataSize = 0x15000;
+
+static mm8::Executable makeExecutable(const std::string &data) {
+    return mm8::Executable(makeSyntheticPe(0x38A317B0, 0xC1D000, kDataAddress, Blob::fromString(data), kDataSize).withDisplayPath("test/MM8-Rel.exe"));
+}
+
+static void writeI16(std::string &data, std::uint32_t address, int value) {
+    data[address - kDataAddress] = static_cast<char>(value & 0xFF);
+    data[address - kDataAddress + 1] = static_cast<char>((value >> 8) & 0xFF);
+}
+
+template<class Array>
+static std::vector<int> values(const Array &array) {
+    return std::vector<int>(array.begin(), array.end());
+}
+
+UNIT_TEST(MM8ServiceRules, ReadsRowsByHouse) {
+    // Shop rows are read by MM8 house id, with the armor shop's two rows and the unsigned training cap.
+    std::string data(kDataSize, '\0');
+    writeI16(data, 0x502A64 + (13 * 2 + 1) * 10, 5); // Special stock, bottom row of house 28.
+    writeI16(data, 0x502A64 + (13 * 2 + 1) * 10 + 8, 33);
+    writeI16(data, 0x5027A4 + 13 * 10 + 2, 27); // Standard stock of house 14.
+    writeI16(data, 0x502CFC + 12 * 2, -1); // House 101.
+    writeI16(data, 0x5031D8 + 33 * 2, 11); // House 172.
+
+    const mm8::ServiceRules rules = mm8::decodeServiceRules(makeExecutable(data));
+    EXPECT_EQ(rules.specialStock.armorShops[28][1], (mm8::ShopItemKinds{5, {0, 0, 0, 33}}));
+    EXPECT_EQ(rules.specialStock.armorShops[28][0], (mm8::ShopItemKinds{}));
+    EXPECT_EQ(rules.standardStock.weaponShops[14].kinds[0], 27);
+    EXPECT_EQ(rules.trainingMaxLevels[101], 65535);
+    EXPECT_EQ(rules.guildSpellCounts[172], 11);
+}
+
+UNIT_TEST(MM8ServiceRules, RefusesValuesOutOfRange) {
+    // A treasure level past 6, an item kind past the generator's, a slot count past 12, a spell count past a school or a
+    // negative cost means the table isn't where MM8-Rel.exe keeps it.
+    struct Case {
+        std::uint32_t address = 0;
+        int size = 0;
+        int value = 0;
+    };
+    const std::array<Case, 6> cases = {{
+        {0x5027A4, 2, 7}, // Level of weapon shop 1.
+        {0x502B98 + 11 * 2, 2, -1}, // Special level of alchemist 53.
+        {0x502A64 + 2, 2, 48}, // First kind of armor shop 15.
+        {0x5029D0 + 4, 1, 13}, // Slots of an alchemist.
+        {0x5031D8, 2, 12}, // Spells of guild 139.
+        {0x502CD0, 4, -1}, // Cost of topic 400.
+    }};
+    for (const Case &c : cases) {
+        SCOPED_TRACE(c.address);
+        std::string data(kDataSize, '\0');
+        EXPECT_NO_THROW((void) mm8::decodeServiceRules(makeExecutable(data)));
+        for (int i = 0; i < c.size; i++)
+            data[c.address - kDataAddress + i] = static_cast<char>((c.value >> (8 * i)) & 0xFF);
+        EXPECT_THROW((void) mm8::decodeServiceRules(makeExecutable(data)), Exception);
+    }
+}
+
+UNIT_TEST(MM8ServiceRules, OwnedExecutable) {
+    // MM8-Rel.exe stocks shops, prices guild membership, caps training and fills guilds from these rows.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const mm8::ServiceRules rules = mm8::decodeServiceRules(mm8::Executable(data->read("mm8-rel.exe")));
+    const mm8::ShopStockRules &standard = rules.standardStock;
+    const mm8::ShopStockRules &special = rules.specialStock;
+
+    EXPECT_EQ(standard.weaponShops[1], (mm8::ShopItemKinds{1, {23, 27, 25, 20}}));
+    EXPECT_EQ(standard.weaponShops[7], (mm8::ShopItemKinds{4, {25, 26, 30, 20}}));
+    EXPECT_EQ(standard.weaponShops[14], (mm8::ShopItemKinds{1, {20, 20, 20, 20}}));
+    EXPECT_EQ(special.weaponShops[7], (mm8::ShopItemKinds{5, {27, 23, 24, 28}}));
+
+    EXPECT_EQ(standard.armorShops[15][0], (mm8::ShopItemKinds{1, {35, 35, 38, 38}}));
+    EXPECT_EQ(standard.armorShops[15][1], (mm8::ShopItemKinds{1, {31, 31, 31, 34}}));
+    EXPECT_EQ(special.armorShops[28][1], (mm8::ShopItemKinds{1, {33, 33, 33, 33}}));
+
+    EXPECT_EQ(values(standard.magicShopLevels), (std::vector<int>{1, 2, 2, 3, 3, 4, 4, 3, 1, 1, 1, 1, 1}));
+    EXPECT_EQ(special.magicShopLevels[29], 2);
+    EXPECT_EQ(values(standard.alchemistLevels), (std::vector<int>{3, 3, 4, 4, 3, 1, 1, 1, 1, 1, 0, 1})); // Overlaps the magic shop levels.
+    EXPECT_EQ(values(special.alchemistLevels), (std::vector<int>{2, 3, 3, 4, 5, 5, 1, 1, 1, 1, 1, 1}));
+
+    EXPECT_EQ(values(rules.shopSlotCounts), (std::vector<int>{6, 8, 12, 12}));
+    EXPECT_EQ(values(rules.guildJoinCosts), (std::vector<int>{100, 100, 50, 50, 50, 50, 50, 50, 50, 1000, 1000}));
+    EXPECT_EQ(values(rules.trainingMaxLevels), (std::vector<int>{5, 15, 25, 25, 200, 200, 65535, 50, 50, 100, 0, 0, 0}));
+    EXPECT_EQ(rules.guildSpellCounts[139], 4);
+    EXPECT_EQ(rules.guildSpellCounts[142], 11);
+    EXPECT_EQ(rules.guildSpellCounts[144], 0); // The first Spell Shop row.
+    EXPECT_EQ(rules.guildSpellCounts[146], 10);
+    EXPECT_EQ(rules.guildSpellCounts[172], 0);
+}

@@ -6,8 +6,7 @@
  * @param raw                           Variable number as an MM8 event script stores it.
  * @return                              The engine variable. MM8 numbers skills its own way and has two more of them,
  *                                      so from the conditions on every MM8 number is MM7's plus two.
- * @throws Exception                    For a variable with no engine meaning, such as the last 25 map variables,
- *                                      which MM7 keeps as decoration variables. No shipped MM8 script uses them.
+ * @throws Exception                    For a variable past MM8's last one.
  */
 EvtVariable mm8EvtVariable(int raw);
 

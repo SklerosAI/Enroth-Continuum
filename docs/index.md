@@ -14,7 +14,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 - [MM6 campaign status](mm6-campaign-status.md): what an MM6 player can do today, how it is verified, chain and
   GrayFace progress, and the latest lane results.
-- [MM7 status](mm7-status.md): MM7 working gate, endings, durability, dated installed audit evidence and what remains.
+- [MM7 status](mm7-status.md): MM7 working gate, endings, durability, verified November 26 install and later source work.
 - [MM7 playthrough go/no-go](mm7-playthrough-go-no-go.md): recorded automated GO and remaining ordinary acceptance.
 - [MM7 audit](mm7-audit.md): reviewed behavior, native dispositions, hidden references and the finite headless boundary.
 - [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
@@ -54,7 +54,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [Testing](testing.md): unit and game tests, tapes, data-path env vars, hidden captures and the gate runners.
 - [Build and dev setup on macOS](build-and-dev-setup.md): toolchain, targets, style checks, the offline MM7 build and
   local game data.
-- [Mods and the Atlas launcher](mods-and-atlas.md): the Atlas app, unified Fortune rerolls, MM6 All Artifacts and private MM7 mods.
+- [Mods and the Atlas launcher](mods-and-atlas.md): the Atlas app, MM7 session status panel, unified Fortune rerolls, MM6 All Artifacts and private MM7 mods.
 
 ## Process
 

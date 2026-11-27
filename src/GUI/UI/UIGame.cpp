@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/MM7SessionMods.h"
 
 #include "ItemGrid.h"
 #include "Application/Game.h"
@@ -235,7 +236,9 @@ GUIWindow_GameMenu::GUIWindow_GameMenu()
     pBtn_Resume = CreateButton({241, 263}, {214, 40}, BUTTON_TYPE_NORMAL, 0,
         UIMSG_GameMenu_ReturnToGame, 0, INPUT_ACTION_BACK_TO_GAME, localization->str(LSTR_RETURN_TO_GAME), {game_ui_menu_resume});
 
-    setKeyboardControlGroup(6, false, 0, 0);
+    CreateButton("GameMenu_SessionMods", {19, 315}, {214, 26}, BUTTON_TYPE_NORMAL, 0,
+                 UIMSG_OpenMM7SessionMods, 0, INPUT_ACTION_INVALID, "Session mods");
+    setKeyboardControlGroup(7, false, 0, 0);
 }
 
 void GUIWindow_GameMenu::Update() {
@@ -249,6 +252,8 @@ void GUIWindow_GameMenu::Update() {
                 button->field_2C_is_pushed = false;
             }
         }
+    } else {
+        drawMM7SessionModsButton();
     }
 }
 

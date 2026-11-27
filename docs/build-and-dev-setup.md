@@ -62,7 +62,11 @@ cmake --build build --target check_style --parallel 3
 
 `MM6` builds the separate title-locked MM6 helper. Tests require `OE_BUILD_TESTS=ON`. Style and tidy targets require
 their corresponding CMake options. `check_tidy` needs clang-tidy 22 and `run-clang-tidy` on the configured path.
-Its absence is an explicit unchecked gate, not a successful tidy run.
+Its absence is an explicit unchecked gate, not a successful tidy run. The owner's isolated
+`~/enroth-tools/clang-tidy22` environment now supplies version 22.1.8. Validate the exact repository configuration,
+then run its `bin/run-clang-tidy.py` against the intended compile database with `-j1` under the shared build slot.
+The November 26 panel's nine changed C++ translation units pass this scoped check. This does not establish a
+full-repository tidy pass or change the global toolchain.
 
 The owner's `enroth-build <target> ...` helper enforces the shared build slots and three-job limit. Use the current
 lane coordination policy from [agent workflow](agent-workflow.md). Keep at least 10 GB free disk space and check

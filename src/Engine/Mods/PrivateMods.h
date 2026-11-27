@@ -29,6 +29,10 @@ bool monsterLootRerollEnabled(GameTitle title);
 bool dragoonClassEnabled(GameTitle title, const char *flag);
 bool dragoonClassEnabled(GameTitle title);
 
+/** Exact, MM7-only opt-in for fresh vendor stock on entry. */
+bool vendorRefreshEnabled(GameTitle title, const char *flag);
+bool vendorRefreshEnabled(GameTitle title);
+
 /** Loads the optional Dragoon creation icon from the private MM7 mod directory. */
 std::unique_ptr<GraphicsImage> loadDragoonClassIcon(PathView directory);
 void armMonsterLootNewGameDragon(GameTitle title);
@@ -52,6 +56,7 @@ class PrivatePortraits {
 
     void load(PathView directory);
     GraphicsImage *get(int partySlot, PortraitId portrait, Condition condition) const;
+    int loadedSlotCount() const;
     void releaseRenderIds();
 
  private:

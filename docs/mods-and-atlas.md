@@ -89,6 +89,20 @@ so upstream cannot fall back to `~/.openenroth` or another data folder. Upstream
 its config, saves and logs into the profile. On its first start with an empty profile it copies any `saves` folder from
 the data folder into the profile.
 
+## MM7 session mods panel
+
+During MM7 play, Escape opens the pause menu. **Session mods** shows the current session's mod status. **Back** or
+Escape returns to the pause menu, with play still paused. Another Escape resumes play.
+
+The panel shows loaded custom portrait slots and accepted armor AC overrides, plus the Fresh vendor stock,
+All Artifacts + Storage and Dragoon launch flags. Fortune's Turn distinguishes Off, Chest only and Chest + other
+rewards. Chest only also covers an unchecked in-game Fortune dice switch while chest rerolls remain enabled.
+An invalid armor file contributes no overrides. A custom portrait slot counts only when its normal portrait loaded,
+including the supported legacy fallback.
+
+This is a status panel. It changes no options, items, saves or launch flags, and displays no private paths. Change
+launch options in Atlas before starting a new session. MM6 retains its own pause menu without this MM7 panel.
+
 ## Native Mac controls
 
 The Atlas app supplies About, Services, Hide, Hide Others, Show All and Quit. File supplies Close Window. Edit uses
@@ -505,6 +519,9 @@ it as `ENROTH_MM6_ALL_ARTIFACTS=1`, or `0` when off. The MM7 and upstream launch
   [OpenEnrothOptions.cpp](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) (title lock)
 - [PrivateMods.h](../src/Engine/Mods/PrivateMods.h), [PrivateMods.cpp](../src/Engine/Mods/PrivateMods.cpp),
   [PrivateMods_ut.cpp](../src/Engine/Mods/PrivateMods_ut.cpp)
+- [MM7SessionMods.cpp](../src/GUI/UI/MM7SessionMods.cpp), [UIGame.cpp](../src/GUI/UI/UIGame.cpp),
+  [GameMenu.cpp](../src/Application/GameMenu.cpp),
+  [GameTests_MM7SessionMods.cpp](../test/Bin/GameTest/GameTests_MM7SessionMods.cpp)
 - [MM6ArtifactCollection.h](../src/Engine/MM6/MM6ArtifactCollection.h),
   [MM6ArtifactCollectionSection.cpp](../src/Engine/MM6/MM6ArtifactCollectionSection.cpp),
   [MM6ChestBaseItemPicker.h](../src/Engine/MM6/MM6ChestBaseItemPicker.h),

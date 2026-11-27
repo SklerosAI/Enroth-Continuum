@@ -88,9 +88,6 @@ Each was found by reading source or test logs, and no player has seen a symptom.
   gates pass. Current physical keyboard/mouse/focus/window/fullscreen and display behavior, heard media, visible mod
   enable/disable/relaunch, owner recording with permission, and long graphical play with installed save/reload and
   title succession remain open. See [MM7 audit](mm7-audit.md) and [playthrough verdict](mm7-playthrough-go-no-go.md).
-- **Candidate provenance.** The recorded installed `abc24bdafc65` helper predates the later Dragoon revisions and
-  shared rest-overlay lifetime repair. The combined MM7 gates pass on the consolidated source, and a signed candidate
-  from `6e779e1dd` is staged. Replacing the installed app waits for the owner. See [MM7 status](mm7-status.md).
 - **Strange Temple exit.** Static owner-native review corroborates raw-coordinate handoff. The first settled native
   outdoor position remains unobserved. Keep the bounded current landing until that reference exists.
 - **Native intent limits.** Reviewed trainer gates and Archer/Warrior Mage Disarm caps have native table/consumer
@@ -100,7 +97,8 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 - **Unmatched historical reports.** Inventory report #2068 is not exactly reproduced. Haunted Mansion's prior crash
   and malformed/localized texture data have distinct scopes. Temple of the Moon walking, jump and natural trap cases
   pass, while the reporter's exact location remains unknown. Old issue identifiers alone are not confirmed defects.
-- **In-game mod panel.** A read-only panel of Atlas launch options remains an unimplemented owner backlog item.
+- **Session panel installation.** The read-only MM7 pause-menu panel is source-verified at `5f10b478b` and awaits
+  the next app update. The installed `6e779e1dd` artifact predates it. See [session mods](mods-and-atlas.md#mm7-session-mods-panel).
 - **Owner mod and class play.** An actual owner All Artifacts/Storage transaction and a graphical Dragoon campaign
   remain unestablished. Headless and hidden coverage retain their recorded scope.
 
@@ -113,7 +111,9 @@ mandatory headless acceptance gates.
 
 - **Screen Recording permission.** Atlas is ad-hoc signed, so macOS may ask for Screen Recording again after each
   install before rolling video works.
-- **Lint.** `check_tidy` needs clang-tidy 22, which is not installed on the owner's Mac.
+- **Lint scope.** Clang-tidy 22 is now available in an isolated local environment. The repository configuration and
+  all nine changed MM7 panel translation units pass single-job analysis. A full-repository `check_tidy` run is not
+  claimed.
 
 ## Source
 

@@ -69,10 +69,12 @@ record, profiles and recordings. The exact artifact passes its automated, durabi
 installed identity gates. See [MM7 status](mm7-status.md) for that dated evidence.
 
 Later source at `5a018ce4f` removes Dragoon promotion elemental bonuses and retires their damage test. The
-consolidation also carries a shared rest-overlay repair with an MM7 regression. These source changes require final
-combined gates and a rebuilt replacement before they describe the installed app. Fixed published tags remain
-unchanged. The source-owned component milestone passes, while a fresh current wrapper invocation and broader
-ordinary Mac, audible and long-play acceptance retain their separate scope.
+consolidation also carries a shared rest-overlay repair with an MM7 regression. The combined gates pass, and the
+November 26 `6e779e1dd` installed replacement includes those changes and the verified MM6 helper. Its exact bundle
+and copied-save helper checks pass with original saves and settings unchanged. The superseded app was removed.
+Later session-panel source is verified separately. Fixed published tags remain unchanged. The source-owned
+component milestone passes, while a fresh current wrapper invocation and broader ordinary Mac, audible and
+long-play acceptance retain their separate scope.
 
 ## How a release is built and checked
 

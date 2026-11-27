@@ -47,8 +47,9 @@ game and main menu. Existing private-image checks cover the icon loader. Launche
 profile isolation. These checks do not establish a completed graphical Dragoon campaign.
 
 The owner revision at `3fe32deb4` removes the elemental packets and help-text claims. `5a018ce4f` deletes the entire
-retired damage regression. Creation, progression and save checks remain. The recorded installed `abc24bdafc65`
-helper predates those source revisions, so the new behavior takes effect with a rebuilt replacement.
+retired damage regression. Creation, progression and save checks remain. The historical installed `abc24bdafc65`
+helper predates those revisions. The November 26 installed `6e779e1dd` replacement includes them, so the Dragoon
+class adds neither of the removed elemental damage packets.
 
 The consolidated source includes this local runner:
 

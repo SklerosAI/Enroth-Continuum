@@ -67,3 +67,12 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   retain the MM6 suite, first-map gate and MM7 default repeat at `8bf46bef1`. Earlier MM7 enabled and durability
   gates keep their recorded artifact identities. The signed Atlas candidate is staged. Installation, Atlas launch
   and ordinary visible acceptance remain deferred.
+
+- 2026-11-26: Installed the verified common `6e779e1dd` Atlas through an atomic app exchange. Exact bundle identity,
+  signatures, architecture, linkage, both build records, MM7 copied-save admissions and same-version helper
+  snapshots pass. MM6 headless title/data startup passes. Original saves and settings remain unchanged, with a
+  verified private safety copy. The superseded app and duplicate stage were removed. Ten hidden installed-HTML
+  views pass with synthetic state and an inert bridge. Actual Atlas startup and ordinary Mac acceptance remain open.
+- 2026-11-26: MM7 source `5f10b478b` adds a read-only Session mods panel to the pause menu. Six MM7 cases, one MM6
+  isolation case, all 1,137 unit checks without skips, style and scoped clang-tidy 22 pass. An absent-entry negative
+  control fails as expected, and four hidden frames are inspected whole. The installed `6e779e1dd` predates this panel.

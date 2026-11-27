@@ -79,6 +79,15 @@ UNIT_TEST(MM7PrivateMods, DragoonClassRequiresExactMM7OptIn) {
     EXPECT_FALSE(dragoonClassEnabled(GameTitle::MM6, "1"));
 }
 
+UNIT_TEST(MM7PrivateMods, VendorRefreshRequiresExactMM7OptIn) {
+    using mm7::mods::vendorRefreshEnabled;
+    EXPECT_FALSE(vendorRefreshEnabled(GameTitle::MM7, nullptr));
+    EXPECT_FALSE(vendorRefreshEnabled(GameTitle::MM7, "0"));
+    EXPECT_FALSE(vendorRefreshEnabled(GameTitle::MM7, "true"));
+    EXPECT_TRUE(vendorRefreshEnabled(GameTitle::MM7, "1"));
+    EXPECT_FALSE(vendorRefreshEnabled(GameTitle::MM6, "1"));
+}
+
 UNIT_TEST(MM7PrivateMods, LoadsDragoonClassIconFromModDirectory) {
     PortraitTestDirectory files;
     ASSERT_FALSE(files.directory.empty());
@@ -154,7 +163,9 @@ UNIT_TEST(MM7PrivatePortraits, LoadingAndFallback) {
     files.write("portraits/3/dead.png", Color(1, 2, 3)); // No normal: slot stays original.
 
     mm7::mods::PrivatePortraits portraits;
+    EXPECT_EQ(portraits.loadedSlotCount(), 0);
     portraits.load(Path(files.directory.string()));
+    EXPECT_EQ(portraits.loadedSlotCount(), 2);
 
     GraphicsImage *normal = portraits.get(0, PORTRAIT_NORMAL, CONDITION_GOOD);
     ASSERT_NE(normal, nullptr);

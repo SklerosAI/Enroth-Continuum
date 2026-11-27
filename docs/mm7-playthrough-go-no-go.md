@@ -4,21 +4,22 @@ Whether MM7 is ready for an end-to-end playthrough and what the recorded automat
 
 ## Verdict
 
-**November 26 staged `6e779e1dd` candidate: automated MM7 playthrough GO. Installed replacement remains pending.**
+**November 26 installed `6e779e1dd`: automated MM7 playthrough GO. Installed identity and copied-save loads pass.**
 
 Full ordinary Mac, audible and long graphical acceptance remain open.
 
 The default and enabled-mod gates, fresh save pairs and Light, Dark and war-dark ending chains pass for the
 November 26 source-owned Release test artifact. The default suite also passes after the MM6-only initialization
 repair at `8bf46bef1`. The final `6e779e1dd` helper inputs are byte-identical to that runtime, and the remaining
-changes are MM6 test fixtures and documentation. The staged app passes signature, architecture, linkage and
-provenance checks. The November 25 installed identity and bounded helper loads remain a separate historical
-record. [MM7 status](mm7-status.md) holds the dated results.
+changes are MM6 test fixtures and documentation. The installed app matches that candidate and passes signature,
+architecture, linkage and provenance checks. Copied-save production-helper snapshots match staging, and original
+saves and settings remain unchanged. The November 25 installed record remains historical.
+[MM7 status](mm7-status.md) holds the dated results and distinguishes later source from the installed artifact.
 
 The later owner revision removes Dragoon promotion elemental damage and retires its damage test. It preserves the
 class's creation, progression and save behavior. The consolidation also includes a shared rest-overlay lifetime
 repair with an MM7 input regression. These source changes pass the MM7 matrix and fresh-process durability gates
-at `fe4cdeab7`. Replacement is still required before they describe the installed helper. See [Dragoon](mm7-dragoon.md).
+at `fe4cdeab7` and are included in the installed replacement. See [Dragoon](mm7-dragoon.md).
 
 ## Systems
 

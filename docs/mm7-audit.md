@@ -10,9 +10,10 @@ executable headless gate after the diagnostic follow-ups. The [status page](mm7-
 and the complete 138-reference accounting.
 
 The November 26 source-owned Release passes its recorded MM7 matrix and fresh-process save and campaign gates.
-The common `6e779e1dd` candidate is staged with verified signatures and provenance. Its helper inputs are
-byte-identical to the runtime that passes the later MM7 default repeat. The [status page](mm7-status.md) preserves
-each gate's artifact identity. Staging does not change the recorded installed identity.
+The common `6e779e1dd` candidate is installed with verified signatures and provenance. Its helper inputs are
+byte-identical to the runtime that passes the later MM7 default repeat. The installed bundle matches staging,
+copied-save helper snapshots agree, and original saves and settings are unchanged. The
+[status page](mm7-status.md) preserves each gate's artifact identity and distinguishes later panel source.
 
 Full ordinary Mac, audible, recording and long graphical acceptance remain open. Representative tests do not prove
 every entity, spell source, equipment combination, display scale or world state. Generic non-exhaustiveness does not

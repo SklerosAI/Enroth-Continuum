@@ -88,6 +88,14 @@ bool dragoonClassEnabled(GameTitle title) {
     return dragoonClassEnabled(title, std::getenv("ENROTH_MM7_DRAGOON_CLASS"));
 }
 
+bool vendorRefreshEnabled(GameTitle title, const char *flag) {
+    return title == GameTitle::MM7 && flag && std::string_view(flag) == "1";
+}
+
+bool vendorRefreshEnabled(GameTitle title) {
+    return vendorRefreshEnabled(title, std::getenv("ENROTH_MM7_VENDOR_REFRESH_ON_ENTRY"));
+}
+
 std::unique_ptr<GraphicsImage> loadDragoonClassIcon(PathView directory) {
     return readPrivateImage(directory / "dragoon-class-icon.png", "mm7-mod-dragoon-class-icon");
 }
@@ -205,6 +213,13 @@ GraphicsImage *PrivatePortraits::get(int partySlot, PortraitId portrait, Conditi
     if (mood == PortraitMood::Unconscious && images[static_cast<size_t>(PortraitMood::Sleep)])
         return images[static_cast<size_t>(PortraitMood::Sleep)].get();
     return images[static_cast<size_t>(PortraitMood::Normal)].get();
+}
+
+int PrivatePortraits::loadedSlotCount() const {
+    int count = 0;
+    for (const auto &slot : portraits)
+        count += slot[static_cast<size_t>(PortraitMood::Normal)] != nullptr;
+    return count;
 }
 
 void PrivatePortraits::releaseRenderIds() {

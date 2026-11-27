@@ -35,6 +35,7 @@ class AssetsManager {
     GraphicsImage *getMM6ParticleDot();
     /** MM7-only local portrait, with condition fallback. Null retains the original art. */
     GraphicsImage *getCustomPortrait(int partySlot, PortraitId portrait, Condition condition);
+    int customPortraitCount() const;
     GraphicsImage *getDragoonClassIcon();
     GraphicsImage *getImage_Buff(std::string_view name);
 

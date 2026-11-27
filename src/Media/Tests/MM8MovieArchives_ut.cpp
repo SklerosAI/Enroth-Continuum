@@ -1,0 +1,40 @@
+#include <array>
+#include <string>
+#include <string_view>
+
+#include "Testing/Unit/MM8TestData.h"
+#include "Testing/Unit/UnitTest.h"
+
+#include "Media/GameMovieArchives.h"
+#include "Media/MM6MovieLookup.h"
+
+#include "Library/Vid/VidReader.h"
+
+#include "Utility/Exception.h"
+
+UNIT_TEST(MM8MovieArchives, NativePathsKeepTitleBoundaries) {
+    EXPECT_EQ(gameMovieArchivePaths(GameTitle::MM6), (std::array<std::string_view, 2>{"anims/anims1.vid", "anims/anims2.vid"}));
+    EXPECT_EQ(gameMovieArchivePaths(GameTitle::MM7), (std::array<std::string_view, 2>{"anims/might7.vid", "anims/magic7.vid"}));
+    EXPECT_EQ(gameMovieArchivePaths(GameTitle::MM8), (std::array<std::string_view, 2>{"anims/mightdod.vid", "anims/magicdod.vid"}));
+    EXPECT_THROW(gameMovieArchivePaths(static_cast<GameTitle>(99)), Exception);
+}
+
+UNIT_TEST(MM8MovieArchives, OwnedMoviesResolveThroughNativeArchives) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const auto paths = gameMovieArchivePaths(GameTitle::MM8);
+    VidReader first(data->read(paths[0]));
+    VidReader second(data->read(paths[1]));
+    for (const VidReader *archive : {&first, &second}) {
+        ASSERT_FALSE(archive->ls().empty());
+        for (const std::string &name : archive->ls()) {
+            SCOPED_TRACE(name);
+            ASSERT_TRUE(name.ends_with(".smk") || name.ends_with(".bik"));
+            const Blob movie = lookupMovieBlob(GameTitle::MM8, first, second, name.substr(0, name.size() - 4));
+            ASSERT_FALSE(movie.empty());
+            EXPECT_TRUE(movie.str().starts_with("SMK") || movie.str().starts_with("BIK"));
+        }
+    }
+}

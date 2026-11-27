@@ -36,6 +36,7 @@ extern "C" {
 #include "Library/Logger/Logger.h"
 
 #include "Media/Audio/AudioPlayer.h"
+#include "Media/GameMovieArchives.h"
 #include "Media/Audio/OpenALSoundProvider.h"
 #include "Media/FFmpegLogProxy.h"
 #include "Media/FFmpegBlobIoContext.h"
@@ -743,13 +744,9 @@ class Movie : public IMovie {
 };
 
 void MPlayer::Initialize() {
-    if (engine->gameTitle() == GameTitle::MM6) {
-        might_list.open(dfs->read("anims/anims1.vid"));
-        magic_list.open(dfs->read("anims/anims2.vid"));
-    } else {
-        might_list.open(dfs->read("anims/might7.vid"));
-        magic_list.open(dfs->read("anims/magic7.vid"));
-    }
+    const auto paths = gameMovieArchivePaths(engine->gameTitle());
+    might_list.open(dfs->read(paths[0]));
+    magic_list.open(dfs->read(paths[1]));
 }
 
 std::optional<mm6::RoomMovieFrameProbe> mm6::probeRoomMovieFirstFrame(const Blob &movie) {

@@ -23,6 +23,8 @@ providers now select EnglishT for MM8 tables/events and EnglishD for sound data,
 archive metadata. MM6/MM7 keep their original archive roles and the MM6 sound-name repair. Localized interface art
 now has an explicit EnglishD image loader and separate cache, including owned-data checks for the title and creation
 backgrounds. Screen-specific UI bindings remain open. MM8 does not use the MM7 resource-mask table.
+Movie startup selects MM8's native VID pair, with owned-entry lookup checks. House-movie metadata and playback
+bindings still need MM8 integration.
 
 The shared PE reader and MM8-owned class-rule decoder are integrated. MM8 base/delta map and binary monster/sound
 record readers are integrated behind title dispatch. Unknown extra actor buffs and unrepresentable resistance values

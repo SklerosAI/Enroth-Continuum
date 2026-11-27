@@ -45,6 +45,10 @@ event scripts and binary tables move to `Data/EnglishT.lod`. Sounds and some int
 `Data/EnglishD.lod`. There is no `Sounds` folder and no `audio.snd`. Movies are `Anims/mightdod.vid` and
 `Anims/magicdod.vid`. Music is MP3 in `Music`.
 
+[GameMovieArchives.h](../src/Media/GameMovieArchives.h) selects each title's native VID pair before `MPlayer`
+opens it. MM8's owned movie entries resolve through the shared `.bik`/`.smk` lookup. MM6 keeps exact extensionless
+names and MM7 keeps its original archive preference. These checks establish lookup, not decoded playback.
+
 The two `English*` archives use a different LOD layout, version string `MMVIII` with root directory `language`:
 
 - A directory entry is 76 bytes: a 64-byte name, then offset, size and a zero word, as `LodFileEntry_MM8` in

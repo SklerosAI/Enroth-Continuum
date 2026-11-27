@@ -8,17 +8,14 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Install the candidate.** The staged Atlas candidate from `6e779e1dd` passed every automated gate. Installing it,
-  and the owner's visible play on it, are the owner's call. The installed helper, `626f5f431`, predates every fix of
-  round six. See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- **Owner Atlas launch.** The `6e779e1dd` replacement is installed and passes exact bundle and headless helper
+  checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
+  See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 ## MM6: campaign and gates
 
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain
   checkpoints and the ending.
-- **Consolidated spell casting.** No casting suite shares one session the way
-  `MM6ItemUse.AllSpellbooksAreLearnedInOneSession` does for learning. Group compatible cases without losing focused
-  regressions. See [testing](testing.md#consolidated-coverage).
 - **Side quests without a test.** The circus games and prizes and the collectible buyers have no input-driven test.
   `MM6FortunesTurn.CircusPrizeTrade*` covers only the mod's prize popup.
 - **Cell plates.** The cell plates of Sharry in `d03` and Sherell in `t3` can't be walked onto in a test, so

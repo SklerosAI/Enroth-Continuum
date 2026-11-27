@@ -51,7 +51,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 ## Tooling
 
-- [Testing](testing.md): unit and game tests, tapes, data-path env vars, hidden captures and the gate runners.
+- [Testing](testing.md): unit and game tests, consolidated spell batches, tapes, hidden captures and the gate runners.
 - [Build and dev setup on macOS](build-and-dev-setup.md): toolchain, targets, style checks, the offline MM7 build and
   local game data.
 - [Mods and the Atlas launcher](mods-and-atlas.md): the Atlas app, MM7 session status panel, unified Fortune rerolls, MM6 All Artifacts and private MM7 mods.

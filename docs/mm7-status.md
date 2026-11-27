@@ -26,7 +26,10 @@ version. See [Dragoon](mm7-dragoon.md).
 
 The installed Atlas exactly matches the verified `6e779e1dd` candidate, including file contents, modes and symlinks.
 Deep strict signatures, all three arm64 executables, system-only dynamic linkage, both helper build records and
-bundled notices pass. The same-volume app exchange changes no title profile. Protected saves, settings, private
+bundled notices pass. The helper's compiled version label still reads `ECv0.1.1-564-gfe4cdeab7` from an earlier
+CMake configure. External build records and verified executable hashes identify the accepted `6e779e1dd` candidate.
+The next common build must refresh configure-time version metadata before staging.
+The same-volume app exchange changes no title profile. Protected saves, settings, private
 mods and recording save snapshots remain byte-identical, with a verified safety copy outside Git. The superseded
 app and duplicate staged bundle were removed after verification.
 
@@ -40,7 +43,8 @@ and an inert bridge, so actual Atlas startup and native command dispatch remain 
 game launch is claimed.
 
 Later source `5f10b478b` adds the read-only MM7 pause-menu session status panel. Six focused MM7 cases, one MM6
-isolation case, all 1,137 unit checks without skips, full style and clang-tidy 22 on nine changed C++ files pass.
+isolation case, two changed engine-module cases, all 1,137 unit checks without skips, full style and clang-tidy 22
+on nine changed C++ files pass. The engine-module cases register in GameTest, separately from the unit binary.
 The absent-entry negative control fails as expected. Four hidden before/after and panel frames are inspected whole.
 This panel is source-verified and is not part of the installed `6e779e1dd` artifact.
 

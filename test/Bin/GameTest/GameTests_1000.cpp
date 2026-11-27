@@ -1562,7 +1562,7 @@ GAME_TEST(MM7MonsterSpell, InvalidSavedSpellsFallBackToMeleeSelection) {
     actor.monsterInfo.spell2UseChance = 100;
     actor.monsterInfo.attack2Chance = 0;
 
-    EXPECT_EQ(actor.special_ability_use_check(0), ABILITY_ATTACK1);
+    EXPECT_EQ(actor.special_ability_use_check(0, 0), ABILITY_ATTACK1);
 }
 
 GAME_TEST(MM7MonsterSpell, RegularFireBoltRemainsSelectable) {
@@ -1577,11 +1577,11 @@ GAME_TEST(MM7MonsterSpell, RegularFireBoltRemainsSelectable) {
     actor.monsterInfo.spell2UseChance = 0;
     actor.monsterInfo.attack2Chance = 0;
 
-    EXPECT_EQ(actor.special_ability_use_check(0), ABILITY_SPELL1);
+    EXPECT_EQ(actor.special_ability_use_check(0, 0), ABILITY_SPELL1);
     actor.monsterInfo.spell1Id = static_cast<SpellId>(255);
     actor.monsterInfo.spell2Id = SPELL_FIRE_FIRE_BOLT;
     actor.monsterInfo.spell2UseChance = 100;
-    EXPECT_EQ(actor.special_ability_use_check(0), ABILITY_SPELL2);
+    EXPECT_EQ(actor.special_ability_use_check(0, 0), ABILITY_SPELL2);
 }
 
 GAME_TEST(MM6MonsterSpell, NumericFireBoltRemainsSelectable) {
@@ -1595,7 +1595,7 @@ GAME_TEST(MM6MonsterSpell, NumericFireBoltRemainsSelectable) {
     actor.monsterInfo.spell2UseChance = 0;
     actor.monsterInfo.attack2Chance = 0;
 
-    EXPECT_EQ(actor.special_ability_use_check(0), ABILITY_SPELL1);
+    EXPECT_EQ(actor.special_ability_use_check(0, 0), ABILITY_SPELL1);
 }
 
 GAME_TEST(MM7MonsterSpellDamage, SavedFirstSpell100HasNoDamage) {

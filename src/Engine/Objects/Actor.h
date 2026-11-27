@@ -231,8 +231,19 @@ class Actor {
     bool canRerollLoot() const;
     MonsterLootOffer rollRerollLoot();
     void takeRerollLoot(const MonsterLootOffer &offer);
-    bool _427102_IsOkToCastSpell(SpellId spell);
-    ActorAbility special_ability_use_check(int a2);
+    /**
+     * @param spell                     Spell this monster may cast.
+     * @param distance                  Distance to the target, as `special_ability_use_check` got it.
+     * @return                          Whether the spell may be picked now.
+     */
+    bool _427102_IsOkToCastSpell(SpellId spell, float distance);
+
+    /**
+     * @param a2                        This monster's actor id, for a summon.
+     * @param distance                  Distance to the target less the monsters' radii, or 1 when a melee swing lands.
+     * @return                          Ability this monster attacks with.
+     */
+    ActorAbility special_ability_use_check(int a2, float distance);
     bool _4273BB_DoesHitOtherActor(Actor *defender, int a3, int a4);
     bool ActorHitOrMiss(Character *pPlayer);
     int CalcMagicalDamageToActor(DamageType dmgType, int incomingDmg);

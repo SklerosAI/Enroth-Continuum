@@ -7,6 +7,9 @@
 #include <utility>
 #include <vector>
 
+#include "Application/GameConfig.h"
+
+#include "Engine/Engine.h"
 #include "Engine/MM6/MM6MonsterDamage.h"
 #include "Engine/MM6/MM6MonsterPreferences.h"
 #include "Engine/MM6/MM6MonsterProjectile.h"
@@ -28,7 +31,7 @@ MonsterList *pMonsterList;
 
 void ParseDamage(std::string_view damage_str, uint8_t *dice_rolls,
                  uint8_t *dice_sides, uint8_t *dmg_bonus);
-MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str);
+MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames);
 MonsterSpecialAttack ParseSpecialAttack(std::string_view spec_att_str);
 
 //----- (004548E2) --------------------------------------------------------
@@ -153,11 +156,15 @@ void ParseDamage(std::string_view damage_str, uint8_t *dice_rolls,
 }
 
 //----- (00454E3A) --------------------------------------------------------
-MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str) {
+MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames) {
     if (ascii::noCaseEquals(missle_attack_str, "ARROW"))
         return MONSTER_PROJECTILE_ARROW;
-    else if (ascii::noCaseEquals(missle_attack_str, "ARROWF") || ascii::noCaseEquals(missle_attack_str, "FireAr"))
+    else if (ascii::noCaseEquals(missle_attack_str, "ARROWF"))
         return MONSTER_PROJECTILE_FLAMING_ARROW;
+    else if (ascii::noCaseEquals(missle_attack_str, "FireAr"))
+        return missileNames == MONSTER_MISSILE_NAMES_GRAYFACE ? MONSTER_PROJECTILE_FLAMING_ARROW : MONSTER_PROJECTILE_NONE;
+    else if (ascii::noCaseEquals(missle_attack_str, "Rock"))
+        return missileNames == MONSTER_MISSILE_NAMES_GRAYFACE ? MONSTER_PROJECTILE_EARTH_BOLT : MONSTER_PROJECTILE_NONE; // There's no rock missile.
     else if (ascii::noCaseEquals(missle_attack_str, "FIRE"))
         return MONSTER_PROJECTILE_FIRE_BOLT;
     else if (ascii::noCaseEquals(missle_attack_str, "AIR"))
@@ -258,9 +265,14 @@ void MonsterStats::InitializePlacements(const Blob &placements) {
     }
 }
 
+void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle) {
+    bool vanillaMissiles = gameTitle == GameTitle::MM8 && !engine->config->gameplay.FixMonsterMissiles.value();
+    Initialize(monsters, gameTitle, vanillaMissiles ? MONSTER_MISSILE_NAMES_VANILLA : MONSTER_MISSILE_NAMES_GRAYFACE);
+}
+
 // TODO(captainurist): move to MonsterTable?
 //----- (0045501E) --------------------------------------------------------
-void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle) {
+void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle, MonsterMissileNames missileNames) {
     // monsters.txt table structure: id | name (localized) | internal name | level | hp | ac | exp | treasure |
     //                               blood splat | flying | movement | ai | hostility | speed | recovery |
     //                               attack prefs | special attack | a1 type | a1 dmg | a1 missile |
@@ -575,7 +587,7 @@ void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle) {
         ParseDamage(tokens[18], &info.attack1DamageDiceRolls, &info.attack1DamageDiceSides, &info.attack1DamageBonus);
         info.attack1MissileType = gameTitle == GameTitle::MM6
                                       ? mm6::monsterProjectileType(tokens[19], mm6::MonsterAttackColumn::Attack1)
-                                      : ParseMissleAttackType(tokens[19]);
+                                      : ParseMissleAttackType(tokens[19], missileNames);
         info.attack2Chance = fromString<int>(tokens[20]);
         // MM6 uses "0" in the secondary type cell only when its chance is zero.
         if (gameTitle == GameTitle::MM6) {
@@ -586,7 +598,7 @@ void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle) {
         ParseDamage(tokens[22], &info.attack2DamageDiceRolls, &info.attack2DamageDiceSides, &info.attack2DamageBonus);
         info.attack2MissileType = gameTitle == GameTitle::MM6
                                       ? mm6::monsterProjectileType(tokens[23], mm6::MonsterAttackColumn::Attack2)
-                                      : ParseMissleAttackType(tokens[23]);
+                                      : ParseMissleAttackType(tokens[23], missileNames);
         info.spell1UseChance = fromString<int>(tokens[24]);
         parseSpellEntry(tokens[25], info.spell1Id, info.spell1SkillMastery);
         info.spell2UseChance = fromString<int>(tokens[26]);

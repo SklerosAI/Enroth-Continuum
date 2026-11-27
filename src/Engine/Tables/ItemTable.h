@@ -5,6 +5,7 @@
 #include "Engine/Data/SpecialEnchantmentData.h"
 #include "Engine/Data/StandardEnchantmentData.h"
 #include "Engine/Data/ItemData.h"
+#include "Engine/GameTitle.h"
 #include "Engine/Tables/MM6PotionCombinations.h"
 #include "Engine/Objects/Item.h"
 
@@ -16,8 +17,11 @@
 class ResourceManager;
 class Blob;
 
+/** Highest item id any title's `items.txt` numbers. MM6 and MM7 stop at `ITEM_LAST_VALID`. */
+inline constexpr ItemId ITEM_LAST_TABLE_ROW = static_cast<ItemId>(802);
+
 struct ItemTable {
-    void Initialize(ResourceManager *resourceManager);
+    void Initialize(ResourceManager *resourceManager, GameTitle title);
     void InitializeMm6(ResourceManager *resourceManager);
 
     /**
@@ -31,10 +35,25 @@ struct ItemTable {
      */
     void loadMm6Tables(const Blob &standard, const Blob &special, const Blob &templates, const Blob &random);
 
+    /**
+     * Reads the MM7 or MM8 item templates and the potion, enchantment and treasure tables. Unlike `Initialize`, it
+     * doesn't load the item sizes or apply the fixups keyed on MM7 items.
+     *
+     * @param title                     `GameTitle::MM7` or `GameTitle::MM8`.
+     * @param potions                   Contents of `potion.txt`.
+     * @param potionNotes               Contents of `potnotes.txt`.
+     * @param standard                  Contents of `stditems.txt`.
+     * @param special                   Contents of `spcitems.txt`.
+     * @param templates                 Contents of `items.txt`.
+     * @param random                    Contents of `rnditems.txt`.
+     */
+    void loadTables(GameTitle title, const Blob &potions, const Blob &potionNotes, const Blob &standard,
+                    const Blob &special, const Blob &templates, const Blob &random);
+
     void LoadStandardEnchantments(const Blob &stditems);
     void LoadSpecialEnchantments(const Blob &spcitems);
-    void LoadItems(const Blob &items);
-    void LoadRandomItems(const Blob &rnditems);
+    void LoadItems(const Blob &items, GameTitle title);
+    void LoadRandomItems(const Blob &rnditems, GameTitle title);
     void LoadPotions(const Blob &potions);
     void LoadPotionNotes(const Blob &notes);
     void LoadItemSizes();
@@ -48,10 +67,10 @@ struct ItemTable {
     void generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *pItem);
 
     /** Item data for all items in the game. */
-    IndexedArray<ItemData, ITEM_FIRST_VALID, ITEM_LAST_VALID> items;
+    IndexedArray<ItemData, ITEM_FIRST_VALID, ITEM_LAST_TABLE_ROW> items;
 
     /** Item sizes in inventory slots for all items in the game. */
-    IndexedArray<Sizei, ITEM_FIRST_VALID, ITEM_LAST_VALID> itemSizes;
+    IndexedArray<Sizei, ITEM_FIRST_VALID, ITEM_LAST_TABLE_ROW> itemSizes;
 
     /** Data for standard item enchantments. */
     IndexedArray<StandardEnchantmentData, ATTRIBUTE_FIRST_ENCHANTABLE, ATTRIBUTE_LAST_ENCHANTABLE> standardEnchantments;

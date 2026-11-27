@@ -1022,7 +1022,7 @@ void Engine::SecondaryInitialization() {
     if (gameTitle() == GameTitle::MM6)
         pItemTable->InitializeMm6(engine->resources());
     else
-        pItemTable->Initialize(engine->resources());
+        pItemTable->Initialize(engine->resources(), gameTitle());
 
     initializeHouses(engine->resources()->eventsData("2dEvents.txt"), gameTitle());
 

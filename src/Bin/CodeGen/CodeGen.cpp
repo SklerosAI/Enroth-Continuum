@@ -45,7 +45,7 @@
 
 int runItemIdCodeGen(const CodeGenOptions &options, ResourceManager *resourceManager) {
     ItemTable itemTable;
-    itemTable.Initialize(resourceManager);
+    itemTable.Initialize(resourceManager, GameTitle::MM7);
 
     CodeGenMap map;
     map.insert(static_cast<ItemId>(0), "NULL", "");

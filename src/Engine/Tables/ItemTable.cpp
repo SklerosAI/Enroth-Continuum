@@ -93,8 +93,9 @@ void ItemTable::LoadSpecialEnchantments(const Blob &spcitems) {
     }
 }
 
-void ItemTable::LoadItems(const Blob &itemsBlob) {
+void ItemTable::LoadItems(const Blob &itemsBlob, GameTitle title) {
     // items.txt table structure: index | icon | name (localized) | value | type | skill | damage | mod | material | ...
+    // MM8 puts a note line above the header. Item 0 is an empty row.
 
     static const std::map<std::string, ItemType, ascii::NoCaseLess> equipStatMap = { // TODO(captainurist): #enum use enum serialization
         {"weapon", ITEM_TYPE_SINGLE_HANDED},
@@ -144,13 +145,17 @@ void ItemTable::LoadItems(const Blob &itemsBlob) {
         {"special", RARITY_SPECIAL},
     };
 
-    for (std::string_view line : split(itemsBlob.str()).by("\r\n").drop(2).skip("")) {
+    for (std::string_view line : split(itemsBlob.str()).by("\r\n").drop(title == GameTitle::MM8 ? 3 : 2).skip("")) {
         std::array<std::string_view, 17> tokens = split(line).by('\t');
         ItemId item_counter = ItemId(fromString<int>(tokens[0]));
-        items[item_counter].iconName = unquote(tokens[1]);
+        items.at(item_counter).iconName = unquote(tokens[1]);
         items[item_counter].name = unquote(tokens[2]);
         items[item_counter].baseValue = fromString<int>(tokens[3]);
-        items[item_counter].type = valueOr(equipStatMap, tokens[4], ITEM_TYPE_MISC);
+        if (title == GameTitle::MM8 && ascii::noCaseEquals(tokens[4], "ore")) {
+            items[item_counter].type = ITEM_TYPE_GEM; // MM8-Rel.exe gives ore the gem equip stat.
+        } else {
+            items[item_counter].type = valueOr(equipStatMap, tokens[4], ITEM_TYPE_MISC);
+        }
         items[item_counter].skill = valueOr(equipSkillMap, tokens[5], SKILL_MISC);
         std::array<std::string_view, 2> diceRollTokens = split(tokens[6]).by('d');
         char damagePrefix = tolower(diceRollTokens[0][0]);
@@ -210,16 +215,17 @@ void ItemTable::LoadItems(const Blob &itemsBlob) {
     }
 }
 
-void ItemTable::LoadRandomItems(const Blob &rnditems) {
+void ItemTable::LoadRandomItems(const Blob &rnditems, GameTitle title) {
     // rnditems.txt has two sections.
     std::vector<std::string_view> lines = split(rnditems.str()).by("\r\n").drop(4).skip("");
-    constexpr size_t section1Size = 618;
+    const size_t section1Size = title == GameTitle::MM8 ? 802 : 618;
+    const size_t section2Header = title == GameTitle::MM8 ? section1Size + 4 : section1Size; // MM8 has four tab-filled lines before it.
 
     // #1 Per-item chances: item index | id (e.g. "ring1", not used) | chance by treasure level 1-6.
     for (std::string_view line : view(lines).drop(0).resize(section1Size, "")) {
         std::array<std::string_view, 8> tokens = split(line).by('\t');
         ItemId item_counter = ItemId(fromString<int>(tokens[0]));
-        items[item_counter].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1] = fromString<int>(tokens[2]);
+        items.at(item_counter).uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1] = fromString<int>(tokens[2]);
         items[item_counter].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = fromString<int>(tokens[3]);
         items[item_counter].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_3] = fromString<int>(tokens[4]);
         items[item_counter].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_4] = fromString<int>(tokens[5]);
@@ -233,7 +239,7 @@ void ItemTable::LoadRandomItems(const Blob &rnditems) {
 
     // #2: Enchantment chances by level: line type (not localized, not used) | enchantment type (not localized, not used) | chance by treasure level 1-6.
     auto chancesArray = std::array{&standardEnchantmentChanceForEquipment, &specialEnchantmentChanceForEquipment, &specialEnchantmentChanceForWeapons};
-    for (auto [line, chances] : view(lines).drop(section1Size + 1).zip(chancesArray)) {
+    for (auto [line, chances] : view(lines).drop(section2Header + 1).zip(chancesArray)) {
         std::array<std::string_view, 8> tokens = split(line).by('\t');
         for (ItemTreasureLevel i : chances->indices())
             (*chances)[i] = fromString<int>(tokens[2 + std::to_underlying(i) - std::to_underlying(ITEM_TREASURE_LEVEL_FIRST_RANDOM)]);
@@ -241,21 +247,32 @@ void ItemTable::LoadRandomItems(const Blob &rnditems) {
 }
 
 //----- (00456D84) --------------------------------------------------------
-void ItemTable::Initialize(ResourceManager *resourceManager) {
-    LoadPotions(resourceManager->eventsData("potion.txt"));
-    LoadPotionNotes(resourceManager->eventsData("potnotes.txt"));
-    LoadStandardEnchantments(resourceManager->eventsData("stditems.txt"));
-    LoadSpecialEnchantments(resourceManager->eventsData("spcitems.txt"));
-    LoadItems(resourceManager->eventsData("items.txt"));
-    LoadRandomItems(resourceManager->eventsData("rnditems.txt"));
+void ItemTable::Initialize(ResourceManager *resourceManager, GameTitle title) {
+    loadTables(title, resourceManager->eventsData("potion.txt"), resourceManager->eventsData("potnotes.txt"),
+               resourceManager->eventsData("stditems.txt"), resourceManager->eventsData("spcitems.txt"),
+               resourceManager->eventsData("items.txt"), resourceManager->eventsData("rnditems.txt"));
 
     Item::PopulateSpecialBonusMap();
-    Item::PopulateArtifactBonusMap();
+    if (title == GameTitle::MM7)
+        Item::PopulateArtifactBonusMap();
     LoadItemSizes();
 
-    // Patch up the data - we want wetsuits to be armor.
-    items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
+    if (title == GameTitle::MM7) {
+        // Patch up the data - we want wetsuits to be armor.
+        items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
+    }
     ApplyPrivateArmorOverrides();
+}
+
+void ItemTable::loadTables(GameTitle title, const Blob &potions, const Blob &potionNotes, const Blob &standard,
+                           const Blob &special, const Blob &templates, const Blob &random) {
+    assert(title == GameTitle::MM7 || title == GameTitle::MM8);
+    LoadPotions(potions);
+    LoadPotionNotes(potionNotes);
+    LoadStandardEnchantments(standard);
+    LoadSpecialEnchantments(special);
+    LoadItems(templates, title);
+    LoadRandomItems(random, title);
 }
 
 void ItemTable::ApplyPrivateArmorOverrides() {

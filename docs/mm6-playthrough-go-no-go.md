@@ -5,8 +5,8 @@ still blocks it.
 
 ## Verdict
 
-**NO-GO for an end-to-end owner playthrough, until installation and its Atlas launch are verified.** Candidate `6e779e1dd`,
-2026-11-26.
+**NO-GO for an end-to-end owner playthrough, until the owner launches MM6 from the Atlas.** Candidate `6e779e1dd`,
+installed 2026-11-26.
 
 Conditions 1 to 3 hold on the candidate. Condition 4 is the only one open:
 - **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
@@ -15,9 +15,11 @@ Conditions 1 to 3 hold on the candidate. Condition 4 is the only one open:
   601 tests and 1137 unit tests passed on `8bf46bef1`, whose MM6 and MM7 helpers are byte-identical to the
   candidate's. `6e779e1dd` changes only campaign tests and documentation, and its unit tests and the two regular
   tests that use that code passed again.
-- **Condition 4.** A Release MM6 helper was built from `6e779e1dd` with the owned dependencies and staged in a signed
-  Atlas candidate. Installation and its Atlas launch remain deferred. The installed helper is still `626f5f431`, which
-  predates every fix of round six.
+- **Condition 4.** The signed Atlas candidate built from `6e779e1dd` with the owned dependencies is installed, with
+  the owner's app closed. The installed bundle matches the tested one file for file, its signatures pass, both helpers'
+  BUILD-INFO name `6e779e1dd`, and the MM6 helper passed a headless title and data startup check. Those are headless
+  checks of the installed files. A launch of MM6 from the Atlas itself has not happened, because this round ran
+  headless, so the owner's first launch closes the condition.
 
 Headless results do not establish visible acceptance. The owner's visible play is the separate M5 row on
 [campaign status](mm6-campaign-status.md#working-gate-rows).
@@ -94,7 +96,7 @@ nothing about the installed helper or visible play.
 | Party death and respawn | Yes | GO headless | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
-| Installed Atlas MM6 helper | Yes | Open | A Release helper from `6e779e1dd` is staged, not installed. The installed one is `626f5f431`, which predates every fix this round. Condition 4. |
+| Installed Atlas MM6 helper | Yes | Partial | `6e779e1dd` installed 2026-11-26 and checked headless. The Atlas launch waits for the owner. Condition 4. |
 
 ## Source
 

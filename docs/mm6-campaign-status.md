@@ -6,13 +6,13 @@ verified, the campaign chain, GrayFace fix progress and the latest lane results.
 ## Summary
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
-behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries a newer Release helper built
-from `claude/mm6` at `626f5f431`, see [Owner playtest build](#owner-playtest-build).
+behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
+from the candidate `6e779e1dd`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
-and a Release helper is staged. Installation, its Atlas launch and the owner's visible working gate remain open.
-The installed helper predates every fix this round. The verdict and its four conditions are on
+and the candidate's Release helper is installed and checked headless. The owner's first Atlas launch of MM6 and the
+owner's visible working gate remain open. The verdict and its four conditions are on
 [playthrough go/no-go](mm6-playthrough-go-no-go.md). The planned MM6 release is `ECv0.2.0`, date undecided.
 Since 2026-11-18 finished MM6 lanes merge into the long-lived `claude/mm6` branch, not `master`, until that tag.
 
@@ -25,9 +25,9 @@ with durable saves, while MM7 keeps working. Headless tests alone never close th
 `6e779e1dd` is the frozen MM6 and MM7 candidate, 2026-11-26. Its fresh-process C0 to C9 chain passed. The full MM6
 suite, unit tests, first-map gate and the MM7 default suite passed on `8bf46bef1`, whose helpers are byte-identical.
 `6e779e1dd` adds only campaign tests and native-event documentation. Its unit checks and affected helper callers
-also pass. A signed Atlas candidate with both helpers is staged under the main
-checkout's ignored `local-game-data/mm6/consolidation-2026-11-26/`, not installed. What remains is the owner's call
-to install it and the owner's visible play, the M5 row.
+also pass. The signed Atlas candidate with both helpers was installed on 2026-11-26 with the owner's app closed,
+and every MM6 and MM7 save, setting and recording file stayed byte-identical. What remains is the owner's first Atlas
+launch of MM6 and the owner's visible play, the M5 row.
 
 The final chain found two things on the way. Map-placed monsters had entered maps friendly, so hitting one before it
 moved cost 50 reputation, fixed to MM6.exe 0x408F80. The C4 and C7 tests then needed to act more like a player: click
@@ -113,7 +113,7 @@ The recorded combat sweep runs all 67 maps without a throw at `5d268fe07`. Map-e
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
 | M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Fresh C0 to C9 passed on the candidate `6e779e1dd` (2026-11-26). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is `626f5f431`, older than this round's fixes. A helper from `6e779e1dd` is staged, not installed. |
+| M6 | The Atlas installs a sibling MM6 helper with its own profile, MM7 untouched | Done. Helper ships in `ECv0.1.0` on `Profiles/MM6-Atlas`. The installed build is the candidate `6e779e1dd` since 2026-11-26. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
 | M8 | Player-blocking defects from M1 to M7 fixed | Done in source, B1 to B9 closed by input tests, see the [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). Not in the installed helper. |
 
@@ -341,7 +341,8 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper remains the Release arm64 build from `626f5f431`. It predates the source fixes above.
+The installed MM6 helper is the Release arm64 build from `6e779e1dd`, installed 2026-11-26 with the owned
+dependencies. Every fix of round six is in it.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
 was deleted without a backup, profiles and saves were left in place.
@@ -350,7 +351,8 @@ Fortune's Turn and All Artifacts are on for the next MM6 launch. The HUD's Fortu
 the margin left of the first portrait. A fresh C0 to C9 chain passed with both mods on throughout, with the usual
 strength, positioning and no-damage fixtures.
 
-The first owner session on this build, 2026-11-23, crashed when a Cleric read the First Aid spellbook. See
+The owner's 2026-11-23 session on the previous helper, `626f5f431`, crashed when a Cleric read the First Aid
+spellbook. That crash is fixed in the installed build. See
 [playthrough go/no-go](mm6-playthrough-go-no-go.md#b1-crash-report).
 
 ## Source

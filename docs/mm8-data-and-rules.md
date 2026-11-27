@@ -139,9 +139,9 @@ array bound and empty number cells do make parsers fail.
 | Table | MM8 versus MM7 | Verdict |
 | --- | --- | --- |
 | About 15 tables, listed below | Same layout | Reuse |
-| `global.txt` | More IDs. Some MM7 IDs change meaning. MM8 class, racial skill and party strings sit above MM7's range. | Translate localization IDs |
-| `class.txt` | Same rows and columns, 16 real classes, the rest placeholders | Translate class IDs |
-| `skilldes.txt` | 39 skills, racial abilities inserted after Dark Magic, Regeneration added, Diplomacy and Thievery gone | Translate skill IDs |
+| `global.txt` | IDs to 757. Of MM7's 0 to 676 only 31 and 33 change meaning. 677 to 692 name classes, 693 to 695 racial abilities. | Loaded, see below |
+| `class.txt` | Same rows and columns, 16 real classes. MM8 reads descriptions from the first 16 rows only. | Loaded |
+| `skilldes.txt` | 39 skills in MM8's order. MM8 reads columns 1 to 5 and takes names from `global.txt`. | Loaded |
 | `spells.txt` | 132 spells in 12 schools. IDs 100 to 132 are the Dark Elf, Vampire and Dragon schools, 22 of those slots unused. A few changes within 1 to 99. | Translate spell IDs |
 | `items.txt`, `rnditems.txt` | A note line above the header, items to 802, ores as gems, four padding lines in `rnditems.txt` | Loaded, see below |
 | `monsters.txt`, `hostile.txt`, `placemon.txt` | Fewer real monsters, new attack-preference letters, 67 monster types, unique names to 130 | Title bounds, blank rows, preference letters |
@@ -171,6 +171,13 @@ MM8-Rel.exe reads 550 `npcdata.txt` rows (loader at `0x47766D`). Rows 501 to 527
 arrays hold 551 entries for MM8. `npctext.txt` has more rows than the executable reads, 1000 (loader at `0x4774AD`),
 and the topic table holds 1000 entries. MM8's 551 NPC records don't fit MM7's 501-record `npcdata.bin` or MM6's NPC
 save section. Saving refuses a table of the wrong size, so MM8 needs its own NPC save layout.
+
+MM8-Rel.exe names class N by `global.txt` id 677 + N (table at `0xBB2ECC`, filled at `0x451ADE`, indexed by the
+character's class byte). Its skill names come from a 39-entry table at `0xBB2F58` in MM8's order, which uses MM7's ids
+for the shared skills, 693 to 695 for the racial abilities and 234 for Regeneration. Its spell school table at
+`0x51920C` uses MM7's nine ids, then 693 to 695. The engine's own strings occupy ids 677 to 692, so MM8's strings from
+677 on never enter the string table, and `Localization` names MM8 classes and skills from these tables. MM7 classes,
+Diplomacy and Thievery have no name in MM8. MM8 keeps a single ending text in both of MM7's ending ids.
 
 MM8 also ships the source spreadsheets of its binary tables (`sounds.txt`, `sft.txt` and others). The engine reads
 the binary tables and doesn't need them. `quest.txt` beside `quests.txt` looks like a leftover and nothing needs it.

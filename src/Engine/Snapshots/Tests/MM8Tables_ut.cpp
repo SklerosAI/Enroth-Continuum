@@ -135,7 +135,7 @@ UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {
         GTEST_SKIP() << mm8TestDataMissing;
 
     MonsterStats stats;
-    ASSERT_NO_THROW(stats.Initialize(data->textData("monsters.txt"), GameTitle::MM8));
+    ASSERT_NO_THROW(stats.Initialize(data->textData("monsters.txt"), GameTitle::MM8, MONSTER_MISSILE_NAMES_GRAYFACE));
     EXPECT_FALSE(stats.infos[static_cast<MonsterId>(198)].name.empty());
     EXPECT_TRUE(stats.infos[static_cast<MonsterId>(199)].name.empty());
     EXPECT_TRUE(stats.infos[static_cast<MonsterId>(103)].flying); // Its fly cell is "0", which isn't "n".
@@ -146,6 +146,26 @@ UNIT_TEST(MM8Tables, OwnedMonsterTableLoads) {
 
     ASSERT_NO_THROW(stats.InitializePlacements(data->textData("placemon.txt")));
     EXPECT_FALSE(stats.uniqueNames[130].empty()); // MM7's placemon.txt stops at 30.
+}
+
+UNIT_TEST(MM8Tables, OwnedMonsterMissileNames) {
+    // Boulders and Skeleton Bowmen shot nothing, MM8-Rel.exe doesn't read their Rock and FireAr missiles.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    for (MonsterMissileNames names : {MONSTER_MISSILE_NAMES_GRAYFACE, MONSTER_MISSILE_NAMES_VANILLA}) {
+        SCOPED_TRACE(std::to_underlying(names));
+        bool grayFace = names == MONSTER_MISSILE_NAMES_GRAYFACE;
+        MonsterStats stats;
+        stats.Initialize(data->textData("monsters.txt"), GameTitle::MM8, names);
+        const MonsterInfo &boulder = stats.infos[static_cast<MonsterId>(142)];
+        const MonsterInfo &bowman = stats.infos[static_cast<MonsterId>(172)];
+        EXPECT_EQ(boulder.attack2MissileType, grayFace ? MONSTER_PROJECTILE_EARTH_BOLT : MONSTER_PROJECTILE_NONE);
+        EXPECT_EQ(bowman.attack2MissileType, grayFace ? MONSTER_PROJECTILE_FLAMING_ARROW : MONSTER_PROJECTILE_NONE);
+        EXPECT_EQ(bowman.attack1MissileType, MONSTER_PROJECTILE_ARROW);
+        EXPECT_EQ(stats.infos[static_cast<MonsterId>(13)].attack2MissileType, MONSTER_PROJECTILE_FLAMING_ARROW); // Written "ArrowF".
+    }
 }
 
 UNIT_TEST(MM8Tables, OwnedHostilityTableLoads) {

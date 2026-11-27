@@ -26,7 +26,7 @@
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Geometry/Rect.h"
 
-MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str);
+MonsterProjectile ParseMissleAttackType(std::string_view missle_attack_str, MonsterMissileNames missileNames);
 std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow);
 
 GAME_TEST(MM7Combat, DragoonVitalsAdvanceAtEachPromotion) {
@@ -295,8 +295,8 @@ GAME_TEST(MM7Combat, DivineRestorationClearsTargetConditions) {
 
 GAME_TEST(MM7Combat, FlamingArcherProjectileToken) {
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
-    EXPECT_EQ(ParseMissleAttackType("FireAr"), MONSTER_PROJECTILE_FLAMING_ARROW);
-    EXPECT_EQ(ParseMissleAttackType("ARROWF"), MONSTER_PROJECTILE_FLAMING_ARROW);
+    EXPECT_EQ(ParseMissleAttackType("FireAr", MONSTER_MISSILE_NAMES_GRAYFACE), MONSTER_PROJECTILE_FLAMING_ARROW);
+    EXPECT_EQ(ParseMissleAttackType("ARROWF", MONSTER_MISSILE_NAMES_GRAYFACE), MONSTER_PROJECTILE_FLAMING_ARROW);
 }
 
 GAME_TEST(MM7NpcGeneration, GeneratedHumanPortraitRanges) {

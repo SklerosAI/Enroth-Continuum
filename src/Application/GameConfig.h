@@ -402,6 +402,10 @@ class GameConfig : public Config {
             "MM6 only. Apply recognized script and table corrections when loading original game data. "
             "Modified or unrecognized files are left as supplied."};
 
+        Bool FixMonsterMissiles = {this, "fix_monster_missiles", true,
+            "MM8 only. Read the FireAr missile of monsters.txt as a flaming arrow and Rock as an Earth bolt, as the GrayFace "
+            "patch does. In vanilla neither was read, so those monsters shot nothing. Takes effect when the game data loads."};
+
         Float SpellFailureRecoveryMod = {this, "spell_failure_recovery_mod", 0.5f, &ValidateSpellFailureRecoveryMod,
             "Recovery time modifier when spell casting ended in failure for the reason where spell cannot be cast at all in current context. "
             "Context include situation where outdoor spell is casted indoor or targeted spell is casted with no characters on screen."};

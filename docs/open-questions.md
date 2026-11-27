@@ -8,6 +8,12 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
+- **Owner-reported installed defects, deferred.** On 2026-11-27 the owner reports misplaced paperdoll arms when
+  armor is equipped, an excessive creation bonus-point pool and incorrect attribute colors when points change.
+  Saving reports "This game can't be saved here yet" on installed `0c6f95bab`. The local log confirms that both
+  save captures refuse an inventory state whose raw edits are not reversible. These reports reopen owner readiness
+  and need reproduction and fixes on the MM6 lane. The owner explicitly defers this work to keep MM8 first.
+
 - **Owner Atlas launch.** The `0c6f95bab` replacement is installed and passes exact bundle and headless helper
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).

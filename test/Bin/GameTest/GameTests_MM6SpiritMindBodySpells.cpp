@@ -18,6 +18,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -559,6 +560,81 @@ GAME_TEST(MM6SpiritMindBodySpells, Feeblemind) {
             EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(1030));
         }
     }
+}
+
+static int feeblemindMonster(EngineController &game, Vec3f position, SpawnFlags flags) {
+    // Spawns a monster at armor class 100, and the cleric quick-casts Feeblemind at it.
+    Actor *monster = game.spawnMonster(position, static_cast<MonsterId>(76), flags);
+    monster->monsterInfo.ac = 100;
+    monster->hp = 10000;
+    const int id = monster->id;
+    teachCleric(mm6::SPELL_FEEBLEMIND, CombinedSkillValue(30, MASTERY_NOVICE)); // Two and a half hours.
+    pickCharacter(game, CLERIC);
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(magicSchoolForSpell(mm6::SPELL_FEEBLEMIND))));
+    game.tick();
+    game.pressGuiButton(fmt::format("SpellBook_Spell{}", spellIndexInMagicSchool(mm6::SPELL_FEEBLEMIND)));
+    game.tick();
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    game.pointMouseAtActor(id);
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    for (int frame = 0; frame < 20 && !pActors[id].buffs[mm6::kFeeblemindBuff].Active(); frame++)
+        game.tick(); // The spell flies to the monster.
+    return id;
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, FeeblemindKeepsArmorAgainstTheParty) {
+    // MM6 has no armor halving, and Feeblemind sits in the buff slot where MM7 keeps it. A feebleminded monster at armor
+    // class 100 dodges a skill 14 Spirit Arrow now and then, at half that armor no arrow would miss. Fixture: spell
+    // points for the arrows.
+    startNewGameThroughInput(game);
+    const int monster = feeblemindMonster(game, aheadOfParty(500, 0), SPAWN_DUMMY);
+    ASSERT_TRUE(pActors[monster].buffs[mm6::kFeeblemindBuff].Active());
+    teachCleric(mm6::SPELL_SPIRIT_ARROW, CombinedSkillValue(14, MASTERY_NOVICE));
+    pParty->pCharacters[CLERIC].mana = 1000;
+    auto hpTape = actorTapes.hp(monster);
+    auto arrowsTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uObjectDescID != 0 && sprite.spriteId == SpellSpriteMapping[mm6::SPELL_SPIRIT_ARROW];
+        });
+    });
+    test.startTaping();
+
+    constexpr int arrows = 20;
+    for (int arrow = 0; arrow < arrows; arrow++) {
+        for (int frame = 0; frame < 100 && pParty->pCharacters[CLERIC].timeToRecovery; frame++)
+            game.tick(); // The cleric recovers.
+        castFromSpellbook(game, mm6::SPELL_SPIRIT_ARROW);
+        for (int frame = 0; frame < 20 && arrowsTape.back() > 0; frame++)
+            game.tick(); // The arrow flies to the monster.
+    }
+
+    EXPECT_EQ(arrowsTape.count(0), arrows + 1);
+    const int hits = hpTape.size() - 1;
+    EXPECT_GT(hits, 0);
+    EXPECT_LT(hits, arrows);
+}
+
+GAME_TEST(MM6SpiritMindBodySpells, FeeblemindKeepsArmorAgainstMonsters) {
+    // MM6 has no armor halving, and Feeblemind sits in the buff slot where MM7 keeps it. A blessed Fire Archer misses a
+    // feebleminded monster at armor class 100 now and then, at half that armor it would never miss. MM6 monsters hit
+    // each other only with stray explosions, so the test rolls the monster-on-monster to-hit check directly. Fixture:
+    // the archer's blessing.
+    startNewGameThroughInput(game);
+    const int monster = feeblemindMonster(game, aheadOfParty(600, 0), SPAWN_DUMMY);
+    ASSERT_TRUE(pActors[monster].buffs[mm6::kFeeblemindBuff].Active());
+    Actor *archer = game.spawnMonster(aheadOfParty(1500, 0), static_cast<MonsterId>(3), SPAWN_DUMMY); // A Fire Archer.
+    archer->buffs[ACTOR_BUFF_BLESS].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_NOVICE, 60, 0, -1);
+
+    int hits = 0;
+    constexpr int rolls = 50;
+    for (int roll = 0; roll < rolls; roll++)
+        hits += archer->_4273BB_DoesHitOtherActor(&pActors[monster], 0, 0);
+
+    EXPECT_GT(hits, 0);
+    EXPECT_LT(hits, rolls);
 }
 
 GAME_TEST(MM6SpiritMindBodySpells, SpeedAndPower) {

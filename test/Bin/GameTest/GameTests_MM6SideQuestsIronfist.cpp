@@ -1,4 +1,8 @@
+#include <unistd.h>
+
 #include <cstdint>
+#include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -10,6 +14,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
+#include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
@@ -20,6 +26,8 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIStatusBar.h"
+
+#include "Utility/ScopeGuard.h"
 
 #include "MM6CampaignChain.h"
 #include "MM6SideQuests.h"
@@ -35,6 +43,41 @@ static constexpr int kSeer = 9;
 static constexpr int kSeerDoor = 18;
 static constexpr int kCircusInBlackshire = 84; // March 28, the first day Blackshire's circus door opens.
 static constexpr int kFebruary = 29;
+
+static std::filesystem::path createTempProfile() {
+    // An owner-only mm6-restart- folder in the system temp folder, the only kind of profile a test saves into.
+    const std::filesystem::path tempRoot = std::filesystem::canonical(std::filesystem::temp_directory_path());
+    std::string created = (tempRoot / "mm6-restart-save-XXXXXX").string();
+    if (!mkdtemp(created.data()))
+        throw std::runtime_error("Can't create a temporary MM6 profile");
+    return std::filesystem::canonical(created);
+}
+
+static void saveFromMenu(EngineController &game) {
+    // Saves into the new slot from the Escape menu.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(2);
+    game.doubleClickGuiButton("SaveMenu_Slot0"); // The new save slot.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick();
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(3); // The button animates for a frame, then posts the save for the next one.
+}
+
+static void loadFromEscapeMenu(EngineController &game, int slot) {
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(3);
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", slot));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.skipLoadingScreen();
+    game.tick();
+}
 
 GAME_TEST(MM6SideQuestsIronfist, NicolaiComesHome) {
     // Prince Nicolai, who left the party for the circus while it rested, joins it again when the circus comes to
@@ -165,6 +208,39 @@ GAME_TEST(MM6SideQuestsIronfist, SeerSendsOnMonthlyPilgrimages) {
     EXPECT_EQ(bitsTape, tape(Ids{}, Ids{206, 207}, Ids{207}, Ids{206, 207, 208}));
     EXPECT_EQ(mightTape.delta(), 10);
     EXPECT_EQ(intellectTape.delta(), 10);
+}
+
+GAME_TEST(MM6SideQuestsIronfist, SeerPilgrimageSurvivesSave) {
+    // The Seer keeps the start of the next month in a day counter. A save from the menu and a load carry it, so a party
+    // that prayed at this month's shrine before the save is still told to wait for the new month after the load.
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startMM6SideQuestGame(game);
+    auto textTape = tapes.custom([] { return current_npc_text; });
+    auto counterTape = tapes.custom([] { return pParty->PartyTimes.CounterEventValues[6]; });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
+    useMM6SideQuestOutdoorEvent(game, "outd2.odm", 261); // The Shrine of Might.
+    saveFromMenu(game);
+    game.goToMainMenu();
+    startMM6SideQuestGame(game);
+    loadFromEscapeMenu(game, 1);
+    askMM6SideQuestNpc(game, "outd3.odm", kSeerDoor, kSeer, 41);
+
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_GAME_SAVED));
+    ASSERT_EQ(counterTape.size(), 4); // Unset, the pilgrimage, a new game, the load.
+    EXPECT_NE(counterTape[1], Time());
+    EXPECT_EQ(counterTape[2], Time());
+    EXPECT_EQ(counterTape[3], counterTape[1]);
+    EXPECT_CONTAINS(textTape, std::string("This is January, the month of Might.  Journey to the Shrine of Might and pray there to be rewarded."));
+    EXPECT_CONTAINS(textTape, std::string("You must wait until the new month to undergo a pilgrimage."));
 }
 
 GAME_TEST(MM6SideQuestsIronfist, SeerReturnsLostQuestItem) {

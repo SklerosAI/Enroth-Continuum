@@ -390,7 +390,11 @@ points nor recovery. The party's own explosion deals the spell's monster damage 
 by the spell's element. Acid Burst and Blades launch from a third of the party's height like the other bolts, where
 MM6.exe uses half, see C20 in the [GrayFace reference](mm6-grayface-patch-reference.md).
 `gameplay.fix_starburst` drops a Meteor Shower or Starburst target farther than 5120 units, as the GrayFace patch
-does.
+does. Test `MM6ElementalSpells.StarburstRangeLimit`.
+
+Stun's throw sets the monster's speed (0x431A3E), and MM6.exe's outdoor movement sets a walking monster's speed from
+its stride every frame (0x4616C9), so only a monster that isn't walking slides back. Test
+`MM6ElementalSpells.StunThrowsMonsterBack`.
 
 Not ported: the portrait overlays of the buff and cure spells, and the 5020 unit range at which MM6.exe deletes a
 flying object.
@@ -499,6 +503,9 @@ hours or 3 days. Hit points don't change, so a character below 0 is unconscious 
 again at once, and a character eradicated that low stays dead after Resurrection. Damage (0x47FEE0) kills at minus the
 character's Endurance, so only a blow that went further leaves a character that low. Tests
 `MM6SpiritMindBodySpells.RaiseDeadAtMinusMaxHitPoints` and `ResurrectionAtMinusMaxHitPoints`.
+
+A feebleminded monster keeps its whole armor class against the party's to-hit roll and the monster-on-monster one,
+tests `MM6SpiritMindBodySpells.FeeblemindKeepsArmorAgainstTheParty` and `FeeblemindKeepsArmorAgainstMonsters`.
 
 Charm's descriptions say 3 minutes per point at Expert and 6 at Master. MM6.exe multiplies Normal's 3 by 2 at
 Expert and by 4 at Master. GrayFace's `FixCharm` (C11) hooks the Master branch at 0x4235B7, but its doubled value

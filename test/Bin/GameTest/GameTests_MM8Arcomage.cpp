@@ -22,6 +22,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
 
+#include "Utility/ScopeGuard.h"
+
 static void createArcomageHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
@@ -72,7 +74,14 @@ GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
     const auto arcomageOptions = window_SpeakInHouse->listDialogueOptions();
     EXPECT_NE(std::ranges::find(arcomageOptions, DIALOGUE_TAVERN_ARCOMAGE_RESULT), arcomageOptions.end());
     // Exercise native settings/media preparation without manufacturing a win or claiming a played championship.
-    game.runGameRoutine([] { pArcomageGame->PrepareArcomage(); });
+    bool prepared = false;
+    game.runGameRoutine([&] {
+        pArcomageGame->PrepareArcomage();
+        prepared = true;
+    });
+    for (int frame = 0; frame < 3 && !prepared; ++frame)
+        game.tick(); // PrepareArcomage's internal Present yields to the test controller before sprite loading.
+    ASSERT_TRUE(prepared);
     ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
     ASSERT_NE(pArcomageGame->pSprites, nullptr);
     ASSERT_NE(pArcomageGame->pfntComic, nullptr);
@@ -182,6 +191,10 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
 GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
     createArcomageHero(game);
     pParty->pCharacters.rosterAt(1) = pParty->pCharacters[0];
+    ScopeGuard restoreActiveMembers([] {
+        constexpr std::array<size_t, 1> original = {0};
+        pParty->pCharacters.setActiveRosterIds(original);
+    });
     constexpr std::array<size_t, 2> members = {0, 1};
     pParty->pCharacters.setActiveRosterIds(members);
     Character &first = pParty->pCharacters[0];
@@ -196,9 +209,15 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
         before[native] = first.getActualSkillValue(skill).level();
     }
     const Mastery classCap = first.maxSkillMastery(SKILL_ARMSMASTER);
+    const Color naturalTrainingColor = GetSkillColor(first, SKILL_ARMSMASTER, MASTERY_GRANDMASTER);
+    ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(static_cast<ItemId>(1)))); // Native plain sword.
+    const int naturalDamageBonus = first.GetSkillBonus(ATTRIBUTE_MELEE_DMG_BONUS);
+    const Duration naturalRecovery = first.GetAttackRecoveryTime(false);
     Item ring(ITEM_MM8_WARLORDS_RING);
     ring.SetIdentified();
     ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_RING1, ring));
+    EXPECT_EQ(first.GetSkillBonus(ATTRIBUTE_MELEE_DMG_BONUS), naturalDamageBonus + 30); // Rank 15, GM's double damage.
+    EXPECT_LT(first.GetAttackRecoveryTime(false), naturalRecovery);
     for (int native = 0; native < 39; ++native) {
         const Skill skill = *mm8::engineSkill(native);
         const bool physical = native <= 11 || native == 27 || native == 32 || native == 33;
@@ -210,6 +229,8 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
         EXPECT_EQ(first.getSkillValue(skill), CombinedSkillValue::novice(3));
     }
     EXPECT_EQ(first.maxSkillMastery(SKILL_ARMSMASTER), classCap);
+    EXPECT_EQ(GetSkillColor(first, SKILL_ARMSMASTER, MASTERY_GRANDMASTER), naturalTrainingColor);
+    EXPECT_EQ(GetSkillColor(first, SKILL_DIPLOMACY, MASTERY_NOVICE), ui_character_skillinfo_cant_learn);
     first.setSkillValue(SKILL_AXE, CombinedSkillValue::none());
     EXPECT_EQ(first.getActualSkillValue(SKILL_AXE), CombinedSkillValue::none());
     first.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());

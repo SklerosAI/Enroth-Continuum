@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 
 #include "Engine/Data/HouseEnums.h"
@@ -12,6 +13,20 @@
 #include "Library/Platform/Interface/PlatformEnums.h"
 
 class GraphicsImage;
+
+struct ArcomageStartConditions {
+    int16_t max_tower;
+    int16_t max_resources;
+    int16_t tower_height;
+    int16_t wall_height;
+    int16_t quarry_level;
+    int16_t magic_level;
+    int16_t zoo_level;
+    int16_t bricks_amount;
+    int16_t gems_amount;
+    int16_t beasts_amount;
+    int mastery_lvl;
+};
 
 enum class ArcomageCheck {
     CHECK_ALWAYS_SECONDARY = 0,

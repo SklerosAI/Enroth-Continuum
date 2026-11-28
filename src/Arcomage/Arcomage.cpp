@@ -11,6 +11,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
 #include "Engine/AssetsManager.h"
@@ -60,20 +61,6 @@ void GameResultsApply();
 
 void am_DrawText(std::string_view str, Pointi *pXY);
 void DrawRect(Recti *pRect, Color uColor, char bSolidFill);
-
-struct ArcomageStartConditions {
-    int16_t max_tower;
-    int16_t max_resources;
-    int16_t tower_height;
-    int16_t wall_height;
-    int16_t quarry_level;
-    int16_t magic_level;
-    int16_t zoo_level;
-    int16_t bricks_amount;
-    int16_t gems_amount;
-    int16_t beasts_amount;
-    int mastery_lvl;
-};
 
 IndexedArray<ArcomageStartConditions, HOUSE_FIRST_ARCOMAGE_TAVERN, HOUSE_LAST_ARCOMAGE_TAVERN> start_conditions = {
     {HOUSE_TAVERN_HARMONDALE,       {30, 100, 15, 5, 2, 2, 2, 10, 10, 10, 0}},
@@ -130,6 +117,10 @@ int magic_bonus = 1;
 int zoo_bonus = 1;
 
 void recordArcomageGameResult(HouseId houseId, bool playerWon) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        mm8::recordArcomageGameResult(houseId, playerWon);
+        return;
+    }
     if (playerWon) {
         if (isArcomageTavern(houseId) && !pParty->pArcomageWins[houseId]) {
             pParty->pArcomageWins[houseId] = true;
@@ -555,7 +546,8 @@ bool ArcomageGame::MsgLoop(int a1, ArcomageGame_InputMSG *a2) {
 
 bool ArcomageGame::LoadSprites() {
     // load layout sprite
-    pArcomageGame->pSprites = assets->getIcon("sprites.pcx");
+    pArcomageGame->pSprites = engine->gameTitle() == GameTitle::MM8 ?
+        assets->getLocalizedIcon("sprites.pcx") : assets->getIcon("sprites.pcx");
     return true;
 }
 
@@ -2845,7 +2837,8 @@ void ArcomageGame::PrepareArcomage() {
 
     // load in background pic and render
     render->BeginScene2D();
-    pArcomageGame->pGameBackground = assets->getIcon("layout.pcx");
+    pArcomageGame->pGameBackground = engine->gameTitle() == GameTitle::MM8 ?
+        assets->getLocalizedIcon("layout.pcx") : assets->getIcon("layout.pcx");
     render->DrawQuad2D(pArcomageGame->pGameBackground, {0, 0});
     render->Present();
 
@@ -2891,7 +2884,8 @@ void ArcomageGame::PrepareArcomage() {
 
 void SetStartConditions() {
     const ArcomageStartConditions *st_cond;
-    st_cond = &start_conditions[window_SpeakInHouse->houseId()];
+    st_cond = engine->gameTitle() == GameTitle::MM8 ?
+        &mm8::arcomageStartConditions(window_SpeakInHouse->houseId()) : &start_conditions[window_SpeakInHouse->houseId()];
 
     // set start conditions
     start_tower_height = st_cond->tower_height;

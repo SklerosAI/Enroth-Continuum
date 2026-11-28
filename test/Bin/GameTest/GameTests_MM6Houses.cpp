@@ -2747,7 +2747,10 @@ GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
             recordArcomageGameResult(static_cast<HouseId>(house), true);
     });
     saveFromMenu(game);
-    EXPECT_EQ(mm6::decodeSaveContainer(mm6::readFirstMapManualSlot("save000.ec6")).version, 7);
+    game.runGameRoutine([] {
+        // Slot reads run the full native load admission, whose staged owners belong on the game thread's stack.
+        EXPECT_EQ(mm6::decodeSaveContainer(mm6::readFirstMapManualSlot("save000.ec6")).version, 7);
+    });
     game.runGameRoutine([] { pParty->mm6ArcomageWins = 0; });
     loadFromMenu(game);
     EXPECT_EQ(pParty->mm6ArcomageWins, mm6::arcomageChampionshipMask & ~(1u << 20));

@@ -36,6 +36,7 @@
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
 #include "Engine/Spells/MM8SpellCasts.h"
+#include "Engine/Spells/MM8SharedSpells2.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -147,6 +148,30 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
     // It's here to set character portrain emotion on spell cast.
     // There's no actual spell speech.
     pParty->pCharacters[pCastSpell->casterCharacterIndex].playReaction(SPEECH_CAST_SPELL);
+}
+
+/**
+ * Ends a cast by the MM8 exit its case took, see `mm8::CastResult`.
+ *
+ * @param pCastSpell                    Queued cast, cleared.
+ * @param result                        How the cast ended.
+ * @param recoveryTime                  Spell recovery.
+ */
+static void finishMM8Cast(CastSpellInfo *pCastSpell, mm8::CastResult result, Duration recoveryTime) {
+    switch (result) {
+    case mm8::CAST_RESULT_SUCCEEDED:
+        setSpellRecovery(pCastSpell, recoveryTime);
+        pAudioPlayer->playSpellSound(pCastSpell->uSpellID, false, SOUND_MODE_EXCLUSIVE);
+        break;
+    case mm8::CAST_RESULT_FAILED:
+        setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime);
+        break;
+    case mm8::CAST_RESULT_REFUSED:
+        break;
+    case mm8::CAST_RESULT_NOT_IMPLEMENTED:
+        throw std::runtime_error("MM8 shared spell case is not implemented");
+    }
+    pCastSpell->uSpellID = SPELL_NONE;
 }
 
 /**
@@ -780,6 +805,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_LIGHT_DESTROY_UNDEAD:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -871,7 +902,8 @@ void CastSpellInfoHelpers::castSpell() {
                             uCurrentlyLoadedLevelType == LEVEL_OUTDOOR &&
                             (pParty->uCurrentHour < 5 || pParty->uCurrentHour >= 21)) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        if (engine->gameTitle() != GameTitle::MM8)
+                            setSpellRecovery(pCastSpell, failureRecoveryTime);
                         continue;
                     }
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
@@ -893,6 +925,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_LIGHT_PARALYZE:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor || pActors[spell_targeted_at.id()].aiState == Dead ||
@@ -959,6 +997,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_MIND_CHARM:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -1105,6 +1149,8 @@ void CastSpellInfoHelpers::castSpell() {
                             spell_power = 10;
                             break;
                     }
+                    if (engine->gameTitle() == GameTitle::MM8)
+                        spell_power = mm8::regenerationPower(spell_mastery);
                     spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
                     pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_REGENERATION]
                         .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, 0, -1);
@@ -1223,6 +1269,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_SPIRIT_SPIRIT_LASH:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -1994,6 +2046,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8)
+                        spell_power = mm8::fatePower(spell_mastery, spell_level);
                     // LODWORD(spellduration) = 300;
                     if (!pCastSpell->targetPid) {
                         spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
@@ -2029,6 +2083,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.has(CONDITION_CURSED)) {
                         if (spell_mastery == MASTERY_GRANDMASTER) {
@@ -2077,6 +2133,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_SPIRIT_TURN_UNDEAD:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     Duration spell_duration;
 
                     switch (spell_mastery) {
@@ -2130,6 +2192,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.has(CONDITION_DEAD)) {
                         pParty->pCharacters[pCastSpell->targetCharacterIndex].health = 1;
@@ -2200,6 +2264,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.hasAny({CONDITION_ERADICATED, CONDITION_DEAD})) {
                         if (!pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.has(CONDITION_WEAK)) {
@@ -2244,6 +2310,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.has(CONDITION_PARALYZED)) {
@@ -2293,6 +2361,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_MIND_TELEPATHY:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -2349,6 +2423,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_MIND_BERSERK:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -2397,6 +2477,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_MIND_ENSLAVE:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -2433,6 +2519,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_MIND_MASS_FEAR:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     Duration spell_duration;
 
                     switch (spell_mastery) {
@@ -2486,6 +2578,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.has(CONDITION_INSANE)) {
@@ -2655,6 +2749,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.hasAny({CONDITION_POISON_WEAK, CONDITION_POISON_MEDIUM, CONDITION_POISON_SEVERE})) {
@@ -2694,6 +2790,8 @@ void CastSpellInfoHelpers::castSpell() {
                         default:
                             assert(false);
                     }
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER)
+                        spell_duration = mm8::cureWindow(pCastSpell->uSpellID, spell_mastery, spell_level);
 
                     spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
                     if (pParty->pCharacters[pCastSpell->targetCharacterIndex].conditions.hasAny({CONDITION_DISEASE_WEAK, CONDITION_DISEASE_MEDIUM, CONDITION_DISEASE_SEVERE})) {
@@ -2760,6 +2858,9 @@ void CastSpellInfoHelpers::castSpell() {
                         for (SpellBuff &buff : actor->buffs) {
                             buff.Reset();
                         }
+                        if (engine->gameTitle() == GameTitle::MM8)
+                            for (SpellBuff &buff : actor->mm8Buffs)
+                                buff.Reset();
                     }
                     spell_fx_renderer->FadeScreen__like_Turn_Undead_and_mb_Armageddon(colorTable.VibrantGreen, 192_ticks);
                     break;
@@ -2837,7 +2938,8 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_PRISMATIC_LIGHT_OUTDOORS);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        if (engine->gameTitle() != GameTitle::MM8)
+                            setSpellRecovery(pCastSpell, failureRecoveryTime);
                         continue;
                     }
                     // ++pSpellSprite.uType;
@@ -2918,8 +3020,15 @@ void CastSpellInfoHelpers::castSpell() {
                         // "1m + 20min * spell_level" for other buffs
                         case MASTERY_NOVICE:
                         case MASTERY_EXPERT:
+                            assert(engine->gameTitle() == GameTitle::MM8);
+                            break;
                         default:
                             assert(false);
+                    }
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::HourOfPowerDurations durations = mm8::hourOfPowerDurations(spell_mastery, spell_level);
+                        other_duration = durations.buffs;
+                        haste_duration = durations.haste;
                     }
                     bool player_weak = false;
                     for (Character &character : pParty->pCharacters) {
@@ -2947,6 +3056,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_LIGHT_DIVINE_INTERVENTION:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     if (pPlayer->uNumDivineInterventionCastsThisDay >= 3) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         setSpellRecovery(pCastSpell, failureRecoveryTime);
@@ -2979,6 +3094,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_DARK_REANIMATE:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     int target_monster_level;
                     switch (spell_mastery) {
                         default:
@@ -3095,6 +3216,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_DARK_CONTROL_UNDEAD:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const mm8::CastResult result = mm8::castSharedSpell(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime,
+                                                                            pSpellSprite, spell_targeted_at, target_direction);
+                        finishMM8Cast(pCastSpell, result, recoveryTime);
+                        continue;
+                    }
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
@@ -3234,13 +3361,16 @@ void CastSpellInfoHelpers::castSpell() {
                             active_pl_num++;
                         }
                     }
+                    int healed = 0;
                     for (size_t i = 0; i < pParty->pCharacters.size(); i++) {
                         if (pParty->pCharacters[i].CanAct()) {
                             pParty->pCharacters[i].health += drained_health / active_pl_num;
                             if (pParty->pCharacters[i].health > pParty->pCharacters[i].GetMaxHealth()) {
                                 pParty->pCharacters[i].health = pParty->pCharacters[i].GetMaxHealth();
                             }
-                            spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, i);
+                            const size_t sparkled = engine->gameTitle() == GameTitle::MM8 ? healed : i; // MM8 sparkles the first portraits, one per healed member.
+                            spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, sparkled);
+                            healed++;
                         }
                     }
                     spell_fx_renderer->FadeScreen__like_Turn_Undead_and_mb_Armageddon(colorTable.Black, 64_ticks);
@@ -3251,7 +3381,8 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_ARMAGEDDON_INDOORS);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        if (engine->gameTitle() != GameTitle::MM8)
+                            setSpellRecovery(pCastSpell, failureRecoveryTime);
                         continue;
                     }
                     int max_casts_a_day;
@@ -3262,7 +3393,8 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     if (pPlayer->uNumArmageddonCasts >= max_casts_a_day || pParty->armageddon_timer) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        if (engine->gameTitle() != GameTitle::MM8)
+                            setSpellRecovery(pCastSpell, failureRecoveryTime);
                         continue;
                     }
                     pParty->armageddon_timer = 256_ticks;

@@ -17,6 +17,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_2500.cpp
         GameTests_MM8.cpp
         GameTests_MM8Spells.cpp
+        GameTests_MM8SpellsC2.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp

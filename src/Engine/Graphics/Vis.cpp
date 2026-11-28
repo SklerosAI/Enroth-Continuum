@@ -17,6 +17,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Spells/MM8SharedSpells2.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -800,7 +801,8 @@ bool Vis::isBillboardPartOfSelection(int billboardId, Vis_SelectionFilter *filte
             return false;
 
         auto only_target_undead = filter->select_flags & TargetUndead;
-        auto target_not_undead = supertypeForMonsterId(pActors[object_idx].monsterInfo.id) != MONSTER_SUPERTYPE_UNDEAD;
+        auto target_not_undead = engine->gameTitle() == GameTitle::MM8 ? !mm8::isUndeadMonster(pActors[object_idx].monsterInfo.id)
+                                                                        : supertypeForMonsterId(pActors[object_idx].monsterInfo.id) != MONSTER_SUPERTYPE_UNDEAD;
 
         if (only_target_undead && target_not_undead)
             return false;

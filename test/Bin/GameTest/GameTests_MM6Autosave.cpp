@@ -1557,7 +1557,7 @@ GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonP
     test.startTaping();
     for (int index = 0; index < 2; ++index) {
         game.goToInventory(index);
-        const std::string body = fmt::format("mm8-minotaur/pc{}bod", 21 + index);
+        const std::string body = fmt::format("minotaur-fitted/mm8-minotaur/pc{}bod", 21 + index);
         EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
         game.goToGame();
     }
@@ -1740,7 +1740,7 @@ GAME_TEST(MM6Minotaur, DISABLED_AppearancesSurviveFreshProcessLoadAndResave) {
         EXPECT_EQ(pParty->pCharacters[character].uCurrentFace, 12 + character);
         EXPECT_EQ(pParty->pCharacters[character].uVoiceID, character);
         game.goToInventory(character);
-        const std::string body = fmt::format("mm8-minotaur/pc{}bod", 21 + character);
+        const std::string body = fmt::format("minotaur-fitted/mm8-minotaur/pc{}bod", 21 + character);
         EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
         game.goToGame();
     }

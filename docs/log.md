@@ -196,3 +196,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-28: MM6 and MM7 Minotaur equipment gains compatible native MM8 models, distinct artifact skins and a
   fixed body/equipment fit. Native MM6 creation, class skills, trainers and developed-play audits accompany
   complete equipment catalogues and isolated hidden-render capture tests for both titles.
+- 2026-11-28: MM6 Minotaur-Clerics gain learnable Sword and Dagger through Master, preserving native trainer
+  requirements, starting skills and the nine creation choices; skill and dual-wield regressions cover the addition.

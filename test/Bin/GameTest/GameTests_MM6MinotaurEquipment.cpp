@@ -248,6 +248,12 @@ std::vector<Case> cases(const std::vector<ItemId> &items) {
         }
         result.push_back({face, 0, staff, ITEM_SLOT_MAIN_HAND, "two-hand-after-offhand", {{dagger, ITEM_SLOT_OFF_HAND}}});
         result.push_back({face, 0, dagger, ITEM_SLOT_OFF_HAND, "offhand-after-two-hand", {{staff, ITEM_SLOT_MAIN_HAND}}});
+        fixture(character, face, 18);
+        const ItemId axe = representatives.at(SKILL_AXE);
+        check(classAllows(character, axe) && classAllows(character, dagger) &&
+              classAllows(character, representatives.at(SKILL_SWORD)), "Minotaur-Cleric needs learnable Axe, Dagger and Sword");
+        for (ItemId offhand : {dagger, representatives.at(SKILL_SWORD)})
+            result.push_back({face, 18, offhand, ITEM_SLOT_OFF_HAND, "minotaur-axe-plus-offhand", {{axe, ITEM_SLOT_MAIN_HAND}}});
     }
     check(result.size() < 2200, "Equipment matrix exceeds its explicit bounded case count");
     return result;

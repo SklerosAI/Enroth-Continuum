@@ -12,8 +12,10 @@ procedural character translation and Dragoon support across the trilogy remain s
 
 Minotaur, Minotaur Priest and Minotaur Lord use local IDs 18, 19 and 20. They use Cleric starting attributes,
 Personality-based spell points and native Cleric health and spell-point growth. Axe replaces Mace at creation,
-Body remains mandatory, and Plate replaces Shield among the nine optional choices. Mace can still be learned later.
-Chain is also available. Other skill availability follows Cleric, including Self, Light and Dark. MM6 retains its Master ceiling and normal
+Body remains mandatory, and Plate replaces Shield among the nine optional choices. Mace, Sword and Dagger can be
+learned later through ordinary skill vendors, without granting extra starting skills. All three promotion tiers can
+train those weapons to Master. Chain is also available. Other skill availability follows Cleric, including Self,
+Light and Dark. MM6 retains its Master ceiling and normal
 teacher requirements. Native creation keeps the shared 50-point pool, lower-bound refunds and class-specific colors.
 
 Anthony Stone's Cleric promotion quests promote the family without replacing its custom class identity. Only those

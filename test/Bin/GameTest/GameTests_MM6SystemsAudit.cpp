@@ -18,11 +18,13 @@
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
 
 namespace {
 
@@ -238,7 +240,14 @@ GAME_TEST(MM6SystemsAudit, MinotaurAndClericBooksCastsPotionsAndRestUseDeveloped
             EXPECT_EQ(caster.getSkillValue(school), CombinedSkillValue::novice(4));
     }
     const int food = pParty->GetFood();
-    game.restAndHeal();
+    {
+        // This case verifies an uninterrupted eight-hour rest. Random rest encounters have separate native controls.
+        MapData &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+        const auto encounterChance = map.encounterChance;
+        MM_AT_SCOPE_EXIT(map.encounterChance = encounterChance);
+        map.encounterChance = 0;
+        game.restAndHeal();
+    }
     EXPECT_EQ(pParty->GetFood(), food - 1);
     for (int member : casters) {
         const Character &caster = pParty->pCharacters[member];

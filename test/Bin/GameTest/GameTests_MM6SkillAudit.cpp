@@ -42,7 +42,8 @@ bool sourceAvailability(int classId, int slot) {
     const int family = classId < 18 ? classId / 3 : 1;
     bool allowed = mm6::executable().u8(0x4C2694 + 31 * family + slot) != 0;
     if (classId >= 18) {
-        if (sourceSkill(slot) == SKILL_AXE || sourceSkill(slot) == SKILL_MACE || sourceSkill(slot) == SKILL_PLATE)
+        if (sourceSkill(slot) == SKILL_AXE || sourceSkill(slot) == SKILL_MACE || sourceSkill(slot) == SKILL_PLATE ||
+            sourceSkill(slot) == SKILL_SWORD || sourceSkill(slot) == SKILL_DAGGER)
             allowed = true;
         if (sourceSkill(slot) == SKILL_SHIELD)
             allowed = false;
@@ -579,7 +580,7 @@ GAME_TEST(MM6SkillAudit, PromotionAndHonoraryTeacherRoutesPreserveNativeAndMinot
 GAME_TEST(MM6SkillAudit, OrdinarySkillPointCostsUseInvestedRanksForEveryClass) {
     startMM6SideQuestGame(game);
     for (int classId = 0; classId < 21; ++classId)
-        for (Skill skill : {SKILL_AXE, SKILL_BODY, SKILL_MEDITATION, SKILL_REPAIR, SKILL_LEARNING}) {
+        for (Skill skill : {SKILL_AXE, SKILL_SWORD, SKILL_DAGGER, SKILL_BODY, SKILL_MEDITATION, SKILL_REPAIR, SKILL_LEARNING}) {
             SCOPED_TRACE(fmt::format("class={} skill={}", classId, static_cast<int>(skill)));
             leaveAuditScreen(game);
             prepareStudent();

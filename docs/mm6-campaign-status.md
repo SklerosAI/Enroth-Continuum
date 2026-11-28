@@ -30,7 +30,9 @@ MM6 mastery display now uses native skill availability: every learnable native s
 original teacher conditions preserved and no Grandmaster rows. New Minotaurs start with +2 Endurance relative to
 Cleric; existing saved attributes remain unchanged. Both selectable bodies retain the four-person party,
 Cleric HP/SP progression and intentional helmet, boot and shield restrictions. Native Merchant and Repair Master
-training is covered through each promotion tier. These source changes do not close ordinary owner acceptance.
+training is covered through each promotion tier. Sword and Dagger are also learnable through ordinary vendors
+at all three Minotaur-Cleric tiers, with native Master trainer prerequisites and unchanged creation choices.
+These source changes do not close ordinary owner acceptance.
 
 ## Installed owner repairs
 

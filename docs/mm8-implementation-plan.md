@@ -17,7 +17,8 @@ The target is the complete original MM8 campaign on the owner's Apple Silicon Ma
 exploration, combat, progression, all original content and branches, interface/media, ending and durable local saves.
 Preserve OpenEnroth attribution and MM6/MM7 behavior. Keep all proprietary files and detailed evidence private.
 The owner also requires [MM8 mods and custom-character support](mm8-mods-and-custom-characters.md): easy Inn recruit
-registration, enhanced Minotaur Self/Light progression, Fortune's Turn, Dragoon and the other existing mods.
+registration, enhanced Minotaur Self and chosen Light/Dark progression with Cleric SP growth, Fortune's Turn,
+Dragoon and the other existing mods. The Light/Dark creation selector remains planned.
 These are opt-in for play and required delivery after their vanilla foundations work. Vanilla completion remains
 a separate verdict. Cross-title transfers and a public release remain separate from this scope.
 

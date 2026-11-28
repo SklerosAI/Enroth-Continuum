@@ -107,3 +107,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: The owner authorizes MM8 implementation with custom Inn recruit connections, Dragoon, Minotaur
   Self/Light progression to GM at Lord, Fortune's Turn and the other existing mod ports. The roadmap adds P9 and
   a dedicated mod specification. Runtime acceptance remains open.
+
+- 2026-11-27: Recorded trilogy Minotaur Cleric SP and equipment parity, MM7 priority, and planned MM8 Light/Dark creation choice.

@@ -135,6 +135,8 @@ enum class SpellId {
     SPELL_DRAGON_FLIGHT = 115,
     SPELL_DRAGON_WING_BUFFET = 116,
 
+    SPELL_DRAGON_RANGED_ATTACK = 117, // MM8's Dragon classes' ranged attack, MM8 spell 137, a projectile like the bow's.
+
     SPELL_FIRST_REGULAR = SPELL_FIRE_TORCH_LIGHT,
     SPELL_LAST_REGULAR = SPELL_DARK_SOULDRINKER,
 

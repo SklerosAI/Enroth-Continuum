@@ -36,6 +36,7 @@
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
 #include "Engine/Spells/MM8SharedSpells1.h"
+#include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/Spells/MM8SharedSpells2.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
@@ -626,6 +627,9 @@ void CastSpellInfoHelpers::castSpell() {
             }
 
             setSpellRecovery(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
+        } else if (pCastSpell->uSpellID == SPELL_DRAGON_RANGED_ATTACK) {
+            mm8::launchDragonRangedAttack(pCastSpell, spell_level, spell_mastery, pSpellSprite, spell_targeted_at, target_direction);
+            setSpellRecoveryWithoutReaction(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
         } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == mm6::SPELL_TOWN_PORTAL) {
             castMM6TownPortal(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime);
         } else if (pCastSpell->uSpellID == SPELL_WATER_TOWN_PORTAL) {
@@ -3649,6 +3653,8 @@ bool pushSpellOrRangedAttack(SpellId spell,
             case SPELL_DARK_SHRINKING_RAY:
             case SPELL_DARK_SHARPMETAL:
             case SPELL_DARK_DRAGON_BREATH:
+            case SPELL_DARK_DARK_GRASP:
+            case SPELL_DRAGON_FLAME_BLAST:
                 if (!(flags & (ON_CAST_CastViaQuickSpell | ON_CAST_CastViaWand))) { // Both find their own target.
                     flags |= ON_CAST_TargetedActor;
                 }

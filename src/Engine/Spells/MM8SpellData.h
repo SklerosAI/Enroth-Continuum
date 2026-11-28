@@ -25,7 +25,7 @@ const SpellPresentation &spellPresentation();
 
 /**
  * @param presentation                  MM8's spell sounds and sprite objects.
- * @param spell                         Engine spell, or the bow, blaster or unused 101 projectile.
+ * @param spell                         Engine spell, or the bow, blaster, unused 101 or Dragon projectile.
  * @return                              Sprite object of the spell's MM8 number.
  * @throws Exception                    For Summon Elemental and Sacrifice, which MM8 has no number for.
  */
@@ -33,8 +33,9 @@ SpriteId spriteForSpell(const SpellPresentation &presentation, SpellId spell);
 
 /**
  * @param presentation                  MM8's spell sounds and sprite objects.
- * @param spell                         Engine spell, or the bow, blaster or unused 101 projectile.
- * @return                              Cast sound of the spell's MM8 number. The projectiles keep MM7's sounds.
+ * @param spell                         Engine spell, or the bow, blaster, unused 101 or Dragon projectile.
+ * @return                              Cast sound of the spell's MM8 number. The bow, blaster and 101 projectiles
+ *                                      keep MM7's sounds, and the Dragon's attack sounds like Dragon Breath.
  * @throws Exception                    For Summon Elemental and Sacrifice, which MM8 has no number for.
  */
 SoundId soundForSpell(const SpellPresentation &presentation, SpellId spell);

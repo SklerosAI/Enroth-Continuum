@@ -13,6 +13,7 @@
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Spells/MM8SharedSpells1.h"
+#include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
@@ -899,7 +900,11 @@ int CalcSpellDamage(SpellId uSpellID, int spellLevel, Mastery skillMastery, int 
     unsigned int diceSides;  // [sp-4h] [bp-8h]@9
 
     result = 0;
-    if (uSpellID == SPELL_FIRE_FIRE_SPIKE) {
+    if (uSpellID == SPELL_DRAGON_FLAME_BLAST) {
+        result = mm8::flameBlastDamage(spellLevel, skillMastery);
+    } else if (uSpellID == SPELL_DRAGON_RANGED_ATTACK) {
+        result = mm8::dragonRangedAttackDamage(spellLevel);
+    } else if (uSpellID == SPELL_FIRE_FIRE_SPIKE) {
         switch (skillMastery) {
             case MASTERY_NOVICE:
             case MASTERY_EXPERT:

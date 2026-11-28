@@ -73,7 +73,7 @@ Skill skillForSpell(SpellId spell) {
         return SKILL_DARK_ELF_ABILITY;
     } else if (spell >= SPELL_VAMPIRE_LIFEDRAIN && spell <= SPELL_VAMPIRE_MISTFORM) {
         return SKILL_VAMPIRE_ABILITY;
-    } else if (spell >= SPELL_DRAGON_FEAR && spell <= SPELL_DRAGON_WING_BUFFET) {
+    } else if ((spell >= SPELL_DRAGON_FEAR && spell <= SPELL_DRAGON_WING_BUFFET) || spell == SPELL_DRAGON_RANGED_ATTACK) {
         return SKILL_DRAGON_ABILITY;
     } else {
         assert(false && "Unknown spell");

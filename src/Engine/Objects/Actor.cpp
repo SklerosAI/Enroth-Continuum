@@ -1332,6 +1332,8 @@ int Actor::_43B3E0_CalcDamage(ActorAbility dmgSource) {
     int damage = 0;
     for (int i = 0; i < damageDiceRolls; i++)
         damage += grng->random(damageDiceSides) + 1;
+    if (dmgSource == ABILITY_ATTACK1 && engine->gameTitle() == GameTitle::MM8 && this->mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Active())
+        damage /= 2; // MM8-Rel.exe 0x439BE6 halves the dice, not the bonuses.
 
     return damage + damageBonus + spellPower;
 }
@@ -2691,6 +2693,9 @@ void Actor::UpdateActorAI() {
         // Kill buffs if expired
         for (ActorBuff i : pActor->buffs.indices())
             pActor->buffs[i].IsBuffExpiredToTime(pParty->GetPlayingTime());
+        if (engine->gameTitle() == GameTitle::MM8)
+            for (ActorBuff i : pActor->mm8Buffs.indices())
+                pActor->mm8Buffs[i].IsBuffExpiredToTime(pParty->GetPlayingTime());
 
         // If shrink expired: reset height
         if (pActor->buffs[ACTOR_BUFF_SHRINK].Expired()) {
@@ -2769,6 +2774,9 @@ void Actor::UpdateActorAI() {
 
         for (ActorBuff i : pActor->buffs.indices())
             pActor->buffs[i].IsBuffExpiredToTime(pParty->GetPlayingTime());
+        if (engine->gameTitle() == GameTitle::MM8)
+            for (ActorBuff i : pActor->mm8Buffs.indices())
+                pActor->mm8Buffs[i].IsBuffExpiredToTime(pParty->GetPlayingTime());
 
         if (pActor->buffs[ACTOR_BUFF_SHRINK].Expired()) {
             pActor->height = pMonsterList->monsters[pActor->monsterInfo.id].monsterHeight;
@@ -3269,6 +3277,11 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                     character->playReaction(SPEECH_ATTACK_MISS);
                     return 0;
                 }
+                break;
+            case SPELL_DRAGON_RANGED_ATTACK:
+                attackElement = DAMAGE_DRAGON;
+                uDamageAmount = CalcSpellDamage(SPELL_DRAGON_RANGED_ATTACK, projectileSprite->spell_level, projectileSprite->spell_skill, pMonster->hp);
+                IsAdditionalDamagePossible = false;
                 break;
             case SPELL_101:
                 attackElement = DAMAGE_FIRE;
@@ -3990,6 +4003,9 @@ bool Actor::_427102_IsOkToCastSpell(SpellId spell, float distance) {
 
 //----- (0042704B) --------------------------------------------------------
 ActorAbility Actor::special_ability_use_check(int a2, float distance) {
+    if (engine->gameTitle() == GameTitle::MM8 && this->mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Active())
+        return ABILITY_ATTACK1; // MM8-Rel.exe 0x425CD8.
+
     if (this->monsterInfo.specialAbilityType == MONSTER_SPECIAL_ABILITY_SUMMON && this->monsterInfo.specialAbilityDamageDiceBonus < 3 && grng->random(100) < 5)
         this->SummonMinion(a2);
 

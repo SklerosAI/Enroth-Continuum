@@ -71,8 +71,21 @@ on it. The shared `Skill` enum agrees with MM6's order through id 29. MM6 skill 
 
 A character who has learned a school skill can read every spellbook of that school. `mm6::readSpellbook` in
 `MM6SpellLearning.h` has no additional class or mastery gate. Guild skill learning uses the family's availability
-codes in `MM6Guild.cpp`. An empty or broken hand swings with the mace sound, as
+codes through `mm6::classLearnsSkill` in the engine creation rules. An empty or broken hand swings with the mace sound, as
 `MM6.exe` plays it.
+
+MM6 has class-specific skill availability, but no class-specific mastery ceilings. Every native skill a class can
+learn can ultimately reach Master, subject to its original teacher prerequisites. The skill screen uses those native
+availability rules and omits Grandmaster; already learned native skills also remain Master-capable. This differs
+from MM7 and MM8's class/promotion mastery caps. Expert normally requires invested rank 4; Master requirements vary
+by skill and may require a party honorary promotion, attribute, reputation or other native condition.
+
+The [official manual](https://files.replacementdocs.com/Might_and_Magic_VI_-_Manual_-_PC.pdf) and
+[GrayFace's reverse-engineered class-skill access](https://github.com/GrayFace/MMExtension/blob/master/Scripts/Structs/After/Functions.lua#L314-L337)
+corroborate the three-tier model (checked 2026-11-28). The native teacher implementation remains authoritative.
+For example Sword/Spear Master uses Cavalier/Champion or the corresponding party honorary award; an older guide's
+Crusader claim for Sword conflicts with inspected native executable behavior and is not adopted. See
+[houses and services](mm6-houses-and-services.md) for the trainer implementation.
 
 ### Skill bonuses
 

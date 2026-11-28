@@ -871,6 +871,9 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             } else {
                 process.environment?.removeValue(forKey: "ENROTH_MM6_MINOTAUR_ICONS")
             }
+            if build == .mm6, dataReady("mm7"), let source = self.dataPath(for: "mm7") {
+                process.environment?["ENROTH_MM6_ARCOMAGE_MM7_DATA"] = source.path
+            }
             let startedAt = Date()
             process.terminationHandler = { [weak self] finished in
                 DispatchQueue.main.async {

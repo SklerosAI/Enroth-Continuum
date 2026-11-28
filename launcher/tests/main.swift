@@ -187,3 +187,11 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(enabled["ENROTH_MM7_MINOTAUR_CLERIC"] == (build == .fork ? "1" : nil))
 }
 print("Minotaur Cleric title isolation checks passed")
+
+// Borrowed MM6 Arcomage media is supplied by Atlas after selecting the MM7 data root, never inherited accidentally.
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let clean = build.environment(base: ["ENROTH_MM6_ARCOMAGE_MM7_DATA": "/stale"], modRoot: nil,
+                                  vendorRefresh: false, allArtifactsStorage: false, chestReroll: false,
+                                  monsterLootReroll: false, dragoonClass: false)
+    precondition(clean["ENROTH_MM6_ARCOMAGE_MM7_DATA"] == nil)
+}

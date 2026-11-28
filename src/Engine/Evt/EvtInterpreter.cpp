@@ -112,6 +112,64 @@ static bool isOriginalOreSmithReward(const EvtContext &context, std::span<const 
 }
 
 /**
+ * @return                              Roster index of each of MM8's five party slots, -1 for an empty slot.
+ */
+static std::array<int, 5> mm8PartyRosterIndexes() {
+    std::array<int, 5> result;
+    result.fill(-1);
+    for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+        result[i] = pParty->pCharacters.rosterIdAt(i);
+    return result;
+}
+
+/**
+ * Adds a roster character to the party, as adding to MM8's "Players" variable does.
+ *
+ * @param rosterIndex                   Roster index as the script holds it.
+ */
+static void mm8RecruitRosterCharacter(int rosterIndex) {
+    rosterIndex = mm8RosterIndex(rosterIndex);
+    const MM8Recruit recruit = mm8RecruitToParty(rosterIndex, mm8PartyRosterIndexes(), pParty->bTurnBasedModeOn);
+    if (recruit.outcome == MM8_RECRUIT_JOINED) {
+        std::vector<size_t> members;
+        for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+            members.push_back(pParty->pCharacters.rosterIdAt(i));
+        assert(recruit.slot == std::ssize(members));
+        members.push_back(rosterIndex);
+        pParty->pCharacters.setActiveRosterIds(members);
+    }
+    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+}
+
+/**
+ * Removes a member from the party, as subtracting from MM8's "Players" variable does. The party buffs the member cast
+ * end, and the member's roster quest bit is set.
+ *
+ * @param slot                          Party slot as the script holds it.
+ * @throws Exception                    For a slot no member holds.
+ */
+static void mm8DismissPartySlot(int slot) {
+    if (pParty->bTurnBasedModeOn)
+        return;
+    if (slot < 0 || slot >= std::ssize(pParty->pCharacters))
+        throw Exception("MM8 evt dismisses party slot {} of {}", slot, pParty->pCharacters.size());
+    for (SpellBuff &buff : pParty->pPartyBuffs)
+        if (buff.Active() && buff.caster == slot)
+            buff.Reset();
+    std::vector<size_t> members;
+    for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+        if (std::cmp_not_equal(i, slot))
+            members.push_back(pParty->pCharacters.rosterIdAt(i));
+    const size_t rosterIndex = pParty->pCharacters.rosterIdAt(slot);
+    pParty->pCharacters.setActiveRosterIds(members);
+    if (pParty->hasActiveCharacter() && pParty->activeCharacterIndex() >= std::ssize(pParty->pCharacters)) {
+        pParty->setActiveCharacterIndex(-1);
+        pParty->switchToNextActiveCharacter();
+    }
+    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+}
+
+/**
  * The party's items as MM8's item counting events see them.
  */
 struct MM8PartyItems {
@@ -1503,6 +1561,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     return {EVT_FLOW_JUMP, ir.target_step};
                 break;
             }
+            if (ir.data.variable_descr.type == VAR_MM8_Players) {
+                if (mm8IsRosterCharacterInParty(mm8RosterIndex(ir.data.variable_descr.value), mm8PartyRosterIndexes()))
+                    return {EVT_FLOW_JUMP, ir.target_step};
+                break;
+            }
             if (!validateVariableValue(ir))
                 break;
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
@@ -1555,6 +1618,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (isMM6MapByteVariable(ir.data.variable_descr.type)) {
                 mm6CurrentMapByteState().add(std::to_underlying(ir.data.variable_descr.type),
                                              ir.data.variable_descr.value);
+                break;
+            }
+            if (ir.data.variable_descr.type == VAR_MM8_Players) {
+                mm8RecruitRosterCharacter(ir.data.variable_descr.value);
                 break;
             }
             if (!validateVariableValue(ir))
@@ -1617,6 +1684,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (isMM6MapByteVariable(ir.data.variable_descr.type)) {
                 mm6CurrentMapByteState().subtract(std::to_underlying(ir.data.variable_descr.type),
                                                   ir.data.variable_descr.value);
+                break;
+            }
+            if (ir.data.variable_descr.type == VAR_MM8_Players) {
+                mm8DismissPartySlot(ir.data.variable_descr.value);
                 break;
             }
             if (!validateVariableValue(ir))
@@ -2154,8 +2225,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (mm8IsTotalBountyInRange(pParty->uNumBountiesCollected, ir.data.gold_range_descr.min, ir.data.gold_range_descr.max))
                 return {EVT_FLOW_JUMP, ir.target_step};
             break;
-        case EVENT_SpecialJump:
         case EVENT_IsNPCInParty:
+            if (pParty->pCharacters.rosterAt(mm8RosterIndex(ir.data.roster_id)).CanAct())
+                return {EVT_FLOW_JUMP, ir.target_step};
+            break;
+        case EVENT_SpecialJump:
             throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
         case EVENT_RefundChestArtifacts:
             if (engine->gameTitle() != GameTitle::MM6 || ir.gameTitle != GameTitle::MM6)
@@ -2255,6 +2329,11 @@ int EvtInterpreter::checkTopicStep(int step) {
         if (isMM6AutonoteVariable(ir->data.variable_descr.type)) {
             if (mm6AutonoteState().compare(std::to_underlying(ir->data.variable_descr.type),
                                            ir->data.variable_descr.value))
+                return ir->target_step;
+            break;
+        }
+        if (ir->data.variable_descr.type == VAR_MM8_Players) {
+            if (mm8IsRosterCharacterInParty(mm8RosterIndex(ir->data.variable_descr.value), mm8PartyRosterIndexes()))
                 return ir->target_step;
             break;
         }

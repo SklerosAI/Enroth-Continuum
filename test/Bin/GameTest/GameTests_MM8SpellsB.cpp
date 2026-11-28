@@ -23,6 +23,7 @@
 
 static constexpr MonsterId MM8_MONSTER_REGNAN_BRIGADIER = static_cast<MonsterId>(12);
 static constexpr MonsterId MM8_MONSTER_VAMPIRE_MINION = static_cast<MonsterId>(52);
+static constexpr MonsterId MM8_MONSTER_DANCING_LIGHT = static_cast<MonsterId>(97);
 
 static void createHero(EngineController &game, Skill skill, CombinedSkillValue value, SpellId spell) {
     // Creates the MM8 hero, enters the first map and teaches the hero the spell at the given skill.
@@ -220,4 +221,36 @@ GAME_TEST(MM8SpellsB, FearAtMaster) {
     EXPECT_EQ(timeLeftTape.max(), Duration::fromMinutes(10));
     EXPECT_EQ(mpTape, tape(95));
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21000));
+}
+
+GAME_TEST(MM8SpellsB, SummonWisp) {
+    // Summon Wisp was refused as an unimplemented spell. Below Master it summons a friendly Dancing Light for 5 minutes
+    // per point of skill, one per caster, and the Dancing Light vanishes when the spell runs out. MM8 has no spellbook
+    // page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, SKILL_LIGHT, CombinedSkillValue(1, MASTERY_EXPERT), SPELL_LIGHT_SUMMON_WISP);
+    auto lightsTape = tapes.custom([] {
+        return static_cast<int>(std::ranges::count_if(pActors, [](const Actor &actor) {
+            return actor.monsterInfo.id == MM8_MONSTER_DANCING_LIGHT && actor.aiState != Removed;
+        }));
+    });
+    auto friendlyTape = tapes.custom([] {
+        return std::ranges::all_of(pActors, [](const Actor &actor) {
+            return actor.monsterInfo.id != MM8_MONSTER_DANCING_LIGHT ||
+                   (actor.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && actor.summonerId == Pid::character(0));
+        });
+    });
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_LIGHT_SUMMON_WISP);
+    castFromSpellbook(game, SPELL_LIGHT_SUMMON_WISP);
+    game.tick(100); // Five game minutes.
+
+    EXPECT_EQ(lightsTape, tape(1, 0));
+    EXPECT_EQ(friendlyTape, tape(true));
+    EXPECT_EQ(mpTape, tape(75));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(17040));
+    EXPECT_CONTAINS(statusTape, std::string("This character can't summon any more monsters!"));
 }

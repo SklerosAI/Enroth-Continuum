@@ -11,6 +11,18 @@ struct SpriteObject;
 namespace mm8 {
 
 /**
+ * Summons a wisp next to the party that fights for it until the spell runs out. Each caster has a limit of wisps.
+ *
+ * @param cast                          Queued cast.
+ * @param spellLevel                    Caster's Light Magic level.
+ * @param mastery                       Caster's Light Magic mastery.
+ * @param mana                          Spell points the cast costs.
+ * @return                              How the cast ended.
+ * @offset 0x42C12B
+ */
+CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana);
+
+/**
  * Launches Flame Blast's fireball at the target, or along the party's view when there is none.
  *
  * @param cast                          Queued cast.

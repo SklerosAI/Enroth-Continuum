@@ -137,6 +137,88 @@ static std::vector<Actor *> actorsAroundParty() {
     return result;
 }
 
+/**
+ * Places a wisp at a random point near the party. Indoors a point off the party's sector or too far from the floor
+ * leaves no wisp.
+ *
+ * @param casterIndex                   Party index of the caster, who owns the wisp.
+ * @param mastery                       Caster's Light Magic mastery, which picks the wisp.
+ * @param duration                      How long the wisp stays.
+ * @offset 0x44E4E6
+ */
+static void spawnWisp(int casterIndex, Mastery mastery, Duration duration) {
+    std::string_view name = "Will ' O Wisp A";
+    if (mastery == MASTERY_GRANDMASTER)
+        name = "Will ' O Wisp C";
+    else if (mastery == MASTERY_MASTER)
+        name = "Will ' O Wisp B";
+    const MonsterId id = pMonsterList->GetMonsterIDByName(name);
+
+    Actor *actor = AllocateActor();
+    if (!actor)
+        return;
+
+    const int partySectorId = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pBLVRenderParams->uPartySectorID : 0;
+    const int radius = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR ? 128 : 64;
+    const int angle = grng->random(2048);
+
+    actor->hp = pMonsterStats->infos[id].hp;
+    actor->monsterInfo = pMonsterStats->infos[id];
+    actor->monsterId = id;
+    actor->radius = pMonsterList->monsters[id].monsterRadius;
+    actor->height = pMonsterList->monsters[id].monsterHeight;
+    actor->monsterInfo.goldDiceRolls = 0;
+    actor->monsterInfo.treasureType = RANDOM_ITEM_ANY;
+    actor->monsterInfo.exp = 0;
+    actor->moveSpeed = pMonsterList->monsters[id].movementSpeed;
+    actor->initialPosition = pParty->pos + Vec3f(TrigLUT.cos(angle) * radius, TrigLUT.sin(angle) * radius, 0);
+    actor->pos = actor->initialPosition;
+    actor->tetherDistance = 256;
+    actor->sectorId = partySectorId;
+    actor->PrepareSprites(0);
+    actor->monsterInfo.hostilityType = HOSTILITY_FRIENDLY;
+    actor->hostilityGroup = MONSTER_TYPE_INVALID;
+    actor->group = 0;
+    actor->currentActionTime = 0_ticks;
+    actor->aiState = Summoned;
+    actor->currentActionLength = 256_ticks;
+    actor->UpdateAnimation();
+
+    bool positionValid = uCurrentlyLoadedLevelType == LEVEL_OUTDOOR;
+    if (!positionValid && pIndoor->GetSector(actor->pos) == partySectorId) {
+        const float floor = BLV_GetFloorLevel(actor->pos, partySectorId);
+        positionValid = floor != -30000 && std::abs(floor - pParty->pos.z) <= 1024;
+    }
+    if (!positionValid) {
+        actor->Remove();
+        return;
+    }
+    actor->summonerId = Pid(OBJECT_Character, casterIndex);
+    actor->buffs[ACTOR_BUFF_SUMMONED].Apply(pParty->GetPlayingTime() + duration, mastery, casterIndex, 0, 0);
+}
+
+CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana) {
+    Duration duration = Duration::fromMinutes(5 * spellLevel);
+    int limit = 1;
+    if (mastery == MASTERY_MASTER || mastery == MASTERY_GRANDMASTER) {
+        duration = Duration::fromMinutes(15 * spellLevel);
+        limit = mastery == MASTERY_MASTER ? 3 : 5;
+    }
+
+    const Pid summoner(OBJECT_Character, cast->casterCharacterIndex);
+    const int summoned = std::ranges::count_if(pActors, [&](const Actor &actor) {
+        return actor.aiState != Dead && actor.aiState != Removed && actor.aiState != Disabled && actor.summonerId == summoner;
+    });
+    if (summoned >= limit) {
+        refuseCast(LSTR_THIS_CHARACTER_CANT_SUMMON_ANY_MORE);
+        return CAST_RESULT_REFUSED;
+    }
+
+    pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
+    spawnWisp(cast->casterCharacterIndex, mastery, duration);
+    return CAST_RESULT_SUCCEEDED;
+}
+
 CastResult castFlameBlast(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite,
                           Pid target, const AIDirection &direction) {
     pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);

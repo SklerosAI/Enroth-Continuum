@@ -8,6 +8,8 @@ namespace mm8 {
 CastResult castSpell(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, Duration &recoveryTime,
                      SpriteObject &sprite, Pid target, const AIDirection &direction) {
     switch (cast->uSpellID) {
+    case SPELL_LIGHT_SUMMON_WISP:
+        return castSummonWisp(cast, spellLevel, mastery, mana);
     case SPELL_DRAGON_FLAME_BLAST:
         return castFlameBlast(cast, spellLevel, mastery, mana, sprite, target, direction);
     case SPELL_DRAGON_FEAR:

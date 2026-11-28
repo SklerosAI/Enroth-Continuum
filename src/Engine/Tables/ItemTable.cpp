@@ -263,7 +263,7 @@ void ItemTable::Initialize(ResourceManager *resourceManager, GameTitle title) {
         items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
     }
     ApplyPrivateArmorOverrides();
-    arcomage::initializeArchitectRing(this);
+    arcomage::initializeArtifacts(this);
 }
 
 void ItemTable::loadTables(GameTitle title, const Blob &potions, const Blob &potionNotes, const Blob &standard,

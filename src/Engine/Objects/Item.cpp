@@ -741,7 +741,7 @@ bool Item::canSellRepairIdentifyAt(HouseId houseId) {
     if (isQuestItem(itemId))
         return false; // Can't sell quest items.
 
-    if ((isArtifact(itemId) || arcomage::isArchitectRing(engine->gameTitle(), itemId)) && !isSpawnableArtifact(itemId))
+    if ((isArtifact(itemId) || arcomage::isChampionshipRing(engine->gameTitle(), itemId)) && !isSpawnableArtifact(itemId))
         return false; // Can't sell quest artifacts, e.g. Hermes Sandals.
 
     if (::isMessageScroll(itemId) && !isRecipe(itemId))

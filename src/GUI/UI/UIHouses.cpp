@@ -1088,9 +1088,6 @@ void GUIWindow_House::learnSelectedSkill(Skill skill) {
                 pParty->TakeGold(pPrice);
                 _transactionPerformed = true;
                 pParty->activeCharacter().pActiveSkills[skill] = CombinedSkillValue::novice();
-                if (engine->gameTitle() == GameTitle::MM7 && skill == SKILL_ALCHEMY &&
-                    minotaur::masteryCap(pParty->activeCharacter().classType, skill) == MASTERY_NONE)
-                    pParty->activeCharacter().architectAlchemyTraining = true;
                 pParty->activeCharacter().playReaction(SPEECH_SKILL_LEARNED);
             }
         }

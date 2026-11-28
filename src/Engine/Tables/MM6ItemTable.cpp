@@ -18,6 +18,8 @@
 #include "Library/Serialization/Serialization.h"
 #include "Library/Logger/Logger.h"
 
+#include "Engine/Mods/ArcomageArtifacts.h"
+
 #include "Utility/MapAccess.h"
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -35,6 +37,7 @@ void ItemTable::InitializeMm6(ResourceManager *resourceManager) {
     Blob combinations = lod::decodeMaybeCompressed(icons.read("useitems.txt"));
     mm6PotionCombinations = mm6::PotionCombinations::parse(combinations.str());
     LoadItemSizes();
+    arcomage::initializeArtifacts(this);
 }
 
 void ItemTable::loadMm6Tables(const Blob &standard, const Blob &special, const Blob &templates, const Blob &random) {

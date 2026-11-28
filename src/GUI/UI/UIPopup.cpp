@@ -1059,11 +1059,12 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
   * @param uPlayerSkillType              Skill type identifier.
   */
 std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) {
+    const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
     size_t line_width = std::max({
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_NORMAL)),
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_EXPERT)),
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_MASTER)),
-        assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_GRAND_1)),
+        isMM6 ? 0 : assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_GRAND_1)),
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_BONUS_2))
     });
 
@@ -1075,9 +1076,11 @@ std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) 
         Description = fmt::format("{}\n\n", Description);
 
         for (Mastery mastery : allSkillMasteries()) {
+            if (isMM6 && mastery > MASTERY_MASTER)
+                continue;
             Description += fmt::format(
                 "{::}{}\t{:03}:\t{:03}{}\t000\n",
-                GetSkillColor(pParty->pCharacters[uPlayerID].classType, uPlayerSkillType, mastery).tag(),
+                GetSkillColor(pParty->pCharacters[uPlayerID], uPlayerSkillType, mastery).tag(),
                 localization->masteryName(mastery),
                 line_width + 3,
                 line_width + 10,
@@ -2341,7 +2344,7 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (pParty->pPickedItem.itemId == ITEM_POTION_HARDEN_ITEM) {
-        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isArchitectRing(engine->gameTitle(), entry->itemId)) {
+        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isChampionshipRing(engine->gameTitle(), entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);
             rightClickItemActionPerformed = true;
@@ -2363,7 +2366,7 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (isEnchantingPotion(pParty->pPickedItem.itemId)) {
-        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isArchitectRing(engine->gameTitle(), entry->itemId) ||
+        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isChampionshipRing(engine->gameTitle(), entry->itemId) ||
             entry->isPassiveEquipment() || entry->isWand() || isAncientWeapon(entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);

@@ -1108,7 +1108,15 @@ static void drawMinotaurPaperdoll(Character *player) {
     if (off) {
         const Pointi original = pItemTable->items[off->itemId].paperdollAnchorOffset;
         const Pointi position = off->isShield() ? original : mm6::paperdollOffhandPosition(off->GetIconName(), original);
-        drawItem(off, isMM6 ? position + Pointi(-8, 46) : origin + Pointi(145, 232) - original);
+        if (isMM6) {
+            drawItem(off, position + Pointi(-8, 46));
+        } else {
+            // Native MM8's ExtraHand transform is (x, y) -> (-y, x), with the image rotated counterclockwise.
+            GraphicsImage *image = assets->getIcon(fmt::format("mm7-minotaur-offhand/{}", off->GetIconName()));
+            const Pointi anchor(original.y, image->height() - 1 - original.x);
+            drawItem(off, origin + Pointi(145, 232) - anchor, image);
+            part("lhu", {122, 162}); // Put the closed fingers over the weapon grip.
+        }
     }
     // Slots without a fitted native MM8 layer retain a removable item icon alongside the body.
     int y = 18;
@@ -1134,7 +1142,7 @@ void CharacterUI_DrawPaperdoll(Character *player) {
         (mm6::isFemininePortraitFace(player->uCurrentFace) ? BODY_TYPE_HUMAN_FEMALE : BODY_TYPE_HUMAN_MALE) :
         player->bodyType();
     const auto mm6Art = isMM6 ? mm6::paperdollBaseArt(player->uCurrentFace) : std::nullopt;
-    const bool isMinotaur = isMM6 ? mm6::isMinotaurPortraitFace(player->uCurrentFace) : minotaur::isMM7Class(player->classType);
+    const bool isMinotaur = isMM6 ? mm6::isMinotaurPortraitFace(player->uCurrentFace) : player->GetRace() == RACE_MINOTAUR;
     if (isMM6 && !mm6Art && !isMinotaur)
         return;
 
@@ -1898,7 +1906,7 @@ void WetsuitOn(int characterIndex) {
 void WetsuitOff(int characterIndex) {
     Character *player = &pParty->pCharacters[characterIndex];
 
-    if (engine->gameTitle() == GameTitle::MM7 && minotaur::isMM7Class(player->classType)) {
+    if (engine->gameTitle() == GameTitle::MM7 && player->GetRace() == RACE_MINOTAUR) {
         const int face = player->uCurrentFace >= 25 ? player->uCurrentFace : (player->uPrevFace >= 25 ? player->uPrevFace : 25);
         paperdoll_dbods[characterIndex] = assets->getIcon(fmt::format("mm8-minotaur/pc{}bod", face - 4));
         return;
@@ -1978,7 +1986,7 @@ void OnPaperdollLeftClick() {
         pEquipType = pParty->pPickedItem.type();
         pSkillType = pParty->pPickedItem.skill();
         if (!minotaur::equipmentAllowed(engine->gameTitle(), pParty->activeCharacter().classType,
-                                        pParty->activeCharacter().uCurrentFace, pEquipType)) {
+                                        pParty->activeCharacter().uCurrentFace, pEquipType, pParty->activeCharacter().uPrevFace)) {
             pParty->activeCharacter().playReaction(SPEECH_CANT_EQUIP);
             return;
         }

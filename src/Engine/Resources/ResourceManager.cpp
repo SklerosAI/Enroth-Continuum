@@ -211,6 +211,15 @@ Blob ResourceManager::eventsData(std::string_view filename) {
 
 RgbaImage ResourceManager::icon(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
+    if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
+        RgbaImage source = icon(std::string_view(name).substr(offhandPrefix.size()));
+        RgbaImage rotated = RgbaImage::uninitialized(source.height(), source.width());
+        for (int y = 0; y < source.height(); ++y)
+            for (int x = 0; x < source.width(); ++x)
+                rotated[source.width() - 1 - x][y] = source[y][x];
+        return rotated;
+    }
     if (name.starts_with("mm8-minotaur/")) {
         const std::string_view source = std::string_view(name).substr(13);
         if (!_minotaurIcons.isOpen() || !_minotaurIcons.exists(source))
@@ -245,6 +254,11 @@ RgbaImage ResourceManager::icon(std::string_view filename) {
 
 Sizei ResourceManager::iconSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
+    if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
+        const Sizei size = iconSize(std::string_view(name).substr(offhandPrefix.size()));
+        return {size.h, size.w};
+    }
     if (name.starts_with("mm8-minotaur/")) {
         const std::string_view source = std::string_view(name).substr(13);
         if (!_minotaurIcons.isOpen() || !_minotaurIcons.exists(source))

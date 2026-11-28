@@ -195,7 +195,7 @@ static constexpr IndexedArray<int, MASTERY_FIRST, MASTERY_LAST> goldStealingDieS
 
 static CharacterCreationAttributeProps creationAttribute(const Character &character, Attribute stat) {
     if (character.GetRace() == RACE_MINOTAUR) {
-        const auto &value = minotaur::martialRules().attributes[static_cast<int>(stat)];
+        const auto &value = minotaur::creationAttribute(stat);
         return {value.base, value.maximum, value.cost, value.gain};
     }
     return StatTable[character.GetRace()][stat];
@@ -538,7 +538,7 @@ bool Character::CanSteal() const {
 //----- (00492C4E) --------------------------------------------------------
 bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
     if (pItemTable->items.indices().contains(uItemID) &&
-        !minotaur::equipmentAllowed(engine->gameTitle(), classType, uCurrentFace, pItemTable->items[uItemID].type))
+        !minotaur::equipmentAllowed(engine->gameTitle(), classType, uCurrentFace, pItemTable->items[uItemID].type, uPrevFace))
         return false;
     if (engine->gameTitle() == GameTitle::MM6)
         return true; // MM7's named artifact race/alignment rules do not apply to MM6 item IDs.
@@ -3094,7 +3094,8 @@ int Character::GetMultiplierForSkillLevel(Skill uSkillType, int mult1, int mult2
 //                     23   zombie male
 //                     24   zombie female
 enum Race Character::GetRace() const {
-    if (engine->gameTitle() == GameTitle::MM7 && minotaur::isMM7Class(classType))
+    if (engine->gameTitle() == GameTitle::MM7 && (minotaur::isMM7Face(uCurrentFace) ||
+        (uCurrentFace == 23 || uCurrentFace == 24) && minotaur::isMM7Face(uPrevFace)))
         return RACE_MINOTAUR;
     if (engine->gameTitle() == GameTitle::MM6)
         return RACE_HUMAN;
@@ -3260,10 +3261,10 @@ void Character::ChangeClass(Class cls) {
         mana = GetMaxMana();
         return;
     }
-    const bool changingRace = minotaur::isMM7Class(classType) != minotaur::isMM7Class(cls);
+    const bool changingRace = minotaur::isMM7Class(cls) && !minotaur::isMM7Face(uCurrentFace);
     classType = cls;
     if (changingRace) {
-        uCurrentFace = minotaur::isMM7Class(cls) ? 25 : 0;
+        uCurrentFace = 25;
         uVoiceID = 0;
         SetInitialStats();
         SetSexByVoice();

@@ -13,6 +13,8 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/AssetsManager.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -27,6 +29,10 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UICharacter.h"
+
+#include "Library/Image/ImageFunctions.h"
+#include "Library/Lod/LodReader.h"
+#include "Library/LodFormats/LodFormats.h"
 
 #include "Utility/String/Format.h"
 #include "Utility/Streams/FileOutputStream.h"
@@ -264,6 +270,18 @@ GAME_TEST(MM7InterfaceCapture, DISABLED_CharacterScreens) {
         pParty->pCharacters[1].uCurrentFace = 26;
         pParty->pCharacters[1].uVoiceID = 1;
         game.runGameRoutine([] { GameUI_LoadPlayerPortraitsAndVoices(); });
+        const std::filesystem::path base(std::getenv("MM7_INTERFACE_CAPTURE_PATH"));
+        for (const auto &[name, suffix] : std::array{std::pair{"pc01-01", "native"},
+                                                    std::pair{"mm8-minotaur/pc21-01", "minotaur"}}) {
+            const auto path = base.parent_path() / fmt::format("source-portrait-{}.png", suffix);
+            writeOffscreenCapture(path.c_str(), assets->getIcon(name)->rgba());
+        }
+        const LodReader borrowed(std::getenv("ENROTH_MM7_MINOTAUR_ICONS"));
+        LodImage raw = lod::decodeImage(borrowed.read("pc21-01"));
+        raw.palette.colors[0] = Color();
+        const auto rawPath = base.parent_path() / "source-portrait-raw.png";
+        writeOffscreenCapture(rawPath.c_str(), makeRgbaImage(raw.image, raw.palette));
+        captureInterface(game, "minotaur-hud");
     }
     character.inventory.clear();
     for (Skill skill : minotaurs ? std::array{SKILL_AXE, SKILL_BODY, SKILL_LEATHER} :
@@ -323,6 +341,8 @@ GAME_TEST(MM7InterfaceCapture, DISABLED_CharacterScreens) {
         game.pressGuiButton("MainMenu_NewGame");
         game.tick(2);
         game.pressGuiButton("PartyCreation_Class56");
+        game.tick(2);
+        game.pressGuiButton("PartyCreation_Class0"); // Show the race with an ordinary class beside the hybrid.
         game.tick(2);
         game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
         game.tick();

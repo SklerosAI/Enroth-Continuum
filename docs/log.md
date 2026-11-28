@@ -130,3 +130,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: Extended the planned Minotaur +2 starting Endurance bonus to MM6 and MM7, and added planned Master
   Merchant access in both games with ordinary training requirements. Owner feedback favors the MM6 presentation.
   No gameplay, asset or installed-app changes.
+
+- 2026-11-28: Added the MM7 Minotaur race alongside the separate Minotaur-Cleric class, the owner's revised racial
+  creation profile, Master Merchant access and native off-hand rotation with matching equipment click targets.
+  Body and armor scale are retained. Gameplay portrait and weapon visual acceptance remain open.

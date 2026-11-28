@@ -1,6 +1,6 @@
 # Minotaur Cleric
 
-The optional class mod connects MM6 Cleric-with-Axe rules and MM7 Minotaur martial training with Cleric magic.
+The optional mod connects MM6 Cleric-with-Axe rules with an MM7 Minotaur race and Minotaur-Cleric hybrid class.
 
 ## Scope and priority
 
@@ -23,33 +23,66 @@ global quest events translate it to a Cleric tier. Generic class comparisons rem
 
 | Class | ID | Magic reference | Martial reference |
 |---|---|---|---|
-| Minotaur | 56 | Cleric | MM8 Minotaur |
+| Minotaur Cleric | 56 | Cleric | MM8 Minotaur |
 | Minotaur Priest | 57 | Priest | MM8 Minotaur |
 | Minotaur Lord | 58 | Priest of Light | MM8 Minotaur Lord |
 | Dark Minotaur Lord | 59 | Priest of Dark | MM8 Minotaur Lord |
 
 MM8 has two class tiers. MM7's first promotion retains base martial ceilings until Lord, while magic follows MM7's
 three Cleric tiers. Self magic reaches Grandmaster at Lord, with Grandmaster Light on the Light path or Grandmaster
-Dark on the evil path. Meditation and MM7 Blaster progression follow Cleric. Health, martial and remaining utility ceilings are decoded from
+Dark on the evil path. Meditation and MM7 Blaster progression follow Cleric. Merchant can train through Master
+with ordinary skill and teacher requirements. Health, martial and other utility ceilings are decoded from
 the owner's GOG 1.0 MM8 executable at runtime. MM8-only skills are absent. Helmets, boots and shields are unavailable, matching the owner's rule for all three games.
 
 Axe and Body are mandatory at creation. Optional choices are Bow, Mace, Leather, Chain, Spirit, Mind, Bodybuilding,
-Meditation and Learning. Attributes use MM8's Minotaur creation profile. Spell points use MM7 Cleric growth and
-Personality. The two MM8 Minotaur appearances use native MM7 masculine voice fallbacks.
+Meditation and Learning. Spell points use MM7 Cleric growth and Personality. The two MM8 Minotaur appearances
+use native MM7 masculine voice fallbacks.
 
 The family uses the Cleric map quest and the Light or Dark altar quests. Only those global quest events translate
 class comparisons and promotions. Ordinary training still needs skill investment, prior mastery, gold and the
 other prerequisites of the destination game. Generic class comparisons retain exact identity.
 
+## MM7 race and creation attributes
+
+Minotaur is a selectable race alongside the existing races. Its two appearances are available through the portrait
+arrows for native classes. The separate Minotaur-Cleric class initially selects a Minotaur appearance, and the
+portrait arrows can then choose another race without replacing the class. Native classes retain their own skills,
+health, spell points and promotion quests. The hybrid retains its martial/Cleric rules above.
+
+The race uses the owner's custom creation profile, independent of class. Minimums are starting value minus 2.
+The defaults total 73. Intellect and Speed cost two creation points per attribute increase.
+
+| Attribute | Minimum | Default | Ceiling | Increase per point |
+|---|---|---|---|---|
+| Might | 11 | 13 | 31 | 2 |
+| Intellect | 5 | 7 | 15 | 0.5 |
+| Personality | 9 | 11 | 25 | 1 |
+| Endurance | 15 | 17 | 30 | 2 |
+| Accuracy | 7 | 9 | 25 | 1 |
+| Speed | 5 | 7 | 15 | 0.5 |
+| Luck | 7 | 9 | 20 | 1 |
+
+Native step and refund rules remain. From the odd Endurance start, exact +2 steps reach 29 under the ceiling of 30.
+This profile replaces the earlier MM7 +2 Endurance proposal. Existing saved attributes are not rewritten.
+Helmets, boots and shields are prohibited by Minotaur race, including when using native classes. Body armor remains
+subject to ordinary class skill requirements. Race, class and both appearances survive native save/load.
+
+## MM7 weapon fitting
+
+The off-hand weapon uses the native MM8 counterclockwise rotation and transformed grip anchor. The closed fingers
+draw over the weapon, and the rotated image also supplies the equipment click target. This corrects the upright
+weapon placed under the hanging palm. Armor and body scale are unchanged. Main-hand fitting and the gameplay
+portrait still need owner visual acceptance. No body-scale percentage is selected.
+
 ## Planned MM7 follow-ups
 
 Owner review on 2026-11-27 accepts the current armor appearance but rejects weapon placement and dual-wield
-presentation. The owner also reports that the MM6 version looks better. These items are recorded for future work
-only, with no implementation or app replacement now.
+presentation. The owner also reports that the MM6 version looks better. The off-hand rotation and race/attribute
+work above have source checks. Remaining visual acceptance and refinements stay open.
 
 - **Weapon placement:** revise weapon positions and grips across weapon types on both Minotaur bodies.
-- **Dual wielding:** treat the current paperdoll presentation as broken. Review both hands, weapon anchors and
-  layering together, and require a separate visual acceptance pass.
+- **Dual wielding:** the reported upright off-hand presentation has a source correction. Review the revised grips
+  and layering on both bodies before closing visual acceptance.
 - **Possible body scaling:** evaluate shrinking the Minotaur paperdoll by a consistent percentage to improve
   equipment fit. No percentage is chosen. Preserve the armor appearance the owner accepts when evaluating changes.
 - **Gameplay portrait:** the portrait still looks wrong during play. Review its framing, cropping and alignment
@@ -60,13 +93,12 @@ or dual wielding. The future pass needs owner review of both bodies with single 
 
 ## Planned MM6 and MM7 class bonuses
 
-- **Starting Endurance:** add +2 starting Endurance to Minotaurs in both MM6 and MM7, for either appearance.
-  This extends the earlier MM7-only request to MM6. MM8 receives no Endurance change from this request.
-- **Merchant:** allow the Minotaur Cleric family to train Merchant through Master in both MM6 and MM7, completing
-  the Cleric hybrid's utility progression. Learning, skill investment and normal teacher requirements still apply.
-  This is access to Master training, not an automatic starting Master skill.
+- **MM6 starting Endurance:** the +2 starting Endurance addition remains planned. MM7 uses its revised racial
+  profile above. MM8 receives no Endurance change from this request.
+- **Merchant:** MM7's hybrid has explicit Master Merchant access. MM6 retains native Cleric skill availability and
+  ordinary Master training rules. The request grants no automatic starting Master skill.
 
-Both changes remain planned. They do not alter the installed build yet.
+The revised MM7 race, class and attributes are source-verified. Installed acceptance is recorded on the title status page.
 
 ## Trilogy spell points and MM8 creation plan
 

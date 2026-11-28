@@ -16,6 +16,10 @@ constexpr bool isMM6Class(Class cls) {
     return static_cast<int>(cls) >= 18 && static_cast<int>(cls) <= 20;
 }
 
+constexpr bool isMM7Face(int face) {
+    return face == 25 || face == 26;
+}
+
 bool enabled(GameTitle title);
 bool ready(GameTitle title);
 Class clericClass(GameTitle title, Class cls);
@@ -38,6 +42,7 @@ struct MartialRules {
     std::array<std::array<Mastery, 39>, 2> caps{};
 };
 
+const CreationAttribute &creationAttribute(Attribute stat);
 const MartialRules &martialRules();
 Mastery masteryCap(Class cls, Skill skill);
 SkillAffinity startingAffinity(Class cls, Skill skill);

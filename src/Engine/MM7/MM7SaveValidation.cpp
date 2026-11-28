@@ -310,9 +310,6 @@ bool detail::hasSafePartySemanticReferences(const Party_MM7 &party) {
                        [](const Character_MM7 &character) {
                            // Native special faces keep IDs 20..24. Borrowed Minotaur faces occupy 25..26 and
                            // can remain the previous face while zombie art is active.
-                           if ((character.currentFace >= 25 || character.prevFace >= 25) &&
-                               !minotaur::isMM7Class(static_cast<Class>(character.classType)))
-                               return false;
                            if (character.sex > 1 || (character.classType > std::to_underlying(CLASS_LAST) &&
                                 !minotaur::isMM7Class(static_cast<Class>(character.classType))) ||
                                character.currentFace >= 27 || character.voiceId >= 25 ||

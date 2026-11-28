@@ -50,6 +50,33 @@ static int selectableFaceCount() {
     return engine->resources()->hasMinotaurArt() ? mm6::kPortraitFaceCount : mm6::kNativePortraitFaceCount;
 }
 
+static int nextCreationFace(const Character &character, bool forward) {
+    const int face = character.uCurrentFace;
+    if (engine->gameTitle() == GameTitle::MM7 && minotaur::ready(GameTitle::MM7) && engine->resources()->hasMinotaurArt()) {
+        if (forward) {
+            if (face == 19) return 25;
+            if (face == 25) return 26;
+            if (face == 26) return 0;
+        } else {
+            if (face == 0) return 26;
+            if (face == 26) return 25;
+            if (face == 25) return 19;
+        }
+    }
+    return (face + (forward ? 1 : selectableFaceCount() - 1)) % selectableFaceCount();
+}
+
+static int creationVoice(int face) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::portraitVoice(face);
+    return minotaur::isMM7Face(face) ? face - 25 : face;
+}
+
+static const std::string &creationClassName(Class cls) {
+    static const std::string minotaurLabel = "Min.Cleric";
+    return cls == CLASS_MINOTAUR_CLERIC ? minotaurLabel : localization->className(cls);
+}
+
 GraphicsImage *ui_partycreation_top = nullptr;
 GraphicsImage *ui_partycreation_sky_scroller = nullptr;
 
@@ -156,17 +183,8 @@ void CreateParty_EventLoop() {
         }
         case UIMSG_PlayerCreation_FacePrev:
             // pPlayer = &pParty->pCharacters[pParam];
-            if (engine->gameTitle() == GameTitle::MM7 && minotaur::isMM7Class(pParty->pCharacters[param].classType)) {
-                pParty->pCharacters[param].uCurrentFace = pParty->pCharacters[param].uCurrentFace == 25 ? 26 : 25;
-            } else if (!pParty->pCharacters[param].uCurrentFace) {
-                pParty->pCharacters[param].uCurrentFace =
-                    selectableFaceCount() - 1;
-            } else {
-                pParty->pCharacters[param].uCurrentFace -= 1;
-            }
-            pParty->pCharacters[param].uVoiceID = engine->gameTitle() == GameTitle::MM6 ?
-                mm6::portraitVoice(pParty->pCharacters[param].uCurrentFace) :
-                (minotaur::isMM7Class(pParty->pCharacters[param].classType) ? pParty->pCharacters[param].uCurrentFace - 25 : pParty->pCharacters[param].uCurrentFace);
+            pParty->pCharacters[param].uCurrentFace = nextCreationFace(pParty->pCharacters[param], false);
+            pParty->pCharacters[param].uVoiceID = creationVoice(pParty->pCharacters[param].uCurrentFace);
             pParty->pCharacters[param].SetInitialStats();
             pParty->pCharacters[param].SetSexByVoice();
             pParty->pCharacters[param].RandomizeName();
@@ -186,11 +204,9 @@ void CreateParty_EventLoop() {
         case UIMSG_PlayerCreation_FaceNext:
             // pPlayer = &pParty->pCharacters[pParam];
             int v20;
-            v20 = engine->gameTitle() == GameTitle::MM7 && minotaur::isMM7Class(pParty->pCharacters[param].classType) ?
-                (pParty->pCharacters[param].uCurrentFace == 25 ? 26 : 25) :
-                (pParty->pCharacters[param].uCurrentFace + 1) % selectableFaceCount();
+            v20 = nextCreationFace(pParty->pCharacters[param], true);
             pParty->pCharacters[param].uCurrentFace = v20;
-            pParty->pCharacters[param].uVoiceID = engine->gameTitle() == GameTitle::MM6 ? mm6::portraitVoice(v20) : (minotaur::isMM7Class(pParty->pCharacters[param].classType) ? v20 - 25 : v20);
+            pParty->pCharacters[param].uVoiceID = creationVoice(v20);
             pParty->pCharacters[param].SetInitialStats();
             pParty->pCharacters[param].SetSexByVoice();
             pParty->pCharacters[param].RandomizeName();
@@ -415,7 +431,7 @@ void GUIWindow_PartyCreation::Update() {
     for (int i = 0; i < 4; ++i) {
         const Pointi classNamePos = isMM6 ? mm6::party_creation::kClassName + Pointi(159 * i, 0) : Pointi(pIntervalX + 73, 100);
         DrawText(assets->pFontCreate.get(), classNamePos, colorTable.White,
-            localization->expand(localization->className(pParty->pCharacters[i].classType)), pGUIWindow_CurrentMenu->frameRect);
+            localization->expand(creationClassName(pParty->pCharacters[i].classType)), pGUIWindow_CurrentMenu->frameRect);
         GraphicsImage *classIcon = minotaur::isMM7Class(pParty->pCharacters[i].classType) ? ui_partycreation_class_icons[6] :
             ui_partycreation_class_icons[std::to_underlying(pParty->pCharacters[i].classType) /
             (engine->gameTitle() == GameTitle::MM6 ? mm6::kClassTiers : 4)];
@@ -627,9 +643,9 @@ void GUIWindow_PartyCreation::Update() {
                 const int x = classX + 65 * static_cast<int>(i / 4);
                 const int y = classY + classLineHeight * static_cast<int>(i % 4);
                 pColorText = uClassType == classId ? colorTable.Aqua : colorTable.White;
-                pTextCenter = assets->pFontCreate->AlignText_Center(65, localization->className(classId));
+                pTextCenter = assets->pFontCreate->AlignText_Center(65, creationClassName(classId));
                 DrawText(assets->pFontCreate.get(), {pTextCenter + x, y}, pColorText,
-                         localization->className(classId), pGUIWindow_CurrentMenu->frameRect);
+                         creationClassName(classId), pGUIWindow_CurrentMenu->frameRect);
             }
         }
     }

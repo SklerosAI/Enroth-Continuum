@@ -24,6 +24,13 @@ bool enabled(GameTitle title) {
     return flag && std::string_view(flag) == "1";
 }
 
+const CreationAttribute &creationAttribute(Attribute stat) {
+    // Owner-defined MM7 racial profile, independent of class. Minimum is base - 2, as in native MM7.
+    static constexpr std::array<CreationAttribute, 7> attributes = {{{13, 31, 1, 2}, {7, 15, 2, 1},
+        {11, 25, 1, 1}, {17, 30, 1, 2}, {9, 25, 1, 1}, {7, 15, 2, 1}, {9, 20, 1, 1}}};
+    return attributes.at(static_cast<int>(stat));
+}
+
 const MartialRules &martialRules() {
     // This is a reference to the canonical installation, never a copied game-data tree.
     static const MartialRules rules = [] {
@@ -86,7 +93,7 @@ Class promotionClass(GameTitle title, Class current, Class cleric) {
 }
 
 const std::string &className(Class cls) {
-    static const std::array<std::string, 4> names = {"Minotaur", "Minotaur Priest", "Minotaur Lord", "Dark Minotaur Lord"};
+    static const std::array<std::string, 4> names = {"Minotaur Cleric", "Minotaur Priest", "Minotaur Lord", "Dark Minotaur Lord"};
     return names.at(static_cast<int>(cls) - 56);
 }
 
@@ -122,6 +129,8 @@ static int nativeSkill(Skill skill) {
 Mastery masteryCap(Class cls, Skill skill) {
     if (!isMM7Class(cls))
         return skillMaxMasteryPerClass[cls][skill];
+    if (skill == SKILL_MERCHANT)
+        return MASTERY_MASTER;
     const int tier = static_cast<int>(cls) - 56;
     // MM8 has two tiers. The first MM7 promotion retains base martial caps until Lord, while magic follows all
     // three native Cleric tiers and the selected Light/Dark final branch.

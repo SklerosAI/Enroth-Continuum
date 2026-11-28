@@ -12,6 +12,7 @@
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6SpellEffectGuard.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/Spells/MM8SharedSpells1.h"
 #include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
@@ -889,6 +890,10 @@ bool IsSpellQuickCastableOnShiftClick(SpellId uSpellID) {
 
 int CalcSpellDamage(SpellId uSpellID, int spellLevel, Mastery skillMastery, int currentHp) {
     mm6::requireVerifiedSpellEffect(engine->gameTitle(), uSpellID, mm6::SpellEffectSource::Damage);
+
+    if (engine->gameTitle() == GameTitle::MM8)
+        if (std::optional<int> damage = mm8::sharedSpellDamage(uSpellID, spellLevel, skillMastery, currentHp))
+            return *damage;
 
     int result;       // eax@1
     unsigned int diceSides;  // [sp-4h] [bp-8h]@9

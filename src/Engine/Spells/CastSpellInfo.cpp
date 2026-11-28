@@ -35,6 +35,7 @@
 #include "Engine/Spells/MM6FirstAidRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
+#include "Engine/Spells/MM8SharedSpells1.h"
 #include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
@@ -147,6 +148,22 @@ static void setSpellRecovery(CastSpellInfo *pCastSpell,
     // It's here to set character portrain emotion on spell cast.
     // There's no actual spell speech.
     pParty->pCharacters[pCastSpell->casterCharacterIndex].playReaction(SPEECH_CAST_SPELL);
+}
+
+/**
+ * Sets the recovery of a cast that was turned down because it can't take effect where it was cast.
+ *
+ * @param pCastSpell                    Queued cast.
+ * @param legacyRecoveryTime            Recovery that MM6 and MM7 set, with the cast reaction.
+ * @param recoveryTime                  Spell's full recovery.
+ * @param mm8Refusal                    How MM8 turns the cast down.
+ */
+static void setRefusalRecovery(CastSpellInfo *pCastSpell, Duration legacyRecoveryTime, Duration recoveryTime, mm8::Refusal mm8Refusal) {
+    if (engine->gameTitle() != GameTitle::MM8) {
+        setSpellRecovery(pCastSpell, legacyRecoveryTime);
+    } else if (mm8Refusal == mm8::REFUSAL_FULL_RECOVERY) {
+        setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime);
+    }
 }
 
 /**
@@ -592,7 +609,8 @@ void CastSpellInfoHelpers::castSpell() {
                 } else if (grng->random(100) >= success_chance_percent) {
                     spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                     // Mana was not spent before on failure.
-                    pPlayer->SpendMana(uRequiredMana);
+                    if (engine->gameTitle() != GameTitle::MM8) // MM8-Rel.exe 0x42A092 spends nothing on a failed roll.
+                        pPlayer->SpendMana(uRequiredMana);
                     castSuccessful = false;
                 }
             }
@@ -720,6 +738,8 @@ void CastSpellInfoHelpers::castSpell() {
                             ++spikes_active;
                         }
                     }
+                    if (engine->gameTitle() == GameTitle::MM8)
+                        num_spikes++; // MM8-Rel.exe 0x427034 refuses only when more spikes than the maximum are out.
                     if (spikes_active >= num_spikes) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         continue;
@@ -745,14 +765,20 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
+                    if (engine->gameTitle() == GameTitle::MM8 && spell_targeted_at && spell_targeted_at.type() != OBJECT_Actor)
+                        break; // MM8-Rel.exe 0x42718F takes the spell points and the recovery for nothing.
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
+                        if (engine->gameTitle() == GameTitle::MM8)
+                            pPlayer->SpendMana(uRequiredMana); // MM8-Rel.exe 0x427175 spends the spell points before it looks for a target.
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
                     int monster_id = spell_targeted_at.id();
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
-                    pSpellSprite.vPosition = pActors[monster_id].pos + Vec3f(0, 0, pActors[monster_id].height / 2);
+                    pSpellSprite.vPosition = pActors[monster_id].pos;
+                    if (engine->gameTitle() != GameTitle::MM8) // MM8-Rel.exe 0x427237 puts it at the monster's feet.
+                        pSpellSprite.vPosition.z += pActors[monster_id].height / 2;
                     pSpellSprite.spell_target_pid = Pid(OBJECT_Actor, monster_id);
                     Actor::DamageMonsterFromParty(Pid(OBJECT_Sprite, pSpellSprite.Create(0, 0, 0, 0)), monster_id, Vec3f());
                     break;
@@ -849,7 +875,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
                     // TODO(pskelton): was pParty->uPartyHeight / 2
-                    pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
+                    pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / (engine->gameTitle() == GameTitle::MM8 ? 2 : 3)); // MM8-Rel.exe 0x427668.
                     pSpellSprite.uSectorID = pIndoor->GetSector(pSpellSprite.vPosition);
                     pSpellSprite.spell_target_pid = spell_targeted_at;
                     pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;
@@ -919,6 +945,8 @@ void CastSpellInfoHelpers::castSpell() {
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
                     if (!spell_targeted_at || spell_targeted_at.type() != OBJECT_Actor) {
+                        if (engine->gameTitle() == GameTitle::MM8)
+                            break; // MM8-Rel.exe 0x427918 takes the spell points and the recovery for nothing.
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         setSpellRecovery(pCastSpell, failureRecoveryTime);
                         continue;
@@ -1046,7 +1074,7 @@ void CastSpellInfoHelpers::castSpell() {
                         AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(1); // was 1 tick, increased to make message readable
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         pPlayer->SpendMana(uRequiredMana); // decrease mana on failure
-                        setSpellRecovery(pCastSpell, recoveryTime);
+                        setRefusalRecovery(pCastSpell, recoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
 
@@ -1170,9 +1198,15 @@ void CastSpellInfoHelpers::castSpell() {
 
                     bool has_weak = false;
                     for (const Character &character : pParty->pCharacters) {
-                        if (character.conditions.has(CONDITION_WEAK)) {
+                        if (character.conditions.has(CONDITION_WEAK) && !mm8::hasteIgnoresWeakness(character)) {
                             has_weak = true;
                         }
+                    }
+                    if (has_weak && engine->gameTitle() == GameTitle::MM8) {
+                        pPlayer->SpendMana(uRequiredMana);
+                        setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime); // MM8-Rel.exe 0x427F53 shows nothing and plays nothing.
+                        pCastSpell->uSpellID = SPELL_NONE;
+                        continue;
                     }
                     if (has_weak) {
                         // If any chanracter is in weak state, spell has no effect but mana is spent
@@ -1296,14 +1330,16 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                        case MASTERY_EXPERT:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x4283BB also casts it below Master.
+                            [[fallthrough]];
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromMinutes(spell_level);
                             break;
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromMinutes(10 * spell_level);
                             break;
-                        case MASTERY_NOVICE:
-                        case MASTERY_EXPERT:
                         default:
                             assert(false);
                     }
@@ -1316,11 +1352,11 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_FIRE_METEOR_SHOWER:
                 {
-                    assert(spell_mastery >= MASTERY_MASTER);
+                    assert(spell_mastery >= MASTERY_MASTER || engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x428470 casts 16 meteors below Grandmaster.
 
                     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_METEOR_SHOWER_INDOORS);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
 
@@ -1361,7 +1397,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_INFERNO_OUTDOORS);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
@@ -1456,7 +1492,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (pParty->isAirborne()) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_JUMP_WHILE_AIRBORNE);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_FULL_RECOVERY);
                         continue;
                     }
                     pParty->uFlags |= PARTY_FLAG_JUMPING;
@@ -1471,22 +1507,24 @@ void CastSpellInfoHelpers::castSpell() {
                     int spell_power;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                        case MASTERY_EXPERT:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x428C83 also casts it below Master.
+                            [[fallthrough]];
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromMinutes(10 * spell_level);
-                            spell_power = 3 * spell_level;
+                            spell_power = std::to_underlying(spell_mastery) * spell_level;
                             break;
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromHours(spell_level);
                             spell_power = 4 * spell_level;
                             break;
-                        case MASTERY_NOVICE:
-                        case MASTERY_EXPERT:
                         default:
                             assert(false);
                     }
                     if (pParty->GetRedOrYellowAlert()) {
                         spellFailed(pCastSpell, LSTR_THERE_ARE_HOSTILE_CREATURES_NEARBY);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
@@ -1499,17 +1537,18 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                         spellFailed(pCastSpell, LSTR_CAN_NOT_CAST_FLY_INDOORS);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_FULL_RECOVERY);
                         continue;
                     }
                     if (!pParty->pCharacters[pCastSpell->casterCharacterIndex].GetMaxMana() && !engine->config->debug.AllMagic.value()) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_FULL_RECOVERY);
                         continue;
                     }
+                    const int flyPower = engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER; // MM8-Rel.exe 0x428DCC, 0 is flight without the spell point drain.
                     pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(
                         pParty->GetPlayingTime() + Duration::fromHours(spell_level),
-                            spell_mastery, 0, 0,
+                            spell_mastery, flyPower, 0,
                             pCastSpell->casterCharacterIndex);
                     pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = (spell_mastery == MASTERY_GRANDMASTER);
                     break;
@@ -1519,7 +1558,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_STARBURST_INDOORS);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
 
@@ -1647,15 +1686,15 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (!pParty->pCharacters[pCastSpell->casterCharacterIndex].GetMaxMana() && !engine->config->debug.AllMagic.value()) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_FULL_RECOVERY);
                         continue;
                     }
 
                     Duration spell_duration;
 
                     switch (spell_mastery) {
-                        case MASTERY_NOVICE: // MM6 only
-                            spell_duration = Duration::fromMinutes(5 * spell_level);
+                        case MASTERY_NOVICE: // MM6 and MM8 only.
+                            spell_duration = Duration::fromMinutes((engine->gameTitle() == GameTitle::MM8 ? 10 : 5) * spell_level); // MM8-Rel.exe 0x42949C.
                             break;
                         case MASTERY_EXPERT:
                             spell_duration = Duration::fromMinutes(10 * spell_level);
@@ -1684,7 +1723,7 @@ void CastSpellInfoHelpers::castSpell() {
                         AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(1); // was 1 tick, increased to make message readable
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         pPlayer->SpendMana(uRequiredMana); // decrease mana on failure
-                        setSpellRecovery(pCastSpell, recoveryTime);
+                        setRefusalRecovery(pCastSpell, recoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
 
@@ -1707,11 +1746,11 @@ void CastSpellInfoHelpers::castSpell() {
 
                     // Disallow if wand will lose charges
                     bool chargeFailed = false;
-                    if (uNewCharges <= entry->numCharges) {
+                    if (uNewCharges <= entry->numCharges && engine->gameTitle() != GameTitle::MM8) { // MM8-Rel.exe 0x429601 lowers the charges instead.
                         chargeFailed = true;
                     } else {
-                        entry->maxCharges = uNewCharges;
-                        entry->numCharges = uNewCharges;
+                        entry->maxCharges = std::max(uNewCharges, 0);
+                        entry->numCharges = entry->maxCharges;
                     }
 
                     if (uNewCharges <= 0 || chargeFailed) {
@@ -1720,7 +1759,7 @@ void CastSpellInfoHelpers::castSpell() {
                         AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(1); // was 1 tick, increased to make message readable
                         spellFailed(pCastSpell, chargeFailed ? LSTR_WAND_ALREADY_CHARGED : LSTR_SPELL_FAILED);
                         pPlayer->SpendMana(uRequiredMana); // decrease mana on failure
-                        setSpellRecovery(pCastSpell, recoveryTime);
+                        setRefusalRecovery(pCastSpell, recoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
 
@@ -1731,6 +1770,27 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_WATER_ENCHANT_ITEM:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        Character &owner = pParty->pCharacters[pCastSpell->targetCharacterIndex];
+                        const mm8::EnchantResult result = mm8::enchantItem(*owner.inventory.entry(pCastSpell->targetInventoryIndex), spell_mastery, spell_level);
+                        if (result == mm8::ENCHANT_SUCCEEDED) {
+                            ItemEnchantmentTimer = Duration::fromRealtimeSeconds(2);
+                            break;
+                        }
+                        pPlayer->SpendMana(uRequiredMana);
+                        if (result == mm8::ENCHANT_REFUSED) {
+                            AfterEnchClickEventId = UIMSG_Escape;
+                            AfterEnchClickEventSecondParam = 0;
+                            AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(1);
+                            spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+                            continue;
+                        }
+                        spellFailed(pCastSpell, result == mm8::ENCHANT_FAILED_LOW_VALUE ? LSTR_ITEM_IS_NOT_OF_HIGH_ENOUGH_QUALITY : LSTR_SPELL_FAILED);
+                        owner.playReaction(SPEECH_SPELL_FAILED);
+                        setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime);
+                        continue;
+                    }
+
                     int success_chance_percent = 10 * spell_level; // 10% chance of success per spell level
                     bool item_not_broken = true;
                     bool spell_failed = true;
@@ -1881,8 +1941,11 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
-                        case MASTERY_NOVICE: // MM6 only
-                            spell_duration = Duration::fromMinutes(3 * spell_level);
+                        case MASTERY_NOVICE: // MM6 and MM8 only.
+                            if (engine->gameTitle() == GameTitle::MM8)
+                                spell_duration = Duration::fromHours(spell_level); // MM8-Rel.exe 0x42A15E.
+                            else
+                                spell_duration = Duration::fromMinutes(3 * spell_level);
                             break;
                         case MASTERY_EXPERT:
                             spell_duration = Duration::fromHours(spell_level);
@@ -1931,7 +1994,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
-                        setSpellRecovery(pCastSpell, failureRecoveryTime);
+                        setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
                     pSpellSprite.spriteId = SPRITE_SPELL_EARTH_DEATH_BLOSSOM;
@@ -2507,7 +2570,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     // Vanilla behaviour changed:
                     // before if spell was targeted wrong, mana was spend on spell failure
-                    if (!spell_targeted_at) {
+                    if (!spell_targeted_at && engine->gameTitle() != GameTitle::MM8) { // MM8-Rel.exe 0x42B636 takes the spell points and the recovery for nothing.
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         setSpellRecovery(pCastSpell, failureRecoveryTime);
                         continue;

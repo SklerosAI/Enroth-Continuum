@@ -1,0 +1,552 @@
+#include <string>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Application/GameConfig.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/Spells.h"
+
+#include "GUI/GUIEnums.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGame.h"
+
+#include "Utility/Math/TrigLut.h"
+
+static constexpr SoundId MM8_SOUND_SPELL_FAIL = static_cast<SoundId>(142);
+static constexpr MonsterId MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4);
+
+static void createCaster(EngineController &game) {
+    // Creates the MM8 hero as a Vampire, who has spell points, and enters the first map.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 12; face++) { // Up to the first Vampire face.
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_V, PlatformKey::KEY_L, PlatformKey::KEY_A, PlatformKey::KEY_D}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill4");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_VAMPIRE);
+    pParty->pCharacters[0].mana = 100;
+}
+
+static void clearMonsters(EngineController &game) {
+    // Takes the monsters off the first map, so that none raises the alert or is there to aim at.
+    for (Actor &actor : pActors)
+        actor.aiState = Removed;
+    game.tick();
+    ASSERT_FALSE(pParty->GetRedOrYellowAlert());
+}
+
+static void addSecondMember() {
+    // Puts a copy of the hero into the party as a second member, as a recruit joins it.
+    const std::array<size_t, 2> roster = {pParty->pCharacters.rosterIdAt(0), pParty->pCharacters.rosterIdAt(0) + 1};
+    pParty->pCharacters.setActiveRosterIds(roster);
+    pParty->pCharacters[1] = pParty->pCharacters[0];
+    GameUI_LoadPlayerPortraitsAndVoices();
+}
+
+static void castFromSpellbook(EngineController &game, SpellId spell) {
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
+    game.tick();
+}
+
+static TestTape<Duration> buffDurationTape(CommonTapeRecorder &tapes, PartyBuff buff) {
+    // Tapes how long the buff lasts from the start of each frame, which is when the cast queue runs.
+    return tapes.custom([buff, frameStart = pParty->GetPlayingTime()]() mutable {
+        const SpellBuff &effect = pParty->pPartyBuffs[buff];
+        const Duration duration = effect.Active() ? effect.expireTime - frameStart : Duration();
+        frameStart = pParty->GetPlayingTime();
+        return duration;
+    });
+}
+
+GAME_TEST(MM8SharedSpells1, InvisibilityBelowMaster) {
+    // Invisibility below Master hit an assert. MM8 makes the party invisible for 10 minutes per skill point with a
+    // power of the mastery times the skill. MM8 has no spellbook page yet, so the cast is the message the spellbook's
+    // second click sends.
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT}) {
+        test.prepareForNextTest();
+        createCaster(game);
+        clearMonsters(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, mastery));
+        auto powerTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].power; });
+        auto durationTape = buffDurationTape(tapes, PARTY_BUFF_INVISIBILITY);
+        auto mpTape = charTapes.mp(0);
+        auto portraitTape = charTapes.portrait(0);
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_AIR_INVISIBILITY);
+
+        EXPECT_EQ(powerTape, tape(4 * std::to_underlying(mastery)));
+        EXPECT_EQ(durationTape, tape(Duration::fromMinutes(40)));
+        EXPECT_EQ(mpTape, tape(85));
+        EXPECT_CONTAINS(portraitTape, PORTRAIT_CAST_SPELL);
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, ImmolationBelowMaster) {
+    // Immolation below Master hit an assert. MM8 burns around the party for a minute per skill point with the skill as
+    // its power. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT}) {
+        test.prepareForNextTest();
+        createCaster(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_FIRE, CombinedSkillValue(4, mastery));
+        auto powerTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].power; });
+        auto durationTape = buffDurationTape(tapes, PARTY_BUFF_IMMOLATION);
+        auto mpTape = charTapes.mp(0);
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_FIRE_IMMOLATION);
+
+        EXPECT_EQ(powerTape, tape(4));
+        EXPECT_EQ(durationTape, tape(Duration::fromMinutes(4)));
+        EXPECT_EQ(mpTape, tape(85));
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, MeteorShowerBelowMaster) {
+    // Meteor Shower below Master hit an assert. MM8 drops 16 meteors as it does at Master. MM8 has no spellbook page
+    // yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_FIRE, CombinedSkillValue(4, MASTERY_EXPERT));
+    auto meteorsTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_FIRE_METEOR_SHOWER;
+        });
+    });
+    auto mpTape = charTapes.mp(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_FIRE_METEOR_SHOWER);
+
+    EXPECT_EQ(meteorsTape, tape(16));
+    EXPECT_EQ(mpTape, tape(80));
+}
+
+GAME_TEST(MM8SharedSpells1, InvisibilityNearHostiles) {
+    // Invisibility near hostile monsters set half the spell's recovery. MM8 turns it down with no recovery and spends
+    // nothing. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    ASSERT_TRUE(pParty->GetRedOrYellowAlert()); // The first map starts with monsters in sight.
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto invisibleTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active(); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_AIR_INVISIBILITY);
+
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_EQ(statusTape, tape(std::string("There are hostile creatures nearby!")));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(invisibleTape, tape(false));
+}
+
+GAME_TEST(MM8SharedSpells1, FlyWithoutSpellPoints) {
+    // Fly cast by a member with no spell points set half the spell's recovery with the cast reaction. MM8 sets the
+    // whole recovery without it. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
+    // sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.classType = CLASS_MM8_KNIGHT; // A Knight has no spell points.
+    ASSERT_EQ(caster.GetMaxMana(), 0);
+    caster.setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    auto mpTape = charTapes.mp(0);
+    auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto flyTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_FLY].Active(); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_AIR_FLY);
+
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveryTape.max(), 527_ticks); // Fly's whole Master recovery.
+    EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(flyTape, tape(false));
+}
+
+GAME_TEST(MM8SharedSpells1, ImplosionWithoutTarget) {
+    // Implosion with no monster to aim at cost nothing and set half the spell's recovery. MM8 spends the spell points
+    // and sets no recovery.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    pParty->pCharacters[0].bHaveSpell[SPELL_AIR_IMPLOSION] = true;
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.castQuickSpell(0, SPELL_AIR_IMPLOSION);
+
+    EXPECT_EQ(mpTape.back(), 80);
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+}
+
+GAME_TEST(MM8SharedSpells1, SlowWithoutTarget) {
+    // Slow with no monster to aim at cost nothing and failed. MM8 spends the spell points and recovers as from a cast
+    // that slowed nothing.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(4, MASTERY_NOVICE));
+    pParty->pCharacters[0].bHaveSpell[SPELL_EARTH_SLOW] = true;
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.castQuickSpell(0, SPELL_EARTH_SLOW);
+
+    EXPECT_EQ(mpTape.back(), 98);
+    EXPECT_EQ(recoveringTape.back(), true);
+    EXPECT_CONTAINS(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_MISSES(statusTape, std::string("Spell failed"));
+    EXPECT_MISSES(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+}
+
+GAME_TEST(MM8SharedSpells1, HasteWithWeakCaster) {
+    // Haste with a weak member said "Spell failed" and played the fail sound. MM8 spends the spell points and sets the
+    // recovery without a word. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
+    // sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    caster.setSkillValue(SKILL_FIRE, CombinedSkillValue(4, MASTERY_EXPERT));
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto hasteTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active(); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_FIRE_HASTE);
+
+    EXPECT_EQ(mpTape.back(), 95);
+    EXPECT_EQ(recoveringTape.back(), true);
+    EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_MISSES(statusTape, std::string("Spell failed"));
+    EXPECT_MISSES(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(hasteTape, tape(false));
+}
+
+GAME_TEST(MM8SharedSpells1, HasteWithDeadWeakMember) {
+    // A weak member who was also dead made Haste fail. With the GrayFace fix MM8 hastes the party, without it the dead
+    // member still stops the spell. MM8 has no spellbook page yet, so the cast is the message the spellbook's second
+    // click sends.
+    for (bool fix : {true, false}) {
+        test.prepareForNextTest();
+        engine->config->gameplay.FixHasteDeadWeakMembers.setValue(fix);
+        createCaster(game);
+        addSecondMember();
+        pParty->pCharacters[1].conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+        pParty->pCharacters[1].conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+        pParty->pCharacters[0].setSkillValue(SKILL_FIRE, CombinedSkillValue(4, MASTERY_EXPERT));
+        auto hasteTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active(); });
+        auto mpTape = charTapes.mp(0);
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_FIRE_HASTE);
+
+        EXPECT_EQ(hasteTape, tape(fix));
+        EXPECT_EQ(mpTape.back(), 95);
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, TownPortalFailedRoll) {
+    // A Town Portal that lost its roll spent the spell points. MM8 spends nothing and sets no recovery. MM8 has no
+    // spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_MASTER)); // A 10% chance.
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_TOWN_PORTAL);
+
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME));
+}
+
+GAME_TEST(MM8SharedSpells1, MassDistortionDamage) {
+    // Mass Distortion took 25% of a monster's hit points whatever the skill, MM8 takes 25% plus 2% per skill point.
+    // MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 600, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    const int bystander = game.spawnMonster(pParty->pos + ahead * 900, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    auto targetHpTape = actorTapes.hp(target);
+    auto bystanderHpTape = actorTapes.hp(bystander);
+    auto mpTape = charTapes.mp(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_EARTH_MASS_DISTORTION);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_EQ(targetHpTape, tape(13, 8));
+    EXPECT_EQ(bystanderHpTape, tape(13));
+    EXPECT_EQ(mpTape.back(), 70);
+}
+
+GAME_TEST(MM8SharedSpells1, HardCodedSpellDamage) {
+    // Fire Spike rolled d6 per point at Novice and Expert, Inferno rolled 1d2 per point and Death Blossom rolled 1d1
+    // per point below Grandmaster. MM8 rolls d8, and hard-codes 12 and 20 plus 2 per point.
+    createCaster(game);
+    bool rolledAboveSix = false;
+    for (int i = 0; i < 100; i++) {
+        const int damage = CalcSpellDamage(SPELL_FIRE_FIRE_SPIKE, 1, MASTERY_EXPERT, 0);
+        EXPECT_GE(damage, 1);
+        EXPECT_LE(damage, 8);
+        rolledAboveSix |= damage > 6;
+    }
+    EXPECT_TRUE(rolledAboveSix);
+    EXPECT_EQ(CalcSpellDamage(SPELL_FIRE_INFERNO, 7, MASTERY_MASTER, 0), 26);
+    EXPECT_EQ(CalcSpellDamage(SPELL_EARTH_DEATH_BLOSSOM, 7, MASTERY_MASTER, 0), 34);
+}
+
+GAME_TEST(MM8SharedSpells1, WaterWalkNovice) {
+    // Novice Water Walk lasted MM6's 5 minutes per skill point, MM8's lasts 10 like Expert. MM8 has no spellbook page
+    // yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_NOVICE));
+    auto durationTape = buffDurationTape(tapes, PARTY_BUFF_WATER_WALK);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_WATER_WALK);
+
+    EXPECT_EQ(durationTape, tape(Duration::fromMinutes(40)));
+}
+
+GAME_TEST(MM8SharedSpells1, StoneToFleshNovice) {
+    // Novice Stone to Flesh cured only MM6's 3 minutes of stone per skill point, MM8's cures an hour per point like
+    // Expert. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    addSecondMember();
+    pParty->pCharacters[1].conditions.set(CONDITION_PETRIFIED, pParty->GetPlayingTime() - Duration::fromMinutes(30));
+    pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(1, MASTERY_NOVICE));
+    auto stonedTape = charTapes.custom(1, [](const Character &character) { return character.conditions.has(CONDITION_PETRIFIED); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_EARTH_STONE_TO_FLESH);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+
+    EXPECT_EQ(stonedTape, tape(true, false));
+}
+
+GAME_TEST(MM8SharedSpells1, FlyPower) {
+    // Fly had power 0 at every mastery. MM8 stores 1 and keeps 0 for Grandmaster flight, which drains no spell points.
+    // MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        test.prepareForNextTest();
+        createCaster(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, mastery));
+        auto flyTape = tapes.custom([] { return std::pair(pParty->pPartyBuffs[PARTY_BUFF_FLY].Active(), pParty->pPartyBuffs[PARTY_BUFF_FLY].power); });
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_AIR_FLY);
+
+        EXPECT_EQ(flyTape, tape(std::pair(true, mastery == MASTERY_GRANDMASTER ? 0 : 1)));
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, FireSpikeLimit) {
+    // A Novice could keep 3 Fire Spikes out. MM8 refuses only when more than the maximum are out, so a fourth goes down
+    // and a fifth fails. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    auto spikesTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_FIRE_FIRE_SPIKE;
+        });
+    });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    for (int i = 0; i < 5; i++)
+        castFromSpellbook(game, SPELL_FIRE_FIRE_SPIKE);
+
+    EXPECT_EQ(spikesTape, tape(1, 2, 3, 4));
+    EXPECT_EQ(statusTape.back(), "Spell failed");
+}
+
+GAME_TEST(MM8SharedSpells1, ImplosionAtFeet) {
+    // Implosion burst at the middle of the monster, MM8 bursts it at the monster's feet. MM8 has no spellbook page yet,
+    // so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 600, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    auto heightTape = tapes.custom([target] {
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_AIR_IMPLOSION)
+                return sprite.vPosition.z - pActors[target].pos.z;
+        return -1.0f;
+    });
+    auto hpTape = actorTapes.hp(target);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_AIR_IMPLOSION);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_CONTAINS(heightTape, 0.0f);
+    EXPECT_LT(hpTape.back(), hpTape.front());
+}
+
+GAME_TEST(MM8SharedSpells1, AcidBurstLaunchHeight) {
+    // Acid Burst left the party at a third of its height, MM8 launches it at half.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_EXPERT));
+    pParty->pCharacters[0].bHaveSpell[SPELL_WATER_ACID_BURST] = true;
+    auto heightTape = tapes.custom([] {
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_WATER_ACID_BURST)
+                return sprite.vPosition.z - pParty->pos.z;
+        return -1.0f;
+    });
+    test.startTaping();
+
+    game.castQuickSpell(0, SPELL_WATER_ACID_BURST);
+
+    EXPECT_EQ(heightTape.back(), pParty->height / 2);
+}
+
+GAME_TEST(MM8SharedSpells1, RechargeFullWand) {
+    // Recharging a wand that wouldn't gain charges said "Wand already charged". MM8 recharges it to the spell's share
+    // of its maximum, which can lower it, here half plus 1% of 10 charges. MM8 has no spellbook page yet, so the cast
+    // is the message the spellbook's second click sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_EXPERT));
+    caster.inventory.clear();
+    Item wand(static_cast<ItemId>(152)); // A Witch's Wand of Fire.
+    wand.numCharges = 10;
+    wand.maxCharges = 10;
+    const Item &charged = *caster.inventory.add(Pointi(0, 0), wand);
+    auto chargesTape = tapes.custom([&charged] { return std::pair(charged.numCharges, charged.maxCharges); });
+    auto statusTape = tapes.statusBar();
+    auto recoveringTape = charTapes.isRecovering(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_RECHARGE_ITEM);
+    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.tick();
+
+    EXPECT_EQ(chargesTape, tape(std::pair(10, 10), std::pair(5, 5)));
+    EXPECT_MISSES(statusTape, std::string("Wand already charged"));
+    EXPECT_EQ(recoveringTape.back(), true);
+}
+
+GAME_TEST(MM8SharedSpells1, EnchantItemCheapItem) {
+    // Enchant Item below Master hit an assert. On an item worth less than 450 gold MM8 breaks it at Novice, says it
+    // isn't good enough and recovers, and at Expert only says "Spell failed", with no recovery. MM8 has no spellbook
+    // page yet, so the cast is the message the spellbook's second click sends.
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT}) {
+        test.prepareForNextTest();
+        createCaster(game);
+        Character &caster = pParty->pCharacters[0];
+        caster.setSkillValue(SKILL_WATER, CombinedSkillValue(10, mastery));
+        caster.inventory.clear();
+        const Item &jerkin = *caster.inventory.add(Pointi(0, 0), Item(static_cast<ItemId>(84))); // A Leather Jerkin, worth 150 gold.
+        auto brokenTape = tapes.custom([&jerkin] { return jerkin.IsBroken(); });
+        auto enchantedTape = tapes.custom([&jerkin] { return jerkin.standardEnchantment.has_value() || jerkin.specialEnchantment != ITEM_ENCHANTMENT_NULL; });
+        auto mpTape = charTapes.mp(0);
+        auto recoveringTape = charTapes.isRecovering(0);
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_WATER_ENCHANT_ITEM);
+        game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+        game.tick();
+
+        EXPECT_EQ(brokenTape.back(), mastery == MASTERY_NOVICE);
+        EXPECT_EQ(enchantedTape, tape(false));
+        EXPECT_EQ(mpTape.back(), 85);
+        EXPECT_EQ(recoveringTape.back(), mastery == MASTERY_NOVICE);
+        EXPECT_EQ(statusTape.back(), mastery == MASTERY_NOVICE ? "Item is not of high enough quality" : "Spell failed");
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, EnchantItemNovice) {
+    // Enchant Item below Master hit an assert. At Novice MM8 gives an item worth 450 gold or more a standard bonus with
+    // the strength of treasure level 3, 3 to 8. MM8 has no spellbook page yet, so the cast is the message the
+    // spellbook's second click sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_NOVICE)); // A sure roll.
+    caster.inventory.clear();
+    const Item &leather = *caster.inventory.add(Pointi(0, 0), Item(static_cast<ItemId>(87))); // Regnan Leather, worth 750 gold.
+    auto bonusTape = tapes.custom([&leather] { return std::pair(leather.standardEnchantment.has_value(), leather.standardEnchantmentStrength); });
+    auto recoveringTape = charTapes.isRecovering(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_ENCHANT_ITEM);
+    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.tick();
+
+    ASSERT_TRUE(bonusTape.back().first);
+    EXPECT_GE(bonusTape.back().second, 3);
+    EXPECT_LE(bonusTape.back().second, 8);
+    EXPECT_EQ(leather.specialEnchantment, ITEM_ENCHANTMENT_NULL);
+    EXPECT_EQ(recoveringTape.back(), true);
+}

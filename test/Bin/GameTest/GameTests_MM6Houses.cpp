@@ -2657,6 +2657,7 @@ GAME_TEST(MM6Arcomage, ChampionshipRequiresEveryVenueAndLockedNativeChest) {
     game.pressGuiButton("House_Npc0");
     game.tick();
     clickHouseOption(game, "Arcomage");
+    ASSERT_TRUE(std::ranges::any_of(houseOptionLabels(), [](const auto &label) { return label == "Play Arcomage"; }));
     clickHouseOption(game, "Reward chest (locked)");
     EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
     EXPECT_EQ(pGUIWindow_CurrentChest, nullptr);
@@ -2717,6 +2718,7 @@ GAME_TEST(MM6Arcomage, InheritedMatchRunsAndForfeitDoesNotAwardVictory) {
     game.pressGuiButton("House_Npc0");
     game.tick();
     clickHouseOption(game, "Arcomage");
+    ASSERT_TRUE(std::ranges::any_of(houseOptionLabels(), [](const auto &label) { return label == "Play Arcomage"; }));
     clickHouseOption(game, "Play Arcomage");
     EXPECT_TRUE(pArcomageGame->_gameInProgress);
     ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
@@ -2754,6 +2756,7 @@ GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
     game.pressGuiButton("House_Npc0");
     game.tick();
     clickHouseOption(game, "Arcomage");
+    ASSERT_TRUE(std::ranges::any_of(houseOptionLabels(), [](const auto &label) { return label == "Play Arcomage"; }));
     clickHouseOption(game, "Reward chest (unlocked)");
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
@@ -2767,6 +2770,8 @@ GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
     game.pressGuiButton("House_Exit");
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.find(static_cast<ItemId>(299)));
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.find(static_cast<ItemId>(299))->mm6RawRecord);
     game.runGameRoutine([] {
         Character &wearer = pParty->pCharacters[0];
         if (minotaur::ready(GameTitle::MM6))
@@ -2802,6 +2807,7 @@ GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
     game.pressGuiButton("House_Npc0");
     game.tick();
     clickHouseOption(game, "Arcomage");
+    ASSERT_TRUE(std::ranges::any_of(houseOptionLabels(), [](const auto &label) { return label == "Play Arcomage"; }));
     clickHouseOption(game, "Reward chest (claimed)");
     EXPECT_EQ(vChests.back().inventory.size(), 0);
 }

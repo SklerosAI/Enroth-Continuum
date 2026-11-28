@@ -85,8 +85,9 @@ recording and extended-play acceptance, which remain open. Earlier full MM7 camp
 On 2026-11-27 the owner accepts the current armor appearance but reports poor weapon placement, broken dual-wield
 presentation and an odd portrait during play. The capture and equipment-control checks above do not establish
 visual acceptance of those areas. Possible percentage scaling of the body remains an option, with no amount chosen.
-A +2 starting Endurance racial bonus is requested for MM7 only. All are recorded for future work, with no current
-runtime change or app replacement. [Minotaur Cleric](minotaur-cleric.md#planned-mm7-follow-ups) owns the follow-up list.
+A +2 starting Endurance bonus and Merchant training through Master are requested for both MM6 and MM7.
+The owner reports that the MM6 version looks better. All are recorded for future work, with no current runtime
+change or app replacement. [Minotaur Cleric](minotaur-cleric.md#planned-mm7-follow-ups) owns the follow-up list.
 
 ## Historical November 26 installed candidate
 

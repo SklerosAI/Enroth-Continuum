@@ -44,7 +44,8 @@ other prerequisites of the destination game. Generic class comparisons retain ex
 ## Planned MM7 follow-ups
 
 Owner review on 2026-11-27 accepts the current armor appearance but rejects weapon placement and dual-wield
-presentation. These items are recorded for future work only, with no implementation or app replacement now.
+presentation. The owner also reports that the MM6 version looks better. These items are recorded for future work
+only, with no implementation or app replacement now.
 
 - **Weapon placement:** revise weapon positions and grips across weapon types on both Minotaur bodies.
 - **Dual wielding:** treat the current paperdoll presentation as broken. Review both hands, weapon anchors and
@@ -53,11 +54,19 @@ presentation. These items are recorded for future work only, with no implementat
   equipment fit. No percentage is chosen. Preserve the armor appearance the owner accepts when evaluating changes.
 - **Gameplay portrait:** the portrait still looks wrong during play. Review its framing, cropping and alignment
   separately from the character-creation portrait trim.
-- **Starting Endurance:** add +2 to the MM7 Minotaur starting Endurance as a racial bonus for either appearance.
-  This is planned for MM7 only. MM6 and MM8 receive no Endurance change from this request.
 
 The equipment captures establish coverage of the tested combinations, not visual acceptance of weapon placement
 or dual wielding. The future pass needs owner review of both bodies with single weapons and dual-wield combinations.
+
+## Planned MM6 and MM7 class bonuses
+
+- **Starting Endurance:** add +2 starting Endurance to Minotaurs in both MM6 and MM7, for either appearance.
+  This extends the earlier MM7-only request to MM6. MM8 receives no Endurance change from this request.
+- **Merchant:** allow the Minotaur Cleric family to train Merchant through Master in both MM6 and MM7, completing
+  the Cleric hybrid's utility progression. Learning, skill investment and normal teacher requirements still apply.
+  This is access to Master training, not an automatic starting Master skill.
+
+Both changes remain planned. They do not alter the installed build yet.
 
 ## Trilogy spell points and MM8 creation plan
 

@@ -77,9 +77,10 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 
 ## MM7
 
-- **Minotaur visual follow-ups and racial bonus:** owner accepts armor, but weapon placement needs work,
+- **Minotaur visual follow-ups and class bonuses:** owner accepts armor, but weapon placement needs work,
   dual-wield presentation is broken and the gameplay portrait remains odd. Evaluate possible body scaling with
-  the percentage undecided. Plan +2 starting Endurance for MM7 only. No implementation is requested now.
+  the percentage undecided. Plan +2 starting Endurance and Master Merchant access for both MM6 and MM7.
+  No implementation is requested now.
   See [Minotaur follow-ups](minotaur-cleric.md#planned-mm7-follow-ups),
   [paperdoll rendering](../src/GUI/UI/UICharacter.cpp) and [creation rules](../src/Engine/Mods/MinotaurCleric.cpp).
 

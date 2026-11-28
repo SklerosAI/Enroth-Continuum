@@ -126,3 +126,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: Recorded planned MM7 Minotaur weapon and broken dual-wield presentation repairs, gameplay-portrait
   review, possible body scaling with no percentage chosen, and +2 starting Endurance for MM7 only. Armor appearance
   is accepted. No gameplay, asset or installed-app changes.
+
+- 2026-11-27: Extended the planned Minotaur +2 starting Endurance bonus to MM6 and MM7, and added planned Master
+  Merchant access in both games with ordinary training requirements. Owner feedback favors the MM6 presentation.
+  No gameplay, asset or installed-app changes.

@@ -36,6 +36,10 @@ Body armor is allowed, while helmets, boots and shields are prohibited. Both app
 fallbacks. Native Cleric promotion quests preserve the custom family. MM6 keeps its Master ceiling. See
 [media and UI](mm6-media-and-ui.md#portraits-and-voice) and [Minotaur Cleric](minotaur-cleric.md).
 
+The owner reports that the MM6 Minotaur presentation looks better than MM7. A +2 starting Endurance bonus and
+Merchant training through Master are planned for Minotaurs in both games. These additions are not implemented.
+See [planned class bonuses](minotaur-cleric.md#planned-mm6-and-mm7-class-bonuses).
+
 Shared-core controls, fresh-process class/appearance durability and the protected replacement transaction pass.
 The owner's exact unsaved inventory at the earlier refusal is not available. A copied existing autosave accepts
 ordinary starting equipment and saves, without changing original files. This does not establish that every

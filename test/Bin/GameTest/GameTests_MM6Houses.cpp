@@ -2675,6 +2675,7 @@ GAME_TEST(MM6Arcomage, ChampionshipRequiresEveryVenueAndLockedNativeChest) {
     game.tick();
     EXPECT_TRUE(mm6::isArcomageChampion(pParty->mm6ArcomageWins));
     EXPECT_FALSE(pParty->magisterRingClaimed);
+    GUIButton *houseExit = pBtn_ExitCancel;
     clickHouseOption(game, "Reward chest (unlocked)");
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     ASSERT_NE(pGUIWindow_CurrentChest, nullptr);
@@ -2685,6 +2686,7 @@ GAME_TEST(MM6Arcomage, ChampionshipRequiresEveryVenueAndLockedNativeChest) {
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
     EXPECT_EQ(vChests.size(), originalChestCount);
+    EXPECT_EQ(pBtn_ExitCancel, houseExit);
     EXPECT_FALSE(pParty->magisterRingClaimed); // Merely viewing the chest is not a claim.
     clickHouseOption(game, "Reward chest (unlocked)");
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);

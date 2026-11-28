@@ -22,6 +22,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
 
+#include "Utility/ScopeGuard.h"
+
 static void createArcomageHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
@@ -72,7 +74,14 @@ GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
     const auto arcomageOptions = window_SpeakInHouse->listDialogueOptions();
     EXPECT_NE(std::ranges::find(arcomageOptions, DIALOGUE_TAVERN_ARCOMAGE_RESULT), arcomageOptions.end());
     // Exercise native settings/media preparation without manufacturing a win or claiming a played championship.
-    game.runGameRoutine([] { pArcomageGame->PrepareArcomage(); });
+    bool prepared = false;
+    game.runGameRoutine([&] {
+        pArcomageGame->PrepareArcomage();
+        prepared = true;
+    });
+    for (int frame = 0; frame < 3 && !prepared; ++frame)
+        game.tick(); // PrepareArcomage's internal Present yields to the test controller before sprite loading.
+    ASSERT_TRUE(prepared);
     ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
     ASSERT_NE(pArcomageGame->pSprites, nullptr);
     ASSERT_NE(pArcomageGame->pfntComic, nullptr);
@@ -182,6 +191,10 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
 GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
     createArcomageHero(game);
     pParty->pCharacters.rosterAt(1) = pParty->pCharacters[0];
+    ScopeGuard restoreActiveMembers([] {
+        constexpr std::array<size_t, 1> original = {0};
+        pParty->pCharacters.setActiveRosterIds(original);
+    });
     constexpr std::array<size_t, 2> members = {0, 1};
     pParty->pCharacters.setActiveRosterIds(members);
     Character &first = pParty->pCharacters[0];

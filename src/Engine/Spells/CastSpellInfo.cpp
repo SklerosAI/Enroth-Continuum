@@ -1296,14 +1296,16 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                        case MASTERY_EXPERT:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x4283BB also casts it below Master.
+                            [[fallthrough]];
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromMinutes(spell_level);
                             break;
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromMinutes(10 * spell_level);
                             break;
-                        case MASTERY_NOVICE:
-                        case MASTERY_EXPERT:
                         default:
                             assert(false);
                     }
@@ -1316,7 +1318,7 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_FIRE_METEOR_SHOWER:
                 {
-                    assert(spell_mastery >= MASTERY_MASTER);
+                    assert(spell_mastery >= MASTERY_MASTER || engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x428470 casts 16 meteors below Grandmaster.
 
                     if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                         spellFailed(pCastSpell, LSTR_CANT_CAST_METEOR_SHOWER_INDOORS);
@@ -1471,16 +1473,18 @@ void CastSpellInfoHelpers::castSpell() {
                     int spell_power;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                        case MASTERY_EXPERT:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x428C83 also casts it below Master.
+                            [[fallthrough]];
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromMinutes(10 * spell_level);
-                            spell_power = 3 * spell_level;
+                            spell_power = std::to_underlying(spell_mastery) * spell_level;
                             break;
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromHours(spell_level);
                             spell_power = 4 * spell_level;
                             break;
-                        case MASTERY_NOVICE:
-                        case MASTERY_EXPERT:
                         default:
                             assert(false);
                     }

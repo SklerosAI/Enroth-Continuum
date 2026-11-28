@@ -360,7 +360,7 @@ class Character {
     IndexedArray<CombinedSkillValue, SKILL_FIRST, SKILL_LAST> pActiveSkills;
     // MM8-only learned skills stay outside the legacy array and its snapshot segments.
     IndexedArray<CombinedSkillValue, SKILL_FIRST_MM8, SKILL_LAST_MM8> mm8ActiveSkills;
-    bool architectAlchemyTraining = false; // Saved in the MM7 party artifact extension.
+    bool architectAlchemyTraining = false; // Legacy MM7 save bit; does not grant or restrict skills.
     IndexedBitset<AWARD_FIRST, AWARD_LAST> _achievedAwardsBits;
     IndexedArray<bool, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> bHaveSpell;
     IndexedArray<bool, SPELL_FIRST_MM8, SPELL_LAST_MM8> mm8KnownSpells;

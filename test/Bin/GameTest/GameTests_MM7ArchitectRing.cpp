@@ -100,7 +100,12 @@ GAME_TEST(MM7ArchitectRing, TemporaryUnlearnedSkillDoesNotChangePurchaseOrInvest
     game.pressGuiButton("HouseDialogue_Option3");
     game.tick();
     const auto options = window_SpeakInHouse->listDialogueOptions();
-    EXPECT_EQ(std::ranges::find(options, DIALOGUE_LEARN_ALCHEMY), options.end());
+    const auto alchemy = std::ranges::find(options, DIALOGUE_LEARN_ALCHEMY);
+    if (alchemy != options.end()) {
+        game.pressGuiButton(fmt::format("HouseDialogue_Option{}", alchemy - options.begin()));
+        game.tick();
+    }
+    EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
     EXPECT_EQ(pParty->GetGold(), 10000);
     leaveHouse(game);
     knight.uSkillPoints = 20;

@@ -140,3 +140,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-11-28: Minotaur-Cleric can train Repair and Merchant through Master across its MM7 promotion family.
   Ordinary skill investment, lesson costs and teacher prerequisites remain, with Grandmaster Repair refused.
+
+- 2026-11-28: Installed the verified `c17764f79` common Release with MM7 Minotaur race/class, racial profile, Master
+  Merchant/Repair, cultural gear access and off-hand rotation. Unit, MM7 default/enabled and MM6 controls pass.
+  Copied-save installed loads match staging, all protected originals remain unchanged and the superseded app and
+  duplicate stage are removed. Gameplay portrait and general weapon visual acceptance remain open.

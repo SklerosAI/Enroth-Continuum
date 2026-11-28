@@ -8,13 +8,13 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner Atlas launch.** The `0c6f95bab` replacement is installed and passes exact bundle and headless helper
+- **Owner Atlas launch.** The `c17764f79` replacement is installed and passes exact bundle and headless helper
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 - **Owner repair acceptance.** Armor layering, creation colors and a reproduced alchemy save refusal have source
-  repairs and focused positive/negative controls. The replacement is not installed yet, and the owner's original
-  unsaved inventory cannot be reconstructed. Confirm the repaired installed behavior after delivery.
+  repairs and focused positive/negative controls. The replacement is installed, and the owner's original unsaved
+  inventory cannot be reconstructed. Ordinary owner acceptance remains open.
 - **Creation budget control.** The owner confirmed vanilla 50 shared MM6 points. Refunds follow native class
   baselines and can raise the remainder above 50. A configurable budget remains planned separately.
 
@@ -80,7 +80,8 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 - **Minotaur visual follow-ups and class bonuses:** owner accepts armor, but weapon placement needs work,
   dual-wield presentation is broken and the gameplay portrait remains odd. Evaluate possible body scaling with
   the percentage undecided. MM7 now has a separate race and hybrid class, the revised 73-point racial profile,
-  Master Merchant access and a corrected off-hand rotation in source. Visual acceptance remains open.
+  Master Merchant/Repair access, Dwarf/Goblin gear compatibility and corrected off-hand rotation installed.
+  Visual acceptance remains open.
   MM6's +2 starting Endurance remains planned.
   See [Minotaur follow-ups](minotaur-cleric.md#planned-mm7-follow-ups),
   [paperdoll rendering](../src/GUI/UI/UICharacter.cpp) and [creation rules](../src/Engine/Mods/MinotaurCleric.cpp).

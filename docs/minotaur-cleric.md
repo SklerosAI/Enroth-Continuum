@@ -100,7 +100,8 @@ or dual wielding. The future pass needs owner review of both bodies with single 
 - **Merchant and Repair:** MM7's hybrid has explicit Master Merchant and Master Repair access throughout its
   promotion family. MM6 retains native Cleric availability for both skills and ordinary Master training rules. The request grants no automatic starting Master skill.
 
-The revised MM7 race, class and attributes are source-verified. Installed acceptance is recorded on the title status page.
+The revised MM7 race, class and attributes are installed in `c17764f79`. Bounded checks and remaining owner
+acceptance are recorded on the title status page.
 
 ## Trilogy spell points and MM8 creation plan
 
@@ -135,7 +136,7 @@ Native MM8 voices, generated replacement sprites and trilogy transfers are outsi
 
 Saves retain class and appearance IDs. Structural decoding accepts custom IDs without the mod enabled, but runtime
 loading refuses missing class support or required art before changing the live party. The primary save remains
-intact. These custom classes use Enroth Continuum saves and are not promised to load in the original executables.
+intact. These custom races and classes use Enroth Continuum saves and are not promised to load in the original executables.
 
 ## Source
 

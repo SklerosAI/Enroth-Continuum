@@ -27,6 +27,18 @@ CastResult castFlameBlast(CastSpellInfo *cast, int spellLevel, Mastery mastery, 
                           Pid target, const AIDirection &direction);
 
 /**
+ * Gives the party Fly, as MM8 casts Fly itself. It refuses indoors and for a caster with no spell points to drain.
+ *
+ * @param cast                          Queued cast.
+ * @param spellLevel                    Caster's Dragon ability level.
+ * @param mastery                       Caster's Dragon ability mastery.
+ * @param mana                          Spell points the cast costs.
+ * @return                              How the cast ended.
+ * @offset 0x428D77
+ */
+CastResult castFlight(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana);
+
+/**
  * @param spellLevel                    Caster's Dragon ability level.
  * @param mastery                       Caster's Dragon ability mastery.
  * @return                              Damage that Flame Blast's explosion rolls for one target, before resistance.

@@ -1,4 +1,8 @@
+#include <algorithm>
+#include <functional>
 #include <string>
+#include <tuple>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 
@@ -8,6 +12,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Timer.h"
 #include "Engine/Spells/SpellEnums.h"
 
 #include "GUI/GUIEnums.h"
@@ -18,9 +23,8 @@
 
 static constexpr MonsterId MM8_MONSTER_REGNAN_BRIGADIER = static_cast<MonsterId>(12);
 
-static void createDragon(EngineController &game, Mastery mastery, int level, SpellId spell) {
-    // Creates the MM8 hero, enters the first map and turns the hero into a Dragon who knows the spell. MM8's creation
-    // screen doesn't offer the Dragon faces.
+static void createHero(EngineController &game, Skill skill, CombinedSkillValue value, SpellId spell) {
+    // Creates the MM8 hero, enters the first map and teaches the hero the spell at the given skill.
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
     game.pressGuiButton("PartyCreation_Name");
@@ -47,18 +51,63 @@ static void createDragon(EngineController &game, Mastery mastery, int level, Spe
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    game.tick(2);
+    game.tick(11); // A guard on the first map walks up and starts talking.
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
 
-    Character &dragon = pParty->pCharacters[0];
-    dragon.classType = CLASS_MM8_DRAGON;
-    dragon.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(level, mastery));
-    dragon.setSpellKnown(spell);
-    dragon.mana = 100;
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(skill, value);
+    hero.setSpellKnown(spell);
+    hero.mana = 100;
+}
+
+static void createDragon(EngineController &game, Mastery mastery, int level, SpellId spell) {
+    // MM8's creation screen doesn't offer the Dragon faces, so the created hero becomes a Dragon.
+    createHero(game, SKILL_DRAGON_ABILITY, CombinedSkillValue(level, mastery), spell);
+    pParty->pCharacters[0].classType = CLASS_MM8_DRAGON;
 }
 
 static void castFromSpellbook(EngineController &game, SpellId spell) {
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
     game.tick();
+}
+
+// A spell takes effect before its frame advances the game clock, so the tape counts a buff's time from the previous
+// frame.
+static TestTape<Duration> buffDurationTape(CommonTapeRecorder &tapes, std::function<const SpellBuff &()> buff) {
+    return tapes.custom([buff = std::move(buff), frameStart = pParty->GetPlayingTime()]() mutable {
+        const Duration result = buff().Active() ? buff().expireTime - frameStart : Duration();
+        frameStart = pParty->GetPlayingTime();
+        return result;
+    });
+}
+
+static void checkFlight(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                        CharacterTapeRecorder &charTapes, Mastery mastery, const AccessibleVector<int> &mana) {
+    // Casts Flight at skill 2, flies up and stays aloft for five game minutes.
+    createDragon(game, mastery, 2, SPELL_DRAGON_FLIGHT);
+    auto mpTape = charTapes.mp(0);
+    auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    auto soundsTape = tapes.sounds();
+    auto flyTape = buffDurationTape(tapes, []() -> const SpellBuff & { return pParty->pPartyBuffs[PARTY_BUFF_FLY]; });
+    auto flyingTape = tapes.custom([] { return pParty->bFlying; });
+    auto heightTape = tapes.custom([] { return pParty->pos.z; });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_DRAGON_FLIGHT);
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10); // The party rises clear of the ground.
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    game.tick(100);
+
+    EXPECT_EQ(flyTape.max(), Duration::fromHours(2));
+    EXPECT_EQ(mpTape, mana);
+    EXPECT_EQ(recoveryTape.max(), 526_ticks); // Flight's whole recovery, a frame into it.
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21020));
+    EXPECT_EQ(flyingTape, tape(false, true));
+    EXPECT_GT(heightTape.back(), heightTape.front());
 }
 
 static Vec3f ahead(float distance, float sideways = 0) {
@@ -101,4 +150,17 @@ GAME_TEST(MM8SpellsB, FlameBlast) {
     }
     EXPECT_EQ(hpTape.slice(2).delta(), 0);
     EXPECT_EQ(partyHpTape.size(), 1);
+}
+
+GAME_TEST(MM8SpellsB, FlightDrains) {
+    // Flight was refused as an unimplemented spell. Below Grandmaster it is MM8's Fly, an hour per point of skill that
+    // drains a spell point every five minutes aloft. MM8 has no spellbook page yet, so the cast is the message the
+    // spellbook's second click sends.
+    checkFlight(game, test, tapes, charTapes, MASTERY_MASTER, tape(85, 84));
+}
+
+GAME_TEST(MM8SpellsB, FlightAtGrandmaster) {
+    // Flight was refused as an unimplemented spell. At Grandmaster it drains no spell points. MM8 has no spellbook page
+    // yet, so the cast is the message the spellbook's second click sends.
+    checkFlight(game, test, tapes, charTapes, MASTERY_GRANDMASTER, tape(85));
 }

@@ -38,7 +38,7 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
         "Run in headless mode.")->group(otherOptions);
     app->add_flag(
         "--offscreen-gl", result.offscreenCapture,
-        "Run an isolated MM6 or MM7 frame-capture test using a hidden SDL OpenGL window.")->group(otherOptions);
+        "Run an isolated MM6, MM7 or MM8 frame-capture test using a hidden SDL OpenGL window.")->group(otherOptions);
     app->add_option(
         "--speed", result.speed,
         "Playback speed, default is infinite, use '1.0' for realtime playback.")->option_text("SPEED");
@@ -83,10 +83,14 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
             throw Exception("MM6 game tests require an explicit --data-path.");
     } else if (game == "mm8") {
         result.gameTitle = GameTitle::MM8;
-        if (!result.headless && !result.helpPrinted && !result.listRequested)
-            throw Exception("MM8 foundation tests require --headless. The graphical runtime is not implemented yet.");
+        if (result.headless && result.offscreenCapture)
+            throw Exception("Choose either --headless or --offscreen-gl.");
+        if (!result.headless && !result.offscreenCapture && !result.helpPrinted && !result.listRequested)
+            throw Exception("MM8 game tests require --headless or --offscreen-gl.");
+#if !defined(__APPLE__)
         if (result.offscreenCapture)
-            throw Exception("MM8 offscreen capture is unavailable until the graphical runtime is implemented.");
+            throw Exception("MM8 --offscreen-gl is currently supported only on macOS.");
+#endif
         if (result.dataPath.isEmpty() && !result.helpPrinted && !result.listRequested)
             throw Exception("MM8 game tests require an explicit --data-path.");
         result.mm8FoundationTest = true;

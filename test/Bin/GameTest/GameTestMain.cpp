@@ -58,6 +58,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_QuestionCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_TurnBasedCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_MenusCapture";
+    if (title == GameTitle::MM8)
+        return filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture";
     return filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
            filter == "MM7InterfaceCapture.DISABLED_CharacterScreens" ||
            filter == "MM7InterfaceCapture.DISABLED_BooksAndSpellbook" ||

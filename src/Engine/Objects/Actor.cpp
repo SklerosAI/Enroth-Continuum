@@ -3278,6 +3278,11 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                     return 0;
                 }
                 break;
+            case SPELL_DRAGON_RANGED_ATTACK:
+                attackElement = DAMAGE_DRAGON;
+                uDamageAmount = CalcSpellDamage(SPELL_DRAGON_RANGED_ATTACK, projectileSprite->spell_level, projectileSprite->spell_skill, pMonster->hp);
+                IsAdditionalDamagePossible = false;
+                break;
             case SPELL_101:
                 attackElement = DAMAGE_FIRE;
                 uDamageAmount = character->CalculateRangedDamageTo(MONSTER_INVALID);

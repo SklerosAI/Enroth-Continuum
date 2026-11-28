@@ -19,6 +19,7 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Character.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -442,6 +443,55 @@ void darkGraspImpact(int spriteIndex, Pid target) {
         EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&actor, Color());
     }
     SpriteObject::Remove(spriteIndex);
+}
+
+bool attacksAsDragon(const Character &character) {
+    return character.classType == CLASS_MM8_DRAGON || character.classType == CLASS_MM8_GREAT_WYRM;
+}
+
+void queueDragonRangedAttack() {
+    pushSpellOrRangedAttack(SPELL_DRAGON_RANGED_ATTACK, pParty->activeCharacterIndex(), CombinedSkillValue::none(), 0);
+    pParty->activeCharacter().playReaction(SPEECH_CAST_SPELL);
+    pAudioPlayer->playUISound(soundForSpell(SPELL_DRAGON_RANGED_ATTACK));
+}
+
+void launchDragonRangedAttack(CastSpellInfo *cast, int spellLevel, Mastery mastery, SpriteObject &sprite, Pid target,
+                              const AIDirection &direction) {
+    sprite.containing_item.Reset(); // MM8 copies the main hand, which a Dragon can't fill.
+    sprite.spell_level = spellLevel;
+    sprite.uSpellID = cast->uSpellID;
+    sprite.spell_skill = mastery;
+    sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
+    sprite.spell_caster_pid = Pid(OBJECT_Character, cast->casterCharacterIndex);
+    sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 2);
+    sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
+    sprite.spell_target_pid = target;
+    sprite.field_60_distance_related_prolly_lod = direction.uDistance;
+    sprite.uFacing = direction.uYawAngle;
+    sprite.uAttributes |= SPRITE_MISSILE;
+    if (pParty->bTurnBasedModeOn)
+        sprite.uAttributes |= SPRITE_HALT_TURN_BASED;
+    const int speed = pObjectTable->pObjects[sprite.uObjectDescID].uSpeed;
+    if (sprite.Create(direction.uYawAngle, direction.uPitchAngle, speed, cast->casterCharacterIndex + 1) != -1 && pParty->bTurnBasedModeOn)
+        ++pTurnEngine->pending_actions;
+}
+
+int dragonRangedAttackDamage(int spellLevel) {
+    return 10 + grng->randomDice(spellLevel, 10);
+}
+
+bool isDragonRangedAttackProjectile(int spriteIndex) {
+    return pSpriteObjects[spriteIndex].uSpellID == SPELL_DRAGON_RANGED_ATTACK;
+}
+
+void dragonRangedAttackImpact(int spriteIndex, Pid target) {
+    SpriteObject &object = pSpriteObjects[spriteIndex];
+    applySpellSpriteDamage(spriteIndex, target);
+    object.spriteId = impactSprite(object.spriteId);
+    object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);
+    if (object.uObjectDescID == 0)
+        SpriteObject::Remove(spriteIndex);
+    object.spellSpriteStop();
 }
 
 } // namespace mm8

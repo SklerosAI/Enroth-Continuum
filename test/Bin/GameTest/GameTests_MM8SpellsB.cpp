@@ -24,6 +24,7 @@
 static constexpr MonsterId MM8_MONSTER_REGNAN_BRIGADIER = static_cast<MonsterId>(12);
 static constexpr MonsterId MM8_MONSTER_VAMPIRE_MINION = static_cast<MonsterId>(52);
 static constexpr MonsterId MM8_MONSTER_DANCING_LIGHT = static_cast<MonsterId>(97);
+static constexpr MonsterId MM8_MONSTER_FIRE_LIZARD = static_cast<MonsterId>(128);
 
 static void createHero(EngineController &game, Skill skill, CombinedSkillValue value, SpellId spell) {
     // Creates the MM8 hero, enters the first map and teaches the hero the spell at the given skill.
@@ -309,4 +310,29 @@ GAME_TEST(MM8SpellsB, WingBuffet) {
     EXPECT_GT(distanceTape.back(), distanceTape.front());
     EXPECT_EQ(mpTape, tape(70));
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21030));
+}
+
+GAME_TEST(MM8SpellsB, DragonRangedAttack) {
+    // A Dragon hit a monster in reach like any hero. MM8's Dragons always fire their bolt, which rolls no to-hit and
+    // which no resistance halves, not even a fire lizard's: 10 plus 1-10 per point of the Dragon ability.
+    createDragon(game, MASTERY_NOVICE, 1, SPELL_DRAGON_FEAR);
+    const int lizard = game.spawnMonster(ahead(300), MM8_MONSTER_FIRE_LIZARD, SPAWN_STATIONARY)->id;
+    game.tick(); // The monster shows up on screen.
+    auto hpTape = actorTapes.hp(lizard);
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.pointMouseAtActor(lizard);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick(5); // The bolt flies to the monster.
+
+    EXPECT_LE(hpTape.delta(), -11);
+    EXPECT_GE(hpTape.delta(), -20);
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveringTape.frontBack(), tape(false, true));
+    EXPECT_CONTAINS(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(18080));
 }

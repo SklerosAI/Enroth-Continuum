@@ -4,6 +4,7 @@
 #include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/Pid.h"
 
+class Character;
 struct AIDirection;
 struct CastSpellInfo;
 struct SpriteObject;
@@ -147,5 +148,59 @@ bool isDarkGraspProjectile(int spriteIndex);
  * @offset 0x46C63D
  */
 void darkGraspImpact(int spriteIndex, Pid target);
+
+/**
+ * @param character                     Party member about to attack.
+ * @return                              Whether the character attacks with MM8's Dragon ranged attack, which a Dragon
+ *                                      or a Great Wyrm does whatever its target and distance.
+ * @offset 0x42E2FB
+ */
+bool attacksAsDragon(const Character &character);
+
+/**
+ * Queues the active character's Dragon ranged attack, with the attack's reaction and sound.
+ *
+ * @offset 0x42E53D
+ */
+void queueDragonRangedAttack();
+
+/**
+ * Launches a queued Dragon ranged attack from half the party's height at the target, or along the party's view when
+ * there is none.
+ *
+ * @param cast                          Queued attack.
+ * @param spellLevel                    Attacker's Dragon ability level.
+ * @param mastery                       Attacker's Dragon ability mastery.
+ * @param sprite                        Spell sprite with the attack's object set.
+ * @param target                        Monster the attack aims at, or none.
+ * @param direction                     Direction toward the target, or the party's view when there is none.
+ * @offset 0x426D8D
+ */
+void launchDragonRangedAttack(CastSpellInfo *cast, int spellLevel, Mastery mastery, SpriteObject &sprite, Pid target,
+                              const AIDirection &direction);
+
+/**
+ * @param spellLevel                    Attacker's Dragon ability level.
+ * @return                              Damage of the Dragon ranged attack, at every mastery. It rolls no to-hit and
+ *                                      `DAMAGE_DRAGON` is never resisted.
+ * @offset 0x439740
+ */
+int dragonRangedAttackDamage(int spellLevel);
+
+/**
+ * @param spriteIndex                   Index into `pSpriteObjects`.
+ * @return                              Whether the sprite is a Dragon ranged attack in flight.
+ */
+bool isDragonRangedAttackProjectile(int spriteIndex);
+
+/**
+ * Damages what a Dragon ranged attack hit and turns the projectile into its impact, as MM8 does for Fire Bolt's
+ * object that the attack flies as.
+ *
+ * @param spriteIndex                   Index of the projectile in `pSpriteObjects`.
+ * @param target                        What the projectile hit.
+ * @offset 0x46CDDE
+ */
+void dragonRangedAttackImpact(int spriteIndex, Pid target);
 
 } // namespace mm8

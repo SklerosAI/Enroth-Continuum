@@ -15,6 +15,7 @@
 namespace mm8 {
 
 static constexpr int kFirstProjectileObjectRow = 133; // Bow, then the unused 101, then blaster.
+static constexpr int kDragonRangedAttackRow = 137;
 
 static int nativeSpell(SpellId spell) {
     for (int native = 1; native < kSpellRowCount; native++)
@@ -52,12 +53,16 @@ const SpellPresentation &spellPresentation() {
 }
 
 SpriteId spriteForSpell(const SpellPresentation &presentation, SpellId spell) {
+    if (spell == SPELL_DRAGON_RANGED_ATTACK)
+        return static_cast<SpriteId>(presentation.objects[kDragonRangedAttackRow]);
     if (spell >= SPELL_BOW_ARROW && spell <= SPELL_BLASTER_PROJECTILE)
         return static_cast<SpriteId>(presentation.objects[kFirstProjectileObjectRow + std::to_underlying(spell) - std::to_underlying(SPELL_BOW_ARROW)]);
     return static_cast<SpriteId>(presentation.objects[nativeSpell(spell)]);
 }
 
 SoundId soundForSpell(const SpellPresentation &presentation, SpellId spell) {
+    if (spell == SPELL_DRAGON_RANGED_ATTACK)
+        return static_cast<SoundId>(18080); // MM8-Rel.exe 0x42E5FC plays Dragon Breath's cast sound when a Dragon attacks.
     if (spell >= SPELL_BOW_ARROW && spell <= SPELL_BLASTER_PROJECTILE)
         return static_cast<SoundId>(SpellSoundIds[spell]); // MM8's sound rows end at its last spell.
     return static_cast<SoundId>(presentation.sounds[nativeSpell(spell)]);

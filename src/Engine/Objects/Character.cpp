@@ -14,6 +14,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Graphics/Vis.h"
@@ -4729,6 +4730,11 @@ void Character::_42ECB5_CharacterAttacksActor() {
     // v3 = 0;
     if (pParty->Invisible())
         pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Reset();
+
+    if (engine->gameTitle() == GameTitle::MM8 && mm8::attacksAsDragon(*character)) {
+        mm8::queueDragonRangedAttack();
+        return;
+    }
 
     // v31 = character->pEquipment[ITEM_SLOT_BOW];
     InventoryEntry bow = character->inventory.entry(ITEM_SLOT_BOW);

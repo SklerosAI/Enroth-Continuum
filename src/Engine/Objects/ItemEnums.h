@@ -20,6 +20,7 @@ enum class DamageType : unsigned int {
     DAMAGE_LIGHT = 9,
     DAMAGE_DARK = 10,
     DAMAGE_ENERGY = 12,
+    DAMAGE_DRAGON = 50, // MM8's Dragon ranged attack, which nothing resists.
 };
 using enum DamageType;
 

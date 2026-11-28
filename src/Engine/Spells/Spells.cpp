@@ -897,6 +897,8 @@ int CalcSpellDamage(SpellId uSpellID, int spellLevel, Mastery skillMastery, int 
     result = 0;
     if (uSpellID == SPELL_DRAGON_FLAME_BLAST) {
         result = mm8::flameBlastDamage(spellLevel, skillMastery);
+    } else if (uSpellID == SPELL_DRAGON_RANGED_ATTACK) {
+        result = mm8::dragonRangedAttackDamage(spellLevel);
     } else if (uSpellID == SPELL_FIRE_FIRE_SPIKE) {
         switch (skillMastery) {
             case MASTERY_NOVICE:

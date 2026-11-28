@@ -35,6 +35,7 @@
 #include "Engine/Spells/MM6FirstAidRules.h"
 #include "Engine/Spells/MM6TimedCureRules.h"
 #include "Engine/Spells/MM6CombatBuffRules.h"
+#include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
@@ -580,6 +581,9 @@ void CastSpellInfoHelpers::castSpell() {
             }
 
             setSpellRecovery(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
+        } else if (pCastSpell->uSpellID == SPELL_DRAGON_RANGED_ATTACK) {
+            mm8::launchDragonRangedAttack(pCastSpell, spell_level, spell_mastery, pSpellSprite, spell_targeted_at, target_direction);
+            setSpellRecoveryWithoutReaction(pCastSpell, pPlayer->GetAttackRecoveryTime(false));
         } else if (engine->gameTitle() == GameTitle::MM6 && pCastSpell->uSpellID == mm6::SPELL_TOWN_PORTAL) {
             castMM6TownPortal(pCastSpell, spell_level, spell_mastery, uRequiredMana, recoveryTime);
         } else if (pCastSpell->uSpellID == SPELL_WATER_TOWN_PORTAL) {

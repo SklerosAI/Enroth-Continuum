@@ -154,3 +154,169 @@ GAME_TEST(MM8SharedSpells1, MeteorShowerBelowMaster) {
     EXPECT_EQ(meteorsTape, tape(16));
     EXPECT_EQ(mpTape, tape(80));
 }
+
+GAME_TEST(MM8SharedSpells1, InvisibilityNearHostiles) {
+    // Invisibility near hostile monsters set half the spell's recovery. MM8 turns it down with no recovery and spends
+    // nothing. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    ASSERT_TRUE(pParty->GetRedOrYellowAlert()); // The first map starts with monsters in sight.
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto invisibleTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Active(); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_AIR_INVISIBILITY);
+
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_EQ(statusTape, tape(std::string("There are hostile creatures nearby!")));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(invisibleTape, tape(false));
+}
+
+GAME_TEST(MM8SharedSpells1, FlyWithoutSpellPoints) {
+    // Fly cast by a member with no spell points set half the spell's recovery with the cast reaction. MM8 sets the
+    // whole recovery without it. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
+    // sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.classType = CLASS_MM8_KNIGHT; // A Knight has no spell points.
+    ASSERT_EQ(caster.GetMaxMana(), 0);
+    caster.setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    auto mpTape = charTapes.mp(0);
+    auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto flyTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_FLY].Active(); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_AIR_FLY);
+
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveryTape.max(), 527_ticks); // Fly's whole Master recovery.
+    EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(flyTape, tape(false));
+}
+
+GAME_TEST(MM8SharedSpells1, ImplosionWithoutTarget) {
+    // Implosion with no monster to aim at cost nothing and set half the spell's recovery. MM8 spends the spell points
+    // and sets no recovery.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    pParty->pCharacters[0].bHaveSpell[SPELL_AIR_IMPLOSION] = true;
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.castQuickSpell(0, SPELL_AIR_IMPLOSION);
+
+    EXPECT_EQ(mpTape.back(), 80);
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+}
+
+GAME_TEST(MM8SharedSpells1, SlowWithoutTarget) {
+    // Slow with no monster to aim at cost nothing and failed. MM8 spends the spell points and recovers as from a cast
+    // that slowed nothing.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(4, MASTERY_NOVICE));
+    pParty->pCharacters[0].bHaveSpell[SPELL_EARTH_SLOW] = true;
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.castQuickSpell(0, SPELL_EARTH_SLOW);
+
+    EXPECT_EQ(mpTape.back(), 98);
+    EXPECT_EQ(recoveringTape.back(), true);
+    EXPECT_CONTAINS(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_MISSES(statusTape, std::string("Spell failed"));
+    EXPECT_MISSES(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+}
+
+GAME_TEST(MM8SharedSpells1, HasteWithWeakCaster) {
+    // Haste with a weak member said "Spell failed" and played the fail sound. MM8 spends the spell points and sets the
+    // recovery without a word. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
+    // sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    caster.setSkillValue(SKILL_FIRE, CombinedSkillValue(4, MASTERY_EXPERT));
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto portraitTape = charTapes.portrait(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto hasteTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active(); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_FIRE_HASTE);
+
+    EXPECT_EQ(mpTape.back(), 95);
+    EXPECT_EQ(recoveringTape.back(), true);
+    EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
+    EXPECT_MISSES(statusTape, std::string("Spell failed"));
+    EXPECT_MISSES(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(hasteTape, tape(false));
+}
+
+GAME_TEST(MM8SharedSpells1, HasteWithDeadWeakMember) {
+    // A weak member who was also dead made Haste fail. With the GrayFace fix MM8 hastes the party, without it the dead
+    // member still stops the spell. MM8 has no spellbook page yet, so the cast is the message the spellbook's second
+    // click sends.
+    for (bool fix : {true, false}) {
+        test.prepareForNextTest();
+        engine->config->gameplay.FixHasteDeadWeakMembers.setValue(fix);
+        createCaster(game);
+        addSecondMember();
+        pParty->pCharacters[1].conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+        pParty->pCharacters[1].conditions.set(CONDITION_DEAD, pParty->GetPlayingTime());
+        pParty->pCharacters[0].setSkillValue(SKILL_FIRE, CombinedSkillValue(4, MASTERY_EXPERT));
+        auto hasteTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active(); });
+        auto mpTape = charTapes.mp(0);
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_FIRE_HASTE);
+
+        EXPECT_EQ(hasteTape, tape(fix));
+        EXPECT_EQ(mpTape.back(), 95);
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, TownPortalFailedRoll) {
+    // A Town Portal that lost its roll spent the spell points. MM8 spends nothing and sets no recovery. MM8 has no
+    // spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_MASTER)); // A 10% chance.
+    auto mpTape = charTapes.mp(0);
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto statusTape = tapes.statusBar();
+    auto soundsTape = tapes.sounds();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_TOWN_PORTAL);
+
+    EXPECT_EQ(mpTape, tape(100));
+    EXPECT_EQ(recoveringTape, tape(false));
+    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME));
+}

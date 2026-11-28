@@ -581,6 +581,8 @@ bool SpriteObject::IsUnpickable() {
 
 bool SpriteObject::HasSprite() {
     ObjectData *objectData = &pObjectTable->pObjects[uObjectDescID];
+    if (engine->gameTitle() == GameTitle::MM8 && objectData->uSpriteID == 0)
+        return false; // MM8's Fire Bolt, Fear and Dark Grasp objects fly with the null frame, which has no image.
     return !objectData->NoSprite();
 }
 
@@ -807,6 +809,11 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
 
     if (engine->gameTitle() == GameTitle::MM8 && mm8::isFlameBlastProjectile(uLayingItemID)) {
         mm8::explodeFlameBlast(uLayingItemID);
+        return 0;
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8 && mm8::isFearProjectile(uLayingItemID)) {
+        mm8::fearImpact(uLayingItemID, pid);
         return 0;
     }
 

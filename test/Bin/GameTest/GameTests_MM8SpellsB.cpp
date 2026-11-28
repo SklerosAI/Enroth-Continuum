@@ -22,6 +22,7 @@
 #include "Utility/Math/TrigLut.h"
 
 static constexpr MonsterId MM8_MONSTER_REGNAN_BRIGADIER = static_cast<MonsterId>(12);
+static constexpr MonsterId MM8_MONSTER_VAMPIRE_MINION = static_cast<MonsterId>(52);
 
 static void createHero(EngineController &game, Skill skill, CombinedSkillValue value, SpellId spell) {
     // Creates the MM8 hero, enters the first map and teaches the hero the spell at the given skill.
@@ -110,6 +111,13 @@ static void checkFlight(EngineController &game, TestController &test, CommonTape
     EXPECT_GT(heightTape.back(), heightTape.front());
 }
 
+// A projectile lands after its frame advanced the game clock, so the tape counts a buff's time from the frame's end.
+static TestTape<Duration> landedBuffDurationTape(CommonTapeRecorder &tapes, std::function<const SpellBuff &()> buff) {
+    return tapes.custom([buff = std::move(buff)] {
+        return buff().Active() ? buff().expireTime - pParty->GetPlayingTime() : Duration();
+    });
+}
+
 static Vec3f ahead(float distance, float sideways = 0) {
     const Vec3f facing(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     const Vec3f left(-facing.y, facing.x, 0);
@@ -163,4 +171,53 @@ GAME_TEST(MM8SpellsB, FlightAtGrandmaster) {
     // Flight was refused as an unimplemented spell. At Grandmaster it drains no spell points. MM8 has no spellbook page
     // yet, so the cast is the message the spellbook's second click sends.
     checkFlight(game, test, tapes, charTapes, MASTERY_GRANDMASTER, tape(85));
+}
+
+GAME_TEST(MM8SpellsB, FearAtNovice) {
+    // Fear was refused as an unimplemented spell. Below Master it flies at the monster the Dragon points at and
+    // frightens it for 3 minutes per point of skill. MM8 has no spellbook page yet, so the cast is the message the
+    // spellbook's second click sends.
+    createDragon(game, MASTERY_NOVICE, 2, SPELL_DRAGON_FEAR);
+    const int target = game.spawnMonster(ahead(1000), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    const int bystander = game.spawnMonster(ahead(1000, 300), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    game.tick(); // The monsters show up on screen.
+    auto afraidTape = actorTapes.haveBuffs({target, bystander}, ACTOR_BUFF_AFRAID);
+    auto timeLeftTape = landedBuffDurationTape(tapes, [target]() -> const SpellBuff & { return pActors[target].buffs[ACTOR_BUFF_AFRAID]; });
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    auto spritesTape = tapes.sprites();
+    test.startTaping();
+
+    game.pointMouseAtActor(target);
+    castFromSpellbook(game, SPELL_DRAGON_FEAR);
+    game.tick(10); // The projectile flies to the monster.
+
+    EXPECT_EQ(afraidTape, tape({false, false}, {true, false}));
+    EXPECT_EQ(timeLeftTape.max(), Duration::fromMinutes(6));
+    EXPECT_EQ(mpTape, tape(100, 95));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21000));
+    EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(12000));
+}
+
+GAME_TEST(MM8SpellsB, FearAtMaster) {
+    // Fear was refused as an unimplemented spell. At Master it frightens every monster within 512 of the party for 5
+    // minutes per point of skill, and MM8 stops at the first undead monster it comes to. MM8 has no spellbook page yet,
+    // so the cast is the message the spellbook's second click sends.
+    createDragon(game, MASTERY_MASTER, 2, SPELL_DRAGON_FEAR);
+    const int first = game.spawnMonster(ahead(300, -200), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    const int farAway = game.spawnMonster(ahead(900), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    const int undead = game.spawnMonster(ahead(300), MM8_MONSTER_VAMPIRE_MINION, SPAWN_DUMMY)->id;
+    const int last = game.spawnMonster(ahead(300, 200), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    auto afraidTape = actorTapes.haveBuffs({first, farAway, undead, last}, ACTOR_BUFF_AFRAID);
+    auto timeLeftTape = buffDurationTape(tapes, [first]() -> const SpellBuff & { return pActors[first].buffs[ACTOR_BUFF_AFRAID]; });
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_DRAGON_FEAR);
+
+    EXPECT_EQ(afraidTape, tape({true, false, false, false}));
+    EXPECT_EQ(timeLeftTape.max(), Duration::fromMinutes(10));
+    EXPECT_EQ(mpTape, tape(95));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21000));
 }

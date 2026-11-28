@@ -10,6 +10,8 @@ CastResult castSpell(CastSpellInfo *cast, int spellLevel, Mastery mastery, int m
     switch (cast->uSpellID) {
     case SPELL_DRAGON_FLAME_BLAST:
         return castFlameBlast(cast, spellLevel, mastery, mana, sprite, target, direction);
+    case SPELL_DRAGON_FEAR:
+        return castFear(cast, spellLevel, mastery, mana, sprite, target, direction);
     case SPELL_DRAGON_FLIGHT:
         return castFlight(cast, spellLevel, mastery, mana);
     default:

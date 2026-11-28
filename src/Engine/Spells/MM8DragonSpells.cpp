@@ -82,6 +82,61 @@ static void launchProjectile(CastSpellInfo *cast, int spellLevel, Mastery master
         ++pTurnEngine->pending_actions;
 }
 
+/**
+ * @param id                            MM8 monster id.
+ * @return                              Whether MM8 counts the monster as undead, its monster supertype 1.
+ * @offset 0x437174
+ */
+static bool isUndead(MonsterId id) {
+    const int value = std::to_underlying(id);
+    return (value >= 49 && value <= 54) || (value >= 163 && value <= 165) || (value >= 172 && value <= 174);
+}
+
+/**
+ * @param spellLevel                    Caster's Dragon ability level.
+ * @param mastery                       Caster's Dragon ability mastery.
+ * @return                              How long Fear frightens a monster.
+ */
+static Duration fearDuration(int spellLevel, Mastery mastery) {
+    return Duration::fromMinutes((mastery == MASTERY_NOVICE ? 3 : 5) * spellLevel);
+}
+
+/**
+ * Frightens a monster that fails its Mind resistance roll, and makes it an aggressor.
+ *
+ * @param actor                         Monster to frighten.
+ * @param spellLevel                    Caster's Dragon ability level.
+ * @param mastery                       Caster's Dragon ability mastery.
+ * @return                              Whether the monster was frightened.
+ */
+static bool frighten(Actor &actor, int spellLevel, Mastery mastery) {
+    if (!actor.DoesDmgTypeDoDamage(DAMAGE_MIND))
+        return false;
+    actor.buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + fearDuration(spellLevel, mastery), mastery, 0, 0, 0);
+    actor.attributes |= ACTOR_AGGRESSOR;
+    return true;
+}
+
+/**
+ * @return                              Monsters within an octagonal distance of 512 of the party that aren't dying,
+ *                                      dead, removed, summoned or disabled, at most 99 of them.
+ * @offset 0x46A4B6
+ */
+static std::vector<Actor *> actorsAroundParty() {
+    std::vector<Actor *> result;
+    for (Actor &actor : pActors) {
+        if ((actor.pos.toInt() - pParty->pos.toInt()).octagonalLength() > 512)
+            continue;
+        if (actor.aiState == Dead || actor.aiState == Dying || actor.aiState == Removed || actor.aiState == Disabled ||
+            actor.aiState == Summoned)
+            continue;
+        result.push_back(&actor);
+        if (result.size() == 99)
+            break;
+    }
+    return result;
+}
+
 CastResult castFlameBlast(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite,
                           Pid target, const AIDirection &direction) {
     pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
@@ -104,6 +159,36 @@ CastResult castFlight(CastSpellInfo *cast, int spellLevel, Mastery mastery, int 
     SpellBuff &fly = pParty->pPartyBuffs[PARTY_BUFF_FLY];
     fly.Apply(pParty->GetPlayingTime() + Duration::fromHours(spellLevel), mastery, drainsNothing ? 0 : 1, 0, cast->casterCharacterIndex);
     fly.isGM = drainsNothing;
+    return CAST_RESULT_SUCCEEDED;
+}
+
+CastResult castFear(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite, Pid target,
+                    const AIDirection &direction) {
+    pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
+    if (mastery < MASTERY_MASTER) {
+        launchProjectile(cast, spellLevel, mastery, sprite, target, direction);
+        return CAST_RESULT_SUCCEEDED;
+    }
+
+    const std::vector<Actor *> actors = mastery == MASTERY_MASTER ? actorsAroundParty() :
+                                        render->getActorsInViewport(engine->config->gameplay.MassSpellDepth.value());
+    EngineIocContainer::ResolveSpellFxRenderer()->FadeScreen__like_Turn_Undead_and_mb_Armageddon(colorTable.Night, 192_ticks);
+    SpriteObject burst = sprite;
+    burst.containing_item.Reset();
+    burst.spriteId = impactSprite(sprite.spriteId);
+    burst.uObjectDescID = pObjectTable->ObjectIDByItemID(burst.spriteId);
+    burst.spell_level = spellLevel;
+    burst.uSpellID = cast->uSpellID;
+    burst.spell_skill = mastery;
+    burst.spell_caster_pid = Pid(OBJECT_Character, cast->casterCharacterIndex);
+    for (Actor *actor : actors) {
+        if (isUndead(actor->monsterInfo.id))
+            break; // MM8 ends the whole cast at the first undead monster.
+        burst.vPosition = actor->pos + Vec3f(0, 0, actor->height * 0.8f);
+        burst.spell_target_pid = Pid(OBJECT_Actor, actor->id);
+        burst.Create(0, 0, 0, 0);
+        frighten(*actor, spellLevel, mastery);
+    }
     return CAST_RESULT_SUCCEEDED;
 }
 
@@ -139,6 +224,17 @@ void explodeFlameBlast(int spriteIndex) {
         trail_particle_generator.GenerateTrailParticles(object.vPosition.x, object.vPosition.y, object.vPosition.z,
                                                         projectile.uParticleTrailColor);
     pAudioPlayer->playSpellSound(object.uSpellID, true, SOUND_MODE_PID, Pid(OBJECT_Sprite, spriteIndex));
+}
+
+bool isFearProjectile(int spriteIndex) {
+    return pSpriteObjects[spriteIndex].spriteId == spriteForSpell(SPELL_DRAGON_FEAR);
+}
+
+void fearImpact(int spriteIndex, Pid target) {
+    const SpriteObject &object = pSpriteObjects[spriteIndex];
+    if (target.type() == OBJECT_Actor && frighten(pActors[target.id()], object.spell_level, object.spell_skill))
+        EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&pActors[target.id()], Color());
+    SpriteObject::Remove(spriteIndex);
 }
 
 } // namespace mm8

@@ -39,6 +39,23 @@ CastResult castFlameBlast(CastSpellInfo *cast, int spellLevel, Mastery mastery, 
 CastResult castFlight(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana);
 
 /**
+ * Frightens monsters. Below Master it launches a projectile at the target, at Master it frightens every monster within
+ * 512 of the party, at Grandmaster every monster in view. The mass casts stop at the first undead monster in the list.
+ *
+ * @param cast                          Queued cast.
+ * @param spellLevel                    Caster's Dragon ability level.
+ * @param mastery                       Caster's Dragon ability mastery.
+ * @param mana                          Spell points the cast costs.
+ * @param sprite                        Spell sprite with Fear's object set.
+ * @param target                        Monster the spell aims at, or none.
+ * @param direction                     Direction toward the target, or the party's view when there is none.
+ * @return                              How the cast ended.
+ * @offset 0x42D7FB
+ */
+CastResult castFear(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite, Pid target,
+                    const AIDirection &direction);
+
+/**
  * @param spellLevel                    Caster's Dragon ability level.
  * @param mastery                       Caster's Dragon ability mastery.
  * @return                              Damage that Flame Blast's explosion rolls for one target, before resistance.
@@ -59,5 +76,21 @@ bool isFlameBlastProjectile(int spriteIndex);
  * @offset 0x46CB0C
  */
 void explodeFlameBlast(int spriteIndex);
+
+/**
+ * @param spriteIndex                   Index into `pSpriteObjects`.
+ * @return                              Whether the sprite is Fear's projectile in flight.
+ */
+bool isFearProjectile(int spriteIndex);
+
+/**
+ * Frightens the monster that Fear's projectile hit, unless it resists through its Mind resistance, and removes the
+ * projectile.
+ *
+ * @param spriteIndex                   Index of the projectile in `pSpriteObjects`.
+ * @param target                        What the projectile hit.
+ * @offset 0x46CB60
+ */
+void fearImpact(int spriteIndex, Pid target);
 
 } // namespace mm8

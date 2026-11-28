@@ -1511,6 +1511,8 @@ void Character::Heal(int amount) {
 int Character::receiveDamage(signed int amount, DamageType dmg_type) {
     mm6::requireVerifiedCharacterDamage(engine->gameTitle(), dmg_type);
     conditions.reset(CONDITION_SLEEP);  // wake up if asleep
+    if (dmg_type == DAMAGE_PHYSICAL && mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active())
+        return 0; // MM8-Rel.exe 0x48EC58.
     signed int recieved_dmg = CalculateIncommingDamage(dmg_type, amount);  // get damage
     // for no damage cheat - moved from elsewhere
     if (!engine->config->debug.NoDamage.value()) {
@@ -2846,6 +2848,8 @@ int Character::actualSkillLevel(Skill skill) const {
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_MERCHANT)) bonus += 6;
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_GYPSY)) bonus += 3;
             if (CheckHiredNPCSpeciality(NPC_PROFESSION_DUPER)) bonus += 8;
+            if (mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Active())
+                bonus += mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].power; // MM8-Rel.exe 0x490B94.
         } break;
 
         case SKILL_PERCEPTION: {

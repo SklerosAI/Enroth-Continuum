@@ -3655,6 +3655,10 @@ bool pushSpellOrRangedAttack(SpellId spell,
             case SPELL_DARK_DRAGON_BREATH:
             case SPELL_DARK_DARK_GRASP:
             case SPELL_DRAGON_FLAME_BLAST:
+            case SPELL_DARK_ELF_BLIND:
+            case SPELL_DARK_ELF_DARKFIRE_BOLT:
+            case SPELL_VAMPIRE_LIFEDRAIN:
+            case SPELL_VAMPIRE_CHARM:
                 if (!(flags & (ON_CAST_CastViaQuickSpell | ON_CAST_CastViaWand))) { // Both find their own target.
                     flags |= ON_CAST_TargetedActor;
                 }

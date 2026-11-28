@@ -44,6 +44,7 @@
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/AttackList.h"
@@ -2874,6 +2875,7 @@ void Actor::UpdateActorAI() {
             continue;
         }
 
+        bool wanders = false;
         if (pActor->monsterInfo.hostilityType == HOSTILITY_LONG &&
             target_pid) {
             if (pActor->monsterInfo.aiType == MONSTER_AI_WIMP && engine->gameTitle() != GameTitle::MM6) {
@@ -2910,7 +2912,8 @@ void Actor::UpdateActorAI() {
                 v81 = 0;
             // rand();
             pActor->attributes &= ~ACTOR_LAST_SPELL_MISSED;  // ~0x40000
-            if (v81 < 5120) {
+            wanders = v81 < 5120 && v81 > 1024 && pActor->mm8Buffs[ACTOR_BUFF_MM8_WANDER].Active(); // MM8-Rel.exe 0x40243F.
+            if (v81 < 5120 && !wanders) {
                 v45 = pActor->special_ability_use_check(actor_id, v81);
                 if (v45 == ABILITY_ATTACK1) {
                     if (pActor->monsterInfo.attack1MissileType != MONSTER_PROJECTILE_NONE) {
@@ -2983,7 +2986,7 @@ void Actor::UpdateActorAI() {
             }
         }
 
-        if (pActor->monsterInfo.hostilityType != HOSTILITY_LONG ||
+        if (wanders || pActor->monsterInfo.hostilityType != HOSTILITY_LONG ||
             !target_pid || v81 >= 5120 || v45 != ABILITY_ATTACK2) {
             if (pActor->monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_SHORT) {
                 Actor::AI_RandomMove(actor_id, Pid::character(0), 1024, 0_ticks);
@@ -3344,6 +3347,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
                     break;
                 }
                 attackElement = pSpellStats->pInfos[projectileSprite->uSpellID].damageType;
+                if (engine->gameTitle() == GameTitle::MM8 && projectileSprite->uSpellID == SPELL_DARK_ELF_DARKFIRE_BOLT)
+                    attackElement = mm8::darkfireDamageType(pMonster->monsterInfo);
                 uDamageAmount = CalcSpellDamage(
                     projectileSprite->uSpellID,
                     projectileSprite->spell_level,
@@ -3352,6 +3357,10 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         }
     }
 
+    if (attackElement == DAMAGE_PHYSICAL && character->mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active()) {
+        character->playReaction(SPEECH_ATTACK_MISS); // MM8-Rel.exe 0x437D31.
+        return 0;
+    }
     if (character->IsWeak()) uDamageAmount /= 2;
     if (pMonster->buffs[ACTOR_BUFF_STONED].Active()) uDamageAmount = 0;
     v61 = pMonster->CalcMagicalDamageToActor(attackElement, uDamageAmount);
@@ -3404,6 +3413,8 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         Actor::AddOnDamageOverlay(uActorID_Monster, 1, 0);
         return 0;
     }
+    if (engine->gameTitle() == GameTitle::MM8 && projectileSprite && projectileSprite->uSpellID == SPELL_VAMPIRE_LIFEDRAIN)
+        mm8::lifedrainHeal(*character, pMonster->hp, uDamageAmount);
     pMonster->hp -= uDamageAmount;
     if (engine->gameTitle() == GameTitle::MM6 && !projectileSprite && v61 == 0 && pMonster->hp > 0) {
         character->playReaction(SPEECH_ATTACK_MISS); // MM6.exe 0x4312FF judges a blow by its own damage, whatever its weapon added.

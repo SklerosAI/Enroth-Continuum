@@ -14,6 +14,7 @@
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Spells/MM8SharedSpells1.h"
 #include "Engine/Spells/MM8DragonSpells.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
@@ -924,6 +925,8 @@ int CalcSpellDamage(SpellId uSpellID, int spellLevel, Mastery skillMastery, int 
         result = pSpellDatas[uSpellID].baseDamage + spellLevel * 2; // does 2 damage per point of skill at GM
     } else if (uSpellID == SPELL_EARTH_MASS_DISTORTION) {
         result = currentHp * (pSpellDatas[SPELL_EARTH_MASS_DISTORTION].baseDamage + pSpellDatas[uSpellID].bonusSkillDamage * spellLevel) / 100;
+    } else if (engine->gameTitle() == GameTitle::MM8 && uSpellID == SPELL_VAMPIRE_LIFEDRAIN) {
+        result = mm8::lifedrainDamage(spellLevel, skillMastery);
     } else if (uSpellID == SPELL_SPIRIT_SPIRIT_LASH) {
         result = pSpellDatas[uSpellID].baseDamage + spellLevel + grng->randomDice(spellLevel, pSpellDatas[uSpellID].bonusSkillDamage - 1); // damage is 2-8 per point of skill
     } else {

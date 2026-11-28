@@ -44,6 +44,7 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/MM6/MM6ChestArtifactRefund.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Random/Random.h"
@@ -107,6 +108,20 @@ static bool isOriginalOreSmithReward(const EvtContext &context, std::span<const 
             return false;
     }
     return true;
+}
+
+/**
+ * @param type                          Item type.
+ * @return                              The random item type that rolls an item of `type`.
+ * @throws Exception                    When no random item type is limited to exactly `type`.
+ */
+static RandomItemType randomItemTypeOf(ItemType type) {
+    for (int i = std::to_underlying(RANDOM_ITEM_FIRST_SPAWNABLE); i <= std::to_underlying(RANDOM_ITEM_LAST_SPAWNABLE); i++) {
+        const RandomItemType randomType = static_cast<RandomItemType>(i);
+        if (itemTypeOrSkillForRandomItemType(randomType) == std::pair(type, SKILL_INVALID))
+            return randomType;
+    }
+    throw Exception("No random item type rolls items of type {}", std::to_underlying(type));
 }
 
 /**
@@ -1101,9 +1116,7 @@ bool EvtInterpreter::isValid() {
  */
 static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
     switch (opcode) {
-    case EVENT_SummonItem:
     case EVENT_InputString:
-    case EVENT_ToggleIndoorLight:
     case EVENT_IsActorKilled:
     case EVENT_CanShowTopic_IsActorKilled:
         return true;
@@ -1805,12 +1818,31 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             // Trigger, must be skipped but can be encountered in vanilla
             return {EVT_FLOW_STOP};
         case EVENT_ToggleIndoorLight:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+                    mm8ToggleIndoorLightGroup(pIndoor->lights, ir.data.light_descr.light_id, ir.data.light_descr.is_enable);
+                break;
+            }
             pIndoor->toggleLight(ir.data.light_descr.light_id, ir.data.light_descr.is_enable);
             break;
         case EVENT_PressAnyKey:
             startBranchlessDialogue(EVENT_PressAnyKey, continuation(ir.step + 1));
             return {EVT_FLOW_YIELD};
         case EVENT_SummonItem:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const MM8SummonedItem summoned = mm8DecodeSummonItem(ir.data.summon_item_descr.item);
+                Item item;
+                item.Reset();
+                if (summoned.randomLevel)
+                    pItemTable->generateItem(*summoned.randomLevel, randomItemTypeOf(pItemTable->items[summoned.itemId].type), &item);
+                item.itemId = summoned.itemId;
+                item.SetIdentified();
+                SpriteObject::dropItemAt(pItemTable->items[item.itemId].spriteId,
+                                         Vec3f(ir.data.summon_item_descr.x, ir.data.summon_item_descr.y, ir.data.summon_item_descr.z),
+                                         ir.data.summon_item_descr.speed, ir.data.summon_item_descr.count, ir.data.summon_item_descr.random_rotate,
+                                         0, &item);
+                break;
+            }
             SpriteObject::dropItemAt(ir.data.summon_item_descr.sprite, Vec3f(ir.data.summon_item_descr.x, ir.data.summon_item_descr.y, ir.data.summon_item_descr.z),
                                      ir.data.summon_item_descr.speed, ir.data.summon_item_descr.count, ir.data.summon_item_descr.random_rotate);
             break;

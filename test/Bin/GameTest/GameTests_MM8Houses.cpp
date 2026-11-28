@@ -136,3 +136,25 @@ GAME_TEST(MM8Houses, TempleDonation) {
     EXPECT_EQ(reputationTape, tape(0, -1));
     EXPECT_EQ(hasteTape, tape(false, true));
 }
+
+GAME_TEST(MM8Houses, TavernRoom) {
+    // An MM8 tavern room cost a gold too much with a discount, which MM7's rules take off the fractional price.
+    auto goldTape = tapes.gold();
+    auto reputationTape = tapes.reputation();
+    auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    createHero(game, CLASS_MM8_KNIGHT);
+    test.startTaping();
+    enterHouse(game, Vec3f(9316, 9386, 1792), 0); // Mystic Medicine, where a donation earns a reputation of -1.
+    game.pressGuiButton("HouseDialogue_Option1"); // Donate.
+    game.tick(2);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    enterHouse(game, Vec3f(2648, 11200, 736), 0); // The Grog and Grub.
+    game.pressGuiButton("HouseDialogue_Option0"); // Rent a room.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE); // Sleeps until morning.
+    game.tick();
+    EXPECT_EQ(goldTape, tape(200, 190, 188));
+    EXPECT_EQ(dayTape, tape(0, 1));
+    EXPECT_EQ(reputationTape, tape(0, -1));
+}

@@ -1,5 +1,6 @@
 #include "Tavern.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -22,13 +23,40 @@
 
 #include "Media/MediaPlayer.h"
 
+/**
+ * @param base                          Price before the merchant discount, as MM8-Rel.exe truncates it.
+ * @return                              What MM8-Rel.exe charges for it.
+ */
+static int mm8TavernPrice(const Character &character, int base) {
+    return std::max(1, std::max(PriceCalculator::applyMerchantDiscount(&character, base), base / 3));
+}
+
+static float mm8Square(const HouseData &house) {
+    return house.fPriceMultiplier * house.fPriceMultiplier;
+}
+
+/**
+ * @offset 0x4B8D57
+ */
+static int roomCost(const Character &character, const HouseData &house) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8TavernPrice(character, static_cast<int>(static_cast<double>(mm8Square(house)) * 0.1f));
+    return PriceCalculator::tavernRoomCostForPlayer(&character, house);
+}
+
+static int foodCost(const Character &character, const HouseData &house) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8TavernPrice(character, static_cast<int>(static_cast<double>(mm8Square(house)) * house.fPriceMultiplier * 0.01f));
+    return PriceCalculator::tavernFoodCostForPlayer(&character, house);
+}
+
 void GUIWindow_Tavern::mainDialogue() {
     if (!checkIfPlayerCanInteract()) {
         return;
     }
 
-    int pPriceRoom = PriceCalculator::tavernRoomCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
-    int pPriceFood = PriceCalculator::tavernFoodCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int pPriceRoom = roomCost(pParty->activeCharacter(), houseTable[houseId()]);
+    int pPriceFood = foodCost(pParty->activeCharacter(), houseTable[houseId()]);
     int foodNum = houseTable[houseId()].fPriceMultiplier;
 
     std::vector<std::string> optionsText = {localization->format(LSTR_RENT_ROOM_FOR_D_GOLD, pPriceRoom),
@@ -90,7 +118,7 @@ void GUIWindow_Tavern::arcomageResultDialogue() {
 }
 
 void GUIWindow_Tavern::restDialogue() {
-    int pPriceRoom = PriceCalculator::tavernRoomCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int pPriceRoom = roomCost(pParty->activeCharacter(), houseTable[houseId()]);
 
     if (pParty->GetGold() >= pPriceRoom) {
         pParty->TakeGold(pPriceRoom);
@@ -110,7 +138,7 @@ void GUIWindow_Tavern::restDialogue() {
 }
 
 void GUIWindow_Tavern::buyFoodDialogue() {
-    int pPriceFood = PriceCalculator::tavernFoodCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int pPriceFood = foodCost(pParty->activeCharacter(), houseTable[houseId()]);
 
     if ((double)pParty->GetFood() >= houseTable[houseId()].fPriceMultiplier) {
         engine->_statusBar->setEvent(LSTR_YOUR_PACKS_ARE_ALREADY_FULL);

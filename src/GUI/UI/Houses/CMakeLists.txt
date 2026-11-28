@@ -50,7 +50,7 @@ set(GUI_UI_HOUSES_HEADERS
 add_library(gui_ui_houses STATIC ${GUI_UI_HOUSES_SOURCES} ${GUI_UI_HOUSES_HEADERS})
 target_check_style(gui_ui_houses)
 
-target_link_libraries(gui_ui_houses PUBLIC engine_graphics engine_mm8_service_rules engine_mm8_travel utility)
+target_link_libraries(gui_ui_houses PUBLIC engine_graphics engine_mm8_service_rules engine_mm8_travel engine_mm8_arcomage utility)
 
 if(OE_BUILD_TESTS)
     add_library(test_gui_ui_houses_transport OBJECT Tests/MM6ShopPrices_ut.cpp Tests/MM6ShopStock_ut.cpp Tests/MM6Tavern_ut.cpp Tests/MM6Temple_ut.cpp Tests/MM6Training_ut.cpp Tests/MM6TransportRules_ut.cpp Tests/VendorRefreshMod_ut.cpp)

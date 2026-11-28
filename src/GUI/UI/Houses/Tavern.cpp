@@ -17,6 +17,7 @@
 #include "Engine/Party.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8ArcomageRules.h"
 
 #include "Arcomage/Arcomage.h"
 #include "Engine/Graphics/Viewport.h"
@@ -33,6 +34,15 @@ static int mm8TavernPrice(const Character &character, int base) {
 
 static float mm8Square(const HouseData &house) {
     return house.fPriceMultiplier * house.fPriceMultiplier;
+}
+
+static bool offersArcomage(HouseId house) {
+    return engine->gameTitle() == GameTitle::MM8 ? mm8::isArcomageTavern(house) : house != HOUSE_TAVERN_EMERALD_ISLAND;
+}
+
+static bool hasArcomageDeck() {
+    // MM8's tavern supplies the house deck; it has no deck quest item.
+    return engine->gameTitle() == GameTitle::MM8 || pParty->hasItem(ITEM_QUEST_ARCOMAGE_DECK);
 }
 
 /**
@@ -63,7 +73,7 @@ void GUIWindow_Tavern::mainDialogue() {
                                             localization->format(LSTR_FILL_PACKS_TO_D_DAYS_FOR_D_GOLD, foodNum, pPriceFood),
                                             localization->str(LSTR_LEARN_SKILLS)};
 
-    if (houseId() != HOUSE_TAVERN_EMERALD_ISLAND) {
+    if (offersArcomage(houseId())) {
         optionsText.push_back(localization->str(LSTR_PLAY_ARCOMAGE));
     }
 
@@ -76,18 +86,20 @@ void GUIWindow_Tavern::arcomageMainDialogue() {
     }
 
     std::vector<std::string> optionsText = {localization->str(LSTR_RULES), localization->str(LSTR_VICTORY_CONDITIONS)};
-    if (pParty->hasItem(ITEM_QUEST_ARCOMAGE_DECK))
+    if (hasArcomageDeck())
         optionsText.push_back(localization->str(LSTR_PLAY));
 
     drawOptions(optionsText, colorTable.PaleCanary);
 }
 
 void GUIWindow_Tavern::arcomageRulesDialogue() {
-    DrawDialoguePanel(pNPCTopics[354].pText);
+    DrawDialoguePanel(pNPCTopics[engine->gameTitle() == GameTitle::MM8 ? 136 : 354].pText);
 }
 
 void GUIWindow_Tavern::arcomageVictoryCondDialogue() {
-    DrawDialoguePanel(pNPCTopics[arcomageTopicForTavern(houseId())].pText);
+    const int topic = engine->gameTitle() == GameTitle::MM8 ?
+        137 + static_cast<int>(houseId()) - mm8::kFirstArcomageTavern : arcomageTopicForTavern(houseId());
+    DrawDialoguePanel(pNPCTopics[topic].pText);
 }
 
 void GUIWindow_Tavern::arcomageResultDialogue() {
@@ -95,7 +107,7 @@ void GUIWindow_Tavern::arcomageResultDialogue() {
     dialog_window.x = SIDE_TEXT_BOX_POS_X;
     dialog_window.w = SIDE_TEXT_BOX_WIDTH;
 
-    if (!pParty->hasItem(ITEM_QUEST_ARCOMAGE_DECK)) {
+    if (!hasArcomageDeck()) {
         engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
         return;
     }
@@ -209,7 +221,7 @@ void GUIWindow_Tavern::houseSpecificDialogue() {
 std::vector<DialogueId> GUIWindow_Tavern::listDialogueOptions() {
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
-        if (houseId() == HOUSE_TAVERN_EMERALD_ISLAND) {
+        if (!offersArcomage(houseId())) {
             return {DIALOGUE_TAVERN_REST, DIALOGUE_TAVERN_BUY_FOOD, DIALOGUE_LEARN_SKILLS};
         } else {
             return {DIALOGUE_TAVERN_REST, DIALOGUE_TAVERN_BUY_FOOD, DIALOGUE_LEARN_SKILLS, DIALOGUE_TAVERN_ARCOMAGE_MAIN};
@@ -217,7 +229,7 @@ std::vector<DialogueId> GUIWindow_Tavern::listDialogueOptions() {
       case DIALOGUE_LEARN_SKILLS:
         return {DIALOGUE_LEARN_STEALING, DIALOGUE_LEARN_TRAP_DISARM, DIALOGUE_LEARN_PERCEPTION};
       case DIALOGUE_TAVERN_ARCOMAGE_MAIN:
-        if (pParty->hasItem(ITEM_QUEST_ARCOMAGE_DECK)) {
+        if (hasArcomageDeck()) {
             return {DIALOGUE_TAVERN_ARCOMAGE_RULES, DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS, DIALOGUE_TAVERN_ARCOMAGE_RESULT};
         } else {
             return {DIALOGUE_TAVERN_ARCOMAGE_RULES, DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS};

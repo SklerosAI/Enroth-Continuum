@@ -1018,6 +1018,61 @@ void draw_leather() {
     render->DrawQuad2D(ui_leather_mm7, {8, 8});
 }
 
+// Native MM8 Minotaur body and fitted armor positions, from the pinned MMExtension PaperDol.txt reference.
+static void drawMM6MinotaurPaperdoll(Character *player) {
+    const Pointi origin(467, 0);
+    const int nativeFace = 21 + player->uCurrentFace - mm6::kNativePortraitFaceCount;
+    auto part = [&](std::string_view suffix, Pointi offset) {
+        render->DrawQuad2D(assets->getIcon(fmt::format("mm8-minotaur/pc{}{}", nativeFace, suffix)), origin + offset);
+    };
+    auto drawItem = [&](InventoryEntry entry, Pointi position, GraphicsImage *image = nullptr) {
+        if (entry)
+            CharacterUI_DrawItem(position.x, position.y, entry.get(), entry.index(), image, !bRingsShownInCharScreen);
+    };
+    const InventoryEntry main = player->inventory.entry(ITEM_SLOT_MAIN_HAND);
+    const InventoryEntry off = player->inventory.entry(ITEM_SLOT_OFF_HAND);
+    const bool twoHands = main && (main->type() == ITEM_TYPE_TWO_HANDED || main->skill() == SKILL_SPEAR && !off);
+    part("bod", nativeFace == 21 ? Pointi(47, 67) : Pointi(48, 54));
+    if (off)
+        part("lhu", {122, 162});
+    else
+        part(twoHands ? "lho" : "lhd", twoHands ? Pointi(119, 161) : Pointi(122, 162));
+
+    struct Armor { std::string_view source; int image; Pointi offset; };
+    static constexpr std::array<Armor, 13> armorArt = {{
+        {"lr1icon", 84, {44, 108}}, {"lr2icon", 85, {45, 111}}, {"lr3icon", 86, {40, 101}},
+        {"lr4icon", 87, {29, 107}}, {"lr5icon", 88, {38, 103}},
+        {"chn1icon", 89, {46, 111}}, {"chn2icon", 90, {45, 116}}, {"chn3icon", 91, {46, 107}},
+        {"chn4icon", 92, {36, 100}}, {"chn5icon", 93, {28, 105}},
+        {"pl1icon", 94, {41, 115}}, {"pl2icon", 95, {39, 109}}, {"pl3icon", 96, {34, 109}},
+    }};
+    if (InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR)) {
+        const auto art = std::ranges::find(armorArt, armor->GetIconName(), &Armor::source);
+        if (art != armorArt.end())
+            drawItem(armor, origin + art->offset, assets->getIcon(fmt::format("mm8-minotaur/item{:03}v3", art->image)));
+    }
+    part(main ? "rhu" : "rhd", main ? Pointi(12, 166) : Pointi(14, 168));
+    // MM6 weapon images already carry their original hand-relative position. Translate that anchor to the MM8 hands.
+    if (main) {
+        drawItem(main, pItemTable->items[main->itemId].paperdollAnchorOffset + Pointi(-26, 22));
+        part("rhb", {12, 170});
+    }
+    if (off) {
+        const Pointi original = pItemTable->items[off->itemId].paperdollAnchorOffset;
+        const Pointi position = off->isShield() ? original : mm6::paperdollOffhandPosition(off->GetIconName(), original);
+        drawItem(off, position + Pointi(-8, 46));
+    }
+    // These appearances retain MM6 class choices. Equipment without a fitted Minotaur layer remains visible and
+    // removable as an icon alongside the body until the separate vanilla-MM8 class adapter defines its restrictions.
+    int y = 18;
+    for (ItemSlot slot : {ITEM_SLOT_HELMET, ITEM_SLOT_BOOTS, ITEM_SLOT_BELT, ITEM_SLOT_CLOAK, ITEM_SLOT_BOW}) {
+        if (InventoryEntry entry = player->inventory.entry(slot)) {
+            drawItem(entry, {469, y});
+            y += 56;
+        }
+    }
+}
+
 //----- (0043CC7C) --------------------------------------------------------
 void CharacterUI_DrawPaperdoll(Character *player) {
     int index;
@@ -1030,7 +1085,8 @@ void CharacterUI_DrawPaperdoll(Character *player) {
         (mm6::isFemininePortraitFace(player->uCurrentFace) ? BODY_TYPE_HUMAN_FEMALE : BODY_TYPE_HUMAN_MALE) :
         player->bodyType();
     const auto mm6Art = isMM6 ? mm6::paperdollBaseArt(player->uCurrentFace) : std::nullopt;
-    if (isMM6 && !mm6Art)
+    const bool isMinotaur = isMM6 && mm6::isMinotaurPortraitFace(player->uCurrentFace);
+    if (isMM6 && !mm6Art && !isMinotaur)
         return;
 
     int uPlayerID = pParty->getCharacterIdInParty(player);
@@ -1048,8 +1104,10 @@ void CharacterUI_DrawPaperdoll(Character *player) {
             mm6ArmorArt = mm6::paperdollArmorArt(armor->GetIconName());
     }
 
+    if (isMinotaur) {
+        drawMM6MinotaurPaperdoll(player);
     // Aqua-Lung
-    if (!isMM6 && player->hasUnderwaterSuitEquipped()) {
+    } else if (!isMM6 && player->hasUnderwaterSuitEquipped()) {
         // TODO(captainurist): need to also z-draw arms and wrists.
         render->DrawQuad2D(paperdoll_dbods[uPlayerID], {pPaperdoll_BodyX, pPaperdoll_BodyY});
         if (!bRingsShownInCharScreen)
@@ -1163,6 +1221,13 @@ void CharacterUI_DrawPaperdoll(Character *player) {
                                  armor.get(), armor.index(), assets->getIcon(layer.image), !bRingsShownInCharScreen);
         }
 
+        // MM6 armor arm images are sleeve overlays. Keep the character's complete arm underneath.
+        if (isMM6) {
+            const Pointi position = Pointi(pPaperdoll_BodyX, pPaperdoll_BodyY) +
+                (bTwoHandedGrip ? mm6Art->arm2Offset : mm6Art->arm1Offset);
+            render->DrawQuad2D(bTwoHandedGrip ? paperdoll_dlaus[uPlayerID] : paperdoll_dlads[uPlayerID], position);
+        }
+
         // offhand depending on grip
         if (!bTwoHandedGrip) {
             if (mm6ArmorArt) {
@@ -1170,7 +1235,7 @@ void CharacterUI_DrawPaperdoll(Character *player) {
                 InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR);
                 CharacterUI_DrawItem(pPaperdoll_BodyX + layer.offset.x, pPaperdoll_BodyY + layer.offset.y,
                                      armor.get(), armor.index(), assets->getIcon(layer.image), !bRingsShownInCharScreen);
-            } else {
+            } else if (!isMM6) {
                 item_X = pPaperdoll_BodyX + (isMM6 ? mm6Art->arm1Offset.x : pPaperdoll_LeftHand[bodyType][0]);
                 item_Y = pPaperdoll_BodyY + (isMM6 ? mm6Art->arm1Offset.y : pPaperdoll_LeftHand[bodyType][1]);
                 render->DrawQuad2D(paperdoll_dlads[uPlayerID], {item_X, item_Y});
@@ -1181,7 +1246,7 @@ void CharacterUI_DrawPaperdoll(Character *player) {
                 InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR);
                 CharacterUI_DrawItem(pPaperdoll_BodyX + layer.offset.x, pPaperdoll_BodyY + layer.offset.y,
                                      armor.get(), armor.index(), assets->getIcon(layer.image), !bRingsShownInCharScreen);
-            } else {
+            } else if (!isMM6) {
                 item_X = pPaperdoll_BodyX + (isMM6 ? mm6Art->arm2Offset.x : pPaperdoll_SecondLeftHand[bodyType][0]);
                 item_Y = pPaperdoll_BodyY + (isMM6 ? mm6Art->arm2Offset.y : pPaperdoll_SecondLeftHand[bodyType][1]);
                 render->DrawQuad2D(paperdoll_dlaus[uPlayerID], {item_X, item_Y});
@@ -1306,11 +1371,11 @@ void CharacterUI_DrawPaperdoll(Character *player) {
     }
 
     // MM6 uses fixed hand art and positions from its own paperdoll layout.
-    if (isMM6) {
+    if (isMM6 && !isMinotaur) {
         render->DrawQuad2D(assets->getIcon("LEFTHAND"), {pPaperdoll_BodyX + 32, pPaperdoll_BodyY + 160});
         if (itemOffHand && !itemOffHand->isShield())
             render->DrawQuad2D(assets->getIcon("RTHAND"), {pPaperdoll_BodyX + 125, pPaperdoll_BodyY + 186});
-    } else {
+    } else if (!isMM6) {
         // mainhand's wrist
         {
             item_X = pPaperdoll_BodyX + pPaperdoll_RightHand[bodyType][0];
@@ -1785,6 +1850,11 @@ void WetsuitOff(int characterIndex) {
     Character *player = &pParty->pCharacters[characterIndex];
 
     if (engine->gameTitle() == GameTitle::MM6) {
+        if (mm6::isMinotaurPortraitFace(player->uCurrentFace)) {
+            paperdoll_dbods[characterIndex] = assets->getIcon(fmt::format("mm8-minotaur/pc{}bod",
+                21 + player->uCurrentFace - mm6::kNativePortraitFaceCount));
+            return;
+        }
         const auto art = mm6::paperdollBaseArt(player->uCurrentFace);
         if (!art)
             throw std::invalid_argument("MM6 paperdoll requires a valid portrait face");

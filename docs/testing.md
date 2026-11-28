@@ -169,6 +169,8 @@ tests write several frames and take a `/private/tmp/` prefix instead.
 |---|---|
 | `MM6_OFFSCREEN_CAPTURE_PATH` | Every MM6 capture test. Output PNG or prefix. |
 | `MM6_OFFSCREEN_CAPTURE_MAP` | `MapCapture`. A map file name, or an index into the map table that wraps around. |
+| `MM6_OFFSCREEN_MINOTAURS` | `PartyCreationCapture` and `FirstOutdoorCapture`. Selects both optional Minotaurs through creation input. Requires `ENROTH_MM6_MINOTAUR_ICONS`. |
+| `MM6_OFFSCREEN_SECOND_MINOTAUR` | `FirstOutdoorCapture`. Uses the second party member for the optional character and equipment captures. |
 | `MM6_OFFSCREEN_BUTTONS_PATH` | `PartyCreationCapture`. Optional text dump of the screen's button rectangles and messages. |
 | `MM6_OFFSCREEN_<PART>_CAPTURE_PATH`, `<PART>` one of `CHEST`, `CHARACTER`, `ARMOR`, `WEAPON`, `WEARABLE`, `CLOAK` | `FirstOutdoorCapture`. Optional extra frames. |
 | `MM6_OFFSCREEN_SELECTION_ANIMATION_CHECK` | `FirstOutdoorCapture`. Set to `1` to also check the selected-portrait animation. |

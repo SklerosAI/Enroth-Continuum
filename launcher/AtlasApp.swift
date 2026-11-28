@@ -854,6 +854,11 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm6AllArtifacts: preferences.bool(forKey: "mods.mm6.allArtifacts"),
                                                     mm6ChestReroll: fortunesTurnEnabled("mm6"),
                                                     mm6MonsterLootReroll: fortunesTurnEnabled("mm6"))
+            if build == .mm6, dataReady("mm8"), let source = self.dataPath(for: "mm8") {
+                process.environment?["ENROTH_MM6_MINOTAUR_ICONS"] = source.appendingPathComponent("data/icons.lod").path
+            } else {
+                process.environment?.removeValue(forKey: "ENROTH_MM6_MINOTAUR_ICONS")
+            }
             let startedAt = Date()
             process.terminationHandler = { [weak self] finished in
                 DispatchQueue.main.async {

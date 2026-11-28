@@ -3098,7 +3098,7 @@ std::string Character::GetRaceName() const {
 //----- (00490141) --------------------------------------------------------
 Sex Character::GetSexByVoice() const {
     if (engine->gameTitle() == GameTitle::MM6) {
-        if (!mm6::isValidPortraitFace(uVoiceID)) {
+        if (uVoiceID >= mm6::kNativePortraitFaceCount) {
             MM_WARNING("Invalid MM6 voice index: {}", uVoiceID);
             return SEX_MALE;
         }
@@ -3388,7 +3388,15 @@ void Character::resetTempBonuses() {
 
 //----- (004907E7) --------------------------------------------------------
 Color Character::GetStatColor(Attribute uStat) const {
-    int base_attribute_value = StatTable[GetRace()][uStat].uBaseValue;
+    int base_attribute_value;
+    if (engine->gameTitle() == GameTitle::MM6) {
+        const int classId = std::to_underlying(classType);
+        if (!mm6::isValidClass(classId))
+            throw std::runtime_error("Invalid MM6 class ID for creation stat color");
+        base_attribute_value = mm6::creationRules().startingStats[mm6::classFamily(classId)][std::to_underlying(uStat)];
+    } else {
+        base_attribute_value = StatTable[GetRace()][uStat].uBaseValue;
+    }
 
     int attribute_value = _stats[uStat];
     if (attribute_value == base_attribute_value)

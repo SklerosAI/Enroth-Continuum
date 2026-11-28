@@ -277,8 +277,10 @@ path. MM6 has no `effpar` particle bitmaps. `mm6::createTrailDot` leaves a small
   `portraitStem` builds the icon stem from that order, so no asset list is carried.
 - Each face family has 53 frames, loaded as `<stem>01`..`<stem>53` by `GameUI_LoadPlayerPortraitsAndVoices`. MM7 has 56.
   A frame index outside 1..53 falls back to frame 1 with a warning.
-- Party creation offers 12 faces and 12 voices for MM6 (22 portraits and 20 voices for MM7). A character's sex comes
-  from its voice index (`Character::GetSexByVoice`), its paperdoll body from its face, both by the same 8 and 4 split.
+- MM6 offers 12 native faces and 12 voices. When an explicitly configured vanilla MM8 icon archive supplies the
+  optional Minotaur art, creation also offers two masculine Minotaur appearances. They use MM6 masculine voices
+  as an initial fallback. Party capacity stays four and all existing MM6 class choices remain available.
+  Native faces use the eight masculine and four feminine split. MM7 retains its 22 portraits and 20 voices.
 - Portrait expressions use the original portrait-frame table, read through the shared `PortraitFrameTable`.
 
 Voice reactions go through the shared `Character::playReaction`, which asks `mm6::speechSound` in
@@ -308,6 +310,19 @@ the `npc397`..`npc500` range that MM7 uses for elves.
 
 The paperdoll layers and offsets in [MM6PaperdollArt.h](../src/GUI/UI/MM6PaperdollArt.h) follow GrayFace
 MMExtension's MM6 `PaperDol.txt` at a pinned commit, in the same face order.
+Armor sleeves draw over the character's complete arm pose. Replacing the full arm with the sleeve was a rendering
+bug that removed the forearm and hand.
+
+The optional Minotaur art reads the canonical MM8 archive in place through `ENROTH_MM6_MINOTAUR_ICONS`.
+Atlas supplies its selected MM8 icon archive on MM6 launches. It does not duplicate or modify the installation.
+The qualified appearance namespace cannot fall through into ordinary MM6 resource lookup. Both Minotaur portrait
+sets and body pieces must exist before creation offers them. Saves retain their distinct appearance IDs, and loading
+one without the required archive is refused during detached staging before the live party changes.
+The initial adapter uses vanilla MM8 body, hand and fitted armor art. An in-memory MM6 oval frame adapts the borrowed
+portraits to MM6's creation screen and HUD without changing either archive. Other equipped slots remain visible and
+removable as icons alongside the body. This appearance addition does not implement the separate planned Minotaur
+class mod, native MM8 voices or cross-game transfer. See [planned class baseline](mods-and-atlas.md#planned-minotaur-baseline).
+
 
 ## Monster popup
 

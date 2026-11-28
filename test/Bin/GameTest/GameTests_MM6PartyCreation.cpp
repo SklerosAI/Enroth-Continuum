@@ -2,6 +2,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -89,4 +91,28 @@ GAME_TEST(MM6PartyCreationHeadless, ThumbStartsGame) {
     game.tick();
 
     EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+}
+
+GAME_TEST(MM6PartyCreationHeadless, AttributeColorsFollowNativeClassAndPointChanges) {
+    openPartyCreation(game);
+    for (int i = 0; i < 4; ++i)
+        for (Attribute stat : allStatAttributes())
+            EXPECT_EQ(pParty->pCharacters[i].GetStatColor(stat), ui_character_stat_default_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    game.pressAndReleaseButton(BUTTON_LEFT, plusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_buffed_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 49);
+    game.pressAndReleaseButton(BUTTON_LEFT, minusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_default_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    game.pressAndReleaseButton(BUTTON_LEFT, minusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_debuffed_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 51);
+    game.pressAndReleaseButton(BUTTON_LEFT, plusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_default_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
 }

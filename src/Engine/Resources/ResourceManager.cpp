@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -114,6 +116,29 @@ static Palette grayscalePalette() {
     return result;
 }
 
+static RgbaImage frameMM6MinotaurPortrait(RgbaImage portrait, const LodReader &nativeIcons) {
+    // MM6 portraits include an oval frame. Reuse that native frame around the borrowed MM8 face.
+    const LodImage source = lod::decodeImage(nativeIcons.read("malea01"));
+    const RgbaImage frame = makeRgbaImage(source.image, source.palette);
+    if (portrait.size() != frame.size())
+        throw std::runtime_error("MM8 Minotaur portrait does not fit the MM6 portrait frame");
+    const float radiusX = frame.width() / 2 - 3;
+    const float radiusY = frame.height() / 2 - 3;
+    for (int y = 0; y < frame.height(); ++y) {
+        for (int x = 0; x < frame.width(); ++x) {
+            const float dx = (x - frame.width() / 2) / radiusX;
+            const float dy = (y - frame.height() / 2) / radiusY;
+            if (dx * dx + dy * dy >= 1) {
+                const Color border = frame[y][x];
+                const int spread = std::max({border.r, border.g, border.b}) - std::min({border.r, border.g, border.b});
+                // Keep the neutral stone frame. Skin, beard and clothing that cross its inner edge are not frame art.
+                portrait[y][x] = spread <= 16 ? border : Color();
+            }
+        }
+    }
+    return portrait;
+}
+
 ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerator>(this)) {}
 ResourceManager::~ResourceManager() = default;
 
@@ -125,6 +150,25 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     // MM6 stores its tables and event programs alongside images in icons.lod.
     _eventsLodReader.open(dfs->read(gameTitle == GameTitle::MM6 ? "data/icons.lod" : "data/events.lod"));
     _iconsLodReader.open(dfs->read("data/icons.lod"));
+    _mm6MinotaurIcons.close();
+    if (gameTitle == GameTitle::MM6) {
+        if (const char *path = std::getenv("ENROTH_MM6_MINOTAUR_ICONS"); path && *path) {
+            try {
+                _mm6MinotaurIcons.open(Path(path));
+                for (std::string_view stem : {"pc21", "pc22"}) {
+                    for (int frame = 1; frame <= 53; ++frame)
+                        if (!_mm6MinotaurIcons.exists(fmt::format("{}-{:02}", stem, frame)))
+                            throw std::runtime_error("missing Minotaur portrait frame");
+                    for (std::string_view piece : {"bod", "lhd", "lho", "lhu", "rhb", "rhd", "rhu"})
+                        if (!_mm6MinotaurIcons.exists(std::string(stem) + std::string(piece)))
+                            throw std::runtime_error("missing Minotaur paperdoll piece");
+                }
+            } catch (const std::exception &e) {
+                _mm6MinotaurIcons.close();
+                MM_WARNING("Optional MM6 Minotaur appearances unavailable: {}", e.what());
+            }
+        }
+    }
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
     _masks = {};
@@ -152,6 +196,17 @@ Blob ResourceManager::eventsData(std::string_view filename) {
 
 RgbaImage ResourceManager::icon(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (name.starts_with("mm8-minotaur/")) {
+        const std::string_view source = std::string_view(name).substr(13);
+        if (!_mm6MinotaurIcons.isOpen() || !_mm6MinotaurIcons.exists(source))
+            throw std::runtime_error("MM6 Minotaur appearance requires its configured vanilla MM8 archive");
+        LodImage image = lod::decodeImage(_mm6MinotaurIcons.read(source));
+        image.palette.colors[0] = Color();
+        RgbaImage result = makeRgbaImage(image.image, image.palette);
+        if (source.starts_with("pc21-") || source.starts_with("pc22-"))
+            result = frameMM6MinotaurPortrait(std::move(result), _iconsLodReader);
+        return result;
+    }
     if (!_iconsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
         return {};
@@ -175,6 +230,12 @@ RgbaImage ResourceManager::icon(std::string_view filename) {
 
 Sizei ResourceManager::iconSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (name.starts_with("mm8-minotaur/")) {
+        const std::string_view source = std::string_view(name).substr(13);
+        if (!_mm6MinotaurIcons.isOpen() || !_mm6MinotaurIcons.exists(source))
+            throw std::runtime_error("MM6 Minotaur appearance requires its configured vanilla MM8 archive");
+        return lod::decodeImageSize(_mm6MinotaurIcons.read(source));
+    }
     if (!_iconsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));
         return {};

@@ -19,6 +19,7 @@
 #include "Engine/MM6/MM6CreationVitals.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/IconFrameTable.h"
@@ -39,6 +40,12 @@
 
 #include "Library/Logger/Logger.h"
 
+
+static int selectableFaceCount() {
+    if (engine->gameTitle() != GameTitle::MM6)
+        return 20;
+    return engine->resources()->hasMM6MinotaurArt() ? mm6::kPortraitFaceCount : mm6::kNativePortraitFaceCount;
+}
 
 GraphicsImage *ui_partycreation_top = nullptr;
 GraphicsImage *ui_partycreation_sky_scroller = nullptr;
@@ -112,7 +119,7 @@ void CreateParty_EventLoop() {
         }
         case UIMSG_PlayerCreation_VoicePrev:
         {
-            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20;
+            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kNativePortraitFaceCount : 20;
             Sex sex = pParty->pCharacters[param].GetSexByVoice();
             do {
                 if (pParty->pCharacters[param].uVoiceID == 0) {
@@ -131,7 +138,7 @@ void CreateParty_EventLoop() {
         }
         case UIMSG_PlayerCreation_VoiceNext:
         {
-            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20;
+            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kNativePortraitFaceCount : 20;
             Sex sex = pParty->pCharacters[param].GetSexByVoice();
             do {
                 pParty->pCharacters[param].uVoiceID =
@@ -148,12 +155,12 @@ void CreateParty_EventLoop() {
             // pPlayer = &pParty->pCharacters[pParam];
             if (!pParty->pCharacters[param].uCurrentFace) {
                 pParty->pCharacters[param].uCurrentFace =
-                    (engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20) - 1;
+                    selectableFaceCount() - 1;
             } else {
                 pParty->pCharacters[param].uCurrentFace -= 1;
             }
-            pParty->pCharacters[param].uVoiceID =
-                pParty->pCharacters[param].uCurrentFace;
+            pParty->pCharacters[param].uVoiceID = engine->gameTitle() == GameTitle::MM6 ?
+                mm6::portraitVoice(pParty->pCharacters[param].uCurrentFace) : pParty->pCharacters[param].uCurrentFace;
             pParty->pCharacters[param].SetInitialStats();
             pParty->pCharacters[param].SetSexByVoice();
             pParty->pCharacters[param].RandomizeName();
@@ -174,9 +181,9 @@ void CreateParty_EventLoop() {
             // pPlayer = &pParty->pCharacters[pParam];
             int v20;
             v20 = (pParty->pCharacters[param].uCurrentFace + 1) %
-                (engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20);
+                selectableFaceCount();
             pParty->pCharacters[param].uCurrentFace = v20;
-            pParty->pCharacters[param].uVoiceID = v20;
+            pParty->pCharacters[param].uVoiceID = engine->gameTitle() == GameTitle::MM6 ? mm6::portraitVoice(v20) : v20;
             pParty->pCharacters[param].SetInitialStats();
             pParty->pCharacters[param].SetSexByVoice();
             pParty->pCharacters[param].RandomizeName();
@@ -714,7 +721,8 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
         assets->getMM6SelectionFrame() : assets->getIcon("aframe1");
 
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
-    const int portraitCount = isMM6 ? mm6::kPortraitFaceCount : 22;
+    const int portraitCount = isMM6 ?
+        (engine->resources()->hasMM6MinotaurArt() ? mm6::kPortraitFaceCount : mm6::kNativePortraitFaceCount) : 22;
     for (int uX = 0; uX < portraitCount; ++uX) {
         const std::string stem = isMM6 ? *mm6::portraitStem(uX) : pPlayerPortraitsNames[uX];
         ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", stem));

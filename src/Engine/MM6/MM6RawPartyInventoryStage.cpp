@@ -2,9 +2,11 @@
 
 #include <cstddef>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Utility/String/Format.h"
 
 #include "MM6BoundedPartyInventoryProjection.h"
 
@@ -40,12 +42,35 @@ RawInventoryFields captureRawPartyInventories(
     auto projected = stageBoundedPartyInventory(staged.raw, table, title);
     if (!projected)
         throw std::runtime_error("MM6 raw inventory source is no longer projectable");
-    for (std::size_t index = 0; index < staged.party.pCharacters.size(); ++index)
-        projected->inventory(index) = staged.party.pCharacters[index].inventory;
-    auto captured = captureBoundedPartyInventory(*projected, table, title);
-    if (!captured)
-        throw std::runtime_error("MM6 raw inventory edits are not reversible");
-    return std::move(*captured);
+    RawInventoryFields result;
+    result.ready = true;
+    for (std::size_t character = 0; character < staged.party.pCharacters.size(); ++character) {
+        auto inventory = stageBoundedInventory(staged.raw.characters[character], table, title);
+        inventory->inventory() = staged.party.pCharacters[character].inventory;
+        auto captured = captureBoundedInventory(*inventory, table, title);
+        if (!captured) {
+            for (InventoryConstEntry entry : inventory->inventory().entries()) {
+                const auto refuse = [&](std::string_view reason) {
+                    return std::runtime_error(fmt::format("MM6 character {} inventory record {}: {}",
+                        character + 1, entry.index(), reason));
+                };
+                if (!entry->mm6RawRecord)
+                    throw refuse("item lost its native record");
+                auto item = stageBoundedItem(*entry->mm6RawRecord, table, title);
+                if (!item)
+                    throw refuse("unsupported native item record");
+                setBoundedItem(*item, *entry);
+                if (!captureBoundedItem(*item, table, title))
+                    throw refuse("runtime item fields do not match their native record");
+                if (entry.zone() == INVENTORY_ZONE_EQUIPMENT &&
+                    entry->mm6RawRecord->bodyLocationRaw() != std::to_underlying(entry.slot()))
+                    throw refuse("equipment slot does not match its native body location");
+            }
+            throw std::runtime_error(fmt::format("MM6 character {} inventory placement is not reversible", character + 1));
+        }
+        result.characters[character] = std::move(*captured);
+    }
+    return result;
 }
 
 } // namespace mm6

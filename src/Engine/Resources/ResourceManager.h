@@ -52,6 +52,9 @@ class ResourceManager {
      */
     Sizei iconSize(std::string_view filename);
 
+    /** Whether the explicitly supplied vanilla MM8 archive has both optional MM6 Minotaur appearances. */
+    bool hasMM6MinotaurArt() const { return _mm6MinotaurIcons.isOpen(); }
+
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
      * @return                          The desaturated bitmap, or an empty image if there is no such bitmap.
@@ -141,6 +144,7 @@ class ResourceManager {
  private:
     LodReader _eventsLodReader;
     LodReader _iconsLodReader;
+    LodReader _mm6MinotaurIcons;
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

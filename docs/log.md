@@ -99,3 +99,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   authorized an alternative to managed archival. Clean source and dependency checks precede removal, with a small
   public dependency-history bundle retained privately. One continuing checkout per title and the current chat's
   neutral checkout remain. Both titles' recorded pre-playtest gates pass. The installed app and saves are untouched.
+
+- 2026-11-27: MM6 owner-repair source restores armor arms and class-relative creation colors, retains native records
+  for mixed potions and adds two optional vanilla MM8 Minotaur appearances to the four-person party. Installation
+  and broader acceptance remain pending. Vanilla MM8 is the first MM6/MM7 Minotaur class-mod baseline.

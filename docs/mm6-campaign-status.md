@@ -20,6 +20,25 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## Owner repair candidate
+
+The owner reports armor hiding the forearm, incorrect creation-stat colors, an unexpected bonus-point pool and a
+save refusal on 2026-11-27. The source repair candidate restores the complete arm under armor sleeves and compares
+creation colors with MM6 class baselines. Alchemy products and returned bottles now carry native records through
+menu Save and Load. Reverting each repair reproduces its focused failure, including the save-menu refusal.
+The original executable confirms a shared starting pool of 50, including refunds when lowering stats below class
+baselines. A smaller configurable pool remains a separate mod preference.
+
+Two optional vanilla MM8 Minotaur appearances are selectable in the existing four-person MM6 party when Atlas can
+read the canonical MM8 archive. Their distinct identities, portrait/body art and menu save/load have focused coverage.
+They retain MM6 class choices and initial MM6 voice fallbacks. The separate MM6/MM7 Minotaur class mods use vanilla
+MM8 rules as their first baseline, with the enhanced magic progression deferred. See
+[media and UI](mm6-media-and-ui.md#portraits-and-voice) and [planned mods](mods-and-atlas.md#planned-minotaur-baseline).
+
+This candidate is not installed yet. Broader shared-core controls, fresh-process appearance durability and the
+replacement transaction remain to be completed. The owner's exact unsaved inventory at the earlier refusal is not
+available. A copied existing autosave accepts ordinary starting equipment and saves, without changing original files.
+
 ## Historical installed candidate
 
 `6e779e1dd` was the earlier frozen MM6 and MM7 candidate, installed 2026-11-26. Its fresh-process C0 to C9 chain

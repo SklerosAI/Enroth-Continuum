@@ -12,6 +12,13 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
+- **Owner repair acceptance.** Armor layering, creation colors and a reproduced alchemy save refusal have source
+  repairs and focused positive/negative controls. The replacement is not installed yet, and the owner's original
+  unsaved inventory cannot be reconstructed. Confirm the repaired installed behavior after delivery.
+- **Creation-point preference.** The original MM6 pool is 50 shared points and refunds can raise the displayed
+  remainder above 50. Preserve those rules by default. A configurable creation budget is planned, with the owner's
+  preferred replacement value still unspecified.
+
 ## MM6: campaign and gates
 
 - **Owner sessions.** The working gate needs visible owner play beyond New Sorpigal: travel, a later dungeon, chain

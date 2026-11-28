@@ -448,6 +448,24 @@ older chest-only launch flags still enable the chest button on their own. The en
 follows only an MM7 Enchant Item cast (`CastSpellInfo.cpp`), so it has no MM6 counterpart, and there is no new-game
 corpse setup.
 
+### Planned creation-point budget
+
+A future Atlas mod lets the owner increase or decrease each game's starting character-creation bonus pool.
+Defaults retain that game's verified native budget. MM6 starts with 50 shared points and refunds follow its normal
+class-relative rules. Budget selection, remaining-point accounting and stat colors remain separate concerns.
+This setting is planned, not a current Atlas control.
+
+### Planned Minotaur baseline
+
+The first MM6 and MM7 Minotaur class mods use vanilla MM8 Minotaur and Minotaur Lord rules and original appearance
+assets as their reference. Adapt unsupported skills and mastery ceilings explicitly for each destination game.
+MM6 retains its Master ceiling. Do not substitute the enhanced Self and Light magic design into the first baseline.
+The expanded Body, Mind, Spirit and Light progression, with Dark on MM7's evil route, remains a later planned stage.
+
+MM6's requested appearance addition provides two selectable Minotaurs in its existing four-person party.
+Appearance selection and a new class definition are separate capabilities. MM7's first Minotaur class implementation
+uses the same vanilla MM8 reference. Cross-game transfer remains future work.
+
 ### Dragoon
 
 The MM7-only Dragoon option is off by default. It adds the Dragoon, Lancer, Dragon Knight and Dread Lancer family,

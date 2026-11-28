@@ -7,6 +7,9 @@
 #include <utility>
 
 #include "Engine/Party.h"
+#include "Engine/Engine.h"
+#include "Engine/MM6/MM6Portraits.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Data/HouseEnumFunctions.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -231,6 +234,9 @@ Party stageCoreParty(const Party &live, const CoreSaveFields &fields, GameTitle 
 
     for (size_t i = 0; i < fields.characters.size(); ++i) {
         const CoreCharacterFields &source = fields.characters[i];
+        if (isMinotaurPortraitFace(source.faceId) &&
+            (!engine || !engine->resources()->hasMM6MinotaurArt()))
+            throw std::runtime_error("This MM6 party needs the configured vanilla MM8 Minotaur appearance archive");
         Character &target = staged.pCharacters[i];
         target.name = source.name;
         target.uSex = static_cast<Sex>(source.sex);

@@ -44,7 +44,9 @@ arrays:
   to five years before `mm6::characterBirthYearBase` (1144), clears all skills and grants the family's two code-1
   skills at Novice. Stats reset to the family's starting stats.
 - Every family's starting stats sum to 73. The party shares a pool of 50 bonus points. A stat can go up to 25 and down
-  to two below its starting value.
+  to two below its starting value. The original remaining-points routine at `0x4848D0` starts at 50 and refunds
+  points for stats below their class baseline. Stat colors compare against that same MM6 class baseline, white at
+  the baseline, green above it and red below it. MM7 race baselines do not apply.
 - Each family has nine code-2 skills, of which the player picks two (`Character::GetSkillIdxByOrder`).
 - HP and SP are filled after the starting items are handed out (`MM6CreationVitals.h`), the original's order.
 - The game starts in 1165 (`mm6::calendarStartingYear`) on `oute3.odm`, New Sorpigal.
@@ -311,6 +313,9 @@ Right-clicking a backpack item with an herb or bottle in hand mixes by `useitems
 (`mm6::mixPotions`, MM6.exe 0x410A40). Bottle variants 189 to 196 count as the empty bottle 163. An empty bottle in
 hand or an unsupported pair only shows the clicked item's description. A product replaces the clicked item, records
 the autonote, and consumes the held item. Two potions also return an empty bottle if the backpack has room.
+Both products retain a native item record for saving. The transformation clears bytes 0 to 24 of the clicked record,
+keeps bytes 25 to 27 and writes the product ID and identification flag, as `MM6.exe` does at `0x410FC7`.
+The returned bottle receives a new plain record. Bottle-variant normalization updates the carried native ID too.
 
 The table's E1 to E4 outcomes consume both ingredients and explode. E1 deals 10 to 20 Fire damage. E2 deals 30 to 100
 and tries to break one backpack item. E3 deals 50 to 250 and tries five. E4 eradicates the character, zeros HP and SP
@@ -420,8 +425,8 @@ same native table as the earlier schools.
 
 Create Food consumes its cost even when the current food supply is already high enough. Golden Touch consumes its
 cost even for an artifact or an already broken item, which remain unchanged. Successful conversions use the normal
-found-gold handling, including hireling shares. A freshly mixed potion has a plain item value even without a retained
-native record, since MM6 potions have no power field.
+found-gold handling, including hireling shares. Freshly mixed potions have plain item values and carry native records
+through save and load. MM6 potions have no power field.
 
 The original Destroy Undead DSFT frame names contain an extra `e`. `MM6SpriteArt.h` supplies a fallback only when
 the requested frame is absent and its corrected name exists, preserving supplied artwork under the original name.

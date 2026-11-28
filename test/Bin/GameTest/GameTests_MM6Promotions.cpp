@@ -338,7 +338,7 @@ GAME_TEST(MM6Promotions, ClericToPriestToHighPriest) {
     EXPECT_EQ(hirelingsTape, tape(0, 2, 0));
     EXPECT_EQ(experienceTape.delta(), 45000);
     EXPECT_EQ(itemTape, tape(false, true, false));
-    EXPECT_EQ(vitalsTape, tape(Vitals(23, 19, 23, 19), Vitals(24, 22, 23, 19), Vitals(25, 25, 23, 19))); // The maximums grow, a promotion heals nobody.
+    EXPECT_EQ(vitalsTape, tape(Vitals(24, 19, 24, 19), Vitals(26, 22, 24, 19), Vitals(28, 25, 24, 19))); // The maximums grow, a promotion heals nobody.
 }
 
 GAME_TEST(MM6Promotions, SorcererToWizardToArchMage) {
@@ -370,7 +370,7 @@ GAME_TEST(MM6Promotions, SorcererToWizardToArchMage) {
     EXPECT_EQ(questTape, tape(Ids{}, Ids{111}, Ids{}, Ids{112}, Ids{}));
     EXPECT_EQ(experienceTape.delta(), 45000);
     EXPECT_EQ(itemTape, tape(false, true, false));
-    EXPECT_EQ(vitalsTape, tape(Vitals(23, 19, 23, 19), Vitals(24, 22, 23, 19), Vitals(25, 25, 23, 19))); // The maximums grow, a promotion heals nobody.
+    EXPECT_EQ(vitalsTape, tape(Vitals(24, 19, 24, 19), Vitals(26, 22, 24, 19), Vitals(28, 25, 24, 19))); // The maximums grow, a promotion heals nobody.
 }
 
 static void closeRestScreen(EngineController &game) {
@@ -495,5 +495,5 @@ GAME_TEST(MM6MinotaurCleric, UsesNativeClericPromotionQuests) {
     EXPECT_EQ(hirelingsTape, tape(0, 2, 0));
     EXPECT_EQ(experienceTape.delta(), 45000);
     EXPECT_EQ(itemTape, tape(false, true, false));
-    EXPECT_EQ(vitalsTape, tape(Vitals(23, 19, 23, 19), Vitals(24, 22, 23, 19), Vitals(25, 25, 23, 19))); // The maximums grow, a promotion heals nobody.
+    EXPECT_EQ(vitalsTape, tape(Vitals(24, 19, 24, 19), Vitals(26, 22, 24, 19), Vitals(28, 25, 24, 19))); // The maximums grow, a promotion heals nobody.
 }

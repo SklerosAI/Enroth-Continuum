@@ -237,7 +237,7 @@ Sizei ResourceManager::localizedIconSize(std::string_view filename) {
 
 RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (_gameTitle == GameTitle::MM7 && name == arcomage::architectIcon)
+    if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decode(dfs->read(name));
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
     if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
@@ -282,7 +282,7 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
 
 Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
-    if (_gameTitle == GameTitle::MM7 && name == arcomage::architectIcon)
+    if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decodeSize(dfs->read(name));
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
     if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {

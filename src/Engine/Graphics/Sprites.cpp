@@ -140,8 +140,10 @@ void SpriteFrameTable::InitializeSprite(signed int uSpriteID) {
                                 }
                             }
 
-                            // MM6 has no image for some octants, most of its arrow frames only have front and back views.
-                            const bool blankOctant = engine->gameTitle() == GameTitle::MM6 && !engine->resources()->hasSprite(spriteName);
+                            // MM6 has no image for some octants, most of its arrow frames only have front and back views. MM8's
+                            // decoration list points unused and placeholder decorations at the "null" frame, which has no image.
+                            const bool blankOctant = (engine->gameTitle() == GameTitle::MM6 && !engine->resources()->hasSprite(spriteName)) ||
+                                                     (engine->gameTitle() == GameTitle::MM8 && pSpriteSFrames[iter_uSpriteID].textureName == "null");
                             GraphicsImage *sprite = blankOctant ? nullptr : assets->getSprite(spriteName);
                             assert(sprite || blankOctant);
                             pSpriteSFrames[iter_uSpriteID].sprites[i] = sprite;

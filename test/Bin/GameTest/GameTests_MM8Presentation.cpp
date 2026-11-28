@@ -100,3 +100,17 @@ GAME_TEST(MM8Presentation, MapTypeFollowsFileExtension) {
                             pMapTable->GetMapInfo("eleme.blv")));
     EXPECT_EQ(levelTape, tape(LEVEL_NULL, LEVEL_OUTDOOR, LEVEL_NULL, LEVEL_OUTDOOR, LEVEL_NULL, LEVEL_INDOOR));
 }
+
+GAME_TEST(MM8Presentation, NullDecorationDrawsNothing) {
+    // A decoration that MM8's decoration list points at the "null" sprite frame stopped the game when it came into view
+    // on Ravenshore.
+    createProtagonist(game);
+    dismissIntroductoryConversation(game);
+    engine->config->debug.NoActors.setValue(true);
+    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+    game.teleportTo(ravenshore, Vec3f(2208, 4200, 240), 90); // Facing level decoration 439 at (2208, 4672).
+    auto mapTape = tapes.map();
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(mapTape, tape(ravenshore));
+}

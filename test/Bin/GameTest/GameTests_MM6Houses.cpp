@@ -2708,6 +2708,8 @@ GAME_TEST(MM6Arcomage, InheritedMatchRunsAndForfeitDoesNotAwardVictory) {
     startMM6NewGame(game);
     if (!engine->resources()->hasArcomageArt())
         GTEST_SKIP() << "Original MM7 Arcomage art must be configured by reference";
+    const RgbaImage sprites = engine->resources()->icon("mm7-arcomage/sprites.pcx");
+    EXPECT_TRUE(std::ranges::any_of(sprites.pixels(), [](Color pixel) { return pixel.a == 0; }));
     enterThroughDoor(game, kTavernDoor, 0);
     game.pressGuiButton("House_Npc0");
     game.tick();

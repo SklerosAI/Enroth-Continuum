@@ -255,7 +255,13 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
         const std::string_view source = std::string_view(name).substr(arcomagePrefix.size());
         if (!_arcomageIcons.isOpen() || (source != "layout.pcx" && source != "sprites.pcx"))
             throw std::runtime_error("MM6 Arcomage requires its configured original MM7 archive");
-        return pcx::decode(lod::decodeMaybeCompressed(_arcomageIcons.read(source)));
+        RgbaImage result = pcx::decode(lod::decodeMaybeCompressed(_arcomageIcons.read(source)));
+        const ResourceMask mask = valueOr(_masks.icons, std::string(source));
+        if (mask.mode == MASK_COLOR)
+            for (Color &pixel : result.pixels())
+                if (pixel == mask.color)
+                    pixel = Color();
+        return result;
     }
     if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decode(dfs->read(name));

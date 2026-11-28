@@ -219,6 +219,13 @@ CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, 
     return CAST_RESULT_SUCCEEDED;
 }
 
+CastResult castDarkGrasp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite,
+                         Pid target, const AIDirection &direction) {
+    pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
+    launchProjectile(cast, spellLevel, mastery, sprite, target, direction);
+    return CAST_RESULT_SUCCEEDED;
+}
+
 CastResult castFlameBlast(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite,
                           Pid target, const AIDirection &direction) {
     pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
@@ -316,6 +323,26 @@ void fearImpact(int spriteIndex, Pid target) {
     const SpriteObject &object = pSpriteObjects[spriteIndex];
     if (target.type() == OBJECT_Actor && frighten(pActors[target.id()], object.spell_level, object.spell_skill))
         EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&pActors[target.id()], Color());
+    SpriteObject::Remove(spriteIndex);
+}
+
+bool isDarkGraspProjectile(int spriteIndex) {
+    return pSpriteObjects[spriteIndex].spriteId == spriteForSpell(SPELL_DARK_DARK_GRASP);
+}
+
+void darkGraspImpact(int spriteIndex, Pid target) {
+    const SpriteObject &object = pSpriteObjects[spriteIndex];
+    if (target.type() == OBJECT_Actor && pActors[target.id()].DoesDmgTypeDoDamage(DAMAGE_DARK)) {
+        Actor &actor = pActors[target.id()];
+        const Mastery mastery = object.spell_skill;
+        const Time expiry = pParty->GetPlayingTime() + Duration::fromMinutes((mastery == MASTERY_GRANDMASTER ? 10 : 5) * object.spell_level);
+        actor.buffs[ACTOR_BUFF_SLOWED].Apply(expiry, mastery, 4, 0, 0);
+        actor.buffs[ACTOR_BUFF_HALVED_ARMOR].Apply(expiry, mastery, 0, 0, 0);
+        actor.mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Apply(expiry, mastery, 0, 0, 0);
+        actor.mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Apply(expiry, mastery, 0, 0, 0);
+        actor.attributes |= ACTOR_AGGRESSOR;
+        EngineIocContainer::ResolveSpellFxRenderer()->sparklesOnActorAfterItCastsBuff(&actor, Color());
+    }
     SpriteObject::Remove(spriteIndex);
 }
 

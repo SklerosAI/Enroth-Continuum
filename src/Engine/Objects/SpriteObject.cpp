@@ -817,6 +817,11 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
         return 0;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && mm8::isDarkGraspProjectile(uLayingItemID)) {
+        mm8::darkGraspImpact(uLayingItemID, pid);
+        return 0;
+    }
+
     // MM6 Ice Bolt and Static Charge fly as the sprites of MM7 Recharge Item and Feather Fall, and hit like bolts.
     const bool mm6Bolt = engine->gameTitle() == GameTitle::MM6 &&
                          (object->spriteId == SPRITE_SPELL_WATER_RECHARGE_ITEM || object->spriteId == SPRITE_SPELL_AIR_FEATHER_FALL);

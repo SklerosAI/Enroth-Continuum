@@ -23,6 +23,22 @@ namespace mm8 {
 CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana);
 
 /**
+ * Launches Dark Grasp's projectile at the target, or along the party's view when there is none.
+ *
+ * @param cast                          Queued cast.
+ * @param spellLevel                    Caster's Dark Magic level.
+ * @param mastery                       Caster's Dark Magic mastery.
+ * @param mana                          Spell points the cast costs.
+ * @param sprite                        Spell sprite with Dark Grasp's object set.
+ * @param target                        Monster the spell aims at, or none.
+ * @param direction                     Direction toward the target, or the party's view when there is none.
+ * @return                              How the cast ended.
+ * @offset 0x42750E
+ */
+CastResult castDarkGrasp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite,
+                         Pid target, const AIDirection &direction);
+
+/**
  * Launches Flame Blast's fireball at the target, or along the party's view when there is none.
  *
  * @param cast                          Queued cast.
@@ -104,5 +120,21 @@ bool isFearProjectile(int spriteIndex);
  * @offset 0x46CB60
  */
 void fearImpact(int spriteIndex, Pid target);
+
+/**
+ * @param spriteIndex                   Index into `pSpriteObjects`.
+ * @return                              Whether the sprite is Dark Grasp's projectile in flight.
+ */
+bool isDarkGraspProjectile(int spriteIndex);
+
+/**
+ * Unless the monster that Dark Grasp's projectile hit resists through its Dark resistance, quarters its speed, halves
+ * its armor and its melee damage and keeps it from shooting and casting. Removes the projectile.
+ *
+ * @param spriteIndex                   Index of the projectile in `pSpriteObjects`.
+ * @param target                        What the projectile hit.
+ * @offset 0x46C63D
+ */
+void darkGraspImpact(int spriteIndex, Pid target);
 
 } // namespace mm8

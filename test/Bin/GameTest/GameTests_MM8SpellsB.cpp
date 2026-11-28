@@ -254,3 +254,35 @@ GAME_TEST(MM8SpellsB, SummonWisp) {
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(17040));
     EXPECT_CONTAINS(statusTape, std::string("This character can't summon any more monsters!"));
 }
+
+GAME_TEST(MM8SpellsB, DarkGrasp) {
+    // Dark Grasp was refused as an unimplemented spell. It quarters the speed of the monster it hits, halves its armor
+    // and its melee damage and keeps it to melee, for 5 minutes per point of skill at Master. MM8 has no spellbook
+    // page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, SKILL_DARK, CombinedSkillValue(2, MASTERY_MASTER), SPELL_DARK_DARK_GRASP);
+    const int target = game.spawnMonster(ahead(1000), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    const int bystander = game.spawnMonster(ahead(1000, 300), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    game.tick(); // The monsters show up on screen.
+    auto buffsTape = actorTapes.custom({target, bystander}, [](const Actor &actor) {
+        return std::tuple(actor.buffs[ACTOR_BUFF_SLOWED].Active() ? actor.buffs[ACTOR_BUFF_SLOWED].power : 0,
+                          actor.buffs[ACTOR_BUFF_HALVED_ARMOR].Active(), actor.mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY].Active(),
+                          actor.mm8Buffs[ACTOR_BUFF_MM8_DAMAGE_HALVED].Active());
+    });
+    auto timeLeftTape = landedBuffDurationTape(tapes, [target]() -> const SpellBuff & { return pActors[target].mm8Buffs[ACTOR_BUFF_MM8_MELEE_ONLY]; });
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    auto spritesTape = tapes.sprites();
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_DARK_DARK_GRASP);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(10); // The projectile flies to the monster.
+
+    EXPECT_EQ(buffsTape, tape({std::tuple(0, false, false, false), std::tuple(0, false, false, false)},
+                              {std::tuple(4, true, true, true), std::tuple(0, false, false, false)}));
+    EXPECT_EQ(timeLeftTape.max(), Duration::fromMinutes(10));
+    EXPECT_EQ(mpTape.delta(), -45);
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(18070));
+    EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(9070));
+}

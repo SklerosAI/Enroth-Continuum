@@ -17,6 +17,7 @@
 #include "Engine/MM6/MM6MonsterProjectile.h"
 #include "Engine/MM6/MM6PlayerSpell.h"
 #include "Engine/MM6/MM6ScreenOverlays.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 
@@ -756,6 +757,15 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
             pActors[object->spell_caster_pid.id()].attributes |= ACTOR_LAST_SPELL_MISSED;
         }
     }
+
+    if (engine->gameTitle() == GameTitle::MM8 && object->spriteId == spriteForSpell(SPELL_DARK_ELF_BLIND))
+        return mm8::blindImpact(uLayingItemID, pid);
+    if (engine->gameTitle() == GameTitle::MM8 && object->spriteId == spriteForSpell(SPELL_DARK_ELF_DARKFIRE_BOLT))
+        return mm8::damageBoltImpact(uLayingItemID, pid);
+    if (engine->gameTitle() == GameTitle::MM8 && object->spriteId == spriteForSpell(SPELL_VAMPIRE_LIFEDRAIN))
+        return mm8::damageBoltImpact(uLayingItemID, pid);
+    if (engine->gameTitle() == GameTitle::MM8 && object->spriteId == spriteForSpell(SPELL_VAMPIRE_CHARM))
+        return mm8::charmImpact(uLayingItemID, pid);
 
     if (engine->gameTitle() == GameTitle::MM6 && object->spell_caster_pid.type() == OBJECT_Actor &&
         mm6::monsterObjectImpact(object->spriteId) != mm6::MonsterObjectImpact::None)

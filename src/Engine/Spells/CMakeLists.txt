@@ -7,6 +7,7 @@ set(ENGINE_SPELLS_SOURCES
         MM6PowerCureRules.cpp
         MM6TimedCureRules.cpp
         MM6CombatBuffRules.cpp
+        MM8RacialSpells.cpp
         MM8SpellCasts.cpp
         MM8SpellData.cpp
         Spells.cpp)
@@ -18,6 +19,7 @@ set(ENGINE_SPELLS_HEADERS
         MM6PowerCureRules.h
         MM6TimedCureRules.h
         MM6CombatBuffRules.h
+        MM8RacialSpells.h
         MM8SpellCasts.h
         MM8SpellData.h
         SpellBuff.h
@@ -38,7 +40,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm6_spell_rules)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm6_spell_rules)
 
-    add_library(test_engine_mm8_spell_data OBJECT Tests/MM8SpellData_ut.cpp)
+    add_library(test_engine_mm8_spell_data OBJECT Tests/MM8SpellData_ut.cpp Tests/MM8RacialSpells_ut.cpp)
     target_link_libraries(test_engine_mm8_spell_data PUBLIC testing_unit engine_spells)
     target_check_style(test_engine_mm8_spell_data)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_spell_data)

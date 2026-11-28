@@ -2770,7 +2770,7 @@ GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
         Character &wearer = pParty->pCharacters[0];
         if (minotaur::ready(GameTitle::MM6))
             wearer.classType = static_cast<Class>(18);
-        wearer.uEndurance = 11; // An older-style saved Minotaur retains its stored stat after the new creation baseline.
+        wearer._stats[ATTRIBUTE_ENDURANCE] = 11; // An older-style saved Minotaur retains its stored stat after the new creation baseline.
         Item sapphire = wearer.inventory.take(wearer.inventory.find(static_cast<ItemId>(299)));
         (*sapphire.mm6RawRecord)[24] = std::to_underlying(ITEM_SLOT_RING1);
         ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING1, sapphire));
@@ -2787,7 +2787,7 @@ GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
     });
     saveFromMenu(game);
     loadFromMenu(game, "save001.ec6");
-    EXPECT_EQ(pParty->pCharacters[0].uEndurance, 11);
+    EXPECT_EQ(pParty->pCharacters[0]._stats[ATTRIBUTE_ENDURANCE], 11);
     if (minotaur::ready(GameTitle::MM6))
         EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
     EXPECT_TRUE(pParty->pCharacters[0].wearsItem(static_cast<ItemId>(299)));

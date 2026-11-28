@@ -29,6 +29,8 @@
 
 #include "Io/Mouse.h"
 
+#include "Utility/Exception.h"
+
 #include "Engine/Random/Random.h"
 
 static constexpr IndexedArray<MagicSchool, HOUSE_TYPE_FIRE_GUILD, HOUSE_TYPE_DARK_GUILD> guildSpellsSchool = {
@@ -233,6 +235,8 @@ void GUIWindow_MagicGuild::houseDialogueOptionSelected(DialogueId option) {
 }
 
 void GUIWindow_MagicGuild::onHouseEntered() {
+    if (engine->gameTitle() == GameTitle::MM8)
+        throw Exception("MM8 guilds sell books of all twelve schools and keep membership in other award bits, which isn't implemented yet");
     if (buildingType() < HOUSE_TYPE_FIRE_GUILD || buildingType() > HOUSE_TYPE_DARK_GUILD)
         return;
     if (!_vendorRefreshVisit.takeMM7EntryRefresh(

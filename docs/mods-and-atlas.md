@@ -473,7 +473,8 @@ growth and save rules, including the distinction between the latest source and t
 
 - A read-only game-menu panel that lists the MM7 options Atlas supplied at launch and the live Fortune's Turn checkbox.
   The owner selected it for the backlog. It is not implemented.
-- Loot reroll for MM8 is future work.
+- Fortune's Turn and the other MM8 mod ports are required by the [MM8 mod plan](mm8-mods-and-custom-characters.md).
+  No MM8 mod runtime is implemented yet.
 - From the save-and-reload tactics reviewed on 2026-11-20: an in-shop reroll button needs a purchase guard and is
   deferred, since vendor refresh on entry already covers the shortcut. Rerolling hireling professions would mutate the
   map's generated NPCs and is deferred. Repeating a dragon corpse's payout after Take is excluded.

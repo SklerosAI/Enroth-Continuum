@@ -21,7 +21,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
 - [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md): whether MM6 is ready for an end-to-end playthrough, the
   player-reachable crashes it tracks, the system rows and the conditions that flip the verdict.
-- [Open questions](open-questions.md): open questions and known bugs across MM6 and MM7.
+- [Open questions](open-questions.md): open questions and known bugs across MM6, MM7 and MM8.
 - [Releases](releases.md): release tags, their provenance, how a release is built and checked.
 
 ## Engine
@@ -49,6 +49,19 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   autosaves and atomic writes.
 - [MM6 GrayFace patch reference](mm6-grayface-patch-reference.md): GrayFace Patch 2.5.7 fixes cross-referenced against
   our runtime, the fix-them-all decision and the data-fix inventory.
+
+## MM8
+
+- [MM8 status](mm8-status.md): data-ready, runtime absent, title isolation and the first vanilla acceptance gate.
+- [MM8 assets](mm8-assets.md): verified local installer and installation, archive/media checks and their limits.
+- [MM8 implementation plan](mm8-implementation-plan.md): full campaign scope, dependency gates, system coverage,
+  regression cadence, native-save compatibility and installed acceptance.
+- [MM8 architecture](mm8-architecture.md): minimal shared-engine seams, active roster view, native ID translation,
+  resource roles, native-first saves and title-specific behavior.
+- [MM8 data and rules](mm8-data-and-rules.md): source/data research on binary layouts, tables, events, executable
+  rules and the MM6 port lessons that shape the implementation.
+- [MM8 mods and custom characters](mm8-mods-and-custom-characters.md): required mod ports, data-driven Inn recruits,
+  Dragoon and enhanced Minotaur Self/Light progression.
 
 ## Tooling
 

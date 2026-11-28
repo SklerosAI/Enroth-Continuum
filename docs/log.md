@@ -107,3 +107,13 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: Added the optional Minotaur Cleric class family to MM6 and MM7 with native Cleric promotion quests,
   Cleric spell points and shared equipment restrictions. Both borrowed appearances and MM7 equipment renders pass
   focused checks. MM8 Light or Dark character creation remains planned. Installation remains pending.
+- 2026-11-27: Added the MM8 wiki section and verified the owned installer against the existing extracted installation.
+  Local assets are ready for discovery. The temporary comparison extraction is removed, and the MM8 runtime remains gated.
+- 2026-11-27: Codex and Claude cross-review a unified full-MM8 implementation plan, architecture and data/rules research.
+  Local inspection establishes language archive layouts, candidate map/table/event adaptations and GOG rule-table locations.
+  The plan favors shared mechanisms, translated IDs, a roster view and native-first saves. No runtime code changes.
+- 2026-11-27: The owner authorizes MM8 implementation with custom Inn recruit connections, Dragoon, Minotaur
+  Self/Light progression to GM at Lord, Fortune's Turn and the other existing mod ports. The roadmap adds P9 and
+  a dedicated mod specification. Runtime acceptance remains open.
+
+- 2026-11-27: Recorded trilogy Minotaur Cleric SP and equipment parity, MM7 priority, and planned MM8 Light/Dark creation choice.

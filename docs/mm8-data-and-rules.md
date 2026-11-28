@@ -1,0 +1,363 @@
+# MM8 data and rules
+
+What the MM8 data files and executable contain, how each differs from what our MM7 and MM6 loaders read, and what
+that means for the amount of new code an MM8 runtime needs.
+
+## Evidence and boundary
+
+Everything on this page was checked on 2026-11-27 against the owner's GOG installation of MM8 in
+`Game Data/MM8`, with the MM7 and MM6 installations as controls, at source revision `4d1e9c714`. Checks were
+read-only: archive directories, decompressed entries, exact-consumption readers for maps and tables, an instruction
+scan of every event script, and byte reads of the executable. Nothing ran the game. A claim that only rests on the
+public MMExtension reference says so.
+
+Exact consumption proves record framing and sizes. It does not prove what each field means. Field meanings below
+come from content checks (a position equal to its initial position, counts that sum to a section length, values in
+range) and from MMExtension. Which fields an MM8 rule actually reads is settled only by the MM8 executable and by
+runtime tests.
+
+The private evidence, decoded copies and the reader scripts are under
+`local-game-data/mm8/plan-research-2026-11-27/`, indexed from `local-game-data/private-wiki/mm8/STATUS.md`. Nothing
+extracted from the game is on this page beyond sizes, counts, addresses and descriptions of rules. Source line and
+call-site counts that would go stale are in the private `code-census-4d1e9c714.md` beside the evidence.
+
+## How much is new
+
+MM8's files are close to MM7's. Most formats are MM7's with different bounds and identifiers, and the genuinely new
+formats are few. Framing says nothing about rules, so the rules row lists candidates, not established reuse:
+
+| Area | Reuse MM7 | Parameterize | New |
+| --- | --- | --- | --- |
+| Archives | Compression, image, sprite and palette decoding | Archive roles per title | The `MMVIII` language-archive directory entry and payload header |
+| Binary tables | 9 of 13 tables | Tile table chosen per map | Monster and sound descriptor structs, both from a 64-byte name |
+| Text tables | About 15 tables | About 12 tables, mostly array bounds and blank rows | `roster.txt` and `pcnames.txt` parsers |
+| Maps and deltas | Every section but five | Outdoor header size, tile table selector | Sector, light and actor structs, map-note section |
+| Events | `.str` and most opcodes | Variable IDs, character selectors, three operand layouts | Six MM8 opcodes, used by 58 records |
+| Rules | Candidates only: each MM7 rule primitive needs a same, different or unknown verdict | Class, skill and spell tables from the executable | Racial abilities, five-member party with a roster |
+| Interface | Widgets, rendering, hit-testing | Every resource name and position | MM8 screens that MM7 lacks, such as the inn |
+
+The MM6 port is the yardstick for what to avoid, see [Lessons from the MM6 port](#lessons-from-the-mm6-port).
+
+## Archives
+
+MM8 keeps graphics in `bitmaps.lod`, `icons.lod` and `sprites.lod` and maps in `games.lod`, like MM7. Text tables,
+event scripts and binary tables move to `Data/EnglishT.lod`. Sounds and some interface art move to
+`Data/EnglishD.lod`. There is no `Sounds` folder and no `audio.snd`. Movies are `Anims/mightdod.vid` and
+`Anims/magicdod.vid`. Music is MP3 in `Music`.
+
+The two `English*` archives use a different LOD layout, version string `MMVIII` with root directory `language`:
+
+- A directory entry is 76 bytes: a 64-byte name, then offset, size and a zero word. `LodFileEntry_MM8` in
+  [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h) reads only 16 name bytes. In `EnglishD.lod` 350 names
+  are longer than that, and 41 are lost to collisions once cut. Every full name is unique and the directory is
+  sorted case-insensitively, so there are no native duplicate names to resolve. Fix the entry struct and the
+  writer, and keep strict duplicate checks.
+- An entry payload starts with a 96-byte header: a 64-byte name, then the same 32 bytes as the tail of
+  `LodImageHeader_MM6` (data size, decompressed size, flags `0x100`). `lod::detectCompressedPseudoImage` in
+  [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp) knows only the 48-byte header, so nothing in these
+  archives decodes today. With the wider header every entry in both archives decompresses to its declared size.
+
+`games.lod` map entries use the usual compressed header and decode today. `ResourceManager::open` picks
+`data/events.lod` for every title but MM6, and `AudioPlayer` always opens `sounds/audio.snd`. Both become archive
+roles chosen per title, with a sound source that reads WAV entries out of a LOD.
+
+## The executable
+
+The GOG installation has three executable files, and only one holds rules:
+
+| File | What it is |
+| --- | --- |
+| `MM8.exe` | A 12 KB launcher. It starts `MM8-Rel.exe` and exits. |
+| `MM8.ICD` | The retail SafeDisc image of the same build. Its code and data sections are encrypted, so table reads return noise. |
+| `MM8-Rel.exe` | The decrypted game, version 1.0 (file version 1.0.0.1, PE timestamp 2000-02-10), image base `0x400000`. |
+
+Accept exactly this `MM8-Rel.exe`, recognized by the fingerprint recorded in the private evidence, the way
+[MM6 accepts one build](mm6-executable-rules.md#accepted-executable). A refusal should say which of the other files
+it found.
+
+Every MM8 address in MMExtension and in the GrayFace patch belongs to a different build, the version 1.1 `mm8.exe`
+that GrayFace Patch 2.5.7 installs over the launcher. It is a relink, not a byte patch, and its data section starts
+`0x2000` lower. There is no constant offset between the builds. Each table was found in `MM8-Rel.exe` by searching for
+the 1.1 table bytes and confirmed by an equal count of code references in both builds. A diff of the rule-data
+region with pointers masked finds one rule difference: Psychic Shock's damage dice, which 1.1 fixes.
+
+Rule tables located in `MM8-Rel.exe`, with the 1.1 address for cross-checking against MMExtension:
+
+| Table | 1.0 address | 1.1 address | Shape | MM7 counterpart in our source |
+| --- | --- | --- | --- | --- |
+| HP base, SP base, HP per level, SP per level | `0x4FF9EC`, `0x4FF9FC`, `0x4FFA0C`, `0x4FFA1C` | `0x4FD9DC`, `0x4FD9EC`, `0x4FD9FC`, `0x4FDA0C` | 16 bytes each, by class | Arrays in `Character.cpp` |
+| Starting stats | `0x4FFA2C` | `0x4FDA20` | 16 classes × 7 stats × 4 bytes | `StatTable` in `Character.cpp`, by race |
+| Starting skills | `0x4FFBEC` | `0x4FDBE0` | 8 families × 39 skills, 0 none, 1 choosable, 2 given | `pSkillAvailabilityPerClass` in `mm7_data.cpp` |
+| Mastery caps | `0x4FFD24` | `0x4FDD18` | 16 classes × 39 skills, 0 to 4 | `skillMaxMasteryPerClass` in `mm7_data.cpp` |
+| Weapon recovery | `0x4FFF94` | `0x4FDF88` | 13 × int16 | `base_recovery_times_per_weapon_type` |
+| Spells | `0x4F6860` | `0x4F4870` | 133 rows of 20 bytes | `pSpellDatas` in `Spells.cpp` |
+| Spell sounds and objects | `0x50012E`, `0x4F6638` | `0x4FE12A`, `0x4F4648` | 132 × int16, 137 × 4 bytes | Source arrays in `Spells.cpp` |
+| House movies | `0x4F86A0` | `0x4F66D8` | 161 rows of 16 bytes | `pAnimatedRooms` in `UIHouses.cpp` |
+| Transport routes and index | `0x502D98`, `0x5030B8` | `0x500DF8`, `0x501118` | 25 × 32 bytes, 20 × 4 bytes | `Transport.cpp` |
+| Town portal | `0x4FEA98` | `0x4FCA88` | 6 × 20 bytes | `TownPortalBook.cpp` |
+| Shop item kinds and levels | from `0x5027A4` | from `0x5007F0` | see private notes | `Shops.cpp` |
+| Guild cost, training caps, guild spells | `0x502CD0`, `0x502CFC`, `0x5031D8` | `0x500D30`, `0x500D5C`, `0x501238` | integer arrays | `NPCTopics.cpp`, `Training.cpp`, `MagicGuild.cpp` |
+| Player faces, face animations, voice counts | `0x4FEB88`, `0x4FF670`, `0x4FF0B0` | `0x4FCB78`, `0x4FD660`, `0x4FD0A0` | 30 pointers, 110 × 8, 49 × 30 | Arrays in `mm7_data.cpp` |
+| Condition order, condition and ageing modifiers, stat bonus steps | `0x4FFFB0` to `0x5000F0` | not in MMExtension | see private notes | `Conditions.cpp`, `Character.cpp` |
+
+The last row was found by value. Those six tables hold the same values as the MM7 tables OpenEnroth hardcodes. Which
+stat feeds spell points is a `switch` in code, not a table: Intellect for Necromancer, Dark Elf and Dragon,
+Personality for Cleric, Minotaur and Vampire, none for Knight and Troll. Regeneration was not found as a table.
+
+`mm6::Executable` in [MM6Executable.h](../src/Engine/MM6/MM6Executable.h) is a generic reader by virtual address.
+Only its accepted hash is MM6's. Move it beside the shared code, give it an accepted-image list per title, and
+MM8 needs only decoders.
+
+## Binary tables
+
+The deserializers in [TableSerialization.cpp](../src/Engine/Snapshots/TableSerialization.cpp) read counts and then
+the counted records, and must consume the whole entry. Most have one count. `dsft` has a frame count and an index
+count. The verdicts below are about framing. Field meanings still need checking where a consumer reads them.
+
+| Table | MM7 record | MM8 record | Verdict |
+| --- | --- | --- | --- |
+| `dchest`, `doverlay`, `dpft`, `dtft` | MM7 | MM7, same contents | Reuse |
+| `ddeclist`, `dift`, `dobjlist`, `dsft`, `dtile` | MM7 | MM7, different counts | Reuse |
+| `dtile2`, `dtile3` | absent | MM7 tile record | Reuse the tile parser. Each outdoor map picks `dtile`, `dtile2` or `dtile3` by a byte of its header. |
+| `dmonlist` | 152 bytes | 184 bytes | New struct. The name field grows from 32 to 64 bytes. Drop the hard 277-record check. |
+| `dsounds` | 120 bytes | 152 bytes | New struct, also a 64-byte name. MM7's sound-ID corrections in the same file must not apply. |
+
+## Text tables
+
+Line splitting into fixed arrays pads short rows and drops long ones, so an extra column doesn't make a parser
+fail. It doesn't make the columns mean the same thing either, which is a per-table check. Identifiers beyond an MM7
+array bound and empty number cells do make parsers fail.
+
+| Table | MM8 versus MM7 | Verdict |
+| --- | --- | --- |
+| About 15 tables, listed below | Same layout | Reuse |
+| `global.txt` | More IDs. Some MM7 IDs change meaning. MM8 class, racial skill and party strings sit above MM7's range. | Translate localization IDs |
+| `class.txt` | Same rows and columns, 16 real classes, the rest placeholders | Translate class IDs |
+| `skilldes.txt` | 39 skills, racial abilities inserted after Dark Magic, Regeneration added, Diplomacy and Thievery gone | Translate skill IDs |
+| `spells.txt` | 132 spells in 12 schools. IDs 100 to 132 are the Dark Elf, Vampire and Dragon schools, 22 of those slots unused. A few changes within 1 to 99. | Translate spell IDs |
+| `items.txt`, `rnditems.txt` | One more header line, items to 802. `rnditems.txt` hardcodes MM7's section length. | Title bounds |
+| `monsters.txt`, `hostile.txt`, `placemon.txt` | Fewer real monsters, new attack-preference letters, 67 monster types, unique names to 130 | Title bounds, blank rows, preference letters |
+| `autonote.txt`, `trans.txt`, `npcdata.txt`, `npctext.txt` | IDs beyond MM7's fixed arrays (`npctext` to 1007 against 789) | Title bounds. Today some would write out of bounds. |
+| `2devents.txt` | Same columns. A proprietor-picture column MM7 leaves empty is filled. New house types: spell shop, elemental guild, the inn. | New house types |
+| `npcdist.txt`, `npcnames.txt`, `npcprof.txt` | Absent. `LodReader::read` throws on a missing entry. | Skip for MM8 |
+| `roster.txt` | MM8 only. One header row of field labels, then 51 numbered character records with stats, skills, spells and equipment. | New parser |
+| `pcnames.txt` | MM8 only. Random names by species and sex. | New parser |
+
+The tables reused as they are: `stats.txt`, `stditems.txt`, `spcitems.txt`, `potion.txt`, `potnotes.txt`,
+`merchant.txt`, `history.txt`, `awards.txt`, `quests.txt`, `scroll.txt`, `npcgreet.txt`, `npcgroup.txt`, `npcnews.txt`,
+`npctopic.txt` and `mapstats.txt`, which has blank rows to skip. Two `spcitems.txt` enchantments change their target
+monster kind, so the slaying logic keyed on them is title data.
+
+MM8 also ships the source spreadsheets of its binary tables (`sounds.txt`, `sft.txt` and others). The engine reads
+the binary tables and doesn't need them. `quest.txt` beside `quests.txt` looks like a leftover and nothing needs it.
+
+## Maps and deltas
+
+A reader with our MM7 layouts consumes every MM7 map and delta file exactly. The same reader with five MM8 changes
+consumes every MM8 file in `games.lod` exactly, and without them none. Each changed size was moved by two and four
+bytes and then failed, so the sizes are the only fits near MM7's.
+
+| File | Changed section | MM7 | MM8 | What changes |
+| --- | --- | --- | --- | --- |
+| `.blv` | Sector | `0x74` | `0x78` | A 32-bit field after the flags, zero in all shipped sectors. MMExtension calls it the EAX environment. |
+| `.blv` | Light | 16 | 20 | A light group ID is appended. MM8's ToggleIndoorLight switches a group, MM7's switches one light by index. |
+| `.dlv`, `.ddm` | Actor | `0x344` | `0x3CC` | Monster info grows to `0x60` with 16-bit resistances, and the buff array grows from 22 to 30 slots. |
+| `.dlv`, `.ddm` | Map notes | absent | 100 × 306 bytes | A new section after the weather block, the automap notes. Every shipped record is empty. |
+| `.odm` | Header | 176 | 180 | A 32-bit field at the end, zero everywhere. The last byte of the description picks the tile table. |
+
+The weather block keeps its size. Bytes MM7 leaves unused hold MM8 environment flags and a ceiling height. Faces,
+vertices, BSP nodes, decorations, spawn points, chests, sprite objects, doors, outdoor models and terrain maps keep
+MM7's layouts. MM8 outdoor tile IDs look like direct tile indexes, as in MM6, rather than MM7's tileset lookup. That
+is inferred from the values and still needs a render check.
+
+The world codec is therefore MM7's with three new structs, a new section and two parameters. MM7 saves carry map
+deltas in the same format as the shipped `.dlv` and `.ddm` files, so MM8 saves likely do too. That stays
+provisional until a native MM8 save is inspected.
+
+## Events and strings
+
+`.str` files are unchanged. Every MM8 `.evt` file frames cleanly under MMExtension's MM8 instruction layouts. A model
+of our parser's size checks predicts that it rejects 22 of the 62 MM8 scripts, `global.evt` among them, and
+misaligns 39 more. The parser itself was not run on them. The differences:
+
+| Item | MM8 | Our parser today, as modeled |
+| --- | --- | --- |
+| MoveToMap | House ID is 16-bit | Reads 8 bits, then misaligns or throws |
+| IsActorKilled | One more byte before the jump target | Throws on leftover bytes |
+| InputString | Uses the question layout MM6 already has | Throws for MM7 framing |
+| SummonItem | First operand is an item ID, including random-item codes | Read as a sprite ID |
+| StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Used, layouts known from MMExtension | Empty cases that trip the `requireSize` assert |
+| Variable IDs | Match MM7 up to `0x43` and at `0x5E`. From `0x69` up each is MM7's plus two. One new variable, the party size. | Read as MM7 IDs, so most resolve wrong |
+| Character selector | 0 to 4 are the five members, then all, random and current | MM7 reads 4 as current. MM8 data uses 4 for the fifth member. |
+| ChangeEvent | Piecewise decoration-to-event mapping, see the note in [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp) | Linear MM7 mapping |
+| ToggleIndoorLight | Light group | Light index |
+
+Variable IDs and selectors are a dialect translation at parse time, into the engine's existing variable enum, plus
+the new party-size variable. The six new opcodes and InputString need interpreter handlers. That covers framing.
+Light groups, ChangeEvent's mapping, whose PC parity the source comment already leaves open, and variable storage
+are semantic and need the executable.
+
+The variable shift is not a complete translation. MM7 splits the hundred map-block variables into 75 map variables
+and 25 decoration variables, and the decoration ones are also reached by ChangeEvent and decoration events. MM8
+scripts use map-block indexes 0 to 53 only, so none touches the 75 to 99 boundary, and the scripts can't say whether
+MM8 keeps that split. MM7 scripts do reach index 98. The MM8 split has to come from the executable's variable
+dispatch. Tests then pin identity and backing storage at indexes 74, 75 and 99, and decoration state through
+leaving, returning and save.
+
+## Identity spaces
+
+The engine enums are numbered as MM7 data numbers them, and they are already a union across titles. MM6 uses
+`SKILL_DIPLOMACY` and `SKILL_THIEVERY`, which MM7 never does, through the same `Skill` enum. MM8 renumbers enough
+that no MM8 data number can be taken as an engine value:
+
+| Space | MM7 | MM8 |
+| --- | --- | --- |
+| Classes | 36 vanilla values in nine four-tier families, plus the fork's Dragoon family | 16 values in eight two-tier families, see below |
+| Races | Human, Elf, Goblin, Dwarf | No race table. Starting stats are by class. |
+| Skills | 37 visible, Identify Item at 21 | 39. Dark Elf, Vampire and Dragon abilities take 21 to 23, Regeneration is 30, ordinary skills after Dark Magic shift. |
+| Spells | 99 in nine schools of 11. Engine IDs 100 to 102 are projectile pseudo-spells | 132, the racial schools above 99, colliding with the projectile IDs |
+| Event variables | MM7 numbering | MM7's plus two from `0x69` up |
+| Items, monsters, houses, NPCs, maps | MM7 enums | Different contents and bounds. Maps are known by file name. |
+
+The MM8 class families are Necromancer, Cleric, Knight, Troll, Minotaur, Dark Elf, Vampire and Dragon.
+
+For classes, skills and spells, append the new MM8 meanings to the engine enums and translate native numbers once,
+at decode, with one table per space per title. MM7's translation is the identity, so MM7 saves, traces and tests never
+move. Loops over a whole enum range consult a per-title set of the values that exist, which MM6 also needs.
+`getTier1Class` and the other four-tier arithmetic become lookups in a class-family table.
+
+Large data spaces, such as items, monsters, NPCs and maps, don't get an enum value per MM8 record. They use per-title
+catalog indexes with generic metadata, and maps are looked up by file name, as MM6 does. MM8 item N is not MM7 item
+N even where both are swords. Every existing special case keyed on an MM7 item, artifact, monster, house or map needs
+an explicit MM8 verdict.
+
+## Characters and party
+
+From the MMExtension reference, the MM8 character record is `0x1D28` bytes against MM7's `0x1B3C`. The listed
+differences are a 32-byte name, a biography, 39 skills, 132 spell bits, 27 buffs and a voice field. Inventory and
+equipment keep MM7's sizes. The party holds a 50-record character array and five active indexes into it, where MM6
+and MM7 hold four characters inline. The executable confirms the five-member constant and the class tables, but not
+yet these record layouts. No native MM8 save has been inspected.
+
+The rules that follow from the executable tables:
+
+- Each class has one promotion, so families have two tiers.
+- Starting skills come per family, starting stats per class. Species follows class.
+- The Dragon family can learn its racial ability and a handful of non-combat skills, and no weapon, armor or magic
+  school skill.
+- `roster.txt` holds complete character templates, including equipment. It numbers 51 of them from 0, while the
+  reference reports 50 live roster records. How a template ID maps to a roster record, whether one is a placeholder,
+  and which templates a player can recruit are open. A loader must not take a template ID as a roster index.
+
+In our source `Party::pCharacters` is `std::array<Character, 4>`, and most of its many uses are range-for loops,
+`size()` calls and indexing. A small active-member view over roster storage, with `begin`, `end`, `size` and
+`operator[]`, keeps those compiling with the meaning "occupied members". A few loops use a literal 4, and most literal
+indexes are MM7's default-party setup in `Party.cpp`. Those are migrated by hand.
+
+The view must resolve through the `Party` that owns it, never through a stale owner pointer or the global `pParty`.
+It holds roster indexes, and `Party` gets explicit copy and move that rebind it. Then a copied `Party`, as MM6 save
+staging makes, mutates only its own roster. Tests cover a mutated copy, a move and a publish with no aliasing of the
+live party. Code that uses `data()` or pointer arithmetic on `pCharacters` needs its own audit.
+
+## Interface art and media names
+
+Fewer than a third of the interface image names that shared GUI code requests by literal exist in MM8's archives.
+A few more resolve after dropping MM7's `-a`, `-b` and `-c` alignment-theme suffix, which MM8 doesn't use. The
+majority are absent: the main HUD frame and its buttons, menus, rest, save and load, the party-creation class
+icons, minimap zoom and the character-screen tabs. MM8 ships replacement art under other names, some of it in
+`EnglishD.lod`, which our icon loader doesn't search. It also ships twelve spellbook school sets against MM7's nine.
+
+NPC portraits are numbered with four digits in MM8 and three in MM7, so the `npc{:03}` name format in the dialogue
+and house code needs a title width. MM8 has no image for most MM7 portrait numbers.
+
+The MM8 interface is a full skin: names and positions. One per-title table can hold it and absorb the seven title
+functions MM6 added in `GUI/Hud*Resources.h`.
+
+## Shared code today
+
+`GameTitle` has two values and nothing switches on it. Every title branch in shared code is a binary `if` or
+ternary, so a third value gets no compiler help. The patterns, most common first:
+
+| Pattern | What MM8 gets today |
+| --- | --- |
+| `== GameTitle::MM6`, MM7 in the `else` | The MM7 arm, wrong for paths, saves, archives and map IDs, and unverified for every rule. |
+| `!= GameTitle::MM6` | MM7 behavior, including the MM7 profile and party setup. |
+| `== GameTitle::MM7` or `!= GameTitle::MM7` | The MM6 or "neither" arm. Some are engine fixes MM8 may want. Others are MM7 content and mod gates that rightly exclude MM8. |
+| Title-aware helpers and loaders | Whatever the helper's `else` does. |
+| Parameters defaulting to `GameTitle::MM7` | MM7 whenever a caller forgets the title. |
+
+Two existing guards would stop an MM8 process before silent misrouting gets far. An unhandled third title reaches
+`mm6::generateChestItemsForTitle` during world preparation, which throws for any title but MM7
+([Chest.cpp](../src/Engine/Objects/Chest.cpp)). And the empty MM8 opcode cases in
+[EvtInstruction.cpp](../src/Engine/Evt/EvtInstruction.cpp) trip the parser's `requireSize` assert.
+
+The cheapest way to make the third title explicit:
+
+- A constexpr per-title traits table for the facts that are data: CLI name, data-path keys and validation list, user
+  path, config and log names, start year, archive roles, VID names, music folder, save extension and LOD version,
+  party capacity, class tiers, executable name and accepted fingerprints. Scattered checks in `GameStarter`,
+  `PathResolver`, `OpenEnrothOptions`, `GameTestOptions`, `ResourceManager`, `MediaPlayer`, `AudioPlayer`,
+  `SaveLoad`, `UISaveLoad` and `MainMenuState` map onto it. The repo already uses this shape for interface resources,
+  such as `mainMenuResources(title)`.
+- No single "MM6 or not" predicate for behavior. Renaming the binary `else` would keep MM8's routing implicit. Each
+  behavior site gets a policy for its mechanism: a traits field when it is data, a title-owned function when the rule
+  differs, or a direct MM7 call recorded as verified-same in the rule-site ledger. Unknown sites refuse MM8 until
+  decided. MM7 content and mod gates stay `== MM7`.
+- Remove the defaults so every loader call names its title.
+- One locked-title build define in place of `EC_MM6_ONLY` and `EC_MM7_ONLY`, so the MM8 helper is a CMake target,
+  not another `#if` ladder.
+
+## Lessons from the MM6 port
+
+The MM6 port is large, and its save code is the largest single part of it. MM6 is an older engine generation, so
+much of that work has no MM8 counterpart. Where MM6 paid for a choice MM8 can avoid:
+
+| MM6 cost | Weight | MM8 choice |
+| --- | --- | --- |
+| A custom `.ec6` container grown through seven save versions | The largest part of the port | Settle the save format before the first slot. Native MM8 layout first, as MM7 does. |
+| An executable reader tied to one hash | Small | Share it, see [The executable](#the-executable). |
+| Helpers that throw unless passed `GameTitle::MM6` | Hundreds of guards | Fail closed through a ledger of MM8 rule sites marked same as MM7, different or unknown. Unknown is refused at runtime. |
+| `ForTest` seams to stop the engine where input can't reach | Moderate | Prefer tapes and input. Add a seam only when no tape can observe the state. |
+| Single-row helpers and per-opcode files | The MM6 `Evt` and `GUI/UI` families | One decoder per table and one dispatch per event dialect. |
+
+Worth copying unchanged: the `MM6` suite prefix and runner filter, input-driven game tests, rules read from the
+player's own executable, and `gameplay.fix_*` flags for patch fixes.
+
+## Fixes from the GrayFace patch
+
+GrayFace Patch 2.5.7 for MM8 and its source are kept under `local-game-data/public-references/` with their
+provenance, like the MM6 and MM7 patches. Its readme lists 42 bug fixes shared by MM6 to MM8, 62 shared by MM7 and
+MM8, 28 MM8-only, an older MM8 list and map and script fixes. Many shared fixes may already be in our MM7 path.
+MM8-only examples include Vampire Mind immunity, monster casting of several spells, recruitment in turn-based mode,
+Lloyd's Beacon images for roster characters past the tenth, and campaign script fixes. The patch hooks 1.1
+addresses, so each fix is ported as behavior behind a `gameplay.fix_*` flag, never by patching the executable.
+Psychic Shock's dice is the one fix visible in the rule data. Whether MM8 fixes default on is the owner's call, as
+it was for [MM6](mm6-grayface-patch-reference.md).
+
+## Open data questions
+
+- Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
+- The native MM8 save container and its party record. No native save was inspected.
+- Outdoor tile ID resolution, which the values suggest is MM6-style. Needs a render check.
+- Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.
+- Regeneration, racial ability effects and other rules found in code rather than tables.
+- Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
+- The map and decoration variable split, from the executable's variable dispatch.
+- The mapping from the 51 roster template IDs to the 50 live roster records, which templates a player can recruit,
+  and the protagonist and inn rules.
+
+## Source
+
+- [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h), [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp)
+- [ResourceManager.cpp](../src/Engine/Resources/ResourceManager.cpp), [AudioPlayer.cpp](../src/Media/Audio/AudioPlayer.cpp)
+- [TableSerialization.cpp](../src/Engine/Snapshots/TableSerialization.cpp), [Engine.cpp](../src/Engine/Engine.cpp)
+- [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h), [CompositeSnapshots.h](../src/Engine/Snapshots/CompositeSnapshots.h)
+- [EvtInstruction.cpp](../src/Engine/Evt/EvtInstruction.cpp), [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp)
+- [CharacterEnums.h](../src/Engine/Objects/CharacterEnums.h), [mm7_data.cpp](../src/Engine/mm7_data.cpp), [Party.h](../src/Engine/Party.h)
+- [MM6Executable.h](../src/Engine/MM6/MM6Executable.h), [Chest.cpp](../src/Engine/Objects/Chest.cpp)
+- [GameTitle.h](../src/Engine/GameTitle.h), [HudFrameResources.h](../src/GUI/HudFrameResources.h)
+- [MMExtension structures](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Structs/00%20structs.lua),
+  [MMExtension constants](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Core/ConstAndBits.lua)
+- [GrayFace MM8 Patch 2.5.7](https://github.com/GrayFace/Misc/releases/tag/MM8Patch-2.5.7)
+
+See also: [Architecture](mm8-architecture.md), [Implementation plan](mm8-implementation-plan.md), [MM8 assets](mm8-assets.md), [MM6 port](mm6-port-architecture.md)

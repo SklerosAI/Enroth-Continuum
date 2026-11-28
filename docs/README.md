@@ -14,7 +14,8 @@ For anyone new, human or agent:
 2. [HACKING.md](../HACKING.md), the development rules. It is required reading before any change.
 3. [Build and dev setup on macOS](build-and-dev-setup.md) and [testing](testing.md).
 4. [Source and privacy](source-and-privacy.md), before touching game data.
-5. The status page for your title, [MM6 campaign status](mm6-campaign-status.md) or [MM7 status](mm7-status.md).
+5. The status page for your title, [MM6 campaign status](mm6-campaign-status.md), [MM7 status](mm7-status.md) or
+   [MM8 status](mm8-status.md).
 6. For MM6 work, [MM6 port architecture](mm6-port-architecture.md) and then the topic page for your area.
 7. For agents, [agent workflow](agent-workflow.md).
 
@@ -27,6 +28,9 @@ first rule is that current source and tests outrank anything written here.
   [MM7 status](mm7-status.md),
   [open questions](open-questions.md), [releases](releases.md)
 - **Engine:** [engine architecture and runtime map](engine-architecture.md)
+- **MM8:** [status](mm8-status.md), [asset readiness](mm8-assets.md), [implementation plan](mm8-implementation-plan.md),
+  [architecture](mm8-architecture.md), [data and rules](mm8-data-and-rules.md),
+  [mods and custom characters](mm8-mods-and-custom-characters.md)
 - **MM6 port:** [port architecture](mm6-port-architecture.md), [rules from MM6.exe](mm6-executable-rules.md),
   [characters, items and spells](mm6-characters-items-spells.md), [events](mm6-events.md),
   [combat and monsters](mm6-combat-and-monsters.md), [houses and services](mm6-houses-and-services.md),

@@ -125,7 +125,7 @@ static bool mm8ActorMatchesKillCheck(const Actor &actor, ActorKillCheckPolicy po
     case std::to_underlying(KILL_CHECK_ANY): return true;
     case std::to_underlying(KILL_CHECK_GROUPID): return actor.group == static_cast<unsigned int>(param);
     case std::to_underlying(KILL_CHECK_MONSTERID): return actor.monsterInfo.id == static_cast<MonsterId>(param);
-    case 4: return actor.uniqueNameIndex == param;
+    case std::to_underlying(KILL_CHECK_UNIQUE_NAME): return actor.uniqueNameIndex == param;
     default: return false;
     }
 }
@@ -144,7 +144,7 @@ bool mm8IsActorKilled(const std::deque<Actor> &actors, bool alertStatus, ActorKi
             total = 1;
             dead = mm8ActorCountsAsDead(actor, invisibleAsDead);
         }
-    } else if (std::to_underlying(policy) >= 0 && std::to_underlying(policy) <= 4) {
+    } else if (std::to_underlying(policy) >= 0 && std::to_underlying(policy) <= std::to_underlying(KILL_CHECK_UNIQUE_NAME)) {
         for (const Actor &actor : actors) {
             if (!alertMatches(actor) || !mm8ActorMatchesKillCheck(actor, policy, param))
                 continue;

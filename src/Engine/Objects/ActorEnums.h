@@ -8,7 +8,8 @@ enum class ActorKillCheckPolicy {
     KILL_CHECK_ANY = 0,
     KILL_CHECK_GROUPID = 1,
     KILL_CHECK_MONSTERID = 2,
-    KILL_CHECK_ACTORID = 3
+    KILL_CHECK_ACTORID = 3,
+    KILL_CHECK_UNIQUE_NAME = 4, // MM8 only, actors whose unique name index matches.
 };
 using enum ActorKillCheckPolicy;
 

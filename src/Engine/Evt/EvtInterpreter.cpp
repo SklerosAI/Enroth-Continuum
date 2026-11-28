@@ -37,6 +37,7 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Objects/Decoration.h"
@@ -1117,8 +1118,6 @@ bool EvtInterpreter::isValid() {
 static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
     switch (opcode) {
     case EVENT_InputString:
-    case EVENT_IsActorKilled:
-    case EVENT_CanShowTopic_IsActorKilled:
         return true;
     default:
         return false;
@@ -2003,6 +2002,12 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         }
         case EVENT_IsActorKilled: {
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (mm8IsActorKilled(pActors, GetAlertStatus(), ir.data.actor_descr.policy, ir.data.actor_descr.param,
+                                     ir.data.actor_descr.num, ir.data.actor_descr.invisible_as_dead))
+                    return {EVT_FLOW_JUMP, ir.target_step};
+                break;
+            }
             if (isOriginalColonyZodKillMovieEvent(_context, _events) && ir.step == 1 &&
                 pParty->_questBits[QBIT_XENOFEX_KILLED])
                 return {EVT_FLOW_JUMP, 2};
@@ -2211,6 +2216,12 @@ int EvtInterpreter::checkTopicStep(int step) {
         _canShowTopic = ir->data.can_show_npc_dialogue;
         break;
     case EVENT_CanShowTopic_IsActorKilled:
+        if (engine->gameTitle() == GameTitle::MM8) {
+            if (mm8IsActorKilled(pActors, GetAlertStatus(), ir->data.actor_descr.policy, ir->data.actor_descr.param,
+                                 ir->data.actor_descr.num, ir->data.actor_descr.invisible_as_dead))
+                return ir->target_step;
+            break;
+        }
         // TODO: enconunter and process
         assert(false);
 #if 0

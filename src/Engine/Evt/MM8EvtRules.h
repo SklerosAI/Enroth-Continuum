@@ -93,7 +93,7 @@ void mm8ToggleIndoorLightGroup(std::span<BLVLight> lights, int group, bool enabl
 std::optional<int> mm8DoorToStop(std::span<const BLVDoor> doors, int operand);
 
 /**
- * MM8's IsActorKilled and its topic form. MM8 adds kill check policy 4, actors whose unique name index matches.
+ * MM8's IsActorKilled and its topic form. MM8 adds `KILL_CHECK_UNIQUE_NAME`.
  *
  * @param actors                        Actors of the map, by actor id.
  * @param alertStatus                   The map's alert status. Only actors whose `ACTOR_UNKNOW7` flag matches it count.

@@ -276,7 +276,7 @@ UNIT_TEST(MM8EvtRules, KillCheckCountsInvisibleActors) {
         SCOPED_TRACE(invisibleAsDead);
         EXPECT_EQ(mm8IsActorKilled(actors, false, KILL_CHECK_GROUPID, 1, 0, invisibleAsDead), invisibleAsDead);
         EXPECT_EQ(mm8IsActorKilled(actors, false, KILL_CHECK_MONSTERID, 5, 2, invisibleAsDead), invisibleAsDead);
-        EXPECT_EQ(mm8IsActorKilled(actors, false, static_cast<ActorKillCheckPolicy>(4), 8, 0, invisibleAsDead), invisibleAsDead);
+        EXPECT_EQ(mm8IsActorKilled(actors, false, KILL_CHECK_UNIQUE_NAME, 8, 0, invisibleAsDead), invisibleAsDead);
         EXPECT_EQ(mm8IsActorKilled(actors, false, KILL_CHECK_ACTORID, 1, 0, invisibleAsDead), invisibleAsDead);
         EXPECT_EQ(mm8IsActorKilled(actors, false, KILL_CHECK_ANY, 0, 3, invisibleAsDead), invisibleAsDead);
     }

@@ -946,8 +946,8 @@ GAME_TEST(Issues, Issue2817) {
     });
     auto buffAnimTape = tapes.custom([] {
         AccessibleVector<int> result;
-        for (const PlayerBuffAnim &anim : EngineIocContainer::ResolveSpellFxRenderer()->pCharacterBuffs)
-            result.push_back(anim.uSpellIconID);
+        for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+            result.push_back(EngineIocContainer::ResolveSpellFxRenderer()->pCharacterBuffs[i].uSpellIconID);
         return result;
     });
     engine->config->debug.NoMargaret.setValue(true); // Her tour would stop the party at the door.

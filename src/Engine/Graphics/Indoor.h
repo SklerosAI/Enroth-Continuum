@@ -314,6 +314,14 @@ void BLV_ProcessPartyActions();
  * @offset 0x449A49
  */
 void switchDoorAnimation(unsigned int uDoorID, DoorAction a2);
+
+/**
+ * Stops a moving door where it is, as MM8's StopAnimation does. The door stays there until the next
+ * `switchDoorAnimation` on it.
+ *
+ * @param doorIndex                     Index into the map's doors.
+ */
+void pauseDoorAnimation(int doorIndex);
 int CalcDistPointToLine(int a1, int a2, int a3, int a4, int a5, int a6);
 void PrepareDrawLists_BLV();
 

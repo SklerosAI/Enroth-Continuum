@@ -53,6 +53,7 @@ enum class DoorAttribute : uint32_t {
     DOOR_TRIGGERED         = 0x00000001,
     DOOR_SETTING_UP        = 0x00000002, // unused
     DOOR_NOSOUND           = 0x00000004,
+    DOOR_PAUSED            = 0x00000008, // MM8 only. The door stays where it is until its next ChangeDoorState.
 };
 using enum DoorAttribute;
 MM_DECLARE_FLAGS(DoorAttributes, DoorAttribute)

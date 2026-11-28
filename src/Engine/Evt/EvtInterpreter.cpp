@@ -2089,6 +2089,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             assert(false);
             break;
         case EVENT_StopAnimation:
+            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+                if (std::optional<int> door = mm8DoorToStop(pIndoor->doors, ir.data.door_descr.door_id))
+                    pauseDoorAnimation(*door);
+            break;
         case EVENT_CheckItemsCount:
         case EVENT_RemoveItems:
         case EVENT_SpecialJump:

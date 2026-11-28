@@ -715,6 +715,9 @@ void BLV_UpdateDoors() {
             continue;
         }
 
+        if (engine->gameTitle() == GameTitle::MM8 && door->attributes & DOOR_PAUSED)
+            continue;
+
         bool shouldPlaySound = !(door->attributes & DOOR_NOSOUND) && door->numVertices != 0;
 
         door->timeSinceTriggered += gameTimer->dt();
@@ -813,6 +816,9 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
 
     BLVDoor& door = *pos;
 
+    if (engine->gameTitle() == GameTitle::MM8)
+        door.attributes &= ~DOOR_PAUSED;
+
     if (action == DOOR_ACTION_TRIGGER) {
         if (door.state == DOOR_OPENING || door.state == DOOR_CLOSING)
             return;
@@ -852,6 +858,15 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
         }
         door.state = DOOR_CLOSING;
     }
+}
+
+void pauseDoorAnimation(int doorIndex) {
+    assert(engine->gameTitle() == GameTitle::MM8);
+    pIndoor->doors.at(doorIndex).attributes |= DOOR_PAUSED;
+    SoundId doorSound = SOUND_wood_door0101;
+    if (engine->_currentLoadedMapId != MAP_INVALID)
+        doorSound = pDoorSoundIDsByLocationID[engine->_currentLoadedMapId];
+    pAudioPlayer->playSound(doorClosedSound(doorSound), SOUND_MODE_PID, Pid(OBJECT_Door, doorIndex));
 }
 
 //----- (0046F90C) --------------------------------------------------------

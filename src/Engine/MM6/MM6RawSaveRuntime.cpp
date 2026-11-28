@@ -1,5 +1,6 @@
 #include "MM6RawSaveRuntime.h"
 #include "MM6RawV2Admission.h"
+#include "MM6CustomItemIds.h"
 
 #include <array>
 #include <bit>
@@ -20,9 +21,10 @@ namespace mm6 {
 namespace {
 
 void validateReferencedItem(const ItemRecord28 &item,
-                            const GroundItemVerifier &verifyItem) {
+                            const GroundItemVerifier &verifyItem, bool allowImportedArtifact = false) {
     const std::uint32_t id = item.itemNumberRaw();
-    if (id < 1 || id > 580 || !verifyItem(static_cast<std::int32_t>(id)))
+    const bool supported = allowImportedArtifact ? isNativeOrCustomItemId(id) : id >= 1 && id <= 580;
+    if (!supported || !verifyItem(static_cast<std::int32_t>(id)))
         throw std::runtime_error("MM6 raw owner references an invalid item template");
 }
 
@@ -36,7 +38,7 @@ void validateRawOwnerItems(const RawSaveFields &save,
                 const std::size_t index = static_cast<std::size_t>(word - 1);
                 if (index >= referenced.size() || std::exchange(referenced[index], true))
                     throw std::runtime_error("MM6 raw inventory has a duplicate or out-of-range index");
-                validateReferencedItem(character.items[index], verifyItem);
+                validateReferencedItem(character.items[index], verifyItem, true);
             } else if (word < 0) {
                 const std::int64_t anchor = -std::int64_t(word) - 1;
                 if (anchor >= static_cast<std::int64_t>(character.gridWords.size()) ||
@@ -50,11 +52,11 @@ void validateRawOwnerItems(const RawSaveFields &save,
             const std::size_t index = static_cast<std::size_t>(word - 1);
             if (index >= referenced.size() || std::exchange(referenced[index], true))
                 throw std::runtime_error("MM6 raw equipment has a duplicate or out-of-range index");
-            validateReferencedItem(character.items[index], verifyItem);
+            validateReferencedItem(character.items[index], verifyItem, true);
         }
     }
     if (save.heldItem.present)
-        validateReferencedItem(save.heldItem.record, verifyItem);
+        validateReferencedItem(save.heldItem.record, verifyItem, true);
     for (const ShopStockRecord &record : save.shops.stock.records)
         if (record.itemNumberRaw())
             validateReferencedItem(record, verifyItem);

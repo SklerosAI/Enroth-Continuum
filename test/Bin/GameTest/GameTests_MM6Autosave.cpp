@@ -19,6 +19,8 @@
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Arcomage/Arcomage.h"
+#include "Engine/MM6/MM6ArcomageSection.h"
 
 #include "Testing/Game/GameTest.h"
 
@@ -74,6 +76,25 @@ static std::filesystem::path ownerOnlyProfile() {
          (std::filesystem::perms::group_all | std::filesystem::perms::others_all)) != std::filesystem::perms::none)
         throw std::runtime_error("MM6 autosave test needs an owner-only system-temp profile");
     return root;
+}
+
+static bool arcomageRestartEnabled() {
+    const char *flag = std::getenv("ENROTH_MM6_ARCOMAGE_RESTART");
+    return flag && std::string_view(flag) == "1";
+}
+
+static void expectArcomageRestartState() {
+    if (!arcomageRestartEnabled())
+        return;
+    const Character &wearer = pParty->pCharacters[0];
+    EXPECT_EQ(pParty->mm6ArcomageWins, mm6::arcomageChampionshipMask);
+    EXPECT_TRUE(pParty->magisterRingClaimed);
+    EXPECT_TRUE(wearer.wearsItem(static_cast<ItemId>(299)));
+    EXPECT_EQ(wearer.getSkillValue(SKILL_MEDITATION), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(10, MASTERY_MASTER));
+    EXPECT_EQ(wearer.getSkillValue(SKILL_BODY), CombinedSkillValue::novice(3));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_BODY), CombinedSkillValue::novice(8));
+    EXPECT_EQ(wearer.uSkillPoints, 23);
 }
 
 static bool enabled(std::string_view value) {
@@ -1544,6 +1565,26 @@ GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonP
     // rather than applying the new +2 creation baseline to already stored characters.
     pParty->pCharacters[0]._stats[ATTRIBUTE_ENDURANCE] = 11;
     pParty->pCharacters[1]._stats[ATTRIBUTE_ENDURANCE] = 17;
+    if (arcomageRestartEnabled()) {
+        game.runGameRoutine([] {
+            for (int house = 92; house <= 112; ++house)
+                recordArcomageGameResult(static_cast<HouseId>(house), true);
+            Character &wearer = pParty->pCharacters[0];
+            wearer.setSkillValue(SKILL_MEDITATION, CombinedSkillValue::none());
+            wearer.setSkillValue(SKILL_BODY, CombinedSkillValue::novice(3));
+            wearer.uSkillPoints = 23;
+            Item ring(static_cast<ItemId>(299));
+            ring.SetIdentified();
+            mm6::ItemRecord28 raw;
+            raw.setWord(0, 299);
+            raw.setWord(20, 1);
+            raw[24] = std::to_underlying(ITEM_SLOT_RING1);
+            ring.mm6RawRecord = raw;
+            ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING1, ring));
+            pParty->recordArtifactAcquisition(ring);
+        });
+        expectArcomageRestartState();
+    }
     saveFromMenu(game);
     ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));
     game.goToGame();
@@ -1562,6 +1603,7 @@ GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonP
         EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
         EXPECT_EQ(pParty->pCharacters[1].classType, static_cast<Class>(18));
     }
+    expectArcomageRestartState();
 }
 
 GAME_TEST(MM6InGameSave, MixedPotionAndReturnedBottleKeepNativeRecords) {
@@ -1691,6 +1733,7 @@ GAME_TEST(MM6Minotaur, DISABLED_AppearancesSurviveFreshProcessLoadAndResave) {
     ASSERT_EQ(pParty->pCharacters.size(), 4u);
     EXPECT_EQ(pParty->pCharacters[0]._stats[ATTRIBUTE_ENDURANCE], 11);
     EXPECT_EQ(pParty->pCharacters[1]._stats[ATTRIBUTE_ENDURANCE], 17);
+    expectArcomageRestartState();
     auto quads = tapes.hudQuads();
     test.startTaping();
     for (int character = 0; character < 2; ++character) {

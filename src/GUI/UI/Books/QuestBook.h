@@ -1,5 +1,6 @@
 #pragma once
 #include <vector>
+#include <string>
 #include <unordered_map>
 
 #include "GUI/UI/UIBooks.h"
@@ -14,6 +15,6 @@ struct GUIWindow_QuestBook : public GUIWindow_Book {
     int _startingQuestIdx = 0;
     int _currentPage = 0;
     int _currentPageQuests = 0;
-    std::vector<QuestBit> _activeQuestsIdx;
+    std::vector<std::string> _activeQuests;
     std::unordered_map<int, int> _questsPerPage;
 };

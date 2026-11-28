@@ -21,7 +21,7 @@ constexpr size_t MAX_FILE_SIZE = 64 * 1024 * 1024;
 constexpr size_t MAX_SECTION_SIZE = 32 * 1024 * 1024;
 constexpr size_t MAX_SECTIONS = 32;
 
-constexpr std::array<std::array<char, 4>, 38> KNOWN_TAGS = {{
+constexpr std::array<std::array<char, 4>, 39> KNOWN_TAGS = {{
     {'H', 'E', 'A', 'D'}, {'P', 'A', 'R', 'T'}, {'T', 'I', 'M', 'E'}, {'C', 'H', 'A', 'R'},
     {'E', 'F', 'F', 'T'}, {'I', 'T', 'E', 'M'}, {'R', 'E', 'S', 'C'}, {'Q', 'E', 'S', 'T'},
     {'M', 'A', 'P', 'S'}, {'V', 'I', 'S', 'U'}, {'U', 'I', 'S', 'T'}, {'M', 'E', 'T', 'A'},
@@ -30,7 +30,7 @@ constexpr std::array<std::array<char, 4>, 38> KNOWN_TAGS = {{
     {'S', 'H', 'O', 'P'}, {'B', 'E', 'A', 'C'}, {'I', 'N', 'V', 'R'},
     {'G', 'N', 'P', 'C'}, {'R', 'N', 'G', 'S'}, {'S', 'P', 'A', 'W'},
     {'A', 'C', 'T', 'R'}, {'E', 'V', 'R', 'T'}, {'S', 'P', 'R', 'T'},
-    {'A', 'R', 'T', 'R'},
+    {'A', 'R', 'T', 'R'}, {'A', 'R', 'C', 'O'},
     {'D', 'E', 'C', 'R'}, {'I', 'A', 'C', 'R'}, {'I', 'S', 'C', 'R'},
     {'I', 'D', 'C', 'R'}, {'I', 'D', 'R', 'T'}, {'I', 'S', 'R', 'T'},
     {'I', 'A', 'R', 'T'}, {'V', 'I', 'S', 'T'}, {'P', 'R', 'K', 'M'},

@@ -187,7 +187,13 @@ GAME_TEST(MM7ArchitectRing, FullSetGivesThreeGrandmastersAndOneBonusToAllLearned
         EXPECT_EQ(wearer.getActualSkillValue(skill), special ? CombinedSkillValue(15, MASTERY_GRANDMASTER) : CombinedSkillValue::novice(8));
         EXPECT_EQ(wearer.getSkillValue(skill), special ? CombinedSkillValue::none() : CombinedSkillValue::novice(3));
     }
+    const Item emerald = wearer.inventory.take(wearer.inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(10, MASTERY_MASTER));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING1, emerald));
     wearer.inventory.take(wearer.inventory.entry(ITEM_SLOT_RING2));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_BODYBUILDING), CombinedSkillValue::novice(8));
     EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::none());
     EXPECT_EQ(wearer.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
     EXPECT_EQ(wearer.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
@@ -288,4 +294,23 @@ GAME_TEST(MM7ArchitectRing, RemovingRingKeepsNativeHiredAlchemyHelp) {
             EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
         }
     }
+}
+
+GAME_TEST(MM7ArchitectRing, LegacyTrainingFlagDoesNotChangeNaturalSkillsOrCaps) {
+    game.startNewGame();
+    Character &knight = pParty->pCharacters[0];
+    knight.inventory.clear();
+    knight.architectAlchemyTraining = true; // Compatibility with an older ring save, not a current permission.
+    knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(12, MASTERY_EXPERT));
+    EXPECT_EQ(knight.maxSkillMastery(SKILL_ALCHEMY), MASTERY_NONE);
+    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_EXPERT));
+    equipRing(knight);
+    const Blob saved = game.saveGame();
+    game.loadGame(saved);
+    EXPECT_TRUE(knight.architectAlchemyTraining);
+    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(17, MASTERY_GRANDMASTER));
+    knight.inventory.take(knight.inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_EXPERT));
+    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_EXPERT));
+    EXPECT_EQ(knight.maxSkillMastery(SKILL_ALCHEMY), MASTERY_NONE);
 }

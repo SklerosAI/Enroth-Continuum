@@ -1,7 +1,9 @@
 #include "AudioPlayer.h"
 
+
 #include <cmath>
 #include <algorithm>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <utility>
@@ -23,6 +25,10 @@
 #include "Media/AudioBufferDataSource.h"
 
 #include "Library/Logger/Logger.h"
+
+#include "Engine/Snapshots/TableSerialization.h"
+#include "Library/Lod/LodReader.h"
+#include "Library/LodFormats/LodFormats.h"
 
 #include "SoundList.h"
 #include "OpenALTrack16.h"
@@ -189,6 +195,27 @@ void AudioPlayer::resumeSounds() {
     if (_currentWalkingSample) {
         _currentWalkingSample->Resume();
     }
+}
+
+void AudioPlayer::playArcomageSound(SoundId id) {
+    if (engine->gameTitle() != GameTitle::MM6) {
+        playUISound(id);
+        return;
+    }
+    if (!bPlayerReady || !_arcomageSoundArchive.isOpen())
+        return;
+    SoundInfo *info = _arcomageSoundList.soundInfo(id);
+    if (!info || !_arcomageSoundArchive.exists(info->name))
+        return;
+    if (!info->dataSource) {
+        info->dataSource = CreateAudioBufferDataSource(_arcomageSoundArchive.read(info->name));
+        if (!info->dataSource)
+            return;
+        info->dataSource = PlatformDataSourceInitialize(info->dataSource);
+    }
+    PAudioSample sample = CreateAudioSample();
+    sample->SetVolume(uMasterVolume);
+    _regularSoundPool.playNew(sample, info->dataSource);
 }
 
 void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {
@@ -445,6 +472,20 @@ void AudioPlayer::Initialize() {
 
     UpdateVolumeFromConfig();
     _soundArchive.open(*dfs, engine->gameTitle());
+    _arcomageSoundArchive.close();
+    _arcomageSoundList = {};
+    if (engine->gameTitle() == GameTitle::MM6) {
+        if (const char *root = std::getenv("ENROTH_MM6_ARCOMAGE_MM7_DATA"); root && *root) {
+            try {
+                LodReader events(Path(root) / "data/events.lod");
+                deserialize(lod::decodeMaybeCompressed(events.read("dsounds.bin")), &_arcomageSoundList, GameTitle::MM7);
+                _arcomageSoundArchive.open(Path(root) / "sounds/audio.snd");
+            } catch (const std::exception &e) {
+                _arcomageSoundArchive.close();
+                MM_WARNING("MM6 Arcomage sounds unavailable: {}", e.what());
+            }
+        }
+    }
 
     bPlayerReady = true;
 }

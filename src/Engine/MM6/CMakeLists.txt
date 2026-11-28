@@ -92,6 +92,7 @@ add_library(engine_mm6_save_runtime STATIC MM6CoreSaveRuntime.cpp MM6CoreSaveRun
     MM6MapTimerSection.cpp MM6MapTimerSection.h
     MM6ArtifactCollectionSection.cpp MM6ArtifactCollectionSection.h MM6ArtifactCollection.h
     MM6ChestRerollSection.cpp MM6ChestRerollSection.h MM6ChestReroll.h
+    MM6ArcomageSection.cpp MM6ArcomageSection.h
     MM6LastTownSection.cpp MM6LastTownSection.h
     MM6BeaconSection.cpp MM6BeaconSection.h MM6BeaconRuntime.cpp MM6BeaconRuntime.h
     MM6SessionSave.cpp MM6SessionSave.h
@@ -285,6 +286,7 @@ if(OE_BUILD_TESTS)
         Tests/MM6MapTimerSection_ut.cpp
         Tests/MM6ArtifactCollectionSection_ut.cpp
         Tests/MM6ChestRerollSection_ut.cpp
+        Tests/MM6ArcomageSection_ut.cpp
         Tests/MM6LastTownSection_ut.cpp
         Tests/MM6BeaconSection_ut.cpp
         Tests/MM6MapEnumFunctions_ut.cpp

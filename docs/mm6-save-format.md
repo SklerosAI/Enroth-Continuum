@@ -44,7 +44,7 @@ manifest decoders (`decodeRawSave`, `decodeSessionSave`, the v3 to v6 decoders a
 and so is a required section marked optional or the other way round. The v5 slot shell accepts optional `LTWN`,
 `BEAC` and final `THMB` after its 26 required owners. The v7 slot shell also wants `PRKM` after the 19 raw owners, then
 paired `GNPC` and `RNGS` when present, followed by optional `TIMR`, `ARTC`,
-`CHRL`, `LTWN`, `BEAC` and `THMB` sections in that order. The pair uses required owner flags, but older v7 saves without
+`CHRL`, `LTWN`, `BEAC`, `ARCO` and `THMB` sections in that order. The pair uses required owner flags, but older v7 saves without
 both owners remain readable. A partial or misordered pair is refused.
 
 ### Section payloads
@@ -64,7 +64,7 @@ version byte and deciding what happens to saves written before, see [Changing a 
 | 4 | v3 + `EVRT` (23) | The first-map anchor kept in memory, see [First-map saves](#first-map-saves-v5). |
 | 5 | v4 + `SPRT`, `ARTR`, `DECR`, then optional `LTWN`, `BEAC`, `THMB` (26 to 29) | Written: a save on the first map of a session that never left it. |
 | 6 | Outdoor: v5 + `VIST` (27). Indoor: v2 + `GNPC`, `RNGS`, `EVRT`, `IFOV`, `IACR`, `ISCR`, `IDCR`, `IDRT`, `ISRT`, `IART` | No codecs. An unused outdoor slot shell and writer remain. |
-| 7 | v2 + `PRKM`, optional resume pair and suffixes (20 to 28) | Written: every other save. `SESSION_SAVE_VERSION`. |
+| 7 | v2 + `PRKM`, optional resume pair and suffixes (20 to 29) | Written: every other save. `SESSION_SAVE_VERSION`. |
 
 A slot file on disk is always v5 or v7. The slot shell (`decodeNumberedSlotShell`) picks v7 when the container version
 is 7 and v5 otherwise, and both validators run the full staging pass before a file is trusted.
@@ -128,6 +128,7 @@ Added by v3 to v7:
 | `CHRL` | 1 | `MM6ChestRerollSection.cpp` | v7, optional | The chests the chest reroll mod can still reroll, each with its loot layout |
 | `LTWN` | 1 | `MM6LastTownSection.cpp` | v5 and v7, optional | The last town whose house the party entered, as a canonical lower-case outdoor map file name |
 | `BEAC` | 1 | `MM6BeaconSection.cpp` | v5 and v7, optional | Up to five beacons per character, with destination, expiration and a 92 by 68 RGBA preview |
+| `ARCO` | 1 | `MM6ArcomageSection.cpp` | v7, optional | The 21-bit Arcomage championship victory mask and permanent Magister reward claim |
 | `THMB` | None | `MM6SaveThumbnailSection.cpp` | v5 and v7, optional and final | A 150 by 112 RGBA viewport preview for the save and load menus |
 
 `PRKM` holds, per map of the session and sorted by name: the map name, the 75 map and 125 decoration event
@@ -168,6 +169,17 @@ RGBA preview. Staging resolves every map name and builds all previews on detache
 The v2 manifest still refuses beacons. First-map v5 saves preserve the last town and beacons in optional `LTWN`
 and `BEAC` sections while retaining their generated NPC and random-state owners. Both formats share the same detached
 beacon staging and capture, including the previews.
+
+`ARCO` follows `BEAC` and is omitted before any recorded victory or reward claim. Its six-byte payload is version1,
+a little-endian 32-bit victory mask for taverns92 through112, and one boolean claim byte. Bits outside the21 venues,
+a nonboolean claim, a duplicate owner or another payload version refuse the save before publication. Older v7 saves
+without the section load an empty championship owner. Championship state forces a v7 save even on the first map.
+
+The trilogy's compatible MM6 identities are Magister299, Architect399 and Warlord581. The first two reuse unused native
+rows. Only the explicit imported artifact identity581 extends the plain item and cursor adapters. It must have a ring
+artifact template and cannot acquire standard or special enchantment semantics. Native random generation and shop
+stock ranges remain unchanged. Owning581 also forces v7. Character transfer and foreign-ring acquisition remain future
+work, described in [the trilogy collection](arcomage-three-rings.md).
 
 `THMB` follows every gameplay section and contains exactly 67,200 bytes, with red, green, blue and alpha bytes
 per pixel in top-to-bottom row order. Saves without it load with no preview. The codecs retain it for canonical

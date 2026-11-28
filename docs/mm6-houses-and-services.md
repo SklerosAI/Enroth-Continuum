@@ -219,6 +219,23 @@ moves time to 9 am a week after the next dawn and rests the party.
   region without news tells region 1's.
 - The per-tavern drink bits and picked tips are in EC6 `PART`.
 
+The added Arcomage topic follows those four native services without changing them. Its submenu offers the inherited
+OpenEnroth card game at all 21 taverns, championship progress and, at A Lonely Knight in New Sorpigal, a reward chest.
+MM6 uses the unchanged Harmondale match preset. It has no imported deck quest. Original MM7 minigame images and sounds
+are read by reference from the explicitly configured `ENROTH_MM6_ARCOMAGE_MM7_DATA` root, without copying game files.
+The Play option explains the missing dependency when that reference is unavailable.
+
+Only actual match results record venue victories. MM6's independent ledger never indexes MM7 or MM8 awards and wins.
+The New Sorpigal chest stays locked until all venues are defeated. Its native chest window temporarily owns one
+Magister's Ring and allows taking, not depositing or rerolling. Closing it restores the tavern and removes the
+transient chest before map-save owners can see it. Viewing an unclaimed chest does not consume the reward. Taking the
+ring records the durable claim, so reopening, repeated victories and map regeneration cannot generate another ring.
+Championship progress appears in the native quest book without occupying any vanilla quest-bit slot.
+
+The adapters are [MM6Arcomage.cpp](../src/GUI/UI/Houses/MM6Arcomage.cpp) and
+[Arcomage.cpp](../src/Arcomage/Arcomage.cpp). The independent save owner is described in
+[the save format](mm6-save-format.md).
+
 ## Banks and town halls
 
 - Deposit and Withdraw take a typed amount and move all of it when the amount is more than the party has or holds.

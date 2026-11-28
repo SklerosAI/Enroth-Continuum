@@ -35,6 +35,7 @@
 #include "Engine/Evt/MM6DoorSwitch.h"
 #include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -1789,11 +1790,22 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                           Vec3f(ir.data.monster_descr.x, ir.data.monster_descr.y, ir.data.monster_descr.z),
                           ir.data.monster_descr.group, ir.data.monster_descr.name_id);
             break;
-        case EVENT_CastSpell:
-            eventCastSpell(ir.data.spell_descr.spell_id, ir.data.spell_descr.spell_mastery, ir.data.spell_descr.spell_level,
+        case EVENT_CastSpell: {
+            SpellId spell = ir.data.spell_descr.spell_id;
+            if (engine->gameTitle() == GameTitle::MM8) {
+                std::optional<SpellId> engineSpell = mm8::engineSpell(std::to_underlying(spell));
+                if (!engineSpell) {
+                    // TODO: MM8's out01.evt also casts spell 136, a projectile past MM8's spellbook.
+                    MM_ERROR("Skipping step {} of evt event {}, MM8 spell {} has no engine spell", ir.step, _context.eventId, std::to_underlying(spell));
+                    break;
+                }
+                spell = *engineSpell;
+            }
+            eventCastSpell(spell, ir.data.spell_descr.spell_mastery, ir.data.spell_descr.spell_level,
                          Vec3f(ir.data.spell_descr.fromx, ir.data.spell_descr.fromy, ir.data.spell_descr.fromz),
                          Vec3f(ir.data.spell_descr.tox, ir.data.spell_descr.toy, ir.data.spell_descr.toz));
             break;
+        }
         case EVENT_SpeakNPC:
             if (!_context.duringMapLoad) {
                 // TODO(pskeltonm): Fix #2223 stop tutorial message spam - should be data mod

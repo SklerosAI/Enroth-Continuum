@@ -37,6 +37,8 @@ struct MM8HudButton {
 
 inline constexpr int mm8HudPartySlotCount = 5;
 
+inline constexpr Recti mm8HudViewport = {0, 29, 640, 338}; // The 3D view between the top bar and the base bar.
+
 inline constexpr MM8HudImage mm8HudTopBar = {"topbar", MM8_HUD_ARCHIVE_ICONS, {0, 0}};
 inline constexpr MM8HudImage mm8HudBaseBar = {"Basebar", MM8_HUD_ARCHIVE_ICONS, {0, 367}}; // 114 rows, the last one falls off the screen.
 

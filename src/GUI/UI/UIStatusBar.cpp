@@ -12,6 +12,7 @@
 
 #include "GUI/GUIFont.h"
 #include "GUI/MM6HudLayout.h"
+#include "GUI/MM8HudLayout.h"
 
 #include "GUI/UI/UIGame.h"
 
@@ -24,7 +25,8 @@ const std::string &StatusBar::get() {
 }
 
 void StatusBar::draw() {
-    render->DrawQuad2D(game_ui_statusbar, {0, 352});
+    if (game_ui_statusbar)
+        render->DrawQuad2D(game_ui_statusbar, {0, 352});
 
     // The loot preview covers the status strip; background HUD text must not paint over its contents.
     if (current_screen_type == SCREEN_MONSTER_LOOT)
@@ -38,14 +40,18 @@ void StatusBar::draw() {
     if (engine->gameTitle() == GameTitle::MM6) {
         Color color = _eventStatusExpireTime ? colorTable.PaleCanary : colorTable.White;
         GUIWindow::DrawText(assets->pFontLucida.get(), {x, mm6HudStatusTextY}, color, status, pPrimaryWindow->frameRect, 0, colorTable.Black);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        GUIWindow::DrawText(assets->pFontLucida.get(), {x, mm8HudStatusTextPosition.y}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0,
+                            uGameUIFontShadow);
     } else {
         GUIWindow::DrawText(assets->pFontLucida.get(), {x, 357}, uGameUIFontMain, status, pPrimaryWindow->frameRect, 0, uGameUIFontShadow);
     }
 }
 
 void StatusBar::drawForced(std::string_view str, Color color) {
-    render->DrawQuad2D(game_ui_statusbar, {0, 352});
-    const int y = engine->gameTitle() == GameTitle::MM6 ? mm6HudStatusTextY : 357;
+    if (game_ui_statusbar)
+        render->DrawQuad2D(game_ui_statusbar, {0, 352});
+    const int y = engine->gameTitle() == GameTitle::MM6 ? mm6HudStatusTextY : engine->gameTitle() == GameTitle::MM8 ? mm8HudStatusTextPosition.y : 357;
     GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, str) + 11, y}, color, str, pPrimaryWindow->frameRect);
 }
 

@@ -35,7 +35,7 @@ static void prepareToLoadRestUI() {
     }
     gameTimer->setPaused(true);
     if (currentRestType != REST_HEAL) {
-        new OnButtonClick({518, 450}, {0, 0}, pBtn_Rest);
+        new OnButtonClick(engine->gameTitle() == GameTitle::MM8 ? pBtn_Rest->rect.topLeft() : Pointi(518, 450), {0, 0}, pBtn_Rest);
     }
     remainingRestTime = Duration();
     currentRestType = REST_NONE;

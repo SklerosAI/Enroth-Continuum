@@ -53,6 +53,7 @@
 #include "GUI/MM6HudBookControls.h"
 #include "GUI/MM6HudLayout.h"
 #include "GUI/MM6TopPanelResources.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/Books/LloydsBook.h"
@@ -66,6 +67,7 @@
 #include "GUI/UI/MM6FortunesTurn.h"
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/MM6GameMenuLayout.h"
+#include "GUI/UI/MM8Hud.h"
 
 #include "Io/InputEnumFunctions.h"
 #include "Io/Mouse.h"
@@ -161,7 +163,7 @@ std::array<GraphicsImage *, 5> game_ui_options_controls;
 
 GraphicsImage *game_ui_evtnpc = nullptr;  // 50795C
 
-std::array<std::array<GraphicsImage *, 56>, 4> game_ui_player_faces;
+std::array<std::array<GraphicsImage *, 56>, 5> game_ui_player_faces;
 GraphicsImage *game_ui_player_face_eradicated = nullptr;
 GraphicsImage *game_ui_player_face_dead = nullptr;
 
@@ -197,7 +199,8 @@ extern std::unordered_map<InputAction, PlatformKey> curr_key_map;
 
 GUIWindow_GameMenu::GUIWindow_GameMenu()
     : GUIWindow(WINDOW_GAME_MENU, {0, 0}, render->GetRenderDimensions()) {
-    game_ui_menu_options = assets->getIcon("options");
+    // MM8-Rel.exe reads its options screen from EnglishD.lod (0x4CC088).
+    game_ui_menu_options = engine->gameTitle() == GameTitle::MM8 ? assets->getLocalizedIcon("options") : assets->getIcon("options");
     game_ui_menu_new = assets->getIcon("new1");
     game_ui_menu_load = assets->getIcon("load1");
     game_ui_menu_save = assets->getIcon("save1");
@@ -275,7 +278,7 @@ static std::string playerPortraitStem(int face) {
 void GameUI_LoadPlayerPortraitsAndVoices() {
     const unsigned frameCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFrameCount : 56;
     if (pParty->pCharacters.size() > game_ui_player_faces.size())
-        throw Exception("Five-slot MM8 portrait presentation is not implemented yet");
+        throw Exception("Party has {} members, the HUD has {} portrait slots", pParty->pCharacters.size(), game_ui_player_faces.size());
     for (unsigned i = 0; i < pParty->pCharacters.size(); ++i) {
         const std::string stem = playerPortraitStem(pParty->pCharacters[i].uCurrentFace);
         for (unsigned j = 0; j < frameCount; ++j) {
@@ -868,7 +871,9 @@ void GameUI_DrawFoodAndGold() {
     if (uGameState == GAME_STATE_FINAL_WINDOW)
         return;
 
-    if (engine->gameTitle() == GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        drawMM8FoodAndGold();
+    } else if (engine->gameTitle() == GameTitle::MM6) {
         GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, mm6HudFoodGoldY}, colorTable.Yellow,
                             fmt::format("\r{:03}{}", mm6HudFoodRightMargin, pParty->GetFood()), pPrimaryWindow->frameRect, 0, colorTable.Black);
         GUIWindow::DrawText(assets->pFontSmallnum.get(), {0, mm6HudFoodGoldY}, colorTable.Yellow,
@@ -1542,7 +1547,8 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
             int starty16 = partyy16 - (rect.h << 16) / (2 * zoom) * imageWidth;
 
             // TODO(pskelton): could stretch texture rather than rescale
-            assert(rect.size() == (engine->gameTitle() == GameTitle::MM6 ? mm6HudMinimapRect.size() : Sizei(137, 117)));
+            assert(rect.size() == (engine->gameTitle() == GameTitle::MM6 ? mm6HudMinimapRect.size() :
+                                   engine->gameTitle() == GameTitle::MM8 ? mm8HudMinimapRect.size() : Sizei(137, 117)));
 
             RgbaImage minimapImage = RgbaImage::solid(Color(), rect.size());
             int step16 = (1 << 16) * imageWidth / zoom;
@@ -1734,6 +1740,10 @@ void GameUI_DrawMinimap(const Recti &rect, int zoom) {
         if (rotate < 128 || rotate > 1920) arrow_idx = 7;
     }
     render->DrawQuad2D(game_ui_minimap_dirs[arrow_idx], {center.x - 3, center.y - 3});
+    if (engine->gameTitle() == GameTitle::MM8) {
+        render->ResetUIClipRect();
+        return; // The MM8 HUD draws its compass and map frame itself.
+    }
 
     if (engine->gameTitle() == GameTitle::MM6) {
         render->SetUIClipRect(mm6HudCompassClipRect);

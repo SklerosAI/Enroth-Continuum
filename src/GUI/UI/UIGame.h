@@ -95,7 +95,7 @@ extern std::array<GraphicsImage *, 5> game_ui_options_controls;
 
 extern GraphicsImage *game_ui_evtnpc;  // 50795C
 
-extern std::array<std::array<GraphicsImage *, 56>, 4> game_ui_player_faces;
+extern std::array<std::array<GraphicsImage *, 56>, 5> game_ui_player_faces; // MM8 has five party slots.
 extern GraphicsImage *game_ui_player_face_eradicated;
 extern GraphicsImage *game_ui_player_face_dead;
 

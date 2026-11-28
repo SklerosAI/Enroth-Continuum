@@ -28,6 +28,7 @@ set(GUI_UI_SOURCES
         UIMainMenu.cpp
         UIPartyCreation.cpp
         MM8PartyCreation.cpp
+        MM8Hud.cpp
         UIPopup.cpp
         UIQuickReference.cpp
         UIRest.cpp
@@ -71,6 +72,7 @@ set(GUI_UI_HEADERS
         UIMainMenu.h
         UIPartyCreation.h
         MM8PartyCreation.h
+        MM8Hud.h
         UIPopup.h
         UIQuickReference.h
         UIRest.h

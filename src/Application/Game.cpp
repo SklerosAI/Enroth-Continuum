@@ -527,7 +527,7 @@ void Game::processQueuedMessages() {
 
                 if (current_screen_type == SCREEN_GAME) {
                     if (!pGUIWindow_CastTargetedSpell) {  // Draw Menu
-                        new OnButtonClick({602, 450}, {0, 0}, pBtn_GameSettings, std::string(), false);
+                        new OnButtonClick(engine->gameTitle() == GameTitle::MM8 ? pBtn_GameSettings->rect.topLeft() : Pointi(602, 450), {0, 0}, pBtn_GameSettings, std::string(), false);
 
                         engine->_messageQueue->clear();
                         _menu->MenuLoop();
@@ -1432,7 +1432,7 @@ void Game::processQueuedMessages() {
                     engine->_statusBar->clearAll();
                 }
                 // open window
-                new OnButtonClick({560, 450}, {0, 0}, pBtn_QuickReference);
+                new OnButtonClick(engine->gameTitle() == GameTitle::MM8 ? pBtn_QuickReference->rect.topLeft() : Pointi(560, 450), {0, 0}, pBtn_QuickReference);
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_QuickReference>();
                 continue;
             case UIMSG_GameMenuButton:
@@ -1444,7 +1444,7 @@ void Game::processQueuedMessages() {
 
                 gamma_preview_image = GraphicsImage::Create(render->MakeViewportScreenshot(155, 117));
 
-                new OnButtonClick({602, 450}, {0, 0}, pBtn_GameSettings);
+                new OnButtonClick(engine->gameTitle() == GameTitle::MM8 ? pBtn_GameSettings->rect.topLeft() : Pointi(602, 450), {0, 0}, pBtn_GameSettings);
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                 continue;
             case UIMSG_ClickAwardScrollBar:
@@ -1557,14 +1557,16 @@ void Game::processQueuedMessages() {
                 continue;
             case UIMSG_ClickZoomInBtn:
                 if (!(current_screen_type == SCREEN_GAME)) continue;
-                new OnButtonClick(engine->gameTitle() == GameTitle::MM6 ? mm6HudZoomInPressed : Pointi(519, 136), {0, 0}, pBtn_ZoomIn);
+                if (engine->gameTitle() != GameTitle::MM8) // MM8-Rel.exe gives the map buttons no pressed image.
+                    new OnButtonClick(engine->gameTitle() == GameTitle::MM6 ? mm6HudZoomInPressed : Pointi(519, 136), {0, 0}, pBtn_ZoomIn);
 
                 setMinimapZoom(viewparams->uMinimapZoom * 2);
 
                 break;
             case UIMSG_ClickZoomOutBtn:
                 if (!(current_screen_type == SCREEN_GAME)) continue;
-                new OnButtonClick(engine->gameTitle() == GameTitle::MM6 ? mm6HudZoomOutPressed : Pointi(574, 136), {0, 0}, pBtn_ZoomOut);
+                if (engine->gameTitle() != GameTitle::MM8)
+                    new OnButtonClick(engine->gameTitle() == GameTitle::MM6 ? mm6HudZoomOutPressed : Pointi(574, 136), {0, 0}, pBtn_ZoomOut);
 
                 setMinimapZoom(viewparams->uMinimapZoom / 2);
 

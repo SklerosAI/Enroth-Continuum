@@ -5,6 +5,8 @@
 
 #include "Engine/GameTitle.h"
 
+#include "GUI/MM8HudLayout.h"
+
 #include "Library/Geometry/Rect.h"
 
 struct HudVitalBarResources {
@@ -19,6 +21,8 @@ inline constexpr HudVitalBarResources hudVitalBarResources(GameTitle title,
         std::string_view mm7Yellow, std::string_view mm7Red) {
     if (title == GameTitle::MM6)
         return {"manafull", "hitsfull", {}, {}};
+    if (title == GameTitle::MM8)
+        return {mm8HudVitalBarResources.mana, mm8HudVitalBarResources.green, mm8HudVitalBarResources.yellow, mm8HudVitalBarResources.red};
     return {mm7Blue, mm7Green, mm7Yellow, mm7Red};
 }
 

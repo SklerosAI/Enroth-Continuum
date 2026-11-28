@@ -1196,25 +1196,7 @@ bool EvtInterpreter::isValid() {
 }
 
 // TODO(captainurist): take a const reference once the MoveToMap data hacks below stop patching `ir`.
-/**
- * @param opcode                        An event opcode.
- * @return                              Whether MM8 gives it a meaning the shared interpreter doesn't implement: a
- *                                      summoned item rather than a sprite, a question with answers, a light group,
- *                                      a piecewise decoration mapping or actors counted dead while invisible.
- */
-static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
-    switch (opcode) {
-    case EVENT_InputString:
-        return true;
-    default:
-        return false;
-    }
-}
-
 EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
-    if (engine->gameTitle() == GameTitle::MM8 && hasUnportedMM8Meaning(ir.opcode))
-        throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
-
     switch (ir.opcode) {
         case EVENT_Exit:
             return {EVT_FLOW_STOP};
@@ -1860,6 +1842,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_RandomGoTo:
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
+            if (engine->gameTitle() == GameTitle::MM8)
+                throw Exception("MM8 InputString needs its answers, and where MM8 reads global.evt's answer strings is not known");
             if (engine->gameTitle() == GameTitle::MM6) {
                 if (pGUIWindow_BranchlessDialogue)
                     return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.
@@ -2233,6 +2217,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             break;
         }
+        case EVENT_SpecialJump:
+            throw Exception("MM8 SpecialJump, which launches the party as a sprite object, is not implemented yet");
         case EVENT_IsTotalBountyHuntingAwardInRange:
             if (mm8IsTotalBountyInRange(pParty->uNumBountiesCollected, ir.data.gold_range_descr.min, ir.data.gold_range_descr.max))
                 return {EVT_FLOW_JUMP, ir.target_step};
@@ -2241,8 +2227,6 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (pParty->pCharacters.rosterAt(mm8RosterIndex(ir.data.roster_id)).CanAct())
                 return {EVT_FLOW_JUMP, ir.target_step};
             break;
-        case EVENT_SpecialJump:
-            throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
         case EVENT_RefundChestArtifacts:
             if (engine->gameTitle() != GameTitle::MM6 || ir.gameTitle != GameTitle::MM6)
                 throw Exception("MM6-only evt opcode {} in another title", std::to_underlying(ir.opcode));
@@ -2282,9 +2266,6 @@ int EvtInterpreter::checkTopicStep(int step) {
     const EvtInstruction *ir = instructionAt(step);
     if (!ir)
         return -1;
-
-    if (engine->gameTitle() == GameTitle::MM8 && hasUnportedMM8Meaning(ir->opcode))
-        throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir->opcode));
 
     switch (ir->opcode) {
     case EVENT_Exit:

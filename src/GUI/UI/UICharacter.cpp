@@ -1,7 +1,5 @@
 #include "UICharacter.h"
 
-#include "Engine/Mods/ArcomageArtifacts.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -11,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/MinotaurEquipment.h"
 

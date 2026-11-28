@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `c17764f79`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `8301cfe93`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -65,6 +65,29 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The common Release MM6/MM7 helpers are frozen at `8301cfe93`, compiled as `ECv0.1.1-831-g8301cfe93`, and installed
+on 2026-11-28. They replace `c17764f79` and include the custom-party audit, native trilogy ring effects and rewards,
+MM6 championship and Minotaur follow-up. Atlas displays the completed collection and its remaining transfer/MM8
+persistence boundaries. No MM8 helper is installed.
+
+| Gate on `8301cfe93` | Result |
+|---|---|
+| Unit checks | 1,280 pass, no skips |
+| Default MM7 | 807 pass; 36 expected opt-in skips |
+| Enabled MM7 complement | 48 pass; one expected off-only skip; every default opt-in skip passes here |
+| Shared-core controls | All three required controls pass |
+| MM8 focused adapter | 11 internal headless cases pass; native saving and public admission remain unavailable |
+| MM6 focused controls | 51 pass, including native and Minotaur creation, equipment, training, promotions and Arcomage |
+| Fresh-process durability | Four MM6 children cover legacy and ARCO profiles; two MM7 Architect children cover ownership and transfer |
+| Copied MM7 saves | Seven distinct payloads pass admission and matching staged/installed helper loads |
+| Protected originals | All 122 files retain bytes, metadata and inventory |
+
+Both signed title helpers and installed Atlas match staging. MM6 passes scratch-only headless startup and wrong-title
+rejection. The superseded installed bundle and duplicate stages are removed; the verified safety snapshot remains
+outside Git. Ordinary graphical play, heard audio and the known Minotaur portrait/weapon presentation work remain open.
+
+## Historical November 28 Minotaur replacement
 
 The common Release helpers are frozen at `c17764f79`, compiled as `ECv0.1.1-623-gc17764f79` and installed on
 2026-11-28. They replace `8803edfa2`. [Minotaur Cleric](minotaur-cleric.md) describes the separate MM7 race and hybrid

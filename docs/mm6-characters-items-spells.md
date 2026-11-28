@@ -45,7 +45,8 @@ arrays:
 - Picking a class (`Character::ChangeClass`) sets level 1, a random starting experience of 251 to 350, a birth year up
   to five years before `mm6::characterBirthYearBase` (1144), clears all skills and grants the family's two code-1
   skills at Novice. Stats reset to the family's starting stats.
-- Every family's starting stats sum to 73. The party shares a pool of 50 bonus points. A stat can go up to 25 and down
+- Native families start with 73 stat points; the optional Minotaur starts with 75 after its +2 Endurance.
+  The party shares a pool of 50 bonus points. A stat can go up to 25 and down
   to two below its starting value. The original remaining-points routine at `0x4848D0` starts at 50 and refunds
   points for stats below their class baseline. Stat colors compare against that same MM6 class baseline, white at
   the baseline, green above it and red below it. MM7 race baselines do not apply.

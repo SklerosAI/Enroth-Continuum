@@ -8,7 +8,7 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner Atlas launch.** The `c17764f79` replacement is installed and passes exact bundle and headless helper
+- **Owner Atlas launch.** The `8301cfe93` replacement is installed and passes exact bundle and headless helper
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 

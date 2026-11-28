@@ -190,3 +190,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-28: Revised the trilogy rings to temporary minimum skill/mastery grants and a distinct three-ring set
   granting Grandmaster Meditation, Alchemy and Armsmaster plus +5 once to learned native skills; MM6 retains Master.
   Added native MM8 championship/reward hooks, shared matching art, MM6 mastery UI fixes and new-Minotaur Endurance.
+- 2026-11-28: Installed common Release `8301cfe93` with the trilogy rings and MM6 follow-up after 1,280 unit checks,
+  full MM7 controls and title-specific restart gates. Copied-save installed loads match staging, all 122 protected
+  files are unchanged, and superseded app/stage bundles are removed. MM8 saving and public admission remain closed.

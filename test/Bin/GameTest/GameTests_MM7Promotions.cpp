@@ -1950,6 +1950,21 @@ GAME_TEST(MM7MinotaurCleric, NativeClassMinotaurRaceSurvivesSaveLoad) {
     EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
     EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_LEATHER_BOOTS));
     character.uCurrentFace = 26;
+    ufs->write("saves/minotaur-race.mm7", saved);
+    character.classType = CLASS_CLERIC;
+    character.uCurrentFace = 0;
+    character.uPrevFace = 0;
+    const std::string incumbent = engine->_lastLoadedSaveFileName;
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "0", 1);
+    bool admitted = true;
+    game.runGameRoutine([&] { admitted = loadGame("minotaur-race.mm7"); });
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "1", 1);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(character.classType, CLASS_CLERIC);
+    EXPECT_EQ(character.uCurrentFace, 0);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, incumbent);
+    EXPECT_EQ(ufs->read("saves/minotaur-race.mm7").str(), saved.str());
+    game.loadGame(saved);
     game.goToInventory(0);
     game.goToGame();
 }

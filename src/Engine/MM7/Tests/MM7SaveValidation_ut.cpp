@@ -226,7 +226,11 @@ UNIT_TEST(MM7SaveValidation, AcceptsZombieFacesAndRejectsOutOfRangeFaceOrVoice) 
     character.prevVoiceId = 23;
     EXPECT_TRUE(mm7::detail::hasSafePartySemanticReferences(party));
 
-    character.currentFace = 25;
+    for (int face : {25, 26}) {
+        character.currentFace = face;
+        EXPECT_TRUE(mm7::detail::hasSafePartySemanticReferences(party));
+    }
+    character.currentFace = 27;
     EXPECT_FALSE(mm7::detail::hasSafePartySemanticReferences(party));
     character.currentFace = 24;
     character.voiceId = 25;

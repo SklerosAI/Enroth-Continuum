@@ -90,6 +90,31 @@ void reconstructArtifactCollectionState(const Party_MM7 &src, Party *dst) {
     }
 }
 
+// Independent of the optional random-artifact ledger at bytes 0..33. Four character permission bits and one
+// claim bit fit in the remaining five reserved party bytes without changing the native record size.
+constexpr std::array<char, 4> arcomageArtifactMagic = {'A', 'R', 'C', '1'};
+constexpr size_t arcomageArtifactOffset = artifactCollectionDataOffset + 29;
+static_assert(arcomageArtifactOffset + 5 == Party_MM7{}.field_7d7.size());
+
+void snapshotArcomageArtifactState(const Party &src, Party_MM7 *dst) {
+    unsigned int state = src.architectRingClaimed ? 1 : 0;
+    for (int i = 0; i < 4; ++i)
+        if (src.pCharacters[i].architectAlchemyTraining)
+            state |= 1u << (i + 1);
+    if (!state)
+        return;
+    std::copy(arcomageArtifactMagic.begin(), arcomageArtifactMagic.end(), dst->field_7d7.begin() + arcomageArtifactOffset);
+    dst->field_7d7[arcomageArtifactOffset + 4] = static_cast<char>(state);
+}
+
+void reconstructArcomageArtifactState(const Party_MM7 &src, Party *dst) {
+    const unsigned int state = std::equal(arcomageArtifactMagic.begin(), arcomageArtifactMagic.end(),
+        src.field_7d7.begin() + arcomageArtifactOffset) ? static_cast<unsigned char>(src.field_7d7[arcomageArtifactOffset + 4]) : 0;
+    dst->architectRingClaimed = state & 1;
+    for (int i = 0; i < 4; ++i)
+        dst->pCharacters[i].architectAlchemyTraining = state & (1u << (i + 1));
+}
+
 }  // namespace
 
 /**
@@ -658,6 +683,7 @@ void snapshot(const Party &src, Party_MM7 *dst) {
 
     snapshot(src.isArtifactGenerated, &dst->isArtifactGenerated);
     snapshotArtifactCollectionState(src, dst);
+    snapshotArcomageArtifactState(src, dst);
     snapshot(src._autonoteBits, &dst->autonoteBits, tags::reverseBits);
 
     dst->numArcomageWins = src.uNumArcomageWins;
@@ -821,6 +847,7 @@ void reconstruct(const Party_MM7 &src, Party *dst) {
 
     reconstruct(src.pickedItem, &dst->pPickedItem);
     reconstructArtifactCollectionState(src, dst);
+    reconstructArcomageArtifactState(src, dst);
 
     dst->uFlags = static_cast<PartyFlags>(src.flags);
 
@@ -1110,6 +1137,9 @@ void reconstruct(const Character_MM7 &src, Character *dst, ContextTag<int> chara
         break;
     case 39:
         dst->classType = CLASS_DREAD_LANCER;
+        break;
+    case 56: case 57: case 58: case 59:
+        dst->classType = static_cast<Class>(src.classType);
         break;
     default:
         assert(false);

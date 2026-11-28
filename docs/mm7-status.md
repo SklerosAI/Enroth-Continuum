@@ -1,12 +1,12 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-26: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-11-28: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `0c6f95bab`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `c17764f79`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -53,6 +53,85 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The common Release helpers are frozen at `c17764f79`, compiled as `ECv0.1.1-623-gc17764f79` and installed on
+2026-11-28. They replace `8803edfa2`. [Minotaur Cleric](minotaur-cleric.md) describes the separate MM7 race and hybrid
+class, revised racial creation profile, Master Merchant/Repair access and Dwarf/Goblin equipment eligibility.
+The off-hand weapon uses native MM8 rotation and matching equipment click targets. Armor and body scale remain.
+
+| Gate on `c17764f79` | Result |
+|---|---|
+| Unit checks | 1,144 pass without skips |
+| Default MM7 GameTest | 791 pass and 32 expected opt-in skips |
+| Enabled complement | 33 pass, including all 13 Minotaur cases, with one expected off-only skip |
+| MM6 controls | 32 native and hybrid creation, character-screen and promotion controls pass |
+| Reverted-feature checks | Racial profile, Repair and race-only gear regressions fail as expected, then source and the exact passing binary are restored |
+| Copied saves | Fourteen primary/backup admissions pass for seven distinct MM7 payloads |
+| Production helpers | Seven staged loads and seven installed loads match exposed state |
+| Protected originals | All 122 files retain bytes, metadata and inventory |
+
+The off-only skip is `MM7AllArtifactsEngine.DisabledModeLeavesCollectionStateUntouched`, which passes in the default
+suite. Signed installed files match staging, with arm64-only executables, system-only dynamic dependencies, current
+build records and preserved notices. No private data or saves are bundled. The external safety snapshot remains,
+and the superseded installed app and duplicate stage are removed. Installed MM6 scratch startup and title refusal
+also pass. Later documentation commits do not relabel the helpers.
+
+Production copied-save retraces compare selected loaded state and bypass expected trace state/RNG checks. They do
+not prove complete serialized equivalence or a production-helper Save action. Gameplay portrait and general weapon
+visual acceptance remain open. Body scaling is undecided. Hidden captures and input checks do not close ordinary
+Mac, audible, recording or extended-play acceptance.
+
+## Historical November 27 installed candidate
+
+The common Release runtime is frozen at `8803edfa2`, compiled as `ECv0.1.1-616-g8803edfa2` and installed on
+2026-11-27. It replaces `0c6f95bab` and adds the optional [Minotaur Cleric](minotaur-cleric.md) family to MM7 and MM6.
+MM7 combines native MM8 Minotaur martial progression with Cleric magic and spell points. Both vanilla bodies are
+selectable, with portrait framing and fitted equipment. The shared Atlas option is off by default, and MM7 needs
+Private mods. The MM8 Light/Dark creation selector remains planned.
+
+| Gate on the repair source | Result |
+|---|---|
+| Default MM7 GameTest | 791 pass, 26 expected opt-in skips and zero failures |
+| Enabled complement | All 26 default-skipped cases pass, including seven Minotaur class checks |
+| Common unit checks | 1,144 pass without skips |
+| MM6 controls | 61 native controls, three new class checks and fresh C0–C9 pass |
+| Copied-save admission | 20 primary/backup menu loads pass for ten distinct MM7 payloads |
+| Production-helper copies | Ten installed loads match ten staged loads on exposed state |
+| Protected owner files | All 121 retain bytes, metadata and inventory after installation |
+
+Both signed helpers have matching build records. Strict signatures, arm64-only executables, system-only dynamic
+links, source HTML and notices pass. No game data or saves are bundled. A verified safety snapshot remains outside
+Git. The superseded installed bundle and duplicate stages are removed. Later documentation commits do not relabel
+the frozen helpers.
+
+Copied-save production retraces compare selected loaded state and bypass expected trace state/RNG checks. They do
+not prove complete serialized-state equivalence or a production-helper Save action. Hidden MM7 development renders
+cover both Minotaur bodies with usable armor and weapons. These are separate from visible installed-game, audible,
+recording and extended-play acceptance, which remain open. Earlier full MM7 campaign evidence is historical below.
+
+## MM7 custom-party source audit
+
+The November 28 source audit covers Human Thief, Elf Dragoon, Elf Sorcerer and Minotaur-Cleric.
+It corrects Dragoon final Water to Grandmaster, replaces creation Leather with Plate, and raises both final
+Minotaur-Cleric paths to Grandmaster Armsmaster and Master Learning. Other class caps and racial rules remain.
+See [MM7 audit](mm7-audit.md#custom-light-party) for the behavior and remaining acceptance boundary.
+
+The source checks pass 33 focused cases, 1,144 unit cases, 791 default MM7 cases with 36 expected opt-in skips,
+37 enabled-complement cases with the expected off-only skip, and 32 MM6 controls. Reverting only the production
+changes makes all three selected regressions fail. Restoring them reproduces the passing binary byte for byte.
+The installed helper described above predates this audit.
+
+## Planned Minotaur corrections from owner review
+
+On 2026-11-27 the owner accepts the current armor appearance but reports poor weapon placement, broken dual-wield
+presentation and an odd portrait during play. The capture and equipment-control checks above do not establish
+visual acceptance of those areas. Possible percentage scaling of the body remains an option, with no amount chosen.
+MM7 now has its revised racial profile, separate race/class, Master Merchant and Repair, expanded gear eligibility
+and corrected off-hand orientation installed. The +2 MM6 starting Endurance addition remains planned.
+The owner reports that the MM6 version looks better. Gameplay portrait, general weapon fitting and any body scaling
+remain visual follow-ups. [Minotaur Cleric](minotaur-cleric.md#planned-mm7-follow-ups) owns the follow-up list.
+
+## Historical November 26 installed candidate
 
 The common Release runtime is frozen at `0c6f95bab`, with compiled version `ECv0.1.1-599-g0c6f95bab` and matching
 helper build records. Its signed Atlas bundle is installed, replacing the historical `6e779e1dd` artifact.

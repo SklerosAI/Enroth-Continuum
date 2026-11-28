@@ -26,6 +26,7 @@
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
@@ -136,6 +137,7 @@ void Party::zero(bool resetMouseCursor) {
     isArtifactCollected.fill(false);
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;
+    architectRingClaimed = false;
     _autonoteBits.reset();
     uNumArcomageWins = 0;
     uNumArcomageLoses = 0;
@@ -658,6 +660,7 @@ void Party::Reset() {
     isArtifactCollected.fill(false);
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;
+    architectRingClaimed = false;
 
     PartyTimes.shopBanTimes.fill(Time());
 
@@ -1096,6 +1099,8 @@ void Party::initializeCollectedArtifactsFromOwnedItems() {
 }
 
 void Party::recordArtifactAcquisition(const Item &item) {
+    if (engine && arcomage::isArchitectRing(engine->gameTitle(), item.itemId))
+        architectRingClaimed = true;
     if (this == pParty && engine && engine->gameTitle() == GameTitle::MM6) {
         mm6::recordArtifactAcquisition(item.itemId);
         return;

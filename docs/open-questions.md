@@ -8,15 +8,15 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner-reported installed defects, deferred.** On 2026-11-27 the owner reports misplaced paperdoll arms when
-  armor is equipped, an excessive creation bonus-point pool and incorrect attribute colors when points change.
-  Saving reports "This game can't be saved here yet" on installed `0c6f95bab`. The local log confirms that both
-  save captures refuse an inventory state whose raw edits are not reversible. These reports reopen owner readiness
-  and need reproduction and fixes on the MM6 lane. The owner explicitly defers this work to keep MM8 first.
-
-- **Owner Atlas launch.** The `0c6f95bab` replacement is installed and passes exact bundle and headless helper
+- **Owner Atlas launch.** The `c17764f79` replacement is installed and passes exact bundle and headless helper
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+
+- **Owner repair acceptance.** Armor layering, creation colors and a reproduced alchemy save refusal have source
+  repairs and focused positive/negative controls. The replacement is installed, and the owner's original unsaved
+  inventory cannot be reconstructed. Ordinary owner acceptance remains open.
+- **Creation budget control.** The owner confirmed vanilla 50 shared MM6 points. Refunds follow native class
+  baselines and can raise the remainder above 50. A configurable budget remains planned separately.
 
 ## MM6: campaign and gates
 
@@ -76,6 +76,15 @@ Each was found by reading source or test logs, and no player has seen a symptom.
   side-quests lane read MM6.exe as ignoring it.
 
 ## MM7
+
+- **Minotaur visual follow-ups and class bonuses:** owner accepts armor, but weapon placement needs work,
+  dual-wield presentation is broken and the gameplay portrait remains odd. Evaluate possible body scaling with
+  the percentage undecided. MM7 now has a separate race and hybrid class, the revised 73-point racial profile,
+  Master Merchant/Repair access, Dwarf/Goblin gear compatibility and corrected off-hand rotation installed.
+  Visual acceptance remains open.
+  MM6's +2 starting Endurance remains planned.
+  See [Minotaur follow-ups](minotaur-cleric.md#planned-mm7-follow-ups),
+  [paperdoll rendering](../src/GUI/UI/UICharacter.cpp) and [creation rules](../src/Engine/Mods/MinotaurCleric.cpp).
 
 - **Ordinary Mac acceptance.** The finite November 24–25 headless audit and recorded source-owned component/install
   gates pass. Current physical keyboard/mouse/focus/window/fullscreen and display behavior, heard media, visible mod

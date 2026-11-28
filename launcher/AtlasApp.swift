@@ -375,6 +375,8 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         else if action == "monster-loot-reroll-off" || action == "chest-reroll-off" { setFortunesTurn(false, title: "mm7") }
         else if action == "mm6-monster-loot-reroll-on" || action == "mm6-chest-reroll-on" { setFortunesTurn(true, title: "mm6") }
         else if action == "mm6-monster-loot-reroll-off" || action == "mm6-chest-reroll-off" { setFortunesTurn(false, title: "mm6") }
+        else if action == "minotaur-cleric-on" { preferences.set(true, forKey: "mods.minotaurCleric"); sendState(message: "Minotaur Cleric is saved for MM6 and Private mods MM7. Select your MM8 data folder before launching.") }
+        else if action == "minotaur-cleric-off" { preferences.set(false, forKey: "mods.minotaurCleric"); sendState(message: "Minotaur Cleric is off for the next launch. Its saves require this option.") }
         else if action == "dragoon-class-on" { preferences.set(true, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon will be available in MM7 party creation on the next private-mods launch.") }
         else if action == "dragoon-class-off" { preferences.set(false, forKey: "mods.mm7.dragoonClass"); sendState(message: "Dragoon is off for the next MM7 launch.") }
         else if action.hasPrefix("choose-portrait-") {
@@ -447,6 +449,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "mm6AllArtifacts": preferences.bool(forKey: "mods.mm6.allArtifacts"),
             "mm6ChestReroll": fortunesTurnEnabled("mm6"),
             "mm6MonsterLootReroll": fortunesTurnEnabled("mm6"),
+            "minotaurCleric": preferences.bool(forKey: "mods.minotaurCleric"),
             "dragoonClass": preferences.bool(forKey: "mods.mm7.dragoonClass"),
             "portraits": (1...4).map { validPortraitURL($0, mood: "normal") != nil },
             "portraitNormalFiles": (1...4).map { portraitExists($0, mood: "normal") },
@@ -813,6 +816,12 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             sendState(message: "Choose a folder containing your \(build.dataTitle.uppercased()) ANIMS, DATA, MUSIC and SOUNDS directories.")
             return
         }
+        let wantsMinotaur = preferences.bool(forKey: "mods.minotaurCleric") &&
+            (build == .mm6 || build == .fork && preferences.bool(forKey: "mods.mm7.enabled"))
+        if wantsMinotaur && !dataReady("mm8") {
+            sendState(message: "Choose your MM8 game data folder to use Minotaur Cleric.")
+            return
+        }
         let engine = build.helperExecutable(in: Bundle.main.bundleURL)
         guard FileManager.default.isExecutableFile(atPath: engine.path) else {
             sendState(message: "The bundled \(name) engine is missing.")
@@ -853,7 +862,15 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     dragoonClass: preferences.bool(forKey: "mods.mm7.dragoonClass"),
                                                     mm6AllArtifacts: preferences.bool(forKey: "mods.mm6.allArtifacts"),
                                                     mm6ChestReroll: fortunesTurnEnabled("mm6"),
-                                                    mm6MonsterLootReroll: fortunesTurnEnabled("mm6"))
+                                                    mm6MonsterLootReroll: fortunesTurnEnabled("mm6"),
+                                                    minotaurCleric: preferences.bool(forKey: "mods.minotaurCleric"))
+            if build != .upstream, dataReady("mm8"), let source = self.dataPath(for: "mm8") {
+                let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
+                process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path
+                process.environment?["ENROTH_MINOTAUR_MM8_DATA"] = source.path
+            } else {
+                process.environment?.removeValue(forKey: "ENROTH_MM6_MINOTAUR_ICONS")
+            }
             let startedAt = Date()
             process.terminationHandler = { [weak self] finished in
                 DispatchQueue.main.async {

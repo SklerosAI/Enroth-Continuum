@@ -2,11 +2,14 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstdlib>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 
 #include "Library/Image/ImageFunctions.h"
 #include "Library/Image/Pcx.h"
@@ -115,6 +118,29 @@ static Palette grayscalePalette() {
     return result;
 }
 
+static RgbaImage frameMinotaurPortrait(RgbaImage portrait, const GameResourceArchive &nativeIcons, GameTitle title) {
+    // Reuse the destination game's native oval frame around the borrowed MM8 face.
+    const LodImage source = lod::decodeImage(nativeIcons.read(title == GameTitle::MM6 ? "malea01" : "pc01-01"));
+    const RgbaImage frame = makeRgbaImage(source.image, source.palette);
+    if (portrait.size() != frame.size())
+        throw std::runtime_error("MM8 Minotaur portrait does not fit the destination portrait frame");
+    const float radiusX = frame.width() / 2 - 3;
+    const float radiusY = frame.height() / 2 - 3;
+    for (int y = 0; y < frame.height(); ++y) {
+        for (int x = 0; x < frame.width(); ++x) {
+            const float dx = (x - frame.width() / 2) / radiusX;
+            const float dy = (y - frame.height() / 2) / radiusY;
+            if (dx * dx + dy * dy >= 1) {
+                const Color border = frame[y][x];
+                const int spread = std::max({border.r, border.g, border.b}) - std::min({border.r, border.g, border.b});
+                // Keep the neutral stone frame. Skin, beard and clothing that cross its inner edge are not frame art.
+                portrait[y][x] = spread <= 16 ? border : Color();
+            }
+        }
+    }
+    return portrait;
+}
+
 ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerator>(this)) {}
 ResourceManager::~ResourceManager() = default;
 
@@ -129,6 +155,40 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
         _localizedLodReader.open(*dfs, gameTitle, GameResourceRole::LOCALIZED_MEDIA);
     else
         _localizedLodReader.close();
+    _minotaurIcons.close();
+    if (gameTitle == GameTitle::MM6 || gameTitle == GameTitle::MM7) {
+        const char *flag = gameTitle == GameTitle::MM6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS";
+        if (const char *path = std::getenv(flag); path && *path) {
+            try {
+                _minotaurIcons.open(Path(path));
+                for (std::string_view stem : {"pc21", "pc22"}) {
+                    for (int frame = 1; frame <= 53; ++frame)
+                        if (!_minotaurIcons.exists(fmt::format("{}-{:02}", stem, frame)))
+                            throw std::runtime_error("missing Minotaur portrait frame");
+                    for (std::string_view piece : {"bod", "lhd", "lho", "lhu", "rhb", "rhd", "rhu"})
+                        if (!_minotaurIcons.exists(std::string(stem) + std::string(piece)))
+                            throw std::runtime_error("missing Minotaur paperdoll piece");
+                }
+                for (int armor = 84; armor <= 96; ++armor)
+                    if (!_minotaurIcons.exists(fmt::format("item{:03}v3", armor)))
+                        throw std::runtime_error("missing fitted Minotaur armor");
+                if (gameTitle == GameTitle::MM7) {
+                    for (int belt = 117; belt <= 121; ++belt)
+                        if (!_minotaurIcons.exists(fmt::format("item{}v1", belt)))
+                            throw std::runtime_error("missing fitted Minotaur belt");
+                    for (int cloak = 122; cloak <= 126; ++cloak)
+                        for (char piece : {'a', 'b'})
+                            if (!_minotaurIcons.exists(fmt::format("item{}v1{}", cloak, piece)))
+                                throw std::runtime_error("missing fitted Minotaur cloak");
+                    if (!_minotaurIcons.exists("item126v1c"))
+                        throw std::runtime_error("missing fitted Minotaur cloak collar");
+                }
+            } catch (const std::exception &e) {
+                _minotaurIcons.close();
+                MM_WARNING("Optional Minotaur appearances unavailable: {}", e.what());
+            }
+        }
+    }
     _bitmapsLodReader.open(dfs->read("data/bitmaps.lod"));
     _spritesLodReader.open(dfs->read("data/sprites.lod"));
     _masks = {};
@@ -177,6 +237,28 @@ Sizei ResourceManager::localizedIconSize(std::string_view filename) {
 
 RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (_gameTitle == GameTitle::MM7 && name == arcomage::architectIcon)
+        return png::decode(dfs->read(name));
+    constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
+    if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
+        RgbaImage source = icon(std::string_view(name).substr(offhandPrefix.size()));
+        RgbaImage rotated = RgbaImage::uninitialized(source.height(), source.width());
+        for (int y = 0; y < source.height(); ++y)
+            for (int x = 0; x < source.width(); ++x)
+                rotated[source.width() - 1 - x][y] = source[y][x];
+        return rotated;
+    }
+    if (name.starts_with("mm8-minotaur/")) {
+        const std::string_view source = std::string_view(name).substr(13);
+        if (!_minotaurIcons.isOpen() || !_minotaurIcons.exists(source))
+            throw std::runtime_error("Minotaur appearance requires its configured vanilla MM8 archive");
+        LodImage image = lod::decodeImage(_minotaurIcons.read(source));
+        image.palette.colors[0] = Color();
+        RgbaImage result = makeRgbaImage(image.image, image.palette);
+        if (source.starts_with("pc21-") || source.starts_with("pc22-"))
+            result = frameMinotaurPortrait(std::move(result), _iconsLodReader, _gameTitle);
+        return result;
+    }
     if (!archive.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", archive.displayPath(name));
         return {};
@@ -200,6 +282,19 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
 
 Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (_gameTitle == GameTitle::MM7 && name == arcomage::architectIcon)
+        return png::decodeSize(dfs->read(name));
+    constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
+    if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
+        const Sizei size = iconSize(std::string_view(name).substr(offhandPrefix.size()));
+        return {size.h, size.w};
+    }
+    if (name.starts_with("mm8-minotaur/")) {
+        const std::string_view source = std::string_view(name).substr(13);
+        if (!_minotaurIcons.isOpen() || !_minotaurIcons.exists(source))
+            throw std::runtime_error("Minotaur appearance requires its configured vanilla MM8 archive");
+        return lod::decodeImageSize(_minotaurIcons.read(source));
+    }
     if (!archive.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", archive.displayPath(name));
         return {};

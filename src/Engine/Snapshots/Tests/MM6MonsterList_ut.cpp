@@ -41,7 +41,7 @@ UNIT_TEST(MM6MonsterList, RejectsTruncatedDescriptorTable) {
 }
 
 UNIT_TEST(MM6MonsterList, ClassAttackPreferencesUseThreeTierFamilies) {
-    for (int family = 0; family < mm6::kClassFamilyCount; ++family) {
+    for (int family = 0; family < mm6::kNativeClassFamilyCount; ++family) {
         MonsterAttackPreference preference = ATTACK_PREFERENCE_KNIGHT;
         switch (family) {
             case 0: preference = ATTACK_PREFERENCE_KNIGHT; break;
@@ -59,7 +59,12 @@ UNIT_TEST(MM6MonsterList, ClassAttackPreferencesUseThreeTierFamilies) {
     }
     EXPECT_FALSE(mm6::matchesClassAttackPreference(0, ATTACK_PREFERENCE_MONK, true));
     EXPECT_FALSE(mm6::matchesClassAttackPreference(0, ATTACK_PREFERENCE_RANGER, true));
-    EXPECT_FALSE(mm6::matchesClassAttackPreference(18, ATTACK_PREFERENCE_KNIGHT, true));
+    for (int tier = 0; tier < 3; ++tier) {
+        EXPECT_TRUE(mm6::matchesClassAttackPreference(18 + tier, ATTACK_PREFERENCE_CLERIC, true));
+        EXPECT_EQ(mm6::matchesClassAttackPreference(18 + tier, ATTACK_PREFERENCE_CLERIC, false), tier == 0);
+        EXPECT_FALSE(mm6::matchesClassAttackPreference(18 + tier, ATTACK_PREFERENCE_KNIGHT, true));
+    }
+    EXPECT_FALSE(mm6::matchesClassAttackPreference(21, ATTACK_PREFERENCE_CLERIC, true));
 }
 
 UNIT_TEST(MM6MonsterList, MalePreferenceTokenIsTitleScoped) {

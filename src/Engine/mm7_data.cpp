@@ -47,11 +47,11 @@ std::array<const char *, 11> pHouse_ExitPictures = {{
 char _4E94D0_light_type = 5;  // stationary??
 char _4E94D2_light_type = 6;
 char _4E94D3_light_type = 10;
-std::array<const char *, 25> pPlayerPortraitsNames = {{
+std::array<const char *, 27> pPlayerPortraitsNames = {{
     "pc01-", "pc02",  "pc03",  "pc04",  "pc05-", "pc06", "pc07",
     "pc08",  "pc09-", "pc10",  "pc11-", "pc12",  "pc13", "pc14",
     "pc15",  "pc16",  "pc17-", "pc18",  "pc19",  "pc20", "pc21-",
-    "pc22-", "pc23",  "pc24-", "pc25-"
+    "pc22-", "pc23",  "pc24-", "pc25-", "mm8-minotaur/pc21-", "mm8-minotaur/pc22-"
 }};
 
 std::array<std::array<unsigned char, 25>, 48> byte_4ECF08 = {{
@@ -770,9 +770,9 @@ std::array<IndexedArray<SkillAffinity, SKILL_FIRST, SKILL_LAST>, 10> pSkillAvail
         {SKILL_MACE, SKILL_AFFINITY_DENIED},
         {SKILL_BLASTER, SKILL_AFFINITY_DENIED},
         {SKILL_SHIELD, SKILL_AFFINITY_DENIED},
-        {SKILL_LEATHER, SKILL_AFFINITY_AVAILABLE},
+        {SKILL_LEATHER, SKILL_AFFINITY_DENIED},
         {SKILL_CHAIN, SKILL_AFFINITY_DENIED},
-        {SKILL_PLATE, SKILL_AFFINITY_DENIED},
+        {SKILL_PLATE, SKILL_AFFINITY_AVAILABLE},
         {SKILL_FIRE, SKILL_AFFINITY_DENIED},
         {SKILL_AIR, SKILL_AFFINITY_PRIMARY},
         {SKILL_WATER, SKILL_AFFINITY_AVAILABLE},
@@ -2305,7 +2305,7 @@ const bool dragoonMasteriesInitialized = [] {
             {SKILL_BOW, MASTERY_EXPERT}, {SKILL_SHIELD, MASTERY_MASTER},
             {SKILL_LEATHER, MASTERY_NOVICE}, {SKILL_CHAIN, MASTERY_EXPERT},
             {SKILL_PLATE, MASTERY_GRANDMASTER}, {SKILL_AIR, MASTERY_GRANDMASTER},
-            {SKILL_WATER, MASTERY_MASTER}, {SKILL_ITEM_ID, MASTERY_NOVICE},
+            {SKILL_WATER, MASTERY_GRANDMASTER}, {SKILL_ITEM_ID, MASTERY_NOVICE},
             {SKILL_MERCHANT, MASTERY_NOVICE}, {SKILL_REPAIR, MASTERY_MASTER},
             {SKILL_BODYBUILDING, MASTERY_MASTER}, {SKILL_MEDITATION, MASTERY_EXPERT},
             {SKILL_PERCEPTION, MASTERY_EXPERT}, {SKILL_DIPLOMACY, MASTERY_NOVICE},

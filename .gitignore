@@ -77,6 +77,8 @@ local.properties
 # Allow reviewed wiki pages and design plans without tracking generated Doxygen output or other title plans.
 !/docs/
 /docs/*
+!/docs/minotaur-cleric.md
+!/docs/arcomage-three-rings.md
 !/docs/mm8-status.md
 !/docs/mm8-assets.md
 !/docs/mm8-architecture.md

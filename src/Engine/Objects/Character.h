@@ -203,6 +203,8 @@ class Character {
     int learningPercent() const;
 
     bool HasSkill(Skill skill) const;
+    /** Current class ceiling plus equipped artifact permissions, without changing the class table. */
+    Mastery maxSkillMastery(Skill skill) const;
     bool CanAct() const;
     bool CanSteal() const;
     bool CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const;
@@ -358,6 +360,7 @@ class Character {
     IndexedArray<CombinedSkillValue, SKILL_FIRST, SKILL_LAST> pActiveSkills;
     // MM8-only learned skills stay outside the legacy array and its snapshot segments.
     IndexedArray<CombinedSkillValue, SKILL_FIRST_MM8, SKILL_LAST_MM8> mm8ActiveSkills;
+    bool architectAlchemyTraining = false; // Saved in the MM7 party artifact extension.
     IndexedBitset<AWARD_FIRST, AWARD_LAST> _achievedAwardsBits;
     IndexedArray<bool, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> bHaveSpell;
     IndexedArray<bool, SPELL_FIRST_MM8, SPELL_LAST_MM8> mm8KnownSpells;

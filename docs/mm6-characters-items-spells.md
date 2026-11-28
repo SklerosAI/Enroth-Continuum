@@ -14,7 +14,7 @@ selling spells and temples are on [Houses and services](mm6-houses-and-services.
 
 ## Classes
 
-MM6 has 18 classes in six families of three tiers. A class id is `family * 3 + tier`, and only tier 0 can be picked at
+MM6 has 18 native classes in six families of three tiers. A class id is `family * 3 + tier`, and only tier 0 can be picked at
 creation (`mm6::isStartingClass`). The ids are stored in the shared `Character::classType`, whose MM7 enum names
 don't apply: every MM6 branch converts it with `std::to_underlying` and uses the helpers in `MM6CreationRules.h`.
 
@@ -26,6 +26,8 @@ don't apply: every MM6 branch converts it with `std::to_underlying` and uses the
 | 9 to 11 | Paladin, Crusader, Hero |
 | 12 to 14 | Archer, Battle Mage, Warrior Mage |
 | 15 to 17 | Druid, Great Druid, Arch Druid |
+
+The optional [Minotaur Cleric](minotaur-cleric.md) family uses IDs 18 to 20, with Cleric rules and Axe at creation.
 
 Spell points come from a class-dependent stat, as the original's `GetFullSP` dispatch has it (`mm6::manaAttribute`).
 Knights have none, Clerics and Paladins use Personality, Sorcerers and Archers Intellect, Druids both.
@@ -44,7 +46,9 @@ arrays:
   to five years before `mm6::characterBirthYearBase` (1144), clears all skills and grants the family's two code-1
   skills at Novice. Stats reset to the family's starting stats.
 - Every family's starting stats sum to 73. The party shares a pool of 50 bonus points. A stat can go up to 25 and down
-  to two below its starting value.
+  to two below its starting value. The original remaining-points routine at `0x4848D0` starts at 50 and refunds
+  points for stats below their class baseline. Stat colors compare against that same MM6 class baseline, white at
+  the baseline, green above it and red below it. MM7 race baselines do not apply.
 - Each family has nine code-2 skills, of which the player picks two (`Character::GetSkillIdxByOrder`).
 - HP and SP are filled after the starting items are handed out (`MM6CreationVitals.h`), the original's order.
 - The game starts in 1165 (`mm6::calendarStartingYear`) on `oute3.odm`, New Sorpigal.
@@ -65,8 +69,9 @@ on it. The shared `Skill` enum agrees with MM6's order through id 29. MM6 skill 
 | 12 to 20 | Fire, Air, Water, Earth, Spirit, Mind, Body, Light, Dark |
 | 21 to 30 | Identify, Merchant, Repair, Bodybuilding, Meditation, Perception, Diplomacy, Thievery, Disarm Traps, Learning |
 
-A character can learn a magic school's spells only when the family's starting-skill code for that school is nonzero
-(`mm6::classCanLearnSpellSchool` in `MM6SpellLearning.h`). An empty or broken hand swings with the mace sound, as
+A character who has learned a school skill can read every spellbook of that school. `mm6::readSpellbook` in
+`MM6SpellLearning.h` has no additional class or mastery gate. Guild skill learning uses the family's availability
+codes in `MM6Guild.cpp`. An empty or broken hand swings with the mace sound, as
 `MM6.exe` plays it.
 
 ### Skill bonuses
@@ -311,6 +316,9 @@ Right-clicking a backpack item with an herb or bottle in hand mixes by `useitems
 (`mm6::mixPotions`, MM6.exe 0x410A40). Bottle variants 189 to 196 count as the empty bottle 163. An empty bottle in
 hand or an unsupported pair only shows the clicked item's description. A product replaces the clicked item, records
 the autonote, and consumes the held item. Two potions also return an empty bottle if the backpack has room.
+Both products retain a native item record for saving. The transformation clears bytes 0 to 24 of the clicked record,
+keeps bytes 25 to 27 and writes the product ID and identification flag, as `MM6.exe` does at `0x410FC7`.
+The returned bottle receives a new plain record. Bottle-variant normalization updates the carried native ID too.
 
 The table's E1 to E4 outcomes consume both ingredients and explode. E1 deals 10 to 20 Fire damage. E2 deals 30 to 100
 and tries to break one backpack item. E3 deals 50 to 250 and tries five. E4 eradicates the character, zeros HP and SP
@@ -420,8 +428,8 @@ same native table as the earlier schools.
 
 Create Food consumes its cost even when the current food supply is already high enough. Golden Touch consumes its
 cost even for an artifact or an already broken item, which remain unchanged. Successful conversions use the normal
-found-gold handling, including hireling shares. A freshly mixed potion has a plain item value even without a retained
-native record, since MM6 potions have no power field.
+found-gold handling, including hireling shares. Freshly mixed potions have plain item values and carry native records
+through save and load. MM6 potions have no power field.
 
 The original Destroy Undead DSFT frame names contain an extra `e`. `MM6SpriteArt.h` supplies a fallback only when
 the requested frame is absent and its corrected name exists, preserving supplied artwork under the original name.

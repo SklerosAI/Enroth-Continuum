@@ -6,6 +6,8 @@
 #include <string_view>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
@@ -49,9 +51,20 @@ static void startNewGameThroughInput(EngineController &game) {
                                              PlatformKey::KEY_DIGIT_4};
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
+    if (std::getenv("MM6_OFFSCREEN_MINOTAURS")) {
+        for (Pointi arrow : {Pointi(102, 39), Pointi(102, 39), Pointi(261, 39), Pointi(261, 39)}) {
+            game.pressAndReleaseButton(BUTTON_LEFT, arrow);
+            game.tick();
+        }
+    }
     for (PlatformKey key : characterKeys) {
         game.pressAndReleaseKey(key);
         game.tick();
+        if (std::getenv("MM6_OFFSCREEN_MINOTAURS") && minotaur::ready(GameTitle::MM6) &&
+            (key == PlatformKey::KEY_DIGIT_1 || key == PlatformKey::KEY_DIGIT_2)) {
+            game.pressGuiButton("PartyCreation_Class18");
+            game.tick();
+        }
         for (int skill = 0; skill < 3; skill++) {
             game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
             game.tick();
@@ -171,6 +184,18 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_PartyCreationCapture) {
     game.tick(2); // The main menu closes on the first frame, party creation opens on the second.
     ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
     ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_PARTY_CREATION);
+    if (std::getenv("MM6_OFFSCREEN_MINOTAURS")) {
+        for (Pointi arrow : {Pointi(102, 39), Pointi(102, 39), Pointi(261, 39), Pointi(261, 39)}) {
+            game.pressAndReleaseButton(BUTTON_LEFT, arrow);
+            game.tick();
+        }
+        ASSERT_EQ(pParty->pCharacters[0].uCurrentFace, 12);
+        ASSERT_EQ(pParty->pCharacters[1].uCurrentFace, 13);
+        if (minotaur::ready(GameTitle::MM6)) {
+            game.pressGuiButton("PartyCreation_Class18");
+            game.tick();
+        }
+    }
 
     RgbaImage frame;
     game.runGameRoutine([&frame] {
@@ -255,15 +280,20 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_FirstOutdoorCapture) {
     // the monochrome frame backing even though portrait quads were queued.
     for (int center : {50, 163, 276, 388}) {
         size_t chromaticPixels = 0;
+        std::set<int> portraitColors;
         for (int y = 405; y < 445; ++y) {
             for (int x = center - 12; x < center + 13; ++x) {
                 const Color pixel = frame[y][x];
                 const int spread = std::max({pixel.r, pixel.g, pixel.b}) -
                                    std::min({pixel.r, pixel.g, pixel.b});
                 chromaticPixels += spread > 30;
+                portraitColors.insert((pixel.r << 16) | (pixel.g << 8) | pixel.b);
             }
         }
-        EXPECT_GT(chromaticPixels, 250u) << "portrait center " << center;
+        if (!(std::getenv("MM6_OFFSCREEN_MINOTAURS") && center == 163))
+            EXPECT_GT(chromaticPixels, 250u) << "portrait center " << center;
+        else
+            EXPECT_GT(portraitColors.size(), 16u) << "The gray Minotaur still needs facial shading, not a flat backing";
     }
 
     if (const char *check = std::getenv("MM6_OFFSCREEN_SELECTION_ANIMATION_CHECK");
@@ -375,7 +405,7 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_FirstOutdoorCapture) {
         ASSERT_EQ(Path(characterPath).extension(), ".png");
 
         game.runGameRoutine([] {
-            pParty->setActiveCharacterIndex(0);
+            pParty->setActiveCharacterIndex(std::getenv("MM6_OFFSCREEN_SECOND_MINOTAUR") ? 1 : 0);
             pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS);
             static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowInventoryTab();
         });
@@ -417,7 +447,10 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_FirstOutdoorCapture) {
             }
             ASSERT_NE(armorId, ITEM_NULL);
             game.runGameRoutine([&] {
-                pParty->activeCharacter().inventory.equip(ITEM_SLOT_ARMOUR, Item(armorId));
+                Item armor(armorId);
+                if (std::getenv("MM6_OFFSCREEN_MINOTAURS"))
+                    armor.SetIdentified();
+                pParty->activeCharacter().inventory.equip(ITEM_SLOT_ARMOUR, armor);
             });
             ASSERT_TRUE(pParty->activeCharacter().inventory.entry(ITEM_SLOT_ARMOUR));
             const RgbaImage armorFrame = captureCharacter();

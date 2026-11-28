@@ -336,6 +336,8 @@ void NPCStats::InitializeAdditionalNPCs(NPCData *pNPCDataBuff, MonsterId npc_uid
 
     while (!break_gen) {
         switch (uRace) {
+            case RACE_MINOTAUR:
+                throw Exception("MM7 has no native generated Minotaur NPC portraits");
             case RACE_HUMAN:
                 if (uNPCSex == SEX_MALE) {
                     uPortretMin = 2;

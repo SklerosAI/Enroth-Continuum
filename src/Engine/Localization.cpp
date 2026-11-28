@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -479,6 +481,13 @@ void Localization::initializeClassNames(GameTitle title, std::string_view classe
         }
         std::array<std::string_view, 3> tokens = split(line).by('\t');
         _classDescriptions[i] = unquote(tokens[1]);
+    }
+    if (title == GameTitle::MM6) {
+        for (int tier = 0; tier < 3; ++tier) {
+            _classNames[static_cast<Class>(18 + tier)] = tier == 0 ? "Minotaur" : minotaur::className(static_cast<Class>(56 + tier));
+            _classDescriptions[static_cast<Class>(18 + tier)] = "A Cleric who starts with Axe and Body magic, following "
+                "the Cleric promotion quests and MM6's Master skill ceiling.";
+        }
     }
     if (title == GameTitle::MM7) {
         _classDescriptions[CLASS_DRAGOON] = "Dragoons combine spear combat with Air magic, wearing light armor and using Intelligence for spell points.";

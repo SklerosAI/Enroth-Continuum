@@ -546,6 +546,20 @@ older chest-only launch flags still enable the chest button on their own. The en
 follows only an MM7 Enchant Item cast (`CastSpellInfo.cpp`), so it has no MM6 counterpart, and there is no new-game
 corpse setup.
 
+### Planned creation-point budget
+
+A future Atlas mod lets the owner increase or decrease each game's starting character-creation bonus pool.
+Defaults retain that game's verified native budget. MM6 starts with 50 shared points and refunds follow its normal
+class-relative rules. Budget selection, remaining-point accounting and stat colors remain separate concerns.
+This setting is planned, not a current Atlas control.
+
+### Minotaur Cleric
+
+The shared Atlas option enables MM6's Cleric-with-Axe variant and MM7's Minotaur martial and Cleric magic variant.
+MM7 applies it during Private mods launches. Both borrow vanilla MM8 assets in place and keep four party members.
+MM7 has priority. [Minotaur Cleric](minotaur-cleric.md) owns the rules and save requirements. Cross-game transfer
+and procedural character translation remain future work.
+
 ### Dragoon
 
 The MM7-only Dragoon option is off by default. It adds the Dragoon, Lancer, Dragon Knight and Dread Lancer family,

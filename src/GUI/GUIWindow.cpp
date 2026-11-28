@@ -9,6 +9,8 @@
 #include <memory>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "GUI/HudFrameResources.h"
 #include "GUI/HudNavigationResources.h"
 #include "GUI/HudNpcArrowResources.h"
@@ -858,11 +860,11 @@ bool isHoldingMouseRightButton() {
 }
 
 Color GetSkillColor(Class uPlayerClass, Skill uPlayerSkillType, Mastery skill_mastery) {
-    if (skillMaxMasteryPerClass[uPlayerClass][uPlayerSkillType] >= skill_mastery) {
+    if (minotaur::masteryCap(uPlayerClass, uPlayerSkillType) >= skill_mastery) {
         return ui_character_skillinfo_can_learn;
     }
     for (Class promotionClass : promotionsForClass(uPlayerClass)) {
-        if (skillMaxMasteryPerClass[promotionClass][uPlayerSkillType] >= skill_mastery) {
+        if (minotaur::masteryCap(promotionClass, uPlayerSkillType) >= skill_mastery) {
             return ui_character_skillinfo_can_learn_gm;
         }
     }

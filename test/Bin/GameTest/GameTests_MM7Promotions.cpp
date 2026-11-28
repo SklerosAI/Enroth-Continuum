@@ -10,6 +10,10 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Resources/ResourceManager.h"
+
 #include "MM7CampaignChain.h"
 #include "Testing/Game/GameTest.h"
 
@@ -32,9 +36,12 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/PartyEnums.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnums.h"
+#include "Engine/Data/HouseEnumFunctions.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
@@ -43,6 +50,8 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIGame.h"
+#include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Utility/Exception.h"
@@ -779,7 +788,7 @@ GAME_TEST(MM7Promotions, DragoonCreationMasteryAndCavalierQuest) {
     for (Class finalClass : {CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER}) {
         for (Skill skill : {SKILL_SPEAR, SKILL_PLATE, SKILL_ARMSMASTER, SKILL_AIR})
             EXPECT_EQ(skillMaxMasteryPerClass[finalClass][skill], MASTERY_GRANDMASTER);
-        EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_WATER], MASTERY_MASTER);
+        EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_WATER], MASTERY_GRANDMASTER);
         EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_STAFF], MASTERY_NOVICE);
         EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_MACE], MASTERY_NOVICE);
         EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_DODGE], MASTERY_NONE);
@@ -846,7 +855,7 @@ GAME_TEST(MM7Promotions, DragoonCreationOffersNineTrainableChoicesAndStartingMan
     EXPECT_EQ(pParty->pCharacters[0].classType, CLASS_DRAGOON);
     for (Class classType : {CLASS_DRAGOON, CLASS_LANCER, CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER})
         EXPECT_FALSE(localization->classDescription(classType).empty());
-    constexpr std::array choices = {SKILL_BOW, SKILL_LEATHER, SKILL_WATER, SKILL_REPAIR, SKILL_MEDITATION,
+    constexpr std::array choices = {SKILL_BOW, SKILL_PLATE, SKILL_WATER, SKILL_REPAIR, SKILL_MEDITATION,
                                     SKILL_PERCEPTION, SKILL_TRAP_DISARM, SKILL_ARMSMASTER, SKILL_LEARNING};
     for (int i = 0; i < 9; ++i) {
         const Skill skill = pParty->pCharacters[0].GetSkillIdxByOrder(i + 4);
@@ -1648,4 +1657,749 @@ GAME_TEST(MM7SideQuestCheckpoint, DISABLED_ReloadParsonsQuill) {
         EXPECT_EQ(pParty->pCharacters[i].experience, checkpointExperienceBaseline[i] + 5000);
     }
     EXPECT_TRUE(ufs->read(checkpointSlot).str() == saved.str());
+}
+
+GAME_TEST(MM7MinotaurCleric, CreationMartialMagicAndSaveLoad) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt());
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Class56");
+    game.tick(2);
+    Character &character = pParty->pCharacters[0];
+    ASSERT_EQ(character.classType, CLASS_MINOTAUR_CLERIC);
+    EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
+    EXPECT_EQ(character.uCurrentFace, 25);
+    EXPECT_TRUE(character.pActiveSkills[SKILL_AXE]);
+    EXPECT_TRUE(character.pActiveSkills[SKILL_BODY]);
+    EXPECT_FALSE(character.pActiveSkills[SKILL_MACE]);
+    for (int choice = 0; choice < 9; ++choice) {
+        const Skill skill = character.GetSkillIdxByOrder(choice + 4);
+        ASSERT_NE(skill, SKILL_INVALID);
+        EXPECT_NE(minotaur::masteryCap(character.classType, skill), MASTERY_NONE);
+    }
+    EXPECT_EQ(character.GetSkillIdxByOrder(13), SKILL_INVALID);
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick(2);
+    ASSERT_NE(character.GetSkillIdxByOrder(3), SKILL_INVALID);
+    // Spend through the real creation rules after switching races discards the old race's allocation.
+    for (int pass = 0; pass < 100 && CharacterCreation_GetUnspentAttributePointCount() > 0; ++pass)
+        for (Character &member : pParty->pCharacters)
+            for (Attribute stat : allStatAttributes())
+                member.IncreaseAttribute(stat);
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+    ASSERT_EQ(character.classType, CLASS_MINOTAUR_CLERIC);
+    EXPECT_GT(character.GetMaxMana(), 0);
+    const int baseHealth = character.GetMaxHealth();
+    EXPECT_GT(baseHealth, 0);
+    for (Class cls : {CLASS_MINOTAUR_CLERIC, CLASS_MINOTAUR_PRIEST, CLASS_MINOTAUR_LORD, CLASS_MINOTAUR_DARK_LORD}) {
+        character.classType = cls;
+        for (Skill skill : {SKILL_BODY, SKILL_MIND, SKILL_SPIRIT, SKILL_LIGHT, SKILL_DARK, SKILL_MEDITATION, SKILL_BLASTER})
+            EXPECT_EQ(minotaur::masteryCap(cls, skill), minotaur::masteryCap(minotaur::clericClass(GameTitle::MM7, cls), skill));
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_AXE),
+                  minotaur::martialRules().caps[cls >= CLASS_MINOTAUR_LORD][static_cast<int>(SKILL_AXE)]);
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_SHIELD), MASTERY_NONE);
+        for (int value = static_cast<int>(SKILL_STAFF); value <= static_cast<int>(SKILL_PLATE); ++value) {
+            const Skill skill = static_cast<Skill>(value);
+            if (skill != SKILL_SHIELD)
+                EXPECT_GE(minotaur::masteryCap(cls, skill), minotaur::masteryCap(minotaur::clericClass(GameTitle::MM7, cls), skill));
+        }
+        EXPECT_FALSE(localization->className(cls).empty());
+        engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(true);
+        EXPECT_TRUE(character.matchesAttackPreference(ATTACK_PREFERENCE_CLERIC));
+        EXPECT_FALSE(character.matchesAttackPreference(ATTACK_PREFERENCE_KNIGHT));
+        engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(false);
+        EXPECT_EQ(character.matchesAttackPreference(ATTACK_PREFERENCE_CLERIC), cls == CLASS_MINOTAUR_CLERIC);
+        engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(true);
+        character.setSkillValue(SKILL_MEDITATION, CombinedSkillValue(10, MASTERY_MASTER));
+        const int minotaurMana = character.GetMaxMana();
+        character.classType = minotaur::clericClass(GameTitle::MM7, cls);
+        EXPECT_EQ(character.GetMaxMana(), minotaurMana);
+        character.classType = cls;
+    }
+    EXPECT_EQ(minotaur::masteryCap(CLASS_MINOTAUR_LORD, SKILL_LIGHT), MASTERY_GRANDMASTER);
+    EXPECT_EQ(minotaur::masteryCap(CLASS_MINOTAUR_DARK_LORD, SKILL_DARK), MASTERY_GRANDMASTER);
+    character.uCurrentFace = 26;
+    character.uVoiceID = 1;
+    const Blob saved = game.saveGame();
+    character.classType = CLASS_KNIGHT;
+    game.loadGame(saved);
+    EXPECT_EQ(character.classType, CLASS_MINOTAUR_DARK_LORD);
+    EXPECT_EQ(character.uCurrentFace, 26);
+    EXPECT_EQ(character.GetRaceName(), "Minotaur");
+    EXPECT_EQ(pParty->pCharacters.size(), 4u);
+}
+
+GAME_TEST(MM7MinotaurCleric, PromotionScopeAndDisabledLoadPreservePrimary) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    EXPECT_FALSE(compareEvtVariable(character, VAR_Class, static_cast<int>(CLASS_CLERIC)));
+    EXPECT_TRUE(compareEvtVariable(character, VAR_Class, static_cast<int>(CLASS_CLERIC), false, true));
+    setEvtVariable(character, VAR_Class, static_cast<int>(CLASS_PRIEST), false, true);
+    ASSERT_EQ(character.classType, CLASS_MINOTAUR_PRIEST);
+    for (Class final : {CLASS_PRIEST_OF_SUN, CLASS_PRIEST_OF_MOON}) {
+        character.classType = CLASS_MINOTAUR_PRIEST;
+        setEvtVariable(character, VAR_Class, static_cast<int>(final), false, true);
+        EXPECT_EQ(character.classType, minotaur::promotionClass(GameTitle::MM7, CLASS_MINOTAUR_PRIEST, final));
+    }
+    const Blob saved = game.saveGame();
+    ufs->write("saves/minotaur-test.mm7", saved);
+    character.classType = CLASS_KNIGHT;
+    const std::string incumbent = engine->_lastLoadedSaveFileName;
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "0", 1);
+    bool admitted = true;
+    game.runGameRoutine([&] { admitted = loadGame("minotaur-test.mm7"); });
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "1", 1);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(character.classType, CLASS_KNIGHT);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, incumbent);
+    EXPECT_EQ(ufs->read("saves/minotaur-test.mm7").str(), saved.str());
+    ufs->write("saves/!!!minotaur.mm7", saved);
+    game.goToMainMenu();
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "0", 1);
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(4);
+    game.pressGuiButton("LoadMenu_Slot0");
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.tick(10);
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "1", 1);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, incumbent);
+}
+
+GAME_TEST(MM7MinotaurCleric, LordMagicUsesOrdinaryTeachersAndSkillInvestment) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    pParty->SetGold(1000000);
+    NPCData teacher;
+    for (const auto &[cls, skill] : std::array{std::pair{CLASS_MINOTAUR_LORD, SKILL_LIGHT},
+                                              std::pair{CLASS_MINOTAUR_DARK_LORD, SKILL_DARK},
+                                              std::pair{CLASS_MINOTAUR_LORD, SKILL_BODY},
+                                              std::pair{CLASS_MINOTAUR_LORD, SKILL_MIND},
+                                              std::pair{CLASS_MINOTAUR_LORD, SKILL_SPIRIT}}) {
+        teacher.dialogue_1_evt_id = 200 + static_cast<int>(skill) * 3 + 2;
+        character.classType = cls;
+        character.setSkillValue(skill, CombinedSkillValue(9, MASTERY_MASTER));
+        EXPECT_EQ(handleScriptedNPCTopicSelection(DIALOGUE_SCRIPTED_LINE_1, &teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        const int before = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(skill), CombinedSkillValue(9, MASTERY_MASTER));
+        EXPECT_EQ(pParty->GetGold(), before);
+        character.setSkillValue(skill, CombinedSkillValue(10, MASTERY_MASTER));
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(skill), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+        EXPECT_LT(pParty->GetGold(), before);
+    }
+}
+
+GAME_TEST(MM7MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    for (Skill skill : {SKILL_LEATHER, SKILL_CHAIN, SKILL_PLATE, SKILL_SHIELD})
+        character.setSkillValue(skill, CombinedSkillValue::novice());
+    game.goToInventory(0);
+    for (const auto &[slot, item] : std::array{std::pair{ITEM_SLOT_BOOTS, ITEM_LEATHER_BOOTS},
+                                             std::pair{ITEM_SLOT_HELMET, ITEM_HORNED_HELM},
+                                             std::pair{ITEM_SLOT_OFF_HAND, ITEM_GOBLIN_SHIELD}}) {
+        character.inventory.clear();
+        pParty->setHoldingItem(Item(item));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+        game.tick(2);
+        EXPECT_EQ(pParty->pPickedItem.itemId, item);
+        EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(item));
+        EXPECT_FALSE(character.inventory.entry(slot));
+        pParty->takeHoldingItem();
+    }
+    for (ItemId item : {ITEM_LEATHER_ARMOR, ITEM_CHAIN_MAIL, ITEM_PLATE_ARMOR}) {
+        character.inventory.clear();
+        pParty->setHoldingItem(Item(item));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+        game.tick(2);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_ARMOUR));
+        EXPECT_EQ(character.inventory.entry(ITEM_SLOT_ARMOUR)->itemId, item);
+    }
+}
+
+GAME_TEST(MM7MinotaurCleric, RacialProfileLimitsCostsAndClassChoices) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Class56");
+    game.tick(2);
+    Character &character = pParty->pCharacters[0];
+    for (Character &member : pParty->pCharacters)
+        member.SetInitialStats();
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    constexpr std::array<int, 7> defaults = {13, 7, 11, 17, 9, 7, 9};
+    constexpr std::array<int, 7> minima = {11, 5, 9, 15, 7, 5, 7};
+    constexpr std::array<int, 7> maxima = {31, 15, 25, 29, 25, 15, 20};
+    constexpr std::array<int, 7> gains = {2, 1, 1, 2, 1, 1, 1};
+    constexpr std::array<int, 7> costs = {1, 2, 1, 1, 1, 2, 1};
+    for (Attribute stat : allStatAttributes()) {
+        const int i = static_cast<int>(stat);
+        character.SetInitialStats();
+        ASSERT_EQ(character._stats[stat], defaults[i]);
+        character.IncreaseAttribute(stat);
+        EXPECT_EQ(character._stats[stat], defaults[i] + gains[i]);
+        EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50 - costs[i]);
+        character.DecreaseAttribute(stat);
+        EXPECT_EQ(character._stats[stat], defaults[i]);
+        EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+        for (int n = 0; n < 100; ++n)
+            character.DecreaseAttribute(stat);
+        EXPECT_EQ(character._stats[stat], minima[i]);
+        for (int n = 0; n < 100; ++n)
+            character.IncreaseAttribute(stat);
+        EXPECT_EQ(character._stats[stat], maxima[i]);
+    }
+    character.SetInitialStats();
+    for (Class cls : {CLASS_KNIGHT, CLASS_CLERIC, CLASS_SORCERER}) {
+        character.ChangeClass(cls);
+        EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
+        for (Attribute stat : allStatAttributes())
+            EXPECT_EQ(character._stats[stat], defaults[static_cast<int>(stat)]);
+    }
+    character.ChangeClass(CLASS_KNIGHT);
+    character.uCurrentFace = 0;
+    character.SetInitialStats();
+    game.pressAndReleaseButton(BUTTON_LEFT, {14, 37});
+    game.tick(2);
+    EXPECT_EQ(character.uCurrentFace, 26);
+    EXPECT_EQ(character.classType, CLASS_KNIGHT);
+    EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
+    EXPECT_EQ(character.uVoiceID, 1u);
+    game.pressAndReleaseButton(BUTTON_LEFT, {79, 37});
+    game.tick(2);
+    EXPECT_EQ(character.uCurrentFace, 0);
+    EXPECT_EQ(character.GetRace(), RACE_HUMAN);
+    game.pressGuiButton("PartyCreation_Class56");
+    game.tick(2);
+    EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
+    EXPECT_EQ(character.classType, CLASS_MINOTAUR_CLERIC);
+    for (int n = 0; n < 2; ++n) {
+        game.pressAndReleaseButton(BUTTON_LEFT, {79, 37});
+        game.tick(2);
+    }
+    EXPECT_EQ(character.classType, CLASS_MINOTAUR_CLERIC);
+    EXPECT_EQ(character.GetRace(), RACE_HUMAN);
+}
+
+GAME_TEST(MM7MinotaurCleric, MerchantMasterNeedsInvestmentAndPersonality) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    pParty->SetGold(1000000);
+    NPCData teacher;
+    teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_MERCHANT) * 3 + 1;
+    for (Class cls : {CLASS_MINOTAUR_CLERIC, CLASS_MINOTAUR_PRIEST, CLASS_MINOTAUR_LORD, CLASS_MINOTAUR_DARK_LORD}) {
+        character.classType = cls;
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_MERCHANT), MASTERY_MASTER);
+        character._stats[ATTRIBUTE_PERSONALITY] = 49;
+        character.setSkillValue(SKILL_MERCHANT, CombinedSkillValue(7, MASTERY_EXPERT));
+        EXPECT_EQ(handleScriptedNPCTopicSelection(DIALOGUE_SCRIPTED_LINE_1, &teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        const int gold = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_MERCHANT), CombinedSkillValue(7, MASTERY_EXPERT));
+        EXPECT_EQ(pParty->GetGold(), gold);
+        character._stats[ATTRIBUTE_PERSONALITY] = 50;
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_MERCHANT), CombinedSkillValue(7, MASTERY_MASTER));
+        EXPECT_LT(pParty->GetGold(), gold);
+    }
+}
+
+GAME_TEST(MM7MinotaurCleric, NativeClassMinotaurRaceSurvivesSaveLoad) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    character.ChangeClass(CLASS_KNIGHT);
+    character.uCurrentFace = 26;
+    character.uVoiceID = 1;
+    game.runGameRoutine([] { GameUI_LoadPlayerPortraitsAndVoices(); });
+    const Blob saved = game.saveGame();
+    character.uCurrentFace = 0;
+    game.loadGame(saved);
+    EXPECT_EQ(character.classType, CLASS_KNIGHT);
+    EXPECT_EQ(character.uCurrentFace, 26);
+    EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_LEATHER_BOOTS));
+    character.uPrevFace = 26;
+    character.uCurrentFace = 23;
+    EXPECT_EQ(character.GetRace(), RACE_MINOTAUR);
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_LEATHER_BOOTS));
+    character.uCurrentFace = 26;
+    ufs->write("saves/minotaur-race.mm7", saved);
+    character.classType = CLASS_CLERIC;
+    character.uCurrentFace = 0;
+    character.uPrevFace = 0;
+    const std::string incumbent = engine->_lastLoadedSaveFileName;
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "0", 1);
+    bool admitted = true;
+    game.runGameRoutine([&] { admitted = loadGame("minotaur-race.mm7"); });
+    ::setenv("ENROTH_MM7_MINOTAUR_CLERIC", "1", 1);
+    EXPECT_FALSE(admitted);
+    EXPECT_EQ(character.classType, CLASS_CLERIC);
+    EXPECT_EQ(character.uCurrentFace, 0);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, incumbent);
+    EXPECT_EQ(ufs->read("saves/minotaur-race.mm7").str(), saved.str());
+    game.loadGame(saved);
+    game.goToInventory(0);
+    game.goToGame();
+}
+
+GAME_TEST(MM7MinotaurCleric, RotatedOffhandKeepsPixelsAndClickTarget) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    const RgbaImage original = engine->resources()->icon("item015");
+    const RgbaImage rotated = engine->resources()->icon("mm7-minotaur-offhand/item015");
+    EXPECT_EQ(rotated.size(), Sizei(original.height(), original.width()));
+    EXPECT_EQ(engine->resources()->iconSize("mm7-minotaur-offhand/item015"), rotated.size());
+    for (int y = 0; y < original.height(); ++y)
+        for (int x = 0; x < original.width(); ++x)
+            ASSERT_EQ(rotated[original.width() - 1 - x][y], original[y][x]);
+    game.startNewGame();
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    character.inventory.clear();
+    character.setSkillValue(SKILL_DAGGER, CombinedSkillValue(10, MASTERY_EXPERT));
+    ASSERT_TRUE(character.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(ITEM_CRUDE_AXE)));
+    ASSERT_TRUE(character.inventory.equip(ITEM_SLOT_OFF_HAND, Item(ITEM_DAGGER)));
+    game.goToInventory(0);
+    const int index = character.inventory.entry(ITEM_SLOT_OFF_HAND).index();
+    Pointi clickable(-1, -1);
+    for (int y = 0; y < 350 && clickable.x < 0; ++y)
+        for (int x = 470; x < 640; ++x)
+            if (equipmentHitMap.query({x, y}, -1) == index) {
+                clickable = {x, y};
+                break;
+            }
+    ASSERT_GE(clickable.x, 0);
+    game.pressAndReleaseButton(BUTTON_LEFT, clickable);
+    game.tick(2);
+    EXPECT_FALSE(character.inventory.entry(ITEM_SLOT_OFF_HAND));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_DAGGER);
+    ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    EXPECT_EQ(character.inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, ITEM_CRUDE_AXE);
+}
+
+GAME_TEST(MM7MinotaurCleric, DwarfGoblinEquipmentKeepsSkillAndAlignmentRequirements) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    character.inventory.clear();
+    game.goToInventory(0);
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELVEN_CHAINMAIL));
+    const Skill weaponSkill = Item(ITEM_ARTIFACT_ELFBANE).skill();
+    EXPECT_NE(minotaur::masteryCap(character.classType, weaponSkill), MASTERY_NONE);
+    character.setSkillValue(weaponSkill, CombinedSkillValue());
+    pParty->setHoldingItem(Item(ITEM_ARTIFACT_ELFBANE));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_ARTIFACT_ELFBANE);
+    EXPECT_FALSE(character.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    character.setSkillValue(weaponSkill, CombinedSkillValue::novice());
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    EXPECT_EQ(character.inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, ITEM_ARTIFACT_ELFBANE);
+    pParty->setHoldingItem(Item(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_GAUNTLETS));
+    EXPECT_EQ(character.inventory.entry(ITEM_SLOT_GAUNTLETS)->itemId, ITEM_ARTIFACT_FORGE_GAUNTLETS);
+    pParty->alignment = PartyAlignment_Good;
+    pParty->_questBits.set(QBIT_LIGHT_PATH);
+    pParty->_questBits.reset(QBIT_DARK_PATH);
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_ETHRICS_STAFF));
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_JUSTICE));
+    pParty->alignment = PartyAlignment_Evil;
+    pParty->_questBits.set(QBIT_DARK_PATH);
+    pParty->_questBits.reset(QBIT_LIGHT_PATH);
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_ETHRICS_STAFF));
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_JUSTICE));
+    character.classType = CLASS_KNIGHT;
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    character.uCurrentFace = 0;
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+}
+
+GAME_TEST(MM7MinotaurCleric, RepairMasterNeedsTrainingAndStopsBeforeGrandmaster) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    pParty->SetGold(1000000);
+    NPCData teacher;
+    teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 1;
+    for (Class cls : {CLASS_MINOTAUR_CLERIC, CLASS_MINOTAUR_PRIEST, CLASS_MINOTAUR_LORD, CLASS_MINOTAUR_DARK_LORD}) {
+        character.classType = cls;
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_REPAIR), MASTERY_MASTER);
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_MERCHANT), MASTERY_MASTER);
+        character.setSkillValue(SKILL_REPAIR, CombinedSkillValue(6, MASTERY_EXPERT));
+        EXPECT_EQ(handleScriptedNPCTopicSelection(DIALOGUE_SCRIPTED_LINE_1, &teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        const int gold = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(6, MASTERY_EXPERT));
+        EXPECT_EQ(pParty->GetGold(), gold);
+        character.setSkillValue(SKILL_REPAIR, CombinedSkillValue(7, MASTERY_EXPERT));
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(7, MASTERY_MASTER));
+        EXPECT_LT(pParty->GetGold(), gold);
+        character.setSkillValue(SKILL_REPAIR, CombinedSkillValue(10, MASTERY_MASTER));
+        teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 2;
+        handleScriptedNPCTopicSelection(DIALOGUE_SCRIPTED_LINE_1, &teacher);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        const int beforeGrandmaster = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(10, MASTERY_MASTER));
+        EXPECT_EQ(pParty->GetGold(), beforeGrandmaster);
+        teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 1;
+    }
+}
+
+GAME_TEST(MM7CustomParty, CreationEquipmentCastingAndSaveLoad) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    constexpr std::array classes = {CLASS_THIEF, CLASS_DRAGOON, CLASS_SORCERER, CLASS_MINOTAUR_CLERIC};
+    constexpr std::array races = {RACE_HUMAN, RACE_ELF, RACE_ELF, RACE_MINOTAUR};
+    constexpr std::array keys = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2,
+                                 PlatformKey::KEY_DIGIT_3, PlatformKey::KEY_DIGIT_4};
+    for (int i = 0; i < 4; ++i) {
+        SCOPED_TRACE(i);
+        game.pressAndReleaseKey(keys[i]);
+        game.tick(2);
+        game.pressGuiButton(fmt::format("PartyCreation_Class{}", static_cast<int>(classes[i])));
+        game.tick(2);
+        Character &member = pParty->pCharacters[i];
+        for (int n = 0; n < 22 && member.GetRace() != races[i]; ++n) {
+            game.pressAndReleaseButton(BUTTON_LEFT, {79 + 159 * i, 37});
+            game.tick(2);
+        }
+        ASSERT_EQ(member.GetRace(), races[i]);
+        ASSERT_EQ(member.classType, classes[i]);
+        // Select the requested hybrid packages through the real nine-choice interface.
+        if (i == 1 || i == 3) {
+            const std::array wanted = i == 1 ? std::array{SKILL_WATER, SKILL_PLATE} : std::array{SKILL_LEARNING, SKILL_MIND};
+            for (Skill skill : wanted) {
+                int choice = 0;
+                while (choice < 9 && member.GetSkillIdxByOrder(choice + 4) != skill)
+                    ++choice;
+                ASSERT_LT(choice, 9);
+                game.pressGuiButton(fmt::format("PartyCreation_Skill{}", choice));
+                game.tick(2);
+                ASSERT_TRUE(member.getSkillValue(skill));
+            }
+        } else {
+            for (int choice = 0; choice < 9 && member.GetSkillIdxByOrder(3) == SKILL_INVALID; ++choice) {
+                game.pressGuiButton(fmt::format("PartyCreation_Skill{}", choice));
+                game.tick(2);
+            }
+        }
+        ASSERT_NE(member.GetSkillIdxByOrder(3), SKILL_INVALID);
+    }
+    for (Character &member : pParty->pCharacters)
+        member.SetInitialStats();
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    for (int pass = 0; pass < 100 && CharacterCreation_GetUnspentAttributePointCount() > 0; ++pass)
+        for (Character &member : pParty->pCharacters)
+            for (Attribute stat : allStatAttributes())
+                member.IncreaseAttribute(stat);
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_TRUE(pParty->pCharacters[1].getSkillValue(SKILL_SPEAR));
+    EXPECT_TRUE(pParty->pCharacters[1].getSkillValue(SKILL_AIR));
+    EXPECT_TRUE(pParty->pCharacters[3].getSkillValue(SKILL_AXE));
+    EXPECT_TRUE(pParty->pCharacters[3].getSkillValue(SKILL_BODY));
+    for (int i : {1, 3}) {
+        Character &member = pParty->pCharacters[i];
+        EXPECT_GT(member.GetMaxHealth(), 0);
+        EXPECT_GT(member.GetMaxMana(), 0);
+        member.inventory.clear();
+        game.goToInventory(i);
+        pParty->setHoldingItem(Item(i == 1 ? ITEM_PLATE_ARMOR : ITEM_CRUDE_AXE));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+        game.tick(2);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_TRUE(member.inventory.entry(i == 1 ? ITEM_SLOT_ARMOUR : ITEM_SLOT_MAIN_HAND));
+        game.goToGame();
+    }
+    // Use learned level-one spells through the spellbook without AllMagic or free mana.
+    for (const auto &[index, spell] : std::array{std::pair{1, SPELL_AIR_WIZARD_EYE}, std::pair{3, SPELL_BODY_PROTECTION_FROM_BODY}}) {
+        Character &caster = pParty->pCharacters[index];
+        caster.bHaveSpell[spell] = true;
+        caster.mana = caster.GetMaxMana();
+        caster.timeToRecovery = Duration();
+        const int before = caster.mana;
+        game.castSpell(index, spell);
+        game.tick(2);
+        EXPECT_LT(caster.mana, before);
+    }
+    std::array<int, 4> health;
+    std::array<int, 4> mana;
+    for (int i = 0; i < 4; ++i) {
+        health[i] = pParty->pCharacters[i].health;
+        mana[i] = pParty->pCharacters[i].mana;
+    }
+    const Blob saved = game.saveGame();
+    game.goToMainMenu();
+    game.loadGame(saved);
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_EQ(pParty->pCharacters[i].classType, classes[i]);
+        EXPECT_EQ(pParty->pCharacters[i].GetRace(), races[i]);
+        EXPECT_EQ(pParty->pCharacters[i].health, health[i]);
+        EXPECT_EQ(pParty->pCharacters[i].mana, mana[i]);
+    }
+}
+
+GAME_TEST(MM7CustomParty, FinalCapsUseVanillaTeachersAndPathRestrictions) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &member = pParty->pCharacters[0];
+    pParty->SetGold(10000000);
+    const std::array dragoonCaps = {std::pair{SKILL_SPEAR, MASTERY_GRANDMASTER},
+        std::pair{SKILL_PLATE, MASTERY_GRANDMASTER}, std::pair{SKILL_ARMSMASTER, MASTERY_GRANDMASTER},
+        std::pair{SKILL_REPAIR, MASTERY_MASTER}, std::pair{SKILL_BOW, MASTERY_EXPERT},
+        std::pair{SKILL_LEARNING, MASTERY_EXPERT}, std::pair{SKILL_AIR, MASTERY_GRANDMASTER},
+        std::pair{SKILL_WATER, MASTERY_GRANDMASTER}};
+    const std::array minotaurCaps = {std::pair{SKILL_AXE, MASTERY_GRANDMASTER}, std::pair{SKILL_MACE, MASTERY_MASTER},
+        std::pair{SKILL_PLATE, MASTERY_MASTER}, std::pair{SKILL_CHAIN, MASTERY_MASTER},
+        std::pair{SKILL_ARMSMASTER, MASTERY_GRANDMASTER}, std::pair{SKILL_REPAIR, MASTERY_MASTER},
+        std::pair{SKILL_MERCHANT, MASTERY_MASTER}, std::pair{SKILL_LEARNING, MASTERY_MASTER},
+        std::pair{SKILL_BODYBUILDING, MASTERY_MASTER}, std::pair{SKILL_MEDITATION, MASTERY_MASTER},
+        std::pair{SKILL_SPIRIT, MASTERY_GRANDMASTER}, std::pair{SKILL_MIND, MASTERY_GRANDMASTER},
+        std::pair{SKILL_BODY, MASTERY_GRANDMASTER}, std::pair{SKILL_BOW, MASTERY_EXPERT}};
+    auto train = [&](Skill skill, Mastery cap) {
+        SCOPED_TRACE(fmt::format("class={} skill={}", static_cast<int>(member.classType), static_cast<int>(skill)));
+        EXPECT_EQ(minotaur::masteryCap(member.classType, skill), cap);
+        const int event = 200 + static_cast<int>(skill) * 3 + static_cast<int>(cap) - 2;
+        auto teacher = std::ranges::find_if(pNPCStats->pNPCData, [event](const NPCData &npc) {
+            return npc.dialogue_1_evt_id == event || npc.dialogue_2_evt_id == event || npc.dialogue_3_evt_id == event ||
+                   npc.dialogue_4_evt_id == event || npc.dialogue_5_evt_id == event || npc.dialogue_6_evt_id == event;
+        });
+        ASSERT_NE(teacher, pNPCStats->pNPCData.end());
+        const std::array events = {teacher->dialogue_1_evt_id, teacher->dialogue_2_evt_id, teacher->dialogue_3_evt_id,
+                                   teacher->dialogue_4_evt_id, teacher->dialogue_5_evt_id, teacher->dialogue_6_evt_id};
+        DialogueId line = static_cast<DialogueId>(static_cast<int>(DIALOGUE_SCRIPTED_LINE_1) +
+            (std::ranges::find(events, event) - events.begin()));
+        const int level = cap == MASTERY_EXPERT ? 4 : cap == MASTERY_MASTER ? 7 : 10;
+        const Mastery previous = static_cast<Mastery>(static_cast<int>(cap) - 1);
+        member.setSkillValue(skill, CombinedSkillValue(level - 1, previous));
+        ASSERT_EQ(handleScriptedNPCTopicSelection(line, &*teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        const int gold = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        EXPECT_EQ(member.getSkillValue(skill), CombinedSkillValue(level - 1, previous));
+        EXPECT_EQ(pParty->GetGold(), gold);
+        member.setSkillValue(skill, CombinedSkillValue(level, previous));
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        EXPECT_EQ(member.getSkillValue(skill), CombinedSkillValue(level, cap));
+        EXPECT_LT(pParty->GetGold(), gold);
+    };
+    for (Class cls : {CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER, CLASS_MINOTAUR_LORD, CLASS_MINOTAUR_DARK_LORD}) {
+        member.classType = cls;
+        for (Attribute stat : allStatAttributes())
+            member._stats[stat] = 50; // Ordinary Master Merchant, Learning and Bodybuilding prerequisites.
+        if (minotaur::isMM7Class(cls)) {
+            for (const auto &[skill, cap] : minotaurCaps)
+                train(skill, cap);
+            for (Skill skill : {SKILL_AIR, SKILL_WATER})
+                EXPECT_EQ(minotaur::masteryCap(cls, skill), MASTERY_NONE);
+        } else {
+            for (const auto &[skill, cap] : dragoonCaps)
+                train(skill, cap);
+            for (Skill skill : {SKILL_SPIRIT, SKILL_MIND, SKILL_BODY})
+                EXPECT_EQ(minotaur::masteryCap(cls, skill), MASTERY_NONE);
+        }
+        const bool light = cls == CLASS_DRAGON_KNIGHT || cls == CLASS_MINOTAUR_LORD;
+        pParty->_questBits.set(QBIT_LIGHT_PATH, light);
+        pParty->_questBits.set(QBIT_DARK_PATH, !light);
+        EXPECT_EQ(minotaur::masteryCap(cls, light ? SKILL_DARK : SKILL_LIGHT), MASTERY_NONE);
+        train(light ? SKILL_LIGHT : SKILL_DARK, minotaur::isMM7Class(cls) ? MASTERY_GRANDMASTER : MASTERY_EXPERT);
+    }
+}
+
+GAME_TEST(MM7CustomParty, EarlyBowAndLearningUseEmeraldIslandVendors) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    engine->config->debug.NoMargaret.setValue(true);
+    game.startNewGame();
+    constexpr std::array classes = {CLASS_THIEF, CLASS_DRAGOON, CLASS_SORCERER, CLASS_MINOTAUR_CLERIC};
+    pParty->SetGold(10000);
+    for (int i = 0; i < 4; ++i) {
+        Character &member = pParty->pCharacters[i];
+        member.ChangeClass(classes[i]);
+        member.setSkillValue(SKILL_BOW, CombinedSkillValue::none());
+        member.setSkillValue(SKILL_LEARNING, CombinedSkillValue::none());
+        member._achievedAwardsBits.set(AWARD_MEMBERSHIP_FIRE_GUILD);
+    }
+    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(13510, 4480, 128), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_WEAPON_SHOP_EMERALD_ISLAND);
+    game.pressGuiButton("HouseDialogue_Option3");
+    game.tick();
+    const auto options = window_SpeakInHouse->listDialogueOptions();
+    auto bow = std::ranges::find(options, DIALOGUE_LEARN_BOW);
+    ASSERT_NE(bow, options.end());
+    for (int i = 0; i < 4; ++i) {
+        pParty->setActiveCharacterIndex(i);
+        game.tick();
+        const int gold = pParty->GetGold();
+        game.pressGuiButton(fmt::format("HouseDialogue_Option{}", bow - options.begin()));
+        game.tick();
+        EXPECT_EQ(pParty->pCharacters[i].getSkillValue(SKILL_BOW), CombinedSkillValue::novice());
+        EXPECT_LT(pParty->GetGold(), gold);
+    }
+    leaveHouse(game);
+    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(2386, 9696, 960), 180);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_FIRE_GUILD_EMERALD_ISLAND);
+    for (int i = 0; i < 4; ++i) {
+        pParty->setActiveCharacterIndex(i);
+        game.tick();
+        const int gold = pParty->GetGold();
+        game.pressGuiButton("HouseDialogue_Option2");
+        game.tick();
+        EXPECT_EQ(pParty->pCharacters[i].getSkillValue(SKILL_LEARNING), CombinedSkillValue::novice());
+        EXPECT_LT(pParty->GetGold(), gold);
+    }
+    leaveHouse(game);
+}
+
+GAME_TEST(MM7CustomParty, EligibleSchoolsBuySkillsAndReadGuildSpellbooks) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    engine->config->debug.NoMargaret.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    pParty->SetGold(1000000);
+    struct Visit { Class cls; Skill skill; HouseId house; MapId map; };
+    for (const Visit &visit : std::array{
+            Visit{CLASS_DRAGOON, SKILL_AIR, HOUSE_AIR_GUILD_EMERALD_ISLAND, MAP_EMERALD_ISLAND},
+            Visit{CLASS_DRAGOON, SKILL_WATER, HOUSE_WATER_GUILD_HARMONDALE, MAP_HARMONDALE},
+            Visit{CLASS_DRAGON_KNIGHT, SKILL_LIGHT, HOUSE_LIGHT_GUILD_BRACADA_DESERT, MAP_BRACADA_DESERT},
+            Visit{CLASS_DREAD_LANCER, SKILL_DARK, HOUSE_DARK_GUILD_DEYJA, MAP_DEYJA},
+            Visit{CLASS_MINOTAUR_CLERIC, SKILL_SPIRIT, HOUSE_SPIRIT_GUILD_EMERALD_ISLAND, MAP_EMERALD_ISLAND},
+            Visit{CLASS_MINOTAUR_CLERIC, SKILL_MIND, HOUSE_MIND_GUILD_HARMONDALE, MAP_HARMONDALE},
+            Visit{CLASS_MINOTAUR_CLERIC, SKILL_BODY, HOUSE_BODY_GUILD_EMERALD_ISLAND, MAP_EMERALD_ISLAND},
+            Visit{CLASS_MINOTAUR_LORD, SKILL_LIGHT, HOUSE_LIGHT_GUILD_CELESTE, MAP_CELESTE},
+            Visit{CLASS_MINOTAUR_DARK_LORD, SKILL_DARK, HOUSE_DARK_GUILD_PIT, MAP_PIT}}) {
+        SCOPED_TRACE(fmt::format("class={} house={}", static_cast<int>(visit.cls), static_cast<int>(visit.house)));
+        Character &member = pParty->pCharacters[0];
+        member.classType = visit.cls;
+        member.inventory.clear();
+        member.setSkillValue(visit.skill, CombinedSkillValue::none());
+        member._achievedAwardsBits.set(membershipAwardForGuild(visit.house));
+        pParty->_questBits.set(QBIT_LIGHT_PATH, visit.skill != SKILL_DARK);
+        pParty->_questBits.set(QBIT_DARK_PATH, visit.skill == SKILL_DARK);
+        pParty->playing_time = Time::fromDays(pParty->GetPlayingTime().toDays() + 1) +
+            Duration::fromHours(houseTable[visit.house].uOpenTime) + Duration::fromMinutes(30);
+        if (engine->_currentLoadedMapId != visit.map) {
+            game.runGameRoutine([&] {
+                engine->_pendingTransition = MapDestination(visit.map, MAP_START_POINT_PARTY);
+                engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+                uGameState = GAME_STATE_CHANGE_LOCATION;
+                onMapLeave();
+            });
+            game.tick();
+            game.skipLoadingScreen();
+        }
+        const auto &faces = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces;
+        std::vector<std::pair<Vec3f, int>> doors;
+        for (const BLVFace &face : faces)
+            if (face.Clickable() && eventOpensHouse(face.eventId, visit.house))
+                doors.push_back(approachFace(face));
+        ASSERT_FALSE(doors.empty());
+        for (const auto &[position, yaw] : doors) {
+            game.teleportTo(visit.map, position, yaw);
+            game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+            game.tick();
+            if (current_screen_type == SCREEN_HOUSE)
+                break;
+        }
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        ASSERT_EQ(window_SpeakInHouse->houseId(), visit.house);
+        const int skillGold = pParty->GetGold();
+        game.pressGuiButton("HouseDialogue_Option1");
+        game.tick();
+        ASSERT_EQ(member.getSkillValue(visit.skill), CombinedSkillValue::novice());
+        EXPECT_LT(pParty->GetGold(), skillGold);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick();
+        const ItemId book = pParty->spellBooksInGuilds[visit.house][0].itemId;
+        ASSERT_NE(book, ITEM_NULL);
+        const int bookGold = pParty->GetGold();
+        game.pressAndReleaseButton(BUTTON_LEFT, {34, 92});
+        game.tick();
+        EXPECT_LT(pParty->GetGold(), bookGold);
+        ASSERT_EQ(pParty->spellBooksInGuilds[visit.house][0].itemId, ITEM_NULL);
+        ASSERT_FALSE(member.inventory.entries(book).empty());
+        const Item bought = member.inventory.take(*member.inventory.entries(book).begin());
+        leaveHouse(game);
+        const SpellId spell = spellForSpellbook(book);
+        member.bHaveSpell[spell] = false;
+        member.setSkillValue(visit.skill, CombinedSkillValue(10, minotaur::masteryCap(visit.cls, visit.skill)));
+        pParty->setHoldingItem(bought);
+        game.runGameRoutine([&] { member.useItem(0, true); });
+        game.tick();
+        EXPECT_TRUE(member.bHaveSpell[spell]);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    }
 }

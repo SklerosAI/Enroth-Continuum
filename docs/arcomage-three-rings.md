@@ -1,20 +1,20 @@
 # The Three Rings of Arcomage
 
-The planned trilogy-wide artifact collection, associated with the future MM6 Arcomage implementation.
+The trilogy-wide artifact collection, its native MM7 Architect reward and the planned MM6/MM8 counterparts.
 
 ## Status and scope
 
-Requested by the owner on 2026-11-27. This is planned work, deferred behind current MM8 delivery. No championship,
-item effect, sprite, transfer or uniqueness mechanism is implemented by recording this specification.
-Atlas's Mods view presents the three rings together as a planned collection. Collection ownership and transfer
-controls remain future work. The [standalone Atlas minigame](mods-and-atlas.md#deferred-standalone-arcomage) remains
-a separate goal. Standalone matches do not count toward campaign championships.
+The MM7 Architect's Ring is implemented in the native C++ engine. It is an addition to Gina Barnes's existing
+championship reward chest and requires no optional class or loot mod. The Magister and Warlord rings, MM6 Arcomage,
+standalone Atlas Arcomage, cross-game transfers and the linked trilogy ownership ledger remain planned work.
+Standalone Atlas matches will not count toward campaign championships. Earlier deferral behind MM8 no longer
+applies to the owner-authorized MM7 ring implementation.
 
 Use the inherited OpenEnroth [Arcomage implementation](../src/Arcomage/Arcomage.cpp) as the shared foundation for
 MM6, MM8 and standalone Atlas, preserving existing MM7 behavior. Reuse its rules, cards and AI. Extract shared match
 logic where needed, with title-specific presentation, tavern settings, quest/reward and persistence adapters.
 Do not create independent replacement rule engines for these versions. Preserve OpenEnroth credit and notices.
-The [additional opponent plan](mods-and-atlas.md#deferred-additional-arcomage-ai-opponents) adapts ArcoMage HD's
+The [additional opponent plan](mods-and-atlas.md) adapts ArcoMage HD's
 decision logic as optional AI strategies over this shared implementation. It remains future work.
 
 ## Collection and acquisition
@@ -59,12 +59,13 @@ the Erathia reward chest through its original artifact and event binding.
 - Unequipping removes the +5 and ring-granted class/mastery override. Preserve the character's legitimately earned
   skill-point investment and progression. Recompute effective mastery without erasing earned character state.
 
-Before implementation, settle the exact per-title skill sets, mastery thresholds and equip/unequip behavior through
-the title's rule catalog. These rings do not authorize a general class-cap removal or a new MM6 Grandmaster system.
+MM7's exact utility set, thresholds and equip/unequip rules are defined below. Settle the MM6/MM8 equivalents through
+each title's rule catalog before their implementation. These rings do not authorize a general class-cap removal
+or a new MM6 Grandmaster system.
 
 ## Portability and uniqueness
 
-All three rings are portable among MM6, MM7 and MM8 through the future [Atlas interpreter](cross-game-characters.md).
+All three rings are planned to be portable among MM6, MM7 and MM8 through the future Atlas interpreter.
 Retain each artifact's stable collection identity, provenance, gemstone, engraving and compatible effects. Translate
 native item and skill IDs at title boundaries. A matching numeric item ID is not evidence of the same artifact.
 
@@ -83,25 +84,60 @@ Create three matching custom artifact ring sprites with a shared silhouette, ban
 inventory legibility. Distinguish the Magister by sapphire, the Architect by emerald and the Warlord by ruby.
 Each ring also needs distinct engravings, recognizable without relying on gemstone color alone.
 
-The final engraving motifs remain an art-design decision. Produce original custom artwork, validate each title's
-inventory/paperdoll presentation and image-format requirements, and preserve the same visual identity on transfer.
-This planning change creates no finished sprites and imports no proprietary artwork.
+The Architect uses a tower and arch engraving. The other engraving motifs remain an art-design decision.
+Validate each title's inventory/paperdoll presentation and image-format requirements, and preserve the same visual
+identity on transfer. The MM7 vector and PNG are original project artwork. The other two sprites remain planned.
 
-## Deferred implementation and acceptance
+## Native MM7 Architect implementation
 
-1. Finish the current MM8 work and the prerequisite title-owned skill, item, quest and durable-save interfaces.
-2. Implement MM6 Arcomage and its all-tavern championship, then the locked New Sorpigal chest.
-3. Add the three unique rings and matching sprites. Preserve MM7/MM8's original championship rewards.
-4. Verify learned-only bonuses, class overrides, skill-point requirements, unequip behavior and MM6's Master ceiling.
-5. Integrate Atlas collection state and safe transfers. Verify identity/effect preservation, unsupported skills,
-   uniqueness, duplicate prevention, failed writes and fresh-process save/load across all three titles.
+The ring uses the stable collection identity `enroth.arcomage.architect` and the otherwise unused MM7 item ID 799.
+Its original emerald and tower/arch engraving are supplied by the project's vector source and embedded PNG.
+It never enters random artifact pools, cannot be sold, and does not replace a vanilla item or chest reward.
+
+After Gina's normal championship hand-in, opening the original Erathia reward chest adds one ring if it has room.
+The chest is identified through its shipped quest-lock and open-chest event. Original gold, experience, Forge
+Gauntlets, contents and unlock behavior remain. If the chest is full, the ring can be added after space is made.
+An unclaimed ring survives saves in that chest. Acquiring it records a separate durable claim, independent of the
+optional random-artifact collection. Map refills and repeated completion cannot create another claimable ring.
+An already-completed championship can receive its ring on the next opening of the same reward chest.
+
+MM7 utility skills are Identify Item, Identify Monster, Merchant, Repair Item, Bodybuilding, Meditation, Perception,
+Disarm Trap, Stealing, Alchemy and Learning. Armsmaster, Dodge, Unarmed, weapons, armor and magic are excluded.
+Each learned utility receives +5 effective ranks within the engine's normal effective-skill ceiling. Unlearned
+skills receive no ring bonus. A broken or unequipped ring grants no effect.
+
+The wearer can purchase Alchemy from ordinary shops even if the class normally cannot learn it. Expert, Master and
+Grandmaster still need their native teachers, gold, invested ranks 4/7/10 and prior mastery. The +5 is not invested
+rank and cannot qualify the wearer early. The ring does not automatically grant a trained mastery. Training and
+investment remain recorded when the ring is removed, but ring-enabled Alchemy is limited to the class's normal
+ceiling until re-equipped. Native Herbalist/Apothecary assistance remains active at its ordinary mastery,
+independently of the ring. Each party member trains their own Alchemy and can use the same physical ring.
+
+Native potion tables, ingredient use, mixing failures, recipe discovery and permanent stat-potion restrictions
+remain. Permanent stat potions retain their one-use-per-character-per-attribute ledger across saves.
+Fresh-process checkpoint coverage writes the earned ring and two characters' Alchemy permissions, reloads them
+through the normal Load menu, transfers the ring and saves/reloads the new wearer.
+The MM7 save extension stores the ring's claim and four character training-permission flags in the remaining five
+reserved party bytes, independently of the existing random-artifact ledger. Native record sizes remain unchanged.
+
+## Deferred trilogy implementation and acceptance
+
+1. Implement MM6 Arcomage and its all-tavern championship, then the locked New Sorpigal chest.
+2. Add the Magister and Warlord rings and matching sprites. Preserve MM8's original championship rewards.
+3. Respect learned-only bonuses, ordinary investment, equipment permissions and MM6's Master ceiling.
+4. Integrate Atlas collection state and safe transfers. Verify identity/effect preservation, unsupported skills,
+   uniqueness, duplicate prevention, failed writes and fresh-process save/load across the linked trilogy.
 
 ## Source
 
-- Owner's feature specification, 2026-11-27. All ring names and effects above are planned custom content.
+- Owner's collection specification, 2026-11-27, and MM7 implementation request, 2026-11-28.
+- [ArcomageArtifacts.cpp](../src/Engine/Mods/ArcomageArtifacts.cpp),
+  [Character.cpp](../src/Engine/Objects/Character.cpp), [NPCTopics.cpp](../src/GUI/UI/NPCTopics.cpp)
+- [MM7 ring regressions](../test/Bin/GameTest/GameTests_MM7ArchitectRing.cpp),
+  [MM7 snapshot extension](../src/Engine/Snapshots/EntitySnapshots.cpp)
 - [Atlas page](../launcher/Atlas/index.html), [Mods and Atlas](mods-and-atlas.md)
 - [MM7 championship coverage](../test/Bin/GameTest/GameTests_MM7ArcomageChampion.cpp)
 - [Existing Arcomage](../src/Arcomage/Arcomage.cpp), [MM6 skill rules](mm6-characters-items-spells.md)
-- [Cross-game interpreter and classes](cross-game-characters.md), [MM8 mod plan](mm8-mods-and-custom-characters.md)
+- [MM8 mod plan](mm8-mods-and-custom-characters.md)
 
-See also: [Project overview](project-overview.md), [Mods and Atlas](mods-and-atlas.md), [Cross-game characters](cross-game-characters.md)
+See also: [Project overview](project-overview.md), [Mods and Atlas](mods-and-atlas.md), [MM7 audit](mm7-audit.md)

@@ -18,6 +18,7 @@
 #include "Engine/Random/Random.h"
 #include "Engine/MM6/MM6ItemIconGuard.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -262,6 +263,7 @@ void ItemTable::Initialize(ResourceManager *resourceManager, GameTitle title) {
         items[ITEM_QUEST_WETSUIT].type = ITEM_TYPE_ARMOUR;
     }
     ApplyPrivateArmorOverrides();
+    arcomage::initializeArchitectRing(this);
 }
 
 void ItemTable::loadTables(GameTitle title, const Blob &potions, const Blob &potionNotes, const Blob &standard,

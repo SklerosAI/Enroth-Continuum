@@ -11,6 +11,7 @@
 #include "Application/GameConfig.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Evt/MM6MapByteState.h"
@@ -143,7 +144,7 @@ GAME_TEST(MM6CharacterScreenHeadless, PaperdollBaseArtExistsInMM6Archive) {
     const Sizei background = engine->resources()->iconSize("BACKDOLL");
     ASSERT_GT(background.w, 0);
     ASSERT_GT(background.h, 0);
-    for (int face = 0; face < mm6::kPortraitFaceCount; ++face) {
+    for (int face = 0; face < mm6::kNativePortraitFaceCount; ++face) {
         SCOPED_TRACE(face);
         const auto art = mm6::paperdollBaseArt(face);
         ASSERT_TRUE(art.has_value());
@@ -815,5 +816,74 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_ScreensCapture) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick(3);
         ASSERT_EQ(current_screen_type, SCREEN_GAME) << name;
+    }
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, ArmorKeepsTheForearmUnderItsSleeveOverlay) {
+    enterFirstMapFromNewGame(game);
+    ItemId armor = ITEM_NULL;
+    ItemId twoHanded = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        if (ascii::noCaseEquals(pItemTable->items[id].iconName, "lr1icon"))
+            armor = id;
+        if (pItemTable->items[id].type == ITEM_TYPE_TWO_HANDED && twoHanded == ITEM_NULL)
+            twoHanded = id;
+    }
+    ASSERT_NE(armor, ITEM_NULL);
+    ASSERT_NE(twoHanded, ITEM_NULL);
+    game.runGameRoutine([&] { pParty->pCharacters[0].inventory.equip(ITEM_SLOT_ARMOUR, Item(armor)); });
+    game.goToInventory(0);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"mlaarm1", {587, 106}}));
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"lr1arm1", {569, 98}}));
+    game.runGameRoutine([&] { pParty->pCharacters[0].inventory.equip(ITEM_SLOT_MAIN_HAND, Item(twoHanded)); });
+    game.tick();
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"mlaarm2", {513, 104}}));
+    EXPECT_CONTAINS(quads.back(), (DrawnQuad{"lr1arm2", {563, 98}}));
+}
+
+GAME_TEST(MM6MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    startNewGameThroughInput(game);
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(static_cast<Class>(18));
+    for (Skill skill : {SKILL_LEATHER, SKILL_CHAIN, SKILL_PLATE, SKILL_SHIELD})
+        character.setSkillValue(skill, CombinedSkillValue::novice());
+    game.goToInventory(0);
+    auto findItem = [&](ItemType type, Skill skill = SKILL_INVALID) {
+        for (ItemId id : pItemTable->items.indices()) {
+            const ItemData &data = pItemTable->items[id];
+            if (!data.iconName.empty() && data.type == type && (skill == SKILL_INVALID || data.skill == skill))
+                return id;
+        }
+        return ITEM_NULL;
+    };
+    for (const auto &[type, slot] : std::array{std::pair{ITEM_TYPE_BOOTS, ITEM_SLOT_BOOTS},
+                                             std::pair{ITEM_TYPE_HELMET, ITEM_SLOT_HELMET},
+                                             std::pair{ITEM_TYPE_SHIELD, ITEM_SLOT_OFF_HAND}}) {
+        const ItemId item = findItem(type);
+        ASSERT_NE(item, ITEM_NULL);
+        character.inventory.clear();
+        pParty->setHoldingItem(Item(item));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+        game.tick(2);
+        EXPECT_EQ(pParty->pPickedItem.itemId, item);
+        EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(item));
+        EXPECT_FALSE(character.inventory.entry(slot));
+        pParty->takeHoldingItem();
+    }
+    for (Skill skill : {SKILL_LEATHER, SKILL_CHAIN, SKILL_PLATE}) {
+        const ItemId item = findItem(ITEM_TYPE_ARMOUR, skill);
+        ASSERT_NE(item, ITEM_NULL);
+        character.inventory.clear();
+        pParty->setHoldingItem(Item(item));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+        game.tick(2);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_ARMOUR));
+        EXPECT_EQ(character.inventory.entry(ITEM_SLOT_ARMOUR)->itemId, item);
     }
 }

@@ -52,24 +52,32 @@ The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer 
 Minotaur route. The MM8-specific progression below remains the required Light definition.
 
 The enhancement is a separate MM8 option over the existing Minotaur family. Self Magic means all three schools:
-**Body, Mind and Spirit**. The owner also requests the **full Light Magic progression**, with Grandmaster at Lord.
+**Body, Mind and Spirit**. Planned character creation offers **Light Minotaur** or **Dark Minotaur**, selecting
+full progression in the chosen school to Grandmaster at Lord. This selector remains planned work.
 
-| Class | Body | Mind | Spirit | Light |
+| Class | Body | Mind | Spirit | Chosen Light or Dark school |
 | --- | --- | --- | --- | --- |
 | Minotaur | Novice through Master | Novice through Master | Novice through Master | Novice through Master |
 | Minotaur Lord | Grandmaster ceiling | Grandmaster ceiling | Grandmaster ceiling | Grandmaster ceiling |
 
 Minotaur Lord promotion unlocks the Grandmaster ceiling in every school above. Promotion does not grant mastery,
 skill points, spells or books. Players still satisfy ordinary trainer prerequisites, pay training costs, spend skill
-points and learn spells normally. The base Minotaur can learn Light before promotion. This supersedes the earlier
-local proposal that denied all Light until Lord. Neither Master-only Light at Lord nor a missing Self school meets
-the requested feature.
+points and learn spells normally. The base Minotaur can learn the chosen school before promotion. This supersedes the earlier
+local proposal that denied all Light until Lord. Both appearances are available to either magic path. The choice
+selects progression and does not grant starting Grandmaster mastery.
 
 Creation, existing saves and every vanilla or custom recruit using this class family consult the same enhanced
 definition while the option is enabled. The original Minotaur promotion, quest conditions and rewards remain canonical.
-Preserve the previous martial/equipment target: Grandmaster Axe, Master Plate, Master Armsmaster and verified native
-equipment restrictions. Retain the earlier Cleric-equivalent SP and Grandmaster Meditation goal at Lord, using
-verified MM8 formulas and class inputs. Do not invent a new mana formula or alter HP growth to implement magic access.
+Preserve the martial target: Grandmaster Axe, Master Plate and Master Armsmaster. The owner's equipment rule for
+all three games allows plate, chain and other body armor, and prohibits helmets, boots and shields.
+All three Minotaur variants use the destination game's Cleric SP base, per-level growth, Meditation scaling and
+Personality. MM8 uses Cleric and promoted Cleric SP inputs and retains Grandmaster Meditation at Lord. Use verified
+native formulas and do not alter HP growth to implement magic access.
+
+MM7 supports either magic path through its native alignment and Cleric promotion route, reaching Grandmaster Light
+or Dark at the corresponding Lord promotion. Future transfer preserves that path in MM8. MM6 retains its Master
+ceiling. MM7's Minotaur Cleric implementation has priority over MM6's Cleric-with-Axe variant. The MM8 creation
+selector and procedural cross-game interpreter are future implementation, not current capability claims.
 
 Trainer, guild, spellbook, casting and character-screen paths must all use the active definition. Test each school
 before and after promotion, valid training to every rank, pre-promotion GM refusal and all original class controls.
@@ -77,7 +85,7 @@ Test both existing and freshly recruited Minotaurs, including inactive roster me
 
 The disabled option restores vanilla eligibility. A save containing otherwise-unrepresentable enhanced skill/spell
 state requires the matching feature capability. Refuse incompatible loads before publication rather than erasing
-Light spells, lowering mastery or silently converting a character. Keep the current save and running game intact.
+chosen-school spells, lowering mastery or silently converting a character. Keep the current save and running game intact.
 
 ## Existing mods required for MM8
 
@@ -93,7 +101,7 @@ not statements that the MM7 hooks already work for MM8.
 | Custom portraits | Validated portrait/mood assets with native fallbacks, bound to roster identity across every active slot and reordering. |
 | Armor overrides | Validated MM8 armor AC overrides through MM8 item identities, without changing original archives. |
 | Dragoon | MM8 class, promotion, creation/recruitment and save support through the same custom-class/recruit registration contract. |
-| Enhanced Minotaur | The complete Self and Light progression above, plus the preserved earlier class targets. |
+| Enhanced Minotaur | Full Self and chosen Light/Dark progression, Cleric SP growth and the equipment rules above. |
 | Atlas and session status | Separate MM8 launch choices, asset management and an accurate read-only session-mods view. |
 
 Dragoon uses an audited MM8 progression and promotion route. Do not copy MM7's four class forms or native IDs into

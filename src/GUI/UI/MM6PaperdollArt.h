@@ -25,18 +25,18 @@ struct PaperdollBaseArt {
 // original paperdoll origin (481, 0). Source: GrayFace MMExtension's MM6
 // PaperDol.txt at commit 9d73c0ff0482bd231ea522f752f4fe9b26640925.
 inline std::optional<PaperdollBaseArt> paperdollBaseArt(int face) {
-    if (!isValidPortraitFace(face))
+    if (face < 0 || face >= kNativePortraitFaceCount)
         return std::nullopt;
 
-    static constexpr std::array<Pointi, kPortraitFaceCount> bodyOffsets = {{
+    static constexpr std::array<Pointi, kNativePortraitFaceCount> bodyOffsets = {{
         {14, 52}, {14, 53}, {14, 52}, {14, 52}, {14, 52}, {14, 52},
         {13, 53}, {14, 51}, {16, 52}, {12, 52}, {14, 52}, {14, 51},
     }};
-    static constexpr std::array<Pointi, kPortraitFaceCount> arm1Offsets = {{
+    static constexpr std::array<Pointi, kNativePortraitFaceCount> arm1Offsets = {{
         {106, 106}, {98, 100}, {93, 107}, {107, 102}, {111, 102}, {103, 105},
         {101, 100}, {104, 104}, {104, 104}, {102, 103}, {105, 102}, {103, 101},
     }};
-    static constexpr std::array<Pointi, kPortraitFaceCount> arm2Offsets = {{
+    static constexpr std::array<Pointi, kNativePortraitFaceCount> arm2Offsets = {{
         {32, 104}, {32, 99}, {32, 103}, {32, 102}, {32, 100}, {32, 104},
         {32, 107}, {32, 106}, {32, 105}, {32, 104}, {32, 107}, {32, 101},
     }};
@@ -61,7 +61,7 @@ struct PaperdollArmorArt {
 };
 
 // Armor layers and offsets from the same pinned public MM6 PaperDol.txt table.
-// The body layer sits in front of boots; arm1/arm2 replace the bare arm pose.
+// The body layer sits in front of boots. Arm layers cover the bare arm with sleeves.
 inline constexpr std::array<PaperdollArmorArt, 13> kPaperdollArmorArt = {{
     {"lr1icon", {"LR1BOD", {53, 98}}, {"LR1ARM1", {88, 98}}, {"LR1ARM2", {82, 98}}},
     {"lr2icon", {"LR2BOD", {35, 94}}, {"LR2ARM1", {87, 96}}, {"LR2ARM2", {87, 96}}},

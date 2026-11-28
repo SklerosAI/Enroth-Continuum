@@ -15,8 +15,8 @@ original portraits, voices and paperdolls, with a supplied Atlas icon staged int
 | Dragon Knight | 38 | Light final promotion |
 | Dread Lancer | 39 | Dark final promotion |
 
-Original class IDs and their data remain intact. Dragoon is the implemented custom class. Alchemist and MM8 class
-proposals remain design material.
+Original class IDs and their data remain intact. Dragoon and [Minotaur Cleric](minotaur-cleric.md) are optional MM7 class families. Alchemist and MM8 class
+proposals remain separate design material.
 
 The owner also requests future Dragoon support in MM6/MM8 and a Minotaur family across all three games. This is a
 [planning-only extension](cross-game-characters.md), with Dragoon and Minotaur as the first Atlas transfer cohort.
@@ -24,9 +24,9 @@ It does not change the implemented MM7 definition below.
 
 ## Creation and progression
 
-Spear and Air are mandatory starting skills. Optional choices are Bow, Leather, Water, Repair, Meditation,
+Spear and Air are mandatory starting skills. Optional choices are Bow, Plate, Water, Repair, Meditation,
 Perception, Disarm Trap, Armsmaster and Learning. Every choice is trainable by the class. Fire is excluded.
-Air reaches Grandmaster and Shield reaches Master. Blaster ceilings derive from Knight, while creation does not
+Air and Water reach Grandmaster after the final promotion. Shield reaches Master. Leather remains learnable from shops. Blaster ceilings derive from Knight, while creation does not
 grant Blaster.
 
 The family has base HP 40 and tier HP growth 4/6/8. Spell points use Intelligence and tier growth 2/3/5, with at

@@ -7,8 +7,10 @@ namespace mm6 {
 
 class Executable;
 
-inline constexpr int kClassCount = 18;
-inline constexpr int kClassFamilyCount = 6;
+inline constexpr int kNativeClassCount = 18;
+inline constexpr int kClassCount = 21;
+inline constexpr int kNativeClassFamilyCount = 6;
+inline constexpr int kClassFamilyCount = 7;
 inline constexpr int kClassTiers = 3;
 inline constexpr int kSkillCount = 31;
 inline constexpr int kAttributeCount = 7;
@@ -35,7 +37,7 @@ inline constexpr bool isStartingClass(int classId) {
 inline constexpr ManaAttribute manaAttribute(int classId) {
     if (!isValidClass(classId) || classId < 3)
         return ManaAttribute::None;
-    if (classId < 6 || (classId >= 9 && classId < 12))
+    if (classId >= 18 || classId < 6 || (classId >= 9 && classId < 12))
         return ManaAttribute::Personality;
     if (classId < 15)
         return ManaAttribute::Intellect;

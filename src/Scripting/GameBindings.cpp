@@ -7,6 +7,8 @@
 #include <optional>
 #include <sol/sol.hpp>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -67,7 +69,7 @@ void GameBindings::_registerMiscBindings(sol::state_view &solState, sol::table &
         SetCurrentMenuID(MenuType(screenIndex));
     }),
         "canClassLearn", sol::as_function([](Class classType, Skill skillType) {
-        return skillMaxMasteryPerClass[classType][skillType] > MASTERY_NONE;
+        return minotaur::masteryCap(classType, skillType) > MASTERY_NONE;
     })
     );
 }

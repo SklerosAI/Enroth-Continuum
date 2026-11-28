@@ -99,6 +99,14 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   authorized an alternative to managed archival. Clean source and dependency checks precede removal, with a small
   public dependency-history bundle retained privately. One continuing checkout per title and the current chat's
   neutral checkout remain. Both titles' recorded pre-playtest gates pass. The installed app and saves are untouched.
+
+- 2026-11-27: MM6 owner-repair source restores armor arms and class-relative creation colors, retains native records
+  for mixed potions and adds two optional vanilla MM8 Minotaur appearances to the four-person party. Installation
+  and broader acceptance remain pending. Vanilla MM8 is the first MM6/MM7 Minotaur class-mod baseline.
+
+- 2026-11-27: Added the optional Minotaur Cleric class family to MM6 and MM7 with native Cleric promotion quests,
+  Cleric spell points and shared equipment restrictions. Both borrowed appearances and MM7 equipment renders pass
+  focused checks. MM8 Light or Dark character creation remains planned. Installation remains pending.
 - 2026-11-27: Added the MM8 wiki section and verified the owned installer against the existing extracted installation.
   Local assets are ready for discovery. The temporary comparison extraction is removed, and the MM8 runtime remains gated.
 - 2026-11-27: Codex and Claude cross-review a unified full-MM8 implementation plan, architecture and data/rules research.
@@ -143,3 +151,37 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   creation, portrait, starter-item, chest and house metadata. General MM8 launch and native saves remain closed.
 - 2026-11-27: The isolated MM8 creation, walking and house gate passes with unchanged MM6/MM7 suite, save and
   campaign controls. General MM8 launch and native saves remain closed.
+
+- 2026-11-27: Recorded trilogy Minotaur Cleric SP and equipment parity, MM7 priority, and planned MM8 Light/Dark creation choice.
+
+- 2026-11-27: Installed the verified common `8803edfa2` Release with MM6 owner repairs and optional MM6/MM7 Minotaur
+  Cleric. Unit, MM7 default/enabled controls, MM6 native/class controls and fresh C0–C9 pass. Copied MM7 loads match
+  staging, all protected originals remain unchanged, and a verified external safety snapshot is retained. The
+  superseded installed app and duplicate stages are removed. Ordinary installed-game acceptance remains open.
+
+- 2026-11-27: Recorded planned MM7 Minotaur weapon and broken dual-wield presentation repairs, gameplay-portrait
+  review, possible body scaling with no percentage chosen, and +2 starting Endurance for MM7 only. Armor appearance
+  is accepted. No gameplay, asset or installed-app changes.
+
+- 2026-11-27: Extended the planned Minotaur +2 starting Endurance bonus to MM6 and MM7, and added planned Master
+  Merchant access in both games with ordinary training requirements. Owner feedback favors the MM6 presentation.
+  No gameplay, asset or installed-app changes.
+
+- 2026-11-28: Added the MM7 Minotaur race alongside the separate Minotaur-Cleric class, the owner's revised racial
+  creation profile, Master Merchant access and native off-hand rotation with matching equipment click targets.
+  Body and armor scale are retained. Gameplay portrait and weapon visual acceptance remain open.
+
+- 2026-11-28: Minotaur race qualifies for Dwarf- and Goblin-restricted gear while retaining learned-skill, alignment
+  and prohibited-slot checks. Hybrid weapon/body-armor skills cover Cleric access, with equipment-control regressions.
+
+- 2026-11-28: Minotaur-Cleric can train Repair and Merchant through Master across its MM7 promotion family.
+  Ordinary skill investment, lesson costs and teacher prerequisites remain, with Grandmaster Repair refused.
+
+- 2026-11-28: Installed the verified `c17764f79` common Release with MM7 Minotaur race/class, racial profile, Master
+  Merchant/Repair, cultural gear access and off-hand rotation. Unit, MM7 default/enabled and MM6 controls pass.
+  Copied-save installed loads match staging, all protected originals remain unchanged and the superseded app and
+  duplicate stage are removed. Gameplay portrait and general weapon visual acceptance remain open.
+- 2026-11-28: MM7 custom-party audit adds Dragoon creation Plate and Grandmaster Water, plus final Minotaur-Cleric
+  Grandmaster Armsmaster and Master Learning. Exact-party, vendor, spellbook and ordinary-teacher regressions added.
+- 2026-11-28: Added the native MM7 Architect's Ring to Gina Barnes's existing championship chest, with learned-only
+  utility bonuses, equipped Alchemy training permissions, persistent earned training and a separate unique-claim ledger.

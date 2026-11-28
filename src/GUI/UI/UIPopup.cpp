@@ -1,9 +1,15 @@
 #include <array>
+
 #include <algorithm>
+#include <cassert>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Engine.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Graphics/Sprites.h"
@@ -31,6 +37,7 @@
 #include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
+#include "Engine/MM6/MM6PlainItemProjection.h"
 #include "Engine/Evt/MM6AutonoteState.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Timer.h"
@@ -1470,7 +1477,7 @@ void ShowPopupShopSkills() {
             if (pButton->Contains(pX, pY)) {
                 if (IsSkillLearningDialogue((DialogueId)pButton->msg_param)) {
                     auto skill_id = GetLearningDialogueSkill((DialogueId)pButton->msg_param);
-                    if (skillMaxMasteryPerClass[pParty->activeCharacter().classType][skill_id] != MASTERY_NONE &&
+                    if (minotaur::masteryCap(pParty->activeCharacter().classType, skill_id) != MASTERY_NONE &&
                         !pParty->activeCharacter().pActiveSkills[skill_id]) {
                         // is this skill visible
                         std::string pSkillDescText = CharacterUI_GetSkillDescText(pParty->activeCharacterIndex(), skill_id);
@@ -2060,6 +2067,18 @@ static void explodePotionMix(InventoryEntry entry, int level) {
     rightClickItemActionPerformed = true;
 }
 
+static Item makeMM6MixedPotion(ItemId id, const std::optional<mm6::ItemRecord28> &source = std::nullopt) {
+    // MM6.exe 0x410FC7 clears bytes 0..24, retaining the source's three tail bytes, before writing the product.
+    mm6::ItemRecord28 raw = source.value_or(mm6::ItemRecord28());
+    std::fill(raw.begin(), raw.begin() + 25, 0);
+    raw.setWord(0, std::to_underlying(id));
+    if (!pItemTable->items[id].identifyAndRepairDifficulty)
+        raw.setWord(20, std::to_underlying(ITEM_IDENTIFIED));
+    const auto item = mm6::stagePlainItem(raw, *pItemTable, GameTitle::MM6);
+    assert(item);
+    return item->item;
+}
+
 /**
  * @offset 0x410A40
  *
@@ -2069,8 +2088,11 @@ static void explodePotionMix(InventoryEntry entry, int level) {
  */
 static void mixMM6Potions(InventoryEntry entry) {
     const mm6::PotionMix mix = mm6::mixPotions(pParty->pPickedItem.itemId, entry->itemId, pItemTable->mm6PotionCombinations);
-    if (entry->itemId >= static_cast<ItemId>(189) && entry->itemId <= static_cast<ItemId>(196))
+    if (entry->itemId >= static_cast<ItemId>(189) && entry->itemId <= static_cast<ItemId>(196)) {
         entry->itemId = static_cast<ItemId>(163); // MM6.exe turns a clicked bottle variant into the plain empty bottle.
+        if (entry->mm6RawRecord)
+            entry->mm6RawRecord->setWord(0, 163);
+    }
 
     if (mix.kind == mm6::PotionMix::Kind::ShowInfo) {
         GameUI_DrawItemInfo(entry.get());
@@ -2083,13 +2105,13 @@ static void mixMM6Potions(InventoryEntry entry) {
 
     Character &character = pParty->activeCharacter();
     if (mix.emptyBottle) {
-        if (InventoryEntry bottle = character.inventory.tryAdd(Item(static_cast<ItemId>(163))))
-            bottle->flags = ITEM_IDENTIFIED; // A full backpack loses the bottle.
+        Item bottle = makeMM6MixedPotion(static_cast<ItemId>(163));
+        bottle.flags = ITEM_IDENTIFIED;
+        bottle.mm6RawRecord->setWord(20, std::to_underlying(ITEM_IDENTIFIED));
+        character.inventory.tryAdd(bottle); // A full backpack loses the bottle.
     }
-    *entry = Item(mix.product);
+    *entry = makeMM6MixedPotion(mix.product, entry->mm6RawRecord);
     MM6AutonoteState(pParty->_autonoteBits).set(205, std::to_underlying(mix.product) - 110);
-    if (!pItemTable->items[entry->itemId].identifyAndRepairDifficulty)
-        entry->flags |= ITEM_IDENTIFIED;
     character.playReaction(SPEECH_POTION_SUCCESS);
     pParty->takeHoldingItem();
     rightClickItemActionPerformed = true;
@@ -2319,7 +2341,7 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (pParty->pPickedItem.itemId == ITEM_POTION_HARDEN_ITEM) {
-        if (entry->IsBroken() || isArtifact(entry->itemId)) {
+        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isArchitectRing(engine->gameTitle(), entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);
             rightClickItemActionPerformed = true;
@@ -2341,7 +2363,8 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (isEnchantingPotion(pParty->pPickedItem.itemId)) {
-        if (entry->IsBroken() || isArtifact(entry->itemId) || entry->isPassiveEquipment() || entry->isWand() || isAncientWeapon(entry->itemId)) {
+        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isArchitectRing(engine->gameTitle(), entry->itemId) ||
+            entry->isPassiveEquipment() || entry->isWand() || isAncientWeapon(entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);
             rightClickItemActionPerformed = true;

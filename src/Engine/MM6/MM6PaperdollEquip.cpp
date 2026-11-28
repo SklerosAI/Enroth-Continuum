@@ -6,6 +6,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Mods/MinotaurEquipment.h"
 #include "Io/Mouse.h"
 #include "Media/Audio/AudioPlayer.h"
 
@@ -43,6 +44,10 @@ void onPaperdollLeftClickWithHeldItem() {
     CharacterInventory &inventory = character.inventory;
     const ItemType type = pParty->pPickedItem.type();
     const Skill skill = pParty->pPickedItem.skill();
+    if (!minotaur::equipmentAllowed(GameTitle::MM6, character.classType, character.uCurrentFace, type)) {
+        character.playReaction(SPEECH_CANT_EQUIP);
+        return;
+    }
     InventoryEntry mainHand = inventory.entry(ITEM_SLOT_MAIN_HAND);
     InventoryEntry offHand = inventory.entry(ITEM_SLOT_OFF_HAND);
     const bool twoHanded = mainHand && mainHand->type() == ITEM_TYPE_TWO_HANDED;

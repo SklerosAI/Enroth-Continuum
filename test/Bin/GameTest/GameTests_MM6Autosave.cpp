@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Testing/Game/GameTest.h"
 
 #include "Application/GameConfig.h"
@@ -32,14 +34,17 @@
 #include "Engine/MM6/MM6GeneratedNpcSaveFields.h"
 #include "Engine/MM6/MM6GameplayRngSaveFields.h"
 #include "Engine/MM6/MM6SessionSave.h"
+#include "Engine/MM6/MM6PlainItemProjection.h"
 #include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
 #include "Engine/MM6/MM6SaveContainer.h"
 #include "Engine/MM6/MM6SaveMetadata.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/NPC.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -94,16 +99,26 @@ static std::string slotSummary(const std::filesystem::path &path) {
     return fmt::format("v{} {}", container.version, mm6::decodeMetadataSections(container).header.mapFileName);
 }
 
-static void startNewGameThroughInput(EngineController &game) {
+static void startNewGameThroughInput(EngineController &game, bool minotaurs = false) {
     // Each character takes its first three optional skills and up to three points in every attribute, then the party
     // enters the first map.
     constexpr PlatformKey characterKeys[] = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3,
                                              PlatformKey::KEY_DIGIT_4};
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
+    if (minotaurs) {
+        for (Pointi arrow : {Pointi(102, 39), Pointi(102, 39), Pointi(261, 39), Pointi(261, 39)}) {
+            game.pressAndReleaseButton(BUTTON_LEFT, arrow);
+            game.tick();
+        }
+    }
     for (PlatformKey key : characterKeys) {
         game.pressAndReleaseKey(key);
         game.tick();
+        if (minotaurs && minotaur::ready(GameTitle::MM6) && (key == PlatformKey::KEY_DIGIT_1 || key == PlatformKey::KEY_DIGIT_2)) {
+            game.pressGuiButton("PartyCreation_Class18");
+            game.tick();
+        }
         for (int skill = 0; skill < 3; skill++) {
             game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
             game.tick();
@@ -1453,4 +1468,233 @@ GAME_TEST(MM6InGameSave, SavesAfterTheSupremeTempleOfBaa) {
         mm6::disarmFirstMapManualSave();
         mm6::testing::setNativeProfileRootForTest({});
     });
+}
+
+GAME_TEST(MM6InGameSave, StartingArmorEquippedThroughInputSurvivesSaveAndLoad) {
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startNewGameThroughInput(game);
+    game.goToInventory(0);
+    InventoryEntry armor;
+    for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+        if (entry->type() == ITEM_TYPE_ARMOUR)
+            armor = entry;
+    ASSERT_TRUE(armor);
+    const ItemId id = armor->itemId;
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33) + armor.geometry().topLeft() * 32);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, id);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick();
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_ARMOUR));
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    saveFromMenu(game);
+    ASSERT_TRUE(std::filesystem::exists(profile / "saves/save000.ec6"));
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(4);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto saved = std::ranges::find(slots, "save000.ec6", [](const auto &entry) { return entry.fileName; });
+    ASSERT_NE(saved, slots.end());
+    loadFromMenu(game, saved - slots.begin());
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_ARMOUR));
+    EXPECT_EQ(pParty->pCharacters[0].inventory.entry(ITEM_SLOT_ARMOUR)->itemId, id);
+}
+
+GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonParty) {
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt());
+    const std::filesystem::path supplied = ownerOnlyProfile();
+    const std::filesystem::path profile = supplied.empty() ? createTempProfile() : supplied;
+    MM_AT_SCOPE_EXIT(if (supplied.empty()) std::filesystem::remove_all(profile));
+    ASSERT_FALSE(std::filesystem::exists(profile / "saves/save000.ec6"));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startNewGameThroughInput(game, true);
+    ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    EXPECT_EQ(pParty->pCharacters[0].uCurrentFace, 12);
+    EXPECT_EQ(pParty->pCharacters[1].uCurrentFace, 13);
+    if (minotaur::ready(GameTitle::MM6)) {
+        EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
+        EXPECT_EQ(pParty->pCharacters[1].classType, static_cast<Class>(18));
+    }
+    EXPECT_EQ(pParty->pCharacters[0].uVoiceID, 0u);
+    EXPECT_EQ(pParty->pCharacters[1].uVoiceID, 1u);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    for (int index = 0; index < 2; ++index) {
+        game.goToInventory(index);
+        const std::string body = fmt::format("mm8-minotaur/pc{}bod", 21 + index);
+        EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
+        game.goToGame();
+    }
+    saveFromMenu(game);
+    ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(4);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto saved = std::ranges::find(slots, "save000.ec6", [](const auto &entry) { return entry.fileName; });
+    ASSERT_NE(saved, slots.end());
+    loadFromMenu(game, saved - slots.begin());
+    EXPECT_EQ(pParty->pCharacters[0].uCurrentFace, 12);
+    EXPECT_EQ(pParty->pCharacters[1].uCurrentFace, 13);
+    if (minotaur::ready(GameTitle::MM6)) {
+        EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
+        EXPECT_EQ(pParty->pCharacters[1].classType, static_cast<Class>(18));
+    }
+}
+
+GAME_TEST(MM6InGameSave, MixedPotionAndReturnedBottleKeepNativeRecords) {
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startNewGameThroughInput(game);
+    Pointi held, target;
+    game.runGameRoutine([&] {
+        auto give = [&](int id) {
+            mm6::ItemRecord28 raw;
+            raw.setWord(0, id);
+            raw.setWord(20, std::to_underlying(ITEM_IDENTIFIED));
+            raw[26] = 0x5a;
+            const auto item = mm6::stagePlainItem(raw, *pItemTable, GameTitle::MM6);
+            return pParty->pCharacters[0].inventory.add(item->item).geometry().topLeft();
+        };
+        held = give(164);
+        target = give(165);
+    });
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33) + held * 32);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(164));
+    game.pressButton(BUTTON_RIGHT, Pointi(30, 33) + target * 32);
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    const InventoryEntry potion = pParty->pCharacters[0].inventory.entry(target);
+    ASSERT_EQ(potion->itemId, static_cast<ItemId>(169));
+    EXPECT_TRUE(potion->mm6RawRecord);
+    if (potion->mm6RawRecord)
+        EXPECT_EQ((*potion->mm6RawRecord)[26], 0x5a);
+    int bottles = 0;
+    for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries(static_cast<ItemId>(163))) {
+        EXPECT_TRUE(entry->mm6RawRecord);
+        ++bottles;
+    }
+    ASSERT_EQ(bottles, 1);
+    game.goToGame();
+    saveFromMenu(game);
+    ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(4);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto saved = std::ranges::find(slots, "save000.ec6", [](const auto &entry) { return entry.fileName; });
+    ASSERT_NE(saved, slots.end());
+    loadFromMenu(game, saved - slots.begin());
+    EXPECT_EQ(pParty->pCharacters[0].inventory.entry(target)->itemId, static_cast<ItemId>(169));
+    EXPECT_EQ((*pParty->pCharacters[0].inventory.entry(target)->mm6RawRecord)[26], 0x5a);
+    EXPECT_EQ(std::ranges::distance(pParty->pCharacters[0].inventory.entries(static_cast<ItemId>(163))), 1);
+}
+
+GAME_TEST(MM6InGameSave, DISABLED_CopiedAutosaveEquipmentContinuation) {
+    const std::filesystem::path profile = ownerOnlyProfile();
+    ASSERT_FALSE(profile.empty());
+    ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/autosave.ec6"));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(4);
+    loadFromMenu(game, 0);
+    for (int character = 0; character < 4; ++character) {
+        game.goToInventory(character);
+        std::vector<ItemId> ids;
+        for (InventoryEntry entry : pParty->pCharacters[character].inventory.entries())
+            if (entry.zone() == INVENTORY_ZONE_GRID && entry->type() >= ITEM_TYPE_SINGLE_HANDED &&
+                entry->type() <= ITEM_TYPE_WAND)
+                ids.push_back(entry->itemId);
+        for (ItemId id : ids) {
+            CharacterInventory &inventory = pParty->pCharacters[character].inventory;
+            InventoryEntry selected;
+            for (InventoryEntry entry : inventory.entries(id))
+                if (entry.zone() == INVENTORY_ZONE_GRID)
+                    selected = entry;
+            if (!selected)
+                continue;
+            const ItemType type = selected->type();
+            const ItemSlot slot = itemSlotsForItemType(type)[0];
+            if (inventory.entry(slot))
+                continue;
+            if (type == ITEM_TYPE_SHIELD) {
+                const InventoryEntry main = inventory.entry(ITEM_SLOT_MAIN_HAND);
+                if (main && main->type() == ITEM_TYPE_TWO_HANDED)
+                    continue;
+            }
+            game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33) + selected.geometry().topLeft() * 32);
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, id);
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+            game.tick();
+            ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        }
+        game.goToGame();
+    }
+    saveFromMenu(game);
+    ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));
+}
+
+GAME_TEST(MM6Minotaur, DISABLED_AppearancesSurviveFreshProcessLoadAndResave) {
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt());
+    const std::filesystem::path profile = ownerOnlyProfile();
+    ASSERT_FALSE(profile.empty());
+    ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));
+    ASSERT_FALSE(std::filesystem::exists(profile / "saves/save001.ec6"));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(4);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto saved = std::ranges::find(slots, "save000.ec6", [](const auto &entry) { return entry.fileName; });
+    ASSERT_NE(saved, slots.end());
+    loadFromMenu(game, saved - slots.begin());
+    ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    for (int character = 0; character < 2; ++character) {
+        EXPECT_EQ(pParty->pCharacters[character].uCurrentFace, 12 + character);
+        EXPECT_EQ(pParty->pCharacters[character].uVoiceID, character);
+        game.goToInventory(character);
+        const std::string body = fmt::format("mm8-minotaur/pc{}bod", 21 + character);
+        EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
+        game.goToGame();
+    }
+    saveFromMenu(game);
+    EXPECT_TRUE(std::filesystem::is_regular_file(profile / "saves/save001.ec6"));
 }

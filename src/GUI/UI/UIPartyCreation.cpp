@@ -6,6 +6,9 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
+
+#include "Engine/Mods/MinotaurCleric.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -19,6 +22,7 @@
 #include "Engine/MM6/MM6CreationVitals.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/IconFrameTable.h"
@@ -41,6 +45,39 @@
 #include "Library/Logger/Logger.h"
 
 
+static int selectableFaceCount() {
+    if (engine->gameTitle() != GameTitle::MM6)
+        return 20;
+    return engine->resources()->hasMinotaurArt() ? mm6::kPortraitFaceCount : mm6::kNativePortraitFaceCount;
+}
+
+static int nextCreationFace(const Character &character, bool forward) {
+    const int face = character.uCurrentFace;
+    if (engine->gameTitle() == GameTitle::MM7 && minotaur::ready(GameTitle::MM7) && engine->resources()->hasMinotaurArt()) {
+        if (forward) {
+            if (face == 19) return 25;
+            if (face == 25) return 26;
+            if (face == 26) return 0;
+        } else {
+            if (face == 0) return 26;
+            if (face == 26) return 25;
+            if (face == 25) return 19;
+        }
+    }
+    return (face + (forward ? 1 : selectableFaceCount() - 1)) % selectableFaceCount();
+}
+
+static int creationVoice(int face) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::portraitVoice(face);
+    return minotaur::isMM7Face(face) ? face - 25 : face;
+}
+
+static const std::string &creationClassName(Class cls) {
+    static const std::string minotaurLabel = "Min.Cleric";
+    return cls == CLASS_MINOTAUR_CLERIC ? minotaurLabel : localization->className(cls);
+}
+
 GraphicsImage *ui_partycreation_top = nullptr;
 GraphicsImage *ui_partycreation_sky_scroller = nullptr;
 
@@ -54,7 +91,7 @@ GraphicsImage *ui_partycreation_buttmake = nullptr;
 GraphicsImage *ui_partycreation_character_frame = nullptr;
 
 std::array<GraphicsImage *, 10> ui_partycreation_class_icons;
-std::array<GraphicsImage *, 22> ui_partycreation_portraits;
+std::array<GraphicsImage *, 27> ui_partycreation_portraits;
 
 std::array<GraphicsImage *, 19> ui_partycreation_arrow_r;
 std::array<GraphicsImage *, 19> ui_partycreation_arrow_l;
@@ -113,7 +150,7 @@ void CreateParty_EventLoop() {
         }
         case UIMSG_PlayerCreation_VoicePrev:
         {
-            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20;
+            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kNativePortraitFaceCount : 20;
             Sex sex = pParty->pCharacters[param].GetSexByVoice();
             do {
                 if (pParty->pCharacters[param].uVoiceID == 0) {
@@ -132,7 +169,7 @@ void CreateParty_EventLoop() {
         }
         case UIMSG_PlayerCreation_VoiceNext:
         {
-            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20;
+            const int voiceCount = engine->gameTitle() == GameTitle::MM6 ? mm6::kNativePortraitFaceCount : 20;
             Sex sex = pParty->pCharacters[param].GetSexByVoice();
             do {
                 pParty->pCharacters[param].uVoiceID =
@@ -147,14 +184,8 @@ void CreateParty_EventLoop() {
         }
         case UIMSG_PlayerCreation_FacePrev:
             // pPlayer = &pParty->pCharacters[pParam];
-            if (!pParty->pCharacters[param].uCurrentFace) {
-                pParty->pCharacters[param].uCurrentFace =
-                    (engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20) - 1;
-            } else {
-                pParty->pCharacters[param].uCurrentFace -= 1;
-            }
-            pParty->pCharacters[param].uVoiceID =
-                pParty->pCharacters[param].uCurrentFace;
+            pParty->pCharacters[param].uCurrentFace = nextCreationFace(pParty->pCharacters[param], false);
+            pParty->pCharacters[param].uVoiceID = creationVoice(pParty->pCharacters[param].uCurrentFace);
             pParty->pCharacters[param].SetInitialStats();
             pParty->pCharacters[param].SetSexByVoice();
             pParty->pCharacters[param].RandomizeName();
@@ -174,10 +205,9 @@ void CreateParty_EventLoop() {
         case UIMSG_PlayerCreation_FaceNext:
             // pPlayer = &pParty->pCharacters[pParam];
             int v20;
-            v20 = (pParty->pCharacters[param].uCurrentFace + 1) %
-                (engine->gameTitle() == GameTitle::MM6 ? mm6::kPortraitFaceCount : 20);
+            v20 = nextCreationFace(pParty->pCharacters[param], true);
             pParty->pCharacters[param].uCurrentFace = v20;
-            pParty->pCharacters[param].uVoiceID = v20;
+            pParty->pCharacters[param].uVoiceID = creationVoice(v20);
             pParty->pCharacters[param].SetInitialStats();
             pParty->pCharacters[param].SetSexByVoice();
             pParty->pCharacters[param].RandomizeName();
@@ -220,6 +250,10 @@ void CreateParty_EventLoop() {
                 break;
             if (engine->gameTitle() == GameTitle::MM7 && param == std::to_underlying(CLASS_DRAGOON) &&
                 !mm7::mods::dragoonClassEnabled(engine->gameTitle()))
+                break;
+            if ((engine->gameTitle() == GameTitle::MM6 && param >= 18 ||
+                 engine->gameTitle() == GameTitle::MM7 && minotaur::isMM7Class(static_cast<Class>(param))) &&
+                (!minotaur::ready(engine->gameTitle()) || !engine->resources()->hasMinotaurArt()))
                 break;
             pPlayer[uPlayerCreationUI_SelectedCharacter].ChangeClass((Class)param);
             pAudioPlayer->playUISound(SOUND_SelectingANewCharacter);
@@ -402,8 +436,9 @@ void GUIWindow_PartyCreation::Update() {
     for (int i = 0; i < 4; ++i) {
         const Pointi classNamePos = isMM6 ? mm6::party_creation::kClassName + Pointi(159 * i, 0) : Pointi(pIntervalX + 73, 100);
         DrawText(assets->pFontCreate.get(), classNamePos, colorTable.White,
-            localization->expand(localization->className(pParty->pCharacters[i].classType)), pGUIWindow_CurrentMenu->frameRect);
-        GraphicsImage *classIcon = ui_partycreation_class_icons[std::to_underlying(pParty->pCharacters[i].classType) /
+            localization->expand(creationClassName(pParty->pCharacters[i].classType)), pGUIWindow_CurrentMenu->frameRect);
+        GraphicsImage *classIcon = minotaur::isMM7Class(pParty->pCharacters[i].classType) ? ui_partycreation_class_icons[6] :
+            ui_partycreation_class_icons[std::to_underlying(pParty->pCharacters[i].classType) /
             (engine->gameTitle() == GameTitle::MM6 ? mm6::kClassTiers : 4)];
         if (!isMM6 && pParty->pCharacters[i].classType == CLASS_DRAGOON)
             render->DrawQuad2D(classIcon, Recti(Pointi(), classIcon->size()), Recti(Pointi(pIntervalX + 77, 50), Sizei(48, 48)));
@@ -520,13 +555,19 @@ void GUIWindow_PartyCreation::Update() {
             const Class classId = static_cast<Class>(baseClasses[i]);
             const std::string &name = localization->className(classId);
             const int x = layout::kClassColumnX[i / 3];
-            const int y = layout::kListY + (i % 3) * pIntervalY;
+            const int y = layout::kListY + (i % 3) * (minotaur::ready(GameTitle::MM6) ? 14 : pIntervalY);
             pColorText = uClassType == classId ? colorTable.Aqua : colorTable.White;
             pTextCenter = assets->pFontCreate->AlignText_Center(layout::kClassColumnWidth, name);
             DrawText(assets->pFontCreate.get(), {pTextCenter + x, y}, pColorText, name, pGUIWindow_CurrentMenu->frameRect);
         }
+        if (minotaur::ready(GameTitle::MM6) && engine->resources()->hasMinotaurArt()) {
+            const std::string &name = localization->className(static_cast<Class>(18));
+            DrawText(assets->pFontCreate.get(), {layout::kClassColumnX[0], layout::kListY + 3 * 14},
+                     uClassType == static_cast<Class>(18) ? colorTable.Aqua : colorTable.White,
+                     name, pGUIWindow_CurrentMenu->frameRect);
+        }
     } else {
-        if (!mm7::mods::dragoonClassEnabled(engine->gameTitle())) {
+        if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) && !minotaur::ready(engine->gameTitle())) {
         pColorText = colorTable.Aqua;
         if (uClassType != CLASS_KNIGHT)
             pColorText = colorTable.White;
@@ -592,11 +633,13 @@ void GUIWindow_PartyCreation::Update() {
             // The vanilla layout is a 3x3 grid that consumes the whole class panel.
             // Keep its column widths, but compact the lines to make a fourth row for
             // Dragoon rather than drawing over the adjacent bonus controls.
-            constexpr std::array<Class, 10> classes = {
-                CLASS_KNIGHT, CLASS_PALADIN, CLASS_RANGER, CLASS_DRAGOON,
-                CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER,
-                CLASS_ARCHER, CLASS_MONK, CLASS_THIEF,
-            };
+            std::vector<Class> classes = {CLASS_KNIGHT, CLASS_PALADIN, CLASS_RANGER};
+            if (mm7::mods::dragoonClassEnabled(engine->gameTitle()))
+                classes.push_back(CLASS_DRAGOON);
+            classes.insert(classes.end(), {CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER});
+            if (minotaur::ready(engine->gameTitle()) && engine->resources()->hasMinotaurArt())
+                classes.push_back(CLASS_MINOTAUR_CLERIC);
+            classes.insert(classes.end(), {CLASS_ARCHER, CLASS_MONK, CLASS_THIEF});
             constexpr int classX = 323;
             constexpr int classY = 413;
             const int classLineHeight = pIntervalY;
@@ -605,9 +648,9 @@ void GUIWindow_PartyCreation::Update() {
                 const int x = classX + 65 * static_cast<int>(i / 4);
                 const int y = classY + classLineHeight * static_cast<int>(i % 4);
                 pColorText = uClassType == classId ? colorTable.Aqua : colorTable.White;
-                pTextCenter = assets->pFontCreate->AlignText_Center(65, localization->className(classId));
+                pTextCenter = assets->pFontCreate->AlignText_Center(65, creationClassName(classId));
                 DrawText(assets->pFontCreate.get(), {pTextCenter + x, y}, pColorText,
-                         localization->className(classId), pGUIWindow_CurrentMenu->frameRect);
+                         creationClassName(classId), pGUIWindow_CurrentMenu->frameRect);
             }
         }
     }
@@ -712,6 +755,9 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
             ui_partycreation_class_icons[9] = assets->getIcon("IC_KNIGHT");
     }
 
+    if (engine->gameTitle() == GameTitle::MM6)
+        ui_partycreation_class_icons[6] = ui_partycreation_class_icons[1];
+
     ui_partycreation_top = assets->getIcon("MAKETOP");
     ui_partycreation_sky_scroller = assets->getIcon("MAKESKY");
 
@@ -719,10 +765,16 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
         assets->getMM6SelectionFrame() : assets->getIcon("aframe1");
 
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
-    const int portraitCount = isMM6 ? mm6::kPortraitFaceCount : 22;
+    const int portraitCount = isMM6 ?
+        (engine->resources()->hasMinotaurArt() ? mm6::kPortraitFaceCount : mm6::kNativePortraitFaceCount) : 22;
     for (int uX = 0; uX < portraitCount; ++uX) {
         const std::string stem = isMM6 ? *mm6::portraitStem(uX) : pPlayerPortraitsNames[uX];
         ui_partycreation_portraits[uX] = assets->getIcon(fmt::format("{}01", stem));
+    }
+
+    if (!isMM6 && minotaur::ready(GameTitle::MM7) && engine->resources()->hasMinotaurArt()) {
+        for (int face = 25; face < 27; ++face)
+            ui_partycreation_portraits[face] = assets->getIcon(fmt::format("{}01", pPlayerPortraitsNames[face]));
     }
 
     ui_partycreation_minus = assets->getIcon(isMM6 ? "makeminu" : "buttminu");
@@ -812,11 +864,14 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
         constexpr std::array<int, 6> baseClasses = {0, 3, 6, 9, 12, 15};
         for (std::size_t i = 0; i < baseClasses.size(); ++i) {
             const int row = static_cast<int>(i % 3);
-            CreateButton({layout::kClassColumnX[i / 3], layout::kListY + row * v0}, {layout::kClassColumnWidth, v0},
+            CreateButton({layout::kClassColumnX[i / 3], layout::kListY + row * (minotaur::ready(GameTitle::MM6) ? 14 : v0)}, {layout::kClassColumnWidth, minotaur::ready(GameTitle::MM6) ? 14 : v0},
                          BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, baseClasses[i]);
         }
+        if (minotaur::ready(GameTitle::MM6) && engine->resources()->hasMinotaurArt())
+            CreateButton("PartyCreation_Class18", {layout::kClassColumnX[0], layout::kListY + 3 * 14}, {layout::kClassColumnWidth, minotaur::ready(GameTitle::MM6) ? 14 : v0},
+                         BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, 18);
     } else {
-        if (!mm7::mods::dragoonClassEnabled(engine->gameTitle())) {
+        if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) && !minotaur::ready(engine->gameTitle())) {
         CreateButton({323, 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, 0);
         CreateButton({323, v0 + 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, 0xC);
         CreateButton({323, 2 * v0 + 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, 0x14);
@@ -827,11 +882,13 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
         CreateButton({453, v0 + 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, 8);
         CreateButton({453, 2 * v0 + 417}, {65, v0}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationSelectClass, 4);
         } else {
-            constexpr std::array<Class, 10> classes = {
-                CLASS_KNIGHT, CLASS_PALADIN, CLASS_RANGER, CLASS_DRAGOON,
-                CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER,
-                CLASS_ARCHER, CLASS_MONK, CLASS_THIEF,
-            };
+            std::vector<Class> classes = {CLASS_KNIGHT, CLASS_PALADIN, CLASS_RANGER};
+            if (mm7::mods::dragoonClassEnabled(engine->gameTitle()))
+                classes.push_back(CLASS_DRAGOON);
+            classes.insert(classes.end(), {CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER});
+            if (minotaur::ready(engine->gameTitle()) && engine->resources()->hasMinotaurArt())
+                classes.push_back(CLASS_MINOTAUR_CLERIC);
+            classes.insert(classes.end(), {CLASS_ARCHER, CLASS_MONK, CLASS_THIEF});
             constexpr int classX = 323;
             constexpr int classY = 413;
             const int classLineHeight = v0;

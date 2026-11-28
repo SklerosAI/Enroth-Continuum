@@ -1,7 +1,12 @@
+#include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/MM6/MM6CreationRules.h"
+#include "GUI/UI/Houses/MM6Guild.h"
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -89,4 +94,80 @@ GAME_TEST(MM6PartyCreationHeadless, ThumbStartsGame) {
     game.tick();
 
     EXPECT_EQ(screenTape.back(), SCREEN_GAME);
+}
+
+GAME_TEST(MM6PartyCreationHeadless, AttributeColorsFollowNativeClassAndPointChanges) {
+    openPartyCreation(game);
+    for (int i = 0; i < 4; ++i)
+        for (Attribute stat : allStatAttributes())
+            EXPECT_EQ(pParty->pCharacters[i].GetStatColor(stat), ui_character_stat_default_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    game.pressAndReleaseButton(BUTTON_LEFT, plusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_buffed_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 49);
+    game.pressAndReleaseButton(BUTTON_LEFT, minusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_default_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    game.pressAndReleaseButton(BUTTON_LEFT, minusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_debuffed_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 51);
+    game.pressAndReleaseButton(BUTTON_LEFT, plusCap);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_default_color);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+}
+
+GAME_TEST(MM6MinotaurCleric, ClericWithAxeKeepsFiftyPointPoolAndNativeGrowth) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    openPartyCreation(game);
+    game.pressGuiButton("PartyCreation_Class18");
+    game.tick();
+    Character &character = pParty->pCharacters[0];
+    ASSERT_EQ(character.classType, static_cast<Class>(18));
+    EXPECT_EQ(character.uCurrentFace, 12);
+    EXPECT_EQ(character.GetSkillIdxByOrder(0), SKILL_AXE);
+    EXPECT_EQ(character.GetSkillIdxByOrder(1), SKILL_BODY);
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_MACE));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_REPAIR));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_MERCHANT));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_AXE));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_CHAIN));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_PLATE));
+    EXPECT_FALSE(mm6::classLearnsSkill(character, SKILL_SHIELD));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_LIGHT));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_DARK));
+    EXPECT_FALSE(mm6::classLearnsSkill(character, SKILL_FIRE));
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    character.IncreaseAttribute(ATTRIBUTE_MIGHT);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 49);
+    EXPECT_EQ(character.GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_buffed_color);
+    character.DecreaseAttribute(ATTRIBUTE_MIGHT);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    character.DecreaseAttribute(ATTRIBUTE_MIGHT);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 51);
+    EXPECT_EQ(character.GetStatColor(ATTRIBUTE_MIGHT), ui_character_stat_debuffed_color);
+    character.IncreaseAttribute(ATTRIBUTE_MIGHT);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    for (int choice = 0; choice < 9; ++choice)
+        ASSERT_NE(character.GetSkillIdxByOrder(choice + 4), SKILL_INVALID);
+    EXPECT_EQ(character.GetSkillIdxByOrder(13), SKILL_INVALID);
+    for (int tier = 0; tier < 3; ++tier) {
+        character.classType = static_cast<Class>(18 + tier);
+        const int hp = character.GetMaxHealth();
+        const int sp = character.GetMaxMana();
+        character.classType = static_cast<Class>(3 + tier);
+        EXPECT_EQ(character.GetMaxHealth(), hp);
+        EXPECT_EQ(character.GetMaxMana(), sp);
+    }
+    character.ChangeClass(static_cast<Class>(18));
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    for (int i = 0; i < 30; ++i)
+        character.DecreaseAttribute(ATTRIBUTE_MIGHT);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 52);
+    character.ChangeClass(static_cast<Class>(3));
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
 }

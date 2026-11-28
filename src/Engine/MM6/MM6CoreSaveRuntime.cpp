@@ -6,7 +6,12 @@
 #include <stdexcept>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Party.h"
+#include "Engine/Engine.h"
+#include "Engine/MM6/MM6Portraits.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Data/HouseEnumFunctions.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -191,6 +196,10 @@ Party stageCoreParty(const Party &live, std::span<const std::uint8_t> bytes, Gam
 
 Party stageCoreParty(const Party &live, const CoreSaveFields &fields, GameTitle title) {
     requireMM6(title);
+    for (const auto &character : fields.characters)
+        if (minotaur::isMM6Class(static_cast<Class>(character.classId)) && !minotaur::ready(title))
+            throw std::runtime_error("Enable Minotaur Cleric in Atlas to load this MM6 save.");
+
     (void) encodeCoreSections(fields);
     Party staged = live;
     staged.uNumGold = fields.party.gold;
@@ -231,6 +240,9 @@ Party stageCoreParty(const Party &live, const CoreSaveFields &fields, GameTitle 
 
     for (size_t i = 0; i < fields.characters.size(); ++i) {
         const CoreCharacterFields &source = fields.characters[i];
+        if (isMinotaurPortraitFace(source.faceId) &&
+            (!engine || !engine->resources()->hasMinotaurArt()))
+            throw std::runtime_error("This MM6 party needs the configured vanilla MM8 Minotaur appearance archive");
         Character &target = staged.pCharacters[i];
         target.name = source.name;
         target.uSex = static_cast<Sex>(source.sex);

@@ -10,6 +10,8 @@
 
 #include <tl/generator.hpp>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/EvtEnumFunctions.h"
 #include "Engine/Evt/EvtInstruction.h"
@@ -1553,7 +1555,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
                 if (compareEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value,
-                                      _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76))
+                                      _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76,
+                                      _context.source == EVT_SOURCE_GLOBAL &&
+                                      (engine->gameTitle() == GameTitle::MM6 ? (_context.eventId >= 35 && _context.eventId <= 38)
+                                                                          : (_context.eventId >= 86 && _context.eventId <= 91))))
                     return {EVT_FLOW_JUMP, ir.target_step};
             break;
         case EVENT_ChangeDoorState:
@@ -1753,7 +1758,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
                 setEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value,
-                               _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76);
+                               _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76,
+                                      _context.source == EVT_SOURCE_GLOBAL &&
+                                      (engine->gameTitle() == GameTitle::MM6 ? (_context.eventId >= 35 && _context.eventId <= 38)
+                                                                          : (_context.eventId >= 86 && _context.eventId <= 91)));
             break;
         case EVENT_SummonMonsters:
             if (engine->gameTitle() == GameTitle::MM6) {
@@ -2337,7 +2345,10 @@ int EvtInterpreter::checkTopicStep(int step) {
             break;
         for (Character &player : pParty->pCharacters)
             if (compareEvtVariable(player, ir->data.variable_descr.type, ir->data.variable_descr.value,
-                                   _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76))
+                                   _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76,
+                                      _context.source == EVT_SOURCE_GLOBAL &&
+                                      (engine->gameTitle() == GameTitle::MM6 ? (_context.eventId >= 35 && _context.eventId <= 38)
+                                                                          : (_context.eventId >= 86 && _context.eventId <= 91))))
                 return ir->target_step;
         break;
     case EVENT_SetCanShowDialogItem:
@@ -2378,6 +2389,9 @@ bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {
             throw Exception("MM8 evt class value is not a translated MM8 class");
         return true;
     }
+    if (engine->gameTitle() == GameTitle::MM6 && ir.data.variable_descr.type == VAR_Class &&
+        ir.data.variable_descr.value >= 18 && !minotaur::ready(GameTitle::MM6))
+        return false;
     if (engine->gameTitle() == GameTitle::MM6) {
         const int rawId = std::to_underlying(ir.data.variable_descr.type);
         if (!describeMM6Variable(rawId).canUseInheritedExecutor())

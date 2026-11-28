@@ -16,6 +16,8 @@ inline bool matchesClassAttackPreference(int classId, MonsterAttackPreference pr
                                          bool includePromotions) {
     if (!isValidClass(classId))
         return false;
+    if (classId >= kNativeClassCount)
+        classId -= 15; // Minotaur Cleric follows the native Cleric targeting preference.
     const int comparisonId = includePromotions ? classFamily(classId) * kClassTiers : classId;
     switch (preference) {
         case ATTACK_PREFERENCE_KNIGHT: return comparisonId == 0;

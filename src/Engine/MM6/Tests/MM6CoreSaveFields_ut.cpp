@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -415,4 +416,27 @@ UNIT_TEST(MM6CoreSaveFields, RejectsMissingMalformedAndForeignSections) {
 
     fields.characters[0].skills[1] = 0x103; // Grandmaster is not an MM6 skill state.
     EXPECT_THROW((void) mm6::encodeCoreSections(fields), std::exception);
+}
+
+UNIT_TEST(MM6CoreSaveFields, OptionalMinotaurAppearanceIdsRoundTrip) {
+    mm6::CoreSaveFields source = exampleFields();
+    source.characters[0].faceId = 12;
+    source.characters[1].faceId = 13;
+    source.characters[0].voiceId = 0;
+    source.characters[1].voiceId = 1;
+    const auto bytes = mm6::encodeSaveContainer(containerFor(source));
+    EXPECT_EQ(mm6::decodeCoreSections(mm6::decodeSaveContainer(bytes)), source);
+    source.characters[0].faceId = 14;
+    EXPECT_THROW((void) containerFor(source), std::exception);
+}
+
+UNIT_TEST(MM6CoreSaveFields, MissingMinotaurAppearanceRefusesBeforeChangingParty) {
+    mm6::CoreSaveFields fields = exampleFields();
+    fields.characters[0].faceId = 12;
+    auto prior = std::make_unique<Party>();
+    prior->pos = Vec3f(123, 456, 789);
+    prior->pCharacters[0].uCurrentFace = 1;
+    EXPECT_THROW((void) mm6::stageCoreParty(*prior, fields, GameTitle::MM6), std::exception);
+    EXPECT_EQ(prior->pos, Vec3f(123, 456, 789));
+    EXPECT_EQ(prior->pCharacters[0].uCurrentFace, 1);
 }

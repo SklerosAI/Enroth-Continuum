@@ -12,6 +12,9 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/PartyPlacement.h"
@@ -151,6 +154,16 @@ bool loadGame(std::string_view fileName) {
         reportFailedMM7SaveAction();
         if (engine->_statusBar)
             engine->_statusBar->setEvent("Enable Dragoon in Atlas to load this save.");
+        return false;
+    }
+
+    if (std::ranges::any_of(snapshot->party.characters, [](const Character_MM7 &character) {
+            return minotaur::isMM7Class(static_cast<Class>(character.classType)) || character.currentFace >= 25 || character.prevFace >= 25;
+        }) && (!minotaur::ready(GameTitle::MM7) || !engine->resources()->hasMinotaurArt())) {
+        MM_WARNING("Enable Minotaur Cleric and select MM8 data in Atlas to load this save.");
+        reportFailedMM7SaveAction();
+        if (engine->_statusBar)
+            engine->_statusBar->setEvent("Enable Minotaur Cleric and select MM8 data in Atlas.");
         return false;
     }
 

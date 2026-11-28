@@ -56,6 +56,8 @@ class ResourceManager {
     /** Explicit MM8 EnglishD image source. Never searches icons.lod for a missing localized image. */
     RgbaImage localizedIcon(std::string_view filename);
     Sizei localizedIconSize(std::string_view filename);
+    /** Whether the explicitly supplied vanilla MM8 archive has both optional MM6 Minotaur appearances. */
+    bool hasMinotaurArt() const { return _minotaurIcons.isOpen(); }
 
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
@@ -149,6 +151,7 @@ class ResourceManager {
     GameResourceArchive _eventsLodReader;
     GameResourceArchive _iconsLodReader;
     GameResourceArchive _localizedLodReader;
+    LodReader _minotaurIcons;
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

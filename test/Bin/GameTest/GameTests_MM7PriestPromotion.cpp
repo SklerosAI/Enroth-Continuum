@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Data/AwardEnums.h"
@@ -730,11 +732,15 @@ GAME_TEST(MM7PriestSecondPromotion, DarkOfferRequiresFirstPromotionTopicAndDarkP
     leaveDialogue(game);
 }
 
-void runSecondPriestPromotion(EngineController &game, const SecondPriestPath &path) {
+void runSecondPriestPromotion(EngineController &game, const SecondPriestPath &path, bool withMinotaur = false) {
     engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoDamage.setValue(true);
     game.startNewGame();
     prepareSecondPromotionParty();
+    if (withMinotaur) {
+        pParty->pCharacters[0].ChangeClass(CLASS_MINOTAUR_CLERIC);
+        pParty->pCharacters[0].classType = CLASS_MINOTAUR_PRIEST;
+    }
     pParty->_questBits.set(path.pathBit);
     NPCData &promoter = pNPCStats->pNPCData[path.npcId];
     if (path.npcId == falkNpcId)
@@ -786,8 +792,9 @@ void runSecondPriestPromotion(EngineController &game, const SecondPriestPath &pa
     EXPECT_EQ(pParty->GetPartyReputation() - reputationBeforeReturn, -10);
 
     for (int i = 0; i < 4; ++i) {
-        const bool qualifying = classBefore[i] == CLASS_PRIEST;
-        EXPECT_EQ(pParty->pCharacters[i].classType, qualifying ? path.promotedClass : classBefore[i]);
+        const bool qualifying = minotaur::clericClass(GameTitle::MM7, classBefore[i]) == CLASS_PRIEST;
+        const Class promoted = minotaur::promotionClass(GameTitle::MM7, classBefore[i], path.promotedClass);
+        EXPECT_EQ(pParty->pCharacters[i].classType, qualifying ? promoted : classBefore[i]);
         auto expectedAwards = awardsBefore[i];
         expectedAwards.set(qualifying ? path.qualifyingAward : path.honoraryAward);
         EXPECT_EQ(pParty->pCharacters[i]._achievedAwardsBits, expectedAwards);
@@ -830,7 +837,7 @@ GAME_TEST(MM7PriestSecondPromotion, PriestOfDarkUsesSunAltarAndPromotes) {
     runSecondPriestPromotion(game, darkPriestPath);
 }
 
-GAME_TEST(MM7PriestPromotion, MapReturnPromotesClericAndUnlocksEvenmornBoat) {
+static void runFirstPriestPromotion(EngineController &game, bool withMinotaur) {
     engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoDamage.setValue(true);
     game.startNewGame();
@@ -839,7 +846,7 @@ GAME_TEST(MM7PriestPromotion, MapReturnPromotesClericAndUnlocksEvenmornBoat) {
     ASSERT_EQ(pParty->uCurrentDayOfMonth % 7, 1);
 
     NPCData &falk = pNPCStats->pNPCData[falkNpcId];
-    pParty->pCharacters[0].classType = CLASS_CLERIC;
+    pParty->pCharacters[0].ChangeClass(withMinotaur ? CLASS_MINOTAUR_CLERIC : CLASS_CLERIC);
     for (int i = 1; i < 4; ++i)
         pParty->pCharacters[i].classType = CLASS_KNIGHT;
     const std::array experienceBefore = {pParty->pCharacters[0].experience, pParty->pCharacters[1].experience,
@@ -894,7 +901,7 @@ GAME_TEST(MM7PriestPromotion, MapReturnPromotesClericAndUnlocksEvenmornBoat) {
     EXPECT_EQ(pParty->GetGold() - goldBeforeReturn, 5000);
     EXPECT_EQ(pParty->GetPartyReputation() - reputationBefore, -5);
 
-    EXPECT_EQ(pParty->pCharacters[0].classType, CLASS_PRIEST);
+    EXPECT_EQ(pParty->pCharacters[0].classType, withMinotaur ? CLASS_MINOTAUR_PRIEST : CLASS_PRIEST);
     auto expectedAwards = awardsBefore[0];
     expectedAwards.set(AWARD_PROMOTION_PRIEST);
     EXPECT_EQ(pParty->pCharacters[0]._achievedAwardsBits, expectedAwards);
@@ -928,6 +935,16 @@ GAME_TEST(MM7PriestPromotion, MapReturnPromotesClericAndUnlocksEvenmornBoat) {
 
     ASSERT_EQ(pParty->uCurrentDayOfMonth % 7, 1);
     EXPECT_TRUE(bracadaBoatAvailable(game));
+}
+
+GAME_TEST(MM7PriestPromotion, MapReturnPromotesClericAndUnlocksEvenmornBoat) {
+    runFirstPriestPromotion(game, false);
+}
+
+GAME_TEST(MM7MinotaurCleric, PriestUsesNativeClericQuest) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    runFirstPriestPromotion(game, true);
 }
 
 GAME_TEST(MM7PriestCheckpoint, DISABLED_WriteEvenmornMap) {
@@ -1129,4 +1146,16 @@ GAME_TEST(MM7PriestCheckpoint, DISABLED_ReloadSunAltarAndPromote) {
                                                                 AWARD_PROMOTION_PRIEST_OF_DARK_HONORARY]);
     }
     EXPECT_TRUE(ufs->read(priestCheckpointSlot).str() == saved.str());
+}
+
+GAME_TEST(MM7MinotaurCleric, LightLordUsesNativeClericQuest) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    runSecondPriestPromotion(game, lightPriestPath, true);
+}
+
+GAME_TEST(MM7MinotaurCleric, DarkLordUsesNativeClericQuest) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    runSecondPriestPromotion(game, darkPriestPath, true);
 }

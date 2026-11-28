@@ -13,6 +13,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -75,6 +76,9 @@ GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
     ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
     ASSERT_NE(pArcomageGame->pSprites, nullptr);
     ASSERT_NE(pArcomageGame->pfntComic, nullptr);
+    const auto sprites = engine->resources()->localizedIcon("sprites.pcx");
+    EXPECT_GT(std::ranges::count(sprites.pixels(), 0, &Color::a), 0);
+    EXPECT_EQ(std::ranges::count(sprites.pixels(), Color(0, 0, 255)), 0);
     EXPECT_EQ(pParty->uNumArcomageWins, 0);
     EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageChampionQuest)]);
 }

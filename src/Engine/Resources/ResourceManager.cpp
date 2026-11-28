@@ -194,6 +194,8 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _masks = {};
     if (gameTitle != GameTitle::MM8)
         from_json(Json::parse(dfs->read("data/resource_mask_table.json").str()), _masks);
+    if (gameTitle == GameTitle::MM8)
+        _masks.icons["sprites.pcx"] = ResourceMask{MASK_COLOR, Color(0, 0, 255)};
     if (gameTitle == GameTitle::MM6) {
         // The original MM6 top-panel blit skips palette index zero even though
         // these four LOD headers do not set the normal zero-transparency flag.

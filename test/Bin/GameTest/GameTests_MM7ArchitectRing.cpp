@@ -276,3 +276,28 @@ GAME_TEST(MM7ArchitectRing, BlackPotionMixAndPermanentStatUseRemainNative) {
         EXPECT_EQ(knight._stats[stat], initial[static_cast<int>(stat)] + 50);
     }
 }
+
+GAME_TEST(MM7ArchitectRing, RemovingRingKeepsNativeHiredAlchemyHelp) {
+    game.startNewGame();
+    Character &knight = pParty->pCharacters[0];
+    knight.inventory.clear();
+    for (bool herbalist : {false, true}) {
+        for (bool apothecary : {false, true}) {
+            SCOPED_TRACE(fmt::format("herbalist={} apothecary={}", herbalist, apothecary));
+            pParty->pHirelings[0].profession = herbalist ? NPC_PROFESSION_HERBALIST : NPC_PROFESSION_NONE;
+            pParty->pHirelings[1].profession = apothecary ? NPC_PROFESSION_APOTHECARY : NPC_PROFESSION_NONE;
+            knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
+            knight.architectAlchemyTraining = false;
+            const int bonus = (herbalist ? 4 : 0) + (apothecary ? 8 : 0);
+            const CombinedSkillValue nativeHelp = bonus ? CombinedSkillValue::novice(bonus) : CombinedSkillValue::none();
+            ASSERT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), nativeHelp);
+            knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+            knight.architectAlchemyTraining = true;
+            equipRing(knight);
+            EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15 + bonus, MASTERY_GRANDMASTER));
+            knight.inventory.take(knight.inventory.entry(ITEM_SLOT_RING1));
+            EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), nativeHelp);
+            EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+        }
+    }
+}

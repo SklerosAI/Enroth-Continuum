@@ -110,7 +110,8 @@ The wearer can purchase Alchemy from ordinary shops even if the class normally c
 Grandmaster still need their native teachers, gold, invested ranks 4/7/10 and prior mastery. The +5 is not invested
 rank and cannot qualify the wearer early. The ring does not automatically grant a trained mastery. Training and
 investment remain recorded when the ring is removed, but ring-enabled Alchemy is limited to the class's normal
-ceiling until re-equipped. Each party member trains their own Alchemy and can use the same physical ring.
+ceiling until re-equipped. Native Herbalist/Apothecary assistance remains active at its ordinary mastery,
+independently of the ring. Each party member trains their own Alchemy and can use the same physical ring.
 
 Native potion tables, ingredient use, mixing failures, recipe discovery and permanent stat-potion restrictions
 remain. Permanent stat potions retain their one-use-per-character-per-attribute ledger across saves.

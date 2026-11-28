@@ -2693,6 +2693,13 @@ int Character::GetMagicalBonus(Attribute a2) const {
 }
 
 //----- (0048F882) --------------------------------------------------------
+static int hiredAlchemyBonus() {
+    int bonus = CheckHiredNPCSpeciality(NPC_PROFESSION_HERBALIST) ? 4 : 0;
+    if (CheckHiredNPCSpeciality(NPC_PROFESSION_APOTHECARY))
+        bonus += 8;
+    return bonus;
+}
+
 int Character::actualSkillLevel(Skill skill) const {
     if (skill == SKILL_CLUB && engine->config->gameplay.TreatClubAsMace.value()) {
         // some items loaded in as clubs
@@ -2739,8 +2746,7 @@ int Character::actualSkillLevel(Skill skill) const {
         } break;
 
         case SKILL_ALCHEMY: {
-            if (CheckHiredNPCSpeciality(NPC_PROFESSION_HERBALIST)) bonus = 4;
-            if (CheckHiredNPCSpeciality(NPC_PROFESSION_APOTHECARY)) bonus += 8;
+            bonus = hiredAlchemyBonus();
             bonus += GetItemsBonus(ATTRIBUTE_SKILL_ALCHEMY);
         } break;
 
@@ -2875,8 +2881,11 @@ CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
     Mastery mastery = pActiveSkills[skill].mastery();
     if (engine->gameTitle() == GameTitle::MM7 && skill == SKILL_ALCHEMY && architectAlchemyTraining) {
         const Mastery cap = maxSkillMastery(skill);
-        if (cap == MASTERY_NONE)
-            return CombinedSkillValue::none();
+        if (cap == MASTERY_NONE) {
+            // Ring-enabled investment is dormant, but hirelings still provide their ordinary unlearned help.
+            const int hired = hiredAlchemyBonus();
+            return hired ? CombinedSkillValue::novice(hired) : CombinedSkillValue::none();
+        }
         mastery = std::min(mastery, cap);
     }
 

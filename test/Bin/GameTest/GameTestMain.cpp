@@ -84,7 +84,7 @@ struct Mm7ProfileGate {
     int chapter;
 };
 
-constexpr std::array<Mm7ProfileGate, 67> mm7ProfileGates = {{
+constexpr std::array<Mm7ProfileGate, 69> mm7ProfileGates = {{
     {"MM7DisposableSave.DISABLED_WriteFreshProfile", true, false, -1},
     {"MM7DisposableSave.DISABLED_ReloadFreshProcess", false, true, -1},
     {"MM7OwnedSaveProbe.DISABLED_LoadCopiedPrimary", false, true, -1},
@@ -121,6 +121,8 @@ constexpr std::array<Mm7ProfileGate, 67> mm7ProfileGates = {{
     {"MM7SideQuestCheckpoint.DISABLED_ReloadThreeStatuettes", false, true, -1},
     {"MM7SideQuestCheckpoint.DISABLED_WriteArcomageChampion", true, false, -1},
     {"MM7SideQuestCheckpoint.DISABLED_ReloadArcomageChampion", false, true, -1},
+    {"MM7SideQuestCheckpoint.DISABLED_WriteArchitectRing", true, false, -1},
+    {"MM7SideQuestCheckpoint.DISABLED_ReloadArchitectRingAndTransfer", false, true, -1},
     {"MM7SideQuestCheckpoint.DISABLED_WriteObeliskPuzzle", true, false, -1},
     {"MM7SideQuestCheckpoint.DISABLED_ReloadObeliskPuzzle", false, true, -1},
     {"MM7SideQuestCheckpoint.DISABLED_WriteStoneCityTroglodytes", true, false, -1},

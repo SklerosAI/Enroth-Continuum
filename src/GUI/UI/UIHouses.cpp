@@ -1034,7 +1034,7 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
     int buttonsLimit = pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton;
     for (int i = pDialogueWindow->pStartingPosActiveItem; i < buttonsLimit; i++) {
         Skill skill = GetLearningDialogueSkill((DialogueId)pDialogueWindow->GetControl(i)->msg_param);
-        if (minotaur::masteryCap(pParty->activeCharacter().classType, skill) != MASTERY_NONE &&
+        if (pParty->activeCharacter().maxSkillMastery(skill) != MASTERY_NONE &&
             !pParty->activeCharacter().pActiveSkills[skill]) {
             optionsText.push_back(localization->skillName(skill));
             haveLearnableSkills = true;
@@ -1064,7 +1064,7 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
 
 void GUIWindow_House::learnSelectedSkill(Skill skill) {
     int pPrice = PriceCalculator::skillLearningCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
-    if (minotaur::masteryCap(pParty->activeCharacter().classType, skill) != MASTERY_NONE) {
+    if (pParty->activeCharacter().maxSkillMastery(skill) != MASTERY_NONE) {
         if (!pParty->activeCharacter().pActiveSkills[skill]) {
             if (pParty->GetGold() < pPrice) {
                 engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
@@ -1079,6 +1079,9 @@ void GUIWindow_House::learnSelectedSkill(Skill skill) {
                 pParty->TakeGold(pPrice);
                 _transactionPerformed = true;
                 pParty->activeCharacter().pActiveSkills[skill] = CombinedSkillValue::novice();
+                if (engine->gameTitle() == GameTitle::MM7 && skill == SKILL_ALCHEMY &&
+                    minotaur::masteryCap(pParty->activeCharacter().classType, skill) == MASTERY_NONE)
+                    pParty->activeCharacter().architectAlchemyTraining = true;
                 pParty->activeCharacter().playReaction(SPEECH_SKILL_LEARNED);
             }
         }

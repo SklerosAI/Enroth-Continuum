@@ -78,6 +78,7 @@ local.properties
 !/docs/
 /docs/*
 !/docs/minotaur-cleric.md
+!/docs/arcomage-three-rings.md
 !/docs/mm8-status.md
 !/docs/mm8-assets.md
 !/docs/mm8-architecture.md

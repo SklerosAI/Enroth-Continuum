@@ -1,4 +1,5 @@
 #include <array>
+
 #include <algorithm>
 #include <cassert>
 #include <optional>
@@ -8,6 +9,7 @@
 #include "Engine/Mods/MinotaurCleric.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Graphics/Sprites.h"
@@ -2339,7 +2341,7 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (pParty->pPickedItem.itemId == ITEM_POTION_HARDEN_ITEM) {
-        if (entry->IsBroken() || isArtifact(entry->itemId)) {
+        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isArchitectRing(engine->gameTitle(), entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);
             rightClickItemActionPerformed = true;
@@ -2361,7 +2363,8 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (isEnchantingPotion(pParty->pPickedItem.itemId)) {
-        if (entry->IsBroken() || isArtifact(entry->itemId) || entry->isPassiveEquipment() || entry->isWand() || isAncientWeapon(entry->itemId)) {
+        if (entry->IsBroken() || isArtifact(entry->itemId) || arcomage::isArchitectRing(engine->gameTitle(), entry->itemId) ||
+            entry->isPassiveEquipment() || entry->isWand() || isAncientWeapon(entry->itemId)) {
             // Sound error and stop right click item actions until button is released
             pAudioPlayer->playUISound(SOUND_error);
             rightClickItemActionPerformed = true;

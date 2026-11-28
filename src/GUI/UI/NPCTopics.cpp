@@ -439,7 +439,7 @@ std::string masteryTeacherOptionString() {
     Skill skillBeingTaught = static_cast<Skill>((topicEventId - 200) / 3);
     Character *activePlayer = &pParty->activeCharacter();
     Class pClassType = activePlayer->classType;
-    Mastery currClassMaxMastery = minotaur::masteryCap(pClassType, skillBeingTaught);
+    Mastery currClassMaxMastery = activePlayer->maxSkillMastery(skillBeingTaught);
     Mastery masteryLevelBeingTaught = static_cast<Mastery>(teacherLevel + 2);
 
     membershipOrTrainingApproved = false;
@@ -720,8 +720,14 @@ void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData) {
                 uint8_t teacherLevel = (topicEventId - 200) % 3;
                 Skill skillBeingTaught = static_cast<Skill>((topicEventId - 200) / 3);
                 Mastery newMastery = static_cast<Mastery>(teacherLevel + 2);
+                if (engine->gameTitle() == GameTitle::MM7 && skillBeingTaught == SKILL_ALCHEMY &&
+                    pParty->activeCharacter().maxSkillMastery(skillBeingTaught) < newMastery)
+                    return;
                 CombinedSkillValue skillValue = CombinedSkillValue::increaseMastery(pParty->activeCharacter().getSkillValue(skillBeingTaught), newMastery);
                 pParty->activeCharacter().setSkillValue(skillBeingTaught, skillValue);
+                if (engine->gameTitle() == GameTitle::MM7 && skillBeingTaught == SKILL_ALCHEMY &&
+                    newMastery > minotaur::masteryCap(pParty->activeCharacter().classType, skillBeingTaught))
+                    pParty->activeCharacter().architectAlchemyTraining = true;
                 pParty->activeCharacter().playReaction(SPEECH_SKILL_MASTERY_INC);
                 pParty->TakeGold(gold_transaction_amount);
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);

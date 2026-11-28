@@ -9,6 +9,7 @@
 
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 
 #include "Library/Image/ImageFunctions.h"
 #include "Library/Image/Pcx.h"
@@ -211,6 +212,8 @@ Blob ResourceManager::eventsData(std::string_view filename) {
 
 RgbaImage ResourceManager::icon(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (_gameTitle == GameTitle::MM7 && name == arcomage::architectIcon)
+        return png::decode(dfs->read(name));
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
     if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
         RgbaImage source = icon(std::string_view(name).substr(offhandPrefix.size()));
@@ -254,6 +257,8 @@ RgbaImage ResourceManager::icon(std::string_view filename) {
 
 Sizei ResourceManager::iconSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (_gameTitle == GameTitle::MM7 && name == arcomage::architectIcon)
+        return png::decodeSize(dfs->read(name));
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
     if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
         const Sizei size = iconSize(std::string_view(name).substr(offhandPrefix.size()));

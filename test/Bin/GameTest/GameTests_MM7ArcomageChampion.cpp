@@ -15,6 +15,7 @@
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnumFunctions.h"
 #include "Engine/Engine.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -333,4 +334,166 @@ GAME_TEST(MM7SideQuestCheckpoint, DISABLED_ReloadArcomageChampion) {
         EXPECT_TRUE(pParty->pCharacters[i]._achievedAwardsBits[AWARD_ARCOMAGE_CHAMPION]);
     }
     EXPECT_TRUE(ufs->read(checkpointSlot).str() == saved.str());
+}
+
+GAME_TEST(MM7ArchitectRing, ChampionshipChestKeepsVanillaRewardsAndDoesNotRegenerateRing) {
+    runArcomageChampionRoute(game); // Includes the normal gold, XP, gauntlets and all-tavern completion checks.
+    ASSERT_FALSE(pParty->architectRingClaimed);
+    const auto chest = std::ranges::find_if(vChests, [](const Chest &candidate) {
+        return static_cast<bool>(candidate.inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    });
+    ASSERT_NE(chest, vChests.end());
+    const int chestId = chest - vChests.begin();
+    const Blob pending = game.saveGame();
+    game.loadGame(pending);
+    ASSERT_FALSE(pParty->architectRingClaimed);
+    ASSERT_TRUE(vChests[chestId].inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    for (int retry = 0; retry < 2; ++retry)
+        arcomage::prepareArchitectReward(chestId);
+    EXPECT_EQ(std::ranges::distance(vChests[chestId].inventory.entries(ITEM_ARTIFACT_ARCHITECTS_RING)), 1);
+    Chest::open(chestId, Pid());
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    const InventoryEntry ring = vChests[chestId].inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING);
+    ASSERT_TRUE(ring);
+    const Pointi click = chestTable[vChests[chestId].chestTypeId].inventoryOffset + ring.geometry().topLeft() * 32 + Pointi(16, 16);
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_ARTIFACT_ARCHITECTS_RING);
+    ASSERT_TRUE(pParty->architectRingClaimed);
+    pParty->placeHeldItemInInventoryOrDrop();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    const Blob claimed = game.saveGame();
+    game.loadGame(claimed);
+    EXPECT_TRUE(pParty->architectRingClaimed);
+    EXPECT_TRUE(pParty->hasItem(ITEM_ARTIFACT_ARCHITECTS_RING));
+    const int respawns = pOutdoor->ddm.respawnCount;
+    game.teleportTo(MAP_HARMONDALE, Vec3f(), 0);
+    pParty->playing_time += Duration::fromDays(1000);
+    game.teleportTo(MAP_ERATHIA, Vec3f(), 0);
+    EXPECT_GT(pOutdoor->ddm.respawnCount, respawns);
+    EXPECT_TRUE(pParty->_questBits[QBIT_ARCOMAGE_QUEST_FINISHED]);
+    for (int id = 0; id < vChests.size(); ++id) {
+        arcomage::prepareArchitectReward(id);
+        EXPECT_FALSE(vChests[id].inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    }
+    // Even a repeated completion transition cannot reset the separate durable claim ledger.
+    pParty->_questBits.reset(QBIT_ARCOMAGE_QUEST_FINISHED);
+    pParty->_questBits.set(QBIT_ARCOMAGE_QUEST_FINISHED);
+    arcomage::prepareArchitectReward(chestId);
+    EXPECT_FALSE(vChests[chestId].inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    int owned = 0;
+    for (const Character &member : pParty->pCharacters)
+        owned += std::ranges::distance(member.inventory.entries(ITEM_ARTIFACT_ARCHITECTS_RING));
+    EXPECT_EQ(owned, 1);
+}
+
+GAME_TEST(MM7ArchitectRing, CompletedQuestAndFullChestRetryWithoutOverwritingLoot) {
+    runArcomageChampionRoute(game);
+    auto found = std::ranges::find_if(vChests, [](const Chest &chest) {
+        return static_cast<bool>(chest.inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    });
+    ASSERT_NE(found, vChests.end());
+    const int chestId = found - vChests.begin();
+    // Model a completed pre-feature save: the gauntlets were claimed, but the new ring has never existed.
+    found->inventory.take(found->inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    EXPECT_TRUE(pParty->hasItem(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    EXPECT_FALSE(pParty->architectRingClaimed);
+    InventoryEntry spare;
+    while (InventoryEntry added = found->inventory.tryAdd(Item(ITEM_BRASS_RING)))
+        spare = added;
+    ASSERT_TRUE(spare);
+    const int count = std::ranges::distance(found->inventory.entries());
+    Chest::open(chestId, Pid());
+    game.tick();
+    EXPECT_FALSE(found->inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    EXPECT_EQ(std::ranges::distance(found->inventory.entries()), count);
+    EXPECT_FALSE(pParty->architectRingClaimed);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    found->inventory.take(spare);
+    const Blob oldChampion = game.saveGame();
+    game.loadGame(oldChampion);
+    Chest::open(chestId, Pid());
+    game.tick();
+    EXPECT_TRUE(vChests[chestId].inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    EXPECT_EQ(std::ranges::distance(vChests[chestId].inventory.entries()), count);
+    EXPECT_TRUE(pParty->hasItem(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    EXPECT_FALSE(pParty->architectRingClaimed);
+}
+
+namespace {
+
+void loadArchitectCheckpoint(EngineController &game) {
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, checkpointFileName, &SavegameSlot::fileName);
+    ASSERT_NE(found, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    game.skipLoadingScreen();
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(engine->_currentLoadedMapId, MAP_ERATHIA);
+}
+
+void expectArchitectCheckpoint(int wearer) {
+    EXPECT_TRUE(pParty->architectRingClaimed);
+    int rings = pParty->pPickedItem.itemId == ITEM_ARTIFACT_ARCHITECTS_RING;
+    for (int i = 0; i < 4; ++i) {
+        rings += std::ranges::distance(pParty->pCharacters[i].inventory.entries(ITEM_ARTIFACT_ARCHITECTS_RING));
+        EXPECT_EQ(pParty->pCharacters[i].architectAlchemyTraining, i == 0 || i == 2);
+        EXPECT_EQ(pParty->pCharacters[i].wearsItem(ITEM_ARTIFACT_ARCHITECTS_RING), i == wearer);
+    }
+    EXPECT_EQ(rings, 1);
+    EXPECT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    EXPECT_EQ(pParty->pCharacters[2].getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_GRANDMASTER));
+    EXPECT_EQ(pParty->pCharacters[wearer].getActualSkillValue(SKILL_ALCHEMY),
+              CombinedSkillValue(wearer == 0 ? 15 : 17, MASTERY_GRANDMASTER));
+    for (const Chest &chest : vChests)
+        EXPECT_FALSE(chest.inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+}
+
+} // namespace
+
+GAME_TEST(MM7SideQuestCheckpoint, DISABLED_WriteArchitectRing) {
+    assertDisposableHeadlessProfile();
+    ASSERT_FALSE(ufs->exists(checkpointSlot));
+    runArcomageChampionRoute(game, true);
+    auto chest = std::ranges::find_if(vChests, [](const Chest &candidate) {
+        return static_cast<bool>(candidate.inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING));
+    });
+    ASSERT_NE(chest, vChests.end());
+    pParty->setHoldingItem(chest->inventory.take(chest->inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING)));
+    const Item ring = pParty->takeHoldingItem();
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.equip(ITEM_SLOT_RING1, ring));
+    // This fixture isolates the durable state. Ordinary training and investment are covered by the regular cases.
+    for (int i : {0, 2}) {
+        pParty->pCharacters[i].setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(10 + i, MASTERY_GRANDMASTER));
+        pParty->pCharacters[i].architectAlchemyTraining = true;
+    }
+    expectArchitectCheckpoint(0);
+    game.runGameRoutine([] { saveGame(false, false, checkpointSlot, "Architect ring checkpoint"); });
+    ASSERT_TRUE(ufs->exists(checkpointSlot));
+}
+
+GAME_TEST(MM7SideQuestCheckpoint, DISABLED_ReloadArchitectRingAndTransfer) {
+    assertDisposableHeadlessProfile();
+    ASSERT_TRUE(ufs->exists(checkpointSlot));
+    loadArchitectCheckpoint(game);
+    expectArchitectCheckpoint(0);
+    Character &first = pParty->pCharacters[0];
+    const Item ring = first.inventory.take(first.inventory.entry(ITEM_SLOT_RING1));
+    ASSERT_TRUE(pParty->pCharacters[2].inventory.equip(ITEM_SLOT_RING1, ring));
+    EXPECT_EQ(first.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    expectArchitectCheckpoint(2);
+    game.runGameRoutine([] { saveGame(false, false, checkpointSlot, "Transferred Architect ring"); });
+    game.goToMainMenu();
+    loadArchitectCheckpoint(game);
+    expectArchitectCheckpoint(2);
+    EXPECT_EQ(pParty->pCharacters[0].getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
 }

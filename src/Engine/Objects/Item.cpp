@@ -1,10 +1,12 @@
 #include "Item.h"
 
+
 #include <map>
 #include <string>
 #include <unordered_map>
 
 #include "Engine/Engine.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Localization.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Random/Random.h"
@@ -716,7 +718,7 @@ bool Item::canSellRepairIdentifyAt(HouseId houseId) {
     if (isQuestItem(itemId))
         return false; // Can't sell quest items.
 
-    if (isArtifact(itemId) && !isSpawnableArtifact(itemId))
+    if ((isArtifact(itemId) || arcomage::isArchitectRing(engine->gameTitle(), itemId)) && !isSpawnableArtifact(itemId))
         return false; // Can't sell quest artifacts, e.g. Hermes Sandals.
 
     if (::isMessageScroll(itemId) && !isRecipe(itemId))

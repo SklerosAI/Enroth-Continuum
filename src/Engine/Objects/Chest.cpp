@@ -22,6 +22,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Mods/PrivateMods.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Tables/ObjectTable.h"
@@ -315,6 +316,7 @@ bool Chest::open(int uChestID, Pid objectPid) {
 
     if (!chest->Initialized() || engine->config->gameplay.ChestTryPlaceItems.value() == 1)
         Chest::PlaceItems(uChestID);
+    arcomage::prepareArchitectReward(uChestID);
 
     if (!pParty->hasActiveCharacter())
         return false;

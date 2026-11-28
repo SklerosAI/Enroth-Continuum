@@ -951,7 +951,8 @@ enum class ItemId : int32_t {
     ITEM_796 = 796,                                  // Unused.
     ITEM_797 = 797,                                  // Unused.
     ITEM_798 = 798,                                  // Unused.
-    ITEM_799 = 799,                                  // Unused.
+    ITEM_799 = 799,                                  // Native unused slot, MM7 custom Architect artifact.
+    ITEM_ARTIFACT_ARCHITECTS_RING = ITEM_799,
 
     // These are used in chests and are replaced with normal random-generated items in GenerateItemsInChest().
     ITEM_RANDOM_LEVEL_1 = -1,

@@ -203,6 +203,8 @@ class Character {
     int learningPercent() const;
 
     bool HasSkill(Skill skill) const;
+    /** Current class ceiling plus equipped artifact permissions, without changing the class table. */
+    Mastery maxSkillMastery(Skill skill) const;
     bool CanAct() const;
     bool CanSteal() const;
     bool CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const;
@@ -354,6 +356,7 @@ class Character {
     int16_t sLevelModifier = 0;
     int16_t sAgeModifier = 0;
     IndexedArray<CombinedSkillValue, SKILL_FIRST, SKILL_LAST> pActiveSkills;
+    bool architectAlchemyTraining = false; // Saved in the MM7 party artifact extension.
     IndexedBitset<AWARD_FIRST, AWARD_LAST> _achievedAwardsBits;
     IndexedArray<bool, SPELL_FIRST_REGULAR, SPELL_LAST_REGULAR> bHaveSpell;
     IndexedArray<bool, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _pureStatPotionUsed;

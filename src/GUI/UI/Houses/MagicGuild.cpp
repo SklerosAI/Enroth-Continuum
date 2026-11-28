@@ -130,7 +130,7 @@ void GUIWindow_MagicGuild::mainDialogue() {
             optionsText.push_back(localization->str(LSTR_BUY_SPELLS));
         } else {
             Skill skill = GetLearningDialogueSkill((DialogueId)pDialogueWindow->GetControl(i)->msg_param);
-            if (minotaur::masteryCap(pParty->activeCharacter().classType, skill) != MASTERY_NONE &&
+            if (pParty->activeCharacter().maxSkillMastery(skill) != MASTERY_NONE &&
                 !pParty->activeCharacter().pActiveSkills[skill]) {
                 optionsText.push_back(localization->skillName(skill));
                 haveLearnableSkills = true;

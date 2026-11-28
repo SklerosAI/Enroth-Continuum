@@ -28,6 +28,7 @@ first rule is that current source and tests outrank anything written here.
   [MM7 status](mm7-status.md),
   [open questions](open-questions.md), [releases](releases.md)
 - **Engine:** [engine architecture and runtime map](engine-architecture.md)
+- **Arcomage artifacts:** [The Three Rings of Arcomage](arcomage-three-rings.md)
 - **MM8:** [status](mm8-status.md), [asset readiness](mm8-assets.md), [implementation plan](mm8-implementation-plan.md),
   [architecture](mm8-architecture.md), [data and rules](mm8-data-and-rules.md),
   [mods and custom characters](mm8-mods-and-custom-characters.md)

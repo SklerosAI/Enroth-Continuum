@@ -350,6 +350,7 @@ struct Party {
     IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactGenerated;  // 7ba
     IndexedArray<bool, ITEM_FIRST_SPAWNABLE_ARTIFACT, ITEM_LAST_SPAWNABLE_ARTIFACT> isArtifactCollected;
     bool artifactCollectionInitialized = false;
+    bool architectRingClaimed = false;
     uint8_t artifactCollectionVersion = 0;
     IndexedBitset<1, 208> _autonoteBits;
     int uNumArcomageWins = 0;

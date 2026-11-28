@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurEquipment.h"
 
 #include "Engine/Engine.h"
@@ -2856,13 +2857,28 @@ int Character::actualSkillLevel(Skill skill) const {
             break;
     }
 
+    if (base > 0 && arcomage::isUtilitySkill(skill) && arcomage::wearsArchitectRing(*this))
+        bonus += 5;
+
     // Cap skill and bonus at 60.
     return std::min(skills_max_level[skill], bonus + base);
+}
+
+Mastery Character::maxSkillMastery(Skill skill) const {
+    if (skill == SKILL_ALCHEMY && arcomage::wearsArchitectRing(*this))
+        return MASTERY_GRANDMASTER;
+    return minotaur::masteryCap(classType, skill);
 }
 
 CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
     int level = actualSkillLevel(skill);
     Mastery mastery = pActiveSkills[skill].mastery();
+    if (engine->gameTitle() == GameTitle::MM7 && skill == SKILL_ALCHEMY && architectAlchemyTraining) {
+        const Mastery cap = maxSkillMastery(skill);
+        if (cap == MASTERY_NONE)
+            return CombinedSkillValue::none();
+        mastery = std::min(mastery, cap);
+    }
 
     if (level > 0)
         mastery = std::max(mastery, MASTERY_NOVICE);
@@ -5126,6 +5142,7 @@ void Character::Zero() {
     sResDarkBase = sResDarkBonus = 0;
     // Skills
     pActiveSkills.fill(CombinedSkillValue());
+    architectAlchemyTraining = false;
     pActiveSkills[SKILL_CLUB] = CombinedSkillValue::novice(); // Hidden skills, always known.
     pActiveSkills[SKILL_MISC] = CombinedSkillValue::novice();
     // Inventory

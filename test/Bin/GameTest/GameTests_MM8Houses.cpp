@@ -121,3 +121,18 @@ GAME_TEST(MM8Houses, Training) {
     EXPECT_EQ(levelTape, tape(1, 2));
     EXPECT_EQ(dayTape, tape(0, 8)); // A week of training, from the next dawn.
 }
+
+GAME_TEST(MM8Houses, TempleDonation) {
+    // A donation at an MM8 temple ran MM7's reputation rules and cast nothing, where MM8-Rel.exe casts Hour of Power.
+    auto goldTape = tapes.gold();
+    auto reputationTape = tapes.reputation();
+    auto hasteTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active(); });
+    createHero(game, CLASS_MM8_KNIGHT);
+    test.startTaping();
+    enterHouse(game, Vec3f(9316, 9386, 1792), 0); // Mystic Medicine.
+    game.pressGuiButton("HouseDialogue_Option1"); // Donate.
+    game.tick(2);
+    EXPECT_EQ(goldTape, tape(200, 190));
+    EXPECT_EQ(reputationTape, tape(0, -1));
+    EXPECT_EQ(hasteTape, tape(false, true));
+}

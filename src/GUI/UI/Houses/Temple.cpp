@@ -1,5 +1,6 @@
 #include "Temple.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -15,11 +16,36 @@
 #include "Engine/Party.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Spells.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
+/**
+ * @offset 0x4B8B1D
+ */
+static int mm8HealingCost(const Character &character, float priceMultiplier) {
+    Condition condition = character.GetMajorConditionIdx();
+    int days = 0;
+    int factor = 1;
+    if (condition == CONDITION_DEAD || condition == CONDITION_PETRIFIED || condition == CONDITION_ERADICATED) {
+        factor = condition == CONDITION_ERADICATED ? 10 : 5;
+        days = character.GetConditionDaysPassed(condition);
+    } else {
+        for (int i = 0; i <= 13; i++)
+            days = std::max(days, character.GetConditionDaysPassed(static_cast<Condition>(i)));
+        days = std::max(days, 1);
+    }
+    return std::max(1, static_cast<int>(static_cast<double>(days) * factor * priceMultiplier)); // MM8-Rel.exe has no upper limit.
+}
+
+static int healingCost(const Character &character, float priceMultiplier) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8HealingCost(character, priceMultiplier);
+    return PriceCalculator::templeHealingCostForPlayer(&character, priceMultiplier);
+}
+
 void GUIWindow_Temple::mainDialogue() {
-    int price = PriceCalculator::templeHealingCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()].fPriceMultiplier);
+    int price = healingCost(pParty->activeCharacter(), houseTable[houseId()].fPriceMultiplier);
     std::string healString = fmt::format("{} {} {}", localization->str(LSTR_HEAL), price, localization->str(LSTR_GOLD));
     std::vector<std::string> optionsText = {isPlayerHealableByTemple(pParty->activeCharacter()) ? healString : "",
                                             localization->str(LSTR_DONATE), localization->str(LSTR_LEARN_SKILLS)};
@@ -33,7 +59,7 @@ void GUIWindow_Temple::healDialogue() {
         return;
     }
 
-    int price = PriceCalculator::templeHealingCostForPlayer(&character, houseTable[houseId()].fPriceMultiplier);
+    int price = healingCost(character, houseTable[houseId()].fPriceMultiplier);
     if (pParty->GetGold() < price) {
         engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
         playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
@@ -68,25 +94,35 @@ void GUIWindow_Temple::donateDialogue() {
             ddm->reputation -= 1;
         }
         int day = pParty->uCurrentDayOfMonth % 7;
-        int counter = _templeSpellCounter[pParty->activeCharacterIndex()] % 7;
-        if (counter == day) {
-            if (ddm->reputation <= -5) {
-                pushTempleSpell(SPELL_AIR_WIZARD_EYE);
+        if (engine->gameTitle() == GameTitle::MM8) {
+            int &donations = _templeSpellCounter[pParty->activeCharacterIndex()];
+            if (donations >= day) {
+                pushTempleSpell(*mm8::engineSpell(86)); // Hour of Power, whatever the reputation.
+                donations = 0;
+            } else {
+                donations++;
             }
-            if (ddm->reputation <= -10) {
-                pushTempleSpell(SPELL_SPIRIT_PRESERVATION);
+        } else {
+            int counter = _templeSpellCounter[pParty->activeCharacterIndex()] % 7;
+            if (counter == day) {
+                if (ddm->reputation <= -5) {
+                    pushTempleSpell(SPELL_AIR_WIZARD_EYE);
+                }
+                if (ddm->reputation <= -10) {
+                    pushTempleSpell(SPELL_SPIRIT_PRESERVATION);
+                }
+                if (ddm->reputation <= -15) {
+                    pushTempleSpell(SPELL_BODY_PROTECTION_FROM_MAGIC);
+                }
+                if (ddm->reputation <= -20) {
+                    pushTempleSpell(SPELL_LIGHT_HOUR_OF_POWER);
+                }
+                if (ddm->reputation <= -25) {
+                    pushTempleSpell(SPELL_LIGHT_DAY_OF_PROTECTION);
+                }
             }
-            if (ddm->reputation <= -15) {
-                pushTempleSpell(SPELL_BODY_PROTECTION_FROM_MAGIC);
-            }
-            if (ddm->reputation <= -20) {
-                pushTempleSpell(SPELL_LIGHT_HOUR_OF_POWER);
-            }
-            if (ddm->reputation <= -25) {
-                pushTempleSpell(SPELL_LIGHT_DAY_OF_PROTECTION);
-            }
+            _templeSpellCounter[pParty->activeCharacterIndex()]++;
         }
-        _templeSpellCounter[pParty->activeCharacterIndex()]++;
         pParty->activeCharacter().playReaction(SPEECH_TEMPLE_DONATE);
         engine->_statusBar->setEvent(LSTR_THANK_YOU);
     } else {
@@ -172,5 +208,7 @@ bool GUIWindow_Temple::isPlayerHealableByTemple(const Character &player) const {
 }
 
 bool GUIWindow_Temple::isEvilTemple() const {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return false; // MM8-Rel.exe's temples clear every condition, zombie included.
     return houseId() == HOUSE_TEMPLE_DEYJA || houseId() == HOUSE_TEMPLE_PIT || houseId() == HOUSE_TEMPLE_MOUNT_NIGHON;
 }

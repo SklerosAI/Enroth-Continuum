@@ -22,25 +22,33 @@ inline bool isMapIndoor(MapId mapid) {
 inline constexpr MapId MM6_MAP_LAST_OUTDOOR = static_cast<MapId>(15); // MM6 mapstats.txt lists its 15 outdoor maps first.
 inline constexpr MapId MM6_MAP_LAST = static_cast<MapId>(67); // Then its 52 indoor maps.
 
+inline constexpr MapId MM8_MAP_LAST_OUTDOOR = static_cast<MapId>(15); // MM8 mapstats.txt lists its outdoor maps first.
+inline constexpr MapId MM8_MAP_PLANE_OF_EARTH = static_cast<MapId>(10); // ElemE.blv, the one indoor map among them.
+inline constexpr MapId MM8_MAP_LAST = static_cast<MapId>(61); // Then its 46 dungeons.
+
 /**
  * @param title                         Game title that numbered `mapid`.
  * @param mapid                         Map to check.
- * @return                              Whether the map is an outdoor map. MM6 map IDs don't follow the MM7 enum.
+ * @return                              Whether the map is an outdoor map. MM6 and MM8 map IDs don't follow the MM7 enum.
  */
 inline bool isMapOutdoor(GameTitle title, MapId mapid) {
     if (title == GameTitle::MM6)
         return mapid >= MAP_FIRST && mapid <= MM6_MAP_LAST_OUTDOOR;
+    if (title == GameTitle::MM8)
+        return mapid >= MAP_FIRST && mapid <= MM8_MAP_LAST_OUTDOOR && mapid != MM8_MAP_PLANE_OF_EARTH;
     return isMapOutdoor(mapid);
 }
 
 /**
  * @param title                         Game title that numbered `mapid`.
  * @param mapid                         Map to check.
- * @return                              Whether the map is an indoor map. MM6 map IDs don't follow the MM7 enum.
+ * @return                              Whether the map is an indoor map. MM6 and MM8 map IDs don't follow the MM7 enum.
  */
 inline bool isMapIndoor(GameTitle title, MapId mapid) {
     if (title == GameTitle::MM6)
         return mapid > MM6_MAP_LAST_OUTDOOR && mapid <= MM6_MAP_LAST;
+    if (title == GameTitle::MM8)
+        return mapid == MM8_MAP_PLANE_OF_EARTH || (mapid > MM8_MAP_LAST_OUTDOOR && mapid <= MM8_MAP_LAST);
     return isMapIndoor(mapid);
 }
 

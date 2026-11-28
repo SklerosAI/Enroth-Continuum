@@ -1,9 +1,13 @@
+#include <array>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
@@ -67,4 +71,32 @@ GAME_TEST(MM8Presentation, TopBarQuickReferenceButton) {
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_QUICK_REFERENCE));
+}
+
+
+GAME_TEST(MM8Presentation, MapTypeFollowsFileExtension) {
+    // MM8 maps were judged indoor or outdoor by MM7's map ids, so out07 and out08 loaded as indoor maps and ElemE as an
+    // outdoor one.
+    struct Arrival {
+        const char *map;
+        Vec3f position; // Where a shipped MoveToMap event puts the party.
+        LevelType level;
+    };
+    const std::array<Arrival, 3> arrivals = {{
+        {"out07.odm", Vec3f(-20346, 480, 187), LEVEL_OUTDOOR}, // d43.evt event 501.
+        {"out08.odm", Vec3f(57, 14827, 1949), LEVEL_OUTDOOR}, // d26.evt event 501.
+        {"eleme.blv", Vec3f(0, 0, 49), LEVEL_INDOOR} // out01.evt event 505.
+    }};
+    createProtagonist(game);
+    dismissIntroductoryConversation(game);
+    engine->config->debug.NoActors.setValue(true);
+    auto mapTape = tapes.map();
+    auto levelTape = tapes.custom([] { return uCurrentlyLoadedLevelType; });
+    test.startTaping();
+
+    for (const Arrival &arrival : arrivals)
+        game.teleportTo(pMapTable->GetMapInfo(arrival.map), arrival.position, 0);
+    EXPECT_EQ(mapTape, tape(pMapTable->GetMapInfo("out01.odm"), pMapTable->GetMapInfo("out07.odm"), pMapTable->GetMapInfo("out08.odm"),
+                            pMapTable->GetMapInfo("eleme.blv")));
+    EXPECT_EQ(levelTape, tape(LEVEL_NULL, LEVEL_OUTDOOR, LEVEL_NULL, LEVEL_OUTDOOR, LEVEL_NULL, LEVEL_INDOOR));
 }

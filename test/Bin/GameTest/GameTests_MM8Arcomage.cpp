@@ -196,6 +196,7 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
         before[native] = first.getActualSkillValue(skill).level();
     }
     const Mastery classCap = first.maxSkillMastery(SKILL_ARMSMASTER);
+    const Color naturalTrainingColor = GetSkillColor(first, SKILL_ARMSMASTER, MASTERY_GRANDMASTER);
     ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(static_cast<ItemId>(1)))); // Native plain sword.
     const int naturalDamageBonus = first.GetSkillBonus(ATTRIBUTE_MELEE_DMG_BONUS);
     const Duration naturalRecovery = first.GetAttackRecoveryTime(false);
@@ -215,6 +216,8 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
         EXPECT_EQ(first.getSkillValue(skill), CombinedSkillValue::novice(3));
     }
     EXPECT_EQ(first.maxSkillMastery(SKILL_ARMSMASTER), classCap);
+    EXPECT_EQ(GetSkillColor(first, SKILL_ARMSMASTER, MASTERY_GRANDMASTER), naturalTrainingColor);
+    EXPECT_EQ(GetSkillColor(first, SKILL_DIPLOMACY, MASTERY_NOVICE), ui_character_skillinfo_cant_learn);
     first.setSkillValue(SKILL_AXE, CombinedSkillValue::none());
     EXPECT_EQ(first.getActualSkillValue(SKILL_AXE), CombinedSkillValue::none());
     first.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());

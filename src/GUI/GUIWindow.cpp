@@ -31,6 +31,9 @@
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/CharacterEnums.h"
@@ -863,6 +866,16 @@ Color GetSkillColor(const Character &character, Skill uPlayerSkillType, Mastery 
     if (engine->gameTitle() == GameTitle::MM6)
         return character.maxSkillMastery(uPlayerSkillType) >= skill_mastery
             ? ui_character_skillinfo_can_learn : ui_character_skillinfo_cant_learn;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (character.maxSkillMastery(uPlayerSkillType) >= skill_mastery)
+            return ui_character_skillinfo_can_learn;
+        const auto nativeClass = mm8::nativeClass(character.classType);
+        const auto nativeSkill = mm8::nativeSkill(uPlayerSkillType);
+        if (nativeClass && nativeSkill && *nativeClass % 2 == 0 &&
+            mm8::classRules().masteryCaps[*nativeClass + 1][*nativeSkill] >= static_cast<int>(skill_mastery))
+            return ui_character_skillinfo_can_learn_gm;
+        return ui_character_skillinfo_cant_learn;
+    }
 
     const Class uPlayerClass = character.classType;
     if (minotaur::masteryCap(uPlayerClass, uPlayerSkillType) >= skill_mastery) {

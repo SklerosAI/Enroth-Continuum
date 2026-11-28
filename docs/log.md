@@ -122,3 +122,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Cleric. Unit, MM7 default/enabled controls, MM6 native/class controls and fresh C0–C9 pass. Copied MM7 loads match
   staging, all protected originals remain unchanged, and a verified external safety snapshot is retained. The
   superseded installed app and duplicate stages are removed. Ordinary installed-game acceptance remains open.
+
+- 2026-11-27: Recorded planned MM7 Minotaur weapon and broken dual-wield presentation repairs, gameplay-portrait
+  review, possible body scaling with no percentage chosen, and +2 starting Endurance for MM7 only. Armor appearance
+  is accepted. No gameplay, asset or installed-app changes.

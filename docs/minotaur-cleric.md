@@ -41,6 +41,24 @@ The family uses the Cleric map quest and the Light or Dark altar quests. Only th
 class comparisons and promotions. Ordinary training still needs skill investment, prior mastery, gold and the
 other prerequisites of the destination game. Generic class comparisons retain exact identity.
 
+## Planned MM7 follow-ups
+
+Owner review on 2026-11-27 accepts the current armor appearance but rejects weapon placement and dual-wield
+presentation. These items are recorded for future work only, with no implementation or app replacement now.
+
+- **Weapon placement:** revise weapon positions and grips across weapon types on both Minotaur bodies.
+- **Dual wielding:** treat the current paperdoll presentation as broken. Review both hands, weapon anchors and
+  layering together, and require a separate visual acceptance pass.
+- **Possible body scaling:** evaluate shrinking the Minotaur paperdoll by a consistent percentage to improve
+  equipment fit. No percentage is chosen. Preserve the armor appearance the owner accepts when evaluating changes.
+- **Gameplay portrait:** the portrait still looks wrong during play. Review its framing, cropping and alignment
+  separately from the character-creation portrait trim.
+- **Starting Endurance:** add +2 to the MM7 Minotaur starting Endurance as a racial bonus for either appearance.
+  This is planned for MM7 only. MM6 and MM8 receive no Endurance change from this request.
+
+The equipment captures establish coverage of the tested combinations, not visual acceptance of weapon placement
+or dual wielding. The future pass needs owner review of both bodies with single weapons and dual-wield combinations.
+
 ## Trilogy spell points and MM8 creation plan
 
 All three variants use their destination game's Cleric spell-point base, per-level growth, Meditation scaling and

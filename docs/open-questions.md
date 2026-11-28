@@ -77,6 +77,12 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 
 ## MM7
 
+- **Minotaur visual follow-ups and racial bonus:** owner accepts armor, but weapon placement needs work,
+  dual-wield presentation is broken and the gameplay portrait remains odd. Evaluate possible body scaling with
+  the percentage undecided. Plan +2 starting Endurance for MM7 only. No implementation is requested now.
+  See [Minotaur follow-ups](minotaur-cleric.md#planned-mm7-follow-ups),
+  [paperdoll rendering](../src/GUI/UI/UICharacter.cpp) and [creation rules](../src/Engine/Mods/MinotaurCleric.cpp).
+
 - **Ordinary Mac acceptance.** The finite November 24–25 headless audit and recorded source-owned component/install
   gates pass. Current physical keyboard/mouse/focus/window/fullscreen and display behavior, heard media, visible mod
   enable/disable/relaunch, owner recording with permission, and long graphical play with installed save/reload and

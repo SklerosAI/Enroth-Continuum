@@ -106,9 +106,9 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
 
 void validateGameStarterOptions(const GameStarterOptions &options) {
     const GameTitleStartupInfo info = gameTitleStartupInfo(options.gameTitle);
-    if (options.mm8FoundationTest && (options.gameTitle != GameTitle::MM8 || !options.headless || !options.ramFsUserData ||
-                                     options.dataPath.isEmpty() || !options.userPath.isEmpty() || options.offscreenCapture))
-        throw Exception("MM8 foundation admission requires headless tests, explicit MM8 data and RAM-only user data.");
+    if (options.mm8FoundationTest && (options.gameTitle != GameTitle::MM8 || options.headless == options.offscreenCapture ||
+                                     !options.ramFsUserData || options.dataPath.isEmpty() || !options.userPath.isEmpty()))
+        throw Exception("MM8 foundation admission requires offscreen or headless tests, explicit MM8 data and RAM-only user data.");
     if (!info.runtimeImplemented && !options.mm8FoundationTest)
         throw Exception("{} runtime is not implemented yet. MM8 data-format support is under development.", info.name);
 }
@@ -181,9 +181,8 @@ void GameStarter::initialize() {
         _config->graphics.Lightness.setValue(1.0f);
     }
     if (_options.offscreenCapture) {
-        if (_options.headless || (_options.gameTitle != GameTitle::MM6 &&
-                                  _options.gameTitle != GameTitle::MM7))
-            throw Exception("Offscreen capture requires a non-headless MM6 or MM7 test");
+        if (_options.headless)
+            throw Exception("Offscreen capture requires a non-headless test");
         _config->graphics.Renderer.setValue(RENDERER_OPENGL);
         _config->window.Mode.setValue(WINDOW_MODE_WINDOWED);
         _config->window.Width.setValue(640);

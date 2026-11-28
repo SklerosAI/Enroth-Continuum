@@ -3,6 +3,7 @@
 #include <string>
 
 #include "Engine/Objects/CharacterEnums.h"
+#include "Engine/MM6/MM6CreationRules.h"
 
 #include "MM6Shop.h"
 

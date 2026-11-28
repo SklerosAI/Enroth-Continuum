@@ -1470,6 +1470,8 @@ void Game::processQueuedMessages() {
                 Skill skill = static_cast<Skill>(uMessageParam);
                 Character *character = &pParty->activeCharacter();
                 CombinedSkillValue skillValue = character->getSkillValue(skill);
+                if (!skillValue)
+                    continue; // Equipment can grant an effective skill without teaching it.
                 int cost = skillValue.level() + 1;
 
                 if (character->uSkillPoints < cost) {

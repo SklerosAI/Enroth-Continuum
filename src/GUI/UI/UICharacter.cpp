@@ -1,5 +1,7 @@
 #include "UICharacter.h"
 
+#include "Engine/Mods/ArcomageArtifacts.h"
+
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -810,16 +812,18 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
             ++num_skills_drawn;
             y_offset = button->rect.y;
 
-            int skill_level = player->getSkillValue(skill).level();
+            const CombinedSkillValue displayed = arcomage::applySkillEffects(*player, skill, player->getSkillValue(skill));
+            const int invested = player->getSkillValue(skill).level();
+            int skill_level = displayed.level();
 
             Color skill_color = colorTable.White;
             Color skill_mastery_color;
-            if (player->uSkillPoints > skill_level && skills_max_level[skill] != 1) {
+            if (invested > 0 && player->uSkillPoints > invested && skills_max_level[skill] != 1) {
                 skill_color = ui_character_skill_upgradeable_color;
             }
 
             if (engine->gameTitle() == GameTitle::MM6 ? skill == focusedSkill : button->Contains(pt)) {
-                if (player->uSkillPoints > skill_level && skills_max_level[skill] > skill_level && skills_max_level[skill] != 1) {
+                if (invested > 0 && player->uSkillPoints > invested && skills_max_level[skill] > invested && skills_max_level[skill] != 1) {
                     skill_mastery_color = ui_character_bonus_text_color;
                 } else {
                     skill_mastery_color = ui_character_skill_default_color;
@@ -827,7 +831,7 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
                 skill_color = skill_mastery_color;
             }
 
-            Mastery skill_mastery = player->getSkillValue(skill).mastery();
+            Mastery skill_mastery = displayed.mastery();
             if (skill_mastery == MASTERY_NOVICE) {
                 std::string Strsk;
                 if (skills_max_level[skill] == 1) { // Non-investable skill
@@ -1664,7 +1668,7 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     int current_Y = 2 * uCurrFontHeght + 13;
     int width = 204;
     for (Skill skill : allWeaponSkills()) {
-        if (curr_player->getSkillValue(skill).level()) {
+        if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level()) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             ++first_rows;
@@ -1675,7 +1679,7 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     if (!first_rows) current_Y += uCurrFontHeght - 3;
     current_Y += 2 * uCurrFontHeght - 6;
     for (Skill skill : allMagicSkills()) {
-        if (curr_player->getSkillValue(skill).level() /*&& buttons_count < 15*/) {
+        if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level() /*&& buttons_count < 15*/) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             unsigned skill_id = std::to_underlying(skill);
@@ -1685,7 +1689,7 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     first_rows = 0;
     current_Y = 2 * uCurrFontHeght + 13;
     for (Skill skill : allArmorSkills()) {
-        if (curr_player->getSkillValue(skill).level()) {
+        if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level()) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             ++first_rows;
@@ -1696,7 +1700,7 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     if (!first_rows) current_Y += uCurrFontHeght - 3;
     current_Y += 2 * uCurrFontHeght - 6;
     for (Skill skill : allMiscSkills()) {
-        if (curr_player->getSkillValue(skill).level()) {
+        if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level()) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             unsigned skill_id = std::to_underlying(skill);

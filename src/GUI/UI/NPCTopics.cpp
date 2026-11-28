@@ -725,9 +725,6 @@ void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData) {
                     return;
                 CombinedSkillValue skillValue = CombinedSkillValue::increaseMastery(pParty->activeCharacter().getSkillValue(skillBeingTaught), newMastery);
                 pParty->activeCharacter().setSkillValue(skillBeingTaught, skillValue);
-                if (engine->gameTitle() == GameTitle::MM7 && skillBeingTaught == SKILL_ALCHEMY &&
-                    newMastery > minotaur::masteryCap(pParty->activeCharacter().classType, skillBeingTaught))
-                    pParty->activeCharacter().architectAlchemyTraining = true;
                 pParty->activeCharacter().playReaction(SPEECH_SKILL_MASTERY_INC);
                 pParty->TakeGold(gold_transaction_amount);
                 engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);

@@ -145,3 +145,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Merchant/Repair, cultural gear access and off-hand rotation. Unit, MM7 default/enabled and MM6 controls pass.
   Copied-save installed loads match staging, all protected originals remain unchanged and the superseded app and
   duplicate stage are removed. Gameplay portrait and general weapon visual acceptance remain open.
+- 2026-11-28: MM7 custom-party audit adds Dragoon creation Plate and Grandmaster Water, plus final Minotaur-Cleric
+  Grandmaster Armsmaster and Master Learning. Exact-party, vendor, spellbook and ordinary-teacher regressions added.

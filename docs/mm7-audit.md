@@ -32,6 +32,30 @@ create an endless queue of tests. A new repair needs a reproduced defect or a co
 The recorded installed helper and later source revisions have separate identities. The source-owned component route
 passes. A fresh current end-to-end wrapper invocation and optional distribution review are separate checks.
 
+## Custom Light party
+
+The supported creation package is Human Thief, Elf Dragoon, Elf Sorcerer and Minotaur-Cleric.
+Dragoon starts with Spear and Air and can select Water and Plate. Plate replaces Leather among the nine creation
+choices, while Leather remains purchasable. Minotaur-Cleric starts with Axe and Body and can select Learning and Mind.
+All four classes can buy Bow from the Emerald Island weapon shop and Learning from its elemental guilds.
+Guild membership and gold remain required.
+
+Both Dragoon final promotions reach Grandmaster Water as well as Air. Both Minotaur-Cleric final promotions reach
+Grandmaster Armsmaster and Master Learning. These MM7 overrides supersede the inherited MM8 Master Armsmaster and
+Basic Learning ceilings. Other requested martial and utility caps retain their existing values. Light and Dark
+follow the selected final promotion. The hybrid has no elemental magic, and Dragoon has no Self magic.
+Master Learning still needs 50 base Intellect. Master Merchant and Bodybuilding retain their native attribute
+requirements. Creation attribute ceilings do not cap later permanent attribute improvements.
+
+The Minotaur race is independent of class. Native race rules, class abilities, health and spell-point growth,
+experience progression and ordinary skill-point costs are preserved. Minotaurs cannot equip helmets, boots or shields.
+Dragoon uses Knight promotion quests, including Arena wins earned before accepting the final quest.
+
+The custom-party regressions exercise creation, equipment, casting and reload, early skill purchases, existing
+teacher records and ordinary mastery handlers, and skill and spellbook purchases at the appropriate guilds on both
+paths. Existing promotion regressions cover the Knight and Cleric quest adapters. This is component evidence,
+not a completed campaign with this party or acceptance of the remaining Minotaur portrait and weapon alignment work.
+
 ## Method
 
 Source and test consumers are checked against locally retained original-game references. Parsing and inventory
@@ -106,6 +130,9 @@ upstream issue list or from the general fact that testing is finite.
 
 ## Source
 
+- [GameTests_MM7Promotions.cpp](../test/Bin/GameTest/GameTests_MM7Promotions.cpp),
+  [GameTests_MM7ChampionPromotion.cpp](../test/Bin/GameTest/GameTests_MM7ChampionPromotion.cpp),
+  [GameTests_MM7PriestPromotion.cpp](../test/Bin/GameTest/GameTests_MM7PriestPromotion.cpp)
 - [GameTests_MM7Combat.cpp](../test/Bin/GameTest/GameTests_MM7Combat.cpp),
   [GameTests_MM7Scrolls.cpp](../test/Bin/GameTest/GameTests_MM7Scrolls.cpp)
 - [Processor.cpp](../src/Engine/Evt/Processor.cpp), [Character.cpp](../src/Engine/Objects/Character.cpp),

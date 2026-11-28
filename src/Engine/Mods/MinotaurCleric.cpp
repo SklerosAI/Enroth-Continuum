@@ -132,6 +132,10 @@ Mastery masteryCap(Class cls, Skill skill) {
     if (skill == SKILL_MERCHANT || skill == SKILL_REPAIR)
         return MASTERY_MASTER;
     const int tier = static_cast<int>(cls) - 56;
+    if (tier >= 2 && skill == SKILL_ARMSMASTER)
+        return MASTERY_GRANDMASTER;
+    if (tier >= 2 && skill == SKILL_LEARNING)
+        return MASTERY_MASTER;
     // MM8 has two tiers. The first MM7 promotion retains base martial caps until Lord, while magic follows all
     // three native Cleric tiers and the selected Light/Dark final branch.
     if (skill >= SKILL_FIRE && skill <= SKILL_DARK || skill == SKILL_MEDITATION || skill == SKILL_BLASTER)

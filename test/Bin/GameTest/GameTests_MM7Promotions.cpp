@@ -36,9 +36,12 @@
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/PartyEnums.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnums.h"
+#include "Engine/Data/HouseEnumFunctions.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
@@ -785,7 +788,7 @@ GAME_TEST(MM7Promotions, DragoonCreationMasteryAndCavalierQuest) {
     for (Class finalClass : {CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER}) {
         for (Skill skill : {SKILL_SPEAR, SKILL_PLATE, SKILL_ARMSMASTER, SKILL_AIR})
             EXPECT_EQ(skillMaxMasteryPerClass[finalClass][skill], MASTERY_GRANDMASTER);
-        EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_WATER], MASTERY_MASTER);
+        EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_WATER], MASTERY_GRANDMASTER);
         EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_STAFF], MASTERY_NOVICE);
         EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_MACE], MASTERY_NOVICE);
         EXPECT_EQ(skillMaxMasteryPerClass[finalClass][SKILL_DODGE], MASTERY_NONE);
@@ -852,7 +855,7 @@ GAME_TEST(MM7Promotions, DragoonCreationOffersNineTrainableChoicesAndStartingMan
     EXPECT_EQ(pParty->pCharacters[0].classType, CLASS_DRAGOON);
     for (Class classType : {CLASS_DRAGOON, CLASS_LANCER, CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER})
         EXPECT_FALSE(localization->classDescription(classType).empty());
-    constexpr std::array choices = {SKILL_BOW, SKILL_LEATHER, SKILL_WATER, SKILL_REPAIR, SKILL_MEDITATION,
+    constexpr std::array choices = {SKILL_BOW, SKILL_PLATE, SKILL_WATER, SKILL_REPAIR, SKILL_MEDITATION,
                                     SKILL_PERCEPTION, SKILL_TRAP_DISARM, SKILL_ARMSMASTER, SKILL_LEARNING};
     for (int i = 0; i < 9; ++i) {
         const Skill skill = pParty->pCharacters[0].GetSkillIdxByOrder(i + 4);
@@ -2093,5 +2096,310 @@ GAME_TEST(MM7MinotaurCleric, RepairMasterNeedsTrainingAndStopsBeforeGrandmaster)
         EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(10, MASTERY_MASTER));
         EXPECT_EQ(pParty->GetGold(), beforeGrandmaster);
         teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 1;
+    }
+}
+
+GAME_TEST(MM7CustomParty, CreationEquipmentCastingAndSaveLoad) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    constexpr std::array classes = {CLASS_THIEF, CLASS_DRAGOON, CLASS_SORCERER, CLASS_MINOTAUR_CLERIC};
+    constexpr std::array races = {RACE_HUMAN, RACE_ELF, RACE_ELF, RACE_MINOTAUR};
+    constexpr std::array keys = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2,
+                                 PlatformKey::KEY_DIGIT_3, PlatformKey::KEY_DIGIT_4};
+    for (int i = 0; i < 4; ++i) {
+        SCOPED_TRACE(i);
+        game.pressAndReleaseKey(keys[i]);
+        game.tick(2);
+        game.pressGuiButton(fmt::format("PartyCreation_Class{}", static_cast<int>(classes[i])));
+        game.tick(2);
+        Character &member = pParty->pCharacters[i];
+        for (int n = 0; n < 22 && member.GetRace() != races[i]; ++n) {
+            game.pressAndReleaseButton(BUTTON_LEFT, {79 + 159 * i, 37});
+            game.tick(2);
+        }
+        ASSERT_EQ(member.GetRace(), races[i]);
+        ASSERT_EQ(member.classType, classes[i]);
+        // Select the requested hybrid packages through the real nine-choice interface.
+        if (i == 1 || i == 3) {
+            const std::array wanted = i == 1 ? std::array{SKILL_WATER, SKILL_PLATE} : std::array{SKILL_LEARNING, SKILL_MIND};
+            for (Skill skill : wanted) {
+                int choice = 0;
+                while (choice < 9 && member.GetSkillIdxByOrder(choice + 4) != skill)
+                    ++choice;
+                ASSERT_LT(choice, 9);
+                game.pressGuiButton(fmt::format("PartyCreation_Skill{}", choice));
+                game.tick(2);
+                ASSERT_TRUE(member.getSkillValue(skill));
+            }
+        } else {
+            for (int choice = 0; choice < 9 && member.GetSkillIdxByOrder(3) == SKILL_INVALID; ++choice) {
+                game.pressGuiButton(fmt::format("PartyCreation_Skill{}", choice));
+                game.tick(2);
+            }
+        }
+        ASSERT_NE(member.GetSkillIdxByOrder(3), SKILL_INVALID);
+    }
+    for (Character &member : pParty->pCharacters)
+        member.SetInitialStats();
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    for (int pass = 0; pass < 100 && CharacterCreation_GetUnspentAttributePointCount() > 0; ++pass)
+        for (Character &member : pParty->pCharacters)
+            for (Attribute stat : allStatAttributes())
+                member.IncreaseAttribute(stat);
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_TRUE(pParty->pCharacters[1].getSkillValue(SKILL_SPEAR));
+    EXPECT_TRUE(pParty->pCharacters[1].getSkillValue(SKILL_AIR));
+    EXPECT_TRUE(pParty->pCharacters[3].getSkillValue(SKILL_AXE));
+    EXPECT_TRUE(pParty->pCharacters[3].getSkillValue(SKILL_BODY));
+    for (int i : {1, 3}) {
+        Character &member = pParty->pCharacters[i];
+        EXPECT_GT(member.GetMaxHealth(), 0);
+        EXPECT_GT(member.GetMaxMana(), 0);
+        member.inventory.clear();
+        game.goToInventory(i);
+        pParty->setHoldingItem(Item(i == 1 ? ITEM_PLATE_ARMOR : ITEM_CRUDE_AXE));
+        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+        game.tick(2);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        ASSERT_TRUE(member.inventory.entry(i == 1 ? ITEM_SLOT_ARMOUR : ITEM_SLOT_MAIN_HAND));
+        game.goToGame();
+    }
+    // Use learned level-one spells through the spellbook without AllMagic or free mana.
+    for (const auto &[index, spell] : std::array{std::pair{1, SPELL_AIR_WIZARD_EYE}, std::pair{3, SPELL_BODY_PROTECTION_FROM_BODY}}) {
+        Character &caster = pParty->pCharacters[index];
+        caster.bHaveSpell[spell] = true;
+        caster.mana = caster.GetMaxMana();
+        caster.timeToRecovery = Duration();
+        const int before = caster.mana;
+        game.castSpell(index, spell);
+        game.tick(2);
+        EXPECT_LT(caster.mana, before);
+    }
+    std::array<int, 4> health;
+    std::array<int, 4> mana;
+    for (int i = 0; i < 4; ++i) {
+        health[i] = pParty->pCharacters[i].health;
+        mana[i] = pParty->pCharacters[i].mana;
+    }
+    const Blob saved = game.saveGame();
+    game.goToMainMenu();
+    game.loadGame(saved);
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_EQ(pParty->pCharacters[i].classType, classes[i]);
+        EXPECT_EQ(pParty->pCharacters[i].GetRace(), races[i]);
+        EXPECT_EQ(pParty->pCharacters[i].health, health[i]);
+        EXPECT_EQ(pParty->pCharacters[i].mana, mana[i]);
+    }
+}
+
+GAME_TEST(MM7CustomParty, FinalCapsUseVanillaTeachersAndPathRestrictions) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &member = pParty->pCharacters[0];
+    pParty->SetGold(10000000);
+    const std::array dragoonCaps = {std::pair{SKILL_SPEAR, MASTERY_GRANDMASTER},
+        std::pair{SKILL_PLATE, MASTERY_GRANDMASTER}, std::pair{SKILL_ARMSMASTER, MASTERY_GRANDMASTER},
+        std::pair{SKILL_REPAIR, MASTERY_MASTER}, std::pair{SKILL_BOW, MASTERY_EXPERT},
+        std::pair{SKILL_LEARNING, MASTERY_EXPERT}, std::pair{SKILL_AIR, MASTERY_GRANDMASTER},
+        std::pair{SKILL_WATER, MASTERY_GRANDMASTER}};
+    const std::array minotaurCaps = {std::pair{SKILL_AXE, MASTERY_GRANDMASTER}, std::pair{SKILL_MACE, MASTERY_MASTER},
+        std::pair{SKILL_PLATE, MASTERY_MASTER}, std::pair{SKILL_CHAIN, MASTERY_MASTER},
+        std::pair{SKILL_ARMSMASTER, MASTERY_GRANDMASTER}, std::pair{SKILL_REPAIR, MASTERY_MASTER},
+        std::pair{SKILL_MERCHANT, MASTERY_MASTER}, std::pair{SKILL_LEARNING, MASTERY_MASTER},
+        std::pair{SKILL_BODYBUILDING, MASTERY_MASTER}, std::pair{SKILL_MEDITATION, MASTERY_MASTER},
+        std::pair{SKILL_SPIRIT, MASTERY_GRANDMASTER}, std::pair{SKILL_MIND, MASTERY_GRANDMASTER},
+        std::pair{SKILL_BODY, MASTERY_GRANDMASTER}, std::pair{SKILL_BOW, MASTERY_EXPERT}};
+    auto train = [&](Skill skill, Mastery cap) {
+        SCOPED_TRACE(fmt::format("class={} skill={}", static_cast<int>(member.classType), static_cast<int>(skill)));
+        EXPECT_EQ(minotaur::masteryCap(member.classType, skill), cap);
+        const int event = 200 + static_cast<int>(skill) * 3 + static_cast<int>(cap) - 2;
+        auto teacher = std::ranges::find_if(pNPCStats->pNPCData, [event](const NPCData &npc) {
+            return npc.dialogue_1_evt_id == event || npc.dialogue_2_evt_id == event || npc.dialogue_3_evt_id == event ||
+                   npc.dialogue_4_evt_id == event || npc.dialogue_5_evt_id == event || npc.dialogue_6_evt_id == event;
+        });
+        ASSERT_NE(teacher, pNPCStats->pNPCData.end());
+        const std::array events = {teacher->dialogue_1_evt_id, teacher->dialogue_2_evt_id, teacher->dialogue_3_evt_id,
+                                   teacher->dialogue_4_evt_id, teacher->dialogue_5_evt_id, teacher->dialogue_6_evt_id};
+        DialogueId line = static_cast<DialogueId>(static_cast<int>(DIALOGUE_SCRIPTED_LINE_1) +
+            (std::ranges::find(events, event) - events.begin()));
+        const int level = cap == MASTERY_EXPERT ? 4 : cap == MASTERY_MASTER ? 7 : 10;
+        const Mastery previous = static_cast<Mastery>(static_cast<int>(cap) - 1);
+        member.setSkillValue(skill, CombinedSkillValue(level - 1, previous));
+        ASSERT_EQ(handleScriptedNPCTopicSelection(line, &*teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        const int gold = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        EXPECT_EQ(member.getSkillValue(skill), CombinedSkillValue(level - 1, previous));
+        EXPECT_EQ(pParty->GetGold(), gold);
+        member.setSkillValue(skill, CombinedSkillValue(level, previous));
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &*teacher);
+        EXPECT_EQ(member.getSkillValue(skill), CombinedSkillValue(level, cap));
+        EXPECT_LT(pParty->GetGold(), gold);
+    };
+    for (Class cls : {CLASS_DRAGON_KNIGHT, CLASS_DREAD_LANCER, CLASS_MINOTAUR_LORD, CLASS_MINOTAUR_DARK_LORD}) {
+        member.classType = cls;
+        for (Attribute stat : allStatAttributes())
+            member._stats[stat] = 50; // Ordinary Master Merchant, Learning and Bodybuilding prerequisites.
+        if (minotaur::isMM7Class(cls)) {
+            for (const auto &[skill, cap] : minotaurCaps)
+                train(skill, cap);
+            for (Skill skill : {SKILL_AIR, SKILL_WATER})
+                EXPECT_EQ(minotaur::masteryCap(cls, skill), MASTERY_NONE);
+        } else {
+            for (const auto &[skill, cap] : dragoonCaps)
+                train(skill, cap);
+            for (Skill skill : {SKILL_SPIRIT, SKILL_MIND, SKILL_BODY})
+                EXPECT_EQ(minotaur::masteryCap(cls, skill), MASTERY_NONE);
+        }
+        const bool light = cls == CLASS_DRAGON_KNIGHT || cls == CLASS_MINOTAUR_LORD;
+        pParty->_questBits.set(QBIT_LIGHT_PATH, light);
+        pParty->_questBits.set(QBIT_DARK_PATH, !light);
+        EXPECT_EQ(minotaur::masteryCap(cls, light ? SKILL_DARK : SKILL_LIGHT), MASTERY_NONE);
+        train(light ? SKILL_LIGHT : SKILL_DARK, minotaur::isMM7Class(cls) ? MASTERY_GRANDMASTER : MASTERY_EXPERT);
+    }
+}
+
+GAME_TEST(MM7CustomParty, EarlyBowAndLearningUseEmeraldIslandVendors) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    engine->config->debug.NoMargaret.setValue(true);
+    game.startNewGame();
+    constexpr std::array classes = {CLASS_THIEF, CLASS_DRAGOON, CLASS_SORCERER, CLASS_MINOTAUR_CLERIC};
+    pParty->SetGold(10000);
+    for (int i = 0; i < 4; ++i) {
+        Character &member = pParty->pCharacters[i];
+        member.ChangeClass(classes[i]);
+        member.setSkillValue(SKILL_BOW, CombinedSkillValue::none());
+        member.setSkillValue(SKILL_LEARNING, CombinedSkillValue::none());
+        member._achievedAwardsBits.set(AWARD_MEMBERSHIP_FIRE_GUILD);
+    }
+    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(13510, 4480, 128), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_WEAPON_SHOP_EMERALD_ISLAND);
+    game.pressGuiButton("HouseDialogue_Option3");
+    game.tick();
+    const auto options = window_SpeakInHouse->listDialogueOptions();
+    auto bow = std::ranges::find(options, DIALOGUE_LEARN_BOW);
+    ASSERT_NE(bow, options.end());
+    for (int i = 0; i < 4; ++i) {
+        pParty->setActiveCharacterIndex(i);
+        game.tick();
+        const int gold = pParty->GetGold();
+        game.pressGuiButton(fmt::format("HouseDialogue_Option{}", bow - options.begin()));
+        game.tick();
+        EXPECT_EQ(pParty->pCharacters[i].getSkillValue(SKILL_BOW), CombinedSkillValue::novice());
+        EXPECT_LT(pParty->GetGold(), gold);
+    }
+    leaveHouse(game);
+    game.teleportTo(MAP_EMERALD_ISLAND, Vec3f(2386, 9696, 960), 180);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_FIRE_GUILD_EMERALD_ISLAND);
+    for (int i = 0; i < 4; ++i) {
+        pParty->setActiveCharacterIndex(i);
+        game.tick();
+        const int gold = pParty->GetGold();
+        game.pressGuiButton("HouseDialogue_Option2");
+        game.tick();
+        EXPECT_EQ(pParty->pCharacters[i].getSkillValue(SKILL_LEARNING), CombinedSkillValue::novice());
+        EXPECT_LT(pParty->GetGold(), gold);
+    }
+    leaveHouse(game);
+}
+
+GAME_TEST(MM7CustomParty, EligibleSchoolsBuySkillsAndReadGuildSpellbooks) {
+    if (!mm7::mods::dragoonClassEnabled(engine->gameTitle()) || !minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Dragoon and Minotaur Cleric";
+    engine->config->debug.NoMargaret.setValue(true);
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    pParty->SetGold(1000000);
+    struct Visit { Class cls; Skill skill; HouseId house; MapId map; };
+    for (const Visit &visit : std::array{
+            Visit{CLASS_DRAGOON, SKILL_AIR, HOUSE_AIR_GUILD_EMERALD_ISLAND, MAP_EMERALD_ISLAND},
+            Visit{CLASS_DRAGOON, SKILL_WATER, HOUSE_WATER_GUILD_HARMONDALE, MAP_HARMONDALE},
+            Visit{CLASS_DRAGON_KNIGHT, SKILL_LIGHT, HOUSE_LIGHT_GUILD_BRACADA_DESERT, MAP_BRACADA_DESERT},
+            Visit{CLASS_DREAD_LANCER, SKILL_DARK, HOUSE_DARK_GUILD_DEYJA, MAP_DEYJA},
+            Visit{CLASS_MINOTAUR_CLERIC, SKILL_SPIRIT, HOUSE_SPIRIT_GUILD_EMERALD_ISLAND, MAP_EMERALD_ISLAND},
+            Visit{CLASS_MINOTAUR_CLERIC, SKILL_MIND, HOUSE_MIND_GUILD_HARMONDALE, MAP_HARMONDALE},
+            Visit{CLASS_MINOTAUR_CLERIC, SKILL_BODY, HOUSE_BODY_GUILD_EMERALD_ISLAND, MAP_EMERALD_ISLAND},
+            Visit{CLASS_MINOTAUR_LORD, SKILL_LIGHT, HOUSE_LIGHT_GUILD_CELESTE, MAP_CELESTE},
+            Visit{CLASS_MINOTAUR_DARK_LORD, SKILL_DARK, HOUSE_DARK_GUILD_PIT, MAP_PIT}}) {
+        SCOPED_TRACE(fmt::format("class={} house={}", static_cast<int>(visit.cls), static_cast<int>(visit.house)));
+        Character &member = pParty->pCharacters[0];
+        member.classType = visit.cls;
+        member.inventory.clear();
+        member.setSkillValue(visit.skill, CombinedSkillValue::none());
+        member._achievedAwardsBits.set(membershipAwardForGuild(visit.house));
+        pParty->_questBits.set(QBIT_LIGHT_PATH, visit.skill != SKILL_DARK);
+        pParty->_questBits.set(QBIT_DARK_PATH, visit.skill == SKILL_DARK);
+        pParty->playing_time = Time::fromDays(pParty->GetPlayingTime().toDays() + 1) +
+            Duration::fromHours(houseTable[visit.house].uOpenTime) + Duration::fromMinutes(30);
+        if (engine->_currentLoadedMapId != visit.map) {
+            game.runGameRoutine([&] {
+                engine->_pendingTransition = MapDestination(visit.map, MAP_START_POINT_PARTY);
+                engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+                uGameState = GAME_STATE_CHANGE_LOCATION;
+                onMapLeave();
+            });
+            game.tick();
+            game.skipLoadingScreen();
+        }
+        const auto &faces = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->faces : pOutdoor->faces;
+        std::vector<std::pair<Vec3f, int>> doors;
+        for (const BLVFace &face : faces)
+            if (face.Clickable() && eventOpensHouse(face.eventId, visit.house))
+                doors.push_back(approachFace(face));
+        ASSERT_FALSE(doors.empty());
+        for (const auto &[position, yaw] : doors) {
+            game.teleportTo(visit.map, position, yaw);
+            game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+            game.tick();
+            if (current_screen_type == SCREEN_HOUSE)
+                break;
+        }
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        ASSERT_EQ(window_SpeakInHouse->houseId(), visit.house);
+        const int skillGold = pParty->GetGold();
+        game.pressGuiButton("HouseDialogue_Option1");
+        game.tick();
+        ASSERT_EQ(member.getSkillValue(visit.skill), CombinedSkillValue::novice());
+        EXPECT_LT(pParty->GetGold(), skillGold);
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressGuiButton("HouseDialogue_Option0");
+        game.tick();
+        const ItemId book = pParty->spellBooksInGuilds[visit.house][0].itemId;
+        ASSERT_NE(book, ITEM_NULL);
+        const int bookGold = pParty->GetGold();
+        game.pressAndReleaseButton(BUTTON_LEFT, {34, 92});
+        game.tick();
+        EXPECT_LT(pParty->GetGold(), bookGold);
+        ASSERT_EQ(pParty->spellBooksInGuilds[visit.house][0].itemId, ITEM_NULL);
+        ASSERT_FALSE(member.inventory.entries(book).empty());
+        const Item bought = member.inventory.take(*member.inventory.entries(book).begin());
+        leaveHouse(game);
+        const SpellId spell = spellForSpellbook(book);
+        member.bHaveSpell[spell] = false;
+        member.setSkillValue(visit.skill, CombinedSkillValue(10, minotaur::masteryCap(visit.cls, visit.skill)));
+        pParty->setHoldingItem(bought);
+        game.runGameRoutine([&] { member.useItem(0, true); });
+        game.tick();
+        EXPECT_TRUE(member.bHaveSpell[spell]);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     }
 }

@@ -109,6 +109,18 @@ not prove complete serialized-state equivalence or a production-helper Save acti
 cover both Minotaur bodies with usable armor and weapons. These are separate from visible installed-game, audible,
 recording and extended-play acceptance, which remain open. Earlier full MM7 campaign evidence is historical below.
 
+## MM7 custom-party source audit
+
+The November 28 source audit covers Human Thief, Elf Dragoon, Elf Sorcerer and Minotaur-Cleric.
+It corrects Dragoon final Water to Grandmaster, replaces creation Leather with Plate, and raises both final
+Minotaur-Cleric paths to Grandmaster Armsmaster and Master Learning. Other class caps and racial rules remain.
+See [MM7 audit](mm7-audit.md#custom-light-party) for the behavior and remaining acceptance boundary.
+
+The source checks pass 33 focused cases, 1,144 unit cases, 791 default MM7 cases with 36 expected opt-in skips,
+37 enabled-complement cases with the expected off-only skip, and 32 MM6 controls. Reverting only the production
+changes makes all three selected regressions fail. Restoring them reproduces the passing binary byte for byte.
+The installed helper described above predates this audit.
+
 ## Planned Minotaur corrections from owner review
 
 On 2026-11-27 the owner accepts the current armor appearance but reports poor weapon placement, broken dual-wield

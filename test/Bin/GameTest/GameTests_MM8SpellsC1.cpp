@@ -320,3 +320,42 @@ GAME_TEST(MM8SharedSpells1, TownPortalFailedRoll) {
     EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
     EXPECT_EQ(screenTape, tape(SCREEN_GAME));
 }
+
+GAME_TEST(MM8SharedSpells1, MassDistortionDamage) {
+    // Mass Distortion took 25% of a monster's hit points whatever the skill, MM8 takes 25% plus 2% per skill point.
+    // MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 600, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    const int bystander = game.spawnMonster(pParty->pos + ahead * 900, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    auto targetHpTape = actorTapes.hp(target);
+    auto bystanderHpTape = actorTapes.hp(bystander);
+    auto mpTape = charTapes.mp(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_EARTH_MASS_DISTORTION);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_EQ(targetHpTape, tape(13, 8));
+    EXPECT_EQ(bystanderHpTape, tape(13));
+    EXPECT_EQ(mpTape.back(), 70);
+}
+
+GAME_TEST(MM8SharedSpells1, HardCodedSpellDamage) {
+    // Fire Spike rolled d6 per point at Novice and Expert, Inferno rolled 1d2 per point and Death Blossom rolled 1d1
+    // per point below Grandmaster. MM8 rolls d8, and hard-codes 12 and 20 plus 2 per point.
+    createCaster(game);
+    bool rolledAboveSix = false;
+    for (int i = 0; i < 100; i++) {
+        const int damage = CalcSpellDamage(SPELL_FIRE_FIRE_SPIKE, 1, MASTERY_EXPERT, 0);
+        EXPECT_GE(damage, 1);
+        EXPECT_LE(damage, 8);
+        rolledAboveSix |= damage > 6;
+    }
+    EXPECT_TRUE(rolledAboveSix);
+    EXPECT_EQ(CalcSpellDamage(SPELL_FIRE_INFERNO, 7, MASTERY_MASTER, 0), 26);
+    EXPECT_EQ(CalcSpellDamage(SPELL_EARTH_DEATH_BLOSSOM, 7, MASTERY_MASTER, 0), 34);
+}

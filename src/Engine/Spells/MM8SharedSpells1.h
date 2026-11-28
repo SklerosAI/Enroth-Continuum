@@ -22,6 +22,16 @@ enum class Refusal {
 using enum Refusal;
 
 /**
+ * @param spell                         Engine spell, one of MM8's numbers 1 to 44.
+ * @param spellLevel                    Caster's level in the spell's skill.
+ * @param mastery                       Caster's mastery in the spell's skill.
+ * @param targetHp                      Hit points of the monster hit.
+ * @return                              Damage that MM8's spell damage function 0x43962C hard-codes for the spell, or
+ *                                      nothing for a spell that rolls its spell table row.
+ */
+std::optional<int> sharedSpellDamage(SpellId spell, int spellLevel, Mastery mastery, int targetHp);
+
+/**
  * @param character                     Party member with the Weak condition.
  * @return                              Whether the member's weakness doesn't stop Haste. Only MM8 with
  *                                      `gameplay.fix_haste_dead_weak_members` ignores a dead or eradicated member, as

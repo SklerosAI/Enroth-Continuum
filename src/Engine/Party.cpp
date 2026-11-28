@@ -129,6 +129,7 @@ void Party::zero(bool resetMouseCursor) {
     days_played_without_rest = 1;
     _questBits.reset();
     pArcomageWins.fill(0);
+    mm8ArcomageWins.fill(false);
     arenaState = ARENA_STATE_INITIAL;
     arenaLevel = ARENA_LEVEL_INVALID;
     uNumArenaWins.fill(0);
@@ -138,6 +139,7 @@ void Party::zero(bool resetMouseCursor) {
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;
     architectRingClaimed = false;
+    warlordRingClaimed = false;
     _autonoteBits.reset();
     uNumArcomageWins = 0;
     uNumArcomageLoses = 0;
@@ -1101,6 +1103,8 @@ void Party::initializeCollectedArtifactsFromOwnedItems() {
 void Party::recordArtifactAcquisition(const Item &item) {
     if (engine && arcomage::isArchitectRing(engine->gameTitle(), item.itemId))
         architectRingClaimed = true;
+    if (engine && arcomage::isWarlordRing(engine->gameTitle(), item.itemId))
+        warlordRingClaimed = true;
     if (this == pParty && engine && engine->gameTitle() == GameTitle::MM6) {
         mm6::recordArtifactAcquisition(item.itemId);
         return;

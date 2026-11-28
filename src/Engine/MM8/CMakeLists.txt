@@ -54,6 +54,17 @@ add_library(engine_mm8_service_rules STATIC MM8ServiceRules.cpp MM8ServiceRules.
 target_link_libraries(engine_mm8_service_rules PUBLIC engine_mm8_executable utility)
 target_check_style(engine_mm8_service_rules)
 
+add_library(engine_mm8_arcomage STATIC MM8ArcomageRules.cpp MM8ArcomageRules.h)
+target_link_libraries(engine_mm8_arcomage PUBLIC engine engine_mm8_executable)
+target_check_style(engine_mm8_arcomage)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_arcomage OBJECT Tests/MM8ArcomageRules_ut.cpp)
+    target_link_libraries(test_engine_mm8_arcomage PUBLIC testing_unit engine_mm8_arcomage)
+    target_check_style(test_engine_mm8_arcomage)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_arcomage)
+endif()
+
 if(OE_BUILD_TESTS)
     add_library(test_engine_mm8_service_rules OBJECT Tests/MM8ServiceRules_ut.cpp)
     target_link_libraries(test_engine_mm8_service_rules PUBLIC testing_unit engine_mm8_service_rules)

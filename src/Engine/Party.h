@@ -344,6 +344,7 @@ struct Party {
     unsigned char days_played_without_rest = 0;
     IndexedBitset<QBIT_FIRST, QBIT_LAST> _questBits;
     IndexedArray<bool, HOUSE_FIRST_ARCOMAGE_TAVERN, HOUSE_LAST_ARCOMAGE_TAVERN> pArcomageWins;
+    std::array<bool, 11> mm8ArcomageWins = {};
     ArenaState arenaState = ARENA_STATE_INITIAL;
     ArenaLevel arenaLevel = ARENA_LEVEL_INVALID;
     IndexedArray<uint8_t, ARENA_LEVEL_FIRST_VALID, ARENA_LEVEL_LAST_VALID> uNumArenaWins;
@@ -352,6 +353,7 @@ struct Party {
     std::array<bool, 43> mm8GeneratedArtifacts = {}; // Native MM8 artifact IDs 500..542, separate from legacy saves.
     bool artifactCollectionInitialized = false;
     bool architectRingClaimed = false;
+    bool warlordRingClaimed = false;
     uint8_t artifactCollectionVersion = 0;
     IndexedBitset<1, 208> _autonoteBits;
     int uNumArcomageWins = 0;

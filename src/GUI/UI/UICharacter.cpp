@@ -813,7 +813,9 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
             ++num_skills_drawn;
             y_offset = button->rect.y;
 
-            const CombinedSkillValue displayed = arcomage::applySkillEffects(*player, skill, player->getSkillValue(skill));
+            const CombinedSkillValue trained = player->getSkillValue(skill);
+            const bool ringEffect = arcomage::applySkillEffects(*player, skill, trained) != trained;
+            const CombinedSkillValue displayed = ringEffect ? player->getActualSkillValue(skill) : trained;
             const int invested = player->getSkillValue(skill).level();
             int skill_level = displayed.level();
 

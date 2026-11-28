@@ -27,12 +27,16 @@ constexpr ItemId magisterItem = static_cast<ItemId>(299);
 
 class ChampionshipChest final : public GUIWindow_Chest {
  public:
-    explicit ChampionshipChest(int id) : GUIWindow_Chest(id) {}
+    ChampionshipChest(int id, GUIButton *houseExit) : GUIWindow_Chest(id), _houseExit(houseExit) {}
     ~ChampionshipChest() override {
         if (rewardChest && *rewardChest + 1 == vChests.size())
             vChests.pop_back();
         rewardChest.reset();
+        pBtn_ExitCancel = _houseExit;
     }
+
+ private:
+    GUIButton *_houseExit;
 };
 
 } // namespace
@@ -95,11 +99,13 @@ bool openArcomageRewardChest(HouseId house) {
     }
     const int id = vChests.size();
     vChests.push_back(std::move(chest));
+    GUIButton *houseExit = pBtn_ExitCancel;
     try {
-        auto window = std::make_unique<ChampionshipChest>(id);
+        auto window = std::make_unique<ChampionshipChest>(id, houseExit);
         rewardChest = id;
         pGUIWindow_CurrentChest = std::move(window);
     } catch (...) {
+        pBtn_ExitCancel = houseExit;
         vChests.pop_back();
         throw;
     }

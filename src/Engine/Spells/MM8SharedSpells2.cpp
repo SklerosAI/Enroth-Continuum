@@ -6,8 +6,6 @@
 #include <functional>
 #include <vector>
 
-#include <fmt/format.h>
-
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/EngineIocContainer.h"
@@ -27,6 +25,7 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Exception.h"
+#include "Utility/String/Format.h"
 
 namespace mm8 {
 

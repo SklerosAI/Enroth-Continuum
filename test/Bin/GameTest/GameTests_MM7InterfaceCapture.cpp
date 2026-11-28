@@ -316,6 +316,8 @@ GAME_TEST(MM7InterfaceCapture, DISABLED_CharacterScreens) {
         ASSERT_FALSE(::testing::Test::HasFatalFailure());
     }
     ASSERT_FALSE(ringscreenactive());
+    if (minotaurs)
+        ASSERT_TRUE(character.inventory.equip(ITEM_SLOT_GAUNTLETS, Item(ITEM_ARTIFACT_FORGE_GAUNTLETS)));
     game.pressAndReleaseButton(BUTTON_LEFT, {615, 315});
     game.tick(2);
     expectCharacterTab(WINDOW_CHARACTER_INVENTORY);

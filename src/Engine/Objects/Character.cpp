@@ -555,7 +555,7 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
             break;
 
         case ITEM_ARTIFACT_ELFBANE:
-            return IsRaceGoblin();
+            return IsRaceGoblin() || GetRace() == RACE_MINOTAUR;
             break;
 
         case ITEM_ARTIFACT_MINDS_EYE:
@@ -567,7 +567,7 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
             break;
 
         case ITEM_ARTIFACT_FORGE_GAUNTLETS:
-            return IsRaceDwarf();
+            return IsRaceDwarf() || GetRace() == RACE_MINOTAUR;
             break;
 
         case ITEM_ARTIFACT_HEROS_BELT:

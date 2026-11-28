@@ -64,8 +64,10 @@ The defaults total 73. Intellect and Speed cost two creation points per attribut
 
 Native step and refund rules remain. From the odd Endurance start, exact +2 steps reach 29 under the ceiling of 30.
 This profile replaces the earlier MM7 +2 Endurance proposal. Existing saved attributes are not rewritten.
-Helmets, boots and shields are prohibited by Minotaur race, including when using native classes. Body armor remains
-subject to ordinary class skill requirements. Race, class and both appearances survive native save/load.
+Helmets, boots and shields are prohibited by Minotaur race, including when using native classes. Minotaurs also
+qualify for Dwarf- and Goblin-restricted equipment, including Forge Gauntlets and Elfbane. Learned skills, slot,
+alignment and other ordinary restrictions still apply. The hybrid covers at least the corresponding Cleric tier's
+weapon and body-armor skill access. Body armor remains subject to ordinary class skill requirements. Race, class and both appearances survive native save/load.
 
 ## MM7 weapon fitting
 

@@ -1703,6 +1703,11 @@ GAME_TEST(MM7MinotaurCleric, CreationMartialMagicAndSaveLoad) {
         EXPECT_EQ(minotaur::masteryCap(cls, SKILL_AXE),
                   minotaur::martialRules().caps[cls >= CLASS_MINOTAUR_LORD][static_cast<int>(SKILL_AXE)]);
         EXPECT_EQ(minotaur::masteryCap(cls, SKILL_SHIELD), MASTERY_NONE);
+        for (int value = static_cast<int>(SKILL_STAFF); value <= static_cast<int>(SKILL_PLATE); ++value) {
+            const Skill skill = static_cast<Skill>(value);
+            if (skill != SKILL_SHIELD)
+                EXPECT_GE(minotaur::masteryCap(cls, skill), minotaur::masteryCap(minotaur::clericClass(GameTitle::MM7, cls), skill));
+        }
         EXPECT_FALSE(localization->className(cls).empty());
         engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(true);
         EXPECT_TRUE(character.matchesAttackPreference(ATTACK_PREFERENCE_CLERIC));
@@ -2002,4 +2007,53 @@ GAME_TEST(MM7MinotaurCleric, RotatedOffhandKeepsPixelsAndClickTarget) {
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_DAGGER);
     ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_MAIN_HAND));
     EXPECT_EQ(character.inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, ITEM_CRUDE_AXE);
+}
+
+GAME_TEST(MM7MinotaurCleric, DwarfGoblinEquipmentKeepsSkillAndAlignmentRequirements) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    character.inventory.clear();
+    game.goToInventory(0);
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELVEN_CHAINMAIL));
+    const Skill weaponSkill = Item(ITEM_ARTIFACT_ELFBANE).skill();
+    EXPECT_NE(minotaur::masteryCap(character.classType, weaponSkill), MASTERY_NONE);
+    character.setSkillValue(weaponSkill, CombinedSkillValue());
+    pParty->setHoldingItem(Item(ITEM_ARTIFACT_ELFBANE));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_ARTIFACT_ELFBANE);
+    EXPECT_FALSE(character.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    character.setSkillValue(weaponSkill, CombinedSkillValue::novice());
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    EXPECT_EQ(character.inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, ITEM_ARTIFACT_ELFBANE);
+    pParty->setHoldingItem(Item(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+    game.tick(2);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_GAUNTLETS));
+    EXPECT_EQ(character.inventory.entry(ITEM_SLOT_GAUNTLETS)->itemId, ITEM_ARTIFACT_FORGE_GAUNTLETS);
+    pParty->alignment = PartyAlignment_Good;
+    pParty->_questBits.set(QBIT_LIGHT_PATH);
+    pParty->_questBits.reset(QBIT_DARK_PATH);
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_ETHRICS_STAFF));
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_JUSTICE));
+    pParty->alignment = PartyAlignment_Evil;
+    pParty->_questBits.set(QBIT_DARK_PATH);
+    pParty->_questBits.reset(QBIT_LIGHT_PATH);
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_ETHRICS_STAFF));
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_RELIC_JUSTICE));
+    character.classType = CLASS_KNIGHT;
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
+    EXPECT_TRUE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
+    character.uCurrentFace = 0;
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
+    EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
 }

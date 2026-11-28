@@ -134,3 +134,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-28: Added the MM7 Minotaur race alongside the separate Minotaur-Cleric class, the owner's revised racial
   creation profile, Master Merchant access and native off-hand rotation with matching equipment click targets.
   Body and armor scale are retained. Gameplay portrait and weapon visual acceptance remain open.
+
+- 2026-11-28: Minotaur race qualifies for Dwarf- and Goblin-restricted gear while retaining learned-skill, alignment
+  and prohibited-slot checks. Hybrid weapon/body-armor skills cover Cleric access, with equipment-control regressions.

@@ -446,12 +446,12 @@ void expectArchitectCheckpoint(int wearer) {
     int rings = pParty->pPickedItem.itemId == ITEM_ARTIFACT_ARCHITECTS_RING;
     for (int i = 0; i < 4; ++i) {
         rings += std::ranges::distance(pParty->pCharacters[i].inventory.entries(ITEM_ARTIFACT_ARCHITECTS_RING));
-        EXPECT_EQ(pParty->pCharacters[i].architectAlchemyTraining, i == 0 || i == 2);
+        EXPECT_FALSE(pParty->pCharacters[i].architectAlchemyTraining);
         EXPECT_EQ(pParty->pCharacters[i].wearsItem(ITEM_ARTIFACT_ARCHITECTS_RING), i == wearer);
     }
     EXPECT_EQ(rings, 1);
-    EXPECT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(10, MASTERY_GRANDMASTER));
-    EXPECT_EQ(pParty->pCharacters[2].getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_GRANDMASTER));
+    EXPECT_EQ(pParty->pCharacters[0].getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    EXPECT_EQ(pParty->pCharacters[2].getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_EXPERT));
     EXPECT_EQ(pParty->pCharacters[wearer].getActualSkillValue(SKILL_ALCHEMY),
               CombinedSkillValue(wearer == 0 ? 15 : 17, MASTERY_GRANDMASTER));
     for (const Chest &chest : vChests)
@@ -471,10 +471,9 @@ GAME_TEST(MM7SideQuestCheckpoint, DISABLED_WriteArchitectRing) {
     pParty->setHoldingItem(chest->inventory.take(chest->inventory.find(ITEM_ARTIFACT_ARCHITECTS_RING)));
     const Item ring = pParty->takeHoldingItem();
     ASSERT_TRUE(pParty->pCharacters[0].inventory.equip(ITEM_SLOT_RING1, ring));
-    // This fixture isolates the durable state. Ordinary training and investment are covered by the regular cases.
+    // The temporary grant survives fresh-process loading without teaching either recipient Alchemy.
     for (int i : {0, 2}) {
-        pParty->pCharacters[i].setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(10 + i, MASTERY_GRANDMASTER));
-        pParty->pCharacters[i].architectAlchemyTraining = true;
+        pParty->pCharacters[i].setSkillValue(SKILL_ALCHEMY, i == 0 ? CombinedSkillValue::none() : CombinedSkillValue(12, MASTERY_EXPERT));
     }
     expectArchitectCheckpoint(0);
     game.runGameRoutine([] { saveGame(false, false, checkpointSlot, "Architect ring checkpoint"); });

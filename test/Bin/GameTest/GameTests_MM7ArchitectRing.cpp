@@ -30,23 +30,6 @@ void equipRing(Character &character) {
     ASSERT_TRUE(character.inventory.equip(ITEM_SLOT_RING1, ring));
 }
 
-void teachAlchemy(Mastery mastery) {
-    const int event = 200 + static_cast<int>(SKILL_ALCHEMY) * 3 + static_cast<int>(mastery) - 2;
-    for (NPCData &teacher : pNPCStats->pNPCData) {
-        const std::array events = {teacher.dialogue_1_evt_id, teacher.dialogue_2_evt_id, teacher.dialogue_3_evt_id,
-                                   teacher.dialogue_4_evt_id, teacher.dialogue_5_evt_id, teacher.dialogue_6_evt_id};
-        auto found = std::ranges::find(events, event);
-        if (found == events.end())
-            continue;
-        DialogueId line = static_cast<DialogueId>(static_cast<int>(DIALOGUE_SCRIPTED_LINE_1) + (found - events.begin()));
-        ASSERT_EQ(handleScriptedNPCTopicSelection(line, &teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
-        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
-        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
-        return;
-    }
-    FAIL() << "Native Alchemy teacher not found";
-}
-
 void leaveHouse(EngineController &game) {
     for (int n = 0; n < 4 && current_screen_type != SCREEN_GAME; ++n) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -76,12 +59,12 @@ GAME_TEST(MM7ArchitectRing, LearnedUtilityBonusesEquipmentAndTransfer) {
     for (Skill skill : allVisibleSkills()) {
         SCOPED_TRACE(static_cast<int>(skill));
         const bool applies = std::ranges::find(utility, skill) != utility.end();
-        EXPECT_EQ(first.getActualSkillValue(skill).level(), before[static_cast<int>(skill)] + (applies ? 5 : 0));
+        EXPECT_EQ(first.getActualSkillValue(skill).level(), skill == SKILL_ALCHEMY ? 15 : before[static_cast<int>(skill)] + (applies ? 5 : 0));
         EXPECT_EQ(first.getSkillValue(skill), CombinedSkillValue(3, MASTERY_NOVICE));
         EXPECT_EQ(second.getActualSkillValue(skill).level(), 3);
     }
     first.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
-    EXPECT_EQ(first.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    EXPECT_EQ(first.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
     first.inventory.entry(ITEM_SLOT_RING1)->flags |= ITEM_BROKEN;
     EXPECT_EQ(first.maxSkillMastery(SKILL_ALCHEMY), minotaur::masteryCap(first.classType, SKILL_ALCHEMY));
     EXPECT_EQ(first.getActualSkillValue(SKILL_REPAIR).level(), before[static_cast<int>(SKILL_REPAIR)]);
@@ -90,43 +73,37 @@ GAME_TEST(MM7ArchitectRing, LearnedUtilityBonusesEquipmentAndTransfer) {
     ASSERT_TRUE(second.inventory.equip(ITEM_SLOT_RING1, transferred));
     EXPECT_EQ(first.getActualSkillValue(SKILL_REPAIR).level(), before[static_cast<int>(SKILL_REPAIR)]);
     EXPECT_EQ(second.getActualSkillValue(SKILL_REPAIR).level(), 8);
-    EXPECT_EQ(second.maxSkillMastery(SKILL_ALCHEMY), MASTERY_GRANDMASTER);
+    EXPECT_EQ(second.maxSkillMastery(SKILL_ALCHEMY), minotaur::masteryCap(second.classType, SKILL_ALCHEMY));
     EXPECT_EQ(pItemTable->items[ITEM_ARTIFACT_ARCHITECTS_RING].rarity, RARITY_ARTIFACT);
     EXPECT_FALSE(transferred.canSellRepairIdentifyAt(HOUSE_MAGIC_SHOP_EMERALD_ISLAND));
     EXPECT_EQ(engine->resources()->iconSize(arcomage::architectIcon), Sizei(32, 32));
     EXPECT_EQ(engine->resources()->icon(arcomage::architectIcon).size(), Sizei(32, 32));
 }
 
-GAME_TEST(MM7ArchitectRing, KnightBuysAlchemyAndPaysOrdinarySkillPoints) {
+GAME_TEST(MM7ArchitectRing, TemporaryUnlearnedSkillDoesNotChangePurchaseOrInvestmentRules) {
     engine->config->debug.NoMargaret.setValue(true);
     game.startNewGame();
     pParty->setActiveCharacterIndex(0);
     Character &knight = pParty->pCharacters[0];
     ASSERT_EQ(knight.classType, CLASS_KNIGHT);
-    ASSERT_EQ(minotaur::masteryCap(knight.classType, SKILL_ALCHEMY), MASTERY_NONE);
     knight.inventory.clear();
+    knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
     equipRing(knight);
+    EXPECT_EQ(knight.maxSkillMastery(SKILL_ALCHEMY), MASTERY_NONE);
+    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
     pParty->SetGold(10000);
-    // Enter the ordinary shop UI and buy the advertised skill at its normal price.
     game.runGameRoutine([&] {
         ASSERT_TRUE(enterHouse(HOUSE_ALCHEMY_SHOP_EMERALD_ISLAND));
         createHouseUI(HOUSE_ALCHEMY_SHOP_EMERALD_ISLAND);
     });
     game.tick();
-    ASSERT_TRUE(window_SpeakInHouse);
     game.pressGuiButton("HouseDialogue_Option3");
     game.tick();
     const auto options = window_SpeakInHouse->listDialogueOptions();
-    auto alchemy = std::ranges::find(options, DIALOGUE_LEARN_ALCHEMY);
-    ASSERT_NE(alchemy, options.end());
-    const int gold = pParty->GetGold();
-    game.pressGuiButton(fmt::format("HouseDialogue_Option{}", alchemy - options.begin()));
-    game.tick();
-    EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::novice());
-    EXPECT_LT(pParty->GetGold(), gold);
-    EXPECT_TRUE(knight.architectAlchemyTraining);
+    EXPECT_EQ(std::ranges::find(options, DIALOGUE_LEARN_ALCHEMY), options.end());
+    EXPECT_EQ(pParty->GetGold(), 10000);
     leaveHouse(game);
-    knight.uSkillPoints = 2;
+    knight.uSkillPoints = 20;
     game.goToInventory(0);
     game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
     game.tick();
@@ -137,18 +114,18 @@ GAME_TEST(MM7ArchitectRing, KnightBuysAlchemyAndPaysOrdinarySkillPoints) {
     ASSERT_NE(skill, buttons.end());
     game.pressAndReleaseButton(BUTTON_LEFT, (*skill)->rect.center());
     game.tick();
-    EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::novice(2));
-    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(7, MASTERY_NOVICE));
-    EXPECT_EQ(knight.uSkillPoints, 0);
+    EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    EXPECT_EQ(knight.uSkillPoints, 20);
     game.goToGame();
+    knight.inventory.take(knight.inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
 }
 
-GAME_TEST(MM7ArchitectRing, AllClassesTrainWithInvestmentAndKeepTrainingOnReload) {
+GAME_TEST(MM7ArchitectRing, EveryClassReceivesTemporaryMasteryWithoutChangingTrainedState) {
     game.startNewGame();
     pParty->setActiveCharacterIndex(0);
     Character &learner = pParty->pCharacters[0];
     learner.inventory.clear();
-    pParty->SetGold(10000000);
     std::vector<Class> classes = {CLASS_KNIGHT, CLASS_THIEF, CLASS_MONK, CLASS_PALADIN, CLASS_ARCHER, CLASS_RANGER,
                                   CLASS_CLERIC, CLASS_DRUID, CLASS_SORCERER};
     if (mm7::mods::dragoonClassEnabled(engine->gameTitle()))
@@ -158,51 +135,63 @@ GAME_TEST(MM7ArchitectRing, AllClassesTrainWithInvestmentAndKeepTrainingOnReload
     for (Class cls : classes) {
         SCOPED_TRACE(static_cast<int>(cls));
         learner.classType = cls;
-        equipRing(learner);
-        for (Mastery mastery : {MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
-            const int required = mastery == MASTERY_EXPERT ? 4 : mastery == MASTERY_MASTER ? 7 : 10;
-            const Mastery previous = static_cast<Mastery>(static_cast<int>(mastery) - 1);
-            learner.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(required - 1, previous));
-            const int gold = pParty->GetGold();
-            teachAlchemy(mastery);
-            EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(required - 1, previous));
-            EXPECT_EQ(pParty->GetGold(), gold);
-            if (mastery != MASTERY_EXPERT) {
-                learner.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(required, MASTERY_NOVICE));
-                teachAlchemy(mastery);
-                EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(required, MASTERY_NOVICE));
-                EXPECT_EQ(pParty->GetGold(), gold);
-            }
-            learner.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(required, previous));
-            teachAlchemy(mastery);
-            EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(required, mastery));
-            EXPECT_LT(pParty->GetGold(), gold);
+        const Mastery native = learner.maxSkillMastery(SKILL_ALCHEMY);
+        for (CombinedSkillValue raw : {CombinedSkillValue::none(), CombinedSkillValue(4, MASTERY_EXPERT),
+                                       CombinedSkillValue(21, MASTERY_MASTER), CombinedSkillValue(61, MASTERY_GRANDMASTER)}) {
+            learner.setSkillValue(SKILL_ALCHEMY, raw);
+            const CombinedSkillValue before = learner.getActualSkillValue(SKILL_ALCHEMY);
+            equipRing(learner);
+            const int expected = std::max(std::max(before.level(), 10), std::min(std::max(before.level(), 10) + 5, 60));
+            EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(expected, MASTERY_GRANDMASTER));
+            EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), raw);
+            EXPECT_EQ(learner.maxSkillMastery(SKILL_ALCHEMY), native);
+            learner.inventory.take(learner.inventory.entry(ITEM_SLOT_RING1));
+            EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), before);
+            EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), raw);
         }
-        learner.inventory.take(learner.inventory.entry(ITEM_SLOT_RING1));
-        EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(10, MASTERY_GRANDMASTER));
-        const Mastery native = minotaur::masteryCap(cls, SKILL_ALCHEMY);
-        EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), native == MASTERY_NONE ? CombinedSkillValue::none() : CombinedSkillValue(10, native));
     }
     learner.classType = CLASS_KNIGHT;
+    learner.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
     equipRing(learner);
     pParty->architectRingClaimed = true;
     const Blob saved = game.saveGame();
-    learner.architectAlchemyTraining = false;
-    learner.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
-    pParty->architectRingClaimed = false;
     game.loadGame(saved);
     EXPECT_TRUE(pParty->architectRingClaimed);
-    EXPECT_TRUE(learner.architectAlchemyTraining);
+    EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
     EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
-    Item ring = learner.inventory.take(learner.inventory.entry(ITEM_SLOT_RING1));
+    learner.inventory.take(learner.inventory.entry(ITEM_SLOT_RING1));
     EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
-    EXPECT_EQ(learner.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(10, MASTERY_GRANDMASTER));
-    const Blob unequipped = game.saveGame();
-    game.loadGame(unequipped);
-    EXPECT_TRUE(learner.architectAlchemyTraining);
-    EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
-    ASSERT_TRUE(learner.inventory.equip(ITEM_SLOT_RING1, ring));
-    EXPECT_EQ(learner.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+}
+
+GAME_TEST(MM7ArchitectRing, FullSetGivesThreeGrandmastersAndOneBonusToAllLearnedSkills) {
+    game.startNewGame();
+    Character &wearer = pParty->pCharacters[0];
+    wearer.inventory.clear();
+    for (Skill skill : allVisibleSkills())
+        wearer.setSkillValue(skill, CombinedSkillValue::novice(3));
+    for (Skill special : {SKILL_MEDITATION, SKILL_ALCHEMY, SKILL_ARMSMASTER})
+        wearer.setSkillValue(special, CombinedSkillValue::none());
+    equipRing(wearer);
+    ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING2, Item(static_cast<ItemId>(798))));
+    ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING3, Item(static_cast<ItemId>(797))));
+    for (Skill skill : allVisibleSkills()) {
+        if (skill == SKILL_DIPLOMACY || skill == SKILL_THIEVERY)
+            continue;
+        SCOPED_TRACE(static_cast<int>(skill));
+        const bool special = skill == SKILL_MEDITATION || skill == SKILL_ALCHEMY || skill == SKILL_ARMSMASTER;
+        EXPECT_EQ(wearer.getActualSkillValue(skill), special ? CombinedSkillValue(15, MASTERY_GRANDMASTER) : CombinedSkillValue::novice(8));
+        EXPECT_EQ(wearer.getSkillValue(skill), special ? CombinedSkillValue::none() : CombinedSkillValue::novice(3));
+    }
+    wearer.inventory.take(wearer.inventory.entry(ITEM_SLOT_RING2));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    wearer.inventory.take(wearer.inventory.entry(ITEM_SLOT_RING3));
+    wearer.inventory.take(wearer.inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    const Blob saved = game.saveGame();
+    game.loadGame(saved);
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue::none());
 }
 
 GAME_TEST(MM7ArchitectRing, BlackPotionMixAndPermanentStatUseRemainNative) {
@@ -212,12 +201,8 @@ GAME_TEST(MM7ArchitectRing, BlackPotionMixAndPermanentStatUseRemainNative) {
     knight.inventory.clear();
     equipRing(knight);
     pParty->SetGold(100000);
-    knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(10, MASTERY_MASTER));
-    EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY).mastery(), MASTERY_MASTER);
-    teachAlchemy(MASTERY_GRANDMASTER);
-    game.tick(2); // The ordinary trainer queues an Escape after purchase.
-    game.goToGame();
-    ASSERT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY).mastery(), MASTERY_GRANDMASTER);
+    knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
+    ASSERT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
     ItemId first = ITEM_NULL;
     ItemId second = ITEM_NULL;
     for (ItemId a : Segment(ITEM_FIRST_REAL_POTION, ITEM_LAST_REAL_POTION))
@@ -291,13 +276,11 @@ GAME_TEST(MM7ArchitectRing, RemovingRingKeepsNativeHiredAlchemyHelp) {
             const int bonus = (herbalist ? 4 : 0) + (apothecary ? 8 : 0);
             const CombinedSkillValue nativeHelp = bonus ? CombinedSkillValue::novice(bonus) : CombinedSkillValue::none();
             ASSERT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), nativeHelp);
-            knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue(10, MASTERY_GRANDMASTER));
-            knight.architectAlchemyTraining = true;
             equipRing(knight);
-            EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15 + bonus, MASTERY_GRANDMASTER));
+            EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(std::max(10, bonus) + 5, MASTERY_GRANDMASTER));
             knight.inventory.take(knight.inventory.entry(ITEM_SLOT_RING1));
             EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), nativeHelp);
-            EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+            EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
         }
     }
 }

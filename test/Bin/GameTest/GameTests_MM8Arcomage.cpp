@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -7,8 +9,11 @@
 #include "Engine/Engine.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -77,9 +82,19 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     createArcomageHero(game);
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8609, -15609, 265), 0);
     ASSERT_TRUE(mm8::isArcomageRewardChest(static_cast<int>(engine->_currentLoadedMapId), 18, engine->_localEventMap));
+    const Chest originalChest = vChests[18];
+    const auto nativeContents = [](const Chest &chest) {
+        std::vector<ItemId> items;
+        for (auto entry : chest.inventory.entries())
+            if (entry->itemId != ITEM_ARTIFACT_WARLORDS_RING)
+                items.push_back(entry->itemId);
+        std::ranges::sort(items);
+        return items;
+    };
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_FALSE(vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING));
     EXPECT_FALSE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)]);
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 597)); });
     game.tick();
@@ -97,4 +112,70 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_CHEST);
+    EXPECT_EQ(nativeContents(vChests[18]), nativeContents(originalChest));
+    ASSERT_TRUE(vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING));
+    EXPECT_EQ(std::ranges::distance(vChests[18].inventory.entries(ITEM_ARTIFACT_WARLORDS_RING)), 1);
+    EXPECT_FALSE(pParty->warlordRingClaimed);
+    const InventoryEntry ring = vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING);
+    const Pointi click = chestTable[vChests[18].chestTypeId].inventoryOffset + ring.geometry().topLeft() * 32 + Pointi(16, 16);
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_ARTIFACT_WARLORDS_RING);
+    EXPECT_TRUE(pParty->warlordRingClaimed);
+    pParty->placeHeldItemInInventoryOrDrop();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    vChests[18] = originalChest; // Model a regenerated map chest, keeping the party's acquired identity ledger.
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_CHEST);
+    EXPECT_FALSE(vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING));
+    EXPECT_EQ(nativeContents(vChests[18]), nativeContents(originalChest));
+}
+
+GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
+    createArcomageHero(game);
+    pParty->pCharacters.rosterAt(1) = pParty->pCharacters[0];
+    constexpr std::array<size_t, 2> members = {0, 1};
+    pParty->pCharacters.setActiveRosterIds(members);
+    Character &first = pParty->pCharacters[0];
+    Character &second = pParty->pCharacters[1];
+    first.inventory.clear();
+    second.inventory.clear();
+    std::array<int, 39> before{};
+    for (int native = 0; native < 39; ++native) {
+        const Skill skill = *mm8::engineSkill(native);
+        first.setSkillValue(skill, CombinedSkillValue::novice(3));
+        second.setSkillValue(skill, CombinedSkillValue::novice(3));
+        before[native] = first.getActualSkillValue(skill).level();
+    }
+    const Mastery classCap = first.maxSkillMastery(SKILL_ARMSMASTER);
+    Item ring(ITEM_ARTIFACT_WARLORDS_RING);
+    ring.SetIdentified();
+    ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_RING1, ring));
+    for (int native = 0; native < 39; ++native) {
+        const Skill skill = *mm8::engineSkill(native);
+        const bool physical = native <= 11 || native == 27 || native == 32 || native == 33;
+        SCOPED_TRACE(native);
+        if (skill == SKILL_ARMSMASTER)
+            EXPECT_EQ(first.getActualSkillValue(skill), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+        else
+            EXPECT_EQ(first.getActualSkillValue(skill).level(), before[native] + (physical ? 5 : 0));
+        EXPECT_EQ(first.getSkillValue(skill), CombinedSkillValue::novice(3));
+    }
+    EXPECT_EQ(first.maxSkillMastery(SKILL_ARMSMASTER), classCap);
+    first.setSkillValue(SKILL_AXE, CombinedSkillValue::none());
+    EXPECT_EQ(first.getActualSkillValue(SKILL_AXE), CombinedSkillValue::none());
+    first.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue::none());
+    EXPECT_EQ(first.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    EXPECT_EQ(first.getSkillValue(SKILL_ARMSMASTER), CombinedSkillValue::none());
+    first.inventory.entry(ITEM_SLOT_RING1)->flags |= ITEM_BROKEN;
+    EXPECT_EQ(first.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue::none());
+    first.inventory.entry(ITEM_SLOT_RING1)->flags &= ~ITEM_BROKEN;
+    Item transferred = first.inventory.take(first.inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(first.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue::none());
+    ASSERT_TRUE(second.inventory.equip(ITEM_SLOT_RING1, transferred));
+    EXPECT_EQ(second.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+    second.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(17, MASTERY_GRANDMASTER));
+    EXPECT_EQ(second.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(22, MASTERY_GRANDMASTER));
 }

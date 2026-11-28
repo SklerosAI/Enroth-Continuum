@@ -103,7 +103,8 @@ enum class HouseServiceOption {
     HaveADrink,
     TipBarkeep,
     Travel,
-    FixPrices
+    FixPrices,
+    Arcomage
 };
 
 /**

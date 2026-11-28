@@ -11,6 +11,7 @@ set(GUI_UI_HOUSES_SOURCES
         MM6ShopPrices.cpp
         MM6ShopStock.cpp
         MM6SkillGuild.cpp
+        MM6Arcomage.cpp
         MM6Tavern.cpp
         MM6Temple.cpp
         MM6Training.cpp
@@ -34,6 +35,7 @@ set(GUI_UI_HOUSES_HEADERS
         MM6ShopPrices.h
         MM6ShopStock.h
         MM6SkillGuild.h
+        MM6Arcomage.h
         MM6Tavern.h
         MM6Temple.h
         MM6Training.h

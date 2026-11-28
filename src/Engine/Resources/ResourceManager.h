@@ -59,6 +59,9 @@ class ResourceManager {
     /** Whether the explicitly supplied vanilla MM8 archive has both optional MM6 Minotaur appearances. */
     bool hasMinotaurArt() const { return _minotaurIcons.isOpen(); }
 
+    /** Whether the explicitly supplied original MM7 archive has the MM6 minigame artwork. */
+    bool hasArcomageArt() const { return _arcomageIcons.isOpen(); }
+
     /**
      * @param filename                  Name of an image in `bitmaps.lod`, case-insensitive.
      * @return                          The desaturated bitmap, or an empty image if there is no such bitmap.
@@ -152,6 +155,7 @@ class ResourceManager {
     GameResourceArchive _iconsLodReader;
     GameResourceArchive _localizedLodReader;
     LodReader _minotaurIcons;
+    LodReader _arcomageIcons;
     LodReader _bitmapsLodReader;
     LodReader _spritesLodReader;
     ResourceMaskTable _masks;

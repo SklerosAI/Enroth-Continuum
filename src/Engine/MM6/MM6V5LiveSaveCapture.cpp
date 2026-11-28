@@ -60,6 +60,7 @@
 #include "MM6V5FullSessionPreflight.h"
 #include "MM6V5SaveFields.h"
 #include "MM6BeaconRuntime.h"
+#include "MM6CustomItemIds.h"
 
 #include "MM6V5ActorRuntimeFields.h"
 #include "MM6V5DecorationRuntimeFields.h"
@@ -129,6 +130,14 @@ std::vector<std::uint8_t> captureUnchecked(
     std::span<const std::uint8_t> sourceV4,
     V5FirstMapCaptureBoundary boundary) {
     requireFirstMapLiveBoundary(boundary);
+    if (pParty->mm6ArcomageWins || pParty->magisterRingClaimed)
+        throw std::runtime_error("MM6 Arcomage progress requires the v7 save owner");
+    for (const Character &character : pParty->pCharacters)
+        for (InventoryConstEntry entry : character.inventory.entries())
+            if (std::to_underlying(entry->itemId) == importedWarlordItemId)
+                throw std::runtime_error("Imported championship artifact requires v7");
+    if (std::to_underlying(pParty->pPickedItem.itemId) == importedWarlordItemId)
+        throw std::runtime_error("Imported championship artifact requires v7");
     V4SaveFields saved = decodeV4Save(sourceV4, GameTitle::MM6);
     if (saved.v3.raw.metadata.header.mapFileName != "oute3.odm" ||
         saved.eventRuntime.maps.size() != 1 ||

@@ -8,6 +8,7 @@
 #include "Engine/Objects/Item.h"
 
 #include "MM6ItemRecord28.h"
+#include "MM6CustomItemIds.h"
 #include "MM6RawHeldItemSaveFields.h"
 
 namespace mm6 {
@@ -25,7 +26,7 @@ struct RawHeldCursorOwner {
 inline bool validRawHeldCursorRecord(const ItemRecord28 &record) {
     const std::uint32_t id = record.itemNumberRaw();
     if (id)
-        return id <= 580;
+        return isNativeOrCustomItemId(id);
     return std::all_of(record.begin(), record.begin() + 25,
                        [](std::uint8_t byte) { return byte == 0; });
 }
@@ -46,7 +47,7 @@ inline std::optional<RawHeldCursorOwner> freshRawHeldCursorOwner(GameTitle title
 inline std::optional<RawHeldCursorOwner> stageRawHeldCursorSet(
     const RawHeldCursorOwner &owner, const ItemRecord28 &incoming, GameTitle title) {
     if (!validRawHeldCursorOwner(owner, title) || owner.record.itemNumberRaw() ||
-        incoming.itemNumberRaw() < 1 || incoming.itemNumberRaw() > 580)
+        !isNativeOrCustomItemId(incoming.itemNumberRaw()))
         return std::nullopt;
     RawHeldCursorOwner staged = owner;
     staged.record = incoming; // Original setter copies all 28 bytes.

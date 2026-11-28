@@ -185,3 +185,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Grandmaster Armsmaster and Master Learning. Exact-party, vendor, spellbook and ordinary-teacher regressions added.
 - 2026-11-28: Added the native MM7 Architect's Ring to Gina Barnes's existing championship chest, with learned-only
   utility bonuses, equipped Alchemy training permissions, persistent earned training and a separate unique-claim ledger.
+
+- 2026-11-28: MM6 adds an inherited Arcomage championship, a locked New Sorpigal native reward chest and the optional v7 championship save owner.

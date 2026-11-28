@@ -172,3 +172,30 @@ UNIT_TEST(MM6PlainItemProjection, RawRecordFollowsValueCopyAcrossInventories) {
     reconstruct(mm7, &carried);
     EXPECT_FALSE(carried.mm6RawRecord);
 }
+
+
+UNIT_TEST(MM6PlainItemProjection, ImportedChampionshipRingHasOnlyPlainArtifactSemantics) {
+    ItemTable table;
+    const ItemId id = static_cast<ItemId>(581);
+    auto &data = table.items[id];
+    data.iconName = "images/arcomage-warlord.png";
+    data.type = ITEM_TYPE_RING;
+    data.rarity = RARITY_ARTIFACT;
+    mm6::ItemRecord28 raw;
+    raw.setWord(0, 581);
+    raw.setWord(20, 1);
+    auto projected = mm6::stagePlainItem(raw, table, GameTitle::MM6);
+    ASSERT_TRUE(projected);
+    EXPECT_EQ(mm6::capturePlainItem(*projected, table, GameTitle::MM6), raw);
+    data.rarity = RARITY_COMMON;
+    EXPECT_FALSE(mm6::stagePlainItem(raw, table, GameTitle::MM6));
+    data.rarity = RARITY_ARTIFACT;
+    data.type = ITEM_TYPE_POTION;
+    EXPECT_FALSE(mm6::stagePlainItem(raw, table, GameTitle::MM6));
+    data.type = ITEM_TYPE_RING;
+    raw.setWord(4, 1);
+    EXPECT_FALSE(mm6::stagePlainItem(raw, table, GameTitle::MM6));
+    raw.setWord(4, 0);
+    raw.setWord(0, 582);
+    EXPECT_FALSE(mm6::stagePlainItem(raw, table, GameTitle::MM6));
+}

@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "Arcomage/Arcomage.h"
+#include "GUI/UI/Houses/MM6Arcomage.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -585,6 +586,8 @@ void Game::processQueuedMessages() {
                                     current_screen_type = SCREEN_CHEST;
                                     continue;
                                 case SCREEN_CHEST:
+                                    if (mm6::closeArcomageRewardChest())
+                                        continue;
                                     pGUIWindow_CurrentChest = nullptr;
                                     current_screen_type = SCREEN_GAME;
                                     gameTimer->setPaused(false);

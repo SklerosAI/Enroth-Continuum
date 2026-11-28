@@ -29,6 +29,7 @@
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "MM6Archive.h"
+#include "MM6CustomItemIds.h"
 #include "MM6ArtifactCollection.h"
 #include "MM6BuffSaveFields.h"
 #include "MM6BeaconRuntime.h"
@@ -86,15 +87,13 @@ static std::optional<SessionResumeFields> decodeResumeFields(const SaveContainer
     return SessionResumeFields{decodeGeneratedNpcSection(container, GameTitle::MM6), decodeGameplayRngSection(container, GameTitle::MM6)};
 }
 
-static constexpr int MAX_ITEM_ID = 580;
-
 static void requireMM6(GameTitle title) {
     if (title != GameTitle::MM6)
         throw std::runtime_error("MM6 session save requires the MM6 title");
 }
 
 static bool isMM6ItemTemplate(std::int32_t id) {
-    return id >= 1 && id <= MAX_ITEM_ID && !pItemTable->items[static_cast<ItemId>(id)].iconName.empty();
+    return isNativeOrCustomItemId(id) && !pItemTable->items[static_cast<ItemId>(id)].iconName.empty();
 }
 
 static std::string deltaNameOf(std::string_view mapName) {
@@ -126,6 +125,8 @@ std::vector<std::uint8_t> encodeSessionSave(const SessionSaveFields &fields, Gam
         container.sections.push_back(std::move(*town));
     if (auto beacons = encodeBeaconSection(fields.beacons, title))
         container.sections.push_back(std::move(*beacons));
+    if (auto arcomage = encodeArcomageSection(fields.arcomage, title))
+        container.sections.push_back(std::move(*arcomage));
     if (auto thumbnail = encodeSaveThumbnailSection(fields.thumbnailRgba, title))
         container.sections.push_back(std::move(*thumbnail));
     return encodeSaveContainer(container);
@@ -146,7 +147,8 @@ SessionSaveFields decodeSessionSave(std::span<const std::uint8_t> bytes, GameTit
     result.rerolls = decodeChestRerollSection(container, title);
     result.lastTown = decodeLastTownSection(container, title);
     result.beacons = decodeBeaconSection(container, title);
-    constexpr std::array<std::array<char, 4>, 5> optionalTags = {{{'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}, {'L', 'T', 'W', 'N'}, {'B', 'E', 'A', 'C'}}};
+    result.arcomage = decodeArcomageSection(container, title);
+    constexpr std::array<std::array<char, 4>, 6> optionalTags = {{{'T', 'I', 'M', 'R'}, {'A', 'R', 'T', 'C'}, {'C', 'H', 'R', 'L'}, {'L', 'T', 'W', 'N'}, {'B', 'E', 'A', 'C'}, {'A', 'R', 'C', 'O'}}};
     std::erase_if(container.sections, [&](const SaveSection &section) { return std::ranges::contains(optionalTags, section.tag); });
     if (container.sections.size() != RAW_SECTIONS + 1)
         throw std::runtime_error("MM6 session save has a missing or extra section");
@@ -203,6 +205,9 @@ std::unique_ptr<StagedSessionSave> stageSessionSave(std::span<const std::uint8_t
         std::move(fields.maps), std::move(fields.timers), fields.artifacts, std::move(fields.rerolls), std::move(fields.lastTown)});
     stageBeacons(fields.beacons, &result->represented.party.party, *pMapTable, title);
     result->resume = std::move(resume);
+    result->arcomage = fields.arcomage;
+    result->represented.party.party.mm6ArcomageWins = fields.arcomage.wins;
+    result->represented.party.party.magisterRingClaimed = fields.arcomage.ringClaimed;
     if (result->represented.needsRecovery)
         throw std::runtime_error("MM6 session save needs recovery");
     return result;
@@ -270,6 +275,7 @@ std::vector<std::uint8_t> captureSessionSave(const RawSaveFields &sessionTemplat
     if (pParty->mm6LastTown != MAP_INVALID)
         fields.lastTown = ascii::toLower(pMapTable->pInfos[pParty->mm6LastTown].fileName);
     fields.beacons = captureBeacons(*pParty, *pMapTable, title);
+    fields.arcomage = {pParty->mm6ArcomageWins, pParty->magisterRingClaimed};
     fields.resume = SessionResumeFields{
         captureGeneratedNpcFields(pActors, *pNPCStats, fields.raw.metadata.header.mapFileName, title),
         captureGameplayRngFields(*application->component<EngineRandomComponent>(), title)};

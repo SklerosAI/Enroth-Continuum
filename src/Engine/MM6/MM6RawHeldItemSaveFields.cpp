@@ -1,4 +1,5 @@
 #include "MM6RawHeldItemSaveFields.h"
+#include "MM6CustomItemIds.h"
 
 #include <algorithm>
 #include <array>
@@ -22,7 +23,7 @@ void requireMM6(GameTitle title) {
 
 void validate(const RawHeldItemSaveFields &fields) {
     if (fields.present) {
-        if (fields.record.itemNumberRaw() < 1 || fields.record.itemNumberRaw() > 580)
+        if (!isNativeOrCustomItemId(fields.record.itemNumberRaw()))
             throw std::runtime_error("MM6 raw held item has invalid source item number");
     } else {
         // Original cursor clear zeros bytes 0..24 and leaves bytes 25..27 intact.

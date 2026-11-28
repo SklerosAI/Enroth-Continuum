@@ -15,6 +15,8 @@
 
 #include "AudioSamplePool.h"
 #include "SoundInfo.h"
+#include "SoundList.h"
+#include "Library/Snd/SndReader.h"
 
 class AudioPlayer {
  public:
@@ -25,6 +27,7 @@ class AudioPlayer {
     void UpdateVolumeFromConfig();
 
     Blob LoadSound(std::string_view pSoundName);
+    void playArcomageSound(SoundId id);
 
     void SetMasterVolume(int level);
     void SetVoiceVolume(int level);
@@ -155,6 +158,8 @@ class AudioPlayer {
     AudioSamplePool _loopingSoundPool = AudioSamplePool(true);
     PAudioSample _currentWalkingSample;
     GameSoundArchive _soundArchive;
+    SndReader _arcomageSoundArchive;
+    SoundList _arcomageSoundList;
 };
 
 extern std::unique_ptr<AudioPlayer> pAudioPlayer;

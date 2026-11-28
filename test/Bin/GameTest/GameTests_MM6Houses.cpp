@@ -14,6 +14,13 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "GUI/UI/Houses/MM6Arcomage.h"
+#include "Engine/Resources/ResourceManager.h"
+#include "Engine/MM6/MM6SessionSave.h"
+#include "Engine/Mods/ArcomageArtifacts.h"
+#include "Engine/MM6/MM6CreationRules.h"
+#include "Engine/MM6/MM6ArcomageSection.h"
+#include "Arcomage/Arcomage.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -828,7 +835,7 @@ GAME_TEST(MM6Houses, TavernMenu) {
     game.tick();
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE));
     const std::vector<std::string> menu = {localization->format(LSTR_RENT_ROOM_FOR_D_GOLD, 3), localization->format(LSTR_FILL_PACKS_TO_D_DAYS_FOR_D_GOLD, 6, 2),
-                                           localization->str(LSTR_HAVE_A_DRINK), localization->str(static_cast<LstrId>(399))};
+                                           localization->str(LSTR_HAVE_A_DRINK), localization->str(static_cast<LstrId>(399)), "Arcomage"};
     EXPECT_EQ(optionsTape, tape(std::vector<std::string>{}, menu));
 }
 
@@ -2637,4 +2644,206 @@ GAME_TEST(MM6MinotaurCleric, MerchantAndRepairMasterTeachersKeepNativeRequiremen
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick();
     }
+}
+
+
+GAME_TEST(MM6Arcomage, ChampionshipRequiresEveryVenueAndLockedNativeChest) {
+    startMM6NewGame(game);
+    const auto nativeWins = pParty->pArcomageWins;
+    const int gold = pParty->GetGold();
+    const int originalChestCount = vChests.size();
+    enterThroughDoor(game, kTavernDoor, 0);
+    game.pressGuiButton("House_Npc0");
+    game.tick();
+    clickHouseOption(game, "Arcomage");
+    clickHouseOption(game, "Reward chest (locked)");
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(pGUIWindow_CurrentChest, nullptr);
+    EXPECT_EQ(vChests.size(), originalChestCount);
+    game.runGameRoutine([] {
+        recordArcomageGameResult(static_cast<HouseId>(91), true);
+        recordArcomageGameResult(static_cast<HouseId>(92), false);
+    });
+    EXPECT_EQ(pParty->mm6ArcomageWins, 0);
+    for (int house = 92; house < 112; ++house)
+        game.runGameRoutine([house] { recordArcomageGameResult(static_cast<HouseId>(house), true); });
+    game.tick();
+    clickHouseOption(game, "Reward chest (locked)");
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_FALSE(mm6::isArcomageChampion(pParty->mm6ArcomageWins));
+    game.runGameRoutine([] { recordArcomageGameResult(static_cast<HouseId>(112), true); });
+    game.tick();
+    EXPECT_TRUE(mm6::isArcomageChampion(pParty->mm6ArcomageWins));
+    EXPECT_FALSE(pParty->magisterRingClaimed);
+    clickHouseOption(game, "Reward chest (unlocked)");
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    ASSERT_NE(pGUIWindow_CurrentChest, nullptr);
+    EXPECT_EQ(vChests.size(), originalChestCount + 1);
+    EXPECT_TRUE(vChests.back().inventory.find(static_cast<ItemId>(299)));
+    EXPECT_FALSE(Chest::canReroll(pGUIWindow_CurrentChest->chestId()));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(vChests.size(), originalChestCount);
+    EXPECT_FALSE(pParty->magisterRingClaimed); // Merely viewing the chest is not a claim.
+    clickHouseOption(game, "Reward chest (unlocked)");
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    EXPECT_TRUE(pParty->magisterRingClaimed);
+    EXPECT_FALSE(vChests.back().inventory.find(static_cast<ItemId>(299)));
+    EXPECT_TRUE(pParty->activeCharacter().inventory.find(static_cast<ItemId>(299)));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    clickHouseOption(game, "Reward chest (claimed)");
+    EXPECT_EQ(current_screen_type, SCREEN_CHEST);
+    EXPECT_EQ(vChests.back().inventory.size(), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(vChests.size(), originalChestCount);
+    EXPECT_EQ(pParty->pArcomageWins, nativeWins);
+    EXPECT_EQ(pParty->GetGold(), gold); // No MM7 result gold or unrelated rewards leak into MM6.
+}
+
+GAME_TEST(MM6Arcomage, InheritedMatchRunsAndForfeitDoesNotAwardVictory) {
+    startMM6NewGame(game);
+    if (!engine->resources()->hasArcomageArt())
+        GTEST_SKIP() << "Original MM7 Arcomage art must be configured by reference";
+    enterThroughDoor(game, kTavernDoor, 0);
+    game.pressGuiButton("House_Npc0");
+    game.tick();
+    clickHouseOption(game, "Arcomage");
+    clickHouseOption(game, "Play Arcomage");
+    EXPECT_TRUE(pArcomageGame->_gameInProgress);
+    ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
+    ASSERT_NE(pArcomageGame->pSprites, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_FALSE(pArcomageGame->_gameInProgress);
+    EXPECT_EQ(pParty->mm6ArcomageWins, 0);
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_FALSE(pParty->magisterRingClaimed);
+}
+
+GAME_TEST(MM6Arcomage, ProgressAndClaimSaveLoadWithoutRegeneratingReward) {
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    startNewGameThroughInput(game);
+    game.runGameRoutine([] {
+        for (int house = 92; house < 112; ++house)
+            recordArcomageGameResult(static_cast<HouseId>(house), true);
+    });
+    saveFromMenu(game);
+    EXPECT_EQ(mm6::decodeSaveContainer(mm6::readFirstMapManualSlot("save000.ec6")).version, 7);
+    game.runGameRoutine([] { pParty->mm6ArcomageWins = 0; });
+    loadFromMenu(game);
+    EXPECT_EQ(pParty->mm6ArcomageWins, mm6::arcomageChampionshipMask & ~(1u << 20));
+    game.runGameRoutine([] { recordArcomageGameResult(static_cast<HouseId>(112), true); });
+    enterThroughDoor(game, kTavernDoor, 0);
+    game.pressGuiButton("House_Npc0");
+    game.tick();
+    clickHouseOption(game, "Arcomage");
+    clickHouseOption(game, "Reward chest (unlocked)");
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_TRUE(pParty->magisterRingClaimed);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    game.runGameRoutine([] {
+        Character &wearer = pParty->pCharacters[0];
+        if (minotaur::ready(GameTitle::MM6))
+            wearer.classType = static_cast<Class>(18);
+        wearer.uEndurance = 11; // An older-style saved Minotaur retains its stored stat after the new creation baseline.
+        Item sapphire = wearer.inventory.take(wearer.inventory.find(static_cast<ItemId>(299)));
+        (*sapphire.mm6RawRecord)[24] = std::to_underlying(ITEM_SLOT_RING1);
+        ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING1, sapphire));
+        for (auto [id, slot] : {std::pair(399, ITEM_SLOT_RING2), std::pair(581, ITEM_SLOT_RING3)}) {
+            Item ring(static_cast<ItemId>(id));
+            ring.SetIdentified();
+            mm6::ItemRecord28 raw;
+            raw.setWord(0, id);
+            raw.setWord(20, 1);
+            raw[24] = std::to_underlying(slot);
+            ring.mm6RawRecord = raw;
+            ASSERT_TRUE(wearer.inventory.equip(slot, ring));
+        }
+    });
+    saveFromMenu(game);
+    loadFromMenu(game, "save001.ec6");
+    EXPECT_EQ(pParty->pCharacters[0].uEndurance, 11);
+    if (minotaur::ready(GameTitle::MM6))
+        EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
+    EXPECT_TRUE(pParty->pCharacters[0].wearsItem(static_cast<ItemId>(299)));
+    EXPECT_TRUE(pParty->pCharacters[0].wearsItem(static_cast<ItemId>(399)));
+    EXPECT_TRUE(pParty->pCharacters[0].wearsItem(static_cast<ItemId>(581)));
+    EXPECT_EQ(pParty->pCharacters[0].getActualSkillValue(SKILL_MEDITATION).mastery(), MASTERY_MASTER);
+    EXPECT_EQ(pParty->mm6ArcomageWins, mm6::arcomageChampionshipMask);
+    EXPECT_TRUE(pParty->magisterRingClaimed);
+    EXPECT_TRUE(pParty->pCharacters[0].inventory.find(static_cast<ItemId>(299)));
+    enterThroughDoor(game, kTavernDoor, 0);
+    game.pressGuiButton("House_Npc0");
+    game.tick();
+    clickHouseOption(game, "Arcomage");
+    clickHouseOption(game, "Reward chest (claimed)");
+    EXPECT_EQ(vChests.back().inventory.size(), 0);
+}
+
+
+GAME_TEST(MM6Arcomage, TemporaryMeditationUsesNativeManaGrowthAndSetNeverStacksTwice) {
+    startMM6NewGame(game);
+    Character &wearer = pParty->pCharacters[0];
+    Character &other = pParty->pCharacters[1];
+    wearer.inventory.clear();
+    other.inventory.clear();
+    wearer.classType = static_cast<Class>(3); // Native MM6 Cleric.
+    other.classType = static_cast<Class>(3);
+    wearer.setSkillValue(SKILL_MEDITATION, CombinedSkillValue::none());
+    other.setSkillValue(SKILL_MEDITATION, CombinedSkillValue::none());
+    wearer.setSkillValue(SKILL_BODY, CombinedSkillValue::novice(3));
+    wearer.setSkillValue(SKILL_FIRE, CombinedSkillValue::none());
+    wearer.setSkillValue(SKILL_AXE, CombinedSkillValue::novice(3));
+    wearer.setSkillValue(SKILL_REPAIR, CombinedSkillValue::novice(3));
+    const auto learned = wearer.pActiveSkills;
+    const int skillPoints = wearer.uSkillPoints;
+    const int originalMana = wearer.GetMaxMana();
+    const int factor = mm6::creationRules().spFactor[3];
+    Item sapphire(static_cast<ItemId>(299));
+    sapphire.SetIdentified();
+    ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING1, sapphire));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(10, MASTERY_MASTER));
+    EXPECT_EQ(wearer.GetMaxMana(), originalMana + factor * 30);
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_BODY), CombinedSkillValue(8, MASTERY_NOVICE));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_FIRE), CombinedSkillValue::none());
+    ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING2, Item(static_cast<ItemId>(399))));
+    ASSERT_TRUE(wearer.inventory.equip(ITEM_SLOT_RING3, Item(static_cast<ItemId>(581))));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(15, MASTERY_MASTER));
+    EXPECT_EQ(wearer.GetMaxMana(), originalMana + factor * 45);
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_BODY), CombinedSkillValue(8, MASTERY_NOVICE));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_AXE), CombinedSkillValue(8, MASTERY_NOVICE));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_REPAIR), CombinedSkillValue(8, MASTERY_NOVICE));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.pActiveSkills, learned);
+    EXPECT_EQ(wearer.uSkillPoints, skillPoints);
+    Item transferred = wearer.inventory.take(wearer.inventory.entry(ITEM_SLOT_RING1));
+    ASSERT_TRUE(other.inventory.equip(ITEM_SLOT_RING1, transferred));
+    EXPECT_EQ(wearer.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.GetMaxMana(), originalMana);
+    EXPECT_EQ(other.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(10, MASTERY_MASTER));
+    other.inventory.entry(ITEM_SLOT_RING1)->SetBroken();
+    EXPECT_EQ(other.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::none());
+    EXPECT_EQ(wearer.pActiveSkills, learned);
 }

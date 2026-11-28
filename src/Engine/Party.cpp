@@ -120,6 +120,8 @@ void Party::zero(bool resetMouseCursor) {
     uNumPrisonTerms = 0;
     uNumBountiesCollected = 0;
     mm6Reputation = 0;
+    mm6ArcomageWins = 0;
+    magisterRingClaimed = false;
     mm6TavernDrinks.fill(false);
     mm6TavernTips.fill(0);
     mm6Bribes = 0;
@@ -663,6 +665,8 @@ void Party::Reset() {
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;
     architectRingClaimed = false;
+    mm6ArcomageWins = 0;
+    magisterRingClaimed = false;
 
     PartyTimes.shopBanTimes.fill(Time());
 
@@ -1101,6 +1105,8 @@ void Party::initializeCollectedArtifactsFromOwnedItems() {
 }
 
 void Party::recordArtifactAcquisition(const Item &item) {
+    if (engine && engine->gameTitle() == GameTitle::MM6 && arcomage::isMagisterRing(GameTitle::MM6, item.itemId))
+        magisterRingClaimed = true;
     if (engine && arcomage::isArchitectRing(engine->gameTitle(), item.itemId))
         architectRingClaimed = true;
     if (engine && arcomage::isWarlordRing(engine->gameTitle(), item.itemId))

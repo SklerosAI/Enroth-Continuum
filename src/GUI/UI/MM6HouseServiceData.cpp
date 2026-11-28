@@ -245,6 +245,7 @@ LstrId houseServiceOptionLabel(HouseServiceOption option) {
         case HouseServiceOption::HaveADrink: return static_cast<LstrId>(398);    // "Have a Drink"
         case HouseServiceOption::TipBarkeep: return static_cast<LstrId>(399);    // "Tip Barkeep"
         case HouseServiceOption::Travel: return static_cast<LstrId>(404);        // "%d days to %s"
+        case HouseServiceOption::Arcomage:
         case HouseServiceOption::LearnSkill:
         case HouseServiceOption::FixPrices: break;
     }

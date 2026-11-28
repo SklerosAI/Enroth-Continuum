@@ -405,3 +405,148 @@ GAME_TEST(MM8SharedSpells1, FlyPower) {
         EXPECT_EQ(flyTape, tape(std::pair(true, mastery == MASTERY_GRANDMASTER ? 0 : 1)));
     }
 }
+
+GAME_TEST(MM8SharedSpells1, FireSpikeLimit) {
+    // A Novice could keep 3 Fire Spikes out. MM8 refuses only when more than the maximum are out, so a fourth goes down
+    // and a fifth fails. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE));
+    auto spikesTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_FIRE_FIRE_SPIKE;
+        });
+    });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    for (int i = 0; i < 5; i++)
+        castFromSpellbook(game, SPELL_FIRE_FIRE_SPIKE);
+
+    EXPECT_EQ(spikesTape, tape(1, 2, 3, 4));
+    EXPECT_EQ(statusTape.back(), "Spell failed");
+}
+
+GAME_TEST(MM8SharedSpells1, ImplosionAtFeet) {
+    // Implosion burst at the middle of the monster, MM8 bursts it at the monster's feet. MM8 has no spellbook page yet,
+    // so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int target = game.spawnMonster(pParty->pos + ahead * 600, MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    auto heightTape = tapes.custom([target] {
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_AIR_IMPLOSION)
+                return sprite.vPosition.z - pActors[target].pos.z;
+        return -1.0f;
+    });
+    auto hpTape = actorTapes.hp(target);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_AIR_IMPLOSION);
+    game.pointMouseAtActor(target);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+
+    EXPECT_CONTAINS(heightTape, 0.0f);
+    EXPECT_LT(hpTape.back(), hpTape.front());
+}
+
+GAME_TEST(MM8SharedSpells1, AcidBurstLaunchHeight) {
+    // Acid Burst left the party at a third of its height, MM8 launches it at half.
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_EXPERT));
+    pParty->pCharacters[0].bHaveSpell[SPELL_WATER_ACID_BURST] = true;
+    auto heightTape = tapes.custom([] {
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_WATER_ACID_BURST)
+                return sprite.vPosition.z - pParty->pos.z;
+        return -1.0f;
+    });
+    test.startTaping();
+
+    game.castQuickSpell(0, SPELL_WATER_ACID_BURST);
+
+    EXPECT_EQ(heightTape.back(), pParty->height / 2);
+}
+
+GAME_TEST(MM8SharedSpells1, RechargeFullWand) {
+    // Recharging a wand that wouldn't gain charges said "Wand already charged". MM8 recharges it to the spell's share
+    // of its maximum, which can lower it, here half plus 1% of 10 charges. MM8 has no spellbook page yet, so the cast
+    // is the message the spellbook's second click sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_EXPERT));
+    caster.inventory.clear();
+    Item wand(static_cast<ItemId>(152)); // A Witch's Wand of Fire.
+    wand.numCharges = 10;
+    wand.maxCharges = 10;
+    const Item &charged = *caster.inventory.add(Pointi(0, 0), wand);
+    auto chargesTape = tapes.custom([&charged] { return std::pair(charged.numCharges, charged.maxCharges); });
+    auto statusTape = tapes.statusBar();
+    auto recoveringTape = charTapes.isRecovering(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_RECHARGE_ITEM);
+    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.tick();
+
+    EXPECT_EQ(chargesTape, tape(std::pair(10, 10), std::pair(5, 5)));
+    EXPECT_MISSES(statusTape, std::string("Wand already charged"));
+    EXPECT_EQ(recoveringTape.back(), true);
+}
+
+GAME_TEST(MM8SharedSpells1, EnchantItemCheapItem) {
+    // Enchant Item below Master hit an assert. On an item worth less than 450 gold MM8 breaks it at Novice, says it
+    // isn't good enough and recovers, and at Expert only says "Spell failed", with no recovery. MM8 has no spellbook
+    // page yet, so the cast is the message the spellbook's second click sends.
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT}) {
+        test.prepareForNextTest();
+        createCaster(game);
+        Character &caster = pParty->pCharacters[0];
+        caster.setSkillValue(SKILL_WATER, CombinedSkillValue(10, mastery));
+        caster.inventory.clear();
+        const Item &jerkin = *caster.inventory.add(Pointi(0, 0), Item(static_cast<ItemId>(84))); // A Leather Jerkin, worth 150 gold.
+        auto brokenTape = tapes.custom([&jerkin] { return jerkin.IsBroken(); });
+        auto enchantedTape = tapes.custom([&jerkin] { return jerkin.standardEnchantment.has_value() || jerkin.specialEnchantment != ITEM_ENCHANTMENT_NULL; });
+        auto mpTape = charTapes.mp(0);
+        auto recoveringTape = charTapes.isRecovering(0);
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_WATER_ENCHANT_ITEM);
+        game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+        game.tick();
+
+        EXPECT_EQ(brokenTape.back(), mastery == MASTERY_NOVICE);
+        EXPECT_EQ(enchantedTape, tape(false));
+        EXPECT_EQ(mpTape.back(), 85);
+        EXPECT_EQ(recoveringTape.back(), mastery == MASTERY_NOVICE);
+        EXPECT_EQ(statusTape.back(), mastery == MASTERY_NOVICE ? "Item is not of high enough quality" : "Spell failed");
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, EnchantItemNovice) {
+    // Enchant Item below Master hit an assert. At Novice MM8 gives an item worth 450 gold or more a standard bonus with
+    // the strength of treasure level 3, 3 to 8. MM8 has no spellbook page yet, so the cast is the message the
+    // spellbook's second click sends.
+    createCaster(game);
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_NOVICE)); // A sure roll.
+    caster.inventory.clear();
+    const Item &leather = *caster.inventory.add(Pointi(0, 0), Item(static_cast<ItemId>(87))); // Regnan Leather, worth 750 gold.
+    auto bonusTape = tapes.custom([&leather] { return std::pair(leather.standardEnchantment.has_value(), leather.standardEnchantmentStrength); });
+    auto recoveringTape = charTapes.isRecovering(0);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_ENCHANT_ITEM);
+    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.tick();
+
+    ASSERT_TRUE(bonusTape.back().first);
+    EXPECT_GE(bonusTape.back().second, 3);
+    EXPECT_LE(bonusTape.back().second, 8);
+    EXPECT_EQ(leather.specialEnchantment, ITEM_ENCHANTMENT_NULL);
+    EXPECT_EQ(recoveringTape.back(), true);
+}

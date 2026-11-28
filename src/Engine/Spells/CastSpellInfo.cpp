@@ -738,6 +738,8 @@ void CastSpellInfoHelpers::castSpell() {
                             ++spikes_active;
                         }
                     }
+                    if (engine->gameTitle() == GameTitle::MM8)
+                        num_spikes++; // MM8-Rel.exe 0x427034 refuses only when more spikes than the maximum are out.
                     if (spikes_active >= num_spikes) {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         continue;
@@ -774,7 +776,9 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     int monster_id = spell_targeted_at.id();
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
-                    pSpellSprite.vPosition = pActors[monster_id].pos + Vec3f(0, 0, pActors[monster_id].height / 2);
+                    pSpellSprite.vPosition = pActors[monster_id].pos;
+                    if (engine->gameTitle() != GameTitle::MM8) // MM8-Rel.exe 0x427237 puts it at the monster's feet.
+                        pSpellSprite.vPosition.z += pActors[monster_id].height / 2;
                     pSpellSprite.spell_target_pid = Pid(OBJECT_Actor, monster_id);
                     Actor::DamageMonsterFromParty(Pid(OBJECT_Sprite, pSpellSprite.Create(0, 0, 0, 0)), monster_id, Vec3f());
                     break;
@@ -871,7 +875,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
                     // TODO(pskelton): was pParty->uPartyHeight / 2
-                    pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
+                    pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / (engine->gameTitle() == GameTitle::MM8 ? 2 : 3)); // MM8-Rel.exe 0x427668.
                     pSpellSprite.uSectorID = pIndoor->GetSector(pSpellSprite.vPosition);
                     pSpellSprite.spell_target_pid = spell_targeted_at;
                     pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;
@@ -1742,11 +1746,11 @@ void CastSpellInfoHelpers::castSpell() {
 
                     // Disallow if wand will lose charges
                     bool chargeFailed = false;
-                    if (uNewCharges <= entry->numCharges) {
+                    if (uNewCharges <= entry->numCharges && engine->gameTitle() != GameTitle::MM8) { // MM8-Rel.exe 0x429601 lowers the charges instead.
                         chargeFailed = true;
                     } else {
-                        entry->maxCharges = uNewCharges;
-                        entry->numCharges = uNewCharges;
+                        entry->maxCharges = std::max(uNewCharges, 0);
+                        entry->numCharges = entry->maxCharges;
                     }
 
                     if (uNewCharges <= 0 || chargeFailed) {
@@ -1755,7 +1759,7 @@ void CastSpellInfoHelpers::castSpell() {
                         AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(1); // was 1 tick, increased to make message readable
                         spellFailed(pCastSpell, chargeFailed ? LSTR_WAND_ALREADY_CHARGED : LSTR_SPELL_FAILED);
                         pPlayer->SpendMana(uRequiredMana); // decrease mana on failure
-                        setSpellRecovery(pCastSpell, recoveryTime);
+                        setRefusalRecovery(pCastSpell, recoveryTime, recoveryTime, mm8::REFUSAL_NO_RECOVERY);
                         continue;
                     }
 
@@ -1766,6 +1770,27 @@ void CastSpellInfoHelpers::castSpell() {
 
                 case SPELL_WATER_ENCHANT_ITEM:
                 {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        Character &owner = pParty->pCharacters[pCastSpell->targetCharacterIndex];
+                        const mm8::EnchantResult result = mm8::enchantItem(*owner.inventory.entry(pCastSpell->targetInventoryIndex), spell_mastery, spell_level);
+                        if (result == mm8::ENCHANT_SUCCEEDED) {
+                            ItemEnchantmentTimer = Duration::fromRealtimeSeconds(2);
+                            break;
+                        }
+                        pPlayer->SpendMana(uRequiredMana);
+                        if (result == mm8::ENCHANT_REFUSED) {
+                            AfterEnchClickEventId = UIMSG_Escape;
+                            AfterEnchClickEventSecondParam = 0;
+                            AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(1);
+                            spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+                            continue;
+                        }
+                        spellFailed(pCastSpell, result == mm8::ENCHANT_FAILED_LOW_VALUE ? LSTR_ITEM_IS_NOT_OF_HIGH_ENOUGH_QUALITY : LSTR_SPELL_FAILED);
+                        owner.playReaction(SPEECH_SPELL_FAILED);
+                        setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime);
+                        continue;
+                    }
+
                     int success_chance_percent = 10 * spell_level; // 10% chance of success per spell level
                     bool item_not_broken = true;
                     bool spell_failed = true;

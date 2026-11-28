@@ -22,6 +22,17 @@ enum class Refusal {
 using enum Refusal;
 
 /**
+ * How a cast of Enchant Item ends in MM8.
+ */
+enum class EnchantResult {
+    ENCHANT_SUCCEEDED, // 0x42CC3B, the item glows and the caster recovers.
+    ENCHANT_REFUSED, // 0x427CEC, "Spell failed" with no recovery.
+    ENCHANT_FAILED, // 0x42A002, the item's owner reacts and the caster recovers without the cast reaction.
+    ENCHANT_FAILED_LOW_VALUE, // As `ENCHANT_FAILED`, with "Item is not of high enough quality".
+};
+using enum EnchantResult;
+
+/**
  * @param spell                         Engine spell, one of MM8's numbers 1 to 44.
  * @param spellLevel                    Caster's level in the spell's skill.
  * @param mastery                       Caster's mastery in the spell's skill.
@@ -38,5 +49,17 @@ std::optional<int> sharedSpellDamage(SpellId spell, int spellLevel, Mastery mast
  *                                      the GrayFace patch does.
  */
 bool hasteIgnoresWeakness(const Character &character);
+
+/**
+ * Casts Enchant Item on an item the way MM8 does at 0x429623. It works at every mastery, breaks the item on a failed
+ * roll at Novice, Master and Grandmaster, and draws the standard bonus strength from stditems.txt's range of treasure
+ * level 3 at Novice, 4 at Expert and Master and 5 at Grandmaster.
+ *
+ * @param item                          Item to enchant.
+ * @param mastery                       Caster's Water mastery.
+ * @param spellLevel                    Caster's Water level, the chance is 10% per level.
+ * @return                              How the cast ends.
+ */
+EnchantResult enchantItem(Item &item, Mastery mastery, int spellLevel);
 
 } // namespace mm8

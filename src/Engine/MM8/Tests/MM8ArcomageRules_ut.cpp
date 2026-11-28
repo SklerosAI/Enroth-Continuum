@@ -65,9 +65,11 @@ UNIT_TEST(MM8ArcomageRules, RewardSlotIsUnusedByNativeEvents) {
     const auto data = MM8TestData::open();
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
-    // Slot 799 is an existing null placeholder, rather than a replacement for a native reward.
+    // Three in-range placeholders allow the collection's identities to coexist without replacing native items.
     const std::string items(data->textData("items.txt").string_view());
-    EXPECT_NE(items.find("799\tnull\t"), std::string::npos);
+    for (int item = 797; item <= 799; ++item)
+        EXPECT_NE(items.find(std::to_string(item) + "\tnull\t"), std::string::npos);
+    const auto isRingSlot = [](int item) { return item >= 797 && item <= 799; };
     for (const auto &name : data->textNames(".evt")) {
         SCOPED_TRACE(name);
         auto events = EvtProgram::load(data->textData(name), GameTitle::MM8);
@@ -75,9 +77,14 @@ UNIT_TEST(MM8ArcomageRules, RewardSlotIsUnusedByNativeEvents) {
             for (const auto &trigger : events.enumerateTriggers(opcode)) {
                 const auto &instruction = events.instruction(trigger.eventId, trigger.eventStep);
                 if (instruction.data.variable_descr.type == VAR_PlayerItemInHands)
-                    EXPECT_NE(instruction.data.variable_descr.value, 799);
+                    EXPECT_FALSE(isRingSlot(instruction.data.variable_descr.value));
             }
         for (const auto &trigger : events.enumerateTriggers(EVENT_GiveItem))
-            EXPECT_NE(static_cast<int>(events.instruction(trigger.eventId, trigger.eventStep).data.give_item_descr.item_id), 799);
+            EXPECT_FALSE(isRingSlot(static_cast<int>(events.instruction(trigger.eventId, trigger.eventStep).data.give_item_descr.item_id)));
+        for (EvtOpcode opcode : {EVENT_NPCSetItem, EVENT_SetActorItem})
+            for (const auto &trigger : events.enumerateTriggers(opcode))
+                EXPECT_FALSE(isRingSlot(static_cast<int>(events.instruction(trigger.eventId, trigger.eventStep).data.npc_item_descr.item)));
+        for (const auto &trigger : events.enumerateTriggers(EVENT_SummonItem))
+            EXPECT_FALSE(isRingSlot(events.instruction(trigger.eventId, trigger.eventStep).data.summon_item_descr.item));
     }
 }

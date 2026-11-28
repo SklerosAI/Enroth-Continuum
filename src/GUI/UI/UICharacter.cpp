@@ -1,7 +1,5 @@
 #include "UICharacter.h"
 
-#include "Engine/Mods/ArcomageArtifacts.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdio>

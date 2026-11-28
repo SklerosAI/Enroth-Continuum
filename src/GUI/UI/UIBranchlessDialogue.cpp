@@ -48,7 +48,8 @@ void GUIWindow_BranchlessDialogue::Update() {
         branchless_dialogue_str = current_npc_text;
 
     pGUIWindow_BranchlessDialogue->DrawDialoguePanel(branchless_dialogue_str);
-    render->DrawQuad2D(game_ui_statusbar, {0, 352});
+    if (game_ui_statusbar)
+        render->DrawQuad2D(game_ui_statusbar, {0, 352});
 
     if (_mm6Question) {
         if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS) {

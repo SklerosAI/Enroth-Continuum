@@ -99,6 +99,7 @@
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/MM6HudLayout.h"
+#include "GUI/UI/MM8Hud.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIMessageScroll.h"
@@ -226,28 +227,33 @@ void Engine::Draw() {
 void Engine::DrawGUI() {
     render->ResetUIClipRect();
 
-    GameUI_DrawRightPanelFrames();
-    _statusBar->draw();
+    if (gameTitle() == GameTitle::MM8) {
+        drawMM8Hud();
+    } else {
+        GameUI_DrawRightPanelFrames();
+        _statusBar->draw();
 
-    if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION) {  // ! pVideoPlayer->pSmackerMovie)
-        GameUI_DrawMinimap(gameTitle() == GameTitle::MM6 ? mm6HudMinimapRect : Recti(488, 16, 137, 117), viewparams->uMinimapZoom);
+        if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION) {  // ! pVideoPlayer->pSmackerMovie)
+            GameUI_DrawMinimap(gameTitle() == GameTitle::MM6 ? mm6HudMinimapRect : Recti(488, 16, 137, 117), viewparams->uMinimapZoom);
+        }
+
+        GameUI_DrawPartySpells();
+        GameUI_DrawHiredNPCs();
+
+        GameUI_DrawPortraits();
+        GameUI_DrawLifeManaBars();
+        GameUI_DrawCharacterSelectionFrame();
+        if (_44100D_should_alter_right_panel()) GameUI_DrawRightPanel();
     }
-
-    GameUI_DrawPartySpells();
-    GameUI_DrawHiredNPCs();
-
-    GameUI_DrawPortraits();
-    GameUI_DrawLifeManaBars();
-    GameUI_DrawCharacterSelectionFrame();
-    if (_44100D_should_alter_right_panel()) GameUI_DrawRightPanel();
 
     if (!pMovie_Track) {
         if (gameTitle() == GameTitle::MM6)
             mm6::drawScreenOverlays();
-        else
-            spell_fx_renedrer->DrawPlayerBuffAnims();
+        else if (gameTitle() == GameTitle::MM7)
+            spell_fx_renedrer->DrawPlayerBuffAnims(); // Draws over MM7's four portrait slots.
         turnBasedOverlay.draw();
-        GameUI_DrawTorchlightAndWizardEye();
+        if (gameTitle() != GameTitle::MM8)
+            GameUI_DrawTorchlightAndWizardEye(); // MM8 shows torch light and wizard eye in its buff panels.
     }
 
     // TODO(captainurist): function-local statics, move the FPS counter state into Engine.
@@ -1087,6 +1093,9 @@ void Engine::Initialize() {
     MM7_Initialize();
 
     gameTimer->setPaused(true);
+
+    if (gameTitle() == GameTitle::MM8)
+        render->Reinitialize(); // The renderer was set up before the engine knew the title, with MM7's 3D view.
 
     GUIWindow::InitializeGUI();
 }

@@ -18,6 +18,7 @@
 #include "GUI/MM6HudActionControls.h"
 #include "GUI/MM6HudBookControls.h"
 #include "GUI/MM6HudLayout.h"
+#include "GUI/MM8HudLayout.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -55,6 +56,7 @@
 #include "GUI/UI/UIMessageScroll.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIMonsterLoot.h"
+#include "GUI/UI/MM8Hud.h"
 
 #include "Io/InputEnums.h"
 #include "Io/KeyboardInputHandler.h"
@@ -495,8 +497,7 @@ void OnButtonClick::Update() {
     if (_playSound) {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
-    const bool mm6WithoutArt = engine->gameTitle() == GameTitle::MM6 && _button->vTextures.empty();
-    if (!mm6WithoutArt)
+    if (!_button->vTextures.empty())
         render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
     if (!sHint.empty()) {
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
@@ -633,7 +634,9 @@ void SetUserInterface(PartyAlignment align) {
         parchment = assets->getIcon("parchment");
     }
 
-    if (align == PartyAlignment::PartyAlignment_Evil) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        setMM8UserInterface();
+    } else if (align == PartyAlignment::PartyAlignment_Evil) {
         const HudFrameAssets frames = hudFrameAssets(engine->gameTitle(),
             "ib-r-C.pcx", "ib-b-C.pcx", "ib-t-C.pcx", "ib-l-C.pcx");
         const HudNavigationResources navigation = hudNavigationResources(engine->gameTitle(),
@@ -1230,8 +1233,14 @@ void UI_Create() {
         pPrimaryWindow->CreateButton("MonsterLoot_InGameToggle", {5, 423}, {20, 39}, BUTTON_TYPE_NORMAL, 0,
                                      UIMSG_MONSTER_LOOT_Toggle, 0, INPUT_ACTION_INVALID,
                                      "Toggle Fortune's Turn during play");
-    const Recti viewport = engine->gameTitle() == GameTitle::MM6 ? Recti(7, 8, 460, 343) : Recti(7, 8, 461, 344);
+    const Recti viewport = engine->gameTitle() == GameTitle::MM6 ? Recti(7, 8, 460, 343) :
+                           engine->gameTitle() == GameTitle::MM8 ? mm8HudViewport : Recti(7, 8, 461, 344);
     pPrimaryWindow->CreateButton("Game_Viewport", viewport.topLeft(), {viewport.w - 1, viewport.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        createMM8HudButtons();
+        return;
+    }
 
     pPrimaryWindow->CreateCharacterButtons();
 

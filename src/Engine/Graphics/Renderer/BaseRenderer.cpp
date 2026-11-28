@@ -27,6 +27,8 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/EngineGlobals.h"
 
+#include "GUI/MM8HudLayout.h"
+
 #include "Library/Logger/Logger.h"
 
 #include "Utility/Math/TrigLut.h"
@@ -565,6 +567,12 @@ void BaseRenderer::updateRenderDimensions() {
         outputRender = {config->graphics.RenderWidth.value(), config->graphics.RenderHeight.value()};
     } else {
         outputRender = outputPresent;
+    }
+
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
+        // MM8-Rel.exe sets its 3D view to (0, 29)-(639, 366) at 0x46406C.
+        pViewport = Recti(mm8HudViewport.x, mm8HudViewport.y, outputRender.w - (640 - mm8HudViewport.w), outputRender.h - (480 - mm8HudViewport.h));
+        return;
     }
 
     // Set viewport from config values (inclusive TL/BR coordinates).

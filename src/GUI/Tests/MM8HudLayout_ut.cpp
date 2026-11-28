@@ -220,6 +220,8 @@ UNIT_TEST(MM8HudLayout, PositionsComeFromExe) {
     for (size_t i = 0; i < coverX.size(); i++)
         EXPECT_EQ(mm8HudEmptySlotCovers[i].position, Pointi(hud.exeImmediate(coverX[i]), hud.exeImmediate(0x4CA5AC)));
 
+    EXPECT_EQ(mm8HudViewport, Recti(Pointi(hud.exeImmediate(0x46407D), hud.exeImmediate(0x464076)),
+                                    Pointi(hud.exeImmediate(0x464071) + 1, hud.exeImmediate(0x46406C) + 1))); // Inclusive corners.
     EXPECT_EQ(mm8HudBaseBar.position.y, hud.exeImmediate(0x4CA3A2));
     EXPECT_EQ(mm8HudBaseBar.position.y, hud.exeImmediate(0x4C972B));
     EXPECT_EQ(mm8HudMinimapFrame.position, Pointi(hud.exeImmediate(0x4C982E), hud.exeImmediate(0x4C972B)));

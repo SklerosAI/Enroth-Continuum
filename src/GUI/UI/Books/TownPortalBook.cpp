@@ -212,7 +212,8 @@ void GUIWindow_TownPortalBook::clickTown(int townId) {
 
 void GUIWindow_TownPortalBook::hintTown(int townId) {
     if (!engine->config->debug.TownPortal.value() && !pParty->_questBits[townPortalList[townId].qBit]) {
-        render->DrawQuad2D(game_ui_statusbar, {0, 352}); // TODO(captainurist): engine->_statusBar->smthSmth()???
+        if (game_ui_statusbar)
+            render->DrawQuad2D(game_ui_statusbar, {0, 352}); // TODO(captainurist): engine->_statusBar->smthSmth()???
         return;
     }
 

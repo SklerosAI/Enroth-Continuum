@@ -88,7 +88,7 @@ GUIWindow_BooksButtonOverlay::GUIWindow_BooksButtonOverlay(Pointi position, Size
 {}
 
 void GUIWindow_BooksButtonOverlay::Update() {
-    if (useMm6HudBookControls(engine->gameTitle()))
-        return; // Baked MM6 book images have no separate selected texture yet.
+    if (useMm6HudBookControls(engine->gameTitle()) || engine->gameTitle() == GameTitle::MM8)
+        return; // Baked MM6 book images have no separate selected texture yet, and MM8's HUD has no book images.
     render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
 }

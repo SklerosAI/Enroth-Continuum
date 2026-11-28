@@ -314,3 +314,23 @@ GAME_TEST(MM7ArchitectRing, LegacyTrainingFlagDoesNotChangeNaturalSkillsOrCaps) 
     EXPECT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(12, MASTERY_EXPERT));
     EXPECT_EQ(knight.maxSkillMastery(SKILL_ALCHEMY), MASTERY_NONE);
 }
+
+GAME_TEST(MM7ArchitectRing, EffectiveSkillRowIncludesNativeHirelingHelp) {
+    game.startNewGame();
+    Character &knight = pParty->pCharacters[0];
+    knight.inventory.clear();
+    knight.setSkillValue(SKILL_ALCHEMY, CombinedSkillValue::none());
+    pParty->pHirelings[0].profession = NPC_PROFESSION_HERBALIST;
+    pParty->pHirelings[1].profession = NPC_PROFESSION_APOTHECARY;
+    equipRing(knight);
+    ASSERT_EQ(knight.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(17, MASTERY_GRANDMASTER));
+    auto textTape = tapes.drawnTexts();
+    test.startTaping();
+    game.goToInventory(0);
+    game.pressAndReleaseButton(BUTTON_LEFT, pCharacterScreen_SkillsBtn->rect.center());
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(textTape.back(), [](const auto &text) {
+        return text.text.starts_with("Alchemy ") && text.text.ends_with("17");
+    }));
+    EXPECT_EQ(knight.getSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+}

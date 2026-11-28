@@ -359,3 +359,49 @@ GAME_TEST(MM8SharedSpells1, HardCodedSpellDamage) {
     EXPECT_EQ(CalcSpellDamage(SPELL_FIRE_INFERNO, 7, MASTERY_MASTER, 0), 26);
     EXPECT_EQ(CalcSpellDamage(SPELL_EARTH_DEATH_BLOSSOM, 7, MASTERY_MASTER, 0), 34);
 }
+
+GAME_TEST(MM8SharedSpells1, WaterWalkNovice) {
+    // Novice Water Walk lasted MM6's 5 minutes per skill point, MM8's lasts 10 like Expert. MM8 has no spellbook page
+    // yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_NOVICE));
+    auto durationTape = buffDurationTape(tapes, PARTY_BUFF_WATER_WALK);
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_WATER_WATER_WALK);
+
+    EXPECT_EQ(durationTape, tape(Duration::fromMinutes(40)));
+}
+
+GAME_TEST(MM8SharedSpells1, StoneToFleshNovice) {
+    // Novice Stone to Flesh cured only MM6's 3 minutes of stone per skill point, MM8's cures an hour per point like
+    // Expert. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createCaster(game);
+    addSecondMember();
+    pParty->pCharacters[1].conditions.set(CONDITION_PETRIFIED, pParty->GetPlayingTime() - Duration::fromMinutes(30));
+    pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(1, MASTERY_NOVICE));
+    auto stonedTape = charTapes.custom(1, [](const Character &character) { return character.conditions.has(CONDITION_PETRIFIED); });
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_EARTH_STONE_TO_FLESH);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+
+    EXPECT_EQ(stonedTape, tape(true, false));
+}
+
+GAME_TEST(MM8SharedSpells1, FlyPower) {
+    // Fly had power 0 at every mastery. MM8 stores 1 and keeps 0 for Grandmaster flight, which drains no spell points.
+    // MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    for (Mastery mastery : {MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+        test.prepareForNextTest();
+        createCaster(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, mastery));
+        auto flyTape = tapes.custom([] { return std::pair(pParty->pPartyBuffs[PARTY_BUFF_FLY].Active(), pParty->pPartyBuffs[PARTY_BUFF_FLY].power); });
+        test.startTaping();
+
+        castFromSpellbook(game, SPELL_AIR_FLY);
+
+        EXPECT_EQ(flyTape, tape(std::pair(true, mastery == MASTERY_GRANDMASTER ? 0 : 1)));
+    }
+}

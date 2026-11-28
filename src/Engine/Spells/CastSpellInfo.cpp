@@ -1541,9 +1541,10 @@ void CastSpellInfoHelpers::castSpell() {
                         setRefusalRecovery(pCastSpell, failureRecoveryTime, recoveryTime, mm8::REFUSAL_FULL_RECOVERY);
                         continue;
                     }
+                    const int flyPower = engine->gameTitle() == GameTitle::MM8 && spell_mastery != MASTERY_GRANDMASTER; // MM8-Rel.exe 0x428DCC, 0 is flight without the spell point drain.
                     pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(
                         pParty->GetPlayingTime() + Duration::fromHours(spell_level),
-                            spell_mastery, 0, 0,
+                            spell_mastery, flyPower, 0,
                             pCastSpell->casterCharacterIndex);
                     pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = (spell_mastery == MASTERY_GRANDMASTER);
                     break;
@@ -1688,8 +1689,8 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
-                        case MASTERY_NOVICE: // MM6 only
-                            spell_duration = Duration::fromMinutes(5 * spell_level);
+                        case MASTERY_NOVICE: // MM6 and MM8 only.
+                            spell_duration = Duration::fromMinutes((engine->gameTitle() == GameTitle::MM8 ? 10 : 5) * spell_level); // MM8-Rel.exe 0x42949C.
                             break;
                         case MASTERY_EXPERT:
                             spell_duration = Duration::fromMinutes(10 * spell_level);
@@ -1915,8 +1916,11 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
-                        case MASTERY_NOVICE: // MM6 only
-                            spell_duration = Duration::fromMinutes(3 * spell_level);
+                        case MASTERY_NOVICE: // MM6 and MM8 only.
+                            if (engine->gameTitle() == GameTitle::MM8)
+                                spell_duration = Duration::fromHours(spell_level); // MM8-Rel.exe 0x42A15E.
+                            else
+                                spell_duration = Duration::fromMinutes(3 * spell_level);
                             break;
                         case MASTERY_EXPERT:
                             spell_duration = Duration::fromHours(spell_level);

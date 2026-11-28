@@ -1,6 +1,7 @@
 #include "MM8TravelRules.h"
 
 #include <cstdint>
+#include <initializer_list>
 
 #include "Engine/MM8/MM8Executable.h"
 
@@ -20,6 +21,18 @@ static constexpr std::uint32_t townPortalIconYAddress = 0x503B54;
  * Addresses of the `mov dx, imm16` instructions with which the Town Portal click handler loads each town's quest bit.
  */
 static constexpr std::array<std::uint32_t, kTownPortalTownCount> townPortalQuestBitCode = {0x431BD8, 0x431BD2, 0x431BCC, 0x431BC6, 0x431BC0, 0x431BBA};
+
+/**
+ * Instructions of the departure code at `0x4B761B` that compare the house's 2DEvents type with 27, take the discount
+ * off the base fare for that type, load the base fare, and multiply by the price multiplier at offset 0x20 of the
+ * house's 2DEvents row.
+ */
+static constexpr std::uint32_t fareTypeCode = 0x4B763E;
+static constexpr std::uint32_t fareDiscountCode = 0x4B764A;
+static constexpr std::uint32_t fareBaseCode = 0x4B764D;
+static constexpr std::uint32_t fareMultiplierCode = 0x4B7658;
+static constexpr int stableHouseType = 27;
+static constexpr int priceMultiplierOffset = 0x20;
 
 static constexpr int mapStatsRowCount = 77; // Row 0 is not a map.
 static constexpr int questBitCount = 512;
@@ -44,6 +57,16 @@ static int townPortalQuestBit(const Executable &exe, int town) {
     if (exe.u8(address) != 0x66 || exe.u8(address + 1) != 0xBA)
         throw Exception("'{}' doesn't test a Town Portal quest bit at 0x{:X}", exe.displayPath(), address);
     return checkedValue(exe, exe.i16(address + 2), address + 2, 1, questBitCount);
+}
+
+static void checkCode(const Executable &exe, std::uint32_t address, std::initializer_list<int> bytes) {
+    for (int byte : bytes)
+        if (exe.u8(address++) != byte)
+            throw Exception("'{}' doesn't hold the transport fare code at 0x{:X}", exe.displayPath(), address - 1);
+}
+
+static int signedImmediate(const Executable &exe, std::uint32_t address) {
+    return static_cast<std::int8_t>(exe.u8(address));
 }
 
 TravelRules decodeTravelRules(const Executable &exe) {
@@ -82,7 +105,22 @@ TravelRules decodeTravelRules(const Executable &exe) {
         destination.iconPos = Pointi(exe.i16(townPortalIconXAddress + 2 * town), exe.i16(townPortalIconYAddress + 2 * town));
     }
 
+    checkCode(exe, fareTypeCode, {0x66, 0x83, 0xB8});
+    checkedValue(exe, exe.u8(fareTypeCode + 7), fareTypeCode + 7, stableHouseType, stableHouseType);
+    checkCode(exe, fareDiscountCode, {0x83, 0xE1});
+    checkCode(exe, fareBaseCode, {0x83, 0xC1});
+    checkCode(exe, fareMultiplierCode, {0xD8, 0x88});
+    const std::int32_t houses = exe.i32(fareTypeCode + 3);
+    checkedValue(exe, exe.i32(fareMultiplierCode + 2) - houses, fareMultiplierCode + 2, priceMultiplierOffset, priceMultiplierOffset);
+    result.boatFare = checkedValue(exe, signedImmediate(exe, fareBaseCode + 2), fareBaseCode + 2, 1, 127);
+    result.stableFare = checkedValue(exe, result.boatFare + signedImmediate(exe, fareDiscountCode + 2), fareDiscountCode + 2, 1, 127);
+
     return result;
+}
+
+const TravelRules &travelRules() {
+    static const TravelRules rules = decodeTravelRules(executable());
+    return rules;
 }
 
 } // namespace mm8

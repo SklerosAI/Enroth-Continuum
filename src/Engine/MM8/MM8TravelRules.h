@@ -54,14 +54,21 @@ struct TravelRules {
     std::array<std::array<int, kTransportChoiceCount>, kTransportHouseCount> houseRoutes = {};
 
     std::array<TownPortalTown, kTownPortalTownCount> townPortal = {};
+
+    int stableFare = 0; // Fare of a house of type 27 before its price multiplier and the merchant discount.
+    int boatFare = 0; // Fare of any other transport house, likewise.
 };
 
 /**
  * @param exe                           `MM8-Rel.exe`.
  * @return                              The transport and Town Portal tables.
  * @throws Exception                    When a map, day flag, direction, quest bit or route reference is out of range,
- *                                      or the Town Portal code doesn't hold its quest bits where `MM8-Rel.exe` does.
+ *                                      or the Town Portal or departure code doesn't hold its quest bits or fares
+ *                                      where `MM8-Rel.exe` does.
  */
 TravelRules decodeTravelRules(const Executable &exe);
+
+/** Original MM8 rules, decoded from the validated executable on first use. */
+const TravelRules &travelRules();
 
 } // namespace mm8

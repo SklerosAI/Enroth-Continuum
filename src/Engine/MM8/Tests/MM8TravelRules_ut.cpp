@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 
 #include "Testing/Unit/SyntheticPe.h"
@@ -31,6 +32,15 @@ struct TravelImage {
             at(code + 1) = '\xBA';
             at(code + 2) = 1;
         }
+        putBytes(0x4B763E, {0x66, 0x83, 0xB8, 0x70, 0x56, 0x5A, 0x00, 0x1B});
+        putBytes(0x4B764A, {0x83, 0xE1, 0xE7});
+        putBytes(0x4B764D, {0x83, 0xC1, 0x32});
+        putBytes(0x4B7658, {0xD8, 0x88, 0x90, 0x56, 0x5A, 0x00});
+    }
+
+    void putBytes(std::uint32_t address, std::initializer_list<int> bytes) {
+        for (int byte : bytes)
+            at(address++) = static_cast<char>(byte);
     }
 
     char &at(std::uint32_t address) {
@@ -86,6 +96,18 @@ UNIT_TEST(MM8TravelRules, DecodesFields) {
     EXPECT_EQ(rules.townPortal[4].map, 35);
     EXPECT_EQ(rules.townPortal[4].questBit, 182);
     EXPECT_EQ(rules.townPortal[4].iconPos, Pointi(444, 127));
+    EXPECT_EQ(rules.stableFare, 25);
+    EXPECT_EQ(rules.boatFare, 50);
+}
+
+UNIT_TEST(MM8TravelRules, DecodesFares) {
+    // MM8 takes the fare from immediates in its departure code, so a changed immediate changes the fare.
+    TravelImage image;
+    image.putBytes(0x4B764A, {0x83, 0xE1, 0xF6});
+    image.putBytes(0x4B764D, {0x83, 0xC1, 0x28});
+    const mm8::TravelRules rules = image.decode();
+    EXPECT_EQ(rules.stableFare, 30);
+    EXPECT_EQ(rules.boatFare, 40);
 }
 
 UNIT_TEST(MM8TravelRules, RefusesValuesOutOfRange) {
@@ -120,13 +142,30 @@ UNIT_TEST(MM8TravelRules, RefusesValuesOutOfRange) {
     townCode.at(0x431BBA) = '\x90';
     EXPECT_THROW((void) townCode.decode(), Exception);
 
+    TravelImage fareType;
+    fareType.at(0x4B763E + 7) = 28;
+    EXPECT_THROW((void) fareType.decode(), Exception);
+
+    TravelImage fareCode;
+    fareCode.at(0x4B764D) = '\x90';
+    EXPECT_THROW((void) fareCode.decode(), Exception);
+
+    TravelImage fareMultiplier;
+    fareMultiplier.at(0x4B7658 + 2) = '\x94';
+    EXPECT_THROW((void) fareMultiplier.decode(), Exception);
+
+    TravelImage freeStables;
+    freeStables.putBytes(0x4B764A, {0x83, 0xE1, 0xCE});
+    EXPECT_THROW((void) freeStables.decode(), Exception);
+
     TravelImage townQuestBit;
     townQuestBit.put<std::int16_t>(0x431BD8 + 2, 0);
     EXPECT_THROW((void) townQuestBit.decode(), Exception);
 }
 
 UNIT_TEST(MM8TravelRules, OwnedExecutable) {
-    // MM8-Rel.exe holds stable and boat routes in one table, and its Town Portal reaches six towns, each behind a quest bit.
+    // MM8-Rel.exe holds stable and boat routes in one table, its Town Portal reaches six towns, each behind a quest bit,
+    // and a stable ride costs half a boat ride.
     const char *path = std::getenv("OPENENROTH_MM8_PATH");
     if (!path)
         GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
@@ -186,4 +225,7 @@ UNIT_TEST(MM8TravelRules, OwnedExecutable) {
         EXPECT_EQ(rules.townPortal[town].questBit, townQuestBit[town]);
         EXPECT_EQ(rules.townPortal[town].iconPos, townIcon[town]);
     }
+
+    EXPECT_EQ(rules.stableFare, 25);
+    EXPECT_EQ(rules.boatFare, 50);
 }

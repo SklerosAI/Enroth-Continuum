@@ -49,9 +49,9 @@ fallbacks. Native Cleric promotion quests preserve the custom family. MM6 keeps 
 [media and UI](mm6-media-and-ui.md#portraits-and-voice) and [Minotaur Cleric](minotaur-cleric.md).
 
 The owner reports that the MM6 Minotaur presentation looks better than MM7. Merchant and Repair access through
-Master follow the hybrid rules in both games. MM7 uses its revised racial profile, while MM6's +2 starting
-Endurance addition remains planned.
-See [planned class bonuses](minotaur-cleric.md#planned-mm6-and-mm7-class-bonuses).
+Master follow the hybrid rules in both games. MM7 uses its revised racial profile. New MM6 Minotaurs receive the
+implemented +2 starting Endurance, while saved attributes remain unchanged.
+See [class bonuses](minotaur-cleric.md#mm6-and-mm7-class-bonuses).
 
 Shared-core controls, fresh-process class/appearance durability and the protected replacement transaction pass.
 The owner's exact unsaved inventory at the earlier refusal is not available. A copied existing autosave accepts

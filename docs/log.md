@@ -193,3 +193,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-28: Installed common Release `8301cfe93` with the trilogy rings and MM6 follow-up after 1,280 unit checks,
   full MM7 controls and title-specific restart gates. Copied-save installed loads match staging, all 122 protected
   files are unchanged, and superseded app/stage bundles are removed. MM8 saving and public admission remain closed.
+- 2026-11-28: MM6 and MM7 Minotaur equipment gains compatible native MM8 models, distinct artifact skins and a
+  fixed body/equipment fit. Native MM6 creation, class skills, trainers and developed-play audits accompany
+  complete equipment catalogues and isolated hidden-render capture tests for both titles.

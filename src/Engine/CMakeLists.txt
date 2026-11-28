@@ -14,6 +14,7 @@ set(ENGINE_SOURCES
         MM7/MM7AtomicSaveFile.cpp
         MM7/MM7SaveValidation.cpp
         Mods/ArcomageArtifacts.cpp
+        Mods/MinotaurItemArt.cpp
         Mods/MinotaurCleric.cpp
         Mods/PrivateMods.cpp
         Party.cpp
@@ -51,6 +52,7 @@ set(ENGINE_HEADERS
         MM7/MM7SaveValidation.h
         Mods/ArcomageArtifacts.h
         Mods/MinotaurEquipment.h
+        Mods/MinotaurItemArt.h
         Mods/MinotaurCleric.h
         Mods/PrivateMods.h
         Party.h

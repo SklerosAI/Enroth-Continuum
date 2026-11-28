@@ -125,6 +125,24 @@ mana and recovery. The test checks the HUD draw calls, effect durations and cons
 Its fixture grants the seven learned spells, Expert school skills and one initial mana pool. It never resets effects
 or recovery or refills mana between casts. The focused spell regressions and the all-99 learning sweep remain.
 
+`MM6SkillAudit.*` checks all native and optional Minotaur class tiers against independent original-game skill
+availability, Master-only caps, HP/SP growth and ordinary invested-rank costs. Creation checks cover the shared
+50-point pool, class floors and caps, mandatory skills and every optional choice. Real guild and teacher controls
+cover purchases, fees, each skill's distinct Master prerequisites, promotions and honorary alternatives. Equipment-only
+Meditation cannot teach an unlearned skill or spend points as though its effective rank were invested.
+
+`MM6SystemsAudit.*` exercises both Minotaur appearances beside native Cleric and Archer controls. Books, spellbook
+casting, mana and recovery, condition removal, potions, rest, melee, broken weapons and bow damage use normal input
+routes. Developed attributes and learnable skill ranks are explicit fixtures. These checks complement the spell
+effect and campaign suites rather than establishing every possible combat or spell combination.
+
+`MM6MinotaurEquipment.ExhaustiveLegalUiCatalogue` and
+`MM7MinotaurEquipmentAudit.ExhaustiveLegalUiCatalogue` enumerate each title's populated equipment definitions on both
+Minotaur bodies. They exercise permitted and rejected UI equips, all ring slots, actual removal clicks, item
+conservation and hand conflicts. Armor combinations cover representative one-handed and two-handed grips. They do
+not enumerate the full Cartesian product of every equipped slot. Source item rules and compatible borrowed-model
+families remain invariant. Native classes supply weapon-family controls where the hybrid cannot learn a skill.
+
 ### Tapes
 
 A tape records one value every frame while taping is on. `GAME_TEST` hands the body three recorders: `tapes`
@@ -161,6 +179,8 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 |---|---|
 | MM6 | `MM6OffscreenFrame.DISABLED_` + one of the names below |
 | MM7 | `MM7OffscreenFrame.DISABLED_` + `FirstOutdoorCapture`, `MapCapture` |
+| MM6 | `MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue` |
+| MM7 | `MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue` |
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,
@@ -169,6 +189,15 @@ The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `
 The output path comes from an env var and must be a normalized `.png` under `/tmp/` or `/private/tmp/`
 (`isOffscreenCapturePath` in [OffscreenCaptureForTest.h](../test/Bin/GameTest/OffscreenCaptureForTest.h)). Some MM6
 tests write several frames and take a `/private/tmp/` prefix instead.
+
+The two equipment catalogues require a fresh owner-only directory under `/private/tmp/mm6-equipment-audit/` or
+`/private/tmp/mm7-equipment-audit/`, selected by `MM6_EQUIPMENT_AUDIT_ROOT` or `MM7_EQUIPMENT_AUDIT_ROOT`. They write
+private manifests connecting every attempted equip to its acceptance reason, model, skin, screenshot and any failure.
+Opaque-pixel checks reject missing or clipped layers. Accessory detail, live portrait contexts and framed portrait
+resources are recorded separately. Successful GL output still requires image inspection for grip and silhouette quality.
+Exact PNG-byte aliases reduce storage without dropping any case. Call and byte limits remain explicit, and capture
+writes preserve at least 10 GiB free space. MM7's dedicated underwater suit remains a separately declared renderer
+outside this borrowed Minotaur model catalogue. No proprietary capture output belongs in Git.
 
 | Variable | Used by |
 |---|---|

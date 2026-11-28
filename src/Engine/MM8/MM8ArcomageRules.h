@@ -23,5 +23,7 @@ const ArcomageStartConditions &arcomageStartConditions(HouseId house);
 void recordArcomageGameResult(HouseId house, bool playerWon);
 /** Recognizes the shipped Ravenshore reward event without replacing it or its chest contents. */
 bool isArcomageRewardChest(int mapId, int chestId, const EvtProgram &events);
+/** Adds the ring after the native championship hand-in, preserving every original chest item. */
+void prepareWarlordReward(int chestId);
 
 } // namespace mm8

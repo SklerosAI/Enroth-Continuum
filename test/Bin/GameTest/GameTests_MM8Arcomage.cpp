@@ -114,7 +114,7 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     const auto nativeContents = [](const Chest &chest) {
         std::vector<ItemId> items;
         for (auto entry : chest.inventory.entries())
-            if (entry->itemId != ITEM_ARTIFACT_WARLORDS_RING)
+            if (entry->itemId != ITEM_MM8_WARLORDS_RING)
                 items.push_back(entry->itemId);
         std::ranges::sort(items);
         return items;
@@ -122,7 +122,7 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
-    EXPECT_FALSE(vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING));
+    EXPECT_FALSE(vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING));
     EXPECT_FALSE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)]);
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 597)); });
     game.tick();
@@ -137,18 +137,32 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     EXPECT_EQ(pParty->pCharacters[0].experience, initialExperience + 50000);
     EXPECT_TRUE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)]);
     EXPECT_EQ(pNPCStats->pNPCData[410].dialogue_2_evt_id, 0);
+    vChests[18].inventory.clear();
+    int fillerCount = 0;
+    while (vChests[18].inventory.tryAdd(Item(static_cast<ItemId>(797))))
+        ++fillerCount;
+    ASSERT_GT(fillerCount, 0);
+    mm8::prepareWarlordReward(18);
+    EXPECT_FALSE(vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING));
+    EXPECT_EQ(std::ranges::distance(vChests[18].inventory.entries()), fillerCount);
+    EXPECT_FALSE(pParty->warlordRingClaimed);
+    vChests[18].inventory.take(*vChests[18].inventory.entries().begin());
+    mm8::prepareWarlordReward(18);
+    ASSERT_TRUE(vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING));
+    EXPECT_FALSE(pParty->warlordRingClaimed);
+    vChests[18] = originalChest;
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_CHEST);
     EXPECT_EQ(nativeContents(vChests[18]), nativeContents(originalChest));
-    ASSERT_TRUE(vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING));
-    EXPECT_EQ(std::ranges::distance(vChests[18].inventory.entries(ITEM_ARTIFACT_WARLORDS_RING)), 1);
+    ASSERT_TRUE(vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING));
+    EXPECT_EQ(std::ranges::distance(vChests[18].inventory.entries(ITEM_MM8_WARLORDS_RING)), 1);
     EXPECT_FALSE(pParty->warlordRingClaimed);
-    const InventoryEntry ring = vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING);
+    const InventoryEntry ring = vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING);
     const Pointi click = chestTable[vChests[18].chestTypeId].inventoryOffset + ring.geometry().topLeft() * 32 + Pointi(16, 16);
     game.pressAndReleaseButton(BUTTON_LEFT, click);
     game.tick();
-    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_ARTIFACT_WARLORDS_RING);
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_MM8_WARLORDS_RING);
     EXPECT_TRUE(pParty->warlordRingClaimed);
     pParty->placeHeldItemInInventoryOrDrop();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
@@ -157,7 +171,7 @@ GAME_TEST(MM8Arcomage, NativeTonkHandInAndRewardChestGate) {
     game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_MAP, 99)); });
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_CHEST);
-    EXPECT_FALSE(vChests[18].inventory.find(ITEM_ARTIFACT_WARLORDS_RING));
+    EXPECT_FALSE(vChests[18].inventory.find(ITEM_MM8_WARLORDS_RING));
     EXPECT_EQ(nativeContents(vChests[18]), nativeContents(originalChest));
 }
 
@@ -178,7 +192,7 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
         before[native] = first.getActualSkillValue(skill).level();
     }
     const Mastery classCap = first.maxSkillMastery(SKILL_ARMSMASTER);
-    Item ring(ITEM_ARTIFACT_WARLORDS_RING);
+    Item ring(ITEM_MM8_WARLORDS_RING);
     ring.SetIdentified();
     ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_RING1, ring));
     for (int native = 0; native < 39; ++native) {
@@ -243,7 +257,7 @@ GAME_TEST(MM8WarlordRing, ThreeDistinctRingsUpgradeMeditationAndDeduplicateBonus
     character.inventory.clear();
     character.setSkillValue(SKILL_MEDITATION, CombinedSkillValue::novice(3));
     for (int index = 0; index < 3; ++index) {
-        Item duplicate(ITEM_ARTIFACT_WARLORDS_RING);
+        Item duplicate(ITEM_MM8_WARLORDS_RING);
         duplicate.SetIdentified();
         ASSERT_TRUE(character.inventory.equip(static_cast<ItemSlot>(static_cast<int>(ITEM_SLOT_RING1) + index), duplicate));
     }

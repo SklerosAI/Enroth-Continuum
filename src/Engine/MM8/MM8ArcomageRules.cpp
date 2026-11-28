@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstdint>
 
+#include "Engine/Engine.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM8/MM8Executable.h"
+#include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/HouseTable.h"
 
@@ -77,6 +79,24 @@ bool isArcomageRewardChest(int mapId, int chestId, const EvtProgram &events) {
     }) && std::ranges::any_of(event, [](const EvtInstruction &instruction) {
         return instruction.opcode == EVENT_OpenChest && instruction.step == 4 && instruction.data.chest_id == 18;
     });
+}
+
+void prepareWarlordReward(int chestId) {
+    if (engine->gameTitle() != GameTitle::MM8 || pParty->warlordRingClaimed ||
+        !isArcomageRewardChest(static_cast<int>(engine->_currentLoadedMapId), chestId, engine->_localEventMap))
+        return;
+    const bool champion = std::ranges::any_of(pParty->pCharacters, [](const Character &character) {
+        return character._achievedAwardsBits[static_cast<AwardId>(kArcomageChampionAward)];
+    });
+    if (!champion && !pParty->_questBits[static_cast<QuestBit>(kArcomageRewardQuest)])
+        return;
+    Chest &chest = vChests[chestId];
+    if (chest.inventory.find(ITEM_MM8_WARLORDS_RING))
+        return;
+    Item ring(ITEM_MM8_WARLORDS_RING);
+    ring.SetIdentified();
+    // Full chests keep all native rewards. Retry after making room; acquisition alone claims the identity.
+    chest.inventory.tryAdd(ring);
 }
 
 } // namespace mm8

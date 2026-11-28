@@ -1,6 +1,9 @@
-#include <string>
-#include <vector>
+#include <algorithm>
 #include <limits>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "GUI/UI/Houses/Training.h"
 
@@ -14,6 +17,10 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ServiceRules.h"
+
+#include "Utility/Exception.h"
 
 static constexpr IndexedArray<int, HOUSE_FIRST_TRAINING_HALL, HOUSE_LAST_TRAINING_HALL> trainingHallMaxLevels = {
     {HOUSE_TRAINING_HALL_EMERALD_ISLAND, 5},
@@ -28,16 +35,42 @@ static constexpr IndexedArray<int, HOUSE_FIRST_TRAINING_HALL, HOUSE_LAST_TRAININ
     {HOUSE_TRAINING_HALL_STONE_CITY, 100},
 };
 
+static int trainingMaxLevel(HouseId houseId) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::serviceRules().trainingMaxLevels.at(std::to_underlying(houseId));
+    return trainingHallMaxLevels[houseId];
+}
+
+/**
+ * @offset 0x4B5573
+ */
+static int mm8TrainingCost(const Character &character, const HouseData &house) {
+    if (character.experience < 1000ull * character.uLevel * (character.uLevel + 1) / 2)
+        return 0;
+    std::optional<int> nativeClass = mm8::nativeClass(character.classType);
+    if (!nativeClass)
+        throw Exception("MM8 training has no price for engine class {}", std::to_underlying(character.classType));
+    const int classFactor = *nativeClass % 2 + 1; // MM8 numbers each promoted class right after its base class.
+    const int price = character.uLevel * house.fPriceMultiplier * classFactor;
+    return std::max(PriceCalculator::applyMerchantDiscount(&character, price), price / 3);
+}
+
+static int trainingCost(const Character &character, const HouseData &house) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8TrainingCost(character, house);
+    return PriceCalculator::trainingCostForPlayer(&character, house);
+}
+
 void GUIWindow_Training::mainDialogue() {
     if (!checkIfPlayerCanInteract()) {
         return;
     }
 
-    int pPrice = PriceCalculator::trainingCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int pPrice = trainingCost(pParty->activeCharacter(), houseTable[houseId()]);
     uint64_t expForNextLevel = 1000ull * pParty->activeCharacter().uLevel * (pParty->activeCharacter().uLevel + 1) / 2;
     std::string trainText = "";
 
-    if (pParty->activeCharacter().uLevel >= trainingHallMaxLevels[houseId()]) {
+    if (pParty->activeCharacter().uLevel >= trainingMaxLevel(houseId())) {
         trainText = fmt::format("{}\n \n{}", localization->str(LSTR_WITH_YOUR_SKILLS_YOU_SHOULD_BE_WORKING), localization->str(LSTR_SORRY_BUT_WE_ARE_UNABLE_TO_TRAIN_YOU));
     } else if (pParty->activeCharacter().experience < expForNextLevel) {
         uint64_t expDelta = expForNextLevel - pParty->activeCharacter().experience;
@@ -52,7 +85,7 @@ void GUIWindow_Training::mainDialogue() {
 }
 
 void GUIWindow_Training::trainDialogue() {
-    int pPrice = PriceCalculator::trainingCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int pPrice = trainingCost(pParty->activeCharacter(), houseTable[houseId()]);
     uint64_t expForNextLevel = 1000ull * pParty->activeCharacter().uLevel * (pParty->activeCharacter().uLevel + 1) / 2;
 
     if (!checkIfPlayerCanInteract()) {
@@ -60,7 +93,7 @@ void GUIWindow_Training::trainDialogue() {
         return;
     }
 
-    if (pParty->activeCharacter().uLevel < trainingHallMaxLevels[houseId()]) {
+    if (pParty->activeCharacter().uLevel < trainingMaxLevel(houseId())) {
         if (pParty->activeCharacter().experience >= expForNextLevel) {
             if (pParty->GetGold() >= pPrice) {
                 pParty->TakeGold(pPrice);
@@ -74,7 +107,7 @@ void GUIWindow_Training::trainDialogue() {
                 int maxLevelStepsAfter = *std::max_element(_charactersTrainedLevels.begin(), _charactersTrainedLevels.end());
                 if (maxLevelStepsAfter > maxLevelStepsBefore) {
                     Duration trainingTime = timeUntilDawn() + Duration::fromHours(4);
-                    if (houseId() == HOUSE_TRAINING_HALL_PIT || houseId() == HOUSE_TRAINING_HALL_MOUNT_NIGHON) {
+                    if (engine->gameTitle() != GameTitle::MM8 && (houseId() == HOUSE_TRAINING_HALL_PIT || houseId() == HOUSE_TRAINING_HALL_MOUNT_NIGHON)) {
                         trainingTime += Duration::fromHours(12);
                     }
                     restAndHeal(trainingTime + Duration::fromDays(7));

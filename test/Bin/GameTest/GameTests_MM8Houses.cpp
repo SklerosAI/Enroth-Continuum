@@ -105,3 +105,19 @@ GAME_TEST(MM8Houses, Alchemist) {
     EXPECT_FALSE(std::ranges::contains(itemsTape.front(), 211));
     EXPECT_TRUE(std::ranges::contains(itemsTape.back(), 211));
 }
+
+GAME_TEST(MM8Houses, Training) {
+    // MM8 training charged by MM7's class tiers, so a Troll paid three times the price.
+    auto goldTape = tapes.gold();
+    auto levelTape = charTapes.level(0);
+    auto dayTape = tapes.custom([] { return pParty->GetPlayingTime().toDays(); });
+    createHero(game, CLASS_MM8_TROLL);
+    pParty->pCharacters[0].experience = 1000;
+    test.startTaping();
+    enterHouse(game, Vec3f(12872, 4680, 736), 90); // Rites of Passage.
+    game.pressGuiButton("HouseDialogue_Option0"); // Train to level 2.
+    game.tick();
+    EXPECT_EQ(goldTape, tape(200, 190));
+    EXPECT_EQ(levelTape, tape(1, 2));
+    EXPECT_EQ(dayTape, tape(0, 8)); // A week of training, from the next dawn.
+}

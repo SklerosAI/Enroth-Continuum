@@ -77,6 +77,7 @@ local.properties
 # Preserve the reviewed MM7 design plan without tracking generated Doxygen output or other title plans.
 !/docs/
 /docs/*
+!/docs/minotaur-cleric.md
 !/docs/plans/
 /docs/plans/*
 !/docs/plans/mm7-dragoon-alchemist-classes.md

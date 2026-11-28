@@ -116,12 +116,12 @@ static Palette grayscalePalette() {
     return result;
 }
 
-static RgbaImage frameMM6MinotaurPortrait(RgbaImage portrait, const LodReader &nativeIcons) {
-    // MM6 portraits include an oval frame. Reuse that native frame around the borrowed MM8 face.
-    const LodImage source = lod::decodeImage(nativeIcons.read("malea01"));
+static RgbaImage frameMinotaurPortrait(RgbaImage portrait, const LodReader &nativeIcons, GameTitle title) {
+    // Reuse the destination game's native oval frame around the borrowed MM8 face.
+    const LodImage source = lod::decodeImage(nativeIcons.read(title == GameTitle::MM6 ? "malea01" : "pc01-01"));
     const RgbaImage frame = makeRgbaImage(source.image, source.palette);
     if (portrait.size() != frame.size())
-        throw std::runtime_error("MM8 Minotaur portrait does not fit the MM6 portrait frame");
+        throw std::runtime_error("MM8 Minotaur portrait does not fit the destination portrait frame");
     const float radiusX = frame.width() / 2 - 3;
     const float radiusY = frame.height() / 2 - 3;
     for (int y = 0; y < frame.height(); ++y) {
@@ -150,22 +150,37 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     // MM6 stores its tables and event programs alongside images in icons.lod.
     _eventsLodReader.open(dfs->read(gameTitle == GameTitle::MM6 ? "data/icons.lod" : "data/events.lod"));
     _iconsLodReader.open(dfs->read("data/icons.lod"));
-    _mm6MinotaurIcons.close();
-    if (gameTitle == GameTitle::MM6) {
-        if (const char *path = std::getenv("ENROTH_MM6_MINOTAUR_ICONS"); path && *path) {
+    _minotaurIcons.close();
+    if (gameTitle == GameTitle::MM6 || gameTitle == GameTitle::MM7) {
+        const char *flag = gameTitle == GameTitle::MM6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS";
+        if (const char *path = std::getenv(flag); path && *path) {
             try {
-                _mm6MinotaurIcons.open(Path(path));
+                _minotaurIcons.open(Path(path));
                 for (std::string_view stem : {"pc21", "pc22"}) {
                     for (int frame = 1; frame <= 53; ++frame)
-                        if (!_mm6MinotaurIcons.exists(fmt::format("{}-{:02}", stem, frame)))
+                        if (!_minotaurIcons.exists(fmt::format("{}-{:02}", stem, frame)))
                             throw std::runtime_error("missing Minotaur portrait frame");
                     for (std::string_view piece : {"bod", "lhd", "lho", "lhu", "rhb", "rhd", "rhu"})
-                        if (!_mm6MinotaurIcons.exists(std::string(stem) + std::string(piece)))
+                        if (!_minotaurIcons.exists(std::string(stem) + std::string(piece)))
                             throw std::runtime_error("missing Minotaur paperdoll piece");
                 }
+                for (int armor = 84; armor <= 96; ++armor)
+                    if (!_minotaurIcons.exists(fmt::format("item{:03}v3", armor)))
+                        throw std::runtime_error("missing fitted Minotaur armor");
+                if (gameTitle == GameTitle::MM7) {
+                    for (int belt = 117; belt <= 121; ++belt)
+                        if (!_minotaurIcons.exists(fmt::format("item{}v1", belt)))
+                            throw std::runtime_error("missing fitted Minotaur belt");
+                    for (int cloak = 122; cloak <= 126; ++cloak)
+                        for (char piece : {'a', 'b'})
+                            if (!_minotaurIcons.exists(fmt::format("item{}v1{}", cloak, piece)))
+                                throw std::runtime_error("missing fitted Minotaur cloak");
+                    if (!_minotaurIcons.exists("item126v1c"))
+                        throw std::runtime_error("missing fitted Minotaur cloak collar");
+                }
             } catch (const std::exception &e) {
-                _mm6MinotaurIcons.close();
-                MM_WARNING("Optional MM6 Minotaur appearances unavailable: {}", e.what());
+                _minotaurIcons.close();
+                MM_WARNING("Optional Minotaur appearances unavailable: {}", e.what());
             }
         }
     }
@@ -198,13 +213,13 @@ RgbaImage ResourceManager::icon(std::string_view filename) {
     std::string name = ascii::toLower(filename);
     if (name.starts_with("mm8-minotaur/")) {
         const std::string_view source = std::string_view(name).substr(13);
-        if (!_mm6MinotaurIcons.isOpen() || !_mm6MinotaurIcons.exists(source))
-            throw std::runtime_error("MM6 Minotaur appearance requires its configured vanilla MM8 archive");
-        LodImage image = lod::decodeImage(_mm6MinotaurIcons.read(source));
+        if (!_minotaurIcons.isOpen() || !_minotaurIcons.exists(source))
+            throw std::runtime_error("Minotaur appearance requires its configured vanilla MM8 archive");
+        LodImage image = lod::decodeImage(_minotaurIcons.read(source));
         image.palette.colors[0] = Color();
         RgbaImage result = makeRgbaImage(image.image, image.palette);
         if (source.starts_with("pc21-") || source.starts_with("pc22-"))
-            result = frameMM6MinotaurPortrait(std::move(result), _iconsLodReader);
+            result = frameMinotaurPortrait(std::move(result), _iconsLodReader, _gameTitle);
         return result;
     }
     if (!_iconsLodReader.exists(name)) {
@@ -232,9 +247,9 @@ Sizei ResourceManager::iconSize(std::string_view filename) {
     std::string name = ascii::toLower(filename);
     if (name.starts_with("mm8-minotaur/")) {
         const std::string_view source = std::string_view(name).substr(13);
-        if (!_mm6MinotaurIcons.isOpen() || !_mm6MinotaurIcons.exists(source))
-            throw std::runtime_error("MM6 Minotaur appearance requires its configured vanilla MM8 archive");
-        return lod::decodeImageSize(_mm6MinotaurIcons.read(source));
+        if (!_minotaurIcons.isOpen() || !_minotaurIcons.exists(source))
+            throw std::runtime_error("Minotaur appearance requires its configured vanilla MM8 archive");
+        return lod::decodeImageSize(_minotaurIcons.read(source));
     }
     if (!_iconsLodReader.exists(name)) {
         MM_ERROR("Trying to load non-existent LOD entry '{}'.", _iconsLodReader.displayPath(name));

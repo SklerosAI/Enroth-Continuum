@@ -6,6 +6,8 @@
 #include <string>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6CreationRules.h"
@@ -28,6 +30,8 @@ bool isGuildMember(HouseId houseId, const Character &character) {
 
 bool classLearnsSkill(const Character &character, Skill skill) {
     const int sourceSkill = skill == SKILL_LEARNING ? 30 : std::to_underlying(skill); // MM6 numbers Learning 30.
+    if (minotaur::isMM6Class(character.classType) && skill == SKILL_MACE)
+        return true;
     return creationRules().startingSkills[classFamily(std::to_underlying(character.classType))][sourceSkill] != 0;
 }
 

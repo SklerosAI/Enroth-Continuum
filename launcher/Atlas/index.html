@@ -99,11 +99,21 @@
         <div class="row"><div><strong>Fortune's Turn · MM7</strong><p>Reroll random chest loot with the chest’s Reroll button. Use the bottom-left X toggle for monster and click loot, bounty targets, ore smith rewards, and successful weapon enchantments. Switching X off keeps chest reroll available. Authored drops keep their normal behavior.</p><span class="pill" id="monster-loot-reroll-status">Off</span></div><button class="secondary" id="monster-loot-reroll-toggle">Turn on</button></div>
         <div class="row"><div><strong>All Artifacts · MM6</strong><p>Lift the cap of 13 random artifacts and relics. Each remains eligible until collected. Applies on the next MM6 launch; no extra storage is added.</p><span class="pill" id="mm6-all-artifacts-status">Off</span></div><button class="secondary" id="mm6-all-artifacts-toggle">Turn on</button></div>
         <div class="row"><div><strong>Fortune's Turn · MM6</strong><p>Reroll random chest loot with the chest’s Reroll button. Use the bottom-left X toggle for random monster and click loot, bounty targets, and Circus prize trades. Switching X off keeps chest reroll available. Applies on the next MM6 launch.</p><span class="pill" id="mm6-monster-loot-reroll-status">Off</span></div><button class="secondary" id="mm6-monster-loot-reroll-toggle">Turn on</button></div>
+        <div class="row"><div><strong>Minotaur Cleric · MM6 + MM7</strong>
+          <p>MM6: Cleric with Axe. MM7: MM8 Minotaur martial training with Cleric magic,
+          promoting to a Light or Dark Lord. Cleric SP progression in both. Plate and chain allowed;
+          no helmets, boots or shields. Uses your selected MM8 assets. Applies to MM6 and Private mods MM7.
+          These saves require this option.</p><span class="pill" id="minotaur-cleric-status">Off</span></div>
+          <button class="secondary" id="minotaur-cleric-toggle">Turn on</button></div>
         <div class="row"><div><strong>Dragoon class · MM7</strong><p>Add Dragoon to party creation, promoting to Lancer and then Dragon Knight or Dread Lancer. Saves with these classes require this option. Off by default.</p><span class="pill" id="dragoon-class-status">Off</span></div><button class="secondary" id="dragoon-class-toggle">Turn on</button></div>
       </div>
     </div>
     <div id="echoes" class="view"><div class="pagehero"><span class="eyebrow">Hall of Echoes</span><h1>Carry a legend forward.</h1><p>One day, a hero can begin a new campaign with a small trace of the old one. The original saves will stay untouched.</p></div>
-      <div class="panel"><span class="pill">Planned class baseline</span><h3>Minotaurs across Enroth</h3><p>The first MM6 and MM7 Minotaur class mods will use vanilla MM8 assets and rules, adapted to each game’s skills and mastery ceiling. Expanded Self and Light magic, or Dark on MM7’s evil route, comes later.</p></div>
+      <div class="panel"><span class="pill">Trilogy class connection</span><h3>Minotaurs across Enroth</h3>
+        <p>Minotaur Cleric uses Cleric rules with Axe in MM6. MM7 combines vanilla MM8 martial training
+        with Cleric magic and the Light/Dark promotion route. MM7 has priority. Planned MM8 creation will offer
+        Light or Dark Minotaur, reaching GM in the chosen school at Lord. MM7 follows its alignment and promotion path.
+        Both retain full Self progression and Cleric SP growth. Trilogy character transfers remain planned.</p></div>
       <div class="panel"><span class="pill">Transfer adapters in progress</span><h3>The veteran’s passage</h3><p>The planned transfer creates a previewable character blueprint, then a fresh save in the destination campaign.</p>
         <div class="rule-grid"><div class="rule"><b>5</b><span>Maximum starting level</span></div><div class="rule"><b>Expert</b><span>Maximum skill mastery</span></div><div class="rule"><b>1</b><span>Heirloom per hero</span></div><div class="rule"><b>Gold</b><span>Destination cap</span></div></div>
         <div class="row"><div><strong>Export and import</strong><p>Available once two campaign adapters and a safe destination save path are tested.</p></div><span class="pill">Not available yet</span></div>
@@ -165,6 +175,8 @@
     safeText('mm6-all-artifacts-status',state.mm6AllArtifacts?'On for next MM6 launch':'Off · normal artifact cap');
     safeText('mm6-monster-loot-reroll-toggle',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'Turn off':'Turn on');
     safeText('mm6-monster-loot-reroll-status',(state.mm6MonsterLootReroll||state.mm6ChestReroll)?'On for next MM6 launch':'Off · normal rewards');
+    safeText('minotaur-cleric-toggle',state.minotaurCleric?'Turn off':'Turn on');
+    safeText('minotaur-cleric-status',state.minotaurCleric?'Saved · MM6 and Private mods MM7 · requires MM8 data':'Off');
     safeText('dragoon-class-toggle',state.dragoonClass?'Turn off':'Turn on');
     safeText('dragoon-class-status',state.dragoonClass?(state.modsEnabled?'On for next MM7 launch':'Saved · enable Private mods for MM7'):'Off · vanilla classes only');
     const slots=document.getElementById('portrait-slots');slots.replaceChildren();
@@ -231,6 +243,7 @@
   document.getElementById('monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('monster-loot-reroll-toggle').textContent==='Turn off'?'monster-loot-reroll-off':'monster-loot-reroll-on'));
   document.getElementById('mm6-all-artifacts-toggle').addEventListener('click',()=>send(document.getElementById('mm6-all-artifacts-toggle').textContent==='Turn off'?'mm6-all-artifacts-off':'mm6-all-artifacts-on'));
   document.getElementById('mm6-monster-loot-reroll-toggle').addEventListener('click',()=>send(document.getElementById('mm6-monster-loot-reroll-toggle').textContent==='Turn off'?'mm6-monster-loot-reroll-off':'mm6-monster-loot-reroll-on'));
+  document.getElementById('minotaur-cleric-toggle').addEventListener('click',()=>send(document.getElementById('minotaur-cleric-toggle').textContent==='Turn off'?'minotaur-cleric-off':'minotaur-cleric-on'));
   document.getElementById('dragoon-class-toggle').addEventListener('click',()=>send(document.getElementById('dragoon-class-toggle').textContent==='Turn off'?'dragoon-class-off':'dragoon-class-on'));
   document.getElementById('save-armor').addEventListener('click',()=>send('armor:'+document.getElementById('armor-id').value+':'+document.getElementById('armor-base').value+':'+document.getElementById('armor-bonus').value));
   document.getElementById('clear-armor').addEventListener('click',()=>send('clear-armor'));

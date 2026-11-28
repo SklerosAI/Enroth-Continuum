@@ -86,8 +86,12 @@ enum GameBuild: String {
     func environment(base: [String: String], modRoot: URL?, vendorRefresh: Bool,
                      allArtifactsStorage: Bool, chestReroll: Bool, monsterLootReroll: Bool,
                      dragoonClass: Bool, mm6AllArtifacts: Bool = false,
-                     mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false) -> [String: String] {
+                     mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
+                     minotaurCleric: Bool = false) -> [String: String] {
         var environment = base
+        for key in ["ENROTH_MM6_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_ICONS", "ENROTH_MINOTAUR_MM8_DATA"] {
+            environment.removeValue(forKey: key)
+        }
         environment.removeValue(forKey: "ENROTH_MM7_MOD_DIR")
         environment.removeValue(forKey: "ENROTH_MM7_ALL_ARTIFACTS_STORAGE")
         environment.removeValue(forKey: "ENROTH_MM7_CHEST_REROLL")
@@ -99,6 +103,7 @@ enum GameBuild: String {
         }
         switch self {
         case .mm6:
+            environment["ENROTH_MM6_MINOTAUR_CLERIC"] = minotaurCleric ? "1" : "0"
             environment["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY"] = vendorRefresh ? "1" : "0"
             environment["ENROTH_MM6_ALL_ARTIFACTS"] = mm6AllArtifacts ? "1" : "0"
             let fortunesTurn = mm6ChestReroll || mm6MonsterLootReroll
@@ -118,6 +123,7 @@ enum GameBuild: String {
                 if allArtifactsStorage { environment["ENROTH_MM7_ALL_ARTIFACTS_STORAGE"] = "1" }
                 if chestReroll || monsterLootReroll { environment["ENROTH_MM7_CHEST_REROLL"] = "1" }
                 if chestReroll || monsterLootReroll { environment["ENROTH_MM7_MONSTER_LOOT_REROLL"] = "1" }
+                environment["ENROTH_MM7_MINOTAUR_CLERIC"] = minotaurCleric ? "1" : "0"
                 if dragoonClass { environment["ENROTH_MM7_DRAGOON_CLASS"] = "1" }
             }
         case .upstream:

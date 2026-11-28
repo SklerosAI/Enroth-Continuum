@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Data/HouseEnums.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Objects/ItemEnums.h"
@@ -306,11 +308,15 @@ bool detail::hasSafePartySemanticReferences(const Party_MM7 &party) {
 
     return std::all_of(party.characters.begin(), party.characters.end(),
                        [](const Character_MM7 &character) {
-                           // The selected face and voice can temporarily be
-                           // 23 or 24 for a zombie; MM7's tables have 25 slots.
-                           if (character.sex > 1 || character.classType > std::to_underlying(CLASS_LAST) ||
-                               character.currentFace >= 25 || character.voiceId >= 25 ||
-                               character.prevFace < 0 || character.prevFace >= 25 ||
+                           // Native special faces keep IDs 20..24. Borrowed Minotaur faces occupy 25..26 and
+                           // can remain the previous face while zombie art is active.
+                           if ((character.currentFace >= 25 || character.prevFace >= 25) &&
+                               !minotaur::isMM7Class(static_cast<Class>(character.classType)))
+                               return false;
+                           if (character.sex > 1 || (character.classType > std::to_underlying(CLASS_LAST) &&
+                                !minotaur::isMM7Class(static_cast<Class>(character.classType))) ||
+                               character.currentFace >= 27 || character.voiceId >= 25 ||
+                               character.prevFace < 0 || character.prevFace >= 27 ||
                                character.prevVoiceId < 0 || character.prevVoiceId >= 25 ||
                                character.lastOpenedSpellbookPage < 0 ||
                                character.lastOpenedSpellbookPage > std::to_underlying(MAGIC_SCHOOL_LAST) ||

@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Testing/Game/GameTest.h"
 
 #include "Application/GameConfig.h"
@@ -113,6 +115,10 @@ static void startNewGameThroughInput(EngineController &game, bool minotaurs = fa
     for (PlatformKey key : characterKeys) {
         game.pressAndReleaseKey(key);
         game.tick();
+        if (minotaurs && minotaur::ready(GameTitle::MM6) && (key == PlatformKey::KEY_DIGIT_1 || key == PlatformKey::KEY_DIGIT_2)) {
+            game.pressGuiButton("PartyCreation_Class18");
+            game.tick();
+        }
         for (int skill = 0; skill < 3; skill++) {
             game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
             game.tick();
@@ -1506,7 +1512,7 @@ GAME_TEST(MM6InGameSave, StartingArmorEquippedThroughInputSurvivesSaveAndLoad) {
 }
 
 GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonParty) {
-    ASSERT_TRUE(engine->resources()->hasMM6MinotaurArt());
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt());
     const std::filesystem::path supplied = ownerOnlyProfile();
     const std::filesystem::path profile = supplied.empty() ? createTempProfile() : supplied;
     MM_AT_SCOPE_EXIT(if (supplied.empty()) std::filesystem::remove_all(profile));
@@ -1520,6 +1526,10 @@ GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonP
     ASSERT_EQ(pParty->pCharacters.size(), 4u);
     EXPECT_EQ(pParty->pCharacters[0].uCurrentFace, 12);
     EXPECT_EQ(pParty->pCharacters[1].uCurrentFace, 13);
+    if (minotaur::ready(GameTitle::MM6)) {
+        EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
+        EXPECT_EQ(pParty->pCharacters[1].classType, static_cast<Class>(18));
+    }
     EXPECT_EQ(pParty->pCharacters[0].uVoiceID, 0u);
     EXPECT_EQ(pParty->pCharacters[1].uVoiceID, 1u);
     auto quads = tapes.hudQuads();
@@ -1544,6 +1554,10 @@ GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonP
     loadFromMenu(game, saved - slots.begin());
     EXPECT_EQ(pParty->pCharacters[0].uCurrentFace, 12);
     EXPECT_EQ(pParty->pCharacters[1].uCurrentFace, 13);
+    if (minotaur::ready(GameTitle::MM6)) {
+        EXPECT_EQ(pParty->pCharacters[0].classType, static_cast<Class>(18));
+        EXPECT_EQ(pParty->pCharacters[1].classType, static_cast<Class>(18));
+    }
 }
 
 GAME_TEST(MM6InGameSave, MixedPotionAndReturnedBottleKeepNativeRecords) {
@@ -1654,7 +1668,7 @@ GAME_TEST(MM6InGameSave, DISABLED_CopiedAutosaveEquipmentContinuation) {
 }
 
 GAME_TEST(MM6Minotaur, DISABLED_AppearancesSurviveFreshProcessLoadAndResave) {
-    ASSERT_TRUE(engine->resources()->hasMM6MinotaurArt());
+    ASSERT_TRUE(engine->resources()->hasMinotaurArt());
     const std::filesystem::path profile = ownerOnlyProfile();
     ASSERT_FALSE(profile.empty());
     ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));

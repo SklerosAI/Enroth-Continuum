@@ -103,3 +103,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-27: MM6 owner-repair source restores armor arms and class-relative creation colors, retains native records
   for mixed potions and adds two optional vanilla MM8 Minotaur appearances to the four-person party. Installation
   and broader acceptance remain pending. Vanilla MM8 is the first MM6/MM7 Minotaur class-mod baseline.
+
+- 2026-11-27: Added the optional Minotaur Cleric class family to MM6 and MM7 with native Cleric promotion quests,
+  Cleric spell points and shared equipment restrictions. Both borrowed appearances and MM7 equipment renders pass
+  focused checks. MM8 Light or Dark character creation remains planned. Installation remains pending.

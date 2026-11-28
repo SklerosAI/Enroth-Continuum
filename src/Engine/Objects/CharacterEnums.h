@@ -194,6 +194,7 @@ enum class Race {
     RACE_ELF = 1,
     RACE_GOBLIN = 2,
     RACE_DWARF = 3,
+    RACE_MINOTAUR = 4,
 
     RACE_FIRST = RACE_HUMAN,
     RACE_LAST = RACE_DWARF
@@ -300,6 +301,12 @@ enum class Class : uint8_t {
     CLASS_LANCER = 37,
     CLASS_DRAGON_KNIGHT = 38,
     CLASS_DREAD_LANCER = 39,
+
+    // Sparse MM7 mod family. IDs 40..55 are reserved for native MM8 classes.
+    CLASS_MINOTAUR_CLERIC = 56,
+    CLASS_MINOTAUR_PRIEST = 57,
+    CLASS_MINOTAUR_LORD = 58,
+    CLASS_MINOTAUR_DARK_LORD = 59,
 
     CLASS_FIRST = CLASS_KNIGHT,
     CLASS_LAST = CLASS_DREAD_LANCER

@@ -455,16 +455,12 @@ Defaults retain that game's verified native budget. MM6 starts with 50 shared po
 class-relative rules. Budget selection, remaining-point accounting and stat colors remain separate concerns.
 This setting is planned, not a current Atlas control.
 
-### Planned Minotaur baseline
+### Minotaur Cleric
 
-The first MM6 and MM7 Minotaur class mods use vanilla MM8 Minotaur and Minotaur Lord rules and original appearance
-assets as their reference. Adapt unsupported skills and mastery ceilings explicitly for each destination game.
-MM6 retains its Master ceiling. Do not substitute the enhanced Self and Light magic design into the first baseline.
-The expanded Body, Mind, Spirit and Light progression, with Dark on MM7's evil route, remains a later planned stage.
-
-MM6's requested appearance addition provides two selectable Minotaurs in its existing four-person party.
-Appearance selection and a new class definition are separate capabilities. MM7's first Minotaur class implementation
-uses the same vanilla MM8 reference. Cross-game transfer remains future work.
+The shared Atlas option enables MM6's Cleric-with-Axe variant and MM7's Minotaur martial and Cleric magic variant.
+MM7 applies it during Private mods launches. Both borrow vanilla MM8 assets in place and keep four party members.
+MM7 has priority. [Minotaur Cleric](minotaur-cleric.md) owns the rules and save requirements. Cross-game transfer
+and procedural character translation remain future work.
 
 ### Dragoon
 

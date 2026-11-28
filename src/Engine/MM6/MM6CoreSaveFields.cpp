@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/MM6/MM6CreationRules.h"
+
 namespace mm6 {
 namespace {
 
@@ -114,7 +116,7 @@ void validate(const CoreSaveFields &fields) {
         throw std::runtime_error("invalid MM6 core party fields");
 
     for (const CoreCharacterFields &character : fields.characters) {
-        if (!validName(character.name) || character.sex > 1 || character.classId >= 18 ||
+        if (!validName(character.name) || character.sex > 1 || !isValidClass(character.classId) ||
             !isValidPortraitFace(character.faceId) || character.skillPoints < 0 ||
             character.modifiers.birthYear < 0 || character.modifiers.birthYear > 10000 ||
             character.spellPreferences.quickSpell > 99 ||

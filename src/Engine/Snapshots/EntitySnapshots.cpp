@@ -1102,6 +1102,9 @@ void reconstruct(const Character_MM7 &src, Character *dst, ContextTag<int> chara
     case 39:
         dst->classType = CLASS_DREAD_LANCER;
         break;
+    case 56: case 57: case 58: case 59:
+        dst->classType = static_cast<Class>(src.classType);
+        break;
     default:
         assert(false);
     }

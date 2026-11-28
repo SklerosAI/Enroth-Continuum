@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cassert>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Evt/EvtEnumFunctions.h"
 #include "Engine/Graphics/Indoor.h"
@@ -72,9 +74,10 @@ bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
         return isInRange(value, SEX_FIRST, SEX_LAST);
     case VAR_Class:
         return isInRange(value, CLASS_FIRST, CLASS_LICH) ||
-               (mm7::mods::dragoonClassEnabled(GameTitle::MM7) && isInRange(value, CLASS_DRAGOON, CLASS_DREAD_LANCER));
+               (mm7::mods::dragoonClassEnabled(GameTitle::MM7) && isInRange(value, CLASS_DRAGOON, CLASS_DREAD_LANCER)) ||
+               (minotaur::ready(GameTitle::MM7) && value >= 56 && value <= 59);
     case VAR_Race:
-        return isInRange(value, RACE_FIRST, RACE_LAST);
+        return isInRange(value, RACE_FIRST, RACE_LAST) || (minotaur::ready(GameTitle::MM7) && value == static_cast<int>(RACE_MINOTAUR));
     case VAR_HiredNPCHasSpeciality:
         return isInRange(value, NPC_PROFESSION_FIRST, NPC_PROFESSION_LAST);
     case VAR_Award:
@@ -112,7 +115,7 @@ static bool CmpSkillValue(int valToCompare, CombinedSkillValue skillValue) {
 }
 
 //----- (00449BB4) --------------------------------------------------------
-bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bool knightPromotion) {
+bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bool knightPromotion, bool clericPromotion) {
     signed int v4;                         // edi@1
     uint8_t test_bit_value;        // eax@25
     uint8_t byteWithRequestedBit;  // cl@25
@@ -135,6 +138,8 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
         case VAR_Sex:
             return pValue == std::to_underlying(character.uSex);
         case VAR_Class:
+            if (clericPromotion && minotaur::ready(engine->gameTitle()))
+                return pValue == std::to_underlying(minotaur::clericClass(engine->gameTitle(), character.classType));
             if (knightPromotion && mm7::mods::dragoonClassEnabled(engine->gameTitle()))
                 return pValue == std::to_underlying(dragoonKnightQuestClass(character.classType));
             return pValue == std::to_underlying(character.classType);
@@ -508,7 +513,7 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
 }
 
 //----- (0044A5CB) --------------------------------------------------------
-void setEvtVariable(Character &character, EvtVariable var_type, int var_value, bool knightPromotion) {
+void setEvtVariable(Character &character, EvtVariable var_type, int var_value, bool knightPromotion, bool clericPromotion) {
     int gold = 0, food = 0;
     LocationInfo *ddm;
     Item item;
@@ -546,10 +551,13 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             character.uSex = (Sex)var_value;
             character.PlayAwardSound_Anim();
             return;
-        case VAR_Class:
+        case VAR_Class: {
+            const Class previousClass = character.classType;
             character.classType = knightPromotion && mm7::mods::dragoonClassEnabled(engine->gameTitle())
                 ? dragoonClassForKnightQuestClass(character.classType, (Class)var_value)
                 : (Class)var_value;
+            if (clericPromotion && minotaur::ready(engine->gameTitle()))
+                character.classType = minotaur::promotionClass(engine->gameTitle(), previousClass, (Class)var_value);
             if ((Class)var_value == CLASS_LICH) {
                 for (InventoryEntry entry : character.inventory.entries()) {
                     if (entry->itemId == ITEM_QUEST_LICH_JAR_EMPTY) {
@@ -579,6 +587,7 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             }
             character.PlayAwardSound_Anim();
             return;
+        }
         case VAR_CurrentHP:
             character.health = var_value;
             character.PlayAwardSound_Anim();

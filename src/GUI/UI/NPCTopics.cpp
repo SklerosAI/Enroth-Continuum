@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/ArenaEnumFunctions.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -437,22 +439,22 @@ std::string masteryTeacherOptionString() {
     Skill skillBeingTaught = static_cast<Skill>((topicEventId - 200) / 3);
     Character *activePlayer = &pParty->activeCharacter();
     Class pClassType = activePlayer->classType;
-    Mastery currClassMaxMastery = skillMaxMasteryPerClass[pClassType][skillBeingTaught];
+    Mastery currClassMaxMastery = minotaur::masteryCap(pClassType, skillBeingTaught);
     Mastery masteryLevelBeingTaught = static_cast<Mastery>(teacherLevel + 2);
 
     membershipOrTrainingApproved = false;
 
     if (currClassMaxMastery < masteryLevelBeingTaught) {
-        if (skillMaxMasteryPerClass[getTier2Class(pClassType)][skillBeingTaught] >= masteryLevelBeingTaught) {
+        if (minotaur::masteryCap(getTier2Class(pClassType), skillBeingTaught) >= masteryLevelBeingTaught) {
             return localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_TO_LEARN, localization->className(getTier2Class(pClassType)));
-        } else if (skillMaxMasteryPerClass[getTier3LightClass(pClassType)][skillBeingTaught] >= masteryLevelBeingTaught &&
-                skillMaxMasteryPerClass[getTier3DarkClass(pClassType)][skillBeingTaught] >= masteryLevelBeingTaught) {
+        } else if (minotaur::masteryCap(getTier3LightClass(pClassType), skillBeingTaught) >= masteryLevelBeingTaught &&
+                minotaur::masteryCap(getTier3DarkClass(pClassType), skillBeingTaught) >= masteryLevelBeingTaught) {
             return localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_OR_S_TO,
                     localization->className(getTier3LightClass(pClassType)),
                     localization->className(getTier3DarkClass(pClassType)));
-        } else if (skillMaxMasteryPerClass[getTier3LightClass(pClassType)][skillBeingTaught] >= masteryLevelBeingTaught) {
+        } else if (minotaur::masteryCap(getTier3LightClass(pClassType), skillBeingTaught) >= masteryLevelBeingTaught) {
             return localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_TO_LEARN, localization->className(getTier3LightClass(pClassType)));
-        } else if (skillMaxMasteryPerClass[getTier3DarkClass(pClassType)][skillBeingTaught] >= masteryLevelBeingTaught) {
+        } else if (minotaur::masteryCap(getTier3DarkClass(pClassType), skillBeingTaught) >= masteryLevelBeingTaught) {
             return localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_TO_LEARN, localization->className(getTier3DarkClass(pClassType)));
         } else {
             return localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY, localization->className(pClassType));
@@ -510,10 +512,12 @@ std::string masteryTeacherOptionString() {
     if (masteryLevelBeingTaught == MASTERY_GRANDMASTER) {
         switch (skillBeingTaught) {
           case SKILL_LIGHT:
-            canLearn = activePlayer->isClass(CLASS_ARCHAMGE) || activePlayer->isClass(CLASS_PRIEST_OF_SUN);
+            canLearn = activePlayer->isClass(CLASS_ARCHAMGE) || activePlayer->isClass(CLASS_PRIEST_OF_SUN) ||
+                       minotaur::clericClass(engine->gameTitle(), activePlayer->classType) == CLASS_PRIEST_OF_SUN;
             break;
           case SKILL_DARK:
-            canLearn = activePlayer->isClass(CLASS_LICH) || activePlayer->isClass(CLASS_PRIEST_OF_MOON);
+            canLearn = activePlayer->isClass(CLASS_LICH) || activePlayer->isClass(CLASS_PRIEST_OF_MOON) ||
+                       minotaur::clericClass(engine->gameTitle(), activePlayer->classType) == CLASS_PRIEST_OF_MOON;
             break;
           case SKILL_DODGE:
             canLearn = activePlayer->pActiveSkills[SKILL_UNARMED].level() >= 10;

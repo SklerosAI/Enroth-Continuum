@@ -4,6 +4,8 @@
 #include <string>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Objects/ActorEnums.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
@@ -71,11 +73,11 @@ class Localization {
     }
 
     const std::string &className(Class index) const {
-        return _classNames[index];
+        return minotaur::isMM7Class(index) ? minotaur::className(index) : _classNames[index];
     }
 
     const std::string &classDescription(Class index) const {
-        return _classDescriptions[index];
+        return minotaur::isMM7Class(index) ? minotaur::classDescription(index) : _classDescriptions[index];
     }
 
     const std::string &attributeName(Attribute index) const {

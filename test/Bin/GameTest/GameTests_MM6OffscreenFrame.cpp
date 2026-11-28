@@ -6,6 +6,8 @@
 #include <string_view>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
@@ -58,6 +60,11 @@ static void startNewGameThroughInput(EngineController &game) {
     for (PlatformKey key : characterKeys) {
         game.pressAndReleaseKey(key);
         game.tick();
+        if (std::getenv("MM6_OFFSCREEN_MINOTAURS") && minotaur::ready(GameTitle::MM6) &&
+            (key == PlatformKey::KEY_DIGIT_1 || key == PlatformKey::KEY_DIGIT_2)) {
+            game.pressGuiButton("PartyCreation_Class18");
+            game.tick();
+        }
         for (int skill = 0; skill < 3; skill++) {
             game.pressGuiButton(fmt::format("PartyCreation_Skill{}", skill));
             game.tick();
@@ -184,6 +191,10 @@ GAME_TEST(MM6OffscreenFrame, DISABLED_PartyCreationCapture) {
         }
         ASSERT_EQ(pParty->pCharacters[0].uCurrentFace, 12);
         ASSERT_EQ(pParty->pCharacters[1].uCurrentFace, 13);
+        if (minotaur::ready(GameTitle::MM6)) {
+            game.pressGuiButton("PartyCreation_Class18");
+            game.tick();
+        }
     }
 
     RgbaImage frame;

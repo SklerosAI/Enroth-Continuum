@@ -320,8 +320,8 @@ sets and body pieces must exist before creation offers them. Saves retain their 
 one without the required archive is refused during detached staging before the live party changes.
 The initial adapter uses vanilla MM8 body, hand and fitted armor art. An in-memory MM6 oval frame adapts the borrowed
 portraits to MM6's creation screen and HUD without changing either archive. Other equipped slots remain visible and
-removable as icons alongside the body. This appearance addition does not implement the separate planned Minotaur
-class mod, native MM8 voices or cross-game transfer. See [planned class baseline](mods-and-atlas.md#planned-minotaur-baseline).
+removable as icons alongside the body. The optional [Minotaur Cleric](minotaur-cleric.md) adds a Cleric-with-Axe
+class family. Native MM8 voices and cross-game transfer remain future work.
 
 
 ## Monster popup

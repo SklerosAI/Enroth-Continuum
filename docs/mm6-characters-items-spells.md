@@ -14,7 +14,7 @@ selling spells and temples are on [Houses and services](mm6-houses-and-services.
 
 ## Classes
 
-MM6 has 18 classes in six families of three tiers. A class id is `family * 3 + tier`, and only tier 0 can be picked at
+MM6 has 18 native classes in six families of three tiers. A class id is `family * 3 + tier`, and only tier 0 can be picked at
 creation (`mm6::isStartingClass`). The ids are stored in the shared `Character::classType`, whose MM7 enum names
 don't apply: every MM6 branch converts it with `std::to_underlying` and uses the helpers in `MM6CreationRules.h`.
 
@@ -26,6 +26,8 @@ don't apply: every MM6 branch converts it with `std::to_underlying` and uses the
 | 9 to 11 | Paladin, Crusader, Hero |
 | 12 to 14 | Archer, Battle Mage, Warrior Mage |
 | 15 to 17 | Druid, Great Druid, Arch Druid |
+
+The optional [Minotaur Cleric](minotaur-cleric.md) family uses IDs 18 to 20, with Cleric rules and Axe at creation.
 
 Spell points come from a class-dependent stat, as the original's `GetFullSP` dispatch has it (`mm6::manaAttribute`).
 Knights have none, Clerics and Paladins use Personality, Sorcerers and Archers Intellect, Druids both.
@@ -67,8 +69,9 @@ on it. The shared `Skill` enum agrees with MM6's order through id 29. MM6 skill 
 | 12 to 20 | Fire, Air, Water, Earth, Spirit, Mind, Body, Light, Dark |
 | 21 to 30 | Identify, Merchant, Repair, Bodybuilding, Meditation, Perception, Diplomacy, Thievery, Disarm Traps, Learning |
 
-A character can learn a magic school's spells only when the family's starting-skill code for that school is nonzero
-(`mm6::classCanLearnSpellSchool` in `MM6SpellLearning.h`). An empty or broken hand swings with the mace sound, as
+A character who has learned a school skill can read every spellbook of that school. `mm6::readSpellbook` in
+`MM6SpellLearning.h` has no additional class or mastery gate. Guild skill learning uses the family's availability
+codes in `MM6Guild.cpp`. An empty or broken hand swings with the mace sound, as
 `MM6.exe` plays it.
 
 ### Skill bonuses

@@ -15,8 +15,8 @@ original portraits, voices and paperdolls, with a supplied Atlas icon staged int
 | Dragon Knight | 38 | Light final promotion |
 | Dread Lancer | 39 | Dark final promotion |
 
-Original class IDs and their data remain intact. Dragoon is the implemented custom class. Alchemist and MM8 class
-proposals remain design material.
+Original class IDs and their data remain intact. Dragoon and [Minotaur Cleric](minotaur-cleric.md) are optional MM7 class families. Alchemist and MM8 class
+proposals remain separate design material.
 
 ## Creation and progression
 

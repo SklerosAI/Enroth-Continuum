@@ -13,6 +13,7 @@ set(ENGINE_SOURCES
         MapEnums.cpp
         MM7/MM7AtomicSaveFile.cpp
         MM7/MM7SaveValidation.cpp
+        Mods/MinotaurCleric.cpp
         Mods/PrivateMods.cpp
         Party.cpp
         PartyEnums.cpp
@@ -46,6 +47,8 @@ set(ENGINE_HEADERS
         MapEnums.h
         MM7/MM7AtomicSaveFile.h
         MM7/MM7SaveValidation.h
+        Mods/MinotaurEquipment.h
+        Mods/MinotaurCleric.h
         Mods/PrivateMods.h
         Party.h
         PartyEnums.h
@@ -66,6 +69,7 @@ target_check_style(engine)
 
 target_link_libraries(engine
         PUBLIC
+        library_pe
         engine_data
         engine_graphics
         engine_graphics_renderer

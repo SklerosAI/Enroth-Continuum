@@ -103,25 +103,25 @@ precondition(GameBuild.fork.environment(base: base, modRoot: mods, vendorRefresh
 precondition(GameBuild.mm6.environment(base: base, modRoot: mods, vendorRefresh: true,
                                        allArtifactsStorage: true, chestReroll: true, monsterLootReroll: true, dragoonClass: false)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "0",
-                 "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0"])
+                 "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false,
                                        allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
-                 "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0"])
+                 "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
                                        chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6AllArtifacts: true)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "1",
-                 "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0"])
+                 "ENROTH_MM6_CHEST_REROLL": "0", "ENROTH_MM6_MONSTER_LOOT_REROLL": "0", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
                                        chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6ChestReroll: true)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
-                 "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1"])
+                 "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 precondition(GameBuild.mm6.environment(base: base, modRoot: nil, vendorRefresh: false, allArtifactsStorage: false,
                                        chestReroll: false, monsterLootReroll: false, dragoonClass: false, mm6MonsterLootReroll: true)
              == ["HOME": "/home", "ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "0", "ENROTH_MM6_ALL_ARTIFACTS": "0",
-                 "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1"])
+                 "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1", "ENROTH_MM6_MINOTAUR_CLERIC": "0"])
 let mm6FlagBase = base.merging(["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY": "1", "ENROTH_MM6_ALL_ARTIFACTS": "1",
-                                 "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1"]) { $1 }
+                                 "ENROTH_MM6_CHEST_REROLL": "1", "ENROTH_MM6_MONSTER_LOOT_REROLL": "1", "ENROTH_MM6_MINOTAUR_CLERIC": "0"]) { $1 }
 let mm6FromFlagBase = GameBuild.mm6.environment(base: mm6FlagBase, modRoot: nil, vendorRefresh: false,
                                                 allArtifactsStorage: false, chestReroll: false, monsterLootReroll: false, dragoonClass: false)
 precondition(mm6FromFlagBase["ENROTH_MM6_ALL_ARTIFACTS"] == "0")
@@ -175,3 +175,15 @@ for (chests, loot) in [(true, false), (false, true), (false, false)] {
     }
 }
 print("Merged Fortune's Turn and MM6 mod isolation checks passed")
+
+let minotaurBase = ["ENROTH_MM6_MINOTAUR_CLERIC": "1", "ENROTH_MM7_MINOTAUR_CLERIC": "1",
+                    "ENROTH_MM7_MINOTAUR_ICONS": "/private/game-icons", "ENROTH_MINOTAUR_MM8_DATA": "/private/mm8"]
+for build in [GameBuild.mm6, .fork, .upstream] {
+    let enabled = build.environment(base: minotaurBase, modRoot: mods, vendorRefresh: false, allArtifactsStorage: false,
+                                    chestReroll: false, monsterLootReroll: false, dragoonClass: false, minotaurCleric: true)
+    precondition(enabled["ENROTH_MINOTAUR_MM8_DATA"] == nil)
+    precondition(enabled["ENROTH_MM7_MINOTAUR_ICONS"] == nil)
+    precondition(enabled["ENROTH_MM6_MINOTAUR_CLERIC"] == (build == .mm6 ? "1" : nil))
+    precondition(enabled["ENROTH_MM7_MINOTAUR_CLERIC"] == (build == .fork ? "1" : nil))
+}
+print("Minotaur Cleric title isolation checks passed")

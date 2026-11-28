@@ -9,6 +9,9 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Mods/MinotaurEquipment.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/AssetsManager.h"
@@ -87,7 +90,7 @@ static std::optional<CreationRules> loadedCreationRules;
 
 void loadCreationRules(const Executable &exe) {
     CreationRules rules;
-    for (int family = 0; family < kClassFamilyCount; family++) {
+    for (int family = 0; family < kNativeClassFamilyCount; family++) {
         rules.hpBase[family] = exe.u8(0x4C2630 + family);
         rules.spBase[family] = exe.u8(0x4C2638 + family);
         for (int stat = 0; stat < kAttributeCount; stat++)
@@ -95,9 +98,21 @@ void loadCreationRules(const Executable &exe) {
         for (int skill = 0; skill < kSkillCount; skill++)
             rules.startingSkills[family][skill] = exe.u8(0x4C2694 + kSkillCount * family + skill);
     }
-    for (int classId = 0; classId < kClassCount; classId++) {
+    for (int classId = 0; classId < kNativeClassCount; classId++) {
         rules.hpFactor[classId] = exe.u8(0x4C2640 + classId);
         rules.spFactor[classId] = exe.u8(0x4C2654 + classId);
+    }
+    rules.hpBase[6] = rules.hpBase[1];
+    rules.spBase[6] = rules.spBase[1];
+    rules.startingStats[6] = rules.startingStats[1];
+    rules.startingSkills[6] = rules.startingSkills[1];
+    rules.startingSkills[6][static_cast<int>(SKILL_MACE)] = 0;
+    rules.startingSkills[6][static_cast<int>(SKILL_AXE)] = 1;
+    rules.startingSkills[6][static_cast<int>(SKILL_SHIELD)] = 0;
+    rules.startingSkills[6][static_cast<int>(SKILL_PLATE)] = 2;
+    for (int tier = 0; tier < 3; ++tier) {
+        rules.hpFactor[18 + tier] = rules.hpFactor[3 + tier];
+        rules.spFactor[18 + tier] = rules.spFactor[3 + tier];
     }
     loadedCreationRules = rules;
 }
@@ -177,6 +192,14 @@ static constexpr IndexedArray<int, MASTERY_FIRST, MASTERY_LAST> goldStealingDieS
     {MASTERY_MASTER, 6},
     {MASTERY_GRANDMASTER, 10}
 };
+
+static CharacterCreationAttributeProps creationAttribute(const Character &character, Attribute stat) {
+    if (character.GetRace() == RACE_MINOTAUR) {
+        const auto &value = minotaur::martialRules().attributes[static_cast<int>(stat)];
+        return {value.base, value.maximum, value.cost, value.gain};
+    }
+    return StatTable[character.GetRace()][stat];
+}
 
 static constexpr IndexedArray<int, CLASS_FIRST, CLASS_LAST> pBaseHealthByClass = {
     {CLASS_KNIGHT,            40},
@@ -400,18 +423,16 @@ int CharacterCreation_GetUnspentAttributePointCount() {
     int BonusMult;
 
     for (Character &character : pParty->pCharacters) {
-        Race raceId = character.GetRace();
-
         for (Attribute statNum : allStatAttributes()) {
             CurrentStatValue = character._stats[statNum];
-            StatBaseValue = StatTable[raceId][statNum].uBaseValue;
+            StatBaseValue = creationAttribute(character, statNum).uBaseValue;
 
             if (CurrentStatValue >= StatBaseValue) {  // bonus or penalty increase
-                PenaltyMult = StatTable[raceId][statNum].uDroppedStep;
-                BonusMult = StatTable[raceId][statNum].uBaseStep;
+                PenaltyMult = creationAttribute(character, statNum).uDroppedStep;
+                BonusMult = creationAttribute(character, statNum).uBaseStep;
             } else {  // less than base
-                PenaltyMult = StatTable[raceId][statNum].uBaseStep;
-                BonusMult = StatTable[raceId][statNum].uDroppedStep;
+                PenaltyMult = creationAttribute(character, statNum).uBaseStep;
+                BonusMult = creationAttribute(character, statNum).uDroppedStep;
             }
 
             RemainingStatPoints +=
@@ -516,6 +537,11 @@ bool Character::CanSteal() const {
 
 //----- (00492C4E) --------------------------------------------------------
 bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
+    if (pItemTable->items.indices().contains(uItemID) &&
+        !minotaur::equipmentAllowed(engine->gameTitle(), classType, uCurrentFace, pItemTable->items[uItemID].type))
+        return false;
+    if (engine->gameTitle() == GameTitle::MM6)
+        return true; // MM7's named artifact race/alignment rules do not apply to MM6 item IDs.
     switch (uItemID) {
         case ITEM_RELIC_ETHRICS_STAFF:
         case ITEM_RELIC_OLD_NICK:
@@ -2001,9 +2027,9 @@ int Character::GetMaxHealth() const {
     }
     int endbonus = GetParameterBonus(GetActualEndurance());
     int healthbylevel =
-        pBaseHealthPerLevelByClass[classType] * (GetActualLevel() + endbonus);
+        (minotaur::isMM7Class(classType) ? minotaur::healthGrowth(classType) : pBaseHealthPerLevelByClass[classType]) * (GetActualLevel() + endbonus);
     int itembonus = GetItemsBonus(ATTRIBUTE_HEALTH) + healthbylevel;
-    int maxhealth = uFullHealthBonus + pBaseHealthByClass[classType] +
+    int maxhealth = uFullHealthBonus + (minotaur::isMM7Class(classType) ? minotaur::healthBase(classType) : pBaseHealthByClass[classType]) +
                     GetSkillBonus(ATTRIBUTE_HEALTH) + itembonus;
 
     if (maxhealth < 0)  // min zero
@@ -2044,7 +2070,7 @@ int Character::GetMaxMana() const {
     int statbonus;
     int addmanastat;
 
-    switch (classType) {
+    switch (minotaur::clericClass(GameTitle::MM7, classType)) {
         case CLASS_ROGUE:
         case CLASS_SPY:
         case CLASS_ASSASSIN:
@@ -2101,9 +2127,9 @@ int Character::GetMaxMana() const {
     }
 
     int manabylevel =
-        pBaseManaPerLevelByClass[classType] * (GetActualLevel() + statbonus);
+        pBaseManaPerLevelByClass[minotaur::clericClass(GameTitle::MM7, classType)] * (GetActualLevel() + statbonus);
     int itembonus = GetItemsBonus(ATTRIBUTE_MANA) + manabylevel;
-    int maxmana = uFullManaBonus + pBaseManaByClass[classType] +
+    int maxmana = uFullManaBonus + pBaseManaByClass[minotaur::clericClass(GameTitle::MM7, classType)] +
                   GetSkillBonus(ATTRIBUTE_MANA) + itembonus;
 
     // Keep a usable base pool for the magic-using Dragoon family even when
@@ -2873,13 +2899,13 @@ int Character::GetSkillBonus(Attribute inSkill) const {
             return 0;
 
         case ATTRIBUTE_HEALTH: {
-            int base_value = pBaseHealthPerLevelByClass[classType];
+            int base_value = (minotaur::isMM7Class(classType) ? minotaur::healthGrowth(classType) : pBaseHealthPerLevelByClass[classType]);
             int attrib_modif = GetBodybuilding();
             return base_value * attrib_modif;
         }
 
         case ATTRIBUTE_MANA: {
-            int base_value = pBaseManaPerLevelByClass[classType];
+            int base_value = pBaseManaPerLevelByClass[minotaur::clericClass(GameTitle::MM7, classType)];
             int attrib_modif = GetMeditation();
             return base_value * attrib_modif;
         }
@@ -3068,6 +3094,8 @@ int Character::GetMultiplierForSkillLevel(Skill uSkillType, int mult1, int mult2
 //                     23   zombie male
 //                     24   zombie female
 enum Race Character::GetRace() const {
+    if (engine->gameTitle() == GameTitle::MM7 && minotaur::isMM7Class(classType))
+        return RACE_MINOTAUR;
     if (engine->gameTitle() == GameTitle::MM6)
         return RACE_HUMAN;
     if (uCurrentFace <= 7) {
@@ -3085,6 +3113,7 @@ enum Race Character::GetRace() const {
 
 std::string Character::GetRaceName() const {
     switch (GetRace()) {
+        case RACE_MINOTAUR: return "Minotaur";
         case RACE_HUMAN: return localization->str(LSTR_RACE_HUMAN);
         case RACE_ELF: return localization->str(LSTR_RACE_ELF);
         case RACE_GOBLIN: return localization->str(LSTR_RACE_GOBLIN);
@@ -3157,9 +3186,8 @@ void Character::SetInitialStats() {
             _stats[stat] = base[std::to_underlying(stat)];
         return;
     }
-    Race race = GetRace();
     for (Attribute stat : allStatAttributes())
-        _stats[stat] = StatTable[race][stat].uBaseValue;
+        _stats[stat] = creationAttribute(*this, stat).uBaseValue;
 }
 
 //----- (004901FC) --------------------------------------------------------
@@ -3210,6 +3238,11 @@ void Character::ChangeClass(Class cls) {
         if (!mm6::isStartingClass(classId))
             throw std::runtime_error("Invalid MM6 starting class choice");
         classType = cls;
+        if (minotaur::isMM6Class(cls) && !mm6::isMinotaurPortraitFace(uCurrentFace)) {
+            uCurrentFace = 12;
+            uVoiceID = 0;
+            SetSexByVoice();
+        }
         uLevel = 1;
         experience = 251ll + grng->random(100);
         uBirthYear = mm6::characterBirthYearBase - grng->random(6);
@@ -3227,13 +3260,20 @@ void Character::ChangeClass(Class cls) {
         mana = GetMaxMana();
         return;
     }
+    const bool changingRace = minotaur::isMM7Class(classType) != minotaur::isMM7Class(cls);
     classType = cls;
+    if (changingRace) {
+        uCurrentFace = minotaur::isMM7Class(cls) ? 25 : 0;
+        uVoiceID = 0;
+        SetInitialStats();
+        SetSexByVoice();
+    }
     uLevel = 1;
     experience = 251ll + grng->random(100);
     uBirthYear = 1147 - grng->random(6);
 
     for (Skill i : allVisibleSkills()) {
-        if (pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][i] != SKILL_AFFINITY_PRIMARY) {
+        if (minotaur::startingAffinity(classType, i) != SKILL_AFFINITY_PRIMARY) {
             setSkillValue(i, CombinedSkillValue());
         } else {
             setSkillValue(i, CombinedSkillValue::novice());
@@ -3289,7 +3329,7 @@ Skill Character::GetSkillIdxByOrder(signed int order) {
     counter = 0;
     for (Skill i : allVisibleSkills()) {
         if ((this->pActiveSkills[i] || canBeInactive) &&
-            pSkillAvailabilityPerClass[std::to_underlying(classType) / 4][i] == requiredValue) {
+            minotaur::startingAffinity(classType, i) == requiredValue) {
             if (counter == order - offset) return i;
             ++counter;
         }
@@ -3315,11 +3355,10 @@ void Character::DecreaseAttribute(Attribute eAttribute) {
     int pStep;         // esi@1
     int uMinValue;     // [sp+Ch] [bp-4h]@1
 
-    Race raceId = GetRace();
-    pBaseValue = StatTable[raceId][eAttribute].uBaseValue;
-    pDroppedStep = StatTable[raceId][eAttribute].uDroppedStep;
+    pBaseValue = creationAttribute(*this, eAttribute).uBaseValue;
+    pDroppedStep = creationAttribute(*this, eAttribute).uDroppedStep;
     uMinValue = pBaseValue - 2;
-    pStep = StatTable[raceId][eAttribute].uBaseStep;
+    pStep = creationAttribute(*this, eAttribute).uBaseStep;
     int *AttrToChange = &this->_stats[eAttribute];
     if (*AttrToChange <= pBaseValue) pStep = pDroppedStep;
     if (*AttrToChange - pStep >= uMinValue) *AttrToChange -= pStep;
@@ -3340,11 +3379,10 @@ void Character::IncreaseAttribute(Attribute eAttribute) {
     int baseValue;           // [sp+Ch] [bp-8h]@1
     signed int droppedStep;  // [sp+10h] [bp-4h]@1
 
-    Race raceId = GetRace();
-    maxValue = StatTable[raceId][eAttribute].uMaxValue;
-    baseStep = StatTable[raceId][eAttribute].uBaseStep;
-    baseValue = StatTable[raceId][eAttribute].uBaseValue;
-    droppedStep = StatTable[raceId][eAttribute].uDroppedStep;
+    maxValue = creationAttribute(*this, eAttribute).uMaxValue;
+    baseStep = creationAttribute(*this, eAttribute).uBaseStep;
+    baseValue = creationAttribute(*this, eAttribute).uBaseValue;
+    droppedStep = creationAttribute(*this, eAttribute).uDroppedStep;
     CharacterCreation_GetUnspentAttributePointCount();
     int *statToChange = &this->_stats[eAttribute];
     if (*statToChange < baseValue) {
@@ -3395,7 +3433,7 @@ Color Character::GetStatColor(Attribute uStat) const {
             throw std::runtime_error("Invalid MM6 class ID for creation stat color");
         base_attribute_value = mm6::creationRules().startingStats[mm6::classFamily(classId)][std::to_underlying(uStat)];
     } else {
-        base_attribute_value = StatTable[GetRace()][uStat].uBaseValue;
+        base_attribute_value = creationAttribute(*this, uStat).uBaseValue;
     }
 
     int attribute_value = _stats[uStat];

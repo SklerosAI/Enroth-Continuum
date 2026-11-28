@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineIocContainer.h"
@@ -154,7 +156,7 @@ static bool carriesBlaster(const Character &character) {
  */
 static std::optional<int> masterTeacherPrice(const Character &character, Skill skill) {
     const int level = character.pActiveSkills[skill].level();
-    const int classId = std::to_underlying(character.classType); // MM6 class ids, Knight 0 to Arch Druid 17.
+    const int classId = std::to_underlying(minotaur::clericClass(GameTitle::MM6, character.classType));
     auto honorary = [&](int award) { return character._achievedAwardsBits[static_cast<AwardId>(award)]; };
     auto price = [](bool met, int gold) { return met ? std::optional(gold) : std::nullopt; };
     const bool knightPromoted = classId == 1 || classId == 2 || honorary(17) || honorary(19); // Cavalier or Champion, as a class or an honorary award.

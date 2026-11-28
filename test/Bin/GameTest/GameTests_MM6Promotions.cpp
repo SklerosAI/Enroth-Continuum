@@ -7,6 +7,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Testing/Game/GameTest.h"
 
 #include "Application/GameConfig.h"
@@ -448,4 +450,50 @@ GAME_TEST(MM6Promotions, DruidToGreatDruidToArchDruid) {
     EXPECT_EQ(questTape, tape(Ids{}, Ids{118}, Ids{173}, Ids{119, 173}, Ids{173, 174}));
     EXPECT_EQ(experienceTape.delta(), 55000);
     EXPECT_EQ(vitalsTape, tape(Vitals(22, 25, 22, 25), Vitals(23, 30, 22, 25), Vitals(24, 35, 22, 25))); // The maximums grow, a promotion heals nobody.
+}
+
+GAME_TEST(MM6MinotaurCleric, UsesNativeClericPromotionQuests) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    // How the Cleric promotions work. Anthony Stone in Castle Stone makes the Cleric a Priest once a stonecutter and a
+    // carpenter the party hired have rebuilt the temple in Free Haven, and a High Priest once the party has brought an
+    // item to that temple.
+    startNewGameAs(game, 18);
+    const int other = honoraryMember(kCleric);
+    ASSERT_NE(other, -1);
+    auto classTape = tapes.custom(className);
+    auto vitalsTape = tapes.custom(vitals);
+    auto awardsTape = tapes.custom([] { return awards(0, {20, 21, 22, 23}); });
+    auto honoraryTape = tapes.custom([=] { return awards(other, {20, 21, 22, 23}); });
+    auto questTape = tapes.custom([] { return questBits({105, 106, 107, 108}); });
+    auto hirelingsTape = tapes.totalHirelings();
+    auto experienceTape = charTapes.experience(0);
+    auto itemTape = tapes.hasItem(static_cast<ItemId>(434));
+    test.startTaping();
+
+    ask(game, "outc1.odm", 33, 16, 35); // Anthony Stone, the Priest quest.
+    pParty->pHirelings[0].name = "Stonecutter"; // Fixture, the two craftsmen the party would hire on the street.
+    pParty->pHirelings[0].profession = static_cast<NpcProfession>(63);
+    pParty->pHirelings[1].name = "Carpenter";
+    pParty->pHirelings[1].profession = static_cast<NpcProfession>(64);
+    pParty->CountHirelings();
+    game.tick();
+    useOutdoorEvent(game, "outc2.odm", 19); // The temple in Free Haven.
+    leaveMM6CampaignChainHouse(game);
+    ask(game, "outc1.odm", 33, 16, 36); // Priest.
+    ask(game, "outc1.odm", 33, 16, 37); // The High Priest quest.
+    putInBackpack(static_cast<ItemId>(434));
+    game.tick();
+    useOutdoorEvent(game, "outc2.odm", 19);
+    leaveMM6CampaignChainHouse(game);
+    ask(game, "outc1.odm", 33, 16, 38); // High Priest.
+
+    EXPECT_EQ(classTape, tape<std::string>("Minotaur", "Minotaur Priest", "Minotaur Lord"));
+    EXPECT_EQ(awardsTape, tape(Ids{}, Ids{20}, Ids{20, 22}));
+    EXPECT_EQ(honoraryTape, tape(Ids{}, Ids{21}, Ids{21, 23}));
+    EXPECT_EQ(questTape, tape(Ids{}, Ids{105}, Ids{105, 106}, Ids{106}, Ids{106, 107}, Ids{106, 107, 108}, Ids{106, 108}));
+    EXPECT_EQ(hirelingsTape, tape(0, 2, 0));
+    EXPECT_EQ(experienceTape.delta(), 45000);
+    EXPECT_EQ(itemTape, tape(false, true, false));
+    EXPECT_EQ(vitalsTape, tape(Vitals(22, 19, 22, 19), Vitals(23, 22, 22, 19), Vitals(24, 25, 22, 19))); // The maximums grow, a promotion heals nobody.
 }

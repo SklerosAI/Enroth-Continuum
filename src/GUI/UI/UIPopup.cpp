@@ -5,6 +5,8 @@
 #include <string>
 #include <utility>
 
+#include "Engine/Mods/MinotaurCleric.h"
+
 #include "Engine/Engine.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/EngineIocContainer.h"
@@ -1473,7 +1475,7 @@ void ShowPopupShopSkills() {
             if (pButton->Contains(pX, pY)) {
                 if (IsSkillLearningDialogue((DialogueId)pButton->msg_param)) {
                     auto skill_id = GetLearningDialogueSkill((DialogueId)pButton->msg_param);
-                    if (skillMaxMasteryPerClass[pParty->activeCharacter().classType][skill_id] != MASTERY_NONE &&
+                    if (minotaur::masteryCap(pParty->activeCharacter().classType, skill_id) != MASTERY_NONE &&
                         !pParty->activeCharacter().pActiveSkills[skill_id]) {
                         // is this skill visible
                         std::string pSkillDescText = CharacterUI_GetSkillDescText(pParty->activeCharacterIndex(), skill_id);

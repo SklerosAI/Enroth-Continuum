@@ -274,7 +274,7 @@ void GameUI_LoadPlayerPortraitsAndVoices() {
         const std::string stem = playerPortraitStem(pParty->pCharacters[i].uCurrentFace);
         for (unsigned j = 0; j < frameCount; ++j) {
             game_ui_player_faces[i][j] = assets->getIcon(
-                fmt::format("{}{:02}", stem, j + 1));
+                fmt::format("{}{:02}", stem, stem.starts_with("mm8-minotaur/") ? std::min(j + 1, 53u) : j + 1));
         }
         for (unsigned j = frameCount; j < game_ui_player_faces[i].size(); ++j)
             game_ui_player_faces[i][j] = game_ui_player_faces[i][0];
@@ -302,7 +302,7 @@ void GameUI_ReloadPlayerPortraits(int player_id, int face_id) {  // the transiti
     const std::string stem = playerPortraitStem(face_id);
     for (unsigned i = 0; i < frameCount; ++i) {
         auto filename =
-            fmt::format("{}{:02}", stem, i + 1);
+            fmt::format("{}{:02}", stem, stem.starts_with("mm8-minotaur/") ? std::min(i + 1, 53u) : i + 1);
         game_ui_player_faces[player_id][i] =
             assets->getIcon(filename);
     }

@@ -62,3 +62,22 @@ UNIT_TEST(LodFormats, LanguageEntryImage) {
 UNIT_TEST(LodFormats, LanguageEntryTooShort) {
     EXPECT_THROW((void) lod::convertLanguageEntry(Blob::fromString(std::string(95, '\0'))), Exception);
 }
+
+UNIT_TEST(LodFormats, PaletteWithItsOwnId) {
+    // MM8's bitmaps.lod pal857 has its palette id in its header, and the renderer refused it at startup.
+    LodImageHeader_MM6 header;
+    memzero(&header);
+    header.paletteId = 857;
+
+    std::array<char, 0x300> colors = {};
+    colors[0] = 10;
+    colors[0x2FF] = 20;
+    Blob entry = Blob::concat(Blob::view(&header, sizeof(header)), Blob::view(colors.data(), colors.size()));
+
+    bool isPalette = false;
+    EXPECT_TRUE(lod::detectImage(entry, &isPalette));
+    EXPECT_TRUE(isPalette);
+    Palette palette = lod::decodePalette(entry);
+    EXPECT_EQ(palette.colors[0].r, 10);
+    EXPECT_EQ(palette.colors[255].b, 20);
+}

@@ -20,6 +20,18 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
+## Arcomage and Minotaur source follow-up
+
+The native championship adds inherited Arcomage to all 21 taverns and unlocks the one-time Magister reward chest
+at A Lonely Knight in New Sorpigal. Its optional v7 `ARCO` owner preserves venue wins and the claim. Atlas references
+the existing MM7 minigame art/sound installation. See [the trilogy ring collection](arcomage-three-rings.md).
+
+MM6 mastery display now uses native skill availability: every learnable native skill can reach Master, with the
+original teacher conditions preserved and no Grandmaster rows. New Minotaurs start with +2 Endurance relative to
+Cleric; existing saved attributes remain unchanged. Both selectable bodies retain the four-person party,
+Cleric HP/SP progression and intentional helmet, boot and shield restrictions. Native Merchant and Repair Master
+training is covered through each promotion tier. These source changes do not close ordinary owner acceptance.
+
 ## Installed owner repairs
 
 The owner reports armor hiding the forearm, incorrect creation-stat colors, an unexpected bonus-point pool and a

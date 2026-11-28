@@ -44,24 +44,20 @@ Acceptance requires starting and completing matches from Atlas without launching
 behavior and independent settings/state. The relative order of other deferred Atlas features can be reviewed after
 MM8. The [cross-game character plan](cross-game-characters.md) remains its own later project.
 
-## Deferred MM6 Arcomage quest
+## MM6 Arcomage championship
 
-The owner requests an MM6 Arcomage quest on 2026-11-27, for later implementation. Let the party play Arcomage at
-every MM6 inn using the inherited implementation above, and track a win at each inn. Winning at all inns unlocks
-a chest in New Sorpigal containing a custom
-artifact: **The Magister's Ring**, the sapphire member of
-[The Three Rings of Arcomage](arcomage-three-rings.md). That plan owns the trilogy's ring effects, original
-MM7/MM8 reward preservation, matching sprites, portability and uniqueness requirements. The exact New Sorpigal
-chest location remains to be designed.
+The native MM6 championship uses inherited OpenEnroth matches at all 21 taverns. Completing it unlocks the unique
+reward chest at A Lonely Knight in New Sorpigal, containing **The Magister's Ring**. The optional version 7 `ARCO`
+save owner preserves venue wins and the one-time claim. Match art and sound are borrowed by reference from the
+existing MM7 installation; Atlas supplies its selected MM7 data path for MM6 launches.
 
-Keep the quest's win ledger, chest unlock and claimed reward durable in the MM6 save. Repeated wins and revisits
-must not grant additional copies of the reward. This campaign quest is a separate goal from the standalone Atlas
-minigame above. Both remain deferred behind the current MM8 work.
+[The Three Rings of Arcomage](arcomage-three-rings.md) owns the trilogy's equipment effects, matching sprites,
+MM7/MM8 reward preservation, uniqueness and future portability. The standalone Atlas minigame above remains deferred.
 
 ## Deferred additional Arcomage AI opponents
 
 The owner requests additional AI opponents from [ArcoMage HD](https://github.com/arcomage/arcomage-hd) on 2026-11-27.
-This remains planning only, alongside future MM6 Arcomage and standalone Atlas, after current MM8 delivery.
+This remains planning only for the shared minigame and future standalone Atlas, after current MM8 delivery.
 Keep inherited OpenEnroth Arcomage as the common rules/card/match implementation. Adapt HD's decision logic into
 additional selectable opponent strategies or difficulty profiles for the shared implementation and its title adapters.
 

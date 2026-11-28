@@ -170,15 +170,15 @@ The v2 manifest still refuses beacons. First-map v5 saves preserve the last town
 and `BEAC` sections while retaining their generated NPC and random-state owners. Both formats share the same detached
 beacon staging and capture, including the previews.
 
-`ARCO` follows `BEAC` and is omitted before any recorded victory or reward claim. Its six-byte payload is version1,
-a little-endian 32-bit victory mask for taverns92 through112, and one boolean claim byte. Bits outside the21 venues,
+`ARCO` follows `BEAC` and is omitted before any recorded victory or reward claim. Its six-byte payload is version 1,
+a little-endian 32-bit victory mask for taverns 92 through 112, and one boolean claim byte. Bits outside the 21 venues,
 a nonboolean claim, a duplicate owner or another payload version refuse the save before publication. Older v7 saves
 without the section load an empty championship owner. Championship state forces a v7 save even on the first map.
 
-The trilogy's compatible MM6 identities are Magister299, Architect399 and Warlord581. The first two reuse unused native
-rows. Only the explicit imported artifact identity581 extends the plain item and cursor adapters. It must have a ring
+The trilogy's compatible MM6 identities are Magister 299, Architect 399 and Warlord 581. The first two reuse unused native
+rows. Only the explicit compatible artifact identity 581 extends the plain item and cursor adapters. It must have a ring
 artifact template and cannot acquire standard or special enchantment semantics. Native random generation and shop
-stock ranges remain unchanged. Owning581 also forces v7. Character transfer and foreign-ring acquisition remain future
+stock ranges remain unchanged. Owning 581 also forces v7. Character transfer and foreign-ring acquisition remain future
 work, described in [the trilogy collection](arcomage-three-rings.md).
 
 `THMB` follows every gameplay section and contains exactly 67,200 bytes, with red, green, blue and alpha bytes

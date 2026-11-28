@@ -94,7 +94,7 @@ work above have source checks. Remaining visual acceptance and refinements stay 
 The equipment captures establish coverage of the tested combinations, not visual acceptance of weapon placement
 or dual wielding. The future pass needs owner review of both bodies with single weapons and dual-wield combinations.
 
-## Planned MM6 and MM7 class bonuses
+## MM6 and MM7 class bonuses
 
 - **MM6 starting Endurance:** new Minotaurs start two points above the native Cleric baseline. The normal
   starting-minus-two floor, one-point spending/refunds and shared 50-point budget use that Minotaur baseline.

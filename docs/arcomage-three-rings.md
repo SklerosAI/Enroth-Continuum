@@ -4,10 +4,13 @@ The trilogy artifact collection, its equipment effects, championship rewards and
 
 ## Integration status
 
-The native MM7 Architect reward is the starting implementation. The shared three-ring effects, MM6 championship
-and reward chest, MM8 championship reward and matching sapphire/ruby sprites are under integration and verification.
-Do not treat this page as completed campaign acceptance or a verified installed build. MM8 does not yet have durable
-save/load support, so its reward and ownership state cannot currently be verified across fresh processes.
+All three championship rings are implemented natively. MM6 adds the inherited championship and its locked
+New Sorpigal chest; MM7 and MM8 extend their existing reward chests. Matching sapphire, emerald and ruby art is
+embedded. Shared equipment effects work with title-specific item identities and skill availability.
+
+MM6 and MM7 have save ownership for championship claims. MM8 remains internal headless and session-only: it has no
+native save encoder or durable reward ownership, and public runtime admission remains closed. Cross-game transfers
+are not implemented. Source verification does not constitute ordinary owner play or campaign acceptance.
 
 The equipment-only design below supersedes the earlier Architect training and class-cap override. The rings grant
 no permanent skill ranks, skill points, trained mastery or class permissions. No ordinary training requirement changes.
@@ -29,8 +32,7 @@ venue do not count for another. It adds Arcomage after the existing tavern servi
 implementation. MM7's card-deck acquisition quest is not imposed on MM6. The initial MM6 matches use the inherited
 Harmondale settings. Championship completion unlocks a unique reward chest accessed through A Lonely Knight in
 New Sorpigal. The chest remains unavailable before completion. Claiming the ring is a separate one-time transaction.
-The MM6 win ledger and claim are carried in the optional `ARCO` owner of the version 7 save container. These paths
-still need integration verification and fresh-process acceptance.
+The MM6 win ledger and claim are carried in the optional `ARCO` owner of the version 7 save container. Both championship state and equipped effects have fresh-process regression coverage.
 
 MM6 borrows the required MM7 Arcomage graphics and sound by reference to the existing local installation. It does not
 copy proprietary assets into the repository or create a second game-data installation.
@@ -43,8 +45,7 @@ is made. A completed championship must not require a second tournament to receiv
 MM8's native championship is handed in to Tonk Blueswan in Ravenshore after winning at its 11 taverns. The reward
 binding is Ravenshore outdoor event 99 and chest 18, gated by the original championship award. Tonk's original experience,
 award and quest transitions remain native. The ring is inserted only in that existing reward chest,
-with a full-chest retry and separate claim state. MM8 source integration is ahead of runtime admission and linked
-regression acceptance. It is currently internal headless, in-memory evidence only, with public runtime admission
+with a full-chest retry and separate claim state. MM8 reward and skill regressions run only through the internal headless, in-memory test path, with public runtime admission
 closed and no save encoder or durable ownership.
 
 ## Equipment effects
@@ -98,8 +99,7 @@ ordinary saves. Acquisition records a durable claim where the title supports sav
 runtime ownership and cannot promise durable duplicate prevention until its native save/load path exists.
 
 MM7's existing save extension preserves its claim independently of the optional random-artifact ledger. Earlier
-Architect training-permission flags are legacy save data, not a new class permission. Compatibility with saves from
-that implementation needs verification while replacing the training override with equipment-only effects.
+Architect training-permission flags are legacy save data, not a new class permission. Regression coverage preserves its saved raw training without using those legacy flags to clamp skills or grant permissions.
 
 ## Visual design
 
@@ -108,8 +108,7 @@ faceted gemstone. The Magister has a sapphire with spell-star and open-book engr
 with tower and arch engravings. The Warlord has a ruby with crossed axes and chevrons. The engravings distinguish the
 rings without relying only on gemstone color. SVG sources and embedded PNGs live in `resources/images/`.
 
-Resource loading admits all three original ring icons in each title. Inventory and equipped-ring presentation still
-need title-specific rendering checks. The same visual identity must survive any future title conversion.
+Resource loading admits all three original ring icons in each title. Native inventory icon loading is covered; ordinary visible presentation remains owner acceptance. The same visual identity must survive any future title conversion.
 
 ## Deferred Atlas portability
 
@@ -124,11 +123,15 @@ collection. Atlas collection completion, current ownership and safe transfer con
 
 ## Verification boundary
 
-The integration needs focused checks for effective skills on learned and unlearned characters, individual and full
-sets, overlapping categories, broken rings, transfer and unequip. Confirm normal class caps and raw skills remain
-unchanged. Verify championship completion, locked chest access, preserved vanilla rewards, repeated claims and map
-regeneration. MM6 and MM7 require fresh-process save/load checks. MM8 persistence remains blocked on its native save
-implementation. Do not describe a session-only MM8 test as save/load acceptance.
+Focused regressions cover learned and unlearned skills, individual and full sets, overlapping categories, broken
+rings, transfer and unequip. They check unchanged raw skills and class caps, native hireling bonuses, ordinary shop
+refusals, black-potion mixing and permanent-stat potion limits. MM8 also checks actual Armsmaster damage/recovery
+and native tooltip caps.
+
+Reward tests cover championship completion, locked chest access, preserved vanilla rewards, full-chest retries,
+repeat claims and regeneration. MM6 and MM7 include fresh-process save/load fixtures. MM6 retains a separate legacy
+save fixture without the new championship owner. MM8 persistence remains blocked on its native save implementation;
+session-only tests are not save/load acceptance. Headless checks do not establish physical input or heard audio.
 
 ## Source
 

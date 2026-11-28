@@ -2,6 +2,16 @@
 
 MM8's runtime boundary, verified local data readiness and the first vanilla acceptance gate.
 
+## Arcomage source adapter
+
+Internal headless tests use the inherited minigame with MM8's native conditions, first-tavern deck access and all
+11 venue results. The original Tonk Blueswan hand-in and Ravenshore reward chest retain their rewards; the Warlord's
+Ring is appended with full-chest retry and session claim protection. The compatible three-ring projection checks
+native skills, combat effects and tooltip caps. See [the collection](arcomage-three-rings.md).
+
+This adapter does not open public MM8 admission or add a save encoder. Championship/claim state remains RAM-only;
+durable reward uniqueness and a playable campaign are not established by these tests.
+
 ## Current state
 
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin

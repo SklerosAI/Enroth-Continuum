@@ -23,6 +23,18 @@ Those changes pass the November 26 MM7 matrix and durability gates. The common c
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
 
+## Custom party and Arcomage source follow-up
+
+The Human Thief, Elf Dragoon, Elf Sorcerer and Minotaur-Cleric party has input-driven creation, equipment,
+spellcasting and save/load coverage. Dragoon's optional creation Plate replaces Leather, while Leather remains
+learnable; final Water reaches Grandmaster. Final Minotaur-Cleric Armsmaster reaches Grandmaster on both paths and
+Learning reaches Master. Existing native promotion quests, early Arena wins, shops and teachers remain in use.
+See [Dragoon](mm7-dragoon.md) and [Minotaur-Cleric](minotaur-cleric.md) for the full rules and open visual work.
+
+The Architect reward preserves Gina Barnes's native championship chest contents. Its revised temporary equipment
+projection and the compatible three-ring set do not change trained skills or class caps. Native potion mixing and
+permanent-stat potion limits are retained. See [the collection](arcomage-three-rings.md).
+
 ## Historical November 26 replacement
 
 The earlier installed Atlas exactly matched the verified `6e779e1dd` candidate, including file contents, modes and symlinks.

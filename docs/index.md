@@ -18,7 +18,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [MM7 playthrough go/no-go](mm7-playthrough-go-no-go.md): recorded automated GO and remaining ordinary acceptance.
 - [MM7 audit](mm7-audit.md): reviewed behavior, native dispositions, hidden references and the finite headless boundary.
 - [Minotaur Cleric](minotaur-cleric.md): shared Atlas option, MM6 Cleric-with-Axe and MM7 Minotaur martial/Cleric magic rules.
-- [The Three Rings of Arcomage](arcomage-three-rings.md): native MM7 Architect reward and planned trilogy collection.
+- [The Three Rings of Arcomage](arcomage-three-rings.md): native trilogy championship rewards, temporary equipment effects and persistence boundaries.
 - [MM7 Dragoon](mm7-dragoon.md): optional class progression, promotion adapter and toggle-safe save handling.
 - [MM6 playthrough go/no-go](mm6-playthrough-go-no-go.md): whether MM6 is ready for an end-to-end playthrough, the
   player-reachable crashes it tracks, the system rows and the conditions that flip the verdict.
@@ -70,7 +70,7 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 
 - [Trilogy agent interface](trilogy-agent-interface.md): planned machine-readable state, actions, events and endings
   across MM6, MM7 and MM8 for eventual agent play.
-- [The Three Rings of Arcomage](arcomage-three-rings.md): planned trilogy championship rings, acquisition chests,
+- [The Three Rings of Arcomage](arcomage-three-rings.md): native trilogy championship rings, acquisition chests,
   learned-skill bonuses, equipped mastery overrides, matching art and unique portable identities.
 - [Cross-game Dragoon and Minotaur plan](cross-game-characters.md): deferred class support in all three titles and
   the first manual/procedural Atlas character-transfer cohort, including Minotaur Self/Light and MM7's Dark branch.

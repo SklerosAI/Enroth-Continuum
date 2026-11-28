@@ -187,3 +187,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   utility bonuses, equipped Alchemy training permissions, persistent earned training and a separate unique-claim ledger.
 
 - 2026-11-28: MM6 adds an inherited Arcomage championship, a locked New Sorpigal native reward chest and the optional v7 championship save owner.
+- 2026-11-28: Revised the trilogy rings to temporary minimum skill/mastery grants and a distinct three-ring set
+  granting Grandmaster Meditation, Alchemy and Armsmaster plus +5 once to learned native skills; MM6 retains Master.
+  Added native MM8 championship/reward hooks, shared matching art, MM6 mastery UI fixes and new-Minotaur Endurance.

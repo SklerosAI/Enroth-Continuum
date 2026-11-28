@@ -30,6 +30,16 @@ constexpr bool isUndeadMonster(MonsterId id) {
 }
 
 /**
+ * @param spell                         Engine spell.
+ * @return                              Whether MM8 launches the spell from half the party's height rather than a third.
+ * @offset 0x427606, 0x42CC51
+ */
+constexpr bool launchesFromHalfHeight(SpellId spell) {
+    return spell == SPELL_WATER_ACID_BURST || spell == SPELL_EARTH_BLADES || spell == SPELL_BODY_FLYING_FIST ||
+           spell == SPELL_DARK_TOXIC_CLOUD || spell == SPELL_DARK_SHARPMETAL;
+}
+
+/**
  * Spends a shared spell's cost at the top of its MM8 case, before any target check, as MM8's cases do with
  * `0x42637D`. The cast prologue has already checked that the caster has the spell points.
  *

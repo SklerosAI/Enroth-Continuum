@@ -59,6 +59,7 @@
 #include "Library/Logger/Logger.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
 #include "Utility/Segment.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
@@ -460,6 +461,9 @@ void CastSpellInfoHelpers::castSpell() {
         if (pSpellSprite.spriteId != SPRITE_NULL) {
             if (spell_targeted_at.type() == OBJECT_Actor) {
                 Pid player_pid = Pid(OBJECT_Character, pCastSpell->casterCharacterIndex + 1);
+                const bool aimFromHalfHeight = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixHalfHeightSpellAim.value() &&
+                                               mm8::launchesFromHalfHeight(pCastSpell->uSpellID);
+                ScopedRollback<int> aimHeight(&pParty->height, aimFromHalfHeight ? pParty->height / 2 * 3 : pParty->height); // The aim starts at a third of it.
                 Actor::GetDirectionInfo(player_pid, spell_targeted_at, &target_direction, 0);  // target direciton
             } else {
                 target_direction.uYawAngle = pParty->_viewYaw;  // spray infront of party
@@ -880,7 +884,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
                     // TODO(pskelton): was pParty->uPartyHeight / 2
-                    pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
+                    pSpellSprite.vPosition = pParty->pos + Vec3f(0, 0, engine->gameTitle() == GameTitle::MM8 ? pParty->height / 2 : pParty->height / 3);
                     pSpellSprite.uSectorID = pIndoor->GetSector(pSpellSprite.vPosition);
                     pSpellSprite.spell_target_pid = spell_targeted_at;
                     pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;
@@ -3190,7 +3194,7 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     initSpellSprite(&pSpellSprite, spell_level, spell_mastery, pCastSpell);
                     // TODO(pskelton): was pParty->uPartyHeight / 2
-                    auto pos = pParty->pos + Vec3f(0, 0, pParty->height / 3);
+                    auto pos = pParty->pos + Vec3f(0, 0, engine->gameTitle() == GameTitle::MM8 ? pParty->height / 2 : pParty->height / 3);
                     pSpellSprite.uSectorID = pIndoor->GetSector(pos);
                     pSpellSprite.spell_target_pid = spell_targeted_at;
                     pSpellSprite.field_60_distance_related_prolly_lod = target_direction.uDistance;

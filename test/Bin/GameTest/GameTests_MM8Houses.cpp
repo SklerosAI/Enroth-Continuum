@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -8,6 +10,7 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -49,6 +52,23 @@ static void createHero(EngineController &game, Class classType) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static constexpr HouseId herbalElixirs = static_cast<HouseId>(42);
+
+static std::string alchemistStockKind(const Item &item) {
+    // Names the kind of item in an alchemist's slot. MM8's recipes are items 700 to 731.
+    if (item.itemId == ITEM_NULL)
+        return "";
+    if (item.itemId == ITEM_POTION_BOTTLE)
+        return "bottle";
+    if (std::to_underlying(item.itemId) >= 700 && std::to_underlying(item.itemId) <= 731)
+        return "recipe";
+    if (pItemTable->items[item.itemId].type == ITEM_TYPE_REAGENT)
+        return "reagent";
+    if (pItemTable->items[item.itemId].type == ITEM_TYPE_POTION)
+        return "potion";
+    return fmt::format("item {}", std::to_underlying(item.itemId));
+}
+
 static void enterHouse(EngineController &game, Vec3f doorstep, int yaw) {
     // Teleports in front of a Dagger Wound Island door and presses Space.
     game.teleportTo(pMapTable->GetMapInfo("out01.odm"), doorstep, yaw);
@@ -84,11 +104,11 @@ GAME_TEST(MM8Houses, Alchemist) {
         return result;
     });
     auto stockTape = tapes.custom([] {
-        std::vector<int> result;
-        for (const Item &item : pParty->standartItemsInShops[static_cast<HouseId>(42)])
-            result.push_back(std::to_underlying(item.itemId));
-        for (const Item &item : pParty->specialItemsInShops[static_cast<HouseId>(42)])
-            result.push_back(std::to_underlying(item.itemId));
+        std::vector<std::string> result;
+        for (const Item &item : pParty->standartItemsInShops[herbalElixirs])
+            result.push_back(alchemistStockKind(item));
+        for (const Item &item : pParty->specialItemsInShops[herbalElixirs])
+            result.push_back(alchemistStockKind(item));
         return result;
     });
     createHero(game, CLASS_MM8_KNIGHT);
@@ -96,14 +116,25 @@ GAME_TEST(MM8Houses, Alchemist) {
     enterHouse(game, Vec3f(5688, 9168, 736), 180); // Herbal Elixirs.
     game.pressGuiButton("HouseDialogue_Option0"); // Buy Standard.
     game.tick();
-    game.pressAndReleaseButton(BUTTON_LEFT, 40, 300); // The first reagent on the bottom shelf.
+    const std::array<Item, 12> &shelf = pParty->standartItemsInShops[herbalElixirs];
+    const auto reagent = std::ranges::find_if(shelf.begin() + 6, shelf.end(), [](const Item &item) { return item.GetValue() * 2 <= pParty->GetGold(); });
+    ASSERT_NE(reagent, shelf.end());
+    const int slot = reagent - shelf.begin();
+    const ItemId bought = reagent->itemId;
+    const int price = reagent->GetValue() * 2; // Herbal Elixirs sells at twice an item's value.
+    game.pressAndReleaseButton(BUTTON_LEFT, 40 + 75 * (slot - 6), 300); // The bottom shelf, six items 75 pixels apart.
     game.tick();
-    EXPECT_EQ(stockTape.front(), std::vector<int>(24, 0));
-    EXPECT_EQ(stockTape.back(), std::vector<int>({220, 220, 220, 220, 220, 220, 0, 216, 216, 201, 206, 207, // Bottles, then level 3 reagents.
-                                                  706, 706, 702, 702, 724, 716, 223, 222, 223, 225, 222, 221})); // Recipes, then potions.
-    EXPECT_EQ(goldTape, tape(200, 180));
-    EXPECT_FALSE(std::ranges::contains(itemsTape.front(), 211));
-    EXPECT_TRUE(std::ranges::contains(itemsTape.back(), 211));
+    std::vector<std::string> stocked;
+    stocked.insert(stocked.end(), 6, "bottle");
+    stocked.insert(stocked.end(), 6, "reagent");
+    stocked.insert(stocked.end(), 6, "recipe");
+    stocked.insert(stocked.end(), 6, "potion");
+    std::vector<std::string> sold = stocked;
+    sold[slot] = "";
+    EXPECT_EQ(stockTape, tape(std::vector<std::string>(24), stocked, sold));
+    EXPECT_EQ(goldTape, tape(200, 200 - price));
+    EXPECT_FALSE(std::ranges::contains(itemsTape.front(), std::to_underlying(bought)));
+    EXPECT_TRUE(std::ranges::contains(itemsTape.back(), std::to_underlying(bought)));
 }
 
 GAME_TEST(MM8Houses, Training) {

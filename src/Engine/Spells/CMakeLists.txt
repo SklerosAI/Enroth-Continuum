@@ -8,6 +8,7 @@ set(ENGINE_SPELLS_SOURCES
         MM6TimedCureRules.cpp
         MM6CombatBuffRules.cpp
         MM8SharedSpells1.cpp
+        MM8SharedSpells2.cpp
         MM8SpellCasts.cpp
         MM8SpellData.cpp
         Spells.cpp)
@@ -20,6 +21,7 @@ set(ENGINE_SPELLS_HEADERS
         MM6TimedCureRules.h
         MM6CombatBuffRules.h
         MM8SharedSpells1.h
+        MM8SharedSpells2.h
         MM8SpellCasts.h
         MM8SpellData.h
         SpellBuff.h

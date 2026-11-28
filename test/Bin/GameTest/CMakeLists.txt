@@ -21,6 +21,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8OffscreenFrame.cpp
         GameTests_MM8SpellsC1.cpp
         GameTests_MM8Events.cpp
+        GameTests_MM8SpellsC2.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp

@@ -141,7 +141,7 @@ struct SpellFxRenderer {
 
     int field_204 = 0;  // fireball sphere tally
 
-    std::array<PlayerBuffAnim, 4> pCharacterBuffs;
+    std::array<PlayerBuffAnim, 5> pCharacterBuffs;
     std::array<ProjectileAnim, 32> pProjectiles;
     int uNumProjectiles = 0;
     SpellFX_Billboard *_spellFXSphereInstance = nullptr;

@@ -414,6 +414,9 @@ class GameConfig : public Config {
         Bool FixHasteDeadWeakMembers = {this, "fix_haste_dead_weak_members", true,
             "MM8 only. Let Haste ignore a weak member who is dead or eradicated, as the GrayFace patch does. In vanilla "
             "such a member made Haste fail."};
+        Bool FixHalfHeightSpellAim = {this, "fix_half_height_spell_aim", true,
+            "MM8 only. Aim Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, where they "
+            "fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
 
         Float SpellFailureRecoveryMod = {this, "spell_failure_recovery_mod", 0.5f, &ValidateSpellFailureRecoveryMod,
             "Recovery time modifier when spell casting ended in failure for the reason where spell cannot be cast at all in current context. "

@@ -1102,6 +1102,9 @@ void GUIWindow_MM6House::drawOptionLabels(const std::vector<std::string> &labels
     int y = 0;
     if (stacked) {
         y = stackedMenuTop();
+        spacing = font->GetHeight() - 3;
+        if (_house.type == HOUSE_TYPE_TAVERN && shown > 1)
+            spacing = std::max(0, std::min(spacing, (kExitPicture.y - 2 - y - total) / (shown - 1)));
     } else if (proprietor && _house.type == HOUSE_TYPE_TRAINING_GROUND && shown == 1) {
         y = (212 - total) / 2 + 101;
     } else if (shown > 0) {
@@ -1130,7 +1133,7 @@ void GUIWindow_MM6House::drawOptionLabels(const std::vector<std::string> &labels
         }
         if (stacked) {
             button->rect.y = y;
-            y += heights[i] + font->GetHeight() - 3;
+            y += heights[i] + spacing;
         } else {
             y += spacing;
             button->rect.y = y;

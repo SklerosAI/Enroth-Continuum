@@ -87,15 +87,16 @@ Owner review on 2026-11-27 accepts the current armor appearance but rejects weap
 presentation. The owner also reports that the MM6 version looks better. The shared model substitution and scale
 target the reported fitting defects. Remaining owner visual acceptance and refinements stay open.
 
-- **Weapon placement:** revise weapon positions and grips across weapon types on both Minotaur bodies.
+- **Weapon placement:** the installed compatible-model and fixed-fit pass has reviewed hidden captures across
+  weapon types on both bodies. Owner acceptance and any further fitting refinements remain open.
 - **Dual wielding:** the reported upright off-hand presentation has a source correction. Review the revised grips
   and layering on both bodies before closing visual acceptance.
 - **Body scaling:** review the fixed 80 percent body and equipment fit on both appearances.
 - **Gameplay portrait:** the portrait still looks wrong during play. Review its framing, cropping and alignment
   separately from the character-creation portrait trim.
 
-The equipment captures establish coverage of the tested combinations, not visual acceptance of weapon placement
-or dual wielding. The future pass needs owner review of both bodies with single weapons and dual-wield combinations.
+The reviewed hidden equipment captures establish coverage of the finite catalogue and tested combinations.
+They found no blocking issue; owner review of single weapons, dual wielding and portraits remains open.
 
 ## MM6 and MM7 class bonuses
 

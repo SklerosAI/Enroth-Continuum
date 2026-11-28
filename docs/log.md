@@ -198,3 +198,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   complete equipment catalogues and isolated hidden-render capture tests for both titles.
 - 2026-11-28: MM6 Minotaur-Clerics gain learnable Sword and Dagger through Master, preserving native trainer
   requirements, starting skills and the nine creation choices; skill and dual-wield regressions cover the addition.
+- 2026-11-28: Installed common Release `37fad26b5` after the full MM6 native/mod matrix, unit/MM7 controls,
+  first-map and fresh/resumed save gates, and reviewed hidden Minotaur equipment catalogues. Copied-save loads
+  match staging; all 122 protected files are unchanged, and superseded app/stage bundles are removed.

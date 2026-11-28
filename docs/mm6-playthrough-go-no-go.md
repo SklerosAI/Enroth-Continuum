@@ -6,18 +6,16 @@ still blocks it.
 ## Verdict
 
 **NO-GO for an end-to-end owner playthrough, until the owner launches MM6 from the Atlas.** Runtime candidate
-`8301cfe93` is installed and verified headless. The earlier `0c6f95bab` and `6e779e1dd` installations are historical.
+`37fad26b5` is installed and verified headless. Earlier installations are historical.
 
 Conditions 1 to 3 hold on the candidate. Condition 4 is the only one open:
 
 - **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
   headless.
-- **Condition 3.** The `0c6f95bab` runtime passes the first-map gate and the full MM6 and unit suites. The test-only
-  C7 fixture behavior later committed at `4cb8f3c89` passes fresh C0 to C9 and resumed C7 to C9 without production
-  changes.
-  Gate counts and the validated-draft versus committed-comment boundary are on
+- **Condition 3.** The exact `37fad26b5` runtime passes the full default/enabled MM6 and unit suites, all 44
+  first-map children, fresh C0–C9 and genuine C6-to-C9 resume. Gate counts are on
   [campaign status](mm6-campaign-status.md#final-installed-candidate).
-- **Condition 4.** The signed Atlas candidate built from `8301cfe93` with the owned dependencies is installed, with
+- **Condition 4.** The signed Atlas candidate built from `37fad26b5` with the owned dependencies is installed, with
   current helper build records and compiled version labels. Exact bundle identity, deep strict signatures, bounded
   MM6 startup and wrong-title rejection pass. Protected saves and settings remain unchanged. A launch of MM6 from
   the Atlas itself has not happened, so this condition still waits for the owner's first launch.

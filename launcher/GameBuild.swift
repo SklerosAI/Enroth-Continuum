@@ -98,7 +98,8 @@ enum GameBuild: String {
         environment.removeValue(forKey: "ENROTH_MM7_MONSTER_LOOT_REROLL")
         environment.removeValue(forKey: "ENROTH_MM7_DRAGOON_CLASS")
         for key in ["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY", "ENROTH_MM6_ALL_ARTIFACTS",
-                    "ENROTH_MM6_CHEST_REROLL", "ENROTH_MM6_MONSTER_LOOT_REROLL", "ENROTH_MM6_MINOTAUR_ICONS"] {
+                    "ENROTH_MM6_CHEST_REROLL", "ENROTH_MM6_MONSTER_LOOT_REROLL", "ENROTH_MM6_MINOTAUR_ICONS",
+                    "ENROTH_MM6_ARCOMAGE_MM7_DATA"] {
             environment.removeValue(forKey: key)
         }
         switch self {

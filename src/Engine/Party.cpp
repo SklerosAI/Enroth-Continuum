@@ -626,6 +626,9 @@ void Party::Reset() {
         for (SpellBuff &buff : player.pCharacterBuffs) {
             buff.Reset();
         }
+        for (SpellBuff &buff : player.mm8CharacterBuffs) {
+            buff.Reset();
+        }
 
         player.portrait = PORTRAIT_NORMAL;
         player.portraitTimePassed = 0_ticks;
@@ -699,6 +702,9 @@ void Party::ResetPosMiscAndSpellBuffs() {
 
     for (Character &player : this->pCharacters) {
         for (SpellBuff &buff : player.pCharacterBuffs) {
+            buff.Reset();
+        }
+        for (SpellBuff &buff : player.mm8CharacterBuffs) {
             buff.Reset();
         }
     }
@@ -814,6 +820,8 @@ void Party::restAndHeal() {
     for (int pPlayerID = 0; pPlayerID < this->pCharacters.size(); ++pPlayerID) {
         pPlayer = &pParty->pCharacters[pPlayerID];
         for (SpellBuff &buff : pPlayer->pCharacterBuffs)
+            buff.Reset();
+        for (SpellBuff &buff : pPlayer->mm8CharacterBuffs)
             buff.Reset();
 
         pPlayer->resetTempBonuses();

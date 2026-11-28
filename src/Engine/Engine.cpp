@@ -1471,6 +1471,8 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
         for (auto &playerBuff : character.pCharacterBuffs) {
             playerBuff.IsBuffExpiredToTime(pParty->GetPlayingTime());
         }
+        for (SpellBuff &buff : character.mm8CharacterBuffs)
+            buff.IsBuffExpiredToTime(pParty->GetPlayingTime());
 
         if (character.pCharacterBuffs[CHARACTER_BUFF_HASTE].Expired()) {
             character.SetCondition(CONDITION_WEAK, 0);

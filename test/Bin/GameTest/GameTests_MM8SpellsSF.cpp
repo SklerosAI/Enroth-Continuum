@@ -1,0 +1,108 @@
+#include <string>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
+#include "Engine/Spells/SpellEnums.h"
+
+#include "GUI/GUIEnums.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIWindow.h"
+
+static void createHero(EngineController &game, Class clazz) {
+    // Creates the MM8 hero of the given race through the creation screen, and enters the first map.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 28 && pParty->pCharacters[0].classType != clazz; face++) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_H, PlatformKey::KEY_E, PlatformKey::KEY_R, PlatformKey::KEY_O}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; i++) // The first map greets the party.
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
+}
+
+static void teachAbility(SpellId spell, Skill skill, int level, Mastery mastery) {
+    // A racial ability past the first comes from a mastery teacher, which MM8 can't reach yet.
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(skill, CombinedSkillValue(level, mastery));
+    hero.setSpellKnown(spell, true);
+    hero.mana = 100;
+}
+
+static void castFromSpellbook(EngineController &game, SpellId spell) {
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
+    game.tick();
+}
+
+GAME_TEST(MM8RacialSpells, MistformExpires) {
+    // Mistform never expired. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
+    // sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    teachAbility(SPELL_VAMPIRE_MISTFORM, SKILL_VAMPIRE_ABILITY, 1, MASTERY_GRANDMASTER);
+    auto mistformTape = charTapes.custom(0, [](const Character &c) { return c.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active(); });
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_VAMPIRE_MISTFORM);
+    for (int i = 0; i < 300 && pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active(); i++) // Mistform at skill 1 lasts ten game minutes.
+        game.tick();
+    EXPECT_EQ(mistformTape, tape(false, true, false));
+}
+
+GAME_TEST(MM8RacialSpells, MistformEndsWithTheGame) {
+    // Mistform carried over into the next new game. MM8 has no spellbook page yet, so the cast is the message the
+    // spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    teachAbility(SPELL_VAMPIRE_MISTFORM, SKILL_VAMPIRE_ABILITY, 1, MASTERY_GRANDMASTER);
+    castFromSpellbook(game, SPELL_VAMPIRE_MISTFORM);
+    auto mistformTape = charTapes.custom(0, [](const Character &c) { return c.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active(); });
+    auto screenTape = tapes.screen();
+    test.startTaping();
+
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("GameMenu_Quit");
+    game.tick();
+    game.pressGuiButton("GameMenu_Quit");
+    game.tick(2); // The game unloads and the main menu opens.
+    createHero(game, CLASS_MM8_VAMPIRE);
+
+    EXPECT_CONTAINS(screenTape, SCREEN_PARTY_CREATION);
+    EXPECT_EQ(mistformTape, tape(true, false));
+}

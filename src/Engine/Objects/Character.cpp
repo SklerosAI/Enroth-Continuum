@@ -5210,6 +5210,8 @@ void Character::Zero() {
     for (auto& buf : pCharacterBuffs) {
         buf.Reset();
     }
+    for (SpellBuff &buff : mm8CharacterBuffs)
+        buff.Reset();
     // Spells
     bHaveSpell.fill(false);
     mm8KnownSpells.fill(false);

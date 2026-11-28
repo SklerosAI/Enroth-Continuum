@@ -36,6 +36,7 @@
 #include "Engine/MM6/MM6ChestSeedAndOwnership.h"
 #include "Engine/MM6/MM6ChestTrap.h"
 #include "Engine/MM8/MM8ChestRules.h"
+#include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/ChestTable.h"
@@ -318,6 +319,7 @@ bool Chest::open(int uChestID, Pid objectPid) {
     if (!chest->Initialized() || engine->config->gameplay.ChestTryPlaceItems.value() == 1)
         Chest::PlaceItems(uChestID);
     arcomage::prepareArchitectReward(uChestID);
+    mm8::prepareWarlordReward(uChestID);
 
     if (!pParty->hasActiveCharacter())
         return false;

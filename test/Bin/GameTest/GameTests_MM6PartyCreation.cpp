@@ -129,6 +129,20 @@ GAME_TEST(MM6MinotaurCleric, ClericWithAxeKeepsFiftyPointPoolAndNativeGrowth) {
     Character &character = pParty->pCharacters[0];
     ASSERT_EQ(character.classType, static_cast<Class>(18));
     EXPECT_EQ(character.uCurrentFace, 12);
+    const int clericEndurance = mm6::creationRules().startingStats[1][static_cast<int>(ATTRIBUTE_ENDURANCE)];
+    EXPECT_EQ(character.GetBaseEndurance(), clericEndurance + 2);
+    EXPECT_EQ(character.GetStatColor(ATTRIBUTE_ENDURANCE), ui_character_stat_default_color);
+    character.IncreaseAttribute(ATTRIBUTE_ENDURANCE);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 49);
+    character.DecreaseAttribute(ATTRIBUTE_ENDURANCE);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    for (int point = 0; point < 10; ++point)
+        character.DecreaseAttribute(ATTRIBUTE_ENDURANCE);
+    EXPECT_EQ(character.GetBaseEndurance(), clericEndurance); // The native starting-minus-two floor.
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 52);
+    EXPECT_EQ(character.GetStatColor(ATTRIBUTE_ENDURANCE), ui_character_stat_debuffed_color);
+    character.IncreaseAttribute(ATTRIBUTE_ENDURANCE);
+    character.IncreaseAttribute(ATTRIBUTE_ENDURANCE);
     EXPECT_EQ(character.GetSkillIdxByOrder(0), SKILL_AXE);
     EXPECT_EQ(character.GetSkillIdxByOrder(1), SKILL_BODY);
     EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_MACE));
@@ -155,13 +169,27 @@ GAME_TEST(MM6MinotaurCleric, ClericWithAxeKeepsFiftyPointPoolAndNativeGrowth) {
     for (int choice = 0; choice < 9; ++choice)
         ASSERT_NE(character.GetSkillIdxByOrder(choice + 4), SKILL_INVALID);
     EXPECT_EQ(character.GetSkillIdxByOrder(13), SKILL_INVALID);
-    for (int tier = 0; tier < 3; ++tier) {
-        character.classType = static_cast<Class>(18 + tier);
-        const int hp = character.GetMaxHealth();
-        const int sp = character.GetMaxMana();
-        character.classType = static_cast<Class>(3 + tier);
-        EXPECT_EQ(character.GetMaxHealth(), hp);
-        EXPECT_EQ(character.GetMaxMana(), sp);
+    for (int face : {12, 13}) {
+        SCOPED_TRACE(face);
+        character.classType = static_cast<Class>(18);
+        if (face == 13) {
+            game.pressAndReleaseButton(BUTTON_LEFT, firstFaceNextArrow);
+            game.tick();
+        }
+        EXPECT_EQ(character.uCurrentFace, face);
+        EXPECT_EQ(character.uVoiceID, static_cast<unsigned>(face - 12));
+        EXPECT_EQ(character.GetBaseEndurance(), clericEndurance + 2);
+        EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+        for (int tier = 0; tier < 3; ++tier) {
+            character.classType = static_cast<Class>(18 + tier);
+            EXPECT_EQ(character.maxSkillMastery(SKILL_MERCHANT), MASTERY_MASTER);
+            EXPECT_EQ(character.maxSkillMastery(SKILL_REPAIR), MASTERY_MASTER);
+            const int hp = character.GetMaxHealth();
+            const int sp = character.GetMaxMana();
+            character.classType = static_cast<Class>(3 + tier);
+            EXPECT_EQ(character.GetMaxHealth(), hp);
+            EXPECT_EQ(character.GetMaxMana(), sp);
+        }
     }
     character.ChangeClass(static_cast<Class>(18));
     EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
@@ -170,4 +198,5 @@ GAME_TEST(MM6MinotaurCleric, ClericWithAxeKeepsFiftyPointPoolAndNativeGrowth) {
     EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 52);
     character.ChangeClass(static_cast<Class>(3));
     EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 50);
+    EXPECT_EQ(character.GetBaseEndurance(), clericEndurance); // Native Clerics do not receive the class bonus.
 }

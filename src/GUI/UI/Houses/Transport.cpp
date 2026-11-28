@@ -1,7 +1,9 @@
 #include "Transport.h"
 
+#include <algorithm>
 #include <string>
 #include <array>
+#include <utility>
 #include <vector>
 
 #include "GUI/UI/UIStatusBar.h"
@@ -22,6 +24,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Resources/LOD.h"
+#include "Engine/MM8/MM8TravelRules.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -99,6 +102,45 @@ static constexpr IndexedArray<std::array<int, 4>, HOUSE_FIRST_TRANSPORT, HOUSE_L
     {HOUSE_73,                      { 255, 255, 255, 255 }}
 };
 
+static TransportInfo mm8Route(int routeId) {
+    const mm8::TransportRoute &route = mm8::travelRules().routes.at(routeId);
+    TransportInfo result;
+    result.uMapInfoID = static_cast<MapId>(route.map);
+    for (int day = 0; day < 7; day++)
+        result.pSchedule[day] = route.days[day];
+    result.uTravelTime = std::max(1, route.travelDays);
+    result.arrivalPos = route.pos.toFloat();
+    result.arrival_view_yaw = route.yaw;
+    result.uQuestBit = static_cast<QuestBit>(route.questBit);
+    return result;
+}
+
+static TransportInfo transportRoute(int routeId) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8Route(routeId);
+    return transportSchedule[routeId];
+}
+
+static const std::array<int, 4> &houseRoutes(HouseId houseId) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::travelRules().houseRoutes.at(std::to_underlying(houseId) - mm8::kFirstTransportHouse);
+    return transportRoutes[houseId];
+}
+
+/**
+ * @offset 0x4B761B
+ */
+static int mm8Fare(const Character *character, const HouseData &house) {
+    const int fare = (house.uType == HOUSE_TYPE_STABLE ? mm8::travelRules().stableFare : mm8::travelRules().boatFare) * house.fPriceMultiplier;
+    return std::max(PriceCalculator::applyMerchantDiscount(character, fare), fare / 3);
+}
+
+static int fare(const Character *character, const HouseData &house) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8Fare(character, house);
+    return PriceCalculator::transportCostForPlayer(character, house);
+}
+
 void GUIWindow_Transport::mainDialogue() {
     Recti travel_window = this->frameRect;
     travel_window.x = SIDE_TEXT_BOX_POS_X;
@@ -111,25 +153,25 @@ void GUIWindow_Transport::mainDialogue() {
     }
 
     std::vector<std::string> optionsText;
-    int price = PriceCalculator::transportCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int price = fare(&pParty->activeCharacter(), houseTable[houseId()]);
     std::string travelCost = localization->format(LSTR_TRAVEL_COST_D_GOLD, price);
     int startingOffset = assets->pFontArrus->CalcTextHeight(travelCost, travel_window.w, 0) + (assets->pFontArrus->GetHeight() - 3) + 146;
     int lastsched = 255;
     bool hasActiveRoute = false;
 
-    for (int schedule_id : transportRoutes[houseId()]) {
+    for (int schedule_id : houseRoutes(houseId())) {
         bool routeActive = false;
 
         if (schedule_id != 255 && (lastsched != schedule_id)) {
             assert(schedule_id < transportSchedule.size());
-            routeActive = transportSchedule[schedule_id].pSchedule[pParty->uCurrentDayOfMonth % 7];
+            routeActive = transportRoute(schedule_id).pSchedule[pParty->uCurrentDayOfMonth % 7];
         }
 
         lastsched = schedule_id;
 
-        if (routeActive && (transportSchedule[schedule_id].uQuestBit == QBIT_INVALID || pParty->_questBits[transportSchedule[schedule_id].uQuestBit])) {
+        if (routeActive && (transportRoute(schedule_id).uQuestBit == QBIT_INVALID || pParty->_questBits[transportRoute(schedule_id).uQuestBit])) {
             int travel_time = getTravelTimeTransportDays(schedule_id);
-            optionsText.push_back(localization->format(LSTR_D_DAYS_TO_S, travel_time, pMapTable->pInfos[transportSchedule[schedule_id].uMapInfoID].name));
+            optionsText.push_back(localization->format(LSTR_D_DAYS_TO_S, travel_time, pMapTable->pInfos[transportRoute(schedule_id).uMapInfoID].name));
             hasActiveRoute = true;
         } else {
             optionsText.push_back("");
@@ -156,7 +198,7 @@ void GUIWindow_Transport::transportDialogue() {
         return;
     }
 
-    int pPrice = PriceCalculator::transportCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
+    int pPrice = fare(&pParty->activeCharacter(), houseTable[houseId()]);
 
     if (pParty->GetGold() < pPrice) {
         engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
@@ -166,11 +208,15 @@ void GUIWindow_Transport::transportDialogue() {
     }
 
     int choice_id = std::to_underlying(_currentDialogue) - std::to_underlying(DIALOGUE_TRANSPORT_SCHEDULE_1);
-    int routeId = transportRoutes[houseId()][choice_id];
-    const TransportInfo *pTravel = &transportSchedule[routeId];
+    int routeId = houseRoutes(houseId())[choice_id];
+    if (engine->gameTitle() == GameTitle::MM8 && routeId == mm8::kNoTransportRoute) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
+        return;
+    }
+    const TransportInfo route = transportRoute(routeId);
 
-    if (pTravel->pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-        if (engine->_currentLoadedMapId != pTravel->uMapInfoID)
+    if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
+        if (engine->_currentLoadedMapId != route.uMapInfoID && engine->gameTitle() != GameTitle::MM8) // MM8 has no save format yet.
             autoSave();
 
         pParty->TakeGold(pPrice);
@@ -185,7 +231,11 @@ void GUIWindow_Transport::transportDialogue() {
 
         pParty->activeCharacter().playReaction(pSpeech);
         _routeId = routeId;
-        _departureTime = platform->tickCount() + houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
+        if (engine->gameTitle() == GameTitle::MM8) {
+            _departureTime = platform->tickCount() + (isBoat(houseId()) ? 2500 : 1500);
+        } else {
+            _departureTime = platform->tickCount() + houseSoundLengthMs(houseId(), HOUSE_SOUND_TRANSPORT_TRAVEL);
+        }
         return;
     }
 
@@ -194,7 +244,7 @@ void GUIWindow_Transport::transportDialogue() {
 }
 
 void GUIWindow_Transport::depart() {
-    const TransportInfo &route = transportSchedule[_routeId];
+    const TransportInfo route = transportRoute(_routeId);
     _departureTime.reset();
     restAndHeal(Duration::fromDays(getTravelTimeTransportDays(_routeId)));
 
@@ -249,6 +299,8 @@ std::vector<DialogueId> GUIWindow_Transport::listDialogueOptions() {
 }
 
 int GUIWindow_Transport::getTravelTimeTransportDays(int schedule_id) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return transportRoute(schedule_id).uTravelTime;
     int travel_time = transportSchedule[schedule_id].uTravelTime;
     if (isBoat(houseId())) {
         if (CheckHiredNPCSpeciality(NPC_PROFESSION_SAILOR))
@@ -269,9 +321,12 @@ int GUIWindow_Transport::getTravelTimeTransportDays(int schedule_id) {
 }
 
 bool isTravelAvailable(HouseId houseId) {
-    for (int schedule : transportRoutes[houseId]) {
-        if (transportSchedule[schedule].pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-            if (transportSchedule[schedule].uQuestBit == QBIT_INVALID || pParty->_questBits[transportSchedule[schedule].uQuestBit]) {
+    for (int schedule : houseRoutes(houseId)) {
+        if (engine->gameTitle() == GameTitle::MM8 && schedule == mm8::kNoTransportRoute)
+            continue;
+        const TransportInfo route = transportRoute(schedule);
+        if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
+            if (route.uQuestBit == QBIT_INVALID || pParty->_questBits[route.uQuestBit]) {
                 return true;
             }
         }

@@ -87,4 +87,9 @@ ServiceRules decodeServiceRules(const Executable &exe) {
     return result;
 }
 
+const ServiceRules &serviceRules() {
+    static const ServiceRules rules = decodeServiceRules(executable());
+    return rules;
+}
+
 } // namespace mm8

@@ -416,8 +416,10 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
 
     if (uTreasureType != RANDOM_ITEM_ANY) {  // generate known treasure type
         auto [requestedType, requestedSkill] = itemTypeOrSkillForRandomItemType(uTreasureType);
+        const bool clubIsMisc = requestedSkill == SKILL_MISC && engine && engine->gameTitle() == GameTitle::MM8; // MM8-Rel.exe parses a club's skill as misc.
         for (ItemId itemId : allSpawnableItems()) {
-            if ((requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && (requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill)) {
+            const bool skillMatches = requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill || (clubIsMisc && items[itemId].skill == SKILL_CLUB);
+            if ((requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && skillMatches) {
                 if (items[itemId].uChanceByTreasureLvl[treasureLevel]) {
                     weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
                     possibleItems.push_back(itemId);

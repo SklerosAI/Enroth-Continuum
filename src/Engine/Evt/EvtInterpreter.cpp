@@ -20,6 +20,7 @@
 #include "Engine/Evt/MM6SkillEvent.h"
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Evt/MM6QuestBitState.h"
+#include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/Evt/MM6DayOfYear.h"
 #include "Engine/Evt/MM6MonthOfYear.h"
 #include "Engine/Evt/MM6PartyFlying.h"
@@ -42,6 +43,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/MM6/MM6ChestArtifactRefund.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/PartyPlacement.h"
@@ -1104,7 +1106,6 @@ static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
     case EVENT_InputString:
     case EVENT_ToggleIndoorLight:
     case EVENT_ChangeEvent:
-    case EVENT_IsActorKilled:
     case EVENT_CanShowTopic_IsActorKilled:
         return true;
     default:
@@ -1678,11 +1679,15 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                           Vec3f(ir.data.monster_descr.x, ir.data.monster_descr.y, ir.data.monster_descr.z),
                           ir.data.monster_descr.group, ir.data.monster_descr.name_id);
             break;
-        case EVENT_CastSpell:
-            eventCastSpell(ir.data.spell_descr.spell_id, ir.data.spell_descr.spell_mastery, ir.data.spell_descr.spell_level,
+        case EVENT_CastSpell: {
+            Mastery mastery = ir.data.spell_descr.spell_mastery;
+            if (engine->gameTitle() == GameTitle::MM8 && (mastery < MASTERY_NOVICE || mastery > MASTERY_GRANDMASTER))
+                mastery = MASTERY_NOVICE; // MM8-Rel.exe casts an out-of-range mastery as novice (0x4473C6).
+            eventCastSpell(ir.data.spell_descr.spell_id, mastery, ir.data.spell_descr.spell_level,
                          Vec3f(ir.data.spell_descr.fromx, ir.data.spell_descr.fromy, ir.data.spell_descr.fromz),
                          Vec3f(ir.data.spell_descr.tox, ir.data.spell_descr.toy, ir.data.spell_descr.toz));
             break;
+        }
         case EVENT_SpeakNPC:
             if (!_context.duringMapLoad) {
                 // TODO(pskeltonm): Fix #2223 stop tutorial message spam - should be data mod
@@ -1976,6 +1981,12 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         }
         case EVENT_IsActorKilled: {
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (mm8IsActorKilled(pActors, GetAlertStatus(), ir.data.actor_descr.policy, ir.data.actor_descr.param, ir.data.actor_descr.num,
+                                     ir.data.actor_descr.invisible_as_dead))
+                    return {EVT_FLOW_JUMP, ir.target_step};
+                break;
+            }
             if (isOriginalColonyZodKillMovieEvent(_context, _events) && ir.step == 1 &&
                 pParty->_questBits[QBIT_XENOFEX_KILLED])
                 return {EVT_FLOW_JUMP, 2};

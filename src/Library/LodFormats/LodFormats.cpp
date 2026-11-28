@@ -75,7 +75,7 @@ bool lod::detectImage(const Blob &blob, bool *isPalette) {
 
     if (header.size == 0 && header.dataSize == 0 && header.width == 0 && header.height == 0 &&
         header.widthLn2 == 0 && header.heightLn2 == 0 && header.widthMinus1 == 0 && header.heightMinus1 == 0 &&
-        header.paletteId == 0 && header.anotherPaletteId == 0 && header.decompressedSize == 0 && header.flags == 0 &&
+        header.anotherPaletteId == 0 && header.decompressedSize == 0 && header.flags == 0 && // MM8's pal857 carries its own paletteId.
         blob.size() == sizeof(LodImageHeader_MM6) + 0x300)
         return isPalette ? *isPalette = true : true;
 

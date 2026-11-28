@@ -610,3 +610,24 @@ UNIT_TEST(MM6RawSaveRuntime, RawSessionPreflightRejectsActiveActorOverlayBeforeS
     EXPECT_EQ(readBytes(profile.backup()), goodBytes);
 }
 #endif
+
+
+UNIT_TEST(MM6RawSaveRuntime, ExplicitImportedRingRequiresSessionVerifierAndNeverBecomesShopStock) {
+    auto fields = exampleRaw();
+    fields.inventory.characters[0].items[137].setWord(0, 581);
+    fields.heldItem.record.setWord(0, 581);
+    const auto names = namesOf(fields);
+    const auto allowSessionArtifact = [](std::int32_t id) { return validItem(id) || id == 581; };
+    const auto encoded = mm6::encodeRawSave(fields, GameTitle::MM6);
+    EXPECT_ANY_THROW(mm6::stageRawTitleOwners(encoded, names, syntheticBase, validItem, GameTitle::MM6));
+    auto staged = mm6::stageRawTitleOwners(encoded, names, syntheticBase, allowSessionArtifact, GameTitle::MM6);
+    EXPECT_EQ(staged.inventory.characters[0].items[137].itemNumberRaw(), 581);
+    EXPECT_EQ(staged.cursor.record.itemNumberRaw(), 581);
+    fields.shops.stock.records[123].setWord(0, 581);
+    EXPECT_ANY_THROW(mm6::stageRawTitleOwners(mm6::encodeRawSave(fields, GameTitle::MM6), names, syntheticBase,
+        allowSessionArtifact, GameTitle::MM6));
+    fields.shops.stock.records[123].setWord(0, 12);
+    fields.inventory.characters[0].items[137].setWord(0, 582);
+    EXPECT_ANY_THROW(mm6::stageRawTitleOwners(mm6::encodeRawSave(fields, GameTitle::MM6), names, syntheticBase,
+        [](std::int32_t) { return true; }, GameTitle::MM6));
+}

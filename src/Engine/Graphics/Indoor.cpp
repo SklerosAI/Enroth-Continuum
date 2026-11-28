@@ -715,7 +715,7 @@ void BLV_UpdateDoors() {
             continue;
         }
 
-        if (engine->gameTitle() == GameTitle::MM8 && door->attributes & DOOR_PAUSED)
+        if ((door->attributes & DOOR_PAUSED) && engine->gameTitle() == GameTitle::MM8)
             continue;
 
         bool shouldPlaySound = !(door->attributes & DOOR_NOSOUND) && door->numVertices != 0;
@@ -816,7 +816,7 @@ void switchDoorAnimation(unsigned int uDoorID, DoorAction action) {
 
     BLVDoor& door = *pos;
 
-    if (engine->gameTitle() == GameTitle::MM8)
+    if ((door.attributes & DOOR_PAUSED) && engine->gameTitle() == GameTitle::MM8)
         door.attributes &= ~DOOR_PAUSED;
 
     if (action == DOOR_ACTION_TRIGGER) {

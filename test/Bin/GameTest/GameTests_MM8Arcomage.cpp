@@ -179,3 +179,47 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
     second.setSkillValue(SKILL_ARMSMASTER, CombinedSkillValue(17, MASTERY_GRANDMASTER));
     EXPECT_EQ(second.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(22, MASTERY_GRANDMASTER));
 }
+
+GAME_TEST(MM8WarlordRing, ThreeDistinctRingsUpgradeMeditationAndDeduplicateBonuses) {
+    createArcomageHero(game);
+    Character &character = pParty->pCharacters[0];
+    character.inventory.clear();
+    for (int native = 0; native < 39; ++native)
+        character.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::novice(3));
+    character.setSkillValue(SKILL_FIRE, CombinedSkillValue::none());
+    const int skillPoints = character.uSkillPoints;
+    for (int index = 0; index < 3; ++index) {
+        Item ring(static_cast<ItemId>(797 + index));
+        ring.SetIdentified();
+        ASSERT_TRUE(character.inventory.equip(static_cast<ItemSlot>(static_cast<int>(ITEM_SLOT_RING1) + index), ring));
+    }
+    for (int native = 0; native < 39; ++native) {
+        const Skill skill = *mm8::engineSkill(native);
+        SCOPED_TRACE(native);
+        if (skill == SKILL_FIRE) {
+            EXPECT_EQ(character.getActualSkillValue(skill), CombinedSkillValue::none());
+            EXPECT_EQ(character.getSkillValue(skill), CombinedSkillValue::none());
+            continue;
+        }
+        const bool special = skill == SKILL_ARMSMASTER || skill == SKILL_ALCHEMY || skill == SKILL_MEDITATION;
+        EXPECT_EQ(character.getActualSkillValue(skill), CombinedSkillValue(special ? 15 : 8,
+                  special ? MASTERY_GRANDMASTER : MASTERY_NOVICE));
+        EXPECT_EQ(character.getSkillValue(skill), CombinedSkillValue::novice(3));
+    }
+    EXPECT_EQ(character.uSkillPoints, skillPoints);
+    character.setSkillValue(SKILL_MEDITATION, CombinedSkillValue(21, MASTERY_GRANDMASTER));
+    EXPECT_EQ(character.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(26, MASTERY_GRANDMASTER));
+    character.inventory.entry(ITEM_SLOT_RING1)->flags |= ITEM_BROKEN; // Broken sapphire means the set is incomplete.
+    EXPECT_EQ(character.getActualSkillValue(SKILL_AIR), CombinedSkillValue::novice(3));
+    EXPECT_EQ(character.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(26, MASTERY_GRANDMASTER));
+    character.inventory.clear();
+    character.setSkillValue(SKILL_MEDITATION, CombinedSkillValue::novice(3));
+    for (int index = 0; index < 3; ++index) {
+        Item duplicate(ITEM_ARTIFACT_WARLORDS_RING);
+        duplicate.SetIdentified();
+        ASSERT_TRUE(character.inventory.equip(static_cast<ItemSlot>(static_cast<int>(ITEM_SLOT_RING1) + index), duplicate));
+    }
+    EXPECT_EQ(character.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::novice(3));
+    EXPECT_EQ(character.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::novice(3));
+    EXPECT_EQ(character.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+}

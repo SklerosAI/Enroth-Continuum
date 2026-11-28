@@ -93,12 +93,12 @@ void GUIWindow_Tavern::arcomageMainDialogue() {
 }
 
 void GUIWindow_Tavern::arcomageRulesDialogue() {
-    DrawDialoguePanel(pNPCTopics[engine->gameTitle() == GameTitle::MM8 ? 136 : 354].pText);
+    DrawDialoguePanel(pNPCTopics[engine->gameTitle() == GameTitle::MM8 ? 135 : 354].pText);
 }
 
 void GUIWindow_Tavern::arcomageVictoryCondDialogue() {
     const int topic = engine->gameTitle() == GameTitle::MM8 ?
-        137 + static_cast<int>(houseId()) - mm8::kFirstArcomageTavern : arcomageTopicForTavern(houseId());
+        136 + static_cast<int>(houseId()) - mm8::kFirstArcomageTavern : arcomageTopicForTavern(houseId());
     DrawDialoguePanel(pNPCTopics[topic].pText);
 }
 

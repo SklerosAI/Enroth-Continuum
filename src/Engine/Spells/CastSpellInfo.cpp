@@ -3402,7 +3402,7 @@ bool pushSpellOrRangedAttack(SpellId spell,
     }
 
     CombinedSkillValue checkSkill = skill_value;
-    assert(casterIndex >= 0 && casterIndex < 4);
+    assert(casterIndex >= 0 && casterIndex < std::ssize(pParty->pCharacters));
     Character *character = &pParty->pCharacters[casterIndex];
     if (!(flags & ON_CAST_TargetIsParty)) {
         switch (spell) {

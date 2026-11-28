@@ -2720,6 +2720,7 @@ GAME_TEST(MM6Arcomage, InheritedMatchRunsAndForfeitDoesNotAwardVictory) {
     clickHouseOption(game, "Arcomage");
     ASSERT_TRUE(std::ranges::any_of(houseOptionLabels(), [](const auto &label) { return label == "Play Arcomage"; }));
     clickHouseOption(game, "Play Arcomage");
+    game.tick(2); // PrepareArcomage presents its background once before loading the sprite sheet and initial hands.
     EXPECT_TRUE(pArcomageGame->_gameInProgress);
     ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
     ASSERT_NE(pArcomageGame->pSprites, nullptr);
@@ -2727,6 +2728,8 @@ GAME_TEST(MM6Arcomage, InheritedMatchRunsAndForfeitDoesNotAwardVictory) {
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+    for (int frame = 0; frame < 20 && pArcomageGame->_gameInProgress; ++frame)
+        game.tick();
     EXPECT_FALSE(pArcomageGame->_gameInProgress);
     EXPECT_EQ(pParty->mm6ArcomageWins, 0);
     EXPECT_EQ(current_screen_type, SCREEN_HOUSE);

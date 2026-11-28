@@ -129,7 +129,7 @@ static int nativeSkill(Skill skill) {
 Mastery masteryCap(Class cls, Skill skill) {
     if (!isMM7Class(cls))
         return skillMaxMasteryPerClass[cls][skill];
-    if (skill == SKILL_MERCHANT)
+    if (skill == SKILL_MERCHANT || skill == SKILL_REPAIR)
         return MASTERY_MASTER;
     const int tier = static_cast<int>(cls) - 56;
     // MM8 has two tiers. The first MM7 promotion retains base martial caps until Lord, while magic follows all

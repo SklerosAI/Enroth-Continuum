@@ -2057,3 +2057,41 @@ GAME_TEST(MM7MinotaurCleric, DwarfGoblinEquipmentKeepsSkillAndAlignmentRequireme
     EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_ELFBANE));
     EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(ITEM_ARTIFACT_FORGE_GAUNTLETS));
 }
+
+GAME_TEST(MM7MinotaurCleric, RepairMasterNeedsTrainingAndStopsBeforeGrandmaster) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires Minotaur Cleric and native MM8 rule tables";
+    game.startNewGame();
+    pParty->setActiveCharacterIndex(0);
+    Character &character = pParty->pCharacters[0];
+    character.ChangeClass(CLASS_MINOTAUR_CLERIC);
+    pParty->SetGold(1000000);
+    NPCData teacher;
+    teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 1;
+    for (Class cls : {CLASS_MINOTAUR_CLERIC, CLASS_MINOTAUR_PRIEST, CLASS_MINOTAUR_LORD, CLASS_MINOTAUR_DARK_LORD}) {
+        character.classType = cls;
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_REPAIR), MASTERY_MASTER);
+        EXPECT_EQ(minotaur::masteryCap(cls, SKILL_MERCHANT), MASTERY_MASTER);
+        character.setSkillValue(SKILL_REPAIR, CombinedSkillValue(6, MASTERY_EXPERT));
+        EXPECT_EQ(handleScriptedNPCTopicSelection(DIALOGUE_SCRIPTED_LINE_1, &teacher), DIALOGUE_MASTERY_TEACHER_OFFER);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        const int gold = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(6, MASTERY_EXPERT));
+        EXPECT_EQ(pParty->GetGold(), gold);
+        character.setSkillValue(SKILL_REPAIR, CombinedSkillValue(7, MASTERY_EXPERT));
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(7, MASTERY_MASTER));
+        EXPECT_LT(pParty->GetGold(), gold);
+        character.setSkillValue(SKILL_REPAIR, CombinedSkillValue(10, MASTERY_MASTER));
+        teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 2;
+        handleScriptedNPCTopicSelection(DIALOGUE_SCRIPTED_LINE_1, &teacher);
+        npcDialogueOptionString(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        const int beforeGrandmaster = pParty->GetGold();
+        selectSpecialNPCTopicSelection(DIALOGUE_MASTERY_TEACHER_LEARN, &teacher);
+        EXPECT_EQ(character.getSkillValue(SKILL_REPAIR), CombinedSkillValue(10, MASTERY_MASTER));
+        EXPECT_EQ(pParty->GetGold(), beforeGrandmaster);
+        teacher.dialogue_1_evt_id = 200 + static_cast<int>(SKILL_REPAIR) * 3 + 1;
+    }
+}

@@ -132,6 +132,8 @@ GAME_TEST(MM6MinotaurCleric, ClericWithAxeKeepsFiftyPointPoolAndNativeGrowth) {
     EXPECT_EQ(character.GetSkillIdxByOrder(0), SKILL_AXE);
     EXPECT_EQ(character.GetSkillIdxByOrder(1), SKILL_BODY);
     EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_MACE));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_REPAIR));
+    EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_MERCHANT));
     EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_AXE));
     EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_CHAIN));
     EXPECT_TRUE(mm6::classLearnsSkill(character, SKILL_PLATE));

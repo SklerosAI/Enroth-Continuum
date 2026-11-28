@@ -137,3 +137,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-11-28: Minotaur race qualifies for Dwarf- and Goblin-restricted gear while retaining learned-skill, alignment
   and prohibited-slot checks. Hybrid weapon/body-armor skills cover Cleric access, with equipment-control regressions.
+
+- 2026-11-28: Minotaur-Cleric can train Repair and Merchant through Master across its MM7 promotion family.
+  Ordinary skill investment, lesson costs and teacher prerequisites remain, with Grandmaster Repair refused.

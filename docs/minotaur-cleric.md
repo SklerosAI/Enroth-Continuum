@@ -30,7 +30,7 @@ global quest events translate it to a Cleric tier. Generic class comparisons rem
 
 MM8 has two class tiers. MM7's first promotion retains base martial ceilings until Lord, while magic follows MM7's
 three Cleric tiers. Self magic reaches Grandmaster at Lord, with Grandmaster Light on the Light path or Grandmaster
-Dark on the evil path. Meditation and MM7 Blaster progression follow Cleric. Merchant can train through Master
+Dark on the evil path. Meditation and MM7 Blaster progression follow Cleric. Merchant and Repair can train through Master
 with ordinary skill and teacher requirements. Health, martial and other utility ceilings are decoded from
 the owner's GOG 1.0 MM8 executable at runtime. MM8-only skills are absent. Helmets, boots and shields are unavailable, matching the owner's rule for all three games.
 
@@ -97,8 +97,8 @@ or dual wielding. The future pass needs owner review of both bodies with single 
 
 - **MM6 starting Endurance:** the +2 starting Endurance addition remains planned. MM7 uses its revised racial
   profile above. MM8 receives no Endurance change from this request.
-- **Merchant:** MM7's hybrid has explicit Master Merchant access. MM6 retains native Cleric skill availability and
-  ordinary Master training rules. The request grants no automatic starting Master skill.
+- **Merchant and Repair:** MM7's hybrid has explicit Master Merchant and Master Repair access throughout its
+  promotion family. MM6 retains native Cleric availability for both skills and ordinary Master training rules. The request grants no automatic starting Master skill.
 
 The revised MM7 race, class and attributes are source-verified. Installed acceptance is recorded on the title status page.
 

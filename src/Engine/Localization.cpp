@@ -424,7 +424,7 @@ void Localization::initializeClassNames() {
     }
     if (engine->gameTitle() == GameTitle::MM6) {
         for (int tier = 0; tier < 3; ++tier) {
-            _classNames[static_cast<Class>(18 + tier)] = minotaur::className(static_cast<Class>(56 + tier));
+            _classNames[static_cast<Class>(18 + tier)] = tier == 0 ? "Minotaur" : minotaur::className(static_cast<Class>(56 + tier));
             _classDescriptions[static_cast<Class>(18 + tier)] = "A Cleric who starts with Axe and Body magic, following "
                 "the Cleric promotion quests and MM6's Master skill ceiling.";
         }

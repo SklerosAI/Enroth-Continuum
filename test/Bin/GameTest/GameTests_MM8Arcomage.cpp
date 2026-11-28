@@ -19,6 +19,7 @@
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
 
 static void createArcomageHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -49,6 +50,33 @@ static void createArcomageHero(EngineController &game) {
     game.skipLoadingScreen();
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8Arcomage, FirstTavernSuppliesDeckAndPreparesNativeMatch) {
+    createArcomageHero(game);
+    const auto doors = engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse);
+    const auto door = std::ranges::find_if(doors, [](const EventTrigger &trigger) {
+        return static_cast<int>(engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id) ==
+            mm8::kFirstArcomageTavern;
+    });
+    ASSERT_NE(door, doors.end());
+    game.runGameRoutine([&] { runEvent(EvtContext(EVT_SOURCE_MAP, door->eventId)); });
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(static_cast<int>(window_SpeakInHouse->houseId()), mm8::kFirstArcomageTavern);
+    const auto mainOptions = window_SpeakInHouse->listDialogueOptions();
+    EXPECT_NE(std::ranges::find(mainOptions, DIALOGUE_TAVERN_ARCOMAGE_MAIN), mainOptions.end());
+    game.pressGuiButton("HouseDialogue_Option3");
+    game.tick();
+    const auto arcomageOptions = window_SpeakInHouse->listDialogueOptions();
+    EXPECT_NE(std::ranges::find(arcomageOptions, DIALOGUE_TAVERN_ARCOMAGE_RESULT), arcomageOptions.end());
+    // Exercise native settings/media preparation without manufacturing a win or claiming a played championship.
+    game.runGameRoutine([] { pArcomageGame->PrepareArcomage(); });
+    ASSERT_NE(pArcomageGame->pGameBackground, nullptr);
+    ASSERT_NE(pArcomageGame->pSprites, nullptr);
+    ASSERT_NE(pArcomageGame->pfntComic, nullptr);
+    EXPECT_EQ(pParty->uNumArcomageWins, 0);
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageChampionQuest)]);
 }
 
 GAME_TEST(MM8Arcomage, NativeVenuesPayOnceAndRequireAllElevenWins) {

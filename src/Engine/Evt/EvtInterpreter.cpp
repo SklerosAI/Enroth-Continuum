@@ -112,6 +112,34 @@ static bool isOriginalOreSmithReward(const EvtContext &context, std::span<const 
 }
 
 /**
+ * The party's items as MM8's item counting events see them.
+ */
+struct MM8PartyItems {
+    std::vector<MM8MemberItems> members;
+    std::vector<std::vector<InventoryEntry>> backpacks; // Entry of each `MM8MemberItems::inventory` item, by member.
+};
+
+static MM8PartyItems mm8PartyItems() {
+    MM8PartyItems result;
+    for (Character &character : pParty->pCharacters) {
+        std::vector<InventoryEntry> backpack;
+        for (InventoryEntry entry : character.inventory.entries())
+            if (entry.zone() == INVENTORY_ZONE_GRID)
+                backpack.push_back(entry);
+        std::ranges::sort(backpack, {}, [](const InventoryEntry &entry) { return std::pair(entry.geometry().y, entry.geometry().x); });
+
+        MM8MemberItems &items = result.members.emplace_back();
+        for (const InventoryEntry &entry : backpack)
+            items.inventory.push_back(entry->itemId);
+        for (ItemSlot slot : items.equipped.indices())
+            if (InventoryEntry entry = character.inventory.entry(slot))
+                items.equipped[slot] = {entry->itemId, entry->IsBroken()};
+        result.backpacks.push_back(std::move(backpack));
+    }
+    return result;
+}
+
+/**
  * @param type                          Item type.
  * @return                              The random item type that rolls an item of `type`.
  * @throws Exception                    When no random item type is limited to exactly `type`.
@@ -2098,10 +2126,35 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 if (std::optional<int> door = mm8DoorToStop(pIndoor->doors, ir.data.door_descr.door_id))
                     pauseDoorAnimation(*door);
             break;
-        case EVENT_CheckItemsCount:
-        case EVENT_RemoveItems:
-        case EVENT_SpecialJump:
+        case EVENT_CheckItemsCount: {
+            const auto &range = ir.data.items_count_descr;
+            if (mm8CountEventItems(pParty->pPickedItem.itemId, mm8PartyItems().members, range.min_item, range.max_item) >= range.count)
+                return {EVT_FLOW_JUMP, ir.target_step};
+            break;
+        }
+        case EVENT_RemoveItems: {
+            const auto &range = ir.data.items_count_descr;
+            MM8PartyItems items = mm8PartyItems();
+            for (const MM8ItemLocation &location : mm8EventItemsToRemove(pParty->pPickedItem.itemId, items.members, range.min_item,
+                                                                         range.max_item, range.count)) {
+                if (location.member == -1) {
+                    pParty->takeHoldingItem();
+                    continue;
+                }
+                CharacterInventory &inventory = pParty->pCharacters[location.member].inventory;
+                if (location.slot != ITEM_SLOT_INVALID) {
+                    inventory.take(inventory.entry(location.slot));
+                } else {
+                    inventory.take(items.backpacks[location.member][location.inventoryIndex]);
+                }
+            }
+            break;
+        }
         case EVENT_IsTotalBountyHuntingAwardInRange:
+            if (mm8IsTotalBountyInRange(pParty->uNumBountiesCollected, ir.data.gold_range_descr.min, ir.data.gold_range_descr.max))
+                return {EVT_FLOW_JUMP, ir.target_step};
+            break;
+        case EVENT_SpecialJump:
         case EVENT_IsNPCInParty:
             throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
         case EVENT_RefundChestArtifacts:

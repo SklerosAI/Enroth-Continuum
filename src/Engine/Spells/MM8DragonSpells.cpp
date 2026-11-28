@@ -93,6 +93,16 @@ static bool isUndead(MonsterId id) {
 }
 
 /**
+ * @param id                            MM8 monster id.
+ * @return                              Whether the monster is a malevolent boulder, MM8's monster supertype 4.
+ * @offset 0x4370AB
+ */
+static bool isMalevolentBoulder(MonsterId id) {
+    const int value = std::to_underlying(id);
+    return value >= 142 && value <= 144;
+}
+
+/**
  * @param spellLevel                    Caster's Dragon ability level.
  * @param mastery                       Caster's Dragon ability mastery.
  * @return                              How long Fear frightens a monster.
@@ -226,6 +236,62 @@ CastResult castDarkGrasp(CastSpellInfo *cast, int spellLevel, Mastery mastery, i
     return CAST_RESULT_SUCCEEDED;
 }
 
+/**
+ * @param depth                         View depth to look within.
+ * @return                              Monsters drawn within `depth` that the view ray reaches, dying and dead ones
+ *                                      included, without removed, summoned or disabled ones, at most 99 of them.
+ * @offset 0x46A269
+ */
+static std::vector<Actor *> actorsInViewWithBodies(int depth) {
+    std::vector<Actor *> result;
+    for (int i = 0; i < render->uNumBillboardsToDraw && result.size() < 99; i++) {
+        const int billboardId = render->pSortedBillboardRenderListD3D[i]->sParentBillboardID;
+        if (billboardId == -1)
+            continue;
+        const RenderBillboard &billboard = pBillboardRenderList[billboardId];
+        if (billboard.object_pid.type() != OBJECT_Actor || billboard.view_space_z > depth)
+            continue;
+        Actor &actor = pActors[billboard.object_pid.id()];
+        if (actor.aiState == Removed || actor.aiState == Summoned || actor.aiState == Disabled)
+            continue;
+        if (engine->vis->DoesRayIntersectBillboard(static_cast<float>(depth), i))
+            result.push_back(&actor);
+    }
+    return result;
+}
+
+/**
+ * @param depth                         View depth to look within.
+ * @return                              Indices of the sprite objects drawn within `depth`, at most 99 of them.
+ * @offset 0x46A440
+ */
+static std::vector<int> spriteObjectsInView(int depth) {
+    std::vector<int> result;
+    for (int i = 0; i < render->uNumBillboardsToDraw && result.size() < 99; i++) {
+        const int billboardId = render->pSortedBillboardRenderListD3D[i]->sParentBillboardID;
+        if (billboardId == -1)
+            continue;
+        const RenderBillboard &billboard = pBillboardRenderList[billboardId];
+        if (billboard.object_pid.type() == OBJECT_Sprite && billboard.view_space_z <= depth)
+            result.push_back(billboard.object_pid.id());
+    }
+    return result;
+}
+
+/**
+ * @param offset                        Where the pushed thing is, relative to the party for monsters.
+ * @return                              The offset scaled to a length of about 100, rounded down per axis as MM8's
+ *                                      fixed point does.
+ * @offset 0x43917B
+ */
+static Vec3i scaledTo100(Vec3i offset) {
+    const int64_t lengthSqr = static_cast<int64_t>(offset.x) * offset.x + static_cast<int64_t>(offset.y) * offset.y +
+                              static_cast<int64_t>(offset.z) * offset.z;
+    const int inverse = 65536 / (static_cast<int>(std::sqrt(static_cast<double>(lengthSqr))) | 1);
+    auto scale = [inverse](int value) { return static_cast<int>((static_cast<int64_t>(value) * inverse * 100) >> 16); };
+    return Vec3i(scale(offset.x), scale(offset.y), scale(offset.z));
+}
+
 CastResult castFlameBlast(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana, SpriteObject &sprite,
                           Pid target, const AIDirection &direction) {
     pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
@@ -277,6 +343,38 @@ CastResult castFear(CastSpellInfo *cast, int spellLevel, Mastery mastery, int ma
         burst.spell_target_pid = Pid(OBJECT_Actor, actor->id);
         burst.Create(0, 0, 0, 0);
         frighten(*actor, spellLevel, mastery);
+    }
+    return CAST_RESULT_SUCCEEDED;
+}
+
+CastResult castWingBuffet(CastSpellInfo *cast, int mana) {
+    pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
+
+    // MM8 checks the line of sight from each pushed thing to the previous one's scaled push, and to stack garbage for
+    // the first one. That first point is zero here.
+    Vec3i sightTarget;
+    for (Actor *actor : actorsInViewWithBodies(2048)) {
+        if (isMalevolentBoulder(actor->monsterInfo.id))
+            continue;
+        if (actor->aiState == AttackingMelee || actor->aiState == AttackingRanged1 || actor->aiState == AttackingRanged2 ||
+            actor->aiState == AttackingRanged3 || actor->aiState == AttackingRanged4)
+            continue;
+        if (actor->aiState != Dying && actor->aiState != Dead)
+            Actor::AI_Pain(actor->id, Pid(), 1);
+        if (!Check_LineOfSight(actor->pos + Vec3f(0, 0, 50), sightTarget.toFloat()))
+            continue;
+        sightTarget = scaledTo100(actor->pos.toInt() - pParty->pos.toInt());
+        actor->velocity = (sightTarget * 50).toFloat();
+    }
+
+    for (int spriteIndex : spriteObjectsInView(2048)) {
+        SpriteObject &object = pSpriteObjects[spriteIndex];
+        if (!Check_LineOfSight(object.vPosition + Vec3f(0, 0, 50), sightTarget.toFloat()))
+            continue;
+        const Vec3i position = object.vPosition.toInt();
+        const Vec3i party = pParty->pos.toInt();
+        sightTarget = scaledTo100(Vec3i(position.x - party.x, position.y - party.y, position.z)); // MM8 leaves the party's height in.
+        object.vVelocity = (sightTarget * 50).toFloat();
     }
     return CAST_RESULT_SUCCEEDED;
 }

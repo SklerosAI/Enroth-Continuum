@@ -286,3 +286,27 @@ GAME_TEST(MM8SpellsB, DarkGrasp) {
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(18070));
     EXPECT_CONTAINS(spritesTape.flatten(), static_cast<SpriteId>(9070));
 }
+
+GAME_TEST(MM8SpellsB, WingBuffet) {
+    // Wing Buffet was refused as an unimplemented spell. It stuns the monsters in front of the Dragon and blows them
+    // away from the party. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
+    // sends.
+    createDragon(game, MASTERY_GRANDMASTER, 1, SPELL_DRAGON_WING_BUFFET);
+    const int front = game.spawnMonster(ahead(800), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    const int behind = game.spawnMonster(ahead(-800), MM8_MONSTER_REGNAN_BRIGADIER, SPAWN_DUMMY)->id;
+    game.tick(); // The monsters show up on screen.
+    auto stateTape = actorTapes.aiStates({front, behind});
+    auto distanceTape = actorTapes.custom(front, [](const Actor &actor) { return static_cast<int>((actor.pos - pParty->pos).xy().length()); });
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    castFromSpellbook(game, SPELL_DRAGON_WING_BUFFET);
+    game.tick(5); // The wind carries the monster off.
+
+    EXPECT_CONTAINS(stateTape.slice(0), InPain);
+    EXPECT_MISSES(stateTape.slice(1), InPain);
+    EXPECT_GT(distanceTape.back(), distanceTape.front());
+    EXPECT_EQ(mpTape, tape(70));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21030));
+}

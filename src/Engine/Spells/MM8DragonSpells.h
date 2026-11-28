@@ -84,6 +84,17 @@ CastResult castFear(CastSpellInfo *cast, int spellLevel, Mastery mastery, int ma
                     const AIDirection &direction);
 
 /**
+ * Stuns the monsters in view within 2048 and blows them and the projectiles in view away from the party. Malevolent
+ * boulders and monsters in the middle of an attack are left alone.
+ *
+ * @param cast                          Queued cast.
+ * @param mana                          Spell points the cast costs.
+ * @return                              How the cast ended.
+ * @offset 0x42DB59
+ */
+CastResult castWingBuffet(CastSpellInfo *cast, int mana);
+
+/**
  * @param spellLevel                    Caster's Dragon ability level.
  * @param mastery                       Caster's Dragon ability mastery.
  * @return                              Damage that Flame Blast's explosion rolls for one target, before resistance.

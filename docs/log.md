@@ -117,3 +117,8 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   a dedicated mod specification. Runtime acceptance remains open.
 
 - 2026-11-27: Recorded trilogy Minotaur Cleric SP and equipment parity, MM7 priority, and planned MM8 Light/Dark creation choice.
+
+- 2026-11-27: Installed the verified common `8803edfa2` Release with MM6 owner repairs and optional MM6/MM7 Minotaur
+  Cleric. Unit, MM7 default/enabled controls, MM6 native/class controls and fresh C0–C9 pass. Copied MM7 loads match
+  staging, all protected originals remain unchanged, and a verified external safety snapshot is retained. The
+  superseded installed app and duplicate stages are removed. Ordinary installed-game acceptance remains open.

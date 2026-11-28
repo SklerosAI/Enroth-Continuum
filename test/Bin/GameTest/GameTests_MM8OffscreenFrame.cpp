@@ -13,6 +13,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -119,19 +120,19 @@ static const std::unordered_map<std::string, std::vector<CaptureStart>> &shipped
 }
 
 static std::optional<CaptureStart> firstAvailableCaptureStart(MapId map) {
-    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-        const auto &entrances = shippedCaptureEntrances();
-        const auto found = entrances.find(ascii::toLower(pMapTable->pInfos[map].fileName));
-        if (found != entrances.end())
-            for (const CaptureStart &start : found->second)
-                if (pIndoor->GetSector(start.placement.pos))
-                    return start;
-    }
+    const auto &entrances = shippedCaptureEntrances();
+    const auto found = entrances.find(ascii::toLower(pMapTable->pInfos[map].fileName));
+    if (found != entrances.end())
+        for (const CaptureStart &start : found->second)
+            if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR || pIndoor->GetSector(start.placement.pos))
+                return start;
     for (MapStartPoint point : std::array{MAP_START_POINT_PARTY, MAP_START_POINT_NORTH, MAP_START_POINT_SOUTH,
                                          MAP_START_POINT_EAST, MAP_START_POINT_WEST}) {
         if (std::optional<PartyPlacement> placement = MapDestination(map, point).resolvePlacement())
             return CaptureStart{*placement, "named map start"};
     }
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) // out15.odm has no entrance and no named start.
+        return CaptureStart{PartyPlacement(Vec3f(0, 0, pOutdoor->pTerrain.heightByPos(Vec3f(0, 0, 0))), 0, 0, 0), "map center"};
     return std::nullopt;
 }
 
@@ -183,7 +184,7 @@ GAME_TEST(MM8OffscreenFrame, DISABLED_FirstOutdoorCapture) {
 }
 
 GAME_TEST(MM8OffscreenFrame, DISABLED_MapCapture) {
-    // Progress capture from a shipped indoor entrance or a named map start, for enroth-capture.
+    // Progress capture from a shipped entrance, a named map start or an outdoor map's center, for enroth-capture.
     // MM8_OFFSCREEN_CAPTURE_MAP is a map file name or an index into the map table that wraps around,
     // MM8_OFFSCREEN_CAPTURE_PATH the PNG to write.
     assertHiddenOffscreenWindow();

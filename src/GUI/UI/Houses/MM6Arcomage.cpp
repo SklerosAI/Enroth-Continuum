@@ -13,6 +13,7 @@
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Timer.h"
+#include "GUI/GUIButton.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"

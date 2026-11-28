@@ -66,7 +66,7 @@ UNIT_TEST(MM8ArcomageRules, RewardSlotIsUnusedByNativeEvents) {
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
     // Three in-range placeholders allow the collection's identities to coexist without replacing native items.
-    const std::string items(data->textData("items.txt").string_view());
+    const std::string items(data->textData("items.txt").str());
     for (int item = 797; item <= 799; ++item)
         EXPECT_NE(items.find(std::to_string(item) + "\tnull\t"), std::string::npos);
     const auto isRingSlot = [](int item) { return item >= 797 && item <= 799; };

@@ -1,3 +1,4 @@
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -5,6 +6,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -13,6 +15,11 @@
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+
+#include "Utility/Math/TrigLut.h"
+
+static constexpr MonsterId MM8_MONSTER_OGRE_WARRIOR = static_cast<MonsterId>(32);
+static constexpr ItemId MM8_ITEM_LONGSWORD = static_cast<ItemId>(1);
 
 static void createHero(EngineController &game, Class clazz) {
     // Creates the MM8 hero of the given race through the creation screen, and enters the first map.
@@ -69,6 +76,11 @@ static void castFromSpellbook(EngineController &game, SpellId spell) {
     game.tick();
 }
 
+static int spawnAhead(EngineController &game, MonsterId id, int distance, SpawnFlags flags) {
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    return game.spawnMonster(pParty->pos + ahead * distance, id, flags)->id;
+}
+
 GAME_TEST(MM8RacialSpells, MistformExpires) {
     // Mistform never expired. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click
     // sends.
@@ -105,4 +117,32 @@ GAME_TEST(MM8RacialSpells, MistformEndsWithTheGame) {
 
     EXPECT_CONTAINS(screenTape, SCREEN_PARTY_CREATION);
     EXPECT_EQ(mistformTape, tape(true, false));
+}
+
+GAME_TEST(MM8Combat, BreakWeaponNeedsAWeapon) {
+    // A Break Weapon hit on a character without a weapon picked from an empty list and crashed. MM8 lets the hit pass
+    // then, and breaks an equipped weapon otherwise.
+    createHero(game, CLASS_MM8_KNIGHT);
+    Character &hero = pParty->pCharacters[0];
+    hero.health = 10000; // Outlasts the ogre.
+    hero.inventory.clear();
+    spawnAhead(game, MM8_MONSTER_OGRE_WARRIOR, 150, SPAWN_STATIONARY);
+    auto specialAttacksTape = tapes.specialAttacks();
+    auto hpTape = charTapes.hp(0);
+    auto brokenTape = charTapes.custom(0, [](const Character &c) {
+        InventoryConstEntry weapon = c.inventory.entry(ITEM_SLOT_MAIN_HAND);
+        return weapon ? std::optional<bool>(weapon->IsBroken()) : std::nullopt;
+    });
+    test.startTaping();
+
+    for (int i = 0; i < 1000 && specialAttacksTape.flatten().empty(); i++) // The ogre swings until it rolls Break Weapon.
+        game.tick();
+    ASSERT_EQ(specialAttacksTape.flatten(), tape(SPECIAL_ATTACK_BREAK_WEAPON));
+
+    hero.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(MM8_ITEM_LONGSWORD));
+    for (int i = 0; i < 1000 && !hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->IsBroken(); i++)
+        game.tick();
+
+    EXPECT_EQ(brokenTape, tape<std::optional<bool>>(std::nullopt, false, true));
+    EXPECT_LT(hpTape.delta(), 0);
 }

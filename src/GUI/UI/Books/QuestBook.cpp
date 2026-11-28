@@ -1,4 +1,6 @@
 #include <memory>
+#include <bit>
+#include "Utility/String/Format.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -14,6 +16,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/Houses/MM6Arcomage.h"
 #include "GUI/UI/Books/MM6BookLayout.h"
 #include "GUI/UI/Books/QuestBook.h"
 
@@ -53,9 +56,13 @@ GUIWindow_QuestBook::GUIWindow_QuestBook() {
                                    UIMSG_ClickBooksBtn, std::to_underlying(BOOK_NEXT_PAGE), INPUT_ACTION_DIALOG_RIGHT, localization->str(LSTR_SCROLL_DOWN), {ui_book_button2_on});
     }
 
+    if (engine->gameTitle() == GameTitle::MM6 && !pParty->magisterRingClaimed)
+        _activeQuests.push_back(fmt::format("Win Arcomage at all 21 taverns ({} / 21). Claim the Magister's Ring from the championship chest "
+            "at A Lonely Knight in New Sorpigal. Ask any barkeep for the remaining taverns.", std::popcount(pParty->mm6ArcomageWins)));
+
     for (auto i : pQuestTable.indices()) {
         if (pParty->_questBits[i] && !pQuestTable[i].empty()) {
-            _activeQuestsIdx.push_back(i);
+            _activeQuests.push_back(pQuestTable[i]);
         }
     }
 }
@@ -69,7 +76,7 @@ void GUIWindow_QuestBook::Update() {
         render->DrawQuad2D(ui_book_quests_background, mm6::books::kPagePosition);
         drawMM6Tab(mm6::books::kPrevPageTabY, ui_book_button1_on, ui_book_button1_off, isButtonPressed(BOOK_PREV_PAGE) || !_startingQuestIdx);
         drawMM6Tab(mm6::books::kNextPageTabY, ui_book_button2_on, ui_book_button2_off,
-                   isButtonPressed(BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuestsIdx.size());
+                   isButtonPressed(BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuests.size());
     } else {
         render->DrawQuad2D(ui_book_quests_background, pViewport.topLeft());
 
@@ -79,7 +86,7 @@ void GUIWindow_QuestBook::Update() {
             render->DrawQuad2D(ui_book_button1_on, pViewport.topLeft() + Pointi(398, 1));
         }
 
-        if ((_bookButtonClicked && _bookButtonAction == BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuestsIdx.size()) {
+        if ((_bookButtonClicked && _bookButtonAction == BOOK_NEXT_PAGE) || (_startingQuestIdx + _currentPageQuests) >= _activeQuests.size()) {
             render->DrawQuad2D(ui_book_button2_off, pViewport.topLeft() + Pointi(407, 38));
         } else {
             render->DrawQuad2D(ui_book_button2_on, pViewport.topLeft() + Pointi(398, 38));
@@ -92,7 +99,7 @@ void GUIWindow_QuestBook::Update() {
     // for other text
     Recti questbook_window(48, 70, 360, 264);
 
-    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_NEXT_PAGE && (_startingQuestIdx + _currentPageQuests) < _activeQuestsIdx.size()) {
+    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_NEXT_PAGE && (_startingQuestIdx + _currentPageQuests) < _activeQuests.size()) {
         pAudioPlayer->playUISound(SOUND_openbook);
         _startingQuestIdx += _currentPageQuests;
         _questsPerPage[_currentPage] = _currentPageQuests;
@@ -110,11 +117,11 @@ void GUIWindow_QuestBook::Update() {
 
     _currentPageQuests = 0;
 
-    for (int i = _startingQuestIdx; i < _activeQuestsIdx.size(); ++i) {
+    for (int i = _startingQuestIdx; i < _activeQuests.size(); ++i) {
         _currentPageQuests++;
 
-        DrawText(assets->pFontBookOnlyShadow.get(), {1, 0}, ui_book_quests_text_color, pQuestTable[_activeQuestsIdx[i]], questbook_window);
-        pTextHeight = assets->pFontBookOnlyShadow->CalcTextHeight(pQuestTable[_activeQuestsIdx[i]], questbook_window.w, 1);
+        DrawText(assets->pFontBookOnlyShadow.get(), {1, 0}, ui_book_quests_text_color, _activeQuests[i], questbook_window);
+        pTextHeight = assets->pFontBookOnlyShadow->CalcTextHeight(_activeQuests[i], questbook_window.w, 1);
         if ((questbook_window.y + pTextHeight) > questbook_window.h) {
             break;
         }

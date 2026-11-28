@@ -217,6 +217,7 @@ class GUIWindow_MM6House : public GUIWindow_House {
         bool exit = false;
     };
 
+    bool _arcomageMenu = false;
     bool isExitSelected() const;
 
     /**

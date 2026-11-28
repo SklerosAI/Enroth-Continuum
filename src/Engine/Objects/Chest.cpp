@@ -43,6 +43,7 @@
 #include "Library/Random/MersenneTwisterRandomEngine.h"
 
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/Houses/MM6Arcomage.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/ItemGrid.h"
 
@@ -499,6 +500,10 @@ void Chest::toggleFlag(int uChestID, ChestFlag uFlag, bool bValue) {
 }
 
 void Chest::OnChestLeftClick() {
+    if (mm6::isArcomageRewardChest(pGUIWindow_CurrentChest->chestId())) {
+        mm6::takeArcomageReward(false, mouse->position());
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         takeMm6ChestItem(pGUIWindow_CurrentChest->chestId(), mouse->position());
         return;
@@ -545,6 +550,10 @@ void Chest::OnChestLeftClick() {
 }
 
 void Chest::GrabItem(bool all) {  // new function to grab items from chest using spacebar
+    if (mm6::isArcomageRewardChest(pGUIWindow_CurrentChest->chestId())) {
+        mm6::takeArcomageReward(true);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6)
         return;
     if (pParty->pPickedItem.itemId != ITEM_NULL || !pParty->hasActiveCharacter()) {
@@ -683,6 +692,8 @@ void GenerateMM8ItemsInChest() {
 }
 
 bool Chest::canReroll(int chestId) {
+    if (mm6::isArcomageRewardChest(chestId))
+        return false;
     if (engine && engine->gameTitle() == GameTitle::MM6)
         return mm6ChestRerollLayout(chestId) != nullptr;
     if (!engine || !mm7::mods::chestRerollEnabled(engine->gameTitle()) ||

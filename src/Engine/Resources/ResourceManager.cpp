@@ -155,6 +155,19 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
         _localizedLodReader.open(*dfs, gameTitle, GameResourceRole::LOCALIZED_MEDIA);
     else
         _localizedLodReader.close();
+    _arcomageIcons.close();
+    if (gameTitle == GameTitle::MM6) {
+        if (const char *root = std::getenv("ENROTH_MM6_ARCOMAGE_MM7_DATA"); root && *root) {
+            try {
+                _arcomageIcons.open(Path(root) / "data/icons.lod");
+                if (!_arcomageIcons.exists("layout.pcx") || !_arcomageIcons.exists("sprites.pcx"))
+                    throw std::runtime_error("missing inherited Arcomage artwork");
+            } catch (const std::exception &e) {
+                _arcomageIcons.close();
+                MM_WARNING("MM6 Arcomage artwork unavailable: {}", e.what());
+            }
+        }
+    }
     _minotaurIcons.close();
     if (gameTitle == GameTitle::MM6 || gameTitle == GameTitle::MM7) {
         const char *flag = gameTitle == GameTitle::MM6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS";
@@ -237,6 +250,13 @@ Sizei ResourceManager::localizedIconSize(std::string_view filename) {
 
 RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    constexpr std::string_view arcomagePrefix = "mm7-arcomage/";
+    if (_gameTitle == GameTitle::MM6 && name.starts_with(arcomagePrefix)) {
+        const std::string_view source = std::string_view(name).substr(arcomagePrefix.size());
+        if (!_arcomageIcons.isOpen() || (source != "layout.pcx" && source != "sprites.pcx"))
+            throw std::runtime_error("MM6 Arcomage requires its configured original MM7 archive");
+        return pcx::decode(lod::decodeMaybeCompressed(_arcomageIcons.read(source)));
+    }
     if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decode(dfs->read(name));
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
@@ -282,6 +302,13 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
 
 Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    constexpr std::string_view arcomagePrefix = "mm7-arcomage/";
+    if (_gameTitle == GameTitle::MM6 && name.starts_with(arcomagePrefix)) {
+        const std::string_view source = std::string_view(name).substr(arcomagePrefix.size());
+        if (!_arcomageIcons.isOpen() || (source != "layout.pcx" && source != "sprites.pcx"))
+            throw std::runtime_error("MM6 Arcomage requires its configured original MM7 archive");
+        return pcx::decodeSize(lod::decodeMaybeCompressed(_arcomageIcons.read(source)));
+    }
     if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decodeSize(dfs->read(name));
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";

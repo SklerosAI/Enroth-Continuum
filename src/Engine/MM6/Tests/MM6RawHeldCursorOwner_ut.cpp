@@ -80,7 +80,7 @@ UNIT_TEST(MM6RawHeldCursorOwner, LateStagingFailureLeavesSourceUntouched) {
     EXPECT_EQ(pending->record, item());
 
     mm6::ItemRecord28 invalidIncoming = item();
-    invalidIncoming.setWord(0, 581);
+    invalidIncoming.setWord(0, 582);
     EXPECT_FALSE(mm6::stageRawHeldCursorSet(*fresh, invalidIncoming, GameTitle::MM6));
     EXPECT_EQ(*fresh, before);
 }
@@ -113,4 +113,20 @@ UNIT_TEST(MM6RawHeldCursorOwner, LiveSyncFollowsCarriedRecordOnly) {
     mm6::syncRawHeldCursorSet(&unready, carried, GameTitle::MM6);
     mm6::syncRawHeldCursorClear(&unready, GameTitle::MM6);
     EXPECT_EQ(unready, mm6::RawHeldCursorOwner{});
+}
+
+
+UNIT_TEST(MM6RawHeldCursorOwner, ExplicitImportedRingKeepsCursorIdentity) {
+    auto empty = *mm6::freshRawHeldCursorOwner(GameTitle::MM6);
+    mm6::ItemRecord28 ring;
+    ring.setWord(0, 581);
+    ring.setWord(20, 1);
+    auto held = mm6::stageRawHeldCursorSet(empty, ring, GameTitle::MM6);
+    ASSERT_TRUE(held);
+    auto fields = mm6::captureRawHeldCursor(*held, GameTitle::MM6);
+    ASSERT_TRUE(fields);
+    mm6::SaveContainer container;
+    container.sections.push_back(mm6::encodeRawHeldItemSection(*fields, GameTitle::MM6));
+    EXPECT_EQ(mm6::decodeRawHeldItemSection(mm6::decodeSaveContainer(mm6::encodeSaveContainer(container)), GameTitle::MM6), *fields);
+    EXPECT_TRUE(mm6::stageRawHeldCursorClear(*held, GameTitle::MM6));
 }

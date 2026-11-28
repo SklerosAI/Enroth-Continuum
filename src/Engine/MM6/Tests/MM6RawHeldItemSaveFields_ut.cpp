@@ -130,7 +130,7 @@ UNIT_TEST(MM6RawHeldItemSaveFields, RejectsForeignTitleAndOldWireVersion) {
     EXPECT_THROW((void) mm6::decodeHeldItemSection(v2), std::exception);
 
     auto missing = before;
-    missing.record.setWord(0, 581);
+    missing.record.setWord(0, 582);
     EXPECT_THROW((void) mm6::encodeRawHeldItemSection(missing, GameTitle::MM6), std::exception);
     auto uncleared = mm6::RawHeldItemSaveFields{};
     uncleared.record[24] = 1;

@@ -18,6 +18,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/Houses/MM6Arcomage.h"
 
 #include "Media/Audio/AudioPlayer.h"
 #include "Media/MediaPlayer.h"
@@ -117,6 +118,10 @@ int magic_bonus = 1;
 int zoo_bonus = 1;
 
 void recordArcomageGameResult(HouseId houseId, bool playerWon) {
+    if (engine->gameTitle() == GameTitle::MM6) {
+        mm6::recordArcomageGameResult(houseId, playerWon);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8) {
         mm8::recordArcomageGameResult(houseId, playerWon);
         return;
@@ -530,7 +535,7 @@ void ArcomageGame::playSound(int event_id) {
         default:
             return;
     }
-    pAudioPlayer->playSound(play_sound_id, SOUND_MODE_UI);
+    pAudioPlayer->playArcomageSound(play_sound_id);
 }
 
 bool ArcomageGame::MsgLoop(int a1, ArcomageGame_InputMSG *a2) {
@@ -547,7 +552,7 @@ bool ArcomageGame::MsgLoop(int a1, ArcomageGame_InputMSG *a2) {
 bool ArcomageGame::LoadSprites() {
     // load layout sprite
     pArcomageGame->pSprites = engine->gameTitle() == GameTitle::MM8 ?
-        assets->getLocalizedIcon("sprites.pcx") : assets->getIcon("sprites.pcx");
+        assets->getLocalizedIcon("sprites.pcx") : assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "mm7-arcomage/sprites.pcx" : "sprites.pcx");
     return true;
 }
 
@@ -1420,7 +1425,7 @@ void DrawPlayersText() {
     Pointi text_position;
 
     if (need_to_discard_card) {
-        text_buff = localization->str(LSTR_DISCARD_A_CARD);
+        text_buff = engine->gameTitle() == GameTitle::MM6 ? "Discard a card" : localization->str(LSTR_DISCARD_A_CARD);
         text_position.x = 320 - pArcomageGame->pfntComic->GetLineWidth(text_buff) / 2;
         text_position.y = 306;
         am_DrawText(text_buff, &text_position);
@@ -2838,7 +2843,7 @@ void ArcomageGame::PrepareArcomage() {
     // load in background pic and render
     render->BeginScene2D();
     pArcomageGame->pGameBackground = engine->gameTitle() == GameTitle::MM8 ?
-        assets->getLocalizedIcon("layout.pcx") : assets->getIcon("layout.pcx");
+        assets->getLocalizedIcon("layout.pcx") : assets->getIcon(engine->gameTitle() == GameTitle::MM6 ? "mm7-arcomage/layout.pcx" : "layout.pcx");
     render->DrawQuad2D(pArcomageGame->pGameBackground, {0, 0});
     render->Present();
 
@@ -2885,7 +2890,8 @@ void ArcomageGame::PrepareArcomage() {
 void SetStartConditions() {
     const ArcomageStartConditions *st_cond;
     st_cond = engine->gameTitle() == GameTitle::MM8 ?
-        &mm8::arcomageStartConditions(window_SpeakInHouse->houseId()) : &start_conditions[window_SpeakInHouse->houseId()];
+        &mm8::arcomageStartConditions(window_SpeakInHouse->houseId()) :
+        &start_conditions[engine->gameTitle() == GameTitle::MM6 ? HOUSE_TAVERN_HARMONDALE : window_SpeakInHouse->houseId()];
 
     // set start conditions
     start_tower_height = st_cond->tower_height;

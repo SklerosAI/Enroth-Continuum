@@ -10,6 +10,7 @@
 #include "Engine/Tables/ItemTable.h"
 
 #include "MM6ItemRecord28.h"
+#include "MM6CustomItemIds.h"
 
 namespace mm6 {
 
@@ -26,12 +27,13 @@ struct PlainItemProjection {
 inline std::optional<PlainItemProjection> stagePlainItem(
     const ItemRecord28 &raw, const ItemTable &table, GameTitle title) {
     const std::uint32_t id = raw.itemNumberRaw();
-    if (title != GameTitle::MM6 || id < 1 || id > 580 || raw.bonusRaw() ||
+    if (title != GameTitle::MM6 || !isNativeOrCustomItemId(id) || raw.bonusRaw() ||
         raw.bonusStrengthRaw())
         return std::nullopt;
 
     const ItemData &data = table.items[static_cast<ItemId>(id)];
-    if (data.iconName.empty() || data.type == ITEM_TYPE_INVALID ||
+    if ((id == importedWarlordItemId && (data.type != ITEM_TYPE_RING || data.rarity != RARITY_ARTIFACT)) ||
+        data.iconName.empty() || data.type == ITEM_TYPE_INVALID ||
         (data.type != ITEM_TYPE_GOLD && raw.secondBonusRaw()))
         return std::nullopt;
 

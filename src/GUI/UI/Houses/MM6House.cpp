@@ -1,5 +1,6 @@
 #include "MM6House.h"
 
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -12,6 +13,10 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "Arcomage/Arcomage.h"
+#include "MM6Arcomage.h"
+#include "Engine/MM6/MM6ArcomageSection.h"
 
 #include "Engine/Mods/MinotaurCleric.h"
 
@@ -391,6 +396,8 @@ GUIWindow_MM6House::GUIWindow_MM6House(HouseId houseId, const mm6::HousePresenta
     if (mm6::isHouseExitOffered(_house.exit, pParty->_questBits) && _residents.size() < 6) // The original lays out at most six portraits.
         _residents.push_back({nullptr, assets->getIcon(mm6::houseExitIcon(_house.exit.picture)), "", "", true});
     _services = mm6::houseServiceOptions(_house.type);
+    if (_house.type == HOUSE_TYPE_TAVERN)
+        _services.push_back(mm6::HouseServiceOption::Arcomage);
 
     bool loops = false;
     std::tie(_roomMovie, loops) = roomMovie(houseId, presentation.videoName);
@@ -472,6 +479,7 @@ void GUIWindow_MM6House::selectResident(int index) {
     if (index < 0 || index >= static_cast<int>(_residents.size()))
         return;
     current_npc_text.clear();
+    _arcomageMenu = false;
     _membershipOffer.reset();
     _teacherOffer.reset();
     _bountyShown = false;
@@ -492,6 +500,28 @@ void GUIWindow_MM6House::selectResident(int index) {
 void GUIWindow_MM6House::selectService(int index) {
     if (!isProprietorSelected() || turnsAwayActiveCharacter() || index < 0 || index >= static_cast<int>(_services.size()))
         return;
+    if (_arcomageMenu) {
+        if (index == 0) {
+            if (!engine->resources()->hasArcomageArt()) {
+                engine->_statusBar->setEvent("Arcomage requires the configured original MM7 assets.");
+                return;
+            }
+            current_npc_text.clear();
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_PlayArcomage, 0, 0);
+        } else if (index == 1) {
+            current_npc_text = mm6::arcomageChampionshipText();
+        } else if (index == 2 && std::to_underlying(houseId()) == 92) {
+            mm6::openArcomageRewardChest(houseId());
+        }
+        return;
+    }
+    if (_services[index] == mm6::HouseServiceOption::Arcomage) {
+        _arcomageMenu = true;
+        clearOptionButtons();
+        showServiceButtons();
+        current_npc_text = "Win Arcomage at all 21 taverns. The championship chest at A Lonely Knight in New Sorpigal unlocks for the champion.";
+        return;
+    }
     if (_services[index] == mm6::HouseServiceOption::TempleHeal) {
         healActiveCharacter();
         return;
@@ -680,6 +710,12 @@ NPCData *GUIWindow_MM6House::selectedNpc() const {
 
 bool GUIWindow_MM6House::goBack() {
     current_npc_text.clear();
+    if (_arcomageMenu) {
+        _arcomageMenu = false;
+        clearOptionButtons();
+        showServiceButtons();
+        return true;
+    }
     if (_membershipOffer || _teacherOffer || _bountyShown || _joinOffer) {
         _membershipOffer.reset();
         _teacherOffer.reset();
@@ -831,7 +867,8 @@ void GUIWindow_MM6House::drawExit() {
 
 void GUIWindow_MM6House::showServiceButtons() {
     _focusedOption = 0;
-    for (size_t i = 0; i < _services.size(); ++i)
+    const size_t count = _arcomageMenu ? (std::to_underlying(houseId()) == 92 ? 3 : 2) : _services.size();
+    for (size_t i = 0; i < count; ++i)
         _optionButtons.push_back(CreateButton(fmt::format("HouseDialogue_Option{}", i), {480, 146 + 30 * static_cast<int>(i)}, {139, 29},
                                               BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption, i));
 }
@@ -997,6 +1034,16 @@ void GUIWindow_MM6House::tipBarkeep() {
 }
 
 std::string GUIWindow_MM6House::serviceLabel(int index) const {
+    if (_arcomageMenu) {
+        if (index == 0)
+            return "Play Arcomage";
+        if (index == 1)
+            return "Championship";
+        return pParty->magisterRingClaimed ? "Reward chest (claimed)" :
+            mm6::isArcomageChampion(pParty->mm6ArcomageWins) ? "Reward chest (unlocked)" : "Reward chest (locked)";
+    }
+    if (_services[index] == mm6::HouseServiceOption::Arcomage)
+        return "Arcomage";
     const mm6::HouseServiceOption option = _services[index];
     if (option == mm6::HouseServiceOption::Train)
         return pParty->hasActiveCharacter() ? mm6::trainingLabel(std::to_underlying(houseId()), pParty->activeCharacter(), _house.value.value_or(0)) : std::string();

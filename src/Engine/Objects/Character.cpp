@@ -111,6 +111,7 @@ void loadCreationRules(const Executable &exe) {
     rules.hpBase[6] = rules.hpBase[1];
     rules.spBase[6] = rules.spBase[1];
     rules.startingStats[6] = rules.startingStats[1];
+    rules.startingStats[6][static_cast<int>(ATTRIBUTE_ENDURANCE)] += 2;
     rules.startingSkills[6] = rules.startingSkills[1];
     rules.startingSkills[6][static_cast<int>(SKILL_MACE)] = 0;
     rules.startingSkills[6][static_cast<int>(SKILL_AXE)] = 1;

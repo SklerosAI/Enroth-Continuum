@@ -904,29 +904,69 @@ GAME_TEST(MM6MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) 
         }
         return ITEM_NULL;
     };
-    for (const auto &[type, slot] : std::array{std::pair{ITEM_TYPE_BOOTS, ITEM_SLOT_BOOTS},
-                                             std::pair{ITEM_TYPE_HELMET, ITEM_SLOT_HELMET},
-                                             std::pair{ITEM_TYPE_SHIELD, ITEM_SLOT_OFF_HAND}}) {
-        const ItemId item = findItem(type);
-        ASSERT_NE(item, ITEM_NULL);
-        character.inventory.clear();
-        pParty->setHoldingItem(Item(item));
-        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
-        game.tick(2);
-        EXPECT_EQ(pParty->pPickedItem.itemId, item);
-        EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(item));
-        EXPECT_FALSE(character.inventory.entry(slot));
-        pParty->takeHoldingItem();
+    for (int face : {12, 13}) {
+        SCOPED_TRACE(face);
+        character.uCurrentFace = face;
+        for (const auto &[type, slot] : std::array{std::pair{ITEM_TYPE_BOOTS, ITEM_SLOT_BOOTS},
+                                                 std::pair{ITEM_TYPE_HELMET, ITEM_SLOT_HELMET},
+                                                 std::pair{ITEM_TYPE_SHIELD, ITEM_SLOT_OFF_HAND}}) {
+            const ItemId item = findItem(type);
+            ASSERT_NE(item, ITEM_NULL);
+            character.inventory.clear();
+            pParty->setHoldingItem(Item(item));
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+            game.tick(2);
+            EXPECT_EQ(pParty->pPickedItem.itemId, item);
+            EXPECT_FALSE(character.CanEquip_RaceAndAlignmentCheck(item));
+            EXPECT_FALSE(character.inventory.entry(slot));
+            pParty->takeHoldingItem();
+        }
+        for (Skill skill : {SKILL_LEATHER, SKILL_CHAIN, SKILL_PLATE}) {
+            const ItemId item = findItem(ITEM_TYPE_ARMOUR, skill);
+            ASSERT_NE(item, ITEM_NULL);
+            character.inventory.clear();
+            pParty->setHoldingItem(Item(item));
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
+            game.tick(2);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_ARMOUR));
+            EXPECT_EQ(character.inventory.entry(ITEM_SLOT_ARMOUR)->itemId, item);
+        }
     }
-    for (Skill skill : {SKILL_LEATHER, SKILL_CHAIN, SKILL_PLATE}) {
-        const ItemId item = findItem(ITEM_TYPE_ARMOUR, skill);
-        ASSERT_NE(item, ITEM_NULL);
+}
+
+GAME_TEST(MM6MinotaurCleric, BreakWeaponHandlesUnarmedAndBrokenBowAndKeepsNativeWeaponBehavior) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    enterFirstMapFromNewGame(game);
+    Character &character = pParty->pCharacters[0];
+    ItemId axe = ITEM_NULL;
+    ItemId bow = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        const ItemData &data = pItemTable->items[id];
+        if (axe == ITEM_NULL && data.skill == SKILL_AXE && data.type == ITEM_TYPE_SINGLE_HANDED)
+            axe = id;
+        if (bow == ITEM_NULL && data.type == ITEM_TYPE_BOW)
+            bow = id;
+    }
+    ASSERT_NE(axe, ITEM_NULL);
+    ASSERT_NE(bow, ITEM_NULL);
+    // Exercise the public dispatch, including the native class control, rather than the inherited MM7 routine.
+    for (int classId : {0, 18, 19, 20}) {
+        SCOPED_TRACE(classId);
+        character.classType = static_cast<Class>(classId);
         character.inventory.clear();
-        pParty->setHoldingItem(Item(item));
-        game.pressAndReleaseButton(BUTTON_LEFT, {550, 200});
-        game.tick(2);
-        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
-        ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_ARMOUR));
-        EXPECT_EQ(character.inventory.entry(ITEM_SLOT_ARMOUR)->itemId, item);
+        EXPECT_EQ(character.ReceiveSpecialAttackEffect(SPECIAL_ATTACK_BREAK_WEAPON, nullptr), 0);
+        Item brokenBow(bow);
+        brokenBow.SetBroken();
+        ASSERT_TRUE(character.inventory.equip(ITEM_SLOT_BOW, brokenBow));
+        EXPECT_EQ(character.ReceiveSpecialAttackEffect(SPECIAL_ATTACK_BREAK_WEAPON, nullptr), 0);
+        ASSERT_TRUE(character.inventory.entry(ITEM_SLOT_BOW));
+        EXPECT_TRUE(character.inventory.entry(ITEM_SLOT_BOW)->IsBroken());
+        character.inventory.clear();
+        ASSERT_TRUE(character.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(axe)));
+        for (int attempt = 0; attempt < 128 && !character.inventory.entry(ITEM_SLOT_MAIN_HAND)->IsBroken(); ++attempt)
+            character.ReceiveSpecialAttackEffect(SPECIAL_ATTACK_BREAK_WEAPON, nullptr);
+        EXPECT_TRUE(character.inventory.entry(ITEM_SLOT_MAIN_HAND)->IsBroken());
     }
 }

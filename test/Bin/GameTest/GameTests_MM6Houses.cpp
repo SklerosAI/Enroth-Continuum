@@ -17,6 +17,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -48,6 +49,7 @@
 #include "GUI/UI/UISaveLoad.h"
 #include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/Houses/MM6Shop.h"
+#include "GUI/UI/Houses/MM6House.h"
 
 #include "Library/Environment/Interface/Environment.h"
 #include "Library/Image/Png.h"
@@ -2575,4 +2577,64 @@ GAME_TEST(MM6Houses, EntrySounds) {
                               house(57)));
     EXPECT_EQ(soundsTape.flatten().filter(isRoomSound), tape(static_cast<SoundId>(33301), static_cast<SoundId>(35603), static_cast<SoundId>(31101)));
     EXPECT_EQ(speechTape.flatten(), tape(SPEECH_HELLO_HOUSE));
+}
+
+GAME_TEST(MM6MinotaurCleric, MerchantAndRepairMasterTeachersKeepNativeRequirements) {
+    if (!minotaur::ready(engine->gameTitle()))
+        GTEST_SKIP() << "Requires ENROTH_MM6_MINOTAUR_CLERIC=1";
+    startMM6NewGame(game);
+    pParty->setActiveCharacterIndex(0);
+    Character &character = pParty->activeCharacter();
+    character.inventory.clear();
+    for (const auto &[skill, stat, price] : std::array{
+             std::tuple{SKILL_MERCHANT, ATTRIBUTE_PERSONALITY, 4000},
+             std::tuple{SKILL_REPAIR, ATTRIBUTE_ACCURACY, 2500}}) {
+        const int topic = 201 + 2 * static_cast<int>(skill);
+        HouseId teacherHouse = HOUSE_INVALID;
+        for (const NPCData &npc : pNPCStats->pNPCData) {
+            const std::array events = {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                                       npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+            if (std::ranges::find(events, topic) != events.end()) {
+                teacherHouse = npc.house;
+                break;
+            }
+        }
+        ASSERT_NE(teacherHouse, HOUSE_INVALID);
+        game.runGameRoutine([&] {
+            ASSERT_TRUE(enterHouse(teacherHouse));
+            createHouseUI(teacherHouse);
+        });
+        game.tick();
+        GUIWindow_MM6House *house = mm6HouseWindow();
+        ASSERT_NE(house, nullptr);
+        for (int tier = 0; tier < 3; ++tier) {
+            character.classType = static_cast<Class>(18 + tier);
+            for (const auto &[rank, mastery, attribute, gold, allowed] : std::array{
+                     std::tuple{6, MASTERY_EXPERT, 30, price, false},
+                     std::tuple{7, MASTERY_NOVICE, 30, price, false},
+                     std::tuple{7, MASTERY_EXPERT, 29, price, false},
+                     std::tuple{7, MASTERY_EXPERT, 30, price - 1, false},
+                     std::tuple{7, MASTERY_EXPERT, 30, price, true}}) {
+                SCOPED_TRACE(fmt::format("skill={} tier={} rank={} mastery={} stat={} gold={}",
+                    static_cast<int>(skill), tier, rank, static_cast<int>(mastery), attribute, gold));
+                character.setSkillValue(skill, CombinedSkillValue(rank, mastery));
+                character._stats[stat] = attribute;
+                ASSERT_EQ(stat == ATTRIBUTE_PERSONALITY ? character.GetActualPersonality() : character.GetActualAccuracy(), attribute);
+                pParty->SetGold(gold);
+                const int skillPoints = character.uSkillPoints;
+                game.runGameRoutine([&] {
+                    house->offerTeacherTraining(topic);
+                    house->learnFromTeacher();
+                });
+                EXPECT_EQ(character.getSkillValue(skill), CombinedSkillValue(rank, allowed ? MASTERY_MASTER : mastery));
+                EXPECT_EQ(character.uSkillPoints, skillPoints);
+                EXPECT_EQ(pParty->GetGold(), allowed ? 0 : gold);
+                EXPECT_EQ(character.maxSkillMastery(skill), MASTERY_MASTER);
+            }
+        }
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
 }

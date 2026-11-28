@@ -96,8 +96,9 @@ or dual wielding. The future pass needs owner review of both bodies with single 
 
 ## Planned MM6 and MM7 class bonuses
 
-- **MM6 starting Endurance:** the +2 starting Endurance addition remains planned. MM7 uses its revised racial
-  profile above. MM8 receives no Endurance change from this request.
+- **MM6 starting Endurance:** new Minotaurs start two points above the native Cleric baseline. The normal
+  starting-minus-two floor, one-point spending/refunds and shared 50-point budget use that Minotaur baseline.
+  Existing saved attributes remain unchanged. MM7 uses its revised racial profile above; MM8 is unchanged.
 - **Merchant and Repair:** MM7's hybrid has explicit Master Merchant and Master Repair access throughout its
   promotion family. MM6 retains native Cleric availability for both skills and ordinary Master training rules. The request grants no automatic starting Master skill.
 

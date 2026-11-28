@@ -12,8 +12,10 @@ procedural character translation and Dragoon support across the trilogy remain s
 
 Minotaur, Minotaur Priest and Minotaur Lord use local IDs 18, 19 and 20. They use Cleric starting attributes,
 Personality-based spell points and native Cleric health and spell-point growth. Axe replaces Mace at creation,
-Body remains mandatory, and Plate replaces Shield among the nine optional choices. Mace can still be learned later.
-Chain is also available. Other skill availability follows Cleric, including Self, Light and Dark. MM6 retains its Master ceiling and normal
+Body remains mandatory, and Plate replaces Shield among the nine optional choices. Mace, Sword and Dagger can be
+learned later through ordinary skill vendors, without granting extra starting skills. All three promotion tiers can
+train those weapons to Master. Chain is also available. Other skill availability follows Cleric, including Self,
+Light and Dark. MM6 retains its Master ceiling and normal
 teacher requirements. Native creation keeps the shared 50-point pool, lower-bound refunds and class-specific colors.
 
 Anthony Stone's Cleric promotion quests promote the family without replacing its custom class identity. Only those
@@ -70,29 +72,31 @@ qualify for Dwarf- and Goblin-restricted equipment, including Forge Gauntlets an
 alignment and other ordinary restrictions still apply. The hybrid covers at least the corresponding Cleric tier's
 weapon and body-armor skill access. Body armor remains subject to ordinary class skill requirements. Race, class and both appearances survive native save/load.
 
-## MM7 weapon fitting
+## MM6 and MM7 equipment fitting
 
 The off-hand weapon uses the native MM8 counterclockwise rotation and transformed grip anchor. The closed fingers
 draw over the weapon, and the rotated image also supplies the equipment click target. This corrects the upright
-weapon placed under the hanging palm. Armor and body scale are unchanged. Main-hand fitting and the gameplay
-portrait still need owner visual acceptance. No body-scale percentage is selected.
+weapon placed under the hanging palm. Both titles borrow compatible MM8 weapon models and their native grip
+anchors. The body, hands and equipped layers use a fixed 80 percent scale about the same scene origin. Equipment
+changes never resize the body. The scaled texture also supplies its click target. Backpack icons and grid
+footprints retain the original campaign artwork.
 
 ## Planned MM7 follow-ups
 
 Owner review on 2026-11-27 accepts the current armor appearance but rejects weapon placement and dual-wield
-presentation. The owner also reports that the MM6 version looks better. The off-hand rotation and race/attribute
-work above have source checks. Remaining visual acceptance and refinements stay open.
+presentation. The owner also reports that the MM6 version looks better. The shared model substitution and scale
+target the reported fitting defects. Remaining owner visual acceptance and refinements stay open.
 
-- **Weapon placement:** revise weapon positions and grips across weapon types on both Minotaur bodies.
+- **Weapon placement:** the installed compatible-model and fixed-fit pass has reviewed hidden captures across
+  weapon types on both bodies. Owner acceptance and any further fitting refinements remain open.
 - **Dual wielding:** the reported upright off-hand presentation has a source correction. Review the revised grips
   and layering on both bodies before closing visual acceptance.
-- **Possible body scaling:** evaluate shrinking the Minotaur paperdoll by a consistent percentage to improve
-  equipment fit. No percentage is chosen. Preserve the armor appearance the owner accepts when evaluating changes.
+- **Body scaling:** review the fixed 80 percent body and equipment fit on both appearances.
 - **Gameplay portrait:** the portrait still looks wrong during play. Review its framing, cropping and alignment
   separately from the character-creation portrait trim.
 
-The equipment captures establish coverage of the tested combinations, not visual acceptance of weapon placement
-or dual wielding. The future pass needs owner review of both bodies with single weapons and dual-wield combinations.
+The reviewed hidden equipment captures establish coverage of the finite catalogue and tested combinations.
+They found no blocking issue; owner review of single weapons, dual wielding and portraits remains open.
 
 ## MM6 and MM7 class bonuses
 
@@ -131,9 +135,12 @@ in place without copying or modifying it. Qualified borrowed image names cannot 
 icons. Both titles frame borrowed portraits in memory with their own oval borders. MM7 keeps its native special faces
 and adds two Minotaur face IDs.
 
-Bodies, hands and fitted armor use vanilla MM8 art. MM7 also fits borrowed cloaks and belts. Artifact armor uses a
-compatible silhouette while retaining its own identity, statistics and inventory icon. Slots without a fitted
-native layer retain a removable icon alongside the body. MM7 underwater suits retain the original suit rendering.
+Bodies, hands, weapons, fitted armor, cloaks and belts use vanilla MM8 art in both titles. Models match the original
+equipment type, weapon handedness and skill family. Compatible unique MM8 models are allocated first to artifacts.
+Where MM8 has fewer unique shapes, a dedicated runtime color variant distinguishes each remaining artifact.
+These substitutions preserve source identities, statistics, enchantments and inventory icons. Rings, amulets and
+gauntlets appear in the equipment detail view rather than as floating body icons. MM8 has no Blaster family, so
+Blasters retain an explicit original-image fallback. MM7 underwater suits retain the original suit rendering.
 Native MM8 voices, generated replacement sprites and trilogy transfers are outside this implementation.
 
 Saves retain class and appearance IDs. Structural decoding accepts custom IDs without the mod enabled, but runtime
@@ -145,6 +152,10 @@ intact. These custom races and classes use Enroth Continuum saves and are not pr
 - [MinotaurCleric.cpp](../src/Engine/Mods/MinotaurCleric.cpp), [MM6CreationRules.h](../src/Engine/MM6/MM6CreationRules.h)
 - [Character.cpp](../src/Engine/Objects/Character.cpp), [EvtVariables.cpp](../src/Engine/Evt/EvtVariables.cpp)
 - [UIPartyCreation.cpp](../src/GUI/UI/UIPartyCreation.cpp), [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp)
+- [MinotaurItemArt.cpp](../src/Engine/Mods/MinotaurItemArt.cpp),
+  [MM6 equipment audit](../test/Bin/GameTest/GameTests_MM6MinotaurEquipment.cpp),
+  [MM7 equipment audit](../test/Bin/GameTest/GameTests_MM7MinotaurEquipmentAudit.cpp)
+- [Pinned public MMExtension MM8 paperdoll positions](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Misc/Paper%20Doll/mm8/PaperDol.txt)
 - [GameBuild.swift](../launcher/GameBuild.swift), [AtlasApp.swift](../launcher/AtlasApp.swift)
 - [MM7 promotion tests](../test/Bin/GameTest/GameTests_MM7Promotions.cpp),
   [Cleric quest tests](../test/Bin/GameTest/GameTests_MM7PriestPromotion.cpp),

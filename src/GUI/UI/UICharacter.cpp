@@ -12,6 +12,7 @@
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/MinotaurEquipment.h"
+#include "Engine/Mods/MinotaurItemArt.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -1030,33 +1031,50 @@ void draw_leather() {
 static void drawMinotaurPaperdoll(Character *player) {
     const Pointi origin(467, 0);
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
+    const bool fitScene = isMM6 || engine->gameTitle() == GameTitle::MM7;
+    auto scenePoint = [&](Pointi point) { return fitScene ? minotaur::fittedPaperdollPoint(point) : point; };
+    auto sceneImage = [&](GraphicsImage *image) {
+        return fitScene ? assets->getIcon(fmt::format("{}{}", minotaur::fittedIconPrefix, image->name())) : image;
+    };
     const int face = isMM6 || player->uCurrentFace >= 25 ? player->uCurrentFace :
         (player->uPrevFace >= 25 ? player->uPrevFace : 25);
     const int nativeFace = 21 + face - (isMM6 ? mm6::kNativePortraitFaceCount : 25);
     auto part = [&](std::string_view suffix, Pointi offset) {
-        render->DrawQuad2D(assets->getIcon(fmt::format("mm8-minotaur/pc{}{}", nativeFace, suffix)), origin + offset);
+        render->DrawQuad2D(sceneImage(assets->getIcon(fmt::format("mm8-minotaur/pc{}{}", nativeFace, suffix))),
+                          scenePoint(origin + offset));
     };
     auto drawItem = [&](InventoryEntry entry, Pointi position, GraphicsImage *image = nullptr) {
-        if (entry)
-            CharacterUI_DrawItem(position.x, position.y, entry.get(), entry.index(), image, !bRingsShownInCharScreen);
+        if (!entry)
+            return;
+        if (!image) {
+            const auto art = minotaur::itemArt(engine->gameTitle(), entry->itemId);
+            image = assets->getIcon(art ? art->iconName : entry->GetIconName());
+        }
+        image = sceneImage(image);
+        position = scenePoint(position);
+        CharacterUI_DrawItem(position.x, position.y, entry.get(), entry.index(), image, !bRingsShownInCharScreen);
     };
     const InventoryEntry main = player->inventory.entry(ITEM_SLOT_MAIN_HAND);
     const InventoryEntry off = player->inventory.entry(ITEM_SLOT_OFF_HAND);
     const bool twoHands = main && (main->type() == ITEM_TYPE_TWO_HANDED || main->skill() == SKILL_SPEAR && !off);
-    if (!isMM6) {
-        if (InventoryEntry bow = player->inventory.entry(ITEM_SLOT_BOW))
-            // Keep the carried bow visible beside the broader torso instead of completely behind it.
-            drawItem(bow, origin + Pointi(48, 117) - pItemTable->items[bow->itemId].paperdollAnchorOffset);
+    auto model = [&](InventoryEntry entry) {
+        return entry ? minotaur::itemArt(engine->gameTitle(), entry->itemId) : std::nullopt;
+    };
+    if (InventoryEntry bow = player->inventory.entry(ITEM_SLOT_BOW)) {
+        const auto art = model(bow);
+        const Pointi anchor = art ? art->paperdollAnchorOffset : pItemTable->items[bow->itemId].paperdollAnchorOffset;
+        drawItem(bow, origin + Pointi(48, 117) - anchor, art ? assets->getIcon(art->iconName) : nullptr);
     }
     struct Cloak { Pointi back; Pointi collar; };
     static constexpr std::array<Cloak, 5> cloakArt = {{{{40, 120}, {68, 120}}, {{40, 119}, {64, 116}},
         {{40, 115}, {65, 113}}, {{40, 119}, {65, 114}}, {{40, 123}, {48, 104}}}};
-    const InventoryEntry cloak = isMM6 ? InventoryEntry() : player->inventory.entry(ITEM_SLOT_CLOAK);
+    const InventoryEntry cloak = player->inventory.entry(ITEM_SLOT_CLOAK);
+    const auto cloakModel = model(cloak);
     int cloakIndex = -1;
     if (cloak) {
-        cloakIndex = std::clamp(valueOr(paperdoll_cloak_indexByType, cloak->itemId, 0), 0, 4);
-        drawItem(cloak, origin + cloakArt[cloakIndex].back,
-                 assets->getIcon(fmt::format("mm8-minotaur/item{}v1a", 122 + cloakIndex)));
+        cloakIndex = cloakModel ? cloakModel->fittedIndex : std::clamp(valueOr(paperdoll_cloak_indexByType, cloak->itemId, 0), 0, 4);
+        drawItem(cloak, origin + (cloakModel ? cloakModel->bodyOffset : cloakArt[cloakIndex].back),
+                 assets->getIcon(cloakModel ? cloakModel->backImage : fmt::format("mm8-minotaur/item{}v1a", 122 + cloakIndex)));
     }
     part("bod", nativeFace == 21 ? Pointi(47, 67) : Pointi(48, 54));
     if (off)
@@ -1073,51 +1091,62 @@ static void drawMinotaurPaperdoll(Character *player) {
         {"pl1icon", 94, {41, 115}}, {"pl2icon", 95, {39, 109}}, {"pl3icon", 96, {34, 109}},
     }};
     if (InventoryEntry armor = player->inventory.entry(ITEM_SLOT_ARMOUR)) {
-        int index = -1;
-        if (isMM6) {
+        const auto fitted = model(armor);
+        int index = fitted ? fitted->fittedIndex : -1;
+        if (!fitted && isMM6) {
             const auto art = std::ranges::find(armorArt, armor->GetIconName(), &Armor::source);
             if (art != armorArt.end())
                 index = static_cast<int>(art - armorArt.begin());
-        } else {
+        } else if (!fitted) {
             index = valueOr(paperdoll_armor_indexByType, armor->itemId, -1);
             if (index >= 13) {
                 static constexpr std::array<int, 4> artifactFits = {4, 12, 12, 7};
                 index = artifactFits.at(index - 13);
             }
         }
-        if (index >= 0) {
+        if (fitted) {
+            drawItem(armor, origin + fitted->bodyOffset, assets->getIcon(fitted->bodyImage));
+        } else if (index >= 0) {
             const Armor &art = armorArt.at(index);
             drawItem(armor, origin + art.offset, assets->getIcon(fmt::format("mm8-minotaur/item{:03}v3", art.image)));
         }
     }
     if (cloak) {
-        drawItem(cloak, origin + cloakArt[cloakIndex].collar,
-                 assets->getIcon(fmt::format("mm8-minotaur/item{}v1b", 122 + cloakIndex)));
-        if (cloakIndex == 4)
+        drawItem(cloak, origin + (cloakModel ? cloakModel->collarOffset : cloakArt[cloakIndex].collar),
+                 assets->getIcon(cloakModel ? cloakModel->collarImage : fmt::format("mm8-minotaur/item{}v1b", 122 + cloakIndex)));
+        if (cloakModel && !cloakModel->collarExtraImage.empty())
+            drawItem(cloak, origin + cloakModel->collarOffset, assets->getIcon(cloakModel->collarExtraImage));
+        else if (!cloakModel && cloakIndex == 4)
             drawItem(cloak, origin + cloakArt[cloakIndex].collar, assets->getIcon("mm8-minotaur/item126v1c"));
     }
-    const InventoryEntry belt = isMM6 ? InventoryEntry() : player->inventory.entry(ITEM_SLOT_BELT);
+    const InventoryEntry belt = player->inventory.entry(ITEM_SLOT_BELT);
     if (belt) {
         static constexpr std::array<Pointi, 5> offsets = {{{55, 194}, {57, 194}, {54, 193}, {58, 190}, {58, 198}}};
-        const int index = std::clamp(valueOr(paperdoll_belt_indexByType, belt->itemId, 0), 0, 4);
-        drawItem(belt, origin + offsets[index], assets->getIcon(fmt::format("mm8-minotaur/item{}v1", 117 + index)));
+        const auto fitted = model(belt);
+        const int index = fitted ? fitted->fittedIndex : std::clamp(valueOr(paperdoll_belt_indexByType, belt->itemId, 0), 0, 4);
+        drawItem(belt, origin + (fitted ? fitted->bodyOffset : offsets[index]),
+            assets->getIcon(fitted ? fitted->bodyImage : fmt::format("mm8-minotaur/item{}v1", 117 + index)));
     }
     part(main ? "rhu" : "rhd", main ? Pointi(12, 166) : Pointi(14, 168));
-    // MM6 weapon images already carry their original hand-relative position. Translate that anchor to the MM8 hands.
+    // Use each native MM8 grip anchor; retain original anchors only for families without an MM8 model.
     if (main) {
-        const Pointi anchor = pItemTable->items[main->itemId].paperdollAnchorOffset;
-        GraphicsImage *image = !isMM6 && main->itemId == ITEM_BLASTER ? assets->getIcon("item64v1") : nullptr;
-        drawItem(main, isMM6 ? anchor + Pointi(-26, 22) : origin + Pointi(20, 182) - anchor, image);
+        const auto art = model(main);
+        const Pointi anchor = art ? art->paperdollAnchorOffset : pItemTable->items[main->itemId].paperdollAnchorOffset;
+        GraphicsImage *image = art ? assets->getIcon(art->iconName) :
+            !isMM6 && main->itemId == ITEM_BLASTER ? assets->getIcon("item64v1") : nullptr;
+        drawItem(main, isMM6 && !art ? anchor + Pointi(-26, 22) : origin + Pointi(20, 182) - anchor, image);
         part("rhb", {12, 170});
     }
     if (off) {
-        const Pointi original = pItemTable->items[off->itemId].paperdollAnchorOffset;
+        const auto art = model(off);
+        const Pointi original = art ? art->paperdollAnchorOffset : pItemTable->items[off->itemId].paperdollAnchorOffset;
         const Pointi position = off->isShield() ? original : mm6::paperdollOffhandPosition(off->GetIconName(), original);
-        if (isMM6) {
+        if (isMM6 && !art) {
             drawItem(off, position + Pointi(-8, 46));
         } else {
             // Native MM8's ExtraHand transform is (x, y) -> (-y, x), with the image rotated counterclockwise.
-            GraphicsImage *image = assets->getIcon(fmt::format("mm7-minotaur-offhand/{}", off->GetIconName()));
+            GraphicsImage *image = assets->getIcon(art ? "minotaur-offhand/" + art->iconName :
+                fmt::format("mm7-minotaur-offhand/{}", off->GetIconName()));
             const Pointi anchor(original.y, image->height() - 1 - original.x);
             drawItem(off, origin + Pointi(145, 232) - anchor, image);
             part("lhu", {122, 162}); // Put the closed fingers over the weapon grip.
@@ -1126,7 +1155,7 @@ static void drawMinotaurPaperdoll(Character *player) {
     // Slots without a fitted native MM8 layer retain a removable item icon alongside the body.
     int y = 18;
     for (ItemSlot slot : {ITEM_SLOT_HELMET, ITEM_SLOT_BOOTS, ITEM_SLOT_BELT, ITEM_SLOT_CLOAK, ITEM_SLOT_BOW}) {
-        if (!isMM6 && (slot == ITEM_SLOT_BELT || slot == ITEM_SLOT_CLOAK || slot == ITEM_SLOT_BOW))
+        if (slot == ITEM_SLOT_BELT || slot == ITEM_SLOT_CLOAK || slot == ITEM_SLOT_BOW)
             continue;
         if (InventoryEntry entry = player->inventory.entry(slot)) {
             drawItem(entry, {469, y});
@@ -1491,7 +1520,7 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
 
         signed int X_offset = itemOffset(pTexture->width());
         signed int Y_offset = itemOffset(pTexture->height());
-        CharacterUI_DrawItem(cellPos.x + X_offset, cellPos.y + Y_offset, entry.get(), Cover_Strip);
+        CharacterUI_DrawItem(cellPos.x + X_offset, cellPos.y + Y_offset, entry.get(), Cover_Strip, pTexture);
     }
 }
 
@@ -1514,8 +1543,13 @@ void CharacterUI_DrawPickedItemUnderlay(Vec2i gridOffset) {
 }
 
 static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage *item_texture, bool doZDraw) {
-    if (!item_texture)
-        item_texture = assets->getIcon(item->GetIconName());
+    if (!item_texture) {
+        const Character *character = pParty->hasActiveCharacter() ? &pParty->activeCharacter() : nullptr;
+        const bool minotaurBody = character && (engine->gameTitle() == GameTitle::MM6 ?
+            mm6::isMinotaurPortraitFace(character->uCurrentFace) : character->GetRace() == RACE_MINOTAUR);
+        const auto art = minotaurBody ? minotaur::itemArt(engine->gameTitle(), item->itemId) : std::nullopt;
+        item_texture = assets->getIcon(art ? art->iconName : item->GetIconName());
+    }
 
     if (item->ItemEnchanted()) { // enchant animation
         GraphicsImage *enchantment_texture = nullptr;

@@ -8,7 +8,7 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner Atlas launch.** The `8301cfe93` replacement is installed and passes exact bundle and headless helper
+- **Owner Atlas launch.** The `37fad26b5` replacement is installed and passes exact bundle and headless helper
   checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
@@ -77,12 +77,13 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 
 ## MM7
 
-- **Minotaur visual follow-ups and class bonuses:** owner accepts armor, but weapon placement needs work,
-  dual-wield presentation is broken and the gameplay portrait remains odd. Evaluate possible body scaling with
-  the percentage undecided. MM7 now has a separate race and hybrid class, the revised 73-point racial profile,
+- **Minotaur visual follow-ups and class bonuses:** owner accepts armor and previously rejected weapon placement
+  and dual wielding. The installed model/fitting pass has complete hidden catalogue and changed-frame review,
+  with no blocking issue found. The revised result and gameplay portrait still need owner acceptance. Source uses
+  compatible MM8 models and a fixed 80 percent body/equipment fit. MM7 has a separate race and hybrid class, the revised 73-point racial profile,
   Master Merchant/Repair access, Dwarf/Goblin gear compatibility and corrected off-hand rotation installed.
   Visual acceptance remains open.
-  MM6's +2 starting Endurance remains planned.
+  New MM6 Minotaurs receive +2 starting Endurance. Saved attributes remain unchanged.
   See [Minotaur follow-ups](minotaur-cleric.md#planned-mm7-follow-ups),
   [paperdoll rendering](../src/GUI/UI/UICharacter.cpp) and [creation rules](../src/Engine/Mods/MinotaurCleric.cpp).
 

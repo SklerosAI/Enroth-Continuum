@@ -135,7 +135,8 @@ bool classLearnsSkill(const Character &character, Skill skill) {
     const int classId = static_cast<int>(character.classType);
     if (!isValidClass(classId) || !((skill >= SKILL_STAFF && skill <= SKILL_TRAP_DISARM) || skill == SKILL_LEARNING))
         return false;
-    if (minotaur::isMM6Class(character.classType) && skill == SKILL_MACE)
+    // These weapons are learnable later without replacing the nine native creation choices.
+    if (minotaur::isMM6Class(character.classType) && (skill == SKILL_MACE || skill == SKILL_SWORD || skill == SKILL_DAGGER))
         return true;
     const int native = skill == SKILL_LEARNING ? 30 : static_cast<int>(skill);
     return creationRules().startingSkills[classFamily(classId)][native] != 0;

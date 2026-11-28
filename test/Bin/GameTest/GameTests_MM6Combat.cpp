@@ -500,10 +500,19 @@ GAME_TEST(MM6CombatHeadless, DISABLED_D18VentFireballsKeepExploding) {
     enterMapAtShippedEntrance(game, "d18.blv");
     test.startTaping();
 
-    game.tick(34); // The timers keep launching fireballs from the vents, past the hundredth trail particle.
+    auto newExplosionCount = [&] {
+        auto newExplosions = explosionsTape.adjacentDeltas().filter([](auto delta) { return delta > 0; });
+        return std::ranges::fold_left(newExplosions, 0, std::plus());
+    };
+    game.tick(34);
+    // Timer phase and impact travel time vary. Observe authored vents within a finite window rather than requiring
+    // ten impacts in exactly 34 frames. At least 21 impacts generate at least 105 trail particles (5 to 10 per impact),
+    // exercising the native 100-particle ring beyond its first wrap without modifying the particles or map timers.
+    for (int frames = 34; frames < 128 && newExplosionCount() < 21; ++frames)
+        game.tick(1);
 
-    auto newExplosions = explosionsTape.adjacentDeltas().filter([](auto delta) { return delta > 0; });
-    EXPECT_GE(std::ranges::fold_left(newExplosions, 0, std::plus()), 10); // Each explosion adds 5 to 10 trail particles.
+    EXPECT_GE(newExplosionCount(), 10);
+    EXPECT_GE(newExplosionCount(), 21);
 }
 
 GAME_TEST(MM6CombatHeadless, DISABLED_D08ArrowAndStaticChargePlateHitsParty) {

@@ -1,6 +1,7 @@
 #include "ResourceManager.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdlib>
 #include <stdexcept>
@@ -10,6 +11,7 @@
 #include "Engine/Data/ResourceMask.h"
 #include "Engine/MM6/MM6DataFixes.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
+#include "Engine/Mods/MinotaurItemArt.h"
 
 #include "Library/Image/ImageFunctions.h"
 #include "Library/Image/Pcx.h"
@@ -145,6 +147,7 @@ ResourceManager::ResourceManager() : _tileGenerator(std::make_unique<TileGenerat
 ResourceManager::~ResourceManager() = default;
 
 void ResourceManager::open(float saturation, float lightness, GameTitle gameTitle, bool mm6DataFixes) {
+    minotaur::resetItemArt();
     _saturation = saturation;
     _lightness = lightness;
     _gameTitle = gameTitle;
@@ -267,6 +270,47 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
     }
     if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decode(dfs->read(name));
+    if (name.starts_with(minotaur::fittedIconPrefix)) {
+        const RgbaImage source = icon(name.substr(minotaur::fittedIconPrefix.size()));
+        const Sizei size = minotaur::fittedPaperdollSize(source.size());
+        RgbaImage fitted = RgbaImage::uninitialized(size.w, size.h);
+        for (int y = 0; y < size.h; ++y)
+            for (int x = 0; x < size.w; ++x)
+                fitted[y][x] = source[std::min(source.height() - 1, y * 5 / 4)][std::min(source.width() - 1, x * 5 / 4)];
+        return fitted;
+    }
+    constexpr std::string_view skinPrefix = "mm8-minotaur-skin/";
+    if (name.starts_with(skinPrefix)) {
+        const size_t separator = name.find('/', skinPrefix.size());
+        if (separator == std::string::npos)
+            throw std::runtime_error("Invalid Minotaur equipment skin");
+        const int variant = std::stoi(name.substr(skinPrefix.size(), separator - skinPrefix.size()));
+        RgbaImage source = icon("mm8-minotaur/" + name.substr(separator + 1));
+        if (variant < 0 || variant > 65535)
+            throw std::runtime_error("Invalid Minotaur equipment skin identity");
+        const uint32_t hue = static_cast<uint32_t>(variant) * 2654435761u;
+        const Color tint(75 + (hue & 255) * 155 / 255, 75 + ((hue >> 8) & 255) * 155 / 255,
+                         75 + ((hue >> 16) & 255) * 155 / 255);
+        for (Color &pixel : source.pixels()) {
+            if (!pixel.a)
+                continue;
+            const int light = (54 * pixel.r + 183 * pixel.g + 19 * pixel.b) / 256;
+            const int blend = 40 + (hue >> 24) % 20;
+            pixel.r = std::clamp((pixel.r * (100 - blend) + light * tint.r * blend / 160) / 100, 0, 255);
+            pixel.g = std::clamp((pixel.g * (100 - blend) + light * tint.g * blend / 160) / 100, 0, 255);
+            pixel.b = std::clamp((pixel.b * (100 - blend) + light * tint.b * blend / 160) / 100, 0, 255);
+        }
+        return source;
+    }
+    constexpr std::string_view nativeOffhandPrefix = "minotaur-offhand/";
+    if (name.starts_with(nativeOffhandPrefix)) {
+        RgbaImage source = icon(name.substr(nativeOffhandPrefix.size()));
+        RgbaImage rotated = RgbaImage::uninitialized(source.height(), source.width());
+        for (int y = 0; y < source.height(); ++y)
+            for (int x = 0; x < source.width(); ++x)
+                rotated[source.width() - 1 - x][y] = source[y][x];
+        return rotated;
+    }
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
     if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
         RgbaImage source = icon(std::string_view(name).substr(offhandPrefix.size()));
@@ -310,6 +354,8 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
 
 Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::string_view filename) {
     std::string name = ascii::toLower(filename);
+    if (name.starts_with(minotaur::fittedIconPrefix))
+        return minotaur::fittedPaperdollSize(iconSize(name.substr(minotaur::fittedIconPrefix.size())));
     constexpr std::string_view arcomagePrefix = "mm7-arcomage/";
     if (_gameTitle == GameTitle::MM6 && name.starts_with(arcomagePrefix)) {
         const std::string_view source = std::string_view(name).substr(arcomagePrefix.size());
@@ -319,6 +365,18 @@ Sizei ResourceManager::readIconSize(const GameResourceArchive &archive, std::str
     }
     if (name == arcomage::architectIcon || name == "images/arcomage-magister.png" || name == "images/arcomage-warlord.png")
         return png::decodeSize(dfs->read(name));
+    constexpr std::string_view skinPrefix = "mm8-minotaur-skin/";
+    if (name.starts_with(skinPrefix)) {
+        const size_t separator = name.find('/', skinPrefix.size());
+        if (separator == std::string::npos)
+            throw std::runtime_error("Invalid Minotaur equipment skin");
+        return iconSize("mm8-minotaur/" + name.substr(separator + 1));
+    }
+    constexpr std::string_view nativeOffhandPrefix = "minotaur-offhand/";
+    if (name.starts_with(nativeOffhandPrefix)) {
+        const Sizei size = iconSize(name.substr(nativeOffhandPrefix.size()));
+        return {size.h, size.w};
+    }
     constexpr std::string_view offhandPrefix = "mm7-minotaur-offhand/";
     if (_gameTitle == GameTitle::MM7 && name.starts_with(offhandPrefix)) {
         const Sizei size = iconSize(std::string_view(name).substr(offhandPrefix.size()));

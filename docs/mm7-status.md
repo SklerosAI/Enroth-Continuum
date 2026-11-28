@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `8301cfe93`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `37fad26b5`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -65,6 +65,32 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The common Release MM6/MM7 helpers are frozen at `37fad26b5`, compiled as `ECv0.1.1-835-g37fad26b5`, and installed
+on 2026-11-28, replacing `8301cfe93`. Both titles use compatible native MM8 Minotaur equipment models and a fixed
+body/equipment fit. Original item identities, stats, effects and backpack icons remain unchanged. No MM8 helper
+is installed; its public campaign and save admission remain closed.
+
+| Gate on `37fad26b5` | Result |
+|---|---|
+| Unit checks | 1,280 pass, no skips |
+| Default MM7 | 807 pass; 37 expected opt-in skips |
+| Enabled MM7 complement | 55 pass; one expected off-only skip |
+| Shared-core controls | All three required controls pass |
+| MM8 focused adapter | 11 internal headless cases pass |
+| MM6 default / enabled mods | 635 pass with eight expected skips / 643 pass without skips |
+| MM6 first-map and durability | 44 children, four Minotaur writer/reader children, fresh C0–C9 and genuine C6-to-C9 resume pass |
+| Hidden equipment rendering | 1,370 MM6 and 1,444 MM7 cases; both bodies and changed contexts reviewed |
+| Copied MM7 saves | Seven distinct payloads pass admission and matching staged/installed helper loads |
+| Protected originals | All 122 files retain bytes, metadata and inventory |
+
+Strict signatures, arm64 architecture, system-only linkage, source-matched Atlas/notices and helper version records
+pass. Installed MM6 scratch startup and wrong-title rejection pass. The superseded app and duplicate stage are
+removed; the verified save/settings snapshot remains outside Git. Four MM7 underwater-suit cases are explicitly
+deferred to its separate native renderer. Ordinary owner visual acceptance, physical input, heard media and long
+graphical play remain open.
+
+## Historical trilogy-ring replacement
 
 The common Release MM6/MM7 helpers are frozen at `8301cfe93`, compiled as `ECv0.1.1-831-g8301cfe93`, and installed
 on 2026-11-28. They replace `c17764f79` and include the custom-party audit, native trilogy ring effects and rewards,

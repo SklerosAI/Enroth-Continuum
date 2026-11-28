@@ -114,6 +114,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM7Scrolls.cpp
         GameTests_MM7PaperdollReplacement.cpp
         GameTests_MM7InterfaceCapture.cpp
+        GameTests_MM7MinotaurEquipmentAudit.cpp
         GameTests_MM6.cpp
         GameTests_MM6CampaignChainC0.cpp
         GameTests_MM6CampaignChainC1.cpp
@@ -133,6 +134,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM6IndoorFacetEvent.cpp
         GameTests_MM6MonthEvent.cpp
         GameTests_MM6PartyCreation.cpp
+        GameTests_MM6SkillAudit.cpp
         GameTests_MM6SkillEvent.cpp
         GameTests_MM6OriginalNoopEvent.cpp
         GameTests_MM6Save.cpp
@@ -188,6 +190,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6NpcDialogue.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Calendar.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Books.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6CharacterScreen.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MinotaurEquipment.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Spellbook.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6ItemUse.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6TravelSpells.cpp)
@@ -219,6 +222,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6MonsterFamilies.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Encounters.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6EventRewards.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveStates.cpp)
+target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SystemsAudit.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SaveThumbnails.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6Promotions.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsNewSorpigal.cpp)

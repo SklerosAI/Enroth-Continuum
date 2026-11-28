@@ -2093,10 +2093,10 @@ GAME_TEST(MM6Houses, BountyHunt) {
     enterThroughDoor(game, kTownHallDoor, 180);
     talkTo(game, "Janice");
     clickHouseOption(game, "Bounty Hunt");
-    for (int i = 0; i < 3 && current_screen_type != SCREEN_GAME; ++i) {
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        game.tick();
-    }
+    // Fortune's Turn adds a bounty-result popup above the native topic/NPC/house layers.
+    // Leave each layer through normal Escape input before trying to target a monster in the world.
+    game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     game.teleportTo(engine->_currentLoadedMapId, kTownHallDoor, 0); // Back to the street, facing east.
     ASSERT_NE(pParty->monster_id_for_hunting[HOUSE_FIRST_TOWN_HALL], MONSTER_INVALID);
     Actor *target = game.spawnMonster(kTownHallDoor + Vec3f(200, 0, 0), pParty->monster_id_for_hunting[HOUSE_FIRST_TOWN_HALL], SPAWN_DUMMY);

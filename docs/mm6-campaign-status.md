@@ -7,7 +7,7 @@ the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `8301cfe93`, see [Owner playtest build](#owner-playtest-build).
+from the candidate `37fad26b5`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
@@ -30,7 +30,9 @@ MM6 mastery display now uses native skill availability: every learnable native s
 original teacher conditions preserved and no Grandmaster rows. New Minotaurs start with +2 Endurance relative to
 Cleric; existing saved attributes remain unchanged. Both selectable bodies retain the four-person party,
 Cleric HP/SP progression and intentional helmet, boot and shield restrictions. Native Merchant and Repair Master
-training is covered through each promotion tier. These source changes do not close ordinary owner acceptance.
+training is covered through each promotion tier. Sword and Dagger are also learnable through ordinary vendors
+at all three Minotaur-Cleric tiers, with native Master trainer prerequisites and unchanged creation choices.
+These source changes do not close ordinary owner acceptance.
 
 ## Installed owner repairs
 
@@ -49,9 +51,9 @@ fallbacks. Native Cleric promotion quests preserve the custom family. MM6 keeps 
 [media and UI](mm6-media-and-ui.md#portraits-and-voice) and [Minotaur Cleric](minotaur-cleric.md).
 
 The owner reports that the MM6 Minotaur presentation looks better than MM7. Merchant and Repair access through
-Master follow the hybrid rules in both games. MM7 uses its revised racial profile, while MM6's +2 starting
-Endurance addition remains planned.
-See [planned class bonuses](minotaur-cleric.md#planned-mm6-and-mm7-class-bonuses).
+Master follow the hybrid rules in both games. MM7 uses its revised racial profile. New MM6 Minotaurs receive the
+implemented +2 starting Endurance, while saved attributes remain unchanged.
+See [class bonuses](minotaur-cleric.md#mm6-and-mm7-class-bonuses).
 
 Shared-core controls, fresh-process class/appearance durability and the protected replacement transaction pass.
 The owner's exact unsaved inventory at the earlier refusal is not available. A copied existing autosave accepts
@@ -88,6 +90,29 @@ negatives reproduce the NPC and RNG failures. Projectile state already survived,
 check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
 
 ## Final installed candidate
+
+The common Release helpers are frozen at `37fad26b5`, compiled as `ECv0.1.1-835-g37fad26b5`, and installed on
+2026-11-28. They replace `8301cfe93` and include compatible MM8 equipment models, a fixed body/equipment fit and
+learnable Sword/Dagger for all three Minotaur-Cleric tiers. Starting Axe/Body, nine creation choices, 50 shared
+points, native Master prerequisites, HP/SP and experience progression remain unchanged.
+
+The exact candidate passes 635 default MM6 cases with eight expected optional-mod skips and all 643 enabled-mod
+cases without skips. Nine skill audits, two developed-play audits and the equipment audit pass. All 44 first-map
+children, four separate Minotaur save writers/readers, fresh C0–C9 and genuine C6-to-C9 resume pass. Four isolated
+combat diagnostics also pass. Unit and MM7 results are on [MM7 status](mm7-status.md#final-installed-candidate).
+
+Hidden rendering covers 1,370 equipment cases and both bodies, with reviewed portraits and character-screen
+contexts. New Sword/Dagger combinations and changed screens were inspected; unchanged panels match the reviewed
+baseline exactly. This is a finite catalogue and representative combinations, not every possible equipment set.
+The private gallery is refreshed. The MM7 native underwater-suit renderer remains outside that catalogue review.
+
+Both signed title helpers and Atlas match staging. Seven distinct copied MM7 saves pass admission and matching
+staged/installed helper loads. The installed MM6 helper passes scratch startup and wrong-title rejection; its
+save/load evidence comes from the input-driven tests above. All 122 protected files are unchanged, with a verified
+save/settings snapshot outside Git. Superseded app and duplicate stage bundles are removed. Ordinary input,
+heard audio, owner visual acceptance and extended campaign play remain open.
+
+## Historical trilogy-ring replacement
 
 The common Release helpers are frozen at `8301cfe93`, compiled as `ECv0.1.1-831-g8301cfe93`, and installed on
 2026-11-28. The native championship, trilogy equipment projection, MM6 Master-only skill display and +2 starting
@@ -238,7 +263,7 @@ The recorded combat sweep runs all 67 maps without a throw at `5d268fe07`. Map-e
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
 | M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Passes with the test-only C7 correction, see [final candidate](#final-installed-candidate). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | Sibling MM6 helper, separate profile, MM7 untouched | Done. Installed `8301cfe93` uses `Profiles/MM6-Atlas`. Protected files are unchanged. |
+| M6 | Sibling MM6 helper, separate profile, MM7 untouched | Done. Installed `37fad26b5` uses `Profiles/MM6-Atlas`. Protected files are unchanged. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
 | M8 | Player-blocking defects from M1 to M7 fixed | B1 to B9 fixes are installed. See [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). |
 
@@ -467,10 +492,10 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper is the Release arm64 build from `8301cfe93`, installed 2026-11-28 with the owned
+The installed MM6 helper is the Release arm64 build from `37fad26b5`, installed 2026-11-28 with the owned
 dependencies. It includes the owner repairs and optional Minotaur Cleric, alongside the earlier campaign work.
-Both helper BUILD-INFO records name `8301cfe93`, and both compiled version labels read
-`ECv0.1.1-831-g8301cfe93`. See [final installed candidate](#final-installed-candidate) for the current evidence.
+Both helper BUILD-INFO records name `37fad26b5`, and both compiled version labels read
+`ECv0.1.1-835-g37fad26b5`. See [final installed candidate](#final-installed-candidate) for the current evidence.
 The earlier `6e779e1dd` installation's stale configure-time version label is historical.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle

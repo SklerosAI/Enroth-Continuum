@@ -46,7 +46,8 @@ bool isTitleOnlyFilter(std::string_view filter, std::string_view titlePrefix) {
  */
 bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
     if (title == GameTitle::MM6)
-        return filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
+        return filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
+               filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PartyCreationCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_CharacterScreenCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_MissileCapture" ||
@@ -60,7 +61,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_MenusCapture";
     if (title == GameTitle::MM8)
         return filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture";
-    return filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
+    return filter == "MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
+           filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
            filter == "MM7InterfaceCapture.DISABLED_CharacterScreens" ||
            filter == "MM7InterfaceCapture.DISABLED_BooksAndSpellbook" ||
            filter == "MM7TempleOfMoon.WalkingAcrossTimedTrapRemainsMobile" ||

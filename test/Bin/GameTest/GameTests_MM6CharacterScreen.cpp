@@ -911,7 +911,7 @@ GAME_TEST(MM6MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) 
         SCOPED_TRACE(face);
         character.uCurrentFace = face;
         game.tick();
-        const std::string body = fmt::format("mm8-minotaur/pc{}bod", face + 9);
+        const std::string body = fmt::format("minotaur-fitted/mm8-minotaur/pc{}bod", face + 9);
         EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
         for (const auto &[type, slot] : std::array{std::pair{ITEM_TYPE_BOOTS, ITEM_SLOT_BOOTS},
                                                  std::pair{ITEM_TYPE_HELMET, ITEM_SLOT_HELMET},

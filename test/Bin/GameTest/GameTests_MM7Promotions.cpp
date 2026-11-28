@@ -1702,6 +1702,12 @@ GAME_TEST(MM7MinotaurCleric, CreationMartialMagicAndSaveLoad) {
                   minotaur::martialRules().caps[cls >= CLASS_MINOTAUR_LORD][static_cast<int>(SKILL_AXE)]);
         EXPECT_EQ(minotaur::masteryCap(cls, SKILL_SHIELD), MASTERY_NONE);
         EXPECT_FALSE(localization->className(cls).empty());
+        engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(true);
+        EXPECT_TRUE(character.matchesAttackPreference(ATTACK_PREFERENCE_CLERIC));
+        EXPECT_FALSE(character.matchesAttackPreference(ATTACK_PREFERENCE_KNIGHT));
+        engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(false);
+        EXPECT_EQ(character.matchesAttackPreference(ATTACK_PREFERENCE_CLERIC), cls == CLASS_MINOTAUR_CLERIC);
+        engine->config->gameplay.AttackPreferencesIncludePromotions.setValue(true);
         character.setSkillValue(SKILL_MEDITATION, CombinedSkillValue(10, MASTERY_MASTER));
         const int minotaurMana = character.GetMaxMana();
         character.classType = minotaur::clericClass(GameTitle::MM7, cls);

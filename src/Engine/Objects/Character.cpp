@@ -5172,7 +5172,8 @@ bool Character::matchesAttackPreference(MonsterAttackPreference preference) cons
                 break;
         }
     }
-    Class baseClass = engine->config->gameplay.AttackPreferencesIncludePromotions.value() ? getTier1Class(classType) : classType;
+    const Class targetingClass = minotaur::clericClass(GameTitle::MM7, classType);
+    Class baseClass = engine->config->gameplay.AttackPreferencesIncludePromotions.value() ? getTier1Class(targetingClass) : targetingClass;
     switch (preference) {
     case ATTACK_PREFERENCE_KNIGHT:      return baseClass == CLASS_KNIGHT;
     case ATTACK_PREFERENCE_PALADIN:     return baseClass == CLASS_PALADIN;

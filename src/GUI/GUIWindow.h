@@ -249,7 +249,7 @@ void CharacterUI_DrawPickedItemUnderlay(Vec2i offset);
 /**
  * @offset 0x417AD4
  */
-Color GetSkillColor(Class uPlayerClass, Skill uPlayerSkillType, Mastery skill_mastery);
+Color GetSkillColor(const Character &character, Skill uPlayerSkillType, Mastery skill_mastery);
 
 void GUI_UpdateWindows();
 Color GetConditionDrawColor(Condition uConditionIdx);  // idb

@@ -3,6 +3,10 @@
 #include <array>
 #include <cstdint>
 
+#include "Engine/Objects/CharacterEnums.h"
+
+class Character;
+
 namespace mm6 {
 
 class Executable;
@@ -61,5 +65,6 @@ struct CreationRules {
  */
 void loadCreationRules(const Executable &exe);
 const CreationRules &creationRules();
+bool classLearnsSkill(const Character &character, Skill skill);
 
 }  // namespace mm6

@@ -129,6 +129,17 @@ const CreationRules &creationRules() {
     return *loadedCreationRules;
 }
 
+
+bool classLearnsSkill(const Character &character, Skill skill) {
+    const int classId = static_cast<int>(character.classType);
+    if (!isValidClass(classId) || !((skill >= SKILL_STAFF && skill <= SKILL_TRAP_DISARM) || skill == SKILL_LEARNING))
+        return false;
+    if (minotaur::isMM6Class(character.classType) && skill == SKILL_MACE)
+        return true;
+    const int native = skill == SKILL_LEARNING ? 30 : static_cast<int>(skill);
+    return creationRules().startingSkills[classFamily(classId)][native] != 0;
+}
+
 }  // namespace mm6
 
 // Race Stat Points Bonus/ Penalty
@@ -2907,16 +2918,15 @@ int Character::actualSkillLevel(Skill skill) const {
             break;
     }
 
-    if (base > 0 && arcomage::isUtilitySkill(skill) && arcomage::wearsArchitectRing(*this))
-        bonus += 5;
-
     // Cap skill and bonus at 60.
     return std::min(skills_max_level[skill], bonus + base);
 }
 
 Mastery Character::maxSkillMastery(Skill skill) const {
-    if (skill == SKILL_ALCHEMY && arcomage::wearsArchitectRing(*this))
-        return MASTERY_GRANDMASTER;
+    if (engine->gameTitle() == GameTitle::MM6) {
+        const bool supported = (skill >= SKILL_STAFF && skill <= SKILL_TRAP_DISARM) || skill == SKILL_LEARNING;
+        return supported && (mm6::classLearnsSkill(*this, skill) || getSkillValue(skill)) ? MASTERY_MASTER : MASTERY_NONE;
+    }
     if (engine->gameTitle() == GameTitle::MM8) {
         const auto native = mm8::nativeSkill(skill);
         return native ? static_cast<Mastery>(mm8::classRules().masteryCaps[requireMM8Class(classType)][*native]) : MASTERY_NONE;
@@ -2927,20 +2937,11 @@ Mastery Character::maxSkillMastery(Skill skill) const {
 CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
     int level = actualSkillLevel(skill);
     Mastery mastery = getSkillValue(skill).mastery();
-    if (engine->gameTitle() == GameTitle::MM7 && skill == SKILL_ALCHEMY && architectAlchemyTraining) {
-        const Mastery cap = maxSkillMastery(skill);
-        if (cap == MASTERY_NONE) {
-            // Ring-enabled investment is dormant, but hirelings still provide their ordinary unlearned help.
-            const int hired = hiredAlchemyBonus();
-            return hired ? CombinedSkillValue::novice(hired) : CombinedSkillValue::none();
-        }
-        mastery = std::min(mastery, cap);
-    }
 
     if (level > 0)
         mastery = std::max(mastery, MASTERY_NOVICE);
 
-    return CombinedSkillValue(level, mastery);
+    return arcomage::applySkillEffects(*this, skill, CombinedSkillValue(level, mastery));
 }
 
 //----- (0048FC00) --------------------------------------------------------

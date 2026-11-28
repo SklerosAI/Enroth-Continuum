@@ -859,7 +859,12 @@ bool isHoldingMouseRightButton() {
     return holdingMouseRightButton;
 }
 
-Color GetSkillColor(Class uPlayerClass, Skill uPlayerSkillType, Mastery skill_mastery) {
+Color GetSkillColor(const Character &character, Skill uPlayerSkillType, Mastery skill_mastery) {
+    if (engine->gameTitle() == GameTitle::MM6)
+        return character.maxSkillMastery(uPlayerSkillType) >= skill_mastery
+            ? ui_character_skillinfo_can_learn : ui_character_skillinfo_cant_learn;
+
+    const Class uPlayerClass = character.classType;
     if (minotaur::masteryCap(uPlayerClass, uPlayerSkillType) >= skill_mastery) {
         return ui_character_skillinfo_can_learn;
     }

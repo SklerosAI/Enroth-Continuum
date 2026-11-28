@@ -746,6 +746,49 @@ GAME_TEST(MM6CharacterScreenHeadless, SkillRowFocusStaysOnLastHoveredRow) {
     EXPECT_EQ(highlighted, tape(std::string(), names[0], names[1]));
 }
 
+GAME_TEST(MM6CharacterScreenHeadless, SkillMasteryColorsUseNativeMM6Rules) {
+    // MM6 Cleric IDs were interpreted as MM7 class IDs, falsely limiting learned utility skills and suggesting GM.
+    enterFirstMapFromNewGame(game);
+    Character &cleric = pParty->pCharacters[1];
+    ASSERT_EQ(static_cast<int>(cleric.classType), 3);
+    EXPECT_EQ(GetSkillColor(cleric, SKILL_MERCHANT, MASTERY_MASTER), ui_character_skillinfo_can_learn);
+    EXPECT_EQ(GetSkillColor(cleric, SKILL_REPAIR, MASTERY_MASTER), ui_character_skillinfo_can_learn);
+    EXPECT_EQ(GetSkillColor(cleric, SKILL_MERCHANT, MASTERY_GRANDMASTER), ui_character_skillinfo_cant_learn);
+
+    cleric.setSkillValue(SKILL_FIRE, CombinedSkillValue::none());
+    EXPECT_EQ(GetSkillColor(cleric, SKILL_FIRE, MASTERY_MASTER), ui_character_skillinfo_cant_learn);
+    // An existing learned skill remains masterable, including skills retained after a class-changing mod.
+    cleric.setSkillValue(SKILL_FIRE, CombinedSkillValue::novice());
+    EXPECT_EQ(GetSkillColor(cleric, SKILL_FIRE, MASTERY_MASTER), ui_character_skillinfo_can_learn);
+    EXPECT_EQ(GetSkillColor(cleric, SKILL_FIRE, MASTERY_GRANDMASTER), ui_character_skillinfo_cant_learn);
+}
+
+GAME_TEST(MM6CharacterScreenHeadless, SkillTooltipStopsAtMaster) {
+    // The native MM6 skill table has three mastery descriptions. The shared popup added an empty Grandmaster row.
+    auto textTape = tapes.drawnTexts();
+    enterFirstMapFromNewGame(game);
+    pParty->pCharacters[1].setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice());
+    test.startTaping();
+    game.goToInventory(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_K);
+    game.tick();
+    GUIButton *merchant = nullptr;
+    for (GUIButton *button : pGUIWindow_CurrentMenu->vButtons)
+        if (button->msg == UIMSG_SkillUp && static_cast<Skill>(button->msg_param) == SKILL_MERCHANT)
+            merchant = button;
+    ASSERT_NE(merchant, nullptr);
+    game.pressButton(BUTTON_RIGHT, merchant->rect.center());
+    game.tick();
+    std::string drawn;
+    for (const DrawnText &text : textTape.back())
+        drawn += text.text;
+    for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER})
+        EXPECT_NE(drawn.find(localization->masteryName(mastery) + "\t"), std::string::npos);
+    EXPECT_EQ(drawn.find(localization->masteryName(MASTERY_GRANDMASTER) + "\t"), std::string::npos);
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+}
+
 GAME_TEST(MM6OffscreenFrame, DISABLED_CharacterScreenCapture) {
     // Hidden capture of the four MM6 character screen tabs, with an optional dump of their hit boxes.
     ASSERT_FALSE(window->isVisible());

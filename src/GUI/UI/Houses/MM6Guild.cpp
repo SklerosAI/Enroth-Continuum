@@ -28,13 +28,6 @@ bool isGuildMember(HouseId houseId, const Character &character) {
     return award && character._achievedAwardsBits[*award];
 }
 
-bool classLearnsSkill(const Character &character, Skill skill) {
-    const int sourceSkill = skill == SKILL_LEARNING ? 30 : std::to_underlying(skill); // MM6 numbers Learning 30.
-    if (minotaur::isMM6Class(character.classType) && skill == SKILL_MACE)
-        return true;
-    return creationRules().startingSkills[classFamily(std::to_underlying(character.classType))][sourceSkill] != 0;
-}
-
 int guildSkillPrice(float value, int unitPrice, const Character &character) {
     const int full = static_cast<int>(unitPrice * value);
     return std::max((100 - merchantPercent(character)) * full / 100, full / 3);

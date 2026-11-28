@@ -1540,6 +1540,10 @@ GAME_TEST(MM6Minotaur, DISABLED_TwoSelectableAppearancesSaveAndLoadInFourPersonP
         EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
         game.goToGame();
     }
+    // Save an old Cleric-baseline Endurance and an independently developed stat. Loading must retain both,
+    // rather than applying the new +2 creation baseline to already stored characters.
+    pParty->pCharacters[0]._stats[ATTRIBUTE_ENDURANCE] = 11;
+    pParty->pCharacters[1]._stats[ATTRIBUTE_ENDURANCE] = 17;
     saveFromMenu(game);
     ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/save000.ec6"));
     game.goToGame();
@@ -1685,6 +1689,8 @@ GAME_TEST(MM6Minotaur, DISABLED_AppearancesSurviveFreshProcessLoadAndResave) {
     ASSERT_NE(saved, slots.end());
     loadFromMenu(game, saved - slots.begin());
     ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    EXPECT_EQ(pParty->pCharacters[0]._stats[ATTRIBUTE_ENDURANCE], 11);
+    EXPECT_EQ(pParty->pCharacters[1]._stats[ATTRIBUTE_ENDURANCE], 17);
     auto quads = tapes.hudQuads();
     test.startTaping();
     for (int character = 0; character < 2; ++character) {

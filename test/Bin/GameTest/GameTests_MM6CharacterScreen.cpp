@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <memory>
@@ -904,9 +905,14 @@ GAME_TEST(MM6MinotaurCleric, BodyArmorAllowedButHelmetsBootsAndShieldsStayHeld) 
         }
         return ITEM_NULL;
     };
+    auto quads = tapes.hudQuads();
+    test.startTaping();
     for (int face : {12, 13}) {
         SCOPED_TRACE(face);
         character.uCurrentFace = face;
+        game.tick();
+        const std::string body = fmt::format("mm8-minotaur/pc{}bod", face + 9);
+        EXPECT_TRUE(std::ranges::any_of(quads.back(), [&](const auto &quad) { return quad.texture == body; }));
         for (const auto &[type, slot] : std::array{std::pair{ITEM_TYPE_BOOTS, ITEM_SLOT_BOOTS},
                                                  std::pair{ITEM_TYPE_HELMET, ITEM_SLOT_HELMET},
                                                  std::pair{ITEM_TYPE_SHIELD, ITEM_SLOT_OFF_HAND}}) {

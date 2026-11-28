@@ -76,7 +76,7 @@ void DecorationInteraction(int id, Pid pid) {
         pLevelDecorations[id].uFlags |= LEVEL_DECORATION_VISIBLE_ON_MAP;
         finishClickedLootCapture();
     } else if (pLevelDecorations[id].IsInteractive()) {
-        int eventId = engine->_persistentVariables.decorVars[pLevelDecorations[id].eventVarId] + decorationEventBase();
+        int eventId = decorationGlobalEvent(engine->_persistentVariables.decorVars[pLevelDecorations[id].eventVarId]);
         beginClickedLootCapture();
         runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId, pid));
         finishClickedLootCapture();

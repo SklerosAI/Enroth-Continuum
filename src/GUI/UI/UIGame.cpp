@@ -1027,7 +1027,7 @@ void GameUI_WritePointedObjectStatusString() {
                 if (!pLevelDecorations[pickedObjectID].uEventID) {
                     std::string pText;                 // ecx@79
                     if (pLevelDecorations[pickedObjectID].IsInteractive())
-                        pText = pNPCTopics[engine->_persistentVariables.decorVars[pLevelDecorations[pickedObjectID].eventVarId] + decorationEventBase()].pTopic;
+                        pText = pNPCTopics[decorationGlobalEvent(engine->_persistentVariables.decorVars[pLevelDecorations[pickedObjectID].eventVarId])].pTopic;
                     else
                         pText = pDecorationTable->decoration(pLevelDecorations[pickedObjectID].uDecorationDescID)->hint;
                     engine->_statusBar->setPermanent(pText);

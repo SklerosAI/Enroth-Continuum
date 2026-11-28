@@ -25,6 +25,8 @@
 
 #include "Core/Time/Time.h"
 
+#include "Library/Random/SequentialRandomEngine.h"
+
 #include "Library/Binary/BinarySerialization.h"
 #include "Library/Binary/BlobSerialization.h"
 
@@ -80,6 +82,35 @@ UNIT_TEST(MM8EvtRules, DecorationEventsMapPiecewise) {
     for (int state = 0; state <= 62; state++)
         if (state != 22)
             EXPECT_EQ(mm8EncodeDecorationEvent(mm8DecodeDecorationEvent(state)), state);
+}
+
+UNIT_TEST(MM8EvtRules, DecorationsStartOnTheirOwnEvents) {
+    // MM8 took its interactive decorations and their first global events from MM7's decoration rows.
+    for (int row = 0; row < 300; row++)
+        EXPECT_EQ(mm8IsInteractiveDecoration(static_cast<DecorationId>(row)), (row >= 192 && row <= 216) || row == 227) << row;
+
+    SequentialRandomEngine rng;
+    const auto eventsOf = [&](int row) {
+        std::set<int> result;
+        for (int roll = 0; roll < 16; roll++)
+            result.insert(mm8DecorationGlobalEvent(static_cast<DecorationId>(row), rng));
+        return result;
+    };
+    EXPECT_EQ(eventsOf(192), std::set<int>({282}));
+    EXPECT_EQ(eventsOf(193), std::set<int>({285}));
+    EXPECT_EQ(eventsOf(194), std::set<int>({276, 277, 278, 279, 280}));
+    EXPECT_EQ(eventsOf(198), std::set<int>({289}));
+    EXPECT_EQ(eventsOf(199), std::set<int>({268, 269, 270, 271, 272, 273, 274, 275}));
+    EXPECT_EQ(eventsOf(227), eventsOf(199));
+    EXPECT_EQ(eventsOf(201), std::set<int>({543, 544, 545, 546, 547, 548, 549}));
+    EXPECT_EQ(eventsOf(204), std::set<int>({564, 565, 566, 567, 568, 569, 570}));
+    EXPECT_EQ(eventsOf(205), std::set<int>({531}));
+    EXPECT_EQ(eventsOf(216), std::set<int>({542}));
+    EXPECT_EQ(eventsOf(217), std::set<int>({0}));
+    for (int row = 0; row < 300; row++)
+        if (mm8IsInteractiveDecoration(static_cast<DecorationId>(row)))
+            for (int eventId : eventsOf(row))
+                EXPECT_EQ(mm8DecodeDecorationEvent(mm8EncodeDecorationEvent(eventId)), eventId) << row;
 }
 
 UNIT_TEST(MM8EvtRules, OwnedChangeEventTargetsFitADecoration) {

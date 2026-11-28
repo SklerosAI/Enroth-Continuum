@@ -42,9 +42,15 @@ extern std::vector<LevelDecoration> pLevelDecorations;
 extern std::vector<int> decorationsWithSound;
 
 /**
- * @return                              Global event that an interactive decoration runs and names on hover, minus its
- *                                      `decorVars` byte.
+ * @param state                         An interactive decoration's `decorVars` byte.
+ * @return                              Global event that the decoration runs and names on hover.
  */
-int decorationEventBase();
+int decorationGlobalEvent(int state);
+
+/**
+ * @param eventId                       Global event an interactive decoration is to run, not zero.
+ * @return                              The `decorVars` byte that makes it run that event.
+ */
+int decorationEventState(int eventId);
 
 void RespawnGlobalDecorations();

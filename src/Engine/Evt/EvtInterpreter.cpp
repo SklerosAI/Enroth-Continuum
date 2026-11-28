@@ -33,6 +33,7 @@
 #include "Engine/Evt/MM6CircusPrizeEvent.h"
 #include "Engine/Evt/MM6EventVariableDispatch.h"
 #include "Engine/Evt/MM6DoorSwitch.h"
+#include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
@@ -1103,7 +1104,6 @@ static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
     case EVENT_SummonItem:
     case EVENT_InputString:
     case EVENT_ToggleIndoorLight:
-    case EVENT_ChangeEvent:
     case EVENT_IsActorKilled:
     case EVENT_CanShowTopic_IsActorKilled:
         return true;
@@ -1914,21 +1914,16 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         }
         case EVENT_ChangeEvent:
         {
-            // The operand is the absolute id of the global event to run on the next click, and the byte in decorVars
-            // stores it relative to decorationEventBase() through a mod-256 store, so the round trip only works for
-            // ids in [base, base + 255]. All shipped records fit - every non-zero operand in MM7's evt files is in
-            // [383, 415], and in MM6's in [410, 443]. MM8 data doesn't fit. Its global.evt uses ids 268-289 and
-            // 531-570, and its engine maps them piecewise - states 0-21 are events 268-289, states 23-62 are events
-            // 531-570, everything else passes through unchanged. Read out of the PS2 SLPS_250.31 binary at 0xa33e0
-            // and 0xa3418, the PC MM8.exe is presumed to match.
-            // TODO(captainurist): make the state<->event mapping piecewise for MM8 before feeding MM8 data through here.
+            // In MM6 and MM7 the byte in decorVars holds the event relative to a base through a mod-256 store, so
+            // the round trip only works for ids in [base, base + 255]. Every non-zero operand in MM7's evt files is
+            // in [383, 415], and in MM6's in [410, 443].
             if (_context.objectPid.type() != OBJECT_Decoration) {
                 MM_ERROR("Skipping step {} of evt event {}, ChangeEvent ran without a decoration", ir.step, _context.eventId);
                 break;
             }
             LevelDecoration &decoration = pLevelDecorations[_context.objectPid.id()];
             if (ir.data.event_id) {
-                engine->_persistentVariables.decorVars[decoration.eventVarId] = ir.data.event_id - decorationEventBase();
+                engine->_persistentVariables.decorVars[decoration.eventVarId] = decorationEventState(ir.data.event_id);
             } else {
                 engine->_persistentVariables.decorVars[decoration.eventVarId] = 0;
                 decoration.uFlags |= LEVEL_DECORATION_INVISIBLE;

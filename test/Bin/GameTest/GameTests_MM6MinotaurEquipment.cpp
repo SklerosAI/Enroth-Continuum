@@ -36,6 +36,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIGame.h"
 #include "GUI/UI/ItemGrid.h"
 
 #include "Io/Mouse.h"
@@ -285,6 +286,24 @@ bool clickRoutesTo(Pointi point, UIMessageType message) {
     return false;
 }
 
+void selectCharacterTab(EngineController &game, UIMessageType message, WindowType expected) {
+    check(current_screen_type == SCREEN_CHARACTERS, "Character tab capture requires the visible character screen");
+    GUIButton *tab = nullptr;
+    for (GUIButton *button : pGUIWindow_CurrentMenu->vButtons)
+        if (button->uButtonType == BUTTON_TYPE_NORMAL && button->msg == message) {
+            tab = button;
+            break;
+        }
+    check(tab && tab->rect.w > 0 && tab->rect.h > 0, "Missing visible native character tab button");
+    const Pointi point = tab->rect.center();
+    check(Recti(0, 0, 640, 480).contains(point) && clickRoutesTo(point, message),
+          "Native character tab button is not reachable through the actual mouse route");
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.tick(2);
+    check(current_screen_type == SCREEN_CHARACTERS && current_character_screen_window == expected,
+          "Actual character tab click did not reach the requested skills/stats screen");
+}
+
 void storeHeldThroughUi(EngineController &game) {
     Character &character = pParty->pCharacters[0];
     const ItemId heldId = pParty->pPickedItem.itemId;
@@ -316,6 +335,7 @@ Json exercise(EngineController &game, const Case &entry, ItemId ordinaryRing, bo
     Character &character = pParty->pCharacters[0];
     pParty->takeHoldingItem();
     fixture(character, entry.face, entry.cls);
+    game.runGameRoutine([] { GameUI_LoadPlayerPortraitsAndVoices(); });
     game.goToGame();
     game.goToInventory(0);
     showEquipmentDetail(game, false);
@@ -759,15 +779,16 @@ GAME_TEST(MM6MinotaurEquipment, DISABLED_HiddenGlItemAndPortraitCatalogue) {
         }
     }
     for (int face : {12, 13}) {
-        fixture(pParty->pCharacters[0], face, 18);
+        game.runGameRoutine([&] {
+            fixture(pParty->pCharacters[0], face, 18);
+            GameUI_LoadPlayerPortraitsAndVoices();
+        });
         game.goToGame();
         game.goToInventory(0);
         manifest[fmt::format("face{}-inventory", face)] = capture.screen(fmt::format("face{}-inventory", face));
-        game.pressAndReleaseKey(PlatformKey::KEY_K);
-        game.tick();
+        selectCharacterTab(game, UIMSG_ClickSkillsBtn, WINDOW_CHARACTER_SKILLS);
         manifest[fmt::format("face{}-skills", face)] = capture.screen(fmt::format("face{}-skills", face));
-        game.pressAndReleaseKey(PlatformKey::KEY_S);
-        game.tick();
+        selectCharacterTab(game, UIMSG_ClickStatsBtn, WINDOW_CHARACTER_STATS);
         manifest[fmt::format("face{}-stats", face)] = capture.screen(fmt::format("face{}-stats", face));
         for (int frame = 1; frame <= 53; ++frame) {
             const std::string resource = fmt::format("mm8-minotaur/pc{}-{:02}", face + 9, frame);

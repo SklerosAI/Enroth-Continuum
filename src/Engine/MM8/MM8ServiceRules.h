@@ -69,4 +69,7 @@ struct ServiceRules {
  */
 ServiceRules decodeServiceRules(const Executable &exe);
 
+/** Original MM8 rules, decoded from the validated executable on first use. */
+const ServiceRules &serviceRules();
+
 } // namespace mm8

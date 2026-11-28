@@ -73,3 +73,35 @@ GAME_TEST(MM8Houses, Boat) {
     EXPECT_EQ(pParty->pos, Vec3f(8609, -15609, 265));
     EXPECT_EQ(pParty->_viewYaw, 0);
 }
+
+GAME_TEST(MM8Houses, Alchemist) {
+    // Herbal Elixirs stocked MM7's recipe numbers, which are other items in MM8, and reagents of MM7's treasure level.
+    auto goldTape = tapes.gold();
+    auto itemsTape = tapes.custom([] {
+        std::vector<int> result;
+        for (auto entry : pParty->pCharacters[0].inventory.entries())
+            result.push_back(std::to_underlying(entry->itemId));
+        return result;
+    });
+    auto stockTape = tapes.custom([] {
+        std::vector<int> result;
+        for (const Item &item : pParty->standartItemsInShops[static_cast<HouseId>(42)])
+            result.push_back(std::to_underlying(item.itemId));
+        for (const Item &item : pParty->specialItemsInShops[static_cast<HouseId>(42)])
+            result.push_back(std::to_underlying(item.itemId));
+        return result;
+    });
+    createHero(game, CLASS_MM8_KNIGHT);
+    test.startTaping();
+    enterHouse(game, Vec3f(5688, 9168, 736), 180); // Herbal Elixirs.
+    game.pressGuiButton("HouseDialogue_Option0"); // Buy Standard.
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, 40, 300); // The first reagent on the bottom shelf.
+    game.tick();
+    EXPECT_EQ(stockTape.front(), std::vector<int>(24, 0));
+    EXPECT_EQ(stockTape.back(), std::vector<int>({220, 220, 220, 220, 220, 220, 0, 216, 216, 201, 206, 207, // Bottles, then level 3 reagents.
+                                                  706, 706, 702, 702, 724, 716, 223, 222, 223, 225, 222, 221})); // Recipes, then potions.
+    EXPECT_EQ(goldTape, tape(200, 180));
+    EXPECT_FALSE(std::ranges::contains(itemsTape.front(), 211));
+    EXPECT_TRUE(std::ranges::contains(itemsTape.back(), 211));
+}

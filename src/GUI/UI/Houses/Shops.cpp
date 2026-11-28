@@ -21,6 +21,7 @@
 #include "Engine/Tables/MerchantTable.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Data/AwardEnums.h"
+#include "Engine/MM8/MM8ServiceRules.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
@@ -32,6 +33,7 @@
 
 #include "Media/Audio/AudioPlayer.h"
 
+#include "Utility/Exception.h"
 #include "Utility/IndexedArray.h"
 
 struct ITEM_VARIATION {
@@ -622,8 +624,50 @@ void GUIWindow_MagicAlchemyShop::shopWaresDialogue(bool isSpecial) {
     }
 }
 
+static constexpr int mm8FirstRecipe = 700;
+static constexpr int mm8RecipeCount = 32;
+
+static const mm8::ShopStockRules &mm8Stock(bool isSpecial) {
+    return isSpecial ? mm8::serviceRules().specialStock : mm8::serviceRules().standardStock;
+}
+
+static int mm8SlotCount(HouseType type) {
+    return mm8::serviceRules().shopSlotCounts.at(std::to_underlying(type));
+}
+
+static ItemTreasureLevel mm8TreasureLevel(int level) {
+    if (level < 1 || level > 6)
+        throw Exception("MM8 shop treasure level {} is outside 1 to 6", level);
+    return static_cast<ItemTreasureLevel>(level);
+}
+
+/**
+ * @param kind                          Item kind as MM8's item generator at `0x4552CA` takes it.
+ * @return                              The same kind as the engine's item generator takes it.
+ * @throws Exception                    When MM8's generator has no category for `kind`.
+ */
+static RandomItemType mm8ItemKind(int kind) {
+    if (kind == std::to_underlying(RANDOM_ITEM_GEM) + 1)
+        return RANDOM_ITEM_GEM; // MM8's generator treats the kind past gems as gems.
+    if (kind == std::to_underlying(RANDOM_ITEM_ANY) || (kind >= std::to_underlying(RANDOM_ITEM_FIRST_SPAWNABLE) &&
+        kind <= std::to_underlying(RANDOM_ITEM_LAST_SPAWNABLE) && kind != std::to_underlying(RANDOM_ITEM_CLUB)))
+        return static_cast<RandomItemType>(kind);
+    throw Exception("MM8 shop item kind {} has no item category", kind);
+}
+
+static void generateMM8ShopItem(const mm8::ShopItemKinds &row, Item *item) {
+    pItemTable->generateItem(mm8TreasureLevel(row.level), mm8ItemKind(row.kinds[grng->random(4)]), item);
+    item->SetIdentified();
+}
+
 void GUIWindow_WeaponShop::generateShopItems(bool isSpecial) {
     std::array<Item, 12> &itemArray = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (int i = 0; i < mm8SlotCount(buildingType()); i++)
+            generateMM8ShopItem(mm8Stock(isSpecial).weaponShops.at(std::to_underlying(houseId())), &itemArray[i]);
+        pParty->InTheShopFlags[houseId()] = 0;
+        return;
+    }
     const ITEM_VARIATION variation = isSpecial ? weaponShopVariationSpecial[houseId()] : weaponShopVariationStandard[houseId()];
 
     for (int i = 0; i < itemAmountInShop[buildingType()]; i++) {
@@ -637,6 +681,12 @@ void GUIWindow_WeaponShop::generateShopItems(bool isSpecial) {
 
 void GUIWindow_ArmorShop::generateShopItems(bool isSpecial) {
     std::array<Item, 12> &itemArray = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (int i = 0; i < mm8SlotCount(buildingType()); i++)
+            generateMM8ShopItem(mm8Stock(isSpecial).armorShops.at(std::to_underlying(houseId()))[i >= 4], &itemArray[i]);
+        pParty->InTheShopFlags[houseId()] = 0;
+        return;
+    }
     const ITEM_VARIATION variationTop = isSpecial ? armorShopTopRowVariationSpecial[houseId()] : armorShopTopRowVariationStandard[houseId()];
     const ITEM_VARIATION variationBottom = isSpecial ? armorShopBottomRowVariationSpecial[houseId()] : armorShopBottomRowVariationStandard[houseId()];
 
@@ -660,6 +710,19 @@ void GUIWindow_ArmorShop::generateShopItems(bool isSpecial) {
 
 void GUIWindow_MagicShop::generateShopItems(bool isSpecial) {
     std::array<Item, 12> &itemArray = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const ItemTreasureLevel level = mm8TreasureLevel(mm8Stock(isSpecial).magicShopLevels.at(std::to_underlying(houseId())));
+        for (int i = 0; i < mm8SlotCount(buildingType()); i++) {
+            pItemTable->generateItem(level, RANDOM_ITEM_MICS, &itemArray[i]);
+            if (!isSpecial && pItemTable->items[itemArray[i].itemId].skill == SKILL_CLUB) {
+                itemArray[i].Reset();
+                itemArray[i].itemId = ITEM_POTION_BOTTLE; // MM8-Rel.exe trades a club in the standard stock for a bottle.
+            }
+            itemArray[i].SetIdentified();
+        }
+        pParty->InTheShopFlags[houseId()] = 0;
+        return;
+    }
     ItemTreasureLevel treasureLvl = isSpecial ? magicShopVariationSpecial[houseId()] : magicShopVariationStandard[houseId()];
 
     for (int i = 0; i < itemAmountInShop[buildingType()]; i++) {
@@ -672,6 +735,20 @@ void GUIWindow_MagicShop::generateShopItems(bool isSpecial) {
 
 void GUIWindow_AlchemyShop::generateShopItems(bool isSpecial) {
     std::array<Item, 12> &itemArray = isSpecial ? pParty->specialItemsInShops[houseId()] : pParty->standartItemsInShops[houseId()];
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const ItemTreasureLevel level = mm8TreasureLevel(mm8Stock(isSpecial).alchemistLevels.at(std::to_underlying(houseId())));
+        for (int i = 0; i < mm8SlotCount(buildingType()); i++) {
+            if (i < 6) {
+                itemArray[i].Reset();
+                itemArray[i].itemId = isSpecial ? static_cast<ItemId>(mm8FirstRecipe + grng->random(mm8RecipeCount)) : ITEM_POTION_BOTTLE;
+            } else {
+                pItemTable->generateItem(level, isSpecial ? RANDOM_ITEM_POTION : RANDOM_ITEM_REAGENT, &itemArray[i]);
+                itemArray[i].SetIdentified();
+            }
+        }
+        pParty->InTheShopFlags[houseId()] = 0;
+        return;
+    }
     ItemTreasureLevel treasureLvl = isSpecial ? alchemyShopVariationSpecial[houseId()] : alchemyShopVariationStandard[houseId()];
     RandomItemType bottomRowItemClass = isSpecial ? RANDOM_ITEM_POTION : RANDOM_ITEM_REAGENT;
 

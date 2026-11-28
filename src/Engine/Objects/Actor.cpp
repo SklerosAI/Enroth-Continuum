@@ -3348,6 +3348,10 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         }
     }
 
+    if (attackElement == DAMAGE_PHYSICAL && character->mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active()) {
+        character->playReaction(SPEECH_ATTACK_MISS); // MM8-Rel.exe 0x437D31.
+        return 0;
+    }
     if (character->IsWeak()) uDamageAmount /= 2;
     if (pMonster->buffs[ACTOR_BUFF_STONED].Active()) uDamageAmount = 0;
     v61 = pMonster->CalcMagicalDamageToActor(attackElement, uDamageAmount);

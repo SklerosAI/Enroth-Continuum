@@ -13,10 +13,10 @@ struct MonsterInfo;
 namespace mm8 {
 
 /**
- * Runs a Dark Elf or Vampire projectile ability: Blind, Darkfire Bolt, Lifedrain or Charm. See `castSpell` for the
- * parameters and the result.
+ * Runs a Dark Elf or Vampire ability, engine spells `SPELL_DARK_ELF_GLAMOUR` to `SPELL_VAMPIRE_MISTFORM`. See
+ * `castSpell` for the parameters and the result.
  *
- * @offset 0x42750E
+ * @offset 0x42D508, 0x42D5B8, 0x42750E, 0x42D6D6, 0x42D775
  */
 CastResult castDarkElfVampireSpell(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana,
                                    SpriteObject &sprite, Pid target, const AIDirection &direction);
@@ -82,5 +82,12 @@ int lifedrainDamage(int spellLevel, Mastery mastery);
  * @param damage                        Damage the hit deals, after resistances.
  */
 void lifedrainHeal(Character &caster, int monsterHp, int damage);
+
+/**
+ * @offset 0x43F49F
+ *
+ * @return                              Whether any party member has Levitate on, conscious or not.
+ */
+bool partyLevitates();
 
 } // namespace mm8

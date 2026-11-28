@@ -22,6 +22,7 @@
 
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4);
 static constexpr MonsterId MM8_MONSTER_MASTER_NECROMANCER = static_cast<MonsterId>(57);
+static constexpr MonsterId MM8_MONSTER_OGRE_WARRIOR = static_cast<MonsterId>(32);
 static constexpr MonsterId MM8_MONSTER_LESSER_FIRE_ELEMENTAL = static_cast<MonsterId>(73);
 static constexpr MonsterId MM8_MONSTER_FEAR = static_cast<MonsterId>(151);
 static constexpr MonsterId MM8_MONSTER_PIRATE_MAGI = static_cast<MonsterId>(188);
@@ -95,6 +96,10 @@ static void waitForRecovery(EngineController &game) {
 
 static auto mm8ActorBuffTape(ActorTapeRecorder &actorTapes, int actor, ActorBuff buff) {
     return actorTapes.custom(actor, [buff](const Actor &a) { return a.mm8Buffs[buff].Active(); });
+}
+
+static auto mm8CharacterBuffTape(CharacterTapeRecorder &charTapes, CharacterBuff buff) {
+    return charTapes.custom(0, [buff](const Character &c) { return c.mm8CharacterBuffs[buff].Active(); });
 }
 
 GAME_TEST(MM8RacialSpells, DarkfireBoltTakesLowerResistance) {
@@ -265,3 +270,104 @@ GAME_TEST(MM8RacialSpells, BlindedMonsterWandersFromFarTarget) {
     EXPECT_EQ(std::find(firstDecision, blindedStates.end(), Pursuing), blindedStates.end());
     EXPECT_CONTAINS(seeingStateTape, Pursuing);
 }
+
+GAME_TEST(MM8RacialSpells, GlamourRaisesMerchant) {
+    // Glamour adds half of the Dark Elf's skill plus 5 to Merchant. MM8 has no spellbook page yet, so the cast is the
+    // message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_DARK_ELF);
+    ASSERT_TRUE(pParty->pCharacters[0].knowsSpell(SPELL_DARK_ELF_GLAMOUR));
+    teachAbility(SPELL_DARK_ELF_GLAMOUR, SKILL_DARK_ELF_ABILITY, 7, MASTERY_EXPERT);
+    auto glamourTape = mm8CharacterBuffTape(charTapes, CHARACTER_BUFF_MM8_GLAMOUR);
+    auto expiryTape = charTapes.custom(0, [](const Character &c) { return c.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].expireTime; });
+    auto timeTape = tapes.time();
+    auto merchantTape = charTapes.skillLevel(0, SKILL_MERCHANT);
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_DARK_ELF_GLAMOUR);
+
+    EXPECT_EQ(glamourTape, tape(false, true));
+    EXPECT_EQ(merchantTape.delta(), 6); // (7 + 5) / 2.
+    EXPECT_EQ(mpTape.delta(), -5);
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(19000));
+    EXPECT_CONTAINS(timeTape, expiryTape.back() - mm8::spellDuration(300 * 7)); // Expert lasts 5 minutes per skill point.
+}
+
+GAME_TEST(MM8RacialSpells, TravelersBoonGivesThreePartyBuffs) {
+    // Travelers' Boon is Feather Fall, Torch Light and Wizard Eye at Expert. MM8 has no spellbook page yet, so the cast
+    // is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_DARK_ELF);
+    teachAbility(SPELL_DARK_ELF_TRAVELERS_BOON, SKILL_DARK_ELF_ABILITY, 3, MASTERY_EXPERT);
+    auto featherFallTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].skillMastery; });
+    auto torchLightTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].power; });
+    auto wizardEyeTape = tapes.custom([] { return pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].expireTime; });
+    auto timeTape = tapes.time();
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_DARK_ELF_TRAVELERS_BOON);
+
+    EXPECT_EQ(featherFallTape, tape(MASTERY_NONE, MASTERY_EXPERT));
+    EXPECT_EQ(torchLightTape, tape(0, 3));
+    EXPECT_EQ(mpTape.delta(), -10);
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(19010));
+    EXPECT_CONTAINS(timeTape, wizardEyeTape.back() - mm8::spellDuration(1800 * 3)); // Expert lasts 30 minutes per skill point.
+}
+
+GAME_TEST(MM8RacialSpells, LevitateLiftsParty) {
+    // Levitate is a buff on the Vampire, and the party levitates while anyone has it. MM8 has no spellbook page yet,
+    // so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    teachAbility(SPELL_VAMPIRE_LEVITATE, SKILL_VAMPIRE_ABILITY, 2, MASTERY_EXPERT);
+    auto levitatesTape = tapes.custom([] { return mm8::partyLevitates(); });
+    auto expiryTape = charTapes.custom(0, [](const Character &c) { return c.mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE].expireTime; });
+    auto timeTape = tapes.time();
+    auto mpTape = charTapes.mp(0);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_VAMPIRE_LEVITATE);
+
+    EXPECT_EQ(levitatesTape, tape(false, true));
+    EXPECT_EQ(mpTape.delta(), -10);
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(20010));
+    EXPECT_CONTAINS(timeTape, expiryTape.back() - mm8::spellDuration(600 * 2)); // Expert lasts 10 minutes per skill point.
+}
+
+GAME_TEST(MM8RacialSpells, MistformStopsPhysicalDamageBothWays) {
+    // A Vampire in Mistform takes no physical damage and deals none, while spells of other schools still land. MM8
+    // has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    teachAbility(SPELL_VAMPIRE_MISTFORM, SKILL_VAMPIRE_ABILITY, 2, MASTERY_GRANDMASTER);
+    castFromSpellbook(game, SPELL_VAMPIRE_MISTFORM);
+    waitForRecovery(game);
+    const int monster = spawnAhead(game, MM8_MONSTER_OGRE_WARRIOR, 150, 0, SPAWN_STATIONARY);
+    auto mistformTape = mm8CharacterBuffTape(charTapes, CHARACTER_BUFF_MM8_MISTFORM);
+    auto hpTape = charTapes.hp(0);
+    auto monsterHpTape = actorTapes.hp(monster);
+    auto monsterStateTape = actorTapes.aiState(monster);
+    test.startTaping();
+
+    game.tick(50); // The ogre swings at the Vampire.
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    waitForRecovery(game);
+    castFromSpellbook(game, SPELL_VAMPIRE_LIFEDRAIN);
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(5); // The bolt flies to the monster.
+
+    EXPECT_EQ(mistformTape, tape(true));
+    EXPECT_CONTAINS(monsterStateTape, AttackingMelee);
+    EXPECT_EQ(hpTape.size(), 1);
+    EXPECT_EQ(monsterHpTape.size(), 2); // Only Lifedrain hurts it.
+}
+
+
+

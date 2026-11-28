@@ -50,6 +50,46 @@ static void launchProjectile(CastSpellInfo *cast, int spellLevel, Mastery master
         ++pTurnEngine->pending_actions;
 }
 
+static int64_t glamourSeconds(Mastery mastery, int spellLevel) {
+    switch (mastery) {
+    case MASTERY_NOVICE:
+    case MASTERY_EXPERT:
+        return 300 * spellLevel;
+    case MASTERY_MASTER:
+        return 3600 * spellLevel;
+    case MASTERY_GRANDMASTER:
+        return 7200 * spellLevel;
+    default:
+        return 0;
+    }
+}
+
+static int64_t travelersBoonSeconds(Mastery mastery, int spellLevel) {
+    switch (mastery) {
+    case MASTERY_EXPERT:
+        return 1800 * spellLevel;
+    case MASTERY_MASTER:
+        return 3600 * spellLevel;
+    case MASTERY_GRANDMASTER:
+        return 7200 * spellLevel;
+    default:
+        return 0;
+    }
+}
+
+static int64_t levitateSeconds(Mastery mastery, int spellLevel) {
+    switch (mastery) {
+    case MASTERY_EXPERT:
+        return 600 * spellLevel;
+    case MASTERY_MASTER:
+        return 3600 * spellLevel;
+    case MASTERY_GRANDMASTER:
+        return 10800 * spellLevel;
+    default:
+        return 0;
+    }
+}
+
 static int64_t blindSeconds(Mastery mastery, int spellLevel) {
     switch (mastery) {
     case MASTERY_NOVICE:
@@ -88,14 +128,32 @@ static void endProjectile(int spriteIndex) {
 
 CastResult castDarkElfVampireSpell(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana,
                                    SpriteObject &sprite, Pid target, const AIDirection &direction) {
-    pParty->pCharacters[cast->casterCharacterIndex].SpendMana(mana);
+    Character &caster = pParty->pCharacters[cast->casterCharacterIndex];
+    caster.SpendMana(mana);
 
     switch (cast->uSpellID) {
+    case SPELL_DARK_ELF_GLAMOUR:
+        caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Apply(expiryIn(glamourSeconds(mastery, spellLevel)), mastery, (spellLevel + 5) / 2, 0, 0);
+        return CAST_RESULT_SUCCEEDED;
+    case SPELL_DARK_ELF_TRAVELERS_BOON: {
+        const Time expiry = expiryIn(travelersBoonSeconds(mastery, spellLevel));
+        EngineIocContainer::ResolveSpellFxRenderer()->SetPartyBuffAnim(SPELL_AIR_FEATHER_FALL);
+        pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL].Apply(expiry, MASTERY_EXPERT, 0, 0, 0);
+        pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Apply(expiry, MASTERY_EXPERT, 3, 0, 0);
+        pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].Apply(expiry, MASTERY_EXPERT, 0, 0, 0);
+        return CAST_RESULT_SUCCEEDED;
+    }
     case SPELL_DARK_ELF_BLIND:
     case SPELL_DARK_ELF_DARKFIRE_BOLT:
     case SPELL_VAMPIRE_LIFEDRAIN:
     case SPELL_VAMPIRE_CHARM:
         launchProjectile(cast, spellLevel, mastery, sprite, target, direction);
+        return CAST_RESULT_SUCCEEDED;
+    case SPELL_VAMPIRE_LEVITATE:
+        caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE].Apply(expiryIn(levitateSeconds(mastery, spellLevel)), mastery, 0, 0, 0);
+        return CAST_RESULT_SUCCEEDED;
+    case SPELL_VAMPIRE_MISTFORM:
+        caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(expiryIn(600 * spellLevel), mastery, 0, 0, 0);
         return CAST_RESULT_SUCCEEDED;
     default:
         assert(false);
@@ -184,6 +242,13 @@ void lifedrainHeal(Character &caster, int monsterHp, int damage) {
     caster.health += heal;
     if (caster.health > caster.GetMaxHealth())
         caster.health = caster.GetMaxHealth();
+}
+
+bool partyLevitates() {
+    for (const Character &character : pParty->pCharacters)
+        if (character.mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE].Active())
+            return true;
+    return false;
 }
 
 } // namespace mm8

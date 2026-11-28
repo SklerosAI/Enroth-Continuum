@@ -43,7 +43,7 @@ UNIT_TEST(MM6Executable, ReadsByVirtualAddress) {
 }
 
 UNIT_TEST(MM6Executable, CreationArrays) {
-    // Every class family starts with 73 stat points, two skills granted and nine more to choose from.
+    // Native families retain 73 points; the custom Minotaur family has the owner's extra two Endurance.
     const std::unique_ptr<MM6TestData> data = MM6TestData::open();
     if (!data)
         GTEST_SKIP() << mm6TestDataMissing;
@@ -51,7 +51,7 @@ UNIT_TEST(MM6Executable, CreationArrays) {
     const mm6::CreationRules &rules = mm6::creationRules();
     for (int family = 0; family < mm6::kClassFamilyCount; ++family) {
         SCOPED_TRACE(family);
-        EXPECT_EQ(std::ranges::fold_left(rules.startingStats[family], 0, std::plus()), 73);
+        EXPECT_EQ(std::ranges::fold_left(rules.startingStats[family], 0, std::plus()), family == 6 ? 75 : 73);
         EXPECT_EQ(std::ranges::count(rules.startingSkills[family], 1), 2);
         EXPECT_EQ(std::ranges::count(rules.startingSkills[family], 2), 9);
         EXPECT_EQ(std::ranges::count_if(rules.startingSkills[family], [](int code) { return code > 3; }), 0);

@@ -196,9 +196,14 @@ GAME_TEST(MM8WarlordRing, PhysicalSkillsTemporaryArmsmasterAndTransfer) {
         before[native] = first.getActualSkillValue(skill).level();
     }
     const Mastery classCap = first.maxSkillMastery(SKILL_ARMSMASTER);
+    ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_MAIN_HAND, Item(static_cast<ItemId>(1)))); // Native plain sword.
+    const int naturalDamageBonus = first.GetSkillBonus(ATTRIBUTE_MELEE_DMG_BONUS);
+    const Duration naturalRecovery = first.GetAttackRecoveryTime(false);
     Item ring(ITEM_MM8_WARLORDS_RING);
     ring.SetIdentified();
     ASSERT_TRUE(first.inventory.equip(ITEM_SLOT_RING1, ring));
+    EXPECT_EQ(first.GetSkillBonus(ATTRIBUTE_MELEE_DMG_BONUS), naturalDamageBonus + 30); // Rank 15, GM's double damage.
+    EXPECT_LT(first.GetAttackRecoveryTime(false), naturalRecovery);
     for (int native = 0; native < 39; ++native) {
         const Skill skill = *mm8::engineSkill(native);
         const bool physical = native <= 11 || native == 27 || native == 32 || native == 33;

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/MM6/MM6Decorations.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Party.h"
@@ -35,6 +36,8 @@ int LevelDecoration::GetGlobalEvent() {
 
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6::decorationGlobalEvent(uDecorationDescID, *grng);
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8EncodeDecorationEvent(mm8DecorationGlobalEvent(uDecorationDescID, *grng));
 
     switch (uDecorationDescID) {
         case DECORATION_NULL:
@@ -354,6 +357,8 @@ bool LevelDecoration::IsObeliskChestActive() {
 bool LevelDecoration::IsInteractive() {
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6::isInteractiveDecoration(uDecorationDescID);
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8IsInteractiveDecoration(uDecorationDescID);
 
     switch (uDecorationDescID) {
     case DECORATION_TRASH_HEAP_4:    // trash pile
@@ -381,8 +386,20 @@ bool LevelDecoration::IsInteractive() {
     return false;
 }
 
-int decorationEventBase() {
+static int decorationEventBase() {
     return engine->gameTitle() == GameTitle::MM6 ? mm6::MM6_DECORATION_EVENT_BASE : 380;
+}
+
+int decorationGlobalEvent(int state) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8DecodeDecorationEvent(state);
+    return state + decorationEventBase();
+}
+
+int decorationEventState(int eventId) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8EncodeDecorationEvent(eventId);
+    return eventId - decorationEventBase();
 }
 
 void RespawnGlobalDecorations() {

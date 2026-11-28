@@ -34,9 +34,12 @@
 #include "Engine/Evt/MM6CircusPrizeEvent.h"
 #include "Engine/Evt/MM6EventVariableDispatch.h"
 #include "Engine/Evt/MM6DoorSwitch.h"
+#include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Weather.h"
 #include "Engine/Objects/Decoration.h"
@@ -45,6 +48,7 @@
 #include "Engine/MM6/MM6ChestArtifactRefund.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Objects/Actor.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Random/Random.h"
@@ -108,6 +112,106 @@ static bool isOriginalOreSmithReward(const EvtContext &context, std::span<const 
             return false;
     }
     return true;
+}
+
+/**
+ * @return                              Roster index of each of MM8's five party slots, -1 for an empty slot.
+ */
+static std::array<int, 5> mm8PartyRosterIndexes() {
+    std::array<int, 5> result;
+    result.fill(-1);
+    for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+        result[i] = pParty->pCharacters.rosterIdAt(i);
+    return result;
+}
+
+/**
+ * Adds a roster character to the party, as adding to MM8's "Players" variable does.
+ *
+ * @param rosterIndex                   Roster index as the script holds it.
+ */
+static void mm8RecruitRosterCharacter(int rosterIndex) {
+    rosterIndex = mm8RosterIndex(rosterIndex);
+    const MM8Recruit recruit = mm8RecruitToParty(rosterIndex, mm8PartyRosterIndexes(), pParty->bTurnBasedModeOn);
+    if (recruit.outcome == MM8_RECRUIT_JOINED) {
+        std::vector<size_t> members;
+        for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+            members.push_back(pParty->pCharacters.rosterIdAt(i));
+        assert(recruit.slot == std::ssize(members));
+        members.push_back(rosterIndex);
+        pParty->pCharacters.setActiveRosterIds(members);
+    }
+    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+}
+
+/**
+ * Removes a member from the party, as subtracting from MM8's "Players" variable does. The party buffs the member cast
+ * end, and the member's roster quest bit is set.
+ *
+ * @param slot                          Party slot as the script holds it.
+ * @throws Exception                    For a slot no member holds.
+ */
+static void mm8DismissPartySlot(int slot) {
+    if (pParty->bTurnBasedModeOn)
+        return;
+    if (slot < 0 || slot >= std::ssize(pParty->pCharacters))
+        throw Exception("MM8 evt dismisses party slot {} of {}", slot, pParty->pCharacters.size());
+    for (SpellBuff &buff : pParty->pPartyBuffs)
+        if (buff.Active() && buff.caster == slot)
+            buff.Reset();
+    std::vector<size_t> members;
+    for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+        if (std::cmp_not_equal(i, slot))
+            members.push_back(pParty->pCharacters.rosterIdAt(i));
+    const size_t rosterIndex = pParty->pCharacters.rosterIdAt(slot);
+    pParty->pCharacters.setActiveRosterIds(members);
+    if (pParty->hasActiveCharacter() && pParty->activeCharacterIndex() >= std::ssize(pParty->pCharacters)) {
+        pParty->setActiveCharacterIndex(-1);
+        pParty->switchToNextActiveCharacter();
+    }
+    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+}
+
+/**
+ * The party's items as MM8's item counting events see them.
+ */
+struct MM8PartyItems {
+    std::vector<MM8MemberItems> members;
+    std::vector<std::vector<InventoryEntry>> backpacks; // Entry of each `MM8MemberItems::inventory` item, by member.
+};
+
+static MM8PartyItems mm8PartyItems() {
+    MM8PartyItems result;
+    for (Character &character : pParty->pCharacters) {
+        std::vector<InventoryEntry> backpack;
+        for (InventoryEntry entry : character.inventory.entries())
+            if (entry.zone() == INVENTORY_ZONE_GRID)
+                backpack.push_back(entry);
+        std::ranges::sort(backpack, {}, [](const InventoryEntry &entry) { return std::pair(entry.geometry().y, entry.geometry().x); });
+
+        MM8MemberItems &items = result.members.emplace_back();
+        for (const InventoryEntry &entry : backpack)
+            items.inventory.push_back(entry->itemId);
+        for (ItemSlot slot : items.equipped.indices())
+            if (InventoryEntry entry = character.inventory.entry(slot))
+                items.equipped[slot] = {entry->itemId, entry->IsBroken()};
+        result.backpacks.push_back(std::move(backpack));
+    }
+    return result;
+}
+
+/**
+ * @param type                          Item type.
+ * @return                              The random item type that rolls an item of `type`.
+ * @throws Exception                    When no random item type is limited to exactly `type`.
+ */
+static RandomItemType randomItemTypeOf(ItemType type) {
+    for (int i = std::to_underlying(RANDOM_ITEM_FIRST_SPAWNABLE); i <= std::to_underlying(RANDOM_ITEM_LAST_SPAWNABLE); i++) {
+        const RandomItemType randomType = static_cast<RandomItemType>(i);
+        if (itemTypeOrSkillForRandomItemType(randomType) == std::pair(type, SKILL_INVALID))
+            return randomType;
+    }
+    throw Exception("No random item type rolls items of type {}", std::to_underlying(type));
 }
 
 /**
@@ -1094,29 +1198,7 @@ bool EvtInterpreter::isValid() {
 }
 
 // TODO(captainurist): take a const reference once the MoveToMap data hacks below stop patching `ir`.
-/**
- * @param opcode                        An event opcode.
- * @return                              Whether MM8 gives it a meaning the shared interpreter doesn't implement: a
- *                                      summoned item rather than a sprite, a question with answers, a light group,
- *                                      a piecewise decoration mapping or actors counted dead while invisible.
- */
-static bool hasUnportedMM8Meaning(EvtOpcode opcode) {
-    switch (opcode) {
-    case EVENT_SummonItem:
-    case EVENT_InputString:
-    case EVENT_ToggleIndoorLight:
-    case EVENT_ChangeEvent:
-    case EVENT_CanShowTopic_IsActorKilled:
-        return true;
-    default:
-        return false;
-    }
-}
-
 EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
-    if (engine->gameTitle() == GameTitle::MM8 && hasUnportedMM8Meaning(ir.opcode))
-        throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
-
     switch (ir.opcode) {
         case EVENT_Exit:
             return {EVT_FLOW_STOP};
@@ -1464,6 +1546,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     return {EVT_FLOW_JUMP, ir.target_step};
                 break;
             }
+            if (ir.data.variable_descr.type == VAR_MM8_Players) {
+                if (mm8IsRosterCharacterInParty(mm8RosterIndex(ir.data.variable_descr.value), mm8PartyRosterIndexes()))
+                    return {EVT_FLOW_JUMP, ir.target_step};
+                break;
+            }
             if (!validateVariableValue(ir))
                 break;
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
@@ -1516,6 +1603,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (isMM6MapByteVariable(ir.data.variable_descr.type)) {
                 mm6CurrentMapByteState().add(std::to_underlying(ir.data.variable_descr.type),
                                              ir.data.variable_descr.value);
+                break;
+            }
+            if (ir.data.variable_descr.type == VAR_MM8_Players) {
+                mm8RecruitRosterCharacter(ir.data.variable_descr.value);
                 break;
             }
             if (!validateVariableValue(ir))
@@ -1578,6 +1669,10 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (isMM6MapByteVariable(ir.data.variable_descr.type)) {
                 mm6CurrentMapByteState().subtract(std::to_underlying(ir.data.variable_descr.type),
                                                   ir.data.variable_descr.value);
+                break;
+            }
+            if (ir.data.variable_descr.type == VAR_MM8_Players) {
+                mm8DismissPartySlot(ir.data.variable_descr.value);
                 break;
             }
             if (!validateVariableValue(ir))
@@ -1680,10 +1775,20 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                           ir.data.monster_descr.group, ir.data.monster_descr.name_id);
             break;
         case EVENT_CastSpell: {
+            SpellId spell = ir.data.spell_descr.spell_id;
+            if (engine->gameTitle() == GameTitle::MM8) {
+                std::optional<SpellId> engineSpell = mm8::engineSpell(std::to_underlying(spell));
+                if (!engineSpell) {
+                    // TODO: MM8's out01.evt also casts spell 136, a projectile past MM8's spellbook.
+                    MM_ERROR("Skipping step {} of evt event {}, MM8 spell {} has no engine spell", ir.step, _context.eventId, std::to_underlying(spell));
+                    break;
+                }
+                spell = *engineSpell;
+            }
             Mastery mastery = ir.data.spell_descr.spell_mastery;
             if (engine->gameTitle() == GameTitle::MM8 && (mastery < MASTERY_NOVICE || mastery > MASTERY_GRANDMASTER))
                 mastery = MASTERY_NOVICE; // MM8-Rel.exe casts an out-of-range mastery as novice (0x4473C6).
-            eventCastSpell(ir.data.spell_descr.spell_id, mastery, ir.data.spell_descr.spell_level,
+            eventCastSpell(spell, mastery, ir.data.spell_descr.spell_level,
                          Vec3f(ir.data.spell_descr.fromx, ir.data.spell_descr.fromy, ir.data.spell_descr.fromz),
                          Vec3f(ir.data.spell_descr.tox, ir.data.spell_descr.toy, ir.data.spell_descr.toz));
             break;
@@ -1742,6 +1847,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_RandomGoTo:
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
+            if (engine->gameTitle() == GameTitle::MM8)
+                throw Exception("MM8 InputString needs its answers, and where MM8 reads global.evt's answer strings is not known");
             if (engine->gameTitle() == GameTitle::MM6) {
                 if (pGUIWindow_BranchlessDialogue)
                     return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.
@@ -1810,12 +1917,31 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             // Trigger, must be skipped but can be encountered in vanilla
             return {EVT_FLOW_STOP};
         case EVENT_ToggleIndoorLight:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+                    mm8ToggleIndoorLightGroup(pIndoor->lights, ir.data.light_descr.light_id, ir.data.light_descr.is_enable);
+                break;
+            }
             pIndoor->toggleLight(ir.data.light_descr.light_id, ir.data.light_descr.is_enable);
             break;
         case EVENT_PressAnyKey:
             startBranchlessDialogue(EVENT_PressAnyKey, continuation(ir.step + 1));
             return {EVT_FLOW_YIELD};
         case EVENT_SummonItem:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const MM8SummonedItem summoned = mm8DecodeSummonItem(ir.data.summon_item_descr.item);
+                Item item;
+                item.Reset();
+                if (summoned.randomLevel)
+                    pItemTable->generateItem(*summoned.randomLevel, randomItemTypeOf(pItemTable->items[summoned.itemId].type), &item);
+                item.itemId = summoned.itemId;
+                item.SetIdentified();
+                SpriteObject::dropItemAt(pItemTable->items[item.itemId].spriteId,
+                                         Vec3f(ir.data.summon_item_descr.x, ir.data.summon_item_descr.y, ir.data.summon_item_descr.z),
+                                         ir.data.summon_item_descr.speed, ir.data.summon_item_descr.count, ir.data.summon_item_descr.random_rotate,
+                                         0, &item);
+                break;
+            }
             SpriteObject::dropItemAt(ir.data.summon_item_descr.sprite, Vec3f(ir.data.summon_item_descr.x, ir.data.summon_item_descr.y, ir.data.summon_item_descr.z),
                                      ir.data.summon_item_descr.speed, ir.data.summon_item_descr.count, ir.data.summon_item_descr.random_rotate);
             break;
@@ -1919,21 +2045,16 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         }
         case EVENT_ChangeEvent:
         {
-            // The operand is the absolute id of the global event to run on the next click, and the byte in decorVars
-            // stores it relative to decorationEventBase() through a mod-256 store, so the round trip only works for
-            // ids in [base, base + 255]. All shipped records fit - every non-zero operand in MM7's evt files is in
-            // [383, 415], and in MM6's in [410, 443]. MM8 data doesn't fit. Its global.evt uses ids 268-289 and
-            // 531-570, and its engine maps them piecewise - states 0-21 are events 268-289, states 23-62 are events
-            // 531-570, everything else passes through unchanged. Read out of the PS2 SLPS_250.31 binary at 0xa33e0
-            // and 0xa3418, the PC MM8.exe is presumed to match.
-            // TODO(captainurist): make the state<->event mapping piecewise for MM8 before feeding MM8 data through here.
+            // In MM6 and MM7 the byte in decorVars holds the event relative to a base through a mod-256 store, so
+            // the round trip only works for ids in [base, base + 255]. Every non-zero operand in MM7's evt files is
+            // in [383, 415], and in MM6's in [410, 443].
             if (_context.objectPid.type() != OBJECT_Decoration) {
                 MM_ERROR("Skipping step {} of evt event {}, ChangeEvent ran without a decoration", ir.step, _context.eventId);
                 break;
             }
             LevelDecoration &decoration = pLevelDecorations[_context.objectPid.id()];
             if (ir.data.event_id) {
-                engine->_persistentVariables.decorVars[decoration.eventVarId] = ir.data.event_id - decorationEventBase();
+                engine->_persistentVariables.decorVars[decoration.eventVarId] = decorationEventState(ir.data.event_id);
             } else {
                 engine->_persistentVariables.decorVars[decoration.eventVarId] = 0;
                 decoration.uFlags |= LEVEL_DECORATION_INVISIBLE;
@@ -1982,8 +2103,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         }
         case EVENT_IsActorKilled: {
             if (engine->gameTitle() == GameTitle::MM8) {
-                if (mm8IsActorKilled(pActors, GetAlertStatus(), ir.data.actor_descr.policy, ir.data.actor_descr.param, ir.data.actor_descr.num,
-                                     ir.data.actor_descr.invisible_as_dead))
+                if (mm8IsActorKilled(pActors, GetAlertStatus(), ir.data.actor_descr.policy, ir.data.actor_descr.param,
+                                     ir.data.actor_descr.num, ir.data.actor_descr.invisible_as_dead))
                     return {EVT_FLOW_JUMP, ir.target_step};
                 break;
             }
@@ -2073,12 +2194,44 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             assert(false);
             break;
         case EVENT_StopAnimation:
-        case EVENT_CheckItemsCount:
-        case EVENT_RemoveItems:
+            if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+                if (std::optional<int> door = mm8DoorToStop(pIndoor->doors, ir.data.door_descr.door_id))
+                    pauseDoorAnimation(*door);
+            break;
+        case EVENT_CheckItemsCount: {
+            const auto &range = ir.data.items_count_descr;
+            if (mm8CountEventItems(pParty->pPickedItem.itemId, mm8PartyItems().members, range.min_item, range.max_item) >= range.count)
+                return {EVT_FLOW_JUMP, ir.target_step};
+            break;
+        }
+        case EVENT_RemoveItems: {
+            const auto &range = ir.data.items_count_descr;
+            MM8PartyItems items = mm8PartyItems();
+            for (const MM8ItemLocation &location : mm8EventItemsToRemove(pParty->pPickedItem.itemId, items.members, range.min_item,
+                                                                         range.max_item, range.count)) {
+                if (location.member == -1) {
+                    pParty->takeHoldingItem();
+                    continue;
+                }
+                CharacterInventory &inventory = pParty->pCharacters[location.member].inventory;
+                if (location.slot != ITEM_SLOT_INVALID) {
+                    inventory.take(inventory.entry(location.slot));
+                } else {
+                    inventory.take(items.backpacks[location.member][location.inventoryIndex]);
+                }
+            }
+            break;
+        }
         case EVENT_SpecialJump:
+            throw Exception("MM8 SpecialJump, which launches the party as a sprite object, is not implemented yet");
         case EVENT_IsTotalBountyHuntingAwardInRange:
+            if (mm8IsTotalBountyInRange(pParty->uNumBountiesCollected, ir.data.gold_range_descr.min, ir.data.gold_range_descr.max))
+                return {EVT_FLOW_JUMP, ir.target_step};
+            break;
         case EVENT_IsNPCInParty:
-            throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir.opcode));
+            if (pParty->pCharacters.rosterAt(mm8RosterIndex(ir.data.roster_id)).CanAct())
+                return {EVT_FLOW_JUMP, ir.target_step};
+            break;
         case EVENT_RefundChestArtifacts:
             if (engine->gameTitle() != GameTitle::MM6 || ir.gameTitle != GameTitle::MM6)
                 throw Exception("MM6-only evt opcode {} in another title", std::to_underlying(ir.opcode));
@@ -2118,9 +2271,6 @@ int EvtInterpreter::checkTopicStep(int step) {
     const EvtInstruction *ir = instructionAt(step);
     if (!ir)
         return -1;
-
-    if (engine->gameTitle() == GameTitle::MM8 && hasUnportedMM8Meaning(ir->opcode))
-        throw Exception("MM8 evt opcode {} is not implemented yet", std::to_underlying(ir->opcode));
 
     switch (ir->opcode) {
     case EVENT_Exit:
@@ -2180,6 +2330,11 @@ int EvtInterpreter::checkTopicStep(int step) {
                 return ir->target_step;
             break;
         }
+        if (ir->data.variable_descr.type == VAR_MM8_Players) {
+            if (mm8IsRosterCharacterInParty(mm8RosterIndex(ir->data.variable_descr.value), mm8PartyRosterIndexes()))
+                return ir->target_step;
+            break;
+        }
         if (!validateVariableValue(*ir))
             break;
         for (Character &player : pParty->pCharacters)
@@ -2191,6 +2346,12 @@ int EvtInterpreter::checkTopicStep(int step) {
         _canShowTopic = ir->data.can_show_npc_dialogue;
         break;
     case EVENT_CanShowTopic_IsActorKilled:
+        if (engine->gameTitle() == GameTitle::MM8) {
+            if (mm8IsActorKilled(pActors, GetAlertStatus(), ir->data.actor_descr.policy, ir->data.actor_descr.param,
+                                 ir->data.actor_descr.num, ir->data.actor_descr.invisible_as_dead))
+                return ir->target_step;
+            break;
+        }
         // TODO: enconunter and process
         assert(false);
 #if 0

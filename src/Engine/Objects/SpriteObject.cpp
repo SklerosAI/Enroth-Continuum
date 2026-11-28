@@ -688,7 +688,7 @@ bool SpriteObject::dropItemAt(SpriteId sprite, Vec3f pos, int speed, int count,
         pSpellObject.containing_item = *item;
     }
 
-    if (!(pSpellObject.uAttributes & SPRITE_IGNORE_RANGE)) {
+    if (!(pSpellObject.uAttributes & SPRITE_IGNORE_RANGE) && !(item && engine->gameTitle() == GameTitle::MM8)) {
         for (ItemId i : pItemTable->items.indices()) {
             if (pItemTable->items[i].spriteId == sprite) {
                 pSpellObject.containing_item.itemId = i;

@@ -14,9 +14,39 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Tables/ItemTable.h"
 
+#include "Library/Random/RandomEngine.h"
+
 #include "Utility/Exception.h"
 
 static constexpr int mm8PartySize = 5;
+
+bool mm8IsInteractiveDecoration(DecorationId id) {
+    const int row = std::to_underlying(id);
+    return (row >= 192 && row <= 216) || row == 227;
+}
+
+int mm8DecorationGlobalEvent(DecorationId id, RandomEngine &rng) {
+    const int row = std::to_underlying(id);
+    if (row >= 205 && row <= 216)
+        return row - 205 + 531;
+    switch (row) {
+    case 192: return 282;
+    case 193: return 285;
+    case 194: return 276 + rng.random(5);
+    case 195: return 287;
+    case 196: return 283;
+    case 197: return 284;
+    case 198: return 289;
+    case 199:
+    case 227: return 268 + rng.random(8);
+    case 200: return 286;
+    case 201: return 543 + rng.random(7);
+    case 202: return 550 + rng.random(7);
+    case 203: return 557 + rng.random(7);
+    case 204: return 564 + rng.random(7);
+    default: return 0;
+    }
+}
 
 int mm8EncodeDecorationEvent(int eventId) {
     if (eventId >= 268 && eventId <= 289)
@@ -95,7 +125,7 @@ static bool mm8ActorMatchesKillCheck(const Actor &actor, ActorKillCheckPolicy po
     case std::to_underlying(KILL_CHECK_ANY): return true;
     case std::to_underlying(KILL_CHECK_GROUPID): return actor.group == static_cast<unsigned int>(param);
     case std::to_underlying(KILL_CHECK_MONSTERID): return actor.monsterInfo.id == static_cast<MonsterId>(param);
-    case 4: return actor.uniqueNameIndex == param;
+    case std::to_underlying(KILL_CHECK_UNIQUE_NAME): return actor.uniqueNameIndex == param;
     default: return false;
     }
 }
@@ -114,7 +144,7 @@ bool mm8IsActorKilled(const std::deque<Actor> &actors, bool alertStatus, ActorKi
             total = 1;
             dead = mm8ActorCountsAsDead(actor, invisibleAsDead);
         }
-    } else if (std::to_underlying(policy) >= 0 && std::to_underlying(policy) <= 4) {
+    } else if (std::to_underlying(policy) >= 0 && std::to_underlying(policy) <= std::to_underlying(KILL_CHECK_UNIQUE_NAME)) {
         for (const Actor &actor : actors) {
             if (!alertMatches(actor) || !mm8ActorMatchesKillCheck(actor, policy, param))
                 continue;

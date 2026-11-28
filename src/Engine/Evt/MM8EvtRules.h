@@ -6,14 +6,32 @@
 #include <string_view>
 #include <vector>
 
+#include "Engine/Data/DecorationEnums.h"
 #include "Engine/Objects/ActorEnums.h"
 #include "Engine/Objects/ItemEnums.h"
 
 #include "Utility/IndexedArray.h"
 
 class Actor;
+class RandomEngine;
 struct BLVDoor;
 struct BLVLight;
+
+/**
+ * @param id                            MM8 decoration list row.
+ * @return                              Whether a decoration with this row and no map event runs a global event, as
+ *                                      MM8-Rel.exe 0x44A961 decides: rows 192 to 216 and row 227.
+ */
+bool mm8IsInteractiveDecoration(DecorationId id);
+
+/**
+ * Ports MM8-Rel.exe 0x44F3E7, which picks the first global event of an interactive decoration on respawn.
+ *
+ * @param id                            MM8 decoration list row.
+ * @param rng                           Random engine. Rows that start on one of several events draw one roll.
+ * @return                              The global event, or 0 for a row that isn't interactive.
+ */
+int mm8DecorationGlobalEvent(DecorationId id, RandomEngine &rng);
 
 /**
  * @param eventId                       Global event a ChangeEvent assigns to the clicked decoration, not zero.
@@ -75,7 +93,7 @@ void mm8ToggleIndoorLightGroup(std::span<BLVLight> lights, int group, bool enabl
 std::optional<int> mm8DoorToStop(std::span<const BLVDoor> doors, int operand);
 
 /**
- * MM8's IsActorKilled and its topic form. MM8 adds kill check policy 4, actors whose unique name index matches.
+ * MM8's IsActorKilled and its topic form. MM8 adds `KILL_CHECK_UNIQUE_NAME`.
  *
  * @param actors                        Actors of the map, by actor id.
  * @param alertStatus                   The map's alert status. Only actors whose `ACTOR_UNKNOW7` flag matches it count.

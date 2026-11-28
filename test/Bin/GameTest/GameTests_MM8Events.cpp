@@ -1,0 +1,147 @@
+#include <algorithm>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIChest.h"
+
+#include "Utility/Exception.h"
+
+static void createHero(EngineController &game) {
+    // Creates the MM8 hero with the default class and enters the first map.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+}
+
+static int decorationAt(Vec3f position) {
+    for (size_t i = 0; i < pLevelDecorations.size(); i++)
+        if (pLevelDecorations[i].vPosition == position)
+            return i;
+    throw Exception("No decoration at ({}, {}, {})", position.x, position.y, position.z);
+}
+
+static void clickDecoration(EngineController &game, int decoration) {
+    game.pointMouseAtDecoration(decoration);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+}
+
+GAME_TEST(MM8Events, DecorationRaisesAStatOnce) {
+    // Clicking one of MM8's stat-raising decorations did nothing, and the ChangeEvent that empties it threw.
+    createHero(game);
+    const Vec3f decorationPos(3744, 14632, 544);
+    const int decoration = decorationAt(decorationPos);
+    const int firstEvent = decorationGlobalEvent(engine->_persistentVariables.decorVars[pLevelDecorations[decoration].eventVarId]);
+    ASSERT_GE(firstEvent, 269); // 268 does nothing, 269 to 275 each raise one base stat by 2 and switch to 268.
+    ASSERT_LE(firstEvent, 275);
+    game.teleportTo(engine->_currentLoadedMapId, decorationPos - Vec3f(300, 0, 0), 0);
+    game.tick();
+
+    auto statsTape = charTapes.custom(0, [](const Character &character) {
+        int total = 0;
+        for (Attribute stat : allStatAttributes())
+            total += character._stats[stat];
+        return total;
+    });
+    test.startTaping();
+    clickDecoration(game, decoration);
+    clickDecoration(game, decoration);
+    test.stopTaping();
+
+    EXPECT_EQ(statsTape.delta(), 2);
+}
+
+GAME_TEST(MM8Events, PalmTreeDropsReagent) {
+    // MM8's SummonItem threw, so the palm tree next to the starting point dropped nothing.
+    createHero(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_REPAIR, CombinedSkillValue(3, MASTERY_NOVICE)); // The palm tree checks MM8 skill 26.
+    const Vec3f palmPos(3896, 8080, 544);
+    const int palm = decorationAt(palmPos);
+    game.teleportTo(engine->_currentLoadedMapId, palmPos - Vec3f(300, 0, 0), 0);
+    game.tick();
+
+    auto reagentsTape = tapes.custom([] {
+        return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &object) {
+            const int item = std::to_underlying(object.containing_item.itemId);
+            return (item == 200 || item == 205 || item == 210 || item == 215 || item == 220) && object.containing_item.IsIdentified();
+        });
+    });
+    auto qbitTape = tapes.questBit(static_cast<QuestBit>(270));
+    test.startTaping();
+    clickDecoration(game, palm);
+    test.stopTaping();
+
+    EXPECT_EQ(reagentsTape.delta(), 1);
+    EXPECT_EQ(qbitTape, tape(false, true));
+}
+
+GAME_TEST(MM8Events, RecruitTakesSecondSlot) {
+    // Adding a roster index to MM8's "Players" variable threw instead of recruiting the character. No shipped script
+    // adds to it, so the test runs the instruction itself, then opens the Dagger Wound chest that checks the recruit.
+    createHero(game);
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
+    game.tick();
+
+    auto sizeTape = tapes.custom([] { return static_cast<int>(pParty->pCharacters.size()); });
+    auto qbitTape = tapes.questBit(static_cast<QuestBit>(402));
+    auto chestTape = tapes.custom([] { return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->chestId() : -1; });
+    test.startTaping();
+
+    game.pointMouseAtFace(3391);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+
+    EvtInterpreter interpreter;
+    EvtInstruction recruit(EVENT_Add);
+    recruit.data.variable_descr.type = VAR_MM8_Players;
+    recruit.data.variable_descr.value = 2;
+    EXPECT_EQ(interpreter.executeInstruction(recruit).type, EVT_FLOW_NEXT);
+    game.tick();
+
+    game.pointMouseAtFace(3391);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    test.stopTaping();
+
+    EXPECT_EQ(sizeTape, tape(1, 2));
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), 2);
+    EXPECT_EQ(qbitTape, tape(false, true));
+    EXPECT_EQ(chestTape, tape(-1, 0, -1, 3));
+}

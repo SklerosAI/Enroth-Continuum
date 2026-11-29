@@ -342,6 +342,12 @@ to the gold-find routine 0x41EDE0 instead, the one every shared gold find uses: 
 hirelings' share, the "You found ... gold" status line and sound 200. The port does the same through
 `Party::foundGold`, and the chest takes the pile out with the credited gold in one staged step (`takeMm6ChestItem`).
 
+Right-click identification and repair update the live item and its native chest condition word together. Other
+item fields, opaque bytes, chest RNG and reroll eligibility remain unchanged; inspection does not claim the loot.
+The port supports Space to collect one item from the current page and Control+Space to collect across pages.
+Both use the same native pickup transaction as a mouse click. Items go to the active backpack when space permits;
+an item that does not fit remains on the cursor. Taking loot ends that chest's reroll eligibility.
+
 Chest types 1, 2 and 6 put their grid at (18, 30), the others at (42, 34) (`MM6ChestTypeLayout.h`). The click, the
 hover name and the right-click info box all map the cursor through the chest's own type. Of the 53 maps a game test
 could enter (all but the 14 dungeons no map script leads to), d04, d08, d09, d11, t2 and t7 have chests of types 2

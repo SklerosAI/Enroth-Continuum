@@ -73,6 +73,8 @@ inline bool chestMatchesOpenRecord(const Chest &chest, const ChestRecord &record
  * @param partyGold                     Party's gold before the action.
  * @param netGoldCredit                 What the party keeps of the gold pile at `gridPoint`, empty unless the cell
  *                                      holds one.
+ * @param inspection                    Optional slot and inspected copy; only native identification/repair flags
+ *                                      may change, without taking the item or triggering another trap attempt.
  * @return                              The chests, sidecar, chest RNG, taken item, party gold and trap outcome after
  *                                      the action, or empty if anything refuses.
  */
@@ -80,7 +82,7 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
     const ChestLiveBinding &binding, int chestIndex, std::span<const std::uint8_t> dchest,
     const ChestIconLookup &iconLookup, ChestInteractionAction action = ChestInteractionAction::OpenOnly,
     Pointi gridPoint = {}, const std::optional<ChestTrapCheck> &trapCheck = std::nullopt, int page = 0, int partyGold = 0,
-    std::optional<int> netGoldCredit = std::nullopt) {
+    std::optional<int> netGoldCredit = std::nullopt, const std::optional<std::pair<int, Item>> &inspection = std::nullopt) {
     if (binding.title != GameTitle::MM6 || !binding.chests || binding.chests->size() != 20 ||
         !binding.deltaBytes || binding.deltaBytes->empty() || !binding.titleState ||
         !binding.titleState->ready || chestIndex < 0 || chestIndex >= 20 ||
@@ -111,6 +113,28 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
         ChestFirstOpenInput input;
         input.title = GameTitle::MM6;
         input.record = records[chestIndex];
+        if (inspection) {
+            const auto &[slot, inspected] = *inspection;
+            if (action != ChestInteractionAction::OpenOnly || slot < 0 || slot >= 140 || !(readChest16(input.record, 2) & 2u))
+                return std::nullopt;
+            const InventoryConstEntry original = (*binding.chests)[chestIndex].inventory.entry(slot);
+            if (!original || !original->mm6RawRecord || inspected.mm6RawRecord != original->mm6RawRecord ||
+                (original->IsIdentified() && !inspected.IsIdentified()) || (!original->IsBroken() && inspected.IsBroken()) ||
+                ((static_cast<std::uint32_t>(original->flags) ^ static_cast<std::uint32_t>(inspected.flags)) & ~3u))
+                return std::nullopt;
+            const auto source = std::span(input.record).subspan(4 + slot * 28, 28);
+            if (!std::equal(source.begin(), source.end(), original->mm6RawRecord->begin()))
+                return std::nullopt;
+            Item normalized = inspected;
+            normalized.flags = original->flags;
+            Item_MM7 before{}, after{};
+            snapshot(*original, &before, tags::context<ItemSlot>(ITEM_SLOT_INVALID));
+            snapshot(normalized, &after, tags::context<ItemSlot>(ITEM_SLOT_INVALID));
+            if (std::memcmp(&before, &after, sizeof(before)) != 0)
+                return std::nullopt;
+            // Inspection changes only the two native condition bits, preserving all opaque source bytes.
+            writeChest32(input.record, 4 + slot * 28 + 20, static_cast<std::uint32_t>(inspected.flags));
+        }
         input.chestIndex = chestIndex;
         input.dchest = dchest;
         input.lcgState = binding.titleState->lcgState;
@@ -128,7 +152,7 @@ inline std::optional<ChestOpenOwnerCandidate> stageChestOpenOwner(
         ChestOpenOwnerCandidate result;
         ChestRecord record = opened->record;
         result.nextLcgState = opened->nextLcgState;
-        if (action == ChestInteractionAction::OpenOnly && (readChest16(record, 2) & 1u)) {
+        if (!inspection && action == ChestInteractionAction::OpenOnly && (readChest16(record, 2) & 1u)) {
             if (!trapCheck)
                 return std::nullopt;
             if (trapCheck->activeCharacter && trapCheck->mapDifficulty) {

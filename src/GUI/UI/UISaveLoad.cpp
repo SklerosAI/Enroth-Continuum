@@ -174,12 +174,13 @@ void GUIWindow_SaveLoad::scrollWithMouse(Pointi mousePos) {
 }
 
 void GUIWindow_SaveLoad::drawSaveLoad() {
+    const bool mm6 = engine->gameTitle() == GameTitle::MM6;
     if (hasSelectedSlot() && !selectedSlot().fileName.empty()) {
         const SavegameSlot &slot = selectedSlot();
-        Recti titleRect(frameRect.x + 240, (frameRect.y - assets->pFontSmallnum->GetHeight()) + 157,
+        Recti titleRect(frameRect.x + (mm6 ? 248 : 240), (frameRect.y - assets->pFontSmallnum->GetHeight()) + 157,
                         220, assets->pFontSmallnum->GetHeight());
         if (slot.thumbnail)
-            render->DrawQuad2D(slot.thumbnail.get(), {frameRect.x + 276, frameRect.y + 171});
+            render->DrawQuad2D(slot.thumbnail.get(), frameRect.topLeft() + (mm6 ? Pointi(283, 160) : Pointi(276, 171)));
 
         // Draw map name
         GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White,
@@ -187,7 +188,7 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
 
         // Draw date
         CivilTime time = slot.header.playingTime.toCivilTime();
-        titleRect.y = frameRect.y + 261;
+        titleRect.y = frameRect.y + (mm6 ? 274 : 261);
         std::string str = fmt::format(
             "{} {}:{:02} {}\n{} {} {}",
             localization->dayName(time.dayOfWeek - 1),

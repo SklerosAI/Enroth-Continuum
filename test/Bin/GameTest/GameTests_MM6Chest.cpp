@@ -985,6 +985,122 @@ GAME_TEST(MM6ChestReroll, RerollRollsTheRandomLootAgain) {
     }
 }
 
+GAME_TEST(MM6ChestReroll, InspectingAnItemDoesNotBlockMousePickup) {
+    for (bool fortune : {false, true}) {
+        SCOPED_TRACE(fmt::format("fortune={}", fortune));
+        test.prepareForNextTest();
+        const std::filesystem::path profile = createTempProfile();
+        MM_AT_SCOPE_EXIT({
+            game.runGameRoutine([] {
+                mm6::disarmFirstMapManualSave();
+                mm6::testing::setNativeProfileRootForTest({});
+            });
+            std::filesystem::remove_all(profile);
+        });
+        game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+        ScopedModFlag reroll("ENROTH_MM6_CHEST_REROLL", !fortune);
+        ScopedModFlag fortuneFlag("ENROTH_MM6_MONSTER_LOOT_REROLL", fortune);
+        startNewGameThroughInput(game);
+        mm6::chestTitleState().lcgState = 0;
+        game.teleportTo(pMapTable->GetMapInfo("d08.blv"), Vec3f(2624, 4344, 0), 90, -20);
+        pParty->activeCharacter().setSkillValue(SKILL_ITEM_ID, CombinedSkillValue(20, MASTERY_MASTER));
+        game.pointMouseAtDecoration(0);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        InventoryEntry entry = vChests[1].inventory.find(static_cast<ItemId>(28));
+        ASSERT_TRUE(entry);
+        ASSERT_FALSE(entry->IsIdentified());
+        const Pointi point = chestTable[vChests[1].chestTypeId].inventoryOffset + entry.geometry().topLeft() * 32 + Pointi(16, 16);
+        game.pressButton(BUTTON_RIGHT, point);
+        game.tick();
+        game.releaseButton(BUTTON_RIGHT);
+        game.tick();
+        ASSERT_TRUE(vChests[1].inventory.find(static_cast<ItemId>(28))->IsIdentified());
+        ASSERT_NE(chestRerollButton(), nullptr); // Inspection must not claim the loot.
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        saveAndLoad(game);
+        game.pointMouseAtDecoration(0);
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+        ASSERT_TRUE(vChests[1].inventory.find(static_cast<ItemId>(28))->IsIdentified());
+        ASSERT_NE(chestRerollButton(), nullptr);
+        game.pressAndReleaseButton(BUTTON_LEFT, point);
+        game.tick();
+        EXPECT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(28));
+        EXPECT_TRUE(pParty->pPickedItem.IsIdentified());
+        EXPECT_FALSE(vChests[1].inventory.find(static_cast<ItemId>(28)));
+        EXPECT_EQ(chestRerollButton(), nullptr);
+    }
+}
+
+GAME_TEST(MM6ChestReroll, SpaceTakesOneItemThroughNativeOwnership) {
+    ScopedModFlag fortune("ENROTH_MM6_MONSTER_LOOT_REROLL", true);
+    startNewGameThroughInput(game);
+    standAtShadowGuildHideoutChest1(game);
+    openShadowGuildHideoutChest1(game);
+    const auto count = [] { return std::ranges::distance(vChests[1].inventory.entries()); };
+    const int before = count();
+    ASSERT_GT(before, 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    EXPECT_EQ(count(), before - 1);
+    EXPECT_EQ(chestRerollButton(), nullptr);
+    EXPECT_EQ(current_screen_type, SCREEN_CHEST);
+}
+
+GAME_TEST(MM6ChestReroll, ControlSpaceTakesAllItemsWithoutDuplicates) {
+    ScopedModFlag fortune("ENROTH_MM6_MONSTER_LOOT_REROLL", true);
+    startNewGameThroughInput(game);
+    standAtShadowGuildHideoutChest1(game);
+    openShadowGuildHideoutChest1(game);
+    std::multiset<int> expected;
+    for (InventoryEntry entry : pParty->activeCharacter().inventory.entries())
+        expected.insert(static_cast<int>(entry->itemId));
+    for (InventoryEntry entry : vChests[1].inventory.entries())
+        if (!entry->isGold())
+            expected.insert(static_cast<int>(entry->itemId));
+    game.pressKey(PlatformKey::KEY_CONTROL);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_CONTROL);
+    game.tick();
+    EXPECT_EQ(std::ranges::distance(vChests[1].inventory.entries()), 0);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    std::multiset<int> actual;
+    for (InventoryEntry entry : pParty->activeCharacter().inventory.entries())
+        actual.insert(static_cast<int>(entry->itemId));
+    EXPECT_EQ(actual, expected);
+    EXPECT_EQ(chestRerollButton(), nullptr);
+}
+
+GAME_TEST(MM6ChestReroll, InspectingAnotherItemDoesNotBlockGoldPickup) {
+    ScopedModFlag fortune("ENROTH_MM6_MONSTER_LOOT_REROLL", true);
+    enterAbandonedTempleWithChestRoll(game, 38);
+    pParty->activeCharacter().setSkillValue(SKILL_ITEM_ID, CombinedSkillValue(20, MASTERY_MASTER));
+    useMM6CampaignChainIndoorEventFace(game, 12);
+    InventoryEntry inspected;
+    for (InventoryEntry entry : vChests[1].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && !entry->isGold() && !entry->IsIdentified()) {
+            inspected = entry;
+            break;
+        }
+    ASSERT_TRUE(inspected);
+    const ItemId id = inspected->itemId;
+    game.pressButton(BUTTON_RIGHT, chestTable[vChests[1].chestTypeId].inventoryOffset + inspected.geometry().topLeft() * 32 + Pointi(16, 16));
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT);
+    game.tick();
+    ASSERT_TRUE(vChests[1].inventory.find(id)->IsIdentified());
+    const int before = pParty->GetGold();
+    game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[1].chestTypeId].inventoryOffset + Pointi(16, 16));
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), before + 395);
+    EXPECT_FALSE(vChests[1].inventory.entry(Pointi(0, 0)));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+}
+
 GAME_TEST(MM6ChestReroll, TakingAnItemEndsTheReroll) {
     // Taking an item from a chest makes its loot the party's, the Reroll button goes and stays gone after a save and a
     // load. A chest the party left alone keeps its button through the save and still rerolls after the load. With this

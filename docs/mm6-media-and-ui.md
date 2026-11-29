@@ -366,6 +366,11 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Loading screen | [LoadingScreenResources.h](../src/GUI/LoadingScreenResources.h) | One `loading.pcx`, no progress art and no hourglass animation |
 | Game over | [UIGameOver.h](../src/GUI/UI/UIGameOver.h) | `GUIWindow_MM6GameOver` for the MM6 finale |
 
+The 150 by 112 save preview is inset into MM6's own frame in both the in-game menus and the title Load screen.
+Map and date text align with that frame, with the date below the image and above the action buttons. Preview
+storage is unchanged; older saves without a preview remain loadable. Populated hidden captures and v5/v7 menu
+regressions cover the layout.
+
 The six Escape menu buttons draw their pressed art before acting (`MM6.exe` 0x410121). The menu draws the button
 marked by mouse or hotkey input, then clears its pressed state.
 

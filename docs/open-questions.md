@@ -8,9 +8,10 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner Atlas launch.** The `37fad26b5` replacement is installed and passes exact bundle and headless helper
-  checks. Actual Atlas startup and ordinary owner play remain unobserved under the headless-only instruction.
-  See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- **Owner replacement retest.** Owner play on `37fad26b5` exposed chest pickup, saved-preview, native loading
+  animation and green-goblin morale defects. Replacement `8873fa3cb` is installed with focused regressions,
+  reviewed hidden images and fresh/resumed campaign gates. Ordinary owner retesting of the replacement remains
+  open, alongside heard media and extended play. See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 - **Owner repair acceptance.** Armor layering, creation colors and a reproduced alchemy save refusal have source
   repairs and focused positive/negative controls. The replacement is installed, and the owner's original unsaved

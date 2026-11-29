@@ -74,6 +74,10 @@ void GUIProgressBar::Progress() {
 }
 
 void GUIProgressBar::Release() {
+    if (loading_bg && uType == TYPE_Fullscreen && engine->gameTitle() == GameTitle::MM6 && uProgressCurrent < uProgressMax) {
+        uProgressCurrent = uProgressMax;
+        Draw(); // Native MM6 Release shows the final impact pose even when loading ends early.
+    }
     if (loading_bg != nullptr) {
         assets->releaseImage(loading_bg);
         loading_bg = nullptr;
@@ -82,7 +86,7 @@ void GUIProgressBar::Release() {
     uType = TYPE_None;
 }
 
-void GUIProgressBar::Draw() {
+void GUIProgressBar::Draw(bool present) {
     // render->BeginScene3D();
     render->BeginScene2D();
 
@@ -99,14 +103,19 @@ void GUIProgressBar::Draw() {
         if (loading_bg) {
             render->DrawQuad2D(loading_bg, {0, 0});
         }
-        if (engine->gameTitle() != GameTitle::MM6) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            const int fireballWidth = assets->getIcon("fireball")->width();
+            if (const auto frame = mm6LoadingOverlay(uProgressCurrent, uProgressMax, fireballWidth))
+                render->DrawQuad2D(assets->getIcon(frame->texture), frame->position);
+        } else {
             render->SetUIClipRect(Recti(172, 459, (double)(300 * uProgressCurrent) / (double)uProgressMax, 12));
             render->DrawQuad2D(progressbar_loading, {172, 459});
             render->ResetUIClipRect();
         }
     }
 
-    render->Present();
+    if (present)
+        render->Present();
 }
 
 bool GUIProgressBar::IsActive() {

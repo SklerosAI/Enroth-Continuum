@@ -920,9 +920,11 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
     }
     if (pActors[uActorID].monsterInfo.hostilityType ==
         HOSTILITY_LONG) {
+        const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
         if (!(pActors[uActorID].attributes & ACTOR_FLEEING) ||
-            pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP) {
-            if (pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP) {
+            (!isMM6 && pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP)) {
+            if (pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP &&
+                (!isMM6 || (pActors[uActorID].hp < pActors[uActorID].monsterInfo.hp * 0.4 && v11 < 10240))) { // MM6.exe 0x4075EC.
                 if (pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
                     Actor::AI_Stand(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
                 else

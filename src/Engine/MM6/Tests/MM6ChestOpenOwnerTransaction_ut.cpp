@@ -32,11 +32,12 @@ void put32(std::string *bytes, size_t offset, std::uint32_t value) {
         (*bytes)[offset + byte] = static_cast<char>(value >> (8 * byte));
 }
 
-std::vector<std::uint8_t> sidecar() {
+std::vector<std::uint8_t> sidecar(std::uint32_t condition = 0) {
     constexpr size_t chestOffset = 8 + 2 * 88 * 11 + 3 * 4;
     std::string bytes(chestOffset + 20 * mm6::CHEST_WIRE_SIZE + 200 + 56, '\0');
     put32(&bytes, chestOffset - 4, 20);
     put32(&bytes, chestOffset + 4, 200);
+    put32(&bytes, chestOffset + 4 + 20, condition);
     bytes[chestOffset + 4 + 26] = static_cast<char>(0x5a);
     bytes[0] = 3;
     return {bytes.begin(), bytes.end()};
@@ -105,6 +106,73 @@ UNIT_TEST(MM6ChestOpenOwnerTransaction, FirstOpenCommitsRawSidecarRuntimeAndLcgT
     ASSERT_TRUE(mm6::applyChestOpenOwner(binding, 0, types, icon));
     EXPECT_EQ(bytes, openedBytes);
     EXPECT_EQ(title.lcgState, openedLcg);
+}
+
+UNIT_TEST(MM6ChestOpenOwnerTransaction, InspectionCommitsOnlyNativeConditionsAndPreservesRawTail) {
+    TableScope table;
+    auto bytes = sidecar();
+    auto chests = initialChests(bytes);
+    const auto types = chestTypes();
+    mm6::ChestTitleState title;
+    ASSERT_TRUE(mm6::restoreChestTitleState(GameTitle::MM6, &title, 8, {}));
+    mm6::ChestLiveBinding binding{GameTitle::MM6, LEVEL_OUTDOOR, &chests, &bytes, &title};
+    const auto icon = [](int) { return mm6::ChestIconSize{32, 32}; };
+    ASSERT_TRUE(mm6::applyChestOpenOwner(binding, 0, types, icon));
+    const auto before = firstRecord(bytes);
+    const auto originalBytes = bytes;
+    const auto originalLcg = title.lcgState;
+    Item inspected = *chests[0].inventory.entry(0);
+    inspected.SetIdentified();
+    const auto staged = mm6::stageChestOpenOwner(binding, 0, types, icon, mm6::ChestInteractionAction::OpenOnly,
+        {}, std::nullopt, 0, 0, std::nullopt, std::pair(0, inspected));
+    ASSERT_TRUE(staged);
+    EXPECT_EQ(bytes, originalBytes);
+    EXPECT_FALSE(chests[0].inventory.entry(0)->IsIdentified());
+    EXPECT_EQ(staged->nextLcgState, originalLcg);
+    auto expected = before;
+    mm6::writeChest32(expected, 4 + 20, mm6::readChest32(before, 4 + 20) | 1u);
+    EXPECT_EQ(firstRecord(staged->deltaBytes), expected);
+    EXPECT_TRUE(mm6::chestMatchesOpenRecord(staged->chests[0], expected));
+    ASSERT_TRUE(staged->chests[0].inventory.entry(0)->mm6RawRecord);
+    EXPECT_EQ(staged->chests[0].inventory.entry(0)->mm6RawRecord->ownerByteRaw(), 0x5a);
+    EXPECT_EQ(staged->chests[0].position, chests[0].position);
+
+    for (int invalid : {0, 1, 2}) {
+        SCOPED_TRACE(invalid);
+        Item changed = inspected;
+        if (invalid == 0)
+            changed.SetBroken();
+        else if (invalid == 1)
+            ++changed.numCharges;
+        else
+            changed.mm6RawRecord->back() ^= 1;
+        EXPECT_FALSE(mm6::stageChestOpenOwner(binding, 0, types, icon, mm6::ChestInteractionAction::OpenOnly,
+            {}, std::nullopt, 0, 0, std::nullopt, std::pair(0, changed)));
+        EXPECT_EQ(bytes, originalBytes);
+    }
+}
+
+UNIT_TEST(MM6ChestOpenOwnerTransaction, RepairInspectionClearsOnlyTheBrokenCondition) {
+    TableScope table;
+    auto bytes = sidecar(2);
+    auto chests = initialChests(bytes);
+    const auto types = chestTypes();
+    mm6::ChestTitleState title;
+    ASSERT_TRUE(mm6::restoreChestTitleState(GameTitle::MM6, &title, 8, {}));
+    mm6::ChestLiveBinding binding{GameTitle::MM6, LEVEL_OUTDOOR, &chests, &bytes, &title};
+    const auto icon = [](int) { return mm6::ChestIconSize{32, 32}; };
+    ASSERT_TRUE(mm6::applyChestOpenOwner(binding, 0, types, icon));
+    Item inspected = *chests[0].inventory.entry(0);
+    ASSERT_TRUE(inspected.IsBroken());
+    inspected.SetRepaired();
+    const auto staged = mm6::stageChestOpenOwner(binding, 0, types, icon, mm6::ChestInteractionAction::OpenOnly,
+        {}, std::nullopt, 0, 0, std::nullopt, std::pair(0, inspected));
+    ASSERT_TRUE(staged);
+    auto expected = firstRecord(bytes);
+    mm6::writeChest32(expected, 4 + 20, 0);
+    EXPECT_EQ(firstRecord(staged->deltaBytes), expected);
+    EXPECT_TRUE(chests[0].inventory.entry(0)->IsBroken());
+    EXPECT_FALSE(staged->chests[0].inventory.entry(0)->IsBroken());
 }
 
 UNIT_TEST(MM6ChestOpenOwnerTransaction, TrapForeignTitleAndStaleRuntimeRollBackAllOwners) {

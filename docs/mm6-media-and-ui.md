@@ -45,6 +45,14 @@ Main-menu Load uses the MM6 slot list and refuses a slot `mm6MayLoadFromMainMenu
 menu is refused for MM6 unless a test override is set (`mm6::testing::setMainMenuAutosaveQuickLoadOverride`). See
 [mm6-save-format.md](mm6-save-format.md) for the save side.
 
+## Loading presentation
+
+Fullscreen loading uses MM6's original casting poses, moving fireball and red creature's impact/reaction poses
+over its native background. Completed loading work selects each pose and the fireball position, using the current
+callback count. Releasing an unfinished fullscreen loader presents its final impact pose before closing it.
+The geometry and truncation follow MM6.exe 0x438E20. Native first-map callbacks and nine hidden-render progress
+samples cover the sequence; MM7's loading presentation remains unchanged.
+
 ## Intro, loss and ending movies
 
 The intro sequence in `GameFsmBuilder::_buildIntroVideoSequence` is shared by all titles and asks for the MM7 base
@@ -365,6 +373,11 @@ plan carries none for an occupied cursor. `requirePostWorldEmptyCursorReady` che
 | Indoor entry and exit | [MM6TransitionDialog.h](../src/GUI/UI/MM6TransitionDialog.h) | `backevt` background, exit picture from the eight-entry `MM6.exe` table |
 | Loading screen | [LoadingScreenResources.h](../src/GUI/LoadingScreenResources.h) | One `loading.pcx`, no progress art and no hourglass animation |
 | Game over | [UIGameOver.h](../src/GUI/UI/UIGameOver.h) | `GUIWindow_MM6GameOver` for the MM6 finale |
+
+The 150 by 112 save preview is inset into MM6's own frame in both the in-game menus and the title Load screen.
+Map and date text align with that frame, with the date below the image and above the action buttons. Preview
+storage is unchanged; older saves without a preview remain loadable. Populated hidden captures and v5/v7 menu
+regressions cover the layout.
 
 The six Escape menu buttons draw their pressed art before acting (`MM6.exe` 0x410121). The menu draws the button
 marked by mouse or hotkey input, then clears its pressed state.

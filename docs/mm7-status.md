@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `37fad26b5`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `8873fa3cb`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -65,6 +65,31 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The common Release helpers are frozen at `8873fa3cb`, compiled as `ECv0.1.1-839-g8873fa3cb`, and installed on
+2026-11-28, replacing `37fad26b5`. This MM6 repair corrects chest inspection/pickup ownership, Space collection,
+save-preview layout, native loading poses and turn-based Wimp morale. MM6 selects its owned native dragon icon.
+MM7 retains its existing title artwork and gameplay rules. No MM8 helper is installed.
+
+| Gate on `8873fa3cb` | Result |
+|---|---|
+| Unit checks | 1,282 pass, no skips |
+| Default MM7 | 807 pass; 37 expected opt-in skips |
+| Enabled MM7 complement | 55 pass; one expected off-only skip |
+| Shared-core controls | All three required controls pass |
+| Affected MM6 paths | 44 pass with loot mods off and 44 with them enabled |
+| MM6 first-map and durability | 44 children, four Minotaur writer/reader children, fresh C0–C9 and genuine C6-to-C9 resume pass |
+| Hidden MM6 rendering | Six populated save/load menus and nine native loading-progress frames reviewed |
+| Copied saves | Existing MM6 save loads/resaves; seven distinct MM7 payloads pass admission and matching staged/installed helper loads |
+| Protected originals | All 123 files retain bytes, metadata and inventory |
+
+Strict signatures, arm64 architecture, system-only linkage, source-matched Atlas/notices and helper version records
+pass. Installed MM6 scratch startup and wrong-title rejection pass. The superseded app and duplicate stage are
+removed, with a verified save/settings snapshot retained outside Git. This repair round reruns affected paths and
+campaign durability. The full MM6/equipment baseline below belongs to its earlier candidate. Owner retesting,
+physical input, heard media and long graphical play remain open.
+
+## Historical November 28 equipment replacement
 
 The common Release MM6/MM7 helpers are frozen at `37fad26b5`, compiled as `ECv0.1.1-835-g37fad26b5`, and installed
 on 2026-11-28, replacing `8301cfe93`. Both titles use compatible native MM8 Minotaur equipment models and a fixed

@@ -59,6 +59,9 @@ void UpdateChestPositions();
 
 namespace mm6 {
 
+// Publish supported right-click identification/repair changes to both the chest and its native map record.
+bool commitChestItemInspection(int chestId, int slot, const Item &inspected);
+
 enum class ChestGenerationRoute {
     Blocked,
     InheritedMM7

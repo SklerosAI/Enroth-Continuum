@@ -1814,8 +1814,18 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                                            ? mm6::chestPageEntry(chest, pGUIWindow_CurrentChest->page(),
                                                                  mapToInventoryGrid(mousePos, chestTable[chest.chestTypeId].inventoryOffset))
                                            : chest.inventory.entry({inventoryXCoord, inventoryYCoord});
-                if (entry)
-                    GameUI_DrawItemInfo(entry.get());
+                if (entry) {
+                    if (engine->gameTitle() == GameTitle::MM6) {
+                        const int slot = entry.index();
+                        const ItemFlags before = entry->flags;
+                        Item inspected = *entry;
+                        GameUI_DrawItemInfo(&inspected);
+                        if (inspected.flags != before)
+                            mm6::commitChestItemInspection(pGUIWindow_CurrentChest->chestId(), slot, inspected);
+                    } else {
+                        GameUI_DrawItemInfo(entry.get());
+                    }
+                }
             }
             break;
         }

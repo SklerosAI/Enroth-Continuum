@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -15,6 +16,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6SaveThumbnailSection.h"
 #include "Engine/MM6/MM6SessionSave.h"
@@ -24,6 +26,8 @@
 #include "GUI/UI/UISaveLoad.h"
 
 #include "Utility/ScopeGuard.h"
+
+#include "OffscreenCaptureForTest.h"
 
 static void startNewGameThroughInput(EngineController &game) {
     constexpr PlatformKey characterKeys[] = {PlatformKey::KEY_DIGIT_1, PlatformKey::KEY_DIGIT_2, PlatformKey::KEY_DIGIT_3,
@@ -138,6 +142,7 @@ static std::vector<std::uint8_t> menuThumbnail() {
 
 GAME_TEST(MM6SaveThumbnails, V5AndV7PreviewsAndOlderSlotsLoadThroughInput) {
     // MM6 slots had no viewport preview.
+    auto quadTape = tapes.hudQuads();
     for (bool heldItem : {false, true}) {
         SCOPED_TRACE(heldItem ? "v7" : "v5");
         const std::filesystem::path profile = createTempProfile();
@@ -190,6 +195,14 @@ GAME_TEST(MM6SaveThumbnails, V5AndV7PreviewsAndOlderSlotsLoadThroughInput) {
         }
         openLoadMenu(game);
         EXPECT_EQ(menuThumbnail(), pixels);
+        EXPECT_CONTAINS(quadTape.back(), (DrawnQuad{"", {283, 160}}));
+        loadSelectedSlot(game);
+
+        game.goToMainMenu();
+        game.pressGuiButton("MainMenu_LoadGame");
+        game.tick(3);
+        EXPECT_EQ(menuThumbnail(), pixels);
+        EXPECT_CONTAINS(quadTape.back(), (DrawnQuad{"", {365, 220}}));
         loadSelectedSlot(game);
 
         mm6::removeSaveThumbnailSection(&container, GameTitle::MM6);
@@ -198,7 +211,7 @@ GAME_TEST(MM6SaveThumbnails, V5AndV7PreviewsAndOlderSlotsLoadThroughInput) {
         EXPECT_TRUE(menuThumbnail().empty());
         loadSelectedSlot(game);
         EXPECT_EQ(screenTape.back(), SCREEN_GAME);
-        EXPECT_EQ(previewTape, tape(std::size_t(0), mm6::SAVE_THUMBNAIL_BYTES, std::size_t(0)));
+        EXPECT_EQ(previewTape, tape(std::size_t(0), mm6::SAVE_THUMBNAIL_BYTES, std::size_t(0), mm6::SAVE_THUMBNAIL_BYTES, std::size_t(0)));
         if (heldItem) {
             ASSERT_EQ(heldTape.size(), 2);
             EXPECT_NE(heldTape[1], ITEM_NULL);
@@ -209,6 +222,85 @@ GAME_TEST(MM6SaveThumbnails, V5AndV7PreviewsAndOlderSlotsLoadThroughInput) {
         test.stopTaping();
         game.goToMainMenu();
     }
+}
+
+GAME_TEST(MM6OffscreenFrame, DISABLED_PopulatedSaveLoadCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *destination = std::getenv("MM6_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(destination, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(destination));
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT({
+        game.runGameRoutine([] {
+            mm6::disarmFirstMapManualSave();
+            mm6::testing::setNativeProfileRootForTest({});
+        });
+        std::filesystem::remove_all(profile);
+    });
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    auto capture = [&](std::string_view suffix, bool world) {
+        RgbaImage frame;
+        game.runGameRoutine([&] {
+            render->ClearTarget(Color(0, 0, 0));
+            if (world) {
+                engine->drawWorld();
+                engine->drawHUD();
+            }
+            GUI_UpdateWindows();
+            render->flushAndScale();
+            frame = render->MakeFullScreenshot();
+            for (Color &pixel : frame.pixels())
+                pixel.a = 255;
+        });
+        const std::filesystem::path path(destination);
+        const std::string output = (path.parent_path() / fmt::format("{}-{}.png", path.stem().string(), suffix)).string();
+        writeOffscreenCapture(output.c_str(), frame);
+    };
+    const char *copiedSave = std::getenv("MM6_OFFSCREEN_COPIED_SAVE");
+    if (copiedSave) {
+        // Optional owner regression input must already be a disposable copy, never an owner profile.
+        const std::filesystem::path input = std::filesystem::canonical(copiedSave);
+        ASSERT_TRUE(std::filesystem::is_regular_file(input));
+        ASSERT_EQ(input.parent_path().parent_path(), std::filesystem::canonical(std::filesystem::temp_directory_path()));
+        ASSERT_TRUE(input.parent_path().filename().string().starts_with("mm6-restart-"));
+        ASSERT_EQ(std::filesystem::status(input.parent_path()).permissions() &
+            (std::filesystem::perms::group_all | std::filesystem::perms::others_all), std::filesystem::perms::none);
+        ASSERT_LE(std::filesystem::file_size(input), 64u * 1024u * 1024u);
+        const auto original = readSlot(input);
+        std::filesystem::create_directory(profile / "saves");
+        writeSlot(profile / "saves/save000.ec6", original);
+        game.pressGuiButton("MainMenu_LoadGame");
+        game.tick(3);
+        ASSERT_EQ(menuSlot("save000.ec6"), 0);
+        loadSelectedSlot(game);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        saveThroughInput(game, true);
+        ASSERT_EQ(readSlot(input), original);
+    } else {
+        startNewGameThroughInput(game);
+        saveThroughInput(game);
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(2);
+    const int row = menuSlot("save000.ec6");
+    ASSERT_GE(row, 0);
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row));
+    game.tick(2);
+    ASSERT_FALSE(menuThumbnail().empty());
+    capture("save", true);
+    game.goToGame();
+    openLoadMenu(game);
+    ASSERT_FALSE(menuThumbnail().empty());
+    capture("load", true);
+    loadSelectedSlot(game);
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_FALSE(menuThumbnail().empty());
+    capture("title-load", false);
 }
 
 GAME_TEST(MM6SaveThumbnails, ReplacementBacksUpTheCompletePreviousPreview) {

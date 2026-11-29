@@ -170,28 +170,29 @@ bool openMm6Chest(int chestId, Pid objectPid) {
     return true;
 }
 
-void takeMm6ChestItem(int chestId, Pointi mousePos) {
+bool takeMm6ChestItem(int chestId, Pointi mousePos, std::optional<int> requestedPage = std::nullopt) {
     mm6::ChestLiveBinding binding;
     MM6IndoorSnapshot indoorBase;
     if (pParty->pPickedItem.itemId != ITEM_NULL || !bindMm6Chests(&binding, &indoorBase))
-        return;
+        return false;
     const Blob dchest = engine->resources()->eventsData("dchest.bin");
     const auto rawTypes = std::span(static_cast<const std::uint8_t *>(dchest.data()), dchest.size());
     const auto layout = mm6::chestTypeLayout(GameTitle::MM6, vChests[chestId].chestTypeId, rawTypes);
     if (!layout)
-        return;
+        return false;
     const Pointi inGrid = mousePos - Pointi(layout->offsetX, layout->offsetY);
     if (inGrid.x < 0 || inGrid.y < 0)
-        return;
+        return false;
     const Pointi gridPoint = inGrid / 32;
+    const int page = requestedPage.value_or(pGUIWindow_CurrentChest->page());
     std::optional<FoundGold> found;
-    if (InventoryEntry entry = mm6::chestPageEntry(vChests[chestId], pGUIWindow_CurrentChest->page(), gridPoint); entry && entry->isGold())
+    if (InventoryEntry entry = mm6::chestPageEntry(vChests[chestId], page, gridPoint); entry && entry->isGold())
         found = pParty->foundGold(entry->goldAmount, GOLD_RECEIVE_SHARE);
     auto staged = mm6::stageChestOpenOwner(binding, chestId, rawTypes, mm6ChestIconSize, mm6::ChestInteractionAction::TakeGridItem,
-                                           gridPoint, std::nullopt, pGUIWindow_CurrentChest->page(), pParty->GetGold(),
+                                           gridPoint, std::nullopt, page, pParty->GetGold(),
                                            found ? std::optional(found->gold - found->hirelingShare) : std::nullopt);
     if (!staged)
-        return;
+        return false;
 
     binding.chests->swap(staged->chests);
     binding.deltaBytes->swap(staged->deltaBytes);
@@ -199,13 +200,61 @@ void takeMm6ChestItem(int chestId, Pointi mousePos) {
     if (found) {
         pParty->SetGold(staged->partyGold);
         engine->_statusBar->setEvent(found->status);
-        return;
+        return true;
     }
 
     Pointi offset = inGrid - gridPoint * 32;
     GraphicsImage *icon = assets->getIcon(staged->heldItem.GetIconName());
     offset -= Pointi(itemOffset(icon->width()), itemOffset(icon->height()));
     pParty->setHoldingItem(staged->heldItem, -offset);
+    return true;
+}
+
+void grabMm6ChestItems(bool all) {
+    if (pParty->pPickedItem.itemId != ITEM_NULL || !pParty->hasActiveCharacter())
+        return;
+    const int chestId = pGUIWindow_CurrentChest->chestId();
+    int taken = 0;
+    for (int attempt = 0; attempt < 140; ++attempt) {
+        const Chest &chest = vChests[chestId];
+        int page = pGUIWindow_CurrentChest->page();
+        std::optional<Pointi> cell;
+        for (InventoryConstEntry entry : chest.inventory.entries()) {
+            if (entry.zone() == INVENTORY_ZONE_GRID && (all || page == 0)) {
+                page = 0;
+                cell = entry.geometry().topLeft();
+                break;
+            }
+        }
+        if (!cell) {
+            for (const mm6::ChestPageItem &item : chest.mm6Pages) {
+                if (all || item.page == page) {
+                    page = item.page;
+                    cell = Pointi(item.cell % 9, item.cell / 9);
+                    break;
+                }
+            }
+        }
+        if (!cell || !takeMm6ChestItem(chestId, chestTable[chest.chestTypeId].inventoryOffset + *cell * 32 + Pointi(16, 16), page))
+            break;
+        ++taken;
+        if (pParty->pPickedItem.itemId != ITEM_NULL) {
+            Character &character = pParty->activeCharacter();
+            const auto position = character.inventory.findSpace(pParty->pPickedItem);
+            if (!position) {
+                character.playReaction(SPEECH_NO_ROOM);
+                break; // The item remains on the cursor, as in the shared grab action.
+            }
+            Item item = pParty->takeHoldingItem();
+            character.inventory.add(*position, item);
+            pParty->recordArtifactAcquisition(item);
+            engine->_statusBar->setEvent(LSTR_YOU_FOUND_AN_ITEM_S, pItemTable->items[item.itemId].unidentifiedName);
+        }
+        if (!all)
+            break;
+    }
+    if (!taken)
+        engine->_statusBar->setEvent(LSTR_NOTHING_HERE);
 }
 
 const mm6::ChestRerollLayout *mm6ChestRerollLayout(int chestId) {
@@ -298,6 +347,22 @@ void claimChestReroll(Chest &chest) {
 }
 
 } // namespace
+
+bool mm6::commitChestItemInspection(int chestId, int slot, const Item &inspected) {
+    mm6::ChestLiveBinding binding;
+    MM6IndoorSnapshot indoorBase;
+    if (engine->gameTitle() != GameTitle::MM6 || !bindMm6Chests(&binding, &indoorBase))
+        return false;
+    const Blob dchest = engine->resources()->eventsData("dchest.bin");
+    auto staged = mm6::stageChestOpenOwner(binding, chestId,
+        std::span(static_cast<const std::uint8_t *>(dchest.data()), dchest.size()), mm6ChestIconSize,
+        mm6::ChestInteractionAction::OpenOnly, {}, std::nullopt, 0, 0, std::nullopt, std::pair(slot, inspected));
+    if (!staged)
+        return false;
+    binding.chests->swap(staged->chests);
+    binding.deltaBytes->swap(staged->deltaBytes);
+    return true;
+}
 
 bool Chest::open(int uChestID, Pid objectPid) {
     double dir_x;
@@ -556,8 +621,10 @@ void Chest::GrabItem(bool all) {  // new function to grab items from chest using
         mm6::takeArcomageReward(true);
         return;
     }
-    if (engine->gameTitle() == GameTitle::MM6)
+    if (engine->gameTitle() == GameTitle::MM6) {
+        grabMm6ChestItems(all);
         return;
+    }
     if (pParty->pPickedItem.itemId != ITEM_NULL || !pParty->hasActiveCharacter()) {
         return;
     }

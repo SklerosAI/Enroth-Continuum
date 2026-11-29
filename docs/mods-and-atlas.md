@@ -149,6 +149,11 @@ Each title keeps its own profile so saves and configs never mix. An MM7 Atlas pr
 
 ### MM6
 
+- Local packaging can use the owner's native MM6 dragon icon with `launcher/assemble.py --mm6-icon-source`.
+  An owned MM6 root in `OPENENROTH_MM6_PATH` also supplies it automatically. The native 256-pixel PNG is wrapped
+  unchanged as an ICNS resource; the staged MM6 helper's upstream icon catalog is removed so it cannot override
+  the dragon. MM7 and Atlas branding are unchanged. Game artwork is never added to the repository, and builders
+  without the owned icon retain the upstream fallback.
 - Default data folder: `Game Data/MM6/app` under the Atlas support folder, or the `data.mm6` preference.
 - The readiness check looks for `anims/anims1.vid`, `data/games.lod`, `data/icons.lod` and `sounds/audio.snd`.
 - On launch the Atlas copies `openenroth.ini` from the integration profile `Profiles/MM6` into `Profiles/MM6-Atlas`

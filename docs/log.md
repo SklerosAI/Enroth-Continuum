@@ -201,3 +201,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-28: Installed common Release `37fad26b5` after the full MM6 native/mod matrix, unit/MM7 controls,
   first-map and fresh/resumed save gates, and reviewed hidden Minotaur equipment catalogues. Copied-save loads
   match staging; all 122 protected files are unchanged, and superseded app/stage bundles are removed.
+- 2026-11-28: Installed common Release `8873fa3cb` with MM6 chest collection, save-preview, native loading,
+  dragon-icon and turn-based goblin-morale repairs after focused, unit/MM7, first-map and fresh/resumed campaign
+  checks. Hidden menus/loading frames are reviewed. All 123 protected files remain unchanged, and old app/stage
+  bundles are removed.

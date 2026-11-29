@@ -17,7 +17,7 @@ class GUIProgressBar {
     void Reset(int maxProgress);
     void Progress();
     void Release();
-    void Draw();
+    void Draw(bool present = true);
 
     bool IsActive();
 

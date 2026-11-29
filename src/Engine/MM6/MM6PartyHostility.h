@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/mm7_data.h"
@@ -15,6 +18,39 @@ namespace mm6 {
  */
 inline bool isMonsterHostileToParty(const Actor &actor) {
     return actor.monsterInfo.hostilityType != HOSTILITY_FRIENDLY;
+}
+
+/**
+ * @offset 0x445360
+ *
+ * @param actor                         Monster whose ground position and radius define the distance.
+ * @param partyPosition                 Party ground position.
+ * @return                              Native octagonal ground distance less the monster radius, clamped to zero.
+ */
+inline int aiDistanceToParty(const Actor &actor, const Vec3f &partyPosition) {
+    const Vec3f delta = partyPosition - actor.pos;
+    const Vec3i integerDelta(static_cast<int>(delta.x), static_cast<int>(delta.y), static_cast<int>(delta.z));
+    return std::max(0, integerDelta.octagonalLength() - actor.radius);
+}
+
+/**
+ * @param actor                         Monster whose ground position and radius define the distance.
+ * @param partyPosition                 Party ground position.
+ * @return                              Native rounded integer Euclidean ground distance less radius, clamped to zero,
+ *                                      for the attack decision after acquisition.
+ * @offset 0x407029
+ */
+inline int attackDistanceToParty(const Actor &actor, const Vec3f &partyPosition) {
+    const Vec3f delta = partyPosition - actor.pos;
+    const Vec3i integerDelta(static_cast<int>(delta.x), static_cast<int>(delta.y), static_cast<int>(delta.z));
+    const int squared = integerDelta.lengthSqr();
+    int distance = squared;
+    if (squared > 1) {
+        distance = static_cast<int>(std::sqrt(squared));
+        if (squared - distance * distance >= distance - 1) // MM6.exe 0x445343.
+            ++distance;
+    }
+    return std::max(0, distance - actor.radius);
 }
 
 /**

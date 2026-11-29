@@ -9,6 +9,7 @@
 
 #include "Engine/TurnEngine/TurnEngine.h"
 
+#include "Engine/MM6/MM6PartyHostility.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
@@ -671,8 +672,10 @@ void stru262_TurnBased::AI_Action_(int queue_index) {
               pActors[actor_id].aiState == Summoned ||
               pActors[actor_id].aiState == Disabled ||
               pActors[actor_id].aiState == Removed)) {
-            Actor::_SelectTarget(actor_id,
-                                 &ai_near_actors_targets_pid[actor_id], true);
+            if (engine->gameTitle() == GameTitle::MM6)
+                ai_near_actors_targets_pid[actor_id] = Pid::character(0);
+            else
+                Actor::_SelectTarget(actor_id, &ai_near_actors_targets_pid[actor_id], true);
             v22 = ai_near_actors_targets_pid[actor_id];
             if (pActors[actor_id].monsterInfo.hostilityType != HOSTILITY_FRIENDLY && !v22)
                 pActors[actor_id].monsterInfo.hostilityType =
@@ -682,38 +685,44 @@ void stru262_TurnBased::AI_Action_(int queue_index) {
             v18 = a3;
             v9 = a3.uDistance - pActors[actor_id].radius;
             if (v9 < 0) v9 = 0;
-            if (v22.type() == OBJECT_Actor)
-                // v10 = (uint8_t)*(&byte_5C8D1A[89 *
-                // (pMonsterStats->pInfos[pActors[v22.id()].pMonsterInfo.uID].uID
-                // - 1) / 3] + (v5->pMonsterInfo.uID - 1) / 3);
-                v10 = pHostilityTable->relations
-                          [monsterTypeForMonsterId(pActors[v22.id()].monsterInfo.id)] // Original binary had an off by one here, was missing the first -1.
-                          [monsterTypeForMonsterId(pActors[actor_id].monsterInfo.id)];
-            else
-                v10 = HOSTILITY_LONG;
-            switch (v10) {
-                case HOSTILITY_CLOSE:
-                    if ((double)(signed int)v9 < meleeRange)
-                        pActors[actor_id].monsterInfo.hostilityType =
-                            HOSTILITY_LONG;
-                    break;
-                case HOSTILITY_SHORT:
-                    if (v9 < 1024)
-                        pActors[actor_id].monsterInfo.hostilityType =
-                            HOSTILITY_LONG;
-                    break;
-                case HOSTILITY_MEDIUM:
-                    if (v9 < 2560)
-                        pActors[actor_id].monsterInfo.hostilityType =
-                            HOSTILITY_LONG;
-                    break;
-                case HOSTILITY_LONG:
-                    if (v9 < 5120)
-                        pActors[actor_id].monsterInfo.hostilityType =
-                            HOSTILITY_LONG;
-                    break;
-                case HOSTILITY_FRIENDLY:
-                    break;
+            if (engine->gameTitle() == GameTitle::MM6) {
+                pActors[actor_id].monsterInfo.hostilityType = mm6::hostilityNearParty(
+                    pActors[actor_id].monsterInfo.hostilityType, mm6::aiDistanceToParty(pActors[actor_id], pParty->pos));
+                v9 = mm6::attackDistanceToParty(pActors[actor_id], pParty->pos);
+            } else {
+                if (v22.type() == OBJECT_Actor)
+                    // v10 = (uint8_t)*(&byte_5C8D1A[89 *
+                    // (pMonsterStats->pInfos[pActors[v22.id()].pMonsterInfo.uID].uID
+                    // - 1) / 3] + (v5->pMonsterInfo.uID - 1) / 3);
+                    v10 = pHostilityTable->relations
+                              [monsterTypeForMonsterId(pActors[v22.id()].monsterInfo.id)] // Original binary had an off by one here, was missing the first -1.
+                              [monsterTypeForMonsterId(pActors[actor_id].monsterInfo.id)];
+                else
+                    v10 = HOSTILITY_LONG;
+                switch (v10) {
+                    case HOSTILITY_CLOSE:
+                        if ((double)(signed int)v9 < meleeRange)
+                            pActors[actor_id].monsterInfo.hostilityType =
+                                HOSTILITY_LONG;
+                        break;
+                    case HOSTILITY_SHORT:
+                        if (v9 < 1024)
+                            pActors[actor_id].monsterInfo.hostilityType =
+                                HOSTILITY_LONG;
+                        break;
+                    case HOSTILITY_MEDIUM:
+                        if (v9 < 2560)
+                            pActors[actor_id].monsterInfo.hostilityType =
+                                HOSTILITY_LONG;
+                        break;
+                    case HOSTILITY_LONG:
+                        if (v9 < 5120)
+                            pActors[actor_id].monsterInfo.hostilityType =
+                                HOSTILITY_LONG;
+                        break;
+                    case HOSTILITY_FRIENDLY:
+                        break;
+                }
             }
             if (pActors[actor_id].monsterInfo.hostilityType == HOSTILITY_LONG && v22 &&
                 (signed int)v9 < 5120) {
@@ -872,7 +881,10 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
         pActors[uActorID].aiState == Disabled ||
         pActors[uActorID].aiState == Summoned)
         return 1;
-    Actor::_SelectTarget(uActorID, &ai_near_actors_targets_pid[uActorID], true);
+    if (engine->gameTitle() == GameTitle::MM6)
+        ai_near_actors_targets_pid[uActorID] = Pid::character(0);
+    else
+        Actor::_SelectTarget(uActorID, &ai_near_actors_targets_pid[uActorID], true);
     if (pActors[uActorID].monsterInfo.hostilityType != HOSTILITY_FRIENDLY &&
         !ai_near_actors_targets_pid[uActorID])
         pActors[uActorID].monsterInfo.hostilityType =
@@ -881,7 +893,8 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
                             ai_near_actors_targets_pid[uActorID], &v9, 0);
     a3 = v9;
     pDir = a3;
-    v11 = a3.uDistance - pActors[uActorID].radius;
+    v11 = engine->gameTitle() == GameTitle::MM6
+        ? mm6::aiDistanceToParty(pActors[uActorID], pParty->pos) : a3.uDistance - pActors[uActorID].radius;
     if (v11 < 0) v11 = 0;
     pHostileType = pActors[uActorID].monsterInfo.hostilityType;
     switch (pHostileType) {
@@ -925,7 +938,7 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
             (!isMM6 && pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP)) {
             if (pActors[uActorID].monsterInfo.aiType == MONSTER_AI_WIMP &&
                 (!isMM6 || (pActors[uActorID].hp < pActors[uActorID].monsterInfo.hp * 0.4 && v11 < 10240))) { // MM6.exe 0x4075EC.
-                if (pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
+                if (!isMM6 && pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
                     Actor::AI_Stand(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
                 else
                     Actor::AI_Flee(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
@@ -937,7 +950,7 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
                 if (((double)pActors[uActorID].monsterInfo.hp * 0.2) >
                     (double)pActors[uActorID].hp &&
                     (v11 < 10240)) {
-                    if (pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
+                    if (!isMM6 && pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
                         Actor::AI_Stand(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
                     else
                         Actor::AI_Flee(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
@@ -950,7 +963,7 @@ bool stru262_TurnBased::ActorMove(signed int queue_position) {
                 if (((double)pActors[uActorID].monsterInfo.hp * 0.1) >
                     (double)pActors[uActorID].hp &&
                     (v11 < 10240)) {
-                    if (pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
+                    if (!isMM6 && pActors[uActorID].monsterInfo.movementType == MONSTER_MOVEMENT_TYPE_STATIONARY)
                         Actor::AI_Stand(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);
                     else
                         Actor::AI_Flee(uActorID, ai_near_actors_targets_pid[uActorID], 32_ticks, 0);

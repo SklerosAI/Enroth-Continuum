@@ -1825,7 +1825,10 @@ void Actor::AI_Pain(unsigned int uActorID, Pid edx0,
     if (pActors[uActorID].monsterInfo.hostilityType != HOSTILITY_LONG) {
         if (engine->gameTitle() == GameTitle::MM6)
             pParty->mm6Reputation = mm6::reputationAfterPain(pParty->mm6Reputation, pActors[uActorID].monsterInfo.hostilityType);
-        pActors[uActorID].attributes &= ~ACTOR_UNKNOWN_4;
+        if (engine->gameTitle() == GameTitle::MM6)
+            pActors[uActorID].attributes &= ACTOR_UNKNOWN_4; // MM6.exe 0x403773.
+        else
+            pActors[uActorID].attributes &= ~ACTOR_UNKNOWN_4;
         pActors[uActorID].monsterInfo.hostilityType = HOSTILITY_LONG;
     }
     if (pActors[uActorID].buffs[ACTOR_BUFF_CHARM].Active())
@@ -2010,7 +2013,7 @@ void Actor::AI_Pursue1(unsigned int uActorID, Pid a2, signed int arg0,
             WantedZ = pParty->height; // eye height for melee
     }
 
-    if (pDir == nullptr) {
+    if (pDir == nullptr || engine->gameTitle() == GameTitle::MM6) {
         Actor::GetDirectionInfo(v8, a2, &a3, WantedZ);
         v10 = &a3;
     } else {
@@ -2069,11 +2072,13 @@ void Actor::AI_Flee(unsigned int uActorID, Pid sTargetPid,
             if (!uActionLength) uActionLength = 256_ticks;
             Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, v13);
         } else {
-            if (v5->moveSpeed)
-                v5->currentActionLength = Duration::fromTicks(
-                    (signed int)(a4->uDistanceXZ * 128) / v5->moveSpeed);
-            else
+            if (v5->moveSpeed) {
+                const int travelTicks = engine->gameTitle() == GameTitle::MM6
+                    ? static_cast<int>(a4->uDistanceXZ) * 128 : static_cast<int>(a4->uDistanceXZ * 128);
+                v5->currentActionLength = Duration::fromTicks(travelTicks / v5->moveSpeed);
+            } else {
                 v5->currentActionLength = 0_ticks;
+            }
             if (v5->currentActionLength > 256_ticks) v5->currentActionLength = 256_ticks;
             v5->yawAngle =
                 (short)TrigLUT.uIntegerHalfPi + (short)a4->uYawAngle;
@@ -2111,7 +2116,7 @@ void Actor::AI_Pursue2(unsigned int uActorID, Pid a2,
             v6 = pParty->height;
     }
     v10 = pDir;
-    if (!pDir) {
+    if (!pDir || engine->gameTitle() == GameTitle::MM6) {
         Actor::GetDirectionInfo(v8, a2, &a3, v6);
         v10 = &a3;
     }
@@ -2154,7 +2159,6 @@ void Actor::AI_Pursue3(unsigned int uActorID, Pid a2,
     int16_t v14;           // ax@25
     uint16_t v16;  // ax@28
     AIDirection a3;        // [sp+Ch] [bp-40h]@8
-    AIDirection *v20;      // [sp+28h] [bp-24h]@8
 
     v5 = 0;
     v6 = &pActors[uActorID];
@@ -2166,9 +2170,9 @@ void Actor::AI_Pursue3(unsigned int uActorID, Pid a2,
         else
             v5 = pParty->height;
     }
-    if (!a4) {
+    if (!a4 || engine->gameTitle() == GameTitle::MM6) {
         Actor::GetDirectionInfo(v7, a2, &a3, v5);
-        v20 = &a3;
+        a4 = &a3;
     }
     if (supertypeForMonsterId(v6->monsterInfo.id) == MONSTER_SUPERTYPE_TREANT) {
         if (!uActionLength) uActionLength = 256_ticks;
@@ -2754,7 +2758,10 @@ void Actor::UpdateActorAI() {
 
         v47 = pActor->monsterInfo.recoveryTime * flt_debugrecmod3;
 
-        Actor::_SelectTarget(actor_id, &ai_near_actors_targets_pid[actor_id], true);
+        if (engine->gameTitle() == GameTitle::MM6)
+            ai_near_actors_targets_pid[actor_id] = Pid::character(0);
+        else
+            Actor::_SelectTarget(actor_id, &ai_near_actors_targets_pid[actor_id], true);
 
         if (pActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY && !ai_near_actors_targets_pid[actor_id] &&
             engine->gameTitle() != GameTitle::MM6)
@@ -2843,11 +2850,13 @@ void Actor::UpdateActorAI() {
         }
 
         int distanceToTarget = pDir->uDistance;
+        const int moraleDistance = engine->gameTitle() == GameTitle::MM6
+            ? mm6::aiDistanceToParty(*pActor, pParty->pos) : distanceToTarget;
 
         MonsterHostility relationToTarget;
         if (engine->gameTitle() == GameTitle::MM6) {
             if (target_pid_type == OBJECT_Character)
-                pActor->monsterInfo.hostilityType = mm6::hostilityNearParty(pActor->monsterInfo.hostilityType, std::max(0.0f, pDir->uDistance - pActor->radius));
+                pActor->monsterInfo.hostilityType = mm6::hostilityNearParty(pActor->monsterInfo.hostilityType, moraleDistance);
         } else if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY) {
             if (target_pid_type == OBJECT_Actor) {
                 relationToTarget = pHostilityTable->relations[monsterTypeForMonsterId(pActor->monsterInfo.id)]
@@ -2868,7 +2877,7 @@ void Actor::UpdateActorAI() {
 
         // If actor afraid: flee or if out of range random move
         if (pActor->buffs[ACTOR_BUFF_AFRAID].Active()) {
-            if (distanceToTarget >= 10240)
+            if (moraleDistance >= 10240)
                 Actor::AI_RandomMove(actor_id, target_pid, 1024, 0_ticks);
             else
                 Actor::AI_Flee(actor_id, target_pid, 0_ticks, pDir);
@@ -2888,7 +2897,7 @@ void Actor::UpdateActorAI() {
             }
             if (!(pActor->attributes & ACTOR_FLEEING)) {
                 if (engine->gameTitle() == GameTitle::MM6 && pActor->monsterInfo.aiType == MONSTER_AI_WIMP) {
-                    if (pActor->hp < pActor->monsterInfo.hp * 0.4 && distanceToTarget < 10240) { // MM6.exe 0x40211E.
+                    if (pActor->hp < pActor->monsterInfo.hp * 0.4 && moraleDistance < 10240) { // MM6.exe 0x40211E.
                         Actor::AI_Flee(actor_id, target_pid, 0_ticks, pDir);
                         continue;
                     }
@@ -2898,14 +2907,15 @@ void Actor::UpdateActorAI() {
                     if (pActor->monsterInfo.aiType == MONSTER_AI_AGGRESSIVE)
                         v43 = pActor->monsterInfo.hp * 0.1;
                     v42 = pActor->hp;
-                    if (v43 > v42 && distanceToTarget < 10240) {
+                    if (v43 > v42 && moraleDistance < 10240) {
                         Actor::AI_Flee(actor_id, target_pid, 0_ticks, pDir);
                         continue;
                     }
                 }
             }
 
-            v81 = distanceToTarget - pActor->radius;
+            v81 = engine->gameTitle() == GameTitle::MM6
+                ? mm6::attackDistanceToParty(*pActor, pParty->pos) : distanceToTarget - pActor->radius;
             if (target_pid_type == OBJECT_Actor)
                 v81 -= pActors[target_pid.id()].radius;
             if (v81 < 0)
@@ -4304,7 +4314,8 @@ int Actor::MakeActorAIList_BLV() {
         int delta_y = pParty->pos.y - actor.pos.y;
         int delta_z = pParty->pos.z - actor.pos.z;
 
-        int distance = Vec3i(delta_x, delta_y, delta_z).length() - actor.radius;
+        int distance = engine->gameTitle() == GameTitle::MM6
+            ? mm6::aiDistanceToParty(actor, pParty->pos) : Vec3i(delta_x, delta_y, delta_z).length() - actor.radius;
         if (distance < 0)
             distance = 0;
 

@@ -544,6 +544,7 @@ GAME_TEST(MM6Headless, FirstOutdoorPreparation) {
         ai_near_actors_ids.resize(actorLimit);
         pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Fullscreen);
         loadAndPrepareODM(firstMap, /* bLoading = */ true);
+        pGameLoadingUI_ProgressBar->Release(); // This direct preparation seam owns the loading UI it initialized.
         completed = true;
     });
 
@@ -553,6 +554,7 @@ GAME_TEST(MM6Headless, FirstOutdoorPreparation) {
     for (int tick = 0; tick < 128 && !completed; ++tick)
         game.tick();
     ASSERT_TRUE(completed);
+    EXPECT_FALSE(pGameLoadingUI_ProgressBar->IsActive());
 
     EXPECT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
     EXPECT_EQ(engine->_currentLoadedMapId, firstMap);

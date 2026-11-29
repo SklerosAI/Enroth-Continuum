@@ -125,6 +125,13 @@ mana and recovery. The test checks the HUD draw calls, effect durations and cons
 Its fixture grants the seven learned spells, Expert school skills and one initial mana pool. It never resets effects
 or recovery or refills mana between casts. The focused spell regressions and the all-99 learning sweep remain.
 
+`MM6MonsterAiAudit.*` exercises all 173 native monster variants through real-time AI and the public turn-movement
+seam in an input-created session. It preserves each row's AI, maximum health and speed while supplying explicit
+provocation, wounds and previous-flee fixtures. NoDamage protects the observer party during the catalogue sweep.
+Separate native-map controls cover authored-friendly actors, acquisition and activation boundaries, flying pursuit,
+pain flags, stationary overrides, short flee timing and integer distance rounding. These controls complement the
+existing monster-family, encounter, spell and combat suites. Native table data and disassembly evidence stay private.
+
 `MM6SkillAudit.*` checks all native and optional Minotaur class tiers against independent original-game skill
 availability, Master-only caps, HP/SP growth and ordinary invested-rank costs. Creation checks cover the shared
 50-point pool, class floors and caps, mandatory skills and every optional choice. Real guild and teacher controls

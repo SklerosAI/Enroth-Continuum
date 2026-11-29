@@ -8,10 +8,10 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner replacement retest.** Owner play on `37fad26b5` exposed chest pickup, saved-preview, native loading
-  animation and green-goblin morale defects. Replacement `8873fa3cb` is installed with focused regressions,
-  reviewed hidden images and fresh/resumed campaign gates. Ordinary owner retesting of the replacement remains
-  open, alongside heard media and extended play. See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
+- **Owner replacement retest.** Replacement `f0349739d` is installed with native enemy-AI corrections across all
+  173 variants, the earlier chest/media repairs, full MM6 and MM7 controls and fresh/resumed campaign gates.
+  Ordinary owner retesting remains open, alongside heard media and extended play.
+  See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
 - **Owner repair acceptance.** Armor layering, creation colors and a reproduced alchemy save refusal have source
   repairs and focused positive/negative controls. The replacement is installed, and the owner's original unsaved
@@ -31,6 +31,11 @@ codec/slot controls remain accepted, including an actual old-v7 menu-load contin
 installation pass. See [save format](mm6-save-format.md) and [campaign status](mm6-campaign-status.md).
 
 ## MM6: rules and combat
+
+- **Turn-based Fear preference.** Original MM6 turn decisions omit Fear, while the port currently honors it.
+  The existing enhancement is retained pending owner preference, rather than silently removed during the native
+  aggression/flee audit. Explicit party-aligned creatures also retain their existing friendly override.
+  See [hostility rules](mm6-combat-and-monsters.md#hostility).
 
 - **Oracle's wall.** On every entry the Oracle's script sends the wall in front of her (door 2) back into place, and it
   slides slowly, so Space reaches her only while it is still open. Which trigger runs that event, and whether MM6.exe

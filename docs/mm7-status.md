@@ -1,12 +1,12 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-28: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-11-29: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `8873fa3cb`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `f0349739d`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -65,6 +65,31 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The common Release helpers are frozen at `f0349739d`, compiled as `ECv0.1.1-843-gf0349739d`, and installed on
+2026-11-29, replacing `8873fa3cb`. MM6 follows the original enemy aggression, distance, pursuit, retaliation and
+morale decisions across its 173 native variants. Its existing turn-based Fear enhancement is retained pending
+owner preference. MM7 retains its normal title-specific behavior and artwork. No MM8 helper is installed.
+
+| Gate on `f0349739d` | Result |
+|---|---|
+| Unit checks | 1,282 pass, no skips |
+| Default MM7 | 807 pass; 37 expected opt-in skips |
+| Enabled MM7 complement | 55 pass; one expected off-only skip |
+| Shared-core controls | All three required controls pass |
+| Default MM6 | 656 pass; eight expected optional-mod skips |
+| Enabled MM6 AI and loot complement | 44 pass, no skips |
+| MM6 first-map and durability | 44 canonical children, four Minotaur writer/reader children, fresh C0–C9 and genuine C6-to-C9 resume pass |
+| Copied MM7 saves | Seven distinct payloads pass admission and matching staged/installed helper loads |
+| Protected originals | All 123 files retain bytes, metadata and inventory |
+
+Changed-line static analysis passes on all five affected C++ translation units and the changed headers. Strict
+signatures, arm64 architecture, system-only linkage, source-matched Atlas/notices and helper version records pass.
+Installed MM6 scratch startup and wrong-title rejection pass. The MM6 native dragon icon is preserved. The
+superseded app and duplicate stage are removed, with a fresh verified save/settings snapshot retained outside Git.
+Owner retesting, physical input, heard media and long graphical play remain open.
+
+## Historical November 28 chest and loading replacement
 
 The common Release helpers are frozen at `8873fa3cb`, compiled as `ECv0.1.1-839-g8873fa3cb`, and installed on
 2026-11-28, replacing `37fad26b5`. This MM6 repair corrects chest inspection/pickup ownership, Space collection,

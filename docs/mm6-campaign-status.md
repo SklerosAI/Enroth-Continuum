@@ -1,13 +1,13 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-11-28: the installed owner repairs and optional Minotaur Cleric,
+Where Might and Magic VI stands through 2026-11-29: the installed owner repairs and optional Minotaur Cleric,
 the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `8873fa3cb`, see [Owner playtest build](#owner-playtest-build).
+from the candidate `f0349739d`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
@@ -90,6 +90,27 @@ negatives reproduce the NPC and RNG failures. Projectile state already survived,
 check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
 
 ## Final installed candidate
+
+The common Release helpers are frozen at `f0349739d`, compiled as `ECv0.1.1-843-gf0349739d`, and installed on
+2026-11-29. They replace `8873fa3cb`. The native enemy audit compares all 173 shipped variants and exercises each
+in real-time and turn-based decisions. It corrects ground-distance acquisition and activation, party targeting,
+friendly attack selection, flying pursuit height, retaliation flags, stationary flee dispatch and short flee timing.
+Attack distance preserves the original integer-square-root rounding. Native monster statistics remain unchanged.
+See [combat and monsters](mm6-combat-and-monsters.md#hostility) for the exact rules and the retained Fear exception.
+
+The exact candidate passes 656 default MM6 cases with eight expected optional-mod skips, plus 44 enabled AI/loot
+controls without skips. All 44 canonical first-map children, four separate Minotaur save writers/readers, fresh
+C0–C9 and genuine C6-to-C9 resume pass. Earlier checkpoint files remain unchanged. Unit and MM7 controls pass,
+see [MM7 status](mm7-status.md#final-installed-candidate). The full suite also verifies the loading probe's cleanup,
+uninterrupted-rest and random-ambush controls, and Goblinwatch's actual vault-door transition.
+
+Both signed title helpers and Atlas match staging. Seven distinct copied MM7 saves pass admission and matching
+staged/installed helper loads. Installed MM6 passes scratch startup and wrong-title rejection. All 123 protected
+files retain bytes, metadata and inventory, with a fresh verified save/settings snapshot outside Git. The native
+MM6 dragon icon is preserved. The superseded app and duplicate stage are removed. Owner retesting, heard media
+and extended graphical play remain open.
+
+## Historical November 28 chest and loading replacement
 
 The common Release helpers are frozen at `8873fa3cb`, compiled as `ECv0.1.1-839-g8873fa3cb`, and installed on
 2026-11-28. They replace `37fad26b5`. Chest inspection commits identification and repair state to the native
@@ -285,7 +306,7 @@ The recorded combat sweep runs all 67 maps without a throw at `5d268fe07`. Map-e
 | M3 | Party death and respawn, in-game Load, autosave and quick save | Done headless |
 | M4 | Main-quest chain from New Game to the finale with fresh-process checkpoints | Passes with the test-only C7 correction, see [final candidate](#final-installed-candidate). |
 | M5 | Owner sessions: the first hours, travel and a dungeon, chain checkpoints and the ending | Partial, New Sorpigal playtests only. Waits for [go/no-go](mm6-playthrough-go-no-go.md). |
-| M6 | Sibling MM6 helper, separate profile, MM7 untouched | Done. Installed `8873fa3cb` uses `Profiles/MM6-Atlas`. Protected files are unchanged. |
+| M6 | Sibling MM6 helper, separate profile, MM7 untouched | Done. Installed `f0349739d` uses `Profiles/MM6-Atlas`. Protected files are unchanged. |
 | M7 | MM7 stays working after every shared-core merge | Continuous |
 | M8 | Player-blocking defects from M1 to M7 fixed | B1 to B9 fixes are installed. See [go/no-go blockers](mm6-playthrough-go-no-go.md#blockers). |
 
@@ -514,10 +535,10 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper is the Release arm64 build from `8873fa3cb`, installed 2026-11-28 with the owned
+The installed MM6 helper is the Release arm64 build from `f0349739d`, installed 2026-11-29 with the owned
 dependencies. It includes the owner repairs and optional Minotaur Cleric, alongside the earlier campaign work.
-Both helper BUILD-INFO records name `8873fa3cb`, and both compiled version labels read
-`ECv0.1.1-839-g8873fa3cb`. See [final installed candidate](#final-installed-candidate) for the current evidence.
+Both helper BUILD-INFO records name `f0349739d`, and both compiled version labels read
+`ECv0.1.1-843-gf0349739d`. See [final installed candidate](#final-installed-candidate) for the current evidence.
 The earlier `6e779e1dd` installation's stale configure-time version label is historical.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle

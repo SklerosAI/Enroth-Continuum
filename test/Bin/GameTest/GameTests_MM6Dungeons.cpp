@@ -303,6 +303,7 @@ static void takeTownQuest(EngineController &game, int doorEvent, int npcId, int 
 
 static void openChest(EngineController &game, int eventId) {
     // Clicks the chest. A failed disarm sets the trap off and leaves it shut, the next click opens it.
+    SCOPED_TRACE(eventId);
     for (int attempt = 0; attempt < 3 && current_screen_type != SCREEN_CHEST; attempt++)
         clickIndoorEventFace(game, eventId);
     ASSERT_EQ(current_screen_type, SCREEN_CHEST);
@@ -439,8 +440,17 @@ GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
 
     ASSERT_TRUE(standAwayFrom(game, pLevelDecorations[106].vPosition, 150)); // In the cage room, by the first cage.
     ASSERT_TRUE(monstersNearParty(2560).empty());
-    restAndHeal(game);
+    {
+        // This subcase checks uninterrupted healing, not the map's independent random rest-encounter roll.
+        // EncounterWakesOneSleeper separately verifies the native ambush route with encounters forced on.
+        MapData &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+        const auto encounterChance = map.encounterChance;
+        MM_AT_SCOPE_EXIT(map.encounterChance = encounterChance);
+        map.encounterChance = 0;
+        restAndHeal(game);
+    }
 
+    EXPECT_MISSES(statusTape, localization->str(LSTR_ENCOUNTER));
     EXPECT_CONTAINS(screenTape, SCREEN_REST);
     EXPECT_TRUE(std::ranges::any_of(hpTape, [&](const auto &hps) { return hps != hpTape.front(); })); // The bats hurt somebody.
     EXPECT_EQ(hpTape.back(), hpTape.front()); // And the rest healed everyone.
@@ -587,6 +597,14 @@ GAME_TEST(MM6Dungeons, Goblinwatch) {
     takeChestItem(game, 1, static_cast<ItemId>(543));
 
     clickIndoorEventFace(game, 25); // G on the combination panel opens the vault.
+    auto vaultReachedAlternateEndpoint = [] {
+        return std::ranges::count_if(pIndoor->doors, [](const BLVDoor &door) {
+            return (door.doorId == 59 || door.doorId == 60) && door.state == DOOR_CLOSED;
+        }) == 2;
+    };
+    for (int frame = 0; frame < 1024 && !vaultReachedAlternateEndpoint(); ++frame)
+        game.tick(); // These reversed door meshes must finish moving before the vault chests are exposed.
+    ASSERT_TRUE(vaultReachedAlternateEndpoint());
     clickIndoorEventFace(game, 64); // The dais, its Wizard Eye does nothing.
 
     for (int eventId = 42; eventId <= 50; eventId++) {
@@ -610,8 +628,9 @@ GAME_TEST(MM6Dungeons, Goblinwatch) {
     EXPECT_EQ(codeTape, tape(false, true));
     EXPECT_EQ(goldTape.delta(), 2000);
     EXPECT_EQ(goblinsHpTape.back(), 0);
-    const std::vector<int> vaultOpen = {std::to_underlying(DOOR_OPEN), std::to_underlying(DOOR_OPEN)};
-    EXPECT_CONTAINS(vaultTape, vaultOpen);
+    const std::vector<int> vaultInitial = {std::to_underlying(DOOR_OPEN), std::to_underlying(DOOR_OPEN)};
+    EXPECT_CONTAINS(vaultTape, vaultInitial);
+    EXPECT_CONTAINS(vaultTape, (std::vector<int>{std::to_underlying(DOOR_CLOSED), std::to_underlying(DOOR_CLOSED)}));
 }
 
 GAME_TEST(MM6Dungeons, GharikForgeFloorAndChests) {

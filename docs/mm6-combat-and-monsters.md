@@ -96,7 +96,8 @@ flee duration, as the original does.
 
 Fear has an earlier real-time override. The port currently also honors Fear during turn-based decisions, although
 the original MM6 turn routines omit it. This existing enhancement is retained pending the owner's preference.
-Native statistics, attack and spell definitions, experience, treasure and RNG implementation remain unchanged.
+Monster statistics, attack and spell definitions, experience and treasure remain unchanged. The existing RNG
+implementation is preserved.
 `MM6MonsterAiAudit.*` covers every native row in both combat modes and separate acquisition, pursuit, retaliation,
 activation and distance-rounding controls. These are decision and movement checks, not a new pathfinding system.
 

@@ -205,3 +205,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   dragon-icon and turn-based goblin-morale repairs after focused, unit/MM7, first-map and fresh/resumed campaign
   checks. Hidden menus/loading frames are reviewed. All 123 protected files remain unchanged, and old app/stage
   bundles are removed.
+- 2026-11-29: Installed common Release `f0349739d` after the native MM6 enemy-AI audit across 173 variants,
+  full MM6 and MM7 controls, first-map and fresh/resumed campaign checks. All 123 protected files remain unchanged,
+  and superseded app/stage bundles are removed. Existing turn-based Fear is retained pending owner preference.

@@ -6,18 +6,18 @@ still blocks it.
 ## Verdict
 
 **NO-GO for an end-to-end owner playthrough, pending retesting of the latest repair candidate.** Runtime
-`8873fa3cb` is installed and verified headless. Earlier installations are historical.
+`f0349739d` is installed and verified headless. Earlier installations are historical.
 
-The owner has played the preceding `37fad26b5` build in New Sorpigal and identified defects. Its replacement fixes
-chest collection, preview alignment, native loading animation and turn-based green-goblin morale. It also selects
-the MM6 dragon icon. This is ordinary owner-play evidence on the previous build, with replacement acceptance open.
+The owner has played an earlier build in New Sorpigal and identified defects. The installed replacement includes
+the chest, preview, loading and icon repairs, plus a native enemy-AI audit covering all 173 variants. Owner
+acceptance of the replacement remains open.
 
 - **Conditions 1 and 2.** B1 to B9 are closed by input-driven game tests, and every *Required* system row is GO
   headless.
-- **Condition 3.** The exact `8873fa3cb` runtime passes 44 affected tests both with and without loot mods,
-  unit/MM7 controls, all 44 first-map children, fresh C0–C9 and genuine C6-to-C9 resume. The full MM6 baseline belongs
-  to the earlier `37fad26b5` build. Gate counts are on [campaign status](mm6-campaign-status.md#final-installed-candidate).
-- **Condition 4.** The signed Atlas candidate built from `8873fa3cb` with the owned dependencies is installed.
+- **Condition 3.** The exact `f0349739d` runtime passes 656 default MM6 cases, 44 enabled AI/loot controls,
+  unit/MM7 controls, all 44 first-map children, fresh C0–C9 and genuine C6-to-C9 resume. Expected optional skips
+  are recorded on [campaign status](mm6-campaign-status.md#final-installed-candidate).
+- **Condition 4.** The signed Atlas candidate built from `f0349739d` with the owned dependencies is installed.
   Exact bundle identity, deep strict signatures, current versions, bounded MM6 startup and wrong-title rejection
   pass. Protected saves and settings remain unchanged. Owner launch and retesting of this replacement remain open.
 
@@ -90,13 +90,13 @@ nothing about the installed helper or visible play.
 | Scrolls and wands | Yes | GO headless | B2 and B3 closed |
 | Potions | No | GO headless | `MM6Potion.*`, including native mixing |
 | Event item rewards | Yes | GO headless | B8 and B9 closed. `MM6GiveItemEvent.*` routes a displaced held item to the member the event runs for. |
-| Main quest | Yes | GO headless | Fresh C0 to C9 passes on `8873fa3cb` with the test-only C7 correction. Strength, positioning and no-damage fixtures remain. |
+| Main quest | Yes | GO headless | Fresh C0 to C9 passes on `f0349739d` with the test-only C7 correction. Strength, positioning and no-damage fixtures remain. |
 | Class promotions | Yes | GO headless | `MM6Promotions.*` covers both promotions of all six classes |
 | Side quests | No | GO headless | Journal quests have chain or focused input coverage, as do circus games and collectible buyers. See [campaign status](mm6-campaign-status.md). |
 | Party death and respawn | Yes | GO headless | `MM6PartyDeath.*` |
 | Finale and win screen | Yes | GO headless | `MM6Finale.*`, chain C9 |
 | Fortune's Turn, chest reroll, All Artifacts | No | GO headless | `MM6FortunesTurn.*`, `MM6ChestReroll.*`, `MM6AllArtifacts.*` |
-| Installed Atlas MM6 helper | Yes | Partial | `8873fa3cb` installed 2026-11-28 and checked headless. Owner retesting of the replacement remains open. Condition 4. |
+| Installed Atlas MM6 helper | Yes | Partial | `f0349739d` installed 2026-11-29 and checked headless. Owner retesting of the replacement remains open. Condition 4. |
 
 ## Source
 

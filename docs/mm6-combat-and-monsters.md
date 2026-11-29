@@ -84,7 +84,7 @@ with native flying melee height or ranged hover height instead of reusing an ord
 On map entry without loading a save, `Actor::InitializeActors` restores each row's table hostility (0x4090CC).
 Random walking restores it too (0x403CC7). The port preserves its explicit party-faction friendly override for allied
 or modded creatures. This override is an existing project behavior, rather than a native hostility-table category.
-When pain changes hostility to 4, MM6 keeps only raw condition flag 0x4 before animation updates (0x403773). An actor
+When pain changes hostility to 4, MM6 keeps only raw flag 0x4 before animation updates (0x403773). An actor
 already at hostility 4 retains its flags. Being struck while fleeing latches the native previous-flee bit.
 
 The shipped table has 173 populated variants across all four AI categories. Ordinary morale is checked only for

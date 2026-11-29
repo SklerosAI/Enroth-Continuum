@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -23,6 +24,8 @@
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+#include "Engine/mm7_data.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -718,4 +721,111 @@ GAME_TEST(MM6CombatHeadless, DISABLED_D13MonolithCursesParty) {
     EXPECT_CONTAINS(statusTape, "The monolith feels strange to the touch.");
     EXPECT_EQ(conditionTape, tape({CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD, CONDITION_GOOD},
                                   {CONDITION_CURSED, CONDITION_CURSED, CONDITION_CURSED, CONDITION_CURSED})); // The new party fails every save.
+}
+
+
+GAME_TEST(MM6TurnBased, NativeGreenGoblinFleesOnlyBelowFortyPercentUnlessAfraid) {
+    // MM7's unconditional Wimp flee leaked into MM6 turn-based movement. This uses the shipped green Goblin's
+    // unmodified monster row, enters turn-based mode through input, then checks its public movement decision seam.
+    enterFirstMapFromNewGame(game);
+    constexpr MonsterId greenGoblin = static_cast<MonsterId>(76);
+    ASSERT_EQ(pMonsterStats->infos[greenGoblin].hp, 13);
+    ASSERT_EQ(pMonsterStats->infos[greenGoblin].aiType, MONSTER_AI_WIMP);
+    ASSERT_EQ(pMonsterStats->infos[greenGoblin].movementType, MONSTER_MOVEMENT_TYPE_MEDIUM);
+    ASSERT_EQ(pMonsterStats->infos[greenGoblin].hostilityType, HOSTILITY_LONG);
+    const Vec3f position = pParty->pos + Vec3f(1000, 0, 0);
+    const int goblin = game.spawnMonster(position, greenGoblin)->id; // Native HP, AI, speed and movement; no dummy flags.
+    ASSERT_EQ(pActors[goblin].hp, 13);
+    ASSERT_GT(pActors[goblin].moveSpeed, 1);
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+
+    struct Case {
+        int hp;
+        bool alreadyFled;
+        bool afraid;
+        bool flees;
+    };
+    const Case cases[] = {
+        {13, false, false, false},
+        {6, false, false, false}, // 6 / 13 is above 40 percent.
+        {5, false, false, true}, // 5 / 13 is below 40 percent.
+        {5, true, false, false}, // A previous fleeing hit suppresses the ordinary morale escape.
+        {13, false, true, true}, // Fear is independent of HP.
+        {13, true, true, true}, // Fear precedes the ordinary ACTOR_FLEEING gate.
+    };
+    struct Result {
+        bool moved;
+        AIState state;
+        TurnEngineAiAction action;
+        Pid target;
+        int hp;
+    };
+    std::vector<Result> results;
+    game.runGameRoutine([&] {
+        auto previousQueue = std::move(pTurnEngine->pQueue);
+        for (const Case &c : cases) {
+            Actor &actor = pActors[goblin];
+            actor.pos = position;
+            actor.hp = c.hp; // Explicit wounded boundary fixture; no attacks or stat bonuses are introduced.
+            actor.aiState = Standing;
+            actor.currentActionTime = 0_ticks;
+            actor.currentActionLength = 0_ticks;
+            actor.attributes &= ~ACTOR_FLEEING;
+            if (c.alreadyFled)
+                actor.attributes |= ACTOR_FLEEING;
+            actor.buffs[ACTOR_BUFF_AFRAID].Reset();
+            if (c.afraid)
+                actor.buffs[ACTOR_BUFF_AFRAID].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(1), MASTERY_NOVICE, 1, 0, 0);
+            TurnBased_QueueElem entry;
+            entry.uPackedID = Pid(OBJECT_Actor, goblin);
+            pTurnEngine->pQueue = {entry};
+            const bool moved = pTurnEngine->ActorMove(0);
+            results.push_back({moved, actor.aiState, pTurnEngine->pQueue[0].AI_action_type,
+                               ai_near_actors_targets_pid[goblin], actor.hp});
+        }
+        pActors[goblin].buffs[ACTOR_BUFF_AFRAID].Reset();
+        pTurnEngine->pQueue = std::move(previousQueue);
+    });
+    ASSERT_EQ(results.size(), std::size(cases));
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        const Case &c = cases[i];
+        const Result &result = results[i];
+        SCOPED_TRACE(fmt::format("hp={} alreadyFled={} afraid={}", c.hp, c.alreadyFled, c.afraid));
+        EXPECT_TRUE(result.moved);
+        EXPECT_EQ(result.target, Pid::character(0)); // The real target selector chose the party.
+        EXPECT_EQ(result.hp, c.hp); // No damage, regeneration or healing occurred during the decision.
+        EXPECT_EQ(result.state, c.flees ? Fleeing : Pursuing);
+        EXPECT_EQ(result.action, c.flees ? TE_AI_FLEE : TE_AI_PURSUE);
+    }
+    for (int frame = 0; frame < 256 && !(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN); ++frame)
+        game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    EXPECT_FALSE(pParty->bTurnBasedModeOn);
+}
+
+GAME_TEST(MM6TurnBased, NativeGreenGoblinAttacksBeforeTakingDamage) {
+    enterFirstMapFromNewGame(game);
+    const int goblin = game.spawnMonster(pParty->pos + Vec3f(0, 150, 0), static_cast<MonsterId>(76))->id;
+    auto health = actorTapes.hp(goblin);
+    auto state = actorTapes.aiState(goblin);
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    ASSERT_TRUE(pParty->bTurnBasedModeOn);
+    for (int frame = 0; frame < 512 && pActors[goblin].aiState != AttackingMelee; ++frame) {
+        if (pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN)
+            game.pressAndReleaseKey(PlatformKey::KEY_B); // Pass every player action; never wound the goblin.
+        game.tick();
+    }
+    EXPECT_CONTAINS(state, AttackingMelee);
+    EXPECT_MISSES(state, Fleeing);
+    EXPECT_EQ(health, tape(13));
+    for (int frame = 0; frame < 256 && !(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN); ++frame)
+        game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    EXPECT_FALSE(pParty->bTurnBasedModeOn);
 }

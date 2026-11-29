@@ -74,7 +74,10 @@ proximity step (0x40203A) turns hostility 1 into 4 within melee range and leaves
 On a map entry that doesn't load a save, every actor takes its `monsters.txt` hostility (0x408F80, called from the
 indoor entry at 0x455447, tail 0x4090CC). MM7 makes them all friendly there instead. `Actor::InitializeActors` follows
 MM6.exe under MM6. A random walk restores the `monsters.txt` hostility (0x403CC7), except that a monster in the
-party's faction stays friendly. A wimp flees only below 40 percent health (0x4020C0). `HostilityTable::InitializeMm6`
+party's faction stays friendly. In real time and turn-based combat, a wimp's ordinary morale flee requires health
+strictly below 40 percent and target distance below 10240, with the native previous-flee guard. Fear has its own
+earlier override. The turn-based route follows MM6.exe 0x4075EC; MM7 keeps its original unconditional Wimp behavior.
+Native monster statistics are unchanged. `HostilityTable::InitializeMm6`
 keeps the shared monster-to-monster relations friendly.
 
 Alert gems (MM6.exe 0x401134): yellow within 5120 units of a hostile monster, red within 307.2.

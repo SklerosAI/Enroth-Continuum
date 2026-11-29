@@ -59,7 +59,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_QuestionCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_TurnBasedCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_MenusCapture" ||
-               filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture";
+               filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
+               filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
         return filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture";
     return filter == "MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue" ||

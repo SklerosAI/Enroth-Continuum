@@ -437,6 +437,15 @@ GAME_TEST(MM6TurnBased, PartyAndMonstersTakeTurns) {
     }
     while (!(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN))
         game.tick(); // The monsters move.
+    // Native goblins now attack instead of fleeing at full health, changing the combat RNG sequence. Keep the
+    // actual damage assertion while allowing real attacks to miss.
+    for (int attempt = 0; attempt < 8 && pActors[goblin].hp == 13; ++attempt) {
+        game.pointMouseAtActor(goblin);
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick();
+        for (int frame = 0; frame < 256 && !(pTurnEngine->turn_stage == TE_ATTACK && pTurnEngine->flags & TE_PLAYER_TURN); ++frame)
+            game.tick();
+    }
     game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
     game.tick();
 

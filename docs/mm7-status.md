@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-28: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-11-29: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary

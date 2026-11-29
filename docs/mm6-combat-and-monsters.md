@@ -66,19 +66,39 @@ Saved actor PIDs and the active and spawned actor sections are part of the EC6 s
 
 ## Hostility
 
-MM6 has no `hostile.txt`. The AI reads each actor's own hostility byte, rather than also consulting the monster's
-`monsters.txt` row. The rest check, alert gems and minimap read that byte too (`MM6PartyHostility.h`). MM6.exe's AI
-loop (0x401C5A to 0x40267D) targets only the party. Hostility 4 pursues within 5120 and never calms by distance. The
-proximity step (0x40203A) turns hostility 1 into 4 within melee range and leaves 0, 2 and 3 unchanged.
+MM6 has no `hostile.txt`. Native AI decisions target the party and gate aggression on the actor's own hostility
+byte. The rest check, alert gems and minimap read that byte too (`MM6PartyHostility.h`). A missing MM7-style target
+must not clear MM6 hostility or redirect movement toward the world origin.
 
-On a map entry that doesn't load a save, every actor takes its `monsters.txt` hostility (0x408F80, called from the
-indoor entry at 0x455447, tail 0x4090CC). MM7 makes them all friendly there instead. `Actor::InitializeActors` follows
-MM6.exe under MM6. A random walk restores the `monsters.txt` hostility (0x403CC7), except that a monster in the
-party's faction stays friendly. In real time and turn-based combat, a wimp's ordinary morale flee requires health
-strictly below 40 percent and target distance below 10240, with the native previous-flee guard. Fear has its own
-earlier override. The turn-based route follows MM6.exe 0x4075EC; MM7 keeps its original unconditional Wimp behavior.
-Native monster statistics are unchanged. `HostilityTable::InitializeMm6`
-keeps the shared monster-to-monster relations friendly.
+The real-time proximity step (0x40203A) promotes hostility 1 to 4 within melee range, leaving 0, 2 and 3 unchanged.
+Turn-based movement promotes 1, 2 and 3 below 307.2, 1024 and 2560 surface units. Turn-based attack selection instead
+uses the real-time acquisition rule. Friendly actors never acquire hostility by proximity. Hostility 4 engages
+within 5120 and does not calm merely because the party moves away.
+
+Both indoor and outdoor activation lists, acquisition, Fear and ordinary morale use the native integer octagonal
+approximation of ground distance, less monster radius and clamped to zero. Attack selection separately uses native
+rounded integer Euclidean ground distance less radius, including the final rounding branch at 0x445343. Aiming
+continues to use the body and eye offsets in `GetDirectionInfo`. All three MM6 pursuit helpers recompute direction
+with native flying melee height or ranged hover height instead of reusing an ordinary aiming vector.
+
+On map entry without loading a save, `Actor::InitializeActors` restores each row's table hostility (0x4090CC).
+Random walking restores it too (0x403CC7). The port preserves its explicit party-faction friendly override for allied
+or modded creatures. This override is an existing project behavior, rather than a native hostility-table category.
+When pain changes hostility to 4, MM6 keeps only raw condition flag 0x4 before animation updates (0x403773). An actor
+already at hostility 4 retains its flags. Being struck while fleeing latches the native previous-flee bit.
+
+The shipped table has 173 populated variants across all four AI categories. Ordinary morale is checked only for
+hostility 4 while the previous-flee bit is clear, and below 10240 surface units. Wimp, Normal and Aggressive flee strictly
+below 40, 20 and 10 percent health. Suicidal never flees because of low health. Native turn movement still calls Flee
+for a stationary movement override. Zero-speed creatures do not gain movement speed. Flee truncates horizontal
+travel distance before scaling by 128, caps the calculated duration at 256 ticks and ignores the requested ordinary
+flee duration, as the original does.
+
+Fear has an earlier real-time override. The port currently also honors Fear during turn-based decisions, although
+the original MM6 turn routines omit it. This existing enhancement is retained pending the owner's preference.
+Native statistics, attack and spell definitions, experience, treasure and RNG implementation remain unchanged.
+`MM6MonsterAiAudit.*` covers every native row in both combat modes and separate acquisition, pursuit, retaliation,
+activation and distance-rounding controls. These are decision and movement checks, not a new pathfinding system.
 
 Alert gems (MM6.exe 0x401134): yellow within 5120 units of a hostile monster, red within 307.2.
 

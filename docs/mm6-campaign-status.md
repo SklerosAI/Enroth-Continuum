@@ -96,7 +96,7 @@ The common Release helpers are frozen at `f0349739d`, compiled as `ECv0.1.1-843-
 in real-time and turn-based decisions. It corrects ground-distance acquisition and activation, party targeting,
 friendly attack selection, flying pursuit height, retaliation flags, stationary flee dispatch and short flee timing.
 Attack distance preserves the original integer-square-root rounding. Native monster statistics remain unchanged.
-See [combat and monsters](mm6-combat-and-monsters.md#hostility) for the exact rules and the retained Fear exception.
+See [combat and monsters](mm6-combat-and-monsters.md#hostility) for the exact rules and the approved turn-based Fear enhancement.
 
 The exact candidate passes 656 default MM6 cases with eight expected optional-mod skips, plus 44 enabled AI/loot
 controls without skips. All 44 canonical first-map children, four separate Minotaur save writers/readers, fresh

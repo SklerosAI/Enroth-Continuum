@@ -32,11 +32,6 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
 
 ## MM6: rules and combat
 
-- **Turn-based Fear preference.** Original MM6 turn decisions omit Fear, while the port currently honors it.
-  The existing enhancement is retained pending owner preference, rather than silently removed during the native
-  aggression/flee audit. Explicit party-aligned creatures also retain their existing friendly override.
-  See [hostility rules](mm6-combat-and-monsters.md#hostility).
-
 - **Oracle's wall.** On every entry the Oracle's script sends the wall in front of her (door 2) back into place, and it
   slides slowly, so Space reaches her only while it is still open. Which trigger runs that event, and whether MM6.exe
   keeps a moving door's progress across visits, are not traced. The chain steps on her plate first.

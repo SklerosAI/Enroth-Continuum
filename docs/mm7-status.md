@@ -68,8 +68,8 @@ controls and panel cases pass with the repair. The final common gates below incl
 
 The common Release helpers are frozen at `f0349739d`, compiled as `ECv0.1.1-843-gf0349739d`, and installed on
 2026-11-29, replacing `8873fa3cb`. MM6 follows the original enemy aggression, distance, pursuit, retaliation and
-morale decisions across its 173 native variants. Its existing turn-based Fear enhancement is retained pending
-owner preference. MM7 retains its normal title-specific behavior and artwork. No MM8 helper is installed.
+morale decisions across its 173 native variants. The owner approves keeping MM6's existing turn-based Fear
+enhancement on 2026-11-29. MM7 retains its normal title-specific behavior and artwork. No MM8 helper is installed.
 
 | Gate on `f0349739d` | Result |
 |---|---|

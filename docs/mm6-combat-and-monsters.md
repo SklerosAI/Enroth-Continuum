@@ -95,7 +95,8 @@ travel distance before scaling by 128, caps the calculated duration at 256 ticks
 flee duration, as the original does.
 
 Fear has an earlier real-time override. The port currently also honors Fear during turn-based decisions, although
-the original MM6 turn routines omit it. This existing enhancement is retained pending the owner's preference.
+the original MM6 turn routines omit it. The owner approves this enhancement on 2026-11-29. Fear remains enabled
+in turn-based combat as an intentional project rule.
 Monster statistics, attack and spell definitions, experience and treasure remain unchanged. The existing RNG
 implementation is preserved.
 `MM6MonsterAiAudit.*` covers every native row in both combat modes and separate acquisition, pursuit, retaliation,

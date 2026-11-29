@@ -78,6 +78,12 @@ Each was found by reading source or test logs, and no player has seen a symptom.
 
 ## MM7
 
+- **Planned enemy AI audit (deferred 2026-11-29).** Compare aggression and fleeing against vanilla MM7 across
+  all native monster variants, in real-time and turn-based combat. Check hostility acquisition, targeting,
+  provocation, morale thresholds, Fear and pursuit distances. Add regression tests and correct confirmed
+  discrepancies, flagging intentional design conflicts before changing them. Preserve the approved MM6
+  turn-based Fear behavior. This audit is queued, with no implementation or test runs started.
+
 - **Minotaur visual follow-ups and class bonuses:** owner accepts armor and previously rejected weapon placement
   and dual wielding. The installed model/fitting pass has complete hidden catalogue and changed-frame review,
   with no blocking issue found. The revised result and gameplay portrait still need owner acceptance. Source uses

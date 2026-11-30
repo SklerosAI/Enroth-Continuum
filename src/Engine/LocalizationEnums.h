@@ -679,28 +679,30 @@ enum class LstrId {
     LSTR_GOOD_ENDING = 675,                              // "Splendid job!  With the activation of the Gate, a thousand worlds lie at your..."
     LSTR_EVIL_ENDING = 676,                              // "Brilliant!  The completion of the Heavenly Forge has provided enough Ancient..."
 
-    // OpenEnroth string IDs
-    LSTR_FMT_S_STOLE_D_ITEM             = 677,  // "%s stole %s!"
-    LSTR_FMT_RECOVERY_TIME_D            = 678,  // "Recovery time: %d"
-    LSTR_FMT_S_U_OUT_OF_U               = 679,  // "%s: %lu out of %lu"
-    LSTR_NOBODY_IS_IN_CONDITION         = 680,  // "Nobody is in a condition to do anything!"
-    LSTR_KEY_CONFLICT                   = 681,  // "Please resolve all key conflicts!"
-    LSTR_RECOVERY_TIME_NA               = 682,  // "Recovery time: N/A"
-    LSTR_WAND_ALREADY_CHARGED           = 683,  // "Wand already charged!"
-    LSTR_ENERGY                         = 684,  // "Energy"
-    LSTR_IMMOLATION_DAMAGE              = 685,  // "Immolation deals %d damage to %d target(s)
-    LSTR_REMAINING_POWER                = 686,  // "Remaining power: %d"
-    LSTR_PLAYER_IS_NOT_ACTIVE           = 687,  // "That player is not active"
-    LSTR_NEW_SAVE                       = 688,  // "[New Save]"
-    LSTR_QUICKSAVE                      = 689,  // "Quicksave"
-    LSTR_SET_A_QUICK_SPELL              = 690,  // "Set a Quick Spell that targets a monster!"
-    LSTR_ARMOR_HALVED                   = 691,  // "Armor Halved"
-    LSTR_S_HALVES_ARMOR_OF_S            = 692,  // "%s halves armor of %s"
+    // OpenEnroth string IDs, past every title's global.txt. MM8's runs to 757.
+    LSTR_FMT_S_STOLE_D_ITEM             = 1000,  // "%s stole %s!"
+    LSTR_FMT_RECOVERY_TIME_D            = 1001,  // "Recovery time: %d"
+    LSTR_FMT_S_U_OUT_OF_U               = 1002,  // "%s: %lu out of %lu"
+    LSTR_NOBODY_IS_IN_CONDITION         = 1003,  // "Nobody is in a condition to do anything!"
+    LSTR_KEY_CONFLICT                   = 1004,  // "Please resolve all key conflicts!"
+    LSTR_RECOVERY_TIME_NA               = 1005,  // "Recovery time: N/A"
+    LSTR_WAND_ALREADY_CHARGED           = 1006,  // "Wand already charged!"
+    LSTR_ENERGY                         = 1007,  // "Energy"
+    LSTR_IMMOLATION_DAMAGE              = 1008,  // "Immolation deals %d damage to %d target(s)
+    LSTR_REMAINING_POWER                = 1009,  // "Remaining power: %d"
+    LSTR_PLAYER_IS_NOT_ACTIVE           = 1010,  // "That player is not active"
+    LSTR_NEW_SAVE                       = 1011,  // "[New Save]"
+    LSTR_QUICKSAVE                      = 1012,  // "Quicksave"
+    LSTR_SET_A_QUICK_SPELL              = 1013,  // "Set a Quick Spell that targets a monster!"
+    LSTR_ARMOR_HALVED                   = 1014,  // "Armor Halved"
+    LSTR_S_HALVES_ARMOR_OF_S            = 1015,  // "%s halves armor of %s"
 
     LSTR_FIRST = LSTR_AC,
     LSTR_LAST = LSTR_S_HALVES_ARMOR_OF_S,
 
     LSTR_FIRST_MM7 = LSTR_AC,
     LSTR_LAST_MM7 = LSTR_EVIL_ENDING,
+
+    LSTR_FIRST_ENGINE = LSTR_FMT_S_STOLE_D_ITEM,
 };
 using enum LstrId;

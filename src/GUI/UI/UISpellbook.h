@@ -14,6 +14,7 @@ class GUIWindow_Spellbook : public GUIWindow {
     virtual void Update() override;
 
     void openSpellbookPage(MagicSchool page);
+    void openMM8SpellbookPage(int page);
 
  protected:
     void loadSpellbook();

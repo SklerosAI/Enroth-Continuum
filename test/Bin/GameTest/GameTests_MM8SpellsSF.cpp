@@ -76,6 +76,12 @@ static void castFromSpellbook(EngineController &game, SpellId spell) {
     game.tick();
 }
 
+static void giveSkill(Skill skill, int level, Mastery mastery) {
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(skill, CombinedSkillValue(level, mastery));
+    hero.mana = 200;
+}
+
 static int spawnAhead(EngineController &game, MonsterId id, int distance, SpawnFlags flags) {
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     return game.spawnMonster(pParty->pos + ahead * distance, id, flags)->id;
@@ -145,4 +151,21 @@ GAME_TEST(MM8Combat, BreakWeaponNeedsAWeapon) {
 
     EXPECT_EQ(brokenTape, tape<std::optional<bool>>(std::nullopt, false, true));
     EXPECT_LT(hpTape.delta(), 0);
+}
+
+GAME_TEST(MM8SpellsSF, RegenerationHealsItsPower) {
+    // Regeneration healed five times its power every five game minutes, MM8 heals the power itself. MM8 has no
+    // spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    giveSkill(SKILL_BODY, 5, MASTERY_GRANDMASTER);
+    pParty->pCharacters[0].health = 1;
+    auto hpTape = charTapes.hp(0);
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_BODY_REGENERATION);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick(200);
+
+    EXPECT_EQ(hpTape, tape(1, 5, 9));
 }

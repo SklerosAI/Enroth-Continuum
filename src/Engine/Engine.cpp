@@ -1738,7 +1738,8 @@ void RegeneratePartyHealthMana() {
 
         // Regeneration buff.
         if (character.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].Active()) {
-            thisChar.hpSpellRegen = 5 * character.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].power;
+            const int perPower = engine->gameTitle() == GameTitle::MM8 ? 1 : 5; // MM8-Rel.exe 0x493E01 heals the power itself.
+            thisChar.hpSpellRegen = perPower * character.pCharacterBuffs[CHARACTER_BUFF_REGENERATION].power;
         }
 
         // Warlock mana regen.

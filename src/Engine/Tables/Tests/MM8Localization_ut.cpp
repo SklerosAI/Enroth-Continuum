@@ -35,7 +35,7 @@ UNIT_TEST(MM8Localization, ClassNames) {
     EXPECT_EQ(localization->className(CLASS_MM8_NOSFERATU), "Nosferatu");
     EXPECT_EQ(localization->className(CLASS_MM8_DRAGON), "Dragon");
     EXPECT_EQ(localization->className(CLASS_MM8_GREAT_WYRM), "Great Wyrm");
-    EXPECT_EQ(localization->str(LSTR_FMT_S_STOLE_D_ITEM), "%s stole %s!"); // The engine's own string at MM8's first class name id.
+    EXPECT_EQ(localization->str(LSTR_FMT_S_STOLE_D_ITEM), "%s stole %s!");
 
     EXPECT_FALSE(localization->classDescription(CLASS_MM8_DRAGON).empty());
     EXPECT_FALSE(localization->classDescription(CLASS_MM8_GREAT_WYRM).empty());
@@ -86,8 +86,25 @@ UNIT_TEST(MM8Localization, SkillNames) {
     EXPECT_EQ(localization->skillDescription(SKILL_THIEVERY), "");
 }
 
+UNIT_TEST(MM8Localization, GlobalIdsPastMM7) {
+    // MM8's global.txt runs past MM7's last id, and the loader dropped every string there, Reanimate's message 750 among
+    // them.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    std::unique_ptr<Localization> localization;
+    ASSERT_NO_THROW(localization = loadMm8Localization(*data));
+
+    EXPECT_EQ(localization->str(static_cast<LstrId>(677)), "Necromancer");
+    EXPECT_EQ(localization->str(static_cast<LstrId>(693)), "Dark Elf Ability");
+    EXPECT_FALSE(localization->str(static_cast<LstrId>(750)).empty());
+    EXPECT_NE(localization->str(static_cast<LstrId>(750)), localization->str(static_cast<LstrId>(749)));
+    EXPECT_EQ(localization->str(LSTR_FMT_S_STOLE_D_ITEM), "%s stole %s!");
+}
+
 UNIT_TEST(MM8Localization, GlobalIdPastTheTableThrows) {
     // A global.txt id past the string table was written out of bounds.
     Localization localization;
-    EXPECT_THROW(localization.initialize(GameTitle::MM7, "Global Text\t\r\n\r\n693\tText\r\n", "", "", ""), std::out_of_range);
+    EXPECT_THROW(localization.initialize(GameTitle::MM7, "Global Text\t\r\n\r\n1000\tText\r\n", "", "", ""), std::out_of_range);
 }

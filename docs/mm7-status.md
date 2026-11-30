@@ -31,6 +31,20 @@ Every native variant has headless morale coverage in both combat modes, with a s
 party-acquisition oracle. Existing MM7 behavior, the flaming-arrow repair and MM6's approved turn-based Fear remain.
 One exact real-time HP-threshold precision question stays open. See [enemy AI audit](mm7-audit.md#native-enemy-aggression-and-fleeing).
 
+Verified source `d7cc0c3c4` passes the final headless matrix below. All six affected combat recordings pass strict
+playback with unchanged inputs and frame timing. One changed final party position also passes independent map and
+sector checks. Full style checks and scoped clang-tidy 22 pass on all five changed C++ translation units.
+
+| Source audit gate | Result |
+|---|---|
+| Focused enemy AI and actor contracts | 13 pass, no skips |
+| Unit checks | 1,282 pass, no skips |
+| Default MM7 | 816 pass, 37 expected optional-mod skips |
+| Enabled MM7 complement | 68 pass, one expected off-only skip |
+| Required shared-core controls | Three pass |
+| Default MM6 isolation | 656 pass, eight expected optional-mod skips |
+| Enabled MM6 AI and loot complement | 44 pass, no skips |
+
 These are source changes. The installed app remains the earlier `f0349739d` runtime recorded below.
 
 ## Custom party and Arcomage source follow-up

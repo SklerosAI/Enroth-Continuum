@@ -208,3 +208,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-29: Installed common Release `f0349739d` after the native MM6 enemy-AI audit across 173 variants,
   full MM6 and MM7 controls, first-map and fresh/resumed campaign checks. All 123 protected files remain unchanged,
   and superseded app/stage bundles are removed. Existing turn-based Fear is retained pending owner preference.
+- 2026-11-30: Verified the MM7 native enemy-AI source audit across 264 variants, with six corrections, strict
+  refreshed combat traces and full headless MM7, unit and MM6 isolation gates. MM6's approved turn-based Fear
+  remains intact. The source audit does not replace the installed app.

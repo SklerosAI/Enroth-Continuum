@@ -151,6 +151,11 @@ class GUIWindow_House : public GUIWindow {
  protected:
     void learnSkillsDialogue(Color selectColor);
 
+    /**
+     * @return                          The skills this MM8 house teaches, as learning dialogues.
+     */
+    std::vector<DialogueId> mm8TaughtSkillDialogues() const;
+
     HouseId _houseId = HOUSE_INVALID;
     DialogueId _currentDialogue = DIALOGUE_NULL;
     GraphicsImage *_dialogueBackground = nullptr;

@@ -20,7 +20,11 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6TravelSpells.h"
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8HouseMovies.h"
+#include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
@@ -54,6 +58,7 @@
 #include "Media/Audio/AudioPlayer.h"
 #include "Media/MediaPlayer.h"
 
+#include "Utility/Exception.h"
 #include "Utility/Math/TrigLut.h"
 
 GraphicsImage *_591428_endcap = nullptr;
@@ -386,7 +391,7 @@ bool enterHouse(HouseId uHouseID) {
         currentHouseNpc = 0;
     }
     pMediaPlayer->OpenHouseMovie(houseAnimation(uCurrentHouse_Animation).video_name, 1u);
-    if (isMagicGuild(uHouseID)) {
+    if (isMagicGuild(uHouseID) && engine->gameTitle() != GameTitle::MM8) { // MM8 guilds have no members.
         // TODO(pskelton): check this behaviour
         if (!pParty->hasActiveCharacter()) { // avoid nzi
             pParty->setActiveToFirstCanAct();
@@ -1030,6 +1035,35 @@ void GUIWindow_House::initializeNPCDialogueButtons(std::vector<DialogueId> optio
     _savedButtonsNum = pDialogueWindow->pNumPresenceButton;
 }
 
+/**
+ * @param classType                     Class of the character learning.
+ * @param skill                         Skill being learned.
+ * @return                              The highest mastery the class can reach in the skill.
+ * @throws Exception                    When MM8 has no such class or skill.
+ */
+static Mastery classMasteryCap(Class classType, Skill skill) {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return skillMaxMasteryPerClass[classType][skill];
+    const std::optional<int> nativeClass = mm8::nativeClass(classType);
+    const std::optional<int> nativeSkill = mm8::nativeSkill(skill);
+    if (!nativeClass || !nativeSkill)
+        throw Exception("MM8 has no mastery cap for class {} and skill {}", std::to_underlying(classType), std::to_underlying(skill));
+    return static_cast<Mastery>(mm8::classRules().masteryCaps[*nativeClass][*nativeSkill]);
+}
+
+static bool hasSkill(const Character &character, Skill skill) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return character.getSkillValue(skill).level() > 0;
+    return static_cast<bool>(character.pActiveSkills[skill]);
+}
+
+std::vector<DialogueId> GUIWindow_House::mm8TaughtSkillDialogues() const {
+    std::vector<DialogueId> result;
+    for (int native : mm8::taughtSkills(mm8::serviceRules(), std::to_underlying(buildingType()), std::to_underlying(houseId())))
+        result.push_back(learningDialogueForSkill(*mm8::engineSkill(native)));
+    return result;
+}
+
 void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
     if (!checkIfPlayerCanInteract()) {
         return;
@@ -1041,8 +1075,7 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
     int buttonsLimit = pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton;
     for (int i = pDialogueWindow->pStartingPosActiveItem; i < buttonsLimit; i++) {
         Skill skill = GetLearningDialogueSkill((DialogueId)pDialogueWindow->GetControl(i)->msg_param);
-        if (skillMaxMasteryPerClass[pParty->activeCharacter().classType][skill] != MASTERY_NONE &&
-            !pParty->activeCharacter().pActiveSkills[skill]) {
+        if (classMasteryCap(pParty->activeCharacter().classType, skill) != MASTERY_NONE && !hasSkill(pParty->activeCharacter(), skill)) {
             optionsText.push_back(localization->skillName(skill));
             haveLearnableSkills = true;
         } else {
@@ -1071,8 +1104,8 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
 
 void GUIWindow_House::learnSelectedSkill(Skill skill) {
     int pPrice = PriceCalculator::skillLearningCostForPlayer(&pParty->activeCharacter(), houseTable[houseId()]);
-    if (skillMaxMasteryPerClass[pParty->activeCharacter().classType][skill] != MASTERY_NONE) {
-        if (!pParty->activeCharacter().pActiveSkills[skill]) {
+    if (classMasteryCap(pParty->activeCharacter().classType, skill) != MASTERY_NONE) {
+        if (!hasSkill(pParty->activeCharacter(), skill)) {
             if (pParty->GetGold() < pPrice) {
                 engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
                 if (buildingType() == HOUSE_TYPE_TRAINING_GROUND) {
@@ -1085,7 +1118,7 @@ void GUIWindow_House::learnSelectedSkill(Skill skill) {
             } else {
                 pParty->TakeGold(pPrice);
                 _transactionPerformed = true;
-                pParty->activeCharacter().pActiveSkills[skill] = CombinedSkillValue::novice();
+                pParty->activeCharacter().setSkillValue(skill, CombinedSkillValue::novice());
                 pParty->activeCharacter().playReaction(SPEECH_SKILL_LEARNED);
             }
         }

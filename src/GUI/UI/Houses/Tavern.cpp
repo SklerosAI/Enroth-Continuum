@@ -215,6 +215,8 @@ std::vector<DialogueId> GUIWindow_Tavern::listDialogueOptions() {
             return {DIALOGUE_TAVERN_REST, DIALOGUE_TAVERN_BUY_FOOD, DIALOGUE_LEARN_SKILLS, DIALOGUE_TAVERN_ARCOMAGE_MAIN};
         }
       case DIALOGUE_LEARN_SKILLS:
+        if (engine->gameTitle() == GameTitle::MM8)
+            return mm8TaughtSkillDialogues();
         return {DIALOGUE_LEARN_STEALING, DIALOGUE_LEARN_TRAP_DISARM, DIALOGUE_LEARN_PERCEPTION};
       case DIALOGUE_TAVERN_ARCOMAGE_MAIN:
         if (pParty->hasItem(ITEM_QUEST_ARCOMAGE_DECK)) {

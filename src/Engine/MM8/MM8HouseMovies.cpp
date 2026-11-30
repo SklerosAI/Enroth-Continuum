@@ -12,7 +12,7 @@ namespace mm8 {
 static constexpr std::uint32_t houseMoviesAddress = 0x4F86A0;
 
 static HouseType houseType(int native) {
-    // These are the types present in MM8's native movie table. In particular 14 is a spell shop, not MM7's guild.
+    // These are the types present in MM8's native movie table.
     switch (native) {
     case 1: return HOUSE_TYPE_WEAPON_SHOP;
     case 2: return HOUSE_TYPE_ARMOR_SHOP;
@@ -20,7 +20,7 @@ static HouseType houseType(int native) {
     case 4: return HOUSE_TYPE_ALCHEMY_SHOP;
     case 12: return HOUSE_TYPE_LIGHT_GUILD;
     case 13: return HOUSE_TYPE_DARK_GUILD;
-    case 14: return HOUSE_TYPE_SPELL_SHOP;
+    case 14: return HOUSE_TYPE_ELEMENTAL_GUILD;
     case 15: return HOUSE_TYPE_SELF_GUILD;
     case 20: return HOUSE_TYPE_THRONE_ROOM;
     case 21: return HOUSE_TYPE_TAVERN;

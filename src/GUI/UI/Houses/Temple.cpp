@@ -173,6 +173,8 @@ std::vector<DialogueId> GUIWindow_Temple::listDialogueOptions() {
       case DIALOGUE_MAIN:
         return {DIALOGUE_TEMPLE_HEAL, DIALOGUE_TEMPLE_DONATE, DIALOGUE_LEARN_SKILLS};
       case DIALOGUE_LEARN_SKILLS:
+        if (engine->gameTitle() == GameTitle::MM8)
+            return mm8TaughtSkillDialogues();
         return {DIALOGUE_LEARN_UNARMED, DIALOGUE_LEARN_DODGE, DIALOGUE_LEARN_MERCHANT};
       default:
         return {};

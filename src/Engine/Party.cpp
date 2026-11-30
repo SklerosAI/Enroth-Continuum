@@ -98,6 +98,7 @@ void Party::zero(bool resetMouseCursor) {
     PartyTimes.HistoryEventTimes.fill(Time());
     PartyTimes.shopNextRefreshTime.fill(Time());
     PartyTimes.guildNextRefreshTime.fill(Time());
+    mm8GuildNextRefreshTime.fill(Time());
     PartyTimes.shopBanTimes.fill(Time());
     PartyTimes._s_times.fill(Time());
     pos = Vec3f();
@@ -170,6 +171,8 @@ void Party::zero(bool resetMouseCursor) {
     for (HouseId i : spellBooksInGuilds.indices())
         for (int j = 0; j < 12; ++j)
             spellBooksInGuilds[i][j].Reset();
+
+    mm8SpellBooksInGuilds.assign(std::to_underlying(HOUSE_172) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD) + 1, {});
 
     pHireling1Name.clear();
     pHireling2Name.clear();

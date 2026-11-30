@@ -106,3 +106,28 @@ UNIT_TEST(MM8ServiceRules, OwnedExecutable) {
     EXPECT_EQ(rules.guildSpellCounts[146], 10);
     EXPECT_EQ(rules.guildSpellCounts[172], 0);
 }
+
+UNIT_TEST(MM8ServiceRules, TaughtSkillsFollowStock) {
+    // MM8 shops taught MM7's skills by MM7's stock rows, where MM8-Rel.exe teaches the skills of MM8's own item kinds.
+    mm8::ServiceRules rules;
+    rules.standardStock.weaponShops[3] = {1, {23, 20, 30, 23}}; // Sword, nothing, Staff.
+    rules.specialStock.weaponShops[3] = {1, {28, 29, 24, 25}}; // Mace, Club, Dagger, Axe.
+    rules.standardStock.armorShops[16][1] = {1, {34, 31, 35, 33}}; // Shield, Leather, nothing, Plate.
+    EXPECT_EQ(mm8::taughtSkills(rules, 1, 3), (std::vector<int>{1, 0, 6, 2, 3})); // Five at most.
+    EXPECT_EQ(mm8::taughtSkills(rules, 2, 16), (std::vector<int>{8, 9, 11}));
+    EXPECT_EQ(mm8::taughtSkills(rules, 1, 4), std::vector<int>());
+    EXPECT_EQ(mm8::taughtSkills(rules, 23, 74), (std::vector<int>{30, 25})); // Regeneration, Merchant.
+    EXPECT_EQ(mm8::taughtSkills(rules, 22, 128), std::vector<int>()); // Banks teach nothing.
+    EXPECT_THROW((void) mm8::taughtSkills(rules, 1, 15), std::exception);
+}
+
+UNIT_TEST(MM8ServiceRules, OwnedTaughtSkills) {
+    // The Dagger Wound Island shops teach what their MM8 stock rows hold.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    const mm8::ServiceRules rules = mm8::decodeServiceRules(mm8::Executable(data->read("mm8-rel.exe")));
+    EXPECT_EQ(mm8::taughtSkills(rules, 1, 1), (std::vector<int>{1, 5, 3, 6, 0})); // True Mettle: Sword, Bow, Axe, then Mace and Staff from the special stock.
+    EXPECT_EQ(mm8::taughtSkills(rules, 2, 15), (std::vector<int>{9, 8})); // The Tannery: Leather, Shield.
+}

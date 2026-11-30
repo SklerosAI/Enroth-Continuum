@@ -42,7 +42,7 @@ UNIT_TEST(MM8HouseMovies, DecodesNativeRecordFieldsAndRefusesMalformedMetadata) 
     EXPECT_EQ(movies[0].name, "test-house");
     EXPECT_EQ(movies[0].background, 8);
     EXPECT_EQ(movies[0].portrait, 1234);
-    EXPECT_EQ(movies[0].type, HOUSE_TYPE_SPELL_SHOP);
+    EXPECT_EQ(movies[0].type, HOUSE_TYPE_ELEMENTAL_GUILD);
     EXPECT_EQ(movies[0].soundSet, 17);
     EXPECT_EQ(movies[1].type, HOUSE_TYPE_ADVENTURERS_INN);
     EXPECT_EQ(movies.back().type, HOUSE_TYPE_HOUSE);
@@ -65,14 +65,14 @@ UNIT_TEST(MM8HouseMovies, OwnedCatalogUsesNativeTypes) {
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
     const auto movies = mm8::decodeHouseMovies(mm8::Executable(data->read("mm8-rel.exe")));
-    bool spellShop = false;
+    bool elementalGuild = false;
     bool inn = false;
     for (const auto &movie : movies) {
         EXPECT_FALSE(movie.name.empty());
         EXPECT_GE(movie.portrait, 0);
-        spellShop |= movie.type == HOUSE_TYPE_SPELL_SHOP;
+        elementalGuild |= movie.type == HOUSE_TYPE_ELEMENTAL_GUILD;
         inn |= movie.type == HOUSE_TYPE_ADVENTURERS_INN;
     }
-    EXPECT_TRUE(spellShop);
+    EXPECT_TRUE(elementalGuild);
     EXPECT_TRUE(inn);
 }

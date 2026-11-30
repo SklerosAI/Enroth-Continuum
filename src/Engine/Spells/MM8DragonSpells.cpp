@@ -310,6 +310,10 @@ CastResult castFlight(CastSpellInfo *cast, int spellLevel, Mastery mastery, int 
         refuseCast(LSTR_SPELL_FAILED);
         return CAST_RESULT_FAILED;
     }
+    if (!caster.CanCastSpell(mana)) {
+        pAudioPlayer->playUISound(spellFailSound()); // MM8-Rel.exe 0x42637D.
+        return CAST_RESULT_FAILED;
+    }
     caster.SpendMana(mana);
     const bool drainsNothing = mastery == MASTERY_GRANDMASTER;
     SpellBuff &fly = pParty->pPartyBuffs[PARTY_BUFF_FLY];

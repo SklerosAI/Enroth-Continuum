@@ -1,18 +1,22 @@
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
@@ -106,6 +110,19 @@ static Vec3f openWater() {
 static int spawnAhead(EngineController &game, MonsterId id, int distance, SpawnFlags flags) {
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     return game.spawnMonster(pParty->pos + ahead * distance, id, flags)->id;
+}
+
+static void loadMap(EngineController &game, std::string_view fileName) {
+    const MapId map = pMapTable->GetMapInfo(fileName);
+    game.runGameRoutine([map] {
+        engine->_pendingTransition = MapDestination(map, MAP_START_POINT_PARTY);
+        engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+        uGameState = GAME_STATE_CHANGE_LOCATION;
+        onMapLeave();
+    });
+    game.tick();
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, map);
 }
 
 GAME_TEST(MM8RacialSpells, MistformExpires) {
@@ -293,4 +310,25 @@ GAME_TEST(MM8SpellsSF, VampiricWeaponTakesRegnanCrossbow) {
 
     EXPECT_EQ(enchantmentTape, tape(ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_VAMPIRIC));
     EXPECT_MISSES(statusTape, std::string("Spell failed"));
+}
+
+GAME_TEST(MM8SpellsSF, FlightIndoorsWithoutSpellPoints) {
+    // Flight indoors without the spell points for it only played the fail sound. MM8 refuses it for being indoors
+    // first. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    pParty->pCharacters[0].classType = CLASS_MM8_DRAGON; // MM8's creation screen doesn't offer the Dragon faces.
+    teachAbility(SPELL_DRAGON_FLIGHT, SKILL_DRAGON_ABILITY, 2, MASTERY_MASTER);
+    loadMap(game, "d05.blv");
+    pParty->pCharacters[0].mana = 0;
+    auto statusTape = tapes.statusBar();
+    auto recoveringTape = charTapes.isRecovering(0);
+    auto mpTape = charTapes.mp(0);
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_DRAGON_FLIGHT);
+
+    EXPECT_CONTAINS(statusTape, localization->str(LSTR_CAN_NOT_CAST_FLY_INDOORS));
+    EXPECT_EQ(recoveringTape, tape(false, true));
+    EXPECT_EQ(mpTape, tape(0));
 }

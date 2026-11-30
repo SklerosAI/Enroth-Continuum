@@ -560,7 +560,7 @@ void CastSpellInfoHelpers::castSpell() {
             return;
         }
 
-        if (isRacialSpell(pCastSpell->uSpellID) && !pPlayer->CanCastSpell(uRequiredMana)) {
+        if (isRacialSpell(pCastSpell->uSpellID) && pCastSpell->uSpellID != SPELL_DRAGON_FLIGHT && !pPlayer->CanCastSpell(uRequiredMana)) { // Flight checks indoors first.
             pAudioPlayer->playUISound(spellFailSound());
             setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime); // MM8-Rel.exe 0x42637D, then 0x42DE28.
             pCastSpell->uSpellID = SPELL_NONE;

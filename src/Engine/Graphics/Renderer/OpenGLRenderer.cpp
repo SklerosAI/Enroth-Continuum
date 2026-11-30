@@ -32,6 +32,7 @@
 #include "Engine/Graphics/DecalBuilder.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/LightsStack.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/ParticleEngine.h"
@@ -1022,6 +1023,14 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
             terraintexmap.insert(std::make_pair(container_name, terraintexmap.size()));
             numterraintexloaded[0]++;
         }
+        if (engine->gameTitle() == GameTitle::MM8) {
+            for (std::string_view liquid : {"HDLAV", "HWoil"}) {
+                for (int buff = 0; buff < 7; buff++) {
+                    terraintexmap.insert(std::make_pair(fmt::format("{}{:03}", liquid, buff), terraintexmap.size()));
+                    numterraintexloaded[0]++;
+                }
+            }
+        }
 
         for (int y = 0; y < 127; ++y) {
             for (int x = 0; x < 127; ++x) {
@@ -1032,6 +1041,13 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                 int tileunit = 0;
                 int tilelayer = 0;
                 bool isWater = (tile.textureName == "wtrtyl");
+                int liquid = 0;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    isWater = (tile.flags & TILE_WATER) &&
+                              (tile.textureName == "wtrtyl" || tile.textureName == "lavtyl" || tile.textureName == "tartyl");
+                    if (isWater || (tile.flags & TILE_SHORE))
+                        liquid = std::to_underlying(mm8::terrainLiquid(pOutdoor->mm8TileTable, tile.sourceTileset));
+                }
 
                 // check if tile->name is already in list
                 auto mapiter = terraintexmap.find(tile.textureName);
@@ -1088,7 +1104,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                 // next calculate all vertices vertices
                 const auto &[norm, norm2] = pOutdoor->pTerrain.normalsByGridUnsafe({x, y});
 
-                GLfloat waterAttrib = isWater ? 0x1 : 0;
+                GLfloat waterAttrib = (isWater ? 0x1 : 0) | (liquid << 1);
 
                 // calc each vertex
                 // [0] - x,y        n1

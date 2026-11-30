@@ -28,8 +28,8 @@ void main() {
     vec3 fragnorm = normalize(vsNorm);
     vec3 fragviewdir = normalize(CameraPos - vsPos);
 
-    // get water textures at point
-    vec4 watercol = texture(textureArray0, vec3(texuv.x,texuv.y,waterframe));
+    // get water textures at point, bits 0x6 in attribs pick the seven-frame set: water, lava or tar
+    vec4 watercol = texture(textureArray0, vec3(texuv.x,texuv.y,waterframe + 7 * ((vsAttrib >> 1) & 0x3)));
 
     vec4 fragcol = vec4(0);
 

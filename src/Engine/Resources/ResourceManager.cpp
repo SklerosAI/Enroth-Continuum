@@ -108,6 +108,15 @@ static bool isMM6IconBackground(Color color) {
     return color.r == 0 && color.g >= 246 && color.b >= 246; // MM6 icons use (0,255,255), (0,252,252) and (0,255,246).
 }
 
+/**
+ * @param color                         Palette entry zero of an MM8 bitmap.
+ * @return                              Whether it's the magenta that MM8's shore tiles mark the uncovered water, lava
+ *                                      or tar with. Shore tiles are the only MM8 bitmaps with pixels of that entry.
+ */
+static bool isMM8ShoreKey(Color color) {
+    return color.r >= 252 && color.g == 0 && color.b >= 252; // (252,0,252), and (255,0,255) on the lava shores.
+}
+
 static Palette grayscalePalette() {
     Palette result;
     for (int i = 0; i < 256; i++)
@@ -216,7 +225,10 @@ RgbaImage ResourceManager::bitmap(std::string_view filename) {
         return {};
 
     std::string name = ascii::toLower(filename);
-    Palette palette = maskedPalette(image, valueOr(_masks.bitmaps, name));
+    ResourceMask mask = valueOr(_masks.bitmaps, name);
+    if (_gameTitle == GameTitle::MM8 && mask.mode == MASK_DEFAULT && isMM8ShoreKey(image.palette.colors[0]))
+        mask.mode = MASK_ZERO;
+    Palette palette = maskedPalette(image, mask);
     desaturate(palette.colors);
     if (std::ranges::all_of(palette.colors, _1 != 0, &Color::a))
         return makeRgbaImage(image.image, palette);

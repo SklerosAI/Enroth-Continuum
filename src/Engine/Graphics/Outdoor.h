@@ -81,6 +81,7 @@ struct OutdoorLocation {
 
     std::string sky_texture_filename;
     OutdoorTerrain pTerrain;
+    int mm8TileTable = 0; // Index of the tile table an MM8 map picks, see `mm8::outdoorTileTable`.
 
     std::vector<Vec3f> vertices;
     std::vector<BLVFace> faces;

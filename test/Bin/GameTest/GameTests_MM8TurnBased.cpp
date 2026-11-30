@@ -130,8 +130,11 @@ GAME_TEST(MM8TurnBased, FiveOccupiedSlotsKeepStableQueueIdentityAcrossRounds) {
     for (size_t i = 0; i < roster.size(); ++i)
         EXPECT_EQ(pParty->pCharacters.rosterIdAt(i), roster[i]);
 
-    // Let the exit finish on a frame with no input before issuing a second Enter press.
+    // Returning to real time releases the first map's deferred introductory NPC conversation.
     game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_FALSE(pParty->bTurnBasedModeOn);
     // An incapacitated earlier slot must not shift the fifth member's recovery owner down to queue index 3.

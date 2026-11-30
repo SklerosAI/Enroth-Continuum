@@ -162,6 +162,19 @@ GAME_TEST(MM8Recruitment, DialogueDeclineRegistersWithoutJoining) {
     EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
 }
 
+GAME_TEST(MM8Recruitment, EscapeFromOfferLeavesRegistrationUnchanged) {
+    createHero(game);
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    ASSERT_FALSE(pNPCStats->pNPCData[451].Hired());
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_FALSE(pNPCStats->pNPCData[451].Hired());
+}
+
 GAME_TEST(MM8Recruitment, DialogueFullPartyPreservesInactiveRecord) {
     createHero(game);
     // The fixture fills every slot before speaking. The ordinary confirmation must refuse a sixth member.

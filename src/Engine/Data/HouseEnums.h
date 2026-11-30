@@ -623,7 +623,6 @@ enum class HouseType : uint16_t {
     HOUSE_TYPE_GENERAL_STORE = 33, // MM6 General Store (where it was 3)
     HOUSE_TYPE_SHADOW_GUILD = 34, // MM6 Thieves Guild (where it was 17)
     HOUSE_TYPE_ADVENTURERS_INN = 35, // MM6 and MM8 Adventurer's Inn
-    HOUSE_TYPE_SPELL_SHOP = 36, // MM8 only.
 };
 using enum HouseType;
 

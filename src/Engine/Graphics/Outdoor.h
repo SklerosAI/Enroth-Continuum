@@ -81,6 +81,7 @@ struct OutdoorLocation {
 
     std::string sky_texture_filename;
     OutdoorTerrain pTerrain;
+    int mm8TileTable = 0; // Index of the tile table an MM8 map picks, see `mm8::outdoorTileTable`.
 
     std::vector<Vec3f> vertices;
     std::vector<BLVFace> faces;
@@ -94,6 +95,7 @@ struct OutdoorLocation {
     // The complete decoded MM6 DDM, including fields with no runtime mapping.
     // Kept title-scoped for a later lossless MM6 save writer.
     std::vector<uint8_t> mm6DeltaBytes;
+    std::vector<uint8_t> mm8MapNotes; // MM8's 100 automap notes and their count in the native layout, empty for other titles.
     Time lastVisitTime;
     MapWeather weather;
     std::array<std::array<uint8_t, 11>, 88> uFullyRevealedCellOnMap;

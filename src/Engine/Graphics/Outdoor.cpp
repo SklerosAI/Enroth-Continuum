@@ -517,8 +517,8 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
     if (engine->gameTitle() == GameTitle::MM8) {
         // Publish a complete bank, never append to the previous map's tile table.
         TileTable selected;
-        deserialize(engine->resources()->eventsData(mm8::outdoorTileTable(static_cast<unsigned char>(location.description.back()))),
-                    &selected, GameTitle::MM8);
+        mm8TileTable = static_cast<unsigned char>(location.description.back());
+        deserialize(engine->resources()->eventsData(mm8::outdoorTileTable(mm8TileTable)), &selected, GameTitle::MM8);
         *pTileTable = std::move(selected);
     }
     const OutdoorLocation_MM7 &base = location;
@@ -662,7 +662,10 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             *outdoors_was_respawned = false;
         }
 
-        reconstruct(delta, this);
+        if (engine->gameTitle() == GameTitle::MM8)
+            reconstruct(delta, this);
+        else
+            reconstruct(static_cast<const OutdoorDelta_MM7 &>(delta), this);
 
         if (respawnTimed || respawnInitial)
             ddm.lastRespawnDay = days_played;

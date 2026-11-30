@@ -175,6 +175,8 @@ std::vector<DialogueId> GUIWindow_Training::listDialogueOptions() {
       case DIALOGUE_MAIN:
         return {DIALOGUE_TRAINING_HALL_TRAIN, DIALOGUE_LEARN_SKILLS};
       case DIALOGUE_LEARN_SKILLS:
+        if (engine->gameTitle() == GameTitle::MM8)
+            return mm8TaughtSkillDialogues();
         return {DIALOGUE_LEARN_ARMSMASTER, DIALOGUE_LEARN_BODYBUILDING};
       default:
         return {};

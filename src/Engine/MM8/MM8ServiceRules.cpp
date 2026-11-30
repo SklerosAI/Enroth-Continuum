@@ -1,6 +1,8 @@
 #include "MM8ServiceRules.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
 #include "Engine/MM8/MM8Executable.h"
 
@@ -90,6 +92,52 @@ ServiceRules decodeServiceRules(const Executable &exe) {
 const ServiceRules &serviceRules() {
     static const ServiceRules rules = decodeServiceRules(executable());
     return rules;
+}
+
+static constexpr int maxTaughtSkills = 5;
+
+static void addTaughtSkill(std::vector<int> *skills, int skill) {
+    if (skill >= 0 && skills->size() < maxTaughtSkills && !std::ranges::contains(*skills, skill))
+        skills->push_back(skill);
+}
+
+static int weaponSkill(int kind) {
+    if (kind >= 23 && kind <= 28)
+        return kind - 22; // Sword to Mace.
+    return kind == 30 ? 0 : -1; // Staff. Clubs teach nothing.
+}
+
+static int armorSkill(int kind) {
+    if (kind >= 31 && kind <= 33)
+        return kind - 22; // Leather to Plate.
+    return kind == 34 ? 8 : -1; // Shield.
+}
+
+std::vector<int> taughtSkills(const ServiceRules &rules, int type, int house) {
+    std::vector<int> result;
+    switch (type) {
+    case 1:
+        for (const ShopStockRules *stock : {&rules.standardStock, &rules.specialStock})
+            for (int kind : stock->weaponShops.at(house).kinds)
+                addTaughtSkill(&result, weaponSkill(kind));
+        return result;
+    case 2:
+        for (const ShopStockRules *stock : {&rules.standardStock, &rules.specialStock})
+            for (const ShopItemKinds &row : stock->armorShops.at(house))
+                for (int kind : row.kinds)
+                    addTaughtSkill(&result, armorSkill(kind));
+        return result;
+    case 3: return {24, 26}; // Identify Item, Repair.
+    case 4: return {37, 34}; // Alchemy, Identify Monster.
+    case 12: return {19, 28}; // Light, Meditation.
+    case 13: return {20, 28}; // Dark, Meditation.
+    case 14: return {12, 13, 15, 14, 38}; // Fire, Air, Earth, Water, Learning.
+    case 15: return {18, 17, 16, 28}; // Body, Mind, Spirit, Meditation.
+    case 21: return {36, 31, 29}; // Stealing, Disarm Traps, Perception.
+    case 23: return {30, 25}; // Regeneration, Merchant.
+    case 30: return {35, 27}; // Armsmaster, Bodybuilding.
+    default: return result;
+    }
 }
 
 } // namespace mm8

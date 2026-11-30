@@ -1,6 +1,9 @@
 #pragma once
 
+#include <array>
 #include <vector>
+
+#include "Engine/Objects/Item.h"
 
 #include "GUI/UI/UIHouses.h"
 #include "VendorRefreshMod.h"
@@ -14,6 +17,7 @@ class GUIWindow_MagicGuild : public GUIWindow_House {
     virtual void onHouseEntered() override;
     virtual void houseSpecificDialogue() override;
     virtual std::vector<DialogueId> listDialogueOptions() override;
+    virtual void updateDialogueOnEscape() override;
     virtual void houseScreenClick() override;
 
  protected:
@@ -25,4 +29,13 @@ class GUIWindow_MagicGuild : public GUIWindow_House {
 
     void mainDialogue();
     void buyBooksDialogue();
+
+    /**
+     * @offset 0x4BCEA6
+     */
+    void generateMM8SpellBooks();
+    std::array<Item, 12> &mm8Shelf();
+    void mm8MainDialogue();
+    void mm8BuyBooksDialogue();
+    void mm8BuyBook();
 };

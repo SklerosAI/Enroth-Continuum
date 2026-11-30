@@ -83,9 +83,9 @@ bool Localization::initialize() {
 void Localization::initialize(GameTitle title, std::string_view global, std::string_view classes, std::string_view skills, std::string_view stats) {
     const std::vector<std::string> globalStrings = parseGlobalStrings(global);
     for (int id = 0; id < static_cast<int>(globalStrings.size()); id++) {
-        if (title == GameTitle::MM8 && id > std::to_underlying(LSTR_LAST_MM7))
-            break; // The engine keeps its own strings past MM7's ids. MM8's strings there are read from globalStrings.
-        _localizationStrings.at(static_cast<LstrId>(id)) = globalStrings[id];
+        if (id >= std::to_underlying(LSTR_FIRST_ENGINE))
+            throw std::out_of_range(fmt::format("global.txt id {} is one of the engine's own strings", id));
+        _localizationStrings[static_cast<LstrId>(id)] = globalStrings[id];
     }
 
     // Only the Russian (Buka) localization uses `^`-tokens, see `sprintfex` in `mm7text_ru.h`.

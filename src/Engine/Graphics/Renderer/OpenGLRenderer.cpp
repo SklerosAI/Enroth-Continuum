@@ -32,6 +32,7 @@
 #include "Engine/Graphics/DecalBuilder.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/LightsStack.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/ParticleEngine.h"
@@ -1022,6 +1023,14 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
             terraintexmap.insert(std::make_pair(container_name, terraintexmap.size()));
             numterraintexloaded[0]++;
         }
+        if (engine->gameTitle() == GameTitle::MM8) {
+            for (std::string_view liquid : {"HDLAV", "HWoil"}) {
+                for (int buff = 0; buff < 7; buff++) {
+                    terraintexmap.insert(std::make_pair(fmt::format("{}{:03}", liquid, buff), terraintexmap.size()));
+                    numterraintexloaded[0]++;
+                }
+            }
+        }
 
         for (int y = 0; y < 127; ++y) {
             for (int x = 0; x < 127; ++x) {
@@ -1032,6 +1041,13 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                 int tileunit = 0;
                 int tilelayer = 0;
                 bool isWater = (tile.textureName == "wtrtyl");
+                int liquid = 0;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    isWater = (tile.flags & TILE_WATER) &&
+                              (tile.textureName == "wtrtyl" || tile.textureName == "lavtyl" || tile.textureName == "tartyl");
+                    if (isWater || (tile.flags & TILE_SHORE))
+                        liquid = std::to_underlying(mm8::terrainLiquid(pOutdoor->mm8TileTable, tile.sourceTileset));
+                }
 
                 // check if tile->name is already in list
                 auto mapiter = terraintexmap.find(tile.textureName);
@@ -1088,7 +1104,7 @@ void OpenGLRenderer::DrawOutdoorTerrain() {
                 // next calculate all vertices vertices
                 const auto &[norm, norm2] = pOutdoor->pTerrain.normalsByGridUnsafe({x, y});
 
-                GLfloat waterAttrib = isWater ? 0x1 : 0;
+                GLfloat waterAttrib = (isWater ? 0x1 : 0) | (liquid << 1);
 
                 // calc each vertex
                 // [0] - x,y        n1
@@ -2268,6 +2284,7 @@ void OpenGLRenderer::Present() {
 
 void OpenGLRenderer::DrawOutdoorBuildings() {
     _initWaterTiles();
+    const int outbuildTextureArrays = engine->gameTitle() == GameTitle::MM8 ? outbuildTextureArrayCapacity : 16;
     // shader
     // verts are streamed to gpu as required
     // textures can be different sizes
@@ -2281,7 +2298,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
     if (!_outbuildBuffers[0]) {
         // initialize vertex vectors
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < outbuildTextureArrays; i++) {
             _outbuildVertices[i].clear();
         }
 
@@ -2372,11 +2389,11 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
                                 int height = thistexture->height();
                                 // check size to see what unit it needs
                                 int i;
-                                for (i = 0; i < 16; i++) {
+                                for (i = 0; i < outbuildTextureArrays; i++) {
                                     if ((outbuildtexturewidths[i] == width && outbuildtextureheights[i] == height) || outbuildtexturewidths[i] == 0) break;
                                 }
 
-                                if (i == 16) {
+                                if (i == outbuildTextureArrays) {
                                     MM_WARNING("Texture unit full - draw building!");
                                     texunit = 0;
                                     texlayer = 0;
@@ -2421,7 +2438,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             //}
         }
 
-        for (int l = 0; l < 16; l++) {
+        for (int l = 0; l < outbuildTextureArrays; l++) {
             _outbuildBuffers[l].reset(GL_DYNAMIC_DRAW,
                 &ShaderVertex::pos, &ShaderVertex::texuv, &ShaderVertex::texturelayer,
                 &ShaderVertex::normal, &ShaderVertex::attribs);
@@ -2430,7 +2447,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
         // texture set up
 
         // loop over all units
-        for (int unit = 0; unit < 16; unit++) {
+        for (int unit = 0; unit < outbuildTextureArrays; unit++) {
             assert(numoutbuildtexloaded[unit] <= 256);
             // skip if textures are empty
             if (numoutbuildtexloaded[unit] == 0) continue;
@@ -2488,7 +2505,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
     }
 
         // else update verts - blank store
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < outbuildTextureArrays; i++) {
             _outbuildVertices[i].clear();
         }
 
@@ -2587,7 +2604,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
             }
         }
 
-        for (int l = 0; l < 16; l++) {
+        for (int l = 0; l < outbuildTextureArrays; l++) {
             if (!_outbuildVertices[l].empty()) {
                 _outbuildBuffers[l].update(_outbuildVertices[l]);
             }
@@ -2688,7 +2705,7 @@ void OpenGLRenderer::DrawOutdoorBuildings() {
 
     glActiveTexture(GL_TEXTURE0);
 
-    for (int unit = 0; unit < 16; unit++) {
+    for (int unit = 0; unit < outbuildTextureArrays; unit++) {
         // skip if textures are empty
         //if (numoutbuildtexloaded[unit] > 0) {
             if (unit == 1) {
@@ -3658,7 +3675,7 @@ void OpenGLRenderer::ReleaseTerrain() {
 
     outbuildtexmap.clear();
 
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < outbuildTextureArrayCapacity; i++) {
         glDeleteTextures(1, &outbuildtextures[i]);
         outbuildtextures[i] = 0;
         numoutbuildtexloaded[i] = 0;

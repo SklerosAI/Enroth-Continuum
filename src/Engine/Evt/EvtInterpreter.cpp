@@ -72,6 +72,7 @@
 #include "GUI/UI/Houses/MM6House.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UITransition.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -140,6 +141,7 @@ static void mm8RecruitRosterCharacter(int rosterIndex) {
         assert(recruit.slot == std::ssize(members));
         members.push_back(rosterIndex);
         pParty->pCharacters.setActiveRosterIds(members);
+        GameUI_ReloadPlayerPortraits(recruit.slot, pParty->pCharacters.rosterAt(rosterIndex).uCurrentFace);
     }
     pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
 }

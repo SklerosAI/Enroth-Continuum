@@ -6,6 +6,7 @@
 #include <thread>
 #include <string>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "GUI/GUIProgressBar.h"
@@ -24,6 +25,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM6/MM6MapTransition.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -376,12 +378,22 @@ void EngineController::teleportTo(MapId map, Vec3f position, int viewYaw, int vi
 void EngineController::castSpell(int characterIndex, SpellId spell) {
     activateCharacter(characterIndex);
 
-    MagicSchool school = magicSchoolForSpell(spell);
-    int index = spellIndexInMagicSchool(spell);
+    int page = 0;
+    int index = 0;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        std::optional<int> native = mm8::nativeSpellNumber(spell);
+        if (!native)
+            throw Exception("Spell #{} isn't in MM8's spellbook", std::to_underlying(spell));
+        page = (*native - 1) / 11;
+        index = (*native - 1) % 11;
+    } else {
+        page = std::to_underlying(magicSchoolForSpell(spell));
+        index = spellIndexInMagicSchool(spell);
+    }
 
     pressGuiButton("Game_CastSpell");
     tick(1);
-    pressGuiButton(fmt::format("SpellBook_School{}", std::to_underlying(school)));
+    pressGuiButton(fmt::format("SpellBook_School{}", page));
     tick(1);
     pressGuiButton(fmt::format("SpellBook_Spell{}", index));
     tick(1);

@@ -86,10 +86,13 @@ GAME_TEST(MM8Spells, SharedSpellPaysMM8Cost) {
 
 GAME_TEST(MM8Spells, RacialSpellWithoutSpellPoints) {
     // A Vampire short of spell points for Lifedrain hit the cast switch's assert. MM8 plays the fail sound with no
-    // text, spends nothing and sets the full recovery. MM8 has no spellbook page yet, so the cast is the message the
-    // spellbook's second click sends.
+    // text and spends nothing, and the recovery stays at what picking the target set. MM8 has no spellbook page yet, so
+    // the cast is the message the spellbook's second click sends.
     createMindVampire(game);
     pParty->pCharacters[0].mana = 4; // Lifedrain costs 5.
+    const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
+    const int monster = game.spawnMonster(pParty->pos + ahead * 600, static_cast<MonsterId>(4), SPAWN_DUMMY)->id; // A Lizardman Soldier.
+    auto monsterHpTape = actorTapes.hp(monster);
     auto mpTape = charTapes.mp(0);
     auto recoveryTape = charTapes.custom(0, [](const Character &character) { return character.timeToRecovery; });
     auto portraitTape = charTapes.portrait(0);
@@ -98,33 +101,15 @@ GAME_TEST(MM8Spells, RacialSpellWithoutSpellPoints) {
     test.startTaping();
 
     castFromSpellbook(game, SPELL_VAMPIRE_LIFEDRAIN);
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
 
     EXPECT_EQ(mpTape, tape(4));
-    EXPECT_EQ(recoveryTape.max(), 207_ticks); // Lifedrain's whole Novice recovery, a frame into it.
+    EXPECT_EQ(monsterHpTape.size(), 1);
+    EXPECT_EQ(recoveryTape.max(), 300_ticks);
     EXPECT_MISSES(portraitTape, PORTRAIT_CAST_SPELL);
     EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
     EXPECT_MISSES(soundsTape.flatten(), static_cast<SoundId>(20000));
-    EXPECT_EQ(statusTape.size(), 1);
-}
-
-GAME_TEST(MM8Spells, UnimplementedSpellRefuses) {
-    // Lifedrain with enough spell points hit the cast switch's assert. Until MM8's own spells have their effects, the
-    // cast says "Spell failed" and costs nothing. MM8 has no spellbook page yet, so the cast is the message the
-    // spellbook's second click sends.
-    createMindVampire(game);
-    pParty->pCharacters[0].mana = 5; // Lifedrain costs 5.
-    auto mpTape = charTapes.mp(0);
-    auto recoveringTape = charTapes.isRecovering(0);
-    auto soundsTape = tapes.sounds();
-    auto statusTape = tapes.statusBar();
-    test.startTaping();
-
-    castFromSpellbook(game, SPELL_VAMPIRE_LIFEDRAIN);
-    game.tick();
-
-    EXPECT_EQ(mpTape, tape(5));
-    EXPECT_EQ(recoveringTape, tape(false));
-    EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
-    EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
+    EXPECT_EQ(statusTape, tape(std::string("Select Target"), std::string("Lizardman Soldier"))); // The picker's text, then the monster under the cursor.
 }

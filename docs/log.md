@@ -211,3 +211,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: Verified the MM7 native enemy-AI source audit across 264 variants, with six corrections, strict
   refreshed combat traces and full headless MM7, unit and MM6 isolation gates. MM6's approved turn-based Fear
   remains intact. The source audit does not replace the installed app.
+- 2026-11-30: MM8 work pauses with every lane consolidated on `claude/mm8`: all MM8 spells, the spellbook, MM8 event
+  meanings, house services, roster records, MM8's game screen and native map deltas run under MM8 rules. Saves,
+  dialogue recruiting and the remaining screens stay open.

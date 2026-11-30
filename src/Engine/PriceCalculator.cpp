@@ -3,6 +3,7 @@
 #include "Engine/PriceCalculator.h"
 
 #include "Engine/Data/HouseData.h"
+#include "Engine/Engine.h"
 #include "Engine/Objects/Item.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -159,6 +160,10 @@ int PriceCalculator::applyMerchantDiscount(const Character *player, float goldAm
 }
 
 int PriceCalculator::skillLearningCostForPlayer(const Character *player, const HouseData &house) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int basePrice = house.flt_24 * 500.0f; // MM8-Rel.exe prices every house's skills by this column, guilds too.
+        return std::max(applyMerchantDiscount(player, basePrice), basePrice / 3);
+    }
     bool isGuild = house.uType >= HOUSE_TYPE_FIRE_GUILD && house.uType <= HOUSE_TYPE_SELF_GUILD;
     // guilds use different multiplier for skill learning
     int baseTeachPrice = (isGuild ? house.fPriceMultiplier : house.flt_24) * 500.0;

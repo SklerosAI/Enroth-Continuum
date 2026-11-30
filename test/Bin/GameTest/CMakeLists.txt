@@ -18,6 +18,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8.cpp
         GameTests_MM8Arcomage.cpp
         GameTests_MM8Houses.cpp
+        GameTests_MM8Services.cpp
         GameTests_MM8Spells.cpp
         GameTests_MM8OffscreenFrame.cpp
         GameTests_MM8SpellsC1.cpp
@@ -26,6 +27,10 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SpellsB.cpp
         GameTests_MM8SpellsA.cpp
         GameTests_MM8Presentation.cpp
+        GameTests_MM8Spellbook.cpp
+        GameTests_MM8Recruitment.cpp
+        GameTests_MM8SpellsSF.cpp
+        GameTests_MM8Saves.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
         GameTests_MM7Combat.cpp

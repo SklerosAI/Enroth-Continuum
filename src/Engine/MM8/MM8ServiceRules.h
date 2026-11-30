@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <vector>
 
 #include "Utility/IndexedArray.h"
 
@@ -56,7 +57,7 @@ struct ServiceRules {
     ShopStockRules standardStock;
     ShopStockRules specialStock;
     IndexedArray<int, 1, 4> shopSlotCounts; // By MM8 house type: weapon, armor, magic, alchemist.
-    IndexedArray<int, kFirstGuildJoinTopic, kLastGuildJoinTopic> guildJoinCosts; // Gold, by the NPC topic that offers membership.
+    IndexedArray<int, kFirstGuildJoinTopic, kLastGuildJoinTopic> guildJoinCosts; // Gold, by topic. MM8-Rel.exe sends topics 300 to 416 to mastery teachers first, so nothing charges it.
     IndexedArray<int, kFirstTrainingHall, kLastTrainingHall> trainingMaxLevels; // A character below this level can train.
     IndexedArray<int, kFirstGuild, kLastGuild> guildSpellCounts; // A guild sells books of the first this many spells of each school.
 };
@@ -71,5 +72,15 @@ ServiceRules decodeServiceRules(const Executable &exe);
 
 /** Original MM8 rules, decoded from the validated executable on first use. */
 const ServiceRules &serviceRules();
+
+/**
+ * @offset 0x4B43CE
+ *
+ * @param rules                         Shop tables, a weapon or armor shop teaches the skills of the items it stocks.
+ * @param type                          MM8 house type, which numbers services as the engine's `HouseType` does.
+ * @param house                         MM8 house id.
+ * @return                              MM8 skill numbers the house's Learn Skills menu offers, in MM8-Rel.exe's order.
+ */
+std::vector<int> taughtSkills(const ServiceRules &rules, int type, int house);
 
 } // namespace mm8

@@ -370,6 +370,8 @@ struct Party {
     IndexedArray<std::array<Item, 12>, HOUSE_FIRST_SHOP, HOUSE_LAST_SHOP> standartItemsInShops;
     IndexedArray<std::array<Item, 12>, HOUSE_FIRST_SHOP, HOUSE_LAST_SHOP> specialItemsInShops;
     IndexedArray<std::array<Item, 12>, HOUSE_FIRST_MAGIC_GUILD, HOUSE_LAST_MAGIC_GUILD> spellBooksInGuilds;
+    std::vector<std::array<std::array<Item, 12>, 9>> mm8SpellBooksInGuilds; // From house 139, a shelf per school, Fire to Dark.
+    IndexedArray<Time, HOUSE_FIRST_MAGIC_GUILD, HOUSE_172> mm8GuildNextRefreshTime;
     std::string pHireling1Name;
     std::string pHireling2Name;
     Duration armageddon_timer;

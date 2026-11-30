@@ -312,7 +312,7 @@ void GameUI_ReloadPlayerPortraits(int player_id, int face_id) {  // the transiti
     for (unsigned i = 0; i < frameCount; ++i) {
         auto filename =
             fmt::format("{}{:02}", stem, stem.starts_with("mm8-minotaur/") ? std::min(i + 1, 53u) : i + 1);
-        game_ui_player_faces[player_id][i] =
+        game_ui_player_faces.at(player_id)[i] =
             assets->getIcon(filename);
     }
     for (unsigned i = frameCount; i < game_ui_player_faces[player_id].size(); ++i)

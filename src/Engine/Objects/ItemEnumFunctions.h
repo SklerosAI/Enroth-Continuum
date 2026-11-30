@@ -307,9 +307,8 @@ inline std::pair<ItemType, Skill> itemTypeOrSkillForRandomItemType(RandomItemTyp
     case RANDOM_ITEM_REAGENT:       return {ITEM_TYPE_REAGENT,              SKILL_INVALID};
     case RANDOM_ITEM_GEM:           return {ITEM_TYPE_GEM,                  SKILL_INVALID};
     default:
-        // TODO(captainurist): Values 1-19 are supposedly mapped to ItemType, but are not used in MM7.
-        //                     Figure out if this is an MM6 remnant, if not then just drop.
-        assert(false);
+        // Values 1 to 19 are ItemType + 1. MM8-Rel.exe's roster loader rolls by them, MM6 and MM7 don't use them.
+        assert(std::to_underlying(type) >= 1 && std::to_underlying(type) <= 19);
         return {static_cast<ItemType>(std::to_underlying(type) - 1), SKILL_INVALID};
     }
 }

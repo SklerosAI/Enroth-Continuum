@@ -86,6 +86,7 @@ target_link_libraries(engine
         engine_turn_engine
         engine_events
         engine_mm6_executable
+        engine_mm8_roster
         engine_random
         engine_resources
         core_time

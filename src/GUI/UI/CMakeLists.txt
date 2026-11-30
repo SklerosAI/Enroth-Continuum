@@ -29,6 +29,7 @@ set(GUI_UI_SOURCES
         UIPartyCreation.cpp
         MM8PartyCreation.cpp
         MM8Hud.cpp
+        MM8Spellbook.cpp
         UIPopup.cpp
         UIQuickReference.cpp
         UIRest.cpp
@@ -73,6 +74,7 @@ set(GUI_UI_HEADERS
         UIPartyCreation.h
         MM8PartyCreation.h
         MM8Hud.h
+        MM8Spellbook.h
         UIPopup.h
         UIQuickReference.h
         UIRest.h

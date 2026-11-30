@@ -187,14 +187,29 @@ UNIT_TEST(MM8Tables, OwnedHouseTableLoads) {
         GTEST_SKIP() << mm8TestDataMissing;
 
     ASSERT_NO_THROW(initializeHouses(data->textData("2devents.txt"), GameTitle::MM8));
-    int spellShops = 0;
     int inns = 0;
-    for (const HouseData &house : houseTable) {
-        spellShops += house.uType == HOUSE_TYPE_SPELL_SHOP;
+    for (const HouseData &house : houseTable)
         inns += house.uType == HOUSE_TYPE_ADVENTURERS_INN;
-    }
-    EXPECT_EQ(spellShops, 25);
     EXPECT_EQ(inns, 5);
+}
+
+UNIT_TEST(MM8Tables, HouseTypesFollowTheExe) {
+    // MM8 typed Spell Shops apart from the Elemental Guild and Castle Entrances as Mercenary Guilds, where MM8-Rel.exe types them 14 and 0.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    ASSERT_NO_THROW(initializeHouses(data->textData("2devents.txt"), GameTitle::MM8));
+    int elementalGuilds = 0;
+    int mercenaryGuilds = 0;
+    for (const HouseData &house : houseTable) {
+        elementalGuilds += house.uType == HOUSE_TYPE_ELEMENTAL_GUILD;
+        mercenaryGuilds += house.uType == HOUSE_TYPE_MERCENARY_GUILD;
+    }
+    EXPECT_EQ(elementalGuilds, 29); // Four Elemental Guilds and 25 Spell Shops.
+    EXPECT_EQ(mercenaryGuilds, 0);
+    EXPECT_EQ(houseTable[static_cast<HouseId>(144)].uType, HOUSE_TYPE_ELEMENTAL_GUILD); // A Spell Shop.
+    EXPECT_EQ(houseTable[static_cast<HouseId>(173)].uType, HOUSE_TYPE_INVALID); // Clan Leader's Hall, a Castle Entrance.
 }
 
 UNIT_TEST(MM8Tables, SpellNumbersTranslate) {

@@ -249,6 +249,7 @@ struct IndoorLocation {
     // Decoded MM6 DLV bytes, retained until a title-specific save writer can
     // update verified fields without losing opaque state.
     std::vector<uint8_t> mm6DeltaBytes;
+    std::vector<uint8_t> mm8MapNotes; // MM8's 100 automap notes and their count in the native layout, empty for other titles.
     LocationInfo dlv;
     Time lastVisitTime;
     std::array<char, 875> _visible_outlines;

@@ -1255,12 +1255,13 @@ void UI_Create() {
                                      "Toggle Fortune's Turn during play");
     const Recti viewport = engine->gameTitle() == GameTitle::MM6 ? Recti(7, 8, 460, 343) :
                            engine->gameTitle() == GameTitle::MM8 ? mm8HudViewport : Recti(7, 8, 461, 344);
-    pPrimaryWindow->CreateButton("Game_Viewport", viewport.topLeft(), {viewport.w - 1, viewport.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
-
     if (engine->gameTitle() == GameTitle::MM8) {
-        createMM8HudButtons();
+        createMM8HudButtons(); // MM8's buff panels sit over the 3D view, and a click on one goes to the panel.
+        pPrimaryWindow->CreateButton("Game_Viewport", viewport.topLeft(), {viewport.w - 1, viewport.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
         return;
     }
+
+    pPrimaryWindow->CreateButton("Game_Viewport", viewport.topLeft(), {viewport.w - 1, viewport.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_MouseLeftClickInGame, 0);
 
     pPrimaryWindow->CreateCharacterButtons();
 

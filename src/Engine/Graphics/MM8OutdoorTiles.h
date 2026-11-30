@@ -27,4 +27,30 @@ inline int outdoorTileId(const std::array<int, 4> &bases, int localId, size_t ti
     return id;
 }
 
+/**
+ * Animated texture that MM8 draws on a water tile and under a shore tile. The values index the seven-frame animation
+ * sets `HDWTR`, `HDLAV` and `HWoil`.
+ */
+enum class TerrainLiquid {
+    TERRAIN_LIQUID_WATER = 0,
+    TERRAIN_LIQUID_LAVA = 1,
+    TERRAIN_LIQUID_TAR = 2,
+};
+using enum TerrainLiquid;
+
+/**
+ * @offset 0x48242C
+ *
+ * @param tileTable                     Index of the tile table the map picks, see `outdoorTileTable`.
+ * @param tileset                       Tileset of the tile as its tile table stores it.
+ * @return                              Animated texture for that tile.
+ */
+inline TerrainLiquid terrainLiquid(int tileTable, int tileset) {
+    if (tileTable == 1)
+        return TERRAIN_LIQUID_LAVA;
+    if (tileTable == 2)
+        return tileset == 3 ? TERRAIN_LIQUID_TAR : tileset == 2 ? TERRAIN_LIQUID_LAVA : TERRAIN_LIQUID_WATER;
+    return tileset == 9 ? TERRAIN_LIQUID_LAVA : TERRAIN_LIQUID_WATER;
+}
+
 } // namespace mm8

@@ -14,7 +14,7 @@ struct MapTable;
 struct MM8BeaconSnapshot {
     uint8_t present;
     Unaligned<int64_t> time;
-    Vec3f position;
+    Unaligned<Vec3f> position;
     int16_t yaw;
     int16_t pitch;
     uint16_t unknown;
@@ -29,7 +29,7 @@ struct MM8CharacterExtrasSnapshot {
     uint8_t spellbookPage;
     uint8_t nativeQuickSpell; // Zero means none.
     uint8_t architectAlchemyTraining;
-    std::array<uint16_t, 16> skills; // Semantic offsets from SKILL_FIRST_MM8, unused entries must be zero.
+    std::array<Unaligned<uint16_t>, 16> skills; // Semantic offsets from SKILL_FIRST_MM8, unused entries must be zero.
     std::array<uint8_t, 64> spells; // Semantic offsets from SPELL_FIRST_MM8, unused entries must be zero.
     std::array<SpellBuff_MM7, 3> buffs; // Semantic offsets from CHARACTER_BUFF_FIRST_MM8.
     std::array<MM8BeaconSnapshot, 5> beacons;

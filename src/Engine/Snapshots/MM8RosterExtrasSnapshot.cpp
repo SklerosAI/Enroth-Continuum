@@ -65,10 +65,11 @@ static void validateBuff(const SpellBuff_MM7 &buff) {
 }
 
 static void validateBeacon(const MM8BeaconSnapshot &beacon) {
-    if (beacon.present > 1 || !std::isfinite(beacon.position.x) || !std::isfinite(beacon.position.y) ||
-        !std::isfinite(beacon.position.z))
+    const Vec3f position = beacon.position;
+    if (beacon.present > 1 || !std::isfinite(position.x) || !std::isfinite(position.y) ||
+        !std::isfinite(position.z))
         throw Exception("MM8 roster companion has an invalid beacon");
-    if (!beacon.present && (beacon.time != 0 || beacon.position != Vec3f() || beacon.yaw || beacon.pitch ||
+    if (!beacon.present && (beacon.time != 0 || position != Vec3f() || beacon.yaw || beacon.pitch ||
         beacon.unknown || !readString(beacon.mapName).empty()))
         throw Exception("MM8 roster companion has state in an absent beacon");
 }

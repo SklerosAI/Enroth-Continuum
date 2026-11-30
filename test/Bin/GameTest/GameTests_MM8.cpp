@@ -31,8 +31,28 @@
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 
+#include "Media/MediaPlayer.h"
+#include "Media/Movie.h"
+
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
+
+GAME_TEST(MM8Media, NativeLogoPlaybackHandlesMultipleAudioTracks) {
+    game.runGameRoutine([&] {
+        // The native logo interleaves two audio tracks before its first video frame.
+        // Exercise the playback demuxer, even though the harness skips automatic movies.
+        auto movie = pMediaPlayer->loadFullScreenMovie("3dologo");
+        ASSERT_NE(movie, nullptr);
+        ASSERT_GT(movie->GetWidth(), 0u);
+        ASSERT_GT(movie->GetHeight(), 0u);
+        movie->Play();
+        ASSERT_TRUE(movie->IsPlaying());
+        const Blob frame = movie->GetFrame();
+        EXPECT_GE(frame.size(), static_cast<size_t>(movie->GetWidth()) * movie->GetHeight() * 4);
+        movie->Stop();
+        EXPECT_FALSE(movie->IsPlaying());
+    });
+}
 
 GAME_TEST(MM8Headless, PublicStartupRemainsClosedAndTestAdmissionRejectsNativeProfiles) {
     GameStarterOptions options;

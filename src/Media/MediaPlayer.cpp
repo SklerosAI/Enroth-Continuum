@@ -472,9 +472,8 @@ class Movie : public IMovie {
               // Decode video frame
               // video packet - decode & maybe show
               video.decode_frame(avpacket);
-            } else {
-                assert(false);  // unknown stream
             }
+            // Movies can contain other audio tracks; decode only the selected streams.
         } while (avpacket->stream_index != video.stream_idx ||
                  avpacket->pts <= desired_frame_number);
 

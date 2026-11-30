@@ -221,3 +221,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   including native multi-audio movie playback. Full headless title matrices, campaign restart chains, copied-save
   loads and installed startup checks pass. All 123 protected files remain unchanged; superseded app bundles and
   duplicate stages are removed. MM8 saving, dialogue recruitment and ordinary Mac acceptance remain open.
+- 2026-11-30: Prioritized a planned MM6 Fortune's Turn split into independent live checkboxes for monster loot
+  and chests/garbage/other non-monster rewards, with separate persisted states. No runtime change is implemented.

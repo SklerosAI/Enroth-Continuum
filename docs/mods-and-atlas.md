@@ -547,6 +547,26 @@ older chest-only launch flags still enable the chest button on their own. The en
 follows only an MM7 Enchant Item cast (`CastSpellInfo.cpp`), so it has no MM6 counterpart, and there is no new-game
 corpse setup.
 
+#### Immediate MM6 plan: independent in-game checkboxes
+
+Requested on 2026-11-30. Planned work, not implemented. Replace the single live Fortune's Turn checkbox with two
+clearly labelled, independent HUD checkboxes:
+
+- **Monster loot rerolls:** controls the reroll popup for eligible monster corpses.
+- **Chests and other loot rerolls:** controls chest reroll availability and eligible non-monster sources, including
+  garbage/trash piles, heaps, decorations and random event rewards. Other existing non-monster Fortune's Turn
+  sources, including bounties and Circus trades, remain in this group. Keep the existing per-chest Reroll action.
+
+Both checkboxes can change during gameplay without relaunching. Switching one leaves the other unchanged and takes
+effect for subsequent loot interactions immediately. Persist their independent states in the MM6 profile. Keep the
+current loot rules, fixed-reward exclusions, chest eligibility and taken-item guards, artifact ownership and pending
+loot intact. MM7 and MM8 controls retain their current behavior.
+
+Acceptance covers all four on/off combinations, live changes and preference persistence. In particular, with monster
+rerolls off and other loot rerolls on, goblins, rats and bats use ordinary corpse pickup while eligible chests and
+garbage still offer their reroll controls. Verify item/gold collection, partial chest looting and save/load without
+duplicating rewards or changing existing loot.
+
 ### Planned creation-point budget
 
 A future Atlas mod lets the owner increase or decrease each game's starting character-creation bonus pool.

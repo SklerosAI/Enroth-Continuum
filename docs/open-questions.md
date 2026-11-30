@@ -46,6 +46,12 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
 
 ## MM6: media and UI
 
+- **Luck-well portrait sparkle.** The owner reports the New Sorpigal +2 Luck drink succeeds without the portrait
+  sparkle on 2026-11-30. The stat gain is correct. Native event-write feedback includes a sparkle, but the current
+  shared `PlayAwardSound_Anim97_Face` path reaches the MM7 animation helper, which disables drawing for MM6.
+  Connect this feedback to MM6's native screen overlays and verify successful versus ineligible drinks separately.
+  See [event feedback](../src/Engine/Evt/EvtVariables.cpp) and [portrait overlays](mm6-media-and-ui.md#screen-overlays).
+
 - **Native keyboard selection.** The well's visible-water selection is fixed. The broader shared NPC and door policy
   differs from MM6.exe's first-sample-per-PID central-strip collector and depth/PID ordering at 0x45B8A0. No specific
   wrong NPC interaction is established. Audit that ordering separately before claiming full native input fidelity.

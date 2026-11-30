@@ -23,7 +23,8 @@ with durable saves, while MM7 keeps working. Headless tests alone never close th
 ## Installed Fortune's Turn controls
 
 MM6 and MM7 now have separate live **Monster loot** and **Chests & other loot** checkboxes, including garbage
-and similar non-monster sources. Labels, On/Off text and tooltips identify them. Each setting persists independently.
+and similar non-monster sources. A compact skull/chest grid replaces the large labelled panel in source. Each setting
+persists independently, with explanatory hover text.
 See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7) and the installation record below.
 
 ## Arcomage and Minotaur source follow-up

@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <climits>
 #include <utility>
 #include <vector>
@@ -415,7 +416,6 @@ void updateFortunesTurnToggles() {
                                                     engine->config->gameplay.OtherLootRerollInGame.value();
     struct Row {
         const char *id;
-        const char *label;
         const char *tooltip;
         bool shown;
         bool checked;
@@ -423,42 +423,45 @@ void updateFortunesTurnToggles() {
     const char *otherTooltip = title == GameTitle::MM7 ?
         "Fortune's Turn: reroll chests, garbage, random rewards, bounties, ore trades and weapon enchantments. Monster loot unchanged." :
         "Fortune's Turn: reroll chests, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
-    const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle", "Monster loot",
+    const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle",
         "Fortune's Turn: reroll monster corpse loot. Does not change chest or other loot rerolls.", monsters, monsterState},
-        {"OtherLoot_InGameToggle", "Chests & other loot",
-        otherTooltip, others, otherState}}};
-    GUIFont *font = assets->pFontLucida.get();
-    // UI_Create registers controls before fonts load. The first drawn frame supplies their final geometry.
-    const int rowHeight = font ? std::max(20, font->GetHeight() + 4) : 24;
+        {"OtherLoot_InGameToggle", otherTooltip, others, otherState}}};
+    constexpr std::array<std::string_view, 8> skull = {
+        "  ####  ", " ###### ", "#  ##  #", "#  ##  #", "###  ###", " ###### ", "  ####  ", "  #  #  "};
+    constexpr std::array<std::string_view, 8> chest = {
+        "  ####  ", " ###### ", "########", "#      #", "########", "#  ##  #", "#  ##  #", "########"};
     for (int index = 0; index < static_cast<int>(rows.size()); ++index) {
         const Row &row = rows[index];
-        const Recti rect(12, 12 + index * rowHeight, 238, rowHeight);
+        // Two 12px squares per row, below the first portrait's oval and inside the bottom-left HUD corner.
+        const Recti rect(2, 453 + index * 13, 25, 12);
         const auto button = std::ranges::find(pPrimaryWindow->vButtons, row.id, &GUIButton::id);
         if (row.shown && button == pPrimaryWindow->vButtons.end()) {
             pPrimaryWindow->CreateButton(row.id, rect.topLeft(), rect.size(), BUTTON_TYPE_NORMAL, 0,
                                         UIMSG_MONSTER_LOOT_Toggle, index, INPUT_ACTION_INVALID, row.tooltip);
-            // The labelled panel overlaps the world viewport and must receive the click first.
             std::rotate(pPrimaryWindow->vButtons.begin(), pPrimaryWindow->vButtons.end() - 1, pPrimaryWindow->vButtons.end());
         } else if (!row.shown && button != pPrimaryWindow->vButtons.end()) {
             (*button)->Release();
         } else if (row.shown && button != pPrimaryWindow->vButtons.end()) {
             (*button)->rect = rect;
         }
-        if (!row.shown || !font || current_screen_type != SCREEN_GAME)
+        if (!row.shown || current_screen_type != SCREEN_GAME)
             continue;
-        render->FillRect(rect, colorTable.Cioccolato);
-        const Recti box(rect.x + 4, rect.y + (rect.h - 12) / 2, 12, 12);
-        render->FillRect(box, colorTable.Tacha);
-        render->FillRect({box.x + 1, box.y + 1, 10, 10}, colorTable.Black);
+        for (int column : {0, 1}) {
+            const Recti cell(rect.x + column * 13, rect.y, 12, 12);
+            render->FillRect(cell, colorTable.Tacha);
+            render->FillRect({cell.x + 1, cell.y + 1, 10, 10}, colorTable.Cioccolato);
+        }
+        const auto &icon = index == 0 ? skull : chest;
+        for (int y = 0; y < 8; ++y)
+            for (int x = 0; x < 8; ++x)
+                if (icon[y][x] == '#')
+                    render->FillRect({rect.x + 2 + x, rect.y + 2 + y, 1, 1}, colorTable.PaleCanary);
         if (row.checked) {
             for (int i = 0; i < 8; ++i) {
-                render->FillRect({box.x + 2 + i, box.y + 2 + i, 1, 1}, colorTable.PaleCanary);
-                render->FillRect({box.x + 9 - i, box.y + 2 + i, 1, 1}, colorTable.PaleCanary);
+                render->FillRect({rect.x + 15 + i, rect.y + 2 + i, 1, 1}, colorTable.PaleCanary);
+                render->FillRect({rect.x + 22 - i, rect.y + 2 + i, 1, 1}, colorTable.PaleCanary);
             }
         }
-        const int textY = rect.y + (rect.h - font->GetHeight()) / 2;
-        GUIWindow::DrawText(font, {rect.x + 22, textY}, colorTable.PaleCanary, row.label, pPrimaryWindow->frameRect);
-        GUIWindow::DrawText(font, {rect.x + 198, textY}, colorTable.White, row.checked ? "On" : "Off", pPrimaryWindow->frameRect);
     }
 }
 

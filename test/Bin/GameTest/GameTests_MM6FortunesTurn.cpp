@@ -17,7 +17,6 @@
 
 #include "Application/GameConfig.h"
 
-#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
@@ -32,7 +31,6 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIButton.h"
-#include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIMonsterLoot.h"
@@ -524,13 +522,14 @@ GAME_TEST(MM6FortunesTurn, CircusPrizeTradeWithoutAPyramid) {
     EXPECT_TRUE(textTape.back().contains("you don't have a golden pyramid"));
 }
 
-GAME_TEST(MM6FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
+GAME_TEST(MM6FortuneControls, CompactCheckboxesStayIndependent) {
     ScopedEnv fortune("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
     ScopedEnv chests("ENROTH_MM6_CHEST_REROLL", "1");
     startNewGameThroughInput(game);
     const int actorId = spawnWyrm(game);
     pActors[actorId].aiState = Dead;
     auto texts = tapes.drawnTexts();
+    auto quads = tapes.hudQuads();
     test.startTaping();
     for (int state : {3, 2, 0, 1, 3}) {
         const bool monsters = state & 1;
@@ -540,6 +539,14 @@ GAME_TEST(MM6FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
         if (engine->config->gameplay.MM6OtherLootRerollInGame.value() != others)
             clickButton(game, "OtherLoot_InGameToggle");
         game.tick();
+        const auto hasQuad = [&](Pointi point) {
+            return std::ranges::any_of(quads.back(), [point](const DrawnQuad &quad) { return quad.position == point; });
+        };
+        EXPECT_EQ(hasQuad({17, 455}), monsters); // Upper-right X belongs to the skull.
+        EXPECT_EQ(hasQuad({17, 468}), others); // Lower-right X belongs to the chest.
+        EXPECT_TRUE(hasQuad({4, 457})); // Skull outline.
+        EXPECT_FALSE(hasQuad({5, 457})); // Skull eye socket.
+        EXPECT_TRUE(hasQuad({5, 470})); // Chest lid, unlike the skull's hollow eye.
         EXPECT_EQ(pActors[actorId].canRerollLoot(), monsters);
         EXPECT_EQ(otherLootRerollSwitchedOn(), others);
         beginClickedLootCapture();
@@ -551,26 +558,16 @@ GAME_TEST(MM6FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
             game.tick();
         }
     }
-    auto labels = texts.flatten().map([](const DrawnText &text) { return text.text; });
-    EXPECT_CONTAINS(labels, "Monster loot");
-    EXPECT_CONTAINS(labels, "Chests & other loot");
-    EXPECT_CONTAINS(labels, "On");
-    EXPECT_CONTAINS(labels, "Off");
-    EXPECT_LE(assets->pFontLucida->GetLineWidth("Chests & other loot"), 172);
-    for (std::string_view id : {"MonsterLoot_InGameToggle", "OtherLoot_InGameToggle"}) {
+    const auto labels = texts.flatten().map([](const DrawnText &text) { return text.text; });
+    EXPECT_FALSE(labels.contains("Monster loot"));
+    EXPECT_FALSE(labels.contains("Chests & other loot"));
+    for (int row = 0; row < 2; ++row) {
+        const std::string_view id = row == 0 ? "MonsterLoot_InGameToggle" : "OtherLoot_InGameToggle";
         auto button = std::ranges::find(pPrimaryWindow->vButtons, id, &GUIButton::id);
         ASSERT_NE(button, pPrimaryWindow->vButtons.end());
-        EXPECT_FALSE((*button)->label.empty());
-        const std::string_view label = id == "MonsterLoot_InGameToggle" ? "Monster loot" : "Chests & other loot";
-        for (const DrawnText &text : texts.flatten()) {
-            if (text.text != label)
-                continue;
-            EXPECT_GE(text.position.x, (*button)->rect.x + 16);
-            EXPECT_LE(text.position.x + assets->pFontLucida->GetLineWidth(label), (*button)->rect.x + 194);
-            EXPECT_GE(text.position.y, (*button)->rect.y);
-            EXPECT_LE(text.position.y + assets->pFontLucida->GetHeight(), (*button)->rect.y + (*button)->rect.h);
-        }
-        EXPECT_LE((*button)->rect.x + (*button)->rect.w, 467);
-        EXPECT_LE((*button)->rect.y + (*button)->rect.h, 351);
+        EXPECT_TRUE((*button)->label.contains(row == 0 ? "corpse" : "chests"));
+        EXPECT_EQ((*button)->rect, Recti(2, 453 + row * 13, 25, 12));
+        EXPECT_LE((*button)->rect.x + (*button)->rect.w, 28);
+        EXPECT_LE((*button)->rect.y + (*button)->rect.h, 480);
     }
 }

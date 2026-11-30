@@ -12,12 +12,10 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Application/GameConfig.h"
-#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Tables/ChestTable.h"
-#include "GUI/GUIFont.h"
 #include "GUI/UI/UIMonsterLoot.h"
 #include "Utility/Streams/BlobInputStream.h"
 #include "Utility/Streams/BlobOutputStream.h"
@@ -194,7 +192,7 @@ GAME_TEST(MM6SessionMods, MM7StatusPanelIsAbsent) {
     EXPECT_FALSE(gameTimer->isPaused());
 }
 
-GAME_TEST(MM7FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
+GAME_TEST(MM7FortuneControls, CompactCheckboxesStayIndependent) {
     SessionModsEnvironment environment("0");
     environment.set("ENROTH_MM7_MONSTER_LOOT_REROLL", "1");
     environment.set("ENROTH_MM7_CHEST_REROLL", "1");
@@ -214,6 +212,7 @@ GAME_TEST(MM7FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
     GenerateItemsInChest();
     Chest::PlaceItems(0);
     auto texts = tapes.drawnTexts();
+    auto quads = tapes.hudQuads();
     test.startTaping();
     for (int state : {3, 2, 0, 1, 3}) {
         const bool monsters = state & 1;
@@ -227,6 +226,14 @@ GAME_TEST(MM7FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
             game.tick();
         }
         game.tick();
+        const auto hasQuad = [&](Pointi point) {
+            return std::ranges::any_of(quads.back(), [point](const DrawnQuad &quad) { return quad.position == point; });
+        };
+        EXPECT_EQ(hasQuad({17, 455}), monsters); // Upper-right X belongs to the skull.
+        EXPECT_EQ(hasQuad({17, 468}), others); // Lower-right X belongs to the chest.
+        EXPECT_TRUE(hasQuad({4, 457})); // Skull outline.
+        EXPECT_FALSE(hasQuad({5, 457})); // Skull eye socket.
+        EXPECT_TRUE(hasQuad({5, 470})); // Chest lid, unlike the skull's hollow eye.
         EXPECT_EQ(actor.canRerollLoot(), monsters);
         EXPECT_EQ(Chest::canReroll(0), others);
         EXPECT_EQ(otherLootRerollSwitchedOn(), others);
@@ -239,24 +246,17 @@ GAME_TEST(MM7FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
             game.tick();
         }
     }
-    EXPECT_CONTAINS(texts.flatten().map([](const DrawnText &text) { return text.text; }), "Monster loot");
-    EXPECT_CONTAINS(texts.flatten().map([](const DrawnText &text) { return text.text; }), "Chests & other loot");
-    EXPECT_LE(assets->pFontLucida->GetLineWidth("Chests & other loot"), 172);
-    for (std::string_view id : {"MonsterLoot_InGameToggle", "OtherLoot_InGameToggle"}) {
+    const auto labels = texts.flatten().map([](const DrawnText &text) { return text.text; });
+    EXPECT_FALSE(labels.contains("Monster loot"));
+    EXPECT_FALSE(labels.contains("Chests & other loot"));
+    for (int row = 0; row < 2; ++row) {
+        const std::string_view id = row == 0 ? "MonsterLoot_InGameToggle" : "OtherLoot_InGameToggle";
         auto button = std::ranges::find(pPrimaryWindow->vButtons, id, &GUIButton::id);
         ASSERT_NE(button, pPrimaryWindow->vButtons.end());
-        EXPECT_FALSE((*button)->label.empty());
-        const std::string_view label = id == "MonsterLoot_InGameToggle" ? "Monster loot" : "Chests & other loot";
-        for (const DrawnText &text : texts.flatten()) {
-            if (text.text != label)
-                continue;
-            EXPECT_GE(text.position.x, (*button)->rect.x + 16);
-            EXPECT_LE(text.position.x + assets->pFontLucida->GetLineWidth(label), (*button)->rect.x + 194);
-            EXPECT_GE(text.position.y, (*button)->rect.y);
-            EXPECT_LE(text.position.y + assets->pFontLucida->GetHeight(), (*button)->rect.y + (*button)->rect.h);
-        }
-        EXPECT_LE((*button)->rect.x + (*button)->rect.w, 468);
-        EXPECT_LE((*button)->rect.y + (*button)->rect.h, 352);
+        EXPECT_TRUE((*button)->label.contains(row == 0 ? "corpse" : "chests"));
+        EXPECT_EQ((*button)->rect, Recti(2, 453 + row * 13, 25, 12));
+        EXPECT_LE((*button)->rect.x + (*button)->rect.w, 28);
+        EXPECT_LE((*button)->rect.y + (*button)->rect.h, 480);
     }
 }
 

@@ -229,8 +229,8 @@ The bar positions come from the HUD draw at `0x417C10`, which reads a per-charac
 at `0x4BD0FC`. The strip frame already contains the empty bar slots. The MM6 hit point bar is not linear. Its top half
 is `hitsfull`, the next quarter `hitshalf` and the last quarter `hitsqtr`, each cropped from the top.
 
-With Fortune's Turn on, a labelled upper-left world-view panel has independent **Monster loot** and
-**Chests & other loot** checkboxes, On/Off text and source-specific tooltips. See
+With Fortune's Turn on, four tiny bottom-left squares form a two-by-two grid. Skull and chest icons occupy the left
+column, with independent X checkboxes to their right. Hovering each row explains its loot sources. See
 [Mods and Atlas](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7).
 
 ### Right panel extras

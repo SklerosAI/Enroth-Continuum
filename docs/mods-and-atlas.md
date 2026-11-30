@@ -489,9 +489,10 @@ first-map v5 save doesn't carry it, see [MM6 save format](mm6-save-format.md).
 
 ### Fortune's Turn
 
-The Atelier's "Fortune's Turn · MM7" toggle is the launch switch. During play, a compact panel in the upper-left
-corner of the world view has two independent, labelled checkboxes: **Monster loot** and **Chests & other loot**.
-Each shows On or Off and has a descriptive tooltip. Both change immediately without a relaunch. Monster loot
+The Atelier's "Fortune's Turn · MM7" toggle is the launch switch. During play, a tiny two-by-two grid at the bottom
+left pairs a skull in the upper-left square with the monster checkbox to its right. A chest in the lower-left square
+pairs with the chest/other-loot checkbox to its right. An X means on, and hovering either row explains its sources.
+Both change immediately without a relaunch. Monster loot
 controls corpse popups. Chests & other loot controls chest reroll availability, random clicked/event rewards,
 bounties, trades and MM7 weapon-enchantment rerolls. Every eligible popup uses the same paused stone frame (`UIMonsterLoot`) with
 Reroll and Take. Item results show the item's art, name, attack or armor stats, magic bonus, value and description
@@ -543,7 +544,7 @@ buttons and its exclusions, and rolls with MM6's own rules:
 
 #### Independent in-game checkboxes (MM6 and MM7)
 
-Both titles use the labelled panel above. Monster loot is saved as `mm6_monster_loot_reroll_in_game` or
+Both titles use the compact skull/chest grid above. Monster loot is saved as `mm6_monster_loot_reroll_in_game` or
 `mm7_monster_loot_reroll_in_game`. Chests & other loot is saved separately as `mm6_other_loot_reroll_in_game` or
 `mm7_other_loot_reroll_in_game`. The new preference defaults on, preserving prior chest availability. Existing
 monster preferences retain their values. Each title's profile stores its own settings.

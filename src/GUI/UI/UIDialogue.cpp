@@ -238,6 +238,10 @@ void GUIWindow_Dialogue::Update() {
             dialogue_string = BuildDialogueString(pNPCStats->pProfessions[pNPC->profession].pJoinText, 0, pNPC);
             break;
 
+        case DIALOGUE_MM8_RECRUIT_OFFER:
+            dialogue_string = current_npc_text;
+            break;
+
         case DIALOGUE_PROFESSION_DETAILS: {
             if (dialogue_show_profession_details) {
                 dialogue_string = BuildDialogueString(pNPCStats->pProfessions[pNPC->profession].pBenefits, 0, pNPC);

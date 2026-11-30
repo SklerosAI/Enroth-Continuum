@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -7,9 +9,17 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/NPCTable.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIGame.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters the first map.
@@ -84,4 +94,117 @@ GAME_TEST(MM8Recruitment, RecruitCarriesRosterRecord) {
     // Mace, shield, chain mail, cloak and boots go into their slots, the ring into the first ring slot.
     EXPECT_EQ(equippedTape.back()[1], std::vector<int>({99, 66, 0, 89, 0, 0, 123, 0, 132, 0, 139, 0, 0, 0, 0, 0}));
     EXPECT_EQ(backpackTape.back()[1], std::vector<int>({225, 226, 745, 618})); // Potions, a message scroll and a power stone.
+}
+
+static void talkToRosterRecruit(EngineController &game) {
+    // The shipped first map has NPC 451, whose recruitment topic is 602 (roster character 2).
+    const auto actor = std::ranges::find(pActors, 451, &Actor::npcId);
+    ASSERT_NE(actor, pActors.end());
+    game.teleportTo(engine->_currentLoadedMapId, actor->pos - Vec3f(180, 0, 0), 0);
+    game.pointMouseAtActor(actor->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_EQ(speakingNpcId, 451);
+}
+
+static void pressNpcTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(pDialogueWindow, nullptr);
+    std::string buttonId;
+    for (GUIButton *button : pDialogueWindow->vButtons)
+        if (button->msg == UIMSG_SelectNPCDialogueOption && button->msg_param == std::to_underlying(topic))
+            buttonId = button->id;
+    ASSERT_FALSE(buttonId.empty()) << std::to_underlying(topic);
+    game.pressGuiButton(buttonId);
+    game.tick();
+}
+
+static std::vector<size_t> rosterIds() {
+    std::vector<size_t> result;
+    for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
+        result.push_back(pParty->pCharacters.rosterIdAt(i));
+    return result;
+}
+
+GAME_TEST(MM8Recruitment, DialogueJoinsTheExistingRosterRecord) {
+    createHero(game);
+    Character &recruit = pParty->pCharacters.rosterAt(2);
+    recruit.health = 7; // A previously changed record must not be re-created from roster.txt when hired.
+    const auto initialEquipment = equipped(recruit);
+    const auto initialBackpack = backpack(recruit);
+    const auto initialGold = pParty->GetGold();
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    ASSERT_EQ(static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType(), DIALOGUE_MM8_RECRUIT_OFFER);
+    EXPECT_EQ(current_npc_text, pNPCTopics[201].pText);
+    auto rosterTape = tapes.custom(&rosterIds);
+    test.startTaping();
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    test.stopTaping();
+    EXPECT_EQ(rosterTape, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}));
+    EXPECT_EQ(pParty->pCharacters[1].health, 7);
+    EXPECT_EQ(equipped(pParty->pCharacters[1]), initialEquipment);
+    EXPECT_EQ(backpack(pParty->pCharacters[1]), initialBackpack);
+    EXPECT_EQ(pParty->GetGold(), initialGold);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+}
+
+GAME_TEST(MM8Recruitment, DialogueDeclineRegistersWithoutJoining) {
+    createHero(game);
+    const auto initialGold = pParty->GetGold();
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_DECLINE);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_EQ(pParty->GetGold(), initialGold);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+}
+
+GAME_TEST(MM8Recruitment, DialogueFullPartyPreservesInactiveRecord) {
+    createHero(game);
+    // The fixture fills every slot before speaking. The ordinary confirmation must refuse a sixth member.
+    const std::array<size_t, 5> fullParty = {0, 3, 4, 5, 6};
+    pParty->pCharacters.setActiveRosterIds(fullParty);
+    for (int i = 1; i < fullParty.size(); ++i)
+        GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
+    Character &recruit = pParty->pCharacters.rosterAt(2);
+    recruit.health = 9;
+    const auto initialEquipment = equipped(recruit);
+    const auto initialBackpack = backpack(recruit);
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>(fullParty.begin(), fullParty.end()));
+    EXPECT_EQ(recruit.health, 9);
+    EXPECT_EQ(equipped(recruit), initialEquipment);
+    EXPECT_EQ(backpack(recruit), initialBackpack);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+}
+
+GAME_TEST(MM8Recruitment, DialogueDuplicateDoesNotAddAnotherSlot) {
+    createHero(game);
+    const std::array<size_t, 2> members = {0, 2};
+    pParty->pCharacters.setActiveRosterIds(members);
+    GameUI_ReloadPlayerPortraits(1, pParty->pCharacters[1].uCurrentFace);
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>(members.begin(), members.end()));
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+}
+
+GAME_TEST(MM8Recruitment, DialogueTurnBasedRefusalKeepsParty) {
+    createHero(game);
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    // Model a mode change after the offer opens. Confirmation must recheck it, rather than trusting offer-time state.
+    pParty->bTurnBasedModeOn = true;
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    pParty->bTurnBasedModeOn = false;
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
 }

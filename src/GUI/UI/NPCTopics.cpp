@@ -1,6 +1,7 @@
 #include "NPCTopics.h"
 
 #include <algorithm>
+#include <array>
 #include <ranges>
 #include <utility>
 #include <string>
@@ -26,12 +27,14 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Evt/MM6NpcEventState.h"
+#include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/Random/Random.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -576,6 +579,10 @@ std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData) {
         }
       case DIALOGUE_PROFESSION_DETAILS:
         return localization->str(LSTR_MORE_INFORMATION);
+      case DIALOGUE_MM8_RECRUIT_JOIN:
+        return localization->str(LSTR_JOIN);
+      case DIALOGUE_MM8_RECRUIT_DECLINE:
+        return localization->str(LSTR_CANCEL);
       case DIALOGUE_WEEKDAY_TOPIC:
         return std::string(mm6::streetNpcWeekdayTopic(*npcData, pParty->uCurrentDayOfMonth));
       case DIALOGUE_NEWS:
@@ -659,6 +666,13 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         eventId = npcData->dialogue_6_evt_id;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && eventId >= 600 && eventId <= 649) {
+        // MM8-Rel.exe 0x4B4D70: each roster member has two consecutive npctext rows, offer then refusal.
+        topicEventId = eventId;
+        current_npc_text = pNPCTopics[197 + 2 * (eventId - 600)].pText;
+        return DIALOGUE_MM8_RECRUIT_OFFER;
+    }
+
     mm6::NpcTopicRoute mm6Route = mm6::npcTopicRoute(
         engine->gameTitle(), eventId, engine->_globalEventMap.hasEvent(eventId));
     if (mm6Route == mm6::NpcTopicRoute::GlobalEvent) {
@@ -707,13 +721,56 @@ std::vector<DialogueId> listNPCDialogueOptions(DialogueId topic) {
         return {DIALOGUE_MASTERY_TEACHER_LEARN};
       case DIALOGUE_ARENA_WELCOME:
         return {DIALOGUE_ARENA_SELECT_PAGE, DIALOGUE_ARENA_SELECT_SQUIRE, DIALOGUE_ARENA_SELECT_KNIGHT, DIALOGUE_ARENA_SELECT_LORD};
+      case DIALOGUE_MM8_RECRUIT_OFFER:
+        return {DIALOGUE_MM8_RECRUIT_JOIN, DIALOGUE_MM8_RECRUIT_DECLINE};
       default:
         return {};
     }
 }
 
+static void selectMM8Recruitment(DialogueId topic, NPCData *npcData) {
+    if (topicEventId < 600 || topicEventId > 649)
+        return;
+    // A delayed confirmation must still belong to the NPC whose offer is open.
+    const std::array events = {npcData->dialogue_1_evt_id, npcData->dialogue_2_evt_id, npcData->dialogue_3_evt_id,
+                              npcData->dialogue_4_evt_id, npcData->dialogue_5_evt_id, npcData->dialogue_6_evt_id};
+    if (!std::ranges::contains(events, topicEventId))
+        return;
+
+    const int rosterIndex = topicEventId - 600;
+    if (topic == DIALOGUE_MM8_RECRUIT_JOIN) {
+        std::array<int, 5> rosterIds;
+        rosterIds.fill(-1);
+        std::vector<size_t> members;
+        for (size_t i = 0; i < pParty->pCharacters.size(); ++i) {
+            rosterIds[i] = pParty->pCharacters.rosterIdAt(i);
+            members.push_back(rosterIds[i]);
+        }
+        const MM8Recruit recruit = mm8RecruitToParty(rosterIndex, rosterIds, pParty->bTurnBasedModeOn);
+        if (recruit.outcome == MM8_RECRUIT_JOINED) {
+            members.push_back(rosterIndex);
+            pParty->pCharacters.setActiveRosterIds(members);
+            GameUI_ReloadPlayerPortraits(recruit.slot, pParty->pCharacters.rosterAt(rosterIndex).uCurrentFace);
+        } else if (recruit.outcome == MM8_RECRUIT_REFUSED) {
+            engine->_statusBar->setEvent(pNPCTopics[198 + 2 * rosterIndex].pText);
+        }
+    }
+
+    // Native confirmations, including declining and a full-party refusal, register the recruit at the Inn.
+    // MM8-Rel.exe 0x4B2CE0 and 0x4B2D73, and the equivalent house route at 0x4BCC8E.
+    npcData->flags |= NPC_HIRED;
+    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+    topicEventId = 0;
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+}
+
 
 void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData) {
+    if (engine->gameTitle() == GameTitle::MM8 &&
+        (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE)) {
+        selectMM8Recruitment(topic, npcData);
+        return;
+    }
     if (topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
         if (membershipOrTrainingApproved) {
             if (pParty->hasActiveCharacter()) {

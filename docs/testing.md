@@ -65,7 +65,7 @@ full list.
 | Option | Meaning |
 |---|---|
 | `--test-path PATH` | Test data folder, normally `test/Data`. Required. |
-| `--game mm6\|mm7\|mm8` | Title. Defaults to `mm7`. MM8 runtime admission is currently refused. |
+| `--game mm6\|mm7\|mm8` | Title. Defaults to `mm7`. MM8 tests use restricted RAM-only admission. |
 | `--data-path PATH` | Game data. Required for MM6/MM8 and for MM7 `--offscreen-gl`. |
 | `--headless` | Null platform and null renderer. |
 | `--offscreen-gl` | Hidden OpenGL window for a capture test. macOS only. |

@@ -30,6 +30,19 @@ headless GameTest admission also remains restricted to explicit data and RAM-onl
 This preview packages the current implementation. It does not close the full campaign, native-save, media or
 ordinary Mac acceptance gates.
 
+### Installed November 30 preview
+
+Atlas installs the title-locked MM8 preview from common Release `3cf2dd2b4`, compiled as
+`ECv0.1.1-881-g3cf2dd2b4`, alongside MM6 and MM7. All 97 MM8 cases pass headlessly, including the real native
+multi-track logo through the movie playback API. The production and staged helpers remain alive for 15 seconds
+with movies enabled, and installed startup, foreign-title refusal and disk-profile refusal pass. The first candidate's
+native startup exposed an assertion on the logo's second audio stream; the player now ignores unselected streams.
+
+The shared MM6/MM7 suites, three MM7 campaign routes and MM6 fresh/resumed chains pass. Seven distinct copied
+MM7 saves load consistently before and after replacement. All 123 protected files remain unchanged and no old app
+bundle or duplicate stage is retained. See [MM7's installation record](mm7-status.md#final-installed-candidate).
+These checks do not establish visual presentation, heard sound, native MM8 saves or a complete MM8 campaign.
+
 `resolveMm8Paths` supports the exclusive `OPENENROTH_MM8_PATH` override and prefers Atlas's canonical
 `Enroth Continuum/Game Data/MM8` folder on macOS. Its independent default profile is `Profiles/MM8`. Required-file
 validation uses the MM8 language/graphics/map/movie archives and `MM8-Rel.exe`, not MM7's events/SND files.
@@ -141,7 +154,7 @@ A successful boot does not establish native MM8 saves, combat coverage, a comple
 The [implementation plan](mm8-implementation-plan.md), [architecture](mm8-architecture.md) and
 [data/rules research](mm8-data-and-rules.md) describe the full vanilla scope and dependency order. They are
 design documents. The owner authorizes MM8 implementation on 2026-11-27, including the
-[requested mods and custom-character connections](mm8-mods-and-custom-characters.md). General MM8 runtime admission remains closed.
+[requested mods and custom-character connections](mm8-mods-and-custom-characters.md). General OpenEnroth MM8 runtime admission remains closed.
 Codex and Claude complete their planning cross-review on 2026-11-27. Language archive layouts, candidate map/table/
 event changes and the GOG rule-table locations are inspected. Native save continuation and gameplay remain unverified.
 

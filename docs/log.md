@@ -217,3 +217,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: Added a title-locked MM8 session-preview helper and Atlas launch action, with RAM-only user data
   and explicit save/load refusal. Headless tests cover preview admission and preservation of the live map session
   after refused persistence actions. Durable MM8 campaigns and ordinary Mac acceptance remain open.
+- 2026-11-30: Installed common Release `3cf2dd2b4` with MM7 native AI fixes and the MM8 unsaved session preview,
+  including native multi-audio movie playback. Full headless title matrices, campaign restart chains, copied-save
+  loads and installed startup checks pass. All 123 protected files remain unchanged; superseded app bundles and
+  duplicate stages are removed. MM8 saving, dialogue recruitment and ordinary Mac acceptance remain open.

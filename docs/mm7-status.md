@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `f0349739d`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `3cf2dd2b4`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -45,7 +45,7 @@ sector checks. Full style checks and scoped clang-tidy 22 pass on all five chang
 | Default MM6 isolation | 656 pass, eight expected optional-mod skips |
 | Enabled MM6 AI and loot complement | 44 pass, no skips |
 
-These are source changes. The installed app remains the earlier `f0349739d` runtime recorded below.
+These fixes are included in the November 30 combined installation recorded below.
 
 ## Custom party and Arcomage source follow-up
 
@@ -89,6 +89,36 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The common Release helpers are frozen at `3cf2dd2b4`, compiled as `ECv0.1.1-881-g3cf2dd2b4`, and installed on
+2026-11-30. Atlas bundles MM6, MM7 and an explicitly unsaved MM8 session preview. The MM7 native AI fixes and
+MM6's approved turn-based Fear remain intact. MM8 saves, dialogue recruitment and full campaign acceptance remain open.
+
+| Gate on `3cf2dd2b4` | Result |
+|---|---|
+| Focused MM7 enemy AI and actor contracts | 13 pass, no skips |
+| Unit checks | 1,293 pass, no skips |
+| Default MM7 | 816 pass; 37 expected optional-mod skips |
+| Enabled MM7 complement | 68 pass; one expected off-only skip |
+| Shared-core controls | All three pass |
+| Default MM6 | 656 pass; eight expected optional-mod skips |
+| Enabled MM6 AI and loot complement | 44 pass, no skips |
+| MM8 preview | 97 pass, no skips, including native multi-track logo playback |
+| Campaign durability | MM7 Light, Dark and war-to-Dark C0–C7; MM6 fresh C0–C9 and genuine C6-to-C9 resume pass |
+| MM6 first-map and Minotaur durability | 44 canonical children and four separate writer/reader children pass |
+| Copied MM7 saves | Seven distinct payloads pass admission and matching staged/installed helper loads |
+| Protected originals | All 123 files retain bytes, metadata and inventory |
+
+Full style, strict signatures, arm64 architecture, system-only linkage, source-matched Atlas/notices and all three
+helper version records pass. Installed MM6 startup and title refusal pass. MM8 passes native startup with movies
+enabled and RAM-only data, foreign-title and disk-profile refusal. The staged MM8 helper remains alive for 15 seconds
+with movies enabled. No visible launch, heard media or ordinary Mac acceptance is claimed.
+
+Both verified save/settings snapshots remain outside Git. The first replacement caught MM8's multi-audio logo
+assertion and was superseded after correcting movie packet handling. Its failed receipt remains unfinalized; all
+superseded app bundles and duplicate stages are removed. The native MM6 dragon icon is preserved.
+
+## Historical November 29 enemy AI replacement
 
 The common Release helpers are frozen at `f0349739d`, compiled as `ECv0.1.1-843-gf0349739d`, and installed on
 2026-11-29, replacing `8873fa3cb`. MM6 follows the original enemy aggression, distance, pursuit, retaliation and

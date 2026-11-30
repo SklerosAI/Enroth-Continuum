@@ -429,7 +429,7 @@ void updateFortunesTurnToggles() {
     constexpr std::array<std::string_view, 8> skull = {
         "  ####  ", " ###### ", "#  ##  #", "#  ##  #", "###  ###", " ###### ", "  ####  ", "  #  #  "};
     constexpr std::array<std::string_view, 8> chest = {
-        "  ####  ", " ###### ", "########", "#      #", "########", "#  ##  #", "#  ##  #", "########"};
+        "########", "#wwwwww#", "###++###", "#ww++ww#", "#wwwwww#", "#wwwwww#", "#wwwwww#", "########"};
     for (int index = 0; index < static_cast<int>(rows.size()); ++index) {
         const Row &row = rows[index];
         // Two 12px squares per row, below the first portrait's oval and inside the bottom-left HUD corner.
@@ -452,10 +452,16 @@ void updateFortunesTurnToggles() {
             render->FillRect({cell.x + 1, cell.y + 1, 10, 10}, colorTable.Cioccolato);
         }
         const auto &icon = index == 0 ? skull : chest;
-        for (int y = 0; y < 8; ++y)
-            for (int x = 0; x < 8; ++x)
-                if (icon[y][x] == '#')
-                    render->FillRect({rect.x + 2 + x, rect.y + 2 + y, 1, 1}, colorTable.PaleCanary);
+        for (int y = 0; y < 8; ++y) {
+            for (int x = 0; x < 8; ++x) {
+                const char pixel = icon[y][x];
+                if (pixel == ' ')
+                    continue;
+                const Color ink = index == 0 || pixel == '+' ? colorTable.PaleCanary :
+                                  pixel == 'w' ? Color(156, 88, 36) : Color(215, 167, 73);
+                render->FillRect({rect.x + 2 + x, rect.y + 2 + y, 1, 1}, ink);
+            }
+        }
         if (row.checked) {
             for (int i = 0; i < 8; ++i) {
                 render->FillRect({rect.x + 15 + i, rect.y + 2 + i, 1, 1}, colorTable.PaleCanary);

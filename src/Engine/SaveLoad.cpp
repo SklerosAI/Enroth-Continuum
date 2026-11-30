@@ -265,6 +265,45 @@ struct StagedSaveData {
     }
 };
 
+template<class Delta, class Location>
+Blob encodeDelta(const Location &location, Time visitTime) {
+    Delta delta{};
+    snapshot(location, &delta);
+    delta.lastVisitTime = visitTime.ticks();
+    std::erase_if(delta.spriteObjects, [](const SpriteObject_MM7 &sprite) { return !sprite.objectDescId; });
+    Blob result;
+    serialize(delta, &result);
+    return result;
+}
+
+/**
+ * @param visitTime                     Time to record as the party's last visit to the map.
+ * @return                              Name of the current map's delta, e.g. `d29.dlv`, and the delta, compressed.
+ */
+std::pair<std::string, Blob> encodeCurrentMapDelta(Time visitTime) {
+    const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+    Blob uncompressed;
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
+        uncompressed = mm8 ? encodeDelta<IndoorDelta_MM8>(*pIndoor, visitTime) : encodeDelta<IndoorDelta_MM7>(*pIndoor, visitTime);
+    } else {
+        assert(uCurrentlyLoadedLevelType == LEVEL_OUTDOOR);
+        uncompressed = mm8 ? encodeDelta<OutdoorDelta_MM8>(*pOutdoor, visitTime) : encodeDelta<OutdoorDelta_MM7>(*pOutdoor, visitTime);
+    }
+
+    std::string deltaName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    size_t pos = deltaName.find_last_of('.');
+    deltaName[pos + 1] = 'd';
+    return {std::move(deltaName), lod::encodeCompressed(uncompressed)};
+}
+
+void parkCurrentMap() {
+    const Time visitTime = pParty->GetPlayingTime();
+    auto [deltaName, deltaBlob] = encodeCurrentMapDelta(visitTime);
+    pMapDeltas.insert_or_assign(std::move(deltaName), std::move(deltaBlob));
+    (uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->lastVisitTime : pOutdoor->lastVisitTime) = visitTime;
+    CompactLayingItemsList();
+}
+
 StagedSaveData stageSaveData(bool resetWorld, std::string_view title) {
     StagedSaveData staged;
 
@@ -296,28 +335,9 @@ StagedSaveData stageSaveData(bool resetWorld, std::string_view title) {
             state.mapDeltas[key] = Blob::share(value);
 
         staged.visitTime = pParty->GetPlayingTime();
-        Blob uncompressed;
-        if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
-            staged.liveVisitTime = &pIndoor->lastVisitTime;
-            IndoorDelta_MM7 delta{};
-            snapshot(*pIndoor, &delta);
-            delta.lastVisitTime = staged.visitTime.ticks();
-            std::erase_if(delta.spriteObjects, [](const SpriteObject_MM7 &sprite) { return !sprite.objectDescId; });
-            serialize(delta, &uncompressed);
-        } else {
-            assert(uCurrentlyLoadedLevelType == LEVEL_OUTDOOR);
-            staged.liveVisitTime = &pOutdoor->lastVisitTime;
-            OutdoorDelta_MM7 delta{};
-            snapshot(*pOutdoor, &delta);
-            delta.lastVisitTime = staged.visitTime.ticks();
-            std::erase_if(delta.spriteObjects, [](const SpriteObject_MM7 &sprite) { return !sprite.objectDescId; });
-            serialize(delta, &uncompressed);
-        }
-
-        std::string deltaName = currentMapName;
-        size_t pos = deltaName.find_last_of('.');
-        deltaName[pos + 1] = 'd';
-        state.mapDeltas[deltaName] = lod::encodeCompressed(uncompressed);
+        staged.liveVisitTime = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? &pIndoor->lastVisitTime : &pOutdoor->lastVisitTime;
+        auto [deltaName, deltaBlob] = encodeCurrentMapDelta(staged.visitTime);
+        state.mapDeltas[deltaName] = std::move(deltaBlob);
     }
 
     // Capture thumbnail.
@@ -368,6 +388,10 @@ SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path,
 void autoSave() {
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6AutoSave();
+        return;
+    }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        parkCurrentMap();
         return;
     }
     saveGame(true, false, fmt::format("saves/{}", autosaveFileName), localization->str(LSTR_AUTOSAVE));

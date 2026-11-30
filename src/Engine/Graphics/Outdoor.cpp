@@ -662,7 +662,10 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
             *outdoors_was_respawned = false;
         }
 
-        reconstruct(delta, this);
+        if (engine->gameTitle() == GameTitle::MM8)
+            reconstruct(delta, this);
+        else
+            reconstruct(static_cast<const OutdoorDelta_MM7 &>(delta), this);
 
         if (respawnTimed || respawnInitial)
             ddm.lastRespawnDay = days_played;

@@ -1658,13 +1658,55 @@ void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst) {
     dst->attackPreferences = src.attackPreferences;
 }
 
-void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst) {
-    static_assert(offsetof(Actor_MM8, monsterInfo) == offsetof(Actor_MM7, monsterInfo));
-    static_assert(offsetof(Actor_MM8, items) - offsetof(Actor_MM8, field_84) ==
-                  offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84) + 8 * sizeof(SpellBuff_MM7));
-    static_assert(sizeof(Actor_MM8) - offsetof(Actor_MM8, items) == sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+void snapshot(const MonsterInfo_MM7 &src, MonsterInfo_MM8 *dst) {
+    memzero(dst);
+    dst->name = src.name;
+    dst->internalName = src.internalName;
+    memcpy(dst->levelToHostilityType.data(), &src.level, dst->levelToHostilityType.size());
+    dst->field_12 = src.field_12;
+    memcpy(dst->specialAttackToSpell2Id.data(), &src.specialAttackType, dst->specialAttackToSpell2Id.size());
+    std::array<uint8_t, 10> resistances = {src.resFire, src.resAir, src.resWater, src.resEarth, src.resMind,
+                                           src.resSpirit, src.resBody, src.resLight, src.resDark, src.resPhysical};
+    for (size_t i = 0; i < resistances.size(); i++) {
+        if (resistances[i] > 200)
+            throw Exception("Monster {} has resistance {}, which has no MM8 encoding", src.id, resistances[i]);
+        dst->resistances[i] = resistances[i] == 200 ? 65000 : resistances[i];
+    }
+    memcpy(dst->specialAbility.data(), &src.specialAbilityType, dst->specialAbility.size());
+    dst->id = src.id;
+    dst->bloodSplatOnDeath = src.bloodSplatOnDeath;
+    dst->spell1SkillMastery = src.spell1SkillMastery;
+    dst->spell2SkillMastery = src.spell2SkillMastery;
+    dst->field_3C_some_special_attack = src.field_3C_some_special_attack;
+    dst->hp = src.hp;
+    dst->ac = src.ac;
+    dst->exp = src.exp;
+    dst->baseSpeed = src.baseSpeed;
+    dst->recoveryTime = src.recoveryTime;
+    dst->attackPreferences = src.attackPreferences;
+}
 
-    for (size_t i = dst->buffs.size(); i < src.buffs.size(); i++)
+static_assert(offsetof(Actor_MM8, monsterInfo) == offsetof(Actor_MM7, monsterInfo));
+static_assert(offsetof(Actor_MM8, items) - offsetof(Actor_MM8, field_84) ==
+              offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84) + 8 * sizeof(SpellBuff_MM7));
+static_assert(sizeof(Actor_MM8) - offsetof(Actor_MM8, items) == sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+static_assert(std::to_underlying(ACTOR_BUFF_FIRST_MM8) == std::tuple_size_v<decltype(Actor_MM7::buffs)> + 1);
+static_assert(std::to_underlying(ACTOR_BUFF_LAST_MM8) - std::to_underlying(ACTOR_BUFF_FIRST_MM8) + 1 == std::tuple_size_v<ActorExtraBuffs_MM8>);
+
+/**
+ * @param buff                          MM7 actor buff, from `ACTOR_BUFF_FIRST` to `ACTOR_BUFF_LAST`.
+ * @return                              Its slot in MM8's actor buff array. MM8 moved halved armor to slot 21, its
+ *                                      armor class function at 0x425F2B reads that slot.
+ */
+static int mm8ActorBuffSlot(int buff) {
+    if (buff == std::to_underlying(ACTOR_BUFF_HALVED_ARMOR))
+        return std::to_underlying(ACTOR_BUFF_LAST);
+    return buff > std::to_underlying(ACTOR_BUFF_HALVED_ARMOR) ? buff - 1 : buff;
+}
+
+void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst, ActorExtraBuffs_MM8 *extraBuffs) {
+    const size_t firstUnknown = dst->buffs.size() + extraBuffs->size();
+    for (size_t i = firstUnknown; i < src.buffs.size(); i++)
         if (src.buffs[i].expireTime != 0)
             throw Exception("MM8 actor buff slot {} is active, its effect isn't known", i + 1);
 
@@ -1674,6 +1716,22 @@ void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst) {
     reconstruct(src.monsterInfo, &dst->monsterInfo);
     memcpy(to + offsetof(Actor_MM7, field_84), from + offsetof(Actor_MM8, field_84), offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84));
     memcpy(to + offsetof(Actor_MM7, items), from + offsetof(Actor_MM8, items), sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+    for (size_t i = 0; i < dst->buffs.size(); i++)
+        dst->buffs[i] = src.buffs[mm8ActorBuffSlot(i + 1) - 1];
+    std::copy_n(src.buffs.begin() + dst->buffs.size(), extraBuffs->size(), extraBuffs->begin());
+}
+
+void snapshot(const Actor_MM7 &src, const ActorExtraBuffs_MM8 &extraBuffs, Actor_MM8 *dst) {
+    memzero(dst);
+    const auto *from = reinterpret_cast<const char *>(&src);
+    auto *to = reinterpret_cast<char *>(dst);
+    memcpy(to, from, offsetof(Actor_MM7, monsterInfo));
+    snapshot(src.monsterInfo, &dst->monsterInfo);
+    memcpy(to + offsetof(Actor_MM8, field_84), from + offsetof(Actor_MM7, field_84), offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84));
+    memcpy(to + offsetof(Actor_MM8, items), from + offsetof(Actor_MM7, items), sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
+    for (size_t i = 0; i < src.buffs.size(); i++)
+        dst->buffs[mm8ActorBuffSlot(i + 1) - 1] = src.buffs[i];
+    std::ranges::copy(extraBuffs, dst->buffs.begin() + src.buffs.size());
 }
 
 void snapshot(const BLVDoor &src, BLVDoor_MM7 *dst) {

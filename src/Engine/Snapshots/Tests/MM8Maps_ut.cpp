@@ -173,16 +173,17 @@ UNIT_TEST(MM8Maps, ActorFieldsShiftPastTheWiderParts) {
     actor.uniqueNameIndex = 5;
 
     Actor_MM7 converted;
-    reconstruct(actor, &converted);
+    ActorExtraBuffs_MM8 extraBuffs;
+    reconstruct(actor, &converted, &extraBuffs);
     EXPECT_EQ(converted.npcId, 17);
     EXPECT_EQ(converted.monsterInfo.id, 42);
     EXPECT_EQ(converted.sectorId, 9);
-    EXPECT_EQ(converted.buffs[20].power, 3);
+    EXPECT_EQ(converted.buffs[7].power, 3); // MM8's slot 21 is halved armor, MM7's slot 8.
     EXPECT_EQ(converted.group, 31);
     EXPECT_EQ(converted.uniqueNameIndex, 5);
 
     actor.buffs[25].expireTime = 100;
-    EXPECT_THROW(reconstruct(actor, &converted), Exception);
+    EXPECT_THROW(reconstruct(actor, &converted, &extraBuffs), Exception);
 }
 
 UNIT_TEST(MM8Maps, OwnedDeltasLoad) {

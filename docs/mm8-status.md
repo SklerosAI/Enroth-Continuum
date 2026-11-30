@@ -32,6 +32,10 @@ ordinary Mac acceptance gates.
 
 ### Installed November 30 preview
 
+The later common Release `245088ff9` retains this preview with unchanged MM8 functionality. Its installed startup
+and RAM-only/title/profile refusal checks pass headlessly after the MM6/MM7 Fortune control update. The broader
+MM8 evidence below belongs to `3cf2dd2b4`.
+
 Atlas installs the title-locked MM8 preview from common Release `3cf2dd2b4`, compiled as
 `ECv0.1.1-881-g3cf2dd2b4`, alongside MM6 and MM7. All 97 MM8 cases pass headlessly, including the real native
 multi-track logo through the movie playback API. The production and staged helpers remain alive for 15 seconds

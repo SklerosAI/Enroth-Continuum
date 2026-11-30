@@ -7,7 +7,7 @@ the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `3cf2dd2b4`, see [Owner playtest build](#owner-playtest-build).
+from the candidate `245088ff9`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
@@ -20,12 +20,11 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
-## Fortune's Turn control source update
+## Installed Fortune's Turn controls
 
-MM6 and MM7 source now has separate live **Monster loot** and **Chests & other loot** checkboxes, including garbage
+MM6 and MM7 now have separate live **Monster loot** and **Chests & other loot** checkboxes, including garbage
 and similar non-monster sources. Labels, On/Off text and tooltips identify them. Each setting persists independently.
-See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7). Installed evidence is recorded below
-when the replacement completes.
+See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7) and the installation record below.
 
 ## Arcomage and Minotaur source follow-up
 
@@ -97,6 +96,19 @@ negatives reproduce the NPC and RNG failures. Projectile state already survived,
 check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
 
 ## Final installed candidate
+
+Release `245088ff9`, compiled as `ECv0.1.1-886-g245088ff9`, is installed on 2026-11-30 with the independent live
+Fortune's Turn controls for MM6 and MM7. Focused headless checks pass all four combinations, visible text and font
+bounds, independent preference persistence and chest eligibility/pickup safeguards. The 18 MM6 loot/control cases,
+12 MM7 cases, two configuration round trips and three required shared controls pass without skips. Full campaign
+and all-systems suites are not repeated for this control change.
+
+All 124 protected files remain unchanged, with a fresh verified safety snapshot outside Git. Seven distinct copied
+MM7 saves load consistently through staging and the installed helper. Installed MM6 startup/title refusal and MM8
+preview startup/profile safeguards pass. The native MM6 dragon icon remains. All superseded app and stage bundles
+are removed. See [MM7's installation record](mm7-status.md#final-installed-candidate). Ordinary graphical acceptance remains open.
+
+## Historical November 30 MM8 preview replacement
 
 The common Release helpers are frozen at `3cf2dd2b4`, compiled as `ECv0.1.1-881-g3cf2dd2b4`, and installed on
 2026-11-30 with MM6, the MM7 native AI fixes and an unsaved MM8 session preview. Native MM6 behavior and the
@@ -556,17 +568,17 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper is the Release arm64 build from `3cf2dd2b4`, installed 2026-11-30 with the owned
+The installed MM6 helper is the Release arm64 build from `245088ff9`, installed 2026-11-30 with the owned
 dependencies. It includes the owner repairs and optional Minotaur Cleric, alongside the earlier campaign work.
-All three helper BUILD-INFO records name `3cf2dd2b4`, and their compiled version labels read
-`ECv0.1.1-881-g3cf2dd2b4`. See [final installed candidate](#final-installed-candidate) for the current evidence.
+All three helper BUILD-INFO records name `245088ff9`, and their compiled version labels read
+`ECv0.1.1-886-g245088ff9`. See [final installed candidate](#final-installed-candidate) for the current evidence.
 The earlier `6e779e1dd` installation's stale configure-time version label is historical.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
 was deleted without a backup, profiles and saves were left in place.
 
-Fortune's Turn and All Artifacts are on for the next MM6 launch. The HUD's Fortune's Turn checkbox and dice sit in
-the margin left of the first portrait. A fresh C0 to C9 chain passed with both mods on throughout, with the usual
+Fortune's Turn and All Artifacts are on for the next MM6 launch. The HUD's labelled **Monster loot** and
+**Chests & other loot** checkboxes sit in the upper-left world view and show their independent On/Off states. A fresh C0 to C9 chain passed with both mods on throughout, with the usual
 strength, positioning and no-damage fixtures.
 
 The owner's 2026-11-23 session on the previous helper, `626f5f431`, crashed when a Cleric read the First Aid

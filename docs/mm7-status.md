@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `3cf2dd2b4`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `245088ff9`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -89,6 +89,23 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+Common Release `245088ff9`, compiled as `ECv0.1.1-886-g245088ff9`, is installed on 2026-11-30. MM6 and MM7 have
+independent, labelled **Monster loot** and **Chests & other loot** controls with On/Off text, tooltips and separate
+persisted settings. Labels stay within their font and button bounds. Chest eligibility survives switching off,
+while item pickup still ends it. MM8's unsaved preview is retained unchanged.
+
+The requested focused headless acceptance passes 18 MM6 loot/control cases, 12 MM7 cases, two actual configuration
+round trips and the three required MM7 shared controls, without skips. Changed-file style checks pass. No full unit,
+all-systems or campaign rerun is claimed for this replacement. Earlier broad results remain historical below.
+
+Seven distinct copied MM7 saves pass admission and matching staged/installed helper loads. Installed MM6 startup
+and title refusal pass. MM8 startup and RAM-only/title/profile safeguards pass. All 124 protected files retain their
+bytes, metadata and inventory. A fresh verified safety snapshot remains outside Git. Strict signatures, all three
+arm64 helpers, source-matched notices and the native MM6 dragon icon pass. The superseded app and duplicate stage
+are removed. All checks are headless, leaving ordinary Mac and graphical acceptance open.
+
+## Historical November 30 MM8 preview replacement
 
 The common Release helpers are frozen at `3cf2dd2b4`, compiled as `ECv0.1.1-881-g3cf2dd2b4`, and installed on
 2026-11-30. Atlas bundles MM6, MM7 and an explicitly unsaved MM8 session preview. The MM7 native AI fixes and

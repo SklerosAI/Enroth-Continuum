@@ -225,3 +225,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and chests/garbage/other non-monster rewards, with separate persisted states. No runtime change is implemented.
 - 2026-11-30: Added independent live Fortune's Turn controls to MM6 and MM7, with visible labels, On/Off text,
   tooltips and separate persisted preferences for monster loot and chests/other rewards.
+- 2026-11-30: Installed Release `245088ff9` with the independent labelled MM6/MM7 Fortune controls after 35 focused
+  headless checks and save-copy/startup verification. All 124 protected files remain unchanged. The old app and
+  duplicate stage are removed, with a verified save/settings safety snapshot retained.

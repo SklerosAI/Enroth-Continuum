@@ -8,7 +8,7 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner replacement retest.** Replacement `f0349739d` is installed with native enemy-AI corrections across all
+- **Owner replacement retest.** Replacement `245088ff9` is installed with native enemy-AI corrections across all
   173 variants, the earlier chest/media repairs, full MM6 and MM7 controls and fresh/resumed campaign gates.
   Ordinary owner retesting remains open, alongside heard media and extended play.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).

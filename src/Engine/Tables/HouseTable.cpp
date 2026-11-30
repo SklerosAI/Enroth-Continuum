@@ -66,13 +66,14 @@ HouseType parseHouseType(std::string_view label, GameTitle gameTitle) {
 
     if (gameTitle == GameTitle::MM8) {
         static const std::map<std::string, HouseType, ascii::NoCaseLess> mm8Types = {
-            {"Spell Shop", HOUSE_TYPE_SPELL_SHOP},
+            {"Spell Shop", HOUSE_TYPE_ELEMENTAL_GUILD}, // MM8-Rel.exe types a house by the first three letters of the label.
             {"The Adventurer's Inn", HOUSE_TYPE_ADVENTURERS_INN},
             {"Elemental Guild", HOUSE_TYPE_ELEMENTAL_GUILD},
             {"Seer", HOUSE_TYPE_SEER},
         };
         if (auto mm8 = mm8Types.find(std::string(label)); mm8 != mm8Types.end())
             return mm8->second;
+        return HOUSE_TYPE_INVALID; // MM8-Rel.exe gives every other label type 0, a house with no services.
     }
 
     if (gameTitle != GameTitle::MM6)

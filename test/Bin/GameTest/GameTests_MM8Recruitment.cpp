@@ -295,7 +295,7 @@ GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
 
 static void enterNativeRecruitHouse(EngineController &game, HouseId house) {
     const auto door = std::ranges::find_if(pOutdoor->faces, [house](const BLVFace &face) {
-        if (!face.Clickable() || !engine->_localEventMap.hasEvent(face.eventId))
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
             return false;
         return std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
             return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;

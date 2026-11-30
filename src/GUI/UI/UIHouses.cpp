@@ -490,6 +490,11 @@ void NPCHireableDialogPrepare() {
 }
 
 void selectHouseNPCDialogueOption(DialogueId topic) {
+    if (engine->gameTitle() == GameTitle::MM8 &&
+        (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE) &&
+        (current_screen_type != SCREEN_HOUSE || !window_SpeakInHouse || currentHouseNpc < 0 ||
+         std::cmp_greater_equal(currentHouseNpc, houseNpcs.size()) || !houseNpcs[currentHouseNpc].npc))
+        return;
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6SelectHouseTopic(topic);
         return;

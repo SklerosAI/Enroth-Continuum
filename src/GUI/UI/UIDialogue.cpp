@@ -387,7 +387,8 @@ void selectNPCDialogueOption(DialogueId option) {
         return;
     if (engine->gameTitle() == GameTitle::MM8 &&
         (option == DIALOGUE_MM8_RECRUIT_JOIN || option == DIALOGUE_MM8_RECRUIT_DECLINE) &&
-        static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType() != DIALOGUE_MM8_RECRUIT_OFFER)
+        (current_screen_type != SCREEN_NPC_DIALOGUE ||
+         static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType() != DIALOGUE_MM8_RECRUIT_OFFER))
         return;
     NPCData *speakingNPC = getNPCData(speakingNpcId);
 

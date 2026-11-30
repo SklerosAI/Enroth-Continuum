@@ -184,6 +184,9 @@ GAME_TEST(MM8Recruitment, ReopenedDialogueRejectsAStaleConfirmation) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     talkToRosterRecruit(game);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectHouseNPCDialogueOption, std::to_underlying(DIALOGUE_MM8_RECRUIT_JOIN), 0);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
     // Simulate a delayed message from the previous offer. The reopened dialogue has not offered recruitment yet.
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectNPCDialogueOption, std::to_underlying(DIALOGUE_MM8_RECRUIT_JOIN), 0);
     game.tick();
@@ -255,6 +258,11 @@ GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
     game.tick();
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
     EXPECT_EQ(current_npc_text, pNPCTopics[201].pText);
+    // An old street confirmation must not cast this house's plain GUIWindow to GUIWindow_Dialogue.
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectNPCDialogueOption, std::to_underlying(DIALOGUE_MM8_RECRUIT_JOIN), 0);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(402)]);
     pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
     EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);

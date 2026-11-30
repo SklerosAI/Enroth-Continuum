@@ -52,6 +52,7 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/MM8SpellData.h"
+#include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Tables/AwardTable.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
@@ -1406,8 +1407,10 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     }
 
     // TODO(pskelton): do water and lava damage need to be more accurate to dt?
+    const bool levitates = engine->gameTitle() == GameTitle::MM8 && mm8::partyLevitates(); // MM8-Rel.exe 0x494404 and 0x494516.
+
     // water damage
-    if (pParty->uFlags & PARTY_FLAG_WATER_DAMAGE && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
+    if (pParty->uFlags & PARTY_FLAG_WATER_DAMAGE && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
         pParty->_6FC_water_lava_timer = pParty->GetPlayingTime() + 128_ticks;
         for (Character &character : pParty->pCharacters) {
             if (character.wearsItem(ITEM_RELIC_HARECKS_LEATHER) ||
@@ -1425,7 +1428,7 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
     }
 
     // lava damage
-    if (pParty->uFlags & PARTY_FLAG_BURNING && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
+    if (pParty->uFlags & PARTY_FLAG_BURNING && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
         pParty->_6FC_water_lava_timer = pParty->GetPlayingTime() + 128_ticks;
 
         for (Character &character : pParty->pCharacters) {

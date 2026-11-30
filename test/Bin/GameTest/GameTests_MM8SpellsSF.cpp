@@ -6,6 +6,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -83,6 +85,24 @@ static void giveSkill(Skill skill, int level, Mastery mastery) {
     hero.mana = 200;
 }
 
+static Vec3f openWater() {
+    // Finds the middle of a water cell with water all around it, so that the party there has no shore to stand on.
+    for (int y = 1; y < 127; y++) {
+        for (int x = 1; x < 127; x++) {
+            bool open = true;
+            for (int dy = -1; dy <= 1; dy++)
+                for (int dx = -1; dx <= 1; dx++)
+                    open = open && pOutdoor->pTerrain.isWaterByGrid(Pointi(x + dx, y + dy));
+            if (open) {
+                const Vec2i corner = gridToWorld(Pointi(x, y));
+                const Vec3f pos(corner.x + 256, corner.y - 256, 0);
+                return Vec3f(pos.x, pos.y, pOutdoor->pTerrain.heightByPos(pos));
+            }
+        }
+    }
+    return Vec3f();
+}
+
 static int spawnAhead(EngineController &game, MonsterId id, int distance, SpawnFlags flags) {
     const Vec3f ahead(TrigLUT.cos(pParty->_viewYaw), TrigLUT.sin(pParty->_viewYaw), 0);
     return game.spawnMonster(pParty->pos + ahead * distance, id, flags)->id;
@@ -124,6 +144,35 @@ GAME_TEST(MM8RacialSpells, MistformEndsWithTheGame) {
 
     EXPECT_CONTAINS(screenTape, SCREEN_PARTY_CREATION);
     EXPECT_EQ(mistformTape, tape(true, false));
+}
+
+GAME_TEST(MM8RacialSpells, LevitateKeepsPartyFromDrowning) {
+    // A levitating party in deep water drowned. MM8 takes no water damage while anyone in the party levitates. MM8 has
+    // no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    for (bool levitate : {false, true}) {
+        test.prepareForNextTest();
+        createHero(game, CLASS_MM8_VAMPIRE);
+        teachAbility(SPELL_VAMPIRE_LEVITATE, SKILL_VAMPIRE_ABILITY, 3, MASTERY_GRANDMASTER);
+        if (levitate)
+            castFromSpellbook(game, SPELL_VAMPIRE_LEVITATE);
+        const Vec3f water = openWater();
+        ASSERT_NE(water, Vec3f());
+        auto hpTape = charTapes.hp(0);
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+
+        pParty->pos = water;
+        game.tick(2); // The party lands in the water and the first drowning tick hits.
+
+        const std::string drowning = localization->str(LSTR_YOU_ARE_DROWNING);
+        if (levitate) {
+            EXPECT_EQ(hpTape.size(), 1);
+            EXPECT_MISSES(statusTape, drowning);
+        } else {
+            EXPECT_LT(hpTape.delta(), 0);
+            EXPECT_CONTAINS(statusTape, drowning);
+        }
+    }
 }
 
 GAME_TEST(MM8Combat, BreakWeaponNeedsAWeapon) {

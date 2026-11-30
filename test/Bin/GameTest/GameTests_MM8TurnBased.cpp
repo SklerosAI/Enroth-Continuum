@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -72,6 +73,7 @@ GAME_TEST(MM8TurnBased, SoloEnterPassAndExitUseOnlyTheOccupiedCharacter) {
     auto mode = tapes.custom([] { return pParty->bTurnBasedModeOn; });
     auto queue = tapes.custom(&queuedCharacters);
     test.startTaping();
+    game.tick(); // Record the initial real-time state before Enter is processed.
     game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
     game.tick();
     ASSERT_TRUE(pParty->bTurnBasedModeOn);
@@ -97,6 +99,8 @@ GAME_TEST(MM8TurnBased, FiveOccupiedSlotsKeepStableQueueIdentityAcrossRounds) {
     // Enter/Pass/exit remain real input. This test makes no claim about recruitment transactions.
     constexpr std::array<size_t, 5> roster = {0, 49, 7, 12, 28};
     pParty->pCharacters.setActiveRosterIds(roster);
+    for (size_t i = 1; i < roster.size(); ++i)
+        GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
     for (Character &character : pParty->pCharacters) {
         ASSERT_TRUE(character.CanAct());
         character.timeToRecovery = 0_ticks; // All five take the initial recovery-ranking path.

@@ -2176,6 +2176,9 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x42A6BF casts Novice as Expert.
+                            [[fallthrough]];
                         case MASTERY_EXPERT:
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(5 * spell_level);
@@ -2183,7 +2186,6 @@ void CastSpellInfoHelpers::castSpell() {
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(15 * spell_level);
                             break;
-                        case MASTERY_NOVICE:
                         default:
                             assert(false);
                     }
@@ -2983,9 +2985,9 @@ void CastSpellInfoHelpers::castSpell() {
                     int spell_power;
 
                     switch (spell_mastery) {
-                        case MASTERY_NOVICE: // MM6 have different durations
                         default:
-                            assert(false);
+                            assert(spell_mastery == MASTERY_NOVICE && engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x42C203 casts Novice as Expert.
+                            [[fallthrough]];
                         case MASTERY_EXPERT:
                             spell_duration = Duration::fromHours(3 * spell_level);
                             spell_power = 3 * spell_level + 10;
@@ -3390,6 +3392,9 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x42CFDC casts Novice as Expert.
+                            [[fallthrough]];
                         case MASTERY_EXPERT:
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(5 * spell_level);
@@ -3397,7 +3402,6 @@ void CastSpellInfoHelpers::castSpell() {
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(15 * spell_level);
                             break;
-                        case MASTERY_NOVICE:
                         default:
                             assert(false);
                     }

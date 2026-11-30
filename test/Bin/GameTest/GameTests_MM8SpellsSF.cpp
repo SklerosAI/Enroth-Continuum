@@ -169,3 +169,57 @@ GAME_TEST(MM8SpellsSF, RegenerationHealsItsPower) {
 
     EXPECT_EQ(hpTape, tape(1, 5, 9));
 }
+
+GAME_TEST(MM8SpellsSF, NovicePreservationActsAsExpert) {
+    // Novice Preservation hit an assert. MM8 casts it as Expert, on one member for an hour and 5 minutes per skill
+    // level. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    giveSkill(SKILL_SPIRIT, 5, MASTERY_NOVICE);
+    auto expiryTape = charTapes.custom(0, [](const Character &c) { return c.pCharacterBuffs[CHARACTER_BUFF_PRESERVATION].expireTime; });
+    auto timeTape = tapes.time();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_SPIRIT_PRESERVATION);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+
+    EXPECT_EQ(expiryTape.back() - timeTape.front(), Duration::fromMinutes(60 + 5 * 5));
+}
+
+GAME_TEST(MM8SpellsSF, NovicePainReflectionActsAsExpert) {
+    // Novice Pain Reflection hit an assert. MM8 casts it as Expert, on one member for an hour and 5 minutes per skill
+    // level with power 5 plus the skill level. MM8 has no spellbook page yet, so the cast is the message the
+    // spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    giveSkill(SKILL_DARK, 5, MASTERY_NOVICE);
+    auto buffTape = charTapes.custom(0, [](const Character &c) {
+        return std::pair(c.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION].expireTime, c.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION].power);
+    });
+    auto timeTape = tapes.time();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_DARK_PAIN_REFLECTION);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+
+    EXPECT_EQ(buffTape.back().first - timeTape.front(), Duration::fromMinutes(60 + 5 * 5));
+    EXPECT_EQ(buffTape.back().second, 10);
+}
+
+GAME_TEST(MM8SpellsSF, NoviceDayOfTheGodsActsAsExpert) {
+    // Novice Day of the Gods hit an assert. MM8 casts it as Expert, for 3 hours per skill level with power 10 plus 3
+    // per skill level. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    giveSkill(SKILL_LIGHT, 5, MASTERY_NOVICE);
+    auto buffTape = tapes.custom([] { return std::pair(pParty->pPartyBuffs[PARTY_BUFF_DAY_OF_GODS].expireTime, pParty->pPartyBuffs[PARTY_BUFF_DAY_OF_GODS].power); });
+    auto timeTape = tapes.time();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_LIGHT_DAY_OF_THE_GODS);
+
+    EXPECT_EQ(buffTape.back().first - timeTape.front(), Duration::fromHours(3 * 5));
+    EXPECT_EQ(buffTape.back().second, 25);
+}

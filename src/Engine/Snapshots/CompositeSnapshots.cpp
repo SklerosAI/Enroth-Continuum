@@ -2,6 +2,7 @@
 
 #include <string>
 #include <algorithm>
+#include <cassert>
 #include <numeric>
 #include <optional>
 #include <span>
@@ -516,12 +517,94 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
     deserialize(src, &dst->weather);
 }
 
-static void deserializeMM8Actors(InputStream &src, std::vector<Actor_MM7> *dst) {
+static void serializeMM8Actors(const std::vector<Actor_MM7> &actors, const std::vector<ActorExtraBuffs_MM8> &extraBuffs, OutputStream *dst) {
+    assert(actors.size() == extraBuffs.size());
+    std::vector<Actor_MM8> result(actors.size());
+    for (size_t i = 0; i < actors.size(); i++)
+        snapshot(actors[i], extraBuffs[i], &result[i]);
+    serialize(result, dst);
+}
+
+static void deserializeMM8Actors(InputStream &src, std::vector<Actor_MM7> *dst, std::vector<ActorExtraBuffs_MM8> *extraBuffs) {
     std::vector<Actor_MM8> actors;
     deserialize(src, &actors);
     dst->resize(actors.size());
+    extraBuffs->resize(actors.size());
     for (size_t i = 0; i < actors.size(); i++)
-        reconstruct(actors[i], &(*dst)[i]);
+        reconstruct(actors[i], &(*dst)[i], &(*extraBuffs)[i]);
+}
+
+template<class Delta>
+static void snapshotMM8Extras(const std::vector<uint8_t> &locationNotes, Delta *dst) {
+    dst->actorExtraBuffs.resize(pActors.size());
+    for (size_t i = 0; i < pActors.size(); i++)
+        for (size_t j = 0; j < dst->actorExtraBuffs[i].size(); j++)
+            snapshot(pActors[i].mm8Buffs[static_cast<ActorBuff>(std::to_underlying(ACTOR_BUFF_FIRST_MM8) + j)], &dst->actorExtraBuffs[i][j]);
+
+    int32_t count = 0;
+    if (locationNotes.size() != sizeof(dst->mapNotes) + sizeof(count))
+        throw Exception("MM8 map notes hold {} bytes, expected {}", locationNotes.size(), sizeof(dst->mapNotes) + sizeof(count));
+    memcpy(dst->mapNotes.data(), locationNotes.data(), sizeof(dst->mapNotes));
+    memcpy(&count, locationNotes.data() + sizeof(dst->mapNotes), sizeof(count));
+    dst->mapNoteCount = count;
+}
+
+template<class Delta>
+static void reconstructMM8Extras(const Delta &src, std::vector<uint8_t> *locationNotes) {
+    if (src.actorExtraBuffs.size() != pActors.size())
+        throw Exception("MM8 map delta has {} actor buff records for {} actors", src.actorExtraBuffs.size(), pActors.size());
+    for (size_t i = 0; i < pActors.size(); i++)
+        for (size_t j = 0; j < src.actorExtraBuffs[i].size(); j++)
+            reconstruct(src.actorExtraBuffs[i][j], &pActors[i].mm8Buffs[static_cast<ActorBuff>(std::to_underlying(ACTOR_BUFF_FIRST_MM8) + j)]);
+
+    const int32_t count = src.mapNoteCount.value_or(std::ranges::count_if(src.mapNotes, [](const MapNote_MM8 &note) { return note.active != 0; }));
+    locationNotes->resize(sizeof(src.mapNotes) + sizeof(count));
+    memcpy(locationNotes->data(), src.mapNotes.data(), sizeof(src.mapNotes));
+    memcpy(locationNotes->data() + sizeof(src.mapNotes), &count, sizeof(count));
+}
+
+static void serializeMapNoteCount(const std::optional<int32_t> &count, OutputStream *dst) {
+    if (count)
+        serialize(*count, dst);
+}
+
+static void deserializeMapNoteCount(InputStream &src, std::optional<int32_t> *dst) {
+    int32_t count;
+    const size_t bytes = src.read(&count, sizeof(count));
+    if (bytes == sizeof(count)) {
+        *dst = count;
+    } else if (bytes == 0) {
+        dst->reset();
+    } else {
+        throw Exception("MM8 map delta ends {} bytes into its map note count", bytes);
+    }
+}
+
+void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst) {
+    snapshot(src, static_cast<IndoorDelta_MM7 *>(dst));
+    snapshotMM8Extras(src.mm8MapNotes, dst);
+}
+
+void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst) {
+    reconstruct(static_cast<const IndoorDelta_MM7 &>(src), dst);
+    reconstructMM8Extras(src, &dst->mm8MapNotes);
+}
+
+void serialize(const IndoorDelta_MM8 &src, OutputStream *dst) {
+    serialize(src.header, dst);
+    serialize(src.visibleOutlines, dst);
+    serialize(src.faceAttributes, dst, tags::unsized);
+    serialize(src.decorationFlags, dst, tags::unsized);
+    serializeMM8Actors(src.actors, src.actorExtraBuffs, dst);
+    serialize(src.spriteObjects, dst);
+    serialize(src.chests, dst);
+    serialize(src.doors, dst, tags::unsized);
+    serialize(src.doorsData, dst, tags::unsized);
+    serialize(src.eventVariables, dst);
+    serialize(src.lastVisitTime, dst);
+    serialize(src.weather, dst);
+    serialize(src.mapNotes, dst);
+    serializeMapNoteCount(src.mapNoteCount, dst);
 }
 
 void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocation_MM7> ctx) {
@@ -529,7 +612,7 @@ void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocati
     deserialize(src, &dst->visibleOutlines);
     deserialize(src, &dst->faceAttributes, tags::presized(ctx->faces.size()));
     deserialize(src, &dst->decorationFlags, tags::presized(ctx->decorations.size()));
-    deserializeMM8Actors(src, &dst->actors);
+    deserializeMM8Actors(src, &dst->actors, &dst->actorExtraBuffs);
     deserialize(src, &dst->spriteObjects);
     deserialize(src, &dst->chests);
     deserialize(src, &dst->doors, tags::presized(ctx->doorCount));
@@ -538,6 +621,7 @@ void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocati
     deserialize(src, &dst->lastVisitTime);
     deserialize(src, &dst->weather);
     deserialize(src, &dst->mapNotes);
+    deserializeMapNoteCount(src, &dst->mapNoteCount);
 }
 
 void reconstruct(std::tuple<const BSPModelData_MM7 &, const BSPModelExtras_MM7 &> src, BSPModel *dst,
@@ -809,6 +893,32 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
     deserialize(src, &dst->weather);
 }
 
+void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst) {
+    snapshot(src, static_cast<OutdoorDelta_MM7 *>(dst));
+    snapshotMM8Extras(src.mm8MapNotes, dst);
+}
+
+void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst) {
+    reconstruct(static_cast<const OutdoorDelta_MM7 &>(src), dst);
+    reconstructMM8Extras(src, &dst->mm8MapNotes);
+}
+
+void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst) {
+    serialize(src.header, dst);
+    serialize(src.fullyRevealedCells, dst);
+    serialize(src.partiallyRevealedCells, dst);
+    serialize(src.faceAttributes, dst, tags::unsized);
+    serialize(src.decorationFlags, dst, tags::unsized);
+    serializeMM8Actors(src.actors, src.actorExtraBuffs, dst);
+    serialize(src.spriteObjects, dst);
+    serialize(src.chests, dst);
+    serialize(src.eventVariables, dst);
+    serialize(src.lastVisitTime, dst);
+    serialize(src.weather, dst);
+    serialize(src.mapNotes, dst);
+    serializeMapNoteCount(src.mapNoteCount, dst);
+}
+
 void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLocation_MM7> ctx) {
     size_t totalFaces = 0;
     for (const BSPModelData_MM7 &model : ctx->models)
@@ -819,13 +929,14 @@ void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLoca
     deserialize(src, &dst->partiallyRevealedCells);
     deserialize(src, &dst->faceAttributes, tags::presized(totalFaces));
     deserialize(src, &dst->decorationFlags, tags::presized(ctx->decorations.size()));
-    deserializeMM8Actors(src, &dst->actors);
+    deserializeMM8Actors(src, &dst->actors, &dst->actorExtraBuffs);
     deserialize(src, &dst->spriteObjects);
     deserialize(src, &dst->chests);
     deserialize(src, &dst->eventVariables);
     deserialize(src, &dst->lastVisitTime);
     deserialize(src, &dst->weather);
     deserialize(src, &dst->mapNotes);
+    deserializeMapNoteCount(src, &dst->mapNoteCount);
 }
 
 void snapshot(const SaveGame &src, SaveGame_MM7 *dst) {

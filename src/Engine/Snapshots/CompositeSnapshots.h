@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 #include <tuple>
@@ -90,9 +91,14 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
  * notes after the weather.
  */
 struct IndoorDelta_MM8 : IndoorDelta_MM7 {
+    std::vector<ActorExtraBuffs_MM8> actorExtraBuffs; // One per entry in `actors`.
     std::array<MapNote_MM8, 100> mapNotes;
+    std::optional<int32_t> mapNoteCount; // MM8-Rel.exe writes it, the deltas in games.lod don't have it.
 };
 
+void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst);
+void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst);
+void serialize(const IndoorDelta_MM8 &src, OutputStream *dst);
 void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocation_MM7> ctx);
 
 
@@ -170,9 +176,14 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
  * An MM8 outdoor map delta, laid out like `IndoorDelta_MM8` against `OutdoorDelta_MM7`.
  */
 struct OutdoorDelta_MM8 : OutdoorDelta_MM7 {
+    std::vector<ActorExtraBuffs_MM8> actorExtraBuffs; // One per entry in `actors`.
     std::array<MapNote_MM8, 100> mapNotes;
+    std::optional<int32_t> mapNoteCount; // MM8-Rel.exe writes it, the deltas in games.lod don't have it.
 };
 
+void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst);
+void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst);
+void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst);
 void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLocation_MM7> ctx);
 
 

@@ -216,7 +216,7 @@ void GUIWindow_Transport::transportDialogue() {
     const TransportInfo route = transportRoute(routeId);
 
     if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-        if (engine->_currentLoadedMapId != route.uMapInfoID && engine->gameTitle() != GameTitle::MM8) // MM8 has no save format yet.
+        if (engine->_currentLoadedMapId != route.uMapInfoID)
             autoSave();
 
         pParty->TakeGold(pPrice);

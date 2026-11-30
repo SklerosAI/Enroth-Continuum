@@ -879,6 +879,11 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(MonsterInfo_MM8)
  */
 void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst);
 
+/**
+ * @throws Exception                    When a resistance is above 200, MM7's immunity value.
+ */
+void snapshot(const MonsterInfo_MM7 &src, MonsterInfo_MM8 *dst);
+
 
 /**
  * `Actor_MM7` with an `MonsterInfo_MM8` and eight more buff slots.
@@ -927,9 +932,25 @@ static_assert(sizeof(Actor_MM8) == 0x3CC);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(Actor_MM8)
 
 /**
- * @throws Exception                    When one of the MM8-only buffs is active, or a resistance can't be converted.
+ * An MM8 actor's buffs in native slots 22 to 24, which MM7 doesn't have, see `ACTOR_BUFF_FIRST_MM8`.
  */
-void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst);
+using ActorExtraBuffs_MM8 = std::array<SpellBuff_MM7, 3>;
+
+/**
+ * @param src                           MM8 actor.
+ * @param[out] dst                      The actor in MM7's layout.
+ * @param[out] extraBuffs               The actor's buffs in native slots 22 to 24.
+ * @throws Exception                    When a buff past slot 24 is active, or a resistance can't be converted.
+ */
+void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst, ActorExtraBuffs_MM8 *extraBuffs);
+
+/**
+ * @param src                           Actor in MM7's layout.
+ * @param extraBuffs                    The actor's buffs in native slots 22 to 24.
+ * @param[out] dst                      The actor in MM8's layout.
+ * @throws Exception                    When a resistance can't be converted.
+ */
+void snapshot(const Actor_MM7 &src, const ActorExtraBuffs_MM8 &extraBuffs, Actor_MM8 *dst);
 
 
 struct MapNote_MM8 {

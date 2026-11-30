@@ -409,7 +409,10 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         *indoor_was_respawned = false;
     }
 
-    reconstruct(delta, this);
+    if (mm8)
+        reconstruct(delta, this);
+    else
+        reconstruct(static_cast<const IndoorDelta_MM7 &>(delta), this);
 
     if (respawnTimed || respawnInitial)
         dlv.lastRespawnDay = num_days_played;

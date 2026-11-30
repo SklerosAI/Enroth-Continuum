@@ -245,7 +245,7 @@ GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
     // Place the native recruit at the first-map alchemist to exercise the resident UI independently of street talk.
     // Only the house assignment is a fixture. Entry, resident selection, offer and acceptance use input.
     pNPCStats->pNPCData[451].house = static_cast<HouseId>(42);
-    game.teleportTo(engine->_currentLoadedMapId, Vec3f(5688, 9168, 736), 1024);
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(5688, 9168, 736), 180);
     game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);

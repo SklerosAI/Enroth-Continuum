@@ -106,10 +106,13 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
 
 void validateGameStarterOptions(const GameStarterOptions &options) {
     const GameTitleStartupInfo info = gameTitleStartupInfo(options.gameTitle);
+    if (options.mm8SessionPreview && (options.gameTitle != GameTitle::MM8 || options.mm8FoundationTest ||
+                                      !options.ramFsUserData || options.dataPath.isEmpty() || !options.userPath.isEmpty()))
+        throw Exception("MM8 session preview requires explicit MM8 data and RAM-only user data without a disk profile.");
     if (options.mm8FoundationTest && (options.gameTitle != GameTitle::MM8 || options.headless == options.offscreenCapture ||
                                      !options.ramFsUserData || options.dataPath.isEmpty() || !options.userPath.isEmpty()))
         throw Exception("MM8 foundation admission requires offscreen or headless tests, explicit MM8 data and RAM-only user data.");
-    if (!info.runtimeImplemented && !options.mm8FoundationTest)
+    if (!info.runtimeImplemented && !options.mm8FoundationTest && !options.mm8SessionPreview)
         throw Exception("{} runtime is not implemented yet. MM8 data-format support is under development.", info.name);
 }
 
@@ -118,6 +121,8 @@ GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options
 
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
     Engine::LogEngineBuildInfo(_options.gameTitle, _options.mm7AppIdentity);
+    if (_options.mm8SessionPreview)
+        MM_INFO("MM8 session preview: RAM-only user data; saving and loading unavailable.");
 
     try {
         initialize();
@@ -158,6 +163,8 @@ void GameStarter::initialize() {
     if (_options.gameTitle == GameTitle::MM7 && !ufs->exists(configName) && ufs->exists(legacyConfigName))
         loadConfigName = legacyConfigName;
 #endif
+    if (_options.mm8SessionPreview)
+        _config->window.Title.setDefaultValue("Enroth Continuum · MM8 Session Preview");
     if (ufs->exists(loadConfigName)) {
         _config->load(ufs->openForReading(loadConfigName).get());
         MM_INFO("Configuration file '{}' loaded!", ufs->displayPath(loadConfigName));

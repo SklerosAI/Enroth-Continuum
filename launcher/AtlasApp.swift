@@ -169,18 +169,20 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         case "mm7": expected = ["anims/magic7.vid", "anims/might7.vid", "data/bitmaps.lod",
                                 "data/events.lod", "data/games.lod", "data/icons.lod",
                                 "data/sprites.lod", "sounds/audio.snd"]
-        case "mm8": expected = ["anims/magicdod.vid", "data/games.lod", "data/icons.lod"]
+        case "mm8": expected = ["anims/magicdod.vid", "anims/mightdod.vid", "data/games.lod", "data/icons.lod",
+                                 "data/bitmaps.lod", "data/sprites.lod", "data/englisht.lod", "data/englishd.lod", "mm8-rel.exe"]
         default: return false
         }
         return expected.allSatisfy { component in
+            var current = url
             let parts = component.split(separator: "/").map(String.init)
-            guard let folder = try? FileManager.default.contentsOfDirectory(atPath: url.path),
-                  let matchedFolder = folder.first(where: { $0.lowercased() == parts[0] }),
-                  let files = try? FileManager.default.contentsOfDirectory(atPath: url.appendingPathComponent(matchedFolder).path) else { return false }
-            guard let matchedFile = files.first(where: { $0.lowercased() == parts[1] }) else { return false }
+            for part in parts {
+                guard let entries = try? FileManager.default.contentsOfDirectory(atPath: current.path),
+                      let matched = entries.first(where: { $0.lowercased() == part }) else { return false }
+                current.appendPathComponent(matched)
+            }
             var isDirectory: ObjCBool = false
-            return FileManager.default.fileExists(atPath: url.appendingPathComponent(matchedFolder)
-                .appendingPathComponent(matchedFile).path, isDirectory: &isDirectory) && !isDirectory.boolValue
+            return FileManager.default.fileExists(atPath: current.path, isDirectory: &isDirectory) && !isDirectory.boolValue
         }
     }
 
@@ -343,6 +345,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         if action == "refresh" { sendState() }
         else if action == "play-mm6" { play(.mm6) }
         else if action == "play-mm7" { play(.fork) }
+        else if action == "play-mm8" { play(.mm8) }
         else if action == "play-openenroth" { play(.upstream) }
         else if action == "record-video-on" || action == "record-video-off" {
             guard game == nil, !recordingFinalizing else { return }
@@ -432,6 +435,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             "running": game != nil,
             "runningBuild": gameBuild?.rawValue ?? "",
             "mm6Available": GameBuild.mm6.isAvailable(in: Bundle.main.bundleURL),
+            "mm8Available": GameBuild.mm8.isAvailable(in: Bundle.main.bundleURL),
             "upstreamAvailable": GameBuild.upstream.isAvailable(in: Bundle.main.bundleURL),
             "recordingFinalizing": recordingFinalizing,
             "recordingEnabled": recordingEnabled,
@@ -841,7 +845,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         do {
-            try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true)
+            if build != .mm8 { try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true) }
             if build == .mm6 { try seedMM6Profile(profilePath) }
             let process = Process()
             process.executableURL = engine
@@ -864,12 +868,14 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                                                     mm6ChestReroll: fortunesTurnEnabled("mm6"),
                                                     mm6MonsterLootReroll: fortunesTurnEnabled("mm6"),
                                                     minotaurCleric: preferences.bool(forKey: "mods.minotaurCleric"))
-            if build != .upstream, dataReady("mm8"), let source = self.dataPath(for: "mm8") {
+            if (build == .mm6 || build == .fork), dataReady("mm8"), let source = self.dataPath(for: "mm8") {
                 let iconsFlag = build == .mm6 ? "ENROTH_MM6_MINOTAUR_ICONS" : "ENROTH_MM7_MINOTAUR_ICONS"
                 process.environment?[iconsFlag] = source.appendingPathComponent("data/icons.lod").path
                 process.environment?["ENROTH_MINOTAUR_MM8_DATA"] = source.path
             } else {
                 process.environment?.removeValue(forKey: "ENROTH_MM6_MINOTAUR_ICONS")
+                process.environment?.removeValue(forKey: "ENROTH_MM7_MINOTAUR_ICONS")
+                process.environment?.removeValue(forKey: "ENROTH_MINOTAUR_MM8_DATA")
             }
             if build == .mm6, dataReady("mm7"), let source = self.dataPath(for: "mm7") {
                 process.environment?["ENROTH_MM6_ARCOMAGE_MM7_DATA"] = source.path
@@ -930,6 +936,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             }
             sendState(message: shouldRecord && recorder?.isRunning == true
                       ? "Opening \(name); recording is starting…"
+                      : build == .mm8 ? "Opening MM8 session preview. Saving and loading are unavailable."
                       : build.supportsRecording ? "Opening \(name)…" : "Opening \(name) in its separate MM6 profile…")
             window.orderOut(nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {

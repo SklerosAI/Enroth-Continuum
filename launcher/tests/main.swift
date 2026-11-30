@@ -195,3 +195,55 @@ for build in [GameBuild.mm6, .fork, .upstream] {
                                   monsterLootReroll: false, dragoonClass: false)
     precondition(clean["ENROTH_MM6_ARCOMAGE_MM7_DATA"] == nil)
 }
+
+// MM8 is a separate RAM-only session preview, never an MM7 profile or recording target.
+precondition(GameBuild.mm8.rawValue == "mm8")
+precondition(GameBuild.mm8.helperName == "MM8")
+precondition(GameBuild.mm8.displayName.lowercased().contains("mm8"))
+precondition(GameBuild.mm8.displayName.lowercased().contains("preview"))
+precondition(GameBuild.mm8.dataTitle == "mm8")
+precondition(!GameBuild.mm8.supportsRecording)
+let mm8Profile = supportPath.appendingPathComponent("Profiles/MM8-Atlas", isDirectory: true)
+for profileOverride in [[:], [key: profilePath.path], [key: "relative/invalid-mm7-profile"]] {
+    precondition(GameBuild.mm8.profilePath(environment: profileOverride, supportPath: supportPath) == mm8Profile)
+}
+for other in [GameBuild.mm6, .fork, .upstream] {
+    precondition(GameBuild.mm8.profilePath(environment: [:], supportPath: supportPath)
+                 != other.profilePath(environment: [:], supportPath: supportPath))
+}
+let mm8Data = URL(fileURLWithPath: "/data/MM8", isDirectory: true)
+let mm8Arguments = GameBuild.mm8.arguments(dataPath: mm8Data, profilePath: mm8Profile)
+precondition(mm8Arguments == ["--game", "mm8", "--data-path", "/data/MM8"])
+precondition(!mm8Arguments.contains("--user-path"))
+precondition(!mm8Arguments.contains(mm8Profile.path))
+
+let mm8Executable = GameBuild.mm8.helperExecutable(in: stubApp, externalUpstreamApp: externalUpstream)
+precondition(mm8Executable.path.hasSuffix("Contents/Helpers/MM8.app/Contents/MacOS/MM8"))
+precondition(!GameBuild.mm8.isAvailable(in: stubApp, externalUpstreamApp: externalUpstream))
+try fileManager.createDirectory(at: mm8Executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+try "#!/bin/sh\n".write(to: mm8Executable, atomically: true, encoding: .utf8)
+precondition(!GameBuild.mm8.isAvailable(in: stubApp))
+try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: mm8Executable.path)
+precondition(GameBuild.mm8.isAvailable(in: stubApp))
+
+// Prefix removal includes future/unknown foreign flags, not only today's enumerated options.
+let mm8ForeignFlags = mm6FlagBase.merging(minotaurBase) { $1 }.merging([
+    "ENROTH_MM6_FUTURE_MOD": "1", "ENROTH_MM7_FUTURE_MOD": "1",
+    "ENROTH_MINOTAUR_FUTURE_ART": "/stale/art", "ENROTH_MM8_UNRELATED": "preserve",
+    "LANG": "en_US.UTF-8"
+]) { $1 }
+for enabled in [false, true] {
+    let clean = GameBuild.mm8.environment(base: mm8ForeignFlags, modRoot: enabled ? mods : nil,
+                                         vendorRefresh: enabled, allArtifactsStorage: enabled,
+                                         chestReroll: enabled, monsterLootReroll: enabled,
+                                         dragoonClass: enabled, mm6AllArtifacts: enabled,
+                                         mm6ChestReroll: enabled, mm6MonsterLootReroll: enabled,
+                                         minotaurCleric: enabled)
+    precondition(clean.keys.allSatisfy {
+        !$0.hasPrefix("ENROTH_MM6_") && !$0.hasPrefix("ENROTH_MM7_") && !$0.hasPrefix("ENROTH_MINOTAUR_")
+    })
+    precondition(clean["HOME"] == "/home")
+    precondition(clean["LANG"] == "en_US.UTF-8")
+    precondition(clean["ENROTH_MM8_UNRELATED"] == "preserve")
+}
+print("MM8 preview helper, RAM-only arguments, recording and environment isolation checks passed")

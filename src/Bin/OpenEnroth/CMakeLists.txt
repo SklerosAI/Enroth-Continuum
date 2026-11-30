@@ -88,6 +88,18 @@ else()
         target_link_libraries(MM6 PUBLIC application library_cli library_platform_main library_stack_trace)
         target_check_style(MM6)
 
+        add_executable(MM8 MACOSX_BUNDLE ${MM7_ICON} ${BIN_OPENENROTH_HEADERS} ${BIN_OPENENROTH_SOURCES})
+        set_target_properties(MM8 PROPERTIES
+            MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/MM7Info.plist.in
+            MACOSX_BUNDLE_ICON_FILE "AtlasIcon"
+            MACOSX_BUNDLE_BUNDLE_NAME "Enroth Continuum MM8 Preview"
+            MACOSX_BUNDLE_GUI_IDENTIFIER "org.sklerosai.enrothcontinuum.mm8"
+            MACOSX_BUNDLE_INFO_STRING "MM8 session preview. Saving and loading are unavailable."
+            MACOSX_BUNDLE_COPYRIGHT "OpenEnroth and Enroth Continuum contributors (LGPL-3.0-or-later)")
+        target_compile_definitions(MM8 PRIVATE EC_MM8_ONLY=1)
+        target_link_libraries(MM8 PUBLIC application library_cli library_platform_main library_stack_trace)
+        target_check_style(MM8)
+
         # Can't make install on OSX due to signing, dmg generation, etc
     else ()
         add_executable(OpenEnroth ${BIN_OPENENROTH_HEADERS} ${BIN_OPENENROTH_SOURCES})

@@ -250,3 +250,34 @@ GAME_TEST(MM8Headless, CreationWalksAndOpensHouse) {
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(window_SpeakInHouse, nullptr);
 }
+
+GAME_TEST(MM8Headless, SessionPreviewIsTitleLockedAndNeverUsesDiskProfiles) {
+    GameStarterOptions options;
+    options.gameTitle = GameTitle::MM8;
+    options.dataPath = Path("/synthetic-mm8");
+    options.ramFsUserData = true;
+    options.mm8SessionPreview = true;
+    EXPECT_NO_THROW(validateGameStarterOptions(options)); // The owner's interactive helper.
+    options.headless = true;
+    EXPECT_NO_THROW(validateGameStarterOptions(options)); // The same helper's automated checks.
+
+    for (GameTitle other : {GameTitle::MM6, GameTitle::MM7}) {
+        options.gameTitle = other;
+        EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "MM8 session preview requires");
+    }
+    options.gameTitle = GameTitle::MM8;
+    options.userPath = Path("/synthetic-native-profile");
+    EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "without a disk profile");
+    options.userPath = Path();
+    options.ramFsUserData = false;
+    EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "RAM-only user data");
+    options.ramFsUserData = true;
+    options.dataPath = Path();
+    EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "explicit MM8 data");
+    options.dataPath = Path("/synthetic-mm8");
+    options.mm8FoundationTest = true;
+    EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "MM8 session preview requires");
+    options.mm8FoundationTest = false;
+    options.mm8SessionPreview = false;
+    EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "runtime is not implemented yet");
+}

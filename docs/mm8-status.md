@@ -9,7 +9,7 @@ Internal headless tests use the inherited minigame with MM8's native conditions,
 Ring is appended with full-chest retry and session claim protection. The compatible three-ring projection checks
 native skills, combat effects and tooltip caps. See [the collection](arcomage-three-rings.md).
 
-This adapter does not open public MM8 admission or add a save encoder. Championship/claim state remains RAM-only;
+This adapter adds no save encoder. Championship/claim state remains RAM-only in the session preview;
 durable reward uniqueness and a playable campaign are not established by these tests.
 
 ## Current state
@@ -17,12 +17,18 @@ durable reward uniqueness and a playable campaign are not established by these t
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-MM8 is not playable in this fork. Foundation source now declares `GameTitle::MM8`, with explicit path/profile/config
-metadata and CLI/test selection. General `GameStarter` admission refuses MM8 before profile or data initialization.
-An internal GameTest flag permits only headless MM8 tests with explicit data and RAM-only user data. It has no normal
-CLI option. The input-based creation, walking and house test passes. The build supplies no MM8 app target
-and installed Atlas has no MM8 helper.
-Its MM8 card detects data only. The reserved `mm8-isolated-runtime` ref is not the implementation branch.
+MM8 does not yet support a durable campaign. A title-locked MM8 session-preview helper can start a new character,
+walk, fight, cast spells, use the spellbook and ordinary services, and revisit maps using native deltas in memory.
+Atlas labels it **Try MM8 preview** and states that saving and loading are unavailable. Dialogue recruitment,
+the Adventurer's Inn and some screens remain unfinished. The fifth portrait has no key.
+
+The preview keeps configuration and saves in RAM, reads only explicitly selected MM8 data and refuses disk-profile
+arguments. It never imports an MM6 or MM7 profile. Save/load menu actions, quick keys and the legacy codec refuse
+MM8 cleanly. Quitting discards the session. General OpenEnroth MM8 admission remains closed. The independent
+headless GameTest admission also remains restricted to explicit data and RAM-only user data.
+
+This preview packages the current implementation. It does not close the full campaign, native-save, media or
+ordinary Mac acceptance gates.
 
 `resolveMm8Paths` supports the exclusive `OPENENROTH_MM8_PATH` override and prefers Atlas's canonical
 `Enroth Continuum/Game Data/MM8` folder on macOS. Its independent default profile is `Profiles/MM8`. Required-file
@@ -56,7 +62,7 @@ Broader session behavior still needs verification.
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal
-tests pass. This does not establish MM8 recruitment, five-slot presentation or native saves.
+tests pass. Event recruitment has input coverage. Dialogue recruitment, full five-slot presentation and native saves remain open.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. Event targets use occupied slots, including the fifth when
@@ -81,8 +87,8 @@ MM8 needs a larger title-owned state and codec contract before higher notes can 
 
 ## Paused on 2026-11-30
 
-The owner paused MM8 work for a few weeks. All MM8 work is consolidated on `claude/mm8`. General MM8 launch stays
-closed and only the RAM-only MM8 game tests run it. Since the boot gate, these work under MM8 rules from
+The owner paused broader MM8 implementation for a few weeks. The feature work is consolidated on `claude/mm8`.
+A later November 30 request packages that work with the MM7 AI fixes and opens only the RAM-only session preview. Since the boot gate, these work under MM8 rules from
 MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
 
 - Every MM8 spell. The 14 racial and new spells, the shared spells' MM8 formulas, refusals and mana timing, monster

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -13,9 +14,14 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIStatusBar.h"
+
+#include "Library/FileSystem/Interface/FileSystem.h"
 
 #include "Utility/Exception.h"
 
@@ -114,4 +120,98 @@ GAME_TEST(MM8Saves, DungeonKeepsChestItems) {
     EXPECT_EQ(chestTape[1].size(), 8);
     EXPECT_EQ(chestTape[2].size(), 24);
     EXPECT_EQ(chestTape[4], chestTape[2]);
+}
+
+GAME_TEST(MM8Saves, MainMenuLoadAndQuickLoadStayInThePreviewMenu) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(2);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.tick(2);
+    EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    EXPECT_TRUE(engine->_pendingLoadFileName.empty());
+    EXPECT_TRUE(!ufs->exists("saves") || ufs->ls("saves").empty());
+}
+
+GAME_TEST(MM8Saves, PreviewRefusesPersistenceButKeepsTheLiveDungeonSession) {
+    createHero(game);
+    travel(game, 501);
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    ASSERT_GT(vChests.size(), 4);
+    const auto chestItems = [] {
+        std::vector<int> items;
+        for (InventoryEntry entry : vChests[4].inventory.entries())
+            items.push_back(std::to_underlying(entry->itemId));
+        return items;
+    };
+    const std::vector<int> originalChest = chestItems();
+    ASSERT_FALSE(originalChest.empty());
+    ASSERT_TRUE(!ufs->exists("saves") || ufs->ls("saves").empty());
+
+    game.runGameRoutine([&] {
+        const Vec3f beforePosition = pParty->pos;
+        const int beforeHealth = pParty->pCharacters[0].health;
+        const int beforeMana = pParty->pCharacters[0].mana;
+        const auto beforeGameState = uGameState;
+        std::vector<std::pair<std::string, std::string>> beforeDeltas;
+        for (const auto &[name, bytes] : pMapDeltas)
+            beforeDeltas.emplace_back(name, bytes.str());
+        std::ranges::sort(beforeDeltas);
+
+        EXPECT_THROW_MESSAGE(createSaveData(false, "Preview"), "MM8 session preview cannot encode a save");
+        EXPECT_TRUE(saveGame(false, false, "saves/preview.mm7", "Preview").locationName.empty());
+        EXPECT_TRUE(saveGame(true, false, "saves/autosave.mm7").locationName.empty());
+        doSavegame({}, "Preview");
+        quickSaveGame();
+        EXPECT_FALSE(loadGame("preview.mm7"));
+        quickLoadGame();
+
+        EXPECT_EQ(pParty->pos, beforePosition);
+        EXPECT_EQ(pParty->pCharacters[0].health, beforeHealth);
+        EXPECT_EQ(pParty->pCharacters[0].mana, beforeMana);
+        EXPECT_EQ(uGameState, beforeGameState);
+        EXPECT_EQ(engine->_currentLoadedMapId, temple);
+        EXPECT_EQ(chestItems(), originalChest);
+        std::vector<std::pair<std::string, std::string>> afterDeltas;
+        for (const auto &[name, bytes] : pMapDeltas)
+            afterDeltas.emplace_back(name, bytes.str());
+        std::ranges::sort(afterDeltas);
+        EXPECT_EQ(afterDeltas, beforeDeltas);
+        EXPECT_TRUE(!ufs->exists("saves") || ufs->ls("saves").empty());
+    });
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_MENU);
+    EXPECT_EQ(engine->_statusBar->get(), "Saving is unavailable in the MM8 session preview.");
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_MENU);
+    EXPECT_EQ(engine->_statusBar->get(), "Loading is unavailable in the MM8 session preview.");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_statusBar->get(), "Saving is unavailable in the MM8 session preview.");
+    game.pressAndReleaseKey(PlatformKey::KEY_F9);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_statusBar->get(), "Loading is unavailable in the MM8 session preview.");
+    EXPECT_EQ(chestItems(), originalChest);
+    EXPECT_TRUE(!ufs->exists("saves") || ufs->ls("saves").empty());
+
+    // Refusing persistence must not disable the native RAM-only map delta owner.
+    travel(game, 501);
+    travel(game, 501);
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    EXPECT_EQ(chestItems(), originalChest);
+    EXPECT_TRUE(!ufs->exists("saves") || ufs->ls("saves").empty());
 }

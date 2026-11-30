@@ -78,6 +78,10 @@ void Game_QuitGameWhilePlaying(bool force_quit) {
 }
 
 void Game_OpenLoadGameDialog() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
+        return;
+    }
     engine->_messageQueue->clear();
     engine->_statusBar->clearEvent();
     // LoadUI_Load(1);
@@ -183,6 +187,10 @@ void Menu::EventLoop() {
                 continue;
             }
             case UIMSG_Game_OpenSaveGameDialog: {
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+                    continue;
+                }
                 if (engine->_currentLoadedMapId == MAP_ARENA) {
                     engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
                     pAudioPlayer->playUISound(SOUND_error);

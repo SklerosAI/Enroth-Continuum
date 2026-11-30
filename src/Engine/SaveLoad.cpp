@@ -97,6 +97,10 @@ void mm6::testing::setLoadGameOverride(std::function<void(std::string_view)> cal
 }
 
 bool loadGame(std::string_view fileName) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
+        return false;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         if (mm6LoadGameOverride) {
             mm6LoadGameOverride(fileName);
@@ -367,6 +371,8 @@ StagedSaveData stageSaveData(bool resetWorld, std::string_view title) {
 } // namespace
 
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        throw std::runtime_error("MM8 session preview cannot encode a save.");
     if (engine->gameTitle() == GameTitle::MM6)
         throw std::runtime_error("MM6 save encoding is unavailable until the EC6 transaction is complete");
 
@@ -375,6 +381,10 @@ std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view
 }
 
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+        return {};
+    }
     if (engine->gameTitle() == GameTitle::MM6)
         throw std::runtime_error("MM6 save writing is unavailable until the EC6 transaction is complete");
 
@@ -411,6 +421,10 @@ void autoSave() {
 }
 
 void doSavegame(std::string fileName, std::string_view title) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6SaveFromMenu(fileName, title);
         return;
@@ -500,6 +514,10 @@ void saveNewGame() {
 }
 
 void quickSaveGame() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6QuickSave();
         return;
@@ -525,6 +543,10 @@ void quickSaveGame() {
 }
 
 void quickLoadGame() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
+        return;
+    }
     std::string fileName = getCurrentQuickSave();
     if (engine->gameTitle() == GameTitle::MM6) {
         if (!mm6LoadOverGame(fileName))

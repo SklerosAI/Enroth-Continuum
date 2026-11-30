@@ -214,3 +214,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: MM8 work pauses with every lane consolidated on `claude/mm8`: all MM8 spells, the spellbook, MM8 event
   meanings, house services, roster records, MM8's game screen and native map deltas run under MM8 rules. Saves,
   dialogue recruiting and the remaining screens stay open.
+- 2026-11-30: Added a title-locked MM8 session-preview helper and Atlas launch action, with RAM-only user data
+  and explicit save/load refusal. Headless tests cover preview admission and preservation of the live map session
+  after refused persistence actions. Durable MM8 campaigns and ordinary Mac acceptance remain open.

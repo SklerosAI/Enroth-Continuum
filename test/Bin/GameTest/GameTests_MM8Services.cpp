@@ -168,4 +168,3 @@ GAME_TEST(MM8Skills, WeaponShopTeachesItsStock) {
     EXPECT_EQ(goldTape, tape(1000, 500));
     EXPECT_EQ(bowTape, tape(0, 1));
 }
-

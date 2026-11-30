@@ -3,12 +3,14 @@ import Foundation
 /** The title-locked helpers Atlas can launch without mixing campaign profiles. */
 enum GameBuild: String {
     case mm6
+    case mm8
     case fork = "mm7"
     case upstream = "openenroth"
 
     var helperName: String {
         switch self {
         case .mm6: return "MM6"
+        case .mm8: return "MM8"
         case .fork: return "MM7"
         case .upstream: return "OpenEnroth"
         }
@@ -17,14 +19,21 @@ enum GameBuild: String {
     var displayName: String {
         switch self {
         case .mm6: return "MM6"
+        case .mm8: return "MM8 preview"
         case .fork: return "MM7"
         case .upstream: return "upstream OpenEnroth"
         }
     }
 
-    var dataTitle: String { self == .mm6 ? "mm6" : "mm7" }
+    var dataTitle: String {
+        switch self {
+        case .mm6: return "mm6"
+        case .mm8: return "mm8"
+        case .fork, .upstream: return "mm7"
+        }
+    }
 
-    var supportsRecording: Bool { self != .mm6 }
+    var supportsRecording: Bool { self == .fork || self == .upstream }
 
     func bundledHelperExecutable(in app: URL) -> URL {
         app.appendingPathComponent("Contents/Helpers/\(helperName).app/Contents/MacOS/\(helperName)")
@@ -53,6 +62,7 @@ enum GameBuild: String {
     func profilePath(environment: [String: String], supportPath: URL) -> URL? {
         switch self {
         case .mm6: return supportPath.appendingPathComponent("Profiles/MM6-Atlas", isDirectory: true)
+        case .mm8: return supportPath.appendingPathComponent("Profiles/MM8-Atlas", isDirectory: true)
         case .fork: return MM7ProfilePath.resolve(environment: environment, supportPath: supportPath)
         case .upstream: return supportPath.appendingPathComponent("Profiles/MM7-OpenEnroth", isDirectory: true)
         }
@@ -62,6 +72,7 @@ enum GameBuild: String {
     func arguments(dataPath: URL, profilePath: URL) -> [String] {
         switch self {
         case .mm6: return ["--game", "mm6", "--data-path", dataPath.path, "--user-path", profilePath.path]
+        case .mm8: return ["--game", "mm8", "--data-path", dataPath.path]
         case .fork: return ["--game", "mm7", "--data-path", dataPath.path, "--user-path", profilePath.path]
         case .upstream: return ["--data-path", dataPath.path, "--user-path", profilePath.path]
         }
@@ -89,6 +100,12 @@ enum GameBuild: String {
                      mm6ChestReroll: Bool = false, mm6MonsterLootReroll: Bool = false,
                      minotaurCleric: Bool = false) -> [String: String] {
         var environment = base
+        if self == .mm8 {
+            for key in Array(environment.keys) where key.hasPrefix("ENROTH_MM6_") || key.hasPrefix("ENROTH_MM7_") || key.hasPrefix("ENROTH_MINOTAUR_") {
+                environment.removeValue(forKey: key)
+            }
+            return environment
+        }
         for key in ["ENROTH_MM6_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_CLERIC", "ENROTH_MM7_MINOTAUR_ICONS", "ENROTH_MINOTAUR_MM8_DATA"] {
             environment.removeValue(forKey: key)
         }
@@ -103,6 +120,7 @@ enum GameBuild: String {
             environment.removeValue(forKey: key)
         }
         switch self {
+        case .mm8: return environment
         case .mm6:
             environment["ENROTH_MM6_MINOTAUR_CLERIC"] = minotaurCleric ? "1" : "0"
             environment["ENROTH_MM6_VENDOR_REFRESH_ON_ENTRY"] = vendorRefresh ? "1" : "0"

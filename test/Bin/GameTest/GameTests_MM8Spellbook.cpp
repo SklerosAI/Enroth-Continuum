@@ -75,4 +75,3 @@ GAME_TEST(MM8Spellbook, RacialPageCasts) {
     EXPECT_EQ(levitatesTape, tape(false, true));
     EXPECT_EQ(mpTape, tape(100, 90));
 }
-

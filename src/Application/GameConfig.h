@@ -175,10 +175,16 @@ class GameConfig : public Config {
             "Use 2 to try to place items that didn't fit every time an item is picked up from the chest."};
 
         Bool MonsterLootRerollInGame = {this, "mm7_monster_loot_reroll_in_game", true,
-            "In-game dice checkbox for the opt-in MM7 Fortune's Turn reroll mod."};
+            "In-game monster loot checkbox for the opt-in MM7 Fortune's Turn reroll mod."};
+
+        Bool OtherLootRerollInGame = {this, "mm7_other_loot_reroll_in_game", true,
+            "In-game checkbox for MM7 chest and other non-monster Fortune's Turn rerolls."};
 
         Bool MM6MonsterLootRerollInGame = {this, "mm6_monster_loot_reroll_in_game", true,
-            "In-game dice checkbox for the opt-in MM6 Fortune's Turn reroll mod."};
+            "In-game monster loot checkbox for the opt-in MM6 Fortune's Turn reroll mod."};
+
+        Bool MM6OtherLootRerollInGame = {this, "mm6_other_loot_reroll_in_game", true,
+            "In-game checkbox for MM6 chest and other non-monster Fortune's Turn rerolls."};
 
         Int Gravity = {this, "gravity", 5,
             "Gravity strength, the higher the more gravity, 0 disables gravity completely."};

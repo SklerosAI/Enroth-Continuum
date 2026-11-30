@@ -48,10 +48,13 @@ void finishClickedLootCapture();
 bool captureClickedRandomLoot(ItemTreasureLevel level, RandomItemType type);
 
 /**
- * @return                              Whether Fortune's Turn is on for the running title, both its launch flag and
- *                                      the in-game dice checkbox.
+ * @return                              Whether the running title's Fortune's Turn monster loot checkbox and launch
+ *                                      flag are both on.
  */
 bool fortunesTurnSwitchedOn();
+
+bool otherLootRerollSwitchedOn();
+void updateFortunesTurnToggles();
 
 bool fortuneRerollActive();
 void openOreRerollPopup(ItemTreasureLevel level, RandomItemType type);

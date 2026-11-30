@@ -223,3 +223,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   duplicate stages are removed. MM8 saving, dialogue recruitment and ordinary Mac acceptance remain open.
 - 2026-11-30: Prioritized a planned MM6 Fortune's Turn split into independent live checkboxes for monster loot
   and chests/garbage/other non-monster rewards, with separate persisted states. No runtime change is implemented.
+- 2026-11-30: Added independent live Fortune's Turn controls to MM6 and MM7, with visible labels, On/Off text,
+  tooltips and separate persisted preferences for monster loot and chests/other rewards.

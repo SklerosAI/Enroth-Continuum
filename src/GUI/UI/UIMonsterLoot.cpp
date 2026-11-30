@@ -1,6 +1,8 @@
 #include "GUI/UI/UIMonsterLoot.h"
 
 #include <cstdio>
+#include <algorithm>
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -22,6 +24,7 @@
 #include "Engine/Timer.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "GUI/GUIFont.h"
+#include "GUI/GUIButton.h"
 #include "GUI/UI/Houses/MM6House.h"
 #include "GUI/UI/Houses/TownHall.h"
 #include "GUI/UI/MM6FortunesTurn.h"
@@ -369,7 +372,7 @@ void openNextClickedReward() {
 }
 
 void beginClickedLootCapture() {
-    capturingClickedLoot = fortunesTurnSwitchedOn() && current_screen_type == SCREEN_GAME && !lootPopup;
+    capturingClickedLoot = otherLootRerollSwitchedOn() && current_screen_type == SCREEN_GAME && !lootPopup;
     clickedRewards.clear();
 }
 
@@ -392,8 +395,66 @@ bool fortunesTurnSwitchedOn() {
            engine->config->gameplay.MonsterLootRerollInGame.value();
 }
 
+bool otherLootRerollSwitchedOn() {
+    if (!engine)
+        return false;
+    if (engine->gameTitle() == GameTitle::MM6)
+        return mm6::mods::monsterLootRerollEnabled(engine->gameTitle()) && engine->config->gameplay.MM6OtherLootRerollInGame.value();
+    return mm7::mods::monsterLootRerollEnabled(engine->gameTitle()) && engine->config->gameplay.OtherLootRerollInGame.value();
+}
+
+void updateFortunesTurnToggles() {
+    const GameTitle title = engine->gameTitle();
+    if (title != GameTitle::MM6 && title != GameTitle::MM7)
+        return;
+    const bool monsters = title == GameTitle::MM6 ? mm6::mods::monsterLootRerollEnabled(title) : mm7::mods::monsterLootRerollEnabled(title);
+    const bool others = title == GameTitle::MM6 ? mm6::mods::chestRerollEnabled(title) : mm7::mods::chestRerollEnabled(title);
+    const bool monsterState = title == GameTitle::MM6 ? engine->config->gameplay.MM6MonsterLootRerollInGame.value() :
+                                                      engine->config->gameplay.MonsterLootRerollInGame.value();
+    const bool otherState = title == GameTitle::MM6 ? engine->config->gameplay.MM6OtherLootRerollInGame.value() :
+                                                    engine->config->gameplay.OtherLootRerollInGame.value();
+    struct Row {
+        const char *id;
+        const char *label;
+        const char *tooltip;
+        bool shown;
+        bool checked;
+    };
+    const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle", "Monster loot",
+        "Fortune's Turn: reroll monster corpse loot. Does not change chest or other loot rerolls.", monsters, monsterState},
+        {"OtherLoot_InGameToggle", "Chests & other loot",
+        "Fortune's Turn: reroll chests, garbage, random event rewards, bounties and trades. Does not change monster loot.", others, otherState}}};
+    for (int index = 0; index < static_cast<int>(rows.size()); ++index) {
+        const Row &row = rows[index];
+        const Recti rect(12, 12 + index * 20, 238, 20);
+        const auto button = std::ranges::find(pPrimaryWindow->vButtons, row.id, &GUIButton::id);
+        if (row.shown && button == pPrimaryWindow->vButtons.end()) {
+            pPrimaryWindow->CreateButton(row.id, rect.topLeft(), rect.size(), BUTTON_TYPE_NORMAL, 0,
+                                        UIMSG_MONSTER_LOOT_Toggle, index, INPUT_ACTION_INVALID, row.tooltip);
+            // The labelled panel overlaps the world viewport and must receive the click first.
+            std::rotate(pPrimaryWindow->vButtons.begin(), pPrimaryWindow->vButtons.end() - 1, pPrimaryWindow->vButtons.end());
+        } else if (!row.shown && button != pPrimaryWindow->vButtons.end()) {
+            (*button)->Release();
+        }
+        if (!row.shown || current_screen_type != SCREEN_GAME)
+            continue;
+        render->FillRect(rect, colorTable.Cioccolato);
+        const Recti box(rect.x + 4, rect.y + 4, 12, 12);
+        render->FillRect(box, colorTable.Tacha);
+        render->FillRect({box.x + 1, box.y + 1, 10, 10}, colorTable.Black);
+        if (row.checked) {
+            for (int i = 0; i < 8; ++i) {
+                render->FillRect({box.x + 2 + i, box.y + 2 + i, 1, 1}, colorTable.PaleCanary);
+                render->FillRect({box.x + 9 - i, box.y + 2 + i, 1, 1}, colorTable.PaleCanary);
+            }
+        }
+        GUIWindow::DrawText(assets->pFontLucida.get(), {rect.x + 22, rect.y + 2}, colorTable.PaleCanary, row.label, rect);
+        GUIWindow::DrawText(assets->pFontLucida.get(), {rect.x + 198, rect.y + 2}, colorTable.White, row.checked ? "On" : "Off", rect);
+    }
+}
+
 bool fortuneRerollActive() {
-    return fortunesTurnSwitchedOn() && !lootPopup;
+    return otherLootRerollSwitchedOn() && !lootPopup;
 }
 
 void openOreRerollPopup(ItemTreasureLevel level, RandomItemType type) {
@@ -418,8 +479,7 @@ void openWeaponEnchantRerollPopup(int characterIndex, int inventoryIndex, Master
 }
 
 void queueWeaponEnchantReroll(int characterIndex, int inventoryIndex, Mastery mastery) {
-    if (!engine || !mm7::mods::monsterLootRerollEnabled(engine->gameTitle()) ||
-        !engine->config->gameplay.MonsterLootRerollInGame.value())
+    if (!engine || engine->gameTitle() != GameTitle::MM7 || !otherLootRerollSwitchedOn())
         return;
     pendingEnchant = PendingEnchant{characterIndex, inventoryIndex, mastery};
     if (current_screen_type == SCREEN_GAME)

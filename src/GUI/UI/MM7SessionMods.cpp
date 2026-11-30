@@ -43,20 +43,19 @@ void GUIWindow_MM7SessionMods::Update() {
     DrawText(assets->pFontLucida.get(), {38, 66}, colorTable.White, "Active in this MM7 session", frameRect);
 
     const GameTitle title = engine->gameTitle();
-    const std::string fortune = fortunesTurnSwitchedOn() ? "Chest + other rewards" :
-                                mm7::mods::chestRerollEnabled(title) ? "Chest only" : "Off";
-    const std::array<std::string, 6> rows = {
+    const std::array<std::string, 7> rows = {
         "Custom portraits: " + std::to_string(assets->customPortraitCount()) + " of 4 loaded",
         "Armor AC overrides: " + std::to_string(pItemTable->privateArmorOverrideCount()) + " loaded",
         "Fresh vendor stock: " + onOff(mm7::mods::vendorRefreshEnabled(title)),
         "All Artifacts + Storage: " + onOff(mm7::mods::allArtifactsStorageEnabled(title)),
-        "Fortune's Turn: " + fortune,
+        "Monster loot rerolls: " + onOff(fortunesTurnSwitchedOn()),
+        "Chests & other loot: " + onOff(mm7::mods::chestRerollEnabled(title) && engine->config->gameplay.OtherLootRerollInGame.value()),
         "Dragoon class: " + onOff(mm7::mods::dragoonClassEnabled(title))
     };
     int y = 101;
     for (const std::string &row : rows) {
         DrawText(assets->pFontLucida.get(), {38, y}, colorTable.PaleCanary, row, frameRect);
-        y += 29;
+        y += 25;
     }
     DrawText(assets->pFontLucida.get(), {38, 279}, colorTable.White, "Change launch options in Atlas.", frameRect);
     drawButton({172, 305, 132, 28}, "Back");

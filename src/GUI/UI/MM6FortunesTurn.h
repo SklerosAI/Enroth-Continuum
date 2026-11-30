@@ -7,7 +7,7 @@
 namespace mm6 {
 
 /**
- * @return                              Whether MM6 Fortune's Turn is on, both its launch flag and the in-game dice
+ * @return                              Whether MM6 monster rerolls are on, both the launch flag and the live monster
  *                                      checkbox.
  */
 bool fortunesTurnOn();
@@ -45,11 +45,5 @@ void claimFortuneItem(ItemId itemId);
  * @param item                          Item the party takes.
  */
 void takeFortuneItem(const Item &item);
-
-/**
- * Keeps the Fortune's Turn checkbox on the MM6 HUD, beside the first portrait, while the launch flag is set,
- * and draws it and its dice on the game screen. The button comes and goes with the flag.
- */
-void updateFortunesTurnToggle();
 
 } // namespace mm6

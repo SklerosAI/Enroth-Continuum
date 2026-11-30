@@ -1195,3 +1195,37 @@ GAME_TEST(MM6ChestReroll, DiscardedArtifactLeavesTheGeneratedList) {
         EXPECT_EQ(collectedTape, tape(0));
     }
 }
+
+GAME_TEST(MM6ChestReroll, LiveOtherLootSwitchRetainsEligibilityUntilPickup) {
+    ScopedModFlag fortune("ENROTH_MM6_MONSTER_LOOT_REROLL", true);
+    ScopedModFlag chestFlag("ENROTH_MM6_CHEST_REROLL", true);
+    startNewGameThroughInput(game);
+    standAtShadowGuildHideoutChest1(game);
+    ASSERT_TRUE(Chest::canReroll(1));
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_FALSE(engine->config->gameplay.MM6OtherLootRerollInGame.value());
+    openShadowGuildHideoutChest1(game);
+    EXPECT_EQ(chestRerollButton(), nullptr);
+    EXPECT_FALSE(Chest::reroll(1));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    ASSERT_TRUE(Chest::canReroll(1));
+    openShadowGuildHideoutChest1(game);
+    EXPECT_NE(chestRerollButton(), nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    openShadowGuildHideoutChest1(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("OtherLoot_InGameToggle");
+    game.tick();
+    EXPECT_TRUE(engine->config->gameplay.MM6OtherLootRerollInGame.value());
+    EXPECT_FALSE(Chest::canReroll(1));
+}

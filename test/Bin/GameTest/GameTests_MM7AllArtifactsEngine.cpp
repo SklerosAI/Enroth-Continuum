@@ -57,7 +57,7 @@ GAME_TEST(MM7MonsterLootReroll, ClickedRandomScriptItemUsesSamePopup) {
     if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
         GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
     game.startNewGame();
-    engine->config->gameplay.MonsterLootRerollInGame.setValue(true);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
     ASSERT_FALSE(pLevelDecorations.empty());
     constexpr int eventId = 32000;
     pLevelDecorations[0].uEventID = eventId;
@@ -100,7 +100,7 @@ GAME_TEST(MM7MonsterLootReroll, ClickedRandomScriptItemUsesSamePopup) {
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_CRUDE_LONGSWORD);
     pParty->takeHoldingItem();
 
-    engine->config->gameplay.MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(false);
     pLevelDecorations[0].uEventID = eventId;
     DecorationInteraction(0, Pid::decoration(0));
     EXPECT_FALSE(monsterLootPopupOpen());
@@ -112,7 +112,7 @@ GAME_TEST(MM7ChestReroll, KeepsAuthoredChestAndStopsAfterClaim) {
     if (!mm7::mods::chestRerollEnabled(engine->gameTitle()))
         GTEST_SKIP() << "Set ENROTH_MM7_CHEST_REROLL=1";
     game.startNewGame();
-    // The HUD checkbox controls non-chest rewards; the chest button remains available with X off.
+    // Monster rerolls can be off while chest and other loot rerolls remain on.
     engine->config->gameplay.MonsterLootRerollInGame.setValue(false);
 
     constexpr int chestId = 0;
@@ -309,7 +309,7 @@ GAME_TEST(MM7FortunesTurn, OreSmithConsumesOneOreAndUsesSharedItemPopup) {
     if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
         GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
     game.startNewGame();
-    engine->config->gameplay.MonsterLootRerollInGame.setValue(true);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
     ASSERT_TRUE(engine->_globalEventMap.hasEvent(501));
     pParty->setHoldingItem(Item(ITEM_STALT_LACED_ORE));
     current_screen_type = SCREEN_NPC_DIALOGUE;
@@ -343,7 +343,7 @@ GAME_TEST(MM7FortunesTurn, OreSmithConsumesOneOreAndUsesSharedItemPopup) {
     EXPECT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
     pParty->takeHoldingItem();
 
-    engine->config->gameplay.MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(false);
     pParty->setHoldingItem(Item(ITEM_STALT_LACED_ORE));
     runEvent(EvtContext(EVT_SOURCE_GLOBAL, 501), 8);
     EXPECT_FALSE(monsterLootPopupOpen());
@@ -356,7 +356,7 @@ GAME_TEST(MM7FortunesTurn, BountyRerollKeepsMonthlyDeadlineAndHallPool) {
     if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
         GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
     game.startNewGame();
-    engine->config->gameplay.MonsterLootRerollInGame.setValue(true);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
     constexpr HouseId hall = HOUSE_TOWN_HALL_HARMONDALE;
     pParty->monster_id_for_hunting[hall] = GUIWindow_TownHall::randomMonsterForHunting(hall);
     pParty->monster_for_hunting_killed[hall] = false;
@@ -395,7 +395,7 @@ GAME_TEST(MM7FortunesTurn, WeaponEnchantRerollSpendsOneCastAndKeepsWeapon) {
     if (!mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
         GTEST_SKIP() << "Set ENROTH_MM7_MONSTER_LOOT_REROLL=1";
     game.startNewGame();
-    engine->config->gameplay.MonsterLootRerollInGame.setValue(true);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
     Character &caster = pParty->pCharacters[3];
     caster.inventory.clear();
     Item &weapon = *caster.inventory.add(Pointi(0, 0), Item(ITEM_CHAMPION_SWORD));

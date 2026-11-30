@@ -1542,12 +1542,19 @@ void Game::processQueuedMessages() {
                 takeMonsterLootPopup();
                 continue;
             case UIMSG_MONSTER_LOOT_Toggle:
-                if (mm7::mods::monsterLootRerollEnabled(engine->gameTitle()) &&
-                    current_screen_type == SCREEN_GAME)
-                    engine->config->gameplay.MonsterLootRerollInGame.setValue(
-                        !engine->config->gameplay.MonsterLootRerollInGame.value());
-                if (mm6::mods::monsterLootRerollEnabled(engine->gameTitle()) && current_screen_type == SCREEN_GAME)
-                    engine->config->gameplay.MM6MonsterLootRerollInGame.toggle();
+                if (current_screen_type != SCREEN_GAME || (uMessageParam != 0 && uMessageParam != 1))
+                    continue;
+                if (engine->gameTitle() == GameTitle::MM7) {
+                    if (uMessageParam == 0 && mm7::mods::monsterLootRerollEnabled(engine->gameTitle()))
+                        engine->config->gameplay.MonsterLootRerollInGame.toggle();
+                    if (uMessageParam == 1 && mm7::mods::chestRerollEnabled(engine->gameTitle()))
+                        engine->config->gameplay.OtherLootRerollInGame.toggle();
+                } else if (engine->gameTitle() == GameTitle::MM6) {
+                    if (uMessageParam == 0 && mm6::mods::monsterLootRerollEnabled(engine->gameTitle()))
+                        engine->config->gameplay.MM6MonsterLootRerollInGame.toggle();
+                    if (uMessageParam == 1 && mm6::mods::chestRerollEnabled(engine->gameTitle()))
+                        engine->config->gameplay.MM6OtherLootRerollInGame.toggle();
+                }
                 continue;
             case UIMSG_InventoryLeftClick:
                 pParty->activeCharacter().OnInventoryLeftClick();

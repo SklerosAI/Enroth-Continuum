@@ -8,11 +8,6 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Immediate: split Fortune's Turn controls.** Add two independent in-game checkboxes: monster loot rerolls, and
-  chests plus garbage and other eligible non-monster loot. Both change live and persist independently, so ordinary
-  goblin, rat and bat pickup can coexist with chest/garbage rerolls. Planned only.
-  See [the control plan](mods-and-atlas.md#immediate-mm6-plan-independent-in-game-checkboxes).
-
 - **Owner replacement retest.** Replacement `f0349739d` is installed with native enemy-AI corrections across all
   173 variants, the earlier chest/media repairs, full MM6 and MM7 controls and fresh/resumed campaign gates.
   Ordinary owner retesting remains open, alongside heard media and extended play.

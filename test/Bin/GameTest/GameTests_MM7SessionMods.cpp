@@ -11,7 +11,17 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Chest.h"
+#include "Engine/Tables/ChestTable.h"
+#include "GUI/GUIFont.h"
+#include "GUI/UI/UIMonsterLoot.h"
+#include "Utility/Streams/BlobInputStream.h"
+#include "Utility/Streams/BlobOutputStream.h"
+#include "Utility/Streams/MemoryInputStream.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Timer.h"
@@ -96,7 +106,7 @@ GAME_TEST(MM7SessionMods, ReadOnlyStatusAndBackEscapeKeepPauseState) {
     EXPECT_EQ(gold.size(), 1u);
     EXPECT_EQ(items.size(), 1u);
     EXPECT_EQ(fortune.size(), 1u);
-    for (std::string_view row : {"Fresh vendor stock: Off", "All Artifacts + Storage: Off", "Fortune's Turn: Off", "Dragoon class: Off"})
+    for (std::string_view row : {"Fresh vendor stock: Off", "All Artifacts + Storage: Off", "Monster loot rerolls: Off", "Chests & other loot: Off", "Dragoon class: Off"})
         EXPECT_CONTAINS(texts.flatten(), std::string(row));
 }
 
@@ -107,18 +117,21 @@ GAME_TEST(MM7SessionMods, EffectiveFlagsIncludeTheFortuneCheckboxAndLegacyChestM
     auto texts = tapes.allGUIWindowsText();
     test.startTaping();
     openSessionMods(game);
-    for (std::string_view row : {"Fresh vendor stock: On", "All Artifacts + Storage: On", "Fortune's Turn: Chest + other rewards", "Dragoon class: On"})
+    for (std::string_view row : {"Fresh vendor stock: On", "All Artifacts + Storage: On", "Monster loot rerolls: On", "Chests & other loot: On", "Dragoon class: On"})
         EXPECT_CONTAINS(texts.back(), std::string(row));
 
     engine->config->gameplay.MonsterLootRerollInGame.setValue(false);
     game.tick();
-    EXPECT_CONTAINS(texts.back(), "Fortune's Turn: Chest only");
+    EXPECT_CONTAINS(texts.back(), "Monster loot rerolls: Off");
+    EXPECT_CONTAINS(texts.back(), "Chests & other loot: On");
     environment.set("ENROTH_MM7_MONSTER_LOOT_REROLL", "0");
     game.tick();
-    EXPECT_CONTAINS(texts.back(), "Fortune's Turn: Chest only");
+    EXPECT_CONTAINS(texts.back(), "Monster loot rerolls: Off");
+    EXPECT_CONTAINS(texts.back(), "Chests & other loot: On");
     environment.set("ENROTH_MM7_CHEST_REROLL", "0");
     game.tick();
-    EXPECT_CONTAINS(texts.back(), "Fortune's Turn: Off");
+    EXPECT_CONTAINS(texts.back(), "Monster loot rerolls: Off");
+    EXPECT_CONTAINS(texts.back(), "Chests & other loot: Off");
 }
 
 GAME_TEST(MM7SessionMods, ArmorCountIncludesOnlyAnAcceptedWholeFile) {
@@ -179,4 +192,93 @@ GAME_TEST(MM6SessionMods, MM7StatusPanelIsAbsent) {
     EXPECT_EQ(screens, tape(SCREEN_GAME, SCREEN_MENU, SCREEN_GAME));
     EXPECT_FALSE(texts.flatten().contains("Session mods"));
     EXPECT_FALSE(gameTimer->isPaused());
+}
+
+GAME_TEST(MM7FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
+    SessionModsEnvironment environment("0");
+    environment.set("ENROTH_MM7_MONSTER_LOOT_REROLL", "1");
+    environment.set("ENROTH_MM7_CHEST_REROLL", "1");
+    game.startNewGame();
+    ASSERT_FALSE(pActors.empty());
+    Actor &actor = pActors[0];
+    actor.aiState = Dead;
+    actor.attributes &= ~ACTOR_HAS_ITEM;
+    actor.carriedItemId = ITEM_NULL;
+    for (Item &item : actor.items)
+        item.Reset();
+    actor.monsterInfo.goldDiceRolls = actor.monsterInfo.goldDiceSides = 1;
+    Chest &chest = vChests[0];
+    chest.chestTypeId = 0;
+    chest.inventory = ChestInventory(chestTable[0].size);
+    chest.inventory.stash(Item(ITEM_RANDOM_LEVEL_4));
+    GenerateItemsInChest();
+    Chest::PlaceItems(0);
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+    for (int state : {3, 2, 0, 1, 3}) {
+        const bool monsters = state & 1;
+        const bool others = state & 2;
+        if (engine->config->gameplay.MonsterLootRerollInGame.value() != monsters) {
+            game.pressGuiButton("MonsterLoot_InGameToggle");
+            game.tick();
+        }
+        if (engine->config->gameplay.OtherLootRerollInGame.value() != others) {
+            game.pressGuiButton("OtherLoot_InGameToggle");
+            game.tick();
+        }
+        game.tick();
+        EXPECT_EQ(actor.canRerollLoot(), monsters);
+        EXPECT_EQ(Chest::canReroll(0), others);
+        EXPECT_EQ(otherLootRerollSwitchedOn(), others);
+        beginClickedLootCapture();
+        EXPECT_EQ(captureClickedRandomLoot(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY), others);
+        finishClickedLootCapture();
+        EXPECT_EQ(monsterLootPopupOpen(), others);
+        if (others) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+    }
+    EXPECT_CONTAINS(texts.flatten().map([](const DrawnText &text) { return text.text; }), "Monster loot");
+    EXPECT_CONTAINS(texts.flatten().map([](const DrawnText &text) { return text.text; }), "Chests & other loot");
+    EXPECT_LE(assets->pFontLucida->GetLineWidth("Chests & other loot"), 172);
+    for (std::string_view id : {"MonsterLoot_InGameToggle", "OtherLoot_InGameToggle"}) {
+        auto button = std::ranges::find(pPrimaryWindow->vButtons, id, &GUIButton::id);
+        ASSERT_NE(button, pPrimaryWindow->vButtons.end());
+        EXPECT_FALSE((*button)->label.empty());
+        EXPECT_LE((*button)->rect.x + (*button)->rect.w, 468);
+        EXPECT_LE((*button)->rect.y + (*button)->rect.h, 352);
+    }
+}
+
+GAME_TEST(MM7FortuneConfig, IndependentStatesRoundTripWithoutTouchingTheOtherTitle) {
+    for (int state = 0; state < 4; ++state) {
+        GameConfig before;
+        before.gameplay.MonsterLootRerollInGame.setValue(state & 1);
+        before.gameplay.OtherLootRerollInGame.setValue(state & 2);
+        before.gameplay.MM6MonsterLootRerollInGame.setValue(!(state & 1));
+        before.gameplay.MM6OtherLootRerollInGame.setValue(!(state & 2));
+        Blob saved;
+        BlobOutputStream output(&saved);
+        before.save(&output);
+        output.close();
+        GameConfig after;
+        BlobInputStream input(saved);
+        after.load(&input);
+        EXPECT_EQ(after.gameplay.MonsterLootRerollInGame.value(), static_cast<bool>(state & 1));
+        EXPECT_EQ(after.gameplay.OtherLootRerollInGame.value(), static_cast<bool>(state & 2));
+        EXPECT_EQ(after.gameplay.MM6MonsterLootRerollInGame.value(), !(state & 1));
+        EXPECT_EQ(after.gameplay.MM6OtherLootRerollInGame.value(), !(state & 2));
+    }
+}
+
+GAME_TEST(MM7FortuneConfig, ExistingMonsterPreferencesKeepChestDefaultsAvailable) {
+    GameConfig config;
+    const std::string old = "[gameplay]\nmm6_monster_loot_reroll_in_game = false\nmm7_monster_loot_reroll_in_game = false\n";
+    MemoryInputStream input(old.data(), old.size());
+    config.load(&input);
+    EXPECT_FALSE(config.gameplay.MM6MonsterLootRerollInGame.value());
+    EXPECT_FALSE(config.gameplay.MonsterLootRerollInGame.value());
+    EXPECT_TRUE(config.gameplay.MM6OtherLootRerollInGame.value());
+    EXPECT_TRUE(config.gameplay.OtherLootRerollInGame.value());
 }

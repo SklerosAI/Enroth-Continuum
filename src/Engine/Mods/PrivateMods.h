@@ -21,7 +21,7 @@ bool allArtifactsStorageEnabled(GameTitle title);
 bool chestRerollEnabled(GameTitle title, const char *flag);
 bool chestRerollEnabled(GameTitle title);
 
-/** Exact, MM7-only opt-in for Fortune's Turn. Its HUD checkbox controls non-chest rewards. */
+/** Exact, MM7-only opt-in for Fortune's Turn. Live HUD checkboxes separately control monster and other rewards. */
 bool monsterLootRerollEnabled(GameTitle title, const char *flag);
 bool monsterLootRerollEnabled(GameTitle title);
 

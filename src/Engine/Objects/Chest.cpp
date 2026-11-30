@@ -761,6 +761,9 @@ void GenerateMM8ItemsInChest() {
 }
 
 bool Chest::canReroll(int chestId) {
+    if (!engine || (engine->gameTitle() == GameTitle::MM6 && !engine->config->gameplay.MM6OtherLootRerollInGame.value()) ||
+        (engine->gameTitle() == GameTitle::MM7 && !engine->config->gameplay.OtherLootRerollInGame.value()))
+        return false;
     if (mm6::isArcomageRewardChest(chestId))
         return false;
     if (engine && engine->gameTitle() == GameTitle::MM6)
@@ -775,9 +778,11 @@ bool Chest::canReroll(int chestId) {
 }
 
 bool Chest::reroll(int chestId) {
+    if (!canReroll(chestId))
+        return false;
     if (engine->gameTitle() == GameTitle::MM6)
         return rerollMm6Chest(chestId);
-    if (!canReroll(chestId) || current_screen_type != SCREEN_CHEST ||
+    if (current_screen_type != SCREEN_CHEST ||
         pParty->pPickedItem.itemId != ITEM_NULL || engine->_currentLoadedMapId == MAP_INVALID)
         return false;
 

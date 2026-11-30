@@ -195,7 +195,7 @@ Escape returns to the pause menu, with play still paused. Another Escape resumes
 
 The panel shows loaded custom portrait slots and accepted armor AC overrides, plus the Fresh vendor stock,
 All Artifacts + Storage and Dragoon launch flags. Fortune's Turn distinguishes Off, Chest only and Chest + other
-rewards. Chest only also covers an unchecked in-game Fortune dice switch while chest rerolls remain enabled.
+rewards. The live monster and chest/other-reward states are reported separately.
 An invalid armor file contributes no overrides. A custom portrait slot counts only when its normal portrait loaded,
 including the supported legacy fallback.
 
@@ -489,9 +489,11 @@ first-map v5 save doesn't carry it, see [MM6 save format](mm6-save-format.md).
 
 ### Fortune's Turn
 
-The Atelier's "Fortune's Turn · MM7" toggle is the launch switch. In play, a dice checkbox on the left of the HUD, beside
-the first party portrait, turns the popup on and off at once. It shows a gold X when on and is saved in the MM7 config
-as `mm7_monster_loot_reroll_in_game`. Every eligible result opens the same paused stone frame (`UIMonsterLoot`) with
+The Atelier's "Fortune's Turn · MM7" toggle is the launch switch. During play, a compact panel in the upper-left
+corner of the world view has two independent, labelled checkboxes: **Monster loot** and **Chests & other loot**.
+Each shows On or Off and has a descriptive tooltip. Both change immediately without a relaunch. Monster loot
+controls corpse popups. Chests & other loot controls chest reroll availability, random clicked/event rewards,
+bounties, trades and MM7 weapon-enchantment rerolls. Every eligible popup uses the same paused stone frame (`UIMonsterLoot`) with
 Reroll and Take. Item results show the item's art, name, attack or armor stats, magic bonus, value and description
 without identifying the item. Escape takes nothing for a corpse and keeps the current result elsewhere.
 
@@ -539,33 +541,23 @@ buttons and its exclusions, and rolls with MM6's own rules:
 - Escape takes nothing from a corpse or a clicked source, keeps the bounty the popup showed, and takes the item a
   Circus trade showed.
 
-The checkbox sits at the bottom left beside the first portrait, with a dice under it, and is saved in the engine
-config as `mm6_monster_loot_reroll_in_game`. Its button exists only while the launch flag is set. In both titles the
-chest's Reroll button follows the launch flag, not this checkbox (`chestRerollEnabled` in `PrivateMods.cpp`). Turning
-the checkbox off restores the ordinary non-chest rewards and leaves the chest button until a chest item is taken. The
-older chest-only launch flags still enable the chest button on their own. The enchantment reroll
-follows only an MM7 Enchant Item cast (`CastSpellInfo.cpp`), so it has no MM6 counterpart, and there is no new-game
-corpse setup.
+#### Independent in-game checkboxes (MM6 and MM7)
 
-#### Immediate MM6 plan: independent in-game checkboxes
+Both titles use the labelled panel above. Monster loot is saved as `mm6_monster_loot_reroll_in_game` or
+`mm7_monster_loot_reroll_in_game`. Chests & other loot is saved separately as `mm6_other_loot_reroll_in_game` or
+`mm7_other_loot_reroll_in_game`. The new preference defaults on, preserving prior chest availability. Existing
+monster preferences retain their values. Each title's profile stores its own settings.
 
-Requested on 2026-11-30. Planned work, not implemented. Replace the single live Fortune's Turn checkbox with two
-clearly labelled, independent HUD checkboxes:
+Turning monster rerolls off leaves chests, garbage, heaps, decorations and other eligible non-monster rewards
+available when the second checkbox is on. Turning the second off leaves monster rerolls available when the first
+is on. The existing per-chest Reroll action remains manual. Both checkboxes are available when Fortune's Turn is
+supplied at launch. A legacy chest-only launch shows only the Chests & other loot control and enables no monster
+or other reward popups.
 
-- **Monster loot rerolls:** controls the reroll popup for eligible monster corpses.
-- **Chests and other loot rerolls:** controls chest reroll availability and eligible non-monster sources, including
-  garbage/trash piles, heaps, decorations and random event rewards. Other existing non-monster Fortune's Turn
-  sources, including bounties and Circus trades, remain in this group. Keep the existing per-chest Reroll action.
-
-Both checkboxes can change during gameplay without relaunching. Switching one leaves the other unchanged and takes
-effect for subsequent loot interactions immediately. Persist their independent states in the MM6 profile. Keep the
-current loot rules, fixed-reward exclusions, chest eligibility and taken-item guards, artifact ownership and pending
-loot intact. MM7 and MM8 controls retain their current behavior.
-
-Acceptance covers all four on/off combinations, live changes and preference persistence. In particular, with monster
-rerolls off and other loot rerolls on, goblins, rats and bats use ordinary corpse pickup while eligible chests and
-garbage still offer their reroll controls. Verify item/gold collection, partial chest looting and save/load without
-duplicating rewards or changing existing loot.
+Chest layouts and markers are retained while the live checkbox is off, so re-enabling it restores rerolls on an
+eligible untouched chest. Taking or depositing an item still ends eligibility, even while rerolls are off. Fixed
+rewards, artifact ownership and pending loot retain their existing guards. MM6 has no weapon-enchantment reroll
+or new-game corpse setup. MM8 controls are unchanged.
 
 ### Planned creation-point budget
 

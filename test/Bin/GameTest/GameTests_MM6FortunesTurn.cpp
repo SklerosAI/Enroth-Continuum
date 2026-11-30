@@ -17,6 +17,7 @@
 
 #include "Application/GameConfig.h"
 
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
@@ -31,6 +32,7 @@
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIMonsterLoot.h"
@@ -520,4 +522,46 @@ GAME_TEST(MM6FortunesTurn, CircusPrizeTradeWithoutAPyramid) {
     EXPECT_EQ(screenTape, tape(SCREEN_HOUSE));
     EXPECT_EQ(itemsTape.size(), 1);
     EXPECT_TRUE(textTape.back().contains("you don't have a golden pyramid"));
+}
+
+GAME_TEST(MM6FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
+    ScopedEnv fortune("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
+    ScopedEnv chests("ENROTH_MM6_CHEST_REROLL", "1");
+    startNewGameThroughInput(game);
+    const int actorId = spawnWyrm(game);
+    pActors[actorId].aiState = Dead;
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+    for (int state : {3, 2, 0, 1, 3}) {
+        const bool monsters = state & 1;
+        const bool others = state & 2;
+        if (engine->config->gameplay.MM6MonsterLootRerollInGame.value() != monsters)
+            clickButton(game, "MonsterLoot_InGameToggle");
+        if (engine->config->gameplay.MM6OtherLootRerollInGame.value() != others)
+            clickButton(game, "OtherLoot_InGameToggle");
+        game.tick();
+        EXPECT_EQ(pActors[actorId].canRerollLoot(), monsters);
+        EXPECT_EQ(otherLootRerollSwitchedOn(), others);
+        beginClickedLootCapture();
+        EXPECT_EQ(captureClickedRandomLoot(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY), others);
+        finishClickedLootCapture();
+        EXPECT_EQ(monsterLootPopupOpen(), others);
+        if (others) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+    }
+    auto labels = texts.flatten().map([](const DrawnText &text) { return text.text; });
+    EXPECT_CONTAINS(labels, "Monster loot");
+    EXPECT_CONTAINS(labels, "Chests & other loot");
+    EXPECT_CONTAINS(labels, "On");
+    EXPECT_CONTAINS(labels, "Off");
+    EXPECT_LE(assets->pFontLucida->GetLineWidth("Chests & other loot"), 172);
+    for (std::string_view id : {"MonsterLoot_InGameToggle", "OtherLoot_InGameToggle"}) {
+        auto button = std::ranges::find(pPrimaryWindow->vButtons, id, &GUIButton::id);
+        ASSERT_NE(button, pPrimaryWindow->vButtons.end());
+        EXPECT_FALSE((*button)->label.empty());
+        EXPECT_LE((*button)->rect.x + (*button)->rect.w, 467);
+        EXPECT_LE((*button)->rect.y + (*button)->rect.h, 351);
+    }
 }

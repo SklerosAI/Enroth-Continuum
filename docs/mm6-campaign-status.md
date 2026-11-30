@@ -20,11 +20,12 @@ The owner's delivery order puts MM6 working second, after MM7 working (closed 20
 MM6 runtime and profile support New Game or Load, visible play, travel and main campaign progression through an ending
 with durable saves, while MM7 keeps working. Headless tests alone never close that gate.
 
-## Immediate owner-requested work
+## Fortune's Turn control source update
 
-Split Fortune's Turn into two independent live HUD checkboxes: **Monster loot rerolls** and **Chests and other loot
-rerolls**, including garbage and similar non-monster sources. This is planned work, not installed functionality.
-See [the control plan and acceptance cases](mods-and-atlas.md#immediate-mm6-plan-independent-in-game-checkboxes).
+MM6 and MM7 source now has separate live **Monster loot** and **Chests & other loot** checkboxes, including garbage
+and similar non-monster sources. Labels, On/Off text and tooltips identify them. Each setting persists independently.
+See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7). Installed evidence is recorded below
+when the replacement completes.
 
 ## Arcomage and Minotaur source follow-up
 

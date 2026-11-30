@@ -269,8 +269,22 @@ static int fightXenofex(EngineController &game) {
         for (const auto &[offset, yaw] : std::array{
                  std::pair{Vec3f(0, -250, 0), 90}, std::pair{Vec3f(-250, 0, 0), 0},
                  std::pair{Vec3f(0, 250, 0), 270}, std::pair{Vec3f(250, 0, 0), 180}}) {
+            // Xenofex flies; an adjacent point at his height can lie outside the level.
+            // Choose a real standing floor before teleportTo advances the movement simulation.
+            Vec3f position = pActors[xenofexId].pos + offset;
+            int sector = 0;
+            int floorFace = -1;
+            float floor = GetIndoorFloorZ(position + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
+            if (!std::isfinite(floor) || floor <= -29000 || sector <= 0 || floorFace < 0)
+                continue;
+            position.z = floor + 1;
+            sector = 0;
+            floorFace = -1;
+            floor = GetIndoorFloorZ(position + Vec3f(0, 0, pParty->radius), &sector, &floorFace);
+            if (!std::isfinite(floor) || floor <= -29000 || sector <= 0 || floorFace < 0)
+                continue;
             for (int pitch : {-20, 0, 20}) {
-                game.teleportTo(MAP_COLONY_ZOD, pActors[xenofexId].pos + offset, yaw, pitch);
+                game.teleportTo(MAP_COLONY_ZOD, position, yaw, pitch);
                 try {
                     game.pointMouseAtActor(xenofexId);
                     return true;

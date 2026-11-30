@@ -15,6 +15,7 @@
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
@@ -152,6 +153,7 @@ GAME_TEST(MM8Recruitment, DialogueJoinsTheExistingRosterRecord) {
     EXPECT_EQ(current_npc_text, pNPCTopics[201].pText);
     auto rosterTape = tapes.custom(&rosterIds);
     test.startTaping();
+    game.tick();
     pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
     test.stopTaping();
     EXPECT_EQ(rosterTape, tape(std::vector<size_t>{0}, std::vector<size_t>{0, 2}));
@@ -246,9 +248,15 @@ GAME_TEST(MM8Recruitment, DialogueTurnBasedRefusalKeepsParty) {
     talkToRosterRecruit(game);
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
     // Model a mode change after the offer opens. Confirmation must recheck it, rather than trusting offer-time state.
-    pParty->bTurnBasedModeOn = true;
+    game.runGameRoutine([] {
+        pTurnEngine->Start();
+        pParty->bTurnBasedModeOn = true;
+    });
     pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
-    pParty->bTurnBasedModeOn = false;
+    game.runGameRoutine([] {
+        pParty->bTurnBasedModeOn = false;
+        pTurnEngine->End(false);
+    });
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
     EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
     EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());

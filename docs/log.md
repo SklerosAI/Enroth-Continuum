@@ -228,3 +228,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: Installed Release `245088ff9` with the independent labelled MM6/MM7 Fortune controls after 35 focused
   headless checks and save-copy/startup verification. All 124 protected files remain unchanged. The old app and
   duplicate stage are removed, with a verified save/settings safety snapshot retained.
+- 2026-11-30: Installed approved compact skull/chest Fortune controls in Release `b6c2c3044` after five focused
+  headless cases and copied-save/startup verification. All 125 protected files remain unchanged. Superseded app
+  and stage bundles are removed; a verified save/settings safety snapshot remains outside Git.

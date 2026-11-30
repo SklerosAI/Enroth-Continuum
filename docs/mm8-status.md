@@ -32,7 +32,7 @@ ordinary Mac acceptance gates.
 
 ### Installed November 30 preview
 
-The later common Release `245088ff9` retains this preview with unchanged MM8 functionality. Its installed startup
+The later common Release `b6c2c3044` retains this preview with unchanged MM8 functionality. Its installed startup
 and RAM-only/title/profile refusal checks pass headlessly after the MM6/MM7 Fortune control update. The broader
 MM8 evidence below belongs to `3cf2dd2b4`.
 

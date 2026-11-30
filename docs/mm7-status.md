@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `245088ff9`, with verified copied-save compatibility and protected originals unchanged.
+The installed common runtime is `b6c2c3044`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -89,6 +89,22 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+Common Release `b6c2c3044`, compiled as `ECv0.1.1-889-gb6c2c3044`, is installed on 2026-11-30. MM6 and MM7
+use the approved compact bottom-left Fortune's Turn grid: skull and X on the upper row for monster loot, chest and
+X below for chests and other rewards. Tooltips and the independent persisted preferences remain. MM8's unsaved
+preview is retained without functional changes.
+
+The two title-specific control cases and three required MM7 shared controls pass headlessly without skips.
+The control cases cover all four toggle combinations and the glyph, X and compact bounds. Seven distinct copied
+MM7 saves pass admission and matching staged/installed loads. Installed MM6 startup/title refusal and MM8 RAM-only
+startup/title/profile safeguards pass. No full unit, all-systems or campaign rerun is claimed for this replacement.
+
+All 125 protected files retain their bytes, metadata and inventory, with a fresh verified safety snapshot outside
+Git. Signed arm64 helpers, source-matched notices and the native MM6 dragon icon pass. Superseded installed and
+staged app bundles are removed; no backup app remains. Ordinary Mac acceptance remains open.
+
+## Historical November 30 labelled controls replacement
 
 Common Release `245088ff9`, compiled as `ECv0.1.1-886-g245088ff9`, is installed on 2026-11-30. MM6 and MM7 have
 independent, labelled **Monster loot** and **Chests & other loot** controls with On/Off text, tooltips and separate

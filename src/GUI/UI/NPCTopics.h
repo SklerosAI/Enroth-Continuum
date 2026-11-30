@@ -18,4 +18,7 @@ void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData);
 /** Invalidates an MM8 recruit offer when its dialogue closes or changes NPC. */
 void cancelMM8RecruitmentOffer();
 
+/** Confirms a current MM8 roster offer. Returns false for an invalid or stale choice. */
+bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData);
+
 extern int gold_transaction_amount;

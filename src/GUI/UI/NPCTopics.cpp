@@ -740,22 +740,25 @@ std::vector<DialogueId> listNPCDialogueOptions(DialogueId topic) {
     }
 }
 
-static void selectMM8Recruitment(DialogueId topic, NPCData *npcData) {
+bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
+    if (engine->gameTitle() != GameTitle::MM8 ||
+        (topic != DIALOGUE_MM8_RECRUIT_JOIN && topic != DIALOGUE_MM8_RECRUIT_DECLINE))
+        return false;
     if (mm8RecruitmentOfferNpc != npcData || mm8RecruitmentOfferEvent != topicEventId ||
         topicEventId < 600 || topicEventId > 649 || !pDialogueWindow)
-        return;
+        return false;
     // Only a current offer's actual confirmation buttons can submit this transaction. Reopening the NPC's
     // main dialogue must not make a queued confirmation from an earlier offer valid again.
     if (!std::ranges::any_of(pDialogueWindow->vButtons, [topic](const GUIButton *button) {
         return (button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
                button->msg_param == std::to_underlying(topic);
     }))
-        return;
+        return false;
     // A delayed confirmation must still belong to the NPC whose offer is open.
     const std::array events = {npcData->dialogue_1_evt_id, npcData->dialogue_2_evt_id, npcData->dialogue_3_evt_id,
                               npcData->dialogue_4_evt_id, npcData->dialogue_5_evt_id, npcData->dialogue_6_evt_id};
     if (!std::ranges::contains(events, topicEventId))
-        return;
+        return false;
 
     const int rosterIndex = topicEventId - 600;
     if (topic == DIALOGUE_MM8_RECRUIT_JOIN) {
@@ -782,14 +785,16 @@ static void selectMM8Recruitment(DialogueId topic, NPCData *npcData) {
     pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
     cancelMM8RecruitmentOffer();
     topicEventId = 0;
-    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE)
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    return true;
 }
 
 
 void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData) {
     if (engine->gameTitle() == GameTitle::MM8 &&
         (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE)) {
-        selectMM8Recruitment(topic, npcData);
+        completeMM8RecruitmentOffer(topic, npcData);
         return;
     }
     if (topic == DIALOGUE_MASTERY_TEACHER_LEARN) {

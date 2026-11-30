@@ -489,6 +489,30 @@ void NPCHireableDialogPrepare() {
     window_SpeakInHouse->setCurrentDialogue(DIALOGUE_OTHER);
 }
 
+static void refreshMM8HouseResidents() {
+    // MM8-Rel.exe 0x4B2DB7 rebuilds the occupants after registering a recruit. Keep the current house window
+    // alive: destroying it would also clear the rebuilt houseNpcs owner.
+    for (HouseNpcDesc &resident : houseNpcs)
+        if (resident.button)
+            resident.button->Release();
+    prepareHouse(window_SpeakInHouse->houseId());
+    pDialogueWindow = nullptr;
+    current_npc_text.clear();
+    currentHouseNpc = -1;
+    window_SpeakInHouse->setCurrentDialogue(DIALOGUE_MAIN);
+    pBtn_ExitCancel = window_SpeakInHouse->vButtons.front();
+    for (int i = 0; i < houseNpcs.size(); ++i) {
+        const Pointi pos = {pNPCPortraits_x[houseNpcs.size() - 1][i], pNPCPortraits_y[houseNpcs.size() - 1][i]};
+        houseNpcs[i].button = window_SpeakInHouse->CreateButton(fmt::format("House_Npc{}", i), pos, {63, 73}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_ClickHouseNPCPortrait, i, INPUT_ACTION_INVALID, houseNpcs[i].label);
+    }
+    if (houseNpcs.empty()) {
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    } else if (houseNpcs.size() == 1) {
+        updateHouseNPCTopics(0);
+    }
+}
+
 void selectHouseNPCDialogueOption(DialogueId topic) {
     if (engine->gameTitle() == GameTitle::MM8 &&
         (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE) &&
@@ -501,6 +525,13 @@ void selectHouseNPCDialogueOption(DialogueId topic) {
     }
 
     NPCData *pCurrentNPCInfo = houseNpcs[currentHouseNpc].npc;
+
+    if (engine->gameTitle() == GameTitle::MM8 &&
+        (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE)) {
+        if (completeMM8RecruitmentOffer(topic, pCurrentNPCInfo))
+            refreshMM8HouseResidents();
+        return;
+    }
 
     if (topic >= DIALOGUE_SCRIPTED_LINE_1 && topic <= DIALOGUE_SCRIPTED_LINE_6) {
         DialogueId newTopic = handleScriptedNPCTopicSelection(topic, pCurrentNPCInfo);

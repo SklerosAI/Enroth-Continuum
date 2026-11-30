@@ -267,4 +267,9 @@ GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
     EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
     EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(std::ranges::find(houseNpcs, &pNPCStats->pNPCData[451], &HouseNpcDesc::npc), houseNpcs.end());
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }

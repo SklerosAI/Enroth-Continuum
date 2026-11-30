@@ -18,6 +18,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/UI/MM6Spellbook.h"
+#include "GUI/UI/MM8Spellbook.h"
 
 #include "Io/Mouse.h"
 
@@ -103,6 +104,13 @@ void GUIWindow_Spellbook::openSpellbookPage(MagicSchool page) {
     pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
 }
 
+void GUIWindow_Spellbook::openMM8SpellbookPage(int page) {
+    onCloseSpellBookPage();
+    pParty->activeCharacter().mm8SpellbookPage = page;
+    openSpellbook();
+    pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
+}
+
 void GUIWindow_Spellbook::openSpellbook() {
     int pageSpells = 0;
     const Character &player = pParty->activeCharacter();
@@ -111,6 +119,10 @@ void GUIWindow_Spellbook::openSpellbook() {
 
     if (engine->gameTitle() == GameTitle::MM6) {
         createMM6SpellbookButtons(this);
+        return;
+    }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        createMM8SpellbookButtons(this);
         return;
     }
 
@@ -163,6 +175,10 @@ void GUIWindow_Spellbook::Update() {
 
     if (engine->gameTitle() == GameTitle::MM6) {
         drawMM6Spellbook(SBPageSSpellsTextureList);
+        return;
+    }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        drawMM8Spellbook();
         return;
     }
 
@@ -226,6 +242,10 @@ void GUIWindow_Spellbook::loadSpellbook() {
         SBPageSSpellsTextureList = loadMM6SpellbookPage(page);
         return;
     }
+    if (engine->gameTitle() == GameTitle::MM8) {
+        spellbookSelectedSpell = mm8SpellbookPreselectedSpell();
+        return;
+    }
 
     if (pParty->activeCharacter().uQuickSpell != SPELL_NONE && magicSchoolForSpell(pParty->activeCharacter().uQuickSpell) == page) {
         spellbookSelectedSpell = pParty->activeCharacter().uQuickSpell;
@@ -266,6 +286,8 @@ void GUIWindow_Spellbook::initializeTextures() {
             assets->pFontBookLloyds = GUIFont::LoadFont("spell.fnt");
         return;
     }
+    if (engine->gameTitle() == GameTitle::MM8)
+        return;
 
     ui_spellbook_btn_close = assets->getIcon("ib-m5-u");
     ui_spellbook_btn_close_click = assets->getIcon("ib-m5-d");

@@ -80,6 +80,7 @@
 #include "GUI/UI/Houses/MM6Tavern.h"
 #include "GUI/UI/UISpellbook.h"
 #include "GUI/UI/MM6Spellbook.h"
+#include "GUI/UI/MM8Spellbook.h"
 #include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/UIBooks.h"
 #include "GUI/UI/UICharacter.h"
@@ -1304,6 +1305,10 @@ void Game::processQueuedMessages() {
 
             case UIMSG_SpellBook_PressTab: {
                 if (!pParty->hasActiveCharacter()) continue;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    pressMM8SpellbookTab();
+                    continue;
+                }
                 std::array<MagicSchool, 9> spellbookPages = {};
                 int skill_count = 0;
                 int uAction = 0;
@@ -1332,11 +1337,15 @@ void Game::processQueuedMessages() {
                 continue;
             }
             case UIMSG_OpenSpellbookPage:
-                if (pTurnEngine->turn_stage == TE_MOVEMENT ||
-                    !pParty->hasActiveCharacter() ||
-                    static_cast<MagicSchool>(uMessageParam) == pParty->activeCharacter().lastOpenedSpellbookPage) {
+                if (pTurnEngine->turn_stage == TE_MOVEMENT || !pParty->hasActiveCharacter())
+                    continue;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    if (uMessageParam != pParty->activeCharacter().mm8SpellbookPage)
+                        (dynamic_cast<GUIWindow_Spellbook*>(pGUIWindow_CurrentMenu.get()))->openMM8SpellbookPage(uMessageParam);
                     continue;
                 }
+                if (static_cast<MagicSchool>(uMessageParam) == pParty->activeCharacter().lastOpenedSpellbookPage)
+                    continue;
                 (dynamic_cast<GUIWindow_Spellbook*>(pGUIWindow_CurrentMenu.get()))->openSpellbookPage(static_cast<MagicSchool>(uMessageParam));
                 continue;
             case UIMSG_SelectSpell: {
@@ -1349,7 +1358,7 @@ void Game::processQueuedMessages() {
 
                 Character *character = &pParty->activeCharacter();
                 SpellId selectedSpell = static_cast<SpellId>(uMessageParam);
-                if (character->bHaveSpell[selectedSpell] || engine->config->debug.AllMagic.value()) {
+                if (character->knowsSpell(selectedSpell) || engine->config->debug.AllMagic.value()) {
                     if (spellbookSelectedSpell == selectedSpell) {
                         pGUIWindow_CurrentMenu = nullptr;  // spellbook close
                         gameTimer->setPaused(false);

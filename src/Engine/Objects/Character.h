@@ -396,6 +396,7 @@ class Character {
     int mana = 0;
     int uBirthYear = 0;
     MagicSchool lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
+    int mm8SpellbookPage = 0; // MM8's book has racial pages past the nine schools, see MM8Spellbook.h.
     SpellId uQuickSpell = SPELL_NONE;
     IndexedBitset<1, 512> _characterEventBits;
     char _some_attack_bonus = 0;

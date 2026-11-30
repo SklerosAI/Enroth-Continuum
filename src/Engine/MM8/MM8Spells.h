@@ -33,4 +33,15 @@ inline std::optional<SpellId> engineSpell(int nativeSpell) {
     return std::nullopt;
 }
 
+/**
+ * @param spell                         Engine spell.
+ * @return                              MM8's number for the spell, or `std::nullopt` for a spell MM8 doesn't have.
+ */
+inline std::optional<int> nativeSpellNumber(SpellId spell) {
+    for (int native = 1; native <= 132; native++)
+        if (engineSpell(native) == spell)
+            return native;
+    return std::nullopt;
+}
+
 } // namespace mm8

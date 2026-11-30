@@ -4,6 +4,7 @@
 #include <climits>
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,11 +23,15 @@
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Roster.h"
+#include "Engine/MM8/MM8RosterRules.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/IconFrameTable.h"
@@ -47,6 +52,8 @@
 #include "Core/Time/Time.h"
 
 #include "Library/Logger/Logger.h"
+
+#include "Utility/Segment.h"
 
 using Io::Mouse;
 
@@ -432,6 +439,75 @@ static void setProvisionalMM6Portraits(PartyCharacters &characters) {
     }
 }
 
+/**
+ * @param character                     A roster character.
+ * @param item                          An item for it.
+ * @return                              Whether the item went into its slot, as MM8-Rel.exe's `0x492D41` puts it there.
+ */
+static bool equipMM8RosterItem(Character &character, const Item &item) {
+    const ItemType type = pItemTable->items[item.itemId].type;
+    const std::optional<ItemSlot> slot = mm8::equipSlot(type);
+    if (!slot || !mm8::canWear(character.uCurrentFace, character.classType, type, std::to_underlying(item.itemId)))
+        return false;
+    if (*slot != ITEM_SLOT_RING1)
+        return !!character.inventory.tryEquip(*slot, item);
+    for (ItemSlot ring : Segment(ITEM_SLOT_RING1, ITEM_SLOT_RING6))
+        if (character.inventory.tryEquip(ring, item))
+            return true;
+    return false;
+}
+
+/**
+ * Fills a roster character from its `roster.txt` record, as MM8-Rel.exe's roster loader `0x49680A` does at new game.
+ *
+ * @param character                     The roster character.
+ * @param record                        Its record.
+ */
+static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharacter &record) {
+    character.name = record.name;
+    character.classType = record.classType;
+    character.uBirthYear = record.birthYear;
+    character.uCurrentFace = character.uPrevFace = record.picture;
+    character.uVoiceID = character.uPrevVoiceID = record.voice;
+    character.SetSexByVoice();
+    character.experience = record.experience;
+    character.uLevel = record.level;
+    for (Attribute stat : allStatAttributes())
+        character._stats[stat] = record.stats[stat];
+    character.sResFireBase = record.resistances[ATTRIBUTE_RESIST_FIRE];
+    character.sResAirBase = record.resistances[ATTRIBUTE_RESIST_AIR];
+    character.sResWaterBase = record.resistances[ATTRIBUTE_RESIST_WATER];
+    character.sResEarthBase = record.resistances[ATTRIBUTE_RESIST_EARTH];
+    character.sResMindBase = record.resistances[ATTRIBUTE_RESIST_MIND];
+    character.sResBodyBase = record.resistances[ATTRIBUTE_RESIST_BODY];
+    character.uSkillPoints = record.skillPoints;
+    for (Skill skill : record.skills.indices())
+        if (record.skills[skill])
+            character.setSkillValue(skill, record.skills[skill]);
+    for (int nativeSpell : mm8::rosterSpells(record))
+        if (std::optional<SpellId> spell = mm8::engineSpell(nativeSpell))
+            character.setSpellKnown(*spell);
+    if (std::optional<int> school = mm8::rosterSpellbookSchool(record); school && *school <= std::to_underlying(MAGIC_SCHOOL_LAST))
+        character.lastOpenedSpellbookPage = static_cast<MagicSchool>(*school);
+
+    for (const mm8::RosterItem &rosterItem : record.items) {
+        const ItemId itemId = static_cast<ItemId>(rosterItem.item);
+        const ItemData &desc = pItemTable->items[itemId];
+        // MM8-Rel.exe rolls the enchantment as a random item of the equip type plus one, 22 for a type it doesn't know.
+        const RandomItemType kind = desc.type == ITEM_TYPE_MISC ? RANDOM_ITEM_MICS : static_cast<RandomItemType>(std::to_underlying(desc.type) + 1);
+        Item item;
+        pItemTable->generateItem(rosterItem.treasureLevel, kind, &item);
+        item.itemId = itemId;
+        item.SetIdentified();
+        const bool skilled = desc.skill == SKILL_MISC || desc.skill == SKILL_CLUB || character.getSkillValue(desc.skill);
+        if (!skilled || !equipMM8RosterItem(character, item))
+            character.inventory.tryAdd(item);
+    }
+
+    character.health = character.GetMaxHealth();
+    character.mana = character.GetMaxMana();
+}
+
 void Party::createDefaultParty() {
     if (engine->gameTitle() == GameTitle::MM8) {
         Character &hero = pCharacters.rosterAt(0);
@@ -571,6 +647,10 @@ void Party::Reset() {
     _activeCharacterIndex = 0;
 
     if (engine->gameTitle() == GameTitle::MM8) {
+        const std::vector<mm8::RosterCharacter> roster = mm8::parseRoster(engine->resources()->eventsData("roster.txt"));
+        for (int i = 1; i < mm8::kRosterSize; i++) // Record 0 is the protagonist, whom creation sets up.
+            loadMM8RosterCharacter(pCharacters.rosterAt(i), roster[i]);
+
         Character &hero = pCharacters.rosterAt(0);
         hero.uLevel = 1;
         hero.uCurrentFace = hero.uPrevFace = 1;

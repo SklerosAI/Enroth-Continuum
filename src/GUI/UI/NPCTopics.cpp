@@ -589,9 +589,9 @@ std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData) {
       case DIALOGUE_PROFESSION_DETAILS:
         return localization->str(LSTR_MORE_INFORMATION);
       case DIALOGUE_MM8_RECRUIT_JOIN:
-        return localization->str(LSTR_JOIN);
+        return localization->str(static_cast<LstrId>(704)); // MM8's native affirmative choice, 0x4438ED.
       case DIALOGUE_MM8_RECRUIT_DECLINE:
-        return localization->str(LSTR_CANCEL);
+        return localization->str(static_cast<LstrId>(705)); // MM8's native negative choice, 0x4438E6.
       case DIALOGUE_WEEKDAY_TOPIC:
         return std::string(mm6::streetNpcWeekdayTopic(*npcData, pParty->uCurrentDayOfMonth));
       case DIALOGUE_NEWS:

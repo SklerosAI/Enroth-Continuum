@@ -9,6 +9,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
@@ -21,6 +22,8 @@
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
+
+#include "Utility/Math/TrigLut.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters the first map.
@@ -279,5 +282,72 @@ GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
     EXPECT_EQ(std::ranges::find(houseNpcs, &pNPCStats->pNPCData[451], &HouseNpcDesc::npc), houseNpcs.end());
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void enterNativeRecruitHouse(EngineController &game, HouseId house) {
+    const auto door = std::ranges::find_if(pOutdoor->faces, [house](const BLVFace &face) {
+        if (!face.Clickable() || !engine->_localEventMap.hasEvent(face.eventId))
+            return false;
+        return std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
+            return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
+        });
+    });
+    ASSERT_NE(door, pOutdoor->faces.end());
+    const Vec3f center = door->boundingBox.center();
+    const Vec3f approach = center + door->facePlane.normal * 220;
+    const Vec2f delta = center.xy() - approach.xy();
+    game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), house);
+}
+
+static void selectNativeHouseResident(EngineController &game, int npc) {
+    const auto resident = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[npc], &HouseNpcDesc::npc);
+    ASSERT_NE(resident, houseNpcs.end());
+    if (currentHouseNpc == -1) {
+        game.pressGuiButton(fmt::format("House_Npc{}", resident - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].npc, &pNPCStats->pNPCData[npc]);
+}
+
+static void exitNativeRecruitHouse(EngineController &game) {
+    for (int i = 0; i < 4 && current_screen_type == SCREEN_HOUSE; ++i) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8Recruitment, NativeFirstMapDeliveryUnlocksRecruitment) {
+    createHero(game);
+    // Both residents, their houses and the delivery topic changes come from the original first-map scripts.
+    // No quest bits, items, NPC placements, topics or membership are injected for this route.
+    enterNativeRecruitHouse(game, static_cast<HouseId>(173));
+    selectNativeHouseResident(game, 1);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2); // The native conversation reveals its delivery topic.
+    ASSERT_EQ(pNPCStats->pNPCData[1].dialogue_2_evt_id, 21);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2); // Accept the delivery and receive its item.
+    ASSERT_TRUE(pParty->hasItem(static_cast<ItemId>(617)));
+    ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 12);
+    exitNativeRecruitHouse(game);
+
+    enterNativeRecruitHouse(game, static_cast<HouseId>(237));
+    selectNativeHouseResident(game, 32);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3); // Hand in the delivered item through the authored quest topic.
+    ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 602);
+    EXPECT_FALSE(pParty->hasItem(static_cast<ItemId>(617)));
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3);
+    EXPECT_EQ(current_npc_text, pNPCTopics[201].pText);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[32].Hired());
+    EXPECT_EQ(std::ranges::find(houseNpcs, &pNPCStats->pNPCData[32], &HouseNpcDesc::npc), houseNpcs.end());
+    if (current_screen_type == SCREEN_HOUSE)
+        exitNativeRecruitHouse(game);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }

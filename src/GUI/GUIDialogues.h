@@ -112,6 +112,16 @@ enum class DialogueId : int32_t {
     DIALOGUE_BEG = 109, // MM6 street NPCs.
     DIALOGUE_THREAT = 110,
     DIALOGUE_BRIBE = 111,
+    DIALOGUE_GUILD_BUY_FIRE_BOOKS = 112, // MM8 guilds keep a shelf per school.
+    DIALOGUE_GUILD_BUY_AIR_BOOKS = 113,
+    DIALOGUE_GUILD_BUY_WATER_BOOKS = 114,
+    DIALOGUE_GUILD_BUY_EARTH_BOOKS = 115,
+    DIALOGUE_GUILD_BUY_SPIRIT_BOOKS = 116,
+    DIALOGUE_GUILD_BUY_MIND_BOOKS = 117,
+    DIALOGUE_GUILD_BUY_BODY_BOOKS = 118,
+    DIALOGUE_GUILD_BUY_LIGHT_BOOKS = 119,
+    DIALOGUE_GUILD_BUY_DARK_BOOKS = 120,
+    DIALOGUE_LEARN_REGENERATION = 121, // MM8 only. Its skill number would land on DIALOGUE_MASTERY_TEACHER_OFFER.
 
     DIALOGUE_OTHER = -1,
 
@@ -123,10 +133,27 @@ using enum DialogueId;
 #undef SKILL_TO_LEARNING_DIALOGUE_ID
 
 inline bool IsSkillLearningDialogue(DialogueId type) {
-    return type >= DIALOGUE_LEARN_FIRST && type <= DIALOGUE_LEARN_LAST;
+    return (type >= DIALOGUE_LEARN_FIRST && type <= DIALOGUE_LEARN_LAST) || type == DIALOGUE_LEARN_REGENERATION;
 }
 
 inline Skill GetLearningDialogueSkill(DialogueId type) {
     assert(IsSkillLearningDialogue(type));
+    if (type == DIALOGUE_LEARN_REGENERATION)
+        return SKILL_REGENERATION;
     return static_cast<Skill>(std::to_underlying(type) - std::to_underlying(DIALOGUE_LEARN_STAFF) + std::to_underlying(SKILL_STAFF));
+}
+
+/**
+ * @param skill                         A skill a house can teach.
+ * @return                              The dialogue that teaches it.
+ */
+inline DialogueId learningDialogueForSkill(Skill skill) {
+    if (skill == SKILL_REGENERATION)
+        return DIALOGUE_LEARN_REGENERATION;
+    assert(skill >= SKILL_STAFF && skill <= SKILL_CLUB);
+    return static_cast<DialogueId>(std::to_underlying(skill) - std::to_underlying(SKILL_STAFF) + std::to_underlying(DIALOGUE_LEARN_STAFF));
+}
+
+inline bool isGuildBuyBooksDialogue(DialogueId type) {
+    return type >= DIALOGUE_GUILD_BUY_FIRE_BOOKS && type <= DIALOGUE_GUILD_BUY_DARK_BOOKS;
 }

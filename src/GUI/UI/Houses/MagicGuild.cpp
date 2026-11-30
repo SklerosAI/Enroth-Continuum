@@ -1,7 +1,11 @@
 #include "MagicGuild.h"
 
+#include <algorithm>
+#include <array>
 #include <cassert>
 #include <cstdlib>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -18,6 +22,7 @@
 #include "Engine/PriceCalculator.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/HouseEnumFunctions.h"
+#include "Engine/MM8/MM8ServiceRules.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIButton.h"
@@ -104,6 +109,46 @@ static constexpr IndexedArray<Mastery, HOUSE_FIRST_MAGIC_GUILD, HOUSE_LAST_MAGIC
     {HOUSE_DARK_GUILD_PIT,              MASTERY_GRANDMASTER}
 };
 
+/**
+ * @offset 0x4B496E
+ */
+static std::vector<DialogueId> mm8GuildShelves(HouseType type) {
+    switch (type) {
+    case HOUSE_TYPE_LIGHT_GUILD: return {DIALOGUE_GUILD_BUY_LIGHT_BOOKS};
+    case HOUSE_TYPE_DARK_GUILD: return {DIALOGUE_GUILD_BUY_DARK_BOOKS};
+    case HOUSE_TYPE_ELEMENTAL_GUILD: return {DIALOGUE_GUILD_BUY_FIRE_BOOKS, DIALOGUE_GUILD_BUY_AIR_BOOKS, DIALOGUE_GUILD_BUY_EARTH_BOOKS, DIALOGUE_GUILD_BUY_WATER_BOOKS};
+    case HOUSE_TYPE_SELF_GUILD: return {DIALOGUE_GUILD_BUY_BODY_BOOKS, DIALOGUE_GUILD_BUY_MIND_BOOKS, DIALOGUE_GUILD_BUY_SPIRIT_BOOKS};
+    default: throw Exception("MM8 house type {} has no spellbook shelves", std::to_underlying(type));
+    }
+}
+
+static MagicSchool shelfSchool(DialogueId shelf) {
+    assert(isGuildBuyBooksDialogue(shelf));
+    return static_cast<MagicSchool>(std::to_underlying(shelf) - std::to_underlying(DIALOGUE_GUILD_BUY_FIRE_BOOKS));
+}
+
+static constexpr IndexedArray<LstrId, MAGIC_SCHOOL_FIRE, MAGIC_SCHOOL_DARK> shelfNames = {
+    {MAGIC_SCHOOL_FIRE,   LSTR_FIRE_MAGIC},
+    {MAGIC_SCHOOL_AIR,    LSTR_AIR_MAGIC},
+    {MAGIC_SCHOOL_WATER,  LSTR_WATER_MAGIC},
+    {MAGIC_SCHOOL_EARTH,  LSTR_EARTH_MAGIC},
+    {MAGIC_SCHOOL_SPIRIT, LSTR_SPIRIT_MAGIC},
+    {MAGIC_SCHOOL_MIND,   LSTR_MIND_MAGIC},
+    {MAGIC_SCHOOL_BODY,   LSTR_BODY_MAGIC},
+    {MAGIC_SCHOOL_LIGHT,  LSTR_LIGHT_MAGIC},
+    {MAGIC_SCHOOL_DARK,   LSTR_DARK_MAGIC}
+};
+
+/**
+ * @param slot                          Shelf slot, 0 to 5 on the top shelf and 6 to 11 on the bottom one.
+ * @param icon                          The slot's item icon.
+ * @return                              Where MM8-Rel.exe draws it, standing on its shelf.
+ */
+static Pointi mm8ShelfPosition(int slot, GraphicsImage *icon) {
+    const int shelfY = slot < 6 ? 206 : 352;
+    return {32 + 70 * (slot % 6), std::max(0, shelfY - icon->height())};
+}
+
 void GUIWindow_MagicGuild::mainDialogue() {
     Recti working_window = this->frameRect;
     working_window.x = SIDE_TEXT_BOX_POS_X;
@@ -148,6 +193,80 @@ void GUIWindow_MagicGuild::mainDialogue() {
     }
 
     drawOptions(optionsText, colorTable.PaleCanary, 24);
+}
+
+void GUIWindow_MagicGuild::mm8MainDialogue() {
+    if (!checkIfPlayerCanInteract())
+        return;
+
+    std::vector<std::string> optionsText;
+    for (DialogueId shelf : mm8GuildShelves(buildingType()))
+        optionsText.push_back(localization->str(shelfNames[shelfSchool(shelf)]));
+    optionsText.push_back(localization->str(LSTR_LEARN_SKILLS));
+    drawOptions(optionsText, colorTable.PaleCanary, 24);
+}
+
+std::array<Item, 12> &GUIWindow_MagicGuild::mm8Shelf() {
+    return pParty->mm8SpellBooksInGuilds.at(std::to_underlying(houseId()) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD))[std::to_underlying(shelfSchool(_currentDialogue))];
+}
+
+void GUIWindow_MagicGuild::mm8BuyBooksDialogue() {
+    Recti working_window = this->frameRect;
+    working_window.x = SIDE_TEXT_BOX_POS_X;
+    working_window.w = SIDE_TEXT_BOX_WIDTH;
+
+    render->DrawQuad2D(_shopBackground, {8, 8});
+    const std::array<Item, 12> &shelf = mm8Shelf();
+    for (int slot = 0; slot < shelf.size(); slot++)
+        if (shelf[slot].itemId != ITEM_NULL)
+            render->DrawQuad2D(shop_ui_items_in_store[slot], mm8ShelfPosition(slot, shop_ui_items_in_store[slot]));
+
+    if (!checkIfPlayerCanInteract())
+        return;
+
+    engine->_statusBar->drawForced(localization->str(LSTR_SELECT_THE_ITEM_TO_BUY), colorTable.White);
+    const bool soldOut = std::ranges::all_of(shelf, [](const Item &item) { return item.itemId == ITEM_NULL; });
+    if (soldOut)
+        DrawShops_next_generation_time_string(pParty->mm8GuildNextRefreshTime[houseId()] - pParty->GetPlayingTime(), working_window);
+}
+
+void GUIWindow_MagicGuild::mm8BuyBook() {
+    if (!checkIfPlayerCanInteract()) {
+        pAudioPlayer->playUISound(SOUND_error);
+        return;
+    }
+
+    const Pointi pt = EngineIocContainer::ResolveMouse()->position();
+    std::array<Item, 12> &shelf = mm8Shelf();
+    for (int slot = 0; slot < shelf.size(); slot++) {
+        Item &boughtItem = shelf[slot];
+        if (boughtItem.itemId == ITEM_NULL)
+            continue;
+        GraphicsImage *icon = shop_ui_items_in_store[slot];
+        if (!Recti(mm8ShelfPosition(slot, icon), icon->size()).contains(pt))
+            continue;
+
+        const int price = PriceCalculator::itemBuyingPriceForPlayer(&pParty->activeCharacter(), boughtItem.GetValue(), houseTable[houseId()].fPriceMultiplier);
+        if (pParty->GetGold() < price) {
+            playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
+            engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
+            return;
+        }
+
+        std::optional<Pointi> pos = pParty->activeCharacter().inventory.findSpace(boughtItem);
+        if (!pos) {
+            pParty->activeCharacter().playReaction(SPEECH_NO_ROOM);
+            engine->_statusBar->setEvent(LSTR_PACK_IS_FULL);
+            return;
+        }
+        boughtItem.SetIdentified();
+        pParty->activeCharacter().inventory.add(*pos, boughtItem);
+        _transactionPerformed = true;
+        pParty->TakeGold(price);
+        boughtItem.Reset();
+        pParty->activeCharacter().playReaction(SPEECH_ITEM_BUY);
+        return;
+    }
 }
 
 void GUIWindow_MagicGuild::buyBooksDialogue() {
@@ -218,6 +337,16 @@ void GUIWindow_MagicGuild::buyBooksDialogue() {
 
 void GUIWindow_MagicGuild::houseDialogueOptionSelected(DialogueId option) {
     _currentDialogue = option;
+    if (isGuildBuyBooksDialogue(option)) {
+        if (pParty->mm8GuildNextRefreshTime[houseId()] < pParty->GetPlayingTime()) {
+            generateMM8SpellBooks();
+            pParty->mm8GuildNextRefreshTime[houseId()] = pParty->GetPlayingTime() + Duration::fromDays(houseTable[houseId()].generation_interval_days);
+        }
+        for (int slot = 0; slot < 12; slot++)
+            if (mm8Shelf()[slot].itemId != ITEM_NULL)
+                shop_ui_items_in_store[slot] = assets->getIcon(mm8Shelf()[slot].GetIconName());
+        return;
+    }
     if (option == DIALOGUE_GUILD_BUY_BOOKS) {
         if (pParty->PartyTimes.guildNextRefreshTime[houseId()] >= pParty->GetPlayingTime()) {
             for (int i = 0; i < itemAmountInShop[buildingType()]; ++i) {
@@ -236,7 +365,7 @@ void GUIWindow_MagicGuild::houseDialogueOptionSelected(DialogueId option) {
 
 void GUIWindow_MagicGuild::onHouseEntered() {
     if (engine->gameTitle() == GameTitle::MM8)
-        throw Exception("MM8 guilds sell books of all twelve schools and keep membership in other award bits, which isn't implemented yet");
+        return;
     if (buildingType() < HOUSE_TYPE_FIRE_GUILD || buildingType() > HOUSE_TYPE_DARK_GUILD)
         return;
     if (!_vendorRefreshVisit.takeMM7EntryRefresh(
@@ -249,6 +378,19 @@ void GUIWindow_MagicGuild::onHouseEntered() {
 }
 
 void GUIWindow_MagicGuild::houseSpecificDialogue() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (_currentDialogue == DIALOGUE_MAIN) {
+            mm8MainDialogue();
+        } else if (isGuildBuyBooksDialogue(_currentDialogue)) {
+            mm8BuyBooksDialogue();
+        } else if (_currentDialogue == DIALOGUE_LEARN_SKILLS) {
+            learnSkillsDialogue(colorTable.PaleCanary);
+        } else {
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+        }
+        return;
+    }
+
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
         mainDialogue();
@@ -265,6 +407,16 @@ void GUIWindow_MagicGuild::houseSpecificDialogue() {
 std::vector<DialogueId> GUIWindow_MagicGuild::listDialogueOptions() {
     HouseType guildType = buildingType();
 
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (_currentDialogue == DIALOGUE_LEARN_SKILLS)
+            return mm8TaughtSkillDialogues();
+        if (_currentDialogue != DIALOGUE_MAIN)
+            return {};
+        std::vector<DialogueId> result = mm8GuildShelves(guildType);
+        result.push_back(DIALOGUE_LEARN_SKILLS);
+        return result;
+    }
+
     switch (_currentDialogue) {
       case DIALOGUE_MAIN:
         if (learnableAdditionalSkillDialogue[guildType] != DIALOGUE_NULL) {
@@ -277,7 +429,21 @@ std::vector<DialogueId> GUIWindow_MagicGuild::listDialogueOptions() {
     }
 }
 
+void GUIWindow_MagicGuild::updateDialogueOnEscape() {
+    if (engine->gameTitle() == GameTitle::MM8 && IsSkillLearningDialogue(_currentDialogue)) {
+        _currentDialogue = DIALOGUE_LEARN_SKILLS;
+        return;
+    }
+    GUIWindow_House::updateDialogueOnEscape();
+}
+
 void GUIWindow_MagicGuild::houseScreenClick() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (isGuildBuyBooksDialogue(_currentDialogue))
+            mm8BuyBook();
+        return;
+    }
+
     if (!checkIfPlayerCanInteract()) {
         pAudioPlayer->playUISound(SOUND_error);
         return;
@@ -358,5 +524,19 @@ void GUIWindow_MagicGuild::generateSpellBooksForGuild() {
         itemSpellbook->SetIdentified();
 
         shop_ui_items_in_store[i] = assets->getIcon(pItemTable->items[pItemNum].iconName);
+    }
+}
+
+void GUIWindow_MagicGuild::generateMM8SpellBooks() {
+    const int spellCount = mm8::serviceRules().guildSpellCounts.at(std::to_underlying(houseId()));
+    if (spellCount == 0)
+        throw Exception("MM8 house {} sells no spells, MM8-Rel.exe divides by its spell count of 0", std::to_underlying(houseId()));
+
+    for (MagicSchool school : mm8GuildShelves(buildingType()) | std::views::transform(shelfSchool)) {
+        for (Item &book : pParty->mm8SpellBooksInGuilds.at(std::to_underlying(houseId()) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD))[std::to_underlying(school)]) {
+            book.Reset();
+            book.itemId = static_cast<ItemId>(std::to_underlying(ITEM_FIRST_SPELLBOOK) + 11 * std::to_underlying(school) + grng->random(spellCount));
+            book.SetIdentified();
+        }
     }
 }

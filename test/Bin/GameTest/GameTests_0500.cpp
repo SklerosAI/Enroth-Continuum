@@ -869,7 +869,13 @@ GAME_TEST(Issues, Issue730) {
 
 GAME_TEST(Issues, Issue735a) {
     // Trace-only test: battle with ~60 monsters in a dungeon.
+    auto mapTape = tapes.map();
     test.playTraceFromTestData("issue_735a.mm7", "issue_735a.json");
+    // Native AI changes can move colliding actors and change the final walking position. Keep the dungeon
+    // route and a valid party sector as independent controls when refreshing the recorded end position.
+    EXPECT_EQ(mapTape.size(), 1u);
+    EXPECT_NE(pBLVRenderParams->uPartySectorID, 0);
+    EXPECT_GT(pIndoor->GetSector(pParty->pos + Vec3f(0, 0, pParty->height / 2)), 0);
 }
 
 GAME_TEST(Issues, Issue735b) {

@@ -66,7 +66,8 @@ Light, Dark and war-dark campaign chains execute through real saves. Promotion a
 objectives, refusals, rewards and duplicates. Setup teleports remain in the chains. Measured movement and combat
 segments use real input. The [testing page](testing.md) describes the runners.
 
-A trace replay bypasses its built-in expected-state and RNG checks. Installed-helper replay is smoke evidence.
+Command-line play and retrace bypass expected-state and RNG checks. Strict game-test playback retains them by
+default. Installed-helper replay is smoke evidence.
 Externally compared helper snapshots establish their exposed map, position, character and inventory fields. They do
 not establish every serialized field or an unobserved production Save action.
 
@@ -121,6 +122,11 @@ One precision question remains open. The native real-time morale calculation use
 while turn-based uses double-precision constants. Exact real-time percentage boundaries depend on native FPU
 precision that has not been established. Production thresholds remain unchanged. Tests cover unambiguous HP
 values on both sides and exact turn-based boundaries. See [open questions](open-questions.md).
+
+The reviewed native display-setup paths do not request explicit FPU setup or preservation. Microsoft's
+[DirectDraw SDK header](https://github.com/microsoft/win32metadata/blob/main/generation/WinSDK/RecompiledIdlHeaders/um/ddraw.h#L4030-L4043)
+documents different default FPU policies in DirectX 6 and 7, checked on 2026-11-30. This reinforces the need for
+native runtime measurement before changing exact real-time thresholds.
 
 ## Native and historical dispositions
 

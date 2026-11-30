@@ -330,8 +330,17 @@ static void exitNativeRecruitHouse(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static int nativeDeliveryItemCount() {
+    int result = pParty->pPickedItem.itemId == static_cast<ItemId>(617);
+    for (const Character &character : pParty->pCharacters)
+        for (InventoryConstEntry entry : character.inventory.entries())
+            result += entry->itemId == static_cast<ItemId>(617);
+    return result;
+}
+
 GAME_TEST(MM8Recruitment, NativeFirstMapDeliveryUnlocksRecruitment) {
     createHero(game);
+    const int initialDeliveryItems = nativeDeliveryItemCount();
     // Both residents, their houses and the delivery topic changes come from the original first-map scripts.
     // No quest bits, items, NPC placements, topics or membership are injected for this route.
     enterNativeRecruitHouse(game, static_cast<HouseId>(173));
@@ -340,15 +349,18 @@ GAME_TEST(MM8Recruitment, NativeFirstMapDeliveryUnlocksRecruitment) {
     ASSERT_EQ(pNPCStats->pNPCData[1].dialogue_2_evt_id, 21);
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2); // Accept the delivery and receive its item.
     ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(617));
+    EXPECT_EQ(nativeDeliveryItemCount(), initialDeliveryItems + 1);
     ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 12);
     exitNativeRecruitHouse(game); // Ordinary house exit puts the received item in the hero's inventory.
     ASSERT_TRUE(pParty->hasItem(static_cast<ItemId>(617)));
+    EXPECT_EQ(nativeDeliveryItemCount(), initialDeliveryItems + 1);
 
     enterNativeRecruitHouse(game, static_cast<HouseId>(237));
     selectNativeHouseResident(game, 32);
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3); // Hand in the delivered item through the authored quest topic.
     ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 602);
-    EXPECT_FALSE(pParty->hasItem(static_cast<ItemId>(617)));
+    // Native global event12 changes quest bits7/8 and unlocks recruitment without removing the delivered message.
+    EXPECT_EQ(nativeDeliveryItemCount(), initialDeliveryItems + 1);
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3);
     EXPECT_EQ(current_npc_text, pNPCTopics[201].pText);
     pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);

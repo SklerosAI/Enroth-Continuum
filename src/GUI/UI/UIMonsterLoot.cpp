@@ -428,7 +428,8 @@ void updateFortunesTurnToggles() {
         {"OtherLoot_InGameToggle", "Chests & other loot",
         otherTooltip, others, otherState}}};
     GUIFont *font = assets->pFontLucida.get();
-    const int rowHeight = std::max(20, font->GetHeight() + 4);
+    // UI_Create registers controls before fonts load. The first drawn frame supplies their final geometry.
+    const int rowHeight = font ? std::max(20, font->GetHeight() + 4) : 24;
     for (int index = 0; index < static_cast<int>(rows.size()); ++index) {
         const Row &row = rows[index];
         const Recti rect(12, 12 + index * rowHeight, 238, rowHeight);
@@ -440,8 +441,10 @@ void updateFortunesTurnToggles() {
             std::rotate(pPrimaryWindow->vButtons.begin(), pPrimaryWindow->vButtons.end() - 1, pPrimaryWindow->vButtons.end());
         } else if (!row.shown && button != pPrimaryWindow->vButtons.end()) {
             (*button)->Release();
+        } else if (row.shown && button != pPrimaryWindow->vButtons.end()) {
+            (*button)->rect = rect;
         }
-        if (!row.shown || current_screen_type != SCREEN_GAME)
+        if (!row.shown || !font || current_screen_type != SCREEN_GAME)
             continue;
         render->FillRect(rect, colorTable.Cioccolato);
         const Recti box(rect.x + 4, rect.y + (rect.h - 12) / 2, 12, 12);

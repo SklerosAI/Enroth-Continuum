@@ -597,6 +597,7 @@ void selectProprietorDialogueOption(DialogueId option) {
 }
 
 bool houseDialogueGoBack() {
+    cancelMM8RecruitmentOffer();
     engine->_messageQueue->clear();
     current_npc_text.clear();
     pParty->placeHeldItemInInventoryOrDrop();
@@ -1022,6 +1023,7 @@ void GUIWindow_House::initializeProprietorDialogue() {
 }
 
 void GUIWindow_House::initializeNPCDialogue(int npc) {
+    cancelMM8RecruitmentOffer();
     if (!pDialogueWindow) {
         return;
     }
@@ -1171,6 +1173,7 @@ void GUIWindow_House::Update() {
 }
 
 GUIWindow_House::~GUIWindow_House() {
+    cancelMM8RecruitmentOffer();
     keyboardInputHandler->EndTextInput(this); // Banks and town halls ask for a gold amount.
 
     houseNpcs.clear();

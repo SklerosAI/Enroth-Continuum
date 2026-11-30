@@ -31,6 +31,7 @@
 #include "Engine/Random/Random.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM6StreetNpcTalk.h"
 #include "GUI/UI/UIHouses.h"
@@ -48,6 +49,14 @@ int topicEventId; // event id of currently viewed scripted NPC event
 DialogueId guildMembershipNPCTopicId;
 
 int gold_transaction_amount;
+
+static NPCData *mm8RecruitmentOfferNpc = nullptr;
+static int mm8RecruitmentOfferEvent = 0;
+
+void cancelMM8RecruitmentOffer() {
+    mm8RecruitmentOfferNpc = nullptr;
+    mm8RecruitmentOfferEvent = 0;
+}
 
 static constexpr std::array<Vec2f, 20> pMonsterArenaPlacements = {{
     Vec2f(1524, 8332),    Vec2f(2186, 8844),
@@ -649,6 +658,7 @@ std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData) {
 }
 
 DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
+    cancelMM8RecruitmentOffer();
     int eventId;
 
     if (topic == DIALOGUE_SCRIPTED_LINE_1) {
@@ -669,6 +679,8 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
     if (engine->gameTitle() == GameTitle::MM8 && eventId >= 600 && eventId <= 649) {
         // MM8-Rel.exe 0x4B4D70: each roster member has two consecutive npctext rows, offer then refusal.
         topicEventId = eventId;
+        mm8RecruitmentOfferNpc = npcData;
+        mm8RecruitmentOfferEvent = eventId;
         current_npc_text = pNPCTopics[197 + 2 * (eventId - 600)].pText;
         return DIALOGUE_MM8_RECRUIT_OFFER;
     }
@@ -729,7 +741,15 @@ std::vector<DialogueId> listNPCDialogueOptions(DialogueId topic) {
 }
 
 static void selectMM8Recruitment(DialogueId topic, NPCData *npcData) {
-    if (topicEventId < 600 || topicEventId > 649)
+    if (mm8RecruitmentOfferNpc != npcData || mm8RecruitmentOfferEvent != topicEventId ||
+        topicEventId < 600 || topicEventId > 649 || !pDialogueWindow)
+        return;
+    // Only a current offer's actual confirmation buttons can submit this transaction. Reopening the NPC's
+    // main dialogue must not make a queued confirmation from an earlier offer valid again.
+    if (!std::ranges::any_of(pDialogueWindow->vButtons, [topic](const GUIButton *button) {
+        return (button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
+               button->msg_param == std::to_underlying(topic);
+    }))
         return;
     // A delayed confirmation must still belong to the NPC whose offer is open.
     const std::array events = {npcData->dialogue_1_evt_id, npcData->dialogue_2_evt_id, npcData->dialogue_3_evt_id,
@@ -760,6 +780,7 @@ static void selectMM8Recruitment(DialogueId topic, NPCData *npcData) {
     // MM8-Rel.exe 0x4B2CE0 and 0x4B2D73, and the equivalent house route at 0x4BCC8E.
     npcData->flags |= NPC_HIRED;
     pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+    cancelMM8RecruitmentOffer();
     topicEventId = 0;
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }

@@ -64,6 +64,7 @@ static int mm6TalkerIndex() {
 }
 
 void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor) {
+    cancelMM8RecruitmentOffer();
     pNPCStats->dword_AE336C_LastMispronouncedNameFirstLetter = -1;
     gameTimer->setPaused(true);
     animTimer->setPaused(true);
@@ -189,6 +190,7 @@ GUIWindow_Dialogue::GUIWindow_Dialogue(DialogWindowType type) : GUIWindow(WINDOW
 }
 
 GUIWindow_Dialogue::~GUIWindow_Dialogue() {
+    cancelMM8RecruitmentOffer();
     houseNpcs.clear();
 
     current_screen_type = prev_screen_type;
@@ -381,6 +383,12 @@ void BuildHireableNpcDialogue() {
 }
 
 void selectNPCDialogueOption(DialogueId option) {
+    if (!pDialogueWindow)
+        return;
+    if (engine->gameTitle() == GameTitle::MM8 &&
+        (option == DIALOGUE_MM8_RECRUIT_JOIN || option == DIALOGUE_MM8_RECRUIT_DECLINE) &&
+        static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType() != DIALOGUE_MM8_RECRUIT_OFFER)
+        return;
     NPCData *speakingNPC = getNPCData(speakingNpcId);
 
     ((GUIWindow_Dialogue*)pDialogueWindow.get())->setDisplayedDialogueType(option);

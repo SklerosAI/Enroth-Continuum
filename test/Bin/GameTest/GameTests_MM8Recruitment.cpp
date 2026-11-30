@@ -16,6 +16,7 @@
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIHouses.h"
@@ -112,7 +113,8 @@ static void pressNpcTopic(EngineController &game, DialogueId topic) {
     ASSERT_NE(pDialogueWindow, nullptr);
     std::string buttonId;
     for (GUIButton *button : pDialogueWindow->vButtons)
-        if (button->msg == UIMSG_SelectNPCDialogueOption && button->msg_param == std::to_underlying(topic))
+        if ((button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
+            button->msg_param == std::to_underlying(topic))
             buttonId = button->id;
     ASSERT_FALSE(buttonId.empty()) << std::to_underlying(topic);
     game.pressGuiButton(buttonId);
@@ -175,6 +177,22 @@ GAME_TEST(MM8Recruitment, EscapeFromOfferLeavesRegistrationUnchanged) {
     EXPECT_FALSE(pNPCStats->pNPCData[451].Hired());
 }
 
+GAME_TEST(MM8Recruitment, ReopenedDialogueRejectsAStaleConfirmation) {
+    createHero(game);
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    talkToRosterRecruit(game);
+    // Simulate a delayed message from the previous offer. The reopened dialogue has not offered recruitment yet.
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectNPCDialogueOption, std::to_underlying(DIALOGUE_MM8_RECRUIT_JOIN), 0);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_FALSE(pNPCStats->pNPCData[451].Hired());
+    EXPECT_EQ(static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType(), DIALOGUE_MAIN);
+}
+
 GAME_TEST(MM8Recruitment, DialogueFullPartyPreservesInactiveRecord) {
     createHero(game);
     // The fixture fills every slot before speaking. The ordinary confirmation must refuse a sixth member.
@@ -218,6 +236,27 @@ GAME_TEST(MM8Recruitment, DialogueTurnBasedRefusalKeepsParty) {
     pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
     pParty->bTurnBasedModeOn = false;
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+}
+
+GAME_TEST(MM8Recruitment, HouseDialogueUsesTheSameRosterOffer) {
+    createHero(game);
+    // Place the native recruit at the first-map alchemist to exercise the resident UI independently of street talk.
+    // Only the house assignment is a fixture. Entry, resident selection, offer and acceptance use input.
+    pNPCStats->pNPCData[451].house = static_cast<HouseId>(42);
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(5688, 9168, 736), 1024);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    const auto resident = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[451], &HouseNpcDesc::npc);
+    ASSERT_NE(resident, houseNpcs.end());
+    game.pressGuiButton(fmt::format("House_Npc{}", resident - houseNpcs.begin()));
+    game.tick();
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    EXPECT_EQ(current_npc_text, pNPCTopics[201].pText);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
     EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
     EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
 }

@@ -5,6 +5,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         CompositeSnapshots.cpp
         EntitySnapshots.cpp
         EnumSnapshots.cpp
+        MM8SaveEnvelope.cpp
         MM8RosterExtrasSnapshot.cpp
         MM6IndoorSnapshot.cpp
         MM6OutdoorDeltaSnapshot.cpp
@@ -16,6 +17,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         CompositeSnapshots.h
         EntitySnapshots.h
         EnumSnapshots.h
+        MM8SaveEnvelope.h
         MM8RosterExtrasSnapshot.h
         MM6IndoorSnapshot.h
         MM6OutdoorDeltaSnapshot.h
@@ -27,7 +29,7 @@ target_link_libraries(engine_serialization PUBLIC engine engine_mm6_save_contain
 target_check_style(engine_serialization)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_serialization OBJECT Tests/MM6IndoorSnapshot_ut.cpp Tests/MM6MonsterList_ut.cpp Tests/MM6OutdoorDeltaSnapshot_ut.cpp Tests/MM6TileTable_ut.cpp Tests/MM7ChestSnapshot_ut.cpp Tests/MM8RosterExtrasSnapshot_ut.cpp Tests/MM8MapDeltas_ut.cpp Tests/MM8Maps_ut.cpp Tests/MM8Tables_ut.cpp Tests/MM8TerrainLiquid_ut.cpp)
+    add_library(test_engine_serialization OBJECT Tests/MM6IndoorSnapshot_ut.cpp Tests/MM6MonsterList_ut.cpp Tests/MM6OutdoorDeltaSnapshot_ut.cpp Tests/MM6TileTable_ut.cpp Tests/MM7ChestSnapshot_ut.cpp Tests/MM8SaveEnvelope_ut.cpp Tests/MM8RosterExtrasSnapshot_ut.cpp Tests/MM8MapDeltas_ut.cpp Tests/MM8Maps_ut.cpp Tests/MM8Tables_ut.cpp Tests/MM8TerrainLiquid_ut.cpp)
     target_link_libraries(test_engine_serialization PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_serialization)
 

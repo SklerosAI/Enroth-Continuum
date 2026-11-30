@@ -152,13 +152,14 @@ class OpenGLRenderer : public BaseRenderer {
     unsigned int terraintexturesizes[8]{};
     std::map<std::string, int> terraintexmap;
 
-    // outside building shader
-    std::array<OpenGLVertexBuffer<ShaderVertex>, 16> _outbuildBuffers;
-    std::array<std::vector<ShaderVertex>, 16> _outbuildVertices;
-    GLuint outbuildtextures[16]{};
-    unsigned int numoutbuildtexloaded[16]{};
-    unsigned int outbuildtexturewidths[16]{};
-    unsigned int outbuildtextureheights[16]{};
+    // outside building shader, one texture array per texture size
+    static constexpr int outbuildTextureArrayCapacity = 64;
+    std::array<OpenGLVertexBuffer<ShaderVertex>, outbuildTextureArrayCapacity> _outbuildBuffers;
+    std::array<std::vector<ShaderVertex>, outbuildTextureArrayCapacity> _outbuildVertices;
+    GLuint outbuildtextures[outbuildTextureArrayCapacity]{};
+    unsigned int numoutbuildtexloaded[outbuildTextureArrayCapacity]{};
+    unsigned int outbuildtexturewidths[outbuildTextureArrayCapacity]{};
+    unsigned int outbuildtextureheights[outbuildTextureArrayCapacity]{};
     std::map<std::string, int> outbuildtexmap;
 
     // indoors bsp shader

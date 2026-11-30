@@ -85,6 +85,43 @@ Canceled item-, actor- and character-target scrolls return to the cursor. Queue 
 Attacking, passing and stealing have focused exit-path coverage. Lloyd's Beacon scrolls use the scroll's mastery
 for their slot count, including readers without trained Water Magic.
 
+## Native enemy aggression and fleeing
+
+The MM7 enemy AI audit compares the owned, unmodified GOG 1.1 hotfix executable with the engine's aggression,
+target selection, morale, Fear and pursuit consumers. This is a bounded static reference and headless engine
+comparison, not an original-executable playthrough or proof of pristine-retail equivalence.
+
+The native monster parser loads 264 variants. Twelve additional unused animal rows in the text file are engine
+extensions and are excluded from native coverage claims. The hostility table's file orientation matches its native
+loader and consumers. Natural faction affinity and provoked hostility are separate test fixtures.
+
+The audit corrects six MM7 discrepancies:
+
+- Berserk takes precedence over shared-group friendliness.
+- Party-faction allies test the other actor's Enslave status or non-aggressor state when resolving friendliness.
+- Retaliation checks the remembered attacker for petrification before retaining that target. MM7 does not normally
+  apply this legacy actor buff, so this is a contract edge case rather than a common campaign encounter.
+- Turn-based primary ranged selection does not fall through into a secondary attack. The existing flaming-arrow
+  repair remains enabled, making the corrected routing relevant to ordinary project Archers.
+- Flee duration truncates horizontal direction distance before scaling and integer speed division.
+- Flee's near-party guard uses integer party distance even when the escape target is another actor.
+
+MM7 Wimp creatures flee without an HP threshold. Normal and Aggressive creatures use their native morale
+thresholds, with the prior-hit-while-fleeing flag suppressing ordinary morale flight. Fear remains independent
+and works in both combat modes. Native stationary and Treant exceptions, cached pursuit directions, pain flags
+and the existing actor-to-actor hostility-index repair remain intact. These changes do not alter MM6's approved
+turn-based Fear enhancement or import MM6 aggression rules into MM7.
+
+All native variants have provoked morale coverage in real-time frames and the turn-based movement decision.
+The natural faction and party-acquisition test checks every native variant against original table cells through
+the public selector. Focused cases cover the six repaired contracts. Original bytes, detailed inventories and
+disassembly stay private.
+
+One precision question remains open. The native real-time morale calculation uses single-precision constants,
+while turn-based uses double-precision constants. Exact real-time percentage boundaries depend on native FPU
+precision that has not been established. Production thresholds remain unchanged. Tests cover unambiguous HP
+values on both sides and exact turn-based boundaries. See [open questions](open-questions.md).
+
 ## Native and historical dispositions
 
 | Question | Reviewed disposition and limit |
@@ -135,6 +172,9 @@ upstream issue list or from the general fact that testing is finite.
   [GameTests_MM7PriestPromotion.cpp](../test/Bin/GameTest/GameTests_MM7PriestPromotion.cpp)
 - [GameTests_MM7Combat.cpp](../test/Bin/GameTest/GameTests_MM7Combat.cpp),
   [GameTests_MM7Scrolls.cpp](../test/Bin/GameTest/GameTests_MM7Scrolls.cpp)
+- [GameTests_MM7EnemyAI.cpp](../test/Bin/GameTest/GameTests_MM7EnemyAI.cpp),
+  [GameTests_MM7ActorAudit.cpp](../test/Bin/GameTest/GameTests_MM7ActorAudit.cpp),
+  [TurnEngine.cpp](../src/Engine/TurnEngine/TurnEngine.cpp)
 - [Processor.cpp](../src/Engine/Evt/Processor.cpp), [Character.cpp](../src/Engine/Objects/Character.cpp),
   [Actor.cpp](../src/Engine/Objects/Actor.cpp), [Indoor.cpp](../src/Engine/Graphics/Indoor.cpp)
 - [MM7SaveValidation.cpp](../src/Engine/MM7/MM7SaveValidation.cpp), [SaveLoad.cpp](../src/Engine/SaveLoad.cpp)

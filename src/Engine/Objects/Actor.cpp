@@ -2067,13 +2067,15 @@ void Actor::AI_Flee(unsigned int uActorID, Pid sTargetPid,
         }
         Actor::GetDirectionInfo(v7, Pid::character(0), &v10, 0);
         v13 = &v10;
+        const float partyDistance = engine->gameTitle() == GameTitle::MM7
+            ? static_cast<int>(v13->uDistance) : v13->uDistance; // MM7-Rel.exe 0x402A09 reads an integer direction distance.
         if (supertypeForMonsterId(v5->monsterInfo.id) == MONSTER_SUPERTYPE_TREANT ||
-            sTargetPid.type() == OBJECT_Actor && v13->uDistance < meleeRange) {
+            sTargetPid.type() == OBJECT_Actor && partyDistance < meleeRange) {
             if (!uActionLength) uActionLength = 256_ticks;
             Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, v13);
         } else {
             if (v5->moveSpeed) {
-                const int travelTicks = engine->gameTitle() == GameTitle::MM6
+                const int travelTicks = engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM7
                     ? static_cast<int>(a4->uDistanceXZ) * 128 : static_cast<int>(a4->uDistanceXZ * 128);
                 v5->currentActionLength = Duration::fromTicks(travelTicks / v5->moveSpeed);
             } else {
@@ -2245,7 +2247,7 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
         if (!thisActor->lastCharacterIdToHit || Pid(OBJECT_Actor, retaliationActorId) != thisActor->lastCharacterIdToHit) {
             v10 = thisActor->GetActorsRelation(actor);
             if (v10 == HOSTILITY_FRIENDLY) continue;
-        } else if (thisActor->IsNotAlive()) {
+        } else if ((engine->gameTitle() == GameTitle::MM7 ? actor : thisActor)->IsNotAlive()) {
             thisActor->lastCharacterIdToHit = Pid();
             v10 = thisActor->GetActorsRelation(actor);
             if (v10 == HOSTILITY_FRIENDLY) continue;
@@ -2306,6 +2308,11 @@ MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
     MonsterType thisGroup;
     MonsterType otherGroup;
 
+    // MM7-Rel.exe 0x401058..0x40109C applies Berserk before the shared-group exemption.
+    if (engine->gameTitle() == GameTitle::MM7 &&
+        (buffs[ACTOR_BUFF_BERSERK].Active() || otherActPtr && otherActPtr->buffs[ACTOR_BUFF_BERSERK].Active()))
+        return HOSTILITY_LONG;
+
     // Same non-zero group = always friendly (e.g. monsters spawned together).
     if (otherActPtr) {
         if (otherActPtr->group != 0 && this->group != 0 &&
@@ -2338,8 +2345,11 @@ MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
     if (!this->buffs[ACTOR_BUFF_ENSLAVED].Active() && this->ActorEnemy() && otherGroup == MONSTER_TYPE_INVALID)
         return HOSTILITY_LONG;
     if (thisGroup == MONSTER_TYPE_INVALID) {
-        if ((!otherActPtr || this->buffs[ACTOR_BUFF_ENSLAVED].Active() &&
-                             otherActPtr->ActorFriend()) &&
+        // MM7-Rel.exe 0x4011ED tests the other actor's Enslave buff OR its non-aggressor state.
+        const bool partyAlly = !otherActPtr || (engine->gameTitle() == GameTitle::MM7
+            ? otherActPtr->buffs[ACTOR_BUFF_ENSLAVED].Active() || otherActPtr->ActorFriend()
+            : this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->ActorFriend());
+        if (partyAlly &&
             pHostilityTable->relations[otherGroup][MONSTER_TYPE_INVALID] == HOSTILITY_FRIENDLY)
             return pHostilityTable->relations[MONSTER_TYPE_INVALID][otherGroup];
         else

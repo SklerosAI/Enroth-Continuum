@@ -71,7 +71,7 @@ class Actor {
      * Determines hostility between this actor and another actor (or the party if null).
      *
      * Hostility is resolved via the hostility table indexed by monster type, with several overrides:
-     * - Same non-zero `group` = always friendly.
+     * - Same non-zero `group` = friendly, except that MM7's Berserk override takes precedence.
      * - Berserk buff = hostile to everyone.
      * - Enslaved buff = temporarily acts as party faction.
      * - Charm buff = friendly to the party only, doesn't fight other monsters on party's behalf.

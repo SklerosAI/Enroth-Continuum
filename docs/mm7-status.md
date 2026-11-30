@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-29: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-11-30: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -22,6 +22,16 @@ remain. The consolidation also includes the shared rest-overlay lifetime repair 
 Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` replaced
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
+
+## Enemy AI source audit
+
+The November 30 source audit compares aggression and fleeing with the owned original MM7 executable and data.
+It corrects six discrepancies in faction overrides, retaliation, ranged attack selection and flee arithmetic.
+Every native variant has headless morale coverage in both combat modes, with a separate natural faction and
+party-acquisition oracle. Existing MM7 behavior, the flaming-arrow repair and MM6's approved turn-based Fear remain.
+One exact real-time HP-threshold precision question stays open. See [enemy AI audit](mm7-audit.md#native-enemy-aggression-and-fleeing).
+
+These are source changes. The installed app remains the earlier `f0349739d` runtime recorded below.
 
 ## Custom party and Arcomage source follow-up
 

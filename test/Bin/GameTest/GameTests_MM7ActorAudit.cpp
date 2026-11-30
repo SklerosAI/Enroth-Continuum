@@ -13,6 +13,7 @@
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Tables/HostilityTable.h"
 
 #include "Utility/Math/TrigLut.h"
 
@@ -109,6 +110,82 @@ GAME_TEST(MM7ActorAudit, RetaliationRejectsSameGroupAndInactiveAttackers) {
         Actor::_SelectTarget(1, &target, false);
         EXPECT_EQ(target, Pid());
     }
+}
+
+GAME_TEST(MM7ActorAudit, RetaliationClearsStonedAttackerAndReevaluatesFaction) {
+    game.startNewGame();
+    prepareFriendlyActors(pParty->pos);
+    for (int attacker : {0, 2}) {
+        SCOPED_TRACE(attacker);
+        pActors[1].lastCharacterIdToHit = Pid(OBJECT_Actor, attacker);
+        pActors[attacker].buffs[ACTOR_BUFF_STONED].Apply(
+            pParty->GetPlayingTime() + Duration::fromMinutes(1), MASTERY_MASTER, 1, 0, 0);
+        Pid target;
+        Actor::_SelectTarget(1, &target, false);
+        EXPECT_EQ(target, Pid());
+        EXPECT_EQ(pActors[1].lastCharacterIdToHit, Pid());
+
+        pActors[attacker].buffs[ACTOR_BUFF_STONED].Reset();
+        pActors[1].lastCharacterIdToHit = Pid(OBJECT_Actor, attacker);
+        Actor::_SelectTarget(1, &target, false);
+        EXPECT_EQ(target, Pid(OBJECT_Actor, attacker));
+    }
+}
+
+GAME_TEST(MM7ActorAudit, BerserkOverridesSharedGroupFriendliness) {
+    game.startNewGame();
+    prepareFriendlyActors(pParty->pos);
+    pActors[0].aiState = Disabled;
+    pActors[2].group = pActors[1].group;
+    EXPECT_EQ(pActors[1].GetActorsRelation(&pActors[2]), HOSTILITY_FRIENDLY);
+    for (int berserk : {1, 2}) {
+        SCOPED_TRACE(berserk);
+        pActors[berserk].buffs[ACTOR_BUFF_BERSERK].Apply(
+            pParty->GetPlayingTime() + Duration::fromMinutes(1), MASTERY_MASTER, 1, 0, 0);
+        EXPECT_EQ(pActors[1].GetActorsRelation(&pActors[2]), HOSTILITY_LONG);
+        EXPECT_EQ(pActors[2].GetActorsRelation(&pActors[1]), HOSTILITY_LONG);
+        Pid target;
+        Actor::_SelectTarget(1, &target, false);
+        EXPECT_EQ(target, Pid(OBJECT_Actor, 2));
+        pActors[berserk].buffs[ACTOR_BUFF_BERSERK].Reset();
+        EXPECT_EQ(pActors[1].GetActorsRelation(&pActors[2]), HOSTILITY_FRIENDLY);
+    }
+}
+
+GAME_TEST(MM7ActorAudit, PartyFactionUsesOtherActorsEnslavementAndAggressorState) {
+    game.startNewGame();
+    prepareFriendlyActors(pParty->pos);
+    Actor &ally = pActors[1];
+    Actor &other = pActors[2];
+    ally.hostilityGroup = MONSTER_TYPE_INVALID;
+    ASSERT_EQ(pHostilityTable->relations[other.hostilityGroup][MONSTER_TYPE_INVALID], HOSTILITY_FRIENDLY);
+    ASSERT_EQ(pHostilityTable->relations[MONSTER_TYPE_INVALID][other.hostilityGroup], HOSTILITY_FRIENDLY);
+    for (bool enslavedAlly : {false, true}) {
+        for (bool enslavedOther : {false, true}) {
+            for (bool aggressor : {false, true}) {
+                SCOPED_TRACE(enslavedAlly);
+                SCOPED_TRACE(enslavedOther);
+                SCOPED_TRACE(aggressor);
+                ally.buffs[ACTOR_BUFF_ENSLAVED].Reset();
+                other.buffs[ACTOR_BUFF_ENSLAVED].Reset();
+                if (enslavedAlly)
+                    ally.buffs[ACTOR_BUFF_ENSLAVED].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(1), MASTERY_MASTER, 1, 0, 0);
+                if (enslavedOther)
+                    other.buffs[ACTOR_BUFF_ENSLAVED].Apply(pParty->GetPlayingTime() + Duration::fromMinutes(1), MASTERY_MASTER, 1, 0, 0);
+                other.attributes &= ~ACTOR_AGGRESSOR;
+                if (aggressor)
+                    other.attributes |= ACTOR_AGGRESSOR;
+                // Native 0x4011ED checks the other actor's Enslave buff OR its non-aggressor state.
+                EXPECT_EQ(ally.GetActorsRelation(&other), enslavedOther || !aggressor ? HOSTILITY_FRIENDLY : HOSTILITY_LONG);
+            }
+        }
+    }
+    other.buffs[ACTOR_BUFF_ENSLAVED].Reset();
+    other.attributes &= ~ACTOR_AGGRESSOR;
+    other.hostilityGroup = MONSTER_TYPE_GOBLIN;
+    ASSERT_NE(pHostilityTable->relations[other.hostilityGroup][MONSTER_TYPE_INVALID], HOSTILITY_FRIENDLY);
+    EXPECT_EQ(ally.GetActorsRelation(&other), HOSTILITY_LONG);
+    EXPECT_EQ(ally.GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
 }
 
 GAME_TEST(MM7ActorAudit, IndoorSummonUsesSummonerHeight) {

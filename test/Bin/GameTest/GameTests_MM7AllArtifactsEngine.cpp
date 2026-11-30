@@ -180,7 +180,9 @@ GAME_TEST(MM7ChestReroll, KeepsAuthoredChestAndStopsAfterClaim) {
     }
     EXPECT_TRUE(changedByClick);
 
+    engine->config->gameplay.OtherLootRerollInGame.setValue(false);
     Chest::GrabItem(false);
+    engine->config->gameplay.OtherLootRerollInGame.setValue(true);
     EXPECT_FALSE(Chest::canReroll(chestId));
     EXPECT_FALSE(Chest::reroll(chestId));
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);

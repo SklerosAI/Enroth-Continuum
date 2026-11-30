@@ -246,6 +246,15 @@ GAME_TEST(MM7FortuneControls, LiveCheckboxesAreLabelledAndIndependent) {
         auto button = std::ranges::find(pPrimaryWindow->vButtons, id, &GUIButton::id);
         ASSERT_NE(button, pPrimaryWindow->vButtons.end());
         EXPECT_FALSE((*button)->label.empty());
+        const std::string_view label = id == "MonsterLoot_InGameToggle" ? "Monster loot" : "Chests & other loot";
+        for (const DrawnText &text : texts.flatten()) {
+            if (text.text != label)
+                continue;
+            EXPECT_GE(text.position.x, (*button)->rect.x + 16);
+            EXPECT_LE(text.position.x + assets->pFontLucida->GetLineWidth(label), (*button)->rect.x + 194);
+            EXPECT_GE(text.position.y, (*button)->rect.y);
+            EXPECT_LE(text.position.y + assets->pFontLucida->GetHeight(), (*button)->rect.y + (*button)->rect.h);
+        }
         EXPECT_LE((*button)->rect.x + (*button)->rect.w, 468);
         EXPECT_LE((*button)->rect.y + (*button)->rect.h, 352);
     }

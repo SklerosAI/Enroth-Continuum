@@ -420,13 +420,18 @@ void updateFortunesTurnToggles() {
         bool shown;
         bool checked;
     };
+    const char *otherTooltip = title == GameTitle::MM7 ?
+        "Fortune's Turn: reroll chests, garbage, random rewards, bounties, ore trades and weapon enchantments. Monster loot unchanged." :
+        "Fortune's Turn: reroll chests, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
     const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle", "Monster loot",
         "Fortune's Turn: reroll monster corpse loot. Does not change chest or other loot rerolls.", monsters, monsterState},
         {"OtherLoot_InGameToggle", "Chests & other loot",
-        "Fortune's Turn: reroll chests, garbage, random event rewards, bounties and trades. Does not change monster loot.", others, otherState}}};
+        otherTooltip, others, otherState}}};
+    GUIFont *font = assets->pFontLucida.get();
+    const int rowHeight = std::max(20, font->GetHeight() + 4);
     for (int index = 0; index < static_cast<int>(rows.size()); ++index) {
         const Row &row = rows[index];
-        const Recti rect(12, 12 + index * 20, 238, 20);
+        const Recti rect(12, 12 + index * rowHeight, 238, rowHeight);
         const auto button = std::ranges::find(pPrimaryWindow->vButtons, row.id, &GUIButton::id);
         if (row.shown && button == pPrimaryWindow->vButtons.end()) {
             pPrimaryWindow->CreateButton(row.id, rect.topLeft(), rect.size(), BUTTON_TYPE_NORMAL, 0,
@@ -439,7 +444,7 @@ void updateFortunesTurnToggles() {
         if (!row.shown || current_screen_type != SCREEN_GAME)
             continue;
         render->FillRect(rect, colorTable.Cioccolato);
-        const Recti box(rect.x + 4, rect.y + 4, 12, 12);
+        const Recti box(rect.x + 4, rect.y + (rect.h - 12) / 2, 12, 12);
         render->FillRect(box, colorTable.Tacha);
         render->FillRect({box.x + 1, box.y + 1, 10, 10}, colorTable.Black);
         if (row.checked) {
@@ -448,8 +453,9 @@ void updateFortunesTurnToggles() {
                 render->FillRect({box.x + 9 - i, box.y + 2 + i, 1, 1}, colorTable.PaleCanary);
             }
         }
-        GUIWindow::DrawText(assets->pFontLucida.get(), {rect.x + 22, rect.y + 2}, colorTable.PaleCanary, row.label, rect);
-        GUIWindow::DrawText(assets->pFontLucida.get(), {rect.x + 198, rect.y + 2}, colorTable.White, row.checked ? "On" : "Off", rect);
+        const int textY = rect.y + (rect.h - font->GetHeight()) / 2;
+        GUIWindow::DrawText(font, {rect.x + 22, textY}, colorTable.PaleCanary, row.label, pPrimaryWindow->frameRect);
+        GUIWindow::DrawText(font, {rect.x + 198, textY}, colorTable.White, row.checked ? "On" : "Off", pPrimaryWindow->frameRect);
     }
 }
 

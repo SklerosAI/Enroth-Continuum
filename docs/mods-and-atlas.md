@@ -194,8 +194,8 @@ During MM7 play, Escape opens the pause menu. **Session mods** shows the current
 Escape returns to the pause menu, with play still paused. Another Escape resumes play.
 
 The panel shows loaded custom portrait slots and accepted armor AC overrides, plus the Fresh vendor stock,
-All Artifacts + Storage and Dragoon launch flags. Fortune's Turn distinguishes Off, Chest only and Chest + other
-rewards. The live monster and chest/other-reward states are reported separately.
+All Artifacts + Storage and Dragoon launch flags. Fortune's Turn reports the live monster and chest/other-loot
+states separately.
 An invalid armor file contributes no overrides. A custom portrait slot counts only when its normal portrait loaded,
 including the supported legacy fallback.
 

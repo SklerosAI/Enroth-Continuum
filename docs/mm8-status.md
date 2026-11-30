@@ -69,6 +69,39 @@ new-game civil date and time. This metadata does not start an MM8 session.
 Autonote text coverage does not imply persistence. The shared Party stores 208 bits and MM7 snapshots use 26 bytes.
 MM8 needs a larger title-owned state and codec contract before higher notes can be recorded or saved.
 
+## Paused on 2026-11-30
+
+The owner paused MM8 work for a few weeks. All MM8 work is consolidated on `claude/mm8`. General MM8 launch stays
+closed and only the RAM-only MM8 game tests run it. Since the boot gate, these work under MM8 rules from
+MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
+
+- Every MM8 spell. The 14 racial and new spells, the shared spells' MM8 formulas, refusals and mana timing, monster
+  spells, the Dragon ranged attack and MM8's buffs on characters and monsters.
+- The twelve-page spellbook, with the Dark Elf, Vampire and Dragon pages.
+- Event scripts with MM8 meanings: decorations, summoned items, light groups, door pauses, kill checks, item counts,
+  bounties and roster recruits. InputString and SpecialJump still refuse, and event spell 136 is skipped.
+- House services: boats and stables, shops, training, temples, taverns, guild books by school and Learn Skills lists.
+- New game fills the 49 roster records from `roster.txt`, and an event recruit joins with its record.
+- MM8's game screen, terrain with lava, water and tar shores, all outdoor building textures, map types and
+  offscreen captures of any map.
+- Leaving a map keeps its delta in MM8's native layout, so dungeons and exits work.
+
+Open, in rough order of what a player meets first:
+
+- Saving and loading. Map deltas work, but there is no MM8 save file yet, and autonotes past 208 have no storage.
+- Recruiting through dialogue, the Adventurer's Inn and dismissal. The exe rules are recorded privately.
+- The game menu, rest, books, character screen and dialogue background still use MM7 layouts. The fifth portrait has
+  no key.
+- MM8 sound numbering. Most interface sounds play MM7 ids, which are wrong or silent under MM8.
+- Mastery teachers, tavern rest, Arcomage and bank checks. Levitate's movement effects, turn-based Blind, outdoor
+  Slow power and Dispel Magic's first pass.
+- Owner questions on original-game bugs GrayFace leaves alone: the alchemist stock table, Fire Spike's extra spike,
+  Mass Distortion, Charm and Paralyze without a valid target, Mass Fear and Fear stopping at the first undead,
+  Souldrinker's sparkles, Hour of Power's short base duration and Wing Buffet's first sight check.
+
+Unfinished work that was backed out at the pause, with its research, is kept outside git under
+`local-game-data/mm8/wrapup-2026-11-30/` and `local-game-data/mm8/implementation-2026-11-27/`.
+
 ## Completed headless boot gate
 
 The owner selects this acceptance gate on 2026-11-27: a headless game test runs `--game mm8` against the owned

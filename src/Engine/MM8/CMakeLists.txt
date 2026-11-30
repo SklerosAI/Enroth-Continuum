@@ -26,6 +26,7 @@ endif()
 add_library(engine_mm8_roster STATIC
     MM8Roster.cpp MM8Roster.h
     MM8RosterRules.cpp MM8RosterRules.h
+    MM8RecruitCatalog.cpp MM8RecruitCatalog.h
     MM8PcNames.cpp MM8PcNames.h)
 target_link_libraries(engine_mm8_roster PUBLIC engine_objects utility)
 target_check_style(engine_mm8_roster)
@@ -40,7 +41,7 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_mm8_executable)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_executable)
 
-    add_library(test_engine_mm8_roster OBJECT Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp)
+    add_library(test_engine_mm8_roster OBJECT Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp)
     target_link_libraries(test_engine_mm8_roster PUBLIC testing_unit engine_mm8_roster)
     target_check_style(test_engine_mm8_roster)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)

@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <string>
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/MM8/MM8RecruitCatalog.h"
 
 #include "Engine/ArenaEnumFunctions.h"
 #include "Engine/AssetsManager.h"
@@ -52,10 +54,12 @@ int gold_transaction_amount;
 
 static NPCData *mm8RecruitmentOfferNpc = nullptr;
 static int mm8RecruitmentOfferEvent = 0;
+static std::optional<mm8::RecruitIdentity> mm8RecruitmentOfferIdentity;
 
 void cancelMM8RecruitmentOffer() {
     mm8RecruitmentOfferNpc = nullptr;
     mm8RecruitmentOfferEvent = 0;
+    mm8RecruitmentOfferIdentity.reset();
 }
 
 static constexpr std::array<Vec2f, 20> pMonsterArenaPlacements = {{
@@ -676,12 +680,15 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         eventId = npcData->dialogue_6_evt_id;
     }
 
-    if (engine->gameTitle() == GameTitle::MM8 && eventId >= 600 && eventId <= 649) {
+    const auto recruitIdentity = engine->gameTitle() == GameTitle::MM8 ? mm8::resolveNativeRecruitOffer(eventId) : std::nullopt;
+    if (recruitIdentity) {
         // MM8-Rel.exe 0x4B4D70: each roster member has two consecutive npctext rows, offer then refusal.
+        const int rosterIndex = *recruitIdentity->nativeRosterIndex;
         topicEventId = eventId;
         mm8RecruitmentOfferNpc = npcData;
         mm8RecruitmentOfferEvent = eventId;
-        current_npc_text = pNPCTopics[197 + 2 * (eventId - 600)].pText;
+        mm8RecruitmentOfferIdentity = recruitIdentity;
+        current_npc_text = pNPCTopics[197 + 2 * rosterIndex].pText;
         return DIALOGUE_MM8_RECRUIT_OFFER;
     }
 
@@ -744,8 +751,9 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
     if (engine->gameTitle() != GameTitle::MM8 ||
         (topic != DIALOGUE_MM8_RECRUIT_JOIN && topic != DIALOGUE_MM8_RECRUIT_DECLINE))
         return false;
+    const auto recruitIdentity = mm8::resolveNativeRecruitOffer(topicEventId);
     if (mm8RecruitmentOfferNpc != npcData || mm8RecruitmentOfferEvent != topicEventId ||
-        topicEventId < 600 || topicEventId > 649 || !pDialogueWindow)
+        !recruitIdentity || recruitIdentity != mm8RecruitmentOfferIdentity || !pDialogueWindow)
         return false;
     // Only a current offer's actual confirmation buttons can submit this transaction. Reopening the NPC's
     // main dialogue must not make a queued confirmation from an earlier offer valid again.
@@ -760,7 +768,7 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
     if (!std::ranges::contains(events, topicEventId))
         return false;
 
-    const int rosterIndex = topicEventId - 600;
+    const int rosterIndex = *recruitIdentity->nativeRosterIndex;
     if (topic == DIALOGUE_MM8_RECRUIT_JOIN) {
         std::array<int, 5> rosterIds;
         rosterIds.fill(-1);

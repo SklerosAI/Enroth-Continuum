@@ -339,9 +339,10 @@ GAME_TEST(MM8Recruitment, NativeFirstMapDeliveryUnlocksRecruitment) {
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2); // The native conversation reveals its delivery topic.
     ASSERT_EQ(pNPCStats->pNPCData[1].dialogue_2_evt_id, 21);
     pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2); // Accept the delivery and receive its item.
-    ASSERT_TRUE(pParty->hasItem(static_cast<ItemId>(617)));
+    ASSERT_EQ(pParty->pPickedItem.itemId, static_cast<ItemId>(617));
     ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 12);
-    exitNativeRecruitHouse(game);
+    exitNativeRecruitHouse(game); // Ordinary house exit puts the received item in the hero's inventory.
+    ASSERT_TRUE(pParty->hasItem(static_cast<ItemId>(617)));
 
     enterNativeRecruitHouse(game, static_cast<HouseId>(237));
     selectNativeHouseResident(game, 32);

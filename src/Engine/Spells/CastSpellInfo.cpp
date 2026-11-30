@@ -1114,8 +1114,8 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     Item *item = pParty->pCharacters[pCastSpell->targetCharacterIndex].inventory.entry(pCastSpell->targetInventoryIndex).get();
                     item->UpdateTempBonus(pParty->GetPlayingTime());
-                    if (item->itemId == ITEM_BLASTER ||
-                            item->itemId == ITEM_BLASTER_RIFLE ||
+                    const bool blaster = engine->gameTitle() != GameTitle::MM8 && (item->itemId == ITEM_BLASTER || item->itemId == ITEM_BLASTER_RIFLE); // MM8's 64 and 65 are crossbows.
+                    if (blaster ||
                             item->IsBroken() ||
                             item->rarity() != RARITY_COMMON ||
                             item->specialEnchantment != ITEM_ENCHANTMENT_NULL ||

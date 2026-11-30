@@ -20,6 +20,7 @@
 
 static constexpr MonsterId MM8_MONSTER_OGRE_WARRIOR = static_cast<MonsterId>(32);
 static constexpr ItemId MM8_ITEM_LONGSWORD = static_cast<ItemId>(1);
+static constexpr ItemId MM8_ITEM_REGNAN_CROSSBOW = static_cast<ItemId>(65); // MM7's blaster rifle number.
 
 static void createHero(EngineController &game, Class clazz) {
     // Creates the MM8 hero of the given race through the creation screen, and enters the first map.
@@ -222,4 +223,25 @@ GAME_TEST(MM8SpellsSF, NoviceDayOfTheGodsActsAsExpert) {
 
     EXPECT_EQ(buffTape.back().first - timeTape.front(), Duration::fromHours(3 * 5));
     EXPECT_EQ(buffTape.back().second, 25);
+}
+
+GAME_TEST(MM8SpellsSF, VampiricWeaponTakesRegnanCrossbow) {
+    // Vampiric Weapon refused the Regnan Crossbow, whose item number is MM7's blaster rifle's. MM8 has no blasters, so
+    // it enchants it. MM8 has no spellbook page yet, so the cast is the message the spellbook's second click sends.
+    createHero(game, CLASS_MM8_VAMPIRE);
+    giveSkill(SKILL_DARK, 5, MASTERY_EXPERT);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    const Item &crossbow = *hero.inventory.add(Pointi(0, 0), Item(MM8_ITEM_REGNAN_CROSSBOW));
+    auto enchantmentTape = tapes.custom([&crossbow] { return crossbow.specialEnchantment; });
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+
+    game.tick();
+    castFromSpellbook(game, SPELL_DARK_VAMPIRIC_WEAPON);
+    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.tick();
+
+    EXPECT_EQ(enchantmentTape, tape(ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_VAMPIRIC));
+    EXPECT_MISSES(statusTape, std::string("Spell failed"));
 }

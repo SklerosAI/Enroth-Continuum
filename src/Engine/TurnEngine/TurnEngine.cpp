@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdlib>
 #include <utility>
 
@@ -107,8 +108,8 @@ void stru262_TurnBased::Start() {
     AIDirection v30;  // [sp+Ch] [bp-68h]@10
     AIDirection v31;  // [sp+28h] [bp-4Ch]@10
     AIDirection a3;   // [sp+44h] [bp-30h]@10
-    int activ_players[4] {};
-    int players_recovery_time[4] {};
+    std::array<int, 5> activ_players{};
+    std::array<int, 5> players_recovery_time{};
     int a_players_count;
     int i, j;
     int temp;
@@ -123,13 +124,14 @@ void stru262_TurnBased::Start() {
     this->turn_stage = TE_WAIT;
     this->pQueue.resize(0);
 
-    for (unsigned pl_id = 0; pl_id < 4; ++pl_id) {
+    for (unsigned pl_id = 0; pl_id < pParty->pCharacters.size(); ++pl_id) {
         if (pParty->pCharacters[pl_id].CanAct()) {
             TurnBased_QueueElem &element = this->pQueue.emplace_back();
             element.uPackedID = Pid(OBJECT_Character, pl_id);
             element.AI_action_type = TE_AI_PURSUE;
             element.uActionLength = 0_ticks;
-            pParty->pTurnBasedCharacterRecoveryTimes[this->pQueue.size() - 1] = 0_ticks;
+            const size_t recoveryIndex = engine->gameTitle() == GameTitle::MM8 ? pl_id : this->pQueue.size() - 1;
+            pParty->pTurnBasedCharacterRecoveryTimes[recoveryIndex] = 0_ticks;
         }
     }
 
@@ -325,7 +327,7 @@ void stru262_TurnBased::StartTurn() {
 
     pending_actions = 0;
     // add player to queue if he can act
-    for (player_num = 0; player_num < 4; ++player_num) {
+    for (player_num = 0; player_num < pParty->pCharacters.size(); ++player_num) {
         for (j = 0; j < this->pQueue.size(); ++j) {
             if (pQueue[j].uPackedID.type() == OBJECT_Character) {
                 if (pParty->pCharacters[pQueue[j].uPackedID.id()].CanAct() && (player_num == pQueue[j].uPackedID.id()))

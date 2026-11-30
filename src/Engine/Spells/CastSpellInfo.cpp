@@ -560,7 +560,7 @@ void CastSpellInfoHelpers::castSpell() {
             return;
         }
 
-        if (isRacialSpell(pCastSpell->uSpellID) && !pPlayer->CanCastSpell(uRequiredMana)) {
+        if (isRacialSpell(pCastSpell->uSpellID) && pCastSpell->uSpellID != SPELL_DRAGON_FLIGHT && !pPlayer->CanCastSpell(uRequiredMana)) { // Flight checks indoors first.
             pAudioPlayer->playUISound(spellFailSound());
             setSpellRecoveryWithoutReaction(pCastSpell, recoveryTime); // MM8-Rel.exe 0x42637D, then 0x42DE28.
             pCastSpell->uSpellID = SPELL_NONE;
@@ -1114,8 +1114,8 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     Item *item = pParty->pCharacters[pCastSpell->targetCharacterIndex].inventory.entry(pCastSpell->targetInventoryIndex).get();
                     item->UpdateTempBonus(pParty->GetPlayingTime());
-                    if (item->itemId == ITEM_BLASTER ||
-                            item->itemId == ITEM_BLASTER_RIFLE ||
+                    const bool blaster = engine->gameTitle() != GameTitle::MM8 && (item->itemId == ITEM_BLASTER || item->itemId == ITEM_BLASTER_RIFLE); // MM8's 64 and 65 are crossbows.
+                    if (blaster ||
                             item->IsBroken() ||
                             item->rarity() != RARITY_COMMON ||
                             item->specialEnchantment != ITEM_ENCHANTMENT_NULL ||
@@ -2176,6 +2176,9 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x42A6BF casts Novice as Expert.
+                            [[fallthrough]];
                         case MASTERY_EXPERT:
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(5 * spell_level);
@@ -2183,7 +2186,6 @@ void CastSpellInfoHelpers::castSpell() {
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(15 * spell_level);
                             break;
-                        case MASTERY_NOVICE:
                         default:
                             assert(false);
                     }
@@ -2983,9 +2985,9 @@ void CastSpellInfoHelpers::castSpell() {
                     int spell_power;
 
                     switch (spell_mastery) {
-                        case MASTERY_NOVICE: // MM6 have different durations
                         default:
-                            assert(false);
+                            assert(spell_mastery == MASTERY_NOVICE && engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x42C203 casts Novice as Expert.
+                            [[fallthrough]];
                         case MASTERY_EXPERT:
                             spell_duration = Duration::fromHours(3 * spell_level);
                             spell_power = 3 * spell_level + 10;
@@ -3390,6 +3392,9 @@ void CastSpellInfoHelpers::castSpell() {
                     Duration spell_duration;
 
                     switch (spell_mastery) {
+                        case MASTERY_NOVICE:
+                            assert(engine->gameTitle() == GameTitle::MM8); // MM8-Rel.exe 0x42CFDC casts Novice as Expert.
+                            [[fallthrough]];
                         case MASTERY_EXPERT:
                         case MASTERY_MASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(5 * spell_level);
@@ -3397,7 +3402,6 @@ void CastSpellInfoHelpers::castSpell() {
                         case MASTERY_GRANDMASTER:
                             spell_duration = Duration::fromHours(1) + Duration::fromMinutes(15 * spell_level);
                             break;
-                        case MASTERY_NOVICE:
                         default:
                             assert(false);
                     }

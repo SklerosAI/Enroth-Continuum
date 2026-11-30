@@ -1830,6 +1830,7 @@ void Game::gameLoop() {
                 }
                 for (Character &character : pParty->pCharacters) {
                     character.ResetAllConditions();
+                    character.mm8CharacterBuffs.fill(SpellBuff());
                     character.pCharacterBuffs.fill(
                         SpellBuff());  // ???
                                        // memset(pParty->pCharacters[i].conditions_times.data(),

@@ -1637,7 +1637,7 @@ int Character::ReceiveSpecialAttackEffect(MonsterSpecialAttack attType, Actor *p
                 if (!entry->IsBroken() && (entry->type() == ITEM_TYPE_BOW || entry->type() == ITEM_TYPE_SINGLE_HANDED || entry->type() == ITEM_TYPE_TWO_HANDED))
                     itemstobreaklist.push_back(entry);
 
-            if (engine->gameTitle() == GameTitle::MM7) {
+            if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8) {
                 if (itemstobreaklist.empty()) return 0;
             } else if (!itemstobreaklist.empty()) {
                 return 0;
@@ -5210,6 +5210,8 @@ void Character::Zero() {
     for (auto& buf : pCharacterBuffs) {
         buf.Reset();
     }
+    for (SpellBuff &buff : mm8CharacterBuffs)
+        buff.Reset();
     // Spells
     bHaveSpell.fill(false);
     mm8KnownSpells.fill(false);

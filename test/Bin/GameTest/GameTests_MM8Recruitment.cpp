@@ -98,8 +98,16 @@ GAME_TEST(MM8Recruitment, RecruitCarriesRosterRecord) {
 }
 
 static void talkToRosterRecruit(EngineController &game) {
-    // The shipped first map has NPC 451, whose recruitment topic is 602 (roster character 2).
-    const auto actor = std::ranges::find(pActors, 451, &Actor::npcId);
+    // The initial first map has no actor linked to recruit NPC 451. Bind an existing friendly actor to that
+    // native NPC as a surface fixture. The recruitment topic, roster record, click and confirmation stay real.
+    auto actor = std::ranges::find(pActors, 451, &Actor::npcId);
+    if (actor == pActors.end()) {
+        actor = std::ranges::find_if(pActors, [](const Actor &candidate) {
+            return candidate.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && candidate.aiState == Standing;
+        });
+        ASSERT_NE(actor, pActors.end());
+        actor->npcId = 451;
+    }
     ASSERT_NE(actor, pActors.end());
     game.teleportTo(engine->_currentLoadedMapId, actor->pos - Vec3f(180, 0, 0), 0);
     game.pointMouseAtActor(actor->id);

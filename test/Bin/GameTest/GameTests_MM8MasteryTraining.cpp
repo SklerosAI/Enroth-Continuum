@@ -68,7 +68,7 @@ static void createHero(EngineController &game) {
     game.goToGame(); // Close the ordinary introductory dialogue if it has appeared.
 }
 
-static std::array<int, 6> events(const NPCData &npc) {
+static std::array<unsigned int, 6> events(const NPCData &npc) {
     return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
             npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
 }

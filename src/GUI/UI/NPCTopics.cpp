@@ -73,7 +73,7 @@ struct MM8MasteryOffer {
     std::string npcName;
     unsigned int portrait;
     HouseId house;
-    std::array<int, 6> events;
+    std::array<unsigned int, 6> events;
     size_t rosterIndex;
     int activeIndex;
     MapId map;
@@ -97,7 +97,7 @@ void cancelMM8RecruitmentOffer() {
     mm8RecruitmentOfferIdentity.reset();
 }
 
-static std::array<int, 6> npcEvents(const NPCData &npc) {
+static std::array<unsigned int, 6> npcEvents(const NPCData &npc) {
     return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
             npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
 }

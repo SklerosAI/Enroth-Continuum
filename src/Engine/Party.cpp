@@ -540,7 +540,7 @@ static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharac
 void Party::createDefaultParty() {
     if (engine->gameTitle() == GameTitle::MM8) {
         Character &hero = pCharacters.rosterAt(0);
-        hero.mm8RosterReceiptBit = roster[0].questBit;
+        hero.mm8RosterReceiptBit = 400;
         hero.uLevel = 1;
         hero.uCurrentFace = hero.uPrevFace = 1;
         hero.uVoiceID = hero.uPrevVoiceID = 1;
@@ -682,6 +682,7 @@ void Party::Reset() {
             loadMM8RosterCharacter(pCharacters.rosterAt(i), roster[i]);
 
         Character &hero = pCharacters.rosterAt(0);
+        hero.mm8RosterReceiptBit = roster[0].questBit;
         hero.uLevel = 1;
         hero.uCurrentFace = hero.uPrevFace = 1;
         hero.uVoiceID = hero.uPrevVoiceID = 1;

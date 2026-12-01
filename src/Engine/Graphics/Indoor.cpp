@@ -1026,11 +1026,8 @@ void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDe
             pStationaryLightsStack->AddLight(decoration.vPosition + Vec3f(0, 0, definition->uDecorationHeight),
                                             definition->uLightRadius, color, _4E94D0_light_type);
         }
-        if (!decoration.uEventID && decoration.IsInteractive() && interactiveDecorations < 124) {
+        if (!decoration.uEventID && decoration.IsInteractive() && interactiveDecorations < 124)
             decoration.eventVarId = interactiveDecorations++;
-            if (!engine->_persistentVariables.decorVars[decoration.eventVarId])
-                decoration.uFlags |= LEVEL_DECORATION_INVISIBLE;
-        }
     }
     pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pParty->pos);
     pBLVRenderParams->uPartyEyeSectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, pParty->eyeLevel));

@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <climits>
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -30,6 +31,8 @@
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8CharacterRecord.h"
+#include "Engine/Snapshots/MM8InventorySnapshot.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -133,6 +136,10 @@ void Party::generateMM8GuildStock(HouseId house) {
 }
 
 void Party::zero(bool resetMouseCursor) {
+    const bool mm8 = (engine ? engine->gameTitle() : pCharacters.gameTitle()) == GameTitle::MM8;
+    Item freshNativeNull;
+    if (mm8)
+        freshNativeNull.mm8RawRecord.emplace();
     height = engine ? engine->config->gameplay.PartyHeight.value() : 192;
     eyeLevel = engine ? engine->config->gameplay.PartyEyeLevel.value() : 160;
     mm8DefaultHeight = height;
@@ -211,25 +218,41 @@ void Party::zero(bool resetMouseCursor) {
         buff.Reset();
     // Constructing a detached Party must not reset the live mouse cursor.
     // Explicit Zero()/Reset() preserve the existing live cursor reset.
+    // MM8's full reset clears the native suffix, unlike an ordinary item Reset that retains MAX/padding.
+    if (mm8)
+        pPickedItem = freshNativeNull;
     if (resetMouseCursor && mouse)
         takeHoldingItem();
-    else
+    else if (!mm8)
         pPickedItem.Reset();
     uFlags = 0;
 
     for (HouseId i : standartItemsInShops.indices())
         for (int j = 0; j < 12; ++j)
-            standartItemsInShops[i][j].Reset();
+            if (mm8)
+                standartItemsInShops[i][j] = freshNativeNull;
+            else
+                standartItemsInShops[i][j].Reset();
 
     for (HouseId i : specialItemsInShops.indices())
         for (int j = 0; j < 12; ++j)
-            specialItemsInShops[i][j].Reset();
+            if (mm8)
+                specialItemsInShops[i][j] = freshNativeNull;
+            else
+                specialItemsInShops[i][j].Reset();
 
     for (HouseId i : spellBooksInGuilds.indices())
         for (int j = 0; j < 12; ++j)
-            spellBooksInGuilds[i][j].Reset();
+            if (mm8)
+                spellBooksInGuilds[i][j] = freshNativeNull;
+            else
+                spellBooksInGuilds[i][j].Reset();
 
     mm8SpellBooksInGuilds.assign(std::to_underlying(HOUSE_172) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD) + 1, {});
+    if (mm8)
+        for (auto &guild : mm8SpellBooksInGuilds)
+            for (auto &group : guild)
+                group.fill(freshNativeNull);
 
     pHireling1Name.clear();
     pHireling2Name.clear();
@@ -244,9 +267,13 @@ void Party::zero(bool resetMouseCursor) {
 
     // Characters
     pCharacters.configureForTitle(engine ? engine->gameTitle() : pCharacters.gameTitle());
+    const MM8CharacterRecord emptyNativeCharacter;
+    const MM8InventoryContext emptyNativeInventory({});
     for (Character &player : pCharacters.roster()) {
         player.Zero();
-        if (engine && engine->gameTitle() == GameTitle::MM6)
+        if (mm8)
+            applyMM8Inventory(emptyNativeCharacter, emptyNativeInventory, &player.inventory);
+        else if (engine && engine->gameTitle() == GameTitle::MM6)
             player.inventory = CharacterInventory::forMM6();
     }
 
@@ -791,7 +818,9 @@ void Party::Reset() {
     mm8AutonoteBits.reset();
 
     _questBits.reset();
-    if (engine->gameTitle() == GameTitle::MM6) { // The party reset in MM6.exe sets these two.
+    if (engine->gameTitle() == GameTitle::MM8) {
+        _questBits.set(static_cast<QuestBit>(85)); // MM8-Rel.exe 0x492461..0x49246C.
+    } else if (engine->gameTitle() == GameTitle::MM6) { // The party reset in MM6.exe sets these two.
         _questBits.set(QBIT_MM6_LETTER_FOR_POTBELLO);
         _questBits.set(QBIT_MM6_LETTER_QUEST_OPEN);
     } else if (engine->gameTitle() == GameTitle::MM7) { // MM6/MM8 use their own quest-bit meanings.
@@ -805,6 +834,12 @@ void Party::Reset() {
 
     isArtifactGenerated.fill(false);
     mm8GeneratedArtifacts.fill(false);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8-Rel.exe 0x492370..0x4923D8 marks these native artifacts unavailable at new-game initialization.
+        static constexpr std::array<int, 12> initiallyGenerated = {501, 502, 503, 504, 508, 509, 516, 519, 523, 539, 540, 541};
+        for (int id : initiallyGenerated)
+            mm8GeneratedArtifacts[id - 500] = true;
+    }
     isArtifactCollected.fill(false);
     artifactCollectionInitialized = false;
     artifactCollectionVersion = 0;

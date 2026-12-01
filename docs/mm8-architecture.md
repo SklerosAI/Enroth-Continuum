@@ -447,9 +447,14 @@ charges and store their low byte as the maximum. InitSpecial sign-extends its si
 
 The native guild bank has twelve physical rows of twelve items for each guild house. Native restocking generates
 all 144 records in row order, while ordinary school selection exposes only the first nine rows. The remaining rows
-are generated storage, not empty padding or three additional semantic schools. Current runtime storage and visible
-stock generation still cover nine rows and a smaller visible stock. Complete bank ownership and native restock
-random-draw parity remain open. Save capture must retain unrepresented rows rather than synthesize them.
+are generated storage, not empty padding or three additional semantic schools. The runtime owns all twelve physical
+rows and generates 144 records with the native per-house limit. Ordinary school selection still exposes nine rows.
+The detached party field projection owns the cursor, normal and special stock for houses 1 through 52, all guild
+records for houses 139 through 172 and their refresh deadlines. Loading this group never refreshes it. Native shop
+row zero and its clock remain in original backing, and no independent house 53 owner is invented over native aliases.
+All captured stock and cursor values require current item-owned backing, including null records.
+Runtime deadline conversion checks both the timestamp and its difference from staged playing time before arithmetic.
+Raw inspection retains all signed 64-bit clock values. Unsupported runtime values refuse before publication.
 
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
@@ -536,7 +541,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
-- [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h)
+- [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h), [MM8PartyItemStores.h](../src/Engine/Snapshots/MM8PartyItemStores.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
 - [MM8LiveItems.h](../src/Engine/Snapshots/MM8LiveItems.h), [MM8ChestSnapshot.h](../src/Engine/Snapshots/MM8ChestSnapshot.h)

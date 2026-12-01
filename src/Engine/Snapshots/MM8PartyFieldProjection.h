@@ -14,7 +14,7 @@ struct Party;
  * Owns all fifty runtime records and their occupied order, independently of the live engine's title.
  *
  * This remains a partial field projection. Resistance and personal-buff bridges cover only their audited runtime
- * subsets and refuse unsupported representations. Beacons, presentation fields, party buffs/stocks/timers and
+ * subsets and refuse unsupported representations. Beacons, presentation fields, party buffs, remaining timers and
  * session resources are not reconstructed. It must not be published as a playable Party or admitted as a session save.
  * No native new-game backing is fabricated. Future custom instances require extended ownership/persistence;
  * native capture refuses any roster shape other than the fifty original native records, including inactive extras.
@@ -31,7 +31,7 @@ class MM8PartyFieldProjection {
     const Party &party() const;
     const MM8PartyRecord &originalBacking() const { return _backing; }
 
-    /** Captures all fifty covered character groups and globals into a copy. Any refusal preserves this object. */
+    /** Captures all fifty covered character groups, globals and represented item stores into a copy. Any refusal preserves this object. */
     MM8PartyRecord capture() const;
 
  private:

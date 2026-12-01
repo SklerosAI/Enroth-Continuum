@@ -139,9 +139,9 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,406 unit tests with three expected MM6 reference-data skips and all 158
+The latest integration checkpoint passes 1,416 unit tests with three expected MM6 reference-data skips and all 162
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
-plus audited party globals. Unsupported values refuse conversion while original backing is retained. Unmapped
+plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion while original backing is retained. Unmapped
 buff metadata/lifecycles, other character fields and whole-session reconstruction remain open.
 Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
 indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
@@ -165,8 +165,10 @@ contexts. Native actor gold, reagent drops, artifact ledgers, generated override
 alchemy retain their audited owner contracts. Grid body bytes survive ordinary unequip/insertion, and native
 paperdoll swaps clear the departing byte. Exact cached and reloaded item bytes pass through both map types after
 ordinary inventory/cursor/drop input. The owned-map sweep covers actor, sprite and chest leaves. These additions do
-not open session-save admission. Inherited Oracle reward semantics, complete native guild-bank storage/restock
-parity and whole-session ownership remain open.
+not open session-save admission. Guild storage now owns all twelve physical groups, with native 144-draw restocking
+and unchanged school selection. Detached item stores retain row-zero backing and safe expired deadlines without
+refreshing during decode. Cursor transfers into inactive inventories, late stock refusals and the bounded-stack
+composition have controls. Inherited Oracle reward semantics and whole-session ownership remain open.
 The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots with
 neutral metadata, black-potion receipts and daily Divine Intervention/Armageddon counters. Raw groups preserve
 unsigned values and opaque bytes. Runtime projection refuses signed narrowing, noncanonical receipts, unsupported

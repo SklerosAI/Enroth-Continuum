@@ -260,3 +260,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   routes. Inventory, paperdoll, chest, actor and sprite controls, full unit/MM8/MM7/MM6 suites, lint and a fresh-process
   MM7 save pair pass. The built helper retains the original MM8 icon. Native session saves, complete guild stock
   storage/restocking and extended custom character persistence remain open.
+- 2026-12-01: Added complete native MM8 guild physical stock and 144-draw restocking, plus detached cursor,
+  shop/guild item stores and checked refresh deadlines in the native party projection. Unit/MM8 suites, focused
+  legacy controls and an MM7 fresh-process save pair pass. Native session saves and custom instance persistence
+  remain open.

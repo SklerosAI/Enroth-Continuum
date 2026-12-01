@@ -1,5 +1,6 @@
 #include <array>
 #include <limits>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -11,6 +12,7 @@
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyItemStores.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -90,6 +92,14 @@ static MM8PartyRecord nativeFixture() {
     globals.questBits.set(512);
     globals.autonoteBits.set(300);
     replaceMM8PartyGlobals(globals, &record);
+    // Only synthetic fixtures initialize the complete native-shaped store group. Production requires source backing.
+    auto stores = std::make_unique<MM8PartyItemStores>();
+    const auto oldStores = std::make_unique<MM8PartyItemStores>();
+    readMM8PartyItemStores(record, oldStores.get());
+    stores->normal[0] = oldStores->normal[0];
+    stores->special[0] = oldStores->special[0];
+    stores->shopRefreshTicks[0] = oldStores->shopRefreshTicks[0];
+    replaceMM8PartyItemStores(*stores, &record);
     return record;
 }
 
@@ -376,4 +386,56 @@ UNIT_TEST(MM8PartyFieldProjection, LateInactiveFieldRefusalsDoNotPublishEarlierE
         EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), MM8InventoryContext({})), Exception);
         EXPECT_EQ(bytesOf(invalid), before);
     }
+}
+
+UNIT_TEST(MM8PartyFieldProjection, CursorAndAllPhysicalStockGroupsComposeWithInactiveInventory) {
+    MM8PartyRecord original = nativeInventoryFixture();
+    auto stores = std::make_unique<MM8PartyItemStores>();
+    readMM8PartyItemStores(original, stores.get());
+    stores->cursor = inventoryItem(ITEM_CRUDE_LONGSWORD, 201, 7);
+    stores->normal[1][0] = inventoryItem(ITEM_ELVEN_SABER, 202);
+    stores->special[52][11] = inventoryItem(static_cast<ItemId>(802), 203);
+    for (size_t house = 0; house < stores->guild.size(); ++house) {
+        for (size_t group = 0; group < stores->guild[house].size(); ++group)
+            stores->guild[house][group][11] = inventoryItem(static_cast<ItemId>(802), 1 + house + group);
+        stores->guildRefreshTicks[house] = Time::fromDays(10 + house).ticks();
+    }
+    stores->shopRefreshTicks[52] = -100; // An expired deadline is retained, never refreshed by decoding.
+    replaceMM8PartyItemStores(*stores, &original);
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(original));
+    ASSERT_EQ(projected.party().mm8SpellBooksInGuilds.size(), 34);
+    ASSERT_EQ(projected.party().mm8SpellBooksInGuilds[33].size(), 12);
+    EXPECT_EQ(projected.party().mm8SpellBooksInGuilds[33][11][11].itemId, static_cast<ItemId>(802));
+    auto &inactive = projected.party().pCharacters.rosterAt(20).inventory;
+    const Item transferred = projected.party().pPickedItem;
+    ASSERT_TRUE(inactive.tryAdd(Pointi(3, 0), transferred, InventoryItemGeometry{transferred.itemId, Sizei(2, 1)}));
+    projected.party().pPickedItem.Reset();
+    // Current owner metadata, including the nonzero BODY byte, follows the item into an inactive character.
+    auto character = original.character(20);
+    character.replaceRawItem(1, stores->cursor);
+    character.setRawInventoryCell(3, 2);
+    character.setRawInventoryCell(4, -4);
+    MM8PartyRecord expected = original;
+    expected.replaceCharacter(20, character);
+    stores->cursor.reset();
+    replaceMM8PartyItemStores(*stores, &expected);
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(expected));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+}
+
+UNIT_TEST(MM8PartyFieldProjection, LastHiddenStockRefusalCannotPublishEarlierCharacterOrGlobalEdits) {
+    const MM8PartyRecord original = nativeInventoryFixture();
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    projected.party().pCharacters.rosterAt(0).health = 12345;
+    projected.party().uNumGold = 54321;
+    // Concrete items need their own native source. A raw-absent late item cannot borrow destination backing.
+    projected.party().mm8SpellBooksInGuilds[33][11][11].itemId = static_cast<ItemId>(802);
+    projected.party().mm8SpellBooksInGuilds[33][11][11].mm8RawRecord.reset();
+    MM8PartyRecord output = original;
+    EXPECT_THROW(output = projected.capture(), Exception);
+    EXPECT_EQ(bytesOf(output), bytesOf(original));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+    EXPECT_EQ(projected.party().pCharacters.rosterAt(0).health, 12345);
+    EXPECT_EQ(projected.party().uNumGold, 54321);
 }

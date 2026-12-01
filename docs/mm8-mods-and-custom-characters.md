@@ -64,7 +64,10 @@ to produce a native-shaped output.
 
 The supported native inventory graph uses the same `CharacterInventory` and item-owned backing for active and
 inactive records. Explicit definition footprints and retained empty-slot metadata avoid a separate custom-character
-inventory path. This does not implement extended character storage or a custom definition loader.
+inventory path. This does not implement extended character storage or a custom definition loader. The detached
+party item-store bridge owns cursor and stock independently of roster identities. The outer native party projection
+still refuses an extended roster, so future custom persistence must compose its own character owners without
+silently discarding inactive instances or repurposing a vanilla record.
 
 ## Minotaur and Minotaur Lord
 

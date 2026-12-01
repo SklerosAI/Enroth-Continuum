@@ -7,6 +7,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         EnumSnapshots.cpp
         MM8PartyRecord.cpp
         MM8PartyGlobals.cpp
+        MM8PartyItemStores.cpp
         MM8PartyFieldProjection.cpp
         MM8CharacterSnapshot.cpp
         MM8CharacterResistances.cpp
@@ -31,6 +32,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         EnumSnapshots.h
         MM8PartyRecord.h
         MM8PartyGlobals.h
+        MM8PartyItemStores.h
         MM8PartyFieldProjection.h
         MM8CharacterSnapshot.h
         MM8CharacterResistances.h
@@ -57,7 +59,7 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_item_snapshot PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_item_snapshot)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_item_snapshot)
-    add_library(test_engine_mm8_party_globals OBJECT Tests/MM8PartyGlobals_ut.cpp Tests/MM8PartyFieldProjection_ut.cpp)
+    add_library(test_engine_mm8_party_globals OBJECT Tests/MM8PartyGlobals_ut.cpp Tests/MM8PartyFieldProjection_ut.cpp Tests/MM8PartyItemStores_ut.cpp)
     target_link_libraries(test_engine_mm8_party_globals PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_party_globals)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_party_globals)

@@ -39,7 +39,7 @@ GAME_TEST(MM8SessionResources, SelectedOwnedTablesFreezeWithoutSimulationOrRando
         ASSERT_NE(view.entities, nullptr);
         EXPECT_FALSE(view.entities->bindings().monsters.empty());
         EXPECT_EQ(view.overlays.definitions(), pOverlayTable->overlays.size());
-        EXPECT_NO_THROW(captureMM8NewSessionNpcs(view.npcs, *pNPCStats));
+        // Main Menu has not initialized live NPC names. Frozen NPC capture has separate post-initialization controls.
         EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), gameplay);
         EXPECT_EQ(vrng->peek(1000000), visual);
         checked = true;

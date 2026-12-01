@@ -98,8 +98,12 @@ static MM8MapEntityContext entities() {
 }
 
 static Blob minimalGames() {
-    // Entirely synthetic zero-geometry indoor resource, never proprietary data or a playable campaign fixture.
-    Blob base = Blob::fromString(std::string(sizeof(BLVHeader_MM7) + 10 * 4, '\0'));
+    // A valid empty indoor resource still owns outside sector0. The other nine counted sections stay empty.
+    std::string bytes(sizeof(BLVHeader_MM7) + 4 * sizeof(uint32_t), '\0');
+    bytes[sizeof(BLVHeader_MM7) + 3 * sizeof(uint32_t)] = 1; // Vertices, faces, extras, then one sector.
+    bytes.append(sizeof(BLVSector_MM8), '\0');
+    bytes.append(6 * sizeof(uint32_t), '\0'); // Doors, decorations, lights, BSP, spawns and outlines.
+    Blob base = Blob::fromString(std::move(bytes));
     Blob result;
     BlobOutputStream output(&result);
     LodWriter writer(&output, {LOD_VERSION_MM6_GAME, "synthetic MM8 session resource", "maps"});

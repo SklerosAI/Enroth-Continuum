@@ -314,3 +314,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: The date and controls source checkpoint passes regular MM8, MM7 and MM6 suites and all unit cases
   across default and enabled reference runs. Native MM8 controls art and all-title look/flight remapping are verified
   headlessly. Recorded external-data feasibility without relocating installed files.
+- 2026-12-01: Native-compatible additional characters pass focused roster/session/Inn controls and separate-process
+  external-manifest continuation, including reordered definitions and custom-only parties. Added the illustrated
+  Dragoon/artwork guide. New classes, model registration and admission of new definitions into existing sessions remain open.

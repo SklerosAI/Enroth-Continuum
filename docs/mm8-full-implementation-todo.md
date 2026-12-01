@@ -435,7 +435,9 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   semantics.
 - [ ] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.
 - [ ] **EVT-07** Resolve skipped native event spell execution without substituting an unrelated shared spell.
-- [ ] **EVT-08** Resolve SpecialJump and class-subtraction behavior when required by the reachable content graph.
+- [ ] **EVT-08** Implement SpecialJump's authored launch, carried movement, collision/release and complete save/load
+  ownership. The native script census contains seven instructions across three scripts. Resolve class-subtraction
+  behavior against its reachable native consumers independently.
 - [ ] **EVT-09** Verify event item/recruit rewards under full party, full inventory, occupied cursor and repeated
   execution.
 - [ ] **EVT-10** Verify on-load, on-leave, reload, periodic and date-trigger registration, evaluation and dispatch
@@ -687,7 +689,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 
 - [ ] **CUSTOM-01** Provide an external local MM8 definition/asset directory and a documented minimal recruit example.
 - [ ] **CUSTOM-02** Validate a whole definition pack atomically before publishing any class or offer.
-- [ ] **CUSTOM-03** Keep stable namespaced instance IDs, definition IDs and positive definition versions separate.
+- [x] **CUSTOM-03** Keep stable namespaced instance IDs, definition IDs and positive definition versions separate.
 - [ ] **CUSTOM-04** Validate names, descriptions, class references, level, attributes, skills, spells and legal
   starting equipment.
 - [ ] **CUSTOM-05** Register new classes through ordinary catalog/rule queries instead of per-recruit interpreter
@@ -695,9 +697,9 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-06** Validate portrait/mood sequences, voice, body/paperdoll bindings and native fallback behavior.
 - [ ] **CUSTOM-07** Validate availability predicates, quest conditions, fees, one-time offers and required
   capabilities.
-- [ ] **CUSTOM-08** Extend the existing title-owned retained roster beyond fifty native records without stealing any
+- [x] **CUSTOM-08** Extend the existing title-owned retained roster beyond fifty native records without stealing any
   vanilla slot.
-- [ ] **CUSTOM-09** Preserve the active five-member limit and one common roster/inventory implementation.
+- [x] **CUSTOM-09** Preserve the active five-member limit and one common roster/inventory implementation.
 - [ ] **CUSTOM-10** Complete extended character bodies, inventory, progression, conditions, spells, buffs, resources
   and preview ownership in saves.
 - [ ] **CUSTOM-11** Retain inactive custom characters and their complete state during capture, travel and load.
@@ -705,22 +707,27 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [ ] **CUSTOM-13** Preserve cost-paid and one-time receipts across repeated offers, map refill and fresh load.
 - [ ] **CUSTOM-14** Keep delayed casts, actor/projectile sources, buffs, selection, portrait caches and beacons
   identity-safe through reorder.
-- [ ] **CUSTOM-15** Keep manifest insertion/reordering from renumbering existing instances or changing saved
+- [x] **CUSTOM-15** Keep manifest insertion/reordering from renumbering existing instances or changing saved
   identities.
-- [ ] **CUSTOM-16** Treat changed definition defaults as defaults for new recruits, without resetting existing
+- [x] **CUSTOM-16** Treat changed definition defaults as defaults for new recruits, without resetting existing
   progression.
 - [ ] **CUSTOM-17** Implement definition-version compatibility/migration and clear missing-pack refusal before
   publication.
 - [ ] **CUSTOM-18** Preserve compatible disabled state inertly where supported and refuse incompatible feature removal
   without deletion.
-- [ ] **CUSTOM-19** Exercise at least two additional synthetic definitions through the actual Inn UI.
+- [x] **CUSTOM-19** Exercise at least two additional synthetic definitions through the actual Inn UI.
 - [ ] **CUSTOM-20** Cover empty/full parties, the fifth slot, repeated hire/decline, dismissal/rehire, inactive
   inventory and travel.
-- [ ] **CUSTOM-21** Verify fresh save/load/resave/further-fresh-load with custom characters and inserted definitions.
+- [x] **CUSTOM-21** Verify fresh save/load/resave/further-fresh-load with custom characters and inserted definitions.
 - [ ] **CUSTOM-22** Verify malformed definitions, late validation failure, missing assets, duplicate IDs and
   interrupted writes preserve old state.
 - [ ] **CUSTOM-23** Keep native capture's extended-shape refusal until complete extended ownership is implemented.
 - [ ] **CUSTOM-24** Document adding an ordinary recruit without editing engine/event/UI/save code.
+- [ ] **CUSTOM-25** Admit newly registered instances into an existing campaign through an explicit atomic path,
+  preserving old bodies, storage indexes and source backing. Validate new defaults against the current calendar
+  and retain their fresh provenance without using factory fallback for missing saved bodies.
+- [x] **CUSTOM-26** Provide an illustrated artwork guide using MM7 Dragoon as the class reference, covering portraits,
+  expressions, Inn art, body/grip layers, equipment fits, conditional forms and optional voices/world sprites.
 
 Source and existing controls: [custom-character specification](mm8-mods-and-custom-characters.md),
 [catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [fork state](../src/Engine/Snapshots/MM8ForkState.h), [resource

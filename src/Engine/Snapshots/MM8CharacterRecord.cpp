@@ -1,0 +1,206 @@
+#include "MM8CharacterRecord.h"
+
+#include <cstring>
+#include <string_view>
+
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+
+// Relative offsets corroborated against the native GOG roster loader and spell consumers.
+static constexpr size_t nameOffset = 0xA8;
+static constexpr size_t nameWidth = 32;
+static constexpr size_t biographyOffset = 0xC8;
+static constexpr size_t biographyWidth = 650;
+static constexpr size_t classOffset = 0x352;
+static constexpr size_t skillsOffset = 0x378;
+static constexpr size_t spellsOffset = 0x406;
+static constexpr size_t receiptOffset = 0x1BF0;
+static constexpr size_t bookOffset = 0x1C44;
+static constexpr size_t quickSpellOffset = 0x1C45;
+static_assert(nameOffset + nameWidth == biographyOffset);
+static_assert(biographyOffset + biographyWidth == classOffset);
+static_assert(skillsOffset + 39 * 2 == 0x3C6);
+static_assert(spellsOffset + 132 == 0x48A);
+static_assert(quickSpellOffset < MM8CharacterRecord::byteSize);
+
+std::string_view MM8CharacterRecord::name() const {
+    return text(nameOffset, nameWidth);
+}
+
+void MM8CharacterRecord::setName(std::string_view name) {
+    setText(nameOffset, nameWidth, name);
+}
+
+std::string_view MM8CharacterRecord::biography() const {
+    return text(biographyOffset, biographyWidth);
+}
+
+void MM8CharacterRecord::setBiography(std::string_view biography) {
+    setText(biographyOffset, biographyWidth, biography);
+}
+
+Class MM8CharacterRecord::classType() const {
+    auto result = mm8::engineClass(readByte(classOffset));
+    if (!result)
+        throw Exception("Unsupported native MM8 character class {}", readByte(classOffset));
+    return *result;
+}
+
+void MM8CharacterRecord::setClassType(Class classType) {
+    auto native = mm8::nativeClass(classType);
+    if (!native)
+        throw Exception("Class has no native MM8 character encoding");
+    writeByte(classOffset, *native);
+}
+
+CombinedSkillValue MM8CharacterRecord::skill(Skill skill) const {
+    auto native = mm8::nativeSkill(skill);
+    if (!native)
+        throw Exception("Skill has no native MM8 character encoding");
+    const unsigned int encoded = readWord(skillsOffset + 2 * *native);
+    auto [level, mastery] = CombinedSkillValue::fromJoinedUnchecked(encoded);
+    if (!CombinedSkillValue::isValid(level, mastery))
+        throw Exception("Invalid native MM8 skill encoding {}", encoded);
+    const CombinedSkillValue value(level, mastery);
+    if (value.joined() != encoded)
+        throw Exception("Unsupported native MM8 skill bits {}", encoded);
+    return value;
+}
+
+void MM8CharacterRecord::setSkill(Skill skill, CombinedSkillValue value) {
+    auto native = mm8::nativeSkill(skill);
+    if (!native || !CombinedSkillValue::isValid(value.level(), value.mastery()) ||
+        value.mastery() < MASTERY_NONE || value.mastery() > MASTERY_GRANDMASTER)
+        throw Exception("Skill has no canonical native MM8 character encoding");
+    writeWord(skillsOffset + 2 * *native, value.joined());
+}
+
+bool MM8CharacterRecord::knowsSpell(SpellId spell) const {
+    auto native = mm8::nativeSpellNumber(spell);
+    if (!native)
+        throw Exception("Spell has no native MM8 character encoding");
+    const unsigned int value = readByte(spellsOffset + *native - 1);
+    if (value > 1)
+        throw Exception("Invalid native MM8 learned-spell byte {}", value);
+    return value != 0;
+}
+
+void MM8CharacterRecord::setSpellKnown(SpellId spell, bool known) {
+    auto native = mm8::nativeSpellNumber(spell);
+    if (!native)
+        throw Exception("Spell has no native MM8 character encoding");
+    writeByte(spellsOffset + *native - 1, known);
+}
+
+int MM8CharacterRecord::spellbookPage() const {
+    const unsigned int page = readByte(bookOffset);
+    if (page >= 12)
+        throw Exception("Unsupported native MM8 spellbook page {}", page);
+    return page;
+}
+
+void MM8CharacterRecord::setSpellbookPage(int page) {
+    if (page < 0 || page >= 12)
+        throw Exception("Unsupported native MM8 spellbook page {}", page);
+    writeByte(bookOffset, page);
+}
+
+SpellId MM8CharacterRecord::quickSpell() const {
+    const unsigned int native = readByte(quickSpellOffset);
+    if (native == 0)
+        return SPELL_NONE;
+    auto result = mm8::engineSpell(native);
+    if (!result)
+        throw Exception("Unsupported native MM8 quick spell {}", native);
+    return *result;
+}
+
+void MM8CharacterRecord::setQuickSpell(SpellId spell) {
+    if (spell == SPELL_NONE) {
+        writeByte(quickSpellOffset, 0);
+        return;
+    }
+    auto native = mm8::nativeSpellNumber(spell);
+    if (!native)
+        throw Exception("Spell has no native MM8 quick-spell encoding");
+    writeByte(quickSpellOffset, *native);
+}
+
+int MM8CharacterRecord::rosterReceiptBit() const {
+    const unsigned int value = readWord(receiptOffset);
+    return value <= 0x7FFF ? static_cast<int>(value) : static_cast<int>(value) - 0x10000;
+}
+
+void MM8CharacterRecord::setRosterReceiptBit(int bit) {
+    if (bit < -32768 || bit > 32767)
+        throw Exception("MM8 roster receipt does not fit its signed16 backing");
+    writeWord(receiptOffset, static_cast<unsigned int>(bit) & 0xFFFF);
+}
+
+void MM8CharacterRecord::validateKnownFields() const {
+    name();
+    biography();
+    classType();
+    spellbookPage();
+    quickSpell();
+    for (int native = 0; native < 39; ++native)
+        skill(*mm8::engineSkill(native));
+    for (int native = 1; native <= 132; ++native) {
+        const auto spell = mm8::engineSpell(native);
+        if (spell) {
+            knowsSpell(*spell);
+        } else if (readByte(spellsOffset + native - 1) != 0) {
+            throw Exception("Native MM8 character learns an unused spell slot {}", native);
+        }
+    }
+}
+
+unsigned int MM8CharacterRecord::readByte(size_t offset) const {
+    return std::to_integer<unsigned int>(_bytes[offset]);
+}
+
+unsigned int MM8CharacterRecord::readWord(size_t offset) const {
+    return readByte(offset) | (readByte(offset + 1) << 8);
+}
+
+void MM8CharacterRecord::writeByte(size_t offset, unsigned int value) {
+    _bytes[offset] = static_cast<std::byte>(value);
+}
+
+void MM8CharacterRecord::writeWord(size_t offset, unsigned int value) {
+    writeByte(offset, value & 0xFF);
+    writeByte(offset + 1, (value >> 8) & 0xFF);
+}
+
+std::string_view MM8CharacterRecord::text(size_t offset, size_t width) const {
+    const char *data = reinterpret_cast<const char *>(_bytes.data() + offset);
+    const void *terminator = std::memchr(data, '\0', width);
+    if (!terminator)
+        throw Exception("Native MM8 character text lacks a terminator in {} bytes", width);
+    return std::string_view(data, static_cast<const char *>(terminator) - data);
+}
+
+void MM8CharacterRecord::setText(size_t offset, size_t width, std::string_view value) {
+    if (value.size() >= width || value.find('\0') != std::string_view::npos)
+        throw Exception("Native MM8 character text does not fit its {}-byte field", width);
+    // memmove allows assigning a substring returned by this record's own text getter.
+    if (!value.empty())
+        std::memmove(_bytes.data() + offset, value.data(), value.size());
+    _bytes[offset + value.size()] = std::byte{0};
+}
+
+void deserialize(const Blob &src, MM8CharacterRecord *dst) {
+    if (src.size() != MM8CharacterRecord::byteSize)
+        throw Exception("Native MM8 character record needs {} bytes, got {}", MM8CharacterRecord::byteSize, src.size());
+    MM8CharacterRecord staged;
+    std::memcpy(staged._bytes.data(), src.data(), staged._bytes.size());
+    *dst = staged;
+}
+
+void serialize(const MM8CharacterRecord &src, Blob *dst) {
+    *dst = Blob::copy(src._bytes.data(), src._bytes.size());
+}

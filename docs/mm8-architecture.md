@@ -445,6 +445,12 @@ or wand state first, then applies InitSpecial. Scripted Add initializes wand cha
 InitSpecial. Monster potion power uses one random draw with results 2, 4, 6 or 8. Native wand producers retain full 32-bit
 charges and store their low byte as the maximum. InitSpecial sign-extends its signed-byte template strength.
 
+Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
+below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits
+before subtraction. Only a negative result clears flight. A Grandmaster cast does not manufacture the separate
+flag that bypasses the caster's mana check for lift. Water Walk sets that flag at Grandmaster and retains it on a
+later lower-mastery cast, including when buff replacement is refused. MM6/MM7 keep their existing behavior.
+
 The native guild bank has twelve physical rows of twelve items for each guild house. Native restocking generates
 all 144 records in row order, while ordinary school selection exposes only the first nine rows. The remaining rows
 are generated storage, not empty padding or three additional semantic schools. The runtime owns all twelve physical

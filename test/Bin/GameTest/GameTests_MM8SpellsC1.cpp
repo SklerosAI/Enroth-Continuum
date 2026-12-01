@@ -1,3 +1,5 @@
+#include <array>
+#include <cstdint>
 #include <string>
 
 #include "Testing/Game/GameTest.h"
@@ -403,6 +405,7 @@ GAME_TEST(MM8SharedSpells1, FlyPower) {
         castFromSpellbook(game, SPELL_AIR_FLY);
 
         EXPECT_EQ(flyTape, tape(std::pair(true, mastery == MASTERY_GRANDMASTER ? 0 : 1)));
+        EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM);
     }
 }
 
@@ -549,4 +552,93 @@ GAME_TEST(MM8SharedSpells1, EnchantItemNovice) {
     EXPECT_LE(bonusTape.back().second, 8);
     EXPECT_EQ(leather.specialEnchantment, ITEM_ENCHANTMENT_NULL);
     EXPECT_EQ(recoveringTape.back(), true);
+}
+
+GAME_TEST(MM8SharedSpells1, NativeFlyPowerUsesFullWordAndWrappedDwordDrain) {
+    createCaster(game);
+    clearMonsters(game);
+    game.runGameRoutine([&] {
+        struct Case { uint16_t power; int intervals; int mana; int remaining; bool flying; bool bypass; };
+        const std::array cases = {
+            Case{0, 2, 100, 100, true, false}, Case{1, 2, 100, 98, true, false},
+            Case{2, 2, 100, 96, true, false}, Case{32768, 2, 70000, 4464, true, false},
+            Case{65535, 65537, 100, 101, true, false}, // Low32 product is FFFFFFFF, not a saturated wide drain.
+            Case{2, 2, 3, 0, false, false}, Case{2, 2, 4, 0, true, false},
+            Case{1, 2, 100, 100, true, true},
+        };
+        for (const Case &c : cases) {
+            SCOPED_TRACE(c.power);
+            SCOPED_TRACE(c.intervals);
+            pParty->last_regenerated = Time::fromHours(9);
+            pParty->playing_time = pParty->last_regenerated + Duration::fromMinutes(5 * c.intervals);
+            SpellBuff &fly = pParty->pPartyBuffs[PARTY_BUFF_FLY];
+            fly = SpellBuff();
+            fly.Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, c.power, 0, 0);
+            fly.isGM = c.bypass;
+            pParty->pCharacters[0].mana = c.mana;
+            pParty->bFlying = true;
+            pParty->uFlags = static_cast<PartyFlag>(0x40) | PARTY_FLAG_LANDING;
+            RegeneratePartyHealthMana();
+            EXPECT_EQ(pParty->pCharacters[0].mana, c.remaining);
+            EXPECT_EQ(static_cast<bool>(pParty->bFlying), c.flying);
+            EXPECT_EQ(static_cast<bool>(pParty->uFlags & static_cast<PartyFlag>(0x40)), c.flying);
+            EXPECT_TRUE(pParty->uFlags & PARTY_FLAG_LANDING);
+        }
+        pParty->bFlying = false;
+    });
+}
+
+GAME_TEST(MM8SharedSpells1, FlyAndWaterWalkRetainFlagsAcrossAcceptedAndRefusedMasterRecasts) {
+    createCaster(game);
+    clearMonsters(game);
+    for (SpellId spell : {SPELL_AIR_FLY, SPELL_WATER_WATER_WALK}) {
+        const Skill skill = spell == SPELL_AIR_FLY ? SKILL_AIR : SKILL_WATER;
+        const PartyBuff key = spell == SPELL_AIR_FLY ? PARTY_BUFF_FLY : PARTY_BUFF_WATER_WALK;
+        for (bool refuse : {false, true}) {
+            SCOPED_TRACE(std::to_underlying(spell));
+            SCOPED_TRACE(refuse);
+            Character &caster = pParty->pCharacters[0];
+            caster.setSkillValue(skill, CombinedSkillValue(4, MASTERY_MASTER));
+            caster.timeToRecovery = 0_ticks;
+            caster.mana = 100;
+            SpellBuff &buff = pParty->pPartyBuffs[key];
+            buff = SpellBuff();
+            const Time originalExpiry = pParty->GetPlayingTime() + (refuse ? Duration::fromDays(1) : Duration::fromMinutes(1));
+            buff.Apply(originalExpiry, MASTERY_GRANDMASTER, 7, 0, 0);
+            buff.isGM = true;
+            castFromSpellbook(game, spell);
+            EXPECT_TRUE(buff.isGM);
+            if (refuse) {
+                EXPECT_EQ(buff.expireTime, originalExpiry);
+                EXPECT_EQ(buff.power, 7);
+            } else {
+                EXPECT_GT(buff.expireTime, originalExpiry);
+                EXPECT_EQ(buff.power, spell == SPELL_AIR_FLY ? 1 : 0);
+            }
+        }
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, GrandmasterFlyNeedsManaForOrdinaryLiftInput) {
+    createCaster(game);
+    clearMonsters(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_GRANDMASTER));
+    castFromSpellbook(game, SPELL_AIR_FLY);
+    ASSERT_TRUE(pParty->FlyActive());
+    EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_FLY].power, 0);
+    EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM);
+    pParty->pCharacters[0].mana = 0;
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(5);
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    game.tick();
+    EXPECT_FALSE(pParty->bFlying);
+    pParty->pCharacters[0].mana = 1;
+    const float beforeLift = pParty->pos.z;
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(10);
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    game.tick();
+    EXPECT_TRUE(pParty->bFlying);
+    EXPECT_GT(pParty->pos.z, beforeLift);
 }

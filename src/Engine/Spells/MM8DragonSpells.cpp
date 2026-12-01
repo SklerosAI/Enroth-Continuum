@@ -319,7 +319,6 @@ CastResult castFlight(CastSpellInfo *cast, int spellLevel, Mastery mastery, int 
     const bool drainsNothing = mastery == MASTERY_GRANDMASTER;
     SpellBuff &fly = pParty->pPartyBuffs[PARTY_BUFF_FLY];
     fly.Apply(pParty->GetPlayingTime() + Duration::fromHours(spellLevel), mastery, drainsNothing ? 0 : 1, 0, cast->casterCharacterIndex);
-    fly.isGM = drainsNothing;
     return CAST_RESULT_SUCCEEDED;
 }
 

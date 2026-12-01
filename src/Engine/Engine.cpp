@@ -1,4 +1,6 @@
+#include <bit>
 #include <cassert>
+#include <cstdint>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -1635,9 +1637,20 @@ void RegeneratePartyHealthMana() {
     if (!engine->config->debug.AllMagic.value() && pParty->FlyActive() && !pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM) {
         if (pParty->bFlying) {
             int caster = pParty->pPartyBuffs[PARTY_BUFF_FLY].caster;
-            if (engine->gameTitle() == GameTitle::MM6 && pParty->pCharacters[caster].mana < ticks5)
-                pParty->bFlying = false; // MM6 drops the party once the drain would take the caster below zero.
-            pParty->pCharacters[caster].mana = std::max(0, pParty->pCharacters[caster].mana - ticks5);
+            if (engine->gameTitle() == GameTitle::MM8) {
+                // MM8-Rel.exe 0x493ACF..493AEC retains the low32 product and clamps only a negative result bit.
+                const uint32_t drain = static_cast<uint32_t>(ticks5) * pParty->pPartyBuffs[PARTY_BUFF_FLY].power;
+                const int32_t remaining = std::bit_cast<int32_t>(static_cast<uint32_t>(pParty->pCharacters[caster].mana) - drain);
+                pParty->pCharacters[caster].mana = std::max(0, remaining);
+                if (remaining < 0) {
+                    pParty->bFlying = false;
+                    pParty->uFlags &= ~static_cast<PartyFlag>(0x40);
+                }
+            } else {
+                if (engine->gameTitle() == GameTitle::MM6 && pParty->pCharacters[caster].mana < ticks5)
+                    pParty->bFlying = false; // MM6 drops the party once the drain would take the caster below zero.
+                pParty->pCharacters[caster].mana = std::max(0, pParty->pCharacters[caster].mana - ticks5);
+            }
         }
     }
 

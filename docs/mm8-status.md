@@ -139,7 +139,7 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,416 unit tests with three expected MM6 reference-data skips and all 162
+The latest integration checkpoint passes 1,416 unit tests with three expected MM6 reference-data skips and all 165
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion while original backing is retained. Unmapped
 buff metadata/lifecycles, other character fields and whole-session reconstruction remain open.

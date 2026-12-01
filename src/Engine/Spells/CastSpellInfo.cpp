@@ -1611,7 +1611,8 @@ void CastSpellInfoHelpers::castSpell() {
                         pParty->GetPlayingTime() + Duration::fromHours(spell_level),
                             spell_mastery, flyPower, 0,
                             pCastSpell->casterCharacterIndex);
-                    pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = (spell_mastery == MASTERY_GRANDMASTER);
+                    if (engine->gameTitle() != GameTitle::MM8)
+                        pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = (spell_mastery == MASTERY_GRANDMASTER);
                     break;
                 }
 
@@ -1771,7 +1772,8 @@ void CastSpellInfoHelpers::castSpell() {
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK]
                         .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0, pCastSpell->casterCharacterIndex);
-                    pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM = (spell_mastery == MASTERY_GRANDMASTER);
+                    if (engine->gameTitle() != GameTitle::MM8 || spell_mastery == MASTERY_GRANDMASTER)
+                        pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM = (spell_mastery == MASTERY_GRANDMASTER);
                     break;
                 }
 

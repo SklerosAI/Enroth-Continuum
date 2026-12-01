@@ -100,6 +100,7 @@ static void checkFlight(EngineController &game, TestController &test, CommonTape
     test.startTaping();
 
     castFromSpellbook(game, SPELL_DRAGON_FLIGHT);
+    EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM);
     game.pressKey(PlatformKey::KEY_PAGEUP);
     game.tick(10); // The party rises clear of the ground.
     game.releaseKey(PlatformKey::KEY_PAGEUP);

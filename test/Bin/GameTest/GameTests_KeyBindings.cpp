@@ -10,6 +10,8 @@
 #include "Application/GameConfig.h"
 #include "Core/Serialization/PlatformKeySerialization.h"
 #include "Engine/Engine.h"
+#include "Engine/AssetsManager.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -111,12 +113,24 @@ static void openControls(EngineController &game, bool openKeys = true) {
 static void rebindLookAndFlight(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     createControlsParty(game);
     openControls(game);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        EXPECT_EQ(game_ui_options_controls[0]->size(), Sizei(640, 480));
+        for (GUIButton *button : pGUIWindow_CurrentMenu->vButtons)
+            if (!button->vTextures.empty())
+                for (GraphicsImage *image : button->vTextures)
+                    EXPECT_TRUE(image->size().w > 0 && image->size().h > 0);
+    }
     // Leaving with a pending key capture must release the old window's input ownership.
     game.pressGuiButton("KeyBinding_Row0");
     game.tick();
     game.pressGuiButton("KeyBinding_Controls");
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        EXPECT_EQ(assets->getLocalizedIcon("ControlBG")->size(), Sizei(640, 480));
+        for (std::string_view caption : {"bl_Turn", "bl_Sound", "bl_Music", "bl_Voice"})
+            EXPECT_EQ(assets->getLocalizedIcon(caption)->size(), Sizei(227, 28));
+    }
     EXPECT_EQ(currently_selected_action_for_binding, INPUT_ACTION_INVALID);
     game.pressAndReleaseKey(PlatformKey::KEY_F18);
     game.tick();
@@ -127,6 +141,8 @@ static void rebindLookAndFlight(EngineController &game, TestController &test, Co
     test.startTaping();
     game.pressGuiButton("KeyBinding_Page2");
     game.tick(2);
+    if (engine->gameTitle() == GameTitle::MM6)
+        EXPECT_CONTAINS(labels.flatten(), "Resume game");
     const std::array actions = {INPUT_ACTION_LOOK_UP, INPUT_ACTION_LOOK_DOWN, INPUT_ACTION_FLY_UP, INPUT_ACTION_FLY_DOWN};
     const std::array defaults = {PlatformKey::KEY_PAGEDOWN, PlatformKey::KEY_DELETE, PlatformKey::KEY_PAGEUP, PlatformKey::KEY_INSERT};
     const std::array keys = {PlatformKey::KEY_F13, PlatformKey::KEY_F14, PlatformKey::KEY_F15, PlatformKey::KEY_F16};

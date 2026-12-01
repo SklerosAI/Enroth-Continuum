@@ -339,7 +339,7 @@ static Color GameMenuUI_GetKeyBindingColor(InputAction action) {
         return Color(185 + intensity, 40 + intensity / 4, 40 + intensity / 4);
     }
 
-    return ui_gamemenu_keys_key_default_color;
+    return engine->gameTitle() == GameTitle::MM8 ? colorTable.Black : ui_gamemenu_keys_key_default_color;
 }
 
 // Text buttons also work with MM6's native assets, which have no keybindings panel.
@@ -347,32 +347,72 @@ static void drawKeyBindingsButton(Recti rect, std::string_view label) {
     render->FillRect(rect, colorTable.Tacha);
     render->FillRect({rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, colorTable.Cioccolato);
     GUIFont *font = assets->pFontLucida.get();
-    GUIWindow::DrawText(font, {rect.x + font->AlignText_Center(rect.w, label), rect.y + 2},
+    GUIWindow::DrawText(font, {rect.x + font->AlignText_Center(rect.w, label), rect.y + (rect.h - font->GetHeight()) / 2},
                         colorTable.PaleCanary, label, {0, 0, 640, 480});
 }
 
+static GUIButton *createMM8OptionsButton(GUIWindow *window, std::string_view id, Pointi position, Sizei size,
+                                        UIMessageType message, int param, std::string_view stem, bool hover = true) {
+    std::vector<GraphicsImage *> textures = {
+        assets->getLocalizedIcon(std::string(stem) + "U"), assets->getLocalizedIcon(std::string(stem) + "D")
+    };
+    if (hover)
+        textures.push_back(assets->getLocalizedIcon(std::string(stem) + "H"));
+    return window->CreateButton(std::string(id), position, size, BUTTON_TYPE_NORMAL, 0, message, param,
+                                INPUT_ACTION_INVALID, "", textures);
+}
+
+static void drawMM8OptionsButton(GUIButton *button, bool selected = false) {
+    if (button->vTextures.size() < 2)
+        return;
+    size_t texture = 0;
+    if (selected || button->field_2C_is_pushed)
+        texture = 1;
+    else if (button->vTextures.size() > 2 && button->rect.contains(mouse->position()))
+        texture = 2;
+    render->DrawQuad2D(button->vTextures[texture], button->rect.topLeft());
+    button->field_2C_is_pushed = false;
+}
+
+static constexpr std::array<int, 7> mm8KeyRowY = {154, 177, 203, 226, 251, 274, 299};
+
 GUIWindow_GameKeyBindings::GUIWindow_GameKeyBindings()
     : GUIWindow(WINDOW_KEY_MAPPING_OPTIONS, {0, 0}, render->GetPresentDimensions()) {
-    if (engine->gameTitle() != GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM7) {
         game_ui_options_controls[0] = assets->getIcon("optkb");
         game_ui_options_controls[1] = assets->getIcon("optkb_h");
         game_ui_options_controls[2] = assets->getIcon("resume1");
         game_ui_options_controls[3] = assets->getIcon("optkb_1");
         game_ui_options_controls[4] = assets->getIcon("optkb_2");
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        game_ui_options_controls[0] = assets->getLocalizedIcon("optkb");
     }
 
-    CreateButton("KeyBinding_Resume", {241, 302}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8-Rel.exe 0x4D26EC: native language art and full-screen keyboard layout.
+        createMM8OptionsButton(this, "KeyBinding_Resume", {336, 362}, {222, 43}, UIMSG_Escape, 0, "bt_Rtrn");
+        createMM8OptionsButton(this, "KeyBinding_Page1", {111, 337}, {91, 27}, UIMSG_SelectKeyPage1, 0, "bt_P1");
+        createMM8OptionsButton(this, "KeyBinding_Page2", {208, 337}, {91, 27}, UIMSG_SelectKeyPage2, 0, "bt_P2");
+        createMM8OptionsButton(this, "KeyBinding_Default", {209, 380}, {105, 37}, UIMSG_ResetKeyMapping, 0, "bt_Dflt");
+        createMM8OptionsButton(this, "KeyBinding_Controls", {97, 380}, {105, 37}, UIMSG_Game_OpenOptionsDialog, 0, "bt_back");
+        for (int column = 0; column < 2; ++column)
+            for (int row = 0; row < 7; ++row)
+                CreateButton(fmt::format("KeyBinding_Row{}", column * 7 + row), {column == 0 ? 95 : 338, mm8KeyRowY[row]},
+                             {218, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, column * 7 + row);
+    } else {
+        CreateButton("KeyBinding_Resume", {241, 302}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0);
 
-    CreateButton("KeyBinding_Page1", {19, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage1, 0);
-    CreateButton("KeyBinding_Page2", {127, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage2, 0);
-    CreateButton("KeyBinding_Default", {127, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ResetKeyMapping, 0);
-    CreateButton("KeyBinding_Controls", {19, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_Game_OpenOptionsDialog, 0);
+        CreateButton("KeyBinding_Page1", {19, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage1, 0);
+        CreateButton("KeyBinding_Page2", {127, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage2, 0);
+        CreateButton("KeyBinding_Default", {127, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ResetKeyMapping, 0);
+        CreateButton("KeyBinding_Controls", {19, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_Game_OpenOptionsDialog, 0);
 
-    // Keep the clickable row aligned with its label on both pages.
-    for (int column = 0; column < 2; ++column)
-        for (int row = 0; row < 7; ++row)
-            CreateButton(fmt::format("KeyBinding_Row{}", column * 7 + row), {column == 0 ? 127 : 350, 142 + row * 21},
-                         {100, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, column * 7 + row);
+        // Keep the clickable row aligned with its label on both pages.
+        for (int column = 0; column < 2; ++column)
+            for (int row = 0; row < 7; ++row)
+                CreateButton(fmt::format("KeyBinding_Row{}", column * 7 + row), {column == 0 ? 127 : 350, 142 + row * 21},
+                             {100, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, column * 7 + row);
+    }
 
     currently_selected_action_for_binding = INPUT_ACTION_INVALID;
     KeyboardPageNum = 1;
@@ -417,12 +457,17 @@ void GUIWindow_GameKeyBindings::Update() {
     if (engine->gameTitle() == GameTitle::MM6) {
         render->DrawQuad2D(game_ui_menu_options, {8, 8});
         render->FillRect({8, 132, 460, 214}, colorTable.Cioccolato);
-        DrawTitleText(assets->pFontArrus.get(), 0, 107, colorTable.PaleCanary, "Key bindings", 0, {8, 8, 460, 344});
         drawKeyBindingsButton({19, 302, 108, 20}, "Page 1");
         drawKeyBindingsButton({127, 302, 108, 20}, "Page 2");
         drawKeyBindingsButton({19, 324, 108, 20}, "Controls");
         drawKeyBindingsButton({127, 324, 108, 20}, "Default");
-        drawKeyBindingsButton({241, 302, 214, 40}, localization->str(LSTR_RETURN_TO_GAME));
+        drawKeyBindingsButton({241, 302, 214, 40}, "Resume game");
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        render->DrawQuad2D(game_ui_options_controls[0], {0, 0});
+        for (GUIButton *button : vButtons)
+            drawMM8OptionsButton(button,
+                (button->id == "KeyBinding_Page1" && KeyboardPageNum == 1) ||
+                (button->id == "KeyBinding_Page2" && KeyboardPageNum == 2));
     } else {
         render->DrawQuad2D(game_ui_options_controls[0], {8, 8});
         render->DrawQuad2D(game_ui_options_controls[KeyboardPageNum == 1 ? 3 : 4],
@@ -433,13 +478,16 @@ void GUIWindow_GameKeyBindings::Update() {
 
     for (int i = 0; i < 7; ++i) {
         InputAction action1 = (InputAction)(base_controls_offset + i);
-        DrawText(assets->pFontLucida.get(), {23, 142 + i * 21}, ui_gamemenu_keys_action_name_color, GetDisplayName(action1), pGUIWindow_CurrentMenu->frameRect);
-        DrawText(assets->pFontLucida.get(), {127, 142 + i * 21}, GameMenuUI_GetKeyBindingColor(action1), GetDisplayName(curr_key_map[action1]), pGUIWindow_CurrentMenu->frameRect);
+        const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+        const int y = mm8 ? mm8KeyRowY[i] : 142 + i * 21;
+        const Color actionColor = mm8 ? colorTable.Black : ui_gamemenu_keys_action_name_color;
+        DrawText(assets->pFontLucida.get(), {mm8 ? 97 : 23, y}, actionColor, GetDisplayName(action1), pGUIWindow_CurrentMenu->frameRect);
+        DrawText(assets->pFontLucida.get(), {mm8 ? 208 : 127, y}, GameMenuUI_GetKeyBindingColor(action1), GetDisplayName(curr_key_map[action1]), pGUIWindow_CurrentMenu->frameRect);
 
         int j = i + 7;
         InputAction action2 = (InputAction)(base_controls_offset + j);
-        DrawText(assets->pFontLucida.get(), {247, 142 + i * 21}, ui_gamemenu_keys_action_name_color, GetDisplayName(action2), pGUIWindow_CurrentMenu->frameRect);
-        DrawText(assets->pFontLucida.get(), {350, 142 + i * 21}, GameMenuUI_GetKeyBindingColor(action2), GetDisplayName(curr_key_map[action2]), pGUIWindow_CurrentMenu->frameRect);
+        DrawText(assets->pFontLucida.get(), {mm8 ? 340 : 247, y}, actionColor, GetDisplayName(action2), pGUIWindow_CurrentMenu->frameRect);
+        DrawText(assets->pFontLucida.get(), {mm8 ? 452 : 350, y}, GameMenuUI_GetKeyBindingColor(action2), GetDisplayName(curr_key_map[action2]), pGUIWindow_CurrentMenu->frameRect);
     }
 }
 
@@ -520,6 +568,37 @@ OptionsMenuSkin options_menu_skin;  // 507C60
 
 GUIWindow_GameOptions::GUIWindow_GameOptions()
     : GUIWindow(WINDOW_GAME_OPTIONS, {0, 0}, render->GetRenderDimensions()) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        options_menu_skin.uTextureID_Background = assets->getLocalizedIcon("ControlBG");
+        options_menu_skin.uTextureID_ArrowLeft = assets->getIcon("con_ArrL");
+        options_menu_skin.uTextureID_ArrowRight = assets->getIcon("con_ArrR");
+        const std::array<std::string_view, 10> volumes = {
+            "convol10", "convol20", "convol30", "convol40", "convol50", "convol60", "convol70", "convol80", "convol90", "convol00"
+        };
+        for (size_t i = 0; i < volumes.size(); ++i)
+            options_menu_skin.uTextureID_SoundLevels[i] = assets->getIcon(volumes[i]);
+        createMM8OptionsButton(this, "Controls_KeyBindings", {80, 166}, {227, 50}, UIMSG_OpenKeyMappingOptions, 0, "bt_cfkb");
+        createMM8OptionsButton(this, "Controls_Video", {80, 236}, {227, 50}, UIMSG_OpenVideoOptions, 0, "bt_vdop");
+        createMM8OptionsButton(this, "Controls_Resume", {337, 377}, {222, 43}, UIMSG_Escape, 0, "bt_Rtrn");
+        createMM8OptionsButton(this, "Controls_Turn16", {78, 341}, {59, 24}, UIMSG_SetTurnSpeed, 128, "bt_16x", false);
+        createMM8OptionsButton(this, "Controls_Turn32", {143, 341}, {58, 24}, UIMSG_SetTurnSpeed, 64, "bt_32x", false);
+        createMM8OptionsButton(this, "Controls_TurnSmooth", {207, 341}, {104, 24}, UIMSG_SetTurnSpeed, 0, "bt_Smoo", false);
+        createMM8OptionsButton(this, "Controls_WalkSound", {78, 376}, {115, 24}, UIMSG_ToggleWalkSound, 0, "bt_Wksd", false);
+        createMM8OptionsButton(this, "Controls_ShowDamage", {199, 376}, {113, 24}, UIMSG_ToggleShowDamage, 0, "bt_Hits", false);
+        createMM8OptionsButton(this, "Controls_AlwaysRun", {78, 404}, {115, 24}, UIMSG_ToggleAlwaysRun, 0, "bt_Run", false);
+        createMM8OptionsButton(this, "Controls_Flip", {199, 404}, {113, 24}, UIMSG_ToggleFlipOnExit, 0, "bt_Flip", false);
+        const std::array<std::pair<int, UIMessageType>, 3> sliders = {{
+            {203, UIMSG_ChangeSoundVolume}, {274, UIMSG_ChangeMusicVolume}, {344, UIMSG_ChangeVoiceVolume}
+        }};
+        for (const auto &[y, message] : sliders) {
+            pBtn_SliderLeft = CreateButton({337, y}, {16, 18}, BUTTON_TYPE_NORMAL, 0, message, 4, INPUT_ACTION_INVALID, "",
+                                           {options_menu_skin.uTextureID_ArrowLeft});
+            pBtn_SliderRight = CreateButton({551, y}, {16, 18}, BUTTON_TYPE_NORMAL, 0, message, 5, INPUT_ACTION_INVALID, "",
+                                            {options_menu_skin.uTextureID_ArrowRight});
+            CreateButton({356, y}, {194, 18}, BUTTON_TYPE_NORMAL, 0, message, 0);
+        }
+        return;
+    }
     options_menu_skin.uTextureID_Background = assets->getIcon("ControlBG");
     options_menu_skin.uTextureID_TurnSpeed[2] = assets->getIcon("con_16x");
     options_menu_skin.uTextureID_TurnSpeed[1] = assets->getIcon("con_32x");
@@ -614,10 +693,36 @@ void GUIWindow_GameOptions::createMM6Buttons() {
     }
 
     button(mm6ControlsResumeRect, UIMSG_Escape, 0, localization->str(LSTR_RETURN_TO_GAME));
-    CreateButton("Controls_KeyBindings", {25, 105}, {214, 24}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenKeyMappingOptions, 0);
+    CreateButton("Controls_KeyBindings", {19, 140}, {225, 39}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenKeyMappingOptions, 0);
 }
 
 void GUIWindow_GameOptions::Update() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        render->DrawQuad2D(options_menu_skin.uTextureID_Background, {0, 0});
+        for (GUIButton *button : vButtons) {
+            bool selected = false;
+            switch (button->msg) {
+            case UIMSG_SetTurnSpeed: selected = button->msg_param == engine->config->settings.TurnSpeed.value(); break;
+            case UIMSG_ToggleWalkSound: selected = engine->config->settings.WalkSound.value(); break;
+            case UIMSG_ToggleShowDamage: selected = engine->config->settings.ShowHits.value(); break;
+            case UIMSG_ToggleAlwaysRun: selected = engine->config->settings.AlwaysRun.value(); break;
+            case UIMSG_ToggleFlipOnExit: selected = engine->config->settings.FlipOnExit.value(); break;
+            default: break;
+            }
+            drawMM8OptionsButton(button, selected);
+        }
+        render->DrawQuad2D(assets->getLocalizedIcon("bl_Turn"), {81, 306});
+        render->DrawQuad2D(assets->getLocalizedIcon("bl_Sound"), {338, 165});
+        render->DrawQuad2D(assets->getLocalizedIcon("bl_Music"), {338, 236});
+        render->DrawQuad2D(assets->getLocalizedIcon("bl_Voice"), {338, 306});
+        const std::array<std::pair<int, int>, 3> levels = {{
+            {203, engine->config->settings.SoundLevel.value()}, {274, engine->config->settings.MusicLevel.value()},
+            {344, engine->config->settings.VoiceLevel.value()}
+        }};
+        for (const auto &[y, level] : levels)
+            render->DrawQuad2D(options_menu_skin.uTextureID_SoundLevels[level], {356 + 177 * level / 9, y});
+        return;
+    }
     render->DrawQuad2D(game_ui_menu_options, {8, 8});
     render->DrawQuad2D(options_menu_skin.uTextureID_Background, {8, 132});
 
@@ -660,7 +765,7 @@ void GUIWindow_GameOptions::Update() {
 }
 
 void GUIWindow_GameOptions::drawMM6() {
-    drawKeyBindingsButton({25, 105, 214, 24}, "Key bindings");
+    drawKeyBindingsButton({19, 140, 225, 39}, "Key bindings");
     render->DrawQuad2D(_mm6DetailHigh, mm6ControlsDetailHighMark); // OpenEnroth always draws at full detail.
 
     switch (engine->config->settings.TurnSpeed.value()) {

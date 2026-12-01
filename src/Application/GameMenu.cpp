@@ -99,6 +99,11 @@ struct VolumeSliderLayout {
 static VolumeSliderLayout volumeSliderLayout(int mm7Y, int mm6Y) {
     if (engine->gameTitle() == GameTitle::MM6)
         return {{mm6ControlsLeftArrowX, mm6Y}, {mm6ControlsRightArrowX, mm6Y}, mm6ControlsSliderX, mm6ControlsSliderNotch};
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int y = mm7Y == 162 ? 203 : mm7Y == 216 ? 274 : 344;
+        // Bar clicks are a port convenience: ten cells over the native track. Native arrows remain exact.
+        return {{337, y}, {551, y}, 356, 20};
+    }
     return {{243, mm7Y}, {435, mm7Y}, 263, 17};
 }
 

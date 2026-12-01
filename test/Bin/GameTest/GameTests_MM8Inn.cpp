@@ -13,6 +13,7 @@
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -163,7 +164,7 @@ static void dismissSelected(EngineController &game) {
     game.tick();
 }
 
-GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
+static void nativeRecruitDismissAndRehire(EngineController &game, const char *capture = nullptr) {
     createHero(game);
     // Original first-map doors, topics and delivery unlock; no membership, item or receipt fixtures.
     enterNativeRecruitHouse(game, static_cast<HouseId>(173));
@@ -212,7 +213,7 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     const std::string offerId = (*offer)->id;
     game.pressGuiButton(offerId);
     game.tick();
-    if (const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH")) {
+    if (capture) {
         ASSERT_TRUE(isOffscreenCapturePath(capture));
         writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
     }
@@ -224,6 +225,23 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     EXPECT_EQ(record->mana, 11);
     EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
     exitNativeRecruitHouse(game);
+}
+
+GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
+    nativeRecruitDismissAndRehire(game);
+}
+
+GAME_TEST(MM8OffscreenFrame, DISABLED_InnCapture) {
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(capture, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capture));
+    nativeRecruitDismissAndRehire(game, capture);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
 }
 
 GAME_TEST(MM8Inn, PagesRejectStaleRowsAndHireConfirmations) {
@@ -332,9 +350,10 @@ GAME_TEST(MM8Inn, MiddleDismissalPreservesSelectionRecoveryAndCasterOwnership) {
     EXPECT_FALSE(pParty->playerAlreadyPicked[4]);
     EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active());
     EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].caster, 3);
-    EXPECT_EQ(inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].caster, 3);
+    // Personal metadata is not governed by the party-buff occupied-slot contract.
+    EXPECT_EQ(inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].caster, 4);
     EXPECT_TRUE(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
-    EXPECT_EQ(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster, -1);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster, 1);
     EXPECT_EQ(pParty->_delayedReactionCharacterId, 3);
     EXPECT_EQ(effects->pCharacterBuffs[3].uSpellIconID, 123);
     EXPECT_EQ(effects->pCharacterBuffs[4].uSpellIconID, 0);

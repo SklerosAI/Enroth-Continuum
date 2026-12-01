@@ -679,6 +679,8 @@ void GUIWindow_GameOptions::drawMM6() {
 }
 
 void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
+    if (uPlayerID < 0 || uPlayerID >= std::ssize(pParty->pCharacters))
+        return;
     Character *player = &pParty->pCharacters[uPlayerID];
     if (pParty->pPickedItem.itemId != ITEM_NULL) {
         if (std::optional<Pointi> pos = player->inventory.findSpace(pParty->pPickedItem)) {
@@ -686,10 +688,10 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
             return;
         }
 
-        if (!player->CanAct()) {
+        if (!player->CanAct() && pParty->hasActiveCharacter()) {
             player = &pParty->activeCharacter();
         }
-        if (player->CanAct() || !pParty->activeCharacter().CanAct()) {
+        if (player->CanAct() || !pParty->hasActiveCharacter() || !pParty->activeCharacter().CanAct()) {
             player->playReaction(SPEECH_NO_ROOM);
         }
     }
@@ -715,7 +717,7 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
     }
 
     if (current_screen_type == SCREEN_CHEST) {
-        if (pParty->activeCharacterIndex() == uPlayerID) {
+        if (pParty->hasActiveCharacter() && pParty->activeCharacterIndex() == uPlayerID) {
             current_character_screen_window = WINDOW_CHARACTER_INVENTORY;
             current_screen_type = SCREEN_CHEST_INVENTORY;
             return;
@@ -751,7 +753,7 @@ void GameUI_OnPlayerPortraitLeftClick(int uPlayerID) {
         return;
     }
 
-    if (pParty->activeCharacterIndex() != uPlayerID) {
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != uPlayerID) {
         pParty->setActiveCharacterIndex(uPlayerID);
         return;
     }
@@ -1924,6 +1926,8 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_ShowStatus_ManaHP: {
+            if (param < 1 || param > std::ssize(pParty->pCharacters))
+                break;
             Character* character = &pParty->pCharacters[param - 1];
             engine->_statusBar->setPermanent(fmt::format("{} / {} {}    {} / {} {}",
                 character->GetHealth(), character->GetMaxHealth(), localization->str(LSTR_HIT_POINTS),
@@ -1932,6 +1936,8 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_ShowStatus_Player: {
+            if (param < 0 || param >= std::ssize(pParty->pCharacters))
+                break;
             Character* character = &pParty->pCharacters[param];
             engine->_statusBar->setPermanent(fmt::format("{}: {}", NameAndTitle(character->name, character->classType),
                 localization->characterConditionName(character->GetMajorConditionIdx())));

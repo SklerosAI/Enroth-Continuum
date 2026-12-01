@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -7,9 +8,11 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -17,6 +20,7 @@
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Utility/Math/TrigLut.h"
 
@@ -371,3 +375,61 @@ GAME_TEST(MM8RacialSpells, MistformStopsPhysicalDamageBothWays) {
 
 
 
+
+GAME_TEST(MM8WorldSource, LifedrainRetainsItsCasterAfterMiddleDismissal) {
+    createHero(game, CLASS_MM8_VAMPIRE);
+    // A bounded ownership fixture places the input-created Vampire's starting state in a nonadjacent roster
+    // record. The spell launch and its delayed impact are ordinary gameplay, not an injected damage result.
+    pParty->pCharacters.rosterAt(49) = pParty->pCharacters[0];
+    constexpr std::array<size_t, 3> active = {0, 49, 7};
+    pParty->pCharacters.setActiveRosterIds(active);
+    for (size_t slot = 1; slot < active.size(); ++slot)
+        GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+    ASSERT_TRUE(pParty->activeCharacter().knowsSpell(SPELL_VAMPIRE_LIFEDRAIN));
+    pParty->pCharacters.rosterAt(49).health = 1;
+    pParty->pCharacters.rosterAt(49).mana = 100;
+    const int successorHealth = pParty->pCharacters.rosterAt(7).health;
+    const int successorMana = pParty->pCharacters.rosterAt(7).mana;
+    const int monster = spawnAhead(game, MM8_MONSTER_LIZARDMAN_SOLDIER, 2200, 0, SPAWN_DUMMY);
+    const int monsterHealth = pActors[monster].hp;
+    auto monsterHp = actorTapes.hp(monster);
+    auto casterHp = tapes.custom([] { return pParty->pCharacters.rosterAt(49).health; });
+    auto casterMp = tapes.custom([] { return pParty->pCharacters.rosterAt(49).mana; });
+    auto successorHp = tapes.custom([] { return pParty->pCharacters.rosterAt(7).health; });
+    auto successorMp = tapes.custom([] { return pParty->pCharacters.rosterAt(7).mana; });
+    test.startTaping();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(SPELL_VAMPIRE_LIFEDRAIN), 1);
+    game.tick();
+    game.pointMouseAtActor(monster);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    const auto projectile = std::ranges::find_if(pSpriteObjects, [](const SpriteObject &object) {
+        return object.uObjectDescID && object.uSpellID == SPELL_VAMPIRE_LIFEDRAIN;
+    });
+    ASSERT_NE(projectile, pSpriteObjects.end());
+    EXPECT_EQ(projectile->spell_caster_pid, Pid(OBJECT_Character, 49));
+    ASSERT_EQ(pActors[monster].hp, monsterHealth); // Dismiss while the bolt is still travelling.
+
+    EvtInstruction dismiss(EVENT_Subtract);
+    dismiss.data.variable_descr.type = VAR_MM8_Players;
+    dismiss.data.variable_descr.value = 1;
+    EvtInterpreter interpreter;
+    EXPECT_EQ(interpreter.executeInstruction(dismiss).type, EVT_FLOW_NEXT);
+    ASSERT_FALSE(pParty->pCharacters.activeIndexForRoster(49));
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(1), 7);
+    for (int frame = 0; frame < 60 && pActors[monster].hp == monsterHealth; ++frame)
+        game.tick();
+    test.stopTaping();
+
+    const int damage = -monsterHp.delta();
+    EXPECT_GE(damage, 4);
+    EXPECT_LE(damage, 6);
+    EXPECT_EQ(casterHp.back(), 1 + damage / 3);
+    EXPECT_EQ(casterMp.back(), 95);
+    EXPECT_EQ(successorHp.back(), successorHealth);
+    EXPECT_EQ(successorMp.back(), successorMana);
+    EXPECT_NO_THROW(pParty->pCharacters.rosterAt(49).playReaction(SPEECH_ATTACK_HIT));
+}

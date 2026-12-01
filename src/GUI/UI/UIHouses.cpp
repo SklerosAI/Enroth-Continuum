@@ -640,11 +640,12 @@ void selectProprietorDialogueOption(DialogueId option) {
 }
 
 bool houseDialogueGoBack() {
-    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_HOUSE)
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_HOUSE) {
         if (auto *inn = dynamic_cast<GUIWindow_MM8AdventurersInn *>(window_SpeakInHouse.get())) {
             engine->_messageQueue->clear();
             return inn->goBack();
         }
+    }
     cancelMM8RecruitmentOffer();
     engine->_messageQueue->clear();
     current_npc_text.clear();

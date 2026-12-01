@@ -14,6 +14,7 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
@@ -37,7 +38,7 @@ static void initSprite(SpriteObject &sprite, int spellLevel, Mastery mastery, co
     sprite.uSpellID = cast.uSpellID;
     sprite.spell_skill = mastery;
     sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
-    sprite.spell_caster_pid = Pid(OBJECT_Character, cast.casterCharacterIndex);
+    sprite.spell_caster_pid = worldCharacterSource(pParty->pCharacters, cast.casterCharacterIndex);
 }
 
 static void useNextSprite(SpriteObject &sprite) {

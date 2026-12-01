@@ -9,6 +9,7 @@
 #include <optional>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -3210,8 +3211,10 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
     }
     if (a1.type() != OBJECT_Character) return 0;
 
-    assert(a1.id() < 4);
-    Character *character = &pParty->pCharacters[a1.id()];
+    // Direct attacks name an occupied slot. A persistent MM8 projectile names its retained roster owner.
+    Character *character = projectileSprite
+        ? &mm8::resolveWorldCharacterSource(pParty->pCharacters, a1)
+        : &pParty->pCharacters[a1.id()];
     pMonster = &pActors[uActorID_Monster];
     if (pMonster->IsNotAlive()) return 0;
     if (engine->gameTitle() == GameTitle::MM6)

@@ -39,6 +39,7 @@
 #include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/Spells/MM8SharedSpells2.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -97,7 +98,7 @@ static void initSpellSprite(SpriteObject *spritePtr,
     spritePtr->uSpellID = pCastSpell->uSpellID;
     spritePtr->spell_skill = spellMastery;
     spritePtr->uObjectDescID = pObjectTable->ObjectIDByItemID(spritePtr->spriteId);
-    spritePtr->spell_caster_pid = Pid(OBJECT_Character, pCastSpell->casterCharacterIndex);
+    spritePtr->spell_caster_pid = mm8::worldCharacterSource(pParty->pCharacters, pCastSpell->casterCharacterIndex);
 }
 
 /**
@@ -767,7 +768,7 @@ void CastSpellInfoHelpers::castSpell() {
                         if (spriteObject.spriteId != SPRITE_NULL &&
                                 spriteObject.uObjectDescID != 0 && // exploded fire spikes have no DescID
                                 spriteObject.uSpellID == SPELL_FIRE_FIRE_SPIKE &&
-                                spriteObject.spell_caster_pid == Pid(OBJECT_Character, pCastSpell->casterCharacterIndex)) {
+                                spriteObject.spell_caster_pid == mm8::worldCharacterSource(pParty->pCharacters, pCastSpell->casterCharacterIndex)) {
                             ++spikes_active;
                         }
                     }
@@ -2966,7 +2967,7 @@ void CastSpellInfoHelpers::castSpell() {
                         if (actor.aiState != Dead &&
                             actor.aiState != Removed &&
                             actor.aiState != Disabled &&
-                            Pid(OBJECT_Character, pCastSpell->casterCharacterIndex) == actor.summonerId) {
+                            mm8::worldCharacterSource(pParty->pCharacters, pCastSpell->casterCharacterIndex) == actor.summonerId) {
                             ++mon_num;
                         }
                     }
@@ -3554,6 +3555,10 @@ static size_t pushCastSpellInfo(SpellId uSpellID,
         if (pCastSpellInfo[i].uSpellID == SPELL_NONE) {
             pCastSpellInfo[i].uSpellID = uSpellID;
             pCastSpellInfo[i].casterCharacterIndex = casterIndex;
+            if (engine->gameTitle() == GameTitle::MM8) {
+                pCastSpellInfo[i].targetCharacterIndex = -1;
+                pCastSpellInfo[i].targetInventoryIndex = -1;
+            }
             if (uFlags & ON_CAST_TargetIsParty) {
                 pCastSpellInfo[i].targetCharacterIndex = casterIndex;
             }
@@ -3576,7 +3581,7 @@ void CastSpellInfoHelpers::cancelSpellCastInProgress() {
             // Only one targeted spell can exist in queue.
             assert(!targeted_spell_canceled);
 
-            if (engine->gameTitle() == GameTitle::MM7 && spellInfo.scroll.itemId != ITEM_NULL)
+            if ((engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8) && spellInfo.scroll.itemId != ITEM_NULL)
                 pParty->setHoldingItem(std::exchange(spellInfo.scroll, Item()));
             spellInfo.uSpellID = SPELL_NONE;
 
@@ -3592,6 +3597,45 @@ void CastSpellInfoHelpers::cancelSpellCastInProgress() {
             targeted_spell_canceled = true;
         }
     }
+}
+
+void CastSpellInfoHelpers::remapMM8PartyMembers(std::span<const int> oldToNew, std::span<const size_t> oldRosterIds) {
+    assert(engine->gameTitle() == GameTitle::MM8);
+    assert(oldToNew.size() == oldRosterIds.size());
+    assert(oldToNew.size() == pParty->pCharacters.size());
+    for (size_t slot = 0; slot < oldRosterIds.size(); ++slot)
+        assert(pParty->pCharacters.rosterIdAt(slot) == oldRosterIds[slot]);
+
+    auto mapped = [&](int slot) { return slot >= 0 && slot < std::ssize(oldToNew) ? oldToNew[slot] : -1; };
+    for (CastSpellInfo &spell : pCastSpellInfo) {
+        if (spell.uSpellID == SPELL_NONE)
+            continue;
+        int caster = mapped(spell.casterCharacterIndex);
+        bool hasCharacterTarget = spell.targetCharacterIndex >= 0 && spell.uSpellID != SPELL_DARK_SACRIFICE;
+        int target = hasCharacterTarget ? mapped(spell.targetCharacterIndex) : spell.targetCharacterIndex;
+        int pidTarget = spell.targetPid.type() == OBJECT_Character ? mapped(spell.targetPid.id()) : 0;
+        if (caster < 0 || (hasCharacterTarget && target < 0) || pidTarget < 0) {
+            // A canceled scroll is still a party-owned item, including when its reader leaves the active party.
+            if (spell.scroll.itemId != ITEM_NULL)
+                pParty->setHoldingItem(std::exchange(spell.scroll, Item()));
+            if (pGUIWindow_CastTargetedSpell && pGUIWindow_CastTargetedSpell->spellInfo() == &spell) {
+                pGUIWindow_CastTargetedSpell = nullptr;
+                mouse->SetCursorImage("MICON1");
+                engine->_statusBar->clearEvent();
+                IsEnchantingInProgress = false;
+                enchantingActiveCharacter = -1;
+                back_to_game();
+            }
+            spell.uSpellID = SPELL_NONE;
+            continue;
+        }
+        spell.casterCharacterIndex = caster;
+        spell.targetCharacterIndex = target;
+        if (spell.targetPid.type() == OBJECT_Character)
+            spell.targetPid = Pid(OBJECT_Character, pidTarget);
+    }
+    if (enchantingActiveCharacter >= 0)
+        enchantingActiveCharacter = mapped(enchantingActiveCharacter);
 }
 
 bool pushSpellOrRangedAttack(SpellId spell,
@@ -3855,7 +3899,7 @@ void pushNPCSpell(SpellId spell) {
 
 void pushScrollSpell(SpellId spell, int casterIndex, const Item &scroll) {
     if (!pushSpellOrRangedAttack(spell, casterIndex, SCROLL_OR_NPC_SPELL_SKILL_VALUE, ON_CAST_CastViaScroll)) {
-        if (engine->gameTitle() == GameTitle::MM7)
+        if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8)
             pParty->setHoldingItem(scroll);
         return;
     }

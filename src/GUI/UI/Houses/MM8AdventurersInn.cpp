@@ -145,7 +145,11 @@ void GUIWindow_MM8AdventurersInn::Update() {
         mm8::activeRecruitIdentity(*pParty, pParty->activeCharacterIndex(), _catalog) : std::nullopt;
     if (_displayedActive != active)
         rebuild();
-    render->DrawQuad2D(assets->getIcon("rost_bg"), {0, 0});
+    GraphicsImage *background = assets->getIcon("rost_bg");
+    // The native roster panel is 460x344. Align its cards below the MM8 top bar and extend its stone surface
+    // across the wider MM8 viewport, including the selected-character preview on the right.
+    render->DrawQuad2D(background, {190, 30, 240, 280}, mm8HudViewport);
+    render->DrawQuad2D(background, {0, 23});
     drawMM8Hud();
     for (size_t row = 0; row < 8 && _page * 8 + row < _offers.size(); ++row) {
         const Character &member = pParty->pCharacters.rosterAt(*_offers[_page * 8 + row].nativeRosterIndex);
@@ -153,6 +157,8 @@ void GUIWindow_MM8AdventurersInn::Update() {
     }
     if (_selected) {
         const Character &member = pParty->pCharacters.rosterAt(*_selected->nativeRosterIndex);
+        GraphicsImage *portrait = assets->getIcon(fmt::format("npc29{:02}", member.uCurrentFace));
+        render->DrawQuad2D(portrait, {0, 0, portrait->width(), portrait->height()}, {486, 56, 126, 146});
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, member.name, frameRect);
         DrawText(assets->pFontArrus.get(), {200, 80}, colorTable.White,
             localization->expand(localization->className(member.classType)), frameRect);

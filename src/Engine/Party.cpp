@@ -26,6 +26,7 @@
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -303,8 +304,8 @@ void Party::switchToNextActiveCharacter() {
         return;
     }
 
-    if (playerAlreadyPicked[0] && playerAlreadyPicked[1] &&
-        playerAlreadyPicked[2] && playerAlreadyPicked[3])
+    if (std::all_of(playerAlreadyPicked.begin(), playerAlreadyPicked.begin() + pCharacters.size(),
+                    [](bool picked) { return picked; }))
         playerAlreadyPicked.fill(false);
 
     for (int i = 0; i < this->pCharacters.size(); i++) {
@@ -1142,7 +1143,7 @@ void Party::dropHeldItem() {
     SpriteObject sprite;
     sprite.spriteId = pItemTable->items[pPickedItem.itemId].spriteId;
     sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
-    sprite.spell_caster_pid = Pid(OBJECT_Character, 0);
+    sprite.spell_caster_pid = pCharacters.empty() ? Pid() : mm8::worldCharacterSource(pCharacters, 0);
     sprite.vPosition = pos + Vec3f(0, 0, eyeLevel);
     sprite.uFacing = 0;
     sprite.uAttributes = SPRITE_DROPPED_BY_PLAYER;

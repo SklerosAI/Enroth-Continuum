@@ -24,6 +24,7 @@
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Random/Random.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -70,7 +71,7 @@ static void launchProjectile(CastSpellInfo *cast, int spellLevel, Mastery master
     sprite.uSpellID = cast->uSpellID;
     sprite.spell_skill = mastery;
     sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
-    sprite.spell_caster_pid = Pid(OBJECT_Character, cast->casterCharacterIndex);
+    sprite.spell_caster_pid = worldCharacterSource(pParty->pCharacters, cast->casterCharacterIndex);
     sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
     sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
     sprite.spell_target_pid = target;
@@ -204,8 +205,8 @@ static void spawnWisp(int casterIndex, Mastery mastery, Duration duration) {
         actor->Remove();
         return;
     }
-    actor->summonerId = Pid(OBJECT_Character, casterIndex);
-    actor->buffs[ACTOR_BUFF_SUMMONED].Apply(pParty->GetPlayingTime() + duration, mastery, casterIndex, 0, 0);
+    actor->summonerId = worldCharacterSource(pParty->pCharacters, casterIndex);
+    actor->buffs[ACTOR_BUFF_SUMMONED].Apply(pParty->GetPlayingTime() + duration, mastery, actor->summonerId.id(), 0, 0);
 }
 
 CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, int mana) {
@@ -216,7 +217,7 @@ CastResult castSummonWisp(CastSpellInfo *cast, int spellLevel, Mastery mastery, 
         limit = mastery == MASTERY_MASTER ? 3 : 5;
     }
 
-    const Pid summoner(OBJECT_Character, cast->casterCharacterIndex);
+    const Pid summoner = worldCharacterSource(pParty->pCharacters, cast->casterCharacterIndex);
     const int summoned = std::ranges::count_if(pActors, [&](const Actor &actor) {
         return actor.aiState != Dead && actor.aiState != Removed && actor.aiState != Disabled && actor.summonerId == summoner;
     });
@@ -340,7 +341,7 @@ CastResult castFear(CastSpellInfo *cast, int spellLevel, Mastery mastery, int ma
     burst.spell_level = spellLevel;
     burst.uSpellID = cast->uSpellID;
     burst.spell_skill = mastery;
-    burst.spell_caster_pid = Pid(OBJECT_Character, cast->casterCharacterIndex);
+    burst.spell_caster_pid = worldCharacterSource(pParty->pCharacters, cast->casterCharacterIndex);
     for (Actor *actor : actors) {
         if (isUndead(actor->monsterInfo.id))
             break; // MM8 ends the whole cast at the first undead monster.
@@ -466,7 +467,7 @@ void launchDragonRangedAttack(CastSpellInfo *cast, int spellLevel, Mastery maste
     sprite.uSpellID = cast->uSpellID;
     sprite.spell_skill = mastery;
     sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
-    sprite.spell_caster_pid = Pid(OBJECT_Character, cast->casterCharacterIndex);
+    sprite.spell_caster_pid = worldCharacterSource(pParty->pCharacters, cast->casterCharacterIndex);
     sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 2);
     sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
     sprite.spell_target_pid = target;

@@ -57,11 +57,11 @@ std::optional<RecruitIdentity> activeRecruitIdentity(const Party &party, int slo
     return std::nullopt;
 }
 
-static void remapCaster(SpellBuff &buff, const std::array<int, 5> &slotMap, bool expireDepartedCaster) {
+static void remapPartyCaster(SpellBuff &buff, const std::array<int, 5> &slotMap) {
     if (buff.caster < 0 || std::cmp_greater_equal(buff.caster, slotMap.size()))
         return;
     const int next = slotMap[buff.caster];
-    if (next < 0 && expireDepartedCaster) {
+    if (next < 0) {
         buff.Reset();
     } else {
         buff.caster = next;
@@ -96,13 +96,9 @@ static void publishRosterMapping(Party &party, const std::vector<size_t> &member
         party.playerAlreadyPicked[slotMap[old]] = picked[old];
     }
     for (SpellBuff &buff : party.pPartyBuffs)
-        remapCaster(buff, slotMap, true);
-    for (Character &character : party.pCharacters.roster()) {
-        for (SpellBuff &buff : character.pCharacterBuffs)
-            remapCaster(buff, slotMap, false);
-        for (SpellBuff &buff : character.mm8CharacterBuffs)
-            remapCaster(buff, slotMap, false);
-    }
+        remapPartyCaster(buff, slotMap);
+    // Native dismissal visits only party buffs. Personal caster metadata is not a proven occupied-slot reference.
+    // Retain it unchanged, including on inactive records, until native/runtime producer conventions are reconciled.
     if (party._delayedReactionCharacterId >= 0 && party._delayedReactionCharacterId < static_cast<int>(previous.size())) {
         party._delayedReactionCharacterId = slotMap[party._delayedReactionCharacterId];
         if (party._delayedReactionCharacterId < 0) {

@@ -301,7 +301,7 @@ void Game::closeTargetedSpellWindow() {
             if (spellInfo->flags & ON_CAST_CastingInProgress) {
                 if (spellInfo->scroll.itemId != ITEM_NULL)
                     pParty->setHoldingItem(std::exchange(spellInfo->scroll, Item()));
-                if (engine->gameTitle() == GameTitle::MM7)
+                if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8)
                     spellInfo->uSpellID = SPELL_NONE; // Closing canceled targeting must also release its queued cast.
             }
             pGUIWindow_CastTargetedSpell = nullptr;

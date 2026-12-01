@@ -53,6 +53,7 @@
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Spells/MM8RacialSpells.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Tables/AwardTable.h"
 #include "Engine/Tables/ChestTable.h"
 #include "Engine/Tables/HouseTable.h"
@@ -1674,7 +1675,7 @@ void RegeneratePartyHealthMana() {
         int caster = pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].caster;
         if (caster == -1) // Cast by a map event, or loaded from a vanilla save.
             caster = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : 0;
-        spellSprite.spell_caster_pid = Pid::character(caster);
+        spellSprite.spell_caster_pid = mm8::worldCharacterSource(pParty->pCharacters, caster);
         spellSprite.uFacing = 0;
 
         int actorsAffectedByImmolation[100];

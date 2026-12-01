@@ -21,7 +21,7 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
 
     auto testPathOption = app->add_option("--test-path", testPath,
                                           "Path to test data dir.")->check(CLI::ExistingDirectory)->option_text("PATH")->group(requiredOptions);
-    app->add_option("--game", game, "Game to test: mm6, mm7 or mm8 (runtime unavailable). Defaults to mm7.")->option_text("GAME")->group(otherOptions);
+    app->add_option("--game", game, "Game to test: mm6, mm7 or mm8. Defaults to mm7.")->option_text("GAME")->group(otherOptions);
     app->add_option(
         "--data-path", result.dataPath,
         "Path to game data dir.")->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);

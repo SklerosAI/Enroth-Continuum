@@ -49,6 +49,7 @@
 #include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/MM6ItemUse.h"
@@ -4460,12 +4461,13 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                                          spritefrom->spell_skill, playerMaxHp);
                 damagetype = pSpellStats->pInfos[spritefrom->uSpellID].damageType;
             } else {
-                damage = pParty->pCharacters[uActorID].CalculateRangedDamageTo(MONSTER_INVALID);
+                damage = mm8::resolveWorldCharacterSource(pParty->pCharacters, spritefrom->spell_caster_pid).CalculateRangedDamageTo(MONSTER_INVALID);
                 damagetype = DAMAGE_FIRE; // TODO(captainurist): doesn't look like a proper default.
             }
             playerPtr->receiveDamage(damage, damagetype);
             if (uActorType == OBJECT_Character) {
-                pParty->setDelayedReaction(SPEECH_DAMAGED_PARTY, uActorID);
+                if (auto slot = mm8::activeSlotForWorldCharacterSource(pParty->pCharacters, spritefrom->spell_caster_pid))
+                    pParty->setDelayedReaction(SPEECH_DAMAGED_PARTY, static_cast<int>(*slot));
             }
             return;
         } else if (uActorType == OBJECT_Actor) {  // missile fired by actor
@@ -4589,14 +4591,15 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 if (engine->gameTitle() == GameTitle::MM6) {
                     damage = 0; // MM6.exe 0x432AD0 rolls no damage for an arrow, so its explosion spares the party.
                 } else {
-                    damage = pParty->pCharacters[uActorID].CalculateRangedDamageTo(MONSTER_INVALID);
+                    damage = mm8::resolveWorldCharacterSource(pParty->pCharacters, spritefrom->spell_caster_pid).CalculateRangedDamageTo(MONSTER_INVALID);
                 }
                 damagetype = DAMAGE_FIRE; // TODO(captainurist): another weird default.
             }
 
             playerPtr->receiveDamage(damage, damagetype);
             if (uActorType == OBJECT_Character) {
-                pParty->setDelayedReaction(SPEECH_DAMAGED_PARTY, uActorID);
+                if (auto slot = mm8::activeSlotForWorldCharacterSource(pParty->pCharacters, spritefrom->spell_caster_pid))
+                    pParty->setDelayedReaction(SPEECH_DAMAGED_PARTY, static_cast<int>(*slot));
             }
 
             return;
@@ -4984,7 +4987,7 @@ void Character::_42FA66_do_explosive_impact(Vec3f pos, int a4, int16_t a5, int a
     a1a.spell_target_pid = Pid();
     a1a.field_60_distance_related_prolly_lod = 0;
     a1a.uFacing = 0;
-    a1a.spell_caster_pid = Pid(OBJECT_Character, actchar);
+    a1a.spell_caster_pid = mm8::worldCharacterSource(pParty->pCharacters, actchar);
 
     int id = a1a.Create(0, 0, 0, 0);
     if (id != -1) {
@@ -5055,6 +5058,11 @@ void Character::tickRegeneration(int tick5, const RegenData &rData) {
 SoundId Character::playReaction(SpeechId speech, int a3) {
     if (engine->callObserver)
         engine->callObserver->notify(CALL_PLAY_SPEECH, speech);
+
+    // A dismissed MM8 caster can still own a projectile, including reflected damage. It has no HUD/audio slot.
+    if (pParty->pCharacters.gameTitle() == GameTitle::MM8 &&
+        std::ranges::none_of(pParty->pCharacters, [this](const Character &member) { return &member == this; }))
+        return SOUND_Invalid;
 
     int speechCount = 0;
     int portraitCount = 0;

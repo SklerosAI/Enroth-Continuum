@@ -49,6 +49,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/UICharacter.h"
@@ -111,6 +112,16 @@ std::array<int16_t, 4> RightClickPortraitXmax = {{83, 198, 312, 423}};
 bool tryUseItemOnPortrait(Pointi mousePos) {
     if (pParty->pPickedItem.itemId == ITEM_NULL)
         return false;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (int slot = 0; slot < std::ssize(pParty->pCharacters); ++slot) {
+            if (Recti(mm8HudPortraitPosition(slot), mm8HudPortraitHitSize).contains(mousePos)) {
+                Character &reader = pParty->hasActiveCharacter() ? pParty->activeCharacter() : pParty->pCharacters[slot];
+                reader.useItem(slot, true);
+                return true;
+            }
+        }
+        return false;
+    }
     for (int i = 0; i < pParty->pCharacters.size(); ++i) {
         if (mousePos.x > RightClickPortraitXmin[i] && mousePos.x < RightClickPortraitXmax[i] &&
             mousePos.y > 375 && mousePos.y < 466) {
@@ -1662,6 +1673,8 @@ void ShowPopupShopItem() {
 
 //----- (0041D3B7) --------------------------------------------------------
 void GameUI_CharacterQuickRecord_Draw(Recti window, int characterIndex) {
+    if (characterIndex < 0 || characterIndex >= std::ssize(pParty->pCharacters))
+        return;
     GraphicsImage *v13;              // eax@6
     std::string spellName;   // eax@16
     int v36;                 // esi@22
@@ -1832,6 +1845,13 @@ void UI_OnMouseRightClick(Pointi mousePos) {
 
         case SCREEN_GAME: {
             if (GetCurrentMenuID() > MENU_MAIN) break;
+
+            if (engine->gameTitle() == GameTitle::MM8 && mousePos.y >= mm8HudViewport.bottomLeft().y) {
+                for (int slot = 0; slot < std::ssize(pParty->pCharacters); ++slot)
+                    if (Recti(mm8HudPortraitPosition(slot), mm8HudPortraitHitSize).contains(mousePos))
+                        GameUI_CharacterQuickRecord_Draw(Recti(38, 60, 400, 200), slot);
+                break;
+            }
 
             if ((signed int)pY > pViewport.y + pViewport.h - 1) {
                 int characterIndex = pX / 118;

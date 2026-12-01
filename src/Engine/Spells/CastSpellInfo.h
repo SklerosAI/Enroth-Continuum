@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Objects/Item.h"
@@ -16,6 +18,8 @@ class TargetedSpellUI;
 namespace CastSpellInfoHelpers {
 /** Read-only save preflight: any occupied spell queue slot is an uncommitted action. */
 bool hasPendingSpellCastForSave() noexcept;
+/** Remap queued active-slot references before an MM8 membership change publishes its new mapping. */
+void remapMM8PartyMembers(std::span<const int> oldToNew, std::span<const size_t> oldRosterIds);
 /**
  * Cast spell processing.
  *

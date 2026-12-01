@@ -13,6 +13,7 @@
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Random/Random.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -37,7 +38,7 @@ static void launchProjectile(CastSpellInfo *cast, int spellLevel, Mastery master
     sprite.uSpellID = cast->uSpellID;
     sprite.spell_skill = mastery;
     sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(sprite.spriteId);
-    sprite.spell_caster_pid = Pid(OBJECT_Character, cast->casterCharacterIndex);
+    sprite.spell_caster_pid = worldCharacterSource(pParty->pCharacters, cast->casterCharacterIndex);
     sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 3);
     sprite.uSectorID = pIndoor->GetSector(sprite.vPosition);
     sprite.spell_target_pid = target;

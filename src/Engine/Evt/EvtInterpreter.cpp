@@ -129,9 +129,10 @@ static void mm8RecruitRosterCharacter(int rosterIndex) {
     const auto identity = mm8::resolveNativeRecruitOffer(600 + mm8RosterIndex(rosterIndex));
     assert(identity);
     if (mm8::recruitRosterCharacter(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_EVENT) ==
-        mm8::RosterActionResult::ROSTER_ACTION_JOINED)
+        mm8::RosterActionResult::ROSTER_ACTION_JOINED) {
         for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
             GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
+    }
 }
 
 static void mm8DismissPartySlot(int slot) {

@@ -82,7 +82,7 @@ UNIT_TEST(MM8SessionSchema, ActiveCarrierRequiresFeatureAndInactivePacketsRetain
     EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
     const auto required = makeMM8SessionSchema(GameTitle::MM8, false, true);
     EXPECT_EQ(static_cast<unsigned char>(required.str()[12]), 5); // Older readers accept only1/3 and refuse this packet.
-    packet.upsert("ec8session.bin", required);
+    packet.upsert("ec8session.bin", Blob::share(required));
     EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresSpriteCarrier);
     EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresExtendedRoster);
     continuation.partyFlags &= ~0x800;

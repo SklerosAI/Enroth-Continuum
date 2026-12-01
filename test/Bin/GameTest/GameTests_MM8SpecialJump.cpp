@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <string>
 
@@ -10,6 +11,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Overlays.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -167,7 +169,8 @@ GAME_TEST(MM8SpecialJump, SpaceDispatchAndCompleteMidflightPacketRejectInvalidCu
     EXPECT_EQ(staged.party().mm8CarriedSpriteIndex, pParty->mm8CarriedSpriteIndex);
     const Vec3f before = pParty->pos;
     const int index = pParty->mm8CarriedSpriteIndex;
-    auto malformed = packet;
+    MM8SaveEnvelope malformed;
+    deserialize(bytes, &malformed);
     auto party = MM8PartyRecord(packet.read("party.bin"));
     auto fields = readMM8PartyContinuation(party);
     fields.carriedSpriteIndex = INT32_MAX;

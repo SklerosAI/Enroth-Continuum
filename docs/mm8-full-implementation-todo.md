@@ -432,12 +432,12 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [ ] **EVT-03** Verify implicit, explicit, random, active, party-wide and retained-character recipient semantics.
 - [ ] **EVT-04** Verify map/decor/transient variable banks, bounds, comparison, set/add/subtract and persistence.
 - [ ] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
-  semantics.
+  semantics. Resolve class-subtraction behavior against its reachable native consumers independently.
 - [ ] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.
 - [ ] **EVT-07** Resolve skipped native event spell execution without substituting an unrelated shared spell.
-- [ ] **EVT-08** Implement SpecialJump's authored launch, carried movement, collision/release and complete save/load
-  ownership. The native script census contains seven instructions across three scripts. Resolve class-subtraction
-  behavior against its reachable native consumers independently.
+- [x] **EVT-08** Implement SpecialJump's authored launch, carried movement, collision/release and complete save/load
+  ownership. The native script census contains seven instructions across three scripts. Authored-timer, explicitly
+  synthetic Space-face, collision/input-release and fresh-profile continuation controls pass; campaign acceptance remains open.
 - [ ] **EVT-09** Verify event item/recruit rewards under full party, full inventory, occupied cursor and repeated
   execution.
 - [ ] **EVT-10** Verify on-load, on-leave, reload, periodic and date-trigger registration, evaluation and dispatch

@@ -10,6 +10,16 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
+MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses) {
+    if (title != GameTitle::MM8)
+        throw Exception("MM8 NPC house bindings require the selected MM8 house provider");
+    MM8NpcDomains result;
+    for (HouseId id : houses.indices())
+        if (!houses[id].name.empty())
+            result.houses.push_back(std::to_underlying(id));
+    return result;
+}
+
 template<class T>
 static void includeNullAndUnique(std::vector<T> *values) {
     values->push_back(0);

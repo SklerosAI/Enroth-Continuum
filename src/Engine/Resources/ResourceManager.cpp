@@ -219,8 +219,11 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     _masks = {};
     if (gameTitle != GameTitle::MM8)
         from_json(Json::parse(dfs->read("data/resource_mask_table.json").str()), _masks);
-    if (gameTitle == GameTitle::MM8)
+    if (gameTitle == GameTitle::MM8) {
         _masks.icons["sprites.pcx"] = ResourceMask{MASK_COLOR, Color(0, 0, 255)};
+        _masks.icons["magnif-b"].mode = MASK_ZERO; // Native UI blits skip index zero despite the missing image flag.
+        _masks.icons["pending"] = ResourceMask{MASK_COLOR, Color(0, 252, 252)};
+    }
     if (gameTitle == GameTitle::MM6) {
         // The original MM6 top-panel blit skips palette index zero even though
         // these four LOD headers do not set the normal zero-transparency flag.

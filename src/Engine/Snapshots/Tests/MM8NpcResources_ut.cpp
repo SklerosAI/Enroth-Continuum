@@ -123,6 +123,45 @@ UNIT_TEST(MM8NpcResources, LiveValuesNeverExpandAuthoredDomainsAndExplicitAdditi
     expectProviderUnchanged(*source, *before);
 }
 
+UNIT_TEST(MM8NpcResources, SelectedResidencesBindBeforeInitialOccupancyAndRemainFrozen) {
+    auto source = provider();
+    auto houses = std::make_unique<IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST>>();
+    constexpr HouseId residence = static_cast<HouseId>(200), undefined = static_cast<HouseId>(201);
+    (*houses)[residence].name = "Synthetic residence";
+    (*houses)[residence].uType = HOUSE_TYPE_INVALID; // Named native residences need no service implementation.
+    source->pNPCData[550].house = residence; // This destination has no initially assigned NPC.
+    EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+    auto domains = makeMM8NpcHouseDomains(GameTitle::MM8, *houses);
+    ASSERT_EQ(domains.houses, std::vector<int>{std::to_underlying(residence)});
+    const auto context = makeMM8NpcContext(GameTitle::MM8, *source, domains);
+    auto captured = captureMM8NewSessionNpcs(context, *source);
+    EXPECT_EQ(captured.dword(550, 20), std::to_underlying(residence));
+    MM8NpcState restored;
+    applyMM8NpcState(captured, context, &restored);
+    EXPECT_EQ(restored.records[550].house, residence);
+    const std::string before = bytes(captured.npcBytes());
+
+    domains.houses.push_back(std::to_underlying(undefined));
+    (*houses)[residence].name.clear();
+    (*houses)[undefined].name = "Later provider edit";
+    const NPCData allowed = restored.records[550];
+    for (const auto &mutate : std::vector<std::function<void(NPCData *)>>{
+            [house = undefined](auto *npc) { npc->house = house; },
+            [](auto *npc) { npc->portraitId = 999999; },
+            [](auto *npc) { npc->profession = static_cast<NpcProfession>(999999); },
+            [](auto *npc) { npc->name = "Unbound name"; }}) {
+        restored.records[550] = allowed;
+        mutate(&restored.records[550]);
+        EXPECT_THROW(captureMM8NpcState(restored, &captured), Exception);
+        EXPECT_EQ(bytes(captured.npcBytes()), before);
+    }
+    restored.records[550] = allowed;
+    captureMM8NpcState(restored, &captured);
+    EXPECT_EQ(bytes(captured.npcBytes()), before);
+    EXPECT_THROW(makeMM8NpcHouseDomains(GameTitle::MM6, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcHouseDomains(GameTitle::MM7, *houses), Exception);
+}
+
 UNIT_TEST(MM8NpcResources, LateNameUnownedAndSentinelChangesLeavePreviousOutputAndProviderUntouched) {
     for (const auto &mutate : std::vector<std::function<void(NPCStats *)>>{
             [](auto *p) { p->pNPCData[550].name = "Unbound"; },

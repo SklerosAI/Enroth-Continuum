@@ -703,8 +703,10 @@ Use the existing fault-injection pattern for partial writes, readback failure, r
 
 An Engine-owned, immovable `MM8SessionResourceBundle` freezes authored contexts after table initialization. Its
 view retains copied archive bytes, inventory definitions, NPC baseline/domains, entity and presentation bindings.
-An optional copied fork context preserves the extension seam without admitting extended character bodies. Capture
-never re-derives an NPC baseline from live edits.
+An optional copied fork context pins supported native-compatible additional-character definitions and body bindings.
+Capture never re-derives an NPC baseline from live edits. Named definitions from the selected MM8 house provider,
+including residences without a service type or an initial occupant, join the copied NPC location domain. Later live
+NPC or provider edits cannot expand that frozen domain, and unbound names, portraits and professions still refuse.
 
 The source helper enables disk persistence only with explicit `--user-path`. Startup validates the MM8 title marker,
 configuration/log paths and save directory before configuration writes, rejects foreign-title state and requires
@@ -737,10 +739,12 @@ Offhand weapons rotate counterclockwise with the same transformed image used for
 rectangular hit areas. The renderer reads the selected character directly rather than indexing a four-member cache.
 MM8 character tabs use its localized artwork and geometry.
 
-The native archives supply body layers for 28 of the 30 portrait IDs. The two portrait-only rows keep their identities
-and inventory, show an explicit unavailable-paperdoll label, and expose equipped items as removable icons. They do not
-borrow an earlier face. This native renderer does not yet define an arbitrary custom appearance provider or fitted art
-for a new body family.
+The native archives supply body layers for 28 of the 30 accepted face IDs. The remaining rows keep their identities
+and inventory, show an explicit unavailable-paperdoll label, and expose equipped items as bounded thumbnails in
+32-pixel clickable cells on a neutral panel. Decorative room weapons cannot be mistaken for those owned items.
+They do not borrow an earlier face; missing portrait images retain an explicit missing-art indicator. The MM8
+magnifier uses palette-index-zero transparency; the missing-art indicator uses its cyan color key. This native renderer does not yet define
+an arbitrary custom appearance provider or fitted art for a new body family.
 
 Layer roles and fitting coordinates are independently implemented against GrayFace's pinned public
 [MM8 PaperDol table](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Misc/Paper%20Doll/mm8/PaperDol.txt)
@@ -758,7 +762,8 @@ six-bit stored ranks through 63. The independent effective-rank boundary is nati
 `Character::actualSkillLevel` also caps the four extra skills' effective ranks at 60 for MM8, while their stored
 six-bit ranks through 63 remain unchanged. Fresh custom-character rules use the same native effective cap.
 Ordinary equipment clicks route through MM8's face and class-specific wear rules, including artifact restrictions,
-before reaching the legacy MM7 item-number checks. Runtime verification for these source changes is pending.
+before reaching the legacy MM7 item-number checks. Focused input tests cover fifth-member selection, native body
+restrictions, all accepted face IDs, hidden jewelry state, complete fallback item hit cells and ordinary rank purchases.
 
 Resource discovery covers creation, HUD, inventory, stats, skills, awards, spellbooks, shops, dialogue, travel, books,
 menus, load/save, death and ending screens. Test clipping, target highlights and input areas against the same layout.

@@ -342,17 +342,18 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
     auto part = [&](const std::string &image, Pointi position) {
         result.push_back({image, origin + position});
     };
-    part(art.background, {});
     if (!art.suppliedBody) {
-        // No fabricated model or face substitution: every equipped owner stays individually accessible.
+        // The UI supplies a neutral panel: the native room art contains decorative weapons that look like gear.
         for (ItemSlot slot : allItemSlots()) {
             if (auto entry = character.inventory.entry(slot)) {
                 int cell = std::to_underlying(slot) - std::to_underlying(ITEM_SLOT_FIRST_VALID);
-                result.push_back({entry->GetIconName(), {476 + cell % 4 * 40, 80 + cell / 4 * 54}, entry.index()});
+                result.push_back({entry->GetIconName(), {492 + cell % 4 * 40, 96 + cell / 4 * 54},
+                    entry.index(), false, true, true});
             }
         }
         return result;
     }
+    part(art.background, {});
     if (art.model != 4) { // Dragons have their own full-body background, with jewelry handled below.
         const int model = art.model;
         const auto main = character.inventory.entry(ITEM_SLOT_MAIN_HAND);

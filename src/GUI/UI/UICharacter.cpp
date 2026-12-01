@@ -1187,6 +1187,12 @@ void CharacterUI_DrawPaperdoll(Character *player) {
         const auto layers = makeMM8PaperdollLayers(*player, bRingsShownInCharScreen);
         equipmentHitMap.clear();
         render->ResetUIClipRect();
+        if (pCharacterScreen_DetalizBtn)
+            pCharacterScreen_DetalizBtn->rect = unavailable ? Recti() : Recti(600, 300, 30, 30);
+        if (unavailable) {
+            render->FillRect({467, 23, 173, 378}, Color(24, 29, 27));
+            render->FillRect({470, 26, 167, 372}, Color(47, 54, 50));
+        }
         for (const MM8PaperdollLayer &layer : layers) {
             GraphicsImage *image = assets->getMM8PaperdollIcon(layer.image, layer.rotateOffhand,
                 unavailable && layer.inventoryIndex >= 0);
@@ -1195,18 +1201,26 @@ void CharacterUI_DrawPaperdoll(Character *player) {
                 position.y -= image->height(); // Native rotation uses the unrotated lower-left origin.
             if (layer.centered)
                 position -= Pointi(image->width() / 2, image->height() / 2);
+            if (unavailable) {
+                render->FillRect(Recti(layer.position - Pointi(18, 18), Sizei(36, 36)), Color(91, 105, 91));
+                render->FillRect(Recti(layer.position - Pointi(16, 16), Sizei(32, 32)), Color(28, 35, 32));
+            }
             if (layer.inventoryIndex >= 0) {
                 InventoryEntry entry = player->inventory.entry(layer.inventoryIndex);
                 CharacterUI_DrawItem(position.x, position.y, entry.get(), entry.index(), image, !layer.rectangularHit);
                 if (layer.rectangularHit)
-                    equipmentHitMap.addRect(Recti(position, image->size()), entry.index());
+                    equipmentHitMap.addRect(unavailable ? Recti(layer.position - Pointi(16, 16), Sizei(32, 32)) :
+                        Recti(position, image->size()), entry.index());
             } else {
                 render->DrawQuad2D(image, position);
             }
         }
-        if (unavailable)
+        if (unavailable) {
             GUIWindow::DrawText(assets->pFontArrus.get(), {480, 45}, colorTable.White,
                 "Paperdoll unavailable", {0, 0, 640, 480});
+            GUIWindow::DrawText(assets->pFontSmallnum.get(), {480, 310}, colorTable.White,
+                "Click equipped items\nto remove them.", {0, 0, 640, 480});
+        }
         return;
     }
     int index;

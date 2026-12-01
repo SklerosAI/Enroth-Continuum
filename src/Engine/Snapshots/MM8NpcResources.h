@@ -1,6 +1,13 @@
 #pragma once
 
 #include "MM8NpcState.h"
+#include "Engine/Tables/HouseTable.h"
+
+/**
+ * Copies named definitions from the selected MM8 house table, including residences without a service type.
+ * Unnamed/default table slots are not definitions. No live NPC values or global provider are consulted.
+ */
+MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses);
 
 /**
  * Copies the matching MM8 authored table's 551 canonical rows and explicit ID domains. The provider must have

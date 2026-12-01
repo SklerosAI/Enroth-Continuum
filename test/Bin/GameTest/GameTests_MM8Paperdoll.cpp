@@ -21,6 +21,7 @@
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
 
@@ -30,8 +31,11 @@
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Io/KeyboardActionMapping.h"
+
+#include "Library/LodFormats/LodImage.h"
 
 #include "Utility/Exception.h"
 
@@ -145,8 +149,13 @@ GAME_TEST(MM8Paperdoll, FifthCharacterAndAllThirtyFacesUseOrdinaryInventoryInput
         game.tick();
         EXPECT_EQ(fifth.uCurrentFace, face);
         const auto layers = makeMM8PaperdollLayers(fifth, false);
-        ASSERT_FALSE(layers.empty());
-        EXPECT_EQ(layers.front().image, mm8PaperdollFaces()[face].background);
+        if (face < 28) {
+            ASSERT_FALSE(layers.empty());
+            EXPECT_EQ(layers.front().image, mm8PaperdollFaces()[face].background);
+        } else {
+            for (const auto &layer : layers)
+                EXPECT_GE(layer.inventoryIndex, 0); // No room decoration can look like an equipped owner.
+        }
         EXPECT_EQ(mm8PaperdollFaces()[face].suppliedBody, face < 28);
         for (const auto &layer : layers) {
             auto *image = assets->getMM8PaperdollIcon(layer.image, layer.rotateOffhand,
@@ -172,8 +181,22 @@ GAME_TEST(MM8Paperdoll, FifthCharacterAndAllThirtyFacesUseOrdinaryInventoryInput
     game.tick();
     EXPECT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
     game.pressGuiButton("CharacterWindow_Exit");
-    game.tick();
+    game.tick(2); // The pressed-button frame queues Escape; the next frame processes that single click.
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 4);
+    openPaperdollInventory(game);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(615, 315));
+    game.tick();
+    ASSERT_TRUE(ringscreenactive());
+    fifth.uCurrentFace = 29;
+    game.tick();
+    EXPECT_EQ(pCharacterScreen_DetalizBtn->rect, Recti());
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME); // Hidden jewelry state must not consume the keyboard Escape.
 }
 
 GAME_TEST(MM8Paperdoll, NativeFittedArmorAndRotatedOffhandRemainClickableOnTheFifthMember) {
@@ -241,7 +264,16 @@ GAME_TEST(MM8Paperdoll, UnavailableBodyArtPreservesFaceAndExposesEveryEquippedOw
         hero.uCurrentFace = face;
         game.tick();
         const auto layers = makeMM8PaperdollLayers(hero, false);
-        EXPECT_EQ(layers.size(), 3); // Background and exactly the two current owners; no missing body lookup.
+        EXPECT_EQ(layers.size(), 2); // Exactly the two current owners; the neutral panel has no fabricated body art.
+        for (const auto &layer : layers) {
+            auto *thumbnail = assets->getMM8PaperdollIcon(layer.image, false, true);
+            EXPECT_LE(thumbnail->width(), 32);
+            EXPECT_LE(thumbnail->height(), 32);
+            EXPECT_EQ(thumbnail->rgba().size(), thumbnail->size());
+            // Entire cells remain removable, including transparent pixels around thin weapons and small rings.
+            EXPECT_EQ(equipmentHitMap.query(layer.position - Pointi(16, 16), -1), layer.inventoryIndex);
+        }
+        EXPECT_EQ(pCharacterScreen_DetalizBtn->rect, Recti()); // All equipment is already exposed in this fallback.
         EXPECT_EQ(hero.uCurrentFace, face);
         EXPECT_EQ(equipmentHitMap.query(paperdollHit(armor.index()), -1), armor.index());
         EXPECT_EQ(equipmentHitMap.query(paperdollHit(ringIndex), -1), ringIndex);
@@ -254,6 +286,32 @@ GAME_TEST(MM8Paperdoll, UnavailableBodyArtPreservesFaceAndExposesEveryEquippedOw
     EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_RING1));
     EXPECT_EQ(pParty->pPickedItem.itemId, ringId);
     EXPECT_EQ(hero.uCurrentFace, 29);
+}
+
+GAME_TEST(MM8Paperdoll, MagnifierAndMissingArtIndicatorSkipNativeBackgroundWithoutDiscardingForeground) {
+    createPaperdollHero(game);
+    for (const char *name : {"magnif-b", "pending"}) {
+        SCOPED_TRACE(name);
+        const LodImage raw = engine->resources()->rawIcon(name);
+        const RgbaImage &rgba = assets->getMM8PaperdollIcon(name, false)->rgba();
+        ASSERT_EQ(raw.image.size(), rgba.size());
+        int transparent = 0;
+        int visible = 0;
+        for (int y = 0; y < rgba.height(); ++y)
+            for (int x = 0; x < rgba.width(); ++x) {
+                const Color original = raw.palette.colors[raw.image[y][x]];
+                const bool background = std::string_view(name) == "pending" ? original == Color(0, 252, 252) : raw.image[y][x] == 0;
+                if (background) {
+                    EXPECT_EQ(rgba[y][x].a, 0);
+                    ++transparent;
+                } else {
+                    EXPECT_EQ(rgba[y][x], original);
+                    ++visible;
+                }
+            }
+        EXPECT_GT(transparent, 0);
+        EXPECT_GT(visible, 0);
+    }
 }
 
 GAME_TEST(MM8Paperdoll, DragonJewelryUsesNativeCenteredArtAndRectangleHits) {
@@ -543,6 +601,7 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     Character &fifth = pParty->pCharacters[4];
     fifth.inventory.clear();
     fifth.uCurrentFace = 20;
+    GameUI_ReloadPlayerPortraits(4, fifth.uCurrentFace);
     ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_ARMOUR, paperdollItem("item084")));
     ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_MAIN_HAND, paperdollItemType(ITEM_TYPE_SINGLE_HANDED)));
     ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_OFF_HAND, paperdollItemType(ITEM_TYPE_SHIELD)));
@@ -551,10 +610,12 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     openPaperdollInventory(game);
     writeOffscreenCapture(native.c_str(), drawOffscreenGameFrame(game, true));
     fifth.uCurrentFace = 29;
+    GameUI_ReloadPlayerPortraits(4, fifth.uCurrentFace);
     game.tick();
     writeOffscreenCapture(unavailable.c_str(), drawOffscreenGameFrame(game, true));
     // Explicit synthetic learned-state layout fixture: all four special rows on one body, not a native class template.
     fifth.uCurrentFace = 0;
+    GameUI_ReloadPlayerPortraits(4, fifth.uCurrentFace);
     fifth.name = "Skill layout fixture";
     for (int native = 0; native < 39; ++native)
         fifth.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::none());

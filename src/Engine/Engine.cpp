@@ -18,6 +18,7 @@
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8NpcResources.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -1105,7 +1106,8 @@ void Engine::SecondaryInitialization() {
         recruitRules.effectiveSkillCaps.fill(mm8::kSkillLevelCap);
         _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8,
             MM8SessionResourceInputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
-                *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable},
+                *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
+                makeMM8NpcHouseDomains(GameTitle::MM8, houseTable)},
                 *ufs, recruitRules);
     }
 }

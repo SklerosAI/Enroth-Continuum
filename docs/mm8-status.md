@@ -409,6 +409,24 @@ The native MM8 Arena refuses durable saves, including autosave. Map parking rema
 The owned campaign script census contains no date instructions. Synthetic fixtures cover the connected manager's
 registration order, enablement policy and persistence. This does not close campaign compatibility.
 
+### Native character surfaces and airborne continuation
+
+The current source uses native MM8 equipment layers, face-specific fitting and localized character tabs. Unsupported
+body art keeps the character identity and exposes owned equipment through bounded clickable cells on a neutral panel.
+Missing portrait art uses an explicit indicator. Native skill groups, racial ability rows and rank purchases use the
+MM8 layout and its level-60 purchase/effective caps. Arbitrary custom class and appearance registration remains open.
+
+SpecialJump now uses native event operands, launches the sprite carrier, follows ordinary physics and releases on
+collision, expiry or explicit flight input. Complete carried state survives a separate-process save/load/resave.
+The authored timer route is exercised directly; the Space route uses an explicitly synthetic face binding to an
+original function because those inspected functions have no base face links. Falling reactions iterate occupied
+members, including a solo party and the fifth slot, while inactive roster bodies remain outside that loop.
+
+NPC location capture includes named residences from the selected house provider before gameplay begins, preserving
+legitimate authored relocation after a resumed jump. The frozen context still rejects unbound fields. Focused MM8,
+MM7 and MM6 controls and the native-profile continuation checks pass. These source gates do not establish installed
+or full-campaign acceptance.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)

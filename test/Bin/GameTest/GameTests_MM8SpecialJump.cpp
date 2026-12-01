@@ -19,6 +19,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -81,7 +82,13 @@ static void jumpHero(EngineController &game) {
 static void nativeTimedJump(EngineController &game) {
     // Map/quest fixture reaches the original out13 OnTimer path. The native scheduler executes EVT66;
     // there is no replacement event program, direct runEvent, or injected party-carried flag.
-    game.teleportTo(pMapTable->GetMapInfo("out13.odm"), Vec3f(-13312, 12864, 2432), 0);
+    const MapId map = pMapTable->GetMapInfo("out13.odm");
+    game.teleportTo(map, Vec3f(-13312, 12864, 2432), 0);
+    // Stand at the original map entrance, away from the spell-origin model used by this event.
+    // OnTimer452 has no spatial predicate. Its quest/map-variable branch remains unchanged.
+    const auto start = MapDestination(map, MAP_START_POINT_PARTY).resolvePlacement();
+    ASSERT_TRUE(start);
+    game.teleportTo(map, start->pos, start->yaw * 90 / 512, start->pitch * 90 / 512);
     pParty->_questBits.reset(static_cast<QuestBit>(37));
     engine->_persistentVariables.mapVars[39] = 1;
     for (int frame = 0; frame < 2400; ++frame) {
@@ -91,7 +98,9 @@ static void nativeTimedJump(EngineController &game) {
         }
         game.tick();
     }
-    FAIL() << "Original map timer did not execute SpecialJump";
+    FAIL() << "Original map timer did not leave an active SpecialJump carrier; native progression="
+           << static_cast<int>(engine->_persistentVariables.mapVars[39])
+           << ", carrier=" << pParty->mm8CarriedSpriteIndex;
 }
 
 static void spaceJumpSurface(EngineController &game) {

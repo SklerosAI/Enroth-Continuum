@@ -203,7 +203,9 @@ GAME_TEST(MM8Recruitment, DeclinedRegistrationIsNotALegacyFollowerWhenGroundGold
     EXPECT_EQ(followers.Size(), 0u);
     for (NpcProfession profession : {NPC_PROFESSION_NONE, NPC_PROFESSION_BANKER, NPC_PROFESSION_FACTOR, NPC_PROFESSION_PIRATE})
         EXPECT_FALSE(CheckHiredNPCSpeciality(profession));
-    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0);
+    // This pile is only120 units ahead, below eye level. Look down so its actual pick lies inside the world
+    // viewport rather than behind the bottom HUD; the NPC offer/decline and gold click remain ordinary input.
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0, -30);
     Item gold;
     mm8::setItemIdIntoNull(&gold, static_cast<ItemId>(187));
     gold.goldAmount = 137;
@@ -217,6 +219,7 @@ GAME_TEST(MM8Recruitment, DeclinedRegistrationIsNotALegacyFollowerWhenGroundGold
     ASSERT_GE(sprite, 0);
     const auto before = pParty->GetGold();
     game.tick();
+    ASSERT_NE(pSpriteObjects[sprite].uObjectDescID, 0); // Distinguish a removed ground object from a visibility failure.
     game.pointMouseAtSprite(sprite);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();

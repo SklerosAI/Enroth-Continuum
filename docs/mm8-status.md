@@ -80,8 +80,8 @@ Broader session behavior still needs verification.
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal
-tests pass. Event and ordinary dialogue recruitment have input coverage. The Adventurer's Inn, dismissal,
-complete five-slot presentation and native saves remain open.
+tests pass. Event, ordinary dialogue and basic Adventurer's Inn recruitment have input coverage in the resumed
+source. Full inactive-character inspection, complete five-slot presentation and native saves remain open.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. Event targets use occupied slots, including the fifth when
@@ -102,7 +102,7 @@ Startup metadata assigns MM8 its native 1172 calendar epoch. MM6 retains 1165 an
 new-game civil date and time. This metadata does not start an MM8 session.
 
 MM8 autonotes now have separate title-owned storage through note 300. Event mutation and book queries use that
-storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. No MM8 save codec owns these notes yet.
+storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. No runtime MM8 save path captures these notes yet.
 
 ## Implementation resumed on 2026-11-30
 
@@ -114,12 +114,21 @@ The resumed source work adds:
 
 - Ordinary recruitment through the original starting-area delivery quest, with offer, confirmation and resident
   refresh through input. Refusal, explicit decline, Escape and stale messages have separate controls.
+- Basic native Adventurer's Inn offers, paged selection, dismissal and rehire of the retained record. Native first-slot
+  protection, full-party/turn-based refusal and stale row/confirmation messages have controls. Full inactive inventory,
+  skills and awards inspection remains open.
+- Shared membership transactions retain selection, recovery, buffs, delayed reactions and pending casts. MM8 world
+  projectiles and summoned creatures retain their roster owner after dismissal. Empty/fifth portrait controls and
+  treatment with no selected member have focused regressions.
 - Solo and five-member turn combat startup and round refresh. Recovery uses occupied slot identity, with MM7's
   four-value save segment preserved. The first-map introduction is dismissed through input in the reentry test.
 - Separate autonote storage through note 300, with event mutation, book display and legacy wire controls.
 - Detached roster-companion serialization and lossless native save-envelope inspection. The companion preserves
   extended character fields and occupied order over an independently staged base roster. Neither component encodes
   a whole playable session or enables MM8 save/load.
+- Lossless native character and party backing, including all 50 records, isolated record replacement and atomic
+  active-index edits. Audited character accessors cover identity, spells/skills and scalar fields with their native
+  signedness. Unknown bytes stay intact; runtime reconstruction and whole-session save ownership remain open.
 - Stable native recruit identities and transactional custom identity metadata registration. Additional identities
   stay unbound until extended storage, complete definition validation, Inn integration and durable saves exist.
 
@@ -128,9 +137,13 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The full unit and regular MM8 suites pass. Shared MM6/MM7 regular suites have no failures, and their gated mod
-controls pass when enabled. The exhaustive equipment catalogues and disabled extended gates are outside this batch.
-MM7's note/recovery wire control and a fresh-process write/reload pair pass on the same source.
+The integration checkpoint passes 1,325 unit tests and all 125 regular MM8 cases. The regular MM7 suite passes 820
+cases with 37 expected feature-gated skips, and MM6 passes 658 with eight expected skips. Nine focused MM7 controls
+cover the legacy note/recovery wire, targeted scrolls and required shared-core regressions. Enabled mod controls
+retain the preceding checkpoint's evidence; exhaustive equipment catalogues and disabled extended gates are outside
+this batch. Native MM8 session saves and ordinary Mac campaign acceptance remain open.
+A fresh-process MM7 write/reload pair passes. The selected-recruit Inn frame is also checked in a hidden OpenGL
+window; its portrait alignment, background and preview are corrected. This is not visible Mac input/audio acceptance.
 
 ## Earlier November 30 consolidation
 
@@ -152,7 +165,8 @@ MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
 Open, in rough order of what a player meets first:
 
 - Saving and loading. Map deltas work, but there is no complete MM8 save codec or native-save continuation yet.
-- The Adventurer's Inn and dismissal. Ordinary dialogue recruitment is added in the resumed source work.
+- Full Adventurer's Inn inspection and item transfer for inactive characters. Basic hire/dismiss/rehire is added in
+  the resumed source work.
 - The game menu, rest, books, character screen and dialogue background still use MM7 layouts. The fifth portrait has
   no key.
 - MM8 sound numbering. Most interface sounds play MM7 ids, which are wrong or silent under MM8.
@@ -215,6 +229,8 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 - [Recruitment controls](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp), [Turn combat controls](../test/Bin/GameTest/GameTests_MM8TurnBased.cpp)
 - [Recruit identities](../src/Engine/MM8/MM8RecruitCatalog.h), [Custom character requirements](mm8-mods-and-custom-characters.md)
 - [Roster companion](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [Native envelope](../src/Engine/Snapshots/MM8SaveEnvelope.h)
+- [Native character record](../src/Engine/Snapshots/MM8CharacterRecord.h), [Native party backing](../src/Engine/Snapshots/MM8PartyRecord.h)
+- [Inn membership](../src/Engine/MM8/MM8RosterActions.h), [Retained world owners](../src/Engine/MM8/MM8WorldSource.h)
 - [GameTitle.h](../src/Engine/GameTitle.h)
 - [OpenEnroth build targets](../src/Bin/OpenEnroth/CMakeLists.txt)
 - [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)

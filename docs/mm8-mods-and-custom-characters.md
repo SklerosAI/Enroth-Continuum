@@ -54,7 +54,7 @@ mutable registry. Manifest order and inserting another definition do not change 
 
 Custom entries remain explicitly unbound. Every native roster record already belongs to a vanilla character,
 including inactive characters, and none is reserved or overwritten for a custom recruit. The external definition
-loader, complete class/asset validation, extended roster storage, Inn offers and durable save ownership remain open.
+loader, complete class/asset validation, extended roster storage, custom Inn offers and durable save ownership remain open.
 This identity foundation does not make custom characters playable or choose a session save format.
 
 ## Minotaur and Minotaur Lord

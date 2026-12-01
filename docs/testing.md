@@ -53,7 +53,8 @@ there. Tests that read `MM6.exe` (for example `MM6Executable.*`) use the same he
 MM8 owned-data unit tests use `OPENENROTH_MM8_PATH` and
 [MM8TestData](../test/Testing/Unit/MM8TestData.h) or the runtime resource providers. They cover executable rules,
 map/table decoding and language/media reads without entering a live session. Missing owned data is an explicit CI
-skip and must be supplied for local acceptance. MM8 game-test selection currently refuses runtime startup.
+skip and must be supplied for local acceptance. The raw native-record and world-source unit controls use
+`--gtest_filter='MM8CharacterRecord.*:MM8PartyRecord.*:MM8WorldSource.*'` and require no owned data themselves.
 
 ## Game tests
 
@@ -107,6 +108,20 @@ python3 thirdparty/gtest_parallel/gtest-parallel build/test/Bin/GameTest/OpenEnr
 ```
 
 Add `--gtest_filter=MM6Houses.*` (the `=` is required) to narrow the run.
+
+Regular MM8 game tests require `--game mm8`, explicit `--data-path "$MM8_DATA_PATH"` and `--headless`.
+On macOS, isolated disabled capture tests use `--offscreen-gl` instead. User data remains in RAM and MM8 disk
+profiles/save admission stay closed. Focused recruitment
+coverage uses `--gtest_filter='MM8Inn.*:MM8Recruitment.*:MM8TurnBased.*:MM8WorldSource.*'`. The authored Inn
+dismiss/rehire route can capture its selected-recruit frame in a hidden OpenGL window:
+
+```sh
+MM8_OFFSCREEN_CAPTURE_PATH=/tmp/mm8-inn.png build/test/Bin/GameTest/OpenEnroth_GameTest \
+    --game mm8 --offscreen-gl --data-path "$MM8_DATA_PATH" --test-path test/Data \
+    --gtest_also_run_disabled_tests --gtest_filter='MM8OffscreenFrame.DISABLED_InnCapture'
+```
+
+The screenshot must use a normalized PNG path under `/tmp/` or `/private/tmp/`. It is private evidence, not a Git asset.
 
 ### Consolidated coverage
 

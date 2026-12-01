@@ -217,6 +217,21 @@ These receipts are separate from occupied membership. Refusal preserves the char
 Rehiring restores the same character, not a fresh template. Inn inspection
 and item transfers need explicit rules for characters outside the active party.
 
+Event, dialogue and Inn actions share `MM8RosterActions`. The Inn lists receipt-enabled inactive native records
+1 through 49 in pages of eight, and protects the first occupied slot from dismissal. Its row and confirmation
+messages carry a generation token so a queued click cannot acquire another character after paging or reopening.
+Membership publication remaps recovery, selection history, selected character, runtime party-buff casters, delayed
+reactions, portrait effects and queued casts before publishing the new occupied order. Canceled pending scrolls
+return to the party cursor. The basic Inn view supports hire/dismiss and character details; full inactive inventory,
+skills and awards inspection remains open.
+Native dismissal visits only the 20 party buffs. Personal and racial buff caster metadata stays unchanged;
+native/runtime producer conventions are not uniform, and dismissal must not relabel it as an external source.
+
+`MM8WorldSource` distinguishes persistent world owners from occupied UI/target slots. MM8 projectiles and summoned
+creatures retain native roster identity, including after their caster leaves the active party. Damage resolves the
+retained record; HUD feedback resolves its current occupied slot, if any. MM6/MM7 world sources keep their existing
+slot meaning. This role-specific adapter does not redefine all character PIDs or put custom identities in native slots.
+
 The save contract must cover this before the first public recruit feature is accepted. A five-character test party
 constructed by direct assignment is not evidence that recruitment works.
 
@@ -310,6 +325,17 @@ writer and refuses duplicate names, overlapping payloads and invalid bounds. Rew
 existing payload with the same byte count. Synthetic round trips establish structural preservation, not playable
 native save continuation. Variable-size writing and semantic session decoding remain open.
 
+`MM8CharacterRecord` preserves each native 7,464-byte character record, with audited typed access to names,
+biography, classes, skills, learned spells, spellbook state and the signed roster receipt. Typed access refuses
+unsupported encodings while raw decoding and encoding preserve them. Text edits preserve unused field tails.
+`MM8PartyRecord` requires the original 598,132-byte backing and retains all 50 records and unknown party bytes.
+Character replacements and active-index updates copy the backing before publication. Raw active indexes/count stay
+inspectable even when malformed; semantic access requires compact, unique native indexes and matching count.
+Neither record reconstructs a runtime party or initializes a native new game from sparse known offsets.
+The audited scalar fields retain native signedness: experience is signed 64-bit, HP/SP are signed 32-bit, skill
+points are unsigned 32-bit and base/bonus levels are signed 16-bit. Wider setter arguments are range-checked before
+writing. Recovery remains opaque until its consumer semantics are resolved.
+
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
 re-saves and drops those extensions. Required fork-only state must never disappear silently.
@@ -393,7 +419,10 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [SpellEnums.h](../src/Engine/Spells/SpellEnums.h), [SpellEnumFunctions.h](../src/Engine/Spells/SpellEnumFunctions.h)
 - [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp), [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h)
 - [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
+- [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
+- [MM8RosterActions.h](../src/Engine/MM8/MM8RosterActions.h), [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
+- [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp), [Inn tests](../test/Bin/GameTest/GameTests_MM8Inn.cpp)
 - [MM6SessionSave.h](../src/Engine/MM6/MM6SessionSave.h), [MM7AtomicSaveFile.cpp](../src/Engine/MM7/MM7AtomicSaveFile.cpp)
 - [GUIWindow.cpp](../src/GUI/GUIWindow.cpp), [UIGame.cpp](../src/GUI/UI/UIGame.cpp), [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp)
 - [GameBuild.swift](../launcher/GameBuild.swift), [assemble.py](../launcher/assemble.py)

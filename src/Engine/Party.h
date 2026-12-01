@@ -66,6 +66,9 @@ struct Party {
     bool hasAutonote(int note) const;
     void setAutonote(int note, bool value = true);
 
+    /** Refills all twelve physical MM8 guild groups, independently of the nine visible magic schools. */
+    void generateMM8GuildStock(HouseId house);
+
     void resetCharacterEmotions();
 
     /**
@@ -375,7 +378,7 @@ struct Party {
     IndexedArray<std::array<Item, 12>, HOUSE_FIRST_SHOP, HOUSE_LAST_SHOP> standartItemsInShops;
     IndexedArray<std::array<Item, 12>, HOUSE_FIRST_SHOP, HOUSE_LAST_SHOP> specialItemsInShops;
     IndexedArray<std::array<Item, 12>, HOUSE_FIRST_MAGIC_GUILD, HOUSE_LAST_MAGIC_GUILD> spellBooksInGuilds;
-    std::vector<std::array<std::array<Item, 12>, 9>> mm8SpellBooksInGuilds; // From house 139, a shelf per school, Fire to Dark.
+    std::vector<std::array<std::array<Item, 12>, 12>> mm8SpellBooksInGuilds; // Houses139..172; physical groups0..11, visible schools0..8.
     IndexedArray<Time, HOUSE_FIRST_MAGIC_GUILD, HOUSE_172> mm8GuildNextRefreshTime;
     std::string pHireling1Name;
     std::string pHireling2Name;

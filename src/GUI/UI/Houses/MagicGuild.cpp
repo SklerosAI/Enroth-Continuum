@@ -5,12 +5,10 @@
 #include <cassert>
 #include <cstdlib>
 #include <optional>
-#include <ranges>
 #include <string>
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
-#include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineIocContainer.h"
@@ -25,7 +23,6 @@
 #include "Engine/PriceCalculator.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/HouseEnumFunctions.h"
-#include "Engine/MM8/MM8ServiceRules.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIButton.h"
@@ -126,7 +123,8 @@ static std::vector<DialogueId> mm8GuildShelves(HouseType type) {
 }
 
 static MagicSchool shelfSchool(DialogueId shelf) {
-    assert(isGuildBuyBooksDialogue(shelf));
+    if (!isGuildBuyBooksDialogue(shelf))
+        throw Exception("Dialogue {} is not a visible MM8 guild school", std::to_underlying(shelf));
     return static_cast<MagicSchool>(std::to_underlying(shelf) - std::to_underlying(DIALOGUE_GUILD_BUY_FIRE_BOOKS));
 }
 
@@ -210,7 +208,7 @@ void GUIWindow_MagicGuild::mm8MainDialogue() {
 }
 
 std::array<Item, 12> &GUIWindow_MagicGuild::mm8Shelf() {
-    return pParty->mm8SpellBooksInGuilds.at(std::to_underlying(houseId()) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD))[std::to_underlying(shelfSchool(_currentDialogue))];
+    return pParty->mm8SpellBooksInGuilds.at(std::to_underlying(houseId()) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD)).at(std::to_underlying(shelfSchool(_currentDialogue)));
 }
 
 void GUIWindow_MagicGuild::mm8BuyBooksDialogue() {
@@ -531,15 +529,5 @@ void GUIWindow_MagicGuild::generateSpellBooksForGuild() {
 }
 
 void GUIWindow_MagicGuild::generateMM8SpellBooks() {
-    const int spellCount = mm8::serviceRules().guildSpellCounts.at(std::to_underlying(houseId()));
-    if (spellCount == 0)
-        throw Exception("MM8 house {} sells no spells, MM8-Rel.exe divides by its spell count of 0", std::to_underlying(houseId()));
-
-    for (MagicSchool school : mm8GuildShelves(buildingType()) | std::views::transform(shelfSchool)) {
-        for (Item &book : pParty->mm8SpellBooksInGuilds.at(std::to_underlying(houseId()) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD))[std::to_underlying(school)]) {
-            book.Reset();
-            const ItemId id = static_cast<ItemId>(std::to_underlying(ITEM_FIRST_SPELLBOOK) + 11 * std::to_underlying(school) + grng->random(spellCount));
-            mm8::setItemIdIntoNull(&book, id, std::to_underlying(ITEM_IDENTIFIED));
-        }
-    }
+    pParty->generateMM8GuildStock(houseId());
 }

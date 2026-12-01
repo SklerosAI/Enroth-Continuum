@@ -25,9 +25,11 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/MM8/MM8RosterRules.h"
+#include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -57,6 +59,7 @@
 #include "Library/Logger/Logger.h"
 
 #include "Utility/Segment.h"
+#include "Utility/Exception.h"
 
 using Io::Mouse;
 
@@ -100,6 +103,33 @@ void Party::setAutonote(int note, bool value) {
     } else {
         _autonoteBits.set(note, value);
     }
+}
+
+void Party::generateMM8GuildStock(HouseId house) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || pCharacters.gameTitle() != GameTitle::MM8)
+        throw Exception("MM8 guild stock requires an MM8 engine and party");
+    const int spellCount = mm8::serviceRules().guildSpellCounts.at(std::to_underlying(house));
+    if (spellCount <= 0)
+        throw Exception("MM8 house {} sells no spells", std::to_underlying(house));
+
+    auto &stock = mm8SpellBooksInGuilds.at(std::to_underlying(house) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD));
+    auto staged = stock;
+    // Validate every retained seed before consuming RNG or publishing a partially refreshed bank.
+    for (auto &group : staged) {
+        for (Item &item : group) {
+            if (!item.mm8RawRecord)
+                captureMM8DefaultNullItem(item); // Explicit fresh owner only, never an unbacked positive fallback.
+            item.Reset();
+        }
+    }
+    for (size_t group = 0; group < staged.size(); ++group) {
+        for (Item &item : staged[group]) {
+            // Groups9..11 are native physical groups, not additional MagicSchool values.
+            const ItemId id = static_cast<ItemId>(400 + 11 * group + grng->random(spellCount));
+            mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
+        }
+    }
+    stock = std::move(staged);
 }
 
 void Party::zero(bool resetMouseCursor) {

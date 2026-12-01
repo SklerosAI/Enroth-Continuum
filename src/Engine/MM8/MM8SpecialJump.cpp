@@ -42,7 +42,7 @@ void specialJump(int yaw, int pitch, int speed) {
     SpriteObject sprite;
     sprite.spriteId = SPRITE_570;
     sprite.uObjectDescID = pObjectTable->ObjectIDByItemID(SPRITE_570);
-    sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->height / 2);
+    sprite.vPosition = pParty->pos + Vec3f(0, 0, pParty->mm8DefaultHeight / 2);
     sprite.field_22_glow_radius_multiplier = 0;
     sprite.uSectorID = pIndoor->GetSector(sprite.vPosition); // Native499F5F runs for both map types.
     const int index = sprite.Create(yaw, pitch, speed, 0);

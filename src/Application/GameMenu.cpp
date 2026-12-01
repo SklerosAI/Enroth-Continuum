@@ -206,6 +206,13 @@ void Menu::EventLoop() {
                 continue;
             case UIMSG_Game_OpenOptionsDialog:  // Open
             {
+                if (current_screen_type == SCREEN_KEYBOARD_OPTIONS) {
+                    if (!key_map_conflicted.empty()) {
+                        pAudioPlayer->playUISound(SOUND_error);
+                        break;
+                    }
+                    keyboardActionMapping->applyKeybindings(curr_key_map);
+                }
                 engine->_messageQueue->clear();
 
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameOptions>();

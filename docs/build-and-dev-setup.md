@@ -120,6 +120,23 @@ as a separate operation. A source revision, published tag, staged helper and ins
 identities. A Git-free export may report an unknown startup revision, so retain the source/build provenance ledger.
 A personal build does not require publishing or changing a tag.
 
+## Remapping look and flight keys
+
+MM6, MM7 and MM8 expose Look Up, Look Down, Fly Up and Fly Down through Escape → Controls → Key bindings → Page 2.
+Click the key beside an action, then press its replacement. Return to Controls or leave the keybindings screen to
+apply the changes. Conflicting bindings must be resolved before leaving. Default restores the original bindings.
+
+| Action | Default key |
+| --- | --- |
+| Look Up | Page Down |
+| Look Down | Delete |
+| Fly Up | Page Up |
+| Fly Down | Insert |
+
+MM6 uses a text-drawn keybindings panel alongside its native Controls layout. MM7 and MM8 retain their existing
+keybindings art. All three use the same configuration entries, saved in the selected title profile when the helper
+exits normally. Rebinding does not enable flight or change its spell and map restrictions.
+
 ## Notices and attribution
 
 OpenEnroth supplies the engine foundation, history and LGPL-3.0-or-later license. Preserve `LICENSE`, contributor
@@ -134,6 +151,10 @@ Original game assets are excluded. Public binary-distribution review is a separa
 personal Mac build milestone does not claim that review has been completed.
 
 ## Source
+
+- [Keybindings UI](../src/GUI/UI/UIGame.cpp), [menu application](../src/Application/GameMenu.cpp)
+- [Keyboard mapping](../src/Io/KeyboardActionMapping.cpp), [configuration](../src/Application/GameConfig.h)
+- [All-title keybindings controls](../test/Bin/GameTest/GameTests_KeyBindings.cpp)
 
 - [HACKING.md](../HACKING.md), [CMakeLists.txt](../CMakeLists.txt)
 - [build_mm7_macos.py](../tools/build_mm7_macos.py),

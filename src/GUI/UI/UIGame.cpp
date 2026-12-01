@@ -342,36 +342,37 @@ static Color GameMenuUI_GetKeyBindingColor(InputAction action) {
     return ui_gamemenu_keys_key_default_color;
 }
 
+// Text buttons also work with MM6's native assets, which have no keybindings panel.
+static void drawKeyBindingsButton(Recti rect, std::string_view label) {
+    render->FillRect(rect, colorTable.Tacha);
+    render->FillRect({rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4}, colorTable.Cioccolato);
+    GUIFont *font = assets->pFontLucida.get();
+    GUIWindow::DrawText(font, {rect.x + font->AlignText_Center(rect.w, label), rect.y + 2},
+                        colorTable.PaleCanary, label, {0, 0, 640, 480});
+}
+
 GUIWindow_GameKeyBindings::GUIWindow_GameKeyBindings()
     : GUIWindow(WINDOW_KEY_MAPPING_OPTIONS, {0, 0}, render->GetPresentDimensions()) {
-    game_ui_options_controls[0] = assets->getIcon("optkb");
-    game_ui_options_controls[1] = assets->getIcon("optkb_h");
-    game_ui_options_controls[2] = assets->getIcon("resume1");
-    game_ui_options_controls[3] = assets->getIcon("optkb_1");
-    game_ui_options_controls[4] = assets->getIcon("optkb_2");
+    if (engine->gameTitle() != GameTitle::MM6) {
+        game_ui_options_controls[0] = assets->getIcon("optkb");
+        game_ui_options_controls[1] = assets->getIcon("optkb_h");
+        game_ui_options_controls[2] = assets->getIcon("resume1");
+        game_ui_options_controls[3] = assets->getIcon("optkb_1");
+        game_ui_options_controls[4] = assets->getIcon("optkb_2");
+    }
 
-    CreateButton({241, 302}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0);
+    CreateButton("KeyBinding_Resume", {241, 302}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0);
 
-    CreateButton({19, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage1, 0);
-    CreateButton({127, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage2, 0);
+    CreateButton("KeyBinding_Page1", {19, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage1, 0);
+    CreateButton("KeyBinding_Page2", {127, 302}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectKeyPage2, 0);
     CreateButton("KeyBinding_Default", {127, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ResetKeyMapping, 0);
-    CreateButton({19, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_Game_OpenOptionsDialog, 0);
+    CreateButton("KeyBinding_Controls", {19, 324}, {108, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_Game_OpenOptionsDialog, 0);
 
-    CreateButton({129, 148}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 0);
-    CreateButton({129, 167}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 1);
-    CreateButton({129, 186}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 2);
-    CreateButton({129, 205}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 3);
-    CreateButton({129, 224}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 4);
-    CreateButton({129, 243}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 5);
-    CreateButton({129, 262}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 6);
-
-    CreateButton({350, 148}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 7);
-    CreateButton({350, 167}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 8);
-    CreateButton({350, 186}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 9);
-    CreateButton({350, 205}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 10);
-    CreateButton({350, 224}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 11);
-    CreateButton({350, 243}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 12);
-    CreateButton({350, 262}, {70, 19}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, 13);
+    // Keep the clickable row aligned with its label on both pages.
+    for (int column = 0; column < 2; ++column)
+        for (int row = 0; row < 7; ++row)
+            CreateButton(fmt::format("KeyBinding_Row{}", column * 7 + row), {column == 0 ? 127 : 350, 142 + row * 21},
+                         {100, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeKeyButton, column * 7 + row);
 
     currently_selected_action_for_binding = INPUT_ACTION_INVALID;
     KeyboardPageNum = 1;
@@ -413,15 +414,22 @@ void GUIWindow_GameKeyBindings::Update() {
         keyboardInputHandler->EndTextInput();
         currently_selected_action_for_binding = INPUT_ACTION_INVALID;
     }
-    render->DrawQuad2D(game_ui_options_controls[0], {8, 8});  // draw base texture
-
-    int base_controls_offset = 0;
-    if (KeyboardPageNum == 1) {
-        render->DrawQuad2D(game_ui_options_controls[3], {19, 302});
+    if (engine->gameTitle() == GameTitle::MM6) {
+        render->DrawQuad2D(game_ui_menu_options, {8, 8});
+        render->FillRect({8, 132, 460, 214}, colorTable.Cioccolato);
+        DrawTitleText(assets->pFontArrus.get(), 0, 107, colorTable.PaleCanary, "Key bindings", 0, {8, 8, 460, 344});
+        drawKeyBindingsButton({19, 302, 108, 20}, "Page 1");
+        drawKeyBindingsButton({127, 302, 108, 20}, "Page 2");
+        drawKeyBindingsButton({19, 324, 108, 20}, "Controls");
+        drawKeyBindingsButton({127, 324, 108, 20}, "Default");
+        drawKeyBindingsButton({241, 302, 214, 40}, localization->str(LSTR_RETURN_TO_GAME));
     } else {
-        base_controls_offset = 14;
-        render->DrawQuad2D(game_ui_options_controls[4], {127, 302});
+        render->DrawQuad2D(game_ui_options_controls[0], {8, 8});
+        render->DrawQuad2D(game_ui_options_controls[KeyboardPageNum == 1 ? 3 : 4],
+                           {KeyboardPageNum == 1 ? 19 : 127, 302});
     }
+
+    const int base_controls_offset = KeyboardPageNum == 1 ? 0 : 14;
 
     for (int i = 0; i < 7; ++i) {
         InputAction action1 = (InputAction)(base_controls_offset + i);
@@ -578,7 +586,7 @@ GUIWindow_GameOptions::GUIWindow_GameOptions()
     CreateButton({263, 270}, {172, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeVoiceVolume, 0);
 
     CreateButton({241, 302}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_RETURN_TO_GAME));
-    CreateButton({19, 140}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenKeyMappingOptions, 0, INPUT_ACTION_PASS);
+    CreateButton("Controls_KeyBindings", {19, 140}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenKeyMappingOptions, 0, INPUT_ACTION_PASS);
     CreateButton({19, 194}, {214, 40}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenVideoOptions, 0, INPUT_ACTION_OPEN_OPTIONS);
 }
 
@@ -606,6 +614,7 @@ void GUIWindow_GameOptions::createMM6Buttons() {
     }
 
     button(mm6ControlsResumeRect, UIMSG_Escape, 0, localization->str(LSTR_RETURN_TO_GAME));
+    CreateButton("Controls_KeyBindings", {25, 105}, {214, 24}, BUTTON_TYPE_NORMAL, 0, UIMSG_OpenKeyMappingOptions, 0);
 }
 
 void GUIWindow_GameOptions::Update() {
@@ -651,6 +660,7 @@ void GUIWindow_GameOptions::Update() {
 }
 
 void GUIWindow_GameOptions::drawMM6() {
+    drawKeyBindingsButton({25, 105, 214, 24}, "Key bindings");
     render->DrawQuad2D(_mm6DetailHigh, mm6ControlsDetailHighMark); // OpenEnroth always draws at full detail.
 
     switch (engine->config->settings.TurnSpeed.value()) {

@@ -41,6 +41,7 @@ static MM8CharacterBuffs supportedBuffs() {
         result.buffs[i].mastery = i % 5;
     }
     result.buffs[0].expireTimeTicks = 0;
+    result.buffs[6].overlayId = 65535; // Hammerhands carries its full native level metadata word.
     result.buffs[26].expireTimeTicks = std::numeric_limits<int64_t>::max();
     result.buffs[26].power = 65535;
     return result;
@@ -122,7 +123,7 @@ UNIT_TEST(MM8CharacterBuffs, AllTwentySevenExplicitKeysPreserveUniquePayloadsAnd
         EXPECT_EQ(buff.power, fields.buffs[i].power);
         EXPECT_EQ(std::to_underlying(buff.skillMastery), fields.buffs[i].mastery);
         EXPECT_EQ(buff.caster, 0);
-        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_EQ(buff.overlayId, fields.buffs[i].overlayId);
         EXPECT_FALSE(buff.isGM);
     }
     EXPECT_EQ(character.pCharacterBuffs[CHARACTER_BUFF_WATER_WALK].power, fields.buffs[23].power); // Water Breathing.
@@ -247,4 +248,116 @@ UNIT_TEST(MM8CharacterBuffs, UnsupportedMetadataCannotHideInWaterBreathingOrLega
     character.pCharacterBuffs[CHARACTER_BUFF_WATER_WALK].caster = 0;
     character.pCharacterBuffs[CHARACTER_BUFF_RESIST_AIR].isGM = true;
     EXPECT_THROW(captureMM8CharacterBuffs(character), Exception);
+}
+
+UNIT_TEST(MM8CharacterBuffs, HammerhandsFullOverlayWordSurvivesWithoutPhysicalHandleReinterpretation) {
+    for (uint16_t overlay : {0, 1, 50, 51, 32768, 65535}) {
+        SCOPED_TRACE(overlay);
+        auto fields = supportedBuffs();
+        fields.buffs[6].overlayId = overlay;
+        fields.buffs[6].power = 65535;
+        fields.buffs[6].expireTimeTicks = 0; // Dormant data is not automatically a reset-shaped value.
+        MM8CharacterRecord original = opaqueBuffRecord();
+        replaceMM8CharacterBuffs(fields, &original);
+        Character character;
+        applyMM8CharacterBuffs(fields, &character);
+        EXPECT_EQ(character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].overlayId, overlay);
+        EXPECT_EQ(captureMM8CharacterBuffs(character), fields);
+        MM8CharacterRecord alias = original;
+        replaceMM8CharacterBuffs(captureMM8CharacterBuffs(character), &alias);
+        EXPECT_EQ(buffRecordBytes(alias), buffRecordBytes(original));
+    }
+    for (size_t slot = 0; slot < 27; ++slot) {
+        if (slot == 6)
+            continue;
+        auto fields = supportedBuffs();
+        fields.buffs[slot].overlayId = 1;
+        Character character;
+        applyMM8CharacterBuffs(supportedBuffs(), &character);
+        const auto before = buffSignatures(character);
+        EXPECT_THROW(applyMM8CharacterBuffs(fields, &character), Exception) << slot;
+        EXPECT_EQ(buffSignatures(character), before);
+    }
+}
+
+UNIT_TEST(MM8CharacterBuffs, ExactRuntimeResetAndExpiryShapesCaptureAllTwentySevenWithoutMutatingSource) {
+    MM8CharacterRecord original = opaqueBuffRecord();
+    replaceMM8CharacterBuffs(supportedBuffs(), &original);
+    Character character;
+    applyMM8CharacterBuffs(supportedBuffs(), &character);
+    character.name = "lifecycle owner";
+    for (SpellBuff &buff : character.pCharacterBuffs)
+        buff = SpellBuff();
+    for (SpellBuff &buff : character.mm8CharacterBuffs)
+        buff = SpellBuff();
+    const auto resetBefore = buffSignatures(character);
+    EXPECT_EQ(captureMM8CharacterBuffs(character), MM8CharacterBuffs());
+    EXPECT_EQ(buffSignatures(character), resetBefore);
+    MM8CharacterRecord captured = original;
+    replaceMM8CharacterBuffs(captureMM8CharacterBuffs(character), &captured);
+    MM8CharacterRecord expected = original;
+    replaceMM8CharacterBuffs(MM8CharacterBuffs(), &expected);
+    EXPECT_EQ(buffRecordBytes(captured), buffRecordBytes(expected));
+    // A native apply gives every slot the supported literal caster0, independently of roster identity.
+    applyMM8CharacterBuffs(supportedBuffs(), &character);
+    auto expire = [](SpellBuff *buff) {
+        buff->expireTime = Time::fromTicks(-1);
+        buff->power = 0;
+        buff->skillMastery = MASTERY_NONE;
+        buff->overlayId = 0;
+    };
+    for (SpellBuff &buff : character.pCharacterBuffs)
+        expire(&buff);
+    for (SpellBuff &buff : character.mm8CharacterBuffs)
+        expire(&buff);
+    const auto expiredBefore = buffSignatures(character);
+    EXPECT_EQ(captureMM8CharacterBuffs(character), MM8CharacterBuffs());
+    EXPECT_EQ(buffSignatures(character), expiredBefore);
+    EXPECT_EQ(character.name, "lifecycle owner");
+}
+
+UNIT_TEST(MM8CharacterBuffs, PartialResetOrExpiryCannotNormalizeUnknownMetadataOrPublishEarlierEdits) {
+    using Mutation = std::function<void(SpellBuff *)>;
+    const std::vector<Mutation> mutations = {
+        [](auto *b) { b->caster = -1; }, // Reset-then-expiry cannot be a retained native expiry signature.
+        [](auto *b) { b->caster = -2; },
+        [](auto *b) { b->caster = 1; },
+        [](auto *b) { b->isGM = true; },
+        [](auto *b) { b->expireTime = Time::fromTicks(-2); },
+        [](auto *b) { b->power = 1; },
+        [](auto *b) { b->skillMastery = MASTERY_NOVICE; },
+        [](auto *b) { b->overlayId = 65535; },
+    };
+    for (size_t i = 0; i < mutations.size(); ++i) {
+        SCOPED_TRACE(i);
+        Character character;
+        applyMM8CharacterBuffs(supportedBuffs(), &character);
+        character.pCharacterBuffs[CHARACTER_BUFF_RESIST_AIR].power = 7;
+        auto &buff = character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS];
+        buff = SpellBuff();
+        buff.expireTime = Time::fromTicks(-1);
+        buff.caster = 0;
+        mutations[i](&buff);
+        const auto before = buffSignatures(character);
+        MM8CharacterRecord destination = opaqueBuffRecord();
+        const std::string original = buffRecordBytes(destination);
+        EXPECT_THROW(replaceMM8CharacterBuffs(captureMM8CharacterBuffs(character), &destination), Exception);
+        EXPECT_EQ(buffRecordBytes(destination), original);
+        EXPECT_EQ(buffSignatures(character), before);
+    }
+    // Caster-1 is accepted only with the exact full reset payload, never as an active/dormant metadata shortcut.
+    const std::vector<Mutation> partialResets = {
+        [](auto *b) { b->power = 1; },
+        [](auto *b) { b->skillMastery = MASTERY_NOVICE; },
+        [](auto *b) { b->overlayId = 1; },
+        [](auto *b) { b->isGM = true; },
+    };
+    for (const Mutation &mutation : partialResets) {
+        Character character;
+        applyMM8CharacterBuffs(supportedBuffs(), &character);
+        auto &buff = character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS];
+        buff = SpellBuff();
+        mutation(&buff);
+        EXPECT_THROW(captureMM8CharacterBuffs(character), Exception);
+    }
 }

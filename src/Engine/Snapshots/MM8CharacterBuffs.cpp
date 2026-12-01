@@ -44,10 +44,10 @@ static void writeUnsigned(std::string *bytes, size_t offset, size_t width, uint6
         (*bytes)[offset + i] = static_cast<char>((value >> (8 * i)) & 0xFF);
 }
 
-static void requireRuntimeFields(const MM8CharacterBuff &buff) {
+static void requireRuntimeFields(const MM8CharacterBuff &buff, size_t nativeIndex) {
     if (buff.expireTimeTicks < 0 || buff.mastery > std::to_underlying(MASTERY_GRANDMASTER) ||
-        buff.caster != 0 || buff.flags != 0 || buff.overlayId != 0)
-        throw Exception("Native MM8 personal buff needs nonnegative time, mastery0..4 and neutral caster/flags/overlay");
+        buff.caster != 0 || buff.flags != 0 || (buff.overlayId != 0 && runtimeKeys[nativeIndex] != CHARACTER_BUFF_HAMMERHANDS))
+        throw Exception("Native MM8 personal buff has unsupported time, mastery or caster/flag/overlay metadata");
 }
 
 static const SpellBuff &runtimeBuff(const Character &character, size_t nativeIndex) {
@@ -94,8 +94,8 @@ void replaceMM8CharacterBuffs(const MM8CharacterBuffs &fields, MM8CharacterRecor
 }
 
 void applyMM8CharacterBuffs(const MM8CharacterBuffs &fields, Character *character) {
-    for (const MM8CharacterBuff &buff : fields.buffs)
-        requireRuntimeFields(buff);
+    for (size_t index = 0; index < fields.buffs.size(); ++index)
+        requireRuntimeFields(fields.buffs[index], index);
     Character staged = *character;
     for (size_t index = 0; index < fields.buffs.size(); ++index) {
         const MM8CharacterBuff &source = fields.buffs[index];
@@ -103,7 +103,7 @@ void applyMM8CharacterBuffs(const MM8CharacterBuffs &fields, Character *characte
         target.expireTime = Time::fromTicks(source.expireTimeTicks);
         target.power = source.power;
         target.skillMastery = static_cast<Mastery>(source.mastery);
-        target.overlayId = 0;
+        target.overlayId = source.overlayId;
         target.caster = 0;
         target.isGM = false;
     }
@@ -115,13 +115,22 @@ MM8CharacterBuffs captureMM8CharacterBuffs(const Character &character) {
     for (size_t index = 0; index < result.buffs.size(); ++index) {
         const SpellBuff &source = runtimeBuff(character, index);
         const int mastery = std::to_underlying(source.skillMastery);
-        if (source.expireTime.ticks() < 0 || mastery < 0 || mastery > std::to_underlying(MASTERY_GRANDMASTER) ||
-            source.caster != 0 || source.isGM || source.overlayId != 0)
+        const int64_t ticks = source.expireTime.ticks();
+        const bool clearedPayload = source.power == 0 && mastery == 0 && source.overlayId == 0;
+        // A common runtime Reset has an external source sentinel, unlike native personal caster metadata.
+        if (ticks == 0 && clearedPayload && source.caster == -1 && !source.isGM)
+            continue;
+        // Expiry retains supported literal personal metadata. Reset-then-expiry is not a native expiry shape.
+        const bool expired = ticks == -1 && clearedPayload && source.caster == 0 && !source.isGM;
+        if ((ticks < 0 && !expired) || mastery < 0 || mastery > std::to_underlying(MASTERY_GRANDMASTER) ||
+            source.caster != 0 || source.isGM ||
+            (source.overlayId != 0 && runtimeKeys[index] != CHARACTER_BUFF_HAMMERHANDS))
             throw Exception("Runtime MM8 personal buff has unsupported time, mastery or caster/flag/overlay metadata");
         MM8CharacterBuff &target = result.buffs[index];
-        target.expireTimeTicks = source.expireTime.ticks();
+        target.expireTimeTicks = expired ? 0 : ticks;
         target.power = source.power;
         target.mastery = mastery;
+        target.overlayId = source.overlayId;
     }
     return result;
 }

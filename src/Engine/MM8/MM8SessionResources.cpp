@@ -1,11 +1,14 @@
 #include "MM8SessionResources.h"
 
 #include <memory>
+#include <algorithm>
 #include <utility>
 #include <vector>
 
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/Snapshots/MM8CharacterResources.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8MapEntityReferences.h"
@@ -30,6 +33,31 @@ static std::vector<Sizei> nativeMM8SessionChestSizes() {
     return std::vector<Sizei>(8, Sizei(9, 9));
 }
 
+static MM8ForkContext copyMM8RecruitBindings(const MM8SessionResourceInputs &inputs) {
+    const MM8ForkContext native = makeMM8NativeForkContext();
+    if (!inputs.customRecruits)
+        return inputs.forkContext ? *inputs.forkContext : native;
+    auto bindings = inputs.forkContext ? inputs.forkContext->bindings() : native.bindings();
+    for (const auto &instance : inputs.customRecruits->instances()) {
+        const auto found = std::ranges::find(bindings, instance.instanceId, &MM8ForkCharacterBinding::instanceId);
+        if (found == bindings.end()) {
+            if (inputs.forkContext)
+                continue; // Imported/native-only storage is authoritative, not the current manifest's instance count.
+            bindings.push_back({instance.instanceId, instance.definitionId, instance.definitionVersion, bindings.size()});
+        } else if (found->definitionId != instance.definitionId || found->definitionVersion != instance.definitionVersion) {
+            throw Exception("MM8 explicit roster binding differs from registered definition '{}'", instance.instanceId);
+        }
+    }
+    for (const auto &binding : bindings) {
+        if (binding.rosterIndex < 50)
+            continue;
+        const auto &instances = inputs.customRecruits->instances();
+        if (std::ranges::find(instances, binding.instanceId, &mm8::CustomRecruitInstance::instanceId) == instances.end())
+            throw Exception("MM8 explicit roster binding has no registered instance '{}'", binding.instanceId);
+    }
+    return MM8ForkContext(GameTitle::MM8, bindings);
+}
+
 struct MM8SessionResourceBundle::State {
     LodReader games;
     mm8::PortraitRules portraits;
@@ -39,6 +67,7 @@ struct MM8SessionResourceBundle::State {
     MM8NpcContext npcs;
     MM8OverlayContext overlays;
     MM8MapEntityContext entities;
+    std::unique_ptr<const mm8::CustomRecruitCatalog> customRecruits;
     MM8ForkContext fork;
     MM8SessionResources resources;
 
@@ -51,9 +80,10 @@ struct MM8SessionResourceBundle::State {
         overlays(GameTitle::MM8, inputs.overlays.overlays.size()),
         entities(makeMM8MapEntityContext(GameTitle::MM8, inputs.monsterStats, inputs.monsters, inputs.objects,
                                          inputs.spriteFrames, inputs.spells, inputs.hostility, MM8NpcBacking::npcCount)),
-        fork(inputs.forkContext ? *inputs.forkContext : makeMM8NativeForkContext()),
+        customRecruits(inputs.customRecruits ? std::make_unique<mm8::CustomRecruitCatalog>(*inputs.customRecruits) : nullptr),
+        fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
-                  nativeMM8SessionChestSizes(), &entities, &fork} {}
+                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get()} {}
 };
 
 MM8SessionResourceBundle::MM8SessionResourceBundle(GameTitle title, const MM8SessionResourceInputs &inputs) {
@@ -66,4 +96,24 @@ MM8SessionResourceBundle::~MM8SessionResourceBundle() = default;
 
 const MM8SessionResources &MM8SessionResourceBundle::view() const & {
     return _state->resources;
+}
+
+std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle title,
+    const MM8SessionResourceInputs &inputs, const FileSystem &files, const mm8::CustomRecruitRules &rules) {
+    if (inputs.customRecruits)
+        throw Exception("MM8 manifest loading requires one external definition source");
+    auto native = std::make_unique<MM8SessionResourceBundle>(title, inputs);
+    const auto &view = native->view();
+    const MM8ExtendedCharacterContext context{view.portraits, view.inventory, view.presentation, view.beacons};
+    auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
+    if (catalog.instances().empty() && catalog.definitions().empty())
+        return native;
+    MM8SessionResourceInputs complete = inputs;
+    complete.customRecruits = &catalog;
+    auto fork = copyMM8RecruitBindings(complete);
+    auto owned = std::make_unique<const mm8::CustomRecruitCatalog>(std::move(catalog));
+    native->_state->fork = std::move(fork);
+    native->_state->customRecruits = std::move(owned);
+    native->_state->resources.customRecruits = native->_state->customRecruits.get();
+    return native;
 }

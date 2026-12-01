@@ -15,6 +15,7 @@
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Pid.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 
@@ -138,6 +139,8 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
         templates.emplace(definition.identity.id, std::move(candidate.body));
     }
     std::vector<CustomRecruitInstance> owned(instances.begin(), instances.end());
+    if (owned.size() > size_t{Pid::ID_MAX} + 1 - 50)
+        throw Exception("MM8 custom recruit instances exceed character-source capacity");
     std::ranges::sort(owned, {}, &CustomRecruitInstance::instanceId);
     std::vector<MM8ForkCharacterBinding> bindings;
     for (const auto &instance : owned) {
@@ -147,6 +150,12 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
         bindings.push_back({instance.instanceId, instance.definitionId, instance.definitionVersion, 50 + bindings.size()});
     }
     (void)MM8ForkContext(GameTitle::MM8, bindings); // Shared stable/reserved ID and instance uniqueness contract.
+    MM8ExtendedRoster initial;
+    initial.occupiedInstanceIds.push_back("mm8:roster-0");
+    for (const auto &binding : bindings)
+        initial.characters.push_back({binding, false, templates.at(binding.definitionId), {}});
+    Blob checked;
+    encodeMM8ExtendedRoster(initial, GameTitle::MM8, &checked); // Actual extension format, not a separate estimated roster cap.
     _definitions = std::move(copied);
     _templates = std::move(templates);
     _instances = std::move(owned);

@@ -6,6 +6,7 @@
 #include "Engine/Snapshots/MM8NpcState.h"
 
 class Blob;
+class FileSystem;
 struct ItemTable;
 struct MapTable;
 struct PortraitFrameTable;
@@ -18,7 +19,7 @@ struct SpellStats;
 struct HostilityTable;
 struct MM8SessionResources;
 class MM8ForkContext;
-namespace mm8 { struct PortraitRules; class CustomRecruitCatalog; }
+namespace mm8 { struct PortraitRules; struct CustomRecruitRules; class CustomRecruitCatalog; }
 
 /** Matching selected MM8 resources, supplied after table initialization and before any session mutations. */
 struct MM8SessionResourceInputs {
@@ -59,6 +60,12 @@ class MM8SessionResourceBundle {
     const MM8SessionResources &view() const && = delete;
 
  private:
+    friend std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle,
+        const MM8SessionResourceInputs &, const FileSystem &, const mm8::CustomRecruitRules &);
     struct State;
     std::unique_ptr<State> _state;
 };
+
+/** Reads the optional local manifest against copied selected resources before publishing a complete provider. */
+std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle title,
+    const MM8SessionResourceInputs &inputs, const FileSystem &files, const mm8::CustomRecruitRules &rules);

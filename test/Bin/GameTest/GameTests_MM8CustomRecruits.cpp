@@ -26,6 +26,7 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/HostilityTable.h"
@@ -85,7 +86,7 @@ static int recruitFace(const mm8::PortraitRules &rules, Class cls) {
     throw Exception("Matching MM8 native portrait missing from test resource provider");
 }
 
-static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider() {
+static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider(bool readManifest = true, bool invalidManifest = false) {
     const auto &native = engine->_mm8SessionResources->view();
     const MM8ExtendedCharacterContext context{native.portraits, native.inventory, native.presentation, native.beacons};
     mm8::CustomRecruitRules rules;
@@ -106,11 +107,13 @@ static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider() {
                      {{"id":"test.extra:beta","definition":"test.extra:cleric","version":2}}]}})",
         *mm8::nativeClass(CLASS_MM8_KNIGHT), knight, knight, *mm8::nativeClass(CLASS_MM8_CLERIC), cleric, cleric);
     MemoryFileSystem files("custom-recruit-provider");
-    files.write(mm8::customRecruitManifestPath, Blob::fromString(manifest));
-    const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(invalidManifest ? manifest + "invalid" : manifest));
     const Blob games = dfs->read("data/games.lod");
     MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
         *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    if (readManifest)
+        return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules);
+    const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
     inputs.customRecruits = &catalog;
     return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
 }
@@ -238,7 +241,7 @@ GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedB
 
 GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenRehireKeepsReceipt) {
     game.goToMainMenu();
-    auto replacement = customRecruitProvider();
+    auto replacement = customRecruitProvider(false); // Constructor must deep-copy definitions whose local owner now dies.
     auto previous = std::move(engine->_mm8SessionResources);
     engine->_mm8SessionResources = std::move(replacement);
     ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
@@ -271,4 +274,30 @@ GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenReh
     game.tick();
     EXPECT_EQ(pParty->GetGold(), 175);
     EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), *cleric);
+}
+
+GAME_TEST(MM8CustomRecruits, LoaderOwnsDefinitionsAndRejectsMalformedBatchBeforePublication) {
+    game.goToMainMenu();
+    auto *original = engine->_mm8SessionResources.get();
+    EXPECT_THROW(customRecruitProvider(true, true), Exception);
+    EXPECT_EQ(engine->_mm8SessionResources.get(), original);
+    auto loaded = customRecruitProvider();
+    const auto &view = loaded->view();
+    ASSERT_NE(view.customRecruits, nullptr);
+    ASSERT_NE(view.forkContext, nullptr);
+    EXPECT_EQ(view.forkContext->bindings().size(), 52u);
+    EXPECT_EQ(view.customRecruits->findDefinition("test.extra:knight")->name, "Extra Knight");
+    // A native-only saved owner stays native-only even when a provider also offers new instances.
+    const Blob games = dfs->read("data/games.lod");
+    const MM8ForkContext natives = makeMM8NativeForkContext();
+    MM8SessionResourceInputs inputs{games, view.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.forkContext = &natives;
+    inputs.customRecruits = view.customRecruits;
+    auto preserved = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+    loaded.reset();
+    EXPECT_EQ(preserved->view().forkContext->bindings().size(), 50u);
+    ASSERT_NE(preserved->view().customRecruits, nullptr);
+    EXPECT_EQ(preserved->view().customRecruits->instances().size(), 2u);
+    EXPECT_EQ(engine->_mm8SessionResources.get(), original);
 }

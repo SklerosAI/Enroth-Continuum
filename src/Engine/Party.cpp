@@ -25,6 +25,8 @@
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8ServiceRules.h"
@@ -35,6 +37,8 @@
 #include "Engine/Snapshots/MM8CharacterRecord.h"
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -870,8 +874,28 @@ void Party::Reset() {
     PartyTimes.shopBanTimes.fill(Time());
 
     pPickedItem.itemId = ITEM_NULL;
-    if (this == pParty && engine->gameTitle() == GameTitle::MM8)
+    if (this == pParty && engine->gameTitle() == GameTitle::MM8) {
+        std::optional<PartyCharacters> additional;
+        const auto &resources = engine->_mm8SessionResources->view();
+        if (resources.customRecruits && !resources.customRecruits->instances().empty()) {
+            const MM8ExtendedCharacterContext context{resources.portraits, resources.inventory, resources.presentation, resources.beacons};
+            std::vector<Character> bodies;
+            std::vector<MM8ForkCharacterBinding> bindings;
+            std::vector<uint8_t> paid;
+            for (const auto &instance : resources.customRecruits->instances()) {
+                const MM8ForkCharacterBinding binding{instance.instanceId, instance.definitionId, instance.definitionVersion, 50 + bodies.size()};
+                auto candidate = mm8::makeCustomRecruit(*resources.customRecruits, binding, context);
+                bodies.push_back(std::move(*candidate.character));
+                bindings.push_back(binding);
+                paid.push_back(false);
+            }
+            additional = pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+        }
+        // Mint native provenance at the exact original reset boundary. All additional bodies have already validated.
         beginMM8NewSessionBacking(*this);
+        if (additional)
+            pCharacters = std::move(*additional);
+    }
 }
 
 void Party::yell() {

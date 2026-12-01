@@ -170,3 +170,17 @@ UNIT_TEST(MM8CustomRecruits, WholeBatchRefusesDuplicateReservedMissingAndLateInv
     EXPECT_EQ(retained.findDefinition("test:knight")->name, "Example");
     EXPECT_EQ(retained.instances().size(), 1u);
 }
+
+UNIT_TEST(MM8CustomRecruits, InitialBatchMustFitTheActualDurableExtensionBeforeAdmission) {
+    const auto context = recruitContext();
+    const auto rules = recruitRules();
+    const auto definition = recruitDefinition();
+    const std::array one = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const mm8::CustomRecruitCatalog retained(std::span(&definition, 1), one, context, rules);
+    std::vector<mm8::CustomRecruitInstance> oversized;
+    for (int index = 0; index < 2300; ++index) // Body bytes alone exceed the actual16MiB owner.
+        oversized.push_back({"test:hero-" + std::to_string(index), "test:knight", 3});
+    EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&definition, 1), oversized, context, rules), Exception);
+    EXPECT_EQ(retained.instances().size(), 1u);
+    EXPECT_EQ(retained.initialBody("test:knight").health(), 36);
+}

@@ -45,51 +45,53 @@ Acceptance uses at least two synthetic custom definitions through the ordinary i
 refusal, cost paid once, one-time offers, hiring, dismissal, rehire, inactive inventory, reordering and fresh-process
 save/load. Check that adding a definition leaves existing vanilla and custom identities intact.
 
-### Current identity foundation
+### Current native-compatible definition path
 
-`mm8::RecruitCatalog` provides stable, namespaced recruit IDs and definition versions. Native roster and dialogue
-bindings belong to the reserved `mm8` namespace. Custom metadata registration rejects native bindings and validates
-the whole batch before publishing it. Lookup returns identity values, so a caller need not retain pointers into a
-mutable registry. Manifest order and inserting another definition do not change existing identity keys.
+The MM8 provider reads an optional `mods/mm8/recruits.json` from the selected title's user filesystem during table
+initialization. A missing file leaves the native roster unchanged. A present malformed or incompatible manifest
+refuses provider construction before publishing any offers or additional bodies. Resource bundles copy the catalog,
+class-compatible body templates and stable bindings. They do not borrow the manifest buffer or its loader's lifetime.
 
-Custom entries remain explicitly unbound. Every native roster record already belongs to a vanilla character,
-including inactive characters, and none is reserved or overwritten for a custom recruit. The external definition
-loader, complete class/asset validation, extended roster storage, custom Inn offers and full custom-character durable ownership remain open.
-This identity foundation does not make custom characters playable. The internal native session codec now composes
-its versioned fork owners alongside the native records.
+Schema version 1 uses `game: "mm8"`, a `definitions` array and an `instances` array. Each definition supplies `id`,
+positive `version`, `name`, numeric native `nativeClass`, `portrait`, `voice` and explicit `equipment: "none"`.
+Optional fields are `biography`, `level`, `birthYear`, `experience`, `skillPoints`, seven native-order `stats`,
+`skills`, `spells`, `health`, `mana`, `hireCost` and `requiredQuestBit`. Skill rows use native skill number, learned
+level and mastery. Spell rows use native spell numbers. Unknown properties refuse rather than becoming ignored mod
+settings. The input is bounded to 1 MiB.
+The complete initial roster must also pass the actual durable extension encoder's size and identity checks before
+the catalog publishes. A new game cannot admit a definition pack whose initial bodies already exceed that owner.
 
-The native party field projection captures all 50 native records, including inactive characters, against
-original backing. It refuses a roster shape other than those 50 records. Extended custom instances require their
-own verified persistence before native capture can support them. An inactive custom character must not be dropped
-to produce a native-shaped output.
+Each instance supplies its own stable `id`, a `definition` ID and matching `version`. Multiple instances may use
+one definition without sharing mutable state. IDs use the existing lowercase namespaced identity grammar. The
+`mm8` namespace and native fifty bindings remain reserved. New games assign additional storage after those fifty
+records in stable instance-ID order. Storage indexes are not public identity keys or native recruitment topics.
 
-The supported native inventory graph uses the same `CharacterInventory` and item-owned backing for active and
-inactive records. Explicit definition footprints and retained empty-slot metadata avoid a separate custom-character
-inventory path. This does not implement extended character storage or a custom definition loader. The detached
-party item-store bridge owns cursor and stock independently of roster identities. The outer native party projection
-still refuses an extended roster, so future custom persistence must compose its own character owners without
-silently discarding inactive instances or repurposing a vanilla record.
+The initial capability uses existing native classes, skill/mastery rules, spell schools and installed portrait and
+voice assets. It accepts empty starting inventory only. New classes/assets and fixed starter equipment need their
+own validated capabilities. Omitted HP and SP derive a rested initial state from copied class, combat, calendar and
+effective-skill-cap rules. Overrides may describe an initially wounded character within those maximums. The pure
+factory uses no engine globals or random draws.
 
-`MM8ForkState` provides an ID-keyed extension for ring claims and each retained character's legacy Architect trait.
-Instance identity, definition identity and definition version are separate. The native binding factory ignores
-metadata-only custom definitions. Explicit future custom bindings use storage beyond the original fifty records and
-cannot replace a native binding. Records are variable-count and independent of active order or manifest insertion.
-Every retained instance must resolve before application. Unknown versions, missing owners and incompatible
-definitions refuse instead of losing state. `ec8fork.bin` and producer declaration `ec8session.bin` are a required
-pair for the current schema. Older port packets with neither owner use an explicit neutral compatibility policy.
-The Engine-owned resource bundle copies an optional caller-supplied fork context, so custom binding metadata does
-not dangle or disappear when its provider is replaced. It does not infer live instances from catalog insertion.
-This contract does not implement extended character encoding, custom Inn admission or a definition loader. The
-legacy artifact collection ledger still refuses nonneutral MM8 state until its own title-correct owner exists.
+Every custom instance starts from explicit new-character backing with native receipt bit zero. Actual new-game
+reset validates the complete batch and stages ordinary `Character` bodies before publishing one expanded
+`PartyCharacters` owner. Native records are not reserved, overwritten or reused. Custom characters use the same
+inventory, progression and occupied-party view as vanilla characters. The active limit remains five.
 
-Party-buff consumers resolve retained roster identities rather than occupied-slot indexes, with runtime bounds from
-the actual roster. Native capture still limits its byte encoding to the fifty vanilla records. Personal buffs keep
-literal native caster zero independently of either character's identity. Extended custom persistence must retain
-its own identities and references rather than squeeze them into these native metadata fields.
-Beacon metadata and preview policy are per-character owners keyed by a stable namespaced identity and slot. They
-do not require a native roster number in the leaf API. Native party composition validates its fifty reserved
-identities, while future extended instances must keep their own preview resources and persistence. Native beacon
-map indexes also remain distinct from custom stable map filenames.
+The ordinary Inn lists eligible inactive custom bodies beside native offers. It resolves delayed actions by copied
+instance/definition/version keys and rechecks the current body before changing membership. Availability may require
+one existing quest bit, and the first hire may charge a fee. Its independent first-hire receipt makes subsequent
+rehire free and preserves availability even if that initial quest predicate later clears. Dismissal preserves the
+retained body, including inactive inventory and progression. Custom offers never write native roster quest receipts.
+
+Imported storage and current manifest order are separate. An explicit saved binding context retains its existing
+indexes and may omit newly registered instances. An absent or incompatible saved definition must refuse rather
+than recreate or delete a retained character. Native-only sessions remain native-only when loaded with a provider
+that also contains custom definitions. The fresh factory is not a fallback for imported source bytes.
+
+Complete additional-character persistence is an independent session owner. It must retain every body, identity,
+first-hire receipt, beacon preview and source reference outside the fixed native fifty-record bank. Ordinary Inn
+coverage does not establish fresh-process durable restoration or full custom-mod delivery. Those acceptance gates
+remain tracked in the [MM8 status](mm8-status.md) and [full checklist](mm8-full-implementation-todo.md).
 
 ## Minotaur and Minotaur Lord
 
@@ -234,6 +236,9 @@ Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign 
 
 - [MM8 architecture](mm8-architecture.md), [MM8 data and rules](mm8-data-and-rules.md)
 - [Recruit identity catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [Native offer integration](../src/GUI/UI/NPCTopics.cpp)
+- [Custom definitions and factory](../src/Engine/MM8/MM8CustomRecruits.h),
+  [shared roster transactions](../src/Engine/MM8/MM8RosterActions.cpp),
+  [ordinary Inn controls](../test/Bin/GameTest/GameTests_MM8CustomRecruits.cpp)
 - [Fork state](../src/Engine/Snapshots/MM8ForkState.h), [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)
 - [Owned session resources](../src/Engine/MM8/MM8SessionResources.h), [session persistence](../src/Engine/MM8/MM8SessionPersistence.h)
 - [Mods and Atlas](mods-and-atlas.md), [MM7 Dragoon](mm7-dragoon.md)

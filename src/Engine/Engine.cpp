@@ -18,6 +18,10 @@
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CombatRules.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Interaction.h"
 #include "Engine/AssetsManager.h"
 
@@ -1092,9 +1096,17 @@ void Engine::SecondaryInitialization() {
     Initialize_GamesLOD_NewLOD();
     if (gameTitle() == GameTitle::MM8) {
         const Blob games = dfs->read("data/games.lod");
-        _mm8SessionResources = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8,
+        mm8::CustomRecruitRules recruitRules;
+        recruitRules.classes = mm8::classRules();
+        recruitRules.combat = mm8::decodeCombatRules(mm8::executable());
+        for (int nativeSkill = 0; nativeSkill < 39; ++nativeSkill) {
+            const Skill skill = *mm8::engineSkill(nativeSkill);
+            recruitRules.effectiveSkillCaps[nativeSkill] = skill <= SKILL_LAST ? skills_max_level[skill] : 63;
+        }
+        _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8,
             MM8SessionResourceInputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
-                *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable});
+                *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable},
+                *ufs, recruitRules);
     }
 }
 

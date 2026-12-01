@@ -9,6 +9,7 @@
 
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Evt/MM8EvtRules.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/Party.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -161,6 +162,122 @@ RosterActionResult dismissRosterMember(Party &party, const RecruitIdentity &iden
     members.erase(members.begin() + *slot);
     publishRosterMapping(party, members);
     party._questBits.set(static_cast<QuestBit>(400 + *canonical->nativeRosterIndex));
+    return RosterActionResult::ROSTER_ACTION_DISMISSED;
+}
+
+static std::optional<MM8ForkCharacterBinding> resolveOffer(const Party &party, const RecruitOffer &offer,
+                                                          const CustomRecruitCatalog *custom) {
+    if (party.pCharacters.gameTitle() != GameTitle::MM8)
+        return std::nullopt;
+    const auto index = party.pCharacters.mm8RosterForInstance(offer.binding.instanceId);
+    if (!index)
+        return std::nullopt;
+    const auto &binding = party.pCharacters.mm8BindingForRoster(*index);
+    if (binding.definitionId != offer.binding.definitionId || binding.definitionVersion != offer.binding.definitionVersion)
+        return std::nullopt;
+    if (*index < 50) {
+        const auto native = resolveNativeRecruitOffer(600 + static_cast<int>(*index));
+        if (!native || binding.instanceId != native->id || binding.definitionId != native->id ||
+            binding.definitionVersion != native->definitionVersion)
+            return std::nullopt;
+    } else {
+        if (!custom)
+            return std::nullopt;
+        const auto definition = custom->findDefinition(binding.definitionId);
+        const auto instance = std::ranges::find(custom->instances(), binding.instanceId, &CustomRecruitInstance::instanceId);
+        if (!definition || definition->identity.definitionVersion != binding.definitionVersion || instance == custom->instances().end() ||
+            instance->definitionId != binding.definitionId || instance->definitionVersion != binding.definitionVersion)
+            return std::nullopt;
+    }
+    return binding;
+}
+
+std::vector<RecruitOffer> availableInnRecruitOffers(const Party &party, const CustomRecruitCatalog *custom) {
+    std::vector<RecruitOffer> result;
+    if (party.pCharacters.gameTitle() != GameTitle::MM8)
+        return result;
+    static const RecruitCatalog natives;
+    for (const auto &native : availableInnRecruits(party, natives))
+        result.push_back({party.pCharacters.mm8BindingForRoster(*native.nativeRosterIndex)});
+    if (!custom)
+        return result;
+    std::vector<RecruitOffer> extras;
+    for (const auto &binding : party.pCharacters.mm8Bindings()) {
+        if (binding.rosterIndex < 50 || party.pCharacters.activeIndexForRoster(binding.rosterIndex) ||
+            !resolveOffer(party, RecruitOffer{binding}, custom))
+            continue;
+        const auto definition = custom->findDefinition(binding.definitionId);
+        if (!party.pCharacters.mm8FirstHirePaid(binding.rosterIndex) && definition->requiredQuestBit &&
+            !party._questBits[static_cast<QuestBit>(*definition->requiredQuestBit)])
+            continue;
+        extras.push_back({binding});
+    }
+    std::ranges::sort(extras, {}, [](const RecruitOffer &offer) { return offer.binding.instanceId; });
+    result.insert(result.end(), extras.begin(), extras.end());
+    return result;
+}
+
+std::optional<RecruitOffer> activeRecruitOffer(const Party &party, int slot, const CustomRecruitCatalog *custom) {
+    if (party.pCharacters.gameTitle() != GameTitle::MM8 || slot < 0 || std::cmp_greater_equal(slot, party.pCharacters.size()))
+        return std::nullopt;
+    const auto &binding = party.pCharacters.mm8BindingForRoster(party.pCharacters.rosterIdAt(slot));
+    if (!resolveOffer(party, RecruitOffer{binding}, custom))
+        return std::nullopt;
+    return RecruitOffer{binding};
+}
+
+RosterActionResult recruitRosterCharacter(Party &party, const RecruitOffer &offer, RosterActionPolicy policy,
+                                         const CustomRecruitCatalog *custom) {
+    const auto binding = resolveOffer(party, offer, custom);
+    if (!binding)
+        return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    if (binding->rosterIndex < 50)
+        return recruitRosterCharacter(party, *resolveNativeRecruitOffer(600 + static_cast<int>(binding->rosterIndex)), policy);
+    if (policy != RosterActionPolicy::ROSTER_ACTION_INN)
+        return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    if (party.pCharacters.activeIndexForRoster(binding->rosterIndex))
+        return RosterActionResult::ROSTER_ACTION_ALREADY_ACTIVE;
+    const auto available = availableInnRecruitOffers(party, custom);
+    if (std::ranges::find(available, offer) == available.end())
+        return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    if (party.bTurnBasedModeOn)
+        return RosterActionResult::ROSTER_ACTION_TURN_BASED;
+    if (party.pCharacters.size() >= 5)
+        return RosterActionResult::ROSTER_ACTION_FULL;
+    const auto definition = custom->findDefinition(binding->definitionId);
+    const int cost = party.pCharacters.mm8FirstHirePaid(binding->rosterIndex) ? 0 : definition->hireCost;
+    if (party.GetGold() < cost)
+        return RosterActionResult::ROSTER_ACTION_NOT_ENOUGH_GOLD;
+    auto members = activeRosterIds(party);
+    members.push_back(binding->rosterIndex);
+    publishRosterMapping(party, members);
+    if (cost)
+        party.TakeGold(cost);
+    party.pCharacters.setMM8FirstHirePaid(binding->rosterIndex, true);
+    return RosterActionResult::ROSTER_ACTION_JOINED;
+}
+
+RosterActionResult dismissRosterMember(Party &party, const RecruitOffer &offer, RosterActionPolicy policy,
+                                      const CustomRecruitCatalog *custom) {
+    const auto binding = resolveOffer(party, offer, custom);
+    if (!binding)
+        return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    if (binding->rosterIndex < 50)
+        return dismissRosterMember(party, *resolveNativeRecruitOffer(600 + static_cast<int>(binding->rosterIndex)), policy);
+    if (policy != RosterActionPolicy::ROSTER_ACTION_INN)
+        return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    const auto slot = party.pCharacters.activeIndexForRoster(binding->rosterIndex);
+    if (!slot)
+        return RosterActionResult::ROSTER_ACTION_UNAVAILABLE;
+    if (party.bTurnBasedModeOn)
+        return RosterActionResult::ROSTER_ACTION_TURN_BASED;
+    if (party.pCharacters.size() <= 1)
+        return RosterActionResult::ROSTER_ACTION_LAST_MEMBER;
+    if (*slot == 0)
+        return RosterActionResult::ROSTER_ACTION_FIRST_MEMBER;
+    auto members = activeRosterIds(party);
+    members.erase(members.begin() + *slot);
+    publishRosterMapping(party, members);
     return RosterActionResult::ROSTER_ACTION_DISMISSED;
 }
 

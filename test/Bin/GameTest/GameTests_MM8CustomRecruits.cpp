@@ -1,0 +1,274 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <exception>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/mm7_data.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
+
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+#include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
+
+static void createCustomRecruitHero(EngineController &game) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+}
+
+static int recruitFace(const mm8::PortraitRules &rules, Class cls) {
+    const int native = *mm8::nativeClass(cls);
+    for (int face = 0; face < static_cast<int>(rules.nativeClasses.size()); ++face)
+        if (rules.nativeClasses[face] / 2 == native / 2)
+            return face;
+    throw Exception("Matching MM8 native portrait missing from test resource provider");
+}
+
+static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider() {
+    const auto &native = engine->_mm8SessionResources->view();
+    const MM8ExtendedCharacterContext context{native.portraits, native.inventory, native.presentation, native.beacons};
+    mm8::CustomRecruitRules rules;
+    rules.classes = mm8::classRules();
+    rules.combat = mm8::decodeCombatRules(mm8::executable());
+    for (int nativeSkill = 0; nativeSkill < 39; ++nativeSkill) {
+        const Skill skill = *mm8::engineSkill(nativeSkill);
+        rules.effectiveSkillCaps[nativeSkill] = skill <= SKILL_LAST ? skills_max_level[skill] : 63;
+    }
+    const int knight = recruitFace(native.portraits, CLASS_MM8_KNIGHT);
+    const int cleric = recruitFace(native.portraits, CLASS_MM8_CLERIC);
+    const std::string manifest = fmt::format(R"({{"version":1,"game":"mm8","definitions":[
+        {{"id":"test.extra:knight","version":1,"name":"Extra Knight","nativeClass":{},"portrait":{},"voice":{},
+          "equipment":"none","level":3,"hireCost":50}},
+        {{"id":"test.extra:cleric","version":2,"name":"Extra Cleric","nativeClass":{},"portrait":{},"voice":{},
+          "equipment":"none","level":2,"hireCost":25,"requiredQuestBit":500}}],
+        "instances":[{{"id":"test.extra:alpha","definition":"test.extra:knight","version":1}},
+                     {{"id":"test.extra:beta","definition":"test.extra:cleric","version":2}}]}})",
+        *mm8::nativeClass(CLASS_MM8_KNIGHT), knight, knight, *mm8::nativeClass(CLASS_MM8_CLERIC), cleric, cleric);
+    MemoryFileSystem files("custom-recruit-provider");
+    files.write(mm8::customRecruitManifestPath, Blob::fromString(manifest));
+    const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.customRecruits = &catalog;
+    return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+}
+
+static void enterCustomRecruitInn(EngineController &game) {
+    constexpr HouseId inn = static_cast<HouseId>(185);
+    for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
+        const BLVFace &face = pOutdoor->faces[faceId];
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
+            continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [](const EvtInstruction &instruction) {
+                return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == inn;
+            }))
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        Vec3f approach = center + face.facePlane.normal * 220;
+        approach.z -= pParty->eyeLevel;
+        const Vec2f delta = center.xy() - approach.xy();
+        game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (current_screen_type == SCREEN_GAME) {
+            try {
+                game.pointMouseAtFace(faceId);
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+            } catch (const std::exception &) {
+                continue;
+            }
+        }
+        if (current_screen_type == SCREEN_HOUSE) {
+            ASSERT_EQ(window_SpeakInHouse->houseId(), inn);
+            return;
+        }
+    }
+    FAIL() << "No original first-map Inn door accepted ordinary input";
+}
+
+static bool hasCustomOffer(std::string_view name) {
+    return std::ranges::any_of(window_SpeakInHouse->vButtons, [name](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_Offer") && button->label == name;
+    });
+}
+
+static void selectCustomOffer(EngineController &game, std::string_view name) {
+    const auto button = std::ranges::find_if(window_SpeakInHouse->vButtons, [name](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_Offer") && button->label == name;
+    });
+    ASSERT_NE(button, window_SpeakInHouse->vButtons.end());
+    const std::string id = (*button)->id;
+    game.pressGuiButton(id);
+    game.tick();
+}
+
+static void dismissCustomRecruit(EngineController &game) {
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+}
+
+GAME_TEST(MM8CustomRecruits, ExternalDefinitionsHireDismissAndRehireOneRetainedBody) {
+    game.goToMainMenu();
+    auto replacement = customRecruitProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    const auto knight = pParty->pCharacters.mm8RosterForInstance("test.extra:alpha");
+    const auto cleric = pParty->pCharacters.mm8RosterForInstance("test.extra:beta");
+    ASSERT_TRUE(knight);
+    ASSERT_TRUE(cleric);
+    EXPECT_GE(*knight, 50u);
+    EXPECT_GE(*cleric, 50u);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).mm8RosterReceiptBit, 400);
+    Character *record = &pParty->pCharacters.rosterAt(*knight);
+    EXPECT_EQ(record->health, record->GetMaxHealth());
+    EXPECT_EQ(record->mana, record->GetMaxMana());
+    EXPECT_EQ(record->inventory.size(), 0);
+    EXPECT_EQ(record->mm8RosterReceiptBit, 0);
+    pParty->_questBits.reset(static_cast<QuestBit>(500));
+    pParty->SetGold(0);
+    enterCustomRecruitInn(game);
+    ASSERT_TRUE(hasCustomOffer("Extra Knight"));
+    EXPECT_FALSE(hasCustomOffer("Extra Cleric"));
+    selectCustomOffer(game, "Extra Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 1u);
+    EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(*knight));
+    pParty->SetGold(200);
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), *knight);
+    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(*knight));
+    auto marked = mm8::addItemById(&record->inventory, static_cast<ItemId>(1));
+    ASSERT_TRUE(marked);
+    marked->maxCharges = 17;
+    marked->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xA5);
+    record->health = 17;
+    record->uSkillPoints = 5;
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    dismissCustomRecruit(game);
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    EXPECT_EQ(&pParty->pCharacters.rosterAt(*knight), record);
+    selectCustomOffer(game, "Extra Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_EQ(&pParty->pCharacters[1], record);
+    EXPECT_EQ(record->health, 17);
+    EXPECT_EQ(record->uSkillPoints, 5);
+    ASSERT_EQ(record->inventory.size(), 1);
+    const auto retained = record->inventory.find(static_cast<ItemId>(1));
+    ASSERT_TRUE(retained);
+    EXPECT_EQ(retained->maxCharges, 17);
+    ASSERT_TRUE(retained->mm8RawRecord);
+    EXPECT_EQ(retained->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(*cleric).inventory.size(), 0);
+}
+
+GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenRehireKeepsReceipt) {
+    game.goToMainMenu();
+    auto replacement = customRecruitProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    const auto cleric = pParty->pCharacters.mm8RosterForInstance("test.extra:beta");
+    ASSERT_TRUE(cleric);
+    pParty->_questBits.set(static_cast<QuestBit>(500));
+    pParty->SetGold(200);
+    // Membership-only capacity fixture; the tested hire/dismiss/rehire actions remain ordinary Inn input.
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 1, 2, 3, 4});
+    enterCustomRecruitInn(game);
+    selectCustomOffer(game, "Extra Cleric");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5u);
+    EXPECT_EQ(pParty->GetGold(), 200);
+    EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(*cleric));
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 1>{0});
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    EXPECT_EQ(pParty->GetGold(), 175);
+    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(*cleric));
+    pParty->_questBits.reset(static_cast<QuestBit>(500));
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    dismissCustomRecruit(game);
+    selectCustomOffer(game, "Extra Cleric");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), 175);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), *cleric);
+}

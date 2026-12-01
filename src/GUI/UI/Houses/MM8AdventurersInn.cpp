@@ -10,6 +10,9 @@
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8RosterActions.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/NPCTable.h"
 
@@ -19,6 +22,10 @@
 #include "GUI/UI/MM8Hud.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+
+static const mm8::CustomRecruitCatalog *customRecruits() {
+    return engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
+}
 
 static Pointi offerPosition(int row) {
     return {32 + 75 * (row % 2), 46 + 75 * (row / 2)};
@@ -44,7 +51,7 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     static uint32_t nextGeneration = 0;
     const uint32_t generation = (++nextGeneration & 0x3fffff) << 8;
     DeleteButtons();
-    _offers = mm8::availableInnRecruits(*pParty, _catalog);
+    _offers = mm8::availableInnRecruitOffers(*pParty, customRecruits());
     if (_page * 8 >= _offers.size())
         _page = _offers.empty() ? 0 : (_offers.size() - 1) / 8;
     if (_selected && !std::ranges::contains(_offers, *_selected))
@@ -61,7 +68,7 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
             0x40000000 | generation | std::to_underlying(dialogue), INPUT_ACTION_INVALID, label);
     };
     for (size_t row = 0; row < 8 && _page * 8 + row < _offers.size(); ++row) {
-        const Character &member = pParty->pCharacters.rosterAt(*_offers[_page * 8 + row].nativeRosterIndex);
+        const Character &member = pParty->pCharacters.rosterAt(_offers[_page * 8 + row].binding.rosterIndex);
         action(fmt::format("MM8Inn_Offer{}", row + 1), offerPosition(row), {70, 72},
             static_cast<DialogueId>(std::to_underlying(DIALOGUE_MM8_INN_SELECT_1) + row), member.name);
     }
@@ -72,7 +79,7 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     if (_selected)
         action("MM8Inn_Hire", {520, 380}, {100, 25}, DIALOGUE_MM8_INN_HIRE, localization->str(LSTR_HIRE));
     const auto active = pParty->hasActiveCharacter() ?
-        mm8::activeRecruitIdentity(*pParty, pParty->activeCharacterIndex(), _catalog) : std::nullopt;
+        mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits()) : std::nullopt;
     _displayedActive = active;
     if (_dismissConfirmation != active)
         _dismissConfirmation.reset();
@@ -99,9 +106,12 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option) {
     option = static_cast<DialogueId>(std::to_underlying(option) & 0xff);
     if (option >= DIALOGUE_MM8_INN_SELECT_1 && option <= DIALOGUE_MM8_INN_SELECT_8) {
         const size_t row = std::to_underlying(option) - std::to_underlying(DIALOGUE_MM8_INN_SELECT_1);
-        const auto live = mm8::availableInnRecruits(*pParty, _catalog);
-        if (_page * 8 + row < _offers.size() && std::ranges::contains(live, _offers[_page * 8 + row]))
-            _selected = _offers[_page * 8 + row];
+        const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits());
+        if (_page * 8 + row < _offers.size()) {
+            const auto selected = std::ranges::find(live, _offers[_page * 8 + row]);
+            if (selected != live.end())
+                _selected = *selected;
+        }
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_PREVIOUS || option == DIALOGUE_MM8_INN_NEXT) {
         if (option == DIALOGUE_MM8_INN_PREVIOUS && _page)
@@ -111,18 +121,24 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option) {
         _selected.reset();
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_HIRE && _selected) {
-        const auto result = mm8::recruitRosterCharacter(*pParty, *_selected, mm8::RosterActionPolicy::ROSTER_ACTION_INN);
+        const auto result = mm8::recruitRosterCharacter(*pParty, *_selected, mm8::RosterActionPolicy::ROSTER_ACTION_INN, customRecruits());
         if (result == mm8::RosterActionResult::ROSTER_ACTION_JOINED) {
             reloadPortraits();
             _selected.reset();
         } else if (result == mm8::RosterActionResult::ROSTER_ACTION_FULL || result == mm8::RosterActionResult::ROSTER_ACTION_TURN_BASED) {
-            engine->_statusBar->setEvent(pNPCTopics[198 + 2 * *_selected->nativeRosterIndex].pText);
+            if (_selected->binding.rosterIndex < 50)
+                engine->_statusBar->setEvent(pNPCTopics[198 + 2 * _selected->binding.rosterIndex].pText);
+            else
+                engine->_statusBar->setEvent(result == mm8::RosterActionResult::ROSTER_ACTION_FULL ?
+                    "Your party is full." : "Recruitment is unavailable during turn-based combat.");
+        } else if (result == mm8::RosterActionResult::ROSTER_ACTION_NOT_ENOUGH_GOLD) {
+            engine->_statusBar->setEvent(localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
         }
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_DISMISS && pParty->hasActiveCharacter()) {
-        const auto active = mm8::activeRecruitIdentity(*pParty, pParty->activeCharacterIndex(), _catalog);
+        const auto active = mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits());
         if (active && active == _dismissConfirmation) {
-            if (mm8::dismissRosterMember(*pParty, *active, mm8::RosterActionPolicy::ROSTER_ACTION_INN) ==
+            if (mm8::dismissRosterMember(*pParty, *active, mm8::RosterActionPolicy::ROSTER_ACTION_INN, customRecruits()) ==
                 mm8::RosterActionResult::ROSTER_ACTION_DISMISSED)
                 reloadPortraits();
             _dismissConfirmation.reset();
@@ -144,7 +160,7 @@ bool GUIWindow_MM8AdventurersInn::goBack() {
 
 void GUIWindow_MM8AdventurersInn::Update() {
     const auto active = pParty->hasActiveCharacter() ?
-        mm8::activeRecruitIdentity(*pParty, pParty->activeCharacterIndex(), _catalog) : std::nullopt;
+        mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits()) : std::nullopt;
     if (_displayedActive != active)
         rebuild();
     GraphicsImage *background = assets->getIcon("rost_bg");
@@ -154,11 +170,11 @@ void GUIWindow_MM8AdventurersInn::Update() {
     render->DrawQuad2D(background, {0, 23});
     drawMM8Hud();
     for (size_t row = 0; row < 8 && _page * 8 + row < _offers.size(); ++row) {
-        const Character &member = pParty->pCharacters.rosterAt(*_offers[_page * 8 + row].nativeRosterIndex);
+        const Character &member = pParty->pCharacters.rosterAt(_offers[_page * 8 + row].binding.rosterIndex);
         render->DrawQuad2D(assets->getIcon(fmt::format("npc29{:02}", member.uCurrentFace)), offerPosition(row));
     }
     if (_selected) {
-        const Character &member = pParty->pCharacters.rosterAt(*_selected->nativeRosterIndex);
+        const Character &member = pParty->pCharacters.rosterAt(_selected->binding.rosterIndex);
         GraphicsImage *portrait = assets->getIcon(fmt::format("npc29{:02}", member.uCurrentFace));
         render->DrawQuad2D(portrait, {0, 0, portrait->width(), portrait->height()}, {486, 56, 126, 146});
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, member.name, frameRect);
@@ -167,6 +183,12 @@ void GUIWindow_MM8AdventurersInn::Update() {
         DrawText(assets->pFontArrus.get(), {200, 110}, colorTable.White,
             fmt::format("{}: {}\n{}: {}\n{}: {}", localization->str(LSTR_LEVEL), member.GetActualLevel(),
                 localization->str(LSTR_HIT_POINTS), member.health, localization->str(LSTR_SPELL_POINTS), member.mana), frameRect);
+        if (_selected->binding.rosterIndex >= 50 && customRecruits()) {
+            const auto definition = customRecruits()->findDefinition(_selected->binding.definitionId);
+            if (definition && !pParty->pCharacters.mm8FirstHirePaid(_selected->binding.rosterIndex))
+                DrawText(assets->pFontArrus.get(), {200, 185}, colorTable.White,
+                    fmt::format("Hiring fee: {} gold", definition->hireCost), frameRect);
+        }
     }
     render->DrawQuad2D(assets->getLocalizedIcon("but24u"), {520, 450});
     if (_selected)

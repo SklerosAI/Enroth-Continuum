@@ -13,6 +13,11 @@ How to write a test is not repeated here:
 
 ## Targets
 
+Use focused unit checks and lint for new code that has no runtime callers. Run full affected title suites
+periodically, after shared runtime changes and at integration or save-transaction milestones. A new disconnected
+helper does not require every title suite after each commit. Keep changes in small commits so an unsuccessful
+approach can be reverted without discarding unrelated work.
+
 All targets are defined under [test/Bin](../test/Bin/CMakeLists.txt). `OE_TESTDATA_PATH` is `test/Data` and is passed
 as `--test-path`.
 

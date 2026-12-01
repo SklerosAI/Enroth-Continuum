@@ -210,9 +210,12 @@ also contain unrelated fours.
 ### Recruitment transaction
 
 Validate the offer, availability, capacity, protagonist restrictions and current UI/action state before changing
-anything. Commit roster membership and active mapping as one operation, then rebuild dependent caches and selection.
-On refusal, leave items, gold, quest bits, active character and time unchanged. Rehiring restores the same character,
-not a fresh template. Inn inspection and item transfers need explicit rules for characters outside the active party.
+membership. Commit roster membership and active mapping as one operation, then rebuild dependent caches and selection.
+Native MM8 dialogue confirmation records the NPC's hired flag and the roster quest receipt for Join and explicit
+Decline, including when capacity or turn-based mode prevents joining. Escaping the offer records neither receipt.
+These receipts are separate from occupied membership. Refusal preserves the character record, items and party mapping.
+Rehiring restores the same character, not a fresh template. Inn inspection
+and item transfers need explicit rules for characters outside the active party.
 
 The save contract must cover this before the first public recruit feature is accepted. A five-character test party
 constructed by direct assignment is not evidence that recruitment works.
@@ -223,6 +226,12 @@ The owner requires easy additions to the Adventurer's Inn. Build a validated ext
 into the roster/offer contract from the beginning. Stable namespaced identity, class/asset references, starting-state
 policy, availability and hire/dismissal receipts all flow through the same catalogs and save service. Adding a
 character of an existing class requires a definition, not edits across event/UI/save code.
+
+Native offer lookup uses `mm8::RecruitCatalog`, which gives each native record a stable identity in the reserved
+`mm8` namespace. Custom identity metadata has its own namespace and definition version. Registration validates a
+whole batch before publication, and custom entries have no native roster index or dialogue topic binding. All 50
+native records remain vanilla-owned. Additional characters require extended title-owned storage and save ownership,
+with the five-member active-party limit unchanged. Identity metadata alone does not publish a playable custom offer.
 
 Custom classes and enabled class overlays feed the same trainer, guild, spellbook and promotion queries.
 The requested Minotaur option permits Novice through Master Body/Mind/Spirit/Light before promotion, then GM
@@ -281,10 +290,25 @@ Decode into detached runtime state, preserve native identities and opaque fields
 model back through explicit MM8 wire structs. Do not assume that extending `Party_MM7` in memory is a native MM8 codec.
 The roster and active-slot map must be represented in their own verified native layout.
 
-Autonote capacity is another title-owned boundary. The current shared Party has 208 bits, matching the MM7 snapshot's
-26-byte field and the MM6 durable-field adapter. MM8 text and the pinned public reference require higher logical
-note IDs, through 300. Preserve older wire widths while adding MM8 storage and serialization. Text-array growth is
-not proof that higher notes survive runtime mutation, detached staging or a save round trip.
+Autonote capacity is another title-owned boundary. Party keeps the legacy 208 bits for the MM7 snapshot's 26-byte
+field and the MM6 durable-field adapter. Separate MM8 storage covers note IDs through 300. Event mutations and book
+queries dispatch through the roster's title, so detached parties retain their own capacity. MM8 serialization remains
+an open owner. Runtime mutation and detached copies do not establish a save round trip.
+
+Turn recovery storage covers five runtime slots. MM7 snapshots still encode exactly four recovery values, and legacy
+reconstruction clears the unused fifth slot. MM6 keeps its existing four-member recovery fields.
+
+The port-owned `MM8RosterExtrasSnapshot` is a detached companion for an independently staged base roster. It covers
+extended character identity, racial skills and spells, buffs, spellbook state, beacon map filenames and occupied
+order. It does not encode the base character records, party globals or a whole session. Applying it validates a
+copied roster before publication and leaves the destination unchanged on refusal. It is not a native `party.bin`
+and does not choose an EC8 session format or open save admission.
+
+`MM8SaveEnvelope` inspects the native LOD structure while retaining every original byte, including undocumented
+party/schedule records, unknown entries and reserved metadata. It checks the fixed entry sizes against the native
+writer and refuses duplicate names, overlapping payloads and invalid bounds. Rewriting is limited to replacing an
+existing payload with the same byte count. Synthetic round trips establish structural preservation, not playable
+native save continuation. Variable-size writing and semantic session decoding remain open.
 
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
@@ -303,7 +327,7 @@ ownership from the start. Unsupported gameplay states remain unavailable before 
 
 | Owner | Required capture and restore invariant |
 | --- | --- |
-| Character roster | Every character's progression, items, conditions, buffs, beacons and identity survive inactive periods. |
+| Character roster | Every character's progression, items, conditions, buffs, beacons, identity, biography and roster receipt survive inactive periods. |
 | Party mapping | Occupied order, active selection, protagonist, recruitment and availability agree with roster records. |
 | Party globals | Economy, quest/award/autonote state, clocks, buffs, travel, deaths, bounties and relevant counters agree. |
 | World | Current map plus all changed parked maps, timers and persistent interactions restore together. |
@@ -368,6 +392,8 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [TurnEngine.cpp](../src/Engine/TurnEngine/TurnEngine.cpp), [CharacterEnumFunctions.h](../src/Engine/Objects/CharacterEnumFunctions.h)
 - [SpellEnums.h](../src/Engine/Spells/SpellEnums.h), [SpellEnumFunctions.h](../src/Engine/Spells/SpellEnumFunctions.h)
 - [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp), [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h)
+- [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
+- [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
 - [MM6SessionSave.h](../src/Engine/MM6/MM6SessionSave.h), [MM7AtomicSaveFile.cpp](../src/Engine/MM7/MM7AtomicSaveFile.cpp)
 - [GUIWindow.cpp](../src/GUI/GUIWindow.cpp), [UIGame.cpp](../src/GUI/UI/UIGame.cpp), [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp)
 - [GameBuild.swift](../launcher/GameBuild.swift), [assemble.py](../launcher/assemble.py)

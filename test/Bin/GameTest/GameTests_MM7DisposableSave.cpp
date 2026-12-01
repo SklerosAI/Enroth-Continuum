@@ -19,10 +19,12 @@
 #include "Engine/MM7/MM7SaveValidation.h"
 #include "Engine/MM7/MM7AtomicSaveFile.h"
 #include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
 
@@ -411,4 +413,31 @@ GAME_TEST(MM7OwnedSaveProbe, DISABLED_LoadCopiedPrimary) {
 
 GAME_TEST(MM7OwnedSaveProbe, DISABLED_LoadCopiedBackup) {
     loadCopiedOwnedSlot(game, true);
+}
+
+GAME_TEST(MM7SaveCapture, LegacySnapshotKeepsNoteAndRecoveryWidths) {
+    game.startNewGame();
+    pParty->_autonoteBits.reset();
+    pParty->setAutonote(1);
+    pParty->setAutonote(208);
+    for (size_t i = 0; i < pParty->pTurnBasedCharacterRecoveryTimes.size(); i++)
+        pParty->pTurnBasedCharacterRecoveryTimes[i] = Duration::fromTicks(123 + i);
+
+    auto wire = std::make_unique<Party_MM7>();
+    snapshot(*pParty, wire.get());
+    ASSERT_EQ(wire->autonoteBits.size(), 26);
+    EXPECT_EQ(wire->autonoteBits.front(), 0x80);
+    EXPECT_EQ(wire->autonoteBits.back(), 0x01);
+    ASSERT_EQ(wire->turnBasedPlayerRecoveryTimes.size(), 4);
+    for (size_t i = 0; i < wire->turnBasedPlayerRecoveryTimes.size(); i++)
+        EXPECT_EQ(wire->turnBasedPlayerRecoveryTimes[i], 123 + i);
+
+    auto restored = std::make_unique<Party>(*pParty);
+    restored->pTurnBasedCharacterRecoveryTimes.fill(999_ticks);
+    reconstruct(*wire, restored.get());
+    EXPECT_TRUE(restored->hasAutonote(1));
+    EXPECT_TRUE(restored->hasAutonote(208));
+    for (size_t i = 0; i < wire->turnBasedPlayerRecoveryTimes.size(); i++)
+        EXPECT_EQ(restored->pTurnBasedCharacterRecoveryTimes[i], Duration::fromTicks(123 + i));
+    EXPECT_EQ(restored->pTurnBasedCharacterRecoveryTimes.back(), 0_ticks);
 }

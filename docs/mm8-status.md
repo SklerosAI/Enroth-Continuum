@@ -17,10 +17,11 @@ durable reward uniqueness and a playable campaign are not established by these t
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-MM8 does not yet support a durable campaign. A title-locked MM8 session-preview helper can start a new character,
+MM8 does not yet support a durable campaign. The installed title-locked MM8 session-preview helper can start a new character,
 walk, fight, cast spells, use the spellbook and ordinary services, and revisit maps using native deltas in memory.
 Atlas labels it **Try MM8 preview** and states that saving and loading are unavailable. Dialogue recruitment,
-the Adventurer's Inn and some screens remain unfinished. The fifth portrait has no key.
+the Adventurer's Inn and some screens remain unfinished in that installed build. The fifth portrait has no key.
+Resumed source work is described below.
 
 The preview keeps configuration and saves in RAM, reads only explicitly selected MM8 data and refuses disk-profile
 arguments. It never imports an MM6 or MM7 profile. Save/load menu actions, quick keys and the legacy codec refuse
@@ -79,7 +80,8 @@ Broader session behavior still needs verification.
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal
-tests pass. Event recruitment has input coverage. Dialogue recruitment, full five-slot presentation and native saves remain open.
+tests pass. Event and ordinary dialogue recruitment have input coverage. The Adventurer's Inn, dismissal,
+complete five-slot presentation and native saves remain open.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. Event targets use occupied slots, including the fifth when
@@ -99,12 +101,40 @@ General runtime admission stays closed.
 Startup metadata assigns MM8 its native 1172 calendar epoch. MM6 retains 1165 and MM7 retains 1168, with the same
 new-game civil date and time. This metadata does not start an MM8 session.
 
-Autonote text coverage does not imply persistence. The shared Party stores 208 bits and MM7 snapshots use 26 bytes.
-MM8 needs a larger title-owned state and codec contract before higher notes can be recorded or saved.
+MM8 autonotes now have separate title-owned storage through note 300. Event mutation and book queries use that
+storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. No MM8 save codec owns these notes yet.
 
-## Paused on 2026-11-30
+## Implementation resumed on 2026-11-30
 
-The owner paused broader MM8 implementation for a few weeks. The feature work is consolidated on `claude/mm8`.
+The owner resumes full MM8 implementation with subagents and at most three task worktrees. Source work continues
+on `codex/mm8` from the consolidated common build. The installed RAM-only preview remains the installed acceptance
+boundary. New source work does not enable disk profiles or save/load.
+
+The resumed source work adds:
+
+- Ordinary recruitment through the original starting-area delivery quest, with offer, confirmation and resident
+  refresh through input. Refusal, explicit decline, Escape and stale messages have separate controls.
+- Solo and five-member turn combat startup and round refresh. Recovery uses occupied slot identity, with MM7's
+  four-value save segment preserved. The first-map introduction is dismissed through input in the reentry test.
+- Separate autonote storage through note 300, with event mutation, book display and legacy wire controls.
+- Detached roster-companion serialization and lossless native save-envelope inspection. The companion preserves
+  extended character fields and occupied order over an independently staged base roster. Neither component encodes
+  a whole playable session or enables MM8 save/load.
+- Stable native recruit identities and transactional custom identity metadata registration. Additional identities
+  stay unbound until extended storage, complete definition validation, Inn integration and durable saves exist.
+
+The focused input and unit controls pass, including the original starting-area recruitment route without injected
+quest bits, items, topics or membership. The larger note store and solo turn-start regression tests also fail when
+their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
+preview is unchanged by this source round.
+
+The full unit and regular MM8 suites pass. Shared MM6/MM7 regular suites have no failures, and their gated mod
+controls pass when enabled. The exhaustive equipment catalogues and disabled extended gates are outside this batch.
+MM7's note/recovery wire control and a fresh-process write/reload pair pass on the same source.
+
+## Earlier November 30 consolidation
+
+The owner initially paused broader MM8 implementation. The feature work is consolidated on `claude/mm8`.
 A later November 30 request packages that work with the MM7 AI fixes and opens only the RAM-only session preview. Since the boot gate, these work under MM8 rules from
 MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
 
@@ -121,8 +151,8 @@ MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
 
 Open, in rough order of what a player meets first:
 
-- Saving and loading. Map deltas work, but there is no MM8 save file yet, and autonotes past 208 have no storage.
-- Recruiting through dialogue, the Adventurer's Inn and dismissal. The exe rules are recorded privately.
+- Saving and loading. Map deltas work, but there is no complete MM8 save codec or native-save continuation yet.
+- The Adventurer's Inn and dismissal. Ordinary dialogue recruitment is added in the resumed source work.
 - The game menu, rest, books, character screen and dialogue background still use MM7 layouts. The fifth portrait has
   no key.
 - MM8 sound numbering. Most interface sounds play MM7 ids, which are wrong or silent under MM8.
@@ -182,6 +212,9 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Recruitment controls](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp), [Turn combat controls](../test/Bin/GameTest/GameTests_MM8TurnBased.cpp)
+- [Recruit identities](../src/Engine/MM8/MM8RecruitCatalog.h), [Custom character requirements](mm8-mods-and-custom-characters.md)
+- [Roster companion](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [Native envelope](../src/Engine/Snapshots/MM8SaveEnvelope.h)
 - [GameTitle.h](../src/Engine/GameTitle.h)
 - [OpenEnroth build targets](../src/Bin/OpenEnroth/CMakeLists.txt)
 - [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)

@@ -45,6 +45,18 @@ Acceptance uses at least two synthetic custom definitions through the ordinary i
 refusal, cost paid once, one-time offers, hiring, dismissal, rehire, inactive inventory, reordering and fresh-process
 save/load. Check that adding a definition leaves existing vanilla and custom identities intact.
 
+### Current identity foundation
+
+`mm8::RecruitCatalog` provides stable, namespaced recruit IDs and definition versions. Native roster and dialogue
+bindings belong to the reserved `mm8` namespace. Custom metadata registration rejects native bindings and validates
+the whole batch before publishing it. Lookup returns identity values, so a caller need not retain pointers into a
+mutable registry. Manifest order and inserting another definition do not change existing identity keys.
+
+Custom entries remain explicitly unbound. Every native roster record already belongs to a vanilla character,
+including inactive characters, and none is reserved or overwritten for a custom recruit. The external definition
+loader, complete class/asset validation, extended roster storage, Inn offers and durable save ownership remain open.
+This identity foundation does not make custom characters playable or choose a session save format.
+
 ## Minotaur and Minotaur Lord
 
 The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The
@@ -179,6 +191,7 @@ Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign 
 ## Source
 
 - [MM8 architecture](mm8-architecture.md), [MM8 data and rules](mm8-data-and-rules.md)
+- [Recruit identity catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [Native offer integration](../src/GUI/UI/NPCTopics.cpp)
 - [Mods and Atlas](mods-and-atlas.md), [MM7 Dragoon](mm7-dragoon.md)
 - [PrivateMods.h](../src/Engine/Mods/PrivateMods.h), [PrivateMods.cpp](../src/Engine/Mods/PrivateMods.cpp)
 - [UIMonsterLoot.h](../src/GUI/UI/UIMonsterLoot.h), [MM6FortunesTurn.h](../src/GUI/UI/MM6FortunesTurn.h)

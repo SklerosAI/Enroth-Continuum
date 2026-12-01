@@ -231,3 +231,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: Installed approved compact skull/chest Fortune controls in Release `b6c2c3044` after five focused
   headless cases and copied-save/startup verification. All 125 protected files remain unchanged. Superseded app
   and stage bundles are removed; a verified save/settings safety snapshot remains outside Git.
+- 2026-11-30: Resumed MM8 source implementation with authored dialogue recruitment, occupied-member turn combat,
+  title-owned autonotes, detached save-codec groundwork and stable custom recruit identity metadata. Unit and
+  regular title suites, enabled mod controls and an MM7 fresh-process save pair pass. MM8 disk saves remain closed.

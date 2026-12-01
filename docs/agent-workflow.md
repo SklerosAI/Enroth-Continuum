@@ -167,6 +167,10 @@ Private evidence stays under `local-game-data/`, see [source and privacy](source
 
 ## Checks before merging
 
+New code without runtime callers gets focused unit checks and lint. Full title suites run periodically and at
+shared-runtime or transaction milestones, rather than after every disconnected helper. Keep each change easy to
+revert independently. The [testing page](testing.md) owns the cadence.
+
 Each lane follows the testing rules in its rule set. For Claude that means the style checks, the unit tests and the
 game tests from [.claude/CLAUDE.md](../.claude/CLAUDE.md), and a game test that fails without the fix. The MM6 game
 tests run with `--game mm6` and the filter `MM6*`.

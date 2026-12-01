@@ -84,6 +84,22 @@ void Party::Zero() {
     zero(true);
 }
 
+Segment<int> Party::autonoteIndices() const {
+    return pCharacters.gameTitle() == GameTitle::MM8 ? mm8AutonoteBits.indices() : _autonoteBits.indices();
+}
+
+bool Party::hasAutonote(int note) const {
+    return pCharacters.gameTitle() == GameTitle::MM8 ? mm8AutonoteBits.test(note) : _autonoteBits.test(note);
+}
+
+void Party::setAutonote(int note, bool value) {
+    if (pCharacters.gameTitle() == GameTitle::MM8) {
+        mm8AutonoteBits.set(note, value);
+    } else {
+        _autonoteBits.set(note, value);
+    }
+}
+
 void Party::zero(bool resetMouseCursor) {
     height = engine ? engine->config->gameplay.PartyHeight.value() : 192;
     eyeLevel = engine ? engine->config->gameplay.PartyEyeLevel.value() : 160;
@@ -151,6 +167,7 @@ void Party::zero(bool resetMouseCursor) {
     architectRingClaimed = false;
     warlordRingClaimed = false;
     _autonoteBits.reset();
+    mm8AutonoteBits.reset();
     uNumArcomageWins = 0;
     uNumArcomageLoses = 0;
     bTurnBasedModeOn = false;
@@ -731,6 +748,7 @@ void Party::Reset() {
     current_character_screen_window = WINDOW_CHARACTER_STATS;  // default character ui - stats
     uFlags = 0;
     _autonoteBits.reset();
+    mm8AutonoteBits.reset();
 
     _questBits.reset();
     if (engine->gameTitle() == GameTitle::MM6) { // The party reset in MM6.exe sets these two.

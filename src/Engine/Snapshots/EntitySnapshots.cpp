@@ -726,7 +726,8 @@ void snapshot(const Party &src, Party_MM7 *dst) {
     dst->armageddonTimer = src.armageddon_timer.ticks();
     dst->armageddonDamage = src.armageddonDamage;
 
-    snapshot(src.pTurnBasedCharacterRecoveryTimes, &dst->turnBasedPlayerRecoveryTimes);
+    for (size_t i = 0; i < dst->turnBasedPlayerRecoveryTimes.size(); i++)
+        snapshot(src.pTurnBasedCharacterRecoveryTimes[i], &dst->turnBasedPlayerRecoveryTimes[i]);
     snapshot(src.InTheShopFlags, &dst->inTheShopFlags);
 
     dst->fine = src.uFine;
@@ -861,7 +862,9 @@ void reconstruct(const Party_MM7 &src, Party *dst) {
     dst->armageddon_timer = Duration::fromTicks(src.armageddonTimer);
     dst->armageddonDamage = src.armageddonDamage;
 
-    reconstruct(src.turnBasedPlayerRecoveryTimes, &dst->pTurnBasedCharacterRecoveryTimes);
+    dst->pTurnBasedCharacterRecoveryTimes.fill(0_ticks);
+    for (size_t i = 0; i < src.turnBasedPlayerRecoveryTimes.size(); i++)
+        reconstruct(src.turnBasedPlayerRecoveryTimes[i], &dst->pTurnBasedCharacterRecoveryTimes[i]);
     reconstruct(src.inTheShopFlags, &dst->InTheShopFlags);
 
     dst->uFine = src.fine;

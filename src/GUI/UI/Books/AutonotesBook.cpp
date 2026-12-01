@@ -58,9 +58,9 @@ void GUIWindow_AutonotesBook::recalculateCurrentNotesTypePages() {
     _currentPageNotes = 0;
     _activeNotesIdx.clear();
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
-    for (int i : pParty->_autonoteBits.indices()) {
+    for (int i : pParty->autonoteIndices()) {
         const std::optional<AutonoteType> type = isMM6 ? mm6AutonoteCategory(i) : pAutonoteTxt[i].eType;
-        if (pParty->_autonoteBits[i] && autonoteBookDisplayType == type && !pAutonoteTxt[i].pText.empty())
+        if (pParty->hasAutonote(i) && autonoteBookDisplayType == type && !pAutonoteTxt[i].pText.empty())
             _activeNotesIdx.push_back(i);
     }
 }

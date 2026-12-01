@@ -107,7 +107,7 @@ bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
     case VAR_RandomFood:
         return value > 0;
     case VAR_AutoNotes:
-        return pParty->_autonoteBits.indices().contains(value);
+        return pParty->autonoteIndices().contains(value);
     case VAR_PlayerBits:
         return pParty->pCharacters[0]._characterEventBits.indices().contains(value);
     case VAR_NPCs2:
@@ -407,7 +407,7 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
             return true;
         }
         case VAR_AutoNotes:
-            return pParty->_autonoteBits[pValue];
+            return pParty->hasAutonote(pValue);
         case VAR_IsMightMoreThanBase:
             actStat = character.GetActualMight();
             baseStat = character.GetBaseMight();
@@ -1460,13 +1460,13 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             character.PlayAwardSound_Anim97();
             return;
         case VAR_AutoNotes:
-            if (!pParty->_autonoteBits[val] && !pAutonoteTxt[val].pText.empty()) {
+            if (!pParty->hasAutonote(val) && !pAutonoteTxt[val].pText.empty()) {
                 character.playReaction(SPEECH_AWARD_GOT);
                 bFlashAutonotesBook = true;
                 autonoteBookDisplayType = pAutonoteTxt[val].eType;
                 spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, character.characterIndex());
             }
-            pParty->_autonoteBits.set(val);
+            pParty->setAutonote(val);
             character.PlayAwardSound();
             return;
         case VAR_PlayerBits:
@@ -2110,7 +2110,7 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
             character.PlayAwardSound_AnimSubtract();
             return true;
         case VAR_AutoNotes:
-            pParty->_autonoteBits.reset(pValue);
+            pParty->setAutonote(pValue, false);
             return true;
         case VAR_PlayerBits:
             character._characterEventBits.reset(pValue);

@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -6,13 +7,16 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Evt/EvtVariables.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Tables/AutonoteTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/Books/AutonotesBook.h"
 #include "GUI/UI/UIChest.h"
 
 #include "Utility/Exception.h"
@@ -144,4 +148,47 @@ GAME_TEST(MM8Events, RecruitTakesSecondSlot) {
     EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), 2);
     EXPECT_EQ(qbitTape, tape(false, true));
     EXPECT_EQ(chestTape, tape(-1, 0, -1, 3));
+}
+
+GAME_TEST(MM8Autonotes, HighNotesAreAwardedComparedListedAndRemoved) {
+    createHero(game);
+    ASSERT_FALSE(pAutonoteTxt[295].pText.empty());
+    EvtInterpreter interpreter;
+    const auto instruction = [](EvtOpcode opcode, int note) {
+        EvtInstruction result(opcode);
+        result.data.variable_descr.type = VAR_AutoNotes;
+        result.data.variable_descr.value = note;
+        result.target_step = 17;
+        return result;
+    };
+    for (int note : {209, 295, 300}) {
+        EXPECT_TRUE(isEvtVariableValueValid(EVENT_Set, VAR_AutoNotes, note));
+        EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Set, note)).type, EVT_FLOW_NEXT);
+        EXPECT_TRUE(pParty->hasAutonote(note));
+        EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Compare, note)).type, EVT_FLOW_JUMP);
+        EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Subtract, note)).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(pParty->hasAutonote(note));
+        EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Add, note)).type, EVT_FLOW_NEXT);
+        EXPECT_TRUE(pParty->hasAutonote(note));
+    }
+    EXPECT_FALSE(isEvtVariableValueValid(EVENT_Set, VAR_AutoNotes, 0));
+    EXPECT_FALSE(isEvtVariableValueValid(EVENT_Set, VAR_AutoNotes, 301));
+    EXPECT_EQ(pParty->_autonoteBits, (IndexedBitset<1, 208>()));
+
+    auto textTape = tapes.allGUIWindowsText();
+    autonoteBookDisplayType = pAutonoteTxt[295].eType;
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(textTape.back(), [](const std::string &text) {
+        return text.find(pAutonoteTxt[295].pText) != std::string::npos;
+    }));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    test.stopTaping();
+    for (int note : {209, 295, 300}) {
+        EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Subtract, note)).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(pParty->hasAutonote(note));
+        EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Compare, note)).type, EVT_FLOW_NEXT);
+    }
 }

@@ -124,19 +124,20 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Vanilla runtime foundation.** Startup identity and independent path/profile metadata exist. There is no MM8 helper,
-  publicly admitted session or native save codec. A bounded headless creation/walk/house test passes. The full
-  runtime gate still needs recruitment, combat, fresh-process save/reload and visible Mac acceptance.
+- **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
+  creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. There is no
+  complete MM8 save codec. The full runtime gate still needs fresh-process save/reload and visible Mac acceptance.
   See [MM8 status](mm8-status.md).
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
   checks. Resource/audio providers use MM8 archive roles. Broader rule execution, media presentation and campaign
   behavior remain unverified. See [asset readiness](mm8-assets.md) and [data and rules](mm8-data-and-rules.md).
 - **C5 text-table foundation.** C4 parsing and C5 map/transition/autonote, monster, hostility, house and spell readers
   are integrated. Remaining text tables stay active. The language
-  name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Recruitment, remaining
-  runtime ID consumers, unresolved event execution and explicit localized-art bindings still block gameplay admission.
-- **Autonote persistence.** MM8 note IDs exceed the Party's 208-bit storage. Add title-owned capacity and preserve
-  the MM7 26-byte snapshot contract. Decoding the larger text table alone does not implement higher notes or saves.
+  name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Ordinary dialogue
+  recruitment now has an authored quest-route control. The Inn, dismissal, remaining runtime ID consumers,
+  unresolved event execution and explicit localized-art bindings remain open.
+- **Autonote persistence.** MM8 has separate runtime storage through note 300. MM6/MM7 retain their original 208 bits
+  and the MM7 26-byte snapshot contract. The MM8 save codec still needs to capture and restore the new owner.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 

@@ -13,6 +13,8 @@
 #include "Engine/PartyCharacters.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 
+#include "Library/Snapshots/CommonSnapshots.h"
+
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
 
@@ -156,4 +158,50 @@ UNIT_TEST(MM8PartyCharacters, LegacySnapshotCodecRejectsEvenAFourMemberMM8Roster
     party->pCharacters[0].name = "preserved";
     EXPECT_THROW_MESSAGE(reconstruct(wire, party.get()), "MM8 roster");
     EXPECT_EQ(party->pCharacters[0].name, "preserved");
+}
+
+UNIT_TEST(MM8Autonotes, TitleOwnedCapacityCopiesAndResetsWithoutChangingLegacyBits) {
+    auto party = std::make_unique<Party>();
+    party->pCharacters.configureForTitle(GameTitle::MM8);
+    for (int note : {1, 208, 209, 295, 300}) {
+        ASSERT_TRUE(party->autonoteIndices().contains(note));
+        party->setAutonote(note);
+        EXPECT_TRUE(party->hasAutonote(note));
+    }
+    EXPECT_EQ(party->_autonoteBits, (IndexedBitset<1, 208>()));
+    EXPECT_THROW(party->setAutonote(0), std::out_of_range);
+    EXPECT_THROW(party->setAutonote(301), std::out_of_range);
+    EXPECT_THROW((void)party->hasAutonote(301), std::out_of_range);
+    auto staged = std::make_unique<Party>(*party);
+    staged->setAutonote(295, false);
+    EXPECT_TRUE(party->hasAutonote(295));
+    EXPECT_FALSE(staged->hasAutonote(295));
+    party->Zero();
+    for (int note : party->autonoteIndices())
+        EXPECT_FALSE(party->hasAutonote(note));
+}
+
+UNIT_TEST(PartyAutonotes, LegacyTitlesRetainTheirBoundsAndSnapshotBytes) {
+    auto party = std::make_unique<Party>();
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
+        party->pCharacters.configureForTitle(title);
+        EXPECT_TRUE(party->autonoteIndices().contains(208));
+        EXPECT_FALSE(party->autonoteIndices().contains(209));
+        EXPECT_THROW(party->setAutonote(209), std::out_of_range);
+        party->setAutonote(1);
+        party->setAutonote(208);
+        EXPECT_TRUE(party->_autonoteBits[1]);
+        EXPECT_TRUE(party->_autonoteBits[208]);
+    }
+    Party_MM7 wire{};
+    snapshot(party->_autonoteBits, &wire.autonoteBits, tags::reverseBits);
+    ASSERT_EQ(wire.autonoteBits.size(), 26);
+    EXPECT_EQ(wire.autonoteBits.front(), 0x80);
+    EXPECT_EQ(wire.autonoteBits.back(), 0x01);
+    for (size_t i = 1; i + 1 < wire.autonoteBits.size(); ++i)
+        EXPECT_EQ(wire.autonoteBits[i], 0);
+    auto restored = std::make_unique<Party>();
+    reconstruct(wire.autonoteBits, &restored->_autonoteBits, tags::reverseBits);
+    EXPECT_TRUE(restored->hasAutonote(1));
+    EXPECT_TRUE(restored->hasAutonote(208));
 }

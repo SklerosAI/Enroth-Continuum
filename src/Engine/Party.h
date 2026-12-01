@@ -62,6 +62,10 @@ struct Party {
 
     void Zero();
 
+    Segment<int> autonoteIndices() const;
+    bool hasAutonote(int note) const;
+    void setAutonote(int note, bool value = true);
+
     void resetCharacterEmotions();
 
     /**
@@ -356,6 +360,7 @@ struct Party {
     bool warlordRingClaimed = false;
     uint8_t artifactCollectionVersion = 0;
     IndexedBitset<1, 208> _autonoteBits;
+    IndexedBitset<1, 300> mm8AutonoteBits; // Title-owned storage. Legacy snapshot bytes remain unchanged.
     int uNumArcomageWins = 0;
     int uNumArcomageLoses = 0;
     bool bTurnBasedModeOn = false;
@@ -379,7 +384,7 @@ struct Party {
     // Keeps track of how many impulses have been applied to actors during armeggeddon
     // Stops actors being yeeted high in the air at high fps
     int armageddonForceCount = 0;
-    std::array<Duration, 4> pTurnBasedCharacterRecoveryTimes;
+    std::array<Duration, 5> pTurnBasedCharacterRecoveryTimes; // MM7 snapshots retain exactly four entries.
     IndexedArray<int, HOUSE_FIRST_SHOP, HOUSE_LAST_SHOP> InTheShopFlags;
     int uFine = 0;
     int mm6Reputation = 0; // MM6 keeps one party-wide reputation and positive is good. MM7 keeps it per location.

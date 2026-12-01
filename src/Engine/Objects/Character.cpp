@@ -4173,13 +4173,13 @@ void Character::giveAward(AwardId award) {
 }
 
 void Character::giveAutonote(int autonote) {
-    if (!pParty->_autonoteBits[autonote] && !pAutonoteTxt[autonote].pText.empty()) {
+    if (!pParty->hasAutonote(autonote) && !pAutonoteTxt[autonote].pText.empty()) {
         spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, characterIndex());
         playReaction(SPEECH_AWARD_GOT);
         bFlashAutonotesBook = true;
         autonoteBookDisplayType = pAutonoteTxt[autonote].eType;
     }
-    pParty->_autonoteBits.set(autonote);
+    pParty->setAutonote(autonote);
     PlayAwardSound();
 }
 

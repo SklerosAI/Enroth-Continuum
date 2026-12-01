@@ -255,3 +255,16 @@ GAME_TEST(MM8MasteryTraining, CurrentGoldRequirementsTopicAndSessionAreRechecked
         EXPECT_EQ(pParty->uNumGold, gold);
     }
 }
+
+GAME_TEST(MM8MasteryTraining, HighBitCarriedBalancePaysAuthoredTeacherWithoutNarrowing) {
+    createHero(game);
+    pParty->activeCharacter().setSkillValue(SKILL_FIRE, CombinedSkillValue::novice(4));
+    pParty->SetGold(0x80000000, true);
+    authoredFireTeacher(game);
+    const int fee = mm8::masteryTrainingRules().fees[12][0];
+    pressTopic(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+    EXPECT_EQ(pParty->activeCharacter().getSkillValue(SKILL_FIRE), CombinedSkillValue(4, MASTERY_EXPERT));
+    EXPECT_EQ(pParty->GetGold(), int64_t{0x80000000} - fee);
+    EXPECT_FALSE(completeMM8MasteryTraining(&pNPCStats->pNPCData[teacher(336)]));
+    EXPECT_EQ(pParty->GetGold(), int64_t{0x80000000} - fee);
+}

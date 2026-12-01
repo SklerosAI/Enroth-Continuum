@@ -1,5 +1,6 @@
 #include "GameBindings.h"
 
+#include <cstdint>
 #include <string_view>
 #include <memory>
 #include <vector>
@@ -79,7 +80,7 @@ void GameBindings::_registerPartyBindings(sol::state_view &solState, sol::table 
         "getGold", sol::as_function([]() {
             return pParty->GetGold();
         }),
-        "setGold", sol::as_function([](int amount) {
+        "setGold", sol::as_function([](int64_t amount) {
             pParty->SetGold(amount);
         }),
         "getFood", sol::as_function([]() {

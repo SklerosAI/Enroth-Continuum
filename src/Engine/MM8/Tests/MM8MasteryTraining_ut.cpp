@@ -224,3 +224,22 @@ UNIT_TEST(MM8MasteryTraining, OwnedExecutableUsesTheNativeDomains) {
     EXPECT_EQ(copied.minimumRanks, rules().minimumRanks);
     EXPECT_EQ(copied.minimumStat, 50);
 }
+
+UNIT_TEST(MM8MasteryTraining, FeeAffordabilityAcceptsTheEntireUnsignedCarriedWord) {
+    const auto copied = rules();
+    const auto topic = *mm8::decodeMasteryTrainingTopic(copied, 336);
+    auto current = student();
+    current.learned = CombinedSkillValue::novice(4);
+    for (int64_t balance : {int64_t{INT32_MAX}, int64_t{0x80000000}, int64_t{UINT32_MAX}}) {
+        current.gold = balance;
+        EXPECT_EQ(mm8::evaluateMasteryTraining(copied, topic, current).status, mm8::MasteryTrainingStatus::TRAINING_ALLOWED);
+        EXPECT_EQ(mm8::prepareMasteryTraining(copied, topic, current).fee, copied.fees[12][0]);
+        EXPECT_EQ(current.gold, balance);
+    }
+    current.gold = copied.fees[12][0] - 1;
+    EXPECT_EQ(mm8::evaluateMasteryTraining(copied, topic, current).status, mm8::MasteryTrainingStatus::TRAINING_POOR);
+    current.gold = int64_t{UINT32_MAX} + 1;
+    EXPECT_THROW(mm8::evaluateMasteryTraining(copied, topic, current), Exception);
+    current.gold = -1;
+    EXPECT_THROW(mm8::evaluateMasteryTraining(copied, topic, current), Exception);
+}

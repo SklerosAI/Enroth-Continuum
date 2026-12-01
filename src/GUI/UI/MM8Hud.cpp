@@ -121,6 +121,10 @@ void createMM8HudButtons() {
     pPrimaryWindow->CreateButton(minimapHover.topLeft(), {minimapHover.w - 1, minimapHover.h - 1}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_DateTime,
                                  UIMSG_0, 0);
 
+    // The native gold display is in the top score panel, not MM7's lower-right funds rectangle.
+    pPrimaryWindow->CreateButton("Game_Gold", mm8HudGoldHoverRect.topLeft(),
+        {mm8HudGoldHoverRect.w - 1, mm8HudGoldHoverRect.h - 1}, BUTTON_TYPE_NORMAL, UIMSG_ShowStatus_Funds, UIMSG_0, 0);
+
     pBtn_Maps = createTopBarButton("Game_MapBook", mm8HudTopBarButtons[0], UIMSG_OpenMapBook, INPUT_ACTION_OPEN_MAP, localization->str(LSTR_MAPS));
     pBtn_Rest = createTopBarButton("Game_Rest", mm8HudTopBarButtons[1], UIMSG_RestWindow, INPUT_ACTION_REST, localization->str(LSTR_REST));
     pBtn_QuickReference = createTopBarButton("Game_QuickReference", mm8HudTopBarButtons[2], UIMSG_QuickReference,

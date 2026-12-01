@@ -48,6 +48,7 @@ inline constexpr int mm8HudStatusTextWidth = 450; // MM8-Rel.exe cuts the text t
 inline constexpr MM8HudImage mm8HudFoodGoldBackground = {"scoreBG", MM8_HUD_ARCHIVE_ICONS, {82, 2}};
 inline constexpr Pointi mm8HudFoodTextPosition = {135, 5};
 inline constexpr Pointi mm8HudGoldTextPosition = {235, 5};
+inline constexpr Recti mm8HudGoldHoverRect = {213, 2, 82, 19}; // Port hover surface over the native gold field.
 
 inline constexpr MM8HudArchive mm8HudButtonArchive = MM8_HUD_ARCHIVE_ICONS;
 inline constexpr std::array<MM8HudButton, 4> mm8HudTopBarButtons = {{

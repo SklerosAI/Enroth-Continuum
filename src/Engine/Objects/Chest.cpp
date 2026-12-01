@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Objects/Decoration.h"
@@ -633,6 +634,7 @@ void Chest::GrabItem(bool all) {  // new function to grab items from chest using
     int grabcount = 0;
     int goldcount = 0;
     int goldamount = 0;
+    uint32_t nativeGoldAmount = 0;
     bool claimed = false;
 
     int chestId = pGUIWindow_CurrentChest->chestId();
@@ -643,7 +645,10 @@ void Chest::GrabItem(bool all) {  // new function to grab items from chest using
             continue;
         if (entry->isGold()) {
             pParty->partyFindsGold(entry->goldAmount, GOLD_RECEIVE_SHARE);
-            goldamount += entry->goldAmount;
+            if (engine->gameTitle() == GameTitle::MM8)
+                nativeGoldAmount += mm8::currencyBits(entry->goldAmount);
+            else
+                goldamount += entry->goldAmount;
             goldcount++;
         } else {  // this should add item to invetory of active char - if that fails set as holding item and break
             std::optional<Pointi> pos;
@@ -680,7 +685,7 @@ void Chest::GrabItem(bool all) {  // new function to grab items from chest using
         Chest::PlaceItems(chestId);
 
     if (grabcount > 1 || goldcount > 1) {  // found items
-        engine->_statusBar->setEvent(fmt::format("You found {} item(s) and {} Gold!", grabcount, goldamount));
+        engine->_statusBar->setEvent(fmt::format("You found {} item(s) and {} Gold!", grabcount, engine->gameTitle() == GameTitle::MM8 ? int64_t{nativeGoldAmount} : goldamount));
     }
     if (grabcount == 0 && goldcount == 0) {
         engine->_statusBar->setEvent(LSTR_NOTHING_HERE);

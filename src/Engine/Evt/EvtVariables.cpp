@@ -6,6 +6,7 @@
 
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8Resistance.h"
+#include "Engine/MM8/MM8Currency.h"
 
 #include "Engine/Mods/MinotaurCleric.h"
 
@@ -50,6 +51,13 @@ static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRe
 
 static bool isInRange(int value, auto first, auto last) {
     return value >= static_cast<int>(first) && value <= static_cast<int>(last);
+}
+
+static int nativeRandomGold(int32_t divisor, bool adding) {
+    if (!divisor && !adding)
+        throw Exception("MM8 RandomGold Set/Subtract refuses the native divide-by-zero edge");
+    // Exactly one draw from the selected portable gameplay endpoint, reproducing the native15-bit producer law.
+    return static_cast<int>(*mm8::randomCurrencyResult(divisor, grng->random(32768), adding));
 }
 
 static bool mutateMM8ResistanceEvent(Character &character, EvtOpcode opcode, EvtVariable variable, int operand) {
@@ -99,6 +107,9 @@ static Class dragoonClassForKnightQuestClass(Class currentClass, Class questClas
 bool isEvtVariableValueValid(EvtOpcode opcode, EvtVariable var, int value) {
     assert(opcode == EVENT_Compare || opcode == EVENT_OnCanShowDialogItemCmp || opcode == EVENT_Set ||
            opcode == EVENT_Add || opcode == EVENT_Subtract);
+
+    if (engine && engine->gameTitle() == GameTitle::MM8 && var == VAR_RandomGold)
+        return opcode == EVENT_Compare || opcode == EVENT_OnCanShowDialogItemCmp || opcode == EVENT_Add || value != 0;
 
     if (var >= VAR_FIRST_SKILL && var <= VAR_LAST_SKILL) {
         if (opcode == EVENT_Subtract)
@@ -159,6 +170,8 @@ static bool CmpSkillValue(int valToCompare, CombinedSkillValue skillValue) {
 //----- (00449BB4) --------------------------------------------------------
 bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bool knightPromotion, bool clericPromotion) {
     if (engine->gameTitle() == GameTitle::MM8) {
+        if (VarNum == VAR_RandomGold)
+            return mm8::compareCurrency(UINT32_MAX, mm8::currencyWord(pValue));
         if (const auto binding = mm8::resistanceEventBinding(VarNum))
             return binding->storage ? mm8::compareResistanceWord(mm8::resistanceWord(character.*binding->storage), pValue) : -1 >= pValue;
     }
@@ -232,6 +245,8 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
             return pParty->GetPlayingTime().toDays() % 7 == pValue;
 
         case VAR_FixedGold:
+            if (pParty->pCharacters.gameTitle() == GameTitle::MM8)
+                return mm8::compareCurrency(mm8::currencyBits(pParty->uNumGold), mm8::currencyWord(pValue));
             return pParty->GetGold() >= pValue;
         case VAR_FixedFood:
             return pParty->GetFood() >= pValue;
@@ -531,6 +546,8 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
             return v21->alertStatus == pValue;  // yes, equality, not >=
 
         case VAR_GoldInBank:
+            if (pParty->pCharacters.gameTitle() == GameTitle::MM8)
+                return mm8::compareCurrency(mm8::currencyBits(pParty->uNumGoldInBank), mm8::currencyWord(pValue));
             return pParty->uNumGoldInBank >= pValue;
 
         case VAR_NumDeaths:
@@ -703,7 +720,7 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             pParty->SetGold(var_value);
             return;
         case VAR_RandomGold:
-            gold = grng->random(var_value) + 1;
+            gold = engine->gameTitle() == GameTitle::MM8 ? nativeRandomGold(var_value, false) : grng->random(var_value) + 1;
             pParty->SetGold(gold);
             engine->_statusBar->setEvent(LSTR_YOU_HAVE_LU_GOLD, gold);
             GameUI_DrawFoodAndGold();
@@ -972,7 +989,10 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
                 ddm->reputation = 10000;
             return;
         case VAR_GoldInBank:
-            pParty->uNumGoldInBank = var_value;
+            if (pParty->pCharacters.gameTitle() == GameTitle::MM8)
+                pParty->SetBankGold(var_value);
+            else
+                pParty->uNumGoldInBank = var_value;
             return;
         case VAR_NumDeaths:
             pParty->uNumDeaths = var_value;
@@ -1203,7 +1223,7 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
 
     switch (var_type) {
         case VAR_RandomGold:
-            pParty->partyFindsGold(grng->random(val) + 1, GOLD_RECEIVE_NOSHARE_MSG);
+            pParty->partyFindsGold(engine->gameTitle() == GameTitle::MM8 ? nativeRandomGold(val, true) : grng->random(val) + 1, GOLD_RECEIVE_NOSHARE_MSG);
             GameUI_DrawFoodAndGold();
             return;
         case VAR_RandomFood:
@@ -1540,7 +1560,10 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
                 ddm->reputation = 10000;
             return;
         case VAR_GoldInBank:
-            pParty->uNumGoldInBank += val;
+            if (pParty->pCharacters.gameTitle() == GameTitle::MM8)
+                pParty->AddBankGold(val);
+            else
+                pParty->uNumGoldInBank += val;
             return;
         case VAR_NumDeaths:
             pParty->uNumDeaths += val;
@@ -1782,11 +1805,25 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
             }
             return true;
         case VAR_FixedGold:
+            if (pParty->pCharacters.gameTitle() == GameTitle::MM8) {
+                const auto next = mm8::subtractEventCurrency(mm8::currencyBits(pParty->uNumGold), mm8::currencyWord(pValue));
+                if (!next)
+                    return false;
+                pParty->SetGold(*next);
+                return true;
+            }
             if (pValue > pParty->GetGold())
                 return false;
             pParty->TakeGold(pValue);
             return true;
         case VAR_RandomGold:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const uint32_t amount = std::min(static_cast<uint32_t>(nativeRandomGold(pValue, false)), mm8::currencyBits(pParty->uNumGold));
+                pParty->TakeGold(amount);
+                engine->_statusBar->setEvent(LSTR_YOU_LOSE_LU_GOLD, amount);
+                GameUI_DrawFoodAndGold();
+                return true;
+            }
             randGold = grng->random(pValue) + 1;
             if (randGold > pParty->GetGold())
                 randGold = pParty->GetGold();
@@ -2210,6 +2247,13 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
                 locationHeader->reputation = -10000;
             return true;
         case VAR_GoldInBank:
+            if (pParty->pCharacters.gameTitle() == GameTitle::MM8) {
+                const auto next = mm8::subtractEventCurrency(mm8::currencyBits(pParty->uNumGoldInBank), mm8::currencyWord(pValue));
+                if (!next)
+                    return false;
+                pParty->SetBankGold(*next);
+                return true;
+            }
             if (pValue > pParty->uNumGoldInBank)
                 return false;
             pParty->uNumGoldInBank -= pValue;

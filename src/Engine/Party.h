@@ -51,8 +51,8 @@ struct PartyTimeStruct {
  * Gold the party finds, as `Party::foundGold` works it out.
  */
 struct FoundGold {
-    int gold = 0; // With the Factor, Banker and Pirate bonuses.
-    int hirelingShare = 0; // The hirelings' cut of `gold`.
+    int64_t gold = 0; // MM8 native word, or legacy Factor/Banker/Pirate result.
+    int64_t hirelingShare = 0; // The hirelings' cut of `gold`.
     std::string status; // Empty for a silent find.
 };
 
@@ -156,29 +156,29 @@ struct Party {
      * @return                          The gold, the hirelings' share of it and the status bar message, without giving
      *                                  the party anything.
      */
-    FoundGold foundGold(int amount, GoldReceivePolicy policy) const;
+    FoundGold foundGold(int64_t amount, GoldReceivePolicy policy) const;
 
     /**
      * @offset 0x420C05
      */
-    void partyFindsGold(int amount, GoldReceivePolicy policy);
+    void partyFindsGold(int64_t amount, GoldReceivePolicy policy);
     void placeHeldItemInInventoryOrDrop();
     void dropHeldItem();
 
-    int GetGold() const;
-    void SetGold(int amount, bool silent = false);
-    void AddGold(int amount);
-    void TakeGold(int amount, bool silent = false);
+    int64_t GetGold() const;
+    void SetGold(int64_t amount, bool silent = false);
+    void AddGold(int64_t amount);
+    void TakeGold(int64_t amount, bool silent = false);
 
     int GetFood() const;
     void SetFood(int amount);
     void TakeFood(int amount);
     void GiveFood(int amount);
 
-    int GetBankGold() const;
-    void SetBankGold(int amount);
-    void AddBankGold(int amount);
-    void TakeBankGold(int amount);
+    int64_t GetBankGold() const;
+    void SetBankGold(int64_t amount);
+    void AddBankGold(int64_t amount);
+    void TakeBankGold(int64_t amount);
 
     int GetFine() const;
     void SetFine(int amount);

@@ -54,6 +54,7 @@
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Objects/Actor.h"
@@ -1494,8 +1495,10 @@ StealResult Character::StealFromActor(int uActorID, int _steal_perm, int reputat
 
             int *goldPtr = &actroPtr->items[3].goldAmount;  // actor has this amount of gold
 
-            if (stolenGold >= *goldPtr) {  // steal all the gold
-                stolenGold = *goldPtr;
+            const bool nativeGold = engine->gameTitle() == GameTitle::MM8;
+            const int64_t availableGold = nativeGold ? mm8::currencyBalance(*goldPtr) : *goldPtr;
+            if (stolenGold >= availableGold) {  // steal all the gold
+                stolenGold = static_cast<int>(availableGold);
                 if (engine->gameTitle() == GameTitle::MM8) {
                     Item &gold = actroPtr->items[3];
                     MM8ItemRecord record = captureMM8ItemFields(gold, mm8::liveItemDefinition(gold.itemId));
@@ -1507,7 +1510,10 @@ StealResult Character::StealFromActor(int uActorID, int _steal_perm, int reputat
                     *goldPtr = 0;
                 }
             } else {
-                *goldPtr -= stolenGold;  // steal some of the gold
+                if (nativeGold)
+                    *goldPtr = mm8::currencyStorage(mm8::currencyBits(*goldPtr) - mm8::currencyWord(stolenGold));
+                else
+                    *goldPtr -= stolenGold;  // steal some of the gold
             }
 
             if (stolenGold) {

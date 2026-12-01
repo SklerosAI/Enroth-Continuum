@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/Graphics/Indoor.h"
@@ -123,7 +124,7 @@ static CastResult castTelepathy(CastSpellInfo *cast, int spellLevel, Mastery mas
     Actor &actor = pActors[target.id()];
     if (!actor.ActorHasItem())
         actor.SetRandomGoldIfTheresNoItem();
-    const int gold = actor.items[3].isGold() ? actor.items[3].goldAmount : 0;
+    const int64_t gold = actor.items[3].isGold() ? mm8::currencyBalance(actor.items[3].goldAmount) : 0;
     Item item;
     if (actor.carriedItemId != ITEM_NULL) {
         item.itemId = actor.carriedItemId;

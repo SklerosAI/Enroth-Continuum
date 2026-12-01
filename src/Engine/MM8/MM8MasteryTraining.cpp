@@ -96,7 +96,7 @@ MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &ru
                                                  const MasteryTrainingStudent &student) {
     const auto decoded = decodeMasteryTrainingTopic(rules, topic.eventId);
     if (!decoded || *decoded != topic || student.instanceId.empty() || student.nativeClass < 0 ||
-        student.nativeClass >= kClassCount || student.gold < 0 || student.learned.level() > 63)
+        student.nativeClass >= kClassCount || student.gold < 0 || student.gold > UINT32_MAX || student.learned.level() > 63)
         throw Exception("MM8 mastery evaluation needs a matching topic, retained student and native state");
     const int mastery = std::to_underlying(topic.mastery);
     MasteryTrainingEvaluation result;

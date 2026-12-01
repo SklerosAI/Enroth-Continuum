@@ -321,3 +321,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Native MM8 character presentation and SpecialJump continuation pass focused title controls and fresh-profile save/load/resave, including occupied-member falling reactions and frozen authored NPC residence bindings.
 - 2026-12-01: Added MM8-specific Arena routing, resource-checked atomic fight generation, native per-visit rewards
   and occupied-character awards, with focused native-route, combat, refusal and retained-identity controls.
+- 2026-12-01: Added MM8 full-word carried/bank currency through native operations, bank input, services, loot,
+  UI and session owners, with separate signed EVT comparisons and checked RandomGold edge handling.

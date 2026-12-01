@@ -69,6 +69,10 @@ class CommonTapeRecorder {
 
     TestTape<int> gold();
 
+    /** Full native MM8 DWORD balances, without changing existing signed legacy tapes. */
+    TestTape<uint32_t> goldWord();
+    TestTape<uint32_t> bankGoldWord();
+
     TestTape<int> food();
 
     TestTape<int> reputation();

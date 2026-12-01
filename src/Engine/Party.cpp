@@ -21,6 +21,7 @@
 #include "Engine/Tables/ObjectTable.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/NPC.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6CreationRules.h"
@@ -462,51 +463,56 @@ int Party::GetFood() const {
     return uNumFoodRations;
 }
 
-int Party::GetGold() const {
-    if (engine->config->debug.InfiniteGold.value()) {
+int64_t Party::GetGold() const {
+    if (engine->config->debug.InfiniteGold.value())
         return 99999;
-    }
-
-    return uNumGold;
+    return pCharacters.gameTitle() == GameTitle::MM8 ? mm8::currencyBalance(uNumGold) : uNumGold;
 }
 
 //----- (00492B70) --------------------------------------------------------
-void Party::SetGold(int amount, bool silent) {
-    if (amount < 0)
-        amount = 0;
-
-    uNumGold = amount;
-
+void Party::SetGold(int64_t amount, bool silent) {
+    const int32_t word = mm8::currencyStorage(mm8::currencyWord(amount));
+    uNumGold = pCharacters.gameTitle() == GameTitle::MM8 ? word : std::max(0, word);
     if (!silent)
         pAudioPlayer->playUISound(SOUND_gold01);
 }
 
-void Party::AddGold(int amount) {
-    SetGold(GetGold() + amount);
+void Party::AddGold(int64_t amount) {
+    if (pCharacters.gameTitle() == GameTitle::MM8)
+        SetGold(mm8::addCurrency(mm8::currencyBits(uNumGold), mm8::currencyWord(amount)));
+    else
+        SetGold(mm8::currencyStorage(mm8::currencyWord(GetGold()) + mm8::currencyWord(amount)));
 }
 
 //----- (00492BB6) --------------------------------------------------------
-void Party::TakeGold(int amount, bool silent) {
-    SetGold(GetGold() - amount, silent);
+void Party::TakeGold(int64_t amount, bool silent) {
+    if (pCharacters.gameTitle() == GameTitle::MM8)
+        SetGold(mm8::takeCurrency(mm8::currencyBits(uNumGold), mm8::currencyWord(amount)), silent);
+    else
+        SetGold(mm8::currencyStorage(mm8::currencyWord(GetGold()) - mm8::currencyWord(amount)), silent);
 }
 
-int Party::GetBankGold() const {
-    return uNumGoldInBank;
+int64_t Party::GetBankGold() const {
+    return pCharacters.gameTitle() == GameTitle::MM8 ? mm8::currencyBalance(uNumGoldInBank) : uNumGoldInBank;
 }
 
-void Party::SetBankGold(int amount) {
-    if (amount < 0)
-        amount = 0;
-
-    uNumGoldInBank = amount;
+void Party::SetBankGold(int64_t amount) {
+    const int32_t word = mm8::currencyStorage(mm8::currencyWord(amount));
+    uNumGoldInBank = pCharacters.gameTitle() == GameTitle::MM8 ? word : std::max(0, word);
 }
 
-void Party::AddBankGold(int amount) {
-    SetBankGold(GetBankGold() + amount);
+void Party::AddBankGold(int64_t amount) {
+    if (pCharacters.gameTitle() == GameTitle::MM8)
+        SetBankGold(mm8::addCurrency(mm8::currencyBits(uNumGoldInBank), mm8::currencyWord(amount)));
+    else
+        SetBankGold(mm8::currencyStorage(mm8::currencyWord(GetBankGold()) + mm8::currencyWord(amount)));
 }
 
-void Party::TakeBankGold(int amount) {
-    SetBankGold(GetBankGold() - amount);
+void Party::TakeBankGold(int64_t amount) {
+    if (pCharacters.gameTitle() == GameTitle::MM8)
+        SetBankGold(mm8::takeCurrency(mm8::currencyBits(uNumGoldInBank), mm8::currencyWord(amount)));
+    else
+        SetBankGold(mm8::currencyStorage(mm8::currencyWord(GetBankGold()) - mm8::currencyWord(amount)));
 }
 
 int Party::GetFine() const {
@@ -1207,14 +1213,15 @@ void Party::GivePartyExp(int pEXPNum) {
     }
 }
 
-FoundGold Party::foundGold(int amount, GoldReceivePolicy policy) const {
+FoundGold Party::foundGold(int64_t amount, GoldReceivePolicy policy) const {
     if (pCharacters.gameTitle() == GameTitle::MM8) {
         // Native420921 adds the requested word, without MM7 salary or profession percentage calculations.
-        return {amount, 0, policy == GOLD_RECEIVE_NOSHARE_SILENT ? std::string() :
-            localization->format(LSTR_YOU_FOUND_LU_GOLD, static_cast<uint32_t>(amount))};
+        return {mm8::currencyWord(amount), 0, policy == GOLD_RECEIVE_NOSHARE_SILENT ? std::string() :
+            localization->format(LSTR_YOU_FOUND_LU_GOLD, mm8::currencyWord(amount))};
     }
+    amount = mm8::currencyStorage(mm8::currencyWord(amount)); // Preserve the legacy signed32 parameter ABI.
     int hirelingSalaries = 0;
-    unsigned int goldToGain = amount;
+    unsigned int goldToGain = static_cast<uint32_t>(amount);
 
     std::string status;
     if (policy == GOLD_RECEIVE_NOSHARE_SILENT) {
@@ -1255,7 +1262,7 @@ FoundGold Party::foundGold(int amount, GoldReceivePolicy policy) const {
     return FoundGold{static_cast<int>(goldToGain), hirelingSalaries, std::move(status)};
 }
 
-void Party::partyFindsGold(int amount, GoldReceivePolicy policy) {
+void Party::partyFindsGold(int64_t amount, GoldReceivePolicy policy) {
     FoundGold found = foundGold(amount, policy);
     AddGold(found.gold - found.hirelingShare);
     if (found.status.length() > 0) {

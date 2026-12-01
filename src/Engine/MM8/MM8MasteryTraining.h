@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -38,7 +39,7 @@ struct MasteryTrainingStudent {
     int intelligence = 0;
     int personality = 0;
     int endurance = 0;
-    int gold = 0; // Actual carried gold, not a debug display override.
+    int64_t gold = 0; // Full native unsigned32 carried balance, not a debug display override.
     bool canAct = false;
 };
 

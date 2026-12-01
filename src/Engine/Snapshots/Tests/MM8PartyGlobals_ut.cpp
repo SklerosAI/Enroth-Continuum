@@ -10,6 +10,7 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
 #include "Engine/Snapshots/MM8PartyRecord.h"
 
@@ -205,7 +206,7 @@ UNIT_TEST(MM8PartyGlobals, UnsupportedRuntimeFieldsRefuseBeforeAnyPartyMutation)
         [](auto *f) { f->daysWithoutRest = 256; },
         [](auto *f) { f->arcomageWins[10] = 2; },
     };
-    for (auto member : {&MM8PartyGlobals::gold, &MM8PartyGlobals::bankGold, &MM8PartyGlobals::deaths,
+    for (auto member : {&MM8PartyGlobals::deaths,
                         &MM8PartyGlobals::prisonTerms, &MM8PartyGlobals::bountiesCollected})
         mutations.push_back([member](auto *f) { f->*member = static_cast<uint64_t>(INT32_MAX) + 1; });
     for (auto member : {&MM8PartyGlobals::totalArcomageWins, &MM8PartyGlobals::totalArcomageLosses}) {
@@ -243,7 +244,7 @@ UNIT_TEST(MM8PartyGlobals, RuntimeCaptureRejectsFractionalNonfiniteAndOutOfRange
         mutations.push_back([value](auto *p) { p->pos.y = value; });
         mutations.push_back([value](auto *p) { p->pos.z = value; });
     }
-    for (auto member : {&Party::uNumGold, &Party::uNumGoldInBank, &Party::uNumDeaths,
+    for (auto member : {&Party::uNumDeaths,
                         &Party::uNumPrisonTerms, &Party::uNumBountiesCollected})
         mutations.push_back([member](auto *p) { p->*member = -1; });
     mutations.push_back([](auto *p) { p->playing_time = Time::fromTicks(-1); });
@@ -276,5 +277,26 @@ UNIT_TEST(MM8PartyGlobals, NativeArcomageTotalsKeepFullRawBitsAndCappedRuntimeVa
         EXPECT_EQ(party->uNumArcomageWins, count);
         EXPECT_EQ(party->uNumArcomageLoses, 1000000 - count);
         EXPECT_EQ(captureMM8PartyGlobals(*party), supported);
+    }
+}
+
+UNIT_TEST(MM8PartyGlobals, CurrencyWordsKeepAllNativeBitsThroughRuntimeAndOriginalBacking) {
+    for (uint32_t gold : {0u, uint32_t{INT32_MAX}, 0x80000000u, UINT32_MAX}) {
+        for (uint32_t bank : {0u, uint32_t{INT32_MAX}, 0x80000000u, UINT32_MAX}) {
+            auto party = nativeParty();
+            auto record = patternedRecord(81);
+            auto fields = runtimeFields();
+            fields.gold = gold;
+            fields.bankGold = bank;
+            replaceMM8PartyGlobals(fields, &record);
+            const std::string original = bytesOf(record);
+            applyMM8PartyGlobals(readMM8PartyGlobals(record), party.get());
+            EXPECT_EQ(mm8::currencyBits(party->uNumGold), gold);
+            EXPECT_EQ(mm8::currencyBits(party->uNumGoldInBank), bank);
+            EXPECT_EQ(captureMM8PartyGlobals(*party).gold, gold);
+            EXPECT_EQ(captureMM8PartyGlobals(*party).bankGold, bank);
+            replaceMM8PartyGlobals(captureMM8PartyGlobals(*party), &record);
+            EXPECT_EQ(bytesOf(record), original);
+        }
     }
 }

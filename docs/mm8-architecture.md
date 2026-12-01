@@ -507,8 +507,20 @@ executable. Fight preparation checks all candidate resources and actor capacity 
 random endpoint. The completed actor bank and random state publish together. Victory settles once per visit, wraps
 the native byte counter and awards only occupied retained characters, including additional character instances.
 Inactive bodies and native roster identities are preserved. Native prize multiplication and gold addition retain
-unsigned 32-bit wrap without hireling modifiers. The existing economy projection still refuses high-bit carried
-gold, so that wider currency save domain remains a separate boundary. Durable saves remain refused inside the Arena.
+unsigned 32-bit wrap without hireling modifiers. Durable saves remain refused inside the Arena.
+
+`MM8Currency` interprets carried and bank balances as native unsigned 32-bit words while preserving the shared
+signed storage layout. Native setters retain all bits, addition wraps and generic TakeGold saturates to zero.
+EVT Compare instead compares signed word interpretations; EVT Subtract uses unsigned affordability and leaves
+insufficient balances unchanged. Bank decimal input accumulates modulo 2^32, rejects only zero and transfers the
+unsigned minimum with a wrapping destination. Native gold items, funds text, service affordability and detached
+session projection use the same complete word domain. MM8 registration flags do not enable legacy follower fees.
+MM6 and MM7 retain their signed parameter conversion and clamp policy.
+
+MM8 RandomGold takes one 15-bit sample from the selected portable gameplay random endpoint, then applies the native
+signed-divisor remainder rule. Compare uses signed -1 without drawing; Add treats a zero divisor as one. Set and
+Subtract refuse the native divide-by-zero edge before drawing. These instructions are covered by synthetic fixtures;
+the original campaign event census contains none. The saved portable RNG endpoint remains the source of randomness.
 
 `MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
 Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact

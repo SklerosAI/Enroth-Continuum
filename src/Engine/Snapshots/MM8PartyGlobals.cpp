@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8PartyRecord.h"
 
@@ -106,7 +107,7 @@ static CivilTime requireRuntimeFields(const MM8PartyGlobals &fields) {
     for (int64_t value : fields.position)
         if (static_cast<double>(static_cast<float>(value)) != static_cast<double>(value))
             throw Exception("Native MM8 position is not exactly representable by runtime float coordinates");
-    for (uint64_t value : {fields.gold, fields.bankGold, fields.deaths, fields.prisonTerms, fields.bountiesCollected})
+    for (uint64_t value : {fields.deaths, fields.prisonTerms, fields.bountiesCollected})
         if (value > static_cast<uint64_t>(std::numeric_limits<int>::max()))
             throw Exception("Native MM8 counter exceeds runtime signed-int capacity");
     for (int64_t value : {fields.totalArcomageWins, fields.totalArcomageLosses})
@@ -178,8 +179,8 @@ void applyMM8PartyGlobals(const MM8PartyGlobals &fields, Party *party) {
     party->playing_time = Time::fromTicks(fields.playingTimeTicks);
     party->pos = Vec3f(static_cast<float>(fields.position[0]), static_cast<float>(fields.position[1]), static_cast<float>(fields.position[2]));
     party->uNumFoodRations = static_cast<int>(fields.food);
-    party->uNumGold = static_cast<int>(fields.gold);
-    party->uNumGoldInBank = static_cast<int>(fields.bankGold);
+    party->uNumGold = mm8::currencyStorage(static_cast<uint32_t>(fields.gold));
+    party->uNumGoldInBank = mm8::currencyStorage(static_cast<uint32_t>(fields.bankGold));
     party->uNumDeaths = static_cast<int>(fields.deaths);
     party->uNumPrisonTerms = static_cast<int>(fields.prisonTerms);
     party->uNumBountiesCollected = static_cast<int>(fields.bountiesCollected);
@@ -207,8 +208,8 @@ MM8PartyGlobals captureMM8PartyGlobals(const Party &party) {
     result.playingTimeTicks = party.playing_time.ticks();
     result.position = {captureCoordinate(party.pos.x), captureCoordinate(party.pos.y), captureCoordinate(party.pos.z)};
     result.food = party.uNumFoodRations;
-    result.gold = static_cast<uint64_t>(party.uNumGold);
-    result.bankGold = static_cast<uint64_t>(party.uNumGoldInBank);
+    result.gold = mm8::currencyBits(party.uNumGold);
+    result.bankGold = mm8::currencyBits(party.uNumGoldInBank);
     result.deaths = static_cast<uint64_t>(party.uNumDeaths);
     result.prisonTerms = static_cast<uint64_t>(party.uNumPrisonTerms);
     result.bountiesCollected = static_cast<uint64_t>(party.uNumBountiesCollected);

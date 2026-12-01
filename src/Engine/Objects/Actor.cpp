@@ -11,6 +11,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -3857,7 +3858,9 @@ bool CheckActors_proximity() {
 }
 
 
-void StatusBarItemFound(int num_gold_found, std::string_view item_unidentified_name) {
+void StatusBarItemFound(int64_t num_gold_found, std::string_view item_unidentified_name) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        num_gold_found = mm8::currencyWord(num_gold_found);
     if (num_gold_found != 0) {
         engine->_statusBar->setEvent(LSTR_YOU_FOUND_D_GOLD_AND_AN_ITEM_S, num_gold_found, item_unidentified_name);
     } else {
@@ -3878,7 +3881,7 @@ void Actor::LootActor() {
     pParty->placeHeldItemInInventoryOrDrop();
     Dst.Reset();
     itemFound = false;
-    int foundGold = 0;
+    int64_t foundGold = 0;
     if (!ActorHasItem()) {
         foundGold = grng->randomDice(this->monsterInfo.goldDiceRolls, this->monsterInfo.goldDiceSides);
         if (foundGold) {
@@ -3886,7 +3889,7 @@ void Actor::LootActor() {
         }
     } else {
         if (this->items[3].isGold()) {
-            foundGold = this->items[3].goldAmount;
+            foundGold = engine->gameTitle() == GameTitle::MM8 ? mm8::currencyBalance(this->items[3].goldAmount) : this->items[3].goldAmount;
             this->items[3].Reset();
             if (foundGold) {
                 pParty->partyFindsGold(foundGold, GOLD_RECEIVE_SHARE);
@@ -4027,7 +4030,7 @@ void Actor::takeRerollLoot(const MonsterLootOffer &offer) {
     if (aiState != Dead || ActorHasItem() || carriedItemId != ITEM_NULL)
         return;
     pParty->placeHeldItemInInventoryOrDrop();
-    if (offer.gold > 0)
+    if (engine->gameTitle() == GameTitle::MM8 ? offer.gold != 0 : offer.gold > 0)
         pParty->partyFindsGold(offer.gold, GOLD_RECEIVE_SHARE);
     if (offer.item.itemId != ITEM_NULL) {
         Item item = offer.item;

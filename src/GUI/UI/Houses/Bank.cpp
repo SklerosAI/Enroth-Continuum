@@ -12,6 +12,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
 
 #include "Io/KeyboardActionMapping.h"
 
@@ -21,7 +22,7 @@ void GUIWindow_Bank::mainDialogue() {
     bank_window.w = SIDE_TEXT_BOX_WIDTH;
 
     std::vector<std::string> optionsText = {localization->str(LSTR_DEPOSIT), localization->str(LSTR_WITHDRAW)};
-    std::string balance_str = fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->uNumGoldInBank);
+    std::string balance_str = fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->GetBankGold());
     DrawTitleText(assets->pFontArrus.get(), 0, 220, colorTable.PaleCanary, balance_str, 3, bank_window);
 
     drawOptions(optionsText, colorTable.PaleCanary, 146, true);
@@ -32,7 +33,7 @@ void GUIWindow_Bank::putGoldDialogue() {
     bank_window.x = SIDE_TEXT_BOX_POS_X;
     bank_window.w = SIDE_TEXT_BOX_WIDTH;
     DrawTitleText(assets->pFontArrus.get(), 0, 220, colorTable.PaleCanary,
-                              fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->uNumGoldInBank), 3, bank_window);
+                              fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->GetBankGold()), 3, bank_window);
 
     if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS) {
         DrawTitleText(assets->pFontArrus.get(), 0, 146, colorTable.PaleCanary,
@@ -42,13 +43,29 @@ void GUIWindow_Bank::putGoldDialogue() {
         return;
     }
     if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            const uint32_t requested = mm8::parseBankCurrency(keyboardInputHandler->GetTextInput());
+            const auto transfer = mm8::transferCurrency(mm8::currencyBits(pParty->uNumGold), mm8::currencyBits(pParty->uNumGoldInBank), requested);
+            if (requested && transfer.clamped)
+                playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
+            if (transfer.amount) {
+                pParty->SetGold(transfer.source, true);
+                pParty->SetBankGold(transfer.destination);
+                _transactionPerformed = true;
+                if (pParty->hasActiveCharacter())
+                    pParty->activeCharacter().playReaction(SPEECH_BANK_DEPOSIT);
+            }
+            keyboard_input_status = WINDOW_INPUT_NONE;
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+            return;
+        }
         int sum = std::strtol(keyboardInputHandler->GetTextInput().c_str(), nullptr, 10);
         if (sum <= 0) {
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
             return;
         }
 
-        int party_gold = pParty->GetGold();
+        int party_gold = static_cast<int>(pParty->GetGold()); // Legacy branch retains its signed32 balance.
         if (sum > party_gold) {
             playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
             sum = party_gold;
@@ -72,7 +89,7 @@ void GUIWindow_Bank::getGoldDialogue() {
     bank_window.x = SIDE_TEXT_BOX_POS_X;
     bank_window.w = SIDE_TEXT_BOX_WIDTH;
     DrawTitleText(assets->pFontArrus.get(), 0, 220, colorTable.PaleCanary,
-                              fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->uNumGoldInBank), 3, bank_window);
+                              fmt::format("{}: {}", localization->str(LSTR_BALANCE), pParty->GetBankGold()), 3, bank_window);
 
     if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS) {
         DrawTitleText(assets->pFontArrus.get(), 0, 146, colorTable.PaleCanary,
@@ -82,13 +99,26 @@ void GUIWindow_Bank::getGoldDialogue() {
         return;
     } else if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
         keyboard_input_status = WINDOW_INPUT_NONE;
+        if (engine->gameTitle() == GameTitle::MM8) {
+            const uint32_t requested = mm8::parseBankCurrency(keyboardInputHandler->GetTextInput());
+            const auto transfer = mm8::transferCurrency(mm8::currencyBits(pParty->uNumGoldInBank), mm8::currencyBits(pParty->uNumGold), requested);
+            if (requested && transfer.clamped)
+                playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
+            if (transfer.amount) {
+                pParty->SetBankGold(transfer.source);
+                pParty->SetGold(transfer.destination, true);
+                _transactionPerformed = true;
+            }
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+            return;
+        }
         int sum = std::strtol(keyboardInputHandler->GetTextInput().c_str(), nullptr, 10);
         if (sum <= 0) {
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
             return;
         }
 
-        int bank_gold = pParty->GetBankGold();
+        int bank_gold = static_cast<int>(pParty->GetBankGold()); // Legacy branch retains its signed32 balance.
         if (sum > bank_gold) {
             playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
             sum = bank_gold;

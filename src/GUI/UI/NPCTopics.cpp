@@ -18,6 +18,7 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Arena.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
@@ -210,7 +211,7 @@ static mm8::MasteryTrainingStudent masteryStudent(const mm8::MasteryTrainingTopi
     const size_t roster = pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex());
     return {pParty->pCharacters.mm8BindingForRoster(roster).instanceId, *cls, character.getSkillValue(topic.skill),
         character.GetBaseIntelligence(), character.GetBasePersonality(), character.GetBaseEndurance(),
-        pParty->uNumGold, character.CanAct()};
+        mm8::currencyBalance(pParty->uNumGold), character.CanAct()};
 }
 
 static bool currentMasteryOffer(const NPCData *npc) {
@@ -276,10 +277,10 @@ bool completeMM8MasteryTraining(NPCData *npc) {
     staged->setSkillValue(change.skill, change.learned);
     if (change.unlockedSpell)
         staged->setSpellKnown(*change.unlockedSpell, true);
-    const int gold = student.gold - change.fee; // Evaluator proves nonnegative, representable carried gold.
+    const int64_t gold = student.gold - change.fee; // Evaluator proves nonnegative, representable carried gold.
     static_assert(std::is_nothrow_move_assignable_v<Character>);
     pParty->activeCharacter() = std::move(*staged);
-    pParty->uNumGold = gold;
+    pParty->uNumGold = mm8::currencyStorage(mm8::currencyWord(gold));
     cancelMM8MasteryTrainingOffer();
     pAudioPlayer->playUISound(SOUND_gold01);
     pParty->activeCharacter().playReaction(SPEECH_SKILL_MASTERY_INC);

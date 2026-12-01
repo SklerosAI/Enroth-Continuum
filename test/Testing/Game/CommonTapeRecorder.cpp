@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <climits>
 #include <ranges>
 #include <string>
 #include <vector>
@@ -13,6 +14,9 @@
 #include "Engine/mm7_data.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
+
+#include "Utility/Exception.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 
@@ -124,7 +128,28 @@ TestTape<bool> CommonTapeRecorder::hasItem(ItemId itemId) {
 }
 
 TestTape<int> CommonTapeRecorder::gold() {
-    return custom([] { return pParty->GetGold(); });
+    return custom([] {
+        const int64_t value = pParty->GetGold();
+        if (value < INT_MIN || value > INT_MAX)
+            throw Exception("Wide MM8 gold needs the native word tape");
+        return static_cast<int>(value);
+    });
+}
+
+TestTape<uint32_t> CommonTapeRecorder::goldWord() {
+    return custom([] {
+        if (pParty->pCharacters.gameTitle() != GameTitle::MM8)
+            throw Exception("Native gold word tape needs MM8");
+        return mm8::currencyBits(pParty->uNumGold);
+    });
+}
+
+TestTape<uint32_t> CommonTapeRecorder::bankGoldWord() {
+    return custom([] {
+        if (pParty->pCharacters.gameTitle() != GameTitle::MM8)
+            throw Exception("Native bank word tape needs MM8");
+        return mm8::currencyBits(pParty->uNumGoldInBank);
+    });
 }
 
 TestTape<int> CommonTapeRecorder::food() {

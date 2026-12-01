@@ -70,7 +70,7 @@ void GUIWindow_TownHall::payFineDialogue() {
     } else if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
         int sum = std::strtol(keyboardInputHandler->GetTextInput().c_str(), nullptr, 10);
         if (sum > 0) {
-            int party_gold = pParty->GetGold();
+            int64_t party_gold = pParty->GetGold();
             if (sum > party_gold) {
                 // TODO(Nik-RE-dev): game resources does not contain such sounds for town halls
                 playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);

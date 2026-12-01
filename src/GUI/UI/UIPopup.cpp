@@ -12,6 +12,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/EngineIocContainer.h"
@@ -385,9 +386,9 @@ void GameUI_DrawItemInfo(Item *inspect_item) {
     if (!pItemTable->items[inspect_item->itemId].identifyAndRepairDifficulty)
         inspect_item->SetIdentified();
 
-    int GoldAmount = 0;
+    int64_t GoldAmount = 0;
     if (inspect_item->isGold()) {
-        GoldAmount = inspect_item->goldAmount;
+        GoldAmount = engine->gameTitle() == GameTitle::MM8 ? mm8::currencyBalance(inspect_item->goldAmount) : inspect_item->goldAmount;
     }
 
     const bool canUseSkills = engine->gameTitle() != GameTitle::MM6 || !engine->config->gameplay.FixIncapacitatedSkillIdentify.value() ||

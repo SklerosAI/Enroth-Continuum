@@ -14,6 +14,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/BSPModel.h"
@@ -2069,7 +2070,14 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         }
 
         case UIMSG_ShowStatus_Funds: {
-            engine->_statusBar->setPermanent(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK, pParty->GetGold() + pParty->uNumGoldInBank, pParty->uNumGoldInBank);
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const uint32_t bank = mm8::currencyBits(pParty->uNumGoldInBank);
+                engine->_statusBar->setPermanent(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK,
+                    mm8::totalCurrency(mm8::currencyBits(pParty->uNumGold), bank), bank);
+            } else {
+                const int legacyTotal = mm8::currencyStorage(mm8::currencyWord(pParty->GetGold()) + mm8::currencyBits(pParty->uNumGoldInBank));
+                engine->_statusBar->setPermanent(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK, legacyTotal, pParty->uNumGoldInBank);
+            }
             break;
         }
 

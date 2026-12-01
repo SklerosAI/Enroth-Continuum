@@ -13,6 +13,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Currency.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
@@ -219,7 +220,7 @@ void GUIWindow_MonsterLoot::Update() {
         DrawText(assets->pFontArrus.get(), {125, 58}, colorTable.PaleCanary, title, frameRect);
         if (_kind == Kind::Monster)
             DrawText(assets->pFontLucida.get(), {125, 97}, colorTable.PaleCanary,
-                     _offer.gold ? "Gold: " + std::to_string(_offer.gold) : "No gold", frameRect);
+                     _offer.gold ? "Gold: " + std::to_string(engine->gameTitle() == GameTitle::MM8 ? mm8::currencyBalance(_offer.gold) : _offer.gold) : "No gold", frameRect);
         if (_offer.item.itemId == ITEM_NULL)
             DrawText(assets->pFontLucida.get(), {125, 135}, colorTable.PaleCanary, "No item", frameRect);
         else

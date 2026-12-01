@@ -21,6 +21,7 @@ struct ActiveOverlay {
     Pid pid;
     int16_t projSize = 0;
     int fpDamageMod = 0;
+    uint16_t mm8OpaqueWord = 0; // Native record+0, retained by Reset and cleared by allocation.
 };
 
 struct ActiveOverlayList {
@@ -28,6 +29,15 @@ struct ActiveOverlayList {
     int _4418B6(int uOverlayID, Pid pid, Duration animLength, int fpDamageMod, int16_t projSize);
 
     std::array<ActiveOverlay, 50> pOverlays;
+    uint32_t mm8OpaqueTail = 0;
+    uint32_t mm8Redraw = 0;
 };
 
 extern ActiveOverlayList *pActiveOverlayList;
+
+namespace mm8 {
+/** Native travel visibility uses bit0 of record+0x0E. Handle0 is absent, not memory before the overlay bank. */
+void validateOverlayHandle(int handle);
+void releaseBuffOverlay(ActiveOverlayList *overlays, uint16_t handle);
+void setTravelOverlayHidden(ActiveOverlayList *overlays, uint16_t handle, bool hidden);
+}

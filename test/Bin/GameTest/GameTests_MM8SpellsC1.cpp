@@ -81,8 +81,8 @@ static void addSecondMember() {
     GameUI_LoadPlayerPortraitsAndVoices();
 }
 
-static void castFromSpellbook(EngineController &game, SpellId spell) {
-    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
+static void castFromSpellbook(EngineController &game, SpellId spell, int casterIndex = 0) {
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), casterIndex);
     game.tick();
 }
 
@@ -679,7 +679,7 @@ GAME_TEST(MM8SharedSpells1, FifthCasterProducesRetainedPartyBuffSourcesThroughOr
         caster.mana = 100;
         caster.timeToRecovery = 0_ticks;
         pParty->pPartyBuffs[c.key].Reset();
-        castFromSpellbook(game, c.spell);
+        castFromSpellbook(game, c.spell, 4);
         ASSERT_TRUE(pParty->pPartyBuffs[c.key].Active());
         EXPECT_EQ(pParty->pPartyBuffs[c.key].caster, 28);
         EXPECT_EQ(mm8::resolvePartyBuffCaster(pParty->pCharacters, pParty->pPartyBuffs[c.key].caster), &pParty->pCharacters[4]);

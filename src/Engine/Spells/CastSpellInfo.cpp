@@ -67,6 +67,14 @@
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
+static int mm8PartyBuffCastMetadata(const CastSpellInfo *cast) {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return 0;
+    // Ordinary native casts store roster+1 in POWER or OVERLAY, separately from the member-source caster byte.
+    return mm8::partyBuffCasterFromActiveSlot(pParty->pCharacters, cast->casterCharacterIndex) + 1;
+}
+
+
 static const size_t CAST_SPELL_QUEUE_SIZE = 10;
 static std::array<CastSpellInfo, CAST_SPELL_QUEUE_SIZE> pCastSpellInfo;
 
@@ -740,7 +748,7 @@ void CastSpellInfoHelpers::castSpell() {
                             break;
                     }
                     pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT]
-                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     break;
                 }
 
@@ -1228,7 +1236,7 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
 
-                    pParty->pPartyBuffs[resist].Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, 0, -1);
+                    pParty->pPartyBuffs[resist].Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     break;
                 }
 
@@ -1271,7 +1279,7 @@ void CastSpellInfoHelpers::castSpell() {
                         spellFailed(pCastSpell, LSTR_SPELL_FAILED);
                         continue;
                     }
-                    pParty->pPartyBuffs[PARTY_BUFF_HASTE].Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0, -1);
+                    pParty->pPartyBuffs[PARTY_BUFF_HASTE].Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     break;
                 }
@@ -1382,7 +1390,7 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     pParty->pPartyBuffs[buff]
-                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     break;
                 }
 
@@ -1476,7 +1484,7 @@ void CastSpellInfoHelpers::castSpell() {
                 case SPELL_AIR_WIZARD_EYE:
                 {
                     pParty->pPartyBuffs[PARTY_BUFF_WIZARD_EYE]
-                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, 0, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, mm8PartyBuffCastMetadata(pCastSpell), 0, -1);
                     break;
                 }
 
@@ -1501,7 +1509,7 @@ void CastSpellInfoHelpers::castSpell() {
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
 
                     pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL]
-                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, mm8PartyBuffCastMetadata(pCastSpell), 0, -1);
                     break;
                 }
 
@@ -1591,7 +1599,7 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY]
-                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     break;
                 }
 
@@ -2099,7 +2107,7 @@ void CastSpellInfoHelpers::castSpell() {
 
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     pParty->pPartyBuffs[PARTY_BUFF_DETECT_LIFE]
-                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, mm8PartyBuffCastMetadata(pCastSpell), 0, -1);
                     break;
                 }
 
@@ -2893,7 +2901,7 @@ void CastSpellInfoHelpers::castSpell() {
                 {
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC]
-                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_level, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_level, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     break;
                 }
 
@@ -3008,7 +3016,7 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     pParty->pPartyBuffs[PARTY_BUFF_DAY_OF_GODS]
-                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                        .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, mm8PartyBuffCastMetadata(pCastSpell), -1);
                     break;
                 }
 

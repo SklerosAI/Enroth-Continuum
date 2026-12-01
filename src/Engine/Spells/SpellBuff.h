@@ -44,5 +44,5 @@ struct SpellBuff {
     Mastery skillMastery = MASTERY_NONE;
     uint16_t overlayId = 0;
     int caster = -1; // Role/title-specific provenance; MM8 party buffs use retained roster identities, never active slots.
-    bool isGM = false; // Buff was casted at grandmaster mastery
+    bool isGM = false; // Retained flag bit. Fly/Water Walk use it for mana-drain bypass, independently of mastery.
 };

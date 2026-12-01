@@ -268,3 +268,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   continuation fields and added native 551-row NPC ownership with canonical names and daily counters. Unit/MM8/MM7
   suites, focused MM6 controls and an MM7 fresh-process save pair pass. Native session save admission and custom
   instance persistence remain open.
+- 2026-12-01: Added retained MM8 party-buff sources, detached native party buffs and overlay ownership, ordinary
+  cast metadata and bounded overlay lifecycle/travel controls. Unit/MM8 suites, periodic MM7/MM6 suites, focused
+  legacy controls and an MM7 fresh-process save pair pass. Native session saves, personal-buff lifecycle projection
+  and custom character persistence remain open.

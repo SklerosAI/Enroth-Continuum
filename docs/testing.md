@@ -64,6 +64,13 @@ Continuation controls check motion widths, retained facet/row-zero/artifact tail
 count boundaries. `MM8NpcState.*` checks all 551 records, canonical name rebinding without pointer repair, unsigned
 groups, current owned field edits, frozen unowned fields and late refusal. A headless owned-data control binds the
 complete authored NPC table and captures synthetic native-shaped backing without changing the live NPC store.
+`MM8PartyBuffs.*` covers every native party-effect key, retained inactive caster provenance, nonzero overlay/power
+metadata, raw flag preservation and strict runtime flag/expiry representations. `MM8OverlaySnapshot.*` covers
+all 1,008 bytes, source-owned leading/tail words, Reset behavior, target PIDs, definition bounds and atomic failure.
+The composed projection checks party overlay bounds without claiming complete session resource admission.
+`MM8Overlays.*` exercises allocation, release versus expiry, absent/high metadata words, decoration-state isolation
+and all seventeen ordinary cast metadata cases with a nonadjacent fifth caster. Membership tests cover inactive
+mana/CanAct and damage sources, while native world-source controls preserve legacy occupied-slot conventions.
 `MM8ItemRecord.*`, `MM8InventoryRecord.*` and `MM8ItemSnapshot.*` cover raw physical inventory preservation and
 nonempty item scalar projection. Synthetic MM8 gold/potion contexts check union dispatch without MM7 numeric ranges.
 `MM8InventorySnapshot.*` adds exact ordinary-inventory graph round trips, source-backed moves/transfers/removal,

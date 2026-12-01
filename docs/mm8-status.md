@@ -139,7 +139,7 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,434 unit tests with three expected MM6 reference-data skips and all 166
+The latest integration checkpoint passes 1,450 unit tests with three expected MM6 reference-data skips and all 175
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
 while original backing is retained. Unmapped
@@ -175,14 +175,21 @@ velocity and clock guards reject unsupported conversions before publication, ret
 bytes. A separate detached NPC owner preserves all 551 native records and 51 groups, with copied canonical-name
 bindings, mutable flags/topics, signed reputation, canonical sex and daily ability counters including row zero.
 Three unproven NPC words remain raw-only. Owned-data bindings and late atomic refusals have controls. Whole-session
-composition still needs party buffs, their retained roster sources and ordinary native nonzero overlay ownership,
-plus remaining character/session resources and justified new-game backing.
+composition now includes all 20 native party buffs, with retained roster caster identities that survive occupied-slot
+compaction. Fly, Water Walk and Immolation use that retained owner. Dismissal resets only active effects belonging
+to the departing caster. Custom runtime identities are not capped at 50 by these consumers, while native-byte
+capture still refuses identities outside the vanilla roster.
+A separate detached overlay owner preserves all 50 records and both trailing words. Active definition indexes and
+party handles are checked before publication. Ordinary cast metadata, allocation, explicit release, expiry and travel
+visibility have native controls. Hammerhands retains its high WORD metadata without accessing memory beyond the
+owned overlay bank. Overlay animation/rendering, complete personal-buff lifecycles, remaining character/session
+resources and justified new-game backing remain open. No save admission is enabled.
 The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots with
 neutral metadata, black-potion receipts and daily Divine Intervention/Armageddon counters. Raw groups preserve
 unsigned values and opaque bytes. Runtime projection refuses signed narrowing, noncanonical receipts, unsupported
 buff metadata and reset/expiry sentinels. All 50 records participate, including inactive characters and late refusal.
 The 25 focused field-group cases and fresh-process MM7 save pair pass. Gameplay getter repairs, native lifecycle
-conversion, active overlays and complete character/session ownership remain open.
+conversion, personal overlay semantics and complete character/session ownership remain open.
 
 The current explicit wire controls and owned-map chest sweep pass, alongside 32 focused MM7 and five MM6 controls
 and a fresh-process MM7 write/reload pair. The

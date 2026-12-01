@@ -1,5 +1,6 @@
 #include "Engine/Graphics/Outdoor.h"
 
+
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
@@ -9,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM6/MM6CombatRules.h"
@@ -1081,12 +1083,23 @@ static bool partyBuffHasMovementMana(PartyBuff key, bool allMagic) {
 // TODO(pskelton): Split function up
 // TODO(pskelton): Pass party as param
 //----- (00473893) --------------------------------------------------------
+static void setPartyTravelOverlayHidden(PartyBuff key, bool hidden) {
+    const uint16_t handle = pParty->pPartyBuffs[key].overlayId;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        mm8::setTravelOverlayHidden(pActiveOverlayList, handle, hidden);
+    } else if (hidden) {
+        engine->_persistentVariables.decorVars[20 * handle + 119] |= 1;
+    } else {
+        engine->_persistentVariables.decorVars[20 * handle + 119] &= 0xFE;
+    }
+}
+
 void ODM_ProcessPartyActions() {
     bool waterWalkActive = false;
     pParty->uFlags &= ~PARTY_FLAG_STANDING_ON_WATER;
     if (pParty->WaterWalkActive()) {
         waterWalkActive = true;
-        engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].overlayId + 119] |= 1;
+        setPartyTravelOverlayHidden(PARTY_BUFF_WATER_WALK, true);
         if (!pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM && !partyBuffHasMovementMana(PARTY_BUFF_WATER_WALK, false))
             waterWalkActive = false;
     }
@@ -1413,7 +1426,7 @@ void ODM_ProcessPartyActions() {
         }
 
         if (pParty->FlyActive())
-            engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_FLY].overlayId + 119] &= 0xFE;
+            setPartyTravelOverlayHidden(PARTY_BUFF_FLY, false);
         pParty->uFallStartZ = partyNewPos.z;
     } else if (partyNewPos.z < currentGroundLevel) {
         partyNewPos.z = currentGroundLevel;
@@ -1421,11 +1434,11 @@ void ODM_ProcessPartyActions() {
         pParty->uFallStartZ = currentGroundLevel;
         partyOldFlightZ = partyNewPos.z;
         if (pParty->FlyActive())
-            engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_FLY].overlayId + 119] |= 1;
+            setPartyTravelOverlayHidden(PARTY_BUFF_FLY, true);
     } else {
         partyOldFlightZ = partyNewPos.z;
         if (pParty->FlyActive())
-            engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_FLY].overlayId + 119] |= 1;
+            setPartyTravelOverlayHidden(PARTY_BUFF_FLY, true);
     }
     //------------------------------------------
 
@@ -1541,11 +1554,11 @@ void ODM_ProcessPartyActions() {
         if (waterMoveY || waterMoveX) {
             if (waterWalkActive) {
                 pParty->uFlags &= ~PARTY_FLAG_STANDING_ON_WATER;
-                engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].overlayId + 119] |= 1;
+                setPartyTravelOverlayHidden(PARTY_BUFF_WATER_WALK, true);
                 if (!partyNewXOnLand || !partyNewYOnLand) {
                     if (!pParty->bFlying) {
                         pParty->uFlags |= PARTY_FLAG_STANDING_ON_WATER;
-                        engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].overlayId + 119] &= 0xFFFE;
+                        setPartyTravelOverlayHidden(PARTY_BUFF_WATER_WALK, false);
                     }
                 }
             }

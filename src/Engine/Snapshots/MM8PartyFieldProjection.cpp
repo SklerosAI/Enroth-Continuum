@@ -9,6 +9,8 @@
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyBuffs.h"
+#include "Engine/Snapshots/MM8OverlaySnapshot.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyItemStores.h"
 
@@ -29,6 +31,8 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
     applyMM8PartyGlobals(readMM8PartyGlobals(backing), _party.get());
     applyMM8PartyContinuation(backing, _party.get());
     applyMM8PartyItemStores(backing, _inventoryContext, _party.get());
+    applyMM8PartyBuffs(backing, _party.get());
+    validateMM8PartyBuffOverlayHandles(*_party);
     for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
         const MM8CharacterRecord record = backing.character(index);
         applyMM8CharacterProgression(record, &_party->pCharacters.rosterAt(index));
@@ -84,6 +88,8 @@ MM8PartyRecord MM8PartyFieldProjection::capture() const {
     replaceMM8PartyGlobals(globals, &staged);
     captureMM8PartyContinuation(*_party, staged, &staged);
     captureMM8PartyItemStores(*_party, staged, _inventoryContext, &staged);
+    validateMM8PartyBuffOverlayHandles(*_party);
+    captureMM8PartyBuffs(*_party, staged, &staged);
     staged.setActiveRosterIndexes(members);
     return staged;
 }

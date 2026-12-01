@@ -459,6 +459,31 @@ supported boolean encodings. The ability-use field in row zero also participates
 The three unowned words at offsets 0x0C, 0x24 and 0x48 remain raw-only, with separate unchanged runtime baselines.
 This is partial NPC projection, not whole-session load publication or a conversion through the MM7 501-row owner.
 
+All twenty party-buff fields now have explicit native key bindings. Their caster byte uses the retained native
+roster record plus one, with zero external. MM8 runtime party buffs use the corresponding zero-based retained
+roster identity and keep external sources separate. Compaction does not retarget surviving sources. Dismissal
+resets the departing caster's active effects and retains inactive metadata. Personal-buff conventions stay separate.
+Native capture refuses custom sources without their own extended persistence rather than reusing a native byte.
+
+The overlay owner retains all 50 records and both tail words in the native 1,008-byte payload. Record Reset keeps
+the leading opaque word and both list tails, while allocation clears the chosen leading word and sets redraw.
+Explicit buff release also sets redraw. Expiry clears only the buff's overlay word, without releasing a record.
+Overlay PIDs remain packed target metadata, independently of character world-source identity. Active record table
+indexes use explicit MM8 catalog bounds, while inactive payloads remain opaque. Staging never calls Reset on a
+copied native handle. Complete session publication must validate the surrounding resource and reference owners.
+
+Travel visibility changes bit zero of the referenced record's control word at offset 0x0E. It does not change
+script decoration variables. An absent handle performs no write, and typed party/travel references require the
+owned native bank. Generic buff words have role-specific meanings. Hammerhands stores spell level there, so high
+metadata words remain representable and reset without following an out-of-bank reference. This avoids copying the
+native out-of-bounds release into unrelated memory. The separate personal-buff persistence bridge remains bounded.
+
+Ordinary native casts also retain their metadata classes. Wizard Eye, Feather Fall and Detect Life store the
+caster's roster index plus one in POWER, with external caster metadata and zero overlay. Fourteen other ordinary
+party effects store that value in OVERLAY, keeping their effect power and external caster metadata. These are
+separate from Fly, Immolation and Water Walk's member-source caster field. Composite spell producers have their
+own contracts and do not inherit this ordinary-cast classification automatically.
+
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits
 before subtraction. Only a negative result clears flight. A Grandmaster cast does not manufacture the separate
@@ -563,6 +588,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h), [MM8PartyItemStores.h](../src/Engine/Snapshots/MM8PartyItemStores.h)
 - [MM8PartyContinuation.h](../src/Engine/Snapshots/MM8PartyContinuation.h), [MM8NpcState.h](../src/Engine/Snapshots/MM8NpcState.h)
+- [MM8PartyBuffs.h](../src/Engine/Snapshots/MM8PartyBuffs.h), [MM8OverlaySnapshot.h](../src/Engine/Snapshots/MM8OverlaySnapshot.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
 - [MM8LiveItems.h](../src/Engine/Snapshots/MM8LiveItems.h), [MM8ChestSnapshot.h](../src/Engine/Snapshots/MM8ChestSnapshot.h)

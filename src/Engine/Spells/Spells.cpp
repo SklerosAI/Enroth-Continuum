@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
+
+#include "Utility/Exception.h"
 
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
@@ -489,7 +492,10 @@ void SpellBuff::Reset() {
     caster = -1;
     isGM = false;
     if (overlayId) {
-        pActiveOverlayList->pOverlays[overlayId - 1].Reset();
+        if (engine && engine->gameTitle() == GameTitle::MM8)
+            mm8::releaseBuffOverlay(pActiveOverlayList, overlayId);
+        else
+            pActiveOverlayList->pOverlays[overlayId - 1].Reset();
         overlayId = 0;
     }
 }
@@ -512,6 +518,8 @@ static bool strongerBuffReplacesLonger() {
 bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
                       int uPower, int uOverlayID,
                       int caster) {
+    if (engine && engine->gameTitle() == GameTitle::MM8 && (uOverlayID < 0 || uOverlayID > UINT16_MAX))
+        throw Exception("MM8 buff metadata exceeds its unsigned native word");
     // For bug catching
     assert(uSkillMastery >= MASTERY_NOVICE && uSkillMastery <= MASTERY_GRANDMASTER);
 
@@ -522,7 +530,10 @@ bool SpellBuff::Apply(Time expire_time, Mastery uSkillMastery,
     this->power = uPower;
     this->expireTime = expire_time;
     if (this->overlayId && this->overlayId != uOverlayID) {
-        pActiveOverlayList->pOverlays[this->overlayId - 1].Reset();
+        if (engine && engine->gameTitle() == GameTitle::MM8)
+            mm8::releaseBuffOverlay(pActiveOverlayList, this->overlayId);
+        else
+            pActiveOverlayList->pOverlays[this->overlayId - 1].Reset();
         this->overlayId = 0;
     }
     this->overlayId = uOverlayID;

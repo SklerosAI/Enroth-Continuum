@@ -12,6 +12,7 @@
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyBuffs.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyItemStores.h"
 
@@ -107,6 +108,7 @@ static MM8PartyRecord nativeFixture() {
     continuation.banTicks[0] = opaqueContinuation.banTicks[0];
     continuation.lastRegenerationTicks = globals.playingTimeTicks;
     replaceMM8PartyContinuation(continuation, &record);
+    replaceMM8PartyBuffs(MM8PartyBuffs(), &record);
     return record;
 }
 
@@ -500,4 +502,36 @@ UNIT_TEST(MM8PartyFieldProjection, LateContinuationRefusalDoesNotPublishCharacte
     fields.specialDateTicks[19] = -1;
     replaceMM8PartyContinuation(fields, &invalid);
     EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), inventoryContext()), Exception);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, PartyBuffsRetainInactiveRosterSourcesAndOwnedOverlayHandles) {
+    MM8PartyRecord original = nativeInventoryFixture();
+    MM8PartyBuffs fields;
+    for (size_t index = 0; index < fields.buffs.size(); ++index) {
+        auto &buff = fields.buffs[index];
+        buff.expireTimeTicks = 1000 + index;
+        buff.power = 65000 + index;
+        buff.mastery = index % 5;
+        buff.overlayId = 50 - index;
+        buff.caster = 49; // Retained roster48 is inactive, independent of the active order.
+        buff.flags = index % 2;
+    }
+    replaceMM8PartyBuffs(fields, &original);
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    EXPECT_EQ(projected.party().pPartyBuffs[PARTY_BUFF_FLY].caster, 48);
+    EXPECT_EQ(projected.party().pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId, 34);
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(original));
+    projected.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].power = 7;
+    projected.party().pCharacters.rosterAt(48).health = 777;
+    auto expected = original;
+    fields.buffs[19].power = 7;
+    replaceMM8PartyBuffs(fields, &expected);
+    auto character = expected.character(48);
+    character.setHealth(777);
+    expected.replaceCharacter(48, character);
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(expected));
+    projected.party().pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 51;
+    auto destination = original;
+    EXPECT_THROW(destination = projected.capture(), Exception);
+    EXPECT_EQ(bytesOf(destination), bytesOf(original));
 }

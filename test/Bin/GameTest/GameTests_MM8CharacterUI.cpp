@@ -12,6 +12,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -191,7 +192,7 @@ GAME_TEST(MM8CharacterUI, EmptyKeyboardAndQueuedTargetsLeaveTargetingIntact) {
     EXPECT_EQ(pParty->pCharacters[0].health, 16);
 }
 
-GAME_TEST(MM8CharacterUI, QuickReferenceUsesFiveNativeColumnsAndCountsRacialSkills) {
+static void prepareQuickReferenceParty(EngineController &game) {
     createHero(game);
     fillFiveSlots();
     for (int slot = 0; slot < 5; ++slot)
@@ -201,12 +202,20 @@ GAME_TEST(MM8CharacterUI, QuickReferenceUsesFiveNativeColumnsAndCountsRacialSkil
     fifth.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
     fifth.setSkillValue(SKILL_REGENERATION, CombinedSkillValue(1, MASTERY_NOVICE));
     pParty->pCharacters.rosterAt(49).name = "InactiveOnly";
-    auto textTape = tapes.drawnTexts();
-    auto quadTape = tapes.hudQuads();
-    test.startTaping();
+}
+
+static void openQuickReference(EngineController &game) {
     game.pressAndReleaseKey(engine->config->keybindings.QuickReference.value());
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+}
+
+GAME_TEST(MM8CharacterUI, QuickReferenceUsesFiveNativeColumnsAndCountsRacialSkills) {
+    prepareQuickReferenceParty(game);
+    auto textTape = tapes.drawnTexts();
+    auto quadTape = tapes.hudQuads();
+    test.startTaping();
+    openQuickReference(game);
     const auto &frame = textTape.back();
     for (int slot = 0; slot < 5; ++slot) {
         const auto name = std::ranges::find(frame, fmt::format("Member{}", slot + 1), &DrawnText::text);
@@ -226,10 +235,6 @@ GAME_TEST(MM8CharacterUI, QuickReferenceUsesFiveNativeColumnsAndCountsRacialSkil
     game.tick();
     EXPECT_EQ(pParty->activeCharacterIndex(), 4);
     EXPECT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
-    if (const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH")) {
-        ASSERT_TRUE(isOffscreenCapturePath(capture));
-        writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
-    }
     game.pressGuiButton("QuickReference_Exit");
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
@@ -262,4 +267,47 @@ GAME_TEST(MM8CharacterUI, FifthKeySelectsWithinTheNativeInn) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8CharacterUI, QueuedTargetAfterCancellationLeavesStateUnchanged) {
+    createHero(game);
+    learnFirstAid();
+    pParty->pCharacters[0].health = 1;
+    game.castSpell(0, SPELL_BODY_FIRST_AID);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    const int health = pParty->pCharacters[0].health;
+    const int mana = pParty->pCharacters[0].mana;
+    const int selected = pParty->activeCharacterIndex();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpell_TargetCharacter, 0, 0);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(pParty->pCharacters[0].health, health);
+    EXPECT_EQ(pParty->pCharacters[0].mana, mana);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8OffscreenFrame, DISABLED_QuickReferenceCapture) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    ASSERT_NE(window->nativeHandle(), nullptr);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(capture, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capture));
+    prepareQuickReferenceParty(game);
+    openQuickReference(game);
+    const RgbaImage frame = drawOffscreenGameFrame(game, true);
+    ASSERT_EQ(frame.size(), Sizei(640, 480));
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+    writeOffscreenCapture(capture, frame);
 }

@@ -311,3 +311,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Connected the MM8 date-bank source owner to events and session persistence, with synthetic fixtures
   for source ordering and full-bank continuation. Added shared look/flight key-binding controls, including MM6's
   missing entry point. Combined runtime verification remains pending.
+- 2026-12-01: The date and controls source checkpoint passes regular MM8, MM7 and MM6 suites and all unit cases
+  across default and enabled reference runs. Native MM8 controls art and all-title look/flight remapping are verified
+  headlessly. Recorded external-data feasibility without relocating installed files.

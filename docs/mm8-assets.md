@@ -8,8 +8,8 @@ The 2026-11-27 audit finds no missing vanilla game files relative to the owned G
 `innoextract --test`. A fresh extraction matches the existing Atlas data installation, including every file with a
 listed installer checksum. The temporary extraction is removed after comparison, leaving one extracted installation.
 
-The canonical installation is `~/Library/Application Support/Enroth Continuum/Game Data/MM8`. The private MM8 vault
-retains the source installer, bonus archives and audit evidence. Those archives are not additional installed games.
+The canonical installation is `~/Library/Application Support/Enroth Continuum/Game Data/MM8`. Redundant installer
+packages are removed. The extracted game data, original executable and private audit evidence remain preserved.
 Future tools read the canonical installation directly rather than making another complete copy.
 
 | Asset group | Evidence | Remaining boundary |
@@ -39,7 +39,8 @@ Archive enumeration alone does not prove those names and payloads are usable by 
 
 The owner-local evidence lives under `local-game-data/mm8/asset-audit-2026-11-27/`, with a summary in
 `local-game-data/private-wiki/mm8/STATUS.md`. Detailed filenames, checksums and archive-entry lists stay there,
-outside public Git. Recheck the installation when the source installer or installed files change.
+outside public Git. Recheck after the installed files change. Repeating the installer comparison requires an
+independently available owned installer.
 Additional format/source evidence lives under `local-game-data/mm8/plan-research-2026-11-27/`.
 
 Atlas's MM8 readiness indicator checks only a few sentinel files. It does not compare the installation to the

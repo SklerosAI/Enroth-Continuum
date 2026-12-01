@@ -46,6 +46,26 @@ MM7 uses `enroth-continuum-mm7.ini` and `logs/enroth-continuum-mm7.log`. It can 
 `openenroth.ini` and `logs/openenroth.log`. MM7 startup does not import saves from the data folder. Existing saves with
 colliding names require an explicit transfer choice with both originals preserved.
 
+## External game data
+
+Atlas can select an extracted game-data folder on an external drive through its existing title-specific folder
+picker. Keep the app and title-separated profiles local when only the larger data files need external storage.
+No symlink or change to the original archives is required. The selected drive must be mounted before launch.
+
+An external app bundle is a separate placement choice. Bundled helpers resolve relative to the app, but relocation,
+Dock links and future app replacement still need validation. Atlas has no ordinary external-profile selector.
+Moving files does not change a helper's implemented title or save capabilities. The installed MM8 preview and the
+source runtime's durable-profile support remain separate acceptance boundaries.
+
+Keep the data drive connected throughout play. Archive files use memory-mapped backing, and Atlas has no game-data
+unmount recovery contract. Local saves reduce exposure to interrupted writes but do not preserve unsaved progress
+if archive reads fail. Quit the game before ejecting the drive. External profiles need their own validated placement
+and mount-loss policy, not a symlink at the profile root.
+
+Apple documents [APFS support for external SSD storage](https://support.apple.com/guide/disk-utility/file-system-formats-dsku19ed921c/mac)
+and [external-storage access permissions](https://support.apple.com/en-sg/guide/mac-help/mchl6f613f75/mac), checked
+2026-12-01. These establish storage and access requirements, not game performance or unexpected-disconnection safety.
+
 ## Configured development checkout
 
 A configured `build/` belongs to its checkout. Reuse a suitable existing tree and its known configuration before
@@ -156,6 +176,8 @@ personal Mac build milestone does not claim that review has been completed.
 
 ## Source
 
+- [Atlas data selection](../launcher/AtlasApp.swift), [helper and profile paths](../launcher/GameBuild.swift)
+- [Archive backing](../src/Utility/Memory/Blob.cpp), [atomic profile writes](../src/Engine/AtomicSaveFile.cpp)
 - [Keybindings UI](../src/GUI/UI/UIGame.cpp), [menu application](../src/Application/GameMenu.cpp)
 - [Keyboard mapping](../src/Io/KeyboardActionMapping.cpp), [configuration](../src/Application/GameConfig.h)
 - [All-title keybindings controls](../test/Bin/GameTest/GameTests_KeyBindings.cpp)

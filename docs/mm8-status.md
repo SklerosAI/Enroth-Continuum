@@ -347,13 +347,15 @@ skips and MM7 feature-gated skips remain expected. Native import continuation, f
 complete campaign acceptance and ordinary installed acceptance remain open.
 The installed preview is unchanged.
 
-### Date-owner integration candidate
+### Date-owner integration
 
 The source date manager is connected to MM8 event registration, enablement and unpaused polling. Fresh and retained
 capture carry the full live bank, and staged restore publishes it before callbacks. Native source ordering, duplicate
 registration and map lifetime remain distinct from periodic map timers. The native script census contains no date
 instructions. Synthetic live events and profile-bank continuation cover this implementation boundary when enabled.
-The combined runtime build and focused verification of this candidate remain pending.
+The source checkpoint `6d16bc0a4` passes the focused live date, save and all-title key-binding controls, along with
+20 date-manager, bank and dialect unit cases. Separate native-profile processes at the preceding date-owner
+checkpoint retain an enabled synthetic bank, disabled records and dormant padding. The installed preview is unchanged.
 
 ### Explicit native-profile source admission
 
@@ -364,16 +366,16 @@ corrupt-autosave refusal with independent RAM map parking, loaded-session F5/F9,
 dialogue, failed-write menu/byte/receipt preservation, read-only valid-backup recovery and backup-only discovery.
 The third process loads the retained resave through Main Menu and verifies its unknown archive entry.
 
-The resumed working-tree baseline passes 1,608 unit cases with three expected MM6 reference-data skips and all
-194 regular MM8 cases without skips. A fresh three-process native-profile writer, reader and retained-resave
-verification also passes. The earlier save-admission checkpoint's focused, sibling-title and twelve internal MM8
-fresh-process controls pass at their recorded revision. Current sibling-title reruns and final committed-revision
-build verification remain pending. These working-tree results do not certify the final installed candidate.
+The source checkpoint `6d16bc0a4` passes 196 regular MM8 cases without skips, 832 regular MM7 cases with 37
+feature-gated skips, and 656 regular MM6 cases with 11 optional skips. All 1,614 unit cases pass across the default
+run and its separately enabled local-reference controls. Disabled capture and profile gates are separate.
+Fresh three-process native-profile writer, reader and retained-resave verification passes at its recorded earlier
+checkpoint. These source results do not certify an installed candidate, native imports or a complete campaign.
 
 The ordinary manual-save input control fails when its production routing is disconnected, then all three native
 profile processes pass after restoration. The resumed MM7 checks include the Arcomage replay with its Play click
 target adjusted for the additional progress row. Recorded RNG checkpoints and match assertions stay unchanged.
-The combined candidate still needs its final committed-revision build and sibling-title reruns.
+An installed-candidate build and ordinary Mac acceptance remain open.
 
 Startup checks the profile title marker, configuration/log paths and save directory before configuration writes.
 Slot IO separately rechecks its endpoints through the atomic writer. MM8 profile and game-data directories must be disjoint. The native profile path is canonicalized before filesystem startup,
@@ -383,9 +385,8 @@ before IO and publish it only after confirmed durable writes. Missing imported p
 backing. World windows retire before Party/NPC replacement, and slot selection changes only after restore completes.
 The native MM8 Arena refuses durable saves, including autosave. Map parking remains independent of that refusal.
 
-The pure date-bank manager passes seven unit controls but remains disconnected from live event dispatch. The owned
-campaign script census finds no date instructions. Empty-bank capture/restore guards remain active, and the native
-EnableDateTimer dispatch quirk still needs an explicit policy. This does not close campaign compatibility.
+The owned campaign script census contains no date instructions. Synthetic fixtures cover the connected manager's
+registration order, enablement policy and persistence. This does not close campaign compatibility.
 
 ## Source
 

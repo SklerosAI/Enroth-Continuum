@@ -55,7 +55,12 @@ five, so read its counts rather than its status:
 python3 tools/check_worktree_budget.py --agent claude
 ```
 
-Disk is the real limit. Keep at least 10 GB free on the system disk.
+The current MM8 goal uses at most three worktrees total, including its integration tree and temporary lanes.
+Reuse available trees before creating another. This round limit does not change other titles' ownership.
+
+Keep at least 10 GiB free on the system disk and at least 25% free memory. Check both before starting a build,
+test process, capture batch or another lane. Stop adding heavy work when either floor is reached and wait for
+resources to recover. The integrator coordinates the shared process budget across all MM8 trees.
 A new worktree build costs about 1.5 to 2 GB, so check `df -h /` before starting one. Under load, run game tests one
 process at a time, and check `uptime` and `sysctl vm.swapusage` before adding a lane. A finished lane's worktree takes
 the next lane, see [Lane slots](#lane-slots), or is retired, never kept for its own sake. Before removing one, save its
@@ -185,6 +190,11 @@ plus every MM7 test that covers the shared code it changed. The [testing page](t
 the full suite.
 
 ## Captures
+
+Keep the retained progress capture pool below 100 images across all titles, agents and worktrees.
+Reserve enough space for the entire planned batch before generating images, including retries and replacements.
+Remove obsolete generated captures first when needed, preserving native assets, source, profiles and saves.
+Reservations also require the memory and disk floors above. Keep private cleanup receipts outside Git.
 
 Every MM6 task takes two hidden captures, one before the fix and one after, of the screen where the change shows.
 They go into the main checkout's `local-game-data/mm6/task-captures-<date>/<lane>/` as `before.png` and `after.png`.

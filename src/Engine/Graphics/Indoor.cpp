@@ -43,6 +43,7 @@
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8IndoorGeometry.h"
 #include "Engine/Snapshots/MM6IndoorSnapshot.h"
 #include "Engine/MM6/MM6Archive.h"
 #include "Engine/SpellFxRenderer.h"
@@ -987,6 +988,61 @@ void BLV_UpdateActors() {
         // Update actor sector after movement
         actor.sectorId = pIndoor->GetSector(actor.pos);
     }
+}
+
+void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDelta_MM8 &delta,
+                                 const MM8InventoryContext &inventory, std::span<const Sizei> chestSizes) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !pParty || pParty->pCharacters.gameTitle() != GameTitle::MM8 ||
+        !isMapIndoor(GameTitle::MM8, engine->_currentLoadedMapId))
+        throw Exception("Restored MM8 indoor construction needs its selected title and map");
+    validateMM8IndoorGeometry(base, delta);
+    validateMM8MapDelta(base, delta, inventory, chestSizes);
+
+    pGameLoadingUI_ProgressBar->Reset(8);
+    pIndoor->decal_builder->Reset(0);
+    engine->particle_engine->ResetParticles();
+    pIndoor->Release();
+    pIndoor->filename = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    uCurrentlyLoadedLevelType = LEVEL_INDOOR;
+    pBLVRenderParams->uPartySectorID = 0;
+    pBLVRenderParams->uPartyEyeSectorID = 0;
+    pBspRenderer->Clear();
+    engine->SetUnderwater(false);
+    pStationaryLightsStack->uNumLightsActive = 0;
+    reconstruct(base, pIndoor);
+    reconstruct(delta, pIndoor, inventory, chestSizes);
+    BLV_InitialiseDoors();
+
+    // Rebuild light/sound/event-var bindings, retaining the captured entity and item owners verbatim.
+    decorationsWithSound.clear();
+    int interactiveDecorations = 0;
+    for (size_t index = 0; index < pLevelDecorations.size(); ++index) {
+        auto &decoration = pLevelDecorations[index];
+        const DecorationData *definition = pDecorationTable->decoration(decoration.uDecorationDescID);
+        if (definition->uSoundID != SOUND_Invalid)
+            decorationsWithSound.push_back(index);
+        if (!(decoration.uFlags & LEVEL_DECORATION_INVISIBLE) && !definition->dontDraw() && definition->uLightRadius) {
+            const Color color = render->config->graphics.ColoredLights.value() ? definition->uColoredLight : colorTable.White;
+            pStationaryLightsStack->AddLight(decoration.vPosition + Vec3f(0, 0, definition->uDecorationHeight),
+                                            definition->uLightRadius, color, _4E94D0_light_type);
+        }
+        if (!decoration.uEventID && decoration.IsInteractive() && interactiveDecorations < 124) {
+            decoration.eventVarId = interactiveDecorations++;
+            if (!engine->_persistentVariables.decorVars[decoration.eventVarId])
+                decoration.uFlags |= LEVEL_DECORATION_INVISIBLE;
+        }
+    }
+    pBLVRenderParams->uPartySectorID = pIndoor->GetSector(pParty->pos);
+    pBLVRenderParams->uPartyEyeSectorID = pIndoor->GetSector(pParty->pos + Vec3f(0, 0, pParty->eyeLevel));
+    pBLVRenderParams->viewportRect = pViewport;
+    pBLVRenderParams->uTargetWidth = render->GetRenderDimensions().w;
+    pBLVRenderParams->uTargetHeight = render->GetRenderDimensions().h;
+    pBLVRenderParams->uNumFacesRenderedThisFrame = 0;
+    pIndoor->bLoaded = true;
+    engineFlags &= ~ENGINE_LOADING_SAVEGAME;
+    viewparams->_443365();
+    PlayLevelMusic();
+    pGameLoadingUI_ProgressBar->Progress();
 }
 
 void loadAndPrepareBLV(MapId mapid, bool bLoading) {

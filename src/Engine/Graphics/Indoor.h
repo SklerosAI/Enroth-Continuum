@@ -24,6 +24,9 @@
 struct BspRenderer;
 struct IndoorLocation;
 struct MapData;
+struct IndoorLocation_MM8;
+struct IndoorDelta_MM8;
+class MM8InventoryContext;
 
 struct BSPNode {
     int uFront;
@@ -330,6 +333,14 @@ void PrepareDrawLists_BLV();
  * @offset 0x460A78
  */
 void loadAndPrepareBLV(MapId mapid, bool bLoading);
+/**
+ * Restores a prevalidated MM8 indoor map directly, without archive IO, fallback, respawn, item generation or actor
+ * initialization. The coordinator supplies current map/events, paused Party and admitted resources. Geometry and
+ * item-owner refusal precede publication; later graphics allocation failures need coordinator abandonment.
+ */
+void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDelta_MM8 &delta,
+                                 const MM8InventoryContext &inventory, std::span<const Sizei> chestSizes);
+
 int SpawnEncounterMonsters(MapData *mapData, int encIndex);
 int DropTreasureAt(ItemTreasureLevel trs_level, RandomItemType trs_type, Vec3f pos, uint16_t facing);
 void SpawnRandomTreasure(MapData *mapData, SpawnPoint *spawn);

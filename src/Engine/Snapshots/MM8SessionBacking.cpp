@@ -21,6 +21,10 @@ struct MM8SessionBackingOwner {
 static std::unique_ptr<MM8SessionBackingOwner> sessionBacking;
 static uint64_t sessionGeneration = 0;
 
+uint64_t mm8SessionBackingGeneration() noexcept {
+    return sessionGeneration;
+}
+
 static void requireNativeParty(const Party &party) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize)
         throw Exception("Native MM8 session backing requires all fifty original character records");

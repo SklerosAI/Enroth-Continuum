@@ -52,3 +52,6 @@ class MM8SessionBackingCommit {
 
 /** Full live Party reset invalidates its old session receipt before initialization. Detached copies do not. */
 void clearMM8SessionBacking();
+
+/** Opaque epoch for delayed MM8 transactions. Changes on reset, import and committed save-receipt replacement. */
+uint64_t mm8SessionBackingGeneration() noexcept;

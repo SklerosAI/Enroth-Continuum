@@ -1,15 +1,19 @@
 #pragma once
 
 #include <optional>
+#include <set>
+#include <string>
 #include <vector>
 
 #include "Engine/MM8/MM8RosterActions.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
 #include "GUI/UI/UIHouses.h"
 
 /** Native Inn view; queued actions resolve copied stable identities again before changing membership. */
 class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
  public:
     explicit GUIWindow_MM8AdventurersInn(HouseId houseId);
+    virtual ~GUIWindow_MM8AdventurersInn();
     virtual void Update() override;
     static bool isAction(DialogueId option);
     void selectOption(DialogueId option);
@@ -24,4 +28,8 @@ class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
     std::optional<mm8::RecruitOffer> _dismissConfirmation;
     std::optional<mm8::RecruitOffer> _displayedActive;
     size_t _page = 0;
+    bool _admissionMode = false;
+    std::vector<mm8::CustomRecruitInstance> _newOffers;
+    std::set<std::string> _selectedAdmissions;
+    std::optional<std::string> _previewAdmission;
 };

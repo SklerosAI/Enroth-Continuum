@@ -4,6 +4,7 @@
 #include <Engine/Engine.h>
 #include <Engine/SaveLoad.h>
 #include <Engine/MM8/MM8SessionProfile.h>
+#include <Engine/MM8/MM8RosterAdmission.h>
 #include <Engine/Resources/EngineFileSystem.h>
 #include <GUI/GUIMessageQueue.h>
 #include <GUI/GUIWindow.h>
@@ -14,6 +15,8 @@
 
 #include <memory>
 #include <string>
+
+#include "Utility/Exception.h"
 
 namespace {
 bool mm6AutosaveQuickLoadOverride = false;
@@ -48,6 +51,14 @@ FsmAction MainMenuState::update() {
         UIMessageType messageType;
         engine->_messageQueue->popMessage(&messageType, nullptr, nullptr);
 
+        if (messageType == UIMSG_MainMenu_ShowPartyCreationWnd && engine->gameTitle() == GameTitle::MM8) {
+            try {
+                mm8::validateLiveRecruitNewGame();
+            } catch (const Exception &error) {
+                _mainMenuUI->showRefusal("New Game unavailable: " + std::string(error.what()) + ". Existing campaigns can still be loaded.");
+                continue; // No state transition, clock/music change, overlay reset or Party mutation.
+            }
+        }
         _mainMenuUI->processMessage(messageType);
 
         switch (messageType) {

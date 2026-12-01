@@ -1,6 +1,11 @@
 #include "MM8SessionPersistence.h"
 
 #include <exception>
+#include <algorithm>
+#include <memory>
+#include <utility>
+#include <set>
+#include <vector>
 #include <string>
 
 #include "Arcomage/Arcomage.h"
@@ -12,6 +17,8 @@
 #include "Engine/Localization.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionRestore.h"
@@ -26,10 +33,82 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIRest.h"
+#include "GUI/UI/UIMainMenu.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "Library/Logger/Logger.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/Exception.h"
+
+struct PendingMM8RosterAdmission {
+    const Party *party;
+    const MM8SessionResources *resources;
+    uint64_t generation;
+    int token;
+    const GUIWindow *sourceInn;
+    bool handedOff = false;
+    std::vector<std::string> ids;
+};
+static std::unique_ptr<PendingMM8RosterAdmission> rosterAdmission;
+static uint32_t rosterAdmissionSerial = 0;
+
+int mm8::beginRosterAdmissionCheckpoint(std::span<const std::string> requestedInstanceIds) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !pParty ||
+        current_screen_type != SCREEN_HOUSE || requestedInstanceIds.empty())
+        throw Exception("Choose configured recruits from the MM8 Adventurer's Inn");
+    if (!startupSessionProfile())
+        throw Exception("Adding recruits requires a save-enabled MM8 profile; the preview keeps existing bodies unchanged");
+    if (!retainMM8SessionPacket(*pParty))
+        throw Exception("Save this campaign before adding newly configured recruits");
+    const auto &resources = engine->_mm8SessionResources->view();
+    if (!resources.customRecruits)
+        throw Exception("This campaign has no configured recruit provider");
+    (void)mm8RecruitAdmissionYear(pParty->playing_time);
+    std::set<std::string> ids;
+    for (const auto &id : requestedInstanceIds) {
+        if (!ids.insert(id).second || pParty->pCharacters.mm8RosterForInstance(id) ||
+            std::ranges::find(resources.customRecruits->instances(), id, &CustomRecruitInstance::instanceId) == resources.customRecruits->instances().end())
+            throw Exception("Choose distinct configured instances that are not already in this campaign");
+    }
+    rosterAdmissionSerial = (rosterAdmissionSerial + 1) & 0x7fffffff;
+    if (!rosterAdmissionSerial)
+        ++rosterAdmissionSerial;
+    const int token = static_cast<int>(rosterAdmissionSerial);
+    auto next = std::make_unique<PendingMM8RosterAdmission>(pParty, &resources, mm8SessionBackingGeneration(), token, window_SpeakInHouse.get(), false,
+        std::vector<std::string>(ids.begin(), ids.end()));
+    rosterAdmission = std::move(next);
+    return token;
+}
+
+int mm8::rosterAdmissionCheckpointToken() noexcept {
+    if (!rosterAdmission || !engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources ||
+        rosterAdmission->party != pParty || rosterAdmission->generation != mm8SessionBackingGeneration() ||
+        rosterAdmission->resources != &engine->_mm8SessionResources->view() ||
+        (!rosterAdmission->handedOff && (current_screen_type != SCREEN_HOUSE || rosterAdmission->sourceInn != window_SpeakInHouse.get())))
+        return 0;
+    return rosterAdmission->token;
+}
+
+bool mm8::takeRosterAdmissionCheckpointHandoff(int token) noexcept {
+    if (!token || token != rosterAdmissionCheckpointToken() || rosterAdmission->handedOff)
+        return false;
+    rosterAdmission->handedOff = true;
+    rosterAdmission->sourceInn = nullptr;
+    return true;
+}
+
+void mm8::cancelRosterAdmissionFromInn(const GUIWindow *inn) noexcept {
+    if (rosterAdmission && !rosterAdmission->handedOff && rosterAdmission->sourceInn == inn)
+        rosterAdmission.reset();
+}
+
+size_t mm8::pendingRosterAdmissionCount() noexcept {
+    return rosterAdmissionCheckpointToken() ? rosterAdmission->ids.size() : 0;
+}
+
+void mm8::cancelRosterAdmissionCheckpoint() noexcept {
+    rosterAdmission.reset();
+}
 
 static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || engine->_mm8SessionRestore ||
@@ -60,7 +139,11 @@ static void requireSessionBoundary(mm8::SessionSaveBoundary boundary) {
 }
 
 bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSaveBoundary boundary) {
+    const bool admission = static_cast<bool>(rosterAdmission);
+    std::string admissionQuarantineMessage;
     try {
+        if (admission)
+            admissionQuarantineMessage = "Recruit checkpoint is unconfirmed. Reload the selected save before continuing; it may already contain the new recruits.";
         const auto profile = startupSessionProfile();
         if (!profile)
             throw Exception("MM8 saving requires an isolated native session profile");
@@ -72,6 +155,21 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         const auto dates = snapshotMM8DateSchedule();
         const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
             engine->_globalEventMap, engine->_localEventMap, mapName, title, dates};
+        if (admission) {
+            if (boundary != SessionSaveBoundary::PausedSaveMenu || !rosterAdmissionCheckpointToken() || !rosterAdmission->handedOff)
+                throw Exception("The recruit admission checkpoint was canceled or changed");
+            auto plan = prepareMM8RosterAdmission(source, resources, rosterAdmission->ids);
+            std::string selection(slot); // Success metadata must allocate before durable IO.
+            if (!plan.writeAndPublish(*pParty, source, resources, *profile, slot)) {
+                cancelRosterAdmissionCheckpoint();
+                abandonSessionRestore(true);
+                GUIWindow_MainMenu::queueRefusal(std::move(admissionQuarantineMessage));
+                return false;
+            }
+            cancelRosterAdmissionCheckpoint();
+            engine->_lastLoadedSaveFileName.swap(selection);
+            return true;
+        }
         const auto retained = retainMM8SessionPacket(*pParty);
         const auto packet = retained ? captureMM8RetainedSession(source, resources, *retained) : captureMM8FreshSession(source, resources);
         Blob bytes;
@@ -86,10 +184,21 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         if (boundary != SessionSaveBoundary::BeforeTransition)
             engine->_lastLoadedSaveFileName.swap(selection);
         return true;
+    } catch (const atomic_save::CommitUncertain &error) {
+        if (admission) {
+            cancelRosterAdmissionCheckpoint();
+            clearMM8SessionBacking();
+            abandonSessionRestore(true);
+            GUIWindow_MainMenu::queueRefusal(std::move(admissionQuarantineMessage));
+        } else if (engine && engine->_statusBar) {
+            engine->_statusBar->setEvent("MM8 save could not be confirmed.");
+        }
+        MM_WARNING("MM8 checkpoint durability is unconfirmed: {}", error.what());
+        return false;
     } catch (const std::exception &error) {
         MM_WARNING("MM8 save refused: {}", error.what());
         if (engine && engine->_statusBar)
-            engine->_statusBar->setEvent("MM8 save could not be confirmed.");
+            engine->_statusBar->setEvent(admission ? "Recruits were not added; the checkpoint could not be saved." : "MM8 save could not be confirmed.");
         return false;
     }
 }

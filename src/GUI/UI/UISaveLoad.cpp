@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -160,6 +161,8 @@ GUIWindow_SaveLoad::GUIWindow_SaveLoad(WindowType type, Pointi position, Sizei d
 {}
 
 GUIWindow_SaveLoad::~GUIWindow_SaveLoad() {
+    if (engine->gameTitle() == GameTitle::MM8 && eWindowType == WINDOW_SAVE)
+        mm8::cancelRosterAdmissionCheckpoint();
     keyboardInputHandler->EndTextInput(this); // Save slots are renamed in place.
 }
 
@@ -366,6 +369,9 @@ void GUIWindow_Save::Update() {
     if (engine->gameTitle() == GameTitle::MM8) {
         drawMM8SaveLoadPanel(true);
         drawSaveLoad();
+        if (const auto count = mm8::pendingRosterAdmissionCount())
+            DrawText(assets->pFontArrus.get(), {64, 72}, colorTable.White,
+                fmt::format("Add {} selected recruit(s): choose a campaign checkpoint. Cancel leaves the roster unchanged.", count), frameRect);
         return;
     }
     if (GetCurrentMenuID() != MENU_SAVELOAD && GetCurrentMenuID() != MENU_LoadingProcInMainMenu) {

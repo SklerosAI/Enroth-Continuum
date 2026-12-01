@@ -91,6 +91,9 @@ class CustomRecruitCatalog {
     std::vector<CustomRecruitInstance> _instances;
 };
 
+/** Validate the complete actual1172 new-game batch without changing any live owner or consuming RNG. */
+void validateCustomRecruitNewGame(const CustomRecruitCatalog &catalog, const MM8ExtendedCharacterContext &context);
+
 /** Strict versioned JSON with native-compatible existing classes/portraits and an explicit empty equipment policy. */
 CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules);
 /** Missing manifest means an empty catalog; malformed present files refuse, never silently disable their instances. */

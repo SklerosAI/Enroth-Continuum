@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <string>
 
 #include "GUI/GUIWindow.h"
 
@@ -13,6 +14,9 @@ class GUIWindow_MainMenu : public GUIWindow {
     virtual void Update() override;
 
     void processMessage(UIMessageType messageType);
+    void showRefusal(std::string message);
+    const std::string &refusal() const { return _refusal; }
+    static void queueRefusal(std::string message) noexcept;
 
  protected:
     GUIButton *pBtnExit = nullptr;
@@ -28,6 +32,7 @@ class GUIWindow_MainMenu : public GUIWindow {
     GraphicsImage *ui_mainmenu_exit = nullptr;
 
  private:
+    std::string _refusal;
     int _hoverFrame = 0;
     int _hoverStep = 1;
     int64_t _nextHoverStepTime = 0;

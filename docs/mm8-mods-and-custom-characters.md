@@ -126,20 +126,37 @@ must refuse without changing the selected save. Native parity checks cover all s
 acceptance route must additionally cover purchase, mastery, books, casting, level-up, equipment, promotion and
 fresh-process continuation with the registered rules.
 
-### Explicit admission into an existing campaign still required
+### Explicit admission into an existing campaign
 
-Loading a larger manifest must not silently append its new instances. An explicit admission transaction selects
-missing stable instance IDs, validates the complete batch, creates only those new bodies and appends them after
-the saved storage bank. Existing bodies, raw backing, occupied order, first-hire receipts and buff references must
-remain unchanged. New bodies begin inactive and unpaid, with initial vitals calculated from the current checked
-campaign calendar and copied rules. Admission consumes no game time or RNG.
+Loading a larger manifest does not append its new instances. At an Adventurer's Inn, **New configured recruits**
+shows missing stable instance IDs. Select the instances, choose **Add to campaign**, and choose a checkpoint in the
+ordinary Save menu. Canceling either surface leaves the saved bank unchanged. The RAM preview explains that a
+save-enabled MM8 profile and an initial saved checkpoint are required.
 
-The transaction must persist the new body backing, neutral initial fork state and required capability declaration
-as one validated checkpoint, then publish the expanded roster and next backing receipt together. Ordinary retained
-capture keeps its strict shape/provenance guards and never falls back to definition templates. Stale plans and
-pre-commit write failures preserve the live party and original save. A write whose durable outcome is uncertain
-must be reported as unresolved rather than treated as a rollback. Verify native-only and already extended saves,
-selected subsets, later-calendar age thresholds, manifest reordering, late validation failures and fresh reload.
+The transaction validates the complete selected batch, creates only those bodies and appends them inactive and
+unpaid after the saved storage bank. Existing bodies, raw backing, occupied order, first-hire receipts and buff
+references remain unchanged. New vitals use the checked current campaign year and copied rules. No RNG is drawn
+and the synchronous admission itself advances no game time. Definitions are structurally validated separately from
+instantiation: a future-born definition can be available to an older campaign without being legal for a1172 new game.
+An incompatible full new-game batch refuses before reset, with an in-app explanation; loading existing saves remains
+available. New games continue to validate and admit their complete configured batch.
+
+[`MM8RosterAdmission`](../src/Engine/MM8/MM8RosterAdmission.h) prepares a full validated checkpoint and a preallocated
+next receipt. Only selected IDs cross the Inn/Save UI boundary; preparation occurs synchronously at Save. Before IO,
+the plan checks resource identity, receipt generation, roster metadata and a complete recapture of the old state.
+The actual extension encoder enforces the shared16MiB body/preview limit, including already retained characters.
+Ordinary retained capture keeps its strict shape/provenance guards and never falls back to definition templates.
+
+Pre-primary write failures preserve the live bank and old primary, and leave the Save menu available for retry or
+cancel. A confirmed checkpoint publishes the expanded bank and receipt without allocation. A post-rename failure
+has a typed uncertain outcome, with its original cause retained. An uncertain checkpoint or a failed post-write receipt
+publication retires the world to Main Menu and clears capture authority: load the selected checkpoint to continue.
+The system does not claim rollback or automatically overwrite the potentially new primary.
+
+`MM8RosterAdmission.*` units cover source-byte preservation, current-year creation, stale state, capacity and durable
+fault boundaries. `MM8RosterAdmissionProfile.DISABLED_*` is a separate disposable three-process, externally supplied
+manifest gate for ordinary Inn selection, cancellation, checkpointing and fresh reload. Source coverage is not a claim
+that this gate has run; the title status page owns current execution evidence.
 
 ## Minotaur and Minotaur Lord
 

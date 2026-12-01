@@ -27,6 +27,7 @@
 #include "Engine/MM6/MM6CreationRules.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Roster.h"
 #include "Engine/MM8/MM8RosterRules.h"
@@ -754,6 +755,25 @@ void Party::createDefaultParty() {
 
 //----- (004917CE) --------------------------------------------------------
 void Party::Reset() {
+    std::vector<Character> customBodies;
+    std::vector<MM8ForkCharacterBinding> customBindings;
+    std::vector<uint8_t> customPaid;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        mm8::validateLiveRecruitNewGame(); // Validate content before Zero invalidates an existing campaign receipt.
+        if (this == pParty) {
+            const auto &resources = engine->_mm8SessionResources->view();
+            if (resources.customRecruits) {
+                const MM8ExtendedCharacterContext context{resources.portraits, resources.inventory, resources.presentation, resources.beacons};
+                for (const auto &instance : resources.customRecruits->instances()) {
+                    const MM8ForkCharacterBinding binding{instance.instanceId, instance.definitionId, instance.definitionVersion, 50 + customBodies.size()};
+                    auto candidate = mm8::makeCustomRecruitAtYear(*resources.customRecruits, binding, context, 1172);
+                    customBodies.push_back(std::move(*candidate.character));
+                    customBindings.push_back(binding);
+                    customPaid.push_back(false);
+                }
+            }
+        }
+    }
     Zero();
 
     eyeLevel = engine->config->gameplay.PartyEyeLevel.value();
@@ -885,21 +905,8 @@ void Party::Reset() {
     pPickedItem.itemId = ITEM_NULL;
     if (this == pParty && engine->gameTitle() == GameTitle::MM8) {
         std::optional<PartyCharacters> additional;
-        const auto &resources = engine->_mm8SessionResources->view();
-        if (resources.customRecruits && !resources.customRecruits->instances().empty()) {
-            const MM8ExtendedCharacterContext context{resources.portraits, resources.inventory, resources.presentation, resources.beacons};
-            std::vector<Character> bodies;
-            std::vector<MM8ForkCharacterBinding> bindings;
-            std::vector<uint8_t> paid;
-            for (const auto &instance : resources.customRecruits->instances()) {
-                const MM8ForkCharacterBinding binding{instance.instanceId, instance.definitionId, instance.definitionVersion, 50 + bodies.size()};
-                auto candidate = mm8::makeCustomRecruit(*resources.customRecruits, binding, context);
-                bodies.push_back(std::move(*candidate.character));
-                bindings.push_back(binding);
-                paid.push_back(false);
-            }
-            additional = pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
-        }
+        if (!customBodies.empty())
+            additional = pCharacters.withMM8AdditionalCharacters(customBodies, customBindings, customPaid);
         // Mint native provenance at the exact original reset boundary. All additional bodies have already validated.
         beginMM8NewSessionBacking(*this);
         if (additional)

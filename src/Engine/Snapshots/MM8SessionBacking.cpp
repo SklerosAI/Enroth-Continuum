@@ -1,7 +1,9 @@
 #include "MM8SessionBacking.h"
 
 #include <memory>
+#include <vector>
 #include <utility>
+#include <type_traits>
 
 #include "Engine/Party.h"
 #include "Engine/Pid.h"
@@ -10,6 +12,8 @@
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 
 #include "Utility/Exception.h"
+
+static_assert(std::is_nothrow_move_assignable_v<PartyCharacters>);
 
 struct MM8SessionBackingOwner {
     const Party *source;
@@ -149,5 +153,106 @@ bool MM8SessionBackingCommit::commit() noexcept {
     sessionBacking.swap(_next);
     ++sessionGeneration;
     _next.reset();
+    return true;
+}
+
+static bool equalAdmissionBinding(const MM8ForkCharacterBinding &a, const MM8ForkCharacterBinding &b) noexcept {
+    return a.instanceId == b.instanceId && a.definitionId == b.definitionId &&
+        a.definitionVersion == b.definitionVersion && a.rosterIndex == b.rosterIndex;
+}
+
+struct MM8RosterAdmissionBackingCommit::State {
+    const Party *source;
+    uint64_t generation;
+    std::vector<MM8ForkCharacterBinding> oldBindings;
+    std::vector<uint8_t> oldPaid;
+    std::vector<size_t> oldOccupied;
+    int oldSelected;
+    PartyCharacters expanded;
+    std::unique_ptr<MM8SessionBackingOwner> receipt;
+};
+
+MM8RosterAdmissionBackingCommit::MM8RosterAdmissionBackingCommit(const Party &party, PartyCharacters expanded,
+    const MM8StagedSession &session) {
+    if (!retainMM8SessionPacket(party))
+        throw Exception("Existing-campaign roster admission requires a complete retained checkpoint receipt");
+    const auto &old = party.pCharacters;
+    const auto &saved = session.party().pCharacters;
+    if (expanded.rosterSize() <= old.rosterSize() || expanded.rosterSize() != saved.rosterSize() ||
+        expanded.mm8Bindings().size() != expanded.rosterSize() || expanded.size() != old.size())
+        throw Exception("MM8 admission must append bodies without changing occupied membership");
+    auto state = std::make_unique<State>();
+    state->source = &party;
+    state->generation = sessionGeneration;
+    state->oldBindings = old.mm8Bindings();
+    state->oldSelected = party.hasActiveCharacter() ? party.activeCharacterIndex() : -1;
+    for (size_t index = 0; index < expanded.rosterSize(); ++index) {
+        if (!equalAdmissionBinding(expanded.mm8BindingForRoster(index), saved.mm8BindingForRoster(index)) ||
+            expanded.mm8FirstHirePaid(index) != saved.mm8FirstHirePaid(index))
+            throw Exception("MM8 admission candidate differs from its validated body/receipt bindings");
+        if (index < old.rosterSize()) {
+            if (!equalAdmissionBinding(old.mm8BindingForRoster(index), expanded.mm8BindingForRoster(index)) ||
+                old.mm8FirstHirePaid(index) != expanded.mm8FirstHirePaid(index))
+                throw Exception("MM8 admission cannot rewrite an existing identity or hire receipt");
+            state->oldPaid.push_back(old.mm8FirstHirePaid(index));
+        } else if (expanded.mm8FirstHirePaid(index) || expanded.activeIndexForRoster(index)) {
+            throw Exception("New MM8 campaign admissions must begin inactive and unpaid");
+        }
+    }
+    for (size_t slot = 0; slot < old.size(); ++slot) {
+        if (old.rosterIdAt(slot) != expanded.rosterIdAt(slot))
+            throw Exception("MM8 admission cannot reorder occupied characters");
+        state->oldOccupied.push_back(old.rosterIdAt(slot));
+    }
+    state->expanded = std::move(expanded);
+    Blob packet;
+    serialize(session.originalPacket(), &packet);
+    state->receipt = std::make_unique<MM8SessionBackingOwner>(&party, true,
+        MM8PartyRecord(session.originalPacket().read("party.bin")), std::move(packet));
+    _state = std::move(state);
+}
+
+MM8RosterAdmissionBackingCommit::~MM8RosterAdmissionBackingCommit() = default;
+
+bool MM8RosterAdmissionBackingCommit::stillCurrent() const noexcept {
+    if (!_state || !_state->receipt || _state->generation != sessionGeneration)
+        return false;
+    const Party &party = *_state->source;
+    const auto &live = party.pCharacters;
+    if (live.gameTitle() != GameTitle::MM8 || live.rosterSize() != _state->oldBindings.size() ||
+        live.mm8Bindings().size() != live.rosterSize() || live.size() != _state->oldOccupied.size() ||
+        (party.hasActiveCharacter() ? party.activeCharacterIndex() : -1) != _state->oldSelected)
+        return false;
+    for (size_t index = 0; index < live.rosterSize(); ++index)
+        if (!equalAdmissionBinding(live.mm8BindingForRoster(index), _state->oldBindings[index]) ||
+            live.mm8FirstHirePaid(index) != (_state->oldPaid[index] != 0))
+            return false;
+    for (size_t slot = 0; slot < live.size(); ++slot)
+        if (live.rosterIdAt(slot) != _state->oldOccupied[slot])
+            return false;
+    return true;
+}
+
+void MM8RosterAdmissionBackingCommit::refreshLiveBodies(const Party &party) {
+    if (!stillCurrent() || _state->source != &party)
+        throw Exception("MM8 admission cannot refresh a stale source bank");
+    std::vector<Character> bodies;
+    std::vector<MM8ForkCharacterBinding> bindings;
+    std::vector<uint8_t> paid;
+    for (size_t index = party.pCharacters.rosterSize(); index < _state->expanded.rosterSize(); ++index) {
+        bodies.push_back(_state->expanded.rosterAt(index));
+        bindings.push_back(_state->expanded.mm8BindingForRoster(index));
+        paid.push_back(false);
+    }
+    _state->expanded = party.pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+}
+
+bool MM8RosterAdmissionBackingCommit::commit(Party &party) noexcept {
+    if (!stillCurrent() || _state->source != &party)
+        return false;
+    party.pCharacters = std::move(_state->expanded);
+    sessionBacking.swap(_state->receipt);
+    ++sessionGeneration;
+    _state->receipt.reset();
     return true;
 }

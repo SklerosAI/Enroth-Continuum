@@ -2,6 +2,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "GUI/UI/MainMenuResources.h"
 
@@ -20,6 +21,17 @@
 
 #include "Library/Platform/Interface/Platform.h"
 
+static std::string pendingMainMenuRefusal;
+
+void GUIWindow_MainMenu::queueRefusal(std::string message) noexcept {
+    pendingMainMenuRefusal = std::move(message);
+}
+
+void GUIWindow_MainMenu::showRefusal(std::string message) {
+    MainMenuUI_LoadFontsAndSomeStuff();
+    _refusal = std::move(message);
+}
+
 static std::string hoverIcon(const MainMenuResources &resources, const MainMenuButtonResource &button, int frame) {
     if (resources.hoverFrameCount == 1)
         return std::string(button.icon);
@@ -33,6 +45,8 @@ static GraphicsImage *menuIcon(const MainMenuResources &resources, std::string_v
 GUIWindow_MainMenu::GUIWindow_MainMenu() :
     GUIWindow(WINDOW_MAIN_MENU, {0, 0}, render->GetRenderDimensions()) {
     const MainMenuResources resources = mainMenuResources(engine->gameTitle());
+    if (engine->gameTitle() == GameTitle::MM8 && !pendingMainMenuRefusal.empty())
+        showRefusal(std::exchange(pendingMainMenuRefusal, {}));
     main_menu_background = menuIcon(resources, resources.background);
 
     ui_mainmenu_new = menuIcon(resources, resources.buttons[0].pressedIcon);
@@ -71,6 +85,12 @@ void GUIWindow_MainMenu::Update() {
             const MainMenuButtonResource &button = resources.buttons[pButton->msg_param];
             render->DrawQuad2D(menuIcon(resources, hoverIcon(resources, button, _hoverFrame)), button.position);
         }
+    }
+
+    if (!_refusal.empty()) {
+        render->FillRectFast(20, 375, 600, 88, colorTable.Black);
+        DrawText(assets->pFontArrus.get(), {10, 8}, colorTable.White,
+            assets->pFontArrus->WrapText(_refusal, 580, 0), {20, 375, 600, 88}, 463);
     }
 
     // MM6 steps the hover animation at most once a frame, 500 ms after the menu opens and every 50 ms after that.

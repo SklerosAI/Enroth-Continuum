@@ -15,6 +15,8 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Interaction.h"
@@ -207,6 +209,15 @@ bool Game::loop() {
             }
             break;
         } else if (GetCurrentMenuID() == MENU_NEWGAME) {
+            if (engine->gameTitle() == GameTitle::MM8) {
+                try {
+                    mm8::validateLiveRecruitNewGame();
+                } catch (const Exception &error) {
+                    GUIWindow_MainMenu::queueRefusal("New Game unavailable: " + std::string(error.what()) + ". Existing campaigns can still be loaded.");
+                    SetCurrentMenuID(MENU_MAIN);
+                    break;
+                }
+            }
             if (engine->gameTitle() == GameTitle::MM6)
                 mm6::resetRawCursorShopProcessOwners(GameTitle::MM6);
             pActiveOverlayList->Reset();
@@ -495,6 +506,14 @@ void Game::processQueuedMessages() {
                 // open window
                 pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_JournalBook>();
                 continue;
+            case UIMSG_Game_OpenSaveGameDialog:
+                if (engine->gameTitle() == GameTitle::MM8 && mm8::takeRosterAdmissionCheckpointHandoff(uMessageParam)) {
+                    engine->_messageQueue->clear();
+                    pDialogueWindow = nullptr;
+                    onEscape(); // Retire the Inn only after its selectOption callback has returned.
+                    _menu->MenuLoop(true);
+                }
+                continue; // Canceled/stale Inn requests never open a later menu or fall through legacy routing.
             case UIMSG_Escape:
                 back_to_game();
                 engine->_messageQueue->clear();

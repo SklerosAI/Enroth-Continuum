@@ -58,7 +58,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         definition.birthYear > rules.initialYear || definition.hireCost < 0 || definition.experience < 0 ||
         (definition.requiredQuestBit && (*definition.requiredQuestBit < 1 || *definition.requiredQuestBit > 512)))
         throw Exception("MM8 custom recruit has invalid class, progression or hiring rules");
-    if (rules.initialYear < 1172 || rules.combat.statBonusSteps.back().threshold != 0)
+    if (rules.initialYear < 1172 || rules.initialYear > 100000 || rules.combat.statBonusSteps.back().threshold != 0)
         throw Exception("MM8 custom recruit needs matching copied calendar and stat rules");
     for (int cap : rules.effectiveSkillCaps)
         if (cap < 0 || cap > 63)
@@ -218,6 +218,18 @@ StagedCustomRecruit makeCustomRecruitAtYear(const CustomRecruitCatalog &catalog,
     result.character = std::make_unique<Character>();
     applyMM8ExtendedCharacter(*result.backing, context, result.character.get());
     return result;
+}
+
+void validateCustomRecruitNewGame(const CustomRecruitCatalog &catalog, const MM8ExtendedCharacterContext &context) {
+    MM8ExtendedRoster batch;
+    batch.occupiedInstanceIds.push_back("mm8:roster-0");
+    for (const auto &instance : catalog.instances()) {
+        const MM8ForkCharacterBinding binding{instance.instanceId, instance.definitionId, instance.definitionVersion, 50 + batch.characters.size()};
+        auto candidate = makeCustomRecruitAtYear(catalog, binding, context, 1172);
+        batch.characters.push_back(std::move(*candidate.backing));
+    }
+    Blob checked;
+    encodeMM8ExtendedRoster(batch, GameTitle::MM8, &checked);
 }
 
 static void requireManifestKeys(const Json &value, std::initializer_list<std::string_view> allowed) {

@@ -11,7 +11,7 @@ class Menu {
     Menu();
     ~Menu();
 
-    void MenuLoop();
+    void MenuLoop(bool beginSave = false);
 
  private:
      std::shared_ptr<Io::Mouse> mouse = nullptr;

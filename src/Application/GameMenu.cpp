@@ -9,6 +9,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
@@ -34,6 +35,7 @@
 
 #include "Media/Audio/AudioPlayer.h"
 #include "Utility/MapAccess.h"
+#include "Utility/Exception.h"
 
 enum class CurrentConfirmationState {
     CONFIRM_NONE,
@@ -49,6 +51,15 @@ std::unordered_set<InputAction> key_map_conflicted;  // 506E6C
 std::unordered_map<InputAction, PlatformKey> curr_key_map;
 
 void Game_StartNewGameWhilePlaying(bool force_start) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        try {
+            mm8::validateLiveRecruitNewGame();
+        } catch (const Exception &error) {
+            engine->_statusBar->setEvent("New Game unavailable: " + std::string(error.what()));
+            confirmationState = CONFIRM_NONE;
+            return;
+        }
+    }
     if (confirmationState == CONFIRM_NEW_GAME || force_start) {
         engine->_messageQueue->clear();
         // pGUIWindow_CurrentMenu->Release();
@@ -407,11 +418,14 @@ void Menu::EventLoop() {
     }
 }
 
-void Menu::MenuLoop() {
+void Menu::MenuLoop(bool beginSave) {
     gameTimer->setPaused(true);
-    current_screen_type = SCREEN_MENU;
+    current_screen_type = beginSave ? SCREEN_SAVEGAME : SCREEN_MENU;
 
-    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
+    if (beginSave)
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_Save>();
+    else
+        pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_GameMenu>();
     confirmationState = CONFIRM_NONE;
 
     gamma_preview_image = GraphicsImage::Create(render->MakeViewportScreenshot(155, 117));

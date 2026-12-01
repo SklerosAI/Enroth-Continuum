@@ -1,0 +1,190 @@
+#include "MM8RosterAdmission.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Engine.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
+#include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8SessionSchema.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+
+#include "Utility/Exception.h"
+
+int mm8RecruitAdmissionYear(Time playingTime) {
+    const auto upperExclusive = Time::fromYears(100000 - 1172 + 1);
+    if (playingTime.ticks() < 0 || playingTime >= upperExclusive)
+        throw Exception("MM8 recruit admission calendar is outside supported years1172..100000");
+    return playingTime.toCivilTime(1172).year;
+}
+
+struct MM8RosterAdmissionPlan::State {
+    const Party *source;
+    const MM8SessionResources *resources;
+    const mm8::CustomRecruitCatalog *catalog;
+    Blob baseline;
+    Blob proposed;
+    std::unique_ptr<MM8StagedSession> staged;
+    std::unique_ptr<MM8RosterAdmissionBackingCommit> receipt;
+    bool consumed = false;
+};
+
+MM8RosterAdmissionPlan::MM8RosterAdmissionPlan() = default;
+MM8RosterAdmissionPlan::~MM8RosterAdmissionPlan() = default;
+MM8RosterAdmissionPlan::MM8RosterAdmissionPlan(MM8RosterAdmissionPlan &&) noexcept = default;
+MM8RosterAdmissionPlan &MM8RosterAdmissionPlan::operator=(MM8RosterAdmissionPlan &&) noexcept = default;
+
+static MM8SaveEnvelope captureAdmissionBaseline(const MM8FreshSessionSource &source, const MM8SessionResources &resources) {
+    (void)mm8RecruitAdmissionYear(source.party.playing_time);
+    const auto retained = retainMM8SessionPacket(source.party);
+    if (!retained)
+        throw Exception("Save this campaign before adding newly configured recruits");
+    return captureMM8RetainedSession(source, resources, *retained);
+}
+
+static std::string admissionReference(const Party &party, int value, bool oneBased) {
+    const int empty = oneBased ? 0 : -1;
+    if (value == empty)
+        return {};
+    if (value < (oneBased ? 1 : 0))
+        throw Exception("MM8 admission found invalid buff provenance");
+    const size_t index = static_cast<size_t>(value - (oneBased ? 1 : 0));
+    if (index >= party.pCharacters.rosterSize())
+        throw Exception("MM8 admission buff provenance has no retained body");
+    return party.pCharacters.mm8BindingForRoster(index).instanceId;
+}
+
+static MM8ExtendedRoster nativeAdmissionMetadata(const Party &party) {
+    MM8ExtendedRoster result;
+    for (size_t slot = 0; slot < party.pCharacters.size(); ++slot)
+        result.occupiedInstanceIds.push_back(party.pCharacters.mm8BindingForRoster(party.pCharacters.rosterIdAt(slot)).instanceId);
+    for (int slot = 0; slot < 20; ++slot) {
+        const auto key = static_cast<PartyBuff>(slot);
+        const auto &buff = party.pPartyBuffs[key];
+        auto &row = result.partyBuffs[slot];
+        row.casterInstanceId = admissionReference(party, buff.caster, false);
+        if (mm8ExtendedBuffMetadataRole(key) == MM8BuffMetadataRole::POWER)
+            row.powerInstanceId = admissionReference(party, buff.power, true);
+        if (mm8ExtendedBuffMetadataRole(key) == MM8BuffMetadataRole::OVERLAY)
+            row.overlayInstanceId = admissionReference(party, buff.overlayId, true);
+    }
+    return result;
+}
+
+MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &source, const MM8SessionResources &resources,
+                                                std::span<const std::string> requestedInstanceIds) {
+    if (!resources.customRecruits || requestedInstanceIds.empty())
+        throw Exception("Choose one or more configured recruits to add to this campaign");
+    const int currentYear = mm8RecruitAdmissionYear(source.party.playing_time);
+    const auto &catalog = *resources.customRecruits;
+    std::set<std::string> selected;
+    for (const auto &id : requestedInstanceIds)
+        if (!selected.insert(id).second || source.party.pCharacters.mm8RosterForInstance(id))
+            throw Exception("MM8 admission contains a duplicate or already retained instance");
+    auto current = captureAdmissionBaseline(source, resources);
+    MM8RosterAdmissionPlan result;
+    result._state = std::make_unique<MM8RosterAdmissionPlan::State>();
+    auto &state = *result._state;
+    state.source = &source.party;
+    state.resources = &resources;
+    state.catalog = resources.customRecruits;
+    serialize(current, &state.baseline);
+    const auto features = readMM8SessionOwnerFeatures(current);
+    MM8ExtendedRoster extra;
+    if (features.requiresExtendedRoster)
+        decodeMM8ExtendedRoster(current.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &extra);
+    else
+        extra = nativeAdmissionMetadata(source.party);
+    MM8ForkState fork;
+    decodeMM8ForkState(current.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
+    const MM8ExtendedCharacterContext context = {resources.portraits, resources.inventory, resources.presentation, resources.beacons};
+    std::vector<Character> bodies;
+    std::vector<MM8ForkCharacterBinding> bindings;
+    std::vector<uint8_t> paid;
+    for (const auto &id : selected) {
+        const auto found = std::ranges::find(catalog.instances(), id, &mm8::CustomRecruitInstance::instanceId);
+        if (found == catalog.instances().end())
+            throw Exception("Requested MM8 recruit instance is not configured");
+        const MM8ForkCharacterBinding binding{id, found->definitionId, found->definitionVersion,
+            source.party.pCharacters.rosterSize() + bindings.size()};
+        auto fresh = mm8::makeCustomRecruitAtYear(catalog, binding, context, currentYear);
+        bodies.push_back(std::move(*fresh.character));
+        bindings.push_back(binding);
+        paid.push_back(0);
+        extra.characters.push_back(std::move(*fresh.backing));
+        fork.characters.push_back({binding.instanceId, binding.definitionId, binding.definitionVersion, false});
+    }
+    auto expanded = source.party.pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+    validateMM8ExtendedRosterBindings(extra, expanded.mm8Bindings());
+    Blob extraBytes;
+    encodeMM8ExtendedRoster(extra, GameTitle::MM8, &extraBytes); // Actual16MiB/reference/preview capacity, not an estimate.
+    Blob forkBytes;
+    encodeMM8ForkState(fork, GameTitle::MM8, &forkBytes);
+    current.upsert(MM8_EXTENDED_ROSTER_ENTRY, std::move(extraBytes));
+    current.upsert(MM8_FORK_STATE_ENTRY, std::move(forkBytes));
+    current.upsert(MM8_SESSION_SCHEMA_ENTRY, makeMM8SessionSchema(GameTitle::MM8, true, features.requiresSpriteCarrier));
+    serialize(current, &state.proposed);
+    state.staged = std::make_unique<MM8StagedSession>(state.proposed, resources);
+    state.receipt = std::make_unique<MM8RosterAdmissionBackingCommit>(source.party, std::move(expanded), *state.staged);
+    return result;
+}
+
+const MM8StagedSession &MM8RosterAdmissionPlan::checkpoint() const {
+    if (!_state)
+        throw Exception("MM8 admission plan has no proposal");
+    return *_state->staged;
+}
+
+void MM8RosterAdmissionPlan::validate(const MM8FreshSessionSource &current, const MM8SessionResources &resources) const {
+    if (!_state || _state->consumed || _state->source != &current.party || _state->resources != &resources ||
+        _state->catalog != resources.customRecruits || !_state->receipt->stillCurrent())
+        throw Exception("MM8 admission plan is stale or belongs to different resources");
+    auto now = captureAdmissionBaseline(current, resources);
+    Blob bytes;
+    serialize(now, &bytes);
+    if (bytes.str() != _state->baseline.str())
+        throw Exception("MM8 campaign changed after admission preparation");
+    const MM8StagedSession checked(_state->proposed, resources); // Includes selected definition/version compatibility.
+}
+
+bool MM8RosterAdmissionPlan::writeAndPublish(Party &party, const MM8FreshSessionSource &current, const MM8SessionResources &resources,
+    const std::filesystem::path &profile, std::string_view slot, const atomic_save::AtomicSaveFault &fault) {
+    if (&party != &current.party)
+        throw Exception("MM8 admission publication target differs from its source");
+    validate(current, resources); // All allocations and whole-packet/source preflight happen before IO.
+    _state->receipt->refreshLiveBodies(party); // Same-wire fractions are preserved, not overwritten by an older copy.
+    try {
+        mm8::writeSessionFile(GameTitle::MM8, profile, slot,
+            std::span(reinterpret_cast<const uint8_t *>(_state->proposed.data()), _state->proposed.size()), resources, fault);
+    } catch (const atomic_save::CommitUncertain &) {
+        _state->consumed = true;
+        clearMM8SessionBacking();
+        throw;
+    }
+    _state->consumed = true;
+    if (!_state->receipt->commit(party)) {
+        clearMM8SessionBacking();
+        return false;
+    }
+    return true;
+}
+
+void mm8::validateLiveRecruitNewGame() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources)
+        return;
+    const auto &resources = engine->_mm8SessionResources->view();
+    if (resources.customRecruits)
+        validateCustomRecruitNewGame(*resources.customRecruits,
+            {resources.portraits, resources.inventory, resources.presentation, resources.beacons});
+}

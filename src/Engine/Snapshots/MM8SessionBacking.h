@@ -9,6 +9,7 @@
 
 struct Party;
 class MM8StagedSession;
+class PartyCharacters;
 class MM8SaveEnvelope;
 struct MM8SessionBackingOwner;
 
@@ -48,6 +49,26 @@ class MM8SessionBackingCommit {
  private:
     uint64_t _generation;
     std::unique_ptr<MM8SessionBackingOwner> _next;
+};
+
+/**
+ * Dedicated append-only admission receipt. Ordinary save commits still require an identical roster shape.
+ * Construction validates the old prefix, unchanged occupied order/receipts and complete candidate bindings.
+ * The owner must additionally verify complete source state/resources before IO. Publish only after confirmed IO.
+ */
+class MM8RosterAdmissionBackingCommit {
+ public:
+    MM8RosterAdmissionBackingCommit(const Party &party, PartyCharacters expanded, const MM8StagedSession &session);
+    ~MM8RosterAdmissionBackingCommit();
+    bool stillCurrent() const noexcept;
+    /** Before IO, retain same-wire fractional/ephemeral changes from the current old bank. May allocate. */
+    void refreshLiveBodies(const Party &party);
+    /** One noexcept publication of the expanded common body bank and its preallocated next receipt. */
+    bool commit(Party &party) noexcept;
+
+ private:
+    struct State;
+    std::unique_ptr<State> _state;
 };
 
 /** Full live Party reset invalidates its old session receipt before initialization. Detached copies do not. */

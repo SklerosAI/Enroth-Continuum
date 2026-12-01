@@ -12,7 +12,10 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
+#include "GUI/UI/UIMainMenu.h"
 #include "Engine/EngineGlobals.h"
+#include "Utility/Exception.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Image.h"
@@ -269,7 +272,13 @@ void CreateParty_EventLoop() {
             break;
         case UIMSG_PlayerCreationClickReset:
             new OnButtonClick({527, 431}, {0, 0}, pPlayerCreationUI_BtnReset);
-            pParty->Reset();
+            try {
+                pParty->Reset();
+            } catch (const Exception &error) {
+                if (engine->gameTitle() != GameTitle::MM8)
+                    throw;
+                engine->_statusBar->setEvent("New Game unavailable: " + std::string(error.what()));
+            }
             break;
         case UIMSG_PlayerCreationRemoveUpSkill:
         {
@@ -316,6 +325,15 @@ void CreateParty_EventLoop() {
 }
 
 bool PartyCreationUI_Loop() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        try {
+            mm8::validateLiveRecruitNewGame();
+        } catch (const Exception &error) {
+            GUIWindow_MainMenu::queueRefusal("New Game unavailable: " + std::string(error.what()) + ". Existing campaigns can still be loaded.");
+            SetCurrentMenuID(MENU_MAIN);
+            return false;
+        }
+    }
     pAudioPlayer->MusicStop();
     gameTimer->setPaused(true);
 

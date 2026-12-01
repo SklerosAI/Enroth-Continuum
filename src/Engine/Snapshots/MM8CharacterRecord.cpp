@@ -29,6 +29,11 @@ static constexpr size_t spellsOffset = 0x406;
 static constexpr size_t receiptOffset = 0x1BF0;
 static constexpr size_t bookOffset = 0x1C44;
 static constexpr size_t quickSpellOffset = 0x1C45;
+static constexpr size_t faceOffset = 0x353;
+static constexpr size_t voiceOffset = 0x1BE4;
+static constexpr size_t previousVoiceOffset = 0x1BE8;
+static constexpr size_t previousFaceOffset = 0x1BEC;
+static constexpr size_t recoveryOffset = 0x1BF2;
 static constexpr size_t attributesOffset = 0x354;
 static constexpr size_t armorClassBonusOffset = 0x370;
 static constexpr size_t ageBonusOffset = 0x376;
@@ -176,6 +181,72 @@ void MM8CharacterRecord::setBirthYear(int64_t year) {
     if (year < std::numeric_limits<int32_t>::min() || year > std::numeric_limits<int32_t>::max())
         throw Exception("Native MM8 birth year does not fit its signed32 backing");
     writeInteger(birthYearOffset, 4, static_cast<uint64_t>(year));
+}
+
+static size_t conditionOffset(int nativeSlot) {
+    if (nativeSlot < 0 || nativeSlot >= 20)
+        throw Exception("Native MM8 condition slot {} is outside its 20 timestamps", nativeSlot);
+    return static_cast<size_t>(nativeSlot) * 8;
+}
+
+int64_t MM8CharacterRecord::conditionTicks(int nativeSlot) const {
+    return readSignedInteger(conditionOffset(nativeSlot), 8);
+}
+
+void MM8CharacterRecord::setConditionTicks(int nativeSlot, int64_t ticks) {
+    writeInteger(conditionOffset(nativeSlot), 8, static_cast<uint64_t>(ticks));
+}
+
+uint16_t MM8CharacterRecord::recoveryTicks() const {
+    return static_cast<uint16_t>(readInteger(recoveryOffset, 2));
+}
+
+void MM8CharacterRecord::setRecoveryTicks(uint64_t ticks) {
+    if (ticks > std::numeric_limits<uint16_t>::max())
+        throw Exception("Native MM8 recovery does not fit its unsigned16 backing");
+    writeInteger(recoveryOffset, 2, ticks);
+}
+
+int MM8CharacterRecord::face() const {
+    return readByte(faceOffset);
+}
+
+void MM8CharacterRecord::setFace(int face) {
+    if (face < 0 || face > std::numeric_limits<uint8_t>::max())
+        throw Exception("Native MM8 face does not fit its byte backing");
+    writeByte(faceOffset, face);
+}
+
+static void requireSignedDword(int64_t value) {
+    if (value < std::numeric_limits<int32_t>::min() || value > std::numeric_limits<int32_t>::max())
+        throw Exception("Native MM8 appearance value does not fit its signed32 backing");
+}
+
+int32_t MM8CharacterRecord::voice() const {
+    return static_cast<int32_t>(readSignedInteger(voiceOffset, 4));
+}
+
+void MM8CharacterRecord::setVoice(int64_t voice) {
+    requireSignedDword(voice);
+    writeInteger(voiceOffset, 4, static_cast<uint64_t>(voice));
+}
+
+int32_t MM8CharacterRecord::previousVoice() const {
+    return static_cast<int32_t>(readSignedInteger(previousVoiceOffset, 4));
+}
+
+void MM8CharacterRecord::setPreviousVoice(int64_t voice) {
+    requireSignedDword(voice);
+    writeInteger(previousVoiceOffset, 4, static_cast<uint64_t>(voice));
+}
+
+int32_t MM8CharacterRecord::previousFace() const {
+    return static_cast<int32_t>(readSignedInteger(previousFaceOffset, 4));
+}
+
+void MM8CharacterRecord::setPreviousFace(int64_t face) {
+    requireSignedDword(face);
+    writeInteger(previousFaceOffset, 4, static_cast<uint64_t>(face));
 }
 
 Class MM8CharacterRecord::classType() const {

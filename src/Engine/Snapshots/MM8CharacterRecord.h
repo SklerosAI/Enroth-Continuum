@@ -55,6 +55,22 @@ class MM8CharacterRecord {
     int32_t birthYear() const;
     void setBirthYear(int64_t year);
 
+    /** Raw signed condition timestamps, including the two slots without supported runtime meanings. */
+    int64_t conditionTicks(int nativeSlot) const;
+    void setConditionTicks(int nativeSlot, int64_t ticks);
+    uint16_t recoveryTicks() const;
+    void setRecoveryTicks(uint64_t ticks);
+
+    /** Raw appearance backing. Runtime face/voice support and derived sex require explicit MM8 portrait rules. */
+    int face() const;
+    void setFace(int face);
+    int32_t voice() const;
+    void setVoice(int64_t voice);
+    int32_t previousVoice() const;
+    void setPreviousVoice(int64_t voice);
+    int32_t previousFace() const;
+    void setPreviousFace(int64_t face);
+
     Class classType() const;
     void setClassType(Class classType);
     CombinedSkillValue skill(Skill skill) const;

@@ -1,9 +1,11 @@
 #include "MM8CharacterSnapshot.h"
 
+#include <array>
 #include <limits>
 #include <type_traits>
 #include <utility>
 
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
@@ -123,5 +125,99 @@ void captureMM8CharacterAttributes(const Character &src, const MM8CharacterRecor
     staged.setArmorClassBonus(src.sACModifier);
     staged.setAgeBonus(src.sAgeModifier);
     staged.setBirthYear(src.uBirthYear);
+    *dst = staged;
+}
+
+static constexpr std::array<Condition, 18> nativeConditions = {
+    CONDITION_CURSED, CONDITION_WEAK, CONDITION_SLEEP, CONDITION_FEAR, CONDITION_DRUNK, CONDITION_INSANE,
+    CONDITION_POISON_WEAK, CONDITION_DISEASE_WEAK, CONDITION_POISON_MEDIUM, CONDITION_DISEASE_MEDIUM,
+    CONDITION_POISON_SEVERE, CONDITION_DISEASE_SEVERE, CONDITION_PARALYZED, CONDITION_UNCONSCIOUS,
+    CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED, CONDITION_ZOMBIE,
+};
+
+static void requireNativeConditions(const MM8CharacterRecord &record) {
+    for (int slot = 0; slot < 18; ++slot)
+        if (record.conditionTicks(slot) < 0)
+            throw Exception("Negative native MM8 condition timestamps have no equivalent runtime active state");
+    if (record.conditionTicks(18) != 0 || record.conditionTicks(19) != 0)
+        throw Exception("Native MM8 condition slots 18 and 19 have no supported runtime meaning");
+}
+
+void applyMM8CharacterConditions(const MM8CharacterRecord &src, Character *dst) {
+    requireNativeConditions(src);
+    Character staged = *dst;
+    staged.conditions.resetAll();
+    for (size_t slot = 0; slot < nativeConditions.size(); ++slot)
+        staged.conditions.set(nativeConditions[slot], Time::fromTicks(src.conditionTicks(slot)));
+    *dst = std::move(staged);
+}
+
+void captureMM8CharacterConditions(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst) {
+    requireNativeConditions(backing);
+    if (src.conditions.get(CONDITION_GOOD).ticks() != 0)
+        throw Exception("Runtime Good is a virtual state, not a native MM8 timestamp condition");
+    MM8CharacterRecord staged = backing;
+    for (size_t slot = 0; slot < nativeConditions.size(); ++slot) {
+        const int64_t ticks = src.conditions.get(nativeConditions[slot]).ticks();
+        if (ticks < 0)
+            throw Exception("Negative runtime condition timestamps cannot retain native MM8 active semantics");
+        staged.setConditionTicks(slot, ticks);
+    }
+    *dst = staged;
+}
+
+static Sex nativeAppearanceSex(const MM8CharacterRecord &record, const mm8::PortraitRules &rules) {
+    for (int face : {record.face(), record.previousFace()})
+        if (face < 0 || face >= static_cast<int>(rules.stems.size()) || rules.stems[face].empty())
+            throw Exception("Native MM8 face {} has no supported portrait art", face);
+    for (int voice : {record.voice(), record.previousVoice()}) {
+        // Native speech tables have additional columns, but the current runtime sex lookup covers only 28 voices.
+        if (voice < 0 || voice >= static_cast<int>(rules.sexes.size()) ||
+            (rules.sexes[voice] != SEX_MALE && rules.sexes[voice] != SEX_FEMALE))
+            throw Exception("Native MM8 voice {} has no supported runtime dispatch", voice);
+    }
+    // Native GetSex defaults to the current face. Beyond its 28-entry dispatch, it returns male.
+    const Sex sex = record.face() < static_cast<int>(rules.sexes.size()) ? rules.sexes[record.face()] : SEX_MALE;
+    if (sex != SEX_MALE && sex != SEX_FEMALE)
+        throw Exception("Native MM8 face has an unsupported derived sex");
+    return sex;
+}
+
+void applyMM8CharacterAppearance(const MM8CharacterRecord &src, const mm8::PortraitRules &rules, Character *dst) {
+    const Sex sex = nativeAppearanceSex(src, rules);
+    Character staged = *dst;
+    staged.uCurrentFace = static_cast<uint8_t>(src.face());
+    staged.uVoiceID = src.voice();
+    staged.uPrevVoiceID = src.previousVoice();
+    staged.uPrevFace = src.previousFace();
+    staged.uSex = sex;
+    *dst = std::move(staged);
+}
+
+void captureMM8CharacterAppearance(const Character &src, const MM8CharacterRecord &backing,
+                                  const mm8::PortraitRules &rules, MM8CharacterRecord *dst) {
+    nativeAppearanceSex(backing, rules);
+    MM8CharacterRecord staged = backing;
+    staged.setFace(src.uCurrentFace);
+    staged.setVoice(src.uVoiceID);
+    staged.setPreviousVoice(src.uPrevVoiceID);
+    staged.setPreviousFace(src.uPrevFace);
+    if (nativeAppearanceSex(staged, rules) != src.uSex)
+        throw Exception("Runtime MM8 sex is inconsistent with native face-derived identity");
+    *dst = staged;
+}
+
+void applyMM8CharacterRecovery(const MM8CharacterRecord &src, Character *dst) {
+    Character staged = *dst;
+    staged.timeToRecovery = Duration::fromTicks(src.recoveryTicks());
+    *dst = std::move(staged);
+}
+
+void captureMM8CharacterRecovery(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst) {
+    const int64_t ticks = src.timeToRecovery.ticks();
+    if (ticks < 0 || ticks > std::numeric_limits<uint16_t>::max())
+        throw Exception("Runtime MM8 recovery is outside native unsigned16 ticks");
+    MM8CharacterRecord staged = backing;
+    staged.setRecoveryTicks(static_cast<uint64_t>(ticks));
     *dst = staged;
 }

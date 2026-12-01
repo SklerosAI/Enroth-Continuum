@@ -14,6 +14,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Random/Random.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -134,7 +135,7 @@ CastResult castDarkElfVampireSpell(CastSpellInfo *cast, int spellLevel, Mastery 
 
     switch (cast->uSpellID) {
     case SPELL_DARK_ELF_GLAMOUR:
-        caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR].Apply(expiryIn(glamourSeconds(mastery, spellLevel)), mastery, (spellLevel + 5) / 2, 0, 0);
+        applyPersonalBuff(&caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR], expiryIn(glamourSeconds(mastery, spellLevel)), mastery, (spellLevel + 5) / 2);
         return CAST_RESULT_SUCCEEDED;
     case SPELL_DARK_ELF_TRAVELERS_BOON: {
         const Time expiry = expiryIn(travelersBoonSeconds(mastery, spellLevel));
@@ -151,10 +152,10 @@ CastResult castDarkElfVampireSpell(CastSpellInfo *cast, int spellLevel, Mastery 
         launchProjectile(cast, spellLevel, mastery, sprite, target, direction);
         return CAST_RESULT_SUCCEEDED;
     case SPELL_VAMPIRE_LEVITATE:
-        caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE].Apply(expiryIn(levitateSeconds(mastery, spellLevel)), mastery, 0, 0, 0);
+        applyPersonalBuff(&caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_LEVITATE], expiryIn(levitateSeconds(mastery, spellLevel)), mastery, 0);
         return CAST_RESULT_SUCCEEDED;
     case SPELL_VAMPIRE_MISTFORM:
-        caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(expiryIn(600 * spellLevel), mastery, 0, 0, 0);
+        applyPersonalBuff(&caster.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM], expiryIn(600 * spellLevel), mastery, 0);
         return CAST_RESULT_SUCCEEDED;
     default:
         assert(false);

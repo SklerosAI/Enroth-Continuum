@@ -40,6 +40,7 @@
 #include "Engine/Spells/MM8SpellCasts.h"
 #include "Engine/Spells/MM8SharedSpells2.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/MM6/MM6ArtifactEffects.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/MM6/MM6ElementalSpells.h"
@@ -66,6 +67,12 @@
 #include "Utility/Segment.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
+
+static bool applyPersonalBuff(SpellBuff &buff, Time expiry, Mastery mastery, int power, int overlayId) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::applyPersonalBuff(&buff, expiry, mastery, static_cast<uint16_t>(power), overlayId);
+    return buff.Apply(expiry, mastery, power, overlayId, -1);
+}
 
 static int mm8PartyBuffCastMetadata(const CastSpellInfo *cast) {
     if (engine->gameTitle() != GameTitle::MM8)
@@ -1197,8 +1204,8 @@ void CastSpellInfoHelpers::castSpell() {
                     if (engine->gameTitle() == GameTitle::MM8)
                         spell_power = mm8::regenerationPower(spell_mastery);
                     spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
-                    pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_REGENERATION]
-                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, 0, -1);
+                    applyPersonalBuff(pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_REGENERATION],
+                        pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_power, 0);
                     break;
                 }
 
@@ -1306,12 +1313,12 @@ void CastSpellInfoHelpers::castSpell() {
                     int spell_power = spell_level + 5;
                     if (spell_mastery == MASTERY_NOVICE) {
                         spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
-                        pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_BLESS]
-                            .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                        applyPersonalBuff(pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_BLESS],
+                            pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0);
                     } else {
                         for (size_t i = 0; i < pParty->pCharacters.size(); i++) {
-                            pParty->pCharacters[i].pCharacterBuffs[CHARACTER_BUFF_BLESS]
-                                .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                            applyPersonalBuff(pParty->pCharacters[i].pCharacterBuffs[CHARACTER_BUFF_BLESS],
+                                pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0);
                         }
                         spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     }
@@ -2135,8 +2142,8 @@ void CastSpellInfoHelpers::castSpell() {
                     // LODWORD(spellduration) = 300;
                     if (!pCastSpell->targetPid) {
                         spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
-                        pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_FATE]
-                            .Apply(pParty->GetPlayingTime() + Duration::fromMinutes(5), spell_mastery, spell_power, 0, -1);
+                        applyPersonalBuff(pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_FATE],
+                            pParty->GetPlayingTime() + Duration::fromMinutes(5), spell_mastery, spell_power, 0);
                     } else if (pCastSpell->targetPid.type() == OBJECT_Actor) {
                         int monster_id = pCastSpell->targetPid.id();
                         pActors[monster_id].buffs[ACTOR_BUFF_FATE]
@@ -2205,12 +2212,12 @@ void CastSpellInfoHelpers::castSpell() {
 
                     if (spell_mastery == MASTERY_NOVICE || spell_mastery == MASTERY_EXPERT) {
                         spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
-                        pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_PRESERVATION]
-                            .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0, -1);
+                        applyPersonalBuff(pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_PRESERVATION],
+                            pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0);
                     } else {
                         for (Character &character : pParty->pCharacters) {
-                            character.pCharacterBuffs[CHARACTER_BUFF_PRESERVATION]
-                                .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0, -1);
+                            applyPersonalBuff(character.pCharacterBuffs[CHARACTER_BUFF_PRESERVATION],
+                                pParty->GetPlayingTime() + spell_duration, spell_mastery, 0, 0);
                         }
                         spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     }
@@ -2910,13 +2917,13 @@ void CastSpellInfoHelpers::castSpell() {
                     if (spell_mastery == MASTERY_GRANDMASTER) {
                         spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                         for (Character &character : pParty->pCharacters) {
-                            character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS]
-                                .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_level, spell_level, -1);
+                            applyPersonalBuff(character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS],
+                                pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_level, spell_level);
                         }
                     } else {
-                    spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
-                    pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS]
-                        .Apply(pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_level, spell_level, -1);
+                        spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
+                        applyPersonalBuff(pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS],
+                            pParty->GetPlayingTime() + Duration::fromHours(spell_level), spell_mastery, spell_level, spell_level);
                     }
                     break;
                 }
@@ -3118,8 +3125,8 @@ void CastSpellInfoHelpers::castSpell() {
                     }
                     bool player_weak = false;
                     for (Character &character : pParty->pCharacters) {
-                       character.pCharacterBuffs[CHARACTER_BUFF_BLESS]
-                            .Apply(pParty->GetPlayingTime() + other_duration, spell_mastery, target_skill_level, 0, -1);
+                        applyPersonalBuff(character.pCharacterBuffs[CHARACTER_BUFF_BLESS],
+                            pParty->GetPlayingTime() + other_duration, spell_mastery, target_skill_level, 0);
                         if (character.conditions.has(CONDITION_WEAK)) {
                             player_weak = true;
                         }
@@ -3421,12 +3428,12 @@ void CastSpellInfoHelpers::castSpell() {
                     int spell_power = spell_level + 5;
                     if (spell_mastery != MASTERY_MASTER && spell_mastery != MASTERY_GRANDMASTER) {
                         spell_fx_renderer->SetPlayerBuffAnim(pCastSpell->uSpellID, pCastSpell->targetCharacterIndex);
-                        pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION]
-                            .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                        applyPersonalBuff(pParty->pCharacters[pCastSpell->targetCharacterIndex].pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION],
+                            pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0);
                     } else {
                         for (Character &character : pParty->pCharacters) {
-                            character.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION]
-                                .Apply(pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0, -1);
+                            applyPersonalBuff(character.pCharacterBuffs[CHARACTER_BUFF_PAIN_REFLECTION],
+                                pParty->GetPlayingTime() + spell_duration, spell_mastery, spell_power, 0);
                         }
                         spell_fx_renderer->SetPartyBuffAnim(pCastSpell->uSpellID);
                     }

@@ -1,6 +1,7 @@
 #include "MM8FreshPartyCapture.h"
 
 #include <array>
+#include <memory>
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -8,6 +9,7 @@
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8BeaconResources.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
 #include "Engine/Snapshots/MM8PartyServices.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -15,8 +17,8 @@
 #include "Utility/Exception.h"
 
 void requireMM8SupportedPartyState(const Party &party) {
-    if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize)
-        throw Exception("Native MM8 state coverage requires the original roster shape");
+    if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() < MM8PartyRecord::rosterSize)
+        throw Exception("MM8 state coverage requires all original native records");
     for (const Character &character : party.pCharacters.roster()) {
         if (character._some_attack_bonus || character._melee_dmg_bonus || character._ranged_atk_bonus || character._ranged_dmg_bonus ||
             character.uFullHealthBonus || character._health_related || character.uFullManaBonus || character._mana_related ||
@@ -34,11 +36,55 @@ void requireMM8SupportedPartyState(const Party &party) {
         throw Exception("MM8 first-session capture needs explicit remaining service/effect or fork-state ownership");
 }
 
+static void restrictToNativeCore(Party *party, bool allowEmptyNativeParty) {
+    const size_t fullRosterSize = party->pCharacters.rosterSize();
+    if (fullRosterSize > MM8PartyRecord::rosterSize && !allowEmptyNativeParty)
+        throw Exception("MM8 additional characters need a validated required extension before native core capture");
+    auto native = party->pCharacters.nativeMM8View();
+    if (native.empty() && !allowEmptyNativeParty)
+        throw Exception("Empty MM8 native occupancy needs a validated required extension");
+    for (int slot = 0; slot < 20; ++slot) {
+        const auto key = static_cast<PartyBuff>(slot);
+        auto &buff = party->pPartyBuffs[key];
+        if (buff.caster >= MM8PartyRecord::rosterSize) {
+            if (static_cast<size_t>(buff.caster) >= fullRosterSize)
+                throw Exception("MM8 native core caster has no retained custom instance");
+            buff.caster = -1;
+        }
+        const auto role = mm8ExtendedBuffMetadataRole(key);
+        // These words encode roster+1 only for their audited metadata roles. Real damage/drain powers and
+        // physical overlay handles in other roles must never be mistaken for custom character references.
+        if (role == MM8BuffMetadataRole::POWER && buff.power > MM8PartyRecord::rosterSize) {
+            if (buff.power > fullRosterSize)
+                throw Exception("MM8 native core POWER metadata has no retained custom instance");
+            buff.power = 0;
+        }
+        if (role == MM8BuffMetadataRole::OVERLAY && buff.overlayId > MM8PartyRecord::rosterSize) {
+            if (buff.overlayId > fullRosterSize)
+                throw Exception("MM8 native core OVERLAY metadata has no retained custom instance");
+            buff.overlayId = 0;
+        }
+    }
+    party->pCharacters = std::move(native);
+    party->setActiveCharacterIndex(-1); // Native selected-character policy is a separate session/UI owner.
+}
+
+std::unique_ptr<Party> makeMM8NativePartyCoreView(const Party &source, bool allowEmptyNativeParty) {
+    requireMM8SupportedPartyState(source);
+    auto result = std::make_unique<Party>(source);
+    restrictToNativeCore(result.get(), allowEmptyNativeParty);
+    return result;
+}
+
 static MM8PartyCapture captureParty(const Party &source, const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
-    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services) {
+    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
+    bool allowEmptyNativeParty) {
     requireMM8SupportedPartyState(source);
     auto prepared = prepareMM8CaptureCoordinates(source);
+    const auto nativeFork = makeMM8NativeForkContext();
+    auto fork = captureMM8ForkState(*prepared, forkContext ? *forkContext : nativeFork);
+    restrictToNativeCore(prepared.get(), allowEmptyNativeParty);
     std::array<MM8BeaconPreviews, MM8PartyRecord::rosterSize> previews;
     for (int roster = 0; roster < MM8PartyRecord::rosterSize; ++roster) {
         auto &preview = previews[roster];
@@ -48,23 +94,24 @@ static MM8PartyCapture captureParty(const Party &source, const MM8PartyRecord &b
             if (const auto &beacon = prepared->pCharacters.rosterAt(roster).vBeacons[slot])
                 preview.images[slot] = beacon->image;
     }
-    auto party = captureMM8PartyFieldGroups(*prepared, backing, portraits, inventory, presentation, beacons, previews);
+    auto party = captureMM8PartyFieldGroups(*prepared, backing, portraits, inventory, presentation, beacons, previews, allowEmptyNativeParty);
     const MM8PartyServicesContext neutralServices(GameTitle::MM8, {});
     captureMM8PartyServices(*prepared, party, services ? *services : neutralServices, &party);
     auto images = captureMM8BeaconResources(prepared->pCharacters);
-    const auto nativeFork = makeMM8NativeForkContext();
-    auto fork = captureMM8ForkState(*prepared, forkContext ? *forkContext : nativeFork);
     return {std::move(party), std::move(images), std::move(fork)};
 }
 
 MM8PartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
-    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services) {
-    return captureParty(source, retainMM8NewSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services);
+    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
+    bool allowEmptyNativeParty) {
+    // Retain from the ORIGINAL full Party instance before any detached/native view is made.
+    return captureParty(source, retainMM8NewSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty);
 }
 
 MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
-    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services) {
-    return captureParty(source, retainMM8ImportedSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services);
+    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
+    bool allowEmptyNativeParty) {
+    return captureParty(source, retainMM8ImportedSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty);
 }

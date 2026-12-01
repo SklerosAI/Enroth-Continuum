@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <string>
 
 #include "Testing/Unit/UnitTest.h"
 
@@ -121,4 +122,35 @@ UNIT_TEST(MM8CapturePreparation, ForeignAndEmptyPartiesCannotBePreparedAsNativeM
     source->pCharacters.configureForTitle(GameTitle::MM8);
     source->pCharacters.setActiveRosterIds({});
     EXPECT_THROW(prepareMM8CaptureCoordinates(*source), Exception);
+}
+
+UNIT_TEST(MM8CapturePreparation, IncludesInactiveCustomBeaconsAndCustomOnlyOccupancyWithoutPublishingLateFailure) {
+    auto source = sourceParty();
+    std::array<Character, 3> bodies;
+    std::array<MM8ForkCharacterBinding, 3> bindings;
+    const std::array<uint8_t, 3> paid = {0, 1, 0};
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        bodies[i].classType = CLASS_MM8_KNIGHT;
+        bindings[i] = {"test:extra-" + std::to_string(i), "test:definition", 1, 50 + i};
+        LloydBeacon beacon;
+        beacon.uBeaconTime = Time::fromHours(12);
+        beacon._partyPos = Vec3f(i + 0.5f, -1.5f, 2.9f);
+        bodies[i].vBeacons[4] = beacon;
+    }
+    source->pCharacters = source->pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+    source->pCharacters.setActiveRosterIds(std::array<size_t, 1>{50});
+    auto prepared = prepareMM8CaptureCoordinates(*source);
+    EXPECT_EQ(prepared->pCharacters.rosterSize(), 53);
+    EXPECT_EQ(prepared->pCharacters.rosterIdAt(0), 50);
+    EXPECT_TRUE(prepared->pCharacters.mm8FirstHirePaid(51));
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        EXPECT_EQ(prepared->pCharacters.rosterAt(50 + i).vBeacons[4]->_partyPos, Vec3f(i + 1, -2, 3));
+        EXPECT_EQ(source->pCharacters.rosterAt(50 + i).vBeacons[4]->_partyPos, Vec3f(i + 0.5f, -1.5f, 2.9f));
+    }
+    source->pCharacters.rosterAt(52).vBeacons[4]->_partyPos.z = std::numeric_limits<float>::infinity();
+    const auto retained = prepared.get();
+    EXPECT_THROW(prepared = prepareMM8CaptureCoordinates(*source), Exception);
+    EXPECT_EQ(prepared.get(), retained);
+    EXPECT_EQ(prepared->pCharacters.rosterAt(52).vBeacons[4]->_partyPos.z, 3);
+    EXPECT_TRUE(std::isinf(source->pCharacters.rosterAt(52).vBeacons[4]->_partyPos.z));
 }

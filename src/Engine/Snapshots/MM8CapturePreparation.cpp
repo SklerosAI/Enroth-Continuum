@@ -29,8 +29,8 @@ static Vec3f prepareCoordinates(const Vec3f &source, bool position) {
 
 std::unique_ptr<Party> prepareMM8CaptureCoordinates(const Party &source) {
     if (source.pCharacters.gameTitle() != GameTitle::MM8 ||
-        source.pCharacters.rosterSize() != MM8PartyRecord::rosterSize || source.pCharacters.empty())
-        throw Exception("Native MM8 capture preparation needs all fifty native records and an occupied party");
+        source.pCharacters.rosterSize() < MM8PartyRecord::rosterSize || source.pCharacters.empty())
+        throw Exception("MM8 capture preparation needs the native fifty retained records and an occupied party");
     auto prepared = std::make_unique<Party>(source);
     prepared->pos = prepareCoordinates(source.pos, true);
     prepared->velocity = prepareCoordinates(source.velocity, false);

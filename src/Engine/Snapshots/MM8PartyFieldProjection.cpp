@@ -28,10 +28,11 @@ struct MM8PartyFieldProjection::CharacterResources {
 };
 
 MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
-                                               const MM8InventoryContext &inventoryContext)
-    : _party(std::make_unique<Party>()), _backing(backing), _portraits(portraits), _inventoryContext(inventoryContext) {
+                                               const MM8InventoryContext &inventoryContext, bool allowEmptyNativeParty)
+    : _party(std::make_unique<Party>()), _backing(backing), _portraits(portraits), _inventoryContext(inventoryContext),
+      _allowEmptyNativeParty(allowEmptyNativeParty) {
     const std::vector<int> nativeMembers = backing.activeRosterIndexes();
-    if (nativeMembers.empty())
+    if (nativeMembers.empty() && !allowEmptyNativeParty)
         throw Exception("MM8 runtime field projection needs at least one occupied native member");
     // Party construction can use the live engine's defaults. Give this detached projection fresh, title-owned
     // character storage so an MM6 engine cannot leave its inventory shape on the first four MM8 records.
@@ -66,8 +67,9 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
 MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
                                                const MM8InventoryContext &inventoryContext,
                                                const MM8CharacterPresentationContext &presentation,
-                                               const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews)
-    : MM8PartyFieldProjection(backing, portraits, inventoryContext) {
+                                               const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews,
+                                               bool allowEmptyNativeParty)
+    : MM8PartyFieldProjection(backing, portraits, inventoryContext, allowEmptyNativeParty) {
     if (previews.size() != MM8PartyRecord::rosterSize)
         throw Exception("Native MM8 character resources need a preview binding for every retained record");
     _characterResources = std::make_unique<CharacterResources>(presentation, beacons,
@@ -96,10 +98,10 @@ const Party &MM8PartyFieldProjection::party() const {
 static MM8PartyRecord captureFieldGroups(const Party &party, const MM8PartyRecord &backing,
     const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
     const MM8CharacterPresentationContext *presentation, const MM8BeaconContext *beacons,
-    std::span<const MM8BeaconPreviews> previews) {
+    std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8 ||
-        party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize || party.pCharacters.empty())
-        throw Exception("Native MM8 capture needs the original fifty records and a nonempty occupied party");
+        party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize || (party.pCharacters.empty() && !allowEmptyNativeParty))
+        throw Exception("Native MM8 capture needs fifty records and explicitly supported occupied order");
     if (presentation || beacons) {
         if (!presentation || !beacons || previews.size() != MM8PartyRecord::rosterSize)
             throw Exception("Native MM8 field capture needs all fifty character resource bindings");
@@ -144,13 +146,13 @@ static MM8PartyRecord captureFieldGroups(const Party &party, const MM8PartyRecor
 MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyRecord &backing,
     const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
     const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
-    std::span<const MM8BeaconPreviews> previews) {
-    return captureFieldGroups(party, backing, portraits, inventory, &presentation, &beacons, previews);
+    std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty) {
+    return captureFieldGroups(party, backing, portraits, inventory, &presentation, &beacons, previews, allowEmptyNativeParty);
 }
 
 MM8PartyRecord MM8PartyFieldProjection::capture() const {
     if (_characterResources)
         return captureFieldGroups(*_party, _backing, _portraits, _inventoryContext,
-            &_characterResources->presentation, &_characterResources->beacons, _characterResources->previews);
-    return captureFieldGroups(*_party, _backing, _portraits, _inventoryContext, nullptr, nullptr, {});
+            &_characterResources->presentation, &_characterResources->beacons, _characterResources->previews, _allowEmptyNativeParty);
+    return captureFieldGroups(*_party, _backing, _portraits, _inventoryContext, nullptr, nullptr, {}, _allowEmptyNativeParty);
 }

@@ -5,7 +5,8 @@
 struct Party;
 
 /**
- * Copies a native-sized MM8 Party and prepares its floating coordinates for the integer native save model.
+ * Copies an MM8 Party retaining at least its original fifty records and prepares floating coordinates for the
+ * integer native save model. All inactive and additional characters' beacon positions are included.
  * Party/beacon positions round halfway away from zero. All three velocity components truncate toward zero.
  * Nonfinite or out-of-signed32 coordinates refuse before any result is published. Live state stays unchanged.
  *

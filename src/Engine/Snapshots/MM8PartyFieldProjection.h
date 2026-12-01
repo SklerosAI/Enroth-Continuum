@@ -17,12 +17,13 @@ struct MM8BeaconPreviews;
  * Captures the supported current field groups directly from a detached/native-sized MM8 Party over explicit
  * original or fresh-only factory backing. Requires complete copied presentation/beacon bindings for all fifty
  * records. Strict integer coordinates remain the caller's capture-preparation responsibility.
+ * Empty native occupancy requires allowEmptyNativeParty after validating a required extended roster owner.
  * This is not full session capability validation or permission to fabricate imported backing.
  */
 MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyRecord &backing,
     const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
     const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
-    std::span<const MM8BeaconPreviews> previews);
+    std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty = false);
 
 /**
  * Detached composition of the audited native party and character field groups over original native backing.
@@ -34,16 +35,18 @@ MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyReco
  * raw-only. Remaining timers, map validation and full session resources are separate gates. This must not be
  * published as a playable Party or admitted as a session save.
  * No native new-game backing is fabricated. Future custom instances require extended ownership/persistence;
- * native capture refuses any roster shape other than the fifty original native records, including inactive extras.
+ * native capture refuses any roster shape other than the fifty original native records. An explicit empty-native
+ * core is supported only after its required extended roster owner validates the authoritative occupied ID order.
  */
 class MM8PartyFieldProjection {
  public:
     MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
-                            const MM8InventoryContext &inventoryContext);
+                            const MM8InventoryContext &inventoryContext, bool allowEmptyNativeParty = false);
     /** Adds all fifty presentation/beacon owners with explicit copied resources and stable native preview identities. */
     MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
                             const MM8InventoryContext &inventoryContext, const MM8CharacterPresentationContext &presentation,
-                            const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews);
+                            const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews,
+                            bool allowEmptyNativeParty = false);
     ~MM8PartyFieldProjection();
     MM8PartyFieldProjection(const MM8PartyFieldProjection &) = delete;
     MM8PartyFieldProjection &operator=(const MM8PartyFieldProjection &) = delete;
@@ -60,6 +63,7 @@ class MM8PartyFieldProjection {
     MM8PartyRecord _backing;
     mm8::PortraitRules _portraits;
     MM8InventoryContext _inventoryContext;
+    bool _allowEmptyNativeParty;
     struct CharacterResources;
     std::unique_ptr<CharacterResources> _characterResources;
 };

@@ -1,4 +1,5 @@
 #include <array>
+#include <algorithm>
 #include <bit>
 #include <limits>
 #include <memory>
@@ -9,6 +10,8 @@
 
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
+#include "Engine/Snapshots/MM8FreshPartyCapture.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
@@ -629,4 +632,109 @@ UNIT_TEST(MM8PartyFieldProjection, AllFiftyPresentationAndBeaconOwnersRoundTripW
     EXPECT_EQ(bytesOf(*captured), before);
     previews[49].characterIdentity = "custom:another-character";
     EXPECT_THROW(MM8PartyFieldProjection(*original, portraitRules(), inventoryContext(), presentation, beacons, previews), Exception);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, EmptyNativeCoreRequiresExplicitExtendedOwnerPolicyAndRoundTripsAllFiftyBodies) {
+    auto original = nativeInventoryFixture();
+    original.setActiveRosterIndexes({});
+    EXPECT_THROW(MM8PartyFieldProjection(original, portraitRules(), inventoryContext()), Exception);
+    MM8PartyFieldProjection core(original, portraitRules(), inventoryContext(), true);
+    EXPECT_TRUE(core.party().pCharacters.empty());
+    EXPECT_EQ(core.party().pCharacters.rosterSize(), 50);
+    EXPECT_EQ(core.party().pCharacters.rosterAt(49).name, original.character(49).name());
+    EXPECT_EQ(bytesOf(core.capture()), bytesOf(original));
+    core.party().pCharacters.rosterAt(49).health = 777;
+    const auto captured = core.capture();
+    EXPECT_EQ(captured.character(49).health(), 777);
+    EXPECT_TRUE(captured.activeRosterIndexes().empty());
+    EXPECT_EQ(bytesOf(core.originalBacking()), bytesOf(original));
+}
+
+static void appendSyntheticCoreExtras(Party *party) {
+    std::array<Character, 3> bodies;
+    std::array<MM8ForkCharacterBinding, 3> bindings;
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        bodies[i] = party->pCharacters.rosterAt(i);
+        bodies[i].mm8RosterReceiptBit = 0;
+        bodies[i].name = "Extra" + std::to_string(i);
+        bindings[i] = {"test:extra-" + std::to_string(i), "test:definition", 3, 50 + i};
+    }
+    const std::array<uint8_t, 3> paid = {0, 1, 0};
+    party->pCharacters = party->pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, NativeCoreViewPreservesFiftyBodiesAndNativeOrderWithoutChangingFullSource) {
+    const auto original = nativeInventoryFixture();
+    MM8PartyFieldProjection projection(original, portraitRules(), inventoryContext());
+    Party &party = projection.party();
+    appendSyntheticCoreExtras(&party);
+    party.pCharacters.setActiveRosterIds(std::array<size_t, 5>{50, 49, 51, 0, 52});
+    party.setActiveCharacterIndex(3);
+    party.pCharacters.rosterAt(51).architectAlchemyTraining = true;
+    EXPECT_THROW(makeMM8NativePartyCoreView(party), Exception); // Existing API cannot discard extra bodies silently.
+    const auto fork = captureMM8ForkState(party, MM8ForkContext(GameTitle::MM8, party.pCharacters.mm8Bindings()));
+    EXPECT_EQ(fork.characters.size(), 53);
+    const auto trained = std::ranges::find(fork.characters, "test:extra-1", &MM8ForkCharacterState::instanceId);
+    ASSERT_NE(trained, fork.characters.end());
+    EXPECT_TRUE(trained->architectAlchemyTraining);
+    const auto core = makeMM8NativePartyCoreView(party, true);
+    ASSERT_EQ(core->pCharacters.rosterSize(), 50);
+    ASSERT_EQ(core->pCharacters.size(), 2);
+    EXPECT_EQ(core->pCharacters.rosterIdAt(0), 49);
+    EXPECT_EQ(core->pCharacters.rosterIdAt(1), 0);
+    EXPECT_FALSE(core->hasActiveCharacter());
+    for (int index = 0; index < 50; ++index) {
+        EXPECT_EQ(core->pCharacters.rosterAt(index).name, party.pCharacters.rosterAt(index).name);
+        EXPECT_EQ(core->pCharacters.rosterAt(index).health, party.pCharacters.rosterAt(index).health);
+        EXPECT_NE(&core->pCharacters.rosterAt(index), &party.pCharacters.rosterAt(index));
+    }
+    EXPECT_EQ(party.pCharacters.rosterSize(), 53);
+    EXPECT_EQ(party.pCharacters.rosterIdAt(0), 50);
+    EXPECT_EQ(party.activeCharacterIndex(), 3);
+    party.pCharacters.setActiveRosterIds(std::array<size_t, 2>{52, 50});
+    EXPECT_TRUE(makeMM8NativePartyCoreView(party, true)->pCharacters.empty());
+    EXPECT_THROW(makeMM8NativePartyCoreView(party), Exception);
+    party.pCharacters.rosterAt(52).uNumFireSpikeCasts = 1;
+    EXPECT_THROW(makeMM8NativePartyCoreView(party, true), Exception); // Omitted extra runtime fields still preflight.
+}
+
+UNIT_TEST(MM8PartyFieldProjection, NativeCoreOnlyReplacesProvenCustomCasterAndMetadataRoles) {
+    MM8PartyFieldProjection projection(nativeInventoryFixture(), portraitRules(), inventoryContext());
+    Party &party = projection.party();
+    appendSyntheticCoreExtras(&party);
+    for (int slot = 0; slot < 20; ++slot) {
+        auto &buff = party.pPartyBuffs[static_cast<PartyBuff>(slot)];
+        buff.caster = 51;
+        buff.power = slot == 3 || slot == 5 || slot == 19 ? 52 : 65432;
+        buff.overlayId = slot == 7 || slot == 10 || slot == 18 || slot == 3 || slot == 5 || slot == 19 ? 17 : 53;
+    }
+    const auto core = makeMM8NativePartyCoreView(party, true);
+    for (int slot = 0; slot < 20; ++slot) {
+        const auto key = static_cast<PartyBuff>(slot);
+        const auto role = mm8ExtendedBuffMetadataRole(key);
+        const auto &original = party.pPartyBuffs[key];
+        const auto &buff = core->pPartyBuffs[key];
+        EXPECT_EQ(buff.caster, -1);
+        EXPECT_EQ(original.caster, 51);
+        EXPECT_EQ(buff.power, role == MM8BuffMetadataRole::POWER ? 0 : 65432);
+        EXPECT_EQ(buff.overlayId, role == MM8BuffMetadataRole::OVERLAY ? 0 : 17);
+        EXPECT_EQ(buff.expireTime, original.expireTime);
+    }
+    party.pPartyBuffs[PARTY_BUFF_FLY].caster = 49;
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].power = 50;
+    party.pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId = 50;
+    const auto native = makeMM8NativePartyCoreView(party, true);
+    EXPECT_EQ(native->pPartyBuffs[PARTY_BUFF_FLY].caster, 49);
+    EXPECT_EQ(native->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].power, 50);
+    EXPECT_EQ(native->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId, 50);
+    for (int field = 0; field < 3; ++field) {
+        auto invalid = std::make_unique<Party>(party);
+        if (field == 0)
+            invalid->pPartyBuffs[PARTY_BUFF_FLY].caster = 53;
+        else if (field == 1)
+            invalid->pPartyBuffs[PARTY_BUFF_WIZARD_EYE].power = 54;
+        else
+            invalid->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId = 54;
+        EXPECT_THROW(makeMM8NativePartyCoreView(*invalid, true), Exception);
+    }
 }

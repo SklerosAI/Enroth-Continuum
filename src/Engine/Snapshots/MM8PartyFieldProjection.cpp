@@ -9,6 +9,7 @@
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyItemStores.h"
 
 #include "Utility/Exception.h"
@@ -26,6 +27,7 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
     _party->pCharacters = std::move(characters);
     _party->setActiveCharacterIndex(-1);
     applyMM8PartyGlobals(readMM8PartyGlobals(backing), _party.get());
+    applyMM8PartyContinuation(backing, _party.get());
     applyMM8PartyItemStores(backing, _inventoryContext, _party.get());
     for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
         const MM8CharacterRecord record = backing.character(index);
@@ -80,6 +82,7 @@ MM8PartyRecord MM8PartyFieldProjection::capture() const {
         staged.replaceCharacter(index, record);
     }
     replaceMM8PartyGlobals(globals, &staged);
+    captureMM8PartyContinuation(*_party, staged, &staged);
     captureMM8PartyItemStores(*_party, staged, _inventoryContext, &staged);
     staged.setActiveRosterIndexes(members);
     return staged;

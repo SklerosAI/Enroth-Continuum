@@ -139,9 +139,10 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,416 unit tests with three expected MM6 reference-data skips and all 165
+The latest integration checkpoint passes 1,434 unit tests with three expected MM6 reference-data skips and all 166
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
-plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion while original backing is retained. Unmapped
+plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
+while original backing is retained. Unmapped
 buff metadata/lifecycles, other character fields and whole-session reconstruction remain open.
 Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
 indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
@@ -169,6 +170,13 @@ not open session-save admission. Guild storage now owns all twelve physical grou
 and unchanged school selection. Detached item stores retain row-zero backing and safe expired deadlines without
 refreshing during decode. Cursor transfers into inactive inventories, late stock refusals and the bounded-stack
 composition have controls. Inherited Oracle reward semantics and whole-session ownership remain open.
+The party projection also owns audited motion, artifact receipts, regeneration, bans and event timestamps. Exact
+velocity and clock guards reject unsupported conversions before publication, retaining map-facet and other unowned
+bytes. A separate detached NPC owner preserves all 551 native records and 51 groups, with copied canonical-name
+bindings, mutable flags/topics, signed reputation, canonical sex and daily ability counters including row zero.
+Three unproven NPC words remain raw-only. Owned-data bindings and late atomic refusals have controls. Whole-session
+composition still needs party buffs, their retained roster sources and ordinary native nonzero overlay ownership,
+plus remaining character/session resources and justified new-game backing.
 The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots with
 neutral metadata, black-potion receipts and daily Divine Intervention/Armageddon counters. Raw groups preserve
 unsigned values and opaque bytes. Runtime projection refuses signed narrowing, noncanonical receipts, unsupported

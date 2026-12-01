@@ -445,6 +445,20 @@ or wand state first, then applies InitSpecial. Scripted Add initializes wand cha
 InitSpecial. Monster potion power uses one random draw with results 2, 4, 6 or 8. Native wand producers retain full 32-bit
 charges and store their low byte as the maximum. InitSpecial sign-extends its signed-byte template strength.
 
+The detached party continuation group owns audited motion fields, the 43-byte artifact ledger, regeneration time,
+shop bans and event timestamps over original native backing. The remaining 25 bytes after the artifact ledger stay
+opaque. Ban row zero and standing-facet bytes remain source-owned until their surrounding map/session owners exist.
+Runtime velocity projection requires exact signed-integer coordinates. Time guards use MM8 epoch 1172 and check the
+fork's rounded five-minute regeneration count before narrowing it. Unsupported runtime fields refuse atomically.
+
+The detached NPC owner retains all 551 native 76-byte records and 51 unsigned group words. Loading rows 1 through
+550 binds names from copied MM8 canonical data regardless of the saved pointer words. Those words remain intact
+on capture. Explicit native ID catalogs bind portraits, houses, professions, greetings, event topics and news groups.
+Reputation and the daily-reset ability-use field retain signed 32-bit values. Sex and joining fields require the
+supported boolean encodings. The ability-use field in row zero also participates in the native daily reset.
+The three unowned words at offsets 0x0C, 0x24 and 0x48 remain raw-only, with separate unchanged runtime baselines.
+This is partial NPC projection, not whole-session load publication or a conversion through the MM7 501-row owner.
+
 Native Fly and Dragon Flight share their flag-preserving cast path. Their power is zero at Grandmaster and one
 below it. MM8 mana drain multiplies the full unsigned power word by the interval count and retains the low 32 bits
 before subtraction. Only a negative result clears flight. A Grandmaster cast does not manufacture the separate
@@ -548,6 +562,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h), [MM8PartyItemStores.h](../src/Engine/Snapshots/MM8PartyItemStores.h)
+- [MM8PartyContinuation.h](../src/Engine/Snapshots/MM8PartyContinuation.h), [MM8NpcState.h](../src/Engine/Snapshots/MM8NpcState.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
 - [MM8LiveItems.h](../src/Engine/Snapshots/MM8LiveItems.h), [MM8ChestSnapshot.h](../src/Engine/Snapshots/MM8ChestSnapshot.h)

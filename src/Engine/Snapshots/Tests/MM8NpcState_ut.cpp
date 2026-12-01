@@ -283,6 +283,8 @@ TEST(MM8NpcState, MissingContextOrOutputRefusesWithoutPublishing) {
     auto bindings = context();
     auto retained = std::move(bindings);
     MM8NpcState state;
+    // Intentionally exercise the checked moved-from context refusal.
+    // NOLINTNEXTLINE(bugprone-use-after-move)
     EXPECT_THROW(applyMM8NpcState(original, bindings, &state), Exception);
     EXPECT_TRUE(state.records.empty());
     EXPECT_THROW(applyMM8NpcState(original, retained, nullptr), Exception);
@@ -290,6 +292,8 @@ TEST(MM8NpcState, MissingContextOrOutputRefusesWithoutPublishing) {
     EXPECT_THROW(captureMM8NpcState(state, nullptr), Exception);
     auto moved = std::move(original);
     const auto before = state;
+    // Intentionally exercise the checked moved-from backing refusal.
+    // NOLINTNEXTLINE(bugprone-use-after-move)
     EXPECT_THROW(applyMM8NpcState(original, retained, &state), Exception);
     expectSame(state, before);
     EXPECT_EQ(moved.npcBytes().size(), MM8NpcBacking::npcByteSize);

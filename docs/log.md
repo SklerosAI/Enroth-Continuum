@@ -264,3 +264,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   shop/guild item stores and checked refresh deadlines in the native party projection. Unit/MM8 suites, focused
   legacy controls and an MM7 fresh-process save pair pass. Native session saves and custom instance persistence
   remain open.
+- 2026-12-01: Matched native MM8 Fly/Dragon Flight drain and travel-buff flag retention, composed audited party
+  continuation fields and added native 551-row NPC ownership with canonical names and daily counters. Unit/MM8/MM7
+  suites, focused MM6 controls and an MM7 fresh-process save pair pass. Native session save admission and custom
+  instance persistence remain open.

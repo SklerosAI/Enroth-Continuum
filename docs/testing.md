@@ -56,10 +56,14 @@ map/table decoding and language/media reads without entering a live session. Mis
 skip and must be supplied for local acceptance. The raw native-record and world-source unit controls use
 `--gtest_filter='MM8CharacterRecord.*:MM8PartyRecord.*:MM8WorldSource.*'` and require no owned data themselves.
 Partial runtime projection controls add `MM8CharacterSnapshot.*`, `MM8CharacterStatusSnapshot.*`,
-`MM8PartyGlobals.*`, `MM8PartyItemStores.*` and `MM8PartyFieldProjection.*`. They use synthetic original backing
+`MM8PartyGlobals.*`, `MM8PartyContinuation.*`, `MM8PartyItemStores.*` and `MM8PartyFieldProjection.*`. They use synthetic original backing
 and explicit portrait rules, cover inactive records and late refusal, and do not establish native session-save admission. Item-store controls
 cover every physical stock group, retained row-zero bytes, opaque null seeds, current-owner transfers and checked
 signed deadline arithmetic. Guild game controls cover all 144 restock draws and the ordinary visible shelves.
+Continuation controls check motion widths, retained facet/row-zero/artifact tails, event clocks and regeneration
+count boundaries. `MM8NpcState.*` checks all 551 records, canonical name rebinding without pointer repair, unsigned
+groups, current owned field edits, frozen unowned fields and late refusal. A headless owned-data control binds the
+complete authored NPC table and captures synthetic native-shaped backing without changing the live NPC store.
 `MM8ItemRecord.*`, `MM8InventoryRecord.*` and `MM8ItemSnapshot.*` cover raw physical inventory preservation and
 nonempty item scalar projection. Synthetic MM8 gold/potion contexts check union dispatch without MM7 numeric ranges.
 `MM8InventorySnapshot.*` adds exact ordinary-inventory graph round trips, source-backed moves/transfers/removal,

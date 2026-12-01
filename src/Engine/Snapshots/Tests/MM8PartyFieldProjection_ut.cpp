@@ -12,6 +12,7 @@
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyItemStores.h"
 
 #include "Utility/Exception.h"
@@ -100,6 +101,12 @@ static MM8PartyRecord nativeFixture() {
     stores->special[0] = oldStores->special[0];
     stores->shopRefreshTicks[0] = oldStores->shopRefreshTicks[0];
     replaceMM8PartyItemStores(*stores, &record);
+    MM8PartyContinuation continuation;
+    const auto opaqueContinuation = readMM8PartyContinuation(record);
+    continuation.standingFacet = opaqueContinuation.standingFacet;
+    continuation.banTicks[0] = opaqueContinuation.banTicks[0];
+    continuation.lastRegenerationTicks = globals.playingTimeTicks;
+    replaceMM8PartyContinuation(continuation, &record);
     return record;
 }
 
@@ -438,4 +445,59 @@ UNIT_TEST(MM8PartyFieldProjection, LastHiddenStockRefusalCannotPublishEarlierCha
     EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
     EXPECT_EQ(projected.party().pCharacters.rosterAt(0).health, 12345);
     EXPECT_EQ(projected.party().uNumGold, 54321);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, ContinuationEditsComposeWithInactiveCharacterAndStockOwners) {
+    const MM8PartyRecord original = nativeInventoryFixture();
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    Party &party = projected.party();
+    party._viewYaw = 123;
+    party._viewPitch = -45;
+    party.velocity = Vec3f(-100, 200, -300);
+    party.sPartySavedFlightZ = 1500;
+    party.uFallStartZ = -123;
+    party.bFlying = true;
+    party.mm8GeneratedArtifacts[42] = true;
+    party.PartyTimes.shopBanTimes[HOUSE_LAST_SHOP] = Time::fromTicks(-10);
+    party.PartyTimes.CounterEventValues[9] = party.GetPlayingTime();
+    party.pCharacters.rosterAt(48).health = 777;
+    party.mm8SpellBooksInGuilds[33][11][11].maxCharges = 17;
+    MM8PartyRecord expected = original;
+    auto character = expected.character(48);
+    character.setHealth(777);
+    expected.replaceCharacter(48, character);
+    auto fields = readMM8PartyContinuation(expected);
+    fields.yaw = 123;
+    fields.pitch = -45;
+    fields.velocity = {-100, 200, -300};
+    fields.stableFlightZ = 1500;
+    fields.fallStartZ = -123;
+    fields.flying = 1;
+    fields.artifacts[42] = 1;
+    fields.banTicks[52] = -10;
+    fields.counterTicks[9] = party.GetPlayingTime().ticks();
+    replaceMM8PartyContinuation(fields, &expected);
+    const auto stores = std::make_unique<MM8PartyItemStores>();
+    readMM8PartyItemStores(expected, stores.get());
+    stores->guild[33][11][11].setRawByte(MM8ItemByte::MAX_CHARGES, 17);
+    replaceMM8PartyItemStores(*stores, &expected);
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(expected));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+}
+
+UNIT_TEST(MM8PartyFieldProjection, LateContinuationRefusalDoesNotPublishCharacterOrGlobalEdits) {
+    const MM8PartyRecord original = nativeInventoryFixture();
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    projected.party().pCharacters.rosterAt(48).health = 777;
+    projected.party().uNumGold = 999;
+    projected.party().PartyTimes._s_times[19] = Time::fromTicks(-1);
+    MM8PartyRecord destination = original;
+    EXPECT_THROW(destination = projected.capture(), Exception);
+    EXPECT_EQ(bytesOf(destination), bytesOf(original));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+    MM8PartyRecord invalid = original;
+    auto fields = readMM8PartyContinuation(invalid);
+    fields.specialDateTicks[19] = -1;
+    replaceMM8PartyContinuation(fields, &invalid);
+    EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), inventoryContext()), Exception);
 }

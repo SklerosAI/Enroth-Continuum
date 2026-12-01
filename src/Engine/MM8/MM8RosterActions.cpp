@@ -31,6 +31,8 @@ static std::vector<size_t> activeRosterIds(const Party &party) {
 
 std::vector<RecruitIdentity> availableInnRecruits(const Party &party, const RecruitCatalog &catalog) {
     std::vector<RecruitIdentity> result;
+    if (party.pCharacters.gameTitle() != GameTitle::MM8)
+        return result;
     for (const RecruitIdentity &identity : catalog.identities()) {
         if (!identity.nativeRosterIndex || !identity.nativeOfferTopic)
             continue;
@@ -45,7 +47,7 @@ std::vector<RecruitIdentity> availableInnRecruits(const Party &party, const Recr
 }
 
 std::optional<RecruitIdentity> activeRecruitIdentity(const Party &party, int slot, const RecruitCatalog &catalog) {
-    if (slot < 0 || std::cmp_greater_equal(slot, party.pCharacters.size()))
+    if (party.pCharacters.gameTitle() != GameTitle::MM8 || slot < 0 || std::cmp_greater_equal(slot, party.pCharacters.size()))
         return std::nullopt;
     const size_t roster = party.pCharacters.rosterIdAt(slot);
     for (const RecruitIdentity &identity : catalog.identities())

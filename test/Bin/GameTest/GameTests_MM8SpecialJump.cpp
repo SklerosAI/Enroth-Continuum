@@ -39,6 +39,8 @@
 #include "Library/Snapshots/SnapshotSerialization.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Io/KeyboardActionMapping.h"
 
 static constexpr PartyFlag carriedFlag = static_cast<PartyFlag>(0x800);
 
@@ -72,7 +74,6 @@ static void jumpHero(EngineController &game) {
         game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         game.tick(2);
     }
-    engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoDamage.setValue(true);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
@@ -109,10 +110,16 @@ static void spaceJumpSurface(EngineController &game) {
         face.eventId = 491;
         face.attributes |= FACE_CLICKABLE;
         face.attributes &= ~FACE_EVENT_IS_HINT;
+        // Distinct dimensions make native Party+8(defaultHeight), rather than current height+4, observable.
+        pParty->height = 256;
+        pParty->mm8DefaultHeight = 192;
+        const Vec3f nativeOrigin = pParty->pos + Vec3f(0, 0, 96);
         game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
         game.tick();
-        if (pParty->uFlags & carriedFlag)
+        if (pParty->uFlags & carriedFlag) {
+            EXPECT_EQ(pSpriteObjects[pParty->mm8CarriedSpriteIndex].initialPosition, nativeOrigin);
             return;
+        }
     }
     FAIL() << "Space did not dispatch the original SpecialJump function through the fixture face";
 }
@@ -235,4 +242,54 @@ GAME_TEST(MM8SpecialJump, DISABLED_ReloadProfile) {
     ASSERT_TRUE(saved);
     EXPECT_FALSE(readMM8SessionOwnerFeatures(saved->session->originalPacket()).requiresSpriteCarrier);
     EXPECT_EQ(saved->session->party().mm8CarriedSpriteIndex, -1);
+}
+
+GAME_TEST(MM8SpecialJump, ExplicitFlightInputReleasesLiveCarrierBeforeItsLifetime) {
+    jumpHero(game);
+    nativeTimedJump(game);
+    expectActiveCarrier();
+    const int index = pParty->mm8CarriedSpriteIndex;
+    const Duration age = pSpriteObjects[index].timeSinceCreated;
+    game.pressAndReleaseKey(engine->keyboardActionMapping->keyFor(INPUT_ACTION_FLY_DOWN));
+    game.tick(2);
+    EXPECT_FALSE(pParty->uFlags & carriedFlag);
+    EXPECT_EQ(pParty->mm8CarriedSpriteIndex, -1);
+    EXPECT_NE(pSpriteObjects[index].uObjectDescID, 0);
+    EXPECT_LT(pSpriteObjects[index].timeSinceCreated - age, 100_ticks);
+}
+
+GAME_TEST(MM8SpecialJump, OutdoorPartyWallContactReleasesWhileStationaryCarrierRemainsAlive) {
+    jumpHero(game);
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8315, -15562, 277), 0);
+    const auto face = std::ranges::find_if(pOutdoor->faces, [](const BLVFace &candidate) {
+        return candidate.facePlane.normal.xy().length() > 0.99f && candidate.boundingBox.z2 - candidate.boundingBox.z1 > 256;
+    });
+    ASSERT_NE(face, pOutdoor->faces.end());
+    const Vec3f center = face->boundingBox.center();
+    const Vec2f normal = face->facePlane.normal.xy() / face->facePlane.normal.xy().length();
+    game.teleportTo(engine->_currentLoadedMapId,
+        Vec3f(center.x + normal.x * (pParty->radius + 1), center.y + normal.y * (pParty->radius + 1), face->boundingBox.z1 + 1),
+        std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi));
+    // Producer fixture with zero launch speed isolates PARTY-body collision from carrier collision/ground/lifetime.
+    // A copied no-gravity descriptor keeps that independent sprite stationary during eight ordinary input frames.
+    pParty->velocity = Vec3f();
+    mm8::specialJump(0, 0, 0);
+    expectActiveCarrier();
+    const int index = pParty->mm8CarriedSpriteIndex;
+    ObjectData stationary = pObjectTable->pObjects[pSpriteObjects[index].uObjectDescID];
+    stationary.uFlags |= OBJECT_DESC_NO_GRAVITY;
+    pSpriteObjects[index].uObjectDescID = pObjectTable->pObjects.size();
+    pObjectTable->pObjects.push_back(stationary);
+    ScopeGuard restore([&] {
+        SpriteObject::Remove(index);
+        pObjectTable->pObjects.pop_back();
+    });
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 8 && (pParty->uFlags & carriedFlag); ++frame)
+        game.tick();
+    game.releaseKey(PlatformKey::KEY_UP);
+    EXPECT_FALSE(pParty->uFlags & carriedFlag);
+    EXPECT_EQ(pParty->mm8CarriedSpriteIndex, -1);
+    EXPECT_NE(pSpriteObjects[index].uObjectDescID, 0);
+    EXPECT_LT(pSpriteObjects[index].timeSinceCreated, 100_ticks);
 }

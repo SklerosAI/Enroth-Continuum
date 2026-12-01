@@ -964,8 +964,6 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
             continue;
         }
 
-        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
-            mm8::releaseSpriteCarrier(pParty); // Native party contact supersedes sprite-carried movement.
         if (collision_state.pid.type() == OBJECT_Face) {
             BLVFace *pFace = &pIndoor->faces[collision_state.pid.id()];
             bool bFaceSlopeTooSteep = pFace->facePlane.normal.z > 0.0f && pFace->facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint
@@ -1125,6 +1123,10 @@ void ProcessPartyCollisionsODM(Vec3f *partyNewPos, Vec3f *partyInputSpeed, int *
         collision_state.total_move_distance += collision_state.adjusted_move_distance;
         *partyNewPos = newPosLow;
 
+        const ObjectType contact = collision_state.pid.type();
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)) &&
+            (contact == OBJECT_Actor || contact == OBJECT_Decoration || contact == OBJECT_Face))
+            mm8::releaseSpriteCarrier(pParty); // Native4751CB/47553D, before decoration's early continue.
         if (collision_state.pid.type() == OBJECT_Actor) {
             if (pParty->Invisible())
                 pParty->pPartyBuffs[PARTY_BUFF_INVISIBILITY].Reset();

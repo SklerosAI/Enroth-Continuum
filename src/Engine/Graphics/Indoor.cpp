@@ -1509,6 +1509,9 @@ void BLV_UpdateUserInputAndOther() {
 
 //----- (00472866) --------------------------------------------------------
 void BLV_ProcessPartyActions() {  // could this be combined with odm process actions?
+    const Vec3f previousPartyPosition = pParty->pos;
+    const bool followingCarrier = engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800));
+    mm8::followSpriteCarrier(); // Native472E8C..EBB: floor/sector queries consume the already-updated sprite position.
     int faceEvent = 0;
 
     bool party_running_flag = false;
@@ -1525,6 +1528,13 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     if (floorZ == -30000 || faceId == -1) {
         floorZ = GetApproximateIndoorFloorZ(pParty->pos + Vec3f(0, 0, pParty->radius), &pBLVRenderParams->uPartySectorID, &faceId);
         if (floorZ == -30000 || faceId == -1) {
+            if (followingCarrier) {
+                // Native472F86..472FAE returns to the retained pre-move pose and releases the failed carrier.
+                pParty->pos = previousPartyPosition;
+                pParty->uFallStartZ = previousPartyPosition.z;
+                mm8::releaseSpriteCarrier(pParty);
+                return;
+            }
             assert(false);  // level built with errors
             return;
         }
@@ -1553,6 +1563,8 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     bool isAboveGround = pParty->pos.z > floorZ + 1;
 
     if (!isAboveGround) {
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+            mm8::releaseSpriteCarrier(pParty); // Native47323D..250, before the pressure-plate branch.
         pParty->uFallStartZ = pParty->pos.z;
     } else if (pParty->pos.z <= floorZ + 32) {
         not_high_fall = true;

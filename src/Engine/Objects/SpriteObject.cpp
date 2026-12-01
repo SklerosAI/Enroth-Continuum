@@ -371,6 +371,12 @@ void SpriteObject::updateObjectBLV(unsigned int uLayingItemID) {
     }
 
     int uFaceID;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native47174F..75C releases even if sector recovery succeeds. GetIndoorFloorZ combines both probes.
+        const int sector = pSpriteObject->uSectorID;
+        if (!sector || BLV_GetFloorLevel(pSpriteObject->vPosition, sector, &uFaceID) <= -30000)
+            mm8::releaseSpriteCarrierFor(uLayingItemID);
+    }
     float floor_lvl = GetIndoorFloorZ(pSpriteObject->vPosition, &pSpriteObject->uSectorID, &uFaceID);
     if (floor_lvl <= -30000) {
         if (pSpriteObject->containing_item.itemId != ITEM_NULL)

@@ -229,6 +229,21 @@ The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
 behavior. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.
 
+`MM8Paperdoll.*` and `MM8CharacterSkills.*` cover the native character-record equipment layers, fifth member,
+portrait-only fallbacks, jewelry targets, native skill groups, rank purchases and stale-message refusal. The exact
+disabled `MM8Paperdoll.DISABLED_OffscreenCapture` accepts `MM8_PAPERDOLL_CAPTURE_STEM` and writes three private PNGs
+with suffixes `-native.png`, `-unavailable.png` and `-skills.png`. The last uses an explicitly synthetic learned-skill
+fixture to show all four extra MM8 skill rows. Review these hidden frames before broader UI verification.
+
+`MM8PartyDeath.*` includes detached penalties and combat-driven defeat controls. `MM8SpecialJump.*` includes
+current-sprite ownership, authentic scheduled-event execution, an explicitly synthetic face binding for Space
+dispatch and malformed midflight-packet refusal. Its exact disabled `MM8SpecialJump.DISABLED_WriteProfile` and
+`MM8SpecialJump.DISABLED_ReloadProfile` run in separate processes through the same native disposable-profile guards.
+The writer manually saves the active flight and quicksaves; the reader loads primary `save000.mm8`, resumes motion
+through ordinary release and retains a new quicksave. These gates require an ordinary profile without a custom
+manifest. Source registration is separate from successful runtime verification; current results belong in
+[MM8 status](mm8-status.md).
+
 ### Look and flight bindings
 
 `MM6KeyBindings.*`, `MM7KeyBindings.*` and `MM8KeyBindings.*` exercise the Controls entry point, page-two row

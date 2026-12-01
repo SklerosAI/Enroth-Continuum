@@ -4484,8 +4484,11 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 if (id != -1) {
                     playerPtr = &pParty->pCharacters[id];
                 } else {
-                    // for rare instances where party is "dead" at this point but still being damaged
-                    playerPtr = &pParty->pCharacters[grng->random(3)];
+                    // Event projectiles can still hit after the last member becomes unable to act.
+                    const int fallbackCount = engine->gameTitle() == GameTitle::MM8 ? static_cast<int>(pParty->pCharacters.size()) : 3;
+                    if (!fallbackCount)
+                        throw std::runtime_error("MM8 event projectile damage requires an occupied party member");
+                    playerPtr = &pParty->pCharacters[grng->random(fallbackCount)];
                 }
             }
 

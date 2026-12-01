@@ -1,7 +1,13 @@
+#include <algorithm>
+#include <array>
+#include <memory>
 #include <optional>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -13,9 +19,12 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIEnums.h"
@@ -23,6 +32,8 @@
 #include "GUI/GUIWindow.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/ScopedRollback.h"
 
 static constexpr MonsterId MM8_MONSTER_OGRE_WARRIOR = static_cast<MonsterId>(32);
 static constexpr ItemId MM8_ITEM_LONGSWORD = static_cast<ItemId>(1);
@@ -331,4 +342,97 @@ GAME_TEST(MM8SpellsSF, FlightIndoorsWithoutSpellPoints) {
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_CAN_NOT_CAST_FLY_INDOORS));
     EXPECT_EQ(recoveringTape, tape(false, true));
     EXPECT_EQ(mpTape, tape(0));
+}
+
+class EventFallbackRandom : public RandomEngine {
+ public:
+    explicit EventFallbackRandom(int targetSlot) : targetSlot(targetSlot) {}
+    std::vector<int> bounds;
+    int targetSlot;
+    float randomFloat() override { throw std::runtime_error("Unexpected event fallback float draw"); }
+    int random(int hi) override {
+        if (hi <= 0)
+            throw std::runtime_error("Nonpositive event fallback bound");
+        bounds.push_back(hi);
+        return bounds.size() == 1 ? (targetSlot < 0 ? hi - 1 : targetSlot % hi) : 0;
+    }
+    int peek(int) const override { throw std::runtime_error("Unexpected event fallback peek"); }
+    void seed(int) override { throw std::runtime_error("Unexpected event fallback seed"); }
+};
+
+static void eventProjectileFallbackFixture(EngineController &game, size_t count, int targetSlot) {
+    game.runGameRoutine([&] {
+        // Controlled simultaneous-impact state: no world frame runs with the temporary membership/conditions.
+        // The producer is real eventCastSpell; the production collision entry is given the party collision PID.
+        constexpr std::array<size_t, 5> retained = {49, 7, 20, 2, 0};
+        const auto baseline = std::make_unique<Character>(pParty->activeCharacter());
+        std::vector<Character> originals;
+        for (size_t id : retained)
+            originals.push_back(pParty->pCharacters.rosterAt(id));
+        std::vector<size_t> originalMembers;
+        for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
+            originalMembers.push_back(pParty->pCharacters.rosterIdAt(i));
+        const int originalSelection = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        ScopeGuard restore([&] {
+            for (size_t i = 0; i < retained.size(); ++i)
+                pParty->pCharacters.rosterAt(retained[i]) = std::move(originals[i]);
+            pParty->pCharacters.setActiveRosterIds(originalMembers);
+            pParty->setActiveCharacterIndex(originalSelection);
+        });
+        ScopedRollback sprites(&pSpriteObjects, std::vector<SpriteObject>{});
+        for (size_t id : retained) {
+            Character &member = pParty->pCharacters.rosterAt(id);
+            member = *baseline;
+            member.inventory.clear();
+            member.health = 1000;
+            member._stats[ATTRIBUTE_LUCK] = 0;
+            member._statBonuses[ATTRIBUTE_LUCK] = 0;
+            member.sResFireBase = member.sResFireBonus = 0;
+            member.conditions.resetAll();
+            member.conditions.set(CONDITION_PARALYZED, pParty->GetPlayingTime());
+            ASSERT_FALSE(member.CanAct());
+            ASSERT_LE(member.GetParameterBonus(member.GetActualLuck()) + member.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 0);
+        }
+        pParty->pCharacters.setActiveRosterIds(std::span(retained).first(count));
+        pParty->setActiveCharacterIndex(-1);
+        const int untouchedHealth = pParty->pCharacters.rosterAt(33).health;
+        const Vec3f from = pParty->pos + Vec3f(200, 0, pParty->eyeLevel);
+        eventCastSpell(SPELL_FIRE_FIRE_BOLT, MASTERY_NOVICE, 1, from, pParty->pos + Vec3f(0, 0, pParty->eyeLevel));
+        ASSERT_EQ(pSpriteObjects.size(), 1u);
+        ASSERT_NE(pSpriteObjects[0].uObjectDescID, 0);
+        EXPECT_EQ(pSpriteObjects[0].uSpellID, SPELL_FIRE_FIRE_BOLT);
+        EXPECT_EQ(pSpriteObjects[0].spell_caster_pid, Pid(OBJECT_Sprite, 1000));
+        EventFallbackRandom random(targetSlot);
+        ScopedRollback endpoint(&grng, static_cast<RandomEngine *>(&random));
+        if (!count) {
+            // Explicit invalid-shape refusal control; this does not admit empty live parties.
+            EXPECT_THROW_MESSAGE(processSpellImpact(0, Pid::character(0)), "requires an occupied party member");
+            EXPECT_TRUE(random.bounds.empty());
+        } else {
+            ASSERT_FALSE(processSpellImpact(0, Pid::character(0)));
+            const int sides = pSpellDatas[SPELL_FIRE_FIRE_BOLT].bonusSkillDamage;
+            ASSERT_GT(sides, 0);
+            EXPECT_EQ(random.bounds, (std::vector<int>{static_cast<int>(count), sides}));
+            const int selected = targetSlot < 0 ? static_cast<int>(count) - 1 : targetSlot;
+            const int damage = pSpellDatas[SPELL_FIRE_FIRE_BOLT].baseDamage + 1;
+            ASSERT_GT(damage, 0);
+            for (size_t slot = 0; slot < retained.size(); ++slot)
+                EXPECT_EQ(pParty->pCharacters.rosterAt(retained[slot]).health, 1000 - (slot == selected ? damage : 0));
+        }
+        EXPECT_EQ(pParty->pCharacters.rosterAt(33).health, untouchedHealth);
+    });
+}
+
+GAME_TEST(MM8Combat, EventProjectilesUseOnlyOccupiedSlotsWhenNobodyCanAct) {
+    createHero(game, CLASS_MM8_KNIGHT);
+    for (size_t count : {1u, 2u, 5u}) {
+        SCOPED_TRACE(count);
+        eventProjectileFallbackFixture(game, count, -1); // Solo/two bounds and the fifth occupied nonadjacent body.
+    }
+    eventProjectileFallbackFixture(game, 5, 3); // The fourth occupied member is eligible too.
+}
+
+GAME_TEST(MM8Combat, EventProjectileRefusesEmptyMembershipBeforeAnySelectionDraw) {
+    createHero(game, CLASS_MM8_KNIGHT);
+    eventProjectileFallbackFixture(game, 0, -1);
 }

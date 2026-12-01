@@ -1,0 +1,188 @@
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <span>
+#include <string>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "Testing/Unit/UnitTest.h"
+
+#include "Engine/Snapshots/MM8NpcResources.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+
+static std::unique_ptr<NPCStats> provider() {
+    auto result = std::make_unique<NPCStats>();
+    result->pOriginalNPCData.assign(MM8NpcBacking::npcCount, NPCData());
+    result->uNumNewNPCs = MM8NpcBacking::npcCount;
+    for (size_t i = 1; i < result->pOriginalNPCData.size(); ++i) {
+        NPCData &npc = result->pOriginalNPCData[i];
+        npc.name = "Authored" + std::to_string(i);
+        npc.portraitId = 2 + i % 3;
+        npc.flags = NpcFlags(0x80000000u | static_cast<uint32_t>(i));
+        npc.rep = static_cast<int>(i) - 300;
+        npc.house = static_cast<HouseId>(2 + i % 2);
+        npc.profession = static_cast<NpcProfession>(i % 3);
+        npc.greetingIndex = 1 + i % 2;
+        npc.canJoin = i % 2;
+        npc.dialogue_1_evt_id = 600 + i % 50;
+        npc.dialogue_2_evt_id = 649;
+        npc.dialogue_6_evt_id = 1234;
+        npc.sex = i % 2 ? SEX_FEMALE : SEX_MALE;
+        npc.hasUsedAbility = -static_cast<int>(i);
+    }
+    result->pOriginalNPCData[549].name.clear(); // Empty canonical bindings are allowed too.
+    result->pNPCData = result->pOriginalNPCData;
+    for (size_t i = 0; i < result->pGroups.size(); ++i)
+        result->pGroups[i] = result->pOriginalGroups[i] = static_cast<uint16_t>(i * 500 + 1);
+    result->pGroups[50] = result->pOriginalGroups[50] = 65535;
+    return result;
+}
+
+static std::string bytes(std::span<const std::byte> value) {
+    return std::string(reinterpret_cast<const char *>(value.data()), value.size());
+}
+
+static auto fields(const NPCData &npc) {
+    return std::tuple(npc.name, npc.portraitId, std::to_underlying(npc.flags), npc.fame, npc.rep,
+                      npc.house, npc.profession, npc.greetingIndex, npc.canJoin, npc.field_24,
+                      npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+                      npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id,
+                      npc.sex, npc.hasUsedAbility, npc.newsTopic);
+}
+
+static void expectProviderUnchanged(const NPCStats &actual, const NPCStats &before) {
+    ASSERT_EQ(actual.pOriginalNPCData.size(), before.pOriginalNPCData.size());
+    ASSERT_EQ(actual.pNPCData.size(), before.pNPCData.size());
+    for (size_t i = 0; i < actual.pNPCData.size(); ++i) {
+        EXPECT_EQ(fields(actual.pNPCData[i]), fields(before.pNPCData[i])) << i;
+        EXPECT_EQ(fields(actual.pOriginalNPCData[i]), fields(before.pOriginalNPCData[i])) << i;
+    }
+    EXPECT_EQ(actual.pOriginalGroups, before.pOriginalGroups);
+    EXPECT_EQ(actual.pGroups, before.pGroups);
+}
+
+UNIT_TEST(MM8NpcResources, FreshLiveCaptureOwnsAll551RowsAndUnsignedGroupsWithZeroPointers) {
+    auto source = provider();
+    source->pNPCData[0].hasUsedAbility = INT32_MIN;
+    source->pNPCData[550].flags = NpcFlags(UINT32_MAX);
+    source->pNPCData[550].rep = INT32_MIN;
+    source->pNPCData[550].hasUsedAbility = INT32_MAX;
+    const auto before = std::make_unique<NPCStats>(*source);
+    const auto captured = captureMM8NewSessionNpcs(GameTitle::MM8, *source);
+    EXPECT_EQ(captured.npcBytes().size(), 551 * 76);
+    EXPECT_EQ(captured.groupBytes().size(), 51 * 2);
+    for (int i = 0; i < MM8NpcBacking::npcCount; ++i) {
+        EXPECT_EQ(captured.dword(i, 0), 0) << i;
+        for (size_t offset : {12, 36, 72})
+            EXPECT_EQ(captured.dword(i, offset), 0) << i;
+    }
+    EXPECT_EQ(captured.dword(0, 68), uint32_t{0x80000000});
+    EXPECT_EQ(captured.dword(550, 8), UINT32_MAX);
+    EXPECT_EQ(captured.dword(550, 16), uint32_t{0x80000000});
+    EXPECT_EQ(captured.dword(550, 68), static_cast<uint32_t>(INT32_MAX));
+    EXPECT_EQ(captured.group(50), 65535);
+    MM8NpcState restored;
+    applyMM8NpcState(captured, makeMM8NpcContext(GameTitle::MM8, *source), &restored);
+    ASSERT_EQ(restored.records.size(), source->pNPCData.size());
+    for (size_t i = 0; i < restored.records.size(); ++i)
+        EXPECT_EQ(fields(restored.records[i]), fields(source->pNPCData[i])) << i;
+    EXPECT_EQ(restored.groups, source->pGroups);
+    expectProviderUnchanged(*source, *before);
+}
+
+UNIT_TEST(MM8NpcResources, LiveValuesNeverExpandAuthoredDomainsAndExplicitAdditionsAreCopied) {
+    auto source = provider();
+    source->pNPCData[550].portraitId = 777;
+    source->pNPCData[550].house = static_cast<HouseId>(778);
+    source->pNPCData[550].profession = static_cast<NpcProfession>(779);
+    source->pNPCData[550].greetingIndex = 780;
+    source->pNPCData[550].dialogue_6_evt_id = 123456;
+    source->pGroups[50] = 33333;
+    const auto before = std::make_unique<NPCStats>(*source);
+    EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+    MM8NpcDomains extra = {{777, 777}, {778}, {779}, {780}, {123456, 649}, {33333, 33333}};
+    const auto context = makeMM8NpcContext(GameTitle::MM8, *source, extra);
+    const auto captured = captureMM8NewSessionNpcs(GameTitle::MM8, *source, extra);
+    extra = {};
+    source->pOriginalNPCData[550].name = "Changed after context construction";
+    source->pOriginalGroups.fill(0);
+    MM8NpcState restored;
+    applyMM8NpcState(captured, context, &restored);
+    EXPECT_EQ(fields(restored.records[550]), fields(before->pNPCData[550]));
+    EXPECT_EQ(restored.groups[50], 33333);
+    EXPECT_EQ(captured.dword(550, 60), 123456);
+    source->pOriginalNPCData = before->pOriginalNPCData;
+    source->pOriginalGroups = before->pOriginalGroups;
+    expectProviderUnchanged(*source, *before);
+}
+
+UNIT_TEST(MM8NpcResources, LateNameUnownedAndSentinelChangesLeavePreviousOutputAndProviderUntouched) {
+    for (const auto &mutate : std::vector<std::function<void(NPCStats *)>>{
+            [](auto *p) { p->pNPCData[550].name = "Unbound"; },
+            [](auto *p) { p->pNPCData[550].fame = 1; },
+            [](auto *p) { p->pNPCData[550].field_24 = -1; },
+            [](auto *p) { p->pNPCData[550].newsTopic = 9; },
+            [](auto *p) { p->pNPCData[0].rep = 1; },
+            [](auto *p) { p->pNPCData[0].sex = SEX_FEMALE; },
+            [](auto *p) { p->pNPCData[550].sex = static_cast<Sex>(2); },
+            [](auto *p) { p->pGroups[50] = 33333; }}) {
+        auto source = provider();
+        auto output = captureMM8NewSessionNpcs(GameTitle::MM8, *source);
+        const auto originalNpcs = bytes(output.npcBytes());
+        const auto originalGroups = bytes(output.groupBytes());
+        mutate(source.get());
+        const auto before = std::make_unique<NPCStats>(*source);
+        EXPECT_THROW(output = captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+        EXPECT_EQ(bytes(output.npcBytes()), originalNpcs);
+        EXPECT_EQ(bytes(output.groupBytes()), originalGroups);
+        expectProviderUnchanged(*source, *before);
+    }
+}
+
+UNIT_TEST(MM8NpcResources, AuthorialUnknownChangesCannotBecomeAFrozenLossyBaseline) {
+    for (int NPCData::*field : {&NPCData::fame, &NPCData::field_24, &NPCData::newsTopic}) {
+        auto source = provider();
+        source->pOriginalNPCData[550].*field = source->pNPCData[550].*field = 17;
+        const auto before = std::make_unique<NPCStats>(*source);
+        EXPECT_THROW(makeMM8NpcContext(GameTitle::MM8, *source), Exception);
+        EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+        expectProviderUnchanged(*source, *before);
+    }
+}
+
+UNIT_TEST(MM8NpcResources, ShapeTitleAndExplicitNumericDomainRefusalsPrecedePublication) {
+    auto source = provider();
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
+        EXPECT_THROW(makeMM8NpcContext(title, *source), Exception);
+        EXPECT_THROW(captureMM8NewSessionNpcs(title, *source), Exception);
+    }
+    for (const auto &mutate : std::vector<std::function<void(NPCStats *)>>{
+            [](auto *p) { p->pOriginalNPCData.resize(501); },
+            [](auto *p) { p->pNPCData.resize(501); },
+            [](auto *p) { p->uNumNewNPCs = 550; },
+            [](auto *p) { p->pOriginalNPCData[0].name = "Nonneutral"; },
+            [](auto *p) { p->pOriginalNPCData[550].portraitId = UINT32_MAX; },
+            [](auto *p) { p->pOriginalNPCData[550].dialogue_6_evt_id = UINT32_MAX; },
+            [](auto *p) { p->pOriginalNPCData[550].greetingIndex = -1; }}) {
+        auto bad = provider();
+        mutate(bad.get());
+        EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *bad), Exception);
+    }
+    MM8NpcDomains badExtra;
+    badExtra.houses = {-1};
+    EXPECT_THROW(makeMM8NpcContext(GameTitle::MM8, *source, badExtra), Exception);
+    badExtra = {};
+    badExtra.topics = {UINT32_MAX};
+    EXPECT_THROW(makeMM8NpcContext(GameTitle::MM8, *source, badExtra), Exception);
+    MM8NpcDomains upper;
+    upper.topics = {static_cast<uint32_t>(INT32_MAX)};
+    source->pNPCData[550].dialogue_6_evt_id = INT32_MAX;
+    EXPECT_EQ(captureMM8NewSessionNpcs(GameTitle::MM8, *source, upper).dword(550, 60), static_cast<uint32_t>(INT32_MAX));
+}

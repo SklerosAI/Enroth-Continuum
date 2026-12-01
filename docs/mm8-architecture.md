@@ -501,6 +501,15 @@ boards. Native reload clears arena selection and the active Armageddon timer bef
 counts and skill. The fork impulse budget is derived and resets to zero. These reload effects do not discard the
 retained original packet.
 
+The MM8 Arena uses its authored transport and Arena Master topic, independently of MM7's NPC topic numbers and
+monster catalog. `MM8ArenaRules` reads native candidate exclusions, placement and tier operands from the selected
+executable. Fight preparation checks all candidate resources and actor capacity before drawing on a copied gameplay
+random endpoint. The completed actor bank and random state publish together. Victory settles once per visit, wraps
+the native byte counter and awards only occupied retained characters, including additional character instances.
+Inactive bodies and native roster identities are preserved. Native prize multiplication and gold addition retain
+unsigned 32-bit wrap without hireling modifiers. The existing economy projection still refuses high-bit carried
+gold, so that wider currency save domain remains a separate boundary. Durable saves remain refused inside the Arena.
+
 `MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
 Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact
 representation before applying the group and derives calendar caches with MM8's epoch. Its strict integer-position

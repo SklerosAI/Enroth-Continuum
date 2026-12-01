@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -16,6 +17,8 @@
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/MM8/MM8Arena.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "Engine/ArenaEnumFunctions.h"
@@ -85,6 +88,24 @@ struct MM8MasteryOffer {
 
 static std::optional<MM8MasteryOffer> mm8MasteryOffer;
 
+struct MM8ArenaReceipt {
+    int npcIndex;
+    std::string npcName;
+    unsigned int portrait;
+    HouseId house;
+    std::array<uint32_t, 6> events;
+    MapId map;
+    uint64_t session;
+    const void *resources;
+    const GUIWindow *window;
+    ArenaLevel tier = ARENA_LEVEL_INVALID;
+    uint32_t prize = 0;
+};
+
+static std::optional<MM8ArenaReceipt> mm8ArenaOffer;
+static std::optional<MM8ArenaReceipt> mm8ArenaFight;
+static void teleportPartyToArena();
+
 void cancelMM8MasteryTrainingOffer() {
     mm8MasteryOffer.reset();
 }
@@ -92,6 +113,7 @@ void cancelMM8MasteryTrainingOffer() {
 void cancelMM8RecruitmentOffer() {
     // Existing NPC/house close and speaker-change hooks invalidate every retained MM8 NPC transaction.
     cancelMM8MasteryTrainingOffer();
+    mm8ArenaOffer.reset();
     mm8RecruitmentOfferNpc = nullptr;
     mm8RecruitmentOfferEvent = 0;
     mm8RecruitmentOfferIdentity.reset();
@@ -107,6 +129,77 @@ static int nativeNpcIndex(const NPCData *npc) {
         if (&pNPCStats->pNPCData[index] == npc)
             return static_cast<int>(index);
     return -1;
+}
+
+static bool nativeArenaMaster(const NPCData *npc) {
+    return engine->gameTitle() == GameTitle::MM8 && isCurrentMapArena() &&
+        nativeNpcIndex(npc) == 501 && std::ranges::contains(npcEvents(*npc), uint32_t{704});
+}
+
+static MM8ArenaReceipt arenaReceipt(const NPCData &npc) {
+    return {nativeNpcIndex(&npc), npc.name, npc.portraitId, npc.house, npcEvents(npc), engine->_currentLoadedMapId,
+        mm8SessionBackingGeneration(), engine->_mm8SessionResources.get(), pDialogueWindow.get()};
+}
+
+static bool currentArenaReceipt(const MM8ArenaReceipt &receipt, const NPCData *npc, bool sameWindow) {
+    return nativeArenaMaster(npc) && receipt.npcIndex == nativeNpcIndex(npc) && receipt.npcName == npc->name &&
+        receipt.portrait == npc->portraitId && receipt.house == npc->house && receipt.events == npcEvents(*npc) &&
+        receipt.map == engine->_currentLoadedMapId && receipt.session == mm8SessionBackingGeneration() &&
+        receipt.resources == engine->_mm8SessionResources.get() &&
+        (!sameWindow || (current_screen_type == SCREEN_NPC_DIALOGUE && pDialogueWindow && receipt.window == pDialogueWindow.get()));
+}
+
+static DialogueId mm8ArenaMainDialogue(NPCData *npc) {
+    if (!nativeArenaMaster(npc) || !pDialogueWindow)
+        return DIALOGUE_MAIN;
+    if (pParty->arenaState == ARENA_STATE_INITIAL) {
+        mm8ArenaFight.reset();
+        mm8ArenaOffer = arenaReceipt(*npc);
+        return DIALOGUE_ARENA_WELCOME;
+    }
+    if (pParty->arenaState == ARENA_STATE_WON)
+        return DIALOGUE_ARENA_ALREADY_WON;
+    if (!mm8ArenaFight || !currentArenaReceipt(*mm8ArenaFight, npc, false) || mm8ArenaFight->tier != pParty->arenaLevel)
+        return DIALOGUE_MAIN;
+    if (!mm8::arenaFightComplete(pActors)) {
+        teleportPartyToArena();
+        pAudioPlayer->playUISound(SOUND_51heroism03);
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+        return DIALOGUE_NULL;
+    }
+    const auto claim = mm8::claimArenaReward(pParty, mm8ArenaFight->tier, mm8ArenaFight->prize);
+    gold_transaction_amount = std::bit_cast<int32_t>(mm8ArenaFight->prize);
+    mm8ArenaFight.reset(); // Marked WON before callbacks or repeated queued selections.
+    for (int i = 0; i < claim.occupiedCount; ++i) {
+        if (claim.newAwards[i]) {
+            pParty->pCharacters[i].PlayAwardSound_Anim();
+            pParty->pCharacters[i].playReaction(SPEECH_AWARD_GOT);
+        }
+    }
+    pAudioPlayer->playUISound(SOUND_51heroism03);
+    return DIALOGUE_ARENA_REWARD;
+}
+
+bool completeMM8ArenaSelection(DialogueId topic, NPCData *npc) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || topic < DIALOGUE_ARENA_SELECT_PAGE || topic > DIALOGUE_ARENA_SELECT_LORD ||
+        !mm8ArenaOffer || !currentArenaReceipt(*mm8ArenaOffer, npc, true) ||
+        pParty->arenaState != ARENA_STATE_INITIAL || pParty->arenaLevel != ARENA_LEVEL_INVALID)
+        return false;
+    if (!std::ranges::any_of(pDialogueWindow->vButtons, [&](const GUIButton *button) {
+        return button->msg == UIMSG_SelectNPCDialogueOption && button->msg_param == std::to_underlying(topic);
+    }))
+        return false;
+    auto receipt = *mm8ArenaOffer; // Every potentially allocating identity copy precedes gameplay/RNG publication.
+    receipt.tier = arenaLevelForDialogue(topic);
+    receipt.prize = mm8::startArenaFight(receipt.tier);
+    static_assert(std::is_nothrow_move_constructible_v<MM8ArenaReceipt> && std::is_nothrow_move_assignable_v<MM8ArenaReceipt>);
+    mm8ArenaFight = std::move(receipt);
+    mm8ArenaOffer.reset();
+    gold_transaction_amount = std::bit_cast<int32_t>(mm8ArenaFight->prize);
+    teleportPartyToArena();
+    pAudioPlayer->playUISound(SOUND_51heroism03);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    return true;
 }
 
 static mm8::MasteryTrainingStudent masteryStudent(const mm8::MasteryTrainingTopic &topic) {
@@ -818,6 +911,8 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         eventId = npcData->dialogue_6_evt_id;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && eventId == 704)
+        return mm8ArenaMainDialogue(npcData);
     if (engine->gameTitle() == GameTitle::MM8 && eventId >= 300 && eventId <= 416) {
         topicEventId = eventId;
         membershipOrTrainingApproved = false; // Shared MM7 state never authorizes an MM8 purchase.
@@ -951,6 +1046,10 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
 
 
 void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData) {
+    if (engine->gameTitle() == GameTitle::MM8 && topic >= DIALOGUE_ARENA_SELECT_PAGE && topic <= DIALOGUE_ARENA_SELECT_LORD) {
+        completeMM8ArenaSelection(topic, npcData);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8 && topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
         completeMM8MasteryTraining(npcData);
         return;

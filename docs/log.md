@@ -319,3 +319,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Dragoon/artwork guide. New classes, model registration and admission of new definitions into existing sessions remain open.
 - 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage; progress captures now use a rolling 250-image pool with a frame after each development update.
 - 2026-12-01: Native MM8 character presentation and SpecialJump continuation pass focused title controls and fresh-profile save/load/resave, including occupied-member falling reactions and frozen authored NPC residence bindings.
+- 2026-12-01: Added MM8-specific Arena routing, resource-checked atomic fight generation, native per-visit rewards
+  and occupied-character awards, with focused native-route, combat, refusal and retained-identity controls.

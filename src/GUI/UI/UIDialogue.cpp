@@ -386,6 +386,12 @@ void BuildHireableNpcDialogue() {
 void selectNPCDialogueOption(DialogueId option) {
     if (!pDialogueWindow)
         return;
+    if (engine->gameTitle() == GameTitle::MM8 && option >= DIALOGUE_ARENA_SELECT_PAGE && option <= DIALOGUE_ARENA_SELECT_LORD) {
+        if (current_screen_type == SCREEN_NPC_DIALOGUE && pDialogueWindow->eWindowType == WINDOW_DIALOGUE &&
+            speakingNpcId >= 0 && std::cmp_less(speakingNpcId, pNPCStats->pNPCData.size()))
+            completeMM8ArenaSelection(option, &pNPCStats->pNPCData[speakingNpcId]);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8 && option == DIALOGUE_MASTERY_TEACHER_LEARN) {
         // A delayed street confirmation must not downcast a new house/menu window or resolve an obsolete NPC.
         if (current_screen_type == SCREEN_NPC_DIALOGUE && pDialogueWindow->eWindowType == WINDOW_DIALOGUE &&

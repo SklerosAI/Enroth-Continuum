@@ -25,4 +25,7 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData);
 void cancelMM8MasteryTrainingOffer();
 bool completeMM8MasteryTraining(NPCData *npcData);
 
+/** Native Arena tier confirmations are checked before shared NPC window/index consumers. */
+bool completeMM8ArenaSelection(DialogueId topic, NPCData *npcData);
+
 extern int gold_transaction_amount;

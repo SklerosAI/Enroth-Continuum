@@ -515,6 +515,8 @@ static void refreshMM8HouseResidents() {
 }
 
 void selectHouseNPCDialogueOption(DialogueId topic) {
+    if (engine->gameTitle() == GameTitle::MM8 && topic >= DIALOGUE_ARENA_SELECT_PAGE && topic <= DIALOGUE_ARENA_SELECT_LORD)
+        return; // Native Arena confirmation belongs to its map's SpeakNPC window, never an obsolete house index.
     if (engine->gameTitle() == GameTitle::MM8 && topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
         // The old house may have closed before a queued confirmation is dispatched.
         if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && pDialogueWindow && currentHouseNpc >= 0 &&

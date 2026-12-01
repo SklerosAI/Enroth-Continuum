@@ -294,3 +294,43 @@ UNIT_TEST(MM8PartyItemStores, WrongTitleGuildShapeAndPlayingTimeRefuseWithoutMut
         EXPECT_EQ(bytesOf(destination), bytesOf(original));
     }
 }
+
+UNIT_TEST(MM8PartyItemStores, SignedDayEndpointsAdmitButOneDayBeyondOrUnsafeContextualDifferenceRefuses) {
+    const auto definitions = context();
+    const MM8PartyRecord original = fixture();
+    auto fields = std::make_unique<MM8PartyItemStores>();
+    readMM8PartyItemStores(original, fields.get());
+    auto ticksAtDay = [](int64_t days) {
+        // Round away from zero so conversion reaches the requested whole-day boundary.
+        return days * 86400 * 128 / 30 + (days < 0 ? -1 : 1);
+    };
+    for (int64_t days : {static_cast<int64_t>(INT32_MIN), static_cast<int64_t>(INT32_MAX)}) {
+        MM8PartyRecord boundary = original;
+        fields->guildRefreshTicks[33] = ticksAtDay(days);
+        replaceMM8PartyItemStores(*fields, &boundary);
+        auto party = detachedParty();
+        party->playing_time = Time();
+        applyMM8PartyItemStores(boundary, definitions, party.get());
+        EXPECT_EQ(party->mm8GuildNextRefreshTime[HOUSE_172].toDays(), days);
+        EXPECT_EQ(bytesOf(capture(*party, boundary, definitions)), bytesOf(boundary));
+        if (days == INT32_MIN) {
+            // Each timestamp fits individually, but the sold-out UI's deadline-now duration would not fit.
+            party->playing_time = Time::fromDays(1);
+            MM8PartyRecord destination = original;
+            EXPECT_THROW(captureMM8PartyItemStores(*party, boundary, definitions, &destination), Exception);
+            EXPECT_EQ(bytesOf(destination), bytesOf(original));
+            EXPECT_THROW(applyMM8PartyItemStores(boundary, definitions, party.get()), Exception);
+            EXPECT_EQ(party->mm8GuildNextRefreshTime[HOUSE_172].ticks(), ticksAtDay(days));
+        }
+    }
+    for (int64_t days : {static_cast<int64_t>(INT32_MIN) - 1, static_cast<int64_t>(INT32_MAX) + 1}) {
+        MM8PartyRecord unsupported = original;
+        fields->guildRefreshTicks[33] = ticksAtDay(days);
+        replaceMM8PartyItemStores(*fields, &unsupported);
+        auto party = detachedParty();
+        party->playing_time = Time();
+        applyMM8PartyItemStores(original, definitions, party.get());
+        EXPECT_THROW(applyMM8PartyItemStores(unsupported, definitions, party.get()), Exception);
+        EXPECT_EQ(bytesOf(capture(*party, original, definitions)), bytesOf(original));
+    }
+}

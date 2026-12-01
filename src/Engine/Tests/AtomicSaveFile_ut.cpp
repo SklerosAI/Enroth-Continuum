@@ -75,7 +75,7 @@ UNIT_TEST(AtomicSaveFile, MalformedPoliciesAndTraversalRefuseBeforeCreatingSaveD
     }
     const atomic_save::SlotPolicy policy = {".mm8"};
     const std::array<std::string, 8> names = {"../save001.mm8", "a/b.mm8", "a\\b.mm8", "save001.mm7", ".mm8", "",
-        std::string("x\0.mm8", 7), std::string(256, 'a') + ".mm8"};
+        std::string("x\0.mm8", 6), std::string(256, 'a') + ".mm8"};
     for (const auto &name : names) {
         EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), name, bytes, policy, validAtomicBytes), std::invalid_argument);
         EXPECT_THROW(atomic_save::preflightSaveSlot(profile.root(), name, policy, validAtomicBytes), std::invalid_argument);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <vector>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -24,6 +25,7 @@ struct MM8SessionResources {
     const MM8OverlayContext &overlays;
     const LodReader &originalGames;
     MM8NpcDomains additionalNpcDomains = {};
+    std::vector<Sizei> chestSizes = {};
 };
 
 struct MM8FreshSessionSource {

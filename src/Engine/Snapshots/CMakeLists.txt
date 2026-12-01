@@ -99,6 +99,7 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_item_snapshot)
     add_library(test_engine_mm8_party_globals OBJECT
         Tests/MM8PartyGlobals_ut.cpp
+        Tests/MM8MapPreflight_ut.cpp
         Tests/MM8PartyFieldProjection_ut.cpp
         Tests/MM8NewSessionBacking_ut.cpp
         Tests/MM8SessionBacking_ut.cpp

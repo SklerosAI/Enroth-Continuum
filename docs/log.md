@@ -285,3 +285,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added provenance-backed MM8 new-game capture and a complete detached native session packet with
   all-map structural inspection, current beacon PCXs, authored NPC resources and versioned gameplay RNG. Focused
   unit and input controls pass. Durable live continuation, native compatibility and custom persistence remain open.
+- 2026-12-01: Added detached MM8 map item/door preflight, excluded MM8 from colliding legacy map-number corrections
+  and extracted shared atomic save mechanics with MM7 policy preserved. Durable MM8 admission remains closed.

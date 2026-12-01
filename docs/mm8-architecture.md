@@ -339,7 +339,8 @@ Imported backing and detached constructors cannot mint or replace that new-game 
 owners, all supplied current/parked deltas, current beacon PCXs and an explicit port RNG extension. Capture copies
 coordinates and current map state without changing live pose, visit times, map caches, sprite lists or RNG. It
 reparses the archive and inspects detached covered owners, required PCX pixels, header/Party calendar agreement,
-every original map delta, current-map timestamp and supported actor NPC links. Full live map construction and
+every original map delta, current-map timestamp and supported actor NPC links. Detached map inspection also stages
+actor/sprite/chest item owners and checks raw-base shapes, every indoor door segment and bounded door links. Full live map construction and
 fresh-process continuation remain separate gates. This packet builder performs no IO and grants no save admission.
 
 Fresh NPC capture freezes the authored baseline before observing live rows. Domains come from copied authored
@@ -600,14 +601,19 @@ ownership from the start. Unsupported gameplay states remain unavailable before 
 | Presentation state | Necessary identity and previews persist. Transient windows are rebuilt under an explicit policy. |
 
 Stage a load into detached ownership, validate cross-references and allocate required resources before publication.
-A rejected load leaves the running game unchanged. Minimize fallible work after publication begins and define cleanup
+A rejected load leaves the running game unchanged. Normal map reconstruction currently publishes shared world owners and can fall back to authored deltas on failure.
+It is not a detached load validator. Full MM8 admission still needs bounded resource decoding, comprehensive
+actor/resource/reference validation, current EVT chest references, a no-fallback publication path and a saved-map
+policy for dynamic setup. Restore gameplay RNG after derived map construction and before reload/timer callbacks.
+Minimize fallible work after publication begins and define cleanup
 for any remaining failure. Round-trip tests include unrecognized native bytes where the importer retains them.
 
 ### Reuse disk transactions without merging title policies
 
-MM6 and MM7 already have bounded, validated, fsynced temporary writes and atomic replacement. Extract the smallest
-byte-transaction primitive with validator and slot-policy inputs instead of writing a third filesystem transaction.
-Keep title wrappers responsible for extension, schema, backup admission, recovery and user messages.
+`Engine/AtomicSaveFile` now supplies the shared bounded byte transaction, with explicit suffix/size policy and a
+complete content validator. MM7's wrapper keeps its startup profile guard, `.mm7` policy, backup selection, fault
+seams and uncertain-commit behavior. MM6 retains its separate wrapper and policy. This extraction grants no MM8
+profile or save admission. Keep title wrappers responsible for schema, recovery and user messages.
 
 MM6 and MM7 currently differ in backup admission and load fallback. Preserve both through tests. Do not replace them
 with a common recovery policy just to share the writer. Read/list operations never silently repair an original save.
@@ -676,6 +682,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
 - [MM8RosterActions.h](../src/Engine/MM8/MM8RosterActions.h), [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
 - [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp), [Inn tests](../test/Bin/GameTest/GameTests_MM8Inn.cpp)
+- [AtomicSaveFile.h](../src/Engine/AtomicSaveFile.h), [Atomic transaction tests](../src/Engine/Tests/AtomicSaveFile_ut.cpp)
 - [MM6SessionSave.h](../src/Engine/MM6/MM6SessionSave.h), [MM7AtomicSaveFile.cpp](../src/Engine/MM7/MM7AtomicSaveFile.cpp)
 - [GUIWindow.cpp](../src/GUI/GUIWindow.cpp), [UIGame.cpp](../src/GUI/UI/UIGame.cpp), [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp)
 - [GameBuild.swift](../launcher/GameBuild.swift), [assemble.py](../launcher/assemble.py)

@@ -11,6 +11,7 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Tables/OverlayTable.h"
@@ -38,6 +39,9 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Objects/Actor.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -50,6 +54,8 @@
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Lod/LodReader.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+
+#include "Utility/ScopedRollback.h"
 
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
@@ -480,7 +486,9 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     const auto inventory = mm8::liveInventoryContext();
     const auto npcs = makeMM8NpcContext(GameTitle::MM8, *pNPCStats);
     const MM8OverlayContext overlayContext(GameTitle::MM8, pOverlayTable->overlays.size());
-    const MM8SessionResources resources{mm8::portraitRules(), inventory, presentation, maps, npcs, overlayContext, games};
+    const auto sizes = mm8::nativeChestSizes();
+    const MM8SessionResources resources{mm8::portraitRules(), inventory, presentation, maps, npcs, overlayContext,
+                                       games, {}, std::vector<Sizei>(sizes.begin(), sizes.end())};
     const auto randomComponent = application->component<EngineRandomComponent>();
     const auto rng = randomComponent->captureGameplayState();
     const int visualRandom = vrng->peek(1000000);
@@ -588,4 +596,59 @@ GAME_TEST(MM8Saves, FullResetClearsDiscardedNativeItemsWithoutReleasingOldBuffOv
                 clean(character.inventory.vacantItem(index));
     }
     *pActiveOverlayList = originalOverlays;
+}
+
+GAME_TEST(MM8Saves, NativeMapRowsDoNotInheritLegacyMapSpecificFixes) {
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    const MapId indoor = pMapTable->GetMapInfo("d05.blv");
+    game.runGameRoutine([indoor] {
+        engine->_pendingTransition = MapDestination(indoor, MAP_START_POINT_PARTY);
+        engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+        uGameState = GAME_STATE_CHANGE_LOCATION;
+        onMapLeave();
+    });
+    game.tick();
+    game.skipLoadingScreen();
+    ASSERT_EQ(engine->_currentLoadedMapId, indoor);
+    // Reuse a fully supported owned MM8 indoor map under each colliding ordinal. This isolates dispatch
+    // from unrelated later-map event semantics while executing complete preparation through the normal loop.
+    const MapData firstMap = pMapTable->pInfos[indoor];
+    ASSERT_FALSE(pActors.empty());
+    ScopedRollback<uint16_t> radius(&pMonsterList->monsters[pActors.front().monsterInfo.id].monsterRadius, 200);
+    for (MapId alias : {MAP_BREEDING_ZONE, MAP_WALLS_OF_MIST, MAP_LINCOLN, MAP_TEMPLE_OF_BAA}) {
+        SCOPED_TRACE(std::to_underlying(alias));
+        ScopedRollback<MapData> row(&pMapTable->pInfos[alias], firstMap);
+        ScopedRollback<MapId> currentId(&engine->_currentLoadedMapId, indoor);
+        game.runGameRoutine([&] {
+            ASSERT_FALSE(pActors.empty());
+            pActors.front().monsterInfo.exp = 12345;
+            pActors.front().monsterInfo.goldDiceRolls = 7;
+            pActors.front().monsterInfo.treasureType = RANDOM_ITEM_SWORD;
+            pActors.front().monsterInfo.spell2Id = SPELL_SPIRIT_SPIRIT_LASH;
+            engine->_persistentVariables.mapVars[15] = 0;
+            engine->_persistentVariables.mapVars[16] = 0;
+            engine->_persistentVariables.mapVars[17] = 0;
+            engine->_persistentVariables.mapVars[18] = 99;
+            autoSave(); // Normal transitions park the departing MM8 map before requesting preparation.
+            engine->_pendingTransition = MapDestination(alias, MAP_START_POINT_PARTY);
+            engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+            uGameState = GAME_STATE_CHANGE_LOCATION;
+            onMapLeave();
+        });
+        game.tick();
+        game.skipLoadingScreen();
+        ASSERT_EQ(engine->_currentLoadedMapId, alias);
+        ASSERT_FALSE(pActors.empty());
+        EXPECT_EQ(pActors.front().monsterInfo.exp, 12345);
+        EXPECT_EQ(pActors.front().monsterInfo.goldDiceRolls, 7);
+        EXPECT_EQ(pActors.front().monsterInfo.treasureType, RANDOM_ITEM_SWORD);
+        EXPECT_EQ(pActors.front().radius, 200);
+        EXPECT_EQ(pActors.front().monsterInfo.spell2Id, SPELL_SPIRIT_SPIRIT_LASH);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[18], 99);
+    }
 }

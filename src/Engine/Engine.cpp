@@ -844,7 +844,8 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     }
     if (engine->gameTitle() == GameTitle::MM6)
         mm6::removeDefeatedFinaleBosses();
-    if (engine->_currentLoadedMapId == MAP_BREEDING_ZONE || engine->_currentLoadedMapId == MAP_WALLS_OF_MIST) {
+    if (engine->gameTitle() != GameTitle::MM8 &&
+        (engine->_currentLoadedMapId == MAP_BREEDING_ZONE || engine->_currentLoadedMapId == MAP_WALLS_OF_MIST)) {
         // Monsters here give no exp and no gold, and their typed loot is replaced with untyped random
         // items. Item drops themselves stay. treasureDropChance and treasureLevel are untouched.
         for (Actor &actor : pActors) {
@@ -855,14 +856,14 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     }
 
     // OE fix - reduce maximum allowed radius in the Lincoln to stop act actors getting stuck in tight corridors.
-    if (engine->_currentLoadedMapId == MAP_LINCOLN) {
+    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_LINCOLN) {
         for (Actor& actor : pActors) {
             actor.radius = std::min(actor.radius, static_cast<uint16_t>(140));
         }
     }
 
     // OE fix - replace spirit lash with bless for clerics of the moon in the temple of baa.
-    if (engine->_currentLoadedMapId == MAP_TEMPLE_OF_BAA)
+    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_TEMPLE_OF_BAA)
         for (Actor& actor : pActors)
             if (actor.monsterInfo.spell2Id == SPELL_SPIRIT_SPIRIT_LASH)
                 actor.monsterInfo.spell2Id = SPELL_SPIRIT_BLESS;
@@ -896,7 +897,7 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     // on a save load too. The used pedestal flags in map vars 15 to 17 stay set, and a used pedestal exits its event
     // before the count check.
     // TODO(captainurist): move to a patched d11.evt.
-    if (engine->_currentLoadedMapId == MAP_WALLS_OF_MIST) {
+    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_WALLS_OF_MIST) {
         auto &mapVars = engine->_persistentVariables.mapVars;
         mapVars[18] = (mapVars[15] != 0) + (mapVars[16] != 0) + (mapVars[17] != 0);
         if (mapVars[18] == 3) { // Doors 1 and 2 are the exit, the pedestal events open them at a count of three.

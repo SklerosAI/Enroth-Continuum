@@ -51,6 +51,7 @@ static void inspectMaps(const MM8SaveEnvelope &packet, const MM8SessionResources
             auto delta = std::make_unique<IndoorDelta_MM8>();
             deserialize(baseBytes, base.get());
             deserialize(deltaBytes, delta.get(), tags::context(static_cast<const IndoorLocation_MM7 &>(*base)));
+            validateMM8MapDelta(*base, *delta, resources.inventory, resources.chestSizes);
             checkActors(delta->actors);
             if (baseName == currentMap && delta->lastVisitTime != playingTime)
                 throw Exception("MM8 current map delta has not been stamped at this capture boundary");
@@ -59,6 +60,7 @@ static void inspectMaps(const MM8SaveEnvelope &packet, const MM8SessionResources
             auto delta = std::make_unique<OutdoorDelta_MM8>();
             deserialize(baseBytes, base.get());
             deserialize(deltaBytes, delta.get(), tags::context(static_cast<const OutdoorLocation_MM7 &>(*base)));
+            validateMM8MapDelta(*base, *delta, resources.inventory, resources.chestSizes);
             checkActors(delta->actors);
             if (baseName == currentMap && delta->lastVisitTime != playingTime)
                 throw Exception("MM8 current map delta has not been stamped at this capture boundary");

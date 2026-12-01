@@ -139,7 +139,7 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,493 unit tests with three expected MM6 reference-data skips and all 185
+The latest integration checkpoint passes 1,535 unit tests with three expected MM6 reference-data skips and all 189
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
 while original backing is retained. Unsupported
@@ -292,7 +292,11 @@ The actual new-game path now supplies explicit native backing and captures all f
 A detached first-session packet combines native Party/NPC/overlay/header/clock/date owners, all map deltas, current
 beacon PCXs and versioned fork RNG. It reparses and inspects those resources before returning. Stale current maps,
 foreign canonical NPC providers, missing previews, date opcodes and unowned nonneutral state refuse. Full reset
-clears discarded native item bytes without releasing old buff overlays. These headless controls establish capture
+clears discarded native item bytes without releasing old buff overlays. Detached map inspection stages item owners
+and validates geometry/door links against raw base maps before any world publication. MM8 map rows no longer
+inherit the colliding legacy map-specific monster/loot/map-variable corrections. A real preparation control fails
+when those guards are reverted. The shared atomic byte writer retains MM7 policy and has independent filesystem
+fault controls. These headless controls establish capture
 and detached inspection. Durable IO, complete live map reconstruction, callbacks/RNG restore, native import
 continuation, extended custom persistence and ordinary installed acceptance remain open.
 

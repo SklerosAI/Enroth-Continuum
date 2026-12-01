@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 
 set(ENGINE_SOURCES
+        AtomicSaveFile.cpp
         AssetsManager.cpp
         AttackList.cpp
         Conditions.cpp
@@ -31,6 +32,7 @@ set(ENGINE_SOURCES
         Seasons.cpp)
 
 set(ENGINE_HEADERS
+        AtomicSaveFile.h
         ArenaEnumFunctions.h
         ArenaEnums.h
         AssetsManager.h
@@ -130,6 +132,11 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_party_characters PUBLIC testing_unit engine)
     target_check_style(test_engine_party_characters)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_party_characters)
+
+    add_library(test_engine_atomic_save OBJECT Tests/AtomicSaveFile_ut.cpp)
+    target_link_libraries(test_engine_atomic_save PUBLIC testing_unit engine)
+    target_check_style(test_engine_atomic_save)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_atomic_save)
 
     set(TEST_ENGINE_SOURCES
             Tests/Mm7TextRu_ut.cpp

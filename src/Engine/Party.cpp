@@ -866,7 +866,7 @@ void Party::Reset() {
     PartyTimes.shopBanTimes.fill(Time());
 
     pPickedItem.itemId = ITEM_NULL;
-    if (engine->gameTitle() == GameTitle::MM8)
+    if (this == pParty && engine->gameTitle() == GameTitle::MM8)
         beginMM8NewSessionBacking(*this);
 }
 

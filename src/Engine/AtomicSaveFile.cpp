@@ -218,6 +218,7 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   throw std::runtime_error(
       "native atomic saves are unsupported on Windows");
 #else
+  const std::runtime_error uncertainDiagnostic("save primary replaced but durable completion is unconfirmed");
   if (!validate || bytes.empty() || bytes.size() > policy.maximumBytes ||
       !validate(bytes))
     throw std::invalid_argument("invalid save candidate");
@@ -253,9 +254,13 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
   if (fault)
     fault(AtomicSaveStep::BeforePrimaryReplace);
   next.replace(primary);
-  if (fault)
-    fault(AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync);
-  syncDirectory(directory);
+  try {
+    if (fault)
+      fault(AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync);
+    syncDirectory(directory);
+  } catch (...) {
+    throw CommitUncertain(uncertainDiagnostic); // Base copy and nested cause capture cannot allocate.
+  }
 #endif
 }
 

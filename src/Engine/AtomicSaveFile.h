@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <exception>
+#include <stdexcept>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -33,6 +35,16 @@ enum class AtomicSaveStep {
 };
 using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
 
+/**
+ * Primary rename succeeded, but completion/sync did not. The original failure is nested. The runtime_error
+ * diagnostic must be allocated before IO; copying it and capturing the current exception are noexcept.
+ */
+class CommitUncertain : public std::runtime_error, public std::nested_exception {
+ public:
+    explicit CommitUncertain(const std::runtime_error &diagnostic) noexcept
+        : std::runtime_error(diagnostic), std::nested_exception() {}
+};
+
 /** Read-only primary/backup selection. Does not repair files, create directories or authorize a title/profile. */
 std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName,
                                                 const SlotPolicy &policy, const SaveBytesValidator &validate);
@@ -40,7 +52,8 @@ std::optional<SaveFileCandidate> preflightSaveSlot(const std::filesystem::path &
 /**
  * Sibling temporary write/fsync/exact validated readback, previous valid primary backup, rename and directory fsync.
  * Refuses corrupt existing candidates, backup-only slots and nonnative or symlink endpoints. Never reports success following
- * a failed post-rename sync: an exception after primary rename has an uncertain commit and does not imply rollback.
+ * a failed post-rename sync: CommitUncertain nests any error after confirmed primary rename and does not imply rollback.
+ * Pre-primary failures keep their original exception type. No allocation for the diagnostic occurs after rename.
  * Policy and complete candidate validation precede mutation. Fault callbacks are deterministic test seams only.
  */
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot, std::string_view slotName, std::span<const std::uint8_t> bytes,

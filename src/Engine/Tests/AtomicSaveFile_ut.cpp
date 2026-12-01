@@ -150,7 +150,49 @@ UNIT_TEST(AtomicSaveFile, PostRenameFaultStillReportsUncertainCommitInsteadOfRol
             throw std::runtime_error("injected post-rename failure");
     };
     EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", after, policy, validAtomicBytes,
-        failAfterRename), std::runtime_error);
+        failAfterRename), atomic_save::CommitUncertain);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), after);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8.bak"), before);
+}
+UNIT_TEST(AtomicSaveFile, UncertainCommitKeepsOriginalNestedCauseWhileEarlierFailuresKeepTheirType) {
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8"};
+    const auto before = atomicBytes(31);
+    const auto after = atomicBytes(32);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", before, policy, validAtomicBytes);
+    for (auto phase : {atomic_save::AtomicSaveStep::BeforeTempWrite, atomic_save::AtomicSaveStep::AfterPartialTempWrite,
+                       atomic_save::AtomicSaveStep::BeforeBackupReplace, atomic_save::AtomicSaveStep::BeforePrimaryReplace}) {
+        try {
+            atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", after, policy, validAtomicBytes,
+                [phase](auto step) {
+                    if (step == phase)
+                        throw std::logic_error("before confirmed rename");
+                });
+            FAIL() << "Expected pre-publication failure";
+        } catch (const atomic_save::CommitUncertain &) {
+            FAIL() << "Pre-publication failure was mislabeled as uncertain";
+        } catch (const std::logic_error &error) {
+            EXPECT_STREQ(error.what(), "before confirmed rename");
+        }
+        EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), before);
+    }
+    try {
+        atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", after, policy, validAtomicBytes,
+            [](auto step) {
+                if (step == atomic_save::AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync)
+                    throw std::logic_error("original post-publication cause");
+            });
+        FAIL() << "Expected uncertain commit";
+    } catch (const atomic_save::CommitUncertain &error) {
+        const std::runtime_error &compatible = error;
+        EXPECT_STREQ(compatible.what(), "save primary replaced but durable completion is unconfirmed");
+        try {
+            std::rethrow_if_nested(error);
+            FAIL() << "Original failure was lost";
+        } catch (const std::logic_error &cause) {
+            EXPECT_STREQ(cause.what(), "original post-publication cause");
+        }
+    }
     EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), after);
     EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8.bak"), before);
 }

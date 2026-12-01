@@ -85,6 +85,8 @@ bool PartyHasDragon() { return pNPCStats->pNPCData[57].Hired(); }
 //----- (00476395) --------------------------------------------------------
 // 0x26 Wizard eye at skill level 2
 bool CheckHiredNPCSpeciality(NpcProfession prof) {
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        return false; // MM8 NPC_HIRED records roster/Inn registration, not a paid follower profession.
     if (isHirelingsBlockedOnMap(engine->gameTitle(), engine->_currentLoadedMapId))
         return false;
 
@@ -319,6 +321,8 @@ std::vector<std::uint16_t> mm6::collectFollowerIndices(const NPCData &first, con
 void FlatHirelings::Prepare() {
     count = 0;
     mm6Roster = engine && engine->gameTitle() == GameTitle::MM6;
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        return; // Native table rows can exceed the legacy byte-sized follower indexes.
     if (mm6Roster) {
         std::vector<std::uint16_t> roster = mm6::collectFollowerIndices(
             pParty->pHirelings[0], pParty->pHirelings[1], *pNPCStats);

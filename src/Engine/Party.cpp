@@ -82,6 +82,8 @@ static constexpr QuestBit QBIT_MM6_LETTER_QUEST_OPEN = static_cast<QuestBit>(181
 //----- (0044A56A) --------------------------------------------------------
 int Party::CountHirelings() {  // non hired followers
     cNonHireFollowers = 0;
+    if (pCharacters.gameTitle() == GameTitle::MM8)
+        return 0;
 
     for (unsigned int i = 0; i < pNPCStats->uNumNewNPCs; ++i) {
         NPCData *npc = &pNPCStats->pNPCData[i];
@@ -1206,6 +1208,11 @@ void Party::GivePartyExp(int pEXPNum) {
 }
 
 FoundGold Party::foundGold(int amount, GoldReceivePolicy policy) const {
+    if (pCharacters.gameTitle() == GameTitle::MM8) {
+        // Native420921 adds the requested word, without MM7 salary or profession percentage calculations.
+        return {amount, 0, policy == GOLD_RECEIVE_NOSHARE_SILENT ? std::string() :
+            localization->format(LSTR_YOU_FOUND_LU_GOLD, static_cast<uint32_t>(amount))};
+    }
     int hirelingSalaries = 0;
     unsigned int goldToGain = amount;
 

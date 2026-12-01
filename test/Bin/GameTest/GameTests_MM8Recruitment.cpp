@@ -13,8 +13,13 @@
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
+#include "Engine/Objects/NPC.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIButton.h"
@@ -178,6 +183,54 @@ GAME_TEST(MM8Recruitment, DialogueDeclineRegistersWithoutJoining) {
     EXPECT_EQ(pParty->GetGold(), initialGold);
     EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
     EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+}
+
+GAME_TEST(MM8Recruitment, DeclinedRegistrationIsNotALegacyFollowerWhenGroundGoldIsPickedUp) {
+    createHero(game);
+    Character *retained = &pParty->pCharacters.rosterAt(2);
+    retained->health = 7;
+    talkToRosterRecruit(game);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_DECLINE);
+    ASSERT_TRUE(pNPCStats->pNPCData[451].Hired());
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
+    ASSERT_EQ(rosterIds(), std::vector<size_t>({0}));
+    game.goToGame();
+    EXPECT_EQ(pParty->CountHirelings(), 0);
+    EXPECT_EQ(pParty->cNonHireFollowers, 0);
+    FlatHirelings followers;
+    followers.Prepare();
+    EXPECT_EQ(followers.Size(), 0u);
+    for (NpcProfession profession : {NPC_PROFESSION_NONE, NPC_PROFESSION_BANKER, NPC_PROFESSION_FACTOR, NPC_PROFESSION_PIRATE})
+        EXPECT_FALSE(CheckHiredNPCSpeciality(profession));
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0);
+    Item gold;
+    mm8::setItemIdIntoNull(&gold, static_cast<ItemId>(187));
+    gold.goldAmount = 137;
+    ASSERT_EQ(pItemTable->items[gold.itemId].type, ITEM_TYPE_GOLD);
+    SpriteObject object;
+    object.spriteId = pItemTable->items[gold.itemId].spriteId;
+    object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);
+    object.vPosition = pParty->pos + Vec3f(120, 0, 24);
+    object.containing_item = gold;
+    const int sprite = object.Create(0, 0, 0, 0);
+    ASSERT_GE(sprite, 0);
+    const auto before = pParty->GetGold();
+    game.tick();
+    game.pointMouseAtSprite(sprite);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), before + 137);
+    EXPECT_EQ(pSpriteObjects[sprite].uObjectDescID, 0);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_EQ(pParty->GetGold(), before + 137);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    EXPECT_EQ(&pParty->pCharacters.rosterAt(2), retained);
+    EXPECT_EQ(retained->health, 7);
+    EXPECT_TRUE(pNPCStats->pNPCData[451].Hired());
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(402)]);
 }
 
 GAME_TEST(MM8Recruitment, EscapeFromOfferLeavesRegistrationUnchanged) {

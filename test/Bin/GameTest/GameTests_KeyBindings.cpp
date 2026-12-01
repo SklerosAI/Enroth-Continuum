@@ -26,6 +26,8 @@
 
 #include "OffscreenCaptureForTest.h"
 
+extern InputAction currently_selected_action_for_binding;
+
 static void createControlsParty(EngineController &game) {
     engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoMargaret.setValue(true);
@@ -109,6 +111,18 @@ static void openControls(EngineController &game, bool openKeys = true) {
 static void rebindLookAndFlight(EngineController &game, TestController &test, CommonTapeRecorder &tapes) {
     createControlsParty(game);
     openControls(game);
+    // Leaving with a pending key capture must release the old window's input ownership.
+    game.pressGuiButton("KeyBinding_Row0");
+    game.tick();
+    game.pressGuiButton("KeyBinding_Controls");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_OPTIONS);
+    EXPECT_EQ(currently_selected_action_for_binding, INPUT_ACTION_INVALID);
+    game.pressAndReleaseKey(PlatformKey::KEY_F18);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
+    game.pressGuiButton("Controls_KeyBindings");
+    game.tick(2);
     auto labels = tapes.allGUIWindowsText();
     test.startTaping();
     game.pressGuiButton("KeyBinding_Page2");
@@ -133,9 +147,14 @@ static void rebindLookAndFlight(EngineController &game, TestController &test, Co
         EXPECT_EQ(keyboardActionMapping->keyFor(actions[i]), keys[i]);
     game.pressGuiButton("Controls_KeyBindings");
     game.tick(2);
+    game.pressGuiButton("KeyBinding_Row0");
+    game.tick();
     game.pressGuiButton("KeyBinding_Resume");
     game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_MENU);
+    ASSERT_EQ(current_screen_type, engine->gameTitle() == GameTitle::MM6 ? SCREEN_GAME : SCREEN_MENU);
+    EXPECT_EQ(currently_selected_action_for_binding, INPUT_ACTION_INVALID);
+    game.pressAndReleaseKey(PlatformKey::KEY_F18);
+    game.tick();
     for (size_t i = 0; i < actions.size(); ++i)
         EXPECT_EQ(keyboardActionMapping->keyFor(actions[i]), keys[i]);
 
@@ -156,8 +175,10 @@ static void rebindLookAndFlight(EngineController &game, TestController &test, Co
     }
 
     // Reopening displays committed values. Default restores all four original keys.
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick(2);
+    if (current_screen_type != SCREEN_GAME) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     openControls(game);
     game.pressGuiButton("KeyBinding_Page2");
@@ -169,6 +190,9 @@ static void rebindLookAndFlight(EngineController &game, TestController &test, Co
     game.pressAndReleaseKey(keys[3]);
     game.tick(2);
     game.pressGuiButton("KeyBinding_Controls");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_KEYBOARD_OPTIONS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_KEYBOARD_OPTIONS);
     EXPECT_EQ(keyboardActionMapping->keyFor(actions[0]), keys[0]); // No conflicting map was published.

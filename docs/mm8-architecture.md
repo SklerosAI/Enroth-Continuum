@@ -149,8 +149,8 @@ Copies own independent active and inactive records. Moving a staged party into a
 existing character addresses. The range deliberately has no contiguous `data()` interface. The MM7 snapshot adapter
 continues to encode exactly four characters and rejects an MM8 roster, including one with four active members.
 [Ownership tests](../src/Engine/Tests/PartyCharacters_ut.cpp) cover these boundaries and detached Party copies.
-The protagonist creation path is wired to native rules and exercised by input. Recruitment, dismissal,
-five-slot presentation and the MM8 save codec remain unimplemented.
+The protagonist creation path, native recruitment, basic Inn dismissal/rehire and five-slot input have ordinary
+input controls. Full inactive-character inspection and complete native session save/load remain open.
 
 One roster owns persistent character records. Active party slots are an ordered, bounded mapping to those records.
 MM6/MM7 expose four permanent members through the same traversal surface. MM8 exposes only occupied slots, up to
@@ -321,9 +321,15 @@ and does not choose an EC8 session format or open save admission.
 
 `MM8SaveEnvelope` inspects the native LOD structure while retaining every original byte, including undocumented
 party/schedule records, unknown entries and reserved metadata. It checks the fixed entry sizes against the native
-writer and refuses duplicate names, overlapping payloads and invalid bounds. Rewriting is limited to replacing an
-existing payload with the same byte count. Synthetic round trips establish structural preservation, not playable
-native save continuation. Variable-size writing and semantic session decoding remain open.
+writer and refuses duplicate names, overlapping payloads and invalid bounds. Variable replacements, insertion and
+explicit optional removal stage a complete archive before publication. Existing metadata, directory/physical order,
+unselected payloads, gaps and suffix bytes survive relocation. No-op and equal-size edits retain their exact byte
+preservation path. Empty-entry anchors relocate explicitly when a rebuild changes their surrounding payload.
+The fresh builder requires all seven real core payloads, sorts new names with ASCII case folding and uses native
+32-byte entries with the proven working root name `current`. Its unspecified metadata has a deterministic port-zero
+policy. It does not assert that native uninitialized bytes were zero. Emitted changes enforce the native reader's
+300-entry limit, while unmodified structural imports remain lossless. These controls establish container behavior.
+Complete semantic session assembly, fresh Party backing, durable IO and fresh-process load remain open.
 
 `MM8CharacterRecord` preserves each native 7,464-byte character record, with audited typed access to names,
 biography, classes, skills, learned spells, spellbook state and the signed roster receipt. Typed access refuses

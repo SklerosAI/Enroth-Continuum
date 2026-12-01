@@ -92,6 +92,8 @@ late refusal. `MM8CharacterPresentation.*` checks copied expression/talk binding
 explicit preview policy. `MM8CharacterResources.*` checks original archive order and actual portrait head/texture
 bindings. Composed controls cover these groups across all fifty records. `MM8Saves.*` includes ordinary fractional
 movement, fifth-caster beacon input, live preview validation, exact talk restore and native hazard intervals.
+`MM8SaveEnvelope.*` checks exact no-op/equal-size paths, variable resize/insertion/removal, complete fresh ledgers,
+opaque metadata and gaps, reversed physical order, empty anchors, aliases and the native entry budget.
 `MM8CharacterUsage.*` checks native potion order,
 raw receipt/counter bits, canonical booleans and platform counter limits. The party projection composes these groups
 across inactive records too, including refusal after earlier edits. These do not activate live item producers or

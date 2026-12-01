@@ -139,7 +139,7 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,484 unit tests with three expected MM6 reference-data skips and all 185
+The latest integration checkpoint passes 1,493 unit tests with three expected MM6 reference-data skips and all 185
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
 while original backing is retained. Unsupported
@@ -191,6 +191,11 @@ preparation handles ordinary fractional movement and inactive beacons on a copy,
 Current/default party dimensions are captured separately. The native signed water/lava deadline is captured at its
 verified offset, with 64/128-tick cadence and signed rollover. Full scene/facet validation, remaining native services,
 fresh backing and complete session assembly remain open.
+The native envelope now supports variable payloads, explicit optional insertion/removal and a complete new-container
+ledger, preserving imported opaque metadata and unrelated bytes. All thirteen envelope controls pass. Native entry
+budget and core payload sizes are checked before publication. This adds no durable file writer or save admission.
+The periodic MM7/MM6 suites pass on the resource integration, and current focused legacy controls plus the MM7
+fresh-process save pair pass after the disconnected envelope addition.
 The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots,
 black-potion receipts and daily Divine Intervention/Armageddon counters. Personal buffs retain literal source zero
 and Hammerhands' full overlay word. Exact cleared reset/expiry states capture without changing the live Haste

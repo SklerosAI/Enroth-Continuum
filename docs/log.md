@@ -279,3 +279,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added source-bound MM8 presentation/talk state, native beacon backing/lifecycle and explicit preview
   policy across all fifty records, copied coordinate preparation, independent party dimensions and native hazard
   timing. Unit/MM8/MM7 controls pass. Complete session assembly, fresh backing and custom persistence remain open.
+- 2026-12-01: Added variable native MM8 save-envelope rewriting and complete-container construction with opaque
+  preservation and native entry limits. Focused envelope, unit/MM8, periodic MM7/MM6 and fresh-process MM7 controls
+  pass. Complete session assembly, durable MM8 save/load and extended custom persistence remain open.

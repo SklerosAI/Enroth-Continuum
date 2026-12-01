@@ -122,6 +122,8 @@ The resumed source work adds:
   treatment with no selected member have focused regressions.
 - Solo and five-member turn combat startup and round refresh. Recovery uses occupied slot identity, with MM7's
   four-value save segment preserved. The first-map introduction is dismissed through input in the reentry test.
+- A fifth character key, occupied-slot spell targeting and native five-column quick reference. Closed targeting
+  windows refuse stale portrait messages. MM7 keeps the first hireling action on the fifth digit.
 - Separate autonote storage through note 300, with event mutation, book display and legacy wire controls.
 - Detached roster-companion serialization and lossless native save-envelope inspection. The companion preserves
   extended character fields and occupied order over an independently staged base roster. Neither component encodes
@@ -137,13 +139,18 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The integration checkpoint passes 1,325 unit tests and all 125 regular MM8 cases. The regular MM7 suite passes 820
-cases with 37 expected feature-gated skips, and MM6 passes 658 with eight expected skips. Nine focused MM7 controls
-cover the legacy note/recovery wire, targeted scrolls and required shared-core regressions. Enabled mod controls
+The latest integration checkpoint passes 1,344 unit tests with three expected MM6 reference-data skips and all 132
+regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
+plus audited party globals. Unsupported values refuse conversion while original backing is retained. Inventory,
+effects, other character fields and whole-session reconstruction remain open.
+The preceding periodic regular MM7 suite passes 820 cases with 37 expected feature-gated skips, and MM6 passes 658
+with eight expected skips. Focused MM7 controls cover the legacy note/recovery wire, targeted scrolls, hireling input
+and required shared-core regressions. Enabled mod controls
 retain the preceding checkpoint's evidence; exhaustive equipment catalogues and disabled extended gates are outside
 this batch. Native MM8 session saves and ordinary Mac campaign acceptance remain open.
-A fresh-process MM7 write/reload pair passes. The selected-recruit Inn frame is also checked in a hidden OpenGL
-window; its portrait alignment, background and preview are corrected. This is not visible Mac input/audio acceptance.
+A fresh-process MM7 write/reload pair passes again, along with ten focused MM7 and four MM6 controls. The
+selected-recruit Inn frame and five-column quick reference are checked in hidden OpenGL windows. This is not visible
+Mac input/audio acceptance.
 
 ## Earlier November 30 consolidation
 
@@ -167,8 +174,8 @@ Open, in rough order of what a player meets first:
 - Saving and loading. Map deltas work, but there is no complete MM8 save codec or native-save continuation yet.
 - Full Adventurer's Inn inspection and item transfer for inactive characters. Basic hire/dismiss/rehire is added in
   the resumed source work.
-- The game menu, rest, books, character screen and dialogue background still use MM7 layouts. The fifth portrait has
-  no key.
+- The game menu, rest, books, character screen and dialogue background still use MM7 layouts. The resumed source
+  work adds the fifth portrait key and native quick-reference layout.
 - MM8 sound numbering. Most interface sounds play MM7 ids, which are wrong or silent under MM8.
 - Mastery teachers, tavern rest, Arcomage and bank checks. Levitate's movement effects, turn-based Blind, outdoor
   Slow power and Dispel Magic's first pass.

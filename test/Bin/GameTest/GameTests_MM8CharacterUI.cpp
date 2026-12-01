@@ -14,6 +14,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/NPC.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/CastSpellInfo.h"
 
@@ -22,6 +23,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UISpell.h"
 
@@ -310,4 +312,24 @@ GAME_TEST(MM8OffscreenFrame, DISABLED_QuickReferenceCapture) {
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
     writeOffscreenCapture(capture, frame);
+}
+
+GAME_TEST(MM7CharacterKeys, FifthDigitKeepsTheFirstHirelingAction) {
+    game.startNewGame();
+    pParty->pHirelings[0] = NPCData();
+    pParty->pHirelings[0].name = "Synthetic first hireling";
+    pParty->pHirelings[0].portraitId = 1;
+    pParty->pHirelings[0].profession = NPC_PROFESSION_PORTER;
+    pParty->pHirelings[0].flags = NPC_HIRED;
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const int selected = pParty->activeCharacterIndex();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    EXPECT_EQ(speakingNpcId, -1);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }

@@ -1,0 +1,39 @@
+#pragma once
+
+#include <memory>
+
+#include "Engine/MM8/MM8Portraits.h"
+
+#include "MM8PartyRecord.h"
+
+struct Party;
+
+/**
+ * Detached composition of the audited native party and character field groups over original native backing.
+ * Owns all fifty runtime records and their occupied order, independently of the live engine's title.
+ *
+ * This remains a partial field projection. Inventory, resistances, awards, buffs, beacons and other unmapped
+ * character fields, party buffs/stocks/timers and session
+ * resources are not reconstructed. It must not be published as a playable Party or admitted as a session save.
+ * No native new-game backing is fabricated. Future custom instances require extended ownership/persistence;
+ * native capture refuses any roster shape other than the fifty original native records, including inactive extras.
+ */
+class MM8PartyFieldProjection {
+ public:
+    MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits);
+    ~MM8PartyFieldProjection();
+    MM8PartyFieldProjection(const MM8PartyFieldProjection &) = delete;
+    MM8PartyFieldProjection &operator=(const MM8PartyFieldProjection &) = delete;
+
+    Party &party();
+    const Party &party() const;
+    const MM8PartyRecord &originalBacking() const { return _backing; }
+
+    /** Captures all fifty covered character groups and globals into a copy. Any refusal preserves this object. */
+    MM8PartyRecord capture() const;
+
+ private:
+    std::unique_ptr<Party> _party;
+    MM8PartyRecord _backing;
+    mm8::PortraitRules _portraits;
+};

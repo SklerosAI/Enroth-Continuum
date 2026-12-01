@@ -1,0 +1,69 @@
+#include "MM8PartyFieldProjection.h"
+
+#include <utility>
+#include <vector>
+
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8CharacterSnapshot.h"
+#include "Engine/Snapshots/MM8PartyGlobals.h"
+
+#include "Utility/Exception.h"
+
+MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits)
+    : _party(std::make_unique<Party>()), _backing(backing), _portraits(portraits) {
+    const std::vector<int> nativeMembers = backing.activeRosterIndexes();
+    if (nativeMembers.empty())
+        throw Exception("MM8 runtime field projection needs at least one occupied native member");
+    // Party construction can use the live engine's defaults. Give this detached projection fresh, title-owned
+    // character storage so an MM6 engine cannot leave its inventory shape on the first four MM8 records.
+    PartyCharacters characters;
+    characters.configureForTitle(GameTitle::MM8);
+    _party->pCharacters = std::move(characters);
+    _party->setActiveCharacterIndex(-1);
+    applyMM8PartyGlobals(readMM8PartyGlobals(backing), _party.get());
+    for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
+        const MM8CharacterRecord record = backing.character(index);
+        applyMM8CharacterProgression(record, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterAttributes(record, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterConditions(record, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterAppearance(record, _portraits, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterRecovery(record, &_party->pCharacters.rosterAt(index));
+    }
+    const std::vector<size_t> members(nativeMembers.begin(), nativeMembers.end());
+    _party->pCharacters.setActiveRosterIds(members);
+    // Selection is a transient session/UI policy, not inferred from this partial native field group.
+}
+
+MM8PartyFieldProjection::~MM8PartyFieldProjection() = default;
+
+Party &MM8PartyFieldProjection::party() {
+    return *_party;
+}
+
+const Party &MM8PartyFieldProjection::party() const {
+    return *_party;
+}
+
+MM8PartyRecord MM8PartyFieldProjection::capture() const {
+    if (_party->pCharacters.gameTitle() != GameTitle::MM8 ||
+        _party->pCharacters.rosterSize() != MM8PartyRecord::rosterSize || _party->pCharacters.empty())
+        throw Exception("Native MM8 capture needs the original fifty records and a nonempty occupied party");
+    const MM8PartyGlobals globals = captureMM8PartyGlobals(*_party);
+    std::vector<int> members;
+    for (size_t slot = 0; slot < _party->pCharacters.size(); ++slot)
+        members.push_back(static_cast<int>(_party->pCharacters.rosterIdAt(slot)));
+    MM8PartyRecord staged = _backing;
+    for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
+        MM8CharacterRecord record = _backing.character(index);
+        const Character &character = _party->pCharacters.rosterAt(index);
+        captureMM8CharacterProgression(character, record, &record);
+        captureMM8CharacterAttributes(character, record, &record);
+        captureMM8CharacterConditions(character, record, &record);
+        captureMM8CharacterAppearance(character, record, _portraits, &record);
+        captureMM8CharacterRecovery(character, record, &record);
+        staged.replaceCharacter(index, record);
+    }
+    replaceMM8PartyGlobals(globals, &staged);
+    staged.setActiveRosterIndexes(members);
+    return staged;
+}

@@ -55,6 +55,9 @@ MM8 owned-data unit tests use `OPENENROTH_MM8_PATH` and
 map/table decoding and language/media reads without entering a live session. Missing owned data is an explicit CI
 skip and must be supplied for local acceptance. The raw native-record and world-source unit controls use
 `--gtest_filter='MM8CharacterRecord.*:MM8PartyRecord.*:MM8WorldSource.*'` and require no owned data themselves.
+Partial runtime projection controls add `MM8CharacterSnapshot.*`, `MM8CharacterStatusSnapshot.*`,
+`MM8PartyGlobals.*` and `MM8PartyFieldProjection.*`. They use synthetic original backing and explicit portrait rules,
+cover inactive records and late refusal, and do not establish native session-save admission.
 
 ## Game tests
 
@@ -122,6 +125,9 @@ MM8_OFFSCREEN_CAPTURE_PATH=/tmp/mm8-inn.png build/test/Bin/GameTest/OpenEnroth_G
 ```
 
 The screenshot must use a normalized PNG path under `/tmp/` or `/private/tmp/`. It is private evidence, not a Git asset.
+The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
+quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
+behavior. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.
 
 ### Consolidated coverage
 

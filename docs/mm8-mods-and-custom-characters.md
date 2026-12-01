@@ -57,6 +57,11 @@ including inactive characters, and none is reserved or overwritten for a custom 
 loader, complete class/asset validation, extended roster storage, custom Inn offers and durable save ownership remain open.
 This identity foundation does not make custom characters playable or choose a session save format.
 
+The partial native party field projection captures all 50 native records, including inactive characters, against
+original backing. It refuses a roster shape other than those 50 records. Extended custom instances require their
+own verified persistence before native capture can support them. An inactive custom character must not be dropped
+to produce a native-shaped output.
+
 ## Minotaur and Minotaur Lord
 
 The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The

@@ -334,7 +334,23 @@ inspectable even when malformed; semantic access requires compact, unique native
 Neither record reconstructs a runtime party or initializes a native new game from sparse known offsets.
 The audited scalar fields retain native signedness: experience is signed 64-bit, HP/SP are signed 32-bit, skill
 points are unsigned 32-bit and base/bonus levels are signed 16-bit. Wider setter arguments are range-checked before
-writing. Recovery remains opaque until its consumer semantics are resolved.
+writing. Recovery is unsigned 16-bit in native consumers. Negative or wider runtime durations refuse capture.
+
+The detached `MM8CharacterSnapshot` field groups project progression, biography/receipt, attributes, conditions,
+appearance and recovery over the original character backing. Appearance requires explicit MM8 portrait rules rather
+than live global title dispatch. Unsupported condition slots, portrait/voice bindings and foreign learned skills or
+spells refuse conversion. Unmapped inventory, resistances, awards, buffs, beacons and other bytes remain unchanged.
+
+`MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
+Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact
+representation before applying the group and derives calendar caches with MM8's epoch. Its strict integer-position
+policy is a partial-projection constraint. Ordinary gameplay save-position policy remains open.
+
+`MM8PartyFieldProjection` composes these groups into an owned, detached party containing all 50 records and the
+occupied order. Capture visits inactive records too, updates copied original backing and publishes no partial output
+on refusal. Native capture requires exactly the original 50 records. Future custom records need explicit extended
+ownership and persistence. The composition is not a playable party or whole-session codec. It neither fabricates
+native new-game backing nor enables disk save/load.
 
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
@@ -420,6 +436,8 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp), [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h)
 - [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
+- [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
+- [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h)
 - [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
 - [MM8RosterActions.h](../src/Engine/MM8/MM8RosterActions.h), [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
 - [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp), [Inn tests](../test/Bin/GameTest/GameTests_MM8Inn.cpp)

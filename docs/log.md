@@ -237,3 +237,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: Added basic native MM8 Inn hire/dismiss/rehire, retained world-source ownership, occupied portrait
   controls and lossless native character/party backing. Periodic full suites and final focused checks pass; the hidden
   Inn frame and an MM7 fresh-process save pair are verified. Native MM8 whole-session saves remain closed.
+- 2026-11-30: Added detached native MM8 character/party field projection across all 50 records, the fifth character
+  key and native five-column quick reference. Unit/MM8 suites, focused legacy controls, an MM7 fresh-process save
+  pair and the hidden quick-reference frame pass. Whole-session saves and extended custom roster storage remain open.

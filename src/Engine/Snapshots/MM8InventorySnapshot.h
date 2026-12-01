@@ -28,7 +28,8 @@ class MM8InventoryContext {
 /**
  * Stages the complete supported ordinary inventory graph before publishing to dst. Physical indexes0..125,
  * grid14x9 and sixteen equipment links must regenerate exactly from explicit MM8 footprints. Unsupported extra
- * references, nonempty orphans and conflicting body metadata refuse rather than being repaired or discarded.
+ * references, nonempty orphans and conflicting equipped body metadata refuse rather than being repaired or discarded.
+ * Grid items preserve their body bytes, including previous equipment slots retained by native unequip/insertion.
  * All138 raw records remain in original backing. This is not session save/load admission.
  */
 void applyMM8Inventory(const MM8CharacterRecord &src, const MM8InventoryContext &context, CharacterInventory *dst);

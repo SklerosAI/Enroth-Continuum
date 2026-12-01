@@ -212,14 +212,14 @@ static void transferBackingFixtureThroughInput(EngineController &game, Character
     ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     ASSERT_EQ(source->inventory.size(), 0);
     int markedItems = 0;
-    for (const auto entry : pParty->pCharacters[0].inventory.entries())
-        if (entry->mm8RawRecord) {
-            ++markedItems;
-            EXPECT_EQ(entry->itemId, marked.itemId);
-            EXPECT_EQ(entry->maxCharges, 13);
-            EXPECT_EQ(entry->mm8RawRecord->rawByte(MM8ItemByte::OWNER), 91);
-            EXPECT_EQ(entry->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
-        }
+    for (const auto entry : pParty->pCharacters[0].inventory.entries()) {
+        ASSERT_TRUE(entry->mm8RawRecord);
+        if (entry->mm8RawRecord->rawByte(MM8ItemByte::OWNER) != 91 || entry->mm8RawRecord->rawByte(MM8ItemByte::PADDING) != 0xA5)
+            continue;
+        ++markedItems;
+        EXPECT_EQ(entry->itemId, marked.itemId);
+        EXPECT_EQ(entry->maxCharges, 13);
+    }
     EXPECT_EQ(markedItems, 1);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();

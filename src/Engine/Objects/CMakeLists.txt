@@ -62,4 +62,9 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_objects)
 
     target_link_libraries(OpenEnroth_GameTest PUBLIC test_engine_objects)
+
+    add_library(test_engine_mm8_item_lifecycle OBJECT Tests/MM8ItemLifecycle_ut.cpp)
+    target_link_libraries(test_engine_mm8_item_lifecycle PUBLIC testing_unit engine_objects engine_serialization)
+    target_check_style(test_engine_mm8_item_lifecycle)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_item_lifecycle)
 endif()

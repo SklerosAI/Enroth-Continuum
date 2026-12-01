@@ -139,15 +139,15 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,402 unit tests with three expected MM6 reference-data skips and all 137
+The latest integration checkpoint passes 1,406 unit tests with three expected MM6 reference-data skips and all 158
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals. Unsupported values refuse conversion while original backing is retained. Unmapped
 buff metadata/lifecycles, other character fields and whole-session reconstruction remain open.
 Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
 indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
 Explicit footprints avoid a global MM7 table, and vacated slots retain current maximum charges and padding.
-Unsupported graph states refuse rather than being repaired. Live new-item creation/transformation and whole-session
-capture remain open. A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
+Unsupported graph states refuse rather than being repaired. Live item producers now retain native backing through
+creation, reset, by-ID insertion and audited transformations. Whole-session capture remains open. A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
 native Inn dismissal/rehire. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
 MM8 helper. The installed preview is unchanged.
 The periodic regular MM7 suite passes 830 cases with 37 expected feature-gated skips. MM6 passes 655 with 11 skipped
@@ -160,8 +160,13 @@ Explicit native world-leaf codecs now distinguish concrete items, opaque null re
 actor/sprite and indoor/outdoor delta overloads preserve their native item backing. The chest adapter retains all
 140 physical owners and opaque matrix tails. Pure generated-item creation and union-preserving ID rebind helpers
 are available for the producer integration gate. Numeric awards and player-event bits project across all 50 records
-without award notification side effects. The default live delta route stays unchanged until reachable item producers
-and map read/write paths are integrated together. These additions do not open session-save admission.
+without award notification side effects. Live MM8 indoor/outdoor loading and RAM map parking now use explicit native
+contexts. Native actor gold, reagent drops, artifact ledgers, generated overrides, hero grants, shop/guild stock and
+alchemy retain their audited owner contracts. Grid body bytes survive ordinary unequip/insertion, and native
+paperdoll swaps clear the departing byte. Exact cached and reloaded item bytes pass through both map types after
+ordinary inventory/cursor/drop input. The owned-map sweep covers actor, sprite and chest leaves. These additions do
+not open session-save admission. Inherited Oracle reward semantics, complete native guild-bank storage/restock
+parity and whole-session ownership remain open.
 The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots with
 neutral metadata, black-potion receipts and daily Divine Intervention/Armageddon counters. Raw groups preserve
 unsigned values and opaque bytes. Runtime projection refuses signed narrowing, noncanonical receipts, unsupported

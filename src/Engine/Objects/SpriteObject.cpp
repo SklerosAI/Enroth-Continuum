@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Timer.h"
 #include "Engine/Evt/Processor.h"
@@ -695,6 +696,10 @@ bool SpriteObject::dropItemAt(SpriteId sprite, Vec3f pos, int speed, int count,
     if (!(pSpellObject.uAttributes & SPRITE_IGNORE_RANGE) && !(item && engine->gameTitle() == GameTitle::MM8)) {
         for (ItemId i : pItemTable->items.indices()) {
             if (pItemTable->items[i].spriteId == sprite) {
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    mm8::setItemIdIntoNull(&pSpellObject.containing_item, i);
+                    break; // Native MM8 selects the first matching item definition.
+                }
                 pSpellObject.containing_item.itemId = i;
             }
         }
@@ -704,7 +709,8 @@ bool SpriteObject::dropItemAt(SpriteId sprite, Vec3f pos, int speed, int count,
         for (int i = 0; i < count; i++) {
             // Not sure if using grng is right here, but would rather err on the side of safety.
             pSpellObject.uFacing = grng->random(TrigLUT.uIntegerDoublePi);
-            int pitch = TrigLUT.uIntegerQuarterPi + grng->random(TrigLUT.uIntegerQuarterPi);
+            const int pitch = TrigLUT.uIntegerQuarterPi + (engine->gameTitle() == GameTitle::MM8
+                ? grng->random(TrigLUT.uIntegerHalfPi) / 2 : grng->random(TrigLUT.uIntegerQuarterPi));
             pSpellObject.Create(pSpellObject.uFacing, pitch, speed, 0);
         }
     } else {

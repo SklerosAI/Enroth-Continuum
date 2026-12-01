@@ -834,7 +834,7 @@ static void postGenerateFields(Item *item, ItemSource source, bool mm8Policy) {
         if (source == ITEM_SOURCE_MAP || source == ITEM_SOURCE_CHEST || source == ITEM_SOURCE_SCRIPT) {
             item->potionPower = grng->random(15) + 5;
         } else if (source == ITEM_SOURCE_MONSTER) {
-            item->potionPower = 2 * grng->random(4) + 2; // TODO(captainurist): change to 2d4+2.
+            item->potionPower = 2 * grng->random(4) + 2; // Native MM8 uses one draw. Other titles retain their inherited formula.
         }
 
         assert(item->potionPower > 0);
@@ -848,9 +848,13 @@ static void postGenerateFields(Item *item, ItemSource source, bool mm8Policy) {
             item->numCharges = item->maxCharges = grng->random(21) + 10;
         }
 
-        if (mm8Policy && item->numCharges < 1)
-            item->numCharges = item->maxCharges = 1;
-        assert(item->maxCharges > 0);
+        if (mm8Policy) {
+            if (item->numCharges < 1)
+                item->numCharges = 1;
+            item->maxCharges = static_cast<uint8_t>(item->numCharges);
+        } else {
+            assert(item->maxCharges > 0);
+        }
     }
 }
 

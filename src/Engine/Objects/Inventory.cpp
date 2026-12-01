@@ -32,6 +32,12 @@ Inventory::Inventory(Sizei gridSize, int capacity) : _gridSize(gridSize), _capac
     assert(capacity <= MAX_ITEMS);
 }
 
+Item Inventory::vacantItem(int index) const {
+    if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL)
+        throw Exception("Inventory seed access needs a vacant physical owner");
+    return _records[index].item;
+}
+
 InventoryEntry Inventory::entry(Pointi position) {
     if (!gridRect().contains(position))
         return {};
@@ -301,6 +307,8 @@ InventoryEntry Inventory::equipAt(ItemSlot slot, const Item &item, int index, Si
 
     InventoryRecord &record = _records[index];
     record.item = item;
+    if (record.item.mm8RawRecord)
+        record.item.mm8RawRecord->setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(slot));
     record.zone = INVENTORY_ZONE_EQUIPMENT;
     record.position = Pointi();
     record.footprint = footprint;

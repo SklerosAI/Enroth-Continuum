@@ -39,6 +39,7 @@
 #include "Engine/Objects/SpriteObject.h"
 
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Engine/Spells/CastSpellInfo.h"
 
@@ -285,7 +286,10 @@ struct StagedSaveData {
 template<class Delta, class Location>
 Blob encodeDelta(const Location &location, Time visitTime) {
     Delta delta{};
-    snapshot(location, &delta);
+    if constexpr (std::is_same_v<Delta, IndoorDelta_MM8> || std::is_same_v<Delta, OutdoorDelta_MM8>)
+        snapshot(location, &delta, mm8::liveInventoryContext(), mm8::nativeChestSizes());
+    else
+        snapshot(location, &delta);
     delta.lastVisitTime = visitTime.ticks();
     std::erase_if(delta.spriteObjects, [](const SpriteObject_MM7 &sprite) { return !sprite.objectDescId; });
     Blob result;

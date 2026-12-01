@@ -136,7 +136,6 @@ UNIT_TEST(MM8InventorySnapshot, MalformedGraphsAndUnsupportedRecordsRefuseWithou
         [](auto *r) { r->replaceRawItem(126, sourceItem(800)); },
         [](auto *r) { r->replaceRawItem(137, sourceItem(800)); },
         [](auto *r) { r->replaceRawItem(125, sourceItem(799)); }, // Missing definition.
-        [](auto *r) { r->replaceRawItem(125, sourceItem(802, 17)); },
         [](auto *r) { r->replaceRawItem(23, sourceItem(801, 0)); },
         [](auto *r) { auto i = sourceItem(802); i.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 73); r->replaceRawItem(125, i); },
     };
@@ -212,8 +211,7 @@ UNIT_TEST(MM8InventorySnapshot, EquipUnequipAndGridMovesRetainPhysicalOwnershipA
     auto record = original.rawItem(125);
     record.setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(ITEM_SLOT_ARMOUR));
     expected.replaceRawItem(125, record);
-    record = original.rawItem(11);
-    record.setRawByte(MM8ItemByte::BODY_SLOT, 0);
+    record = original.rawItem(11); // Native unequip/cursor/grid insertion retains the previous body byte.
     expected.replaceRawItem(11, record);
     for (int cell : {110, 111, 124, 125})
         expected.setRawInventoryCell(cell, 0);
@@ -225,7 +223,7 @@ UNIT_TEST(MM8InventorySnapshot, EquipUnequipAndGridMovesRetainPhysicalOwnershipA
     moved = inventory.take(inventory.entry(125));
     ASSERT_TRUE(inventory.tryRestoreAt(125, Pointi(12, 7), moved, geometry(802, definitions)));
     captureMM8Inventory(inventory, original, definitions, &captured);
-    EXPECT_EQ(captured.rawItem(125).rawByte(MM8ItemByte::BODY_SLOT), 0);
+    EXPECT_EQ(captured.rawItem(125).rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(ITEM_SLOT_ARMOUR));
     EXPECT_EQ(captured.rawEquipmentLink(3), 0);
 }
 
@@ -294,4 +292,25 @@ UNIT_TEST(MM8InventorySnapshot, DefinitionCatalogOwnsValuesAndRejectsAmbiguousBi
     }
     input = {{{nativeId(802), ITEM_TYPE_POTION}, Sizei(2, 2)}, {{nativeId(802), ITEM_TYPE_GOLD}, Sizei(1, 1)}};
     EXPECT_THROW((MM8InventoryContext(input)), Exception);
+}
+
+UNIT_TEST(MM8InventorySnapshot, GridOwnersRetainAllBodyByteEncodingsAndVacantSeedAccessIsReadOnly) {
+    const auto definitions = context();
+    for (int body : {0, 1, 16, 17, 255}) {
+        auto original = fixture();
+        original.replaceRawItem(125, sourceItem(802, body));
+        CharacterInventory runtime;
+        applyMM8Inventory(original, definitions, &runtime);
+        auto captured = original;
+        captureMM8Inventory(runtime, original, definitions, &captured);
+        EXPECT_EQ(bytesOf(captured), bytesOf(original));
+        const Item seed = runtime.vacantItem(1);
+        ASSERT_TRUE(seed.mm8RawRecord);
+        EXPECT_EQ(bytesOf(*seed.mm8RawRecord), bytesOf(original.rawItem(1)));
+        EXPECT_THROW((void) runtime.vacantItem(0), Exception);
+        EXPECT_THROW((void) runtime.vacantItem(-1), Exception);
+        EXPECT_THROW((void) runtime.vacantItem(126), Exception);
+        captureMM8Inventory(runtime, original, definitions, &captured);
+        EXPECT_EQ(bytesOf(captured), bytesOf(original));
+    }
 }

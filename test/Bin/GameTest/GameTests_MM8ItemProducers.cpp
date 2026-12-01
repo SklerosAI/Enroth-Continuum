@@ -237,9 +237,10 @@ GAME_TEST(MM8ItemProducers, RightClickBrewingPreservesSourceBytesWhileChangingNu
     expected.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(ITEM_POTION_CURE_WOUNDS));
     expected.setRawDword(MM8ItemDword::ENCHANTMENT, power);
     pParty->setHoldingItem(reagent);
-    game.pressAndReleaseKey(PlatformKey::KEY_I);
-    game.tick();
-    game.pressAndReleaseButton(BUTTON_RIGHT, 30, 33);
+    game.goToInventory(0);
+    game.pressButton(BUTTON_RIGHT, 30, 33);
+    game.tick(); // Inventory actions run while the popup is held, unlike portrait press-time actions.
+    game.releaseButton(BUTTON_RIGHT, 30, 33);
     game.tick();
     EXPECT_EQ(bottle->itemId, ITEM_POTION_CURE_WOUNDS);
     EXPECT_EQ(bottle->potionPower, power);
@@ -267,9 +268,10 @@ GAME_TEST(MM8ItemProducers, CatalystTransformKeepsSourceAndFullPackHasNoReturned
     mm8::setItemIdIntoNull(&potion, ITEM_POTION_CURE_WOUNDS, std::to_underlying(ITEM_IDENTIFIED));
     potion.potionPower = 5;
     pParty->setHoldingItem(potion);
-    game.pressAndReleaseKey(PlatformKey::KEY_I);
-    game.tick();
-    game.pressAndReleaseButton(BUTTON_RIGHT, 30, 33);
+    game.goToInventory(0);
+    game.pressButton(BUTTON_RIGHT, 30, 33);
+    game.tick(); // Inventory actions run while the popup is held, unlike portrait press-time actions.
+    game.releaseButton(BUTTON_RIGHT, 30, 33);
     game.tick();
     EXPECT_EQ(catalyst->itemId, ITEM_POTION_CURE_WOUNDS);
     EXPECT_EQ(catalyst->potionPower, 40);
@@ -291,8 +293,7 @@ GAME_TEST(MM8ItemProducers, UnsupportedCursorAndReturnedBottleSeedRefuseBeforeAn
     mm8::setItemIdIntoNull(&potion, ITEM_POTION_CURE_WOUNDS, std::to_underlying(ITEM_IDENTIFIED));
     potion.potionPower = 5;
     pParty->setHoldingItem(potion);
-    game.pressAndReleaseKey(PlatformKey::KEY_I);
-    game.tick();
+    game.goToInventory(0);
     const auto context = mm8::liveInventoryContext();
     const auto before = producerBytes(captureMM8WorldItem(*catalyst, context));
     const int count = hero.inventory.size();
@@ -352,9 +353,10 @@ GAME_TEST(MM8ItemProducers, OrdinaryMixUsesNativePowerArithmeticAndReturnedBottl
     mm8::setItemIdIntoNull(&held, ITEM_POTION_MAGIC, std::to_underlying(ITEM_IDENTIFIED));
     held.potionPower = std::numeric_limits<int>::max();
     pParty->setHoldingItem(held);
-    game.pressAndReleaseKey(PlatformKey::KEY_I);
-    game.tick();
-    game.pressAndReleaseButton(BUTTON_RIGHT, 30, 33);
+    game.goToInventory(0);
+    game.pressButton(BUTTON_RIGHT, 30, 33);
+    game.tick(); // Inventory actions run while the popup is held, unlike portrait press-time actions.
+    game.releaseButton(BUTTON_RIGHT, 30, 33);
     game.tick();
     EXPECT_EQ(clicked->itemId, product);
     EXPECT_EQ(clicked->potionPower, -1);

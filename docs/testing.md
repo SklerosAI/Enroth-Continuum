@@ -86,8 +86,15 @@ synthetic item provenance after authored recruitment. It verifies backing owners
 portrait clicks, followed by dismissal/rehire, without claiming native-save import.
 
 `MM8ItemWire.*` runs under MM8 and checks explicit actor/sprite leaves, both native delta formats and late item or
-extra-metadata refusals. Its owned-data sweep round-trips every chest record from the native map archive without
-repair or generation. These explicit-context fixtures leave the default live delta route and save admission closed.
+extra-metadata refusals. Its owned-data sweep round-trips native actor, sprite and chest item records without repair or generation. Live
+input checks cover hero starting owners, retained by-ID destination seeds, paperdoll swap versus simple unequip,
+and generated inventory-to-cursor drops through outdoor/indoor map parking. These leave durable save admission closed.
+
+`MM8ItemLifecycle.*` has unit and MM8 GameTest cases. The units check native reset without a running engine. Game
+cases cover each generator return, standard/special/artifact branches, exact random draw counts, artifact overlay
+failure, current seed bytes, source-specific post-generation and actor gold/carried/death-drop owners.
+`MM8ItemProducers.*` checks authored roster backing, generated overrides, fixed scripts and artifact ledgers,
+guild/shop stock and actual alchemy input, including late cursor or vacant-seed refusals before publication.
 
 ### Options
 

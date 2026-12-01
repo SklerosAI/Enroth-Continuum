@@ -267,12 +267,12 @@ GAME_TEST(MM8ItemLifecycle, ScriptedAddInitializesOnlyWandChargesWithoutPotionRo
     });
 }
 
-GAME_TEST(MM8ItemLifecycle, InvalidSeedsAndLateGeneratorWidthRefusalLeaveCurrentItemUnchanged) {
+GAME_TEST(MM8ItemLifecycle, NativeWandMaximumWrapsButLateInvalidDefinitionAndResetSeedsRefuseAtomically) {
     game.runGameRoutine([&] {
         auto table = syntheticTable();
         const ItemId wand = static_cast<ItemId>(3);
         table->items[wand].type = ITEM_TYPE_WAND;
-        table->items[wand].damageMod = 300;
+        table->items[wand].damageMod = 255;
         table->items[wand].uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_1] = 1;
         ScopedRollback tableGuard(&pItemTable, table.get());
         ItemLifecycleRandom random;
@@ -280,7 +280,26 @@ GAME_TEST(MM8ItemLifecycle, InvalidSeedsAndLateGeneratorWidthRefusalLeaveCurrent
         Item current;
         const auto original = sourceRecord(0);
         applyMM8WorldItem(original, MM8InventoryContext({}), &current);
-        EXPECT_THROW(pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_WAND, &current), Exception);
+        random.value = 5;
+        pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_WAND, &current);
+        EXPECT_EQ(current.numCharges, 261);
+        EXPECT_EQ(current.maxCharges, 5);
+        EXPECT_EQ(current.mm8RawRecord->rawDword(MM8ItemDword::CHARGES), 261u);
+        EXPECT_EQ(current.mm8RawRecord->rawByte(MM8ItemByte::MAX_CHARGES), 5);
+        EXPECT_EQ(random.bounds.size(), 2u);
+        for (ItemSource source : {ITEM_SOURCE_MONSTER, ITEM_SOURCE_SCRIPT}) {
+            Item refill;
+            applyMM8ItemFields(sourceRecord(3), mm8::liveItemDefinition(wand), &refill);
+            refill.postGenerate(source);
+            EXPECT_EQ(refill.numCharges, 261);
+            EXPECT_EQ(refill.maxCharges, 5);
+        }
+        applyMM8WorldItem(original, MM8InventoryContext({}), &current);
+        random.bounds.clear();
+        random.value = 0;
+        table->items[wand].type = ITEM_TYPE_INVALID;
+        table->itemChanceSumByTreasureLevel[ITEM_TREASURE_LEVEL_1] = 1;
+        EXPECT_THROW(pItemTable->generateItem(ITEM_TREASURE_LEVEL_1, RANDOM_ITEM_ANY, &current), Exception);
         EXPECT_EQ(bytesOf(*current.mm8RawRecord), bytesOf(original));
         EXPECT_EQ(current.itemId, ITEM_NULL);
         EXPECT_EQ(random.bounds.size(), 2u);
@@ -289,6 +308,7 @@ GAME_TEST(MM8ItemLifecycle, InvalidSeedsAndLateGeneratorWidthRefusalLeaveCurrent
         EXPECT_EQ(bytesOf(*current.mm8RawRecord), bytesOf(original));
         EXPECT_EQ(current.maxCharges, 256);
         EXPECT_EQ(random.bounds.size(), 2u);
+        table->items[wand].type = ITEM_TYPE_WAND;
         Item unbacked;
         unbacked.itemId = wand;
         EXPECT_THROW(unbacked.postGenerate(ITEM_SOURCE_MAP), Exception);
@@ -386,6 +406,10 @@ GAME_TEST(MM8ItemLifecycle, NativeDeathDropFamiliesKeepIndependentCandidateRolls
             ASSERT_EQ(pSpriteObjects.size(), count);
             EXPECT_EQ(std::ranges::count(random.bounds, 100), count);
             EXPECT_EQ(std::ranges::count(random.bounds, 200), count);
+            std::vector<int> expectedBounds;
+            for (int i = 0; i < count; ++i)
+                expectedBounds.insert(expectedBounds.end(), {100, 200, 2048, 512});
+            EXPECT_EQ(random.bounds, expectedBounds);
             for (int i = 0; i < count; ++i) {
                 const Item &item = pSpriteObjects[i].containing_item;
                 ASSERT_TRUE(item.mm8RawRecord);
@@ -394,6 +418,15 @@ GAME_TEST(MM8ItemLifecycle, NativeDeathDropFamiliesKeepIndependentCandidateRolls
             }
         }
         actor.monsterInfo.id = static_cast<MonsterId>(118);
+        random.value = 300;
+        random.bounds.clear();
+        pSpriteObjects.clear();
+        Actor::Die(0);
+        ASSERT_EQ(pSpriteObjects.size(), 2);
+        const Vec3f expectedVelocity = Vec3f::fromPolar(300, 300, 406); // Native pitch256 + random(512)/2.
+        EXPECT_NEAR(pSpriteObjects[0].vVelocity.x, expectedVelocity.x, 0.001f);
+        EXPECT_NEAR(pSpriteObjects[0].vVelocity.y, expectedVelocity.y, 0.001f);
+        EXPECT_NEAR(pSpriteObjects[0].vVelocity.z, expectedVelocity.z, 0.001f);
         random.value = 99;
         random.bounds.clear();
         pSpriteObjects.clear();

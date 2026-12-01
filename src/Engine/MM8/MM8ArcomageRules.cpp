@@ -8,6 +8,7 @@
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/HouseTable.h"
 
 #include "Utility/Exception.h"
@@ -93,8 +94,8 @@ void prepareWarlordReward(int chestId) {
     Chest &chest = vChests[chestId];
     if (chest.inventory.find(ITEM_MM8_WARLORDS_RING))
         return;
-    Item ring(ITEM_MM8_WARLORDS_RING);
-    ring.SetIdentified();
+    Item ring;
+    setItemIdIntoNull(&ring, ITEM_MM8_WARLORDS_RING, std::to_underlying(ITEM_IDENTIFIED));
     // Full chests keep all native rewards. Retry after making room; acquisition alone claims the identity.
     chest.inventory.tryAdd(ring);
 }

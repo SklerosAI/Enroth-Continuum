@@ -164,6 +164,9 @@ class Inventory {
         return _capacity;
     }
 
+    /** Copies a vacant physical owner's current item seed, including native metadata. Refuses occupied/outside slots. */
+    [[nodiscard]] Item vacantItem(int index) const;
+
     /**
      * @return                          Size of this inventory's grid, in cells.
      */
@@ -394,6 +397,7 @@ class ChestInventory : private Inventory {
 
     using Inventory::size;
     using Inventory::capacity;
+    using Inventory::vacantItem;
     using Inventory::gridSize;
     using Inventory::gridRect;
     using Inventory::entries;
@@ -433,6 +437,7 @@ class CharacterInventory : private Inventory {
 
     using Inventory::size;
     using Inventory::capacity;
+    using Inventory::vacantItem;
     using Inventory::gridSize;
     using Inventory::gridRect;
     using Inventory::entries;

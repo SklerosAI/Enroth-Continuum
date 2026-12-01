@@ -14,6 +14,7 @@
 #include "Engine/Mods/MinotaurEquipment.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/AwardEnums.h"
@@ -1482,8 +1483,16 @@ StealResult Character::StealFromActor(int uActorID, int _steal_perm, int reputat
 
             if (stolenGold >= *goldPtr) {  // steal all the gold
                 stolenGold = *goldPtr;
-                actroPtr->items[3].itemId = ITEM_NULL;
-                *goldPtr = 0;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    Item &gold = actroPtr->items[3];
+                    MM8ItemRecord record = captureMM8ItemFields(gold, mm8::liveItemDefinition(gold.itemId));
+                    record.setRawDword(MM8ItemDword::NUMBER, 0);
+                    record.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 0);
+                    applyMM8WorldItem(record, MM8InventoryContext({}), &gold);
+                } else {
+                    actroPtr->items[3].itemId = ITEM_NULL;
+                    *goldPtr = 0;
+                }
             } else {
                 *goldPtr -= stolenGold;  // steal some of the gold
             }
@@ -1507,7 +1516,10 @@ StealResult Character::StealFromActor(int uActorID, int _steal_perm, int reputat
             if (carriedItemId != ITEM_NULL || actroPtr->items[randslot].itemId != ITEM_NULL && !actroPtr->items[randslot].isGold()) {
                 if (carriedItemId != ITEM_NULL) {  // load item into tempitem
                     actroPtr->carriedItemId = ITEM_NULL;
-                    tempItem.itemId = carriedItemId;
+                    if (engine->gameTitle() == GameTitle::MM8)
+                        mm8::setItemIdIntoNull(&tempItem, carriedItemId);
+                    else
+                        tempItem.itemId = carriedItemId;
                     tempItem.postGenerate(ITEM_SOURCE_MONSTER);
                 } else {
                     Item *itemToSteal = &actroPtr->items[randslot];

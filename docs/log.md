@@ -256,3 +256,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   records. Raw bits remain lossless and unsupported runtime representations refuse before publication. Focused
   field controls, unit/MM8 suites and a fresh-process MM7 save pair pass. Complete character/session ownership,
   native lifecycle conversion and extended custom character persistence remain open.
+- 2026-12-01: Activated native MM8 item producers and lossless live item owners through both RAM map parking
+  routes. Inventory, paperdoll, chest, actor and sprite controls, full unit/MM8/MM7/MM6 suites, lint and a fresh-process
+  MM7 save pair pass. The built helper retains the original MM8 icon. Native session saves, complete guild stock
+  storage/restocking and extended custom character persistence remain open.

@@ -49,6 +49,7 @@
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/TableSerialization.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM6OutdoorSnapshot.h"
@@ -663,7 +664,7 @@ void OutdoorLocation::Load(std::string_view filename, int days_played, int respa
         }
 
         if (engine->gameTitle() == GameTitle::MM8)
-            reconstruct(delta, this);
+            reconstruct(delta, this, mm8::liveInventoryContext(), mm8::nativeChestSizes());
         else
             reconstruct(static_cast<const OutdoorDelta_MM7 &>(delta), this);
 

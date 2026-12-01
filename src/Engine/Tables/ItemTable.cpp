@@ -566,7 +566,8 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
             break;
         case ITEM_TYPE_WAND:
             outItem->numCharges = grng->random(6) + outItem->GetDamageMod() + 1;
-            outItem->maxCharges = outItem->numCharges;
+            outItem->maxCharges = engine && engine->gameTitle() == GameTitle::MM8
+                ? static_cast<uint8_t>(outItem->numCharges) : outItem->numCharges;
             return;
         default:
             return;

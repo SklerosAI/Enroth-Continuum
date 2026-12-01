@@ -134,10 +134,12 @@ mandatory headless acceptance gates.
 - **C5 text-table foundation.** C4 parsing and C5 map/transition/autonote, monster, hostility, house and spell readers
   are integrated. Remaining text tables stay active. The language
   name/header repair is complete in [LOD formats](../src/Library/LodFormats/LodFormats.cpp). Ordinary dialogue
-  recruitment now has an authored quest-route control. The Inn, dismissal, remaining runtime ID consumers,
-  unresolved event execution and explicit localized-art bindings remain open.
+  recruitment now has an authored quest-route control, and basic Inn hire/dismiss/rehire has input coverage.
+  Complete recruit inspection, remaining runtime ID consumers, unresolved event execution and explicit localized-art
+  bindings remain open.
 - **Autonote persistence.** MM8 has separate runtime storage through note 300. MM6/MM7 retain their original 208 bits
-  and the MM7 26-byte snapshot contract. The MM8 save codec still needs to capture and restore the new owner.
+  and the MM7 26-byte snapshot contract. Detached MM8 party fields retain all 300 notes. Whole-session save/load
+  still needs to compose that owner.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 

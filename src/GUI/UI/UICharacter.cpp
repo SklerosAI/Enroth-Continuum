@@ -1979,6 +1979,13 @@ void WetsuitOff(int characterIndex) {
     paperdoll_flying_feet[player->uCurrentFace] = assets->getIcon(fmt::format("item281pc{:02}", player->uCurrentFace + 1));
 }
 
+static Item takePaperdollSwapItem(CharacterInventory *inventory, InventoryEntry entry) {
+    Item result = inventory->take(entry);
+    if (engine->gameTitle() == GameTitle::MM8 && result.mm8RawRecord)
+        result.mm8RawRecord->setRawByte(MM8ItemByte::BODY_SLOT, 0);
+    return result;
+}
+
 //----- (00468F8A) --------------------------------------------------------
 void OnPaperdollLeftClick() {
     int mousex = mouse->position().x;
@@ -2093,7 +2100,7 @@ void OnPaperdollLeftClick() {
                 assert(itemSlotsForItemType(pEquipType).size() == 1);
                 ItemSlot slot = itemSlotsForItemType(pEquipType)[0];
                 if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(slot)) {
-                    Item tmpItem = pParty->activeCharacter().inventory.take(entry);
+                    Item tmpItem = takePaperdollSwapItem(&pParty->activeCharacter().inventory, entry);
                     takingWetsuitsOff = tmpItem.itemId == ITEM_QUEST_WETSUIT;
                     pParty->activeCharacter().inventory.equip(slot, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmpItem);
@@ -2138,7 +2145,7 @@ void OnPaperdollLeftClick() {
                         return;
                     }
 
-                    Item tmp = pParty->activeCharacter().inventory.take(freeslot);
+                    Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, freeslot);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_RING6, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmp);
                     return;
@@ -2161,7 +2168,7 @@ void OnPaperdollLeftClick() {
                                 return;
                             }
                         } else {  // item so swap out
-                            Item tmp = pParty->activeCharacter().inventory.take(entry);
+                            Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, entry);
                             pParty->activeCharacter().inventory.equip(pos, pParty->takeHoldingItem());
                             pParty->setHoldingItem(tmp);
                             return;
@@ -2183,7 +2190,7 @@ void OnPaperdollLeftClick() {
                     return;
                 }
                 if (shieldequip) {
-                    Item tmp = pParty->activeCharacter().inventory.take(shieldequip);
+                    Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, shieldequip);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_OFF_HAND, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmp);
                     if (!twohandedequip) {
@@ -2198,7 +2205,7 @@ void OnPaperdollLeftClick() {
                         pParty->activeCharacter().inventory.equip(ITEM_SLOT_OFF_HAND, pParty->takeHoldingItem());
                         return;
                     }
-                    Item tmp = pParty->activeCharacter().inventory.take(twohandedequip);
+                    Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, twohandedequip);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_OFF_HAND, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmp);
                 }
@@ -2219,7 +2226,7 @@ void OnPaperdollLeftClick() {
                     if (mouse->position().x >= 560) {
                         if (!twohandedequip) {
                             if (shieldequip) {
-                                Item tmp = pParty->activeCharacter().inventory.take(shieldequip);
+                                Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, shieldequip);
                                 pParty->activeCharacter().inventory.equip(ITEM_SLOT_OFF_HAND, pParty->takeHoldingItem());
                                 pParty->setHoldingItem(tmp);
                                 if (pEquipType != ITEM_TYPE_WAND) {
@@ -2248,7 +2255,7 @@ void OnPaperdollLeftClick() {
                 }
 
                 {
-                    Item tmp = pParty->activeCharacter().inventory.take(mainhandequip);
+                    Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, mainhandequip);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_MAIN_HAND, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmp);
                     break;
@@ -2267,12 +2274,12 @@ void OnPaperdollLeftClick() {
                         pAudioPlayer->playUISound(SOUND_error);
                         return;
                     }
-                    Item tmp = pParty->activeCharacter().inventory.take(mainhandequip);
+                    Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, mainhandequip);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_MAIN_HAND, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmp);
                 } else {
                     if (shieldequip) {
-                        Item tmp = pParty->activeCharacter().inventory.take(shieldequip);
+                        Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, shieldequip);
                         pParty->activeCharacter().inventory.equip(ITEM_SLOT_MAIN_HAND, pParty->takeHoldingItem());
                         pParty->setHoldingItem(tmp);
                     } else if (pParty->activeCharacter().inventory.canEquip(ITEM_SLOT_MAIN_HAND)) {

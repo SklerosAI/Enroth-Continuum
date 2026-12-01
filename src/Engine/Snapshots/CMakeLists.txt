@@ -15,6 +15,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8ChestSnapshot.cpp
         MM8CharacterRecord.cpp
         MM8ItemSnapshot.cpp
+        MM8LiveItems.cpp
         MM8InventorySnapshot.cpp
         MM8SaveEnvelope.cpp
         MM8RosterExtrasSnapshot.cpp
@@ -38,6 +39,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8ChestSnapshot.h
         MM8CharacterRecord.h
         MM8ItemSnapshot.h
+        MM8LiveItems.h
         MM8InventorySnapshot.h
         MM8SaveEnvelope.h
         MM8RosterExtrasSnapshot.h

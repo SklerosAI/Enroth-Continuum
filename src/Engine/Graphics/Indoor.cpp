@@ -42,6 +42,7 @@
 #include "Engine/Party.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM6IndoorSnapshot.h"
 #include "Engine/MM6/MM6Archive.h"
 #include "Engine/SpellFxRenderer.h"
@@ -409,10 +410,18 @@ void IndoorLocation::Load(std::string_view filename, int num_days_played, int re
         *indoor_was_respawned = false;
     }
 
-    if (mm8)
-        reconstruct(delta, this);
-    else
+    if (mm8) {
+        reconstruct(delta, this, mm8::liveInventoryContext(), mm8::nativeChestSizes());
+        // Native indoor load resolves item graphics after copying sprite records. Pure wire helpers retain IDs.
+        for (SpriteObject &object : pSpriteObjects) {
+            if (std::to_underlying(object.containing_item.itemId) <= 0 || (object.uAttributes & (SPRITE_MISSILE | SPRITE_REMOVED)))
+                continue;
+            object.spriteId = pItemTable->items[object.containing_item.itemId].spriteId;
+            object.uObjectDescID = pObjectTable->ObjectIDByItemID(object.spriteId);
+        }
+    } else {
         reconstruct(static_cast<const IndoorDelta_MM7 &>(delta), this);
+    }
 
     if (respawnTimed || respawnInitial)
         dlv.lastRespawnDay = num_days_played;

@@ -79,7 +79,7 @@ static NativeGraph graphOf(const CharacterInventory &inventory, const MM8Invento
 static Item readItem(const MM8CharacterRecord &src, int index, int body, const MM8InventoryContext &context) {
     const MM8ItemRecord record = src.rawItem(index);
     const uint32_t id = record.rawDword(MM8ItemDword::NUMBER);
-    if (id < 1 || id > 802 || record.rawByte(MM8ItemByte::BODY_SLOT) != body)
+    if (id < 1 || id > 802 || (body >= 0 && record.rawByte(MM8ItemByte::BODY_SLOT) != body))
         throw Exception("Native MM8 inventory references an unsupported item or conflicting body byte");
     Item result;
     applyMM8ItemFields(record, context.definition(static_cast<ItemId>(id)).fields, &result);
@@ -98,7 +98,7 @@ static CharacterInventory decodeInventory(const MM8CharacterRecord &src, const M
         const int index = value - 1;
         if (claimed[index])
             throw Exception("Native MM8 item occupies multiple graph anchors");
-        const Item item = readItem(src, index, 0, context);
+        const Item item = readItem(src, index, -1, context);
         const auto &definition = context.definition(item.itemId);
         const InventoryItemGeometry geometry{item.itemId, definition.footprint};
         if (!staged.tryRestoreAt(index, Pointi(cell % 14, cell / 14), item, geometry))
@@ -162,7 +162,8 @@ void captureMM8Inventory(const CharacterInventory &src, const MM8CharacterRecord
     }
     for (const auto entry : src.entries()) {
         MM8ItemRecord item = captureMM8ItemFields(*entry, context.definition(entry->itemId).fields);
-        item.setRawByte(MM8ItemByte::BODY_SLOT, entry.zone() == INVENTORY_ZONE_GRID ? 0 : std::to_underlying(entry.slot()));
+        if (entry.zone() == INVENTORY_ZONE_EQUIPMENT)
+            item.setRawByte(MM8ItemByte::BODY_SLOT, std::to_underlying(entry.slot()));
         staged.replaceRawItem(entry.index(), item);
     }
     for (int cell = 0; cell < 126; ++cell)

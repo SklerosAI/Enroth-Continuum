@@ -20,6 +20,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
 
 #include "GUI/GUIButton.h"
@@ -51,6 +52,10 @@ void finishMM8Creation() {
         if (!hero.inventory.add(item))
             throw Exception("MM8 creation inventory cannot hold a starting item");
     };
+    const auto addById = [&hero](ItemId id) {
+        if (!mm8::addItemById(&hero.inventory, id, std::to_underlying(ITEM_IDENTIFIED)))
+            throw Exception("MM8 creation inventory cannot hold a starting item");
+    };
     Item ring;
     pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &ring);
     add(ring);
@@ -60,9 +65,9 @@ void finishMM8Creation() {
             continue;
         const auto &grant = grants[native];
         if (grant.item)
-            add(Item(static_cast<ItemId>(grant.item)));
+            addById(static_cast<ItemId>(grant.item));
         if (grant.reagent)
-            add(Item(static_cast<ItemId>(5 * (40 + grng->random(3)))));
+            addById(static_cast<ItemId>(5 * (40 + grng->random(3))));
         if (grant.nativeSpell) {
             const auto spell = mm8::engineSpell(grant.nativeSpell);
             if (!spell)

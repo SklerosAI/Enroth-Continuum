@@ -724,24 +724,28 @@ void GenerateMM8ItemsInChest() {
             const auto range = mm8::chestTreasureRange(std::to_underlying(marker->itemId), mapLevel);
             const auto level = static_cast<ItemTreasureLevel>(grng->randomSample(range));
             if (level == ITEM_TREASURE_LEVEL_7) {
-                Item artifact;
-                if (!artifact.GenerateArtifact())
+                Item artifact = *marker;
+                if (!artifact.GenerateArtifact()) {
+                    artifact.Reset();
                     pItemTable->generateItem(ITEM_TREASURE_LEVEL_6, RANDOM_ITEM_ANY, &artifact);
+                }
                 *marker = artifact;
                 continue;
             }
-            auto loot = [level](int choice, bool identifyGold) {
-                Item item;
+            auto loot = [level](int choice, bool identifyGold, const Item &seed) {
+                Item item = seed;
                 if (choice >= 60) {
                     pItemTable->generateItem(level, RANDOM_ITEM_ANY, &item);
                 } else if (choice >= 20) {
                     item.generateGold(level);
                     if (!identifyGold)
                         item.flags &= ~ITEM_IDENTIFIED;
+                } else {
+                    item.Reset();
                 }
                 return item;
             };
-            Item first = loot(firstChoice, true);
+            Item first = loot(firstChoice, true, *marker);
             if (first.itemId != ITEM_NULL)
                 *marker = first;
             else
@@ -752,7 +756,7 @@ void GenerateMM8ItemsInChest() {
                     ++freeIndex;
                 if (freeIndex == Inventory::MAX_ITEMS)
                     break;
-                Item item = loot(grng->random(100), false);
+                Item item = loot(grng->random(100), false, chest.inventory.vacantItem(freeIndex));
                 if (item.itemId != ITEM_NULL)
                     chest.inventory.stash(item);
             }

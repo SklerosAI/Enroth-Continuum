@@ -1,10 +1,13 @@
 #include <array>
 #include <bit>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <deque>
 #include <memory>
+#include <limits>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +16,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/PartyPlacement.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Actor.h"
@@ -21,11 +26,20 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8CharacterRecord.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+
+#include "GUI/GUIWindow.h"
+#include "GUI/GUIProgressBar.h"
+#include "GUI/UI/UICharacter.h"
 
 #include "Library/Binary/BlobSerialization.h"
 #include "Library/FileSystem/Interface/FileSystem.h"
@@ -34,6 +48,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/ScopedRollback.h"
 
 static void createHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -270,7 +285,7 @@ GAME_TEST(MM8ItemWire, LateItemAndExtraMetadataRefusalsLeaveCurrentOwnersUntouch
     EXPECT_EQ(output.lastVisitTime, 654);
 }
 
-GAME_TEST(MM8ItemWire, OwnedNativeChestRecordsRoundTripWithoutRepairOrGeneration) {
+GAME_TEST(MM8ItemWire, OwnedNativeWorldItemsRoundTripWithoutRepairOrGeneration) {
     createHero(game);
     std::vector<MM8InventoryItemDefinition> values;
     for (ItemId id : pItemTable->items.indices())
@@ -286,6 +301,8 @@ GAME_TEST(MM8ItemWire, OwnedNativeChestRecordsRoundTripWithoutRepairOrGeneration
             continue;
         SCOPED_TRACE(name);
         std::vector<Chest_MM7> chests;
+        std::vector<Actor_MM7> actors;
+        std::vector<SpriteObject_MM7> sprites;
         if (lower.ends_with(".blv")) {
             IndoorLocation_MM8 base;
             deserialize(lod::decodeMaybeCompressed(archive.read(name)), &base);
@@ -293,6 +310,8 @@ GAME_TEST(MM8ItemWire, OwnedNativeChestRecordsRoundTripWithoutRepairOrGeneration
             deserialize(lod::decodeMaybeCompressed(archive.read(lower.substr(0, lower.size() - 3) + "dlv")), &delta,
                         tags::context(static_cast<const IndoorLocation_MM7 &>(base)));
             chests = std::move(delta.chests);
+            actors = std::move(delta.actors);
+            sprites = std::move(delta.spriteObjects);
         } else {
             auto base = std::make_unique<OutdoorLocation_MM8>();
             deserialize(lod::decodeMaybeCompressed(archive.read(name)), base.get());
@@ -300,6 +319,24 @@ GAME_TEST(MM8ItemWire, OwnedNativeChestRecordsRoundTripWithoutRepairOrGeneration
             deserialize(lod::decodeMaybeCompressed(archive.read(lower.substr(0, lower.size() - 3) + "ddm")), &delta,
                         tags::context(static_cast<const OutdoorLocation_MM7 &>(*base)));
             chests = std::move(delta.chests);
+            actors = std::move(delta.actors);
+            sprites = std::move(delta.spriteObjects);
+        }
+        auto checkLeaf = [&](const Item_MM7 &wire) {
+            const MM8ItemRecord raw = std::bit_cast<MM8ItemRecord>(wire);
+            Item projected;
+            applyMM8WorldItem(raw, context, &projected);
+            const MM8ItemRecord captured = captureMM8WorldItem(projected, context);
+            EXPECT_EQ(memcmp(captured.bytes().data(), raw.bytes().data(), MM8ItemRecord::byteSize), 0);
+        };
+        for (size_t index = 0; index < actors.size(); ++index) {
+            SCOPED_TRACE(index);
+            for (const Item_MM7 &item : actors[index].items)
+                checkLeaf(item);
+        }
+        for (size_t index = 0; index < sprites.size(); ++index) {
+            SCOPED_TRACE(index);
+            checkLeaf(sprites[index].containing_item);
         }
         for (size_t index = 0; index < chests.size(); ++index) {
             SCOPED_TRACE(index);
@@ -314,4 +351,275 @@ GAME_TEST(MM8ItemWire, OwnedNativeChestRecordsRoundTripWithoutRepairOrGeneration
         }
     }
     EXPECT_GT(checked, 0);
+}
+
+GAME_TEST(MM8ItemWire, LiveByIdInsertionRetainsVacantSeedAndRefusesUnsupportedSeedsBeforePublication) {
+    createHero(game);
+    const auto context = mm8::liveInventoryContext();
+    MM8CharacterRecord original;
+    MM8ItemRecord seed = nativeLeaf(0);
+    seed.setRawDword(MM8ItemDword::ENCHANTMENT, 42);
+    seed.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 5);
+    original.replaceRawItem(0, seed);
+    CharacterInventory inventory;
+    applyMM8Inventory(original, context, &inventory);
+    const int nextRandom = grng->peek(1000000);
+    const InventoryEntry added = mm8::addItemById(&inventory, static_cast<ItemId>(220), std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(added);
+    EXPECT_EQ(added.index(), 0);
+    EXPECT_EQ(added->potionPower, 42);
+    EXPECT_EQ(added->maxCharges, 13);
+    EXPECT_EQ(added->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), 7);
+    EXPECT_EQ(added->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+    EXPECT_EQ(grng->peek(1000000), nextRandom);
+    auto captured = original;
+    captureMM8Inventory(inventory, original, context, &captured);
+    seed.setRawDword(MM8ItemDword::NUMBER, 220);
+    EXPECT_EQ(memcmp(captured.rawItem(0).bytes().data(), seed.bytes().data(), MM8ItemRecord::byteSize), 0);
+
+    CharacterInventory refused;
+    applyMM8Inventory(original, context, &refused);
+    EXPECT_THROW(mm8::addItemById(&refused, ITEM_CRUDE_LONGSWORD), Exception); // Dormant standard code42 is unsupported.
+    EXPECT_EQ(refused.size(), 0);
+    captureMM8Inventory(refused, original, context, &captured);
+    EXPECT_EQ(memcmp(captured.bytes().data(), original.bytes().data(), MM8CharacterRecord::byteSize), 0);
+    Item unbackedPositive(ITEM_CRUDE_LONGSWORD);
+    EXPECT_THROW(mm8::replaceItemIdPreservingUnion(&unbackedPositive, static_cast<ItemId>(220)), Exception);
+    EXPECT_THROW(mm8::setItemIdIntoNull(&unbackedPositive, static_cast<ItemId>(220)), Exception);
+    EXPECT_FALSE(unbackedPositive.mm8RawRecord);
+}
+
+static void useNativeWireExit(EngineController &game) {
+    const MapId sourceMap = engine->_currentLoadedMapId;
+    const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    const auto &faces = indoor ? pIndoor->faces : pOutdoor->faces;
+    for (const BLVFace &face : faces) {
+        if (face.eventId != 501 || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, face.boundingBox.z1 + 1);
+        if (indoor && pIndoor->GetSector(stand) == 0)
+            continue;
+        game.teleportTo(engine->_currentLoadedMapId, stand, std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi));
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+            game.pressGuiButton("Transition_Yes");
+            game.tick();
+        }
+        if (engine->_currentLoadedMapId == sourceMap || pGameLoadingUI_ProgressBar->IsActive()) {
+            try {
+                game.skipLoadingScreen();
+            } catch (const Exception &error) {
+                throw Exception("MM8 exit failed from map {} to {} in screen {}, held item {}, pending {}: {}",
+                                std::to_underlying(sourceMap), std::to_underlying(engine->_currentLoadedMapId),
+                                std::to_underlying(current_screen_type), std::to_underlying(pParty->pPickedItem.itemId),
+                                engine->_pendingTransition.has_value(), error.what());
+            }
+        }
+        game.tick();
+        if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+        return;
+    }
+    throw Exception("No authored MM8 temple exit face was available");
+}
+
+static void transitionWireMap(EngineController &game, MapId map, Vec3f position) {
+    game.runGameRoutine([=] {
+        onMapLeave();
+        startMapTransition(MapDestination(map, PartyPlacement(position, 0, 0, 0)));
+    });
+    game.skipLoadingScreen();
+    game.tick();
+}
+
+static Item generatedWireItem(int owner) {
+    Item generated;
+    pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_SWORD, &generated);
+    MM8ItemRecord marked = captureMM8ItemFields(generated, mm8::liveItemDefinition(generated.itemId));
+    // Synthetic provenance after the real generator, to detect metadata loss through live ownership changes.
+    marked.setRawByte(MM8ItemByte::BODY_SLOT, 13);
+    marked.setRawByte(MM8ItemByte::MAX_CHARGES, 77);
+    marked.setRawByte(MM8ItemByte::OWNER, owner);
+    marked.setRawByte(MM8ItemByte::PADDING, 0xA5);
+    applyMM8ItemFields(marked, mm8::liveItemDefinition(generated.itemId), &generated);
+    return generated;
+}
+
+static void expectParkedWireItem(const MM8ItemRecord &expected, const char *stage) {
+    SCOPED_TRACE(stage);
+    int found = 0;
+    for (const SpriteObject &sprite : pSpriteObjects) {
+        const Item &item = sprite.containing_item;
+        if (!item.mm8RawRecord || item.mm8RawRecord->rawByte(MM8ItemByte::OWNER) != expected.rawByte(MM8ItemByte::OWNER))
+            continue;
+        ++found;
+        EXPECT_NE(sprite.uObjectDescID, 0);
+        const auto captured = captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+        EXPECT_EQ(memcmp(captured.bytes().data(), expected.bytes().data(), MM8ItemRecord::byteSize), 0);
+    }
+    EXPECT_EQ(found, 1);
+}
+
+GAME_TEST(MM8ItemWire, GeneratedInventoryCursorDropsSurviveBothLiveMapParkingRoutes) {
+    createHero(game);
+    const MapId island = pMapTable->GetMapInfo("out01.odm");
+    const MapId temple = pMapTable->GetMapInfo("d05.blv");
+    const Vec3f islandPosition = pParty->pos;
+    pParty->pCharacters[0].inventory.clear();
+    const Item outdoorItem = generatedWireItem(91);
+    const auto outdoorRaw = captureMM8ItemFields(outdoorItem, mm8::liveItemDefinition(outdoorItem.itemId));
+    ASSERT_TRUE(pParty->pCharacters[0].inventory.tryAdd(Pointi(0, 0), outdoorItem));
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, outdoorItem.itemId);
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(120, 100));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::MAX_CHARGES), 77);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+    expectParkedWireItem(outdoorRaw, "outdoor before travel");
+
+    useNativeWireExit(game);
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    const Vec3f templePosition = pParty->pos;
+    const Item indoorItem = generatedWireItem(92);
+    const auto indoorRaw = captureMM8ItemFields(indoorItem, mm8::liveItemDefinition(indoorItem.itemId));
+    pParty->setHoldingItem(indoorItem);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(120, 100));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    expectParkedWireItem(indoorRaw, "indoor before travel");
+    // Use the production transition API, which parks MM8 maps. The test teleport helper bypasses that save action.
+    transitionWireMap(game, island, islandPosition);
+    ASSERT_EQ(engine->_currentLoadedMapId, island);
+    expectParkedWireItem(outdoorRaw, "outdoor after reload");
+    {
+        SCOPED_TRACE("parked indoor delta before reload");
+        LodReader archive(dfs->read("data/games.lod"));
+        auto base = std::make_unique<IndoorLocation_MM8>();
+        deserialize(lod::decodeMaybeCompressed(archive.read("d05.blv")), base.get());
+        auto parked = std::make_unique<IndoorDelta_MM8>();
+        deserialize(lod::decodeMaybeCompressed(pMapDeltas.at("d05.dlv")), parked.get(),
+                    tags::context(static_cast<const IndoorLocation_MM7 &>(*base)));
+        int found = 0;
+        for (const SpriteObject_MM7 &sprite : parked->spriteObjects) {
+            const MM8ItemRecord record = std::bit_cast<MM8ItemRecord>(sprite.containing_item);
+            if (record.rawByte(MM8ItemByte::OWNER) != 92)
+                continue;
+            ++found;
+            EXPECT_EQ(memcmp(record.bytes().data(), indoorRaw.bytes().data(), MM8ItemRecord::byteSize), 0);
+        }
+        EXPECT_EQ(found, 1);
+    }
+    transitionWireMap(game, temple, templePosition);
+    ASSERT_EQ(engine->_currentLoadedMapId, temple);
+    expectParkedWireItem(indoorRaw, "indoor after reload");
+}
+
+GAME_TEST(MM8ItemWire, PaperdollSwapClearsDepartingBodyWhileSimpleUnequipAndGridInsertionRetainIt) {
+    createHero(game);
+    ItemId ringId = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        if (pItemTable->items[id].type == ITEM_TYPE_RING) {
+            ringId = id;
+            break;
+        }
+    }
+    ASSERT_NE(ringId, ITEM_NULL);
+    CharacterInventory &inventory = pParty->pCharacters[0].inventory;
+    inventory.clear();
+    Item first;
+    mm8::setItemIdIntoNull(&first, ringId, std::to_underlying(ITEM_IDENTIFIED));
+    first.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 91);
+    Item second = first;
+    second.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 92);
+    ASSERT_TRUE(inventory.equip(ITEM_SLOT_RING1, first));
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(615, 315)); // Show the ring hit boxes.
+    game.tick();
+    ASSERT_TRUE(ringscreenactive());
+    pParty->setHoldingItem(second);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(505, 215)); // Replace ring1 through the ordinary UI.
+    game.tick();
+    ASSERT_TRUE(inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(inventory.entry(ITEM_SLOT_RING1)->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(ITEM_SLOT_RING1));
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::OWNER), 91);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), 0);
+    pParty->takeHoldingItem();
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(505, 215)); // Simple unequip preserves the old slot byte.
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ringId);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::OWNER), 92);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(ITEM_SLOT_RING1));
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    const auto gridRing = inventory.find(ringId);
+    ASSERT_TRUE(gridRing);
+    EXPECT_EQ(gridRing.zone(), INVENTORY_ZONE_GRID);
+    EXPECT_EQ(gridRing->mm8RawRecord->rawByte(MM8ItemByte::BODY_SLOT), std::to_underlying(ITEM_SLOT_RING1));
+}
+
+GAME_TEST(MM8ItemWire, HeroSkillGrantsHaveNativeOwnersBeforeOrdinaryInventoryInput) {
+    createHero(game);
+    ASSERT_GT(pParty->pCharacters[0].inventory.size(), 1);
+    for (const auto entry : pParty->pCharacters[0].inventory.entries()) {
+        ASSERT_TRUE(entry->mm8RawRecord);
+        EXPECT_NO_THROW(captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId)));
+    }
+}
+
+GAME_TEST(MM8ItemWire, InitSpecialUsesSignedByteTemplateStrengthAndRefusesNarrowingBeforeWrites) {
+    createHero(game);
+    auto replacement = pItemTable->items[ITEM_CRUDE_LONGSWORD];
+    replacement.rarity = RARITY_SPECIAL;
+    replacement.standardEnchantment = ATTRIBUTE_SPEED;
+    replacement.specialEnchantment = static_cast<ItemEnchantment>(5);
+    ScopedRollback definitionGuard(&pItemTable->items[ITEM_CRUDE_LONGSWORD], replacement);
+    auto &definition = pItemTable->items[ITEM_CRUDE_LONGSWORD];
+    const auto original = nativeLeaf(1);
+    for (int strength : {-128, -1, 0, 127}) {
+        definition.standardEnchantmentStrength = strength;
+        auto raw = original;
+        mm8::initializeSpecialItem(&raw, ITEM_CRUDE_LONGSWORD);
+        EXPECT_EQ(std::bit_cast<int32_t>(raw.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH)), strength);
+        auto expected = original;
+        expected.setRawDword(MM8ItemDword::ENCHANTMENT, 6);
+        expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 5);
+        expected.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, std::bit_cast<uint32_t>(static_cast<int32_t>(strength)));
+        EXPECT_EQ(memcmp(raw.bytes().data(), expected.bytes().data(), MM8ItemRecord::byteSize), 0);
+    }
+    for (int strength : {-129, 128}) {
+        definition.standardEnchantmentStrength = strength;
+        auto raw = original;
+        EXPECT_THROW(mm8::initializeSpecialItem(&raw, ITEM_CRUDE_LONGSWORD), Exception);
+        EXPECT_EQ(memcmp(raw.bytes().data(), original.bytes().data(), MM8ItemRecord::byteSize), 0);
+    }
+    definition.standardEnchantmentStrength = 0;
+    for (int attribute : {-1, 24, std::numeric_limits<int>::max()}) {
+        definition.standardEnchantment = static_cast<Attribute>(attribute);
+        auto raw = original;
+        EXPECT_THROW(mm8::initializeSpecialItem(&raw, ITEM_CRUDE_LONGSWORD), Exception);
+        EXPECT_EQ(memcmp(raw.bytes().data(), original.bytes().data(), MM8ItemRecord::byteSize), 0);
+    }
+    definition.rarity = RARITY_COMMON;
+    definition.standardEnchantmentStrength = 1000;
+    auto raw = original;
+    mm8::initializeSpecialItem(&raw, ITEM_CRUDE_LONGSWORD);
+    EXPECT_EQ(memcmp(raw.bytes().data(), original.bytes().data(), MM8ItemRecord::byteSize), 0);
 }

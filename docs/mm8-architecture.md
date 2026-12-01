@@ -387,15 +387,18 @@ raw-absent item. Unbacked positive items refuse capture.
 
 Pure generated-item finalization has its own zero-initialized native backing, matching the native generator's full
 36-byte initialization. Generated-ID overrides encode the old union meaning before changing the native ID and
-decoding the new definition. This preserves union bits across gold/potion/template changes. These helpers do not
-activate live producers. Artifact selection, by-ID insertion, InitSpecial and native reset have different contracts
-and still need their own audited producer integration.
+decoding the new definition. This preserves union bits across gold/potion/template changes. Each producer supplies
+its audited initialization policy. Live generation finalizes native backing at one return point without extra
+random draws. Artifact selection overlays its current seed and leaves an unavailable result unchanged. Native
+by-ID insertion writes into the first vacant physical owner's retained seed, without InitSpecial. Existing-value
+roster grid insertion applies the separate, nonrandom InitSpecial operation before placement.
 
 `MM8InventorySnapshot` stages the ordinary 126-record inventory using owned MM8 definition types and footprints.
 Grid and equipment links must regenerate exactly at their original physical indexes. It refuses unsupported
-nonempty orphans, references into the extra records and conflicting body bytes instead of repairing or dropping them.
-The supported body policy requires zero for grid items and the equipment slot for equipped items. This is an adapter
-limit, not proof that every native producer enforces that policy. Existing equipment is not filtered by class eligibility.
+nonempty orphans, references into the extra records and conflicting equipped body bytes instead of repairing or
+dropping them. Native grid insertion and simple unequip preserve the previous body byte. Equipment assigns its slot,
+while a paperdoll swap clears the departing item's body byte. The graph adapter retains grid body bytes verbatim and
+checks equipped slots. Existing equipment is not filtered by class eligibility.
 
 The generic `Inventory` accepts matching explicit item geometry and caches placed footprints for later geometry and
 removal. Detached MM8 placement supports its complete native table range without borrowing a global MM7 table or
@@ -406,8 +409,8 @@ so vacating preserves the current maximum charges and padding even after an inte
 Native reset retains bytes 25 and 27. Ordinary removal applies that reset to the vacated record. Explicit inventory
 clear preflights every represented record, then resets its backing, including already-empty slots. Unchanged capture
 preserves empty opaque bytes verbatim. The extra 12 records stay in original character backing, so this ordinary
-inventory clear is not a complete native character reset. Live creation and transformation producers and
-whole-session continuation still need their own verified owners.
+inventory clear is not a complete native character reset. Item reset also retains those current bytes on cursor,
+actor and stock owners carrying MM8 backing. Raw-absent items retain their inherited value-reset behavior.
 
 The party field projection applies and captures these supported inventories for every native record, including
 inactive characters. A late inactive inventory refusal prevents publication of the entire captured party.
@@ -421,8 +424,32 @@ refuse before publication instead of invoking legacy repair or generation.
 Explicit MM8 actor and sprite snapshots use the same leaf dispatcher. Context-taking indoor/outdoor delta overloads
 stage their actor, sprite and chest owners together, retaining MM8 extra actor buffs and wire sprite identifiers.
 Late item, geometry or extra-buff refusals leave the current owners untouched. This is item-owner preflight, not
-whole-map rollback or session admission. The default live delta route remains unchanged until reachable item
-producers and map read/write paths can be enabled as one coherent transaction.
+whole-map rollback or session admission. Live MM8 indoor/outdoor loading and RAM map parking use these explicit
+contexts. The native indoor caller then resolves item sprite and object-description IDs, skipping missile and
+removed records. Pure entity codecs retain supplied wire IDs and do not perform this live graphics fixup.
+
+Live item producers use distinct operations for generated overrides, source NUMBER-only transforms, reset-and-ID
+writes and retained null destinations. Hero skill grants and reagents, roster items, script rewards, guild/shop
+stock, actor loot and alchemy use those owners. Native artifact generation uses MM8's own ledger. Alchemy stages
+inventory and cursor changes before publication. A full backpack discards the returned bottle from an MM8 mix, as the
+native by-ID insertion failure does, without inventing a cursor fallback.
+
+New empty local owners use the explicit default-null representation. This is a fork initialization policy, not proof
+that native stack-local reset initializes every byte. Backed storage retains its actual null seed. No operation
+admits an arbitrary unbacked positive item. Native reset, gold generation, artifact overlay, generated zeroing and
+InitSpecial retain their distinct byte-write contracts.
+
+MM8 post-generation also follows its source owner. Maps fill unset potion power, then apply InitSpecial, without
+initializing wands. Chests apply InitSpecial before initializing zero-charge wands. Carried monster loot fills potion
+or wand state first, then applies InitSpecial. Scripted Add initializes wand charges without a potion roll or
+InitSpecial. Monster potion power uses one random draw with results 2, 4, 6 or 8. Native wand producers retain full 32-bit
+charges and store their low byte as the maximum. InitSpecial sign-extends its signed-byte template strength.
+
+The native guild bank has twelve physical rows of twelve items for each guild house. Native restocking generates
+all 144 records in row order, while ordinary school selection exposes only the first nine rows. The remaining rows
+are generated storage, not empty padding or three additional semantic schools. Current runtime storage and visible
+stock generation still cover nine rows and a smaller visible stock. Complete bank ownership and native restock
+random-draw parity remain open. Save capture must retain unrepresented rows rather than synthesize them.
 
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
@@ -512,6 +539,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
+- [MM8LiveItems.h](../src/Engine/Snapshots/MM8LiveItems.h), [MM8ChestSnapshot.h](../src/Engine/Snapshots/MM8ChestSnapshot.h)
 - [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
 - [MM8RosterActions.h](../src/Engine/MM8/MM8RosterActions.h), [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
 - [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp), [Inn tests](../test/Bin/GameTest/GameTests_MM8Inn.cpp)

@@ -7,6 +7,15 @@ static PortraitId randomTalkPortrait() {
     return vrng->randomSample({PORTRAIT_TALK, PORTRAIT_MOUTH_OPEN_WIDE, PORTRAIT_MOUTH_OPEN_A, PORTRAIT_MOUTH_OPEN_O});
 }
 
+TalkAnimation::State TalkAnimation::captureState() const noexcept {
+    return {_currentPortrait, _currentTime};
+}
+
+void TalkAnimation::restoreState(State state) noexcept {
+    _currentPortrait = state.portrait;
+    _currentTime = state.elapsed;
+}
+
 void TalkAnimation::init() {
     _currentPortrait = randomTalkPortrait();
     _currentTime = 0_ticks;

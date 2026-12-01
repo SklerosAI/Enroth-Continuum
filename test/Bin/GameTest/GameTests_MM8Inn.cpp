@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <exception>
 #include <memory>
 #include <string>
 #include <vector>
@@ -503,4 +504,34 @@ GAME_TEST(MM8Inn, HeldHealingPotionUsesOnlyTheFifthNativePortrait) {
     EXPECT_EQ(pParty->pCharacters[4].health, 16); // Five strength plus ten healing.
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2, 3, 4, 5}));
+}
+
+GAME_TEST(MM8Inn, RetainedRecoveringMemberCanUsePotionAndBeSelectedAfterDismissal) {
+    createHero(game);
+    recruitFixture(2);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    pParty->pCharacters[0].health = 1;
+    pParty->pCharacters[0].timeToRecovery = 1000_ticks;
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+    dismissSelected(game);
+    ASSERT_EQ(rosterIds(), std::vector<size_t>({0}));
+    ASSERT_FALSE(pParty->hasActiveCharacter()); // The retained member can act, but is still recovering.
+    pParty->pPickedItem = Item(ITEM_POTION_CURE_WOUNDS);
+    pParty->pPickedItem.potionPower = 5;
+    const Pointi portrait = mm8HudPortraitPosition(0) + Pointi(31, 40);
+    game.pressAndReleaseButton(BUTTON_RIGHT, portrait.x, portrait.y);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters[0].health, 16);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_FALSE(pParty->hasActiveCharacter());
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    EXPECT_EQ(pParty->activeCharacterIndex(), 0);
+    EXPECT_EQ(pParty->pCharacters[0].health, 16);
+    EXPECT_GT(pParty->pCharacters[0].timeToRecovery, Duration());
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    exitNativeRecruitHouse(game);
 }

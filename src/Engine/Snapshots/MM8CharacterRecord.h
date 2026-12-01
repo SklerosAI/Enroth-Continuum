@@ -6,6 +6,7 @@
 #include <span>
 #include <string_view>
 
+#include "Engine/MM8/MM8ItemRecord.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -85,6 +86,23 @@ class MM8CharacterRecord {
     /** Raw signed16 value. Native initialization uses 400 + roster index, later meanings remain unproven. */
     int rosterReceiptBit() const;
     void setRosterReceiptBit(int bit);
+
+    static constexpr int nativeItemCount = 138;
+    static constexpr int ordinaryItemCount = 126;
+    static constexpr int inventoryCellCount = 126;
+    static constexpr int equipmentLinkCount = 16;
+
+    /**
+     * Raw physical storage, including twelve extra records outside the ordinary allocator's 126 slots.
+     * Access does not validate item/link semantics or admit those extra records to runtime inventory.
+     */
+    MM8ItemRecord rawItem(int nativeIndex) const;
+    void replaceRawItem(int nativeIndex, const MM8ItemRecord &item);
+    void replaceRawItem(int nativeIndex, const Blob &bytes);
+    int32_t rawInventoryCell(int cell) const;
+    void setRawInventoryCell(int cell, int64_t value);
+    int32_t rawEquipmentLink(int nativeSlot) const;
+    void setRawEquipmentLink(int nativeSlot, int64_t value);
 
     /**
      * Checks audited typed values, including all 39 skill and 132 learned-spell positions. A learned spell in an

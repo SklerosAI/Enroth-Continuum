@@ -219,7 +219,7 @@ void MM8CharacterRecord::setFace(int face) {
 
 static void requireSignedDword(int64_t value) {
     if (value < std::numeric_limits<int32_t>::min() || value > std::numeric_limits<int32_t>::max())
-        throw Exception("Native MM8 appearance value does not fit its signed32 backing");
+        throw Exception("Native MM8 value does not fit its signed32 backing");
 }
 
 int32_t MM8CharacterRecord::voice() const {
@@ -363,6 +363,60 @@ void MM8CharacterRecord::validateKnownFields() const {
             throw Exception("Native MM8 character learns an unused spell slot {}", native);
         }
     }
+}
+
+static constexpr size_t itemsOffset = 0x4A8;
+static constexpr size_t inventoryOffset = 0x1810;
+static constexpr size_t equipmentOffset = 0x1C04;
+static_assert(itemsOffset + MM8CharacterRecord::nativeItemCount * MM8ItemRecord::byteSize == inventoryOffset);
+static_assert(inventoryOffset + MM8CharacterRecord::inventoryCellCount * 4 == 0x1A08);
+static_assert(equipmentOffset + MM8CharacterRecord::equipmentLinkCount * 4 == bookOffset);
+
+static size_t checkedIndex(int index, int count) {
+    if (index < 0 || index >= count)
+        throw Exception("Native MM8 inventory position {} is outside its {} entries", index, count);
+    return static_cast<size_t>(index);
+}
+
+MM8ItemRecord MM8CharacterRecord::rawItem(int nativeIndex) const {
+    const size_t offset = itemsOffset + checkedIndex(nativeIndex, nativeItemCount) * MM8ItemRecord::byteSize;
+    MM8ItemRecord result;
+    deserialize(Blob::copy(_bytes.data() + offset, MM8ItemRecord::byteSize), &result);
+    return result;
+}
+
+void MM8CharacterRecord::replaceRawItem(int nativeIndex, const MM8ItemRecord &item) {
+    const size_t offset = itemsOffset + checkedIndex(nativeIndex, nativeItemCount) * MM8ItemRecord::byteSize;
+    std::memcpy(_bytes.data() + offset, item.bytes().data(), MM8ItemRecord::byteSize);
+}
+
+void MM8CharacterRecord::replaceRawItem(int nativeIndex, const Blob &bytes) {
+    checkedIndex(nativeIndex, nativeItemCount);
+    MM8ItemRecord item;
+    deserialize(bytes, &item);
+    replaceRawItem(nativeIndex, item);
+}
+
+int32_t MM8CharacterRecord::rawInventoryCell(int cell) const {
+    const size_t offset = inventoryOffset + checkedIndex(cell, inventoryCellCount) * 4;
+    return static_cast<int32_t>(readSignedInteger(offset, 4));
+}
+
+void MM8CharacterRecord::setRawInventoryCell(int cell, int64_t value) {
+    const size_t offset = inventoryOffset + checkedIndex(cell, inventoryCellCount) * 4;
+    requireSignedDword(value);
+    writeInteger(offset, 4, static_cast<uint64_t>(value));
+}
+
+int32_t MM8CharacterRecord::rawEquipmentLink(int nativeSlot) const {
+    const size_t offset = equipmentOffset + checkedIndex(nativeSlot, equipmentLinkCount) * 4;
+    return static_cast<int32_t>(readSignedInteger(offset, 4));
+}
+
+void MM8CharacterRecord::setRawEquipmentLink(int nativeSlot, int64_t value) {
+    const size_t offset = equipmentOffset + checkedIndex(nativeSlot, equipmentLinkCount) * 4;
+    requireSignedDword(value);
+    writeInteger(offset, 4, static_cast<uint64_t>(value));
 }
 
 uint64_t MM8CharacterRecord::readInteger(size_t offset, size_t width) const {

@@ -26,11 +26,10 @@ static std::unique_ptr<MM8StagedSession> stageSessionCandidate(std::span<const u
     if (bytes.empty() || bytes.size() > sessionSlotPolicy.maximumBytes)
         return nullptr;
     try {
-        // MM8SaveEnvelope shares its input. A returned session must never retain a view into the atomic helper's
-        // temporary read vector (or the caller's candidate span).
-        const Blob owned = Blob::copy(bytes.data(), bytes.size());
+        // Borrow only for this local probe. MM8StagedSession takes its own bounded copy before retaining backing.
+        const Blob view = Blob::view(bytes.data(), bytes.size());
         MM8SaveEnvelope envelope;
-        deserialize(owned, &envelope);
+        deserialize(view, &envelope);
         GameplayRandomState rngState;
         try {
             // The local MT text parser uses plain std::runtime_error for malformed text. Keep this conversion
@@ -45,7 +44,7 @@ static std::unique_ptr<MM8StagedSession> stageSessionCandidate(std::span<const u
             return nullptr;
         }
         // Every other owner, map and cross-owner constraint must validate, even after the cheap RNG preflight.
-        return std::make_unique<MM8StagedSession>(owned, resources);
+        return std::make_unique<MM8StagedSession>(view, resources);
     } catch (const Exception &) {
         // Detached parsers/projections use the project Exception for malformed or unsupported content/resources.
         // std::bad_alloc, std::length_error and unrelated process exceptions intentionally propagate.

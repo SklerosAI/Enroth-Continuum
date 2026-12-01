@@ -60,6 +60,7 @@ std::unordered_map<std::string, Blob> pMapDeltas;
 namespace {
 std::function<void()> mm6NewGameSaveOverride;
 std::function<void(std::string_view)> mm6LoadGameOverride;
+std::function<bool(std::string_view)> mm8LoadGameOverride;
 
 void reportFailedMM7SaveAction() {
     if (engine->_statusBar)
@@ -97,8 +98,26 @@ void mm6::testing::setLoadGameOverride(std::function<void(std::string_view)> cal
     mm6LoadGameOverride = std::move(callback);
 }
 
+void mm8::testing::setLoadGameOverride(std::function<bool(std::string_view)> callback) {
+    mm8LoadGameOverride = std::move(callback);
+}
+
+bool mm8::testing::hasLoadGameOverride() {
+    return static_cast<bool>(mm8LoadGameOverride);
+}
+
 bool loadGame(std::string_view fileName) {
     if (engine->gameTitle() == GameTitle::MM8) {
+        if (mm8LoadGameOverride) {
+            try {
+                return mm8LoadGameOverride(fileName);
+            } catch (const std::exception &error) {
+                if (engine->_mm8SessionRestore)
+                    throw; // The caller quarantines a partially published world.
+                MM_WARNING("MM8 detached load refused: {}", error.what());
+                return false;
+            }
+        }
         engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
         return false;
     }

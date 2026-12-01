@@ -63,6 +63,7 @@ MM8MapEntityContext makeMM8MapEntityContext(GameTitle title, const MonsterStats 
 
 struct MM8MapEntityShape {
     bool indoor = false;
+    bool preserveSavedActorFrames = false; // Direct saved-world restore bypasses actor frame replacement.
     size_t sectorCount = 0;
     size_t doorCount = 0;
     size_t decorationCount = 0;

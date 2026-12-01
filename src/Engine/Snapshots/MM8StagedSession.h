@@ -22,7 +22,8 @@ struct Party;
 
 /**
  * Detached ownership for the current port-produced native session schema. All resources and maps validate before
- * this object is returned. Retains original archive bytes for lossless subsequent capture. No globals, save-file IO, input,
+ * this object is returned. Copies original archive bytes, including non-owning inputs, for lossless subsequent capture.
+ * No globals, save-file IO, input,
  * timers, map callbacks or live publication. Native imports and full in-game rollback remain separate gates.
  */
 class MM8StagedSession {

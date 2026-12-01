@@ -20,6 +20,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8FreshPartyCapture.cpp
         MM8FreshSessionCapture.cpp
         MM8StagedSession.cpp
+        MM8IndoorGeometry.cpp
         MM8MapDecode.cpp
         MM8MapEntityReferences.cpp
         MM8BeaconResources.cpp
@@ -67,6 +68,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8FreshPartyCapture.h
         MM8FreshSessionCapture.h
         MM8StagedSession.h
+        MM8IndoorGeometry.h
         MM8MapDecode.h
         MM8MapEntityReferences.h
         MM8BeaconResources.h
@@ -106,6 +108,7 @@ if(OE_BUILD_TESTS)
     add_library(test_engine_mm8_party_globals OBJECT
         Tests/MM8PartyGlobals_ut.cpp
         Tests/MM8MapPreflight_ut.cpp
+        Tests/MM8IndoorGeometry_ut.cpp
         Tests/MM8MapDecode_ut.cpp
         Tests/MM8ActorSpellWire_ut.cpp
         Tests/MM8SpriteSpellWire_ut.cpp

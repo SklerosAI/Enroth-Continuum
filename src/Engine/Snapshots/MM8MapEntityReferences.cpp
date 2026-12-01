@@ -253,7 +253,10 @@ void validateMM8MapEntityReferences(std::span<const Actor_MM7> actors, std::span
         for (uint16_t frame : monster.preparedFrames)
             requireFrame(bindings, frame);
         // Outdoor load updates animation before replacing saved sprite IDs from the monster description.
-        const bool outdoorInitializes = !shape.indoor && !(actor.attributes & std::to_underlying(ACTOR_UNKNOW7));
+        if (shape.preserveSavedActorFrames && !inactive)
+            for (uint16_t frame : actor.spriteIds)
+                requireFrame(bindings, frame);
+        const bool outdoorInitializes = !shape.preserveSavedActorFrames && !shape.indoor && !(actor.attributes & std::to_underlying(ACTOR_UNKNOW7));
         const bool forcedDead = !inactive && (actor.hp == 0 || actor.monsterInfo.hp == 0);
         if (outdoorInitializes && !(actor.attributes & std::to_underlying(ACTOR_UNKNOW11))) {
             if (actor.aiState == std::to_underlying(Dead) || forcedDead)

@@ -71,6 +71,12 @@ FsmAction MainMenuState::update() {
             transition = "exitGame";
             break;
         case UIMSG_QuickLoad: {
+            if (engine->gameTitle() == GameTitle::MM8 && mm8::testing::hasLoadGameOverride()) {
+                engine->_pendingLoadFileName = "disposable.mm8";
+                SetCurrentMenuID(MENU_LoadingProcInMainMenu);
+                transition = "quickLoadGame";
+                break;
+            }
             if (engine->gameTitle() == GameTitle::MM8) {
                 MM_INFO("Loading is unavailable in the MM8 session preview.");
                 break;

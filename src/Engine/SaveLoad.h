@@ -66,6 +66,11 @@ void autoSave();
 void doSavegame(std::string fileName, std::string_view title);
 void saveNewGame();
 
+namespace mm8::testing {
+void setLoadGameOverride(std::function<bool(std::string_view)> callback);
+bool hasLoadGameOverride();
+} // namespace mm8::testing
+
 namespace mm6::testing {
 // Dedicated headless integration seam. When set, it replaces the MM6
 // new-game session. Never install this for a user session.

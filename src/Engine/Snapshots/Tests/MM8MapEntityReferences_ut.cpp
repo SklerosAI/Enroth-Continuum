@@ -274,3 +274,15 @@ UNIT_TEST(MM8MapEntityReferences, NoneSpellWithNonzeroChanceHasNoReachedMonsterC
     actor.monsterInfo.spell2UseChance = 100;
     EXPECT_NO_THROW(validateMM8MapEntityReferences(std::span(&actor, 1), {}, context, referenceShape()));
 }
+
+UNIT_TEST(MM8MapEntityReferences, DirectRestoreChecksEveryConsumedSavedFrameAndKeepsRemovedPayloadsOpaque) {
+    const MM8MapEntityContext context(GameTitle::MM8, referenceBindings());
+    std::array actors = {referenceActor(), referenceActor()};
+    auto shape = referenceShape();
+    shape.preserveSavedActorFrames = true;
+    actors[1].aiState = std::to_underlying(Removed);
+    std::fill(std::begin(actors[1].spriteIds), std::end(actors[1].spriteIds), UINT16_MAX);
+    EXPECT_NO_THROW(validateMM8MapEntityReferences(actors, {}, context, shape));
+    actors[0].spriteIds[std::to_underlying(ANIM_GotHit)] = UINT16_MAX;
+    EXPECT_THROW(validateMM8MapEntityReferences(actors, {}, context, shape), Exception);
+}

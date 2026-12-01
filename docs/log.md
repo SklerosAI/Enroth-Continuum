@@ -290,3 +290,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added bounded MM8 map decoding, copied entity-reference validation, detached session ownership and
   complete-packet retained recapture. Native actor/projectile spell IDs and Arcomage totals now have explicit owners.
   Unit/MM8 controls pass. Live publication, fresh-process MM8 continuation and custom persistence remain open.
+- 2026-12-01: Added internal direct MM8 saved-world publication and full-session atomic file storage. Separate-process
+  indoor/outdoor save/reload, read-only backup, RNG ordering and publication failure controls pass. Ordinary preview
+  save/load admission, native import continuation and custom persistence remain open.

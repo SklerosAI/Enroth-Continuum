@@ -182,6 +182,18 @@ MM8_OFFSCREEN_CAPTURE_PATH=/tmp/mm8-inn.png build/test/Bin/GameTest/OpenEnroth_G
 ```
 
 The screenshot must use a normalized PNG path under `/tmp/` or `/private/tmp/`. It is private evidence, not a Git asset.
+
+The internal saved-world control is `MM8Saves.RestoredWorldPreservesSavedOwnersWithoutGeneration`.
+It captures, stages, restores and recaptures a session entirely in RAM. `ENROTH_MM8_RESTORE_INDOOR=1` selects its
+indoor variant. For a private fresh-process fixture, `ENROTH_MM8_RESTORE_WRITE` optionally writes that packet to
+an explicit disposable `PROFILE/saves/SLOT.mm8` path through the title-owned atomic writer. The disabled `MM8Saves.DISABLED_FreshProcessMainMenuRestore` reads only
+`ENROTH_MM8_RESTORE_READ`, with the same indoor selector. It uses a synthetic Main Menu load callback;
+ordinary preview load actions stay refused. Independent `ENROTH_MM8_RESTORE_PREFLIGHT_FAULT`,
+`ENROTH_MM8_RESTORE_PUBLICATION_FAULT`, `ENROTH_MM8_RESTORE_WORLD_FAULT` and
+`ENROTH_MM8_RESTORE_COMPLETION_FAULT` controls exercise refusal before publication, quarantine after Party
+publication, quarantine before map callbacks and cleanup of windows/messages after callback failure. These fixture paths are
+private test artifacts, never installed profiles or repository content.
+
 The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
 behavior. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.

@@ -16,6 +16,7 @@ set(ENGINE_GRAPHICS_SOURCES
         Lighting.cpp
         LightsStack.cpp
         LocationFunctions.cpp
+        MM8OutdoorGeometry.cpp
         Outdoor.cpp
         Overlays.cpp
         ParticleEngine.cpp
@@ -44,6 +45,7 @@ set(ENGINE_GRAPHICS_HEADERS
         LocationFunctions.h
         MapWeather.h
         MM8OutdoorTiles.h
+        MM8OutdoorGeometry.h
         Outdoor.h
         Overlays.h
         ParticleEngine.h
@@ -76,3 +78,10 @@ target_link_libraries(engine_graphics
         sol2
         PRIVATE
         glad)
+
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_outdoor_geometry OBJECT Tests/MM8OutdoorGeometry_ut.cpp)
+    target_link_libraries(test_engine_mm8_outdoor_geometry PUBLIC testing_unit engine_serialization)
+    target_check_style(test_engine_mm8_outdoor_geometry)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_outdoor_geometry)
+endif()

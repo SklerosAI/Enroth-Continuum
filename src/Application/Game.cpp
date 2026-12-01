@@ -14,6 +14,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Interaction.h"
@@ -1660,18 +1661,25 @@ void Game::gameLoop() {
         assert(!engine->_pendingLoadFileName.empty());
         try {
             if (!loadGame(std::exchange(engine->_pendingLoadFileName, {}))) {
+                mm8::abandonSessionRestore(/* allowUnpublished = */ true);
                 uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
                 return;
             }
         } catch (...) {
-            if (mm6::abandonMainMenuLoad())
+            if (mm8::abandonSessionRestore() || mm6::abandonMainMenuLoad())
                 return;
             throw;
         }
     }
 
     extern bool use_music_folder;
-    GameUI_LoadPlayerPortraitsAndVoices();
+    try {
+        GameUI_LoadPlayerPortraitsAndVoices();
+    } catch (...) {
+        if (mm8::abandonSessionRestore())
+            return;
+        throw;
+    }
     // pAudioPlayer->SetMusicVolume(engine->config->music_level);
 
     while (true) {
@@ -1684,12 +1692,14 @@ void Game::gameLoop() {
 
         try {
             DoPrepareWorld(bLoading, 1);
+            if (bLoading)
+                mm8::completeSessionRestore();
         } catch (const mm6::testing::PreEventCheckpointAbortForTest &) {
             mm6::abandonV5FirstMapLoadAttempt();
             uGameState = GAME_STATE_GAME_QUITTING_TO_MAIN_MENU;
             return;
         } catch (...) {
-            if (bLoading && mm6::abandonMainMenuLoad())
+            if (bLoading && (mm8::abandonSessionRestore() || mm6::abandonMainMenuLoad()))
                 return;
             throw;
         }

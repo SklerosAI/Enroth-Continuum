@@ -635,10 +635,19 @@ ownership from the start. Unsupported gameplay states remain unavailable before 
 Stage a load into detached ownership, validate cross-references and allocate required resources before publication.
 A rejected load leaves the running game unchanged. Normal map reconstruction currently publishes shared world owners and can fall back to authored deltas on failure.
 It is not a detached load validator. Bounded decoding and consumed entity-reference checks precede staging.
-Full MM8 admission still needs remaining live geometry/resource checks, current EVT chest references,
-a no-fallback publication path and a saved-map policy for dynamic setup. Restore gameplay RNG after derived map construction and before reload/timer callbacks.
-Minimize fallible work after publication begins and define cleanup
-for any remaining failure. Round-trip tests include unrecognized native bytes where the importer retains them.
+The internal MM8 restore path constructs the selected saved indoor or outdoor base/delta directly, without loader
+fallback, respawn, chest generation, item rearrangement or actor reinitialization. Detached geometry checks cover
+consumed links and the current outdoor tile bank. The current map's saved actor animation roots and EVT chest
+references validate before Party publication. Matching local/global date-opcode absence remains required.
+Derived door geometry, decoration bindings, graphics and audio are rebuilt while saved entity payloads and flags
+remain authoritative. Gameplay RNG restores immediately before reload/timer callbacks, with the clock paused.
+Imported whole-packet backing arms only after world preparation and callbacks succeed.
+
+This path remains internal to explicit headless controls; ordinary preview save/load admission stays closed.
+A detached refusal preserves live owners. A failure after publication abandons to Main Menu with timers paused,
+input queues and world windows cleared, and no imported capture receipt. This is quarantine, with no rollback to a previous live world.
+Durable profile routing, complete native imports, broader resource/physics admission and in-game world replacement
+remain separate gates. Round-trip tests include unrecognized native bytes where the importer retains them.
 
 ### Reuse disk transactions without merging title policies
 
@@ -646,6 +655,13 @@ for any remaining failure. Round-trip tests include unrecognized native bytes wh
 complete content validator. MM7's wrapper keeps its startup profile guard, `.mm7` policy, backup selection, fault
 seams and uncertain-commit behavior. MM6 retains its separate wrapper and policy. This extraction grants no MM8
 profile or save admission. Keep title wrappers responsible for schema, recovery and user messages.
+
+MM8's internal `SessionFile` wrapper uses explicit MM8 title, `.mm8`/64MiB policy and complete detached session
+validation for proposed, prior and readback bytes. Read-only primary/backup selection returns a session that owns
+its bytes independently of the file buffer and resource arguments. Content refusals preserve files; allocation,
+process and IO errors propagate. Separate-process indoor/outdoor controls exercise this wrapper and live restore,
+including pre-rename preservation, backup selection and publication failure quarantine. Ordinary preview profile,
+manual/quick/auto-save and menu admission remain closed.
 
 MM6 and MM7 currently differ in backup admission and load fallback. Preserve both through tests. Do not replace them
 with a common recovery policy just to share the writer. Read/list operations never silently repair an original save.
@@ -697,6 +713,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
 - [MM8StagedSession.h](../src/Engine/Snapshots/MM8StagedSession.h), [MM8MapDecode.h](../src/Engine/Snapshots/MM8MapDecode.h)
+- [MM8SessionFile.h](../src/Engine/MM8/MM8SessionFile.h), [MM8SessionRestore.h](../src/Engine/MM8/MM8SessionRestore.h), [Indoor geometry](../src/Engine/Snapshots/MM8IndoorGeometry.h), [Outdoor geometry](../src/Engine/Graphics/MM8OutdoorGeometry.h)
 - [MM8MapEntityReferences.h](../src/Engine/Snapshots/MM8MapEntityReferences.h), [Sprite wire tests](../src/Engine/Snapshots/Tests/MM8SpriteSpellWire_ut.cpp)
 - [Actor wire tests](../src/Engine/Snapshots/Tests/MM8ActorSpellWire_ut.cpp), [Bounded decode tests](../src/Engine/Snapshots/Tests/MM8MapDecode_ut.cpp)
 - [MM8FreshSessionCapture.h](../src/Engine/Snapshots/MM8FreshSessionCapture.h), [MM8SessionBacking.h](../src/Engine/Snapshots/MM8SessionBacking.h)

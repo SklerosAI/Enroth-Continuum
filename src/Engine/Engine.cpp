@@ -15,6 +15,7 @@
 
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8HazardRules.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/Interaction.h"
 #include "Engine/AssetsManager.h"
 
@@ -762,7 +763,9 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
     engine->_currentLoadedMapId = transitionMapId;
 
     try {
-        if (isMapIndoor(engine->gameTitle(), transitionMapId)) {
+        if (bLoading && engine->_mm8SessionRestore) {
+            engine->_mm8SessionRestore->buildWorld();
+        } else if (isMapIndoor(engine->gameTitle(), transitionMapId)) {
             loadAndPrepareBLV(transitionMapId, bLoading);
         } else {
             loadAndPrepareODM(transitionMapId, bLoading);
@@ -886,6 +889,8 @@ void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
             throw;
         }
     }
+    if (bLoading && engine->_mm8SessionRestore)
+        engine->_mm8SessionRestore->restoreBeforeEvents();
     bDialogueUI_InitializeActor_NPC_ID = 0;
     engine->_pendingTransition.reset();
     if (bLoading && engine->gameTitle() == GameTitle::MM6) {
@@ -1173,7 +1178,9 @@ void Engine::_461103_load_level_sub() {
     const bool firstMapChest = gameTitle() == GameTitle::MM6 &&
         _mm6FirstMapLoadAttempt &&
         _mm6FirstMapLoadAttempt->applyChestAtNativeMap(gameTitle());
-    if (gameTitle() == GameTitle::MM8) {
+    if (gameTitle() == GameTitle::MM8 && _mm8SessionRestore) {
+        // Restored chest inventories and artifact receipts are authoritative.
+    } else if (gameTitle() == GameTitle::MM8) {
         GenerateMM8ItemsInChest();
     } else if (!firstMapChest &&
                (gameTitle() != GameTitle::MM6 ||

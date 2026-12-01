@@ -9,12 +9,14 @@
 
 #include "Engine/Party.h"
 #include "Engine/Graphics/Overlays.h"
+#include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/Timer.h"
 
 #include "CompositeSnapshots.h"
 #include "MM8BeaconResources.h"
 #include "MM8DateSchedule.h"
 #include "MM8MapDecode.h"
+#include "MM8IndoorGeometry.h"
 #include "MM8MapEntityReferences.h"
 #include "MM8FreshSessionCapture.h"
 #include "MM8NewSessionBacking.h"
@@ -67,7 +69,8 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         throw Exception("MM8 session staging needs explicit copied map entity resources");
     auto staged = std::make_unique<State>();
     staged->entities = std::make_unique<MM8MapEntityContext>(*resources.entities);
-    deserialize(bytes, &staged->packet);
+    const Blob owned = Blob::copy(bytes); // A non-owning caller view must not become retained session backing.
+    deserialize(owned, &staged->packet);
     deserialize(staged->packet.read("header.bin"), &staged->header);
     (void)staged->header.title();
     MM8PartyRecord party(staged->packet.read("party.bin"));
@@ -110,13 +113,16 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         auto validate = [&](const auto &base, const auto &delta) {
             MM8MapEntityShape shape;
             shape.indoor = indoor;
+            shape.preserveSavedActorFrames = current;
             shape.occupiedCharacterCount = staged->projection->party().pCharacters.size();
             shape.decorationCount = base.decorations.size();
             if constexpr (std::is_same_v<std::decay_t<decltype(base)>, IndoorLocation_MM8>) {
+                validateMM8IndoorGeometry(base, delta);
                 shape.indoorFaceCount = base.faces.size();
                 shape.sectorCount = base.sectors.size();
                 shape.doorCount = base.doorCount;
             } else {
+                validateMM8OutdoorGeometry(base, delta);
                 for (const auto &model : base.models)
                     shape.modelFaceCounts.push_back(model.numFaces);
             }

@@ -302,8 +302,11 @@ clock/RNG, with bounded base/delta decoding and explicit entity-reference valida
 spell IDs translate at their wire boundaries, and removed opaque sprite metadata survives with stable slot
 indexes. Arcomage win/loss totals now have their native Party owner. Retained recapture preserves unknown archive
 entries and checks whole-packet provenance instead of minting fresh backing after load.
-Durable IO, complete live map reconstruction, callbacks/RNG restore, native import
-continuation, extended custom persistence and ordinary installed acceptance remain open.
+Source now includes an internal direct saved-world restore path, with paused publication, geometry/tile/EVT
+preflight, preserved entity state and RNG restoration before map callbacks. The preview's ordinary save/load actions
+remain closed. An internal title-owned atomic `.mm8` file layer passes separate-process indoor/outdoor save/reload,
+read-only backup selection and refusal/quarantine controls. Normal profile/menu routing, broader resource/physics
+admission, native import continuation, extended custom persistence and ordinary installed acceptance remain open.
 
 ## Source
 

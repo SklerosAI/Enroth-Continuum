@@ -2,6 +2,12 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <filesystem>
+#include <span>
+#include <stdexcept>
+#include <functional>
 #include <numbers>
 #include <memory>
 #include <string>
@@ -45,6 +51,8 @@
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Actor.h"
@@ -65,6 +73,7 @@
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
@@ -744,5 +753,252 @@ GAME_TEST(MM8Saves, NativeMapRowsDoNotInheritLegacyMapSpecificFixes) {
         EXPECT_EQ(pActors.front().radius, 200);
         EXPECT_EQ(pActors.front().monsterInfo.spell2Id, SPELL_SPIRIT_SPIRIT_LASH);
         EXPECT_EQ(engine->_persistentVariables.mapVars[18], 99);
+    }
+}
+
+static void withMM8RestoreResources(const std::function<void(const MM8SessionResources &)> &use) {
+    LodReader games(dfs->read("data/games.lod"));
+    const auto maps = makeMM8BeaconContext(GameTitle::MM8, games, *pMapTable);
+    const auto presentation = makeMM8CharacterPresentationContext(GameTitle::MM8, *pPortraitFrameTable);
+    const auto inventory = mm8::liveInventoryContext();
+    const auto npcs = makeMM8NpcContext(GameTitle::MM8, *pNPCStats);
+    const MM8OverlayContext overlays(GameTitle::MM8, pOverlayTable->overlays.size());
+    const auto sizes = mm8::nativeChestSizes();
+    const auto entities = makeMM8MapEntityContext(GameTitle::MM8, *pMonsterStats, *pMonsterList, *pObjectTable,
+                                                 *pSpriteFrameTable, *pSpellStats, *pHostilityTable, pNPCStats->pNPCData.size());
+    const MM8SessionResources resources{mm8::portraitRules(), inventory, presentation, maps, npcs, overlays,
+                                       games, {}, std::vector<Sizei>(sizes.begin(), sizes.end()), &entities};
+    use(resources);
+}
+
+GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
+    MM_AT_SCOPE_EXIT(mm8::testing::setRestorePreEventCheckpoint({}));
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    if (std::getenv("ENROTH_MM8_RESTORE_INDOOR")) {
+        const MapId indoor = pMapTable->GetMapInfo("d05.blv");
+        game.runGameRoutine([indoor] {
+            engine->_pendingTransition = MapDestination(indoor, MAP_START_POINT_PARTY);
+            engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
+            uGameState = GAME_STATE_CHANGE_LOCATION;
+            onMapLeave();
+        });
+        game.tick();
+        game.skipLoadingScreen();
+        ASSERT_EQ(engine->_currentLoadedMapId, indoor);
+    }
+    bool completed = false;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        withMM8RestoreResources([&](const MM8SessionResources &resources) {
+            ASSERT_FALSE(pActors.empty());
+            pActors[0].radius = 91;
+            pActors[0].moveSpeed = 86;
+            pParty->uNumGold = 12345;
+            const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+            const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+            const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Restore control"};
+            const auto packet = captureMM8FreshSession(source, resources);
+            Blob bytes;
+            serialize(packet, &bytes);
+            const MM8StagedSession expected(bytes, resources);
+            {
+                std::string borrowed(bytes.str());
+                const MM8StagedSession independent(Blob::view(borrowed), resources);
+                std::fill(borrowed.begin(), borrowed.end(), '\0');
+                Blob retained;
+                serialize(independent.originalPacket(), &retained);
+                EXPECT_EQ(retained.str(), bytes.str());
+            }
+            if (const char *path = std::getenv("ENROTH_MM8_RESTORE_WRITE")) {
+                const std::filesystem::path file(path);
+                ASSERT_EQ(file.parent_path().filename(), "saves");
+                const auto root = file.parent_path().parent_path();
+                const auto slot = file.filename().string();
+                const std::span<const uint8_t> view(static_cast<const uint8_t *>(bytes.data()), bytes.size());
+                mm8::writeSessionFile(GameTitle::MM8, root, slot, view, resources);
+                auto selected = mm8::readSessionFile(GameTitle::MM8, root, slot, resources);
+                ASSERT_TRUE(selected);
+                EXPECT_FALSE(selected->fromBackup);
+                EXPECT_EQ(selected->session->party().uNumGold, 12345);
+                const std::string unchanged(Blob::fromFile(path).str());
+                EXPECT_THROW(mm8::writeSessionFile(GameTitle::MM7, root, slot, view, resources), std::invalid_argument);
+                EXPECT_ANY_THROW(mm8::writeSessionFile(GameTitle::MM8, root, "foreign.mm7", view, resources));
+                const std::array<uint8_t, 3> malformed = {1, 2, 3};
+                EXPECT_ANY_THROW(mm8::writeSessionFile(GameTitle::MM8, root, slot, malformed, resources));
+                MM8SaveEnvelope proposed;
+                deserialize(bytes, &proposed);
+                proposed.upsert("pending.bin", Blob::fromString("must not replace the primary"));
+                Blob pending;
+                serialize(proposed, &pending);
+                EXPECT_THROW(mm8::writeSessionFile(GameTitle::MM8, root, slot,
+                    std::span<const uint8_t>(static_cast<const uint8_t *>(pending.data()), pending.size()), resources,
+                    [](atomic_save::AtomicSaveStep step) {
+                        if (step == atomic_save::AtomicSaveStep::BeforePrimaryReplace)
+                            throw Exception("Synthetic MM8 pre-rename file fault");
+                    }), Exception);
+                EXPECT_EQ(Blob::fromFile(path).str(), unchanged);
+                // Corrupt only a disposable fixture primary, then prove backup selection is read-only.
+                const std::string backupSlot = "backup-" + slot;
+                const auto backupPath = file.parent_path() / backupSlot;
+                mm8::writeSessionFile(GameTitle::MM8, root, backupSlot, view, resources);
+                mm8::writeSessionFile(GameTitle::MM8, root, backupSlot, view, resources);
+                {
+                    std::ofstream stream(backupPath, std::ios::binary);
+                    stream << "corrupt disposable primary";
+                    ASSERT_TRUE(stream);
+                }
+                auto recovered = mm8::readSessionFile(GameTitle::MM8, root, backupSlot, resources);
+                ASSERT_TRUE(recovered);
+                EXPECT_TRUE(recovered->fromBackup);
+                EXPECT_EQ(recovered->session->party().uNumGold, 12345);
+                EXPECT_EQ(Blob::fromFile(backupPath.string()).str(), "corrupt disposable primary");
+                // Explicit fixture reset permits repeatable controls; the production reader never repairs it.
+                std::ofstream reset(backupPath, std::ios::binary);
+                reset.write(static_cast<const char *>(bytes.data()), bytes.size());
+                ASSERT_TRUE(reset);
+            }
+            bool checkpointSeen = false;
+            GameplayRandomState afterCheckpoint;
+            mm8::testing::setRestorePreEventCheckpoint([&] {
+                EXPECT_TRUE(gameTimer->isPaused());
+                EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
+                EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
+                EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), rng);
+                grng->random(1000000);
+                afterCheckpoint = application->component<EngineRandomComponent>()->captureGameplayState();
+                checkpointSeen = true;
+            });
+            grng->random(1000000); // The pending restore must replace this endpoint before its first callback.
+            pParty->uNumGold = 1;
+            pActors[0].radius = 1;
+            pActors[0].moveSpeed = 1;
+            mm8::beginSessionRestore(bytes, resources);
+            GameUI_LoadPlayerPortraitsAndVoices();
+            DoPrepareWorld(true, 1);
+            mm8::testing::setRestorePreEventCheckpoint({});
+            ASSERT_TRUE(checkpointSeen);
+            EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), afterCheckpoint);
+            ASSERT_NE(engine->_mm8SessionRestore, nullptr);
+            mm8::completeSessionRestore();
+            EXPECT_EQ(pParty->uNumGold, 12345);
+            EXPECT_EQ(pParty->pos, expected.party().pos);
+            EXPECT_EQ(pActors[0].radius, 91);
+            EXPECT_EQ(pActors[0].moveSpeed, 86);
+            EXPECT_EQ(pSpriteObjects.size(), expected.indoors() ? expected.indoorDelta()->spriteObjects.size() : expected.outdoorDelta()->spriteObjects.size());
+            EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
+            EXPECT_TRUE(gameTimer->isPaused());
+            EXPECT_FALSE(engine->_pendingTransition);
+            EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
+            EXPECT_NO_THROW(requireMM8ImportedSessionPacket(*pParty, expected.originalPacket()));
+            const auto restoredMaps = captureMM8MapDeltas(pParty->GetPlayingTime());
+            const auto restoredRng = application->component<EngineRandomComponent>()->captureGameplayState();
+            const MM8FreshSessionSource restoredSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, restoredRng, restoredMaps,
+                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Restored control"};
+            EXPECT_NO_THROW(captureMM8RetainedSession(restoredSource, resources, expected.originalPacket()));
+            completed = true;
+        });
+    });
+    for (int tick = 0; tick < 256 && !completed; ++tick)
+        game.tick();
+    ASSERT_TRUE(completed);
+}
+
+GAME_TEST(MM8Saves, DISABLED_FreshProcessMainMenuRestore) {
+    MM_AT_SCOPE_EXIT(mm8::testing::setLoadGameOverride({}); mm8::testing::setRestorePreEventCheckpoint({});
+                     mm8::testing::setRestoreCompletionCheckpoint({}));
+    const char *path = std::getenv("ENROTH_MM8_RESTORE_READ");
+    ASSERT_NE(path, nullptr);
+    const std::filesystem::path file(path);
+    bool selected = false;
+    const bool fault = std::getenv("ENROTH_MM8_RESTORE_PUBLICATION_FAULT") != nullptr;
+    const bool malformed = std::getenv("ENROTH_MM8_RESTORE_PREFLIGHT_FAULT") != nullptr;
+    const bool worldFault = std::getenv("ENROTH_MM8_RESTORE_WORLD_FAULT") != nullptr;
+    const bool completionFault = std::getenv("ENROTH_MM8_RESTORE_COMPLETION_FAULT") != nullptr;
+    bool completionSeen = false;
+    bool checkpointSeen = false;
+    game.runGameRoutine([&] {
+        mm8::testing::setRestorePreEventCheckpoint([&] {
+            checkpointSeen = true;
+            EXPECT_TRUE(gameTimer->isPaused());
+            EXPECT_EQ(pActors[0].radius, 91);
+            if (worldFault)
+                throw Exception("Synthetic failure after world publication");
+        });
+        mm8::testing::setRestoreCompletionCheckpoint([&] {
+            completionSeen = true;
+            EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
+            if (completionFault) {
+                pDialogueWindow = std::make_unique<GUIWindow>(WINDOW_DIALOGUE, Pointi(0, 0), Sizei(20, 20));
+                engine->_messageQueue->addMessageCurrentFrame(UIMSG_MainMenu_ShowPartyCreationWnd);
+                engine->_messageQueue->addMessageNextFrame(UIMSG_MainMenu_ShowPartyCreationWnd);
+                throw Exception("Synthetic failure after callbacks opened world UI");
+            }
+        });
+        mm8::testing::setLoadGameOverride([&](std::string_view) {
+            std::optional<mm8::SessionFileCandidate> fileSession;
+            withMM8RestoreResources([&](const MM8SessionResources &resources) {
+                fileSession = mm8::readSessionFile(GameTitle::MM8, file.parent_path().parent_path(), file.filename().string(), resources);
+                if (!fileSession)
+                    throw Exception("The disposable MM8 session file is absent");
+                Blob owned;
+                serialize(fileSession->session->originalPacket(), &owned);
+                mm8::beginSessionRestore(malformed ? Blob::fromString("not a save") : std::move(owned), resources);
+            });
+            // The reader's detached result outlives both its file buffer and the explicit resource arguments.
+            EXPECT_EQ(fileSession->session->party().uNumGold, 12345);
+            EXPECT_FALSE(fileSession->session->originalPacket().entries().empty());
+            selected = true;
+            if (fault)
+                throw Exception("Synthetic failure after party publication");
+            return true;
+        });
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_QuickLoad);
+    });
+    if (!fault && !malformed) {
+        for (int tick = 0; tick < 256 && (!checkpointSeen || engine->_mm8SessionRestore || (engineFlags & ENGINE_SKIP_NEXT_USER_INPUT)); ++tick) {
+            // The indoor reload script opens its authored conversation before gameplay input resumes.
+            if (checkpointSeen && !engine->_mm8SessionRestore && current_screen_type == SCREEN_NPC_DIALOGUE)
+                game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+        EXPECT_FALSE(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT);
+    }
+    game.tick(3);
+    game.runGameRoutine([&] {
+        mm8::testing::setLoadGameOverride({});
+        mm8::testing::setRestorePreEventCheckpoint({});
+        mm8::testing::setRestoreCompletionCheckpoint({});
+    });
+    game.tick();
+    EXPECT_EQ(selected, !malformed);
+    EXPECT_EQ(checkpointSeen, !malformed && !fault);
+    EXPECT_EQ(completionSeen, !malformed && !fault && !worldFault);
+    EXPECT_FALSE(engine->_pendingTransition);
+    EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
+    if (fault || malformed || worldFault || completionFault) {
+        EXPECT_TRUE(gameTimer->isPaused());
+        EXPECT_EQ(pPartyActionQueue->uNumActions, 0);
+        EXPECT_FALSE(engineFlags & ENGINE_LOADING_SAVEGAME);
+        EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
+        EXPECT_EQ(pDialogueWindow, nullptr);
+        EXPECT_FALSE(engine->_messageQueue->hasPendingForSave());
+        EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+        EXPECT_TRUE(std::ranges::none_of(lWindowList, [](GUIWindow *window) { return window->eWindowType == WINDOW_DIALOGUE; }));
+    } else {
+        EXPECT_NO_THROW(retainMM8ImportedSessionBacking(*pParty));
+        EXPECT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo(std::getenv("ENROTH_MM8_RESTORE_INDOOR") ? "d05.blv" : "out01.odm"));
+        EXPECT_EQ(pParty->uNumGold, 12345);
+        ASSERT_FALSE(pActors.empty());
+        EXPECT_EQ(pActors[0].radius, 91);
+        EXPECT_EQ(pActors[0].moveSpeed, 86);
+        EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
+        EXPECT_FALSE(gameTimer->isPaused());
     }
 }

@@ -14,6 +14,8 @@ set(ENGINE_SOURCES
         MapEnums.cpp
         MM7/MM7AtomicSaveFile.cpp
         MM7/MM7SaveValidation.cpp
+        MM8/MM8SessionFile.cpp
+        MM8/MM8SessionRestore.cpp
         Mods/ArcomageArtifacts.cpp
         Mods/MinotaurItemArt.cpp
         Mods/MinotaurCleric.cpp
@@ -33,6 +35,8 @@ set(ENGINE_SOURCES
 
 set(ENGINE_HEADERS
         AtomicSaveFile.h
+        MM8/MM8SessionFile.h
+        MM8/MM8SessionRestore.h
         ArenaEnumFunctions.h
         ArenaEnums.h
         AssetsManager.h

@@ -2,12 +2,14 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
 
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/Timer.h"
@@ -15,6 +17,7 @@
 #include "CompositeSnapshots.h"
 #include "MM8BeaconResources.h"
 #include "MM8DateSchedule.h"
+#include "MM8ExtendedSession.h"
 #include "MM8MapDecode.h"
 #include "MM8IndoorGeometry.h"
 #include "MM8MapEntityReferences.h"
@@ -53,14 +56,14 @@ struct MM8StagedSession::State {
 };
 
 static void requireCoveredParty(const MM8PartyRecord &record, const MM8PartyFieldProjection &projection,
-    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews) {
+    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty) {
     requireMM8SupportedPartyState(projection.party());
     // This is a validation baseline, never a replacement for the retained original. The current port producer
     // starts from the proven reset and writes only owned fields. Any other nonneutral bytes need a real owner
     // before live admission. In particular this catches currently omitted native services/resistance words.
     const auto seed = makeMM8NewSessionBacking(GameTitle::MM8, readMM8PartyHeader(record));
     auto covered = captureMM8PartyFieldGroups(projection.party(), seed, resources.portraits, resources.inventory,
-                                                  resources.presentation, resources.beacons, previews);
+                                                  resources.presentation, resources.beacons, previews, allowEmptyNativeParty);
     const auto services = makeMM8SessionServicesContext(resources);
     captureMM8PartyServices(projection.party(), covered, services, &covered);
     if (!std::ranges::equal(covered.bytes(), record.bytes()))
@@ -81,27 +84,29 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     MM8PartyRecord party(staged->packet.read("party.bin"));
     if (readMM8PartyGlobals(party).playingTimeTicks != staged->header.playingTimeTicks())
         throw Exception("MM8 session header and Party calendar disagree");
+    // Required owner/feature pairing and full extra-body/resource preflight precede empty-native opt-in.
+    const auto features = readMM8SessionOwnerFeatures(staged->packet);
+    std::optional<MM8ExtendedRoster> extra;
+    const MM8ExtendedCharacterContext characterContext = {resources.portraits, resources.inventory, resources.presentation, resources.beacons};
+    if (features.requiresExtendedRoster) {
+        if (!resources.customRecruits)
+            throw Exception("MM8 additional session owner requires its copied definition provider");
+        extra.emplace();
+        decodeMM8ExtendedRoster(staged->packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &*extra);
+        validateMM8ExtendedSessionRoster(*extra, *resources.customRecruits, characterContext);
+    }
     const auto previews = decodeMM8BeaconResources(party, staged->packet);
     staged->projection = std::make_unique<MM8PartyFieldProjection>(party, resources.portraits, resources.inventory,
-                                                                 resources.presentation, resources.beacons, previews);
+                                                                 resources.presentation, resources.beacons, previews, features.requiresExtendedRoster);
     const auto services = makeMM8SessionServicesContext(resources);
     applyMM8PartyServices(party, services, &staged->projection->party());
-    requireCoveredParty(party, *staged->projection, resources, previews);
-    const auto nativeFork = makeMM8NativeForkContext();
-    const auto &forkContext = resources.forkContext ? *resources.forkContext : nativeFork;
+    requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster);
+    if (extra)
+        applyMM8AdditionalCharacters(*extra, *resources.customRecruits, characterContext, &staged->projection->party());
+    const MM8ForkContext forkContext(GameTitle::MM8, staged->projection->party().pCharacters.mm8Bindings());
     auto fork = makeMM8NeutralForkState(forkContext);
-    const bool hasFork = std::ranges::any_of(staged->packet.entries(), [](const auto &entry) {
-        return ascii::noCaseEquals(entry.name, MM8_FORK_STATE_ENTRY);
-    });
-    const bool hasSchema = std::ranges::any_of(staged->packet.entries(), [](const auto &entry) {
-        return ascii::noCaseEquals(entry.name, MM8_SESSION_SCHEMA_ENTRY);
-    });
-    if (hasFork != hasSchema)
-        throw Exception("MM8 packet is missing its required fork owner or producer schema");
-    if (hasSchema) {
-        requireMM8SessionSchema(staged->packet.read(MM8_SESSION_SCHEMA_ENTRY), GameTitle::MM8);
+    if (features.requiresFork)
         decodeMM8ForkState(staged->packet.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &fork);
-    }
     // Pre-extension port packets could only capture neutral fork state. This is the explicit compatibility policy.
     applyMM8ForkState(fork, forkContext, &staged->projection->party());
     validateMM8PartyBuffOverlayHandles(staged->projection->party());
@@ -138,6 +143,8 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
             shape.indoor = indoor;
             shape.preserveSavedActorFrames = current;
             shape.occupiedCharacterCount = staged->projection->party().pCharacters.size();
+            shape.nativeRosterCount = staged->projection->party().pCharacters.rosterSize();
+            shape.allowExtendedRoster = features.requiresExtendedRoster;
             shape.decorationCount = base.decorations.size();
             if constexpr (std::is_same_v<std::decay_t<decltype(base)>, IndoorLocation_MM8>) {
                 validateMM8IndoorGeometry(base, delta);

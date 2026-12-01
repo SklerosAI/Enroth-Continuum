@@ -31,7 +31,7 @@ struct MM8SessionResources {
     MM8NpcDomains additionalNpcDomains = {};
     std::vector<Sizei> chestSizes = {};
     const MM8MapEntityContext *entities = nullptr;
-    const MM8ForkContext *forkContext = nullptr; // Null uses only the reserved native instance bindings.
+    const MM8ForkContext *forkContext = nullptr; // Resource metadata only; session bodies use their saved/live instance bindings.
     const mm8::CustomRecruitCatalog *customRecruits = nullptr; // Copied definitions owned by the resource bundle.
 };
 
@@ -57,7 +57,8 @@ struct MM8FreshSessionSource {
  * Requires the actual new-game receipt and the current first-session capability. Generated NPCs and
  * unowned progression refuse. Re-parses the completed envelope and inspects its detached owners before returning.
  * No IO, renderer calls, live parking or session publication. Complete map construction, callback ordering and
- * durable load/save admission remain outer gates. Future custom identities need their own extension owner.
+ * durable load/save admission remain outer gates. Additional bodies require copied definitions and the complete
+ * ec8chars owner, paired atomically with its required producer feature. Native-only output remains unchanged.
  */
 MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, const MM8SessionResources &resources);
 

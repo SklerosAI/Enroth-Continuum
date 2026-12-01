@@ -43,7 +43,7 @@ target_link_libraries(engine_serialization PUBLIC engine engine_mm6_save_contain
 target_check_style(engine_serialization)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_item_snapshot OBJECT Tests/MM8ItemSnapshot_ut.cpp)
+    add_library(test_engine_mm8_item_snapshot OBJECT Tests/MM8ItemSnapshot_ut.cpp Tests/MM8ItemLeaves_ut.cpp)
     target_link_libraries(test_engine_mm8_item_snapshot PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_item_snapshot)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_item_snapshot)

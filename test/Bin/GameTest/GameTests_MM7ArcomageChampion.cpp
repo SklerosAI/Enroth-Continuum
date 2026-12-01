@@ -1,9 +1,11 @@
 #include <algorithm>
+#include <cstdlib>
 #include <array>
 #include <cmath>
 #include <filesystem>
 #include <numbers>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -38,6 +40,8 @@
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISaveLoad.h"
+
+#include "OffscreenCaptureForTest.h"
 
 namespace {
 
@@ -495,4 +499,130 @@ GAME_TEST(MM7SideQuestCheckpoint, DISABLED_ReloadArchitectRingAndTransfer) {
     loadArchitectCheckpoint(game);
     expectArchitectCheckpoint(2);
     EXPECT_EQ(pParty->pCharacters[0].getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::none());
+}
+
+static void captureArcomageProgress(EngineController &game, const char *suffix) {
+    const char *base = std::getenv("ARCOMAGE_PROGRESS_CAPTURE_BASE");
+    if (!base)
+        return;
+    const std::string path = std::string(base) + "-" + suffix + ".png";
+    ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+    ASSERT_FALSE(std::filesystem::exists(path));
+    writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+}
+
+static void openHarmondaleChampionshipProgress(EngineController &game) {
+    game.teleportTo(MAP_HARMONDALE, Vec3f(), 0);
+    std::vector<std::pair<Vec3f, int>> doors;
+    for (const BLVFace &face : pOutdoor->faces)
+        if (face.Clickable() && eventOpensHouse(face.eventId, HOUSE_TAVERN_HARMONDALE))
+            doors.push_back(approachFace(face));
+    ASSERT_FALSE(doors.empty());
+    for (auto [position, yaw] : doors) {
+        game.teleportTo(MAP_HARMONDALE, position, yaw);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick(2);
+        if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse->houseId() == HOUSE_TAVERN_HARMONDALE)
+            break;
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), HOUSE_TAVERN_HARMONDALE);
+    if (houseNpcs.size() > 1) {
+        const auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(proprietor, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
+        game.tick(2);
+    }
+    game.pressGuiButton("HouseDialogue_Option3");
+    game.tick(2);
+    const auto options = window_SpeakInHouse->listDialogueOptions();
+    const auto progress = std::ranges::find(options, DIALOGUE_TAVERN_ARCOMAGE_PROGRESS);
+    ASSERT_NE(progress, options.end());
+    game.pressGuiButton(fmt::format("HouseDialogue_Option{}", progress - options.begin()));
+    game.tick(2);
+}
+
+GAME_TEST(MM7ArcomageProgress, NativeQuestAndBarkeepListTrackWinsAcrossReload) {
+    game.startNewGame();
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    pParty->mm8ArcomageWins.fill(true); // The other title's ledger must never count as MM7 wins.
+    EXPECT_EQ(remainingArcomageTaverns().size(), 13u);
+    EXPECT_TRUE(arcomageChampionshipJournalEntries().empty());
+    auto initialText = tapes.drawnTexts();
+    test.startTaping();
+    openHarmondaleChampionshipProgress(game); // Available before acquiring a deck or Gina's quest.
+    captureArcomageProgress(game, "barkeep");
+    EXPECT_TRUE(std::ranges::any_of(initialText.flatten(), [](const DrawnText &text) {
+        return text.text.find("0 / 13 inns won") != std::string::npos;
+    }));
+    test.stopTaping();
+    leaveHouse(game);
+    pParty->mm8ArcomageWins.fill(false);
+
+    NPCData *gina = findGinaBarnes();
+    ASSERT_NE(gina, nullptr);
+    const auto ginaIndex = gina - pNPCStats->pNPCData.data();
+    const unsigned int offer = findNpcEvent(gina, [](const EvtInstruction &instruction) {
+        return eventSetsQuestBit(instruction, QBIT_ARCOMAGE_ALL_TAVERNS_ACTIVE);
+    });
+    ASSERT_NE(offer, 0u);
+    openGinaHouse(game, gina);
+    ASSERT_TRUE(selectNpcEvent(game, gina, offer));
+    leaveHouse(game);
+    ASSERT_EQ(arcomageChampionshipJournalEntries().size(), 14u);
+    recordArcomageGameResult(HOUSE_TAVERN_HARMONDALE, true);
+    recordArcomageGameResult(HOUSE_TAVERN_ERATHIA, false);
+    auto remaining = remainingArcomageTaverns();
+    EXPECT_EQ(remaining.size(), 12u);
+    EXPECT_EQ(std::ranges::find(remaining, HOUSE_TAVERN_HARMONDALE), remaining.end());
+    EXPECT_NE(std::ranges::find(remaining, HOUSE_TAVERN_ERATHIA), remaining.end());
+    auto updatedText = initialText;
+    test.startTaping();
+    openHarmondaleChampionshipProgress(game);
+    EXPECT_TRUE(std::ranges::any_of(updatedText.flatten(), [](const DrawnText &text) {
+        return text.text.find("1 / 13 inns won") != std::string::npos;
+    }));
+    test.stopTaping();
+    leaveHouse(game);
+    const Blob saved = game.saveGame();
+    game.loadGame(saved);
+    EXPECT_EQ(remainingArcomageTaverns(), remaining);
+    const auto entries = arcomageChampionshipJournalEntries();
+    ASSERT_EQ(entries.size(), 13u); // Summary plus one bounded entry per missing venue.
+    for (size_t i = 1; i < entries.size(); ++i)
+        EXPECT_EQ(entries[i], "Arcomage: " + houseTable[remaining[i - 1]].name);
+
+    auto journal = initialText;
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    captureArcomageProgress(game, "journal-first");
+    for (size_t page = 0; page < entries.size(); ++page) {
+        game.pressAndReleaseKey(PlatformKey::KEY_RIGHT);
+        game.tick(4);
+        if (page == 0)
+            captureArcomageProgress(game, "journal-second");
+    }
+    for (size_t i = 1; i < entries.size(); ++i)
+        EXPECT_TRUE(std::ranges::any_of(journal.flatten(), [&](const DrawnText &text) {
+            return text.text.find(entries[i]) != std::string::npos;
+        })) << entries[i];
+    test.stopTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    for (HouseId house : allArcomageTaverns())
+        recordArcomageGameResult(house, true);
+    ASSERT_EQ(arcomageChampionshipJournalEntries().size(), 1u);
+    gina = &pNPCStats->pNPCData[ginaIndex];
+    ASSERT_NE(gina, nullptr);
+    openGinaHouse(game, gina);
+    const unsigned int handIn = findNpcEvent(gina, [](const EvtInstruction &instruction) {
+        return instruction.opcode == EVENT_Subtract && instruction.data.variable_descr.type == VAR_QBits_QuestsDone &&
+            instruction.data.variable_descr.value == std::to_underlying(QBIT_ARCOMAGE_ALL_TAVERNS_ACTIVE);
+    });
+    ASSERT_NE(handIn, 0u);
+    ASSERT_TRUE(selectNpcEvent(game, gina, handIn));
+    EXPECT_TRUE(arcomageChampionshipJournalEntries().empty());
 }

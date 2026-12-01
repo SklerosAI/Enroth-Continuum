@@ -9,6 +9,12 @@ Internal headless tests use the inherited minigame with MM8's native conditions,
 Ring is appended with full-chest retry and session claim protection. The compatible three-ring projection checks
 native skills, combat effects and tooltip caps. See [the collection](arcomage-three-rings.md).
 
+MM8's championship also exposes an eleven-inn progress list at the barkeep and in the quest book. The quest book
+uses MM8's native parchment, page tabs and localized close button. Reminders follow the native quest and venue
+ledger and disappear after Tonk's hand-in. Focused input and hidden captures cover both journal pages, the page
+controls, the barkeep list and map changes. This source follow-up is not installed and adds no persistence owner
+or campaign admission.
+
 This adapter adds no save encoder. Championship/claim state remains RAM-only in the session preview;
 durable reward uniqueness and a playable campaign are not established by these tests.
 

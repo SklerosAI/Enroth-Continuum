@@ -1,5 +1,8 @@
 #include <algorithm>
+#include <cstdlib>
+#include <filesystem>
 #include <array>
+#include <string>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -23,6 +26,8 @@
 #include "GUI/UI/UIHouses.h"
 
 #include "Utility/ScopeGuard.h"
+
+#include "OffscreenCaptureForTest.h"
 
 static void createArcomageHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -289,4 +294,122 @@ GAME_TEST(MM8WarlordRing, ThreeDistinctRingsUpgradeMeditationAndDeduplicateBonus
     EXPECT_EQ(character.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue::novice(3));
     EXPECT_EQ(character.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue::novice(3));
     EXPECT_EQ(character.getActualSkillValue(SKILL_ARMSMASTER), CombinedSkillValue(15, MASTERY_GRANDMASTER));
+}
+
+static void captureArcomageProgress(EngineController &game, const char *suffix) {
+    const char *base = std::getenv("ARCOMAGE_PROGRESS_CAPTURE_BASE");
+    if (!base)
+        return;
+    const std::string path = std::string(base) + "-" + suffix + ".png";
+    ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+    ASSERT_FALSE(std::filesystem::exists(path));
+    writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+}
+
+static void leaveArcomageTavern(EngineController &game) {
+    for (int i = 0; i < 4 && current_screen_type != SCREEN_GAME; ++i) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void openFirstMM8ChampionshipProgress(EngineController &game) {
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    if (houseNpcs.size() > 1) {
+        auto proprietor = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(proprietor, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", proprietor - houseNpcs.begin()));
+        game.tick(2);
+    }
+    game.pressGuiButton("HouseDialogue_Option3");
+    game.tick(2);
+    const auto options = window_SpeakInHouse->listDialogueOptions();
+    auto progress = std::ranges::find(options, DIALOGUE_TAVERN_ARCOMAGE_PROGRESS);
+    ASSERT_NE(progress, options.end());
+    game.pressGuiButton(fmt::format("HouseDialogue_Option{}", progress - options.begin()));
+    game.tick(2);
+}
+
+GAME_TEST(MM8Arcomage, ProgressUsesNativeElevenVenuesAndBarkeepAndJournalInputs) {
+    createArcomageHero(game);
+    for (bool &won : pParty->pArcomageWins)
+        won = true; // MM7's thirteen-venue ledger must not count toward native MM8 progress.
+    EXPECT_EQ(remainingArcomageTaverns().size(), 11u);
+    EXPECT_TRUE(arcomageChampionshipJournalEntries().empty());
+    auto initial = tapes.drawnTexts();
+    test.startTaping();
+    openFirstMM8ChampionshipProgress(game);
+    captureArcomageProgress(game, "barkeep");
+    EXPECT_TRUE(std::ranges::any_of(initial.flatten(), [](const DrawnText &text) {
+        return text.text.find("0 / 11 inns won") != std::string::npos;
+    }));
+    test.stopTaping();
+    leaveArcomageTavern(game);
+    pParty->pArcomageWins.fill(false);
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 597)); }); // Native Tonk offer.
+    game.tick();
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageActiveQuest)]);
+    EXPECT_EQ(arcomageChampionshipJournalEntries().size(), 12u);
+    const HouseId first = static_cast<HouseId>(mm8::kFirstArcomageTavern);
+    const HouseId second = static_cast<HouseId>(mm8::kFirstArcomageTavern + 1);
+    recordArcomageGameResult(first, true);
+    recordArcomageGameResult(second, false);
+    const auto remaining = remainingArcomageTaverns();
+    ASSERT_EQ(remaining.size(), 10u);
+    EXPECT_EQ(std::ranges::find(remaining, first), remaining.end());
+    EXPECT_NE(std::ranges::find(remaining, second), remaining.end());
+    auto updated = initial;
+    test.startTaping();
+    openFirstMM8ChampionshipProgress(game);
+    EXPECT_TRUE(std::ranges::any_of(updated.flatten(), [](const DrawnText &text) {
+        return text.text.find("1 / 11 inns won") != std::string::npos;
+    }));
+    test.stopTaping();
+    leaveArcomageTavern(game);
+
+    // Ordinary map changes retain the native venue ledger and rebuilt progress UI.
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8609, -15609, 265), 0);
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
+    EXPECT_EQ(remainingArcomageTaverns(), remaining);
+    openFirstMM8ChampionshipProgress(game);
+    EXPECT_EQ(remainingArcomageTaverns(), remaining);
+    leaveArcomageTavern(game);
+    const auto entries = arcomageChampionshipJournalEntries();
+    ASSERT_EQ(entries.size(), 11u);
+    auto journal = initial;
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    captureArcomageProgress(game, "journal-first");
+    for (size_t page = 0; page < entries.size(); ++page) {
+        if (page == 0)
+            game.pressAndReleaseKey(PlatformKey::KEY_RIGHT);
+        else
+            game.pressGuiButton("QuestBook_NextPage");
+        game.tick(4);
+        if (page == 0)
+            captureArcomageProgress(game, "journal-second");
+    }
+    for (size_t i = 1; i < entries.size(); ++i)
+        EXPECT_TRUE(std::ranges::any_of(journal.flatten(), [&](const DrawnText &text) {
+            return text.text.find(entries[i]) != std::string::npos;
+        })) << entries[i];
+    test.stopTaping();
+    game.pressGuiButton("QuestBook_PreviousPage");
+    game.tick(4);
+    game.pressGuiButton("QuestBook_Close");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    for (int house = mm8::kFirstArcomageTavern; house <= mm8::kLastArcomageTavern; ++house)
+        recordArcomageGameResult(static_cast<HouseId>(house), true);
+    ASSERT_EQ(arcomageChampionshipJournalEntries().size(), 1u);
+    game.runGameRoutine([] { runEvent(EvtContext(EVT_SOURCE_GLOBAL, 597)); });
+    game.tick();
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+    EXPECT_TRUE(arcomageChampionshipJournalEntries().empty());
 }

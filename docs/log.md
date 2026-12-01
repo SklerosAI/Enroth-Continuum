@@ -236,3 +236,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   disabled-mode and loot/shared-core controls pass. Source only, installed apps unchanged.
 - 2026-12-01: Extended MM6 Fortune's Turn to the native mixed-item developer-area Shelves after an online/native
   loot-source audit exposed their distinct pool. Recorded remaining prop, mining, resource and paid-prize adapter gaps.
+- 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
+  title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
+  capture checks pass. Source only, installed apps unchanged.

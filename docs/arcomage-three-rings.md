@@ -48,6 +48,22 @@ award and quest transitions remain native. The ring is inserted only in that exi
 with a full-chest retry and separate claim state. MM8 reward and skill regressions run only through the internal headless, in-memory test path, with public runtime admission
 closed and no save encoder or durable ownership.
 
+## Championship progress
+
+MM7 and MM8 expose a Championship progress option in each Arcomage tavern, including before acquiring a deck.
+The panel lists the native inns still to win and a distinct-venue count. MM7 reads its 13-inn ledger and MM8 reads
+its separate 11-inn ledger. Losses and repeat wins do not remove another venue from the list.
+
+The quest book adds a summary and one short reminder per missing inn, using its ordinary page controls. MM7's
+reminders start with Gina Barnes's championship quest. MM8's start with Tonk Blueswan's quest or a recorded native
+win. Once every inn is defeated, the summary directs the party back to the quest giver. The native championship
+hand-in clears the reminders. MM8 uses its native full-screen parchment, page tabs and localized close button.
+The display introduces no separate ledger, quest flag or save schema.
+
+MM6 retains its existing 21-tavern progress display. These lists do not change championship rewards or ring claims.
+MM7's native saves retain its venue results. MM8's persistence and public runtime limits remain title-specific and
+are described on the [MM8 status page](mm8-status.md).
+
 ## Equipment effects
 
 | Ring worn alone | Learned-skill category | Temporary special skill |
@@ -139,6 +155,8 @@ session-only tests are not save/load acceptance. Headless checks do not establis
 - [Arcomage artifacts](../src/Engine/Mods/ArcomageArtifacts.cpp), [Character](../src/Engine/Objects/Character.cpp)
 - [MM7 ring regressions](../test/Bin/GameTest/GameTests_MM7ArchitectRing.cpp)
 - [MM7 snapshot extension](../src/Engine/Snapshots/EntitySnapshots.cpp)
+- [Quest book](../src/GUI/UI/Books/QuestBook.cpp), [tavern progress](../src/GUI/UI/Houses/Tavern.cpp)
+- [MM8 championship coverage](../test/Bin/GameTest/GameTests_MM8Arcomage.cpp)
 - [MM7 championship coverage](../test/Bin/GameTest/GameTests_MM7ArcomageChampion.cpp)
 - [Resource loading](../src/Engine/Resources/ResourceManager.cpp), [embedded images](../resources/CMakeLists.txt)
 - [Atlas page](../launcher/Atlas/index.html), [existing Arcomage](../src/Arcomage/Arcomage.cpp)

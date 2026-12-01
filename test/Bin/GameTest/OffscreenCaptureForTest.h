@@ -48,11 +48,13 @@ inline RgbaImage drawOffscreenGameFrame(EngineController &game, bool preserveScr
 
 /**
  * @param path                          Destination to check.
- * @return                              Whether `path` is a normalized `.png` path under `/tmp/` or `/private/tmp/`.
+ * @return                              Whether `path` is a normalized `.png` path under an allowed capture root.
  */
 inline bool isOffscreenCapturePath(const char *path) {
     const std::string_view view(path);
-    return (view.starts_with("/tmp/") || view.starts_with("/private/tmp/")) && Path(path).isNormalized() && Path(path).extension() == ".png";
+    const bool allowedRoot = view.starts_with("/tmp/") || view.starts_with("/private/tmp/") ||
+        view.starts_with("/Volumes/EnrothDev/Enroth-Continuum/artifacts/");
+    return allowedRoot && Path(path).isNormalized() && Path(path).extension() == ".png";
 }
 
 inline void writeOffscreenCapture(const char *path, const RgbaImage &frame) {

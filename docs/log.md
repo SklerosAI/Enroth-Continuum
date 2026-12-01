@@ -239,3 +239,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
   title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
   capture checks pass. Source only, installed apps unchanged.
+- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage; progress captures now use a rolling 250-image pool with a frame after each development update.

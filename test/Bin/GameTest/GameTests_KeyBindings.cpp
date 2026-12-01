@@ -30,6 +30,28 @@
 
 extern InputAction currently_selected_action_for_binding;
 
+TEST(MM8OffscreenCapturePaths, AcceptsOnlyNormalizedPngsUnderExplicitRoots) {
+    for (const char *path : {
+        "/tmp/frame.png", "/private/tmp/session/frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/captures/session/frame.png"})
+        EXPECT_TRUE(isOffscreenCapturePath(path)) << path;
+    for (const char *path : {
+        "", "frame.png", "/tmp/../frame.png", "/private/tmp/./frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/../frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/session/../../frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts//frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/./frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/frame.PNG",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/frame.png/",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts/frame.jpg",
+        "/Volumes/EnrothDev/Enroth-Continuum/artifacts-other/frame.png",
+        "/Volumes/EnrothDev/Enroth-Continuum/other/frame.png",
+        "/Volumes/TB/Enroth-Continuum/artifacts/frame.png",
+        "/Volumes/Other/Enroth-Continuum/artifacts/frame.png"})
+        EXPECT_FALSE(isOffscreenCapturePath(path)) << path;
+}
+
 static void createControlsParty(EngineController &game) {
     engine->config->debug.NoActors.setValue(true);
     engine->config->debug.NoMargaret.setValue(true);

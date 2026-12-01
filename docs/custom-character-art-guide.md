@@ -39,7 +39,7 @@ special ability. The authoritative skill ceilings are in `mm7_data.cpp`, rather 
 
 For a similar new design, specify starting skills, all promotion tiers, mastery ceilings, HP/SP growth, spell access,
 equipment restrictions, promotion quests and missing-definition load behavior before commissioning art. MM8 has
-its own class and promotion model. Do not copy MM7 numeric IDs or its four-tier structure into an MM8 definition.
+its own class and promotion model. Do not copy MM7 numeric IDs or its four class forms across three tiers into an MM8 definition.
 The existing MM7 Dragoon implementation is a reference, not an already generic MM8 class plugin system.
 
 ## Illustrated delivery examples

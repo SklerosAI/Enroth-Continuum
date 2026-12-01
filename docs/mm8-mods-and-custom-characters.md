@@ -15,6 +15,10 @@ connections until a later rewrite or describe the requested mod ports as outside
 
 ## Custom characters in the Adventurer's Inn
 
+The [illustrated artwork guide](custom-character-art-guide.md) uses MM7 Dragoon as a mechanics reference and shows
+portrait, body, equipment and optional resource examples for an original appearance. A new player model is layered
+2D art, separate from class rules. Arbitrary MM8 class/model registration remains a required later capability.
+
 Adding an ordinary custom recruit should require a local character definition and its assets, not another edit to
 the event interpreter, inn screen, party arrays and save codec. Register custom recruits through the same offer,
 hire, dismiss, inspect and rehire mechanisms used by vanilla characters.

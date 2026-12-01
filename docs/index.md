@@ -65,6 +65,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   rules and the MM6 port lessons that shape the implementation.
 - [MM8 mods and custom characters](mm8-mods-and-custom-characters.md): required mod ports, data-driven Inn recruits,
   Dragoon and enhanced Minotaur Self/Light progression.
+- [Custom character artwork guide](custom-character-art-guide.md): Dragoon mechanics versus appearance, illustrated
+  portrait/body/equipment delivery examples and current MM8 renderer/registration limits.
 - [MM8 GrayFace patch reference](mm8-grayface-patch-reference.md): every GrayFace Patch 2.5.7 fix for MM8 by class
   and status against our engine, 1.0 hook addresses and the patched scripts, tables and maps against GOG.
 

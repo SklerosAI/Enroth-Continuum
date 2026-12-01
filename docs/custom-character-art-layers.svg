@@ -1,0 +1,130 @@
+<?xml version="1.0" ?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1465" viewBox="0 0 1200 1465">
+  <title>Layered player model and equipment artwork examples</title>
+  <desc>Original geometric design diagrams. No game artwork or extracted assets. Illustrative, not runtime-loadable assets.</desc>
+  <style>text{font-family:Arial,Helvetica,sans-serif}path,line{stroke-linecap:round;stroke-linejoin:round}</style>
+  <rect width="100%" height="100%" fill="#f4f1e8"/>
+  <text x="30" y="40" font-size="27" fill="#20354b">CUSTOM CHARACTER · LAYERS, FIT AND OPTIONAL EXTRAS</text>
+  <text x="30" y="70" font-size="18" fill="#20354b">A player model is a layered 2D paperdoll. No 3D mesh or skeleton is required.</text>
+  <rect x="25" y="95" width="550" height="500" rx="8" fill="white" stroke="#bdc9cf"/>
+  <text x="45" y="126" font-size="20" fill="#20354b">6  BODY + SEPARATE POSE PIECES</text>
+  <g transform="translate(145 190) scale(1.35)">
+    <ellipse cx="0" cy="0" rx="19" ry="25" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-14 28L-37 50L-26 120L-18 155L-27 246L-7 246L0 167L7 246L27 246L18 155L26 120L37 50L14 28Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-37 50L-55 126L-43 132L-26 73M37 50L55 126L43 132L26 73" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+  </g>
+  <text x="250" y="168" font-size="17" fill="#20354b">Bare body: reusable pose</text>
+  <text x="250" y="199" font-size="17" fill="#20354b">Hands / forearms change</text>
+  <text x="250" y="223" font-size="17" fill="#20354b">when equipment changes</text>
+  <text x="250" y="265" font-size="17" fill="#20354b">Export each layer with:</text>
+  <text x="265" y="292" font-size="17" fill="#20354b">• fixed origin + integer offset</text>
+  <text x="265" y="319" font-size="17" fill="#20354b">• transparent outside silhouette</text>
+  <text x="265" y="346" font-size="17" fill="#20354b">• shared scale + light direction</text>
+  <text x="250" y="400" font-size="17" fill="#20354b">Fit to the title’s screen region</text>
+  <text x="250" y="426" font-size="17" fill="#20354b">Do not force every cropped</text>
+  <text x="250" y="450" font-size="17" fill="#20354b">piece to one bitmap size</text>
+  <text x="45" y="575" font-size="15" fill="#20354b">Seven-piece Minotaur reference: body + six hand/pose pieces</text>
+  <rect x="595" y="95" width="580" height="500" rx="8" fill="white" stroke="#bdc9cf"/>
+  <text x="615" y="126" font-size="20" fill="#20354b">7  EQUIPMENT COMPOSITE / OCCLUSION</text>
+  <path d="M817 219Q761 285 746 529L933 529Q918 285 863 219Z" fill="#897ca5" stroke="#172b42" stroke-width="2"/>
+  <g transform="translate(840 190) scale(1.25)">
+    <ellipse cx="0" cy="0" rx="19" ry="25" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-14 28L-37 50L-26 120L-18 155L-27 246L-7 246L0 167L7 246L27 246L18 155L26 120L37 50L14 28Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-37 50L-55 126L-43 132L-26 73M37 50L55 126L43 132L26 73" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+  </g>
+  <path d="M818 225L796 243L808 332L873 332L884 243L862 225L840 241Z" fill="#387a9c" stroke="#172b42" stroke-width="3"/>
+  <path d="M807 235L785 246L791 272L815 261M875 235L897 246L892 272L872 261" fill="#dba74b" stroke="#172b42" stroke-width="2"/>
+  <path d="M807 327h65v16h-65Z" fill="#dba74b" stroke="#172b42"/>
+  <path d="M921 510L915 265L906 245L915 211L925 243L919 265" stroke="#172b42" stroke-width="5" fill="#dba74b"/>
+  <path d="M889 353Q915 340 923 357L920 373Q898 374 889 363Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+  <path d="M908 359h16M916 351v16" stroke="#c74645" stroke-width="2"/>
+  <text x="615" y="540" font-size="15" fill="#20354b">Back cloak → body → armor → collar / belt</text>
+  <text x="620" y="562" font-size="16" fill="#20354b">Weapon grip anchor + foreground fingers</text>
+  <text x="620" y="584" font-size="15" fill="#20354b">Same transformed pixels must supply the hit target</text>
+  <rect x="25" y="615" width="1150" height="220" rx="8" fill="white" stroke="#bdc9cf"/>
+  <text x="45" y="647" font-size="20" fill="#20354b">8  GRIP / ARM POSES · APPROVE EACH REACHABLE CONFIGURATION</text>
+  <g transform="translate(104 720) rotate(65)">
+    <path d="M-12-42L11-42L15 7Q29 18 13 35L-9 29L-16 4Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-6 8L-4 24M2 7L3 26M9 10L9 24" stroke="#172b42" fill="none"/>
+  </g>
+  <text x="59" y="805" font-size="14" fill="#20354b">relaxed</text>
+  <g transform="translate(289 720) rotate(7)">
+    <path d="M-12-42L11-42L15 7Q29 18 13 35L-9 29L-16 4Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-6 8L-4 24M2 7L3 26M9 10L9 24" stroke="#172b42" fill="none"/>
+  </g>
+  <text x="244" y="805" font-size="14" fill="#20354b">holding</text>
+  <g transform="translate(474 720) rotate(24)">
+    <path d="M-12-42L11-42L15 7Q29 18 13 35L-9 29L-16 4Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-6 8L-4 24M2 7L3 26M9 10L9 24" stroke="#172b42" fill="none"/>
+  </g>
+  <text x="429" y="805" font-size="14" fill="#20354b">foreground grip</text>
+  <g transform="translate(659 720) rotate(41)">
+    <path d="M-12-42L11-42L15 7Q29 18 13 35L-9 29L-16 4Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-6 8L-4 24M2 7L3 26M9 10L9 24" stroke="#172b42" fill="none"/>
+  </g>
+  <text x="614" y="805" font-size="14" fill="#20354b">off-hand grip</text>
+  <g transform="translate(844 720) rotate(58)">
+    <path d="M-12-42L11-42L15 7Q29 18 13 35L-9 29L-16 4Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-6 8L-4 24M2 7L3 26M9 10L9 24" stroke="#172b42" fill="none"/>
+  </g>
+  <text x="799" y="805" font-size="14" fill="#20354b">two-hand support</text>
+  <g transform="translate(1029 720) rotate(0)">
+    <path d="M-12-42L11-42L15 7Q29 18 13 35L-9 29L-16 4Z" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-6 8L-4 24M2 7L3 26M9 10L9 24" stroke="#172b42" fill="none"/>
+  </g>
+  <text x="984" y="805" font-size="14" fill="#20354b">empty off-hand</text>
+  <rect x="25" y="855" width="1150" height="300" rx="8" fill="white" stroke="#bdc9cf"/>
+  <text x="45" y="888" font-size="20" fill="#20354b">9  FITTED GEAR AND DETAIL ICONS</text>
+  <rect x="55" y="910" width="330" height="205" rx="8" fill="#e9eef0" stroke="#bdc9cf"/>
+  <text x="73" y="939" font-size="17" fill="#20354b">Armor + shoulders</text>
+  <path d="M155 975L135 996L158 1030L158 1082L280 1082L280 1030L303 996L283 975L256 993L181 993Z" fill="#387a9c" stroke="#172b42" stroke-width="3"/>
+  <rect x="430" y="910" width="330" height="205" rx="8" fill="#e9eef0" stroke="#bdc9cf"/>
+  <text x="448" y="939" font-size="17" fill="#20354b">Cloak back + collar</text>
+  <path d="M550 973L506 1085L680 1085L638 973Z" fill="#897ca5" stroke="#172b42" stroke-width="3"/>
+  <path d="M547 976Q593 1024 641 976" stroke="#dba74b" stroke-width="12" fill="none"/>
+  <rect x="805" y="910" width="330" height="205" rx="8" fill="#e9eef0" stroke="#bdc9cf"/>
+  <text x="823" y="939" font-size="17" fill="#20354b">Belt / boots / helmet</text>
+  <path d="M870 1010h194v23H870Z" fill="#dba74b" stroke="#172b42"/>
+  <circle cx="965" cy="1022" r="12" fill="none" stroke="#172b42" stroke-width="4"/>
+  <path d="M875 1050v35h43v-15h-26v-20" fill="#387a9c" stroke="#172b42"/>
+  <circle cx="1056" cy="1070" r="16" fill="none" stroke="#dba74b" stroke-width="7"/>
+  <text x="45" y="1142" font-size="15" fill="#20354b">Rings / amulets / gauntlets can use detail icons. Fit only equipment the body can legally wear.</text>
+  <rect x="25" y="1175" width="1150" height="230" rx="8" fill="white" stroke="#bdc9cf"/>
+  <text x="45" y="1208" font-size="20" fill="#20354b">10  CONDITIONAL / OPTIONAL ART · SEPARATE FEATURES</text>
+  <g transform="translate(110 1284) scale(0.95)">
+    <ellipse cy="12" rx="27" ry="35" fill="#e4b88a" stroke="#172b42" stroke-width="2"/>
+    <path d="M-26 2Q-25-30 0-27Q28-22 27 2L12-8L-5-5Z" fill="#172b42"/>
+    <g fill="#172b42" stroke="#172b42" stroke-width="2">
+      <circle cx="-10" cy="5" r="2"/>
+      <circle cx="10" cy="5" r="2"/>
+      <path d="M-8 20 Q0 34 8 20 Z" fill="none"/>
+    </g>
+  </g>
+  <text x="45" y="1362" font-size="15" fill="#20354b">Special form / suit</text>
+  <text x="235" y="1266" font-size="16" fill="#20354b">World presence: independent actor sprites</text>
+  <g transform="translate(275 1303) scale(0.16)">
+    <ellipse cx="0" cy="0" rx="19" ry="25" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-14 28L-37 50L-26 120L-18 155L-27 246L-7 246L0 167L7 246L27 246L18 155L26 120L37 50L14 28Z" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-37 50L-55 126L-43 132L-26 73M37 50L55 126L43 132L26 73" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+  </g>
+  <g transform="translate(333 1303) scale(0.16)">
+    <ellipse cx="0" cy="0" rx="19" ry="25" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-14 28L-37 50L-26 120L-18 155L-27 246L-7 246L0 167L7 246L27 246L18 155L26 120L37 50L14 28Z" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-37 50L-55 126L-43 132L-26 73M37 50L55 126L43 132L26 73" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+  </g>
+  <g transform="translate(391 1303) scale(0.16)">
+    <ellipse cx="0" cy="0" rx="19" ry="25" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-14 28L-37 50L-26 120L-18 155L-27 246L-7 246L0 167L7 246L27 246L18 155L26 120L37 50L14 28Z" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-37 50L-55 126L-43 132L-26 73M37 50L55 126L43 132L26 73" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+  </g>
+  <g transform="translate(449 1303) scale(0.16)">
+    <ellipse cx="0" cy="0" rx="19" ry="25" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-14 28L-37 50L-26 120L-18 155L-27 246L-7 246L0 167L7 246L27 246L18 155L26 120L37 50L14 28Z" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+    <path d="M-37 50L-55 126L-43 132L-26 73M37 50L55 126L43 132L26 73" fill="#387a9c" stroke="#172b42" stroke-width="2"/>
+  </g>
+  <text x="236" y="1362" font-size="14" fill="#20354b">Directions + action frames follow actor definitions</text>
+  <path d="M704 1296l8-14 8 28 8-44 8 61 8-43 8 18 8-29 8 39 8-16h80" stroke="#387a9c" stroke-width="3" fill="none"/>
+  <text x="701" y="1266" font-size="16" fill="#20354b">Optional voice set</text>
+  <text x="701" y="1362" font-size="14" fill="#20354b">Event / variant routing, not a single clip</text>
+  <text x="35" y="1435" font-size="15" fill="#20354b">Examples are original vectors • preview at native UI scale • future registration must validate every referenced layer</text>
+</svg>

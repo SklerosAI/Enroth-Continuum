@@ -23,6 +23,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/UI/UIHouses.h"
@@ -405,7 +406,15 @@ void ItemTable::LoadItemSizes() {
     }
 }
 
-void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *outItem) {
+static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel, RandomItemType uTreasureType, Item *outItem) {
+    auto &items = table->items;
+    auto &specialEnchantments = table->specialEnchantments;
+    auto &standardEnchantments = table->standardEnchantments;
+    auto &specialEnchantmentChanceForWeapons = table->specialEnchantmentChanceForWeapons;
+    auto &standardEnchantmentChanceForEquipment = table->standardEnchantmentChanceForEquipment;
+    auto &specialEnchantmentChanceForEquipment = table->specialEnchantmentChanceForEquipment;
+    auto &standardEnchantmentChanceSumByItemType = table->standardEnchantmentChanceSumByItemType;
+    auto &standardEnchantmentRangeByTreasureLevel = table->standardEnchantmentRangeByTreasureLevel;
     assert(isRandomTreasureLevel(treasureLevel));
 
     std::vector<ItemId> possibleItems;
@@ -481,7 +490,7 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
         }
 
         // Otherwise try to spawn any random item.
-        int randomWeight = grng->random(this->itemChanceSumByTreasureLevel[treasureLevel]) + 1;
+        int randomWeight = grng->random(table->itemChanceSumByTreasureLevel[treasureLevel]) + 1;
         for (ItemId itemId : allSpawnableItems()) {
             weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
             if (weightSum >= randomWeight) {
@@ -590,4 +599,21 @@ void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType uTr
     auto foundWeight = std::lower_bound(cumulativeWeights.begin(), cumulativeWeights.end(), pickedWeight);
     assert(foundWeight != cumulativeWeights.end());
     outItem->specialEnchantment = possibleEnchantments[std::distance(cumulativeWeights.begin(), foundWeight)];
+}
+
+void ItemTable::generateItem(ItemTreasureLevel treasureLevel, RandomItemType treasureType, Item *outItem) {
+    assert(outItem);
+    if (!engine || engine->gameTitle() != GameTitle::MM8) {
+        generateItemFields(this, treasureLevel, treasureType, outItem);
+        return;
+    }
+    // Native generator0x4552CA zeroes36 output bytes. Stage every early-return path before one final publication.
+    Item staged;
+    generateItemFields(this, treasureLevel, treasureType, &staged);
+    const MM8ItemFieldContext definition = mm8::liveItemDefinition(staged.itemId);
+    if (staged.mm8RawRecord) // Artifact overlay already owns a seed derived from this generator's default NULL.
+        staged.mm8RawRecord = captureMM8ItemFields(staged, definition);
+    else
+        createMM8GeneratedItem(staged, definition, &staged);
+    *outItem = std::move(staged);
 }

@@ -1,9 +1,12 @@
 #include "Item.h"
 
 
+#include <array>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -16,9 +19,11 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 
 
 #include "Utility/MapAccess.h"
+#include "Utility/Exception.h"
 
 Item *ptr_50C9A4_ItemToEnchant;
 
@@ -152,6 +157,18 @@ int Item::_439DF3_get_additional_damage(DamageType *damage_type,
 
 //----- (00402F07) --------------------------------------------------------
 void Item::Reset() {
+    if (mm8RawRecord) {
+        if (mm6RawRecord || chestRerollSource || lichJarCharacterIndex != -1 || maxCharges < 0 || maxCharges > UINT8_MAX)
+            throw Exception("Native MM8 reset needs valid current maximum charges and neutral foreign fields");
+        MM8ItemRecord record = *mm8RawRecord;
+        record.setRawByte(MM8ItemByte::MAX_CHARGES, maxCharges);
+        record.reset();
+        Item staged;
+        staged.maxCharges = maxCharges;
+        staged.mm8RawRecord = record;
+        *this = std::move(staged);
+        return;
+    }
     *this = Item();
 }
 
@@ -246,6 +263,15 @@ std::string Item::GetIdentifiedName() const {
     return pItemTable->items[itemId].name;
 }
 
+static MM8ItemRecord captureCurrentMM8Item(const Item &item) {
+    if (!item.mm8RawRecord)
+        return captureMM8DefaultNullItem(item);
+    const int number = std::to_underlying(item.itemId);
+    if (number >= 1 && number <= 802)
+        return captureMM8ItemFields(item, mm8::liveItemDefinition(item.itemId));
+    return captureMM8WorldItem(item, MM8InventoryContext({}));
+}
+
 //----- (004505CC) --------------------------------------------------------
 bool Item::GenerateArtifact() {
     if (engine->gameTitle() == GameTitle::MM8) {
@@ -254,18 +280,19 @@ bool Item::GenerateArtifact() {
         for (int i = 0; i < 43; ++i)
             if (!pParty->mm8GeneratedArtifacts[i])
                 available.push_back(i);
-        Reset();
         if (available.empty())
             return false;
+        MM8ItemRecord record = captureCurrentMM8Item(*this);
         const int index = grng->randomSample(available);
+        const ItemId artifact = static_cast<ItemId>(500 + index);
+        const MM8ItemFieldContext definition = mm8::liveItemDefinition(artifact);
+        record.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(artifact));
+        record.setRawDword(MM8ItemDword::FLAGS, 0);
+        mm8::initializeSpecialItem(&record, artifact);
+        Item staged;
+        applyMM8ItemFields(record, definition, &staged);
+        *this = std::move(staged);
         pParty->mm8GeneratedArtifacts[index] = true;
-        itemId = static_cast<ItemId>(500 + index);
-        const ItemData &data = pItemTable->items[itemId];
-        if (data.rarity == RARITY_SPECIAL) {
-            standardEnchantment = data.standardEnchantment;
-            standardEnchantmentStrength = data.standardEnchantmentStrength;
-            specialEnchantment = data.specialEnchantment;
-        }
         return true;
     }
     int uNumArtifactsNotGenerated;  // esi@1
@@ -305,6 +332,25 @@ bool Item::GenerateArtifact() {
 void Item::generateGold(ItemTreasureLevel treasureLevel) {
     assert(isRandomTreasureLevel(treasureLevel));
 
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native chest gold resets the existing seed, preserving current MAX/padding, before setting NUMBER/amount.
+        MM8ItemRecord record = captureCurrentMM8Item(*this);
+        record.reset();
+        static constexpr std::array<int, 6> limits = {51, 101, 301, 501, 1001, 3001};
+        static constexpr std::array<int, 6> minima = {50, 100, 200, 500, 1000, 2000};
+        const int level = std::to_underlying(treasureLevel) - 1;
+        const ItemId gold = static_cast<ItemId>(187 + level / 2);
+        const MM8ItemFieldContext definition = mm8::liveItemDefinition(gold);
+        const int amount = grng->random(limits[level]) + minima[level];
+        record.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(gold));
+        record.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, amount);
+        record.setRawDword(MM8ItemDword::FLAGS, std::to_underlying(ITEM_IDENTIFIED));
+        Item staged;
+        applyMM8ItemFields(record, definition, &staged);
+        *this = std::move(staged);
+        return;
+    }
+
     Reset();
     SetIdentified();
 
@@ -337,8 +383,6 @@ void Item::generateGold(ItemTreasureLevel treasureLevel) {
         assert(false);
         break;
     }
-    if (engine->gameTitle() == GameTitle::MM8)
-        itemId = static_cast<ItemId>(std::to_underlying(itemId) - 10); // Native gold IDs 187..189.
 }
 
 template<class Key, class ActualKey>
@@ -775,35 +819,64 @@ Sizei Item::inventorySize() const {
     return itemId == ITEM_NULL ? Sizei() : pItemTable->itemSizes[itemId];
 }
 
-void Item::postGenerate(ItemSource source) {
-    if (itemId == ITEM_NULL)
+static void postGenerateFields(Item *item, ItemSource source, bool mm8Policy) {
+    if (item->itemId == ITEM_NULL)
         return;
 
-    if (rarity() == RARITY_SPECIAL) {
-        standardEnchantment = pItemTable->items[itemId].standardEnchantment;
-        specialEnchantment = pItemTable->items[itemId].specialEnchantment;
-        standardEnchantmentStrength = pItemTable->items[itemId].standardEnchantmentStrength;
+    if (!mm8Policy && item->rarity() == RARITY_SPECIAL) {
+        item->standardEnchantment = pItemTable->items[item->itemId].standardEnchantment;
+        item->specialEnchantment = pItemTable->items[item->itemId].specialEnchantment;
+        item->standardEnchantmentStrength = pItemTable->items[item->itemId].standardEnchantmentStrength;
     }
 
-    if (type() == ITEM_TYPE_POTION && itemId != ITEM_POTION_BOTTLE && potionPower == 0) {
+    if (item->type() == ITEM_TYPE_POTION && item->itemId != ITEM_POTION_BOTTLE && item->potionPower == 0 &&
+        (!mm8Policy || source != ITEM_SOURCE_SCRIPT)) {
         if (source == ITEM_SOURCE_MAP || source == ITEM_SOURCE_CHEST || source == ITEM_SOURCE_SCRIPT) {
-            potionPower = grng->random(15) + 5;
+            item->potionPower = grng->random(15) + 5;
         } else if (source == ITEM_SOURCE_MONSTER) {
-            potionPower = 2 * grng->random(4) + 2; // TODO(captainurist): change to 2d4+2.
+            item->potionPower = 2 * grng->random(4) + 2; // TODO(captainurist): change to 2d4+2.
         }
 
-        assert(potionPower > 0);
+        assert(item->potionPower > 0);
     }
 
-    if (type() == ITEM_TYPE_WAND && maxCharges == 0) {
+    if (item->type() == ITEM_TYPE_WAND && (!mm8Policy || source != ITEM_SOURCE_MAP) &&
+        (mm8Policy ? item->numCharges == 0 : item->maxCharges == 0)) {
         if (source == ITEM_SOURCE_MONSTER || source == ITEM_SOURCE_SCRIPT || source == ITEM_SOURCE_MAP) {
-            numCharges = maxCharges = grng->random(6) + GetDamageMod() + 1;
+            item->numCharges = item->maxCharges = grng->random(6) + item->GetDamageMod() + 1;
         } else if (source == ITEM_SOURCE_CHEST) {
-            numCharges = maxCharges = grng->random(21) + 10;
+            item->numCharges = item->maxCharges = grng->random(21) + 10;
         }
 
-        assert(maxCharges > 0);
+        if (mm8Policy && item->numCharges < 1)
+            item->numCharges = item->maxCharges = 1;
+        assert(item->maxCharges > 0);
     }
+}
+
+void Item::postGenerate(ItemSource source) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8) {
+        postGenerateFields(this, source, false);
+        return;
+    }
+    if (itemId == ITEM_NULL)
+        return;
+    const MM8ItemFieldContext definition = mm8::liveItemDefinition(itemId);
+    MM8ItemRecord record = captureCurrentMM8Item(*this);
+    // Native carried loot0x42582F and map setup0x45FD39 initialize special fields after potion/charge filling.
+    // Chest0x41FD60 does so first; scripted Add0x4499D4 initializes only wand charges, without InitSpecial.
+    const bool applySpecial = source != ITEM_SOURCE_SCRIPT;
+    const bool specialAfterFill = source == ITEM_SOURCE_MONSTER || source == ITEM_SOURCE_MAP;
+    if (applySpecial && !specialAfterFill)
+        mm8::initializeSpecialItem(&record, itemId);
+    Item staged;
+    applyMM8ItemFields(record, definition, &staged);
+    postGenerateFields(&staged, source, true);
+    record = captureMM8ItemFields(staged, definition);
+    if (applySpecial && specialAfterFill)
+        mm8::initializeSpecialItem(&record, itemId);
+    applyMM8ItemFields(record, definition, &staged);
+    *this = std::move(staged);
 }
 
 bool Item::isFunctional() const {

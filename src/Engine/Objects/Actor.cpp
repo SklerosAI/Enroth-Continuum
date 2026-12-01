@@ -1,6 +1,7 @@
 #include "Engine/Objects/Actor.h"
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <deque>
 #include <string>
@@ -42,6 +43,7 @@
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/CastSpellInfo.h"
@@ -172,12 +174,19 @@ void npcSetItem(int npc, ItemId item, int a3) {
 void Actor::giveItem(signed int uActorID, ItemId uItemID, unsigned int bGive) {
     if ((uActorID >= 0) && (signed int)uActorID <= (signed int)(pActors.size() - 1)) {
         if (bGive) {
-            if (pActors[uActorID].carriedItemId == ITEM_NULL)
+            if (pActors[uActorID].carriedItemId == ITEM_NULL) {
                 pActors[uActorID].carriedItemId = uItemID;
-            else if (pActors[uActorID].items[0].itemId == ITEM_NULL)
-                pActors[uActorID].items[0].itemId = uItemID;
-            else if (pActors[uActorID].items[1].itemId == ITEM_NULL)
-                pActors[uActorID].items[1].itemId = uItemID;
+            } else if (pActors[uActorID].items[0].itemId == ITEM_NULL) {
+                if (engine->gameTitle() == GameTitle::MM8)
+                    mm8::setItemIdIntoNull(&pActors[uActorID].items[0], uItemID);
+                else
+                    pActors[uActorID].items[0].itemId = uItemID;
+            } else if (pActors[uActorID].items[1].itemId == ITEM_NULL) {
+                if (engine->gameTitle() == GameTitle::MM8)
+                    mm8::setItemIdIntoNull(&pActors[uActorID].items[1], uItemID);
+                else
+                    pActors[uActorID].items[1].itemId = uItemID;
+            }
         } else {
             if (pActors[uActorID].carriedItemId == uItemID)
                 pActors[uActorID].carriedItemId = ITEM_NULL;
@@ -215,6 +224,26 @@ bool Actor::IsNotAlive() {
 
 //----- (004086E9) --------------------------------------------------------
 void Actor::SetRandomGoldIfTheresNoItem() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        Item gold = items[3];
+        Item treasure = items[2];
+        if (gold.itemId == ITEM_NULL && monsterInfo.goldDiceRolls) {
+            const int amount = grng->randomDice(monsterInfo.goldDiceRolls, monsterInfo.goldDiceSides);
+            if (amount) {
+                // Native0x40923E/248 overlays only NUMBER and amount on the current null seed.
+                MM8ItemRecord record = gold.mm8RawRecord ? captureMM8WorldItem(gold, MM8InventoryContext({})) : captureMM8DefaultNullItem(gold);
+                record.setRawDword(MM8ItemDword::NUMBER, 187);
+                record.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, amount);
+                applyMM8ItemFields(record, mm8::liveItemDefinition(static_cast<ItemId>(187)), &gold);
+            }
+        }
+        if (grng->random(100) < monsterInfo.treasureDropChance && monsterInfo.treasureLevel != ITEM_TREASURE_LEVEL_INVALID)
+            pItemTable->generateItem(monsterInfo.treasureLevel, monsterInfo.treasureType, &treasure);
+        items[3] = std::move(gold);
+        items[2] = std::move(treasure);
+        attributes |= ACTOR_HAS_ITEM;
+        return;
+    }
     int v2;  // edi@1
 
     v2 = 0;
@@ -1924,6 +1953,33 @@ void Actor::resurrect(unsigned int uActorID) {
     pActor->buffs[ACTOR_BUFF_ENSLAVED].Reset();
 }
 
+static std::array<ItemId, 2> mm8DeathDrops(MonsterId monster) {
+    // Native0x402F96..4030C7 uses concrete MM8 monster IDs, including one two-candidate family.
+    static constexpr std::array<std::array<int, 4>, 10> ranges = {{
+        {31, 33, 653, 0}, {85, 87, 633, 0}, {97, 99, 207, 0}, {109, 111, 214, 0},
+        {118, 120, 217, 654}, {121, 123, 640, 0}, {130, 132, 204, 0}, {136, 138, 209, 0},
+        {160, 162, 202, 0}, {169, 171, 632, 0},
+    }};
+    const int id = std::to_underlying(monster);
+    for (const auto &range : ranges)
+        if (id >= range[0] && id <= range[1])
+            return {static_cast<ItemId>(range[2]), static_cast<ItemId>(range[3])};
+    return {ITEM_NULL, ITEM_NULL};
+}
+
+static void dropMM8DeathReagents(const Actor &actor) {
+    Item drop;
+    for (ItemId item : mm8DeathDrops(actor.monsterInfo.id)) {
+        if (item == ITEM_NULL)
+            continue;
+        drop.Reset();
+        mm8::setItemIdIntoNull(&drop, item);
+        if (grng->random(100) < 20)
+            SpriteObject::dropItemAt(pItemTable->items[item].spriteId, actor.pos + Vec3f(0, 0, 16),
+                                     grng->random(200) + 200, 1, true, 0, &drop);
+    }
+}
+
 //----- (00402D6E) --------------------------------------------------------
 void Actor::Die(unsigned int uActorID) {
     Actor *actor = &pActors[uActorID];
@@ -1951,14 +2007,18 @@ void Actor::Die(unsigned int uActorID) {
         pParty->mm6Reputation = mm6::reputationAfterMonsterDeath(pParty->mm6Reputation, pMonsterStats->infos[actor->monsterInfo.id].hostilityType,
                                                                  pParty->arenaLevel != ARENA_LEVEL_INVALID);
 
-    Item drop;
-    drop.Reset();
-    if (engine->gameTitle() != GameTitle::MM6) // MM6 monsters drop no reagents.
-        drop.itemId = itemDropForMonsterType(monsterTypeForMonsterId(actor->monsterInfo.id));
+    if (engine->gameTitle() == GameTitle::MM8) {
+        dropMM8DeathReagents(*actor);
+    } else {
+        Item drop;
+        drop.Reset();
+        if (engine->gameTitle() != GameTitle::MM6) // MM6 monsters drop no reagents.
+            drop.itemId = itemDropForMonsterType(monsterTypeForMonsterId(actor->monsterInfo.id));
 
-    if (grng->random(100) < 20 && drop.itemId != ITEM_NULL) {
-        SpriteObject::dropItemAt(pItemTable->items[drop.itemId].spriteId,
-                                 actor->pos + Vec3f(0, 0, 16), grng->random(200) + 200, 1, true, 0, &drop);
+        if (grng->random(100) < 20 && drop.itemId != ITEM_NULL) {
+            SpriteObject::dropItemAt(pItemTable->items[drop.itemId].spriteId,
+                                     actor->pos + Vec3f(0, 0, 16), grng->random(200) + 200, 1, true, 0, &drop);
+        }
     }
 
     if (actor->monsterInfo.specialAbilityType == MONSTER_SPECIAL_ABILITY_EXPLODE) {
@@ -3830,6 +3890,8 @@ void Actor::LootActor() {
         Dst.Reset();
         if (engine->gameTitle() == GameTitle::MM6)
             Dst = mm6CarriedItem(this->carriedItemId); // MM6.exe 0x4217BD.
+        else if (engine->gameTitle() == GameTitle::MM8)
+            mm8::setItemIdIntoNull(&Dst, this->carriedItemId);
         else
             Dst.itemId = this->carriedItemId;
         Dst.postGenerate(ITEM_SOURCE_MONSTER);

@@ -103,6 +103,8 @@ UNIT_TEST(MM8IndoorGeometry, FaceAndParallelArrayFailuresRefuseBeforePointerCons
         [](auto *f) { f->base.faceData[0] = -1; },
         [](auto *f) { f->base.faceData[2] = 3; },
         [](auto *f) { f->base.faces[0].numVertices = 105; },
+        [](auto *f) { f->base.faces[0].polygonType = 255; },
+        [](auto *f) { f->base.spawnPoints.resize(1); },
         [](auto *f) { f->base.faces[0].faceExtraId = 1; },
         [](auto *f) { f->base.faceExtras[0].face_id = -1; },
         [](auto *f) { f->base.faceExtras[0].face_id = 1; },

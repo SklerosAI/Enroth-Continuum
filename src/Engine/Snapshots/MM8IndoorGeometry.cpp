@@ -11,6 +11,7 @@
 
 #include "Engine/Graphics/FaceEnums.h"
 #include "Engine/Graphics/Indoor.h"
+#include "Engine/Pid.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 
 #include "Utility/Exception.h"
@@ -111,6 +112,7 @@ void validateMM8IndoorGeometry(const IndoorLocation_MM8 &base, const IndoorDelta
     for (size_t index = 0; index < base.faces.size(); ++index) {
         const auto &face = base.faces[index];
         requireIndoorGeometry(face.numVertices <= FlatFace().u.size(), "face vertex capacity");
+        requireIndoorGeometry(face.polygonType <= std::to_underlying(POLYGON_InBetweenCeilingAndWall), "face polygon type");
         requireIndoorGeometry(face.faceExtraId < base.faceExtras.size() && face.sectorId < base.sectors.size(), "face metadata link");
         const int faceId = base.faceExtras[face.faceExtraId].face_id;
         requireIndoorGeometry(faceId >= 0 && static_cast<size_t>(faceId) < base.faces.size(), "picked face identity");
@@ -144,5 +146,8 @@ void validateMM8IndoorGeometry(const IndoorLocation_MM8 &base, const IndoorDelta
     for (const auto &outline : base.mapOutlines)
         requireIndoorGeometry(outline.uVertex1ID < base.vertices.size() && outline.uVertex2ID < base.vertices.size() &&
             outline.uFace1ID < base.faces.size() && outline.uFace2ID < base.faces.size(), "outline reference");
+    for (const auto &spawn : base.spawnPoints)
+        requireIndoorGeometry(spawn.type == std::to_underlying(OBJECT_Actor) || spawn.type == std::to_underlying(OBJECT_Sprite),
+                              "spawn reconstruction type");
     validateIndoorDoors(base, delta);
 }

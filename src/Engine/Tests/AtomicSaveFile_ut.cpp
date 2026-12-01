@@ -1,0 +1,157 @@
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <limits>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "Testing/Unit/UnitTest.h"
+
+#include "Engine/AtomicSaveFile.h"
+#include "Engine/MM7/MM7AtomicSaveFile.h"
+
+#ifndef _WIN32
+class AtomicTestProfile {
+ public:
+    AtomicTestProfile() {
+        std::string pattern = (std::filesystem::temp_directory_path() / "atomic-save-XXXXXX").string();
+        if (!::mkdtemp(pattern.data()))
+            throw std::runtime_error("cannot create atomic save test directory");
+        _root = pattern;
+    }
+    ~AtomicTestProfile() {
+        std::error_code error;
+        std::filesystem::remove_all(_root, error);
+    }
+    const std::filesystem::path &root() const { return _root; }
+
+ private:
+    std::filesystem::path _root;
+};
+
+static bool validAtomicBytes(std::span<const uint8_t> bytes) {
+    return bytes.size() == 3 && bytes[0] == 'S' && bytes[2] == static_cast<uint8_t>('S' ^ bytes[1]);
+}
+
+static std::vector<uint8_t> atomicBytes(uint8_t marker) {
+    return {'S', marker, static_cast<uint8_t>('S' ^ marker)};
+}
+
+static std::vector<uint8_t> readAtomicBytes(const std::filesystem::path &path) {
+    std::ifstream input(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+UNIT_TEST(AtomicSaveFile, ExplicitSuffixOwnsTransactionWhileMm7WrapperStillRejectsOtherSuffixes) {
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8"};
+    const auto first = atomicBytes(1);
+    const auto second = atomicBytes(2);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", first, policy, validAtomicBytes);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", second, policy, validAtomicBytes);
+    const auto selected = atomic_save::preflightSaveSlot(profile.root(), "save001.mm8", policy, validAtomicBytes);
+    ASSERT_TRUE(selected);
+    EXPECT_FALSE(selected->fromBackup);
+    EXPECT_EQ(selected->bytes, second);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8.bak"), first);
+    EXPECT_THROW(mm7::writeAtomicSaveSlot(profile.root(), "save001.mm8", first, validAtomicBytes), std::invalid_argument);
+    EXPECT_THROW(mm7::preflightSaveSlot(profile.root(), "save001.mm8", validAtomicBytes), std::invalid_argument);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), second);
+}
+
+UNIT_TEST(AtomicSaveFile, MalformedPoliciesAndTraversalRefuseBeforeCreatingSaveDirectory) {
+    AtomicTestProfile profile;
+    const auto bytes = atomicBytes(3);
+    const std::array<atomic_save::SlotPolicy, 9> invalid = {{{""}, {"mm8"}, {".MM8"}, {".m/m8"}, {".mm8.bak"},
+        {std::string_view(".m\0m8", 5)}, {".mm8", 0}, {".mm8", std::numeric_limits<std::uintmax_t>::max()}, {"."}}};
+    for (const auto &policy : invalid) {
+        EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, policy, validAtomicBytes), std::invalid_argument);
+        EXPECT_THROW(atomic_save::preflightSaveSlot(profile.root(), "save001.mm8", policy, validAtomicBytes), std::invalid_argument);
+    }
+    const atomic_save::SlotPolicy policy = {".mm8"};
+    const std::array<std::string, 8> names = {"../save001.mm8", "a/b.mm8", "a\\b.mm8", "save001.mm7", ".mm8", "",
+        std::string("x\0.mm8", 7), std::string(256, 'a') + ".mm8"};
+    for (const auto &name : names) {
+        EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), name, bytes, policy, validAtomicBytes), std::invalid_argument);
+        EXPECT_THROW(atomic_save::preflightSaveSlot(profile.root(), name, policy, validAtomicBytes), std::invalid_argument);
+    }
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves"));
+}
+
+UNIT_TEST(AtomicSaveFile, SymlinkProfileDirectoryAndCandidatesCannotBeUsedAsNativePaths) {
+    AtomicTestProfile profile;
+    AtomicTestProfile outside;
+    const atomic_save::SlotPolicy policy = {".mm8"};
+    const auto bytes = atomicBytes(4);
+    const auto link = outside.root() / "profile-link";
+    std::filesystem::create_directory_symlink(profile.root(), link);
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(link, "save001.mm8", bytes, policy, validAtomicBytes), std::invalid_argument);
+    std::filesystem::create_directory_symlink(outside.root(), profile.root() / "saves");
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, policy, validAtomicBytes), std::runtime_error);
+    std::filesystem::remove(profile.root() / "saves");
+    std::filesystem::create_directory(profile.root() / "saves");
+    const auto target = outside.root() / "outside.bin";
+    {
+        std::ofstream output(target, std::ios::binary);
+        output.write(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    }
+    const auto primary = profile.root() / "saves/save001.mm8";
+    std::filesystem::create_symlink(target, primary);
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, policy, validAtomicBytes), std::runtime_error);
+    EXPECT_THROW(atomic_save::preflightSaveSlot(profile.root(), "save001.mm8", policy, validAtomicBytes), std::runtime_error);
+    EXPECT_EQ(readAtomicBytes(target), bytes);
+    std::filesystem::remove(primary);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, policy, validAtomicBytes);
+    std::filesystem::create_symlink(target, profile.root() / "saves/save001.mm8.bak");
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", atomicBytes(5), policy, validAtomicBytes), std::runtime_error);
+    EXPECT_EQ(readAtomicBytes(primary), bytes);
+    EXPECT_EQ(readAtomicBytes(target), bytes);
+}
+
+UNIT_TEST(AtomicSaveFile, ExplicitSizeLimitAppliesToCandidateAndReadOnlyPreflight) {
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy exact = {".mm8", 3};
+    const auto bytes = atomicBytes(6);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, exact, validAtomicBytes);
+    const atomic_save::SlotPolicy tooSmall = {".mm8", 2};
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, tooSmall, validAtomicBytes), std::invalid_argument);
+    EXPECT_THROW(atomic_save::preflightSaveSlot(profile.root(), "save001.mm8", tooSmall, validAtomicBytes), std::runtime_error);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), bytes);
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves/save001.mm8.bak"));
+}
+
+UNIT_TEST(AtomicSaveFile, CompleteValidatorRunsBeforeWriteAndAgainOnTempReadback) {
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8"};
+    const auto bytes = atomicBytes(7);
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, policy,
+        [](auto) { return false; }), std::invalid_argument);
+    EXPECT_FALSE(std::filesystem::exists(profile.root() / "saves"));
+    int validations = 0;
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", bytes, policy,
+        [&](auto candidate) { return ++validations == 1 && validAtomicBytes(candidate); }), std::runtime_error);
+    EXPECT_EQ(validations, 2);
+    EXPECT_TRUE(std::filesystem::is_empty(profile.root() / "saves")); // No primary, backup or leaked temp.
+}
+
+UNIT_TEST(AtomicSaveFile, PostRenameFaultStillReportsUncertainCommitInsteadOfRollback) {
+    AtomicTestProfile profile;
+    const atomic_save::SlotPolicy policy = {".mm8"};
+    const auto before = atomicBytes(8);
+    const auto after = atomicBytes(9);
+    atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", before, policy, validAtomicBytes);
+    const auto failAfterRename = [](atomic_save::AtomicSaveStep step) {
+        if (step == atomic_save::AtomicSaveStep::AfterPrimaryReplaceBeforeDirectorySync)
+            throw std::runtime_error("injected post-rename failure");
+    };
+    EXPECT_THROW(atomic_save::writeAtomicSaveSlot(profile.root(), "save001.mm8", after, policy, validAtomicBytes,
+        failAfterRename), std::runtime_error);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8"), after);
+    EXPECT_EQ(readAtomicBytes(profile.root() / "saves/save001.mm8.bak"), before);
+}
+#endif

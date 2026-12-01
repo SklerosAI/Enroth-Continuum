@@ -8,6 +8,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Engine/AtomicSaveFile.h"
 #include "Engine/GameTitle.h"
 
 namespace mm7 {
@@ -24,12 +25,8 @@ std::optional<std::filesystem::path> startupNativeProfileRoot();
 // cannot accidentally admit a save after checking only its lightweight header.
 // The callback returns false for invalid bytes and lets I/O or process errors
 // propagate. It must not mutate live game state.
-using SaveBytesValidator = std::function<bool(std::span<const std::uint8_t>)>;
-
-struct SaveFileCandidate {
-  std::vector<std::uint8_t> bytes;
-  bool fromBackup = false;
-};
+using SaveBytesValidator = atomic_save::SaveBytesValidator;
+using SaveFileCandidate = atomic_save::SaveFileCandidate;
 
 // Read-only selection. Returns no value if neither file exists; throws if
 // neither existing candidate passes validation. A valid backup is not copied
@@ -50,14 +47,8 @@ void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,
 
 namespace detail {
 
-enum class AtomicSaveStep {
-  BeforeTempWrite,
-  AfterPartialTempWrite,
-  BeforeBackupReplace,
-  BeforePrimaryReplace,
-  AfterPrimaryReplaceBeforeDirectorySync,
-};
-using AtomicSaveFault = std::function<void(AtomicSaveStep)>;
+using AtomicSaveStep = atomic_save::AtomicSaveStep;
+using AtomicSaveFault = atomic_save::AtomicSaveFault;
 
 // Deterministic filesystem fault seam for tests; do not install in gameplay.
 void writeAtomicSaveSlot(const std::filesystem::path &profileRoot,

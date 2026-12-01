@@ -18,7 +18,7 @@ struct SpellStats;
 struct HostilityTable;
 struct MM8SessionResources;
 class MM8ForkContext;
-namespace mm8 { struct PortraitRules; }
+namespace mm8 { struct PortraitRules; class CustomRecruitCatalog; }
 
 /** Matching selected MM8 resources, supplied after table initialization and before any session mutations. */
 struct MM8SessionResourceInputs {
@@ -37,6 +37,7 @@ struct MM8SessionResourceInputs {
     const HostilityTable &hostility;
     MM8NpcDomains additionalNpcDomains = {}; // Independently validated definitions, never inferred from live edits.
     const MM8ForkContext *forkContext = nullptr; // Copied explicit live-instance bindings, otherwise native defaults.
+    const mm8::CustomRecruitCatalog *customRecruits = nullptr; // Definition provider copied by the owning bundle.
 };
 
 /**

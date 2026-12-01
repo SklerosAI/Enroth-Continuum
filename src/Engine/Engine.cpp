@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
 
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8HazardRules.h"
@@ -738,6 +739,8 @@ static void repairClickableFaces(std::span<BLVFace> faces, const EvtProgram &eve
 
 //----- (00464866) --------------------------------------------------------
 void DoPrepareWorld(bool bLoading, int _1_fullscreen_loading_2_box) {
+    if (engine->gameTitle() == GameTitle::MM8 && !bLoading && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+        mm8::releaseSpriteCarrier(pParty); // A source-map index cannot bind an unrelated destination sprite.
     engine->ResetCursor_Palettes_LODs_Level_Audio_SFT_Windows();
     pGameLoadingUI_ProgressBar->Initialize(_1_fullscreen_loading_2_box == 1 ? GUIProgressBar::TYPE_Fullscreen : GUIProgressBar::TYPE_Box);
 

@@ -12,6 +12,7 @@
 
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/EngineGlobals.h"
@@ -1181,6 +1182,8 @@ void ODM_ProcessPartyActions() {
             {
                 if (!pParty->FlyActive() && !engine->IsUnderwater()) break;
 
+                if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+                    mm8::releaseSpriteCarrier(pParty);
                 pParty->bFlying = false;
                 if (engine->IsUnderwater() ||
                     pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM ||
@@ -1199,6 +1202,8 @@ void ODM_ProcessPartyActions() {
             } break;
 
             case PARTY_FlyDown:
+                if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+                    mm8::releaseSpriteCarrier(pParty);
                 // Fly down behaviour is now handled below with landing
                 flyDown = true;
                 break;
@@ -1382,6 +1387,8 @@ void ODM_ProcessPartyActions() {
                 break;
 
             case PARTY_Land:
+                if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+                    mm8::releaseSpriteCarrier(pParty);
                 if (pParty->bFlying) {
                     pParty->uFlags |= PARTY_FLAG_LANDING;
                 }
@@ -1581,6 +1588,8 @@ void ODM_ProcessPartyActions() {
 
     // height restriction
     if (pParty->pos.z > 8160) {
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+            mm8::releaseSpriteCarrier(pParty);
         pParty->uFallStartZ = 8160;
         pParty->pos.z = 8160;
     }
@@ -1609,6 +1618,8 @@ void ODM_ProcessPartyActions() {
                 mm6::landPartyOnFrameStartFloor(currentGroundLevel, partyNewPos.z, partyHasFeatherFall);
             }
         } else if (((pParty->pos.z <= newGroundLevel || partyHasHitModel) && savedZSpeed < 0)) {
+            if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+                mm8::releaseSpriteCarrier(pParty);
             pParty->velocity.z = 0;
 
             if (partyIsOnWater && savedZSpeed < -400.0f) { // Require that we have a bit of impact into water surface to cause a splash
@@ -1632,9 +1643,13 @@ void ODM_ProcessPartyActions() {
             pParty->uFallStartZ = partyNewPos.z;
         }
         if (ceilingFaceID && pParty->pos.z < ceilingHeight && (pParty->height + pParty->pos.z) >= ceilingHeight) {
+            if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+                mm8::releaseSpriteCarrier(pParty);
             pParty->pos.z = ceilingHeight - pParty->height - 1;
             pParty->sPartySavedFlightZ = pParty->pos.z;
         }
+    } else if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800))) {
+        mm8::releaseSpriteCarrier(pParty); // Native475C01: scripted displacement supersedes the carrier.
     }
 
     // walking / running sounds ------------------------
@@ -1702,6 +1717,7 @@ void ODM_ProcessPartyActions() {
             }
         }
     }
+    mm8::followSpriteCarrier();
 }
 
 int GetCeilingHeight(int Party_X, signed int Party_Y, int Party_ZHeight, int *pFaceID) {

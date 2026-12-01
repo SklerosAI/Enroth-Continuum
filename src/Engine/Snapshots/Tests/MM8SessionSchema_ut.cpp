@@ -4,6 +4,8 @@
 #include "Testing/Unit/UnitTest.h"
 #include "Engine/Snapshots/MM8SessionSchema.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
+#include "Engine/Snapshots/MM8PartyRecord.h"
+#include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Utility/Exception.h"
 
 UNIT_TEST(MM8SessionSchema, RequiredForkOwnerDeclarationHasExplicitVersionTitleAndFeatures) {
@@ -15,7 +17,7 @@ UNIT_TEST(MM8SessionSchema, RequiredForkOwnerDeclarationHasExplicitVersionTitleA
     EXPECT_THROW(requireMM8SessionSchema(bytes, GameTitle::MM6), Exception);
     for (size_t offset : {size_t(0), size_t(4), size_t(8), size_t(12), size_t(15)}) {
         std::string invalid(bytes.str());
-        invalid[offset] ^= offset == 12 ? 4 : 2;
+        invalid[offset] ^= offset == 12 ? 8 : 2;
         EXPECT_THROW(requireMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
     }
     EXPECT_THROW(requireMM8SessionSchema(Blob::view(bytes.str().substr(0, 15)), GameTitle::MM8), Exception);
@@ -30,7 +32,7 @@ UNIT_TEST(MM8SessionSchema, AdditionalBodiesRequireTheirExplicitFeatureWithoutCh
     auto extended = makeMM8SessionSchema(GameTitle::MM8, true);
     EXPECT_TRUE(readMM8SessionSchema(extended, GameTitle::MM8).requiresExtendedRoster);
     EXPECT_TRUE(readMM8SessionSchema(extended, GameTitle::MM8).requiresFork);
-    for (unsigned char flags : {0, 2, 4, 7, 255}) {
+    for (unsigned char flags : {0, 2, 4, 8, 255}) {
         std::string invalid(extended.str());
         invalid[12] = flags;
         EXPECT_THROW(readMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
@@ -65,4 +67,28 @@ UNIT_TEST(MM8SessionSchema, RequiredOwnerPairingIsCheckedBeforeBodyOrNativeEmpty
     packet.upsert("ec8chars.bin", Blob::fromString("opaque"));
     packet.removeOwnedOptional("ec8session.bin");
     EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+}
+
+UNIT_TEST(MM8SessionSchema, ActiveCarrierRequiresFeatureAndInactivePacketsRetainTheirOriginalSchema) {
+    auto packet = schemaPacket();
+    packet.upsert("ec8fork.bin", Blob::fromString("separately validated owner"));
+    packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8));
+    auto party = MM8PartyRecord(packet.read("party.bin"));
+    auto continuation = readMM8PartyContinuation(party);
+    continuation.partyFlags |= 0x800;
+    continuation.carriedSpriteIndex = 0;
+    replaceMM8PartyContinuation(continuation, &party);
+    packet.upsert("party.bin", Blob::fromString(std::string(reinterpret_cast<const char *>(party.bytes().data()), party.bytes().size())));
+    EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+    const auto required = makeMM8SessionSchema(GameTitle::MM8, false, true);
+    EXPECT_EQ(static_cast<unsigned char>(required.str()[12]), 5); // Older readers accept only1/3 and refuse this packet.
+    packet.upsert("ec8session.bin", required);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresSpriteCarrier);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresExtendedRoster);
+    continuation.partyFlags &= ~0x800;
+    replaceMM8PartyContinuation(continuation, &party);
+    packet.upsert("party.bin", Blob::fromString(std::string(reinterpret_cast<const char *>(party.bytes().data()), party.bytes().size())));
+    EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+    packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8));
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresSpriteCarrier);
 }

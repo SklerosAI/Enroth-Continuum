@@ -17,6 +17,7 @@
 #include "CompositeSnapshots.h"
 #include "MM8BeaconResources.h"
 #include "MM8DateSchedule.h"
+#include "MM8SpriteCarrier.h"
 #include "MM8ExtendedSession.h"
 #include "MM8MapDecode.h"
 #include "MM8IndoorGeometry.h"
@@ -56,14 +57,14 @@ struct MM8StagedSession::State {
 };
 
 static void requireCoveredParty(const MM8PartyRecord &record, const MM8PartyFieldProjection &projection,
-    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty) {
+    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier) {
     requireMM8SupportedPartyState(projection.party());
     // This is a validation baseline, never a replacement for the retained original. The current port producer
     // starts from the proven reset and writes only owned fields. Any other nonneutral bytes need a real owner
     // before live admission. In particular this catches currently omitted native services/resistance words.
     const auto seed = makeMM8NewSessionBacking(GameTitle::MM8, readMM8PartyHeader(record));
     auto covered = captureMM8PartyFieldGroups(projection.party(), seed, resources.portraits, resources.inventory,
-                                                  resources.presentation, resources.beacons, previews, allowEmptyNativeParty);
+                                                  resources.presentation, resources.beacons, previews, allowEmptyNativeParty, carrier);
     const auto services = makeMM8SessionServicesContext(resources);
     captureMM8PartyServices(projection.party(), covered, services, &covered);
     if (!std::ranges::equal(covered.bytes(), record.bytes()))
@@ -95,12 +96,17 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         decodeMM8ExtendedRoster(staged->packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &*extra);
         validateMM8ExtendedSessionRoster(*extra, *resources.customRecruits, characterContext);
     }
+    const auto currentName = ascii::toLower(staged->header.mapName());
+    const auto currentDeltaName = currentName.substr(0, currentName.size() - 3) + (currentName.ends_with(".blv") ? "dlv" : "ddm");
+    const auto carrier = makeMM8SpriteCarrierContext(party, currentName, resources.originalGames.read(currentName),
+        staged->packet.read(currentDeltaName), *staged->entities);
+    carrier.requireMap(staged->header.mapName());
     const auto previews = decodeMM8BeaconResources(party, staged->packet);
     staged->projection = std::make_unique<MM8PartyFieldProjection>(party, resources.portraits, resources.inventory,
-                                                                 resources.presentation, resources.beacons, previews, features.requiresExtendedRoster);
+                                                                 resources.presentation, resources.beacons, previews, features.requiresExtendedRoster, &carrier);
     const auto services = makeMM8SessionServicesContext(resources);
     applyMM8PartyServices(party, services, &staged->projection->party());
-    requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster);
+    requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster, &carrier);
     if (extra)
         applyMM8AdditionalCharacters(*extra, *resources.customRecruits, characterContext, &staged->projection->party());
     const MM8ForkContext forkContext(GameTitle::MM8, staged->projection->party().pCharacters.mm8Bindings());

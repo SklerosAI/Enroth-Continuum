@@ -12,6 +12,7 @@ struct Party;
 class MM8CharacterPresentationContext;
 class MM8BeaconContext;
 struct MM8BeaconPreviews;
+class MM8SpriteCarrierContext;
 
 /**
  * Captures the supported current field groups directly from a detached/native-sized MM8 Party over explicit
@@ -23,7 +24,7 @@ struct MM8BeaconPreviews;
 MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyRecord &backing,
     const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
     const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
-    std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty = false);
+    std::span<const MM8BeaconPreviews> previews, bool allowEmptyNativeParty = false, const MM8SpriteCarrierContext *carrier = nullptr);
 
 /**
  * Detached composition of the audited native party and character field groups over original native backing.
@@ -41,12 +42,12 @@ MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyReco
 class MM8PartyFieldProjection {
  public:
     MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
-                            const MM8InventoryContext &inventoryContext, bool allowEmptyNativeParty = false);
+                            const MM8InventoryContext &inventoryContext, bool allowEmptyNativeParty = false, const MM8SpriteCarrierContext *carrier = nullptr);
     /** Adds all fifty presentation/beacon owners with explicit copied resources and stable native preview identities. */
     MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
                             const MM8InventoryContext &inventoryContext, const MM8CharacterPresentationContext &presentation,
                             const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews,
-                            bool allowEmptyNativeParty = false);
+                            bool allowEmptyNativeParty = false, const MM8SpriteCarrierContext *carrier = nullptr);
     ~MM8PartyFieldProjection();
     MM8PartyFieldProjection(const MM8PartyFieldProjection &) = delete;
     MM8PartyFieldProjection &operator=(const MM8PartyFieldProjection &) = delete;
@@ -64,6 +65,7 @@ class MM8PartyFieldProjection {
     mm8::PortraitRules _portraits;
     MM8InventoryContext _inventoryContext;
     bool _allowEmptyNativeParty;
+    std::unique_ptr<MM8SpriteCarrierContext> _carrier;
     struct CharacterResources;
     std::unique_ptr<CharacterResources> _characterResources;
 };

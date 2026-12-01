@@ -12,6 +12,9 @@
 
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
+#include "Engine/Snapshots/MM8SpriteCarrier.h"
+#include "Engine/Snapshots/MM8MapEntityReferences.h"
+#include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/MM8PartyRecord.h"
 
 #include "Utility/Exception.h"
@@ -331,4 +334,44 @@ UNIT_TEST(MM8PartyContinuation, InactiveCarriedSpriteIndexRetainsSignedBitsAndAc
     EXPECT_EQ(readMM8PartyContinuation(record), active);
     EXPECT_THROW(applyMM8PartyContinuation(record, party.get()), Exception);
     EXPECT_EQ(bytesOf(capture(*party, fixture())), before);
+}
+
+UNIT_TEST(MM8PartyContinuation, CompleteCarrierContextAdmitsOnlyItsExactCurrentMapIndexAndType) {
+    auto party = detachedParty();
+    auto fields = runtimeFields();
+    fields.partyFlags |= 0x800;
+    fields.carriedSpriteIndex = 2;
+    auto raw = fixture();
+    replaceMM8PartyContinuation(fields, &raw);
+    MM8MapEntityBindings definitions;
+    definitions.objects.resize(2);
+    definitions.frames.resize(1);
+    definitions.npcCount = 551;
+    definitions.uniqueNameCount = 1;
+    definitions.objects[1].spriteId = 570;
+    const MM8MapEntityContext resources(GameTitle::MM8, definitions);
+    std::vector<SpriteObject_MM7> sprites(3);
+    sprites[2].spriteId = 570;
+    sprites[2].objectDescId = 1;
+    const MM8SpriteCarrierContext context("out02.odm", fields.partyFlags, fields.carriedSpriteIndex, sprites, resources);
+    EXPECT_THROW(applyMM8PartyContinuation(raw, party.get()), Exception); // Partial default remains closed.
+    EXPECT_NO_THROW(applyMM8PartyContinuation(raw, party.get(), &context));
+    EXPECT_EQ(party->mm8CarriedSpriteIndex, 2);
+    auto captured = raw;
+    captureMM8PartyContinuation(*party, raw, &captured, &context);
+    EXPECT_EQ(bytesOf(captured), bytesOf(raw));
+    EXPECT_NO_THROW(context.requireMap("OUT02.ODM"));
+    EXPECT_THROW(context.requireMap("out01.odm"), Exception);
+    const std::string before = bytesOf(captured);
+    party->mm8CarriedSpriteIndex = 1;
+    EXPECT_THROW(captureMM8PartyContinuation(*party, raw, &captured, &context), Exception);
+    EXPECT_EQ(bytesOf(captured), before);
+    for (int index : {-1, 0, 1, 3})
+        EXPECT_THROW(MM8SpriteCarrierContext("out02.odm", fields.partyFlags, index, sprites, resources), Exception);
+    sprites[2].objectDescId = 0;
+    EXPECT_THROW(MM8SpriteCarrierContext("out02.odm", fields.partyFlags, 2, sprites, resources), Exception);
+    sprites[2].objectDescId = 1;
+    sprites[2].spriteId = 571;
+    EXPECT_THROW(MM8SpriteCarrierContext("out02.odm", fields.partyFlags, 2, sprites, resources), Exception);
+    EXPECT_NO_THROW(MM8SpriteCarrierContext("out02.odm", 0, INT32_MIN, {}, resources));
 }

@@ -14,6 +14,7 @@ struct Party;
 class MM8CharacterPresentationContext;
 class MM8BeaconContext;
 class MM8PartyServicesContext;
+class MM8SpriteCarrierContext;
 
 /** Current native/fork owner coverage. Unowned nonneutral progression must never silently disappear. */
 void requireMM8SupportedPartyState(const Party &party);
@@ -47,10 +48,10 @@ struct MM8PartyCapture {
 MM8PartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext = nullptr, const MM8PartyServicesContext *services = nullptr,
-    bool allowEmptyNativeParty = false);
+    bool allowEmptyNativeParty = false, const MM8SpriteCarrierContext *carrier = nullptr);
 
 /** Current fields over the matching retained imported Party receipt, with all the same coverage/resource checks. */
 MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext = nullptr, const MM8PartyServicesContext *services = nullptr,
-    bool allowEmptyNativeParty = false);
+    bool allowEmptyNativeParty = false, const MM8SpriteCarrierContext *carrier = nullptr);

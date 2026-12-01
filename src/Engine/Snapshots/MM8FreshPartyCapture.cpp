@@ -79,7 +79,7 @@ std::unique_ptr<Party> makeMM8NativePartyCoreView(const Party &source, bool allo
 static MM8PartyCapture captureParty(const Party &source, const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
-    bool allowEmptyNativeParty) {
+    bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier) {
     requireMM8SupportedPartyState(source);
     auto prepared = prepareMM8CaptureCoordinates(source);
     const auto nativeFork = makeMM8NativeForkContext();
@@ -94,7 +94,7 @@ static MM8PartyCapture captureParty(const Party &source, const MM8PartyRecord &b
             if (const auto &beacon = prepared->pCharacters.rosterAt(roster).vBeacons[slot])
                 preview.images[slot] = beacon->image;
     }
-    auto party = captureMM8PartyFieldGroups(*prepared, backing, portraits, inventory, presentation, beacons, previews, allowEmptyNativeParty);
+    auto party = captureMM8PartyFieldGroups(*prepared, backing, portraits, inventory, presentation, beacons, previews, allowEmptyNativeParty, carrier);
     const MM8PartyServicesContext neutralServices(GameTitle::MM8, {});
     captureMM8PartyServices(*prepared, party, services ? *services : neutralServices, &party);
     auto images = captureMM8BeaconResources(prepared->pCharacters);
@@ -104,14 +104,14 @@ static MM8PartyCapture captureParty(const Party &source, const MM8PartyRecord &b
 MM8PartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
-    bool allowEmptyNativeParty) {
+    bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier) {
     // Retain from the ORIGINAL full Party instance before any detached/native view is made.
-    return captureParty(source, retainMM8NewSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty);
+    return captureParty(source, retainMM8NewSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty, carrier);
 }
 
 MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
-    bool allowEmptyNativeParty) {
-    return captureParty(source, retainMM8ImportedSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty);
+    bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier) {
+    return captureParty(source, retainMM8ImportedSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty, carrier);
 }

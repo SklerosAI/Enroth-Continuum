@@ -1361,9 +1361,16 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
         case EVENT_SpecialJump:
             requireMM8();
             requireSize(13);
-            ir.data.special_jump_descr.yaw = fromStream<int16_t>(stream);
-            ir.data.special_jump_descr.pitch = fromStream<int16_t>(stream);
-            ir.data.special_jump_descr.speed = fromStream<int32_t>(stream);
+            ir.data.special_jump_descr.yaw = fromStream<uint16_t>(stream);
+            ir.data.special_jump_descr.pitch = fromStream<uint16_t>(stream);
+            // GOG444843..444875 adds the three upper speed bytes before shifting, rather than reading i32.
+            ir.data.special_jump_descr.speed = fromStream<uint8_t>(stream);
+            {
+                int high = fromStream<uint8_t>(stream);
+                high += fromStream<uint8_t>(stream);
+                high += fromStream<uint8_t>(stream);
+                ir.data.special_jump_descr.speed += high << 8;
+            }
             break;
         case EVENT_IsTotalBountyHuntingAwardInRange:
             requireMM8();

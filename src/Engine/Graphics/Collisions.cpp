@@ -16,6 +16,7 @@
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Random/Random.h"
 
 #include "Utility/Math/Float.h"
@@ -963,6 +964,8 @@ void ProcessPartyCollisionsBLV(int sectorId, int min_party_move_delta_sqr, int *
             continue;
         }
 
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+            mm8::releaseSpriteCarrier(pParty); // Native party contact supersedes sprite-carried movement.
         if (collision_state.pid.type() == OBJECT_Face) {
             BLVFace *pFace = &pIndoor->faces[collision_state.pid.id()];
             bool bFaceSlopeTooSteep = pFace->facePlane.normal.z > 0.0f && pFace->facePlane.normal.z < 0.70767211914f; // Was 46378 fixpoint

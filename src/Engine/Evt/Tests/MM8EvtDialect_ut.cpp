@@ -182,3 +182,12 @@ UNIT_TEST(MM8EvtDialect, SourceOrderedTriggersDoNotChangeLegacySortedEnumeration
     EXPECT_TRUE(program.enumerateTriggersInSourceOrder({EVENT_OnDateTimer, EVENT_OnMapReload}).empty());
     EXPECT_EQ(copy.enumerateTriggersInSourceOrder({EVENT_OnDateTimer, EVENT_OnMapReload}).size(), 3u);
 }
+
+UNIT_TEST(MM8EvtDialect, SpecialJumpUsesNativeUnsignedAnglesAndShiftedHighByteSum) {
+    auto program = loadMM8(record(1, EVENT_SpecialJump, bytes({255, 255, 0, 128, 7, 1, 2, 3})));
+    const auto &jump = program.instruction(1, 0).data.special_jump_descr;
+    EXPECT_EQ(jump.yaw, 65535);
+    EXPECT_EQ(jump.pitch, 32768);
+    EXPECT_EQ(jump.speed, 7 + ((1 + 2 + 3) << 8)); // Native444843..75, not conventional signed32.
+    EXPECT_THROW(EvtProgram::load(Blob::fromString(record(1, EVENT_SpecialJump, bytes({0, 0, 0, 0, 0, 0, 0, 0}))), GameTitle::MM7), Exception);
+}

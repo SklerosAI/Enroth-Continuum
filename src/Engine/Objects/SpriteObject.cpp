@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Timer.h"
@@ -177,6 +178,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
     float level = ODM_GetFloorLevel(pSpriteObjects[uLayingItemID].vPosition, &onWater, &floorFaceId);
     bool isAboveGround = pSpriteObjects[uLayingItemID].vPosition.z > level + 1;
     if (!isAboveGround && onWater) {
+        mm8::releaseSpriteCarrierFor(uLayingItemID);
         int splashZ = level + 60;
         if (floorFaceId != -1) {
             splashZ = level + 30;
@@ -196,6 +198,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
             float dotp = std::abs(dot(normf, pSpriteObjects[uLayingItemID].vVelocity));
             pSpriteObjects[uLayingItemID].vVelocity += dotp * normf;
         } else {
+            mm8::releaseSpriteCarrierFor(uLayingItemID); // Native472206, at ground resolution.
             if (object->uFlags & OBJECT_DESC_INTERACTABLE) {
                 if (pSpriteObjects[uLayingItemID].vPosition.z < level) {
                     pSpriteObjects[uLayingItemID].vPosition.z = level + 1;
@@ -297,6 +300,7 @@ void SpriteObject::updateObjectODM(unsigned int uLayingItemID) {
             return;
         }
 
+        mm8::releaseSpriteCarrierFor(uLayingItemID); // Native472738, collision resolution.
         Vec3f delta = collision_state.direction * collision_state.adjusted_move_distance;
         pSpriteObjects[uLayingItemID].vPosition += delta;
         pSpriteObjects[uLayingItemID].uSectorID = collision_state.uSectorID;
@@ -442,6 +446,7 @@ LABEL_25:
                 return;
             }
 
+            mm8::releaseSpriteCarrierFor(uLayingItemID); // Native471EB2, collision resolution.
             Vec3f delta = collision_state.direction * collision_state.adjusted_move_distance;
             pSpriteObject->vPosition += delta;
             pSpriteObject->uSectorID = collision_state.uSectorID;
@@ -508,6 +513,7 @@ LABEL_25:
     }
 
     if (!(pObject->uFlags & OBJECT_DESC_INTERACTABLE) || processSpellImpact(uLayingItemID, Pid())) {
+        mm8::releaseSpriteCarrierFor(uLayingItemID);
         pSpriteObject->vPosition.z = floor_lvl + 1;
         if (pIndoor->faces[uFaceID].polygonType == POLYGON_Floor) {
             pSpriteObject->vVelocity.z = 0;
@@ -593,6 +599,7 @@ Color SpriteObject::GetParticleTrailColor() {
 }
 
 void SpriteObject::Remove(unsigned int uLayingItemID) {
+    mm8::releaseSpriteCarrierFor(uLayingItemID);
     pSpriteObjects[uLayingItemID].uObjectDescID = 0;
     if (pParty->bTurnBasedModeOn) {
         if (pSpriteObjects[uLayingItemID].uAttributes & SPRITE_HALT_TURN_BASED) {

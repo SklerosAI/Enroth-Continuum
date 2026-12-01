@@ -58,6 +58,7 @@
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "Io/Mouse.h"
@@ -2219,7 +2220,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             break;
         }
         case EVENT_SpecialJump:
-            throw Exception("MM8 SpecialJump, which launches the party as a sprite object, is not implemented yet");
+            mm8::specialJump(ir.data.special_jump_descr.yaw, ir.data.special_jump_descr.pitch, ir.data.special_jump_descr.speed);
+            break;
         case EVENT_IsTotalBountyHuntingAwardInRange:
             if (mm8IsTotalBountyInRange(pParty->uNumBountiesCollected, ir.data.gold_range_descr.min, ir.data.gold_range_descr.max))
                 return {EVT_FLOW_JUMP, ir.target_step};

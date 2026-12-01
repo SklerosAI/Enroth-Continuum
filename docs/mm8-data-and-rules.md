@@ -515,9 +515,20 @@ The preliminary `0x44AC4A` reset clears native party flag `0x800` and writes sig
 `0x9E8`. The sole producer call belongs to SpecialJump's native EVT handler, which creates sprite type 570.
 Movement copies the party position from that sprite while the flag is active. This is unrelated to a held item or
 spell-target selection. The runtime retains the signed index, including arbitrary inactive bits, with a fresh reset
-value of zero and a post-defeat value of `-1`. Active carrying still refuses runtime projection/capture until the
-SpecialJump movement owner is implemented. Raw codecs remain lossless. This is a required remaining native
-capability, not a permanent exclusion or a claim that the opcode is unused by campaign content.
+value of zero and a post-defeat value of `-1`. Partial projection/capture still refuses active carrying unless a
+copied current-map carrier context validates the exact index, live sprite 570 and matching object descriptor.
+Complete packets pair active carrying with required producer capability bit 2; older readers reject that bit.
+Parked-map indexes never replace current-map source identity, and map transitions release the source-map carrier.
+Raw codecs remain lossless.
+
+The [SpecialJump owner](../src/Engine/MM8/MM8SpecialJump.cpp) uses ordinary sprite gravity/collision and follows
+the carrier after party movement. Collision, water, removal, independent scripted displacement and native flight
+controls release the flag/index. The opcode retains native unsigned angle words and its unusual speed assembly:
+the three upper bytes are added, shifted by eight, then combined with the low byte. It does not read signed32 speed.
+The owned script census found seven instructions in three outdoor scripts. Six simple functions lack base face or
+decoration links in the inspected maps; that does not prove they are unused by other scripts. The seventh belongs
+to an authored timed progression path. Tests distinguish that real scheduler route from a synthetic face binding
+used solely to prove ordinary Space dispatch. Runtime/profile acceptance remains a separate verification result.
 
 The title-specific [death wrapper](../src/Engine/MM8/MM8PartyDeath.cpp),
 [continuation owner](../src/Engine/Snapshots/MM8PartyContinuation.cpp) and

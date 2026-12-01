@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
@@ -1790,8 +1791,13 @@ void BLV_ProcessPartyActions() {  // could this be combined with odm process act
     if (wallPlateEvent && (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM7))
         faceEvent = wallPlateEvent;
 
-    if (faceEvent)
+    if (faceEvent) {
+        const Vec3f beforeEvent = pParty->pos;
         runEvent(EvtContext(EVT_SOURCE_MAP, faceEvent));
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)) && pParty->pos != beforeEvent)
+            mm8::releaseSpriteCarrier(pParty);
+    }
+    mm8::followSpriteCarrier();
 }
 
 //----- (004088E9) --------------------------------------------------------

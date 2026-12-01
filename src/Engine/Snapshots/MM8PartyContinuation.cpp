@@ -1,5 +1,7 @@
 #include "MM8PartyContinuation.h"
 
+#include "MM8SpriteCarrier.h"
+
 #include <bit>
 #include <cmath>
 #include <cstddef>
@@ -78,12 +80,14 @@ static int64_t requireEventTime(int64_t ticks) {
     return ticks + epoch;
 }
 
-static void requireRuntimeFields(const MM8PartyContinuation &fields, const Party &party) {
+static void requireRuntimeFields(const MM8PartyContinuation &fields, const Party &party, const MM8SpriteCarrierContext *carrier) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8)
         throw Exception("MM8 continuation projection needs an MM8 Party");
     requireWidths(fields);
-    if (fields.partyFlags & 0x800)
-        throw Exception("Active native MM8 sprite-carried movement is not implemented");
+    if (carrier)
+        carrier->requireMatch(fields.partyFlags, fields.carriedSpriteIndex);
+    else if (fields.partyFlags & 0x800)
+        throw Exception("Active native MM8 sprite carrying requires a complete current-map owner");
     if (fields.flying > 1)
         throw Exception("MM8 flying field is not a canonical runtime boolean");
     for (uint64_t value : fields.artifacts)
@@ -173,9 +177,9 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
     *dst = std::move(staged);
 }
 
-void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst) {
+void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst, const MM8SpriteCarrierContext *carrier) {
     const MM8PartyContinuation fields = readMM8PartyContinuation(src);
-    requireRuntimeFields(fields, *dst);
+    requireRuntimeFields(fields, *dst, carrier);
     auto staged = std::make_unique<Party>(*dst);
     staged->_viewYaw = static_cast<int>(fields.yaw);
     staged->_viewPitch = static_cast<int>(fields.pitch);
@@ -200,7 +204,8 @@ void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst) {
     *dst = std::move(*staged);
 }
 
-void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &original, MM8PartyRecord *dst) {
+void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &original, MM8PartyRecord *dst,
+                                  const MM8SpriteCarrierContext *carrier) {
     MM8PartyContinuation fields = readMM8PartyContinuation(original);
     fields.yaw = src._viewYaw;
     fields.pitch = src._viewPitch;
@@ -222,7 +227,7 @@ void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &origina
         fields.historyTicks[i] = src.PartyTimes.HistoryEventTimes[i].ticks();
     for (size_t i = 0; i < fields.specialDateTicks.size(); ++i)
         fields.specialDateTicks[i] = src.PartyTimes._s_times[i].ticks();
-    requireRuntimeFields(fields, src);
+    requireRuntimeFields(fields, src, carrier);
     MM8PartyRecord staged = original;
     replaceMM8PartyContinuation(fields, &staged);
     *dst = std::move(staged);

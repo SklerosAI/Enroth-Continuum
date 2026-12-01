@@ -5,6 +5,7 @@
 
 struct Party;
 class MM8PartyRecord;
+class MM8SpriteCarrierContext;
 
 /** Audited native continuation fields. Widened scalar inputs allow checked raw replacement, without truncation. */
 struct MM8PartyContinuation {
@@ -39,14 +40,15 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
  * The hazard deadline is signed32 at native70C, including negative rollover states. Standing facet stays raw-only
  * pending base-map validation.
  * Carrier index at9E8 is signed32 and stays unrestricted while flag0x800 is clear. Active native carrying refuses
- * until its sprite-driven movement owner is implemented, rather than silently ignoring that source state.
+ * unless an explicit validated current-map carrier context is supplied. Default partial APIs never infer it.
  * No reset, observers, RNG or session publication.
  */
-void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst);
+void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst, const MM8SpriteCarrierContext *carrier = nullptr);
 
 /**
  * Captures current supported owners over original backing, preserving standing facet, native ban row0, stale pose,
  * the unowned25 artifact bytes and every other field. Rejects fractional/nonfinite velocity and unsafe clocks.
  * Original/output may alias. Outer native50/custom admission and full session durability remain separate owners.
  */
-void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &original, MM8PartyRecord *dst);
+void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &original, MM8PartyRecord *dst,
+                                  const MM8SpriteCarrierContext *carrier = nullptr);

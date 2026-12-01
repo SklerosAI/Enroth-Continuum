@@ -7,6 +7,9 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8SpecialJump.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
@@ -142,6 +145,7 @@ void mm8::SessionRestore::buildWorld() {
     else
         loadAndPrepareRestoredMM8ODM(_state->map, *_state->session.outdoorBase(), *_state->session.outdoorDelta(), _state->tiles,
                                     _state->inventory, _state->chestSizes);
+    validateSpriteCarrier(*pParty, pSpriteObjects, *pObjectTable);
     _state->worldBuilt = true;
 }
 

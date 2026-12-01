@@ -1,0 +1,56 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+#include <unordered_map>
+
+#include "MM8FreshPartyCapture.h"
+#include "MM8NpcResources.h"
+#include "MM8OverlaySnapshot.h"
+#include "MM8SessionRng.h"
+
+class EvtProgram;
+class LodReader;
+class Timer;
+struct ActiveOverlayList;
+
+/** Explicit matching MM8 providers. No lookup through global resource registries during packet construction. */
+struct MM8SessionResources {
+    const mm8::PortraitRules &portraits;
+    const MM8InventoryContext &inventory;
+    const MM8CharacterPresentationContext &presentation;
+    const MM8BeaconContext &beacons;
+    const MM8NpcContext &npcs;
+    const MM8OverlayContext &overlays;
+    const LodReader &originalGames;
+    MM8NpcDomains additionalNpcDomains = {};
+};
+
+struct MM8FreshSessionSource {
+    const Party &party;
+    const Timer &clock;
+    const ActiveOverlayList &overlays;
+    const NPCStats &npcs;
+    const GameplayRandomState &rng;
+    const std::unordered_map<std::string, Blob> &mapDeltas;
+    const EvtProgram &globalEvents;
+    const EvtProgram &localEvents;
+    std::string_view mapName;
+    std::string_view saveTitle;
+};
+
+/**
+ * Assembles all seven native owners, required PCXs, every supplied parked/current map and the versioned port RNG.
+ * Requires the actual new-game receipt and the current first-session capability. Date opcodes, generated NPCs and
+ * unowned progression refuse. Re-parses the completed envelope and inspects its detached owners before returning.
+ * No IO, renderer calls, live parking or session publication. Complete map construction, callback ordering and
+ * durable load/save admission remain outer gates. Future custom identities need their own extension owner.
+ */
+MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, const MM8SessionResources &resources);
+
+/**
+ * Detached packet inspection for the currently covered first-session owners. Requires all matching providers and
+ * every original base map's delta, checks native actor NPC links, and reconstructs covered Party/NPC/overlay/clock
+ * and preview owners. This does not construct live maps or authorize native imports or save/load admission.
+ */
+void inspectMM8SessionPacket(const MM8SaveEnvelope &packet, const MM8SessionResources &resources);

@@ -93,40 +93,64 @@ const Party &MM8PartyFieldProjection::party() const {
     return *_party;
 }
 
-MM8PartyRecord MM8PartyFieldProjection::capture() const {
-    if (_party->pCharacters.gameTitle() != GameTitle::MM8 ||
-        _party->pCharacters.rosterSize() != MM8PartyRecord::rosterSize || _party->pCharacters.empty())
+static MM8PartyRecord captureFieldGroups(const Party &party, const MM8PartyRecord &backing,
+    const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
+    const MM8CharacterPresentationContext *presentation, const MM8BeaconContext *beacons,
+    std::span<const MM8BeaconPreviews> previews) {
+    if (party.pCharacters.gameTitle() != GameTitle::MM8 ||
+        party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize || party.pCharacters.empty())
         throw Exception("Native MM8 capture needs the original fifty records and a nonempty occupied party");
-    const MM8PartyGlobals globals = captureMM8PartyGlobals(*_party);
+    if (presentation || beacons) {
+        if (!presentation || !beacons || previews.size() != MM8PartyRecord::rosterSize)
+            throw Exception("Native MM8 field capture needs all fifty character resource bindings");
+        for (size_t index = 0; index < previews.size(); ++index)
+            if (previews[index].characterIdentity != "mm8:roster-" + std::to_string(index))
+                throw Exception("Native MM8 field capture preview identity differs from its retained record");
+    }
+    const MM8PartyGlobals globals = captureMM8PartyGlobals(party);
     std::vector<int> members;
-    for (size_t slot = 0; slot < _party->pCharacters.size(); ++slot)
-        members.push_back(static_cast<int>(_party->pCharacters.rosterIdAt(slot)));
-    MM8PartyRecord staged = _backing;
-    captureMM8PartyHeader(*_party, _backing, &staged);
+    for (size_t slot = 0; slot < party.pCharacters.size(); ++slot)
+        members.push_back(static_cast<int>(party.pCharacters.rosterIdAt(slot)));
+    MM8PartyRecord staged = backing;
+    captureMM8PartyHeader(party, backing, &staged);
     for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
-        MM8CharacterRecord record = _backing.character(index);
-        const Character &character = _party->pCharacters.rosterAt(index);
+        MM8CharacterRecord record = backing.character(index);
+        const Character &character = party.pCharacters.rosterAt(index);
         captureMM8CharacterProgression(character, record, &record);
         captureMM8CharacterFlags(character, record, &record);
         captureMM8CharacterAttributes(character, record, &record);
         captureMM8CharacterConditions(character, record, &record);
-        captureMM8CharacterAppearance(character, record, _portraits, &record);
+        captureMM8CharacterAppearance(character, record, portraits, &record);
         captureMM8CharacterRecovery(character, record, &record);
         captureMM8CharacterResistances(character, record, &record);
         replaceMM8CharacterBuffs(captureMM8CharacterBuffs(character), &record);
-        if (_characterResources) {
-            replaceMM8CharacterPresentation(captureMM8CharacterPresentation(character, _characterResources->presentation), &record);
-            captureMM8CharacterBeacons(character, record, _characterResources->beacons, _characterResources->previews[index], &record);
+        if (presentation) {
+            replaceMM8CharacterPresentation(captureMM8CharacterPresentation(character, *presentation), &record);
+            captureMM8CharacterBeacons(character, record, *beacons, previews[index], &record);
         }
         replaceMM8CharacterUsage(captureMM8CharacterUsage(character), &record);
-        captureMM8Inventory(character.inventory, record, _inventoryContext, &record);
+        captureMM8Inventory(character.inventory, record, inventory, &record);
         staged.replaceCharacter(index, record);
     }
     replaceMM8PartyGlobals(globals, &staged);
-    captureMM8PartyContinuation(*_party, staged, &staged);
-    captureMM8PartyItemStores(*_party, staged, _inventoryContext, &staged);
-    validateMM8PartyBuffOverlayHandles(*_party);
-    captureMM8PartyBuffs(*_party, staged, &staged);
+    captureMM8PartyContinuation(party, staged, &staged);
+    captureMM8PartyItemStores(party, staged, inventory, &staged);
+    validateMM8PartyBuffOverlayHandles(party);
+    captureMM8PartyBuffs(party, staged, &staged);
     staged.setActiveRosterIndexes(members);
     return staged;
+}
+
+MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyRecord &backing,
+    const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
+    const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
+    std::span<const MM8BeaconPreviews> previews) {
+    return captureFieldGroups(party, backing, portraits, inventory, &presentation, &beacons, previews);
+}
+
+MM8PartyRecord MM8PartyFieldProjection::capture() const {
+    if (_characterResources)
+        return captureFieldGroups(*_party, _backing, _portraits, _inventoryContext,
+            &_characterResources->presentation, &_characterResources->beacons, _characterResources->previews);
+    return captureFieldGroups(*_party, _backing, _portraits, _inventoryContext, nullptr, nullptr, {});
 }

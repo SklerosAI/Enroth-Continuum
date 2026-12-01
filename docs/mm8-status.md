@@ -182,8 +182,7 @@ capture still refuses identities outside the vanilla roster.
 A separate detached overlay owner preserves all 50 records and both trailing words. Active definition indexes and
 party handles are checked before publication. Ordinary cast metadata, allocation, explicit release, expiry and travel
 visibility have native controls. Hammerhands retains its high WORD metadata without accessing memory beyond the
-owned overlay bank. Overlay animation/rendering, whole-character reset semantics, remaining character/session
-resources and justified new-game backing remain open. No save admission is enabled.
+owned overlay bank. Overlay animation/rendering and remaining character/session ownership stay open. No save admission is enabled.
 Explicit resource bindings now compose presentation and five beacon slots for all fifty records. Native archive
 order supplies beacon map identity, and live preview policy validates character/slot images. Exact talking state
 restores without RNG. Dormant raw bytes and native cleanup/Set behavior retain their distinct owners. Coordinate
@@ -288,6 +287,14 @@ save durability or campaign completion is established by the asset audit.
 The requested mod suite includes Dragoon, enhanced Minotaur Body/Mind/Spirit/Light progression to GM at Lord,
 easy custom Inn recruit registration, Fortune's Turn and the existing mod ports. They remain opt-in for play and
 depend on verified vanilla mechanisms and durable saves. See the [mod specification](mm8-mods-and-custom-characters.md).
+
+The actual new-game path now supplies explicit native backing and captures all fifty records through input.
+A detached first-session packet combines native Party/NPC/overlay/header/clock/date owners, all map deltas, current
+beacon PCXs and versioned fork RNG. It reparses and inspects those resources before returning. Stale current maps,
+foreign canonical NPC providers, missing previews, date opcodes and unowned nonneutral state refuse. Full reset
+clears discarded native item bytes without releasing old buff overlays. These headless controls establish capture
+and detached inspection. Durable IO, complete live map reconstruction, callbacks/RNG restore, native import
+continuation, extended custom persistence and ordinary installed acceptance remain open.
 
 ## Source
 

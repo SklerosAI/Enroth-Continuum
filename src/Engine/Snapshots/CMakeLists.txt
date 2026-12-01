@@ -9,10 +9,20 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8PartyBuffs.cpp
         MM8PartyRecord.cpp
         MM8NpcState.cpp
+        MM8NpcResources.cpp
+        MM8SessionRng.cpp
         MM8PartyGlobals.cpp
         MM8PartyContinuation.cpp
         MM8PartyItemStores.cpp
         MM8PartyFieldProjection.cpp
+        MM8NewSessionBacking.cpp
+        MM8SessionBacking.cpp
+        MM8FreshPartyCapture.cpp
+        MM8FreshSessionCapture.cpp
+        MM8BeaconResources.cpp
+        MM8SessionHeader.cpp
+        MM8SessionClock.cpp
+        MM8DateSchedule.cpp
         MM8CapturePreparation.cpp
         MM8PartyHeader.cpp
         MM8CharacterResources.cpp
@@ -43,10 +53,20 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8PartyBuffs.h
         MM8PartyRecord.h
         MM8NpcState.h
+        MM8NpcResources.h
+        MM8SessionRng.h
         MM8PartyGlobals.h
         MM8PartyContinuation.h
         MM8PartyItemStores.h
         MM8PartyFieldProjection.h
+        MM8NewSessionBacking.h
+        MM8SessionBacking.h
+        MM8FreshPartyCapture.h
+        MM8FreshSessionCapture.h
+        MM8BeaconResources.h
+        MM8SessionHeader.h
+        MM8SessionClock.h
+        MM8DateSchedule.h
         MM8CapturePreparation.h
         MM8PartyHeader.h
         MM8CharacterResources.h
@@ -80,10 +100,18 @@ if(OE_BUILD_TESTS)
     add_library(test_engine_mm8_party_globals OBJECT
         Tests/MM8PartyGlobals_ut.cpp
         Tests/MM8PartyFieldProjection_ut.cpp
+        Tests/MM8NewSessionBacking_ut.cpp
+        Tests/MM8SessionBacking_ut.cpp
+        Tests/MM8SessionHeader_ut.cpp
+        Tests/MM8SessionClock_ut.cpp
+        Tests/MM8DateSchedule_ut.cpp
         Tests/MM8PartyItemStores_ut.cpp
         Tests/MM8PartyContinuation_ut.cpp
         Tests/MM8PartyBuffs_ut.cpp
         Tests/MM8NpcState_ut.cpp
+        Tests/MM8NpcResources_ut.cpp
+        Tests/MM8SessionRng_ut.cpp
+        Tests/MM8BeaconResources_ut.cpp
         Tests/MM8OverlaySnapshot_ut.cpp
         Tests/MM8CapturePreparation_ut.cpp
         Tests/MM8PartyHeader_ut.cpp

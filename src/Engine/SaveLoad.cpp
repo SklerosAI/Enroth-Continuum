@@ -374,6 +374,23 @@ StagedSaveData stageSaveData(bool resetWorld, std::string_view title) {
 }
 } // namespace
 
+std::unordered_map<std::string, Blob> captureMM8MapDeltas(Time visitTime) {
+    if (engine->gameTitle() != GameTitle::MM8 || !pMapTable ||
+        engine->_currentLoadedMapId < MAP_FIRST || engine->_currentLoadedMapId > MAP_LAST ||
+        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
+        throw std::runtime_error("MM8 map capture requires a loaded native map");
+    const auto &name = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    if ((!name.ends_with(".blv") && !name.ends_with(".odm")) ||
+        (uCurrentlyLoadedLevelType == LEVEL_INDOOR) != name.ends_with(".blv"))
+        throw std::runtime_error("MM8 map capture requires matching map metadata and geometry");
+    std::unordered_map<std::string, Blob> result;
+    for (const auto &[key, bytes] : pMapDeltas)
+        result.emplace(key, Blob::share(bytes));
+    auto [key, bytes] = encodeCurrentMapDelta(visitTime);
+    result.insert_or_assign(std::move(key), std::move(bytes));
+    return result;
+}
+
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title) {
     if (engine->gameTitle() == GameTitle::MM8)
         throw std::runtime_error("MM8 session preview cannot encode a save.");

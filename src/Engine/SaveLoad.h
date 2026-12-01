@@ -47,6 +47,9 @@ struct SaveGameLite {
 /** Runtime storage for map deltas from the currently loaded save. */
 extern std::unordered_map<std::string, Blob> pMapDeltas;
 
+/** Copies parked MM8 deltas and encodes the current map without parking, compaction or live visit-time changes. */
+std::unordered_map<std::string, Blob> captureMM8MapDeltas(Time visitTime);
+
 // Returns false when a save cannot be safely admitted without changing the live game state.
 bool loadGame(std::string_view fileName);
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title);

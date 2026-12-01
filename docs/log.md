@@ -282,3 +282,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added variable native MM8 save-envelope rewriting and complete-container construction with opaque
   preservation and native entry limits. Focused envelope, unit/MM8, periodic MM7/MM6 and fresh-process MM7 controls
   pass. Complete session assembly, durable MM8 save/load and extended custom persistence remain open.
+- 2026-12-01: Added provenance-backed MM8 new-game capture and a complete detached native session packet with
+  all-map structural inspection, current beacon PCXs, authored NPC resources and versioned gameplay RNG. Focused
+  unit and input controls pass. Durable live continuation, native compatibility and custom persistence remain open.

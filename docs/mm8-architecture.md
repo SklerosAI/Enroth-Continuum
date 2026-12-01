@@ -329,7 +329,34 @@ The fresh builder requires all seven real core payloads, sorts new names with AS
 32-byte entries with the proven working root name `current`. Its unspecified metadata has a deterministic port-zero
 policy. It does not assert that native uninitialized bytes were zero. Emitted changes enforce the native reader's
 300-entry limit, while unmodified structural imports remain lossless. These controls establish container behavior.
-Complete semantic session assembly, fresh Party backing, durable IO and fresh-process load remain open.
+Actual MM8 new-game reset now mints an instance-bound native Party backing receipt. Its factory follows the
+native suffix clear and initial occupied indexes, retaining the configured header dimensions. Live reset seeds
+all vacant inventories and stock leaves, clears discarded maximum-charge/padding bytes, and clears buff handles
+without releasing old overlays. Ordinary item and buff resets retain their separate native contracts.
+Imported backing and detached constructors cannot mint or replace that new-game receipt.
+
+`MM8FreshSessionCapture` captures the covered first-session state over that receipt. It composes all seven native
+owners, all supplied current/parked deltas, current beacon PCXs and an explicit port RNG extension. Capture copies
+coordinates and current map state without changing live pose, visit times, map caches, sprite lists or RNG. It
+reparses the archive and inspects detached covered owners, required PCX pixels, header/Party calendar agreement,
+every original map delta, current-map timestamp and supported actor NPC links. Full live map construction and
+fresh-process continuation remain separate gates. This packet builder performs no IO and grants no save admission.
+
+Fresh NPC capture freezes the authored baseline before observing live rows. Domains come from copied authored
+records and independently validated additions, never from current values. Canonical names, three unowned words,
+generated/custom NPC banks and legacy hirelings cannot disappear silently. The first-session packet refuses
+nonneutral unowned state. Native 5000-plus NPC namespaces need their own owner.
+
+The header retains its 100 bytes, with two 20-byte terminated text fields and signed Party time. New unspecified
+bytes use an explicit port-zero policy. The independent 40-byte clock retains ten DWORDs. Its runtime bridge
+restores simulation time paused and discards prior-process timing. Capture rebases OS/frame fields explicitly.
+The 324-byte schedule is a ten-record date-trigger bank plus count, independently of ordinary map timers. Fresh
+records retain the native minus-one identity/year defaults over explicit port-zero unspecified bytes. Current
+packet capture supports only an empty bank and refuses date opcodes. Nonempty date scheduling remains open.
+
+`ec8rng.bin` is a versioned port extension with explicit MM8 and engine tags, bounded exact-EOF decoding and local
+endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. Global restoration at the
+post-map, pre-callback admission point, native extension compatibility and durable IO remain open.
 
 `MM8CharacterRecord` preserves each native 7,464-byte character record, with audited typed access to names,
 biography, classes, skills, learned spells, spellbook state and the signed roster receipt. Typed access refuses
@@ -631,6 +658,11 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
+- [MM8FreshSessionCapture.h](../src/Engine/Snapshots/MM8FreshSessionCapture.h), [MM8SessionBacking.h](../src/Engine/Snapshots/MM8SessionBacking.h)
+- [MM8NewSessionBacking.h](../src/Engine/Snapshots/MM8NewSessionBacking.h), [MM8BeaconResources.h](../src/Engine/Snapshots/MM8BeaconResources.h)
+- [MM8NpcResources.h](../src/Engine/Snapshots/MM8NpcResources.h), [MM8SessionRng.h](../src/Engine/Snapshots/MM8SessionRng.h)
+- [MM8SessionHeader.h](../src/Engine/Snapshots/MM8SessionHeader.h), [MM8SessionClock.h](../src/Engine/Snapshots/MM8SessionClock.h)
+- [MM8DateSchedule.h](../src/Engine/Snapshots/MM8DateSchedule.h), [MM8 capture tests](../test/Bin/GameTest/GameTests_MM8Saves.cpp)
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h), [MM8PartyItemStores.h](../src/Engine/Snapshots/MM8PartyItemStores.h)
 - [MM8PartyContinuation.h](../src/Engine/Snapshots/MM8PartyContinuation.h), [MM8NpcState.h](../src/Engine/Snapshots/MM8NpcState.h)
 - [MM8PartyBuffs.h](../src/Engine/Snapshots/MM8PartyBuffs.h), [MM8OverlaySnapshot.h](../src/Engine/Snapshots/MM8OverlaySnapshot.h)

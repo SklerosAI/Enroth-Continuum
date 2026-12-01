@@ -14,6 +14,17 @@ class MM8BeaconContext;
 struct MM8BeaconPreviews;
 
 /**
+ * Captures the supported current field groups directly from a detached/native-sized MM8 Party over explicit
+ * original or fresh-only factory backing. Requires complete copied presentation/beacon bindings for all fifty
+ * records. Strict integer coordinates remain the caller's capture-preparation responsibility.
+ * This is not full session capability validation or permission to fabricate imported backing.
+ */
+MM8PartyRecord captureMM8PartyFieldGroups(const Party &party, const MM8PartyRecord &backing,
+    const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
+    const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
+    std::span<const MM8BeaconPreviews> previews);
+
+/**
  * Detached composition of the audited native party and character field groups over original native backing.
  * Owns all fifty runtime records and their occupied order, independently of the live engine's title.
  *

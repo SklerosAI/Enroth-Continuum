@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <numbers>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -10,6 +11,9 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/Graphics/Overlays.h"
+#include "Engine/Tables/OverlayTable.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -25,6 +29,14 @@
 #include "Engine/Snapshots/MM8PartyRecord.h"
 #include "Engine/Snapshots/MM8CharacterResources.h"
 #include "Engine/Snapshots/MM8CharacterRecord.h"
+#include "Engine/Snapshots/MM8FreshPartyCapture.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Snapshots/MM8BeaconResources.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8PartyFieldProjection.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Tables/PortraitFrameTable.h"
@@ -37,6 +49,7 @@
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Lod/LodReader.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
@@ -381,4 +394,198 @@ GAME_TEST(MM8Saves, NativeTalkingPresentationRestoresExactStateWithoutRandomDraw
         EXPECT_EQ(grng->peek(1000000), gameplayRandom);
         EXPECT_EQ(vrng->peek(1000000), visualRandom);
     });
+}
+
+GAME_TEST(MM8Saves, ActualNewGameCapturesAllFiftyRecordsFromItsInitializationReceipt) {
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const auto receipt = retainMM8NewSessionBacking(*pParty);
+    EXPECT_EQ(receipt.activeRosterIndexes(), std::vector<int>({0}));
+    const Vec3f position = pParty->pos;
+    const Vec3f velocity = pParty->velocity;
+    const int selection = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+    const int random = grng->peek(1000000);
+    const int visualRandom = vrng->peek(1000000);
+    LodReader games(dfs->read("data/games.lod"));
+    const auto maps = makeMM8BeaconContext(GameTitle::MM8, games, *pMapTable);
+    const auto presentation = makeMM8CharacterPresentationContext(GameTitle::MM8, *pPortraitFrameTable);
+    const auto inventory = mm8::liveInventoryContext();
+    const auto captured = captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps);
+    EXPECT_TRUE(captured.beaconImages.empty());
+    EXPECT_EQ(captured.party.activeRosterIndexes(), std::vector<int>({0}));
+    std::array<MM8BeaconPreviews, 50> previews;
+    for (int roster = 0; roster < 50; ++roster) {
+        const auto record = captured.party.character(roster);
+        const Character &source = pParty->pCharacters.rosterAt(roster);
+        EXPECT_EQ(record.name(), source.name);
+        EXPECT_EQ(record.health(), source.health);
+        EXPECT_EQ(record.mana(), source.mana);
+        previews[roster].policy = MM8BeaconPreviewPolicy::REQUIRE_LIVE;
+        previews[roster].characterIdentity = "mm8:roster-" + std::to_string(roster);
+        for (int index = 0; index < source.inventory.capacity(); ++index)
+            if (!source.inventory.entry(index))
+                EXPECT_TRUE(source.inventory.vacantItem(index).mm8RawRecord.has_value());
+    }
+    MM8PartyFieldProjection restored(captured.party, mm8::portraitRules(), inventory, presentation, maps, previews);
+    const auto recaptured = restored.capture();
+    EXPECT_TRUE(std::ranges::equal(recaptured.bytes(), captured.party.bytes()));
+    EXPECT_EQ(pParty->pos, position);
+    EXPECT_EQ(pParty->velocity, velocity);
+    EXPECT_EQ(pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1, selection);
+    EXPECT_EQ(grng->peek(1000000), random);
+    EXPECT_EQ(vrng->peek(1000000), visualRandom);
+    const std::string original(reinterpret_cast<const char *>(receipt.bytes().data()), receipt.bytes().size());
+    pParty->pCharacters.rosterAt(49).architectAlchemyTraining = true;
+    EXPECT_THROW(captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps), Exception);
+    const auto retained = retainMM8NewSessionBacking(*pParty);
+    EXPECT_EQ(std::string(reinterpret_cast<const char *>(retained.bytes().data()), retained.bytes().size()), original);
+    pParty->pCharacters.rosterAt(49).architectAlchemyTraining = false;
+    LloydBeacon late;
+    late.uBeaconTime = Time::fromTicks(100);
+    late._partyPos = {1.75f, -2.5f, 4.25f};
+    late.mapId = engine->_currentLoadedMapId;
+    auto &slot = pParty->pCharacters.rosterAt(49).vBeacons[4];
+    slot = late;
+    EXPECT_THROW(captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps), Exception);
+    EXPECT_EQ(grng->peek(1000000), random);
+    EXPECT_EQ(vrng->peek(1000000), visualRandom);
+    EXPECT_EQ(pParty->pos, position);
+    EXPECT_EQ(slot->_partyPos, late._partyPos);
+    const auto afterFailure = retainMM8NewSessionBacking(*pParty);
+    EXPECT_TRUE(std::ranges::equal(afterFailure.bytes(), receipt.bytes()));
+    slot->image = GraphicsImage::Create(RgbaImage::solid(Color(20, 40, 60), 92, 68));
+    const auto withBeacon = captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps);
+    ASSERT_EQ(withBeacon.beaconImages.size(), 1);
+    EXPECT_EQ(withBeacon.beaconImages.front().name, "lloyd494.pcx");
+    EXPECT_EQ(slot->_partyPos, late._partyPos);
+    slot.reset();
+}
+
+GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket) {
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    LodReader games(dfs->read("data/games.lod"));
+    const auto maps = makeMM8BeaconContext(GameTitle::MM8, games, *pMapTable);
+    const auto presentation = makeMM8CharacterPresentationContext(GameTitle::MM8, *pPortraitFrameTable);
+    const auto inventory = mm8::liveInventoryContext();
+    const auto npcs = makeMM8NpcContext(GameTitle::MM8, *pNPCStats);
+    const MM8OverlayContext overlayContext(GameTitle::MM8, pOverlayTable->overlays.size());
+    const MM8SessionResources resources{mm8::portraitRules(), inventory, presentation, maps, npcs, overlayContext, games};
+    const auto randomComponent = application->component<EngineRandomComponent>();
+    const auto rng = randomComponent->captureGameplayState();
+    const int visualRandom = vrng->peek(1000000);
+    const Vec3f position = pParty->pos;
+    const Time visitTime = pOutdoor->lastVisitTime;
+    const auto oldCurrent = Blob::share(pMapDeltas.at("out01.ddm"));
+    const auto deltas = captureMM8MapDeltas(pParty->playing_time);
+    EXPECT_EQ(pOutdoor->lastVisitTime, visitTime);
+    EXPECT_EQ(pMapDeltas.at("out01.ddm").str(), oldCurrent.str());
+    const auto &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, deltas,
+                                      engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control"};
+    const auto staleDeltas = captureMM8MapDeltas(pParty->playing_time - Duration::fromTicks(1));
+    const MM8FreshSessionSource staleSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, staleDeltas,
+                                           engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control"};
+    EXPECT_THROW(captureMM8FreshSession(staleSource, resources), Exception);
+    auto foreignNpcs = std::make_unique<NPCStats>(*pNPCStats);
+    foreignNpcs->pOriginalNPCData.back().name += " foreign";
+    foreignNpcs->pNPCData.back().name = foreignNpcs->pOriginalNPCData.back().name;
+    const MM8FreshSessionSource foreignSource{*pParty, *gameTimer, *pActiveOverlayList, *foreignNpcs, rng, deltas,
+                                             engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control"};
+    EXPECT_THROW(captureMM8FreshSession(foreignSource, resources), Exception);
+    EvtProgram dateEvents;
+    EvtInstruction date;
+    date.opcode = EVENT_EnableDateTimer;
+    dateEvents.add(1, date);
+    const MM8FreshSessionSource dateSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, deltas,
+                                          engine->_globalEventMap, dateEvents, mapName, "MM8 packet control"};
+    EXPECT_THROW(captureMM8FreshSession(dateSource, resources), Exception);
+    auto packet = captureMM8FreshSession(source, resources);
+    EXPECT_EQ(packet.entries().size(), deltas.size() + 8);
+    MM8SessionHeader header;
+    deserialize(packet.read("header.bin"), &header);
+    EXPECT_EQ(header.mapName(), mapName);
+    EXPECT_EQ(header.playingTimeTicks(), pParty->playing_time.ticks());
+    GameplayRandomState restoredRng;
+    decodeMM8SessionRng(packet.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &restoredRng);
+    EXPECT_EQ(restoredRng, rng);
+    EXPECT_EQ(randomComponent->captureGameplayState(), rng);
+    EXPECT_EQ(vrng->peek(1000000), visualRandom);
+    EXPECT_EQ(pParty->pos, position);
+    EXPECT_EQ(pOutdoor->lastVisitTime, visitTime);
+    const Blob originalHeader = packet.read("header.bin");
+    header.setPlayingTimeTicks(header.playingTimeTicks() + 1);
+    Blob edited;
+    serialize(header, &edited);
+    packet.replace("header.bin", std::move(edited));
+    EXPECT_THROW(inspectMM8SessionPacket(packet, resources), Exception);
+    packet.replace("header.bin", Blob::share(originalHeader));
+    const Blob originalMap = packet.read("out01.ddm");
+    packet.replace("out01.ddm", Blob::fromString("broken native map"));
+    EXPECT_THROW(inspectMM8SessionPacket(packet, resources), Exception);
+    packet.replace("out01.ddm", Blob::share(originalMap));
+    EXPECT_NO_THROW(inspectMM8SessionPacket(packet, resources));
+    pNPCStats->pAdditionalNPC.back().rep = 1;
+    EXPECT_THROW(captureMM8FreshSession(source, resources), Exception);
+    pNPCStats->pAdditionalNPC.back().rep = 0;
+    EXPECT_EQ(randomComponent->captureGameplayState(), rng);
+}
+
+GAME_TEST(MM8Saves, FullResetClearsDiscardedNativeItemsWithoutReleasingOldBuffOverlays) {
+    createHero(game);
+    const ActiveOverlayList originalOverlays = *pActiveOverlayList;
+    pActiveOverlayList->pOverlays[49].animLength = 17;
+    pActiveOverlayList->pOverlays[49].mm8OpaqueWord = 0x1234;
+    pActiveOverlayList->mm8OpaqueTail = 71;
+    pActiveOverlayList->mm8Redraw = 93;
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    hero.pCharacterBuffs[CHARACTER_BUFF_BLESS].overlayId = 50;
+    hero.pCharacterBuffs[CHARACTER_BUFF_BLESS].expireTime = Time::fromTicks(100);
+    pParty->pPartyBuffs[PARTY_BUFF_HASTE].overlayId = 50;
+    pParty->pPartyBuffs[PARTY_BUFF_HASTE].expireTime = Time::fromTicks(100);
+    auto dirty = [](Item *item) {
+        item->mm8RawRecord.emplace();
+        item->mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 255);
+        item->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 77);
+        item->maxCharges = 256; // Discarded invalid state must not pass through ordinary MM8 Item::Reset.
+    };
+    dirty(&pParty->pPickedItem);
+    dirty(&pParty->standartItemsInShops[HOUSE_FIRST_SHOP][0]);
+    dirty(&pParty->specialItemsInShops[HOUSE_LAST_SHOP][11]);
+    dirty(&pParty->spellBooksInGuilds[HOUSE_LAST_MAGIC_GUILD][11]);
+    dirty(&pParty->mm8SpellBooksInGuilds.back()[11][11]);
+    EXPECT_NO_THROW(pParty->Reset());
+    EXPECT_EQ(pActiveOverlayList->pOverlays[49].animLength, 17);
+    EXPECT_EQ(pActiveOverlayList->pOverlays[49].mm8OpaqueWord, 0x1234);
+    EXPECT_EQ(pActiveOverlayList->mm8OpaqueTail, 71);
+    EXPECT_EQ(pActiveOverlayList->mm8Redraw, 93);
+    EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_HASTE].overlayId, 0);
+    auto clean = [](const Item &item) {
+        EXPECT_EQ(item.itemId, ITEM_NULL);
+        EXPECT_EQ(item.maxCharges, 0);
+        ASSERT_TRUE(item.mm8RawRecord);
+        EXPECT_TRUE(std::ranges::all_of(item.mm8RawRecord->bytes(), [](std::byte b) { return b == std::byte(); }));
+    };
+    clean(pParty->pPickedItem);
+    clean(pParty->standartItemsInShops[HOUSE_FIRST_SHOP][0]);
+    clean(pParty->specialItemsInShops[HOUSE_LAST_SHOP][11]);
+    clean(pParty->spellBooksInGuilds[HOUSE_LAST_MAGIC_GUILD][11]);
+    clean(pParty->mm8SpellBooksInGuilds.back()[11][11]);
+    for (const Character &character : pParty->pCharacters.roster()) {
+        EXPECT_EQ(character.pCharacterBuffs[CHARACTER_BUFF_BLESS].overlayId, 0);
+        for (int index = 0; index < character.inventory.capacity(); ++index)
+            if (!character.inventory.entry(index))
+                clean(character.inventory.vacantItem(index));
+    }
+    *pActiveOverlayList = originalOverlays;
 }

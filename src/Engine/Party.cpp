@@ -33,6 +33,7 @@
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8CharacterRecord.h"
 #include "Engine/Snapshots/MM8InventorySnapshot.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -117,10 +118,13 @@ void Party::generateMM8GuildStock(HouseId house) {
 
     auto &stock = mm8SpellBooksInGuilds.at(std::to_underlying(house) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD));
     auto staged = stock;
+    const auto inventory = mm8::liveInventoryContext();
     // Validate every retained seed before consuming RNG or publishing a partially refreshed bank.
     for (auto &group : staged) {
         for (Item &item : group) {
-            if (!item.mm8RawRecord)
+            if (item.mm8RawRecord)
+                captureMM8WorldItem(item, inventory);
+            else
                 captureMM8DefaultNullItem(item); // Explicit fresh owner only, never an unbacked positive fallback.
             item.Reset();
         }
@@ -136,6 +140,8 @@ void Party::generateMM8GuildStock(HouseId house) {
 }
 
 void Party::zero(bool resetMouseCursor) {
+    if (this == pParty)
+        clearMM8SessionBacking();
     const bool mm8 = (engine ? engine->gameTitle() : pCharacters.gameTitle()) == GameTitle::MM8;
     Item freshNativeNull;
     if (mm8)
@@ -214,8 +220,12 @@ void Party::zero(bool resetMouseCursor) {
     bTurnBasedModeOn = false;
     uFlags2 = 0;
     alignment = PartyAlignment_Neutral;
-    for (SpellBuff &buff : pPartyBuffs)
-        buff.Reset();
+    for (SpellBuff &buff : pPartyBuffs) {
+        if (mm8)
+            buff = SpellBuff(); // Native full Party memset does not release old overlay references.
+        else
+            buff.Reset();
+    }
     // Constructing a detached Party must not reset the live mouse cursor.
     // Explicit Zero()/Reset() preserve the existing live cursor reset.
     // MM8's full reset clears the native suffix, unlike an ordinary item Reset that retains MAX/padding.
@@ -270,6 +280,12 @@ void Party::zero(bool resetMouseCursor) {
     const MM8CharacterRecord emptyNativeCharacter;
     const MM8InventoryContext emptyNativeInventory({});
     for (Character &player : pCharacters.roster()) {
+        if (mm8) {
+            for (SpellBuff &buff : player.pCharacterBuffs)
+                buff = SpellBuff();
+            for (SpellBuff &buff : player.mm8CharacterBuffs)
+                buff = SpellBuff();
+        }
         player.Zero();
         if (mm8)
             applyMM8Inventory(emptyNativeCharacter, emptyNativeInventory, &player.inventory);
@@ -850,6 +866,8 @@ void Party::Reset() {
     PartyTimes.shopBanTimes.fill(Time());
 
     pPickedItem.itemId = ITEM_NULL;
+    if (engine->gameTitle() == GameTitle::MM8)
+        beginMM8NewSessionBacking(*this);
 }
 
 void Party::yell() {

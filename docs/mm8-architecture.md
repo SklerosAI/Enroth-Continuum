@@ -341,7 +341,25 @@ appearance and recovery over the original character backing. Appearance requires
 than live global title dispatch. Unsupported condition slots, portrait/voice bindings and foreign learned skills or
 spells refuse conversion. A separate flag group maps all 512 numeric award bits and 512 player-event bits without
 award notification side effects. Checked native bit access preserves adjacent bytes and uses one-based, MSB-first
-numbering. These groups leave resistances, buffs, beacons and other unmapped bytes unchanged.
+numbering. Each field group changes only its own bytes.
+
+`MM8CharacterResistances` retains eleven unsigned base words and eleven unsigned bonus words. The runtime bridge
+maps only the seven proven Fire, Air, Water, Earth, Spirit, Mind and Body pairs. The other four positions remain
+opaque native storage. Values above 32767 refuse projection into the current signed runtime fields, and negative
+runtime values refuse capture. This storage adapter does not repair resistance getters or establish racial bonuses.
+
+`MM8CharacterBuffs` retains all 27 native personal buffs. Explicit mapping includes Water Breathing at native slot
+23 and the three racial slots, without borrowing party-buff caster identities. Runtime projection currently requires
+nonnegative expiry, mastery 0 through 4 and zero caster, flags and overlay metadata. Raw access retains every other
+encoding. Runtime reset/expiry sentinels and active overlay ownership still need explicit native lifecycle conversion.
+These limits prevent normalization of unknown metadata and do not enable playable session admission.
+
+`MM8CharacterUsage` retains seven 32-bit black-potion receipts in native Luck, Speed, Intelligence, Endurance,
+Personality, Accuracy and Might order, plus unsigned daily Divine Intervention and Armageddon counters. Runtime
+projection requires canonical receipt booleans and counters within the platform's `char` capacity. It does not impose
+spell eligibility caps while decoding. Noncanonical receipts and wider counters remain lossless in raw backing.
+The Fire Spike counter, neighboring reset-tail bytes and other fields stay untouched. Applying this group neither
+consumes a potion nor performs the native active-party daily reset.
 
 `MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
 Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact

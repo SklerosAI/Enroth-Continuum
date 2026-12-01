@@ -139,10 +139,10 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,384 unit tests with three expected MM6 reference-data skips and all 137
+The latest integration checkpoint passes 1,402 unit tests with three expected MM6 reference-data skips and all 137
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals. Unsupported values refuse conversion while original backing is retained. Unmapped
-effects, other character fields and whole-session reconstruction remain open.
+buff metadata/lifecycles, other character fields and whole-session reconstruction remain open.
 Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
 indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
 Explicit footprints avoid a global MM7 table, and vacated slots retain current maximum charges and padding.
@@ -162,6 +162,12 @@ actor/sprite and indoor/outdoor delta overloads preserve their native item backi
 are available for the producer integration gate. Numeric awards and player-event bits project across all 50 records
 without award notification side effects. The default live delta route stays unchanged until reachable item producers
 and map read/write paths are integrated together. These additions do not open session-save admission.
+The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots with
+neutral metadata, black-potion receipts and daily Divine Intervention/Armageddon counters. Raw groups preserve
+unsigned values and opaque bytes. Runtime projection refuses signed narrowing, noncanonical receipts, unsupported
+buff metadata and reset/expiry sentinels. All 50 records participate, including inactive characters and late refusal.
+The 25 focused field-group cases and fresh-process MM7 save pair pass. Gameplay getter repairs, native lifecycle
+conversion, active overlays and complete character/session ownership remain open.
 
 The current explicit wire controls and owned-map chest sweep pass, alongside 32 focused MM7 and five MM6 controls
 and a fresh-process MM7 write/reload pair. The

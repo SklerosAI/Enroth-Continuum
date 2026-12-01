@@ -65,7 +65,12 @@ current vacated metadata and refused unsupported graphs. The party projection ch
 inactive refusal. `MM8ItemLeaves.*` covers world null/marker roles, strict default-null refusal and pure generated
 creation/rebinding. `MM8ChestSnapshot.*` covers all 140 physical chest owners, hidden stash records, opaque matrix
 tails and late refusal. `MM8CharacterFlagsSnapshot.*` checks numeric award/player-event bit boundaries and full
-record preservation. These do not activate live item producers or establish playable save/load.
+record preservation. `MM8CharacterResistances.*` checks unsigned raw banks, seven explicit pairs, retained opaque
+positions and refused signed narrowing. `MM8CharacterBuffs.*` covers all 27 personal slots, unsigned powers, raw
+metadata preservation and strict expiry/mastery/metadata refusal. `MM8CharacterUsage.*` checks native potion order,
+raw receipt/counter bits, canonical booleans and platform counter limits. The party projection composes these groups
+across inactive records too, including refusal after earlier edits. These do not activate live item producers or
+establish playable save/load.
 
 ## Game tests
 

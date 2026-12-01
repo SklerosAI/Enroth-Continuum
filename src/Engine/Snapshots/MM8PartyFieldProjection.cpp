@@ -5,6 +5,9 @@
 
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8CharacterSnapshot.h"
+#include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Engine/Snapshots/MM8CharacterResistances.h"
+#include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
 
 #include "Utility/Exception.h"
@@ -30,6 +33,9 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
         applyMM8CharacterConditions(record, &_party->pCharacters.rosterAt(index));
         applyMM8CharacterAppearance(record, _portraits, &_party->pCharacters.rosterAt(index));
         applyMM8CharacterRecovery(record, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterResistances(record, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterBuffs(readMM8CharacterBuffs(record), &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterUsage(readMM8CharacterUsage(record), &_party->pCharacters.rosterAt(index));
         applyMM8Inventory(record, _inventoryContext, &_party->pCharacters.rosterAt(index).inventory);
     }
     const std::vector<size_t> members(nativeMembers.begin(), nativeMembers.end());
@@ -65,6 +71,9 @@ MM8PartyRecord MM8PartyFieldProjection::capture() const {
         captureMM8CharacterConditions(character, record, &record);
         captureMM8CharacterAppearance(character, record, _portraits, &record);
         captureMM8CharacterRecovery(character, record, &record);
+        captureMM8CharacterResistances(character, record, &record);
+        replaceMM8CharacterBuffs(captureMM8CharacterBuffs(character), &record);
+        replaceMM8CharacterUsage(captureMM8CharacterUsage(character), &record);
         captureMM8Inventory(character.inventory, record, _inventoryContext, &record);
         staged.replaceCharacter(index, record);
     }

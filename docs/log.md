@@ -252,3 +252,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   delta formats, plus pure generated-item creation/rebind helpers and numeric character award/event flags.
   Unit/MM8 suites, the owned-map chest sweep, focused legacy controls and a fresh-process MM7 save pair pass.
   Live producer activation, whole-session saves and extended custom roster storage remain open.
+- 2026-11-30: Added detached native MM8 resistance, personal-buff and potion/daily-use field groups across all 50
+  records. Raw bits remain lossless and unsupported runtime representations refuse before publication. Focused
+  field controls, unit/MM8 suites and a fresh-process MM7 save pair pass. Complete character/session ownership,
+  native lifecycle conversion and extended custom character persistence remain open.

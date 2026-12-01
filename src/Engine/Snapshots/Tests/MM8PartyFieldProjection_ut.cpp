@@ -7,6 +7,9 @@
 
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
+#include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Engine/Snapshots/MM8CharacterResistances.h"
+#include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
 
 #include "Utility/Exception.h"
@@ -49,6 +52,27 @@ static MM8PartyRecord nativeFixture() {
         character.setVoice((index + 1) % 28); // Deliberately a different sex: native default sex follows the face.
         character.setPreviousFace((index + 2) % 28);
         character.setPreviousVoice((index + 3) % 28);
+        MM8CharacterResistances resistances;
+        for (int slot = 0; slot < 11; ++slot) {
+            resistances.base[slot] = 100 * slot + index;
+            resistances.bonus[slot] = 200 * slot + index;
+        }
+        resistances.base[4] = 65535; // Unmapped native words stay opaque to the runtime bridge.
+        resistances.bonus[10] = 65534;
+        replaceMM8CharacterResistances(resistances, &character);
+        MM8CharacterBuffs buffs;
+        for (int slot = 0; slot < 27; ++slot) {
+            buffs.buffs[slot].expireTimeTicks = 1000 + 27 * index + slot;
+            buffs.buffs[slot].power = 65535 - slot;
+            buffs.buffs[slot].mastery = slot % 5;
+        }
+        replaceMM8CharacterBuffs(buffs, &character);
+        MM8CharacterUsage usage;
+        for (size_t slot = 0; slot < 7; ++slot)
+            usage.pureStatPotionUsed[slot] = (index + slot) % 2;
+        usage.divineInterventionCasts = index + 5;
+        usage.armageddonCasts = index + 7;
+        replaceMM8CharacterUsage(usage, &character);
         Blob bytes;
         serialize(character, &bytes);
         std::string opaque(bytes.str());
@@ -134,6 +158,18 @@ UNIT_TEST(MM8PartyFieldProjection, AllFiftyRecordsAndNonadjacentOrderRoundTripWi
         EXPECT_EQ(party.pCharacters.rosterAt(index).uCurrentFace, index % 28);
         EXPECT_EQ(party.pCharacters.rosterAt(index).uVoiceID, (index + 1) % 28);
         EXPECT_EQ(party.pCharacters.rosterAt(index).uSex, index % 2 ? SEX_FEMALE : SEX_MALE);
+        EXPECT_EQ(party.pCharacters.rosterAt(index).sResSpiritBase, 600 + index);
+        EXPECT_EQ(party.pCharacters.rosterAt(index).sResBodyBase, 800 + index);
+        EXPECT_EQ(party.pCharacters.rosterAt(index).sResSpiritBonus, 1200 + index);
+        EXPECT_EQ(party.pCharacters.rosterAt(index).sResPhysicalBase, 0);
+        const SpellBuff &mistform = party.pCharacters.rosterAt(index).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM];
+        EXPECT_EQ(mistform.expireTime.ticks(), 1026 + 27 * index);
+        EXPECT_EQ(mistform.power, 65509);
+        EXPECT_EQ(mistform.caster, 0);
+        EXPECT_EQ(party.pCharacters.rosterAt(index)._pureStatPotionUsed[ATTRIBUTE_LUCK], index % 2 != 0);
+        EXPECT_EQ(party.pCharacters.rosterAt(index)._pureStatPotionUsed[ATTRIBUTE_SPEED], (index + 1) % 2 != 0);
+        EXPECT_EQ(party.pCharacters.rosterAt(index).uNumDivineInterventionCastsThisDay, index + 5);
+        EXPECT_EQ(party.pCharacters.rosterAt(index).uNumArmageddonCasts, index + 7);
     }
     EXPECT_EQ(party.pCharacters.rosterIdAt(1), 49);
     EXPECT_EQ(party.uCurrentYear, 1172);
@@ -270,4 +306,74 @@ UNIT_TEST(MM8PartyFieldProjection, UnsupportedLateInactiveInventoryCannotPublish
     const std::string before = bytesOf(invalid);
     EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), inventoryContext()), Exception);
     EXPECT_EQ(bytesOf(invalid), before);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, InactiveResistanceAndPersonalBuffEditsPreserveOriginalRecordOwners) {
+    const MM8PartyRecord original = nativeFixture();
+    MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
+    Character &inactive = projected.party().pCharacters.rosterAt(48);
+    inactive.sResSpiritBase = 32767;
+    inactive.sResBodyBase = 12345;
+    inactive.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].power = 65535;
+    inactive._pureStatPotionUsed[ATTRIBUTE_MIGHT] = true;
+    inactive.uNumArmageddonCasts = 127;
+    MM8PartyRecord expected = original;
+    auto character = expected.character(48);
+    auto resistances = readMM8CharacterResistances(character);
+    resistances.base[6] = 32767;
+    resistances.base[8] = 12345;
+    replaceMM8CharacterResistances(resistances, &character);
+    auto buffs = readMM8CharacterBuffs(character);
+    buffs.buffs[26].power = 65535;
+    replaceMM8CharacterBuffs(buffs, &character);
+    auto usage = readMM8CharacterUsage(character);
+    usage.pureStatPotionUsed[6] = 1;
+    usage.armageddonCasts = 127;
+    replaceMM8CharacterUsage(usage, &character);
+    expected.replaceCharacter(48, character);
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(expected));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+}
+
+UNIT_TEST(MM8PartyFieldProjection, LateInactiveFieldRefusalsDoNotPublishEarlierEdits) {
+    const MM8PartyRecord original = nativeFixture();
+    for (int failure : {0, 1, 2}) {
+        SCOPED_TRACE(failure);
+        MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
+        projected.party().pCharacters.rosterAt(0).health = 12345;
+        Character &inactive = projected.party().pCharacters.rosterAt(48);
+        if (failure == 0)
+            inactive.sResSpiritBase = -1;
+        else if (failure == 1)
+            inactive.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster = 1;
+        else if constexpr (std::numeric_limits<char>::is_signed)
+            inactive.uNumArmageddonCasts = static_cast<char>(-1);
+        else
+            inactive.sResSpiritBase = -1;
+        MM8PartyRecord output = original;
+        EXPECT_THROW(output = projected.capture(), Exception);
+        EXPECT_EQ(bytesOf(output), bytesOf(original));
+        EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+        EXPECT_EQ(projected.party().pCharacters.rosterAt(0).health, 12345);
+
+        MM8PartyRecord invalid = original;
+        auto character = invalid.character(48);
+        if (failure == 1) {
+            auto buffs = readMM8CharacterBuffs(character);
+            buffs.buffs[26].flags = 1;
+            replaceMM8CharacterBuffs(buffs, &character);
+        } else if (failure == 2) {
+            auto usage = readMM8CharacterUsage(character);
+            usage.pureStatPotionUsed[6] = 2;
+            replaceMM8CharacterUsage(usage, &character);
+        } else {
+            auto resistances = readMM8CharacterResistances(character);
+            resistances.base[6] = 32768;
+            replaceMM8CharacterResistances(resistances, &character);
+        }
+        invalid.replaceCharacter(48, character);
+        const std::string before = bytesOf(invalid);
+        EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), MM8InventoryContext({})), Exception);
+        EXPECT_EQ(bytesOf(invalid), before);
+    }
 }

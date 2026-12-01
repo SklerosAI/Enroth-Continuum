@@ -191,7 +191,12 @@ the full suite.
 
 ## Captures
 
-Keep the retained progress capture pool below 100 images across all titles, agents and worktrees.
+Keep a rolling pool of at most 250 retained progress images across all titles, agents and worktrees, all on the SSD.
+Capture the current game surface after each development update and replace the oldest images as the pool fills.
+On this Mac, write new development evidence and captures directly under
+`/Volumes/EnrothDev/Enroth-Continuum/artifacts`; the local compatibility paths also resolve there.
+Use [the SSD launcher](build-and-dev-setup.md#external-development-storage) before starting runners so temporary
+profiles and caches use the external volume too. Include external and legacy linked capture roots in the shared budget.
 Reserve enough space for the entire planned batch before generating images, including retries and replacements.
 Remove obsolete generated captures first when needed, preserving native assets, source, profiles and saves.
 Reservations also require the memory and disk floors above. Keep private cleanup receipts outside Git.

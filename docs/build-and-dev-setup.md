@@ -46,6 +46,34 @@ MM7 uses `enroth-continuum-mm7.ini` and `logs/enroth-continuum-mm7.log`. It can 
 `openenroth.ini` and `logs/openenroth.log`. MM7 startup does not import saves from the data folder. Existing saves with
 colliding names require an explicit transfer choice with both originals preserved.
 
+## External development storage
+
+On the owner's Mac, development tools, auxiliary MM8 worktrees, build outputs and private evidence live on
+`/Volumes/EnrothDev/Enroth-Continuum`. The APFS volume is a sparse image stored at
+`/Volumes/TB/EnrothDevelopment.sparseimage`; TB retains its existing ExFAT format and contents.
+The main title source checkouts and installed game data, profiles and save backups remain local.
+Retained playtest recordings join the external capture artifacts, with their original paths preserved.
+Compatibility symlinks preserve existing toolchain, build and private-evidence paths. Git worktrees retain their
+registered logical paths through these links, so their branches and local changes remain available.
+
+From the local MM8 checkout, mount the image and run development commands with external temporary storage:
+
+```sh
+python3 tools/dev-on-ssd.py -- python3 /path/to/private-runner.py
+python3 tools/dev-on-ssd.py -- /bin/bash -c 'source "$HOME/enroth-tools/env.sh"; cmake --build build --target OpenEnroth_GameTest --parallel 2'
+```
+
+The wrapper sets `TMPDIR`, `TMP`, `TEMP`, `ENROTH_DEV_ROOT` and `ENROTH_ARTIFACT_ROOT` before launching the command.
+Python bytecode and XDG caches also use the external artifact tree. The wrapper verifies the mounted volume belongs
+to the expected image on TB before executing the command.
+Create capture batches beneath `$ENROTH_ARTIFACT_ROOT`; capture-specific guards are documented in [testing](testing.md).
+Private local runners belong there too. New disposable profile tests must inherit the same temporary root in both
+Python and the game process; profile admission still requires the canonical temporary directory and its existing
+ownership and marker checks. Do not recreate linked directories internally when the SSD is absent.
+
+Keep the drive connected during development. After a restart, run the wrapper before opening an external worktree
+or sourcing the linked toolchain environment. Quit development processes before unmounting the image or ejecting TB.
+
 ## External game data
 
 Atlas can select an extracted game-data folder on an external drive through its existing title-specific folder

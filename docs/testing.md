@@ -350,9 +350,21 @@ The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,
 `HousesCapture`, `QuestionCapture`, `TurnBasedCapture` and `MenusCapture`. The tests are spread over the area files
 (`GameTests_MM6Houses.cpp`, `GameTests_MM6Menus.cpp` and so on).
-The output path comes from an env var and must be a normalized `.png` under `/tmp/` or `/private/tmp/`
+The output path comes from an env var and must be a normalized `.png` under `/tmp/`, `/private/tmp/`, or
+`/Volumes/EnrothDev/Enroth-Continuum/artifacts/`
 (`isOffscreenCapturePath` in [OffscreenCaptureForTest.h](../test/Bin/GameTest/OffscreenCaptureForTest.h)). Some MM6
-tests write several frames and take a `/private/tmp/` prefix instead.
+tests have separate destination checks and take a `/private/tmp/` prefix instead. The SSD artifact root supports
+direct capture output, including nested session directories. Traversal, repeated separators and other volume roots
+are rejected by the shared helper.
+For older binaries whose checks accept only temporary paths, `/private/tmp/enroth-captures/` is a compatibility
+link to the external capture directory. Case-specific MM6 prefix guards still apply; point their required prefix at
+external storage before running them. Reserve the full batch with the shared private budget manager at
+`$ENROTH_ARTIFACT_ROOT/maintain-progress-budget.py --reserve N --prune`; it counts resolved external paths so
+compatibility links do not duplicate or hide images.
+Use a rolling limit of 250 images across titles. Capture a fresh image after each development update; reserve
+space first so the oldest frames are replaced before the next image is written. The private single-frame runner is
+`/Volumes/EnrothDev/Enroth-Continuum/artifacts/runners/capture-update.py`, launched through `tools/dev-on-ssd.py`.
+It serializes the budget and game-test locks, records a receipt and verifies the image is physically on the SSD.
 
 The two equipment catalogues require a fresh owner-only directory under `/private/tmp/mm6-equipment-audit/` or
 `/private/tmp/mm7-equipment-audit/`, selected by `MM6_EQUIPMENT_AUDIT_ROOT` or `MM7_EQUIPMENT_AUDIT_ROOT`. They write
@@ -384,7 +396,8 @@ build/test/Bin/GameTest/OpenEnroth_GameTest --game mm6 --offscreen-gl --data-pat
     --test-path test/Data --gtest_also_run_disabled_tests --gtest_filter=MM6OffscreenFrame.DISABLED_HousesCapture
 ```
 
-Captures contain proprietary game frames. Keep them out of Git, under `/tmp/` or the ignored `local-game-data/`.
+Captures contain proprietary game frames. Keep them out of Git. Use the SSD artifact root for development capture
+output. Temporary captures may use `/tmp/` or `/private/tmp/`.
 
 ## Gate runners
 

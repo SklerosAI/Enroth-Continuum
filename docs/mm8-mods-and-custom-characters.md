@@ -105,6 +105,42 @@ The [MM7 Dragoon](mm7-dragoon.md) is the reference for the requested class-level
 HP/SP growth, promotion and save requirements, with optional independent artwork. Native-compatible recruits are
 the first storage and Inn capability. They do not complete new-class registration or custom-model asset delivery.
 
+### Class and appearance registration still required
+
+A registered class form needs a stable namespaced ID and version, separate from the native class byte and the
+appearance ID. Its copied definition must supply starting skills, all mastery ceilings, creation-stat exchanges,
+HP/SP base and growth, mana attribute, training-price policy and explicit promotion edges. Equipment/artifact
+eligibility, resistances, immunities and species attack traits must be explicit too. A native class alias may supply
+verified defaults, but cannot substitute for the saved custom class's mechanics.
+
+Character calculations, creation, skill purchases, trainer offers and transactions, spell eligibility, equipment,
+tooltips, promotion rewards and training must query the same registered form. Native event class operands remain
+the exact sixteen native IDs; custom promotion and quest aliases need explicit bindings. MM7's class-tier arithmetic
+and its Dragoon numeric IDs are not an MM8 registration format. Preserve learned skills/spells separately from a
+form's eligibility and ceilings when a character promotes.
+
+Persist required class/form and appearance/provider identities with versions per retained character. The current
+native-compatible body adapter does not admit arbitrary class or appearance IDs. New capabilities need checked
+native shadows and complete compatibility preflight before world callbacks; missing rules or required assets
+must refuse without changing the selected save. Native parity checks cover all sixteen classes. A Dragoon-style
+acceptance route must additionally cover purchase, mastery, books, casting, level-up, equipment, promotion and
+fresh-process continuation with the registered rules.
+
+### Explicit admission into an existing campaign still required
+
+Loading a larger manifest must not silently append its new instances. An explicit admission transaction selects
+missing stable instance IDs, validates the complete batch, creates only those new bodies and appends them after
+the saved storage bank. Existing bodies, raw backing, occupied order, first-hire receipts and buff references must
+remain unchanged. New bodies begin inactive and unpaid, with initial vitals calculated from the current checked
+campaign calendar and copied rules. Admission consumes no game time or RNG.
+
+The transaction must persist the new body backing, neutral initial fork state and required capability declaration
+as one validated checkpoint, then publish the expanded roster and next backing receipt together. Ordinary retained
+capture keeps its strict shape/provenance guards and never falls back to definition templates. Stale plans and
+pre-commit write failures preserve the live party and original save. A write whose durable outcome is uncertain
+must be reported as unresolved rather than treated as a rollback. Verify native-only and already extended saves,
+selected subsets, later-calendar age thresholds, manifest reordering, late validation failures and fresh reload.
+
 ## Minotaur and Minotaur Lord
 
 The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The

@@ -141,8 +141,8 @@ Otherwise a correct mastery table can coexist with a UI that refuses learning or
 ### Ownership
 
 The implemented [PartyCharacters](../src/Engine/PartyCharacters.h) owns each party's records and exposes an ordered
-active-member range. MM6/MM7 retain four records and four occupied slots. MM8 has 50 roster records, initially one
-occupied slot and a maximum of five. An active slot resolves to its roster record, even when the records are not
+active-member range. MM6/MM7 retain four records and four occupied slots. MM8 has fifty native roster records and
+optional additional retained bodies, initially one occupied slot and a maximum of five. An active slot resolves to its roster record, even when the records are not
 adjacent. Invalid or duplicate mappings fail before replacing the active mapping.
 
 Copies own independent active and inactive records. Moving a staged party into an equal-sized live roster retains

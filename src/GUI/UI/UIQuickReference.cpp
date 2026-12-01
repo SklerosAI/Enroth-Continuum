@@ -11,6 +11,8 @@
 #include "Engine/Timer.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/MM6ReputationEvent.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Objects/NPC.h"
 
 #include "GUI/GUIButton.h"
@@ -35,6 +37,11 @@ GUIWindow_QuickReference::GUIWindow_QuickReference() : GUIWindow(WINDOW_QUICK_RE
     if (engine->gameTitle() == GameTitle::MM6) {
         pBtn_ExitCancel = CreateButton({391, 316}, {74, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, // CreateButton adds a pixel, MM6's is 75x33.
                                        INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE), mm6CharacterScreenExitTextures());
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        GraphicsImage *exit = assets->getLocalizedIcon("but24u");
+        pBtn_ExitCancel = CreateButton("QuickReference_Exit", {520, 450}, {exit->width() - 1, exit->height() - 1}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE), {exit});
+        CreateCharacterButtons();
     } else {
         pBtn_ExitCancel = CreateButton({0x187u, 0x13Cu}, {0x4Bu, 0x21u}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0,
                                        INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE), {ui_buttdesc2});
@@ -92,6 +99,10 @@ void GUIWindow_QuickReference::Update() {
         drawMM6CharacterScreenBorders();
         render->DrawQuad2D(ui_game_quickref_background, {0, 0}); // MM6's quikref is only the box outlines.
         render->DrawQuad2D(mm6CharacterScreenExitTextures()[0], pBtn_ExitCancel->rect.topLeft());
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8-Rel.exe 0x41ACE1 draws the full-width 640x367 background at the screen origin.
+        render->DrawQuad2D(ui_game_quickref_background, {0, 0});
+        render->DrawQuad2D(pBtn_ExitCancel->vTextures[0], pBtn_ExitCancel->rect.topLeft());
     } else {
         render->DrawQuad2D(ui_game_quickref_background, {8, 8});
     }
@@ -123,7 +134,9 @@ void GUIWindow_QuickReference::Update() {
     pY += pFontHeight;
     pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {22, pY}, colorTable.White, localization->str(LSTR_QSPELL), 60, 0);
 
-    int pX = engine->gameTitle() == GameTitle::MM6 ? 91 : 89;
+    const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    // Native 0x41AD21 uses 102 + 108*occupiedSlot, with an 84-pixel text column for each of five members.
+    int pX = isMM8 ? 102 : engine->gameTitle() == GameTitle::MM6 ? 91 : 89;
     for (Character &player : pParty->pCharacters) {
         pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {pX, 18}, ui_character_header_text_color, player.name, 84, 0);
 
@@ -159,10 +172,15 @@ void GUIWindow_QuickReference::Update() {
         pY += pFontHeight;
 
         int pSkillsCount = 0;
-        for (Skill j : allVisibleSkills()) {
-            if (player.pActiveSkills[j]) {
-                ++pSkillsCount;
-            }
+        if (isMM8) {
+            // Native 0x41B10F counts all 39 MM8 skills, including racial abilities and Regeneration.
+            for (int native = 0; native < 39; ++native)
+                if (player.pActiveSkills[*mm8::engineSkill(native)])
+                    ++pSkillsCount;
+        } else {
+            for (Skill j : allVisibleSkills())
+                if (player.pActiveSkills[j])
+                    ++pSkillsCount;
         }
         pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {pX, pY}, colorTable.White, fmt::format("{}", pSkillsCount), 84, 0);
         pY += pFontHeight;
@@ -178,7 +196,7 @@ void GUIWindow_QuickReference::Update() {
         std::string pText = (player.uQuickSpell != SPELL_NONE) ? pSpellStats->pInfos[player.uQuickSpell].pShortName : localization->str(LSTR_NONE);
         pGUIWindow_CurrentMenu->DrawTextInRect(assets->pFontArrus.get(), {pX, pY}, colorTable.White, pText, 84, 0);
 
-        pX += 94;
+        pX += isMM8 ? 108 : 94;
     }
 
     GUIWindow::DrawText(assets->pFontArrus.get(), {22, 323}, colorTable.White, reputationLine(), pGUIWindow_CurrentMenu->frameRect);

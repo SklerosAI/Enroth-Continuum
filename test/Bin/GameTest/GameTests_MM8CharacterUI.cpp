@@ -1,0 +1,265 @@
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <exception>
+#include <string>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/AssetsManager.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
+#include "Engine/Spells/CastSpellInfo.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIGame.h"
+#include "GUI/UI/UISpell.h"
+
+#include "Io/KeyboardActionMapping.h"
+
+#include "Utility/Math/TrigLut.h"
+
+#include "OffscreenCaptureForTest.h"
+
+static void createHero(EngineController &game) {
+    // Creates the MM8 hero with the default class and enters the first map.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++i)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void enterNativeRecruitHouse(EngineController &game, HouseId house) {
+    SCOPED_TRACE(fmt::format("house={}", std::to_underlying(house)));
+    std::string attempts;
+    for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
+        const BLVFace &face = pOutdoor->faces[faceId];
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
+            continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
+            return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
+        }))
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        Vec3f approach = center + face.facePlane.normal * 220;
+        // Aim from the camera at the door's centre, rather than placing the party's feet at its centre.
+        approach.z -= pParty->eyeLevel;
+        const Vec2f delta = center.xy() - approach.xy();
+        game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (current_screen_type == SCREEN_GAME) {
+            try {
+                game.pointMouseAtFace(faceId);
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+            } catch (const std::exception &error) {
+                attempts += fmt::format(" face={} event={} picking={};", faceId, face.eventId, error.what());
+            }
+        }
+        if (current_screen_type == SCREEN_HOUSE) {
+            ASSERT_EQ(window_SpeakInHouse->houseId(), house);
+            return;
+        }
+        attempts += fmt::format(" face={} event={} center=({},{},{}) normal=({},{},{}) screen={};",
+            faceId, face.eventId, center.x, center.y, center.z, face.facePlane.normal.x,
+            face.facePlane.normal.y, face.facePlane.normal.z, std::to_underlying(current_screen_type));
+    }
+    FAIL() << "No authored door entered house: " << attempts;
+}
+
+static void recruitFixture(int roster) {
+    EvtInstruction add(EVENT_Add);
+    add.data.variable_descr.type = VAR_MM8_Players;
+    add.data.variable_descr.value = roster;
+    EXPECT_EQ(EvtInterpreter().executeInstruction(add).type, EVT_FLOW_NEXT);
+}
+
+static void fillFiveSlots() {
+    for (int roster : {2, 3, 4, 5})
+        recruitFixture(roster);
+    ASSERT_EQ(pParty->pCharacters.size(), 5);
+}
+
+static void learnFirstAid() {
+    Character &caster = pParty->pCharacters[0];
+    caster.setSkillValue(SKILL_BODY, CombinedSkillValue(5, MASTERY_NOVICE));
+    caster.setSpellKnown(SPELL_BODY_FIRST_AID, true);
+    caster.mana = 100;
+}
+
+GAME_TEST(MM8CharacterUI, FifthKeySelectsAndCanBeRebound) {
+    createHero(game);
+    fillFiveSlots();
+    EXPECT_EQ(keyboardActionMapping->keyFor(INPUT_ACTION_SELECT_NPC_1), PlatformKey::KEY_DIGIT_5);
+    EXPECT_EQ(keyboardActionMapping->keyFor(INPUT_ACTION_SELECT_CHAR_5), PlatformKey::KEY_DIGIT_5);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    EXPECT_EQ(pParty->activeCharacterIndex(), 4);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    const PlatformKey previous = engine->config->keybindings.SelectChar5.value();
+    engine->config->keybindings.SelectChar5.setValue(PlatformKey::KEY_F7);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(pParty->activeCharacterIndex(), 0);
+    game.pressAndReleaseKey(PlatformKey::KEY_F7);
+    game.tick();
+    EXPECT_EQ(pParty->activeCharacterIndex(), 4);
+    engine->config->keybindings.SelectChar5.setValue(previous);
+}
+
+GAME_TEST(MM8CharacterUI, FifthKeyTargetsTheFifthMemberWithoutAnActiveSelection) {
+    createHero(game);
+    fillFiveSlots();
+    learnFirstAid();
+    for (Character &member : pParty->pCharacters)
+        member.health = 1;
+    game.castSpell(0, SPELL_BODY_FIRST_AID);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    pParty->setActiveCharacterIndex(-1);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    for (int slot = 0; slot < 4; ++slot)
+        EXPECT_EQ(pParty->pCharacters[slot].health, 1);
+    EXPECT_EQ(pParty->pCharacters[4].health, 16);
+}
+
+GAME_TEST(MM8CharacterUI, EmptyKeyboardAndQueuedTargetsLeaveTargetingIntact) {
+    createHero(game);
+    learnFirstAid();
+    pParty->pCharacters[0].health = 1;
+    const int initialSelection = pParty->activeCharacterIndex();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(pParty->activeCharacterIndex(), initialSelection);
+    game.castSpell(0, SPELL_BODY_FIRST_AID);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    auto *targeting = pGUIWindow_CastTargetedSpell.get();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpell_TargetCharacter, 4, 0);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell.get(), targeting);
+    EXPECT_EQ(pParty->pCharacters[0].health, 1);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell.get(), targeting);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(pParty->pCharacters[0].health, 16);
+}
+
+GAME_TEST(MM8CharacterUI, QuickReferenceUsesFiveNativeColumnsAndCountsRacialSkills) {
+    createHero(game);
+    fillFiveSlots();
+    for (int slot = 0; slot < 5; ++slot)
+        pParty->pCharacters[slot].name = fmt::format("Member{}", slot + 1);
+    Character &fifth = pParty->pCharacters[4];
+    fifth.pActiveSkills.fill(CombinedSkillValue());
+    fifth.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(1, MASTERY_NOVICE));
+    fifth.setSkillValue(SKILL_REGENERATION, CombinedSkillValue(1, MASTERY_NOVICE));
+    pParty->pCharacters.rosterAt(49).name = "InactiveOnly";
+    auto textTape = tapes.drawnTexts();
+    auto quadTape = tapes.hudQuads();
+    test.startTaping();
+    game.pressAndReleaseKey(engine->config->keybindings.QuickReference.value());
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+    const auto &frame = textTape.back();
+    for (int slot = 0; slot < 5; ++slot) {
+        const auto name = std::ranges::find(frame, fmt::format("Member{}", slot + 1), &DrawnText::text);
+        ASSERT_NE(name, frame.end());
+        EXPECT_EQ(name->position.y, 18);
+        EXPECT_GE(name->position.x, 102 + 108 * slot);
+        EXPECT_LT(name->position.x, 102 + 108 * slot + 84);
+    }
+    const int skillsY = 47 + 9 * (assets->pFontArrus->GetHeight() + 1);
+    EXPECT_TRUE(std::ranges::any_of(frame, [skillsY](const DrawnText &text) {
+        return text.text == "2" && text.position.y == skillsY && text.position.x >= 534 && text.position.x < 618;
+    }));
+    EXPECT_TRUE(quadTape.flatten().contains(DrawnQuad{"quikref", {0, 0}}));
+    EXPECT_FALSE(std::ranges::any_of(frame, [](const DrawnText &text) { return text.text == "InactiveOnly"; }));
+    pParty->setActiveCharacterIndex(-1);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(pParty->activeCharacterIndex(), 4);
+    EXPECT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+    if (const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH")) {
+        ASSERT_TRUE(isOffscreenCapturePath(capture));
+        writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
+    }
+    game.pressGuiButton("QuickReference_Exit");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8CharacterUI, SoloQuickReferenceRejectsTheEmptyFifthKey) {
+    createHero(game);
+    game.pressGuiButton("Game_QuickReference");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_QUICK_REFERENCE);
+    const int selected = pParty->activeCharacterIndex();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    EXPECT_EQ(pParty->pCharacters.size(), 1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8CharacterUI, FifthKeySelectsWithinTheNativeInn) {
+    createHero(game);
+    fillFiveSlots();
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    EXPECT_EQ(pParty->activeCharacterIndex(), 4);
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}

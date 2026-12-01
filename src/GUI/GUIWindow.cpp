@@ -423,6 +423,16 @@ GUIButton *GUIWindow::CreateButton(std::string id, Pointi position, Sizei dimens
 }
 
 void GUIWindow::CreateCharacterButtons() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        constexpr std::array<InputAction, 5> actions = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2,
+            INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4, INPUT_ACTION_SELECT_CHAR_5};
+        for (int slot = 0; slot < std::ssize(pParty->pCharacters); ++slot) {
+            const Recti rect(mm8HudPortraitPosition(slot), mm8HudPortraitHitSize);
+            CreateButton(fmt::format("Game_Character{}", slot + 1), rect.topLeft(), {rect.w - 1, rect.h - 1}, BUTTON_TYPE_CHARACTER,
+                UIMSG_ShowStatus_Player, UIMSG_SelectCharacter, slot, actions[slot]);
+        }
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         constexpr std::array<InputAction, 4> actions = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2, INPUT_ACTION_SELECT_CHAR_3,
                                                         INPUT_ACTION_SELECT_CHAR_4};

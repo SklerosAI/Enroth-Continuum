@@ -879,6 +879,8 @@ void Game::processQueuedMessages() {
             }
             case UIMSG_CastSpell_TargetCharacter:
                 engine->_messageQueue->clear();
+                if (engine->gameTitle() == GameTitle::MM8 && uMessageParam >= pParty->pCharacters.size())
+                    continue; // A queued empty-slot target must leave the current offer/scroll targeting intact.
                 if (IsEnchantingInProgress) {
                     // Change character while enchanting is active
                     // TODO(Nik-RE-dev): need separate message type

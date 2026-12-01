@@ -31,6 +31,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8TurnBased.cpp
         GameTests_MM8Recruitment.cpp
         GameTests_MM8Inn.cpp
+        GameTests_MM8CharacterUI.cpp
         GameTests_MM8SpellsSF.cpp
         GameTests_MM8Saves.cpp
         GameTests_MM7Vendor.cpp

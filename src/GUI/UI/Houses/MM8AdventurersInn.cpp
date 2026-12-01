@@ -51,9 +51,11 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
         _selected.reset();
     pBtn_ExitCancel = CreateButton("MM8Inn_Exit", {520, 450}, {100, 24}, BUTTON_TYPE_NORMAL, 0,
         UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_BUILDING));
+    constexpr std::array<InputAction, 5> actions = {INPUT_ACTION_SELECT_CHAR_1, INPUT_ACTION_SELECT_CHAR_2,
+        INPUT_ACTION_SELECT_CHAR_3, INPUT_ACTION_SELECT_CHAR_4, INPUT_ACTION_SELECT_CHAR_5};
     for (int slot = 0; slot < static_cast<int>(pParty->pCharacters.size()); ++slot)
         CreateButton(fmt::format("Game_Character{}", slot + 1), mm8HudPortraitPosition(slot), mm8HudPortraitHitSize,
-            BUTTON_TYPE_CHARACTER, 94, UIMSG_SelectCharacter, slot, INPUT_ACTION_INVALID);
+            BUTTON_TYPE_CHARACTER, 94, UIMSG_SelectCharacter, slot, actions[slot]);
     auto action = [&](std::string id, Pointi position, Sizei size, DialogueId dialogue, const std::string &label) {
         CreateButton(id, position, size, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption,
             0x40000000 | generation | std::to_underlying(dialogue), INPUT_ACTION_INVALID, label);

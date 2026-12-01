@@ -103,6 +103,7 @@
 #include "GUI/UI/MM8Hud.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UIMonsterLoot.h"
 #include "GUI/UI/UIMessageScroll.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/Overlay/OverlaySystem.h"
@@ -611,7 +612,9 @@ void Engine::onGameViewportClick() {
         }
 
         if (canRunInteractionEvent()) {
+            beginClickedLootCapture();
             runEvent(EvtContext(EVT_SOURCE_MAP, eventId, pid));
+            finishClickedLootCapture();
         } else {
             engine->_statusBar->setEvent(LSTR_NOBODY_IS_IN_CONDITION);
         }

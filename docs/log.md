@@ -231,3 +231,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-11-30: Installed approved compact skull/chest Fortune controls in Release `b6c2c3044` after five focused
   headless cases and copied-save/startup verification. All 125 protected files remain unchanged. Superseded app
   and stage bundles are removed; a verified save/settings safety snapshot remains outside Git.
+- 2026-12-01: Added MM6/MM7 Fortune's Turn bookshelf book rewards with native weighted choices, separate
+  exhaustion/use limits, inactive-event recipient retention and real mouse-face capture. Focused input, save/reload,
+  disabled-mode and loot/shared-core controls pass. Source only, installed apps unchanged.

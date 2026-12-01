@@ -493,15 +493,16 @@ The Atelier's "Fortune's Turn · MM7" toggle is the launch switch. During play, 
 left pairs a skull in the upper-left square with the monster checkbox to its right. A chest in the lower-left square
 pairs with the chest/other-loot checkbox to its right. An X means on, and hovering either row explains its sources.
 Both change immediately without a relaunch. Monster loot
-controls corpse popups. Chests & other loot controls chest reroll availability, random clicked/event rewards,
+controls corpse popups. Chests & other loot controls chest reroll availability, randomized bookshelf books, random clicked/event rewards,
 bounties, trades and MM7 weapon-enchantment rerolls. Every eligible popup uses the same paused stone frame (`UIMonsterLoot`) with
 Reroll and Take. Item results show the item's art, name, attack or armor stats, magic bonus, value and description
-without identifying the item. Escape takes nothing for a corpse and keeps the current result elsewhere.
+without identifying the item. Escape declines corpse and clicked rewards and keeps bounty, trade and enchantment results.
 
 | Source | What Reroll repeats | What stays |
 |---|---|---|
 | Dead monster with an ungenerated random reward | Gold dice, item-drop chance, treasure level and type | Take grants it once and removes the corpse. Previews restore the artifact ledger. |
 | Clicked heap, decoration or face that yields a random item | The item, at the event's treasure level and type | The event ran once and its other effects don't repeat. Take puts the item in hand. |
+| Randomized bookshelf books | Authored book choices, including duplicate and empty edges | Gates, use counts and exhaustion run once. Fixed and quest rewards stay unchanged. |
 | Monthly town-hall bounty | The monster, from that hall's normal eligible pool | The monthly deadline. A killed or claimed bounty can't be rerolled. |
 | Ore smith services, global events 501 to 503 | The item, at the ore's treasure level and the smith's item type | The ore is consumed once. Take or Escape puts the selected item in hand. |
 | MM6 Circus prize trades, global events 129 to 134 | The item, at the trade's treasure level and item type | The pyramid or keg is consumed once. Take or Escape puts the selected item in hand. |
@@ -511,6 +512,19 @@ Monsters with carried or stored items or gold, fixed drops, authored gold, faile
 deterministic weapon effects and ground items that already exist keep their normal path. Starting a new MM7 game with
 the mod on arms a one-time test setup. On the first visit to Emerald Isle's Dragon's Lair in that session the first live
 dragon is already a lootable corpse. Loading another save cancels it.
+
+The bookshelf source handles the native fixed-book lottery in MM6 and MM7, which does not use the random-item
+generator. It recognizes a pure book-choice branch with a common continuation and retains the exact authored edges.
+Only the chosen book lottery rerolls. MM7's outer scroll-versus-book decision and outer empty outcomes keep their
+native paths, and its existing random-scroll popup still works. Quest gates, messages, use counts and the separate
+exhaustion roll execute once per original interaction. MM6's native four-use shelf remains four-use.
+
+Books use the title's ordinary fixed-item representation, including native identification and MM6 raw backing.
+Previews do not acquire items or mark artifacts collected. Take uses the existing cursor relocation rules, and
+Escape follows the existing clicked-reward decline policy. Fixed quest/lore shelves and mixed non-book lotteries
+are not widened into spellbook generators. Book offers require the launch flag and Chests & other loot checkbox,
+independently of the monster checkbox. Accepted books and native shelf state use the existing title save owners.
+The bookshelf extension is a source change until a rebuilt app is installed.
 
 #### MM6
 
@@ -656,6 +670,9 @@ it as `ENROTH_MM6_ALL_ARTIFACTS=1`, or `0` when off. The MM7 and upstream launch
 - [Chest.cpp](../src/Engine/Objects/Chest.cpp), [UIChest.cpp](../src/GUI/UI/UIChest.cpp),
   [UIMonsterLoot.cpp](../src/GUI/UI/UIMonsterLoot.cpp), [TownHall.cpp](../src/GUI/UI/Houses/TownHall.cpp),
   [MM6FortunesTurn.cpp](../src/GUI/UI/MM6FortunesTurn.cpp), [MM6House.cpp](../src/GUI/UI/Houses/MM6House.cpp)
+- [Bookshelf event capture](../src/Engine/Evt/EvtInterpreter.cpp), [mouse interaction](../src/Engine/Engine.cpp),
+  [MM7 bookshelf controls](../test/Bin/GameTest/GameTests_MM7Bookshelves.cpp),
+  [MM6 Fortune controls](../test/Bin/GameTest/GameTests_MM6FortunesTurn.cpp)
 - [AssetsManager.cpp](../src/Engine/AssetsManager.cpp), [ItemTable.cpp](../src/Engine/Tables/ItemTable.cpp),
   [Item.cpp](../src/Engine/Objects/Item.cpp), [Party.cpp](../src/Engine/Party.cpp),
   [EntitySnapshots.cpp](../src/Engine/Snapshots/EntitySnapshots.cpp)

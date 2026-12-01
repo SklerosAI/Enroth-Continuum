@@ -9,6 +9,7 @@
 #include "Engine/MM6/MM6ItemGenerator.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Party.h"
 #include "Engine/Tables/ItemTable.h"
 
 
@@ -41,7 +42,11 @@ void claimFortuneItem(ItemId itemId) {
 }
 
 void takeFortuneItem(const Item &item) {
-    holdEventItem(item);
+    takeFortuneItem(item, pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1);
+}
+
+void takeFortuneItem(const Item &item, int activeIndex) {
+    holdEventItem(item, activeIndex);
     claimFortuneItem(item.itemId);
 }
 

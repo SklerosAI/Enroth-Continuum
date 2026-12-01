@@ -1,5 +1,10 @@
 #pragma once
 
+#include <functional>
+#include <optional>
+#include <span>
+#include <vector>
+
 #include "Engine/Objects/Actor.h"
 #include "GUI/GUIWindow.h"
 
@@ -9,6 +14,7 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     explicit GUIWindow_MonsterLoot(int actorId);
     GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItemType type, Item firstItem);
     GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItemType type, Item firstItem, Kind kind);
+    GUIWindow_MonsterLoot(std::vector<Item> books, Item firstItem, std::optional<int> recipient);
     explicit GUIWindow_MonsterLoot(HouseId bountyHall);
     GUIWindow_MonsterLoot(int characterIndex, int inventoryIndex, Mastery mastery);
     void Update() override;
@@ -19,6 +25,7 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     const MonsterLootOffer &offer() const { return _offer; }
     bool timerWasPaused() const { return _timerWasPaused; }
     ScreenType previousScreen() const { return _previousScreen; }
+    std::optional<int> bookRecipient() const { return _bookRecipient; }
 
  private:
     void initializeControls();
@@ -34,6 +41,8 @@ class GUIWindow_MonsterLoot : public GUIWindow {
     int _inventoryIndex = -1;
     Mastery _mastery = MASTERY_NONE;
     ItemId _enchantedItemId = ITEM_NULL;
+    std::vector<Item> _books;
+    std::optional<int> _bookRecipient;
 };
 
 void openMonsterLootPopup(int actorId);
@@ -46,6 +55,15 @@ bool monsterLootPopupOpen();
 void beginClickedLootCapture();
 void finishClickedLootCapture();
 bool captureClickedRandomLoot(ItemTreasureLevel level, RandomItemType type);
+/**
+ * Capture an authored book choice, retaining duplicate and empty outcomes as separate random edges.
+ *
+ * @param choices                      Native book choices, including duplicate and empty edges.
+ * @param selectRecipient              Optional synchronous selector, called after the first nonempty book draw.
+ *                                     Its result is retained until Take. The callback itself is not retained.
+ * @return                             Whether a clicked reward was staged.
+ */
+bool captureClickedBookLoot(std::span<const ItemId> choices, std::function<int()> selectRecipient = {});
 
 /**
  * @return                              Whether the running title's Fortune's Turn monster loot checkbox and launch

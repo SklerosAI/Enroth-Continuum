@@ -106,6 +106,9 @@ class EvtInterpreter {
       */
      [[nodiscard]] const EvtInstruction *instructionAt(int step) const;
 
+     /** Capture a pure random-book branch while leaving its common event continuation to execute once. */
+     [[nodiscard]] std::optional<EvtFlow> captureBookshelfReward(const EvtInstruction &ir);
+
      /** Resolve an MM7 Telekinesis active target without changing explicit fixed, party or random targets. */
      [[nodiscard]] EvtTargetCharacter resolveTarget(EvtTargetCharacter who) const;
 

@@ -1,6 +1,6 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-11-30: the installed owner repairs and optional Minotaur Cleric,
+Where Might and Magic VI stands through 2026-12-01: the installed owner repairs and optional Minotaur Cleric,
 the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
@@ -26,6 +26,18 @@ MM6 and MM7 now have separate live **Monster loot** and **Chests & other loot** 
 and similar non-monster sources. The installed compact skull/chest grid replaces the large labelled panel. Each setting
 persists independently, with explanatory hover text.
 See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7) and the installation record below.
+
+## Bookshelf Fortune source follow-up
+
+Fortune's Turn now captures native randomized bookshelf books through mouse and keyboard interaction. The original
+book pool and four-use limit remain, and rerolls do not spend additional uses. Books retain native MM6 item backing.
+The launch flag and Chests & other loot switch are required independently of the monster switch. Fixed quest shelves
+keep their ordinary route. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
+
+Focused headless input checks cover the native book choices, Take/Escape, the four-use limit, disabled controls,
+full inventories, inactive event-recipient selection and RNG order, blocked quicksave during the popup and
+accepted-book/shelf-state normal Save/Load menus.
+The installed app is unchanged. These checks do not replace campaign or physical-input acceptance.
 
 ## Arcomage and Minotaur source follow-up
 

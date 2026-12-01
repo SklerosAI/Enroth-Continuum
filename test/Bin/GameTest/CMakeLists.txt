@@ -33,6 +33,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Saves.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp
+        GameTests_MM7Bookshelves.cpp
         GameTests_MM7Combat.cpp
         GameTests_MonsterSpells.cpp
         GameTests_MM7SessionMods.cpp

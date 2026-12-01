@@ -1,6 +1,6 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-30: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-01: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
@@ -22,6 +22,18 @@ remain. The consolidation also includes the shared rest-overlay lifetime repair 
 Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` replaced
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
+
+## Bookshelf Fortune source follow-up
+
+Fortune's Turn now captures native randomized bookshelf books through actual face clicks and the existing keyboard
+interaction route. The authored book choices retain their empty outcomes, while quest gates and shelf exhaustion
+execute once per interaction. The outer scroll/empty decisions and fixed rewards keep their native behavior.
+The launch flag and Chests & other loot switch are required independently of the monster switch.
+
+Focused headless input checks cover every edge of a native book lottery, Take/Escape, disabled controls, full
+inventories, blocked quicksave during the popup and accepted-book/shelf-state save and normal menu reload.
+These are source checks, not installed or physical-input acceptance. The installed app remains the November 30
+candidate. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
 
 ## Enemy AI source audit
 

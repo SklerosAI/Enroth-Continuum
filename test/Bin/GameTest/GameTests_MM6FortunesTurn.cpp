@@ -1,12 +1,14 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <iterator>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -19,6 +21,10 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/MM6MapByteState.h"
+#include "Engine/Evt/MM6ItemEventWrite.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Graphics/Indoor.h"
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
@@ -39,6 +45,8 @@
 #include "Library/Environment/Interface/Environment.h"
 
 #include "Utility/ScopeGuard.h"
+
+#include "BookshelfForTest.h"
 
 static constexpr std::uint32_t kMerlinLuck = 17; // Item luck that rolls artifact 404, Merlin, at tier 6.
 static constexpr ItemId kMerlin = static_cast<ItemId>(404);
@@ -569,5 +577,215 @@ GAME_TEST(MM6FortuneControls, CompactCheckboxesStayIndependent) {
         EXPECT_EQ((*button)->rect, Recti(2, 453 + row * 13, 25, 12));
         EXPECT_LE((*button)->rect.x + (*button)->rect.w, 28);
         EXPECT_LE((*button)->rect.y + (*button)->rect.h, 480);
+    }
+}
+
+GAME_TEST(MM6FortunesTurn, BookshelfBooksRerollWithoutSpendingExtraUses) {
+    // Gharik's bookshelf granted fixed books outside Fortune's random-item hook. Rerolls must not spend its four uses.
+    ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT(std::filesystem::remove_all(profile));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    engine->config->debug.NoDamage.setValue(true);
+    startNewGameThroughInput(game);
+    engine->config->gameplay.MM6MonsterLootRerollInGame.setValue(false);
+    engine->config->gameplay.MM6OtherLootRerollInGame.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("d18.blv"), Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+    auto usesTape = tapes.custom([] {
+        if (pIndoor->mm6DeltaBytes.empty())
+            return -1;
+        MM6MapByteState state(pIndoor->mm6DeltaBytes);
+        int uses = 0;
+        while (uses < 5 && state.compare(106, uses + 1))
+            ++uses;
+        return uses;
+    });
+    auto itemsTape = tapes.custom([] { return carriedItems().size(); });
+    auto identitiesTape = tapes.custom([] { return carriedItems(); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    for (int use = 0; use < 4; ++use) {
+        ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+        if (use == 1)
+            game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        else
+            game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_TRUE(shownOffer());
+        if (use == 0) {
+            game.pressAndReleaseKey(PlatformKey::KEY_F5);
+            game.tick();
+            ASSERT_TRUE(monsterLootPopupOpen());
+            for (int slot = 0; slot < 5; ++slot)
+                EXPECT_FALSE(std::filesystem::exists(profile / fmt::format("saves/quicksave{}.ec6", slot)));
+        }
+        constexpr std::array<ItemId, 6> expectedBooks = {
+            static_cast<ItemId>(349), static_cast<ItemId>(359), static_cast<ItemId>(362),
+            static_cast<ItemId>(372), static_cast<ItemId>(353), static_cast<ItemId>(350)
+        };
+        std::set<ItemId> books;
+        for (int choice = 0; choice < 6; ++choice) {
+            bookshelf_test::ScopedBookshelfRng rng({choice});
+            clickButton(game, "MonsterLoot_Reroll");
+            EXPECT_TRUE(rng.consumed());
+            ASSERT_TRUE(shownOffer());
+            const Item book = shownOffer()->item;
+            EXPECT_EQ(book.itemId, expectedBooks[choice]);
+            EXPECT_EQ(pItemTable->items[book.itemId].type, ITEM_TYPE_BOOK);
+            ASSERT_TRUE(book.mm6RawRecord);
+            EXPECT_EQ(book.mm6RawRecord->word(0), std::to_underlying(book.itemId));
+            books.insert(book.itemId);
+            EXPECT_EQ(usesTape.back(), use + 1);
+        }
+        EXPECT_EQ(books.size(), 6u);
+        if (use < 3) {
+            clickButton(game, "MonsterLoot_Take");
+            EXPECT_CONTAINS(books, heldTape.back());
+        } else {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        }
+        EXPECT_FALSE(monsterLootPopupOpen());
+    }
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(usesTape, tape(0, 1, 2, 3, 4));
+    EXPECT_EQ(itemsTape.delta(), 3);
+    EXPECT_CONTAINS(screenTape, SCREEN_MONSTER_LOOT);
+    const auto savedItems = identitiesTape.back();
+    const ItemId savedHeld = heldTape.back();
+    saveFromMenu(game);
+    game.goToMainMenu();
+    startNewGameThroughInput(game);
+    loadFromEscapeMenu(game, 1);
+    EXPECT_EQ(usesTape.back(), 4);
+    EXPECT_EQ(itemsTape.back(), itemsTape[0] + 3);
+    EXPECT_EQ(identitiesTape.back(), savedItems);
+    EXPECT_EQ(heldTape.back(), savedHeld);
+    ASSERT_TRUE(pParty->pPickedItem.mm6RawRecord);
+    EXPECT_EQ(pParty->pPickedItem.mm6RawRecord->word(0), std::to_underlying(savedHeld));
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+}
+
+GAME_TEST(MM6FortunesTurn, BookshelfWithoutLaunchOrOtherLootSwitchStaysVanilla) {
+    // A launch flag and the other-loot checkbox are both required. The monster checkbox does not enable shelves.
+    for (int mode : {0, 1}) {
+        SCOPED_TRACE(mode);
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", mode == 0 ? "0" : "1");
+        engine->config->debug.NoActors.setValue(true);
+        engine->config->debug.NoDamage.setValue(true);
+        startNewGameThroughInput(game);
+        engine->config->gameplay.MM6MonsterLootRerollInGame.setValue(true);
+        engine->config->gameplay.MM6OtherLootRerollInGame.setValue(mode == 0);
+        game.teleportTo(pMapTable->GetMapInfo("d18.blv"), Vec3f(), 0);
+        ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+        auto screenTape = tapes.screen();
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        test.startTaping();
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        EXPECT_EQ(screenTape, tape(SCREEN_GAME));
+        ASSERT_NE(heldTape.back(), ITEM_NULL);
+        EXPECT_EQ(pItemTable->items[heldTape.back()].type, ITEM_TYPE_BOOK);
+    }
+}
+
+GAME_TEST(MM6FortunesTurn, BookshelfTakeWithFullInventoriesPreservesHeldItemOnGround) {
+    // A native-backed shelf claim must preserve the previous cursor item when no backpack has space.
+    ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    startNewGameThroughInput(game);
+    game.teleportTo(pMapTable->GetMapInfo("d18.blv"), Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+    Item ring;
+    for (int id = 1; id <= 580; ++id) {
+        if (pItemTable->items[static_cast<ItemId>(id)].type == ITEM_TYPE_RING) {
+            ring = mm6::makeEventItem(17, id);
+            break;
+        }
+    }
+    ASSERT_NE(ring.itemId, ITEM_NULL);
+    for (Character &character : pParty->pCharacters)
+        while (character.inventory.tryAdd(ring)) {}
+    pParty->setHoldingItem(ring);
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto ground = tapes.custom([id = ring.itemId] {
+        int count = 0;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.uObjectDescID && sprite.containing_item.itemId == id)
+                ++count;
+        return count;
+    });
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_TRUE(shownOffer());
+    const ItemId book = shownOffer()->item.itemId;
+    EXPECT_EQ(held, tape(ring.itemId));
+    clickButton(game, "MonsterLoot_Take");
+    EXPECT_EQ(held, tape(ring.itemId, book));
+    EXPECT_EQ(ground.delta(), 1);
+    EXPECT_FALSE(monsterLootPopupOpen());
+}
+
+GAME_TEST(MM6FortunesTurn, BookshelfKeepsInactiveEventRecipientAndRandomOrder) {
+    // With nobody active, staging a book must retain the native stand-in draw and its cursor-relocation recipient.
+    constexpr ItemId herb = static_cast<ItemId>(160);
+    for (bool fixed : {false, true}) {
+        SCOPED_TRACE(fixed);
+        test.prepareForNextTest();
+        ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
+        engine->config->debug.NoActors.setValue(true);
+        engine->config->debug.NoDamage.setValue(true);
+        startNewGameThroughInput(game);
+        engine->config->gameplay.FixInactivePartyEvents.setValue(fixed);
+        game.teleportTo(pMapTable->GetMapInfo("d18.blv"), Vec3f(), 0);
+        ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 62));
+        for (Character &character : pParty->pCharacters)
+            character.inventory.clear();
+        for (int index : {0, 1})
+            pParty->pCharacters[index].conditions.set(CONDITION_SLEEP, pParty->GetPlayingTime());
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+        game.tick();
+        for (int attack = 0; attack < 2; ++attack) {
+            game.pressAndReleaseKey(PlatformKey::KEY_A);
+            game.tick();
+        }
+        ASSERT_FALSE(pParty->hasActiveCharacter());
+        pParty->setHoldingItem(mm6::makeEventItem(17, std::to_underlying(herb)));
+        auto first = tapes.custom([=] { return static_cast<int>(std::ranges::distance(pParty->pCharacters[0].inventory.entries(herb))); });
+        auto chosen = tapes.custom([=] { return static_cast<int>(std::ranges::distance(pParty->pCharacters[3].inventory.entries(herb))); });
+        auto active = tapes.activeCharacterIndex();
+        test.startTaping();
+        {
+            bookshelf_test::ScopedBookshelfRng rng({0}, fixed ? std::optional<int>(1) : std::nullopt);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick();
+            ASSERT_TRUE(monsterLootPopupOpen());
+            EXPECT_TRUE(rng.consumed());
+            EXPECT_EQ(rng.bounds(), fixed ? (std::vector<int>{6, 2}) : (std::vector<int>{6}));
+        }
+        {
+            bookshelf_test::ScopedBookshelfRng rng({1});
+            clickButton(game, "MonsterLoot_Reroll");
+            EXPECT_EQ(rng.bounds(), (std::vector<int>{6}));
+        }
+        clickButton(game, "MonsterLoot_Take");
+        EXPECT_EQ(first, fixed ? tape(0) : tape(0, 1));
+        EXPECT_EQ(chosen, fixed ? tape(0, 1) : tape(0));
+        EXPECT_EQ(active, tape(-1));
     }
 }

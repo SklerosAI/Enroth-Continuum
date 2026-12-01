@@ -7,6 +7,7 @@ add_library(engine_mm8_executable STATIC
     MM8HouseMovies.cpp MM8HouseMovies.h
     MM8Portraits.cpp MM8Portraits.h
     MM8CreationItems.cpp MM8CreationItems.h
+    MM8ItemRecord.cpp MM8ItemRecord.h
     MM8ChestRules.cpp MM8ChestRules.h
     MM8Classes.h MM8Skills.h MM8Spells.h)
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)

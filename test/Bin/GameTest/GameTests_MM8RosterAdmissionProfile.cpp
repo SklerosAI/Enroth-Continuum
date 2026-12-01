@@ -199,6 +199,9 @@ static void selectRetainedAdmission(EngineController &game, std::string_view nam
 
 static void expectAdmittedBank() {
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), 50u);
     ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(alphaId), 50u);
     ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(betaId), 51u);
     EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.admit:unused"));
@@ -229,6 +232,8 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(engine->_mm8SessionResources->view().customRecruits->instances().empty());
     createAdmissionProfileHero(game);
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
     // Labeled inactive-state fixture; all creation/save/load/admission actions use ordinary input.
     pParty->pCharacters.rosterAt(49).name = "Native admission sentinel";
     pParty->SetGold(5000);
@@ -364,6 +369,8 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_AdmitProfile) {
     game.tick(8);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    ASSERT_EQ(pParty->pCharacters.size(), 1u); // New admitted bodies remain inactive until ordinary Hire.
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
     ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(alphaId), 50u);
     ASSERT_EQ(pParty->pCharacters.mm8RosterForInstance(betaId), 51u);
     EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(50));

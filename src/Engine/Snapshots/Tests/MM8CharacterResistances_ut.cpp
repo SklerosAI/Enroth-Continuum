@@ -36,7 +36,7 @@ static MM8CharacterResistances supportedFields() {
     MM8CharacterResistances fields;
     fields.base.fill(65535); // Unowned words must never trigger the signed runtime refusal.
     fields.bonus.fill(32768);
-    for (size_t index : {0u, 1u, 2u, 3u, 6u, 7u, 8u}) {
+    for (size_t index : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 8u, 9u, 10u}) {
         fields.base[index] = 10 + index;
         fields.bonus[index] = 100 + index;
     }
@@ -91,15 +91,15 @@ UNIT_TEST(MM8CharacterResistances, RawBanksRoundTripArbitraryBitsAndOnlySelected
     }
 }
 
-UNIT_TEST(MM8CharacterResistances, ApplyMapsAllSevenPairsWithIndependentSpiritAndBodyAndPreservesOtherRuntimeFields) {
+UNIT_TEST(MM8CharacterResistances, ApplyMapsAllTenStoragePairsWithIndependentSpiritAndBodyAndPreservesPhysical) {
     auto record = patternedRecord(19);
     const auto fields = supportedFields();
     replaceMM8CharacterResistances(fields, &record);
     Character destination = sentinelCharacter();
     applyMM8CharacterResistances(record, &destination);
     EXPECT_EQ(runtimeValues(destination), (std::array<int16_t, 22>{
-        10, 11, 12, 13, -400, -401, 16, 17, 18, -402, -403,
-        100, 101, 102, 103, -410, -411, 106, 107, 108, -412, -413}));
+        10, 11, 12, 13, -400, 15, 16, 17, 18, 19, 20,
+        100, 101, 102, 103, -410, 105, 106, 107, 108, 109, 110}));
     EXPECT_NE(destination.sResSpiritBase, destination.sResBodyBase);
     EXPECT_NE(destination.sResSpiritBonus, destination.sResBodyBonus);
     EXPECT_EQ(destination.name, "Untouched name");
@@ -108,7 +108,7 @@ UNIT_TEST(MM8CharacterResistances, ApplyMapsAllSevenPairsWithIndependentSpiritAn
     EXPECT_EQ(readMM8CharacterResistances(record), fields);
 }
 
-UNIT_TEST(MM8CharacterResistances, CaptureOwnsOnlyFourteenWordsAndSupportsAliasedOriginalDestination) {
+UNIT_TEST(MM8CharacterResistances, CaptureOwnsOnlyTwentyWordsAndSupportsAliasedOriginalDestination) {
     auto record = patternedRecord(31);
     const std::string original = bytesOf(record);
     Character source = sentinelCharacter();
@@ -126,9 +126,16 @@ UNIT_TEST(MM8CharacterResistances, CaptureOwnsOnlyFourteenWordsAndSupportsAliase
     source.sResSpiritBonus = 11;
     source.sResMindBonus = 12;
     source.sResBodyBonus = 32767;
+    source.sResMagicBase = 13;
+    source.sResLightBase = 14;
+    source.sResDarkBase = 15;
+    source.sResMagicBonus = 16;
+    source.sResLightBonus = 17;
+    source.sResDarkBonus = 18;
     std::string expected = original;
-    for (const auto &[index, base, bonus] : std::array<std::array<uint16_t, 3>, 7>{{
-            {0, 0, 7}, {1, 32767, 8}, {2, 2, 9}, {3, 3, 10}, {6, 4, 11}, {7, 5, 12}, {8, 6, 32767}}}) {
+    for (const auto &[index, base, bonus] : std::array<std::array<uint16_t, 3>, 10>{{
+            {0, 0, 7}, {1, 32767, 8}, {2, 2, 9}, {3, 3, 10}, {5, 13, 16},
+            {6, 4, 11}, {7, 5, 12}, {8, 6, 32767}, {9, 14, 17}, {10, 15, 18}}}) {
         writeExpected(&expected, 0x1A08 + 2 * index, base);
         writeExpected(&expected, 0x1A1E + 2 * index, bonus);
     }
@@ -141,6 +148,50 @@ UNIT_TEST(MM8CharacterResistances, CaptureOwnsOnlyFourteenWordsAndSupportsAliase
     EXPECT_EQ(runtimeValues(restored), before);
 }
 
+UNIT_TEST(MM8CharacterResistances, ExtraEvtStorageUsesAuditedOffsetsWithoutOwningLegacyBytesOrPhysical) {
+    auto record = patternedRecord(37);
+    replaceMM8CharacterResistances(supportedFields(), &record);
+    std::string native = bytesOf(record);
+    // Explicit primary EVT offsets, independent of the raw bank's index arithmetic.
+    writeExpected(&native, 0x1A12, 1); // Numeric Magic base selector0x38.
+    writeExpected(&native, 0x1A28, 257); // Numeric Magic bonus selector0x43.
+    writeExpected(&native, 0x1A1A, 0); // Numeric Light base selector0x35.
+    writeExpected(&native, 0x1A30, 511); // Numeric Light bonus selector0x40.
+    writeExpected(&native, 0x1A1C, 32767); // Numeric Dark base selector0x36.
+    writeExpected(&native, 0x1A32, 32766); // Numeric Dark bonus selector0x41.
+    deserialize(Blob::fromString(native), &record);
+    Character runtime = sentinelCharacter();
+    runtime._some_attack_bonus = 1;
+    runtime._melee_dmg_bonus = 2;
+    runtime._ranged_atk_bonus = 3;
+    runtime._ranged_dmg_bonus = 4;
+    runtime.uFullHealthBonus = 5;
+    runtime._health_related = 6;
+    runtime.uFullManaBonus = 7;
+    runtime._mana_related = 8;
+    runtime.uNumFireSpikeCasts = 9;
+    applyMM8CharacterResistances(record, &runtime);
+    EXPECT_EQ(runtime.sResMagicBase, 1);
+    EXPECT_EQ(runtime.sResMagicBonus, 257);
+    EXPECT_EQ(runtime.sResLightBase, 0);
+    EXPECT_EQ(runtime.sResLightBonus, 511);
+    EXPECT_EQ(runtime.sResDarkBase, 32767);
+    EXPECT_EQ(runtime.sResDarkBonus, 32766);
+    EXPECT_EQ(runtime.sResPhysicalBase, -400);
+    EXPECT_EQ(runtime.sResPhysicalBonus, -410);
+    EXPECT_EQ(runtime._some_attack_bonus, 1);
+    EXPECT_EQ(runtime._melee_dmg_bonus, 2);
+    EXPECT_EQ(runtime._ranged_atk_bonus, 3);
+    EXPECT_EQ(runtime._ranged_dmg_bonus, 4);
+    EXPECT_EQ(runtime.uFullHealthBonus, 5);
+    EXPECT_EQ(runtime._health_related, 6);
+    EXPECT_EQ(runtime.uFullManaBonus, 7);
+    EXPECT_EQ(runtime._mana_related, 8);
+    EXPECT_EQ(runtime.uNumFireSpikeCasts, 9);
+    captureMM8CharacterResistances(runtime, record, &record);
+    EXPECT_EQ(bytesOf(record), native); // Includes high-bit index4 and every unrelated byte.
+}
+
 UNIT_TEST(MM8CharacterResistances, EveryOwnedNativeWordAcceptsBoundaryAndRefusesHighBitsBeforeAnyRuntimePublication) {
     auto record = patternedRecord(41);
     auto fields = supportedFields();
@@ -148,7 +199,7 @@ UNIT_TEST(MM8CharacterResistances, EveryOwnedNativeWordAcceptsBoundaryAndRefuses
     replaceMM8CharacterResistances(fields, &record);
     applyMM8CharacterResistances(record, &destination);
     const auto before = runtimeValues(destination);
-    for (size_t index : {0u, 1u, 2u, 3u, 6u, 7u, 8u}) {
+    for (size_t index : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 8u, 9u, 10u}) {
         for (bool bonus : {false, true}) {
             for (uint16_t value : {32768, 65535}) {
                 auto invalid = fields;
@@ -163,7 +214,7 @@ UNIT_TEST(MM8CharacterResistances, EveryOwnedNativeWordAcceptsBoundaryAndRefuses
             }
         }
     }
-    for (size_t index : {0u, 1u, 2u, 3u, 6u, 7u, 8u}) {
+    for (size_t index : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 8u, 9u, 10u}) {
         fields.base[index] = 0;
         fields.bonus[index] = 32767;
     }
@@ -173,11 +224,13 @@ UNIT_TEST(MM8CharacterResistances, EveryOwnedNativeWordAcceptsBoundaryAndRefuses
 
 UNIT_TEST(MM8CharacterResistances, EveryNegativeRuntimeWordRefusesWithoutChangingSourcesOrAliasedOutput) {
     using Field = int16_t Character::*;
-    const std::array<Field, 14> fields = {
+    const std::array<Field, 20> fields = {
         &Character::sResFireBase, &Character::sResAirBase, &Character::sResWaterBase, &Character::sResEarthBase,
-        &Character::sResSpiritBase, &Character::sResMindBase, &Character::sResBodyBase,
+        &Character::sResMagicBase, &Character::sResSpiritBase, &Character::sResMindBase, &Character::sResBodyBase,
+        &Character::sResLightBase, &Character::sResDarkBase,
         &Character::sResFireBonus, &Character::sResAirBonus, &Character::sResWaterBonus, &Character::sResEarthBonus,
-        &Character::sResSpiritBonus, &Character::sResMindBonus, &Character::sResBodyBonus,
+        &Character::sResMagicBonus, &Character::sResSpiritBonus, &Character::sResMindBonus, &Character::sResBodyBonus,
+        &Character::sResLightBonus, &Character::sResDarkBonus,
     };
     auto original = patternedRecord(53);
     replaceMM8CharacterResistances(supportedFields(), &original);

@@ -25,14 +25,19 @@ struct ResistancePair {
     int16_t Character::*bonus;
 };
 
-static constexpr std::array<ResistancePair, 7> ownedPairs = {{
+static constexpr std::array<ResistancePair, 10> ownedPairs = {{
     {0, &Character::sResFireBase, &Character::sResFireBonus},
     {1, &Character::sResAirBase, &Character::sResAirBonus},
     {2, &Character::sResWaterBase, &Character::sResWaterBonus},
     {3, &Character::sResEarthBase, &Character::sResEarthBonus},
+    // Native numeric EVT selectors0x38/0x43 own this pair; no extra combat resistance is inferred.
+    {5, &Character::sResMagicBase, &Character::sResMagicBonus},
     {6, &Character::sResSpiritBase, &Character::sResSpiritBonus},
     {7, &Character::sResMindBase, &Character::sResMindBonus},
     {8, &Character::sResBodyBase, &Character::sResBodyBonus},
+    // Native numeric EVT selectors0x35/0x40 and0x36/0x41 respectively. Physical0x37/0x42 are no-ops.
+    {9, &Character::sResLightBase, &Character::sResLightBonus},
+    {10, &Character::sResDarkBase, &Character::sResDarkBonus},
 }};
 
 MM8CharacterResistances readMM8CharacterResistances(const MM8CharacterRecord &record) {

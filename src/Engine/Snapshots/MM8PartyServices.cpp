@@ -114,8 +114,6 @@ static void requireRuntimeServices(const MM8PartyServices &fields, const MM8Part
         throw Exception("Native MM8 arena byte has no supported state/tier meaning");
     if (fields.armageddonTicks < 0 || fields.armageddonTicks > 417 || fields.armageddonSkill < 0 || fields.armageddonSkill > INT32_MAX - 50)
         throw Exception("MM8 Armageddon timer or damage arithmetic is outside the runtime subset");
-    if (party.armageddonForceCount != 0)
-        throw Exception("MM8 native services do not encode the fork Armageddon impulse budget");
 }
 
 void applyMM8PartyServices(const MM8PartyRecord &record, const MM8PartyServicesContext &context, Party *dst) {
@@ -131,6 +129,8 @@ void applyMM8PartyServices(const MM8PartyRecord &record, const MM8PartyServicesC
         staged->uNumArenaWins[nativeArenaLevels[i]] = fields.arenaWins[i];
     staged->armageddon_timer = Duration::fromTicks(fields.armageddonTicks);
     staged->armageddonDamage = fields.armageddonSkill;
+    // This port-only per-frame budget has no native wire owner. The map-load coordinator cancels the effect.
+    staged->armageddonForceCount = 0;
     *dst = std::move(*staged);
 }
 

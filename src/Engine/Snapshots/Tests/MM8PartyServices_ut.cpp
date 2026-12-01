@@ -209,7 +209,14 @@ UNIT_TEST(MM8PartyServices, LateSemanticApplyRefusalsLeaveAllExistingRuntimeOwne
     }
     replaceMM8PartyServices(original, &record);
     party->armageddonForceCount = 60;
+    auto lateInvalid = original;
+    lateInvalid.armageddonSkill = INT32_MAX;
+    replaceMM8PartyServices(lateInvalid, &record);
     EXPECT_THROW(applyMM8PartyServices(record, context, party.get()), Exception);
+    EXPECT_EQ(party->armageddonForceCount, 60);
+    replaceMM8PartyServices(original, &record);
+    EXPECT_NO_THROW(applyMM8PartyServices(record, context, party.get()));
+    EXPECT_EQ(party->armageddonForceCount, 0);
     EXPECT_EQ(party->mm8BountyBoards, boards);
     auto legacy = serviceParty(GameTitle::MM7);
     EXPECT_THROW(applyMM8PartyServices(record, context, legacy.get()), Exception);
@@ -248,7 +255,9 @@ UNIT_TEST(MM8PartyServices, CurrentEditsCaptureOnlyTheirNativeOwnersAndLateCaptu
     EXPECT_THROW(captureMM8PartyServices(*party, original, context, &captured), Exception);
     EXPECT_EQ(serviceBytes(captured), before);
     party->arenaLevel = ARENA_LEVEL_INVALID;
-    party->armageddonForceCount = 1;
-    EXPECT_THROW(captureMM8PartyServices(*party, original, context, &captured), Exception);
-    EXPECT_EQ(serviceBytes(captured), before);
+    for (int transient : {INT32_MIN, -1, 0, 1, 60, INT32_MAX}) {
+        party->armageddonForceCount = transient;
+        EXPECT_NO_THROW(captureMM8PartyServices(*party, original, context, &captured));
+        EXPECT_EQ(serviceBytes(captured), before);
+    }
 }

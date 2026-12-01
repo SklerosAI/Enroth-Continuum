@@ -42,7 +42,8 @@ void replaceMM8PartyServices(const MM8PartyServices &fields, MM8PartyRecord *rec
  * Checked detached native50 projection. Bounty deadlines retain signed64 ticks without civil-time conversion;
  * killed words must be0/1 and targets must bind the supplied native catalog. Arena state/level is translated
  * explicitly. Armageddon supports a0..417 timer and nonnegative skill whose damage+50 fits signed32; the fork's
- * impulse-budget counter is not a native field and must remain0. Live map-load cancellation is a separate policy.
+ * impulse-budget counter is not a native field: capture ignores it and apply initializes it to0. The coordinator
+ * must cancel the active effect at native map-load preparation before world updates; this is not mid-effect replay.
  * No observers, RNG, globals, resources or gameplay callbacks are consulted. Refusal leaves dst unchanged.
  */
 void applyMM8PartyServices(const MM8PartyRecord &record, const MM8PartyServicesContext &context, Party *dst);

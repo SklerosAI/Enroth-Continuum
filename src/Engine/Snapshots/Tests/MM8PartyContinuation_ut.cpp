@@ -38,7 +38,8 @@ static MM8PartyContinuation runtimeFields() {
     fields.hazardDeadlineTicks = INT32_MIN;
     fields.fallStartZ = INT32_MIN;
     fields.flying = 1;
-    fields.partyFlags = UINT32_MAX;
+    fields.partyFlags = UINT32_MAX & ~0x800u;
+    fields.carriedSpriteIndex = INT32_MIN;
     for (size_t i = 0; i < fields.artifacts.size(); ++i)
         fields.artifacts[i] = i % 2;
     fields.lastRegenerationTicks = Time::fromHours(8).ticks();
@@ -119,6 +120,7 @@ UNIT_TEST(MM8PartyContinuation, IndependentOffsetLedgerReplacesOnlyAuditedBytes)
     integer(0x710, 4, fields.fallStartZ);
     integer(0x714, 4, fields.flying);
     integer(0x5BBF8, 4, fields.partyFlags);
+    integer(0x9E8, 4, fields.carriedSpriteIndex);
     for (size_t i = 0; i < 43; ++i)
         integer(0x7D4 + i, 1, 255);
     integer(0x34, 8, fields.lastRegenerationTicks);
@@ -139,7 +141,8 @@ UNIT_TEST(MM8PartyContinuation, WidenedRawFieldRefusalsPreserveCompleteBacking) 
     using Mutation = std::function<void(MM8PartyContinuation *)>;
     std::vector<Mutation> mutations;
     for (auto member : {&MM8PartyContinuation::yaw, &MM8PartyContinuation::pitch, &MM8PartyContinuation::stableFlightZ,
-                       &MM8PartyContinuation::standingFacet, &MM8PartyContinuation::fallStartZ, &MM8PartyContinuation::hazardDeadlineTicks}) {
+                       &MM8PartyContinuation::standingFacet, &MM8PartyContinuation::fallStartZ, &MM8PartyContinuation::hazardDeadlineTicks,
+                       &MM8PartyContinuation::carriedSpriteIndex}) {
         mutations.push_back([member](auto *f) { f->*member = static_cast<int64_t>(INT32_MIN) - 1; });
         mutations.push_back([member](auto *f) { f->*member = static_cast<int64_t>(INT32_MAX) + 1; });
     }
@@ -175,7 +178,8 @@ UNIT_TEST(MM8PartyContinuation, RuntimeOwnersRoundTripWithHighFlagBitsAndRawOnly
     const auto captured = capture(*party, original);
     gameStartingYear = epoch;
     EXPECT_EQ(bytesOf(captured), bytesOf(original));
-    EXPECT_EQ(std::bit_cast<uint32_t>(std::to_underlying(party->uFlags)), UINT32_MAX);
+    EXPECT_EQ(std::bit_cast<uint32_t>(std::to_underlying(party->uFlags)), UINT32_MAX & ~0x800u);
+    EXPECT_EQ(party->mm8CarriedSpriteIndex, INT32_MIN);
     EXPECT_EQ(party->floor_face_id, 12345);
     EXPECT_EQ(party->pos, Vec3f(1, 2, 3));
     EXPECT_EQ(party->pCharacters.rosterAt(49).name, "separate owner");
@@ -195,6 +199,7 @@ UNIT_TEST(MM8PartyContinuation, LateRuntimeApplyRefusalsNeverPublishEarlierPoseO
         [](auto *f) { f->velocity[2] = 16777217; },
         [](auto *f) { f->velocity[2] = -16777217; },
         [](auto *f) { f->flying = 2; },
+        [](auto *f) { f->partyFlags |= 0x800; },
         [](auto *f) { f->artifacts[42] = 2; },
         [](auto *f) { f->lastRegenerationTicks = -1; },
         [](auto *f) { f->lastRegenerationTicks = INT64_MAX; },
@@ -226,6 +231,7 @@ UNIT_TEST(MM8PartyContinuation, CaptureRefusesNonfiniteFractionalAndUnsafeValues
     using Mutation = std::function<void(Party *)>;
     std::vector<Mutation> mutations = {
         [](Party *p) { p->bFlying = 2; },
+        [](Party *p) { p->uFlags |= static_cast<PartyFlag>(0x800); },
         [](Party *p) { p->last_regenerated = Time::fromTicks(-1); },
         [](Party *p) { p->PartyTimes._s_times[19] = Time::fromTicks(INT64_MAX); },
         [](Party *p) { p->PartyTimes.HistoryEventTimes[28] = Time::fromTicks(-1); },
@@ -304,4 +310,25 @@ UNIT_TEST(MM8PartyContinuation, WrongTitleRefusesBothBridgesWithoutChangingState
     MM8PartyRecord destination = original;
     EXPECT_THROW(captureMM8PartyContinuation(*party, original, &destination), Exception);
     EXPECT_EQ(bytesOf(destination), bytesOf(original));
+}
+
+UNIT_TEST(MM8PartyContinuation, InactiveCarriedSpriteIndexRetainsSignedBitsAndActiveCarrierRefuses) {
+    auto party = detachedParty();
+    EXPECT_EQ(party->mm8CarriedSpriteIndex, 0); // Actual full reset seed, independent of the death sentinel.
+    MM8PartyRecord record = fixture();
+    for (int64_t index : {int64_t{INT32_MIN}, int64_t{-1}, int64_t{0}, int64_t{INT32_MAX}}) {
+        auto fields = runtimeFields();
+        fields.carriedSpriteIndex = index;
+        replaceMM8PartyContinuation(fields, &record);
+        applyMM8PartyContinuation(record, party.get());
+        EXPECT_EQ(party->mm8CarriedSpriteIndex, index);
+        EXPECT_EQ(readMM8PartyContinuation(capture(*party, record)).carriedSpriteIndex, index);
+    }
+    const auto before = bytesOf(capture(*party, record));
+    auto active = readMM8PartyContinuation(record);
+    active.partyFlags |= 0x800;
+    replaceMM8PartyContinuation(active, &record); // Raw-only representation remains lossless.
+    EXPECT_EQ(readMM8PartyContinuation(record), active);
+    EXPECT_THROW(applyMM8PartyContinuation(record, party.get()), Exception);
+    EXPECT_EQ(bytesOf(capture(*party, fixture())), before);
 }

@@ -17,6 +17,7 @@ struct MM8PartyContinuation {
     int64_t fallStartZ = 0;
     uint64_t flying = 0;
     uint64_t partyFlags = 0;
+    int64_t carriedSpriteIndex = 0;
     std::array<uint64_t, 43> artifacts = {};
     int64_t lastRegenerationTicks = 0;
     std::array<int64_t, 53> banTicks = {};
@@ -36,7 +37,10 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
  * encodings must be canonical. Checks explicit MM8 epoch1172 conversions and runtime regeneration interval count.
  * Safely expired ban clocks are supported; event clocks are restricted to nonnegative representable timestamps.
  * The hazard deadline is signed32 at native70C, including negative rollover states. Standing facet stays raw-only
- * pending base-map validation. No reset, observers, RNG or session publication.
+ * pending base-map validation.
+ * Carrier index at9E8 is signed32 and stays unrestricted while flag0x800 is clear. Active native carrying refuses
+ * until its sprite-driven movement owner is implemented, rather than silently ignoring that source state.
+ * No reset, observers, RNG or session publication.
  */
 void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst);
 

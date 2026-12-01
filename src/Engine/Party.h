@@ -331,6 +331,7 @@ struct Party {
     Time _6FC_water_lava_timer;
     int uFallStartZ = 0;
     unsigned int bFlying = 0;
+    int32_t mm8CarriedSpriteIndex = 0; // Native party+9E8. Only consumed while native party flag0x800 is set.
     int hirelingScrollPosition = 0;
     char cNonHireFollowers = 0;  // number of non hireling party guests
 

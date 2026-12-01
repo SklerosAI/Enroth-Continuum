@@ -491,6 +491,39 @@ every fix by class and status against our engine, with GOG 1.0 hook addresses an
 owner decided that MM8 fixes default on. Each is ported as behavior behind a `gameplay.fix_*` flag, never by patching
 the executable.
 
+## Native party defeat
+
+The GOG 1.0 defeat continuation is at `0x4629E2–0x462D53`. It uses one-based quest bit 93, not MM7's
+Emerald Island quest. The clear branch returns to `out01.odm` at `(3766, 7649, 545)` with yaw 1248. The set branch
+returns to `out02.odm` at `(8315, -15562, 277)` with yaw zero. Pitch and velocity clear and fall-start height uses
+the destination Z. The first occupied character becomes selected, independently of its retained roster identity.
+
+Native defeat increments the death counter, clears days without rest, advances time directly by seven days and
+sets carried gold to zero. It does not spend food or bank gold. Only occupied characters receive native award 43,
+clear their conditions and 27 personal buffs, and refill HP/SP using the normal maximum queries after those clears.
+Inactive bodies, membership order, inventory, experience, recruitment receipts and recovery remain separate owners.
+The defeat block does not write the last-regeneration timestamp. Normal subsequent updates still operate on it.
+
+The native `losegame` movie runs before map parking and penalties. The zero-flag save call parks the old map before
+the week passes. It skips external named autosave/quicksave copying and refuses the actual Arena map `d42.blv`.
+Current actors lose aggressor state before parking. Temporary sprites are removed after parking, then particles
+and overlays clear, the 20 party buffs clear and turn-based mode ends. Surviving/disabled actors reset their
+position and HP after respawn, while dead actors remain dead. Native faction classification applies rather than
+MM7's alignment maps and peasant numbers. MM7 hireling/NPC cleanup does not belong to this path.
+
+The preliminary `0x44AC4A` reset clears native party flag `0x800` and writes signed index `-1` at party offset
+`0x9E8`. The sole producer call belongs to SpecialJump's native EVT handler, which creates sprite type 570.
+Movement copies the party position from that sprite while the flag is active. This is unrelated to a held item or
+spell-target selection. The runtime retains the signed index, including arbitrary inactive bits, with a fresh reset
+value of zero and a post-defeat value of `-1`. Active carrying still refuses runtime projection/capture until the
+SpecialJump movement owner is implemented. Raw codecs remain lossless. This is a required remaining native
+capability, not a permanent exclusion or a claim that the opcode is unused by campaign content.
+
+The title-specific [death wrapper](../src/Engine/MM8/MM8PartyDeath.cpp),
+[continuation owner](../src/Engine/Snapshots/MM8PartyContinuation.cpp) and
+[combat-driven controls](../test/Bin/GameTest/GameTests_MM8PartyDeath.cpp) keep these contracts separate from MM7.
+Their source coverage does not establish full campaign or fresh-process post-defeat save acceptance.
+
 ## Open data questions
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.

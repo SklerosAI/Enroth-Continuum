@@ -58,6 +58,7 @@
 #include "Engine/MM6/MM6NewGameSession.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6PartyDeath.h"
+#include "Engine/MM8/MM8PartyDeath.h"
 #include "Engine/MM6/MM6PartyRest.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
@@ -1824,6 +1825,10 @@ void Game::gameLoop() {
             }
             if (engine->gameTitle() == GameTitle::MM6) {
                 mm6::respawnDeadParty();
+                continue;
+            }
+            if (engine->gameTitle() == GameTitle::MM8) {
+                mm8::respawnDeadParty();
                 continue;
             }
             if (uGameState == GAME_STATE_PARTY_DIED) {

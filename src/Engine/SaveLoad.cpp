@@ -418,6 +418,15 @@ std::unordered_map<std::string, Blob> captureMM8MapDeltas(Time visitTime) {
     return result;
 }
 
+void mm8::parkCurrentMapBeforeDeath() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !pParty || !pMapTable ||
+        engine->_currentLoadedMapId < MAP_FIRST || engine->_currentLoadedMapId > MAP_LAST ||
+        (uCurrentlyLoadedLevelType != LEVEL_INDOOR && uCurrentlyLoadedLevelType != LEVEL_OUTDOOR))
+        throw std::runtime_error("MM8 defeat parking requires a loaded MM8 world");
+    if (!isCurrentMapArena())
+        parkCurrentMap();
+}
+
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title) {
     if (engine->gameTitle() == GameTitle::MM8)
         throw std::runtime_error("MM8 session preview cannot encode a save.");

@@ -182,6 +182,7 @@ void Party::zero(bool resetMouseCursor) {
     _6FC_water_lava_timer = Time();
     uFallStartZ = 0;
     bFlying = 0;
+    mm8CarriedSpriteIndex = 0;
     hirelingScrollPosition = 0;
     cNonHireFollowers = 0;
     uCurrentYear = 0;

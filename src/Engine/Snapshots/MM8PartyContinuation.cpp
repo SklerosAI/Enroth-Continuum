@@ -38,7 +38,7 @@ static void writeInteger(std::string *bytes, size_t offset, size_t width, uint64
 
 static void requireWidths(const MM8PartyContinuation &fields) {
     for (int64_t value : {fields.yaw, fields.pitch, fields.stableFlightZ, fields.standingFacet, fields.hazardDeadlineTicks, fields.fallStartZ,
-                          fields.velocity[0], fields.velocity[1], fields.velocity[2]})
+                          fields.velocity[0], fields.velocity[1], fields.velocity[2], fields.carriedSpriteIndex})
         if (value < INT32_MIN || value > INT32_MAX)
             throw Exception("MM8 continuation scalar exceeds its signed32 backing");
     if (fields.flying > UINT32_MAX || fields.partyFlags > UINT32_MAX)
@@ -82,6 +82,8 @@ static void requireRuntimeFields(const MM8PartyContinuation &fields, const Party
     if (party.pCharacters.gameTitle() != GameTitle::MM8)
         throw Exception("MM8 continuation projection needs an MM8 Party");
     requireWidths(fields);
+    if (fields.partyFlags & 0x800)
+        throw Exception("Active native MM8 sprite-carried movement is not implemented");
     if (fields.flying > 1)
         throw Exception("MM8 flying field is not a canonical runtime boolean");
     for (uint64_t value : fields.artifacts)
@@ -134,6 +136,7 @@ MM8PartyContinuation readMM8PartyContinuation(const MM8PartyRecord &src) {
     result.fallStartZ = readSigned(bytes, 0x710, 4);
     result.flying = readUnsigned(bytes, 0x714, 4);
     result.partyFlags = readUnsigned(bytes, 0x5BBF8, 4);
+    result.carriedSpriteIndex = readSigned(bytes, 0x9E8, 4);
     for (size_t i = 0; i < result.artifacts.size(); ++i)
         result.artifacts[i] = readUnsigned(bytes, 0x7D4 + i, 1);
     result.lastRegenerationTicks = readSigned(bytes, 0x34, 8);
@@ -158,6 +161,7 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
     writeInteger(&bytes, 0x710, 4, static_cast<uint64_t>(fields.fallStartZ));
     writeInteger(&bytes, 0x714, 4, fields.flying);
     writeInteger(&bytes, 0x5BBF8, 4, fields.partyFlags);
+    writeInteger(&bytes, 0x9E8, 4, static_cast<uint64_t>(fields.carriedSpriteIndex));
     for (size_t i = 0; i < fields.artifacts.size(); ++i)
         writeInteger(&bytes, 0x7D4 + i, 1, fields.artifacts[i]);
     writeInteger(&bytes, 0x34, 8, static_cast<uint64_t>(fields.lastRegenerationTicks));
@@ -181,6 +185,7 @@ void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst) {
     staged->uFallStartZ = static_cast<int>(fields.fallStartZ);
     staged->bFlying = static_cast<unsigned int>(fields.flying);
     staged->uFlags = PartyFlags(std::bit_cast<int32_t>(static_cast<uint32_t>(fields.partyFlags)));
+    staged->mm8CarriedSpriteIndex = static_cast<int32_t>(fields.carriedSpriteIndex);
     for (size_t i = 0; i < fields.artifacts.size(); ++i)
         staged->mm8GeneratedArtifacts[i] = fields.artifacts[i] != 0;
     staged->last_regenerated = Time::fromTicks(fields.lastRegenerationTicks);
@@ -205,6 +210,7 @@ void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &origina
     fields.fallStartZ = src.uFallStartZ;
     fields.flying = src.bFlying;
     fields.partyFlags = std::bit_cast<uint32_t>(std::to_underlying(src.uFlags));
+    fields.carriedSpriteIndex = src.mm8CarriedSpriteIndex;
     for (size_t i = 0; i < fields.artifacts.size(); ++i)
         fields.artifacts[i] = src.mm8GeneratedArtifacts[i];
     fields.lastRegenerationTicks = src.last_regenerated.ticks();

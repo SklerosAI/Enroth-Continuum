@@ -1,6 +1,7 @@
 #include <array>
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -200,4 +201,73 @@ UNIT_TEST(MM8CharacterRecord, InvalidKnownEncodingsRefuseTypedAccessWithoutChang
         EXPECT_THROW(record.validateKnownFields(), Exception);
         EXPECT_EQ(recordBytes(record), raw);
     }
+}
+
+static void setExpectedInteger(std::string *bytes, size_t offset, size_t width, uint64_t bits) {
+    for (size_t i = 0; i < width; ++i)
+        (*bytes)[offset + i] = static_cast<char>((bits >> (8 * i)) & 0xFF);
+}
+
+UNIT_TEST(MM8CharacterRecord, SignedExperiencePreservesAllEightBytesAndEveryOtherField) {
+    MM8CharacterRecord record = readRecord(arbitraryBytes());
+    std::string expected = recordBytes(record);
+    const std::array<int64_t, 6> values = {
+        std::numeric_limits<int64_t>::min(), -1, 0, 1, 0x100000001LL, std::numeric_limits<int64_t>::max(),
+    };
+    for (int64_t value : values) {
+        SCOPED_TRACE(value);
+        record.setExperience(value);
+        setExpectedInteger(&expected, 0xA0, 8, static_cast<uint64_t>(value));
+        EXPECT_EQ(record.experience(), value);
+        EXPECT_EQ(recordBytes(record), expected);
+        EXPECT_EQ(readRecord(expected).experience(), value);
+    }
+}
+
+UNIT_TEST(MM8CharacterRecord, SignedHealthManaAndLevelsCheckRepresentationBeforeMutation) {
+    struct Scalar {
+        size_t offset;
+        size_t width;
+        int64_t minimum;
+        int64_t maximum;
+        std::function<int64_t(const MM8CharacterRecord &)> read;
+        std::function<void(MM8CharacterRecord *, int64_t)> write;
+    };
+    const std::array<Scalar, 4> fields = {{
+        {0x1BF8, 4, INT32_MIN, INT32_MAX, &MM8CharacterRecord::health, &MM8CharacterRecord::setHealth},
+        {0x1BFC, 4, INT32_MIN, INT32_MAX, &MM8CharacterRecord::mana, &MM8CharacterRecord::setMana},
+        {0x372, 2, INT16_MIN, INT16_MAX, &MM8CharacterRecord::baseLevel, &MM8CharacterRecord::setBaseLevel},
+        {0x374, 2, INT16_MIN, INT16_MAX, &MM8CharacterRecord::levelBonus, &MM8CharacterRecord::setLevelBonus},
+    }};
+    MM8CharacterRecord record = readRecord(arbitraryBytes());
+    std::string expected = recordBytes(record);
+    for (const Scalar &field : fields) {
+        SCOPED_TRACE(field.offset);
+        for (int64_t value : {field.minimum, int64_t{-1}, int64_t{0}, int64_t{1}, field.maximum}) {
+            field.write(&record, value);
+            setExpectedInteger(&expected, field.offset, field.width, static_cast<uint64_t>(value));
+            EXPECT_EQ(field.read(record), value);
+            EXPECT_EQ(recordBytes(record), expected);
+            EXPECT_EQ(field.read(readRecord(expected)), value);
+        }
+        EXPECT_THROW(field.write(&record, field.minimum - 1), Exception);
+        EXPECT_THROW(field.write(&record, field.maximum + 1), Exception);
+        EXPECT_EQ(recordBytes(record), expected);
+    }
+}
+
+UNIT_TEST(MM8CharacterRecord, SkillPointsUseTheCorroboratedUnsignedDwordRange) {
+    MM8CharacterRecord record = readRecord(arbitraryBytes());
+    std::string expected = recordBytes(record);
+    const std::array<uint64_t, 5> values = {0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF};
+    for (uint64_t value : values) {
+        record.setSkillPoints(value);
+        setExpectedInteger(&expected, 0x1BF4, 4, value);
+        EXPECT_EQ(record.skillPoints(), value);
+        EXPECT_EQ(recordBytes(record), expected);
+        EXPECT_EQ(readRecord(expected).skillPoints(), value);
+    }
+    EXPECT_THROW(record.setSkillPoints(uint64_t{1} << 32), Exception);
+    EXPECT_THROW(record.setSkillPoints(std::numeric_limits<uint64_t>::max()), Exception);
+    EXPECT_EQ(recordBytes(record), expected);
 }

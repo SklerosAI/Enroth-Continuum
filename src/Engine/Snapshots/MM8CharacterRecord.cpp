@@ -1,6 +1,7 @@
 #include "MM8CharacterRecord.h"
 
 #include <cstring>
+#include <limits>
 #include <string_view>
 
 #include "Engine/MM8/MM8Classes.h"
@@ -11,6 +12,12 @@
 #include "Utility/Memory/Blob.h"
 
 // Relative offsets corroborated against the native GOG roster loader and spell consumers.
+static constexpr size_t experienceOffset = 0xA0;
+static constexpr size_t healthOffset = 0x1BF8;
+static constexpr size_t manaOffset = 0x1BFC;
+static constexpr size_t skillPointsOffset = 0x1BF4;
+static constexpr size_t baseLevelOffset = 0x372;
+static constexpr size_t levelBonusOffset = 0x374;
 static constexpr size_t nameOffset = 0xA8;
 static constexpr size_t nameWidth = 32;
 static constexpr size_t biographyOffset = 0xC8;
@@ -41,6 +48,64 @@ std::string_view MM8CharacterRecord::biography() const {
 
 void MM8CharacterRecord::setBiography(std::string_view biography) {
     setText(biographyOffset, biographyWidth, biography);
+}
+
+int64_t MM8CharacterRecord::experience() const {
+    return readSignedInteger(experienceOffset, 8);
+}
+
+void MM8CharacterRecord::setExperience(int64_t experience) {
+    writeInteger(experienceOffset, 8, static_cast<uint64_t>(experience));
+}
+
+int32_t MM8CharacterRecord::health() const {
+    return static_cast<int32_t>(readSignedInteger(healthOffset, 4));
+}
+
+void MM8CharacterRecord::setHealth(int64_t health) {
+    if (health < std::numeric_limits<int32_t>::min() || health > std::numeric_limits<int32_t>::max())
+        throw Exception("Native MM8 health does not fit its signed32 backing");
+    writeInteger(healthOffset, 4, static_cast<uint64_t>(health));
+}
+
+int32_t MM8CharacterRecord::mana() const {
+    return static_cast<int32_t>(readSignedInteger(manaOffset, 4));
+}
+
+void MM8CharacterRecord::setMana(int64_t mana) {
+    if (mana < std::numeric_limits<int32_t>::min() || mana > std::numeric_limits<int32_t>::max())
+        throw Exception("Native MM8 mana does not fit its signed32 backing");
+    writeInteger(manaOffset, 4, static_cast<uint64_t>(mana));
+}
+
+uint32_t MM8CharacterRecord::skillPoints() const {
+    return static_cast<uint32_t>(readInteger(skillPointsOffset, 4));
+}
+
+void MM8CharacterRecord::setSkillPoints(uint64_t points) {
+    if (points > std::numeric_limits<uint32_t>::max())
+        throw Exception("Native MM8 skill points do not fit their unsigned32 backing");
+    writeInteger(skillPointsOffset, 4, points);
+}
+
+int MM8CharacterRecord::baseLevel() const {
+    return static_cast<int>(readSignedInteger(baseLevelOffset, 2));
+}
+
+void MM8CharacterRecord::setBaseLevel(int level) {
+    if (level < std::numeric_limits<int16_t>::min() || level > std::numeric_limits<int16_t>::max())
+        throw Exception("Native MM8 base level does not fit its signed16 backing");
+    writeInteger(baseLevelOffset, 2, static_cast<uint64_t>(level));
+}
+
+int MM8CharacterRecord::levelBonus() const {
+    return static_cast<int>(readSignedInteger(levelBonusOffset, 2));
+}
+
+void MM8CharacterRecord::setLevelBonus(int bonus) {
+    if (bonus < std::numeric_limits<int16_t>::min() || bonus > std::numeric_limits<int16_t>::max())
+        throw Exception("Native MM8 level bonus does not fit its signed16 backing");
+    writeInteger(levelBonusOffset, 2, static_cast<uint64_t>(bonus));
 }
 
 Class MM8CharacterRecord::classType() const {
@@ -157,6 +222,29 @@ void MM8CharacterRecord::validateKnownFields() const {
             throw Exception("Native MM8 character learns an unused spell slot {}", native);
         }
     }
+}
+
+uint64_t MM8CharacterRecord::readInteger(size_t offset, size_t width) const {
+    uint64_t value = 0;
+    for (size_t i = 0; i < width; ++i)
+        value |= static_cast<uint64_t>(readByte(offset + i)) << (8 * i);
+    return value;
+}
+
+int64_t MM8CharacterRecord::readSignedInteger(size_t offset, size_t width) const {
+    const uint64_t value = readInteger(offset, width);
+    if (width == 8) {
+        if (value <= static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))
+            return static_cast<int64_t>(value);
+        return -1 - static_cast<int64_t>(~value);
+    }
+    const uint64_t signBit = uint64_t{1} << (8 * width - 1);
+    return value < signBit ? static_cast<int64_t>(value) : static_cast<int64_t>(value) - static_cast<int64_t>(signBit * 2);
+}
+
+void MM8CharacterRecord::writeInteger(size_t offset, size_t width, uint64_t value) {
+    for (size_t i = 0; i < width; ++i)
+        writeByte(offset + i, static_cast<unsigned int>((value >> (8 * i)) & 0xFF));
 }
 
 unsigned int MM8CharacterRecord::readByte(size_t offset) const {

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -28,6 +29,20 @@ class MM8CharacterRecord {
     std::string_view biography() const;
     void setBiography(std::string_view biography);
 
+    /** Audited scalar backing. Native gameplay/new-game restrictions belong to a later runtime adapter. */
+    int64_t experience() const;
+    void setExperience(int64_t experience);
+    int32_t health() const;
+    void setHealth(int64_t health);
+    int32_t mana() const;
+    void setMana(int64_t mana);
+    uint32_t skillPoints() const;
+    void setSkillPoints(uint64_t points);
+    int baseLevel() const;
+    void setBaseLevel(int level);
+    int levelBonus() const;
+    void setLevelBonus(int bonus);
+
     Class classType() const;
     void setClassType(Class classType);
     CombinedSkillValue skill(Skill skill) const;
@@ -52,6 +67,9 @@ class MM8CharacterRecord {
  private:
     friend void deserialize(const Blob &src, MM8CharacterRecord *dst);
     friend void serialize(const MM8CharacterRecord &src, Blob *dst);
+    uint64_t readInteger(size_t offset, size_t width) const;
+    int64_t readSignedInteger(size_t offset, size_t width) const;
+    void writeInteger(size_t offset, size_t width, uint64_t value);
     unsigned int readByte(size_t offset) const;
     unsigned int readWord(size_t offset) const;
     void writeByte(size_t offset, unsigned int value);

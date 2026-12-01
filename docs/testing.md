@@ -60,7 +60,9 @@ Partial runtime projection controls add `MM8CharacterSnapshot.*`, `MM8CharacterS
 cover inactive records and late refusal, and do not establish native session-save admission.
 `MM8ItemRecord.*`, `MM8InventoryRecord.*` and `MM8ItemSnapshot.*` cover raw physical inventory preservation and
 nonempty item scalar projection. Synthetic MM8 gold/potion contexts check union dispatch without MM7 numeric ranges.
-These do not establish inventory placement, item creation/deletion or playable save/load.
+`MM8InventorySnapshot.*` adds exact ordinary-inventory graph round trips, source-backed moves/transfers/removal,
+current vacated metadata and refused unsupported graphs. The party projection checks all 50 inventories and late
+inactive refusal. These do not establish item creation/transformation or playable save/load.
 
 ## Game tests
 
@@ -68,6 +70,12 @@ Game tests live in `test/Bin/GameTest/GameTests_*.cpp`. MM7 tests follow the ups
 (`GameTests_0000.cpp` and so on). MM6 tests are in `GameTests_MM6<Area>.cpp`, with suites named `MM6<Something>`. The
 test framework is in [test/Testing/Game](../test/Testing/Game/GameTest.h): `GAME_TEST`, `TestController`,
 `EngineController` and the tape recorders.
+
+`Inventory.*` in `src/Engine/Objects/Tests/Inventory_ut.cpp` is also a GameTest family. Run it under `--game mm7`
+against MM7 data because its legacy cases assert MM7 item footprints. Its explicit-geometry cases cover detached
+bindings, cached footprints, MM8 table IDs and transactional native clearing. The MM8 Inn input transfer case uses
+synthetic item provenance after authored recruitment. It verifies backing ownership through actual inventory and
+portrait clicks, followed by dismissal/rehire, without claiming native-save import.
 
 ### Options
 

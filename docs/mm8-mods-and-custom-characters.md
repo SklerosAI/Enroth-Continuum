@@ -62,6 +62,10 @@ original backing. It refuses a roster shape other than those 50 records. Extende
 own verified persistence before native capture can support them. An inactive custom character must not be dropped
 to produce a native-shaped output.
 
+The supported native inventory graph uses the same `CharacterInventory` and item-owned backing for active and
+inactive records. Explicit definition footprints and retained empty-slot metadata avoid a separate custom-character
+inventory path. This does not implement extended character storage or a custom definition loader.
+
 ## Minotaur and Minotaur Lord
 
 The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The

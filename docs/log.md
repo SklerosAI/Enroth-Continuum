@@ -244,3 +244,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Owner-local app packaging now uses the original executable's dragon icon. Unit/MM8 suites, focused legacy
   controls, fresh-process save checks and signed-helper icon verification pass. Inventory graphs and session saves
   remain open.
+- 2026-11-30: Added detached ordinary MM8 inventory reconstruction and capture across all 50 roster records,
+  preserving physical indexes, transfers and current vacated metadata. Actual input transfer/Inn retention, unit/MM8
+  suites, periodic legacy suites, enabled reference gates and a fresh-process MM7 save pair pass. New-item factories,
+  whole-session saves and extended custom roster storage remain open.

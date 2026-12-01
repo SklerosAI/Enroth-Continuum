@@ -139,17 +139,21 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,354 unit tests with three expected MM6 reference-data skips and all 132
+The latest integration checkpoint passes 1,365 unit tests with three expected MM6 reference-data skips and all 133
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
-plus audited party globals. Unsupported values refuse conversion while original backing is retained. Inventory,
+plus audited party globals. Unsupported values refuse conversion while original backing is retained. Unmapped
 effects, other character fields and whole-session reconstruction remain open.
-Raw inventory access preserves all 138 stored item records. The nonempty item scalar bridge uses explicit MM8
-definition types and retains native backing through copies. Inventory placement, creation/deletion and whole-session
-capture remain open. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
+Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
+indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
+Explicit footprints avoid a global MM7 table, and vacated slots retain current maximum charges and padding.
+Unsupported graph states refuse rather than being repaired. New-item creation/transformation and whole-session
+capture remain open. A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
+native Inn dismissal/rehire. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
 MM8 helper. The installed preview is unchanged.
-The preceding periodic regular MM7 suite passes 820 cases with 37 expected feature-gated skips, and MM6 passes 658
-with eight expected skips. Focused MM7 controls cover the legacy note/recovery wire, targeted scrolls, hireling input
-and required shared-core regressions. Enabled mod controls
+The periodic regular MM7 suite passes 830 cases with 37 expected feature-gated skips. MM6 passes 655 with 11 skipped
+optional gates. All three patch-reference and inherited-Arcomage cases pass separately when enabled, leaving the
+same eight mod-specific gates as the preceding checkpoint. Focused MM7 controls cover the legacy note/recovery wire,
+targeted scrolls, hireling input and required shared-core regressions. Enabled mod controls
 retain the preceding checkpoint's evidence; exhaustive equipment catalogues and disabled extended gates are outside
 this batch. Native MM8 session saves and ordinary Mac campaign acceptance remain open.
 A fresh-process MM7 write/reload pair passes again, along with ten focused MM7 and four MM6 controls. The

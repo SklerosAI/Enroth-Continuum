@@ -157,7 +157,6 @@ GAME_TEST(Inventory, EntryInvalidation) {
     EXPECT_EQ(entry.zone(), INVENTORY_ZONE_INVALID);
 }
 
-namespace {
 class ScopedInventoryItemTable {
  public:
     explicit ScopedInventoryItemTable(ItemTable *table) : _previous(std::exchange(pItemTable, table)) {}
@@ -167,7 +166,7 @@ class ScopedInventoryItemTable {
     ItemTable *_previous;
 };
 
-Item rawBackedItem(ItemId id) {
+static Item rawBackedItem(ItemId id) {
     Item result(id);
     result.maxCharges = 8;
     result.mm8RawRecord.emplace();
@@ -177,8 +176,6 @@ Item rawBackedItem(ItemId id) {
     result.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xad);
     return result;
 }
-} // namespace
-
 GAME_TEST(Inventory, ExplicitRestoreUsesNativeOnlyIdAndNullTable) {
     ScopedInventoryItemTable table(nullptr);
     Inventory inventory({4, 4}, 5);

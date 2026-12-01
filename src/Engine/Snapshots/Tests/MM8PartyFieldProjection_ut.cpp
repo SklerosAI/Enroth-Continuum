@@ -66,9 +66,52 @@ static MM8PartyRecord nativeFixture() {
     return record;
 }
 
+static MM8InventoryContext inventoryContext() {
+    const std::array<MM8InventoryItemDefinition, 3> definitions = {{
+        {{ITEM_CRUDE_LONGSWORD, ITEM_TYPE_SINGLE_HANDED}, Sizei(2, 1)},
+        {{ITEM_ELVEN_SABER, ITEM_TYPE_SINGLE_HANDED}, Sizei(2, 1)},
+        {{static_cast<ItemId>(802), ITEM_TYPE_MISC}, Sizei(1, 1)}
+    }};
+    return MM8InventoryContext(definitions);
+}
+
+static MM8ItemRecord inventoryItem(ItemId id, int owner, int body = 0) {
+    MM8ItemRecord result;
+    result.setRawDword(MM8ItemDword::NUMBER, std::to_underlying(id));
+    result.setRawDword(MM8ItemDword::FLAGS, 1);
+    result.setRawByte(MM8ItemByte::BODY_SLOT, body);
+    result.setRawByte(MM8ItemByte::MAX_CHARGES, 8);
+    result.setRawByte(MM8ItemByte::OWNER, owner);
+    result.setRawByte(MM8ItemByte::PADDING, 0xA5);
+    return result;
+}
+
+static MM8PartyRecord nativeInventoryFixture() {
+    MM8PartyRecord record = nativeFixture();
+    for (int index = 0; index < 50; ++index) {
+        auto character = record.character(index);
+        character.replaceRawItem(0, inventoryItem(ITEM_CRUDE_LONGSWORD, 37 + index));
+        character.setRawInventoryCell(0, 1);
+        character.setRawInventoryCell(1, -1);
+        character.replaceRawItem(7, inventoryItem(ITEM_ELVEN_SABER, 37 + index, 2));
+        character.setRawEquipmentLink(1, 8);
+        character.replaceRawItem(125, inventoryItem(static_cast<ItemId>(802), 37 + index));
+        character.setRawInventoryCell(125, 126);
+        MM8ItemRecord vacant;
+        vacant.setRawByte(MM8ItemByte::MAX_CHARGES, 100 + index);
+        vacant.setRawByte(MM8ItemByte::PADDING, 199);
+        character.replaceRawItem(33, vacant);
+        // Extra physical storage is retained without assigning it an ordinary runtime inventory slot.
+        vacant.setRawByte(MM8ItemByte::OWNER, 222);
+        character.replaceRawItem(137, vacant);
+        record.replaceCharacter(index, character);
+    }
+    return record;
+}
+
 UNIT_TEST(MM8PartyFieldProjection, AllFiftyRecordsAndNonadjacentOrderRoundTripWithoutPublishing) {
     const MM8PartyRecord original = nativeFixture();
-    MM8PartyFieldProjection projected(original, portraitRules());
+    MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
     const Party &party = projected.party();
     EXPECT_EQ(party.pCharacters.gameTitle(), GameTitle::MM8);
     EXPECT_EQ(party.pCharacters.rosterSize(), 50);
@@ -95,7 +138,7 @@ UNIT_TEST(MM8PartyFieldProjection, AllFiftyRecordsAndNonadjacentOrderRoundTripWi
 
 UNIT_TEST(MM8PartyFieldProjection, EditsAndReorderingRetainInactiveProgressionAndOpaqueBytes) {
     const MM8PartyRecord original = nativeFixture();
-    MM8PartyFieldProjection projected(original, portraitRules());
+    MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
     projected.party().pCharacters.rosterAt(49).health = 400;
     projected.party().pCharacters.rosterAt(20).mm8Biography = "Changed while inactive";
     projected.party().uNumGold = 1234;
@@ -121,7 +164,7 @@ UNIT_TEST(MM8PartyFieldProjection, LateRecordRefusalPreservesOriginalBackingAndC
     const MM8PartyRecord original = nativeFixture();
     for (int failingRecord : {48, 49}) { // Both a late inactive record and the last active record must be checked.
         SCOPED_TRACE(failingRecord);
-        MM8PartyFieldProjection projected(original, portraitRules());
+        MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
         projected.party().pCharacters.rosterAt(0).health = 1234;
         projected.party().pCharacters.rosterAt(failingRecord).experience = std::numeric_limits<uint64_t>::max();
         MM8PartyRecord destination = original;
@@ -134,18 +177,91 @@ UNIT_TEST(MM8PartyFieldProjection, LateRecordRefusalPreservesOriginalBackingAndC
         last.setExperience(-1);
         invalid.replaceCharacter(failingRecord, last);
         const std::string before = bytesOf(invalid);
-        EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules()), Exception);
+        EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), MM8InventoryContext({})), Exception);
         EXPECT_EQ(bytesOf(invalid), before);
     }
 }
 
 UNIT_TEST(MM8PartyFieldProjection, EmptyOrWrongTitleStateCannotBecomeANativeCapture) {
     MM8PartyRecord original = nativeFixture();
-    MM8PartyFieldProjection projected(original, portraitRules());
+    MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
     projected.party().pCharacters.setActiveRosterIds({});
     EXPECT_THROW(projected.capture(), Exception);
     projected.party().pCharacters.configureForTitle(GameTitle::MM7);
     EXPECT_THROW(projected.capture(), Exception);
     original.setActiveRosterIndexes({});
-    EXPECT_THROW(MM8PartyFieldProjection(original, portraitRules()), Exception);
+    EXPECT_THROW(MM8PartyFieldProjection(original, portraitRules(), MM8InventoryContext({})), Exception);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, AllFiftyInventoriesUseOwnedDefinitionsAndRetainPhysicalIdentity) {
+    const MM8PartyRecord original = nativeInventoryFixture();
+    auto context = inventoryContext();
+    MM8PartyFieldProjection projected(original, portraitRules(), context);
+    context = MM8InventoryContext({}); // The projection must own its definition snapshot.
+    for (int index = 0; index < 50; ++index) {
+        const auto &inventory = projected.party().pCharacters.rosterAt(index).inventory;
+        EXPECT_EQ(inventory.size(), 3);
+        ASSERT_TRUE(inventory.entry(0));
+        EXPECT_EQ(inventory.entry(0).geometry(), Recti(0, 0, 2, 1));
+        EXPECT_EQ(inventory.entry(ITEM_SLOT_MAIN_HAND).index(), 7);
+        ASSERT_TRUE(inventory.entry(125));
+        EXPECT_EQ(inventory.entry(125)->itemId, static_cast<ItemId>(802));
+        EXPECT_EQ(inventory.entry(125).geometry(), Recti(13, 8, 1, 1));
+    }
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(original));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+}
+
+UNIT_TEST(MM8PartyFieldProjection, InactiveTransferAndReorderingPreserveItemsAndCurrentVacatedBytes) {
+    const MM8PartyRecord original = nativeInventoryFixture();
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    auto &source = projected.party().pCharacters.rosterAt(20).inventory;
+    auto &target = projected.party().pCharacters.rosterAt(49).inventory;
+    source.entry(0)->maxCharges = 77;
+    Item transferred = source.take(source.entry(0));
+    ASSERT_TRUE(target.tryAdd(Pointi(3, 0), transferred, InventoryItemGeometry{transferred.itemId, Sizei(2, 1)}));
+    EXPECT_EQ(target.entry(Pointi(3, 0)).index(), 1);
+    constexpr std::array<size_t, 3> members = {0, 20, 49};
+    projected.party().pCharacters.setActiveRosterIds(members);
+
+    MM8PartyRecord expected = original;
+    auto character = expected.character(20);
+    MM8ItemRecord sourceItem = character.rawItem(0);
+    sourceItem.setRawByte(MM8ItemByte::MAX_CHARGES, 77);
+    sourceItem.reset();
+    character.replaceRawItem(0, sourceItem);
+    character.setRawInventoryCell(0, 0);
+    character.setRawInventoryCell(1, 0);
+    expected.replaceCharacter(20, character);
+    character = expected.character(49);
+    MM8ItemRecord targetItem = original.character(20).rawItem(0);
+    targetItem.setRawByte(MM8ItemByte::MAX_CHARGES, 77);
+    character.replaceRawItem(1, targetItem);
+    character.setRawInventoryCell(3, 2);
+    character.setRawInventoryCell(4, -4);
+    expected.replaceCharacter(49, character);
+    constexpr std::array<int, 3> nativeMembers = {0, 20, 49};
+    expected.setActiveRosterIndexes(nativeMembers);
+    EXPECT_EQ(bytesOf(projected.capture()), bytesOf(expected));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+}
+
+UNIT_TEST(MM8PartyFieldProjection, UnsupportedLateInactiveInventoryCannotPublishPartialCapture) {
+    const MM8PartyRecord original = nativeInventoryFixture();
+    MM8PartyFieldProjection projected(original, portraitRules(), inventoryContext());
+    projected.party().pCharacters.rosterAt(0).health = 12345;
+    projected.party().pCharacters.rosterAt(48).inventory.entry(125)->maxCharges = 256;
+    MM8PartyRecord output = original;
+    EXPECT_THROW(output = projected.capture(), Exception);
+    EXPECT_EQ(bytesOf(output), bytesOf(original));
+    EXPECT_EQ(bytesOf(projected.originalBacking()), bytesOf(original));
+    EXPECT_EQ(projected.party().pCharacters.rosterAt(0).health, 12345);
+
+    MM8PartyRecord invalid = original;
+    auto character = invalid.character(48);
+    character.replaceRawItem(30, inventoryItem(ITEM_CRUDE_LONGSWORD, 85)); // Nonempty unreferenced physical record.
+    invalid.replaceCharacter(48, character);
+    const std::string before = bytesOf(invalid);
+    EXPECT_THROW(MM8PartyFieldProjection(invalid, portraitRules(), inventoryContext()), Exception);
+    EXPECT_EQ(bytesOf(invalid), before);
 }

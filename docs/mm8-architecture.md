@@ -339,7 +339,7 @@ writing. Recovery is unsigned 16-bit in native consumers. Negative or wider runt
 The detached `MM8CharacterSnapshot` field groups project progression, biography/receipt, attributes, conditions,
 appearance and recovery over the original character backing. Appearance requires explicit MM8 portrait rules rather
 than live global title dispatch. Unsupported condition slots, portrait/voice bindings and foreign learned skills or
-spells refuse conversion. Unmapped inventory, resistances, awards, buffs, beacons and other bytes remain unchanged.
+spells refuse conversion. These scalar groups leave inventory, resistances, awards, buffs, beacons and other bytes unchanged.
 
 `MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
 Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact
@@ -360,9 +360,29 @@ Item-owned native backing follows copies and retains body, owner and padding byt
 lich-jar or reroll meanings. Legacy MM7 item snapshots refuse this backing rather than discard it.
 
 The item field bridge preserves signed charges and expiration, checks standard/special enchantment encodings and
-requires matching native/runtime definition IDs. It does not reconstruct inventory graphs or handle creation,
-transformation or deletion. Native reset preserves maximum charges and padding, so deleting a record cannot simply
-zero all 36 bytes. The current placement helper also needs an MM8-owned item bound before it can cover all table rows.
+requires matching native/runtime definition IDs. Inventory placement and removal belong to the graph adapter.
+Creation and transformations without source backing remain open.
+
+`MM8InventorySnapshot` stages the ordinary 126-record inventory using owned MM8 definition types and footprints.
+Grid and equipment links must regenerate exactly at their original physical indexes. It refuses unsupported
+nonempty orphans, references into the extra records and conflicting body bytes instead of repairing or dropping them.
+The supported body policy requires zero for grid items and the equipment slot for equipped items. This is an adapter
+limit, not proof that every native producer enforces that policy. Existing equipment is not filtered by class eligibility.
+
+The generic `Inventory` accepts matching explicit item geometry and caches placed footprints for later geometry and
+removal. Detached MM8 placement supports its complete native table range without borrowing a global MM7 table or
+adding a second inventory store. Legacy restore wrappers retain their title assumptions and table-free equipment path.
+Item-owned native backing follows source-backed moves and transfers. Empty runtime records also retain native backing,
+so vacating preserves the current maximum charges and padding even after an intervening charge change.
+
+Native reset retains bytes 25 and 27. Ordinary removal applies that reset to the vacated record. Explicit inventory
+clear preflights every represented record, then resets its backing, including already-empty slots. Unchanged capture
+preserves empty opaque bytes verbatim. The extra 12 records stay in original character backing, so this ordinary
+inventory clear is not a complete native character reset. New items from no source backing, template transformations
+and whole-session continuation still need their own verified owners.
+
+The party field projection applies and captures these supported inventories for every native record, including
+inactive characters. A late inactive inventory refusal prevents publication of the entire captured party.
 
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
@@ -451,6 +471,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
+- [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
 - [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
 - [MM8RosterActions.h](../src/Engine/MM8/MM8RosterActions.h), [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
 - [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp), [Inn tests](../test/Bin/GameTest/GameTests_MM8Inn.cpp)

@@ -4,6 +4,7 @@
 
 #include "Engine/MM8/MM8Portraits.h"
 
+#include "MM8InventorySnapshot.h"
 #include "MM8PartyRecord.h"
 
 struct Party;
@@ -12,7 +13,7 @@ struct Party;
  * Detached composition of the audited native party and character field groups over original native backing.
  * Owns all fifty runtime records and their occupied order, independently of the live engine's title.
  *
- * This remains a partial field projection. Inventory, resistances, awards, buffs, beacons and other unmapped
+ * This remains a partial field projection. Resistances, awards, buffs, beacons and other unmapped
  * character fields, party buffs/stocks/timers and session
  * resources are not reconstructed. It must not be published as a playable Party or admitted as a session save.
  * No native new-game backing is fabricated. Future custom instances require extended ownership/persistence;
@@ -20,7 +21,8 @@ struct Party;
  */
 class MM8PartyFieldProjection {
  public:
-    MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits);
+    MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
+                            const MM8InventoryContext &inventoryContext);
     ~MM8PartyFieldProjection();
     MM8PartyFieldProjection(const MM8PartyFieldProjection &) = delete;
     MM8PartyFieldProjection &operator=(const MM8PartyFieldProjection &) = delete;
@@ -36,4 +38,5 @@ class MM8PartyFieldProjection {
     std::unique_ptr<Party> _party;
     MM8PartyRecord _backing;
     mm8::PortraitRules _portraits;
+    MM8InventoryContext _inventoryContext;
 };

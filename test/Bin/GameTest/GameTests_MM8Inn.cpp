@@ -4,6 +4,7 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -18,6 +19,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/NPCTable.h"
@@ -164,7 +166,67 @@ static void dismissSelected(EngineController &game) {
     game.tick();
 }
 
-static void nativeRecruitDismissAndRehire(EngineController &game, const char *capture = nullptr) {
+static std::vector<std::string> inventorySignature(const CharacterInventory &inventory) {
+    std::vector<std::string> result;
+    for (const auto entry : inventory.entries()) {
+        const Recti rectangle = entry.geometry();
+        std::string signature = fmt::format("{}:{}:{},{},{},{}:{}:{}:", entry.index(), std::to_underlying(entry.zone()),
+            rectangle.x, rectangle.y, rectangle.w, rectangle.h, std::to_underlying(entry.slot()), std::to_underlying(entry->itemId));
+        signature += fmt::format("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:", entry->potionPower, entry->goldAmount,
+            entry->standardEnchantment ? std::to_underlying(*entry->standardEnchantment) : -1,
+            entry->standardEnchantmentStrength, std::to_underlying(entry->specialEnchantment), entry->numCharges,
+            entry->maxCharges, std::to_underlying(entry->flags), entry->lichJarCharacterIndex, entry->chestRerollSource,
+            entry->enchantmentExpirationTime.ticks());
+        if (entry->mm8RawRecord) {
+            const auto bytes = entry->mm8RawRecord->bytes();
+            signature.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        }
+        result.push_back(std::move(signature));
+    }
+    return result;
+}
+
+static void transferBackingFixtureThroughInput(EngineController &game, Character *source) {
+    // Inventory-only synthetic provenance after ordinary authored recruitment. This is not native-save import.
+    source->inventory.clear();
+    MM8ItemRecord raw;
+    raw.setRawDword(MM8ItemDword::NUMBER, 1);
+    raw.setRawByte(MM8ItemByte::MAX_CHARGES, 13);
+    raw.setRawByte(MM8ItemByte::OWNER, 91);
+    raw.setRawByte(MM8ItemByte::PADDING, 0xA5);
+    Item marked;
+    applyMM8ItemFields(raw, {ITEM_CRUDE_LONGSWORD, ITEM_TYPE_SINGLE_HANDED}, &marked);
+    ASSERT_TRUE(source->inventory.tryAdd(Pointi(0, 0), marked, InventoryItemGeometry{marked.itemId, marked.inventorySize()}));
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2); // Inventory opens from a queued keyboard action on the following frame.
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(30, 33)); // Native backpack cell (0,0), via inventory click routing.
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, marked.itemId);
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+    EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->rawByte(MM8ItemByte::OWNER), 91);
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(source->inventory.size(), 0);
+    int markedItems = 0;
+    for (const auto entry : pParty->pCharacters[0].inventory.entries())
+        if (entry->mm8RawRecord) {
+            ++markedItems;
+            EXPECT_EQ(entry->itemId, marked.itemId);
+            EXPECT_EQ(entry->maxCharges, 13);
+            EXPECT_EQ(entry->mm8RawRecord->rawByte(MM8ItemByte::OWNER), 91);
+            EXPECT_EQ(entry->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+        }
+    EXPECT_EQ(markedItems, 1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void nativeRecruitDismissAndRehire(EngineController &game, const char *capture = nullptr, bool transferFixture = false) {
     createHero(game);
     // Original first-map doors, topics and delivery unlock; no membership, item or receipt fixtures.
     enterNativeRecruitHouse(game, static_cast<HouseId>(173));
@@ -183,7 +245,12 @@ static void nativeRecruitDismissAndRehire(EngineController &game, const char *ca
     Character *record = &pParty->pCharacters[1];
     record->health = 17;
     record->mana = 11;
-    const auto items = std::ranges::distance(record->inventory.entries());
+    if (transferFixture) {
+        transferBackingFixtureThroughInput(game, record);
+        ASSERT_FALSE(::testing::Test::HasFatalFailure());
+    }
+    const auto items = inventorySignature(record->inventory);
+    const auto heroItems = inventorySignature(pParty->pCharacters[0].inventory);
     enterNativeRecruitHouse(game, static_cast<HouseId>(185));
     EXPECT_FALSE(std::ranges::any_of(window_SpeakInHouse->vButtons, [record](const GUIButton *button) {
         return button->id.starts_with("MM8Inn_Offer") && button->label == record->name;
@@ -201,7 +268,8 @@ static void nativeRecruitDismissAndRehire(EngineController &game, const char *ca
     EXPECT_EQ(&pParty->pCharacters.rosterAt(2), record);
     EXPECT_EQ(record->health, 17);
     EXPECT_EQ(record->mana, 11);
-    EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
+    EXPECT_EQ(inventorySignature(record->inventory), items);
+    EXPECT_EQ(inventorySignature(pParty->pCharacters[0].inventory), heroItems);
     EXPECT_FALSE(innButton("MM8Inn_Dismiss")); // Native first/last occupied slot restriction.
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectCharacter, 4, 0);
     game.tick();
@@ -223,12 +291,17 @@ static void nativeRecruitDismissAndRehire(EngineController &game, const char *ca
     EXPECT_EQ(&pParty->pCharacters[1], record);
     EXPECT_EQ(record->health, 17);
     EXPECT_EQ(record->mana, 11);
-    EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
+    EXPECT_EQ(inventorySignature(record->inventory), items);
+    EXPECT_EQ(inventorySignature(pParty->pCharacters[0].inventory), heroItems);
     exitNativeRecruitHouse(game);
 }
 
 GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     nativeRecruitDismissAndRehire(game);
+}
+
+GAME_TEST(MM8Inn, SourceBackingFollowsInputTransferThenNativeDismissAndRehire) {
+    nativeRecruitDismissAndRehire(game, nullptr, true);
 }
 
 GAME_TEST(MM8OffscreenFrame, DISABLED_InnCapture) {

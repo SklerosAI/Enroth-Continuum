@@ -33,6 +33,9 @@ class MM8ItemRecord {
     uint64_t expirationBits() const;
     void setExpirationBits(uint64_t bits);
 
+    /** Native reset clears the item but retains maximum charges and padding (bytes 25 and 27). */
+    void reset();
+
  private:
     friend void deserialize(const Blob &src, MM8ItemRecord *dst);
     friend void serialize(const MM8ItemRecord &src, Blob *dst);

@@ -18,6 +18,25 @@ static std::string patternedBytes(size_t size, unsigned int seed) {
     return result;
 }
 
+UNIT_TEST(MM8ItemRecord, NativeResetRetainsOnlyMaximumChargesAndPadding) {
+    const std::string original = patternedBytes(MM8ItemRecord::byteSize, 7);
+    MM8ItemRecord record;
+    deserialize(Blob::fromString(original), &record);
+    const MM8ItemRecord copied = record;
+    record.reset();
+    std::string expected(MM8ItemRecord::byteSize, '\0');
+    expected[25] = original[25];
+    expected[27] = original[27];
+    Blob encoded;
+    serialize(record, &encoded);
+    EXPECT_EQ(encoded.str(), expected);
+    serialize(copied, &encoded);
+    EXPECT_EQ(encoded.str(), original);
+    record.reset();
+    serialize(record, &encoded);
+    EXPECT_EQ(encoded.str(), expected);
+}
+
 template<class Record>
 static std::string bytesOf(const Record &record) {
     Blob result;

@@ -51,6 +51,14 @@ void MM8ItemRecord::setExpirationBits(uint64_t bits) {
     writeInteger(0x1C, 8, bits);
 }
 
+void MM8ItemRecord::reset() {
+    const std::byte maximumCharges = _bytes[25];
+    const std::byte padding = _bytes[27];
+    _bytes.fill(std::byte{});
+    _bytes[25] = maximumCharges;
+    _bytes[27] = padding;
+}
+
 uint64_t MM8ItemRecord::readInteger(size_t offset, size_t width) const {
     uint64_t bits = 0;
     for (size_t i = 0; i < width; ++i)

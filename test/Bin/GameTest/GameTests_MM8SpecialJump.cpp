@@ -80,7 +80,7 @@ static void jumpHero(EngineController &game) {
 static void nativeTimedJump(EngineController &game) {
     // Map/quest fixture reaches the original out13 OnTimer path. The native scheduler executes EVT66;
     // there is no replacement event program, direct runEvent, or injected party-carried flag.
-    game.teleportTo(pMapTable->GetMapInfo("out13.odm"), Vec3f(-13312, 12864, 2432));
+    game.teleportTo(pMapTable->GetMapInfo("out13.odm"), Vec3f(-13312, 12864, 2432), 0);
     pParty->_questBits.reset(static_cast<QuestBit>(37));
     engine->_persistentVariables.mapVars[39] = 1;
     for (int frame = 0; frame < 2400; ++frame) {
@@ -97,7 +97,7 @@ static void spaceJumpSurface(EngineController &game) {
     // SYNTHETIC FACE BINDING: six simple authored functions have no base face/decor links in inspected maps.
     // Bind one existing side face to original out02 function491 to isolate real Space input dispatch.
     // This does not claim there is an authored clickable pad at this face.
-    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8315, -15562, 277));
+    game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8315, -15562, 277), 0);
     for (BLVFace &face : pOutdoor->faces) {
         if (face.facePlane.normal.xy().length() < 0.9f || face.boundingBox.z2 - face.boundingBox.z1 < 100)
             continue;

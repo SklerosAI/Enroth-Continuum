@@ -515,6 +515,13 @@ static void refreshMM8HouseResidents() {
 }
 
 void selectHouseNPCDialogueOption(DialogueId topic) {
+    if (engine->gameTitle() == GameTitle::MM8 && topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
+        // The old house may have closed before a queued confirmation is dispatched.
+        if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && pDialogueWindow && currentHouseNpc >= 0 &&
+            std::cmp_less(currentHouseNpc, houseNpcs.size()) && houseNpcs[currentHouseNpc].npc)
+            completeMM8MasteryTraining(houseNpcs[currentHouseNpc].npc);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8 &&
         (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE) &&
         (current_screen_type != SCREEN_HOUSE || !window_SpeakInHouse || currentHouseNpc < 0 ||

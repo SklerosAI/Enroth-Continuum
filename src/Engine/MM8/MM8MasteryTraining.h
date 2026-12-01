@@ -1,0 +1,78 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <string>
+
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Spells/SpellEnums.h"
+
+namespace mm8 {
+
+class Executable;
+
+/** Copied GOG topic dispatch, class ceilings and instruction-derived fees and thresholds. No live state. */
+struct MasteryTrainingRules {
+    std::array<int, 117> topicSkills = {}; // Topics300..416; -1 is the native error route.
+    std::array<std::array<int, kSkillCount>, kClassCount> caps = {};
+    std::array<std::array<int, 3>, kSkillCount> fees = {};
+    std::array<int, 3> minimumRanks = {};
+    int minimumStat = 0;
+    bool operator==(const MasteryTrainingRules &) const = default;
+};
+
+struct MasteryTrainingTopic {
+    int eventId = 0;
+    int nativeSkill = 0;
+    Skill skill = SKILL_INVALID;
+    Mastery mastery = MASTERY_NONE;
+    bool operator==(const MasteryTrainingTopic &) const = default;
+};
+
+/** Permanent base-stat getters include permanent item bonuses, but exclude temporary attribute buffs. */
+struct MasteryTrainingStudent {
+    std::string instanceId;
+    int nativeClass = -1;
+    CombinedSkillValue learned;
+    int intelligence = 0;
+    int personality = 0;
+    int endurance = 0;
+    int gold = 0; // Actual carried gold, not a debug display override.
+    bool canAct = false;
+};
+
+enum class MasteryTrainingStatus {
+    TRAINING_ALLOWED,
+    TRAINING_UNAVAILABLE,
+    TRAINING_NEEDS_PROMOTION,
+    TRAINING_CANNOT_ACT,
+    TRAINING_UNLEARNED,
+    TRAINING_ALREADY_MASTERED,
+    TRAINING_REQUIREMENTS,
+    TRAINING_POOR,
+};
+
+struct MasteryTrainingEvaluation {
+    MasteryTrainingStatus status = MasteryTrainingStatus::TRAINING_UNAVAILABLE;
+    int fee = 0;
+    std::optional<int> promotedClass;
+};
+
+struct MasteryTrainingChange {
+    Skill skill;
+    CombinedSkillValue learned;
+    std::optional<SpellId> unlockedSpell;
+    int fee;
+};
+
+MasteryTrainingRules decodeMasteryTrainingRules(const Executable &exe);
+const MasteryTrainingRules &masteryTrainingRules();
+std::optional<MasteryTrainingTopic> decodeMasteryTrainingTopic(const MasteryTrainingRules &rules, int eventId);
+MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                                 const MasteryTrainingStudent &student);
+/** Returns the entire checked change before publication. Does not change the input, draw RNG or advance time. */
+MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                           const MasteryTrainingStudent &student);
+
+} // namespace mm8

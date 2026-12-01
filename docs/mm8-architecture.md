@@ -136,6 +136,14 @@ Unknown player-reachable behavior blocks admission of that operation rather than
 Trainer, guild, spellbook, inventory and promotion code must consult the same catalog as character calculations.
 Otherwise a correct mastery table can coexist with a UI that refuses learning or equips an illegal item.
 
+Native MM8 mastery teachers use their own topic decoder, copied class ceilings and instruction-derived fees and
+prerequisites in [MM8MasteryTraining](../src/Engine/MM8/MM8MasteryTraining.h). Their two-form promotion guidance does
+not use MM7 class arithmetic or Light/Dark quest requirements. Confirmation rechecks the retained instance, NPC,
+topic, window, map, session epoch, rules, learned state and carried gold before publishing the staged change.
+Racial mastery purchases also unlock the corresponding native learned spell. Ordinary teacher input and native
+record roundtrip controls are in [MM8 mastery tests](../test/Bin/GameTest/GameTests_MM8MasteryTraining.cpp).
+Central runtime verification of this source change remains pending.
+
 ## Character roster and active party
 
 ### Ownership

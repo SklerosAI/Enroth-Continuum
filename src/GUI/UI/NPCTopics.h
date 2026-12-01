@@ -21,4 +21,8 @@ void cancelMM8RecruitmentOffer();
 /** Confirms a current MM8 roster offer. Returns false for an invalid or stale choice. */
 bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData);
 
+/** Native MM8 trainer quotes bind retained identity, NPC, topic, window and session epoch. */
+void cancelMM8MasteryTrainingOffer();
+bool completeMM8MasteryTraining(NPCData *npcData);
+
 extern int gold_transaction_amount;

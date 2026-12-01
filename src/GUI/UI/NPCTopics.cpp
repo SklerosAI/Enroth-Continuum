@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <optional>
 #include <ranges>
+#include <type_traits>
 #include <utility>
 #include <string>
 #include <vector>
@@ -12,6 +14,9 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/MM8/MM8RosterActions.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8MasteryTraining.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "Engine/ArenaEnumFunctions.h"
 #include "Engine/AssetsManager.h"
@@ -41,10 +46,12 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UIDialogue.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/String/Ascii.h"
+#include "Utility/Exception.h"
 
 #include "Library/Logger/Logger.h"
 
@@ -58,10 +65,133 @@ static NPCData *mm8RecruitmentOfferNpc = nullptr;
 static int mm8RecruitmentOfferEvent = 0;
 static std::optional<mm8::RecruitIdentity> mm8RecruitmentOfferIdentity;
 
+struct MM8MasteryOffer {
+    mm8::MasteryTrainingRules rules;
+    mm8::MasteryTrainingTopic topic;
+    mm8::MasteryTrainingStudent student;
+    int npcIndex;
+    std::string npcName;
+    unsigned int portrait;
+    HouseId house;
+    std::array<int, 6> events;
+    size_t rosterIndex;
+    int activeIndex;
+    MapId map;
+    ScreenType screen;
+    const GUIWindow *window;
+    const void *resources;
+    uint64_t session;
+};
+
+static std::optional<MM8MasteryOffer> mm8MasteryOffer;
+
+void cancelMM8MasteryTrainingOffer() {
+    mm8MasteryOffer.reset();
+}
+
 void cancelMM8RecruitmentOffer() {
+    // Existing NPC/house close and speaker-change hooks invalidate every retained MM8 NPC transaction.
+    cancelMM8MasteryTrainingOffer();
     mm8RecruitmentOfferNpc = nullptr;
     mm8RecruitmentOfferEvent = 0;
     mm8RecruitmentOfferIdentity.reset();
+}
+
+static std::array<int, 6> npcEvents(const NPCData &npc) {
+    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+            npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+}
+
+static int nativeNpcIndex(const NPCData *npc) {
+    for (size_t index = 0; index < pNPCStats->pNPCData.size(); ++index)
+        if (&pNPCStats->pNPCData[index] == npc)
+            return static_cast<int>(index);
+    return -1;
+}
+
+static mm8::MasteryTrainingStudent masteryStudent(const mm8::MasteryTrainingTopic &topic) {
+    const Character &character = pParty->activeCharacter();
+    const auto cls = mm8::nativeClass(character.classType);
+    if (!cls)
+        throw Exception("MM8 mastery teacher has no registered class rules for this character");
+    const size_t roster = pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex());
+    return {pParty->pCharacters.mm8BindingForRoster(roster).instanceId, *cls, character.getSkillValue(topic.skill),
+        character.GetBaseIntelligence(), character.GetBasePersonality(), character.GetBaseEndurance(),
+        pParty->uNumGold, character.CanAct()};
+}
+
+static bool currentMasteryOffer(const NPCData *npc) {
+    if (!mm8MasteryOffer || !pDialogueWindow || !pParty->hasActiveCharacter())
+        return false;
+    const auto &offer = *mm8MasteryOffer;
+    const int active = pParty->activeCharacterIndex();
+    const size_t roster = pParty->pCharacters.rosterIdAt(active);
+    return offer.npcIndex == nativeNpcIndex(npc) && offer.npcName == npc->name && offer.portrait == npc->portraitId &&
+        offer.house == npc->house && offer.events == npcEvents(*npc) &&
+        std::ranges::contains(offer.events, topicEventId) && offer.topic.eventId == topicEventId &&
+        offer.window == pDialogueWindow.get() && offer.map == engine->_currentLoadedMapId &&
+        offer.screen == current_screen_type && offer.resources == engine->_mm8SessionResources.get() &&
+        offer.session == mm8SessionBackingGeneration() && offer.activeIndex == active && offer.rosterIndex == roster &&
+        offer.student.instanceId == pParty->pCharacters.mm8BindingForRoster(roster).instanceId &&
+        offer.rules == mm8::masteryTrainingRules();
+}
+
+static std::string mm8MasteryTeacherText(NPCData *npc) {
+    if (!currentMasteryOffer(npc))
+        return pNPCTopics[127].pText;
+    const auto &offer = *mm8MasteryOffer;
+    const auto student = masteryStudent(offer.topic);
+    const auto evaluation = mm8::evaluateMasteryTraining(offer.rules, offer.topic, student);
+    using enum mm8::MasteryTrainingStatus;
+    switch (evaluation.status) {
+    case TRAINING_ALLOWED:
+        return localization->format(LSTR_BECOME_S_IN_S_FOR_LU_GOLD, localization->masteryNameLong(offer.topic.mastery),
+            localization->skillName(offer.topic.skill), evaluation.fee);
+    case TRAINING_NEEDS_PROMOTION:
+        return localization->format(LSTR_YOU_HAVE_TO_BE_PROMOTED_TO_S_TO_LEARN,
+            localization->className(*mm8::engineClass(*evaluation.promotedClass)));
+    case TRAINING_UNAVAILABLE:
+        return localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY,
+            localization->className(pParty->activeCharacter().classType));
+    case TRAINING_CANNOT_ACT: return pNPCTopics[122].pText;
+    case TRAINING_UNLEARNED: return pNPCTopics[131].pText;
+    case TRAINING_ALREADY_MASTERED:
+        return pNPCTopics[128 + std::to_underlying(offer.topic.mastery) - 2].pText;
+    case TRAINING_REQUIREMENTS: return pNPCTopics[127].pText;
+    case TRAINING_POOR: return pNPCTopics[124].pText;
+    }
+    return pNPCTopics[127].pText;
+}
+
+bool completeMM8MasteryTraining(NPCData *npc) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !currentMasteryOffer(npc))
+        return false;
+    if (!std::ranges::any_of(pDialogueWindow->vButtons, [](const GUIButton *button) {
+        return (button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
+            button->msg_param == std::to_underlying(DIALOGUE_MASTERY_TEACHER_LEARN);
+    }))
+        return false;
+    const auto &offer = *mm8MasteryOffer;
+    const auto student = masteryStudent(offer.topic);
+    if (student.nativeClass != offer.student.nativeClass || student.learned != offer.student.learned ||
+        mm8::evaluateMasteryTraining(offer.rules, offer.topic, student).status != mm8::MasteryTrainingStatus::TRAINING_ALLOWED)
+        return false;
+    const auto change = mm8::prepareMasteryTraining(offer.rules, offer.topic, student);
+    if (change.fee != mm8::evaluateMasteryTraining(offer.rules, offer.topic, offer.student).fee)
+        return false;
+    auto staged = std::make_unique<Character>(pParty->activeCharacter());
+    staged->setSkillValue(change.skill, change.learned);
+    if (change.unlockedSpell)
+        staged->setSpellKnown(*change.unlockedSpell, true);
+    const int gold = student.gold - change.fee; // Evaluator proves nonnegative, representable carried gold.
+    static_assert(std::is_nothrow_move_assignable_v<Character>);
+    pParty->activeCharacter() = std::move(*staged);
+    pParty->uNumGold = gold;
+    cancelMM8MasteryTrainingOffer();
+    pAudioPlayer->playUISound(SOUND_gold01);
+    pParty->activeCharacter().playReaction(SPEECH_SKILL_MASTERY_INC);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
+    return true;
 }
 
 static constexpr std::array<Vec2f, 20> pMonsterArenaPlacements = {{
@@ -611,6 +741,8 @@ std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData) {
       case DIALOGUE_BRIBE:
         return mm6::streetNpcActionLabel(topic);
       case DIALOGUE_MASTERY_TEACHER_LEARN:
+        if (engine->gameTitle() == GameTitle::MM8)
+            return mm8MasteryTeacherText(npcData);
         return masteryTeacherOptionString();
       case DIALOGUE_MAGIC_GUILD_JOIN:
         return joinGuildOptionString();
@@ -686,6 +818,25 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         eventId = npcData->dialogue_6_evt_id;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && eventId >= 300 && eventId <= 416) {
+        topicEventId = eventId;
+        membershipOrTrainingApproved = false; // Shared MM7 state never authorizes an MM8 purchase.
+        const auto &rules = mm8::masteryTrainingRules();
+        const auto decoded = mm8::decodeMasteryTrainingTopic(rules, eventId);
+        const int npcIndex = nativeNpcIndex(npcData);
+        if (!decoded || npcIndex < 0 || !pParty->hasActiveCharacter()) {
+            current_npc_text = pNPCTopics[127].pText;
+            return DIALOGUE_MAIN;
+        }
+        const int active = pParty->activeCharacterIndex();
+        mm8MasteryOffer = MM8MasteryOffer{rules, *decoded, masteryStudent(*decoded), npcIndex, npcData->name,
+            npcData->portraitId, npcData->house, npcEvents(*npcData), pParty->pCharacters.rosterIdAt(active), active,
+            engine->_currentLoadedMapId, current_screen_type, pDialogueWindow.get(), engine->_mm8SessionResources.get(),
+            mm8SessionBackingGeneration()};
+        current_npc_text = pNPCTopics[eventId + 168].pText;
+        return DIALOGUE_MASTERY_TEACHER_OFFER;
+    }
+
     const auto recruitIdentity = engine->gameTitle() == GameTitle::MM8 ? mm8::resolveNativeRecruitOffer(eventId) : std::nullopt;
     if (recruitIdentity) {
         // MM8-Rel.exe 0x4B4D70: each roster member has two consecutive npctext rows, offer then refusal.
@@ -726,7 +877,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         current_npc_text = pNPCTopics[eventId - 301].pText;
         topicEventId = eventId;
         return DIALOGUE_MAGIC_GUILD_OFFER;
-    } else if (eventId >= 200 && eventId <= 310) {
+    } else if (engine->gameTitle() != GameTitle::MM8 && eventId >= 200 && eventId <= 310) {
         current_npc_text = pNPCTopics[eventId + 168].pText;
         topicEventId = eventId;
         return DIALOGUE_MASTERY_TEACHER_OFFER;
@@ -800,6 +951,10 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
 
 
 void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData) {
+    if (engine->gameTitle() == GameTitle::MM8 && topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
+        completeMM8MasteryTraining(npcData);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM8 &&
         (topic == DIALOGUE_MM8_RECRUIT_JOIN || topic == DIALOGUE_MM8_RECRUIT_DECLINE)) {
         completeMM8RecruitmentOffer(topic, npcData);

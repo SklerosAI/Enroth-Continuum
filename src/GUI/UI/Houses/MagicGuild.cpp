@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineIocContainer.h"
@@ -537,8 +538,8 @@ void GUIWindow_MagicGuild::generateMM8SpellBooks() {
     for (MagicSchool school : mm8GuildShelves(buildingType()) | std::views::transform(shelfSchool)) {
         for (Item &book : pParty->mm8SpellBooksInGuilds.at(std::to_underlying(houseId()) - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD))[std::to_underlying(school)]) {
             book.Reset();
-            book.itemId = static_cast<ItemId>(std::to_underlying(ITEM_FIRST_SPELLBOOK) + 11 * std::to_underlying(school) + grng->random(spellCount));
-            book.SetIdentified();
+            const ItemId id = static_cast<ItemId>(std::to_underlying(ITEM_FIRST_SPELLBOOK) + 11 * std::to_underlying(school) + grng->random(spellCount));
+            mm8::setItemIdIntoNull(&book, id, std::to_underlying(ITEM_IDENTIFIED));
         }
     }
 }

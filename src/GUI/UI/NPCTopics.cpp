@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/MM8/MM8RosterActions.h"
 
@@ -383,8 +384,12 @@ void oracleDialogue() {
     // missing item found
     if (item_id != ITEM_NULL) {
         Item item;
-        item.itemId = item_id;
-        item.flags = ITEM_IDENTIFIED;
+        if (engine->gameTitle() == GameTitle::MM8) {
+            mm8::setItemIdIntoNull(&item, item_id, std::to_underlying(ITEM_IDENTIFIED));
+        } else {
+            item.itemId = item_id;
+            item.flags = ITEM_IDENTIFIED;
+        }
         item.postGenerate(ITEM_SOURCE_SCRIPT);
         pParty->setHoldingItem(item);
         // TODO(captainurist): what if fmt throws?

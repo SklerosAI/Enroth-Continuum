@@ -27,6 +27,7 @@
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM6/MM6DroppedItem.h"
 #include "Engine/MM6/MM6Portraits.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
@@ -526,11 +527,13 @@ static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharac
         const RandomItemType kind = desc.type == ITEM_TYPE_MISC ? RANDOM_ITEM_MICS : static_cast<RandomItemType>(std::to_underlying(desc.type) + 1);
         Item item;
         pItemTable->generateItem(rosterItem.treasureLevel, kind, &item);
-        item.itemId = itemId;
-        item.SetIdentified();
+        mm8::rebindGeneratedItem(&item, itemId, std::to_underlying(ITEM_IDENTIFIED));
         const bool skilled = desc.skill == SKILL_MISC || desc.skill == SKILL_CLUB || character.getSkillValue(desc.skill);
-        if (!skilled || !equipMM8RosterItem(character, item))
+        if (!skilled || !equipMM8RosterItem(character, item)) {
+            // Native existing-value grid insertion calls InitSpecial; direct equipment insertion does not.
+            mm8::initializeSpecialItem(&item);
             character.inventory.tryAdd(item);
+        }
     }
 
     character.health = character.GetMaxHealth();

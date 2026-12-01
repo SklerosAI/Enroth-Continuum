@@ -39,6 +39,7 @@
 #include "Engine/Evt/MM6DoorSwitch.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Party.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -1914,10 +1915,12 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 const MM8SummonedItem summoned = mm8DecodeSummonItem(ir.data.summon_item_descr.item);
                 Item item;
                 item.Reset();
-                if (summoned.randomLevel)
+                if (summoned.randomLevel) {
                     pItemTable->generateItem(*summoned.randomLevel, randomItemTypeOf(pItemTable->items[summoned.itemId].type), &item);
-                item.itemId = summoned.itemId;
-                item.SetIdentified();
+                    mm8::rebindGeneratedItem(&item, summoned.itemId, std::to_underlying(ITEM_IDENTIFIED));
+                } else {
+                    mm8::setItemIdIntoNull(&item, summoned.itemId, std::to_underlying(ITEM_IDENTIFIED));
+                }
                 SpriteObject::dropItemAt(pItemTable->items[item.itemId].spriteId,
                                          Vec3f(ir.data.summon_item_descr.x, ir.data.summon_item_descr.y, ir.data.summon_item_descr.z),
                                          ir.data.summon_item_descr.speed, ir.data.summon_item_descr.count, ir.data.summon_item_descr.random_rotate,
@@ -2020,7 +2023,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             item.Reset();
             pItemTable->generateItem(ir.data.give_item_descr.treasure_level, ir.data.give_item_descr.treasure_type, &item);
             if (ir.data.give_item_descr.item_id != ITEM_NULL) {
-                item.itemId = ir.data.give_item_descr.item_id;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    mm8::rebindGeneratedItem(&item, ir.data.give_item_descr.item_id);
+                } else {
+                    item.itemId = ir.data.give_item_descr.item_id;
+                }
             }
             pParty->setHoldingItem(item);
             break;

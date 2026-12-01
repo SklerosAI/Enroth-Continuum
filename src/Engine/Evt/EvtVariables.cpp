@@ -4,6 +4,8 @@
 #include <cassert>
 #include <string_view>
 
+#include "Engine/Snapshots/MM8LiveItems.h"
+
 #include "Engine/Mods/MinotaurCleric.h"
 
 #include "Engine/Engine.h"
@@ -651,11 +653,19 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
             return;
         case VAR_PlayerItemInHands:
             item.Reset();
-            item.itemId = ItemId(var_value);
-            item.flags = ITEM_IDENTIFIED;
+            if (engine->gameTitle() == GameTitle::MM8) {
+                mm8::setItemIdIntoNull(&item, ItemId(var_value), std::to_underlying(ITEM_IDENTIFIED));
+            } else {
+                item.itemId = ItemId(var_value);
+                item.flags = ITEM_IDENTIFIED;
+            }
             pParty->setHoldingItem(item);
-            if (isSpawnableArtifact(ItemId(var_value)))
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (var_value >= 500 && var_value <= 542)
+                    pParty->mm8GeneratedArtifacts[var_value - 500] = true; // Native0x449075..0x44908D.
+            } else if (isSpawnableArtifact(ItemId(var_value))) {
                 pParty->isArtifactGenerated[ItemId(var_value)] = true;
+            }
             return;
         case VAR_FixedGold:
             pParty->SetGold(var_value);
@@ -1228,12 +1238,20 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
             return;
         case VAR_PlayerItemInHands:
             item.Reset();
-            item.flags = ITEM_IDENTIFIED;
-            item.itemId = ItemId(val);
+            if (engine->gameTitle() == GameTitle::MM8) {
+                mm8::setItemIdIntoNull(&item, ItemId(val), std::to_underlying(ITEM_IDENTIFIED));
+            } else {
+                item.flags = ITEM_IDENTIFIED;
+                item.itemId = ItemId(val);
+            }
             item.postGenerate(ITEM_SOURCE_SCRIPT);
 
-            if (isSpawnableArtifact(ItemId(val)))
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (val >= 500 && val <= 542)
+                    pParty->mm8GeneratedArtifacts[val - 500] = true; // Native0x4499F5..0x4499FE.
+            } else if (isSpawnableArtifact(ItemId(val))) {
                 pParty->isArtifactGenerated[ItemId(val)] = true;
+            }
             pParty->setHoldingItem(item);
             return;
         case VAR_FixedGold:

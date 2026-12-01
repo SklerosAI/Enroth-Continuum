@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineIocContainer.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -716,7 +717,7 @@ void GUIWindow_MagicShop::generateShopItems(bool isSpecial) {
             pItemTable->generateItem(level, RANDOM_ITEM_MICS, &itemArray[i]);
             if (!isSpecial && pItemTable->items[itemArray[i].itemId].skill == SKILL_CLUB) {
                 itemArray[i].Reset();
-                itemArray[i].itemId = ITEM_POTION_BOTTLE; // MM8-Rel.exe trades a club in the standard stock for a bottle.
+                mm8::setItemIdIntoNull(&itemArray[i], ITEM_POTION_BOTTLE); // Native reset retains maximum charges/padding.
             }
             itemArray[i].SetIdentified();
         }
@@ -740,7 +741,8 @@ void GUIWindow_AlchemyShop::generateShopItems(bool isSpecial) {
         for (int i = 0; i < mm8SlotCount(buildingType()); i++) {
             if (i < 6) {
                 itemArray[i].Reset();
-                itemArray[i].itemId = isSpecial ? static_cast<ItemId>(mm8FirstRecipe + grng->random(mm8RecipeCount)) : ITEM_POTION_BOTTLE;
+                const ItemId id = isSpecial ? static_cast<ItemId>(mm8FirstRecipe + grng->random(mm8RecipeCount)) : ITEM_POTION_BOTTLE;
+                mm8::setItemIdIntoNull(&itemArray[i], id);
             } else {
                 pItemTable->generateItem(level, isSpecial ? RANDOM_ITEM_POTION : RANDOM_ITEM_REAGENT, &itemArray[i]);
                 itemArray[i].SetIdentified();

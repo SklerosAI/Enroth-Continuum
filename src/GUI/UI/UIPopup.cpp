@@ -1,12 +1,15 @@
 #include <array>
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "Engine/Mods/MinotaurCleric.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
@@ -66,6 +69,8 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Library/Logger/Logger.h"
+
+#include "Utility/Exception.h"
 
 GraphicsImage *parchment = nullptr;
 GraphicsImage *messagebox_corner_x = nullptr;       // 5076AC
@@ -2150,6 +2155,16 @@ static void mixMM6Potions(InventoryEntry entry) {
     rightClickItemActionPerformed = true;
 }
 
+/** Keeps the existing inventory owner/footprint while applying an audited MM8 NUMBER-only alchemy write. */
+static Item stageMM8AlchemyTransform(InventoryConstEntry entry, ItemId product) {
+    const auto context = mm8::liveInventoryContext();
+    if (entry.zone() != INVENTORY_ZONE_GRID || entry.geometry().size() != context.definition(product).footprint)
+        throw Exception("MM8 alchemy cannot replace an item with a different inventory footprint");
+    Item staged = *entry;
+    mm8::replaceItemIdPreservingUnion(&staged, product);
+    return staged;
+}
+
 void Inventory_ItemPopupAndAlchemy() {
     if (rightClickItemActionPerformed) {
         // Forbid doing anything until right click has beed released
@@ -2304,23 +2319,56 @@ void Inventory_ItemPopupAndAlchemy() {
             explodePotionMix(entry, damage_level);
             return;
         } else {  // if ( damage_level == 0 )
-            if (entry->itemId == ITEM_POTION_CATALYST && pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
-                // Both potions are catalyst: power is maximum of two
-                entry->potionPower = std::max(entry->potionPower, pParty->pPickedItem.potionPower);
-            } else if (entry->itemId == ITEM_POTION_CATALYST || pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
-                // One of the potion is catalyst: power of potion is replaced by power of catalyst
-                if (entry->itemId == ITEM_POTION_CATALYST) {
-                    entry->itemId = pParty->pPickedItem.itemId;
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const ItemId product = entry->itemId == ITEM_POTION_CATALYST ? pParty->pPickedItem.itemId :
+                    pParty->pPickedItem.itemId == ITEM_POTION_CATALYST ? entry->itemId : potionID;
+                Item mixed = stageMM8AlchemyTransform(entry, product);
+                if (entry->itemId == ITEM_POTION_CATALYST && pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
+                    mixed.potionPower = std::max(entry->potionPower, pParty->pPickedItem.potionPower);
+                } else if (entry->itemId == ITEM_POTION_CATALYST) {
+                    // Native NUMBER-only replacement retains the clicked catalyst's power.
+                } else if (pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
+                    mixed.potionPower = pParty->pPickedItem.potionPower;
                 } else {
-                    entry->potionPower = pParty->pPickedItem.potionPower;
+                    const uint32_t sum = static_cast<uint32_t>(pParty->pPickedItem.potionPower) + static_cast<uint32_t>(entry->potionPower);
+                    mixed.potionPower = std::bit_cast<int32_t>(sum) / 2; // Native dword wrap, then signed division.
                 }
+                (void) captureMM8ItemFields(mixed, mm8::liveItemDefinition(mixed.itemId));
+                (void) captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(potionSrc2));
+                if (!pItemTable->items[mixed.itemId].identifyAndRepairDifficulty)
+                    mixed.flags |= ITEM_IDENTIFIED;
+                Character &character = pParty->activeCharacter();
+                CharacterInventory inventory = character.inventory;
+                *inventory.entry(entry.index()) = std::move(mixed);
+                // MM8-Rel.exe0x4160A7/0x416149: retain the destination seed; a full pack loses the bottle.
+                (void) mm8::addItemById(&inventory, ITEM_POTION_BOTTLE, std::to_underlying(ITEM_IDENTIFIED));
+                character.inventory = std::move(inventory);
+                pParty->takeHoldingItem();
+                if (potionSrc1 != ITEM_POTION_CATALYST && potionSrc2 != ITEM_POTION_CATALYST &&
+                    pItemTable->potionNotes[potionSrc1][potionSrc2] != 0)
+                    character.giveAutonote(pItemTable->potionNotes[potionSrc1][potionSrc2]);
+                character.playReaction(SPEECH_POTION_SUCCESS);
+                rightClickItemActionPerformed = true;
+                return;
             } else {
-                entry->itemId = potionID;
-                entry->potionPower = (pParty->pPickedItem.potionPower + entry->potionPower) / 2;
-                // Can be zero even for valid potion combination when resulting potion is of lower grade than it's components
-                // Example: "Cure Paralysis(white) + Cure Wounds(red) = Cure Wounds(red)"
-                if (pItemTable->potionNotes[potionSrc1][potionSrc2] != 0) {
-                    pParty->activeCharacter().giveAutonote(pItemTable->potionNotes[potionSrc1][potionSrc2]);
+                if (entry->itemId == ITEM_POTION_CATALYST && pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
+                    // Both potions are catalyst: power is maximum of two
+                    entry->potionPower = std::max(entry->potionPower, pParty->pPickedItem.potionPower);
+                } else if (entry->itemId == ITEM_POTION_CATALYST || pParty->pPickedItem.itemId == ITEM_POTION_CATALYST) {
+                    // One of the potion is catalyst: power of potion is replaced by power of catalyst
+                    if (entry->itemId == ITEM_POTION_CATALYST) {
+                        entry->itemId = pParty->pPickedItem.itemId;
+                    } else {
+                        entry->potionPower = pParty->pPickedItem.potionPower;
+                    }
+                } else {
+                    entry->itemId = potionID;
+                    entry->potionPower = (pParty->pPickedItem.potionPower + entry->potionPower) / 2;
+                    // Can be zero even for valid potion combination when resulting potion is of lower grade than it's components
+                    // Example: "Cure Paralysis(white) + Cure Wounds(red) = Cure Wounds(red)"
+                    if (pItemTable->potionNotes[potionSrc1][potionSrc2] != 0) {
+                        pParty->activeCharacter().giveAutonote(pItemTable->potionNotes[potionSrc1][potionSrc2]);
+                    }
                 }
             }
             if (!(pItemTable->items[entry->itemId].identifyAndRepairDifficulty)) {
@@ -2429,14 +2477,15 @@ void Inventory_ItemPopupAndAlchemy() {
     }
 
     if (isReagent(pParty->pPickedItem.itemId) && entry->itemId == ITEM_POTION_BOTTLE) {
-        entry->potionPower = alchemySkill.level() + pParty->pPickedItem.GetReagentPower();
+        const int power = alchemySkill.level() + pParty->pPickedItem.GetReagentPower();
+        ItemId product = entry->itemId;
         switch (pParty->pPickedItem.itemId) {
             case ITEM_REAGENT_WIDOWSWEEP_BERRIES:
             case ITEM_REAGENT_CRUSHED_ROSE_PETALS:
             case ITEM_REAGENT_VIAL_OF_TROLL_BLOOD:
             case ITEM_REAGENT_RUBY:
             case ITEM_REAGENT_DRAGONS_EYE:
-                entry->itemId = ITEM_POTION_CURE_WOUNDS;
+                product = ITEM_POTION_CURE_WOUNDS;
                 break;
 
             case ITEM_REAGENT_PHIRNA_ROOT:
@@ -2444,7 +2493,7 @@ void Inventory_ItemPopupAndAlchemy() {
             case ITEM_REAGENT_HARPY_FEATHER:
             case ITEM_REAGENT_MOONSTONE:
             case ITEM_REAGENT_ELVISH_TOADSTOOL:
-                entry->itemId = ITEM_POTION_MAGIC;
+                product = ITEM_POTION_MAGIC;
                 break;
 
             case ITEM_REAGENT_POPPYSNAPS:
@@ -2452,7 +2501,7 @@ void Inventory_ItemPopupAndAlchemy() {
             case ITEM_REAGENT_SULFUR:
             case ITEM_REAGENT_GARNET:
             case ITEM_REAGENT_VIAL_OF_DEVIL_ICHOR:
-                entry->itemId = ITEM_POTION_CURE_WEAKNESS;
+                product = ITEM_POTION_CURE_WEAKNESS;
                 break;
 
             case ITEM_REAGENT_MUSHROOM:
@@ -2460,10 +2509,21 @@ void Inventory_ItemPopupAndAlchemy() {
             case ITEM_REAGENT_VIAL_OF_OOZE_ENDOPLASM:
             case ITEM_REAGENT_MERCURY:
             case ITEM_REAGENT_PHILOSOPHERS_STONE:
-                entry->itemId = ITEM_POTION_CATALYST;
+                product = ITEM_POTION_CATALYST;
                 break;
             default:
                 break;
+        }
+
+        if (engine->gameTitle() == GameTitle::MM8) {
+            Item brewed = stageMM8AlchemyTransform(entry, product);
+            brewed.potionPower = power;
+            (void) captureMM8ItemFields(brewed, mm8::liveItemDefinition(product));
+            (void) captureMM8ItemFields(pParty->pPickedItem, mm8::liveItemDefinition(pParty->pPickedItem.itemId));
+            *entry = std::move(brewed);
+        } else {
+            entry->itemId = product;
+            entry->potionPower = power;
         }
 
         pParty->activeCharacter().playReaction(SPEECH_POTION_SUCCESS);

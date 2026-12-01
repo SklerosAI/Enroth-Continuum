@@ -139,7 +139,7 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,535 unit tests with three expected MM6 reference-data skips and all 189
+The latest integration checkpoint passes 1,563 unit tests with three expected MM6 reference-data skips and all 189
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
 while original backing is retained. Unsupported
@@ -297,7 +297,12 @@ and validates geometry/door links against raw base maps before any world publica
 inherit the colliding legacy map-specific monster/loot/map-variable corrections. A real preparation control fails
 when those guards are reverted. The shared atomic byte writer retains MM7 policy and has independent filesystem
 fault controls. These headless controls establish capture
-and detached inspection. Durable IO, complete live map reconstruction, callbacks/RNG restore, native import
+and detached inspection. The current source stage also owns decoded resources, the original packet and paused
+clock/RNG, with bounded base/delta decoding and explicit entity-reference validation. Native actor/projectile
+spell IDs translate at their wire boundaries, and removed opaque sprite metadata survives with stable slot
+indexes. Arcomage win/loss totals now have their native Party owner. Retained recapture preserves unknown archive
+entries and checks whole-packet provenance instead of minting fresh backing after load.
+Durable IO, complete live map reconstruction, callbacks/RNG restore, native import
 continuation, extended custom persistence and ordinary installed acceptance remain open.
 
 ## Source

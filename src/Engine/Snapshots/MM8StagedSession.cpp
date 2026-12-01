@@ -1,0 +1,176 @@
+#include "MM8StagedSession.h"
+
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+#include <utility>
+
+#include "Engine/Party.h"
+#include "Engine/Graphics/Overlays.h"
+#include "Engine/Timer.h"
+
+#include "CompositeSnapshots.h"
+#include "MM8BeaconResources.h"
+#include "MM8DateSchedule.h"
+#include "MM8MapDecode.h"
+#include "MM8MapEntityReferences.h"
+#include "MM8FreshSessionCapture.h"
+#include "MM8NewSessionBacking.h"
+#include "MM8PartyFieldProjection.h"
+#include "MM8PartyGlobals.h"
+#include "MM8PartyHeader.h"
+#include "MM8SessionClock.h"
+#include "MM8SessionHeader.h"
+
+#include "Library/Lod/LodReader.h"
+#include "Library/LodFormats/LodFormats.h"
+#include "Library/Snapshots/SnapshotSerialization.h"
+
+#include "Utility/Exception.h"
+#include "Utility/String/Ascii.h"
+
+struct MM8StagedSession::State {
+    MM8SaveEnvelope packet;
+    MM8SessionHeader header;
+    std::unique_ptr<MM8PartyFieldProjection> projection;
+    MM8NpcState npcs;
+    ActiveOverlayList overlays;
+    Timer clock;
+    GameplayRandomState rng;
+    std::unique_ptr<MM8MapEntityContext> entities;
+    std::unordered_map<std::string, Blob> maps;
+    std::unique_ptr<IndoorLocation_MM8> indoorBase;
+    std::unique_ptr<IndoorDelta_MM8> indoorDelta;
+    std::unique_ptr<OutdoorLocation_MM8> outdoorBase;
+    std::unique_ptr<OutdoorDelta_MM8> outdoorDelta;
+};
+
+static void requireCoveredParty(const MM8PartyRecord &record, const MM8PartyFieldProjection &projection,
+    const MM8SessionResources &resources, std::span<const MM8BeaconPreviews> previews) {
+    requireMM8SupportedPartyState(projection.party());
+    // This is a validation baseline, never a replacement for the retained original. The current port producer
+    // starts from the proven reset and writes only owned fields. Any other nonneutral bytes need a real owner
+    // before live admission. In particular this catches currently omitted native services/resistance words.
+    const auto seed = makeMM8NewSessionBacking(GameTitle::MM8, readMM8PartyHeader(record));
+    const auto covered = captureMM8PartyFieldGroups(projection.party(), seed, resources.portraits, resources.inventory,
+                                                  resources.presentation, resources.beacons, previews);
+    if (!std::ranges::equal(covered.bytes(), record.bytes()))
+        throw Exception("MM8 packet contains native Party state outside the currently implemented schema");
+}
+
+MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources &resources) {
+    if (bytes.size() > maximumBytes)
+        throw Exception("MM8 session exceeds the bounded native slot policy");
+    if (!resources.entities)
+        throw Exception("MM8 session staging needs explicit copied map entity resources");
+    auto staged = std::make_unique<State>();
+    staged->entities = std::make_unique<MM8MapEntityContext>(*resources.entities);
+    deserialize(bytes, &staged->packet);
+    deserialize(staged->packet.read("header.bin"), &staged->header);
+    (void)staged->header.title();
+    MM8PartyRecord party(staged->packet.read("party.bin"));
+    if (readMM8PartyGlobals(party).playingTimeTicks != staged->header.playingTimeTicks())
+        throw Exception("MM8 session header and Party calendar disagree");
+    const auto previews = decodeMM8BeaconResources(party, staged->packet);
+    staged->projection = std::make_unique<MM8PartyFieldProjection>(party, resources.portraits, resources.inventory,
+                                                                 resources.presentation, resources.beacons, previews);
+    requireCoveredParty(party, *staged->projection, resources, previews);
+    validateMM8PartyBuffOverlayHandles(staged->projection->party());
+    MM8OverlayRecord overlay(staged->packet.read("overlay.bin"));
+    applyMM8Overlays(overlay, resources.overlays, &staged->overlays);
+    MM8NpcBacking npc(staged->packet.read("npcdata.bin"), staged->packet.read("npcgroup.bin"));
+    applyMM8NpcState(npc, resources.npcs, &staged->npcs);
+    MM8NpcBacking coveredNpc(Blob::fromString(std::string(MM8NpcBacking::npcByteSize, '\0')),
+                             Blob::fromString(std::string(MM8NpcBacking::groupByteSize, '\0')));
+    MM8NpcState npcCoverage;
+    applyMM8NpcState(coveredNpc, resources.npcs, &npcCoverage);
+    npcCoverage.records = staged->npcs.records;
+    npcCoverage.groups = staged->npcs.groups;
+    captureMM8NpcState(npcCoverage, &coveredNpc);
+    if (!std::ranges::equal(coveredNpc.npcBytes(), npc.npcBytes()) || !std::ranges::equal(coveredNpc.groupBytes(), npc.groupBytes()))
+        throw Exception("MM8 packet contains NPC state outside the currently implemented schema");
+    MM8SessionClock clock;
+    deserialize(staged->packet.read("clock.bin"), &clock);
+    applyMM8SessionClock(clock, &staged->clock);
+    MM8DateSchedule dates;
+    deserialize(staged->packet.read("schedule.bin"), &dates);
+    requireMM8EmptyDateSchedule(dates, false);
+    decodeMM8SessionRng(staged->packet.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &staged->rng);
+    bool found = false;
+    for (const std::string &baseName : resources.originalGames.ls()) {
+        const bool indoor = baseName.ends_with(".blv");
+        if (!indoor && !baseName.ends_with(".odm"))
+            continue;
+        const auto name = baseName.substr(0, baseName.size() - 3) + (indoor ? "dlv" : "ddm");
+        Blob original = staged->packet.read(name);
+        const Blob baseEntry = resources.originalGames.read(baseName);
+        const bool current = ascii::noCaseEquals(baseName, staged->header.mapName());
+        auto validate = [&](const auto &base, const auto &delta) {
+            MM8MapEntityShape shape;
+            shape.indoor = indoor;
+            shape.occupiedCharacterCount = staged->projection->party().pCharacters.size();
+            shape.decorationCount = base.decorations.size();
+            if constexpr (std::is_same_v<std::decay_t<decltype(base)>, IndoorLocation_MM8>) {
+                shape.indoorFaceCount = base.faces.size();
+                shape.sectorCount = base.sectors.size();
+                shape.doorCount = base.doorCount;
+            } else {
+                for (const auto &model : base.models)
+                    shape.modelFaceCounts.push_back(model.numFaces);
+            }
+            validateMM8MapEntityReferences(delta.actors, delta.spriteObjects, *staged->entities, shape);
+            validateMM8MapDelta(base, delta, resources.inventory, resources.chestSizes);
+            for (const auto &actor : delta.actors)
+                if (actor.npcId < 0 || static_cast<size_t>(actor.npcId) >= MM8NpcBacking::npcCount)
+                    throw Exception("MM8 session map has an unowned NPC link");
+            if (current && delta.lastVisitTime != staged->header.playingTimeTicks())
+                throw Exception("MM8 current map delta is stale at the capture boundary");
+        };
+        if (indoor) {
+            auto base = std::make_unique<IndoorLocation_MM8>();
+            auto delta = std::make_unique<IndoorDelta_MM8>();
+            decodeMM8IndoorBase(baseEntry, base.get());
+            decodeMM8IndoorDelta(original, *base, delta.get());
+            validate(*base, *delta);
+            if (current) {
+                staged->indoorBase = std::move(base);
+                staged->indoorDelta = std::move(delta);
+            }
+        } else {
+            auto base = std::make_unique<OutdoorLocation_MM8>();
+            auto delta = std::make_unique<OutdoorDelta_MM8>();
+            decodeMM8OutdoorBase(baseEntry, base.get());
+            decodeMM8OutdoorDelta(original, *base, delta.get());
+            validate(*base, *delta);
+            if (current) {
+                staged->outdoorBase = std::move(base);
+                staged->outdoorDelta = std::move(delta);
+            }
+        }
+        found |= current;
+        staged->maps.emplace(name, std::move(original));
+    }
+    if (!found)
+        throw Exception("MM8 packet header has no matching original base map");
+    for (const auto &entry : staged->packet.entries())
+        if ((entry.name.ends_with(".ddm") || entry.name.ends_with(".dlv")) && !staged->maps.contains(ascii::toLower(entry.name)))
+            throw Exception("MM8 packet contains a map without a matching original base owner");
+    _state = std::move(staged);
+}
+
+MM8StagedSession::~MM8StagedSession() = default;
+const Party &MM8StagedSession::party() const { return _state->projection->party(); }
+const MM8SessionHeader &MM8StagedSession::header() const { return _state->header; }
+const MM8SaveEnvelope &MM8StagedSession::originalPacket() const { return _state->packet; }
+const MM8NpcState &MM8StagedSession::npcs() const { return _state->npcs; }
+const ActiveOverlayList &MM8StagedSession::overlays() const { return _state->overlays; }
+const Timer &MM8StagedSession::clock() const { return _state->clock; }
+const GameplayRandomState &MM8StagedSession::rng() const { return _state->rng; }
+const std::unordered_map<std::string, Blob> &MM8StagedSession::mapDeltas() const { return _state->maps; }
+bool MM8StagedSession::indoors() const { return static_cast<bool>(_state->indoorBase); }
+const IndoorLocation_MM8 *MM8StagedSession::indoorBase() const { return _state->indoorBase.get(); }
+const IndoorDelta_MM8 *MM8StagedSession::indoorDelta() const { return _state->indoorDelta.get(); }
+const OutdoorLocation_MM8 *MM8StagedSession::outdoorBase() const { return _state->outdoorBase.get(); }
+const OutdoorDelta_MM8 *MM8StagedSession::outdoorDelta() const { return _state->outdoorDelta.get(); }

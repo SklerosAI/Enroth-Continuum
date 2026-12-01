@@ -1,4 +1,6 @@
 #include <array>
+#include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -25,8 +27,11 @@
 
 static SpriteObject_MM8 nativeSprite(int32_t spell, bool patterned = true) {
     SpriteObject_MM7 fields{};
-    if (patterned)
-        std::memset(&fields, 0xA7, sizeof(fields));
+    if (patterned) {
+        std::array<std::byte, sizeof(SpriteObject_MM7)> bytes;
+        bytes.fill(std::byte(0xA7));
+        fields = std::bit_cast<SpriteObject_MM7>(bytes);
+    }
     fields.uSpellID = spell;
     SpriteObject_MM8 result;
     std::memcpy(result.bytes.data(), &fields, sizeof(fields));

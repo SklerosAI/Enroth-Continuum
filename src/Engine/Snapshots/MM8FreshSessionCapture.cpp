@@ -11,19 +11,15 @@
 #include "Engine/Party.h"
 #include "Engine/Timer.h"
 
-#include "CompositeSnapshots.h"
-#include "MM8BeaconResources.h"
 #include "MM8DateSchedule.h"
-#include "MM8PartyFieldProjection.h"
-#include "MM8PartyGlobals.h"
+#include "MM8BeaconResources.h"
+#include "MM8SessionBacking.h"
 #include "MM8SessionClock.h"
 #include "MM8SessionHeader.h"
-
-#include "Library/Lod/LodReader.h"
-#include "Library/LodFormats/LodFormats.h"
-#include "Library/Snapshots/SnapshotSerialization.h"
+#include "MM8StagedSession.h"
 
 #include "Utility/Exception.h"
+#include "Utility/String/Ascii.h"
 
 static bool usesDateOpcodes(const EvtProgram &program) {
     // enumerateTriggers currently has a non-const interface but only reads its event table.
@@ -31,81 +27,10 @@ static bool usesDateOpcodes(const EvtProgram &program) {
     return !copy.enumerateTriggers(EVENT_OnDateTimer).empty() || !copy.enumerateTriggers(EVENT_EnableDateTimer).empty();
 }
 
-static void inspectMaps(const MM8SaveEnvelope &packet, const MM8SessionResources &resources, std::string_view currentMap, int64_t playingTime) {
-    bool currentFound = false;
-    size_t count = 0;
-    for (const std::string &baseName : resources.originalGames.ls()) {
-        const bool indoor = baseName.ends_with(".blv");
-        if (!indoor && !baseName.ends_with(".odm"))
-            continue;
-        const auto deltaName = baseName.substr(0, baseName.size() - 3) + (indoor ? "dlv" : "ddm");
-        const Blob deltaBytes = lod::decodeMaybeCompressed(packet.read(deltaName));
-        const Blob baseBytes = lod::decodeMaybeCompressed(resources.originalGames.read(baseName));
-        auto checkActors = [](const auto &actors) {
-            for (const auto &actor : actors)
-                if (actor.npcId < 0 || static_cast<size_t>(actor.npcId) >= MM8NpcBacking::npcCount)
-                    throw Exception("MM8 session map contains an unowned generated/custom NPC link");
-        };
-        if (indoor) {
-            auto base = std::make_unique<IndoorLocation_MM8>();
-            auto delta = std::make_unique<IndoorDelta_MM8>();
-            deserialize(baseBytes, base.get());
-            deserialize(deltaBytes, delta.get(), tags::context(static_cast<const IndoorLocation_MM7 &>(*base)));
-            validateMM8MapDelta(*base, *delta, resources.inventory, resources.chestSizes);
-            checkActors(delta->actors);
-            if (baseName == currentMap && delta->lastVisitTime != playingTime)
-                throw Exception("MM8 current map delta has not been stamped at this capture boundary");
-        } else {
-            auto base = std::make_unique<OutdoorLocation_MM8>();
-            auto delta = std::make_unique<OutdoorDelta_MM8>();
-            deserialize(baseBytes, base.get());
-            deserialize(deltaBytes, delta.get(), tags::context(static_cast<const OutdoorLocation_MM7 &>(*base)));
-            validateMM8MapDelta(*base, *delta, resources.inventory, resources.chestSizes);
-            checkActors(delta->actors);
-            if (baseName == currentMap && delta->lastVisitTime != playingTime)
-                throw Exception("MM8 current map delta has not been stamped at this capture boundary");
-        }
-        currentFound |= baseName == currentMap;
-        ++count;
-    }
-    if (!currentFound || !count)
-        throw Exception("MM8 session header has no matching original base map");
-    for (const auto &entry : packet.entries()) {
-        if (!entry.name.ends_with(".ddm") && !entry.name.ends_with(".dlv"))
-            continue;
-        const auto baseName = entry.name.substr(0, entry.name.size() - 3) + (entry.name.ends_with(".dlv") ? "blv" : "odm");
-        if (!resources.originalGames.exists(baseName))
-            throw Exception("MM8 session delta has no explicitly supplied base map");
-    }
-}
-
 void inspectMM8SessionPacket(const MM8SaveEnvelope &packet, const MM8SessionResources &resources) {
-    MM8SessionHeader header;
-    deserialize(packet.read("header.bin"), &header);
-    (void)header.title();
-    MM8PartyRecord party(packet.read("party.bin"));
-    if (readMM8PartyGlobals(party).playingTimeTicks != header.playingTimeTicks())
-        throw Exception("MM8 session header and Party calendar disagree");
-    const auto previews = decodeMM8BeaconResources(party, packet);
-    MM8PartyFieldProjection staged(party, resources.portraits, resources.inventory,
-                                  resources.presentation, resources.beacons, previews);
-    validateMM8PartyBuffOverlayHandles(staged.party());
-    MM8OverlayRecord overlay(packet.read("overlay.bin"));
-    ActiveOverlayList overlays;
-    applyMM8Overlays(overlay, resources.overlays, &overlays);
-    MM8NpcBacking npc(packet.read("npcdata.bin"), packet.read("npcgroup.bin"));
-    MM8NpcState npcs;
-    applyMM8NpcState(npc, resources.npcs, &npcs);
-    MM8SessionClock clock;
-    deserialize(packet.read("clock.bin"), &clock);
-    Timer timer;
-    applyMM8SessionClock(clock, &timer);
-    MM8DateSchedule dates;
-    deserialize(packet.read("schedule.bin"), &dates);
-    requireMM8EmptyDateSchedule(dates, false);
-    GameplayRandomState rng;
-    decodeMM8SessionRng(packet.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &rng);
-    inspectMaps(packet, resources, header.mapName(), header.playingTimeTicks());
+    Blob bytes;
+    serialize(packet, &bytes);
+    MM8StagedSession staged(bytes, resources);
 }
 
 template<class T>
@@ -173,4 +98,73 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     deserialize(bytes, &reparsed);
     inspectMM8SessionPacket(reparsed, resources);
     return reparsed;
+}
+
+MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, const MM8SessionResources &resources,
+                                         const MM8SaveEnvelope &original) {
+    requireNpcCapability(source);
+    requireMM8ImportedSessionPacket(source.party, original);
+    const auto retained = retainMM8ImportedSessionBacking(source.party);
+    const MM8PartyRecord originalParty(original.read("party.bin"));
+    if (!std::ranges::equal(retained.bytes(), originalParty.bytes()))
+        throw Exception("MM8 original envelope differs from the installed imported-session receipt");
+    auto party = captureMM8RetainedParty(source.party, resources.portraits, resources.inventory,
+                                        resources.presentation, resources.beacons);
+    MM8DateSchedule dates;
+    deserialize(original.read("schedule.bin"), &dates);
+    requireMM8EmptyDateSchedule(dates, usesDateOpcodes(source.globalEvents) || usesDateOpcodes(source.localEvents));
+    MM8NpcBacking npc(original.read("npcdata.bin"), original.read("npcgroup.bin"));
+    MM8NpcState npcs;
+    applyMM8NpcState(npc, resources.npcs, &npcs);
+    npcs.records = source.npcs.pNPCData;
+    npcs.groups = source.npcs.pGroups;
+    captureMM8NpcState(npcs, &npc);
+    MM8SessionClock originalClock;
+    deserialize(original.read("clock.bin"), &originalClock);
+    const auto clock = captureMM8SessionClockPortRebased(source.clock, originalClock);
+    MM8SessionHeader header;
+    deserialize(original.read("header.bin"), &header);
+    header.setTitle(source.saveTitle);
+    header.setMapName(source.mapName);
+    header.setPlayingTimeTicks(source.party.playing_time.ticks());
+    MM8OverlayRecord overlays(original.read("overlay.bin"));
+    captureMM8Overlays(source.overlays, overlays, resources.overlays, &overlays);
+    Blob originalBytes;
+    serialize(original, &originalBytes);
+    MM8SaveEnvelope result;
+    deserialize(originalBytes, &result);
+    std::vector<MM8SaveEnvelopeFile> files;
+    append(&files, "party.bin", party.party);
+    append(&files, "header.bin", header);
+    append(&files, "clock.bin", clock);
+    append(&files, "schedule.bin", dates);
+    files.push_back({"overlay.bin", Blob::fromString(std::string(reinterpret_cast<const char *>(overlays.bytes().data()), overlays.bytes().size()))});
+    files.push_back({"npcdata.bin", Blob::fromString(std::string(reinterpret_cast<const char *>(npc.npcBytes().data()), npc.npcBytes().size()))});
+    files.push_back({"npcgroup.bin", Blob::fromString(std::string(reinterpret_cast<const char *>(npc.groupBytes().data()), npc.groupBytes().size()))});
+    Blob rng;
+    encodeMM8SessionRng(source.rng, GameTitle::MM8, &rng);
+    files.push_back({std::string(MM8_SESSION_RNG_ENTRY), std::move(rng)});
+    for (const auto &entry : original.entries())
+        if ((entry.name.ends_with(".ddm") || entry.name.ends_with(".dlv")) && !source.mapDeltas.contains(ascii::toLower(entry.name)))
+            throw Exception("MM8 retained capture cannot silently omit a parked map owner");
+    for (const auto &[name, bytes] : source.mapDeltas) {
+        if (!name.ends_with(".ddm") && !name.ends_with(".dlv"))
+            throw Exception("MM8 retained map owner contains a non-delta resource");
+        files.push_back({name, Blob::share(bytes)});
+    }
+    for (int roster = 0; roster < MM8PartyRecord::rosterSize; ++roster) {
+        for (int slot = 0; slot < 5; ++slot) {
+            const auto name = mm8NativeBeaconImageName(roster, slot);
+            const bool present = std::ranges::any_of(party.beaconImages, [&](const auto &image) { return image.name == name; });
+            const bool exists = std::ranges::any_of(result.entries(), [&](const auto &entry) { return ascii::noCaseEquals(entry.name, name); });
+            if (!present && exists)
+                result.removeOwnedOptional(name);
+        }
+    }
+    for (const auto &image : party.beaconImages)
+        result.upsert(image.name, Blob::share(image.bytes));
+    for (auto &file : files)
+        result.upsert(file.name, std::move(file.bytes));
+    inspectMM8SessionPacket(result, resources);
+    return result;
 }

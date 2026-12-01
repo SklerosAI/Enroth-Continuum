@@ -88,7 +88,9 @@ MM8MapEntityContext makeMM8MapEntityContext(GameTitle title, const MonsterStats 
         if (!spells.pInfos[id].name.empty())
             bindings.spells.push_back(std::to_underlying(id));
     // This attack has a dedicated MM8 damage path and no SpellStats row (the table ends at Wing Buffet).
-    bindings.spells.push_back(std::to_underlying(SPELL_DRAGON_RANGED_ATTACK));
+    for (SpellId spell : {SPELL_BOW_ARROW, SPELL_101, SPELL_BLASTER_PROJECTILE, SPELL_DRAGON_RANGED_ATTACK})
+        if (!std::ranges::contains(bindings.spells, std::to_underlying(spell)))
+            bindings.spells.push_back(std::to_underlying(spell));
     for (MonsterType id : hostility.relations.indices())
         bindings.hostilityGroups.push_back(std::to_underlying(id));
     return MM8MapEntityContext(title, std::move(bindings));
@@ -263,10 +265,12 @@ void validateMM8MapEntityReferences(std::span<const Actor_MM7> actors, std::span
             continue; // These payloads are not consumed until an explicit resurrection/reinitialization changes state.
         requireEntityReference(actor.currentActionAnimation <= std::to_underlying(ANIM_Last), "actor animation enum");
         requireActorEnums(actor.monsterInfo);
-        if (actor.monsterInfo.spell1UseChance)
-            requireEntityReference(containsEntityId(bindings.spells, actor.monsterInfo.spell1Id) && hasMonsterSpellConsumer(actor.monsterInfo.spell1Id), "monster spell-1 resource/consumer");
-        if (actor.monsterInfo.spell2UseChance)
-            requireEntityReference(containsEntityId(bindings.spells, actor.monsterInfo.spell2Id) && hasMonsterSpellConsumer(actor.monsterInfo.spell2Id), "monster spell-2 resource/consumer");
+        if (actor.monsterInfo.spell1UseChance && actor.monsterInfo.spell1Id != std::to_underlying(SPELL_NONE) &&
+            (!containsEntityId(bindings.spells, actor.monsterInfo.spell1Id) || !hasMonsterSpellConsumer(actor.monsterInfo.spell1Id)))
+            throw Exception("MM8 monster {} has unsupported spell-1 {}", actor.monsterInfo.id, actor.monsterInfo.spell1Id);
+        if (actor.monsterInfo.spell2UseChance && actor.monsterInfo.spell2Id != std::to_underlying(SPELL_NONE) &&
+            (!containsEntityId(bindings.spells, actor.monsterInfo.spell2Id) || !hasMonsterSpellConsumer(actor.monsterInfo.spell2Id)))
+            throw Exception("MM8 monster {} has unsupported spell-2 {}", actor.monsterInfo.id, actor.monsterInfo.spell2Id);
         if (actor.monsterInfo.specialAbilityType == std::to_underlying(MONSTER_SPECIAL_ABILITY_SUMMON)) {
             const auto summon = static_cast<MonsterId>(actor.monsterInfo.field_3C_some_special_attack);
             requireMonster(bindings, std::to_underlying(summon));

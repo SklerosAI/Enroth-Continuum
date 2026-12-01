@@ -287,3 +287,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   unit and input controls pass. Durable live continuation, native compatibility and custom persistence remain open.
 - 2026-12-01: Added detached MM8 map item/door preflight, excluded MM8 from colliding legacy map-number corrections
   and extracted shared atomic save mechanics with MM7 policy preserved. Durable MM8 admission remains closed.
+- 2026-12-01: Added bounded MM8 map decoding, copied entity-reference validation, detached session ownership and
+  complete-packet retained recapture. Native actor/projectile spell IDs and Arcomage totals now have explicit owners.
+  Unit/MM8 controls pass. Live publication, fresh-process MM8 continuation and custom persistence remain open.

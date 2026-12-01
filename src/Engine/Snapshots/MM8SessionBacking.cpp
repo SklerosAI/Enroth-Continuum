@@ -5,6 +5,8 @@
 
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8NewSessionBacking.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 
 #include "Utility/Exception.h"
 
@@ -12,6 +14,7 @@ struct MM8SessionBackingOwner {
     const Party *source;
     bool imported;
     MM8PartyRecord backing;
+    Blob packet;
 };
 
 static std::unique_ptr<MM8SessionBackingOwner> sessionBacking;
@@ -46,11 +49,37 @@ void beginMM8ImportedSessionBacking(const Party &party, const MM8PartyRecord &ba
     sessionBacking = std::move(staged);
 }
 
+void beginMM8ImportedSessionBacking(const Party &party, const MM8StagedSession &session) {
+    requireNativeParty(party);
+    Blob packet;
+    serialize(session.originalPacket(), &packet);
+    const MM8PartyRecord backing(session.originalPacket().read("party.bin"));
+    auto staged = std::make_unique<MM8SessionBackingOwner>(&party, true, backing, std::move(packet));
+    sessionBacking = std::move(staged);
+}
+
 MM8PartyRecord retainMM8NewSessionBacking(const Party &party) {
     requireNativeParty(party);
     if (!sessionBacking || sessionBacking->source != &party || sessionBacking->imported)
         throw Exception("MM8 fresh capture has no matching new-session backing receipt");
     return sessionBacking->backing;
+}
+
+MM8PartyRecord retainMM8ImportedSessionBacking(const Party &party) {
+    requireNativeParty(party);
+    if (!sessionBacking || sessionBacking->source != &party || !sessionBacking->imported)
+        throw Exception("MM8 retained capture has no matching imported-session backing receipt");
+    return sessionBacking->backing;
+}
+
+void requireMM8ImportedSessionPacket(const Party &party, const MM8SaveEnvelope &original) {
+    (void)retainMM8ImportedSessionBacking(party);
+    if (!sessionBacking->packet.size())
+        throw Exception("MM8 whole-session capture requires the complete imported packet receipt");
+    Blob bytes;
+    serialize(original, &bytes);
+    if (bytes.str() != sessionBacking->packet.str())
+        throw Exception("MM8 original packet differs from the installed complete session receipt");
 }
 
 void clearMM8SessionBacking() {

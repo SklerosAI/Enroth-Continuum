@@ -340,8 +340,35 @@ owners, all supplied current/parked deltas, current beacon PCXs and an explicit 
 coordinates and current map state without changing live pose, visit times, map caches, sprite lists or RNG. It
 reparses the archive and inspects detached covered owners, required PCX pixels, header/Party calendar agreement,
 every original map delta, current-map timestamp and supported actor NPC links. Detached map inspection also stages
-actor/sprite/chest item owners and checks raw-base shapes, every indoor door segment and bounded door links. Full live map construction and
-fresh-process continuation remain separate gates. This packet builder performs no IO and grants no save admission.
+actor/sprite/chest item owners and checks raw-base shapes, every indoor door segment and bounded door links.
+`MM8StagedSession` owns the validated original packet, all fifty decoded Party records, NPCs, overlays, paused clock,
+RNG and map cache, plus the selected raw base/delta. It keeps copied resource bindings and encoded PCX ownership.
+Current port-schema coverage checks reject unrepresented nonneutral Party/NPC bytes before returning the stage.
+They compare a temporary reset baseline, retaining the original packet without replacing imported bytes.
+Full live map construction and fresh-process continuation remain separate gates. These functions read explicit
+resource providers and perform no save-file IO or live publication.
+
+Imported-origin recapture requires the same Party instance and complete original packet receipt. A Party-only
+projection receipt cannot authorize whole-session retention, and an unrelated same-Party envelope is refused.
+Current fields, map values, RNG and PCXs update explicit owners while unknown entries and metadata survive.
+Only absent previews in the reserved native fifty-by-five filename domain are removed. Pure recapture does not
+advance provenance. The outer durable transaction must install a new receipt only after successful publication.
+
+Map decode enforces a 64 MiB per-entry source/output policy before allocation. Fixed-capacity inflation checks the
+actual output and exact stream consumption, rather than trusting the declared output size and allowing growth.
+Raw base and delta count walks bound every vector and nested outdoor model by remaining wire bytes before decode.
+The staged session has a separate 64 MiB slot policy. These are port resource limits, not native format maxima.
+Copied entity contexts validate populated monster rows, spell consumers, animation roots and role-specific PIDs
+before runtime constructors. Character sources use retained identities, while targets use occupied slots.
+Current structural/item validation remains separate from broader live geometry, event and resource admission.
+
+Native actor spell bytes translate once into semantic carriers and invert at native serialization. For example,
+native Mind Blast 59 is semantic 57. Sprite spell storage is a separate signed32 field. It includes the native
+bow/fire-arrow/blaster/Dragon pseudo-IDs 133, 134, 135 and 137, outside the learned-spell/racial domain.
+Unknown dormant sprite IDs retain an explicit raw owner and invalid semantic marker through copies, removal,
+map parking and recapture. They cannot alias a valid engine spell, and active unknown spell effects refuse.
+MM8 capture retains sprite pool slots and parallel provenance, preserving packed reference identities.
+Legacy save formats retain their existing compaction and refuse MM8 opaque spell ownership.
 
 Fresh NPC capture freezes the authored baseline before observing live rows. Domains come from copied authored
 records and independently validated additions, never from current values. Canonical names, three unowned words,
@@ -524,6 +551,11 @@ opaque. Ban row zero and standing-facet bytes remain source-owned until their su
 Runtime velocity projection requires exact signed-integer coordinates. Time guards use MM8 epoch 1172 and check the
 fork's rounded five-minute regeneration count before narrowing it. Unsupported runtime fields refuse atomically.
 
+Native Arcomage match totals occupy signed32 words at Party offsets `0x890` and `0x894`, separately from the
+venue-win bytes. Native win/loss handlers increment and cap them at one million, and awards 36/37 display them.
+The raw scalar owner retains every signed32 bit pattern. The runtime bridge admits the ordinary zero-to-one-million
+domain, with both totals captured and restored alongside the existing venue ledger.
+
 The detached NPC owner retains all 551 native 76-byte records and 51 unsigned group words. Loading rows 1 through
 550 binds names from copied MM8 canonical data regardless of the saved pointer words. Those words remain intact
 on capture. Explicit native ID catalogs bind portraits, houses, professions, greetings, event topics and news groups.
@@ -602,9 +634,9 @@ ownership from the start. Unsupported gameplay states remain unavailable before 
 
 Stage a load into detached ownership, validate cross-references and allocate required resources before publication.
 A rejected load leaves the running game unchanged. Normal map reconstruction currently publishes shared world owners and can fall back to authored deltas on failure.
-It is not a detached load validator. Full MM8 admission still needs bounded resource decoding, comprehensive
-actor/resource/reference validation, current EVT chest references, a no-fallback publication path and a saved-map
-policy for dynamic setup. Restore gameplay RNG after derived map construction and before reload/timer callbacks.
+It is not a detached load validator. Bounded decoding and consumed entity-reference checks precede staging.
+Full MM8 admission still needs remaining live geometry/resource checks, current EVT chest references,
+a no-fallback publication path and a saved-map policy for dynamic setup. Restore gameplay RNG after derived map construction and before reload/timer callbacks.
 Minimize fallible work after publication begins and define cleanup
 for any remaining failure. Round-trip tests include unrecognized native bytes where the importer retains them.
 
@@ -664,6 +696,9 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
+- [MM8StagedSession.h](../src/Engine/Snapshots/MM8StagedSession.h), [MM8MapDecode.h](../src/Engine/Snapshots/MM8MapDecode.h)
+- [MM8MapEntityReferences.h](../src/Engine/Snapshots/MM8MapEntityReferences.h), [Sprite wire tests](../src/Engine/Snapshots/Tests/MM8SpriteSpellWire_ut.cpp)
+- [Actor wire tests](../src/Engine/Snapshots/Tests/MM8ActorSpellWire_ut.cpp), [Bounded decode tests](../src/Engine/Snapshots/Tests/MM8MapDecode_ut.cpp)
 - [MM8FreshSessionCapture.h](../src/Engine/Snapshots/MM8FreshSessionCapture.h), [MM8SessionBacking.h](../src/Engine/Snapshots/MM8SessionBacking.h)
 - [MM8NewSessionBacking.h](../src/Engine/Snapshots/MM8NewSessionBacking.h), [MM8BeaconResources.h](../src/Engine/Snapshots/MM8BeaconResources.h)
 - [MM8NpcResources.h](../src/Engine/Snapshots/MM8NpcResources.h), [MM8SessionRng.h](../src/Engine/Snapshots/MM8SessionRng.h)

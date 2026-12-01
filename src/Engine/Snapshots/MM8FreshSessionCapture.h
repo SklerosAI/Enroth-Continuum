@@ -10,6 +10,7 @@
 #include "MM8OverlaySnapshot.h"
 #include "MM8SessionRng.h"
 
+class MM8MapEntityContext;
 class EvtProgram;
 class LodReader;
 class Timer;
@@ -26,6 +27,7 @@ struct MM8SessionResources {
     const LodReader &originalGames;
     MM8NpcDomains additionalNpcDomains = {};
     std::vector<Sizei> chestSizes = {};
+    const MM8MapEntityContext *entities = nullptr;
 };
 
 struct MM8FreshSessionSource {
@@ -56,3 +58,11 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
  * and preview owners. This does not construct live maps or authorize native imports or save/load admission.
  */
 void inspectMM8SessionPacket(const MM8SaveEnvelope &packet, const MM8SessionResources &resources);
+
+/**
+ * Re-captures a staged, imported-origin session over its original envelope and backing. Unknown entries/metadata
+ * remain intact, current fields/images/maps/RNG replace their explicit owners, and absent native beacon PCXs are
+ * removed only from their reserved native filename domain. Does not mint fresh provenance or write files.
+ */
+MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, const MM8SessionResources &resources,
+                                         const MM8SaveEnvelope &original);

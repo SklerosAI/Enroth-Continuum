@@ -27,6 +27,8 @@ struct MM8PartyGlobals {
     IndexedBitset<1, 300> autonoteBits;
     std::array<uint8_t, 11> arcomageWins = {};
     int64_t fine = 0;
+    int64_t totalArcomageWins = 0;
+    int64_t totalArcomageLosses = 0;
 
     bool operator==(const MM8PartyGlobals &) const = default;
 };

@@ -12,7 +12,10 @@ struct Party;
 class MM8CharacterPresentationContext;
 class MM8BeaconContext;
 
-struct MM8FreshPartyCapture {
+/** Current native/fork owner coverage. Unowned nonneutral progression must never silently disappear. */
+void requireMM8SupportedPartyState(const Party &party);
+
+struct MM8PartyCapture {
     MM8PartyRecord party;
     std::vector<MM8SaveEnvelopeFile> beaconImages;
 };
@@ -27,6 +30,11 @@ struct MM8FreshPartyCapture {
  * must clear/recompute standing geometry after map construction. NPC/maps/clock/date/RNG and durable IO remain
  * outer transaction owners. This function cannot admit a standalone Party blob as a playable session.
  */
-MM8FreshPartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
+MM8PartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
+    const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
+    const MM8BeaconContext &beacons);
+
+/** Current fields over the matching retained imported Party receipt, with all the same coverage/resource checks. */
+MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons);

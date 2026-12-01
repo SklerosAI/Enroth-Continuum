@@ -12,7 +12,9 @@
 
 #include "Utility/Exception.h"
 
-static void requireFreshCaptureCapabilities(const Party &party) {
+void requireMM8SupportedPartyState(const Party &party) {
+    if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize)
+        throw Exception("Native MM8 state coverage requires the original roster shape");
     for (const Character &character : party.pCharacters.roster()) {
         if (character._some_attack_bonus || character._melee_dmg_bonus || character._ranged_atk_bonus || character._ranged_dmg_bonus ||
             character.uFullHealthBonus || character._health_related || character.uFullManaBonus || character._mana_related ||
@@ -34,11 +36,10 @@ static void requireFreshCaptureCapabilities(const Party &party) {
             throw Exception("MM8 first-session capture needs native arena victory ownership");
 }
 
-MM8FreshPartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
+static MM8PartyCapture captureParty(const Party &source, const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
     const MM8BeaconContext &beacons) {
-    const MM8PartyRecord backing = retainMM8NewSessionBacking(source);
-    requireFreshCaptureCapabilities(source);
+    requireMM8SupportedPartyState(source);
     auto prepared = prepareMM8CaptureCoordinates(source);
     std::array<MM8BeaconPreviews, MM8PartyRecord::rosterSize> previews;
     for (int roster = 0; roster < MM8PartyRecord::rosterSize; ++roster) {
@@ -52,4 +53,16 @@ MM8FreshPartyCapture captureMM8FreshParty(const Party &source, const mm8::Portra
     auto party = captureMM8PartyFieldGroups(*prepared, backing, portraits, inventory, presentation, beacons, previews);
     auto images = captureMM8BeaconResources(prepared->pCharacters);
     return {std::move(party), std::move(images)};
+}
+
+MM8PartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
+    const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
+    const MM8BeaconContext &beacons) {
+    return captureParty(source, retainMM8NewSessionBacking(source), portraits, inventory, presentation, beacons);
+}
+
+MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::PortraitRules &portraits,
+    const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
+    const MM8BeaconContext &beacons) {
+    return captureParty(source, retainMM8ImportedSessionBacking(source), portraits, inventory, presentation, beacons);
 }

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <functional>
@@ -25,7 +26,7 @@ static MM8MapEntityBindings referenceBindings() {
     result.monsters = {{1, {}}, {149, {}}};
     result.frames = {{false, 0, 0}, {true, 8, 16}, {false, 8, 0}};
     result.objects = {{0, 0, true, false}, {1010, 1, false, true}, {2020, 0, true, false}};
-    result.spells = {0, 2};
+    result.spells = {0, 1, 2};
     result.hostilityGroups = {0, 1, 50};
     result.uniqueNameCount = 131;
     result.npcCount = 551;
@@ -115,7 +116,7 @@ UNIT_TEST(MM8MapEntityReferences, LateActorResourceEnumAndJoinedSkillRefusalsDoN
         [](auto &actor) { actor.monsterInfo.treasureLevel = 7; },
         [](auto &actor) { actor.monsterInfo.treasureLevel = 1; actor.monsterInfo.treasureType = 47; },
         [](auto &actor) { actor.monsterInfo.specialAbilityType = 2; actor.monsterInfo.field_3C_some_special_attack = 1; },
-        [](auto &actor) { actor.monsterInfo.spell1UseChance = 1; },
+        [](auto &actor) { actor.monsterInfo.spell1UseChance = 1; actor.monsterInfo.spell1Id = 1; },
         [](auto &actor) { actor.monsterInfo.spell1UseChance = 1; actor.monsterInfo.spell1Id = 3; },
         [](auto &actor) { actor.summonerId = Pid(OBJECT_Character, 50).packed(); },
         [](auto &actor) { actor.lastCharacterIdToHit = Pid::actor(2).packed(); },
@@ -237,6 +238,7 @@ UNIT_TEST(MM8MapEntityReferences, ProductionFactoryCopiesPopulatedRowsAndPrepare
     objects.pObjects.resize(1);
     const auto context = makeMM8MapEntityContext(GameTitle::MM8, *stats, *monsters, objects, frames, *spells, *hostility, 551);
     EXPECT_EQ(context.bindings().monsters.size(), 1);
+    EXPECT_TRUE(std::ranges::contains(context.bindings().spells, std::to_underlying(SPELL_BOW_ARROW)));
     EXPECT_EQ(context.bindings().monsters[0].preparedFrames[0], 1);
     EXPECT_EQ(context.bindings().monsters[0].preparedFrames[7], 0);
     frames.pSpriteSFrames.clear();
@@ -261,4 +263,14 @@ UNIT_TEST(MM8MapEntityReferences, RejectsForeignTitleAmbiguousBindingsAndForeign
     shape = referenceShape();
     shape.occupiedCharacterCount = 6;
     EXPECT_THROW(validateMM8MapEntityReferences({}, {}, context, shape), Exception);
+}
+
+UNIT_TEST(MM8MapEntityReferences, NoneSpellWithNonzeroChanceHasNoReachedMonsterCastConsumer) {
+    MM8MapEntityContext context(GameTitle::MM8, referenceBindings());
+    auto actor = referenceActor();
+    actor.monsterInfo.spell1Id = std::to_underlying(SPELL_NONE);
+    actor.monsterInfo.spell1UseChance = 100;
+    actor.monsterInfo.spell2Id = std::to_underlying(SPELL_NONE);
+    actor.monsterInfo.spell2UseChance = 100;
+    EXPECT_NO_THROW(validateMM8MapEntityReferences(std::span(&actor, 1), {}, context, referenceShape()));
 }

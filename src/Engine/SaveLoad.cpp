@@ -291,7 +291,9 @@ Blob encodeDelta(const Location &location, Time visitTime) {
     else
         snapshot(location, &delta);
     delta.lastVisitTime = visitTime.ticks();
-    std::erase_if(delta.spriteObjects, [](const SpriteObject_MM7 &sprite) { return !sprite.objectDescId; });
+    // MM8 retains pool slots and their opaque spell owners. Renumbering also invalidates packed sprite references.
+    if constexpr (!std::is_same_v<Delta, IndoorDelta_MM8> && !std::is_same_v<Delta, OutdoorDelta_MM8>)
+        std::erase_if(delta.spriteObjects, [](const SpriteObject_MM7 &sprite) { return !sprite.objectDescId; });
     Blob result;
     serialize(delta, &result);
     return result;
@@ -322,7 +324,8 @@ void parkCurrentMap() {
     auto [deltaName, deltaBlob] = encodeCurrentMapDelta(visitTime);
     pMapDeltas.insert_or_assign(std::move(deltaName), std::move(deltaBlob));
     (uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->lastVisitTime : pOutdoor->lastVisitTime) = visitTime;
-    CompactLayingItemsList();
+    if (engine->gameTitle() != GameTitle::MM8)
+        CompactLayingItemsList();
 }
 
 StagedSaveData stageSaveData(bool resetWorld, std::string_view title) {

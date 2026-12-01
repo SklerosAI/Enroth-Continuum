@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <memory>
 
@@ -22,7 +23,9 @@ UNIT_TEST(MM8SessionBacking, FreshReceiptIsMintedExplicitlyAndBoundToItsOriginal
     EXPECT_EQ(readMM8PartyHeader(backing).defaultHeight, 192);
     source->height = 150;
     EXPECT_EQ(readMM8PartyHeader(retainMM8NewSessionBacking(*source)).height, 180); // Receipt owns reset-phase bytes.
+    EXPECT_THROW(retainMM8ImportedSessionBacking(*source), Exception);
     auto copy = std::make_unique<Party>(*source);
+    EXPECT_THROW(retainMM8ImportedSessionBacking(*copy), Exception);
     EXPECT_THROW(retainMM8NewSessionBacking(*copy), Exception);
     source->pCharacters.setActiveRosterIds(std::array<size_t, 3>{0, 49, 7});
     EXPECT_NO_THROW(retainMM8NewSessionBacking(*source)); // Subsequent recruitment does not change the session origin.
@@ -37,6 +40,7 @@ UNIT_TEST(MM8SessionBacking, ImportedAndForeignOwnersCannotUseTheFreshCapturePat
     beginMM8NewSessionBacking(*source);
     auto backing = retainMM8NewSessionBacking(*source);
     beginMM8ImportedSessionBacking(*source, backing);
+    EXPECT_TRUE(std::ranges::equal(retainMM8ImportedSessionBacking(*source).bytes(), backing.bytes()));
     EXPECT_THROW(retainMM8NewSessionBacking(*source), Exception);
     auto foreign = std::make_unique<Party>();
     foreign->pCharacters.configureForTitle(GameTitle::MM7);

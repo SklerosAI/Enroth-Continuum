@@ -25,6 +25,7 @@ static constexpr size_t questsOffset = 0x77F;
 static constexpr size_t arcomageOffset = 0x7BF;
 static constexpr size_t autonotesOffset = 0x818;
 static constexpr size_t fineOffset = 0x92064;
+static constexpr size_t arcomageTotalsOffset = 0x890;
 
 static uint64_t readUnsigned(std::span<const std::byte> bytes, size_t offset, size_t width) {
     uint64_t result = 0;
@@ -86,6 +87,8 @@ static void requireNativeWidths(const MM8PartyGlobals &fields) {
     if (fields.daysWithoutRest > UINT8_MAX)
         throw Exception("MM8 days without rest exceed their native byte");
     requireSigned32(fields.fine);
+    requireSigned32(fields.totalArcomageWins);
+    requireSigned32(fields.totalArcomageLosses);
 }
 
 static void requireNativeParty(const Party &party) {
@@ -106,6 +109,9 @@ static CivilTime requireRuntimeFields(const MM8PartyGlobals &fields) {
     for (uint64_t value : {fields.gold, fields.bankGold, fields.deaths, fields.prisonTerms, fields.bountiesCollected})
         if (value > static_cast<uint64_t>(std::numeric_limits<int>::max()))
             throw Exception("Native MM8 counter exceeds runtime signed-int capacity");
+    for (int64_t value : {fields.totalArcomageWins, fields.totalArcomageLosses})
+        if (value < 0 || value > 1000000)
+            throw Exception("MM8 Arcomage total exceeds the supported native capped counter domain");
     for (uint8_t value : fields.arcomageWins)
         if (value > 1)
             throw Exception("Native MM8 venue byte is not a runtime boolean");
@@ -137,6 +143,8 @@ MM8PartyGlobals readMM8PartyGlobals(const MM8PartyRecord &record) {
     for (size_t i = 0; i < result.arcomageWins.size(); ++i)
         result.arcomageWins[i] = static_cast<uint8_t>(readUnsigned(bytes, arcomageOffset + i, 1));
     result.fine = readSigned(bytes, fineOffset, 4);
+    result.totalArcomageWins = readSigned(bytes, arcomageTotalsOffset, 4);
+    result.totalArcomageLosses = readSigned(bytes, arcomageTotalsOffset + 4, 4);
     return result;
 }
 
@@ -158,6 +166,8 @@ void replaceMM8PartyGlobals(const MM8PartyGlobals &fields, MM8PartyRecord *recor
     for (size_t i = 0; i < fields.arcomageWins.size(); ++i)
         writeUnsigned(&bytes, arcomageOffset + i, 1, fields.arcomageWins[i]);
     writeUnsigned(&bytes, fineOffset, 4, static_cast<uint64_t>(fields.fine));
+    writeUnsigned(&bytes, arcomageTotalsOffset, 4, static_cast<uint64_t>(fields.totalArcomageWins));
+    writeUnsigned(&bytes, arcomageTotalsOffset + 4, 4, static_cast<uint64_t>(fields.totalArcomageLosses));
     MM8PartyRecord staged(Blob::fromString(std::move(bytes)));
     *record = staged;
 }
@@ -180,6 +190,8 @@ void applyMM8PartyGlobals(const MM8PartyGlobals &fields, Party *party) {
     for (size_t i = 0; i < fields.arcomageWins.size(); ++i)
         party->mm8ArcomageWins[i] = fields.arcomageWins[i] != 0;
     party->uFine = static_cast<int>(fields.fine);
+    party->uNumArcomageWins = static_cast<int>(fields.totalArcomageWins);
+    party->uNumArcomageLoses = static_cast<int>(fields.totalArcomageLosses);
     party->uCurrentYear = time.year;
     party->uCurrentMonth = time.month - 1;
     party->uCurrentMonthWeek = time.week - 1;
@@ -207,6 +219,8 @@ MM8PartyGlobals captureMM8PartyGlobals(const Party &party) {
     for (size_t i = 0; i < result.arcomageWins.size(); ++i)
         result.arcomageWins[i] = party.mm8ArcomageWins[i];
     result.fine = party.uFine;
+    result.totalArcomageWins = party.uNumArcomageWins;
+    result.totalArcomageLosses = party.uNumArcomageLoses;
     (void) requireRuntimeFields(result);
     return result;
 }

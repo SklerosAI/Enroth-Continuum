@@ -44,6 +44,8 @@ static MM8PartyGlobals runtimeFields() {
         result.autonoteBits.set(bit);
     result.arcomageWins = {1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1};
     result.fine = INT32_MIN;
+    result.totalArcomageWins = 1000000;
+    result.totalArcomageLosses = 12345;
     return result;
 }
 
@@ -93,6 +95,8 @@ UNIT_TEST(MM8PartyGlobals, NativeWidthsEndianAndBitOrderChangeOnlyTheAuditedByte
         fields.autonoteBits.set(bit);
     fields.arcomageWins.fill(255);
     fields.fine = INT32_MAX;
+    fields.totalArcomageWins = INT32_MIN;
+    fields.totalArcomageLosses = INT32_MAX;
     replaceMM8PartyGlobals(fields, &record);
     EXPECT_EQ(readMM8PartyGlobals(record), fields);
     EXPECT_EQ(bytesOf(retained), original);
@@ -111,9 +115,9 @@ UNIT_TEST(MM8PartyGlobals, NativeWidthsEndianAndBitOrderChangeOnlyTheAuditedByte
     EXPECT_EQ(static_cast<unsigned char>(changed[0x818 + 37]) & 0x0F, static_cast<unsigned char>(original[0x818 + 37]) & 0x0F);
 
     std::vector<bool> owned(MM8PartyRecord::byteSize);
-    for (const auto &[offset, width] : std::array<std::pair<size_t, size_t>, 10>{{
+    for (const auto &[offset, width] : std::array<std::pair<size_t, size_t>, 11>{{
              {0x2C, 8}, {0x6C4, 12}, {0x738, 4}, {0x744, 12}, {0x754, 8},
-             {0x77E, 1}, {0x77F, 64}, {0x7BF, 11}, {0x818, 38}, {0x92064, 4}}})
+             {0x77E, 1}, {0x77F, 64}, {0x7BF, 11}, {0x818, 38}, {0x92064, 4}, {0x890, 8}}})
         for (size_t i = 0; i < width; ++i)
             owned[offset + i] = true;
     for (size_t i = 0; i < owned.size(); ++i)
@@ -135,6 +139,10 @@ UNIT_TEST(MM8PartyGlobals, RawWidthRefusalsLeaveOriginalAndDestinationUnchanged)
     for (auto member : {&MM8PartyGlobals::gold, &MM8PartyGlobals::bankGold, &MM8PartyGlobals::deaths,
                         &MM8PartyGlobals::prisonTerms, &MM8PartyGlobals::bountiesCollected})
         mutations.push_back([member](auto *f) { f->*member = static_cast<uint64_t>(UINT32_MAX) + 1; });
+    for (auto member : {&MM8PartyGlobals::totalArcomageWins, &MM8PartyGlobals::totalArcomageLosses}) {
+        mutations.push_back([member](auto *f) { f->*member = static_cast<int64_t>(INT32_MIN) - 1; });
+        mutations.push_back([member](auto *f) { f->*member = static_cast<int64_t>(INT32_MAX) + 1; });
+    }
     mutations.push_back([](auto *f) { f->daysWithoutRest = 256; });
     for (size_t i = 0; i < mutations.size(); ++i) {
         SCOPED_TRACE(i);
@@ -200,6 +208,10 @@ UNIT_TEST(MM8PartyGlobals, UnsupportedRuntimeFieldsRefuseBeforeAnyPartyMutation)
     for (auto member : {&MM8PartyGlobals::gold, &MM8PartyGlobals::bankGold, &MM8PartyGlobals::deaths,
                         &MM8PartyGlobals::prisonTerms, &MM8PartyGlobals::bountiesCollected})
         mutations.push_back([member](auto *f) { f->*member = static_cast<uint64_t>(INT32_MAX) + 1; });
+    for (auto member : {&MM8PartyGlobals::totalArcomageWins, &MM8PartyGlobals::totalArcomageLosses}) {
+        mutations.push_back([member](auto *f) { f->*member = -1; });
+        mutations.push_back([member](auto *f) { f->*member = 1000001; });
+    }
     auto party = nativeParty();
     const MM8PartyGlobals before = captureMM8PartyGlobals(*party);
     const int oldYear = party->uCurrentYear;
@@ -243,5 +255,26 @@ UNIT_TEST(MM8PartyGlobals, RuntimeCaptureRejectsFractionalNonfiniteAndOutOfRange
         mutations[i](party.get());
         EXPECT_THROW(captureMM8PartyGlobals(*party), Exception);
         EXPECT_EQ(party->pCharacters.rosterAt(49).name, "unchanged");
+    }
+}
+
+UNIT_TEST(MM8PartyGlobals, NativeArcomageTotalsKeepFullRawBitsAndCappedRuntimeValues) {
+    auto record = patternedRecord(73);
+    auto fields = readMM8PartyGlobals(record);
+    fields.totalArcomageWins = INT32_MIN;
+    fields.totalArcomageLosses = INT32_MAX;
+    replaceMM8PartyGlobals(fields, &record);
+    EXPECT_EQ(record.bytes()[0x893], std::byte(0x80));
+    EXPECT_EQ(record.bytes()[0x894], std::byte(0xFF));
+    EXPECT_EQ(readMM8PartyGlobals(record), fields);
+    auto party = nativeParty();
+    for (int count : {0, 1, 999999, 1000000}) {
+        auto supported = runtimeFields();
+        supported.totalArcomageWins = count;
+        supported.totalArcomageLosses = 1000000 - count;
+        applyMM8PartyGlobals(supported, party.get());
+        EXPECT_EQ(party->uNumArcomageWins, count);
+        EXPECT_EQ(party->uNumArcomageLoses, 1000000 - count);
+        EXPECT_EQ(captureMM8PartyGlobals(*party), supported);
     }
 }

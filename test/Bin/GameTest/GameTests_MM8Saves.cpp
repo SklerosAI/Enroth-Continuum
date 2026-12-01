@@ -25,6 +25,7 @@
 #include "Engine/SaveLoad.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
+#include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyRecord.h"
@@ -32,15 +33,23 @@
 #include "Engine/Snapshots/MM8CharacterRecord.h"
 #include "Engine/Snapshots/MM8FreshPartyCapture.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+#include "Engine/Snapshots/MM8MapEntityReferences.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ObjectTable.h"
 #include "Engine/Snapshots/MM8SessionHeader.h"
 #include "Engine/Snapshots/MM8BeaconResources.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Monsters.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Tables/PortraitFrameTable.h"
@@ -487,14 +496,30 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     const auto npcs = makeMM8NpcContext(GameTitle::MM8, *pNPCStats);
     const MM8OverlayContext overlayContext(GameTitle::MM8, pOverlayTable->overlays.size());
     const auto sizes = mm8::nativeChestSizes();
+    const auto entities = makeMM8MapEntityContext(GameTitle::MM8, *pMonsterStats, *pMonsterList, *pObjectTable,
+                                                  *pSpriteFrameTable, *pSpellStats, *pHostilityTable, pNPCStats->pNPCData.size());
     const MM8SessionResources resources{mm8::portraitRules(), inventory, presentation, maps, npcs, overlayContext,
-                                       games, {}, std::vector<Sizei>(sizes.begin(), sizes.end())};
+                                       games, {}, std::vector<Sizei>(sizes.begin(), sizes.end()), &entities};
+    mm8::recordArcomageGameResult(static_cast<HouseId>(mm8::kFirstArcomageTavern), true);
+    mm8::recordArcomageGameResult(static_cast<HouseId>(mm8::kFirstArcomageTavern), false);
+    EXPECT_EQ(pParty->uNumArcomageWins, 1);
+    EXPECT_EQ(pParty->uNumArcomageLoses, 1);
     const auto randomComponent = application->component<EngineRandomComponent>();
     const auto rng = randomComponent->captureGameplayState();
     const int visualRandom = vrng->peek(1000000);
     const Vec3f position = pParty->pos;
     const Time visitTime = pOutdoor->lastVisitTime;
     const auto oldCurrent = Blob::share(pMapDeltas.at("out01.ddm"));
+    const size_t opaqueSlot = pSpriteObjects.size();
+    SpriteObject opaque;
+    opaque.uSpellID = static_cast<SpellId>(MM8_OPAQUE_SPRITE_SPELL_ID);
+    opaque.mm8OpaqueSpellId = 108; // An unused native racial slot, not semantic Darkfire108.
+    opaque.containing_item.mm8RawRecord.emplace();
+    pSpriteObjects.push_back(opaque);
+    SpriteObject removedKnown;
+    removedKnown.uSpellID = SPELL_MIND_MIND_BLAST;
+    removedKnown.containing_item.mm8RawRecord.emplace();
+    pSpriteObjects.push_back(removedKnown);
     const auto deltas = captureMM8MapDeltas(pParty->playing_time);
     EXPECT_EQ(pOutdoor->lastVisitTime, visitTime);
     EXPECT_EQ(pMapDeltas.at("out01.ddm").str(), oldCurrent.str());
@@ -520,6 +545,49 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     EXPECT_THROW(captureMM8FreshSession(dateSource, resources), Exception);
     auto packet = captureMM8FreshSession(source, resources);
     EXPECT_EQ(packet.entries().size(), deltas.size() + 8);
+    packet.upsert("future.bin", Blob::fromString("opaque extension retained"));
+    packet.upsert("lloyd494.pcx", Blob::fromString("dormant native preview"));
+    Blob packetBytes;
+    serialize(packet, &packetBytes);
+    const MM8StagedSession loaded(packetBytes, resources);
+    EXPECT_FALSE(loaded.indoors());
+    ASSERT_NE(loaded.outdoorBase(), nullptr);
+    ASSERT_NE(loaded.outdoorDelta(), nullptr);
+    ASSERT_EQ(loaded.outdoorDelta()->spriteObjects.size(), pSpriteObjects.size());
+    ASSERT_EQ(loaded.outdoorDelta()->opaqueSpriteSpellIds.size(), pSpriteObjects.size());
+    EXPECT_EQ(loaded.outdoorDelta()->opaqueSpriteSpellIds[opaqueSlot], 108);
+    EXPECT_EQ(loaded.outdoorDelta()->spriteObjects[opaqueSlot].uSpellID, MM8_OPAQUE_SPRITE_SPELL_ID);
+    EXPECT_EQ(loaded.outdoorDelta()->spriteObjects[opaqueSlot + 1].uSpellID, std::to_underlying(SPELL_MIND_MIND_BLAST));
+    EXPECT_EQ(loaded.indoorBase(), nullptr);
+    EXPECT_EQ(loaded.mapDeltas().size(), deltas.size());
+    EXPECT_EQ(loaded.npcs().records.size(), MM8NpcBacking::npcCount);
+    EXPECT_TRUE(loaded.clock().isPaused());
+    EXPECT_EQ(loaded.clock().time(), gameTimer->time());
+    EXPECT_EQ(loaded.rng(), rng);
+    EXPECT_EQ(loaded.party().uNumArcomageWins, pParty->uNumArcomageWins);
+    EXPECT_EQ(loaded.party().uNumArcomageLoses, pParty->uNumArcomageLoses);
+    Blob retainedPacket;
+    serialize(loaded.originalPacket(), &retainedPacket);
+    EXPECT_EQ(retainedPacket.str(), packetBytes.str());
+    EXPECT_EQ(loaded.originalPacket().read("future.bin").str(), "opaque extension retained");
+    const Blob originalParty = packet.read("party.bin");
+    MM8PartyRecord uncovered(originalParty);
+    auto last = uncovered.character(49);
+    std::string lastBytes(reinterpret_cast<const char *>(last.bytes().data()), last.bytes().size());
+    lastBytes[0x1D26] = 1;
+    uncovered.replaceCharacter(49, Blob::fromString(std::move(lastBytes)));
+    Blob badParty;
+    serialize(uncovered, &badParty);
+    packet.replace("party.bin", std::move(badParty));
+    EXPECT_THROW(inspectMM8SessionPacket(packet, resources), Exception);
+    packet.replace("party.bin", Blob::share(originalParty));
+    const Blob originalNpcs = packet.read("npcdata.bin");
+    std::string badNpcs(originalNpcs.str());
+    badNpcs[550 * MM8NpcBacking::npcStride] = 1; // Unowned native pointer is never a new-game pointer seed.
+    packet.replace("npcdata.bin", Blob::fromString(std::move(badNpcs)));
+    EXPECT_THROW(inspectMM8SessionPacket(packet, resources), Exception);
+    packet.replace("npcdata.bin", Blob::share(originalNpcs));
+    EXPECT_EQ(loaded.originalPacket().read("npcdata.bin").str(), originalNpcs.str());
     MM8SessionHeader header;
     deserialize(packet.read("header.bin"), &header);
     EXPECT_EQ(header.mapName(), mapName);
@@ -546,6 +614,32 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     pNPCStats->pAdditionalNPC.back().rep = 1;
     EXPECT_THROW(captureMM8FreshSession(source, resources), Exception);
     pNPCStats->pAdditionalNPC.back().rep = 0;
+    EXPECT_EQ(randomComponent->captureGameplayState(), rng);
+    const MM8PartyRecord importedParty(loaded.originalPacket().read("party.bin"));
+    beginMM8ImportedSessionBacking(*pParty, importedParty);
+    EXPECT_THROW(captureMM8RetainedSession(source, resources, loaded.originalPacket()), Exception);
+    beginMM8ImportedSessionBacking(*pParty, loaded);
+    Blob foreignPacketBytes;
+    serialize(loaded.originalPacket(), &foreignPacketBytes);
+    MM8SaveEnvelope foreignPacket;
+    deserialize(foreignPacketBytes, &foreignPacket);
+    foreignPacket.upsert("future.bin", Blob::fromString("unrelated packet same Party"));
+    EXPECT_THROW(captureMM8RetainedSession(source, resources, foreignPacket), Exception);
+    EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
+    EXPECT_THROW(captureMM8FreshSession(source, resources), Exception);
+    const int priorGold = pParty->uNumGold;
+    pParty->uNumGold += 123;
+    const auto recaptured = captureMM8RetainedSession(source, resources, loaded.originalPacket());
+    Blob recapturedBytes;
+    serialize(recaptured, &recapturedBytes);
+    const MM8StagedSession second(recapturedBytes, resources);
+    EXPECT_EQ(second.party().uNumGold, priorGold + 123);
+    EXPECT_EQ(second.rng(), rng);
+    EXPECT_EQ(second.outdoorDelta()->opaqueSpriteSpellIds[opaqueSlot], 108);
+    EXPECT_EQ(second.originalPacket().read("future.bin").str(), "opaque extension retained");
+    EXPECT_THROW(second.originalPacket().read("lloyd494.pcx"), Exception);
+    EXPECT_EQ(loaded.originalPacket().read("lloyd494.pcx").str(), "dormant native preview");
+    EXPECT_EQ(loaded.party().uNumGold, priorGold);
     EXPECT_EQ(randomComponent->captureGameplayState(), rng);
 }
 

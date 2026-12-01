@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8CharacterIdentity.h"
 
 class Blob;
 struct Party;
@@ -33,12 +34,6 @@ struct MM8ForkState {
     bool operator==(const MM8ForkState &) const = default;
 };
 
-struct MM8ForkCharacterBinding {
-    std::string instanceId;
-    std::string definitionId;
-    uint32_t definitionVersion = 1;
-    size_t rosterIndex = 0;
-};
 
 /** Copied live-instance bindings. Custom metadata alone never binds or replaces a native record. */
 class MM8ForkContext {

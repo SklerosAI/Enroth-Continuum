@@ -179,7 +179,7 @@ For an owner-local MM8 helper, `--mm8-icon-source /path/to/MM8-Rel.exe` packages
 icon. It defaults to `OPENENROTH_MM8_PATH/MM8-Rel.exe` when that data directory is supplied. The native 64x64 pixels
 and transparency mask are preserved in a 64px ICNS entry, without resizing or external image dependencies. The GOG
 cover-art ICO is a different image and is not selected. Only the staged `MM8.app` icon changes, before its existing
-signing step; Atlas, MM7 and the MM6 icon path retain their own artwork. Without an owned source, public builders keep
+signing step. Atlas, MM7 and the MM6 icon path retain their own artwork. Without an owned source, public builders keep
 the helper's existing icon. Generated artwork and the private `MM8-ICON-SOURCE.json` provenance stay in the staged
 bundle, outside Git. Tests use synthetic resources: `python3 -m unittest discover -s launcher/tests -p 'test_*native_icon.py'`.
 

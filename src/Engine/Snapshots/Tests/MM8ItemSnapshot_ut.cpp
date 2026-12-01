@@ -87,7 +87,7 @@ UNIT_TEST(MM8ItemSnapshot, EditsFollowBackingWhileBodyOwnerAndPaddingRemainExact
     transferred.flags = ITEM_IDENTIFIED;
     transferred.enchantmentExpirationTime = Time::fromTicks(INT64_MAX);
     MM8ItemRecord expected = original;
-    expected.setRawDword(MM8ItemDword::ENCHANTMENT, std::to_underlying(ATTRIBUTE_SPEED) + 1);
+    expected.setRawDword(MM8ItemDword::ENCHANTMENT, 6); // Native standard-item row, unlike character scalar ordering.
     expected.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 71);
     expected.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, 0);
     expected.setRawDword(MM8ItemDword::CHARGES, INT32_MAX);

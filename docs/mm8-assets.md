@@ -45,12 +45,20 @@ Additional format/source evidence lives under `local-game-data/mm8/plan-research
 Atlas's MM8 readiness indicator checks only a few sentinel files. It does not compare the installation to the
 installer or validate archive payloads. The [runtime status](mm8-status.md) records the separate implementation gate.
 
+## Owner-local app icon
+
+Atlas assembly can read the original dragon-head icon directly from the owner's `MM8-Rel.exe`. The native 64-pixel
+image and transparency mask are converted without resizing and packaged only into the staged MM8 helper before
+signing. The GOG shortcut's cover artwork is a different image. Public sources contain the converter and synthetic
+tests, with no original artwork or executable. See [launcher packaging](../launcher/README.md).
+
 ## Source
 
 - [LodReader.cpp](../src/Library/Lod/LodReader.cpp), [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h)
 - [VidReader.cpp](../src/Library/Vid/VidReader.cpp)
 - [LodTool.cpp](../src/Bin/LodTool/LodTool.cpp)
 - [AtlasApp.swift](../launcher/AtlasApp.swift), data detection
+- [mm8_native_icon.py](../launcher/mm8_native_icon.py), [assemble.py](../launcher/assemble.py), owner-local icon packaging
 - [Local game-data vault](../local-game-data/README.md), installer and evidence storage policy
 
 See also: [MM8 status](mm8-status.md), [Source and privacy](source-and-privacy.md), [Build and dev setup](build-and-dev-setup.md)

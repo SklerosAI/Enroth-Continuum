@@ -114,6 +114,10 @@ every legacy or CJK encoding. Other configurations retain their existing encodin
 title is not an instruction to replace another helper. The MM7 wrapper stages its MM7 candidate. A combined
 replacement must deliberately preserve or supply each other playable helper.
 
+Owner-local MM8 assembly accepts `--mm8-icon-source /path/to/MM8-Rel.exe` or uses `OPENENROTH_MM8_PATH` when set.
+It extracts the original executable icon into the staged MM8 helper before signing, without committing game artwork.
+The [asset page](mm8-assets.md#owner-local-app-icon) records its source and conversion boundary.
+
 The assembler verifies helper identity and title locks, copies build records, builds the Swift launcher and signs
 the staged bundle. Stage first, validate exact identities and the relevant runtime gates, then handle installation
 as a separate operation. A source revision, published tag, staged helper and installed helper can have different

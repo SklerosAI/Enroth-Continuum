@@ -537,6 +537,8 @@ void reconstruct(const SpellBuff_MM7 &src, SpellBuff *dst) {
 }
 
 void snapshot(const Item &src, Item_MM7 *dst, ContextTag<ItemSlot> slot) {
+    if (src.mm8RawRecord)
+        throw Exception("MM7 item snapshot cannot discard native MM8 backing");
     memzero(dst);
 
     dst->itemId = std::to_underlying(src.itemId);
@@ -564,6 +566,7 @@ void snapshot(const Item &src, Item_MM7 *dst, ContextTag<ItemSlot> slot) {
 
 void reconstruct(const Item_MM7 &src, Item *dst) {
     dst->mm6RawRecord.reset();
+    dst->mm8RawRecord.reset();
     dst->itemId = static_cast<ItemId>(src.itemId);
     if (isPotion(dst->itemId)) {
         dst->potionPower = src.standardEnchantmentOrPotionPower;

@@ -139,10 +139,14 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,344 unit tests with three expected MM6 reference-data skips and all 132
+The latest integration checkpoint passes 1,354 unit tests with three expected MM6 reference-data skips and all 132
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals. Unsupported values refuse conversion while original backing is retained. Inventory,
 effects, other character fields and whole-session reconstruction remain open.
+Raw inventory access preserves all 138 stored item records. The nonempty item scalar bridge uses explicit MM8
+definition types and retains native backing through copies. Inventory placement, creation/deletion and whole-session
+capture remain open. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
+MM8 helper. The installed preview is unchanged.
 The preceding periodic regular MM7 suite passes 820 cases with 37 expected feature-gated skips, and MM6 passes 658
 with eight expected skips. Focused MM7 controls cover the legacy note/recovery wire, targeted scrolls, hireling input
 and required shared-core regressions. Enabled mod controls

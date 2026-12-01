@@ -6,6 +6,7 @@
 
 #include "Engine/Data/HouseEnums.h"
 #include "Engine/MM6/MM6ItemRecord28.h"
+#include "Engine/MM8/MM8ItemRecord.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/CharacterEnums.h"
@@ -159,6 +160,9 @@ struct Item {
     // MM6 source bytes follow this value through shared inventory/cursor copy paths.
     // Physical slot/index tables remain owned by their title-specific container.
     std::optional<mm6::ItemRecord28> mm6RawRecord;
+
+    // Native MM8 backing follows an item through copies and transfers. Owner/padding bytes are not MM7 fields.
+    std::optional<MM8ItemRecord> mm8RawRecord;
 };
 
 std::string GetItemTextureFilename(ItemId item_id, int index, int shoulder);

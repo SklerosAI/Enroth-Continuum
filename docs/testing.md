@@ -58,6 +58,9 @@ skip and must be supplied for local acceptance. The raw native-record and world-
 Partial runtime projection controls add `MM8CharacterSnapshot.*`, `MM8CharacterStatusSnapshot.*`,
 `MM8PartyGlobals.*` and `MM8PartyFieldProjection.*`. They use synthetic original backing and explicit portrait rules,
 cover inactive records and late refusal, and do not establish native session-save admission.
+`MM8ItemRecord.*`, `MM8InventoryRecord.*` and `MM8ItemSnapshot.*` cover raw physical inventory preservation and
+nonempty item scalar projection. Synthetic MM8 gold/potion contexts check union dispatch without MM7 numeric ranges.
+These do not establish inventory placement, item creation/deletion or playable save/load.
 
 ## Game tests
 

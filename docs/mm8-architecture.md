@@ -352,6 +352,18 @@ on refusal. Native capture requires exactly the original 50 records. Future cust
 ownership and persistence. The composition is not a playable party or whole-session codec. It neither fabricates
 native new-game backing nor enables disk save/load.
 
+Native character inventory stores 138 item records, but the ordinary MM8 allocator scans 126. Raw access retains
+all records, the 126 grid cells and 16 equipment links. The extra records cannot be declared unused or zeroed.
+`MM8ItemSnapshot` projects only audited scalar fields for nonempty items using an explicit MM8 definition binding.
+Potion/gold union meanings follow the supplied item type. The MM7 numeric item ranges are not an MM8 contract.
+Item-owned native backing follows copies and retains body, owner and padding bytes without assigning them MM7
+lich-jar or reroll meanings. Legacy MM7 item snapshots refuse this backing rather than discard it.
+
+The item field bridge preserves signed charges and expiration, checks standard/special enchantment encodings and
+requires matching native/runtime definition IDs. It does not reconstruct inventory graphs or handle creation,
+transformation or deletion. Native reset preserves maximum charges and padding, so deleting a record cannot simply
+zero all 36 bytes. The current placement helper also needs an MM8-owned item bound before it can cover all table rows.
+
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game
 re-saves and drops those extensions. Required fork-only state must never disappear silently.
@@ -438,6 +450,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h)
+- [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8 recruitment topics](../src/GUI/UI/NPCTopics.cpp), [Recruitment tests](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp)
 - [MM8RosterActions.h](../src/Engine/MM8/MM8RosterActions.h), [MM8WorldSource.h](../src/Engine/MM8/MM8WorldSource.h)
 - [MM8AdventurersInn.cpp](../src/GUI/UI/Houses/MM8AdventurersInn.cpp), [Inn tests](../test/Bin/GameTest/GameTests_MM8Inn.cpp)

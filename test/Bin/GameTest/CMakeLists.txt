@@ -30,6 +30,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Spellbook.cpp
         GameTests_MM8Recruitment.cpp
         GameTests_MM8SpellsSF.cpp
+        GameTests_KeyBindings.cpp
         GameTests_MM8Saves.cpp
         GameTests_MM7Vendor.cpp
         GameTests_MM7AllArtifactsEngine.cpp

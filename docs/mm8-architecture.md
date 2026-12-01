@@ -755,8 +755,10 @@ Rank purchases use the native cap of 60, charge the next stored rank and preserv
 their full unsigned parameter and current displayed row before converting to an engine skill. Display, permanent
 hover status and right-click descriptions use the same title-specific boundaries. Native save owners still preserve
 six-bit stored ranks through 63. The independent effective-rank boundary is native `0x490C95..0x490CAF`:
-`Character::actualSkillLevel` currently returns the four extra skills' stored ranks before applying that cap. Closing
-that model-level discrepancy is separate from making their screen rows and purchases reachable.
+`Character::actualSkillLevel` also caps the four extra skills' effective ranks at 60 for MM8, while their stored
+six-bit ranks through 63 remain unchanged. Fresh custom-character rules use the same native effective cap.
+Ordinary equipment clicks route through MM8's face and class-specific wear rules, including artifact restrictions,
+before reaching the legacy MM7 item-number checks. Runtime verification for these source changes is pending.
 
 Resource discovery covers creation, HUD, inventory, stats, skills, awards, spellbooks, shops, dialogue, travel, books,
 menus, load/save, death and ending screens. Test clipping, target highlights and input areas against the same layout.

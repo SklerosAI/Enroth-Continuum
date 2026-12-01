@@ -7,6 +7,9 @@
 
 namespace mm8 {
 
+/** Native effective-level and rank-purchase limit. Six-bit saved ranks through63 remain losslessly valid. */
+inline constexpr int kSkillLevelCap = 60;
+
 /**
  * @param nativeSkill                   Skill number as MM8 data stores it, from 0 to 38.
  * @return                              The engine skill, or `std::nullopt` for a number outside that range.

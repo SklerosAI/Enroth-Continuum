@@ -51,6 +51,7 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
@@ -575,6 +576,11 @@ bool Character::CanSteal() const {
 
 //----- (00492C4E) --------------------------------------------------------
 bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (!pItemTable->items.indices().contains(uItemID) || !mm8::nativeClass(classType))
+            return false;
+        return mm8::canWear(uCurrentFace, classType, pItemTable->items[uItemID].type, std::to_underlying(uItemID));
+    }
     if (pItemTable->items.indices().contains(uItemID) &&
         !minotaur::equipmentAllowed(engine->gameTitle(), classType, uCurrentFace, pItemTable->items[uItemID].type, uPrevFace))
         return false;
@@ -2799,8 +2805,10 @@ static int hiredAlchemyBonus() {
 }
 
 int Character::actualSkillLevel(Skill skill) const {
-    if (skill >= SKILL_FIRST_MM8 && skill <= SKILL_LAST_MM8)
-        return getSkillValue(skill).level();
+    if (skill >= SKILL_FIRST_MM8 && skill <= SKILL_LAST_MM8) {
+        const int storedLevel = getSkillValue(skill).level();
+        return engine->gameTitle() == GameTitle::MM8 ? std::min(storedLevel, mm8::kSkillLevelCap) : storedLevel;
+    }
     if (skill == SKILL_CLUB && engine->config->gameplay.TreatClubAsMace.value()) {
         // some items loaded in as clubs
         skill = SKILL_MACE;

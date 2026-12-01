@@ -1099,10 +1099,7 @@ void Engine::SecondaryInitialization() {
         mm8::CustomRecruitRules recruitRules;
         recruitRules.classes = mm8::classRules();
         recruitRules.combat = mm8::decodeCombatRules(mm8::executable());
-        for (int nativeSkill = 0; nativeSkill < 39; ++nativeSkill) {
-            const Skill skill = *mm8::engineSkill(nativeSkill);
-            recruitRules.effectiveSkillCaps[nativeSkill] = skill <= SKILL_LAST ? skills_max_level[skill] : 63;
-        }
+        recruitRules.effectiveSkillCaps.fill(mm8::kSkillLevelCap);
         _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8,
             MM8SessionResourceInputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
                 *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable},

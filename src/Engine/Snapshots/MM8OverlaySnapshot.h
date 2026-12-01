@@ -43,5 +43,5 @@ void applyMM8Overlays(const MM8OverlayRecord &src, const MM8OverlayContext &cont
 void captureMM8Overlays(const ActiveOverlayList &src, const MM8OverlayRecord &original,
                        const MM8OverlayContext &context, MM8OverlayRecord *dst);
 
-/** Only checks party references to the fifty owned slots. An inactive slot is still an owned handle. */
+/** Audited caster metadata uses the retained roster. Other overlay fields require one of fifty physical handles. */
 void validateMM8PartyBuffOverlayHandles(const Party &party);

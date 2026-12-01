@@ -69,8 +69,9 @@ struct MM8MapEntityShape {
     size_t decorationCount = 0;
     std::vector<size_t> modelFaceCounts;
     size_t indoorFaceCount = 0;
-    size_t nativeRosterCount = 50;
+    size_t nativeRosterCount = 50; // Full retained source bank only after required extension validation.
     size_t occupiedCharacterCount = 0;
+    bool allowExtendedRoster = false; // Outer session has already validated the required extra-body owner.
 };
 
 /**

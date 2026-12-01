@@ -67,3 +67,25 @@ UNIT_TEST(MM8SessionBacking, InvalidNewGameBoundaryCannotReplaceAnExistingReceip
     EXPECT_NO_THROW(retainMM8NewSessionBacking(*source));
     clearMM8SessionBacking();
 }
+
+UNIT_TEST(MM8SessionBacking, AdditionalBodiesRetainOriginalPartyProvenanceWithoutMintingAnotherReceipt) {
+    clearMM8SessionBacking();
+    auto source = std::make_unique<Party>();
+    source->pCharacters.configureForTitle(GameTitle::MM8);
+    beginMM8NewSessionBacking(*source);
+    const auto original = retainMM8NewSessionBacking(*source);
+    const std::array<Character, 1> bodies{};
+    const std::array<MM8ForkCharacterBinding, 1> bindings{{{"example:recruit", "example:knight", 1, 50}}};
+    const std::array<uint8_t, 1> paid{};
+    source->pCharacters = source->pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+    source->pCharacters.setActiveRosterIds(std::array<size_t, 1>{50});
+    EXPECT_TRUE(std::ranges::equal(retainMM8NewSessionBacking(*source).bytes(), original.bytes()));
+    EXPECT_FALSE(retainMM8SessionPacket(*source));
+    EXPECT_THROW(beginMM8NewSessionBacking(*source), Exception);
+    EXPECT_THROW(beginMM8ImportedSessionBacking(*source, original), Exception); // Partial native bytes cannot own extras.
+    EXPECT_NO_THROW(retainMM8NewSessionBacking(*source)); // Failed replacement preserves the old receipt.
+    auto foreign = std::make_unique<Party>(*source);
+    EXPECT_THROW(retainMM8NewSessionBacking(*foreign), Exception);
+    clearMM8SessionBacking();
+    EXPECT_THROW(retainMM8NewSessionBacking(*source), Exception);
+}

@@ -286,3 +286,26 @@ UNIT_TEST(MM8MapEntityReferences, DirectRestoreChecksEveryConsumedSavedFrameAndK
     actors[0].spriteIds[std::to_underlying(ANIM_GotHit)] = UINT16_MAX;
     EXPECT_THROW(validateMM8MapEntityReferences(actors, {}, context, shape), Exception);
 }
+
+UNIT_TEST(MM8MapEntityReferences, AdditionalCharacterSourcesRequireAnExplicitValidatedBankAndPidBounds) {
+    const MM8MapEntityContext context(GameTitle::MM8, referenceBindings());
+    auto shape = referenceShape();
+    shape.nativeRosterCount = 52;
+    std::array actors = {referenceActor()};
+    actors[0].summonerId = Pid(OBJECT_Character, 51).packed();
+    std::array sprites = {referenceSprite()};
+    sprites[0].spell_caster_pid = Pid(OBJECT_Character, 50).packed();
+    EXPECT_THROW(validateMM8MapEntityReferences(actors, sprites, context, shape), Exception);
+    shape.allowExtendedRoster = true;
+    EXPECT_NO_THROW(validateMM8MapEntityReferences(actors, sprites, context, shape));
+    actors[0].lastCharacterIdToHit = Pid(OBJECT_Character, 52).packed();
+    EXPECT_THROW(validateMM8MapEntityReferences(actors, sprites, context, shape), Exception);
+    actors[0].lastCharacterIdToHit = 0;
+    shape.nativeRosterCount = size_t{Pid::ID_MAX} + 2;
+    EXPECT_THROW(validateMM8MapEntityReferences(actors, sprites, context, shape), Exception);
+    shape.nativeRosterCount = size_t{Pid::ID_MAX} + 1;
+    actors[0].summonerId = Pid(OBJECT_Character, Pid::ID_MAX).packed();
+    EXPECT_NO_THROW(validateMM8MapEntityReferences(actors, sprites, context, shape));
+    shape.nativeRosterCount = 49;
+    EXPECT_THROW(validateMM8MapEntityReferences({}, {}, context, shape), Exception);
+}

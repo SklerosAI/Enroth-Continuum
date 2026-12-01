@@ -9,6 +9,7 @@
 
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -115,6 +116,14 @@ void captureMM8Overlays(const ActiveOverlayList &src, const MM8OverlayRecord &or
 void validateMM8PartyBuffOverlayHandles(const Party &party) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8)
         throw Exception("Native party overlay references need an MM8 Party");
-    for (const SpellBuff &buff : party.pPartyBuffs)
-        mm8::validateOverlayHandle(buff.overlayId);
+    for (PartyBuff key : party.pPartyBuffs.indices()) {
+        const SpellBuff &buff = party.pPartyBuffs[key];
+        if (mm8ExtendedBuffMetadataRole(key) == MM8BuffMetadataRole::OVERLAY) {
+            // Ordinary casts store a one-based retained character source here, not a physical overlay handle.
+            if (buff.overlayId < 0 || static_cast<size_t>(buff.overlayId) > party.pCharacters.rosterSize())
+                throw Exception("MM8 party buff references an absent retained character");
+        } else {
+            mm8::validateOverlayHandle(buff.overlayId);
+        }
+    }
 }

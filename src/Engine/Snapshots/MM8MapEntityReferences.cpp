@@ -234,7 +234,8 @@ static bool hasMonsterSpellConsumer(int spell) {
 void validateMM8MapEntityReferences(std::span<const Actor_MM7> actors, std::span<const SpriteObject_MM7> sprites,
                                     const MM8MapEntityContext &context, const MM8MapEntityShape &shape) {
     const auto &bindings = context.bindings();
-    requireEntityReference(shape.nativeRosterCount == 50 && shape.occupiedCharacterCount <= 5, "native party reference shape");
+    requireEntityReference(shape.nativeRosterCount >= 50 && shape.nativeRosterCount <= size_t{Pid::ID_MAX} + 1 &&
+        (shape.allowExtendedRoster || shape.nativeRosterCount == 50) && shape.occupiedCharacterCount <= 5, "retained party reference shape");
     requireEntityReference(actors.size() <= Pid::ID_MAX + 1 && sprites.size() <= Pid::ID_MAX + 1, "world PID capacity");
     for (const Actor_MM7 &actor : actors) {
         const auto &monster = requireMonster(bindings, actor.monsterInfo.id);

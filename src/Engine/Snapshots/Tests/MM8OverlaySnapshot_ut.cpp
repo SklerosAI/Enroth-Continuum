@@ -1,3 +1,4 @@
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <string>
@@ -136,4 +137,25 @@ UNIT_TEST(MM8OverlaySnapshot, TravelVisibilityChangesOnlyControlBitAndAbsentHand
     mm8::setTravelOverlayHidden(&runtime, 50, false);
     expected.setWord(49, 14, original.word(49, 14) & ~1u);
     EXPECT_EQ(bytes(capture(runtime, original)), bytes(expected));
+}
+
+UNIT_TEST(MM8OverlaySnapshot, AdditionalCasterMetadataDoesNotExpandPhysicalOverlayHandleOwnership) {
+    Party party;
+    party.pCharacters.configureForTitle(GameTitle::MM8);
+    const std::array<Character, 1> bodies{};
+    const std::array<MM8ForkCharacterBinding, 1> bindings{{{"example:recruit", "example:knight", 1, 50}}};
+    const std::array<uint8_t, 1> paid{};
+    party.pCharacters = party.pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+    party.pCharacters.setActiveRosterIds(std::array<size_t, 1>{50});
+    party.pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId = 51;
+    EXPECT_NO_THROW(validateMM8PartyBuffOverlayHandles(party));
+    party.pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId = 52;
+    EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
+    party.pPartyBuffs[PARTY_BUFF_TORCHLIGHT].overlayId = 51;
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 51;
+    EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception); // Its overlay field still owns a real handle.
+    party.pPartyBuffs[PARTY_BUFF_WIZARD_EYE].overlayId = 50;
+    EXPECT_NO_THROW(validateMM8PartyBuffOverlayHandles(party));
+    party.pPartyBuffs[PARTY_BUFF_FLY].overlayId = 51;
+    EXPECT_THROW(validateMM8PartyBuffOverlayHandles(party), Exception);
 }

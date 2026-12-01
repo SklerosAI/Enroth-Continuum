@@ -15,13 +15,14 @@ struct MM8SessionBackingOwner;
 /**
  * Installs explicit reset-phase backing at the actual new-game initialization boundary. A later capture cannot
  * manufacture this provenance for an already running or imported Party. The owner is bound to this Party instance.
+ * Mint at the native fifty-record boundary before publishing validated additional bodies on the same Party.
  */
 void beginMM8NewSessionBacking(const Party &party);
 
 /** Installs retained imported backing distinctly, so the fresh-only capture path cannot discard imported unknowns. */
 void beginMM8ImportedSessionBacking(const Party &party, const MM8PartyRecord &backing);
 
-/** Installs the complete validated imported packet for whole-session retention, not just its Party slice. */
+/** Installs a complete validated packet for the same retained roster bindings, including additional bodies. */
 void beginMM8ImportedSessionBacking(const Party &party, const MM8StagedSession &session);
 
 /** Copies retained immutable backing. Refuses missing, foreign, different-instance and imported provenance. */

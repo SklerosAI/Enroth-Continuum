@@ -2433,34 +2433,39 @@ std::optional<EvtFlow> EvtInterpreter::captureBookshelfReward(const EvtInstructi
         }
         return !next ? -2 : next->opcode == EVENT_Exit ? -1 : step;
     };
-    auto bookAt = [&](int step) {
+    // The native developer-area shelves mix ordinary equipment and a reagent with their book reward.
+    const bool mixedShelf = engine->gameTitle() == GameTitle::MM6 && engine->_indoor->filename == "znwc.blv" &&
+                            _context.eventId == 60;
+    auto rewardAt = [&](int step) {
         const EvtInstruction *grant = instructionAt(step);
         if (!grant || grant->opcode != EVENT_Add || grant->data.variable_descr.type != VAR_PlayerItemInHands)
             return ITEM_NULL;
         ItemId id = static_cast<ItemId>(grant->data.variable_descr.value);
         const ItemId last = engine->gameTitle() == GameTitle::MM6 ? static_cast<ItemId>(580) : ITEM_LAST_VALID;
-        return id >= ITEM_FIRST_VALID && id <= last && pItemTable->items[id].type == ITEM_TYPE_BOOK ? id : ITEM_NULL;
+        if (id < ITEM_FIRST_VALID || id > last)
+            return ITEM_NULL;
+        return (mixedShelf ? id < static_cast<ItemId>(400) : pItemTable->items[id].type == ITEM_TYPE_BOOK) ? id : ITEM_NULL;
     };
 
     std::optional<int> common;
     std::vector<ItemId> choices;
-    ItemId firstBook = ITEM_NULL;
-    bool distinctBooks = false;
+    ItemId firstItem = ITEM_NULL;
+    bool distinctItems = false;
     for (int i = 0; i < random.random_goto_len; ++i) {
         const int step = random.random_goto[i];
-        ItemId book = bookAt(step);
-        choices.push_back(book);
-        if (book == ITEM_NULL)
+        ItemId item = rewardAt(step);
+        choices.push_back(item);
+        if (item == ITEM_NULL)
             continue;
         const int tail = endpoint(step + 1);
         if (tail == -2 || (common && *common != tail))
             return std::nullopt;
         common = tail;
-        if (firstBook != ITEM_NULL && firstBook != book)
-            distinctBooks = true;
-        firstBook = book;
+        if (firstItem != ITEM_NULL && firstItem != item)
+            distinctItems = true;
+        firstItem = item;
     }
-    if (!common || !distinctBooks)
+    if (!common || !distinctItems)
         return std::nullopt;
     for (int i = 0; i < random.random_goto_len; ++i)
         if (choices[i] == ITEM_NULL && endpoint(random.random_goto[i]) != *common)
@@ -2468,8 +2473,8 @@ std::optional<EvtFlow> EvtInterpreter::captureBookshelfReward(const EvtInstructi
 
     // Keep every authored edge, including duplicates and empty results. The common tail owns shelf exhaustion.
     const bool captured = engine->gameTitle() == GameTitle::MM6
-        ? captureClickedBookLoot(choices, [this] { return activeMemberIndex(); })
-        : captureClickedBookLoot(choices);
+        ? captureClickedBookshelfLoot(choices, [this] { return activeMemberIndex(); })
+        : captureClickedBookshelfLoot(choices);
     if (!captured)
         return std::nullopt;
     return *common == -1 ? EvtFlow{EVT_FLOW_STOP} : EvtFlow{EVT_FLOW_JUMP, *common};

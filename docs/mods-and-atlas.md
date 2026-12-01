@@ -493,7 +493,7 @@ The Atelier's "Fortune's Turn · MM7" toggle is the launch switch. During play, 
 left pairs a skull in the upper-left square with the monster checkbox to its right. A chest in the lower-left square
 pairs with the chest/other-loot checkbox to its right. An X means on, and hovering either row explains its sources.
 Both change immediately without a relaunch. Monster loot
-controls corpse popups. Chests & other loot controls chest reroll availability, randomized bookshelf books, random clicked/event rewards,
+controls corpse popups. Chests & other loot controls chest reroll availability, randomized bookshelf rewards, random clicked/event rewards,
 bounties, trades and MM7 weapon-enchantment rerolls. Every eligible popup uses the same paused stone frame (`UIMonsterLoot`) with
 Reroll and Take. Item results show the item's art, name, attack or armor stats, magic bonus, value and description
 without identifying the item. Escape declines corpse and clicked rewards and keeps bounty, trade and enchantment results.
@@ -502,7 +502,7 @@ without identifying the item. Escape declines corpse and clicked rewards and kee
 |---|---|---|
 | Dead monster with an ungenerated random reward | Gold dice, item-drop chance, treasure level and type | Take grants it once and removes the corpse. Previews restore the artifact ledger. |
 | Clicked heap, decoration or face that yields a random item | The item, at the event's treasure level and type | The event ran once and its other effects don't repeat. Take puts the item in hand. |
-| Randomized bookshelf books | Authored book choices, including duplicate and empty edges | Gates, use counts and exhaustion run once. Fixed and quest rewards stay unchanged. |
+| Randomized bookshelf rewards | Authored item choices, including duplicate and empty edges | Gates, use counts and exhaustion run once. Fixed and quest rewards stay unchanged. |
 | Monthly town-hall bounty | The monster, from that hall's normal eligible pool | The monthly deadline. A killed or claimed bounty can't be rerolled. |
 | Ore smith services, global events 501 to 503 | The item, at the ore's treasure level and the smith's item type | The ore is consumed once. Take or Escape puts the selected item in hand. |
 | MM6 Circus prize trades, global events 129 to 134 | The item, at the trade's treasure level and item type | The pyramid or keg is consumed once. Take or Escape puts the selected item in hand. |
@@ -515,16 +515,51 @@ dragon is already a lootable corpse. Loading another save cancels it.
 
 The bookshelf source handles the native fixed-book lottery in MM6 and MM7, which does not use the random-item
 generator. It recognizes a pure book-choice branch with a common continuation and retains the exact authored edges.
-Only the chosen book lottery rerolls. MM7's outer scroll-versus-book decision and outer empty outcomes keep their
+MM6's native developer-area Shelves also retain their mixed equipment, reagent and book pool, scoped to that
+specific shelf event. Unrelated desks and paid potion dispensers remain separate sources.
+Only the selected shelf lottery rerolls. MM7's outer scroll-versus-book decision and outer empty outcomes keep their
 native paths, and its existing random-scroll popup still works. Quest gates, messages, use counts and the separate
 exhaustion roll execute once per original interaction. MM6's native four-use shelf remains four-use.
 
-Books use the title's ordinary fixed-item representation, including native identification and MM6 raw backing.
+Shelf items use the title's ordinary fixed-item representation, including native identification and MM6 raw backing.
 Previews do not acquire items or mark artifacts collected. Take uses the existing cursor relocation rules, and
-Escape follows the existing clicked-reward decline policy. Fixed quest/lore shelves and mixed non-book lotteries
-are not widened into spellbook generators. Book offers require the launch flag and Chests & other loot checkbox,
-independently of the monster checkbox. Accepted books and native shelf state use the existing title save owners.
+Escape follows the existing clicked-reward decline policy. Fixed quest/lore shelves and unrelated mixed lotteries
+keep their native route. Shelf offers require the launch flag and Chests & other loot checkbox,
+independently of the monster checkbox. Accepted items and native shelf state use the existing title save owners.
 The bookshelf extension is a source change until a rebuilt app is installed.
+
+#### Remaining loot-source coverage
+
+The December 1 online search and owned-script/source audit identify these separate transactions outside the current
+adapters. This is an implementation backlog, not a claim that each should receive unrestricted rerolls.
+
+- **Other fixed-item lotteries:** wine racks, reagent props and developer-area desks can choose fixed item IDs through
+  random branches. They need their own source binding, eligible outcomes and use-count handling.
+- **MM6 Circus games and lamp exchanges:** paid stat games and the lamp-for-gem exchange use authored prize
+  lotteries, separate from the implemented pyramid/keg equipment trades. Payment, prerequisites and consumption
+  must execute once. The [firsthand walkthrough](https://www.mj-oystein.no/index_htm_files/MM6.pdf#page=105)
+  documents the separate lamp exchange. Randomness is confirmed by the owned scripts.
+- **MM7 ore mining:** several veins choose among multiple native ore grades. A damaging branch can still grant ore.
+  Any future adapter stays within that vein's ore pool and preserves damage, depletion and texture changes. This is
+  separate from the implemented ore-smith exchange.
+- **MM6 gold/food and gold-hazard interactions:** direct random resource grants bypass the item popup. The audited
+  original MM7 scripts do not use the corresponding random-resource writes. A
+  [firsthand Snergle account](https://enjargames.com/might-magic-vi-snergle-s-caverns) documents gold-vein hazards.
+- **MM7 stealing and pre-generated actor loot:** Ctrl-click theft is a separate transaction with success, amount,
+  fines and hostility rules, as described in the [original manual](https://www.mocagh.org/nwc/mm7-manual.pdf#page=43).
+  Telepathy or stealing can generate actor contents before death. Current corpse rerolls conservatively reject
+  stored or carried contents until provenance distinguishes random treasure from fixed or stolen items.
+
+A disguised object that opens a chest uses the chest adapter when its original random-slot provenance is retained.
+Drawers, ore carts and sarcophagi do not automatically require a separate loot provider. The
+[original MM7 manual](https://www.mocagh.org/nwc/mm7-manual.pdf#page=29) distinguishes loose items, containers and
+corpses. Already generated ground items, fixed quest rewards and displayed shop stock are not fresh item lotteries.
+Vendor refresh remains a separate option. Mixed-effect wishing wells and calendar-based lamp bonuses are separate
+mechanics from ordinary item loot.
+
+The [firsthand developer-area account](https://enjargames.com/might-magic-vi-new-world-computing) identifies shelves,
+counters and paid potion cabinets. Native source binding determines which adapter applies. Public pages retain only
+source-family summaries. Detailed original script catalogs and reward inventories stay private.
 
 #### MM6
 

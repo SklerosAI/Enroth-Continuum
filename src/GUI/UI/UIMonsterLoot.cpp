@@ -41,7 +41,7 @@ struct ClickedLootReward {
     ItemTreasureLevel level;
     RandomItemType type;
     Item item;
-    std::vector<Item> books;
+    std::vector<Item> shelfItems;
     std::optional<int> recipient;
 };
 std::vector<ClickedLootReward> clickedRewards;
@@ -150,10 +150,10 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItem
     initializeControls();
 }
 
-GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(std::vector<Item> books, Item firstItem, std::optional<int> recipient) :
+GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(std::vector<Item> shelfItems, Item firstItem, std::optional<int> recipient) :
     GUIWindow_MonsterLoot(ITEM_TREASURE_LEVEL_INVALID, RANDOM_ITEM_ANY, firstItem) {
-    _books = std::move(books);
-    _bookRecipient = recipient;
+    _shelfItems = std::move(shelfItems);
+    _bookshelfRecipient = recipient;
 }
 
 GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(HouseId bountyHall) :
@@ -255,7 +255,7 @@ void GUIWindow_MonsterLoot::reroll() {
     switch (_kind) {
         case Kind::Clicked:
         case Kind::Ore:
-            _offer.item = _books.empty() ? rollClickedItem(_treasureLevel, _treasureType) : grng->randomSample(_books);
+            _offer.item = _shelfItems.empty() ? rollClickedItem(_treasureLevel, _treasureType) : grng->randomSample(_shelfItems);
             break;
         case Kind::Monster:
             _offer = pActors[_actorId].rollRerollLoot();
@@ -326,7 +326,7 @@ void takeMonsterLootPopup() {
     int actorId = lootPopup->actorId();
     GUIWindow_MonsterLoot::Kind kind = lootPopup->kind();
     MonsterLootOffer offer = lootPopup->offer();
-    std::optional<int> recipient = lootPopup->bookRecipient();
+    std::optional<int> recipient = lootPopup->bookshelfRecipient();
     auto remaining = kind == GUIWindow_MonsterLoot::Kind::Clicked ?
                      std::move(clickedRewards) : std::vector<ClickedLootReward>();
     closeMonsterLootPopup();
@@ -381,10 +381,10 @@ void openNextClickedReward() {
         return;
     ClickedLootReward reward = clickedRewards.front();
     clickedRewards.erase(clickedRewards.begin());
-    if (reward.books.empty())
+    if (reward.shelfItems.empty())
         lootPopup = std::make_unique<GUIWindow_MonsterLoot>(reward.level, reward.type, reward.item);
     else
-        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(std::move(reward.books), reward.item, reward.recipient);
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(std::move(reward.shelfItems), reward.item, reward.recipient);
 }
 } // namespace
 
@@ -405,10 +405,10 @@ bool captureClickedRandomLoot(ItemTreasureLevel level, RandomItemType type) {
     return true;
 }
 
-bool captureClickedBookLoot(std::span<const ItemId> choices, std::function<int()> selectRecipient) {
+bool captureClickedBookshelfLoot(std::span<const ItemId> choices, std::function<int()> selectRecipient) {
     if (!capturingClickedLoot || choices.empty())
         return false;
-    std::vector<Item> books;
+    std::vector<Item> shelfItems;
     for (ItemId id : choices) {
         Item item;
         if (id != ITEM_NULL) {
@@ -420,13 +420,13 @@ bool captureClickedBookLoot(std::span<const ItemId> choices, std::function<int()
                 item.postGenerate(ITEM_SOURCE_SCRIPT);
             }
         }
-        books.push_back(item);
+        shelfItems.push_back(item);
     }
-    Item first = grng->randomSample(books);
+    Item first = grng->randomSample(shelfItems);
     std::optional<int> recipient;
     if (first.itemId != ITEM_NULL && selectRecipient)
         recipient = selectRecipient();
-    clickedRewards.push_back({ITEM_TREASURE_LEVEL_INVALID, RANDOM_ITEM_ANY, first, std::move(books), recipient});
+    clickedRewards.push_back({ITEM_TREASURE_LEVEL_INVALID, RANDOM_ITEM_ANY, first, std::move(shelfItems), recipient});
     return true;
 }
 

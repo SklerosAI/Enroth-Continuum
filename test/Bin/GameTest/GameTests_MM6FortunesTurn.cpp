@@ -789,3 +789,57 @@ GAME_TEST(MM6FortunesTurn, BookshelfKeepsInactiveEventRecipientAndRandomOrder) {
         EXPECT_EQ(active, tape(-1));
     }
 }
+
+GAME_TEST(MM6FortunesTurn, MixedBookshelfKeepsItsNativeItemsAndFourUses) {
+    // The developer area's actual Shelves include equipment and a reagent, not just spellbooks.
+    ScopedEnv mod("ENROTH_MM6_MONSTER_LOOT_REROLL", "1");
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    startNewGameThroughInput(game);
+    game.teleportTo(pMapTable->GetMapInfo("znwc.blv"), Vec3f(), 0);
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 60));
+    auto uses = tapes.custom([] {
+        MM6MapByteState state(pIndoor->mm6DeltaBytes);
+        int count = 0;
+        while (count < 5 && state.compare(105, count + 1))
+            ++count;
+        return count;
+    });
+    auto items = tapes.custom([] { return carriedItems().size(); });
+    test.startTaping();
+    constexpr std::array<ItemId, 6> expected = {
+        static_cast<ItemId>(1), static_cast<ItemId>(15), static_cast<ItemId>(58),
+        static_cast<ItemId>(161), static_cast<ItemId>(309), static_cast<ItemId>(94)
+    };
+    for (int use = 0; use < 4; ++use) {
+        ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 60));
+        game.pressAndReleaseButton(BUTTON_LEFT);
+        game.tick();
+        ASSERT_TRUE(shownOffer());
+        for (int edge = 0; edge < 6; ++edge) {
+            bookshelf_test::ScopedBookshelfRng rng({edge});
+            clickButton(game, "MonsterLoot_Reroll");
+            ASSERT_TRUE(shownOffer());
+            EXPECT_TRUE(rng.consumed());
+            EXPECT_EQ(shownOffer()->item.itemId, expected[edge]);
+            ASSERT_TRUE(shownOffer()->item.mm6RawRecord);
+            EXPECT_EQ(shownOffer()->item.mm6RawRecord->word(0), std::to_underlying(expected[edge]));
+            EXPECT_EQ(uses.back(), use + 1);
+        }
+        clickButton(game, "MonsterLoot_Take");
+        EXPECT_EQ(pParty->pPickedItem.itemId, expected.back());
+    }
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 60));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen());
+    EXPECT_EQ(uses, tape(0, 1, 2, 3, 4));
+    EXPECT_EQ(items.delta(), 4);
+
+    pParty->takeHoldingItem();
+    ASSERT_TRUE(bookshelf_test::pointAtBookshelf(game, 66));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    EXPECT_FALSE(monsterLootPopupOpen()); // The adjacent Desk is a separate armor lottery.
+    EXPECT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
+}

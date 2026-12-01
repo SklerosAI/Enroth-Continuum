@@ -29,8 +29,9 @@ See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7)
 
 ## Bookshelf Fortune source follow-up
 
-Fortune's Turn now captures native randomized bookshelf books through mouse and keyboard interaction. The original
-book pool and four-use limit remain, and rerolls do not spend additional uses. Books retain native MM6 item backing.
+Fortune's Turn now captures native randomized bookshelf rewards through mouse and keyboard interaction. The native
+book pool and developer-area mixed-item shelves retain their four-use limits, and rerolls spend no additional uses.
+Shelf items retain native MM6 item backing.
 The launch flag and Chests & other loot switch are required independently of the monster switch. Fixed quest shelves
 keep their ordinary route. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
 

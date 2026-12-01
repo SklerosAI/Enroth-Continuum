@@ -234,3 +234,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added MM6/MM7 Fortune's Turn bookshelf book rewards with native weighted choices, separate
   exhaustion/use limits, inactive-event recipient retention and real mouse-face capture. Focused input, save/reload,
   disabled-mode and loot/shared-core controls pass. Source only, installed apps unchanged.
+- 2026-12-01: Extended MM6 Fortune's Turn to the native mixed-item developer-area Shelves after an online/native
+  loot-source audit exposed their distinct pool. Recorded remaining prop, mining, resource and paid-prize adapter gaps.

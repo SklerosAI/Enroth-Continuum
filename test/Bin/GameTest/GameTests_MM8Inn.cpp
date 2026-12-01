@@ -177,7 +177,7 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     EXPECT_EQ(record->mana, 11);
     EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
     EXPECT_FALSE(innButton("MM8Inn_Dismiss")); // Native first/last occupied slot restriction.
-    game.pressGuiButton("MM8Inn_Empty2");
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectCharacter, 4, 0);
     game.tick();
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
     ASSERT_TRUE(innButton("MM8Inn_Offer1"));
@@ -422,4 +422,18 @@ GAME_TEST(MM8Inn, LegacyTitlesNeverPublishNativeOffers) {
         EXPECT_TRUE(mm8::availableInnRecruits(*party, catalog).empty());
         EXPECT_FALSE(mm8::activeRecruitIdentity(*party, 0, catalog));
     }
+}
+
+GAME_TEST(MM8Inn, EmptyPortraitMessagePreservesSelectionAndHeldItem) {
+    createHero(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    pParty->pPickedItem = Item(ITEM_SCROLL_FIRE_BOLT);
+    const int selection = pParty->activeCharacterIndex();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectCharacter, 4, 0);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_EQ(pParty->activeCharacterIndex(), selection);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_SCROLL_FIRE_BOLT);
+    pParty->pPickedItem.Reset();
+    exitNativeRecruitHouse(game);
 }

@@ -54,9 +54,6 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     for (int slot = 0; slot < static_cast<int>(pParty->pCharacters.size()); ++slot)
         CreateButton(fmt::format("Game_Character{}", slot + 1), mm8HudPortraitPosition(slot), mm8HudPortraitHitSize,
             BUTTON_TYPE_CHARACTER, 94, UIMSG_SelectCharacter, slot, INPUT_ACTION_INVALID);
-    for (int slot = pParty->pCharacters.size(); slot < mm8HudPartySlotCount; ++slot)
-        CreateButton(fmt::format("MM8Inn_Empty{}", slot + 1), mm8HudPortraitPosition(slot), mm8HudPortraitHitSize,
-            BUTTON_TYPE_CHARACTER, 0, UIMSG_0, 0, INPUT_ACTION_INVALID);
     auto action = [&](std::string id, Pointi position, Sizei size, DialogueId dialogue, const std::string &label) {
         CreateButton(id, position, size, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectProprietorDialogueOption,
             0x40000000 | generation | std::to_underlying(dialogue), INPUT_ACTION_INVALID, label);

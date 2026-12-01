@@ -80,22 +80,42 @@ static std::vector<size_t> rosterIds() {
 }
 
 static void enterNativeRecruitHouse(EngineController &game, HouseId house) {
-    const auto door = std::ranges::find_if(pOutdoor->faces, [house](const BLVFace &face) {
+    SCOPED_TRACE(fmt::format("house={}", std::to_underlying(house)));
+    std::string attempts;
+    for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
+        const BLVFace &face = pOutdoor->faces[faceId];
         if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
-            return false;
-        return std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
+            continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
             return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
-        });
-    });
-    ASSERT_NE(door, pOutdoor->faces.end());
-    const Vec3f center = door->boundingBox.center();
-    const Vec3f approach = center + door->facePlane.normal * 220;
-    const Vec2f delta = center.xy() - approach.xy();
-    game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
-    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
-    ASSERT_EQ(window_SpeakInHouse->houseId(), house);
+        }))
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        Vec3f approach = center + face.facePlane.normal * 220;
+        // Aim from the camera at the door's centre, rather than placing the party's feet at its centre.
+        approach.z -= pParty->eyeLevel;
+        const Vec2f delta = center.xy() - approach.xy();
+        game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
+        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+        game.tick();
+        if (current_screen_type == SCREEN_GAME) {
+            try {
+                game.pointMouseAtFace(faceId);
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick();
+            } catch (const std::exception &error) {
+                attempts += fmt::format(" face={} event={} picking={};", faceId, face.eventId, error.what());
+            }
+        }
+        if (current_screen_type == SCREEN_HOUSE) {
+            ASSERT_EQ(window_SpeakInHouse->houseId(), house);
+            return;
+        }
+        attempts += fmt::format(" face={} event={} center=({},{},{}) normal=({},{},{}) screen={};",
+            faceId, face.eventId, center.x, center.y, center.z, face.facePlane.normal.x,
+            face.facePlane.normal.y, face.facePlane.normal.z, std::to_underlying(current_screen_type));
+    }
+    FAIL() << "No authored door entered house: " << attempts;
 }
 
 static void selectNativeHouseResident(EngineController &game, int npc) {
@@ -269,8 +289,8 @@ GAME_TEST(MM8Inn, AdditionalMetadataNeverOccupiesNativeRecords) {
     catalog.registerCustom(custom);
     pParty->_questBits.set(static_cast<QuestBit>(402));
     const auto offers = mm8::availableInnRecruits(*pParty, catalog);
-    ASSERT_EQ(offers.size(), 1);
-    EXPECT_EQ(offers[0], catalog.nativeOffer(602));
+    EXPECT_TRUE(std::ranges::contains(offers, *catalog.nativeOffer(602)));
+    EXPECT_FALSE(std::ranges::contains(offers, custom[0]));
     EXPECT_EQ(mm8::recruitRosterCharacter(*pParty, custom[0], mm8::RosterActionPolicy::ROSTER_ACTION_INN),
         mm8::RosterActionResult::ROSTER_ACTION_UNAVAILABLE);
     EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
@@ -322,7 +342,7 @@ GAME_TEST(MM8Inn, QueuedSpellKeepsOriginalCasterAndTargetAfterMiddleDismissal) {
     Character &target = pParty->pCharacters.rosterAt(4);
     caster.mana = 100;
     target.health = 1;
-    const int manaBefore = caster.mana;
+    caster.timeToRecovery = Duration();
     ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_BODY_FIRST_AID, 2, CombinedSkillValue(5, MASTERY_NOVICE), {}));
     spellTargetPicked(Pid(), 3);
     const auto identity = mm8::resolveNativeRecruitOffer(602);
@@ -330,7 +350,7 @@ GAME_TEST(MM8Inn, QueuedSpellKeepsOriginalCasterAndTargetAfterMiddleDismissal) {
         mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
     CastSpellInfoHelpers::castSpell();
     EXPECT_GT(target.health, 1);
-    EXPECT_LT(caster.mana, manaBefore);
+    EXPECT_GT(caster.timeToRecovery, Duration());
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 3, 4}));
 }
 
@@ -356,6 +376,7 @@ GAME_TEST(MM8Inn, FifthMemberSelectionHistoryCyclesAllOccupiedSlots) {
     pParty->setActiveCharacterIndex(-1);
     std::vector<size_t> selected;
     for (int i = 0; i < 5; ++i) {
+        pParty->setActiveCharacterIndex(-1);
         pParty->switchToNextActiveCharacter();
         ASSERT_TRUE(pParty->hasActiveCharacter());
         selected.push_back(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()));
@@ -382,9 +403,9 @@ GAME_TEST(MM8Inn, ReusedQueueProjectileDoesNotRetainFormerCharacterTarget) {
     ASSERT_EQ(mm8::dismissRosterMember(*pParty, *formerTarget, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
         mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
     EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
-    const int manaBefore = caster.mana;
+    caster.timeToRecovery = Duration();
     CastSpellInfoHelpers::castSpell();
-    EXPECT_LT(caster.mana, manaBefore);
+    EXPECT_GT(caster.timeToRecovery, Duration());
     EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
 }
 

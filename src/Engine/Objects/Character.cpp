@@ -15,6 +15,7 @@
 #include "Engine/Mods/MinotaurEquipment.h"
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
 #include "Engine/AssetsManager.h"
@@ -1347,6 +1348,10 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
             break;
     }
 
+    // Native48E9B7..48E9CB: only a Lich treats a65000-or-greater getter value as absolute immunity.
+    if (engine->gameTitle() == GameTitle::MM8 && classType == CLASS_MM8_LICH && resist_value >= 65000)
+        return 0;
+
     int player_luck = GetActualLuck();
     signed int res_rand_divider =
         GetParameterBonus(player_luck) + resist_value + 30;
@@ -2248,6 +2253,13 @@ int Character::GetActualAge() const {
 
 //----- (0048E73F) --------------------------------------------------------
 int Character::GetBaseResistance(Attribute a2) const {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto binding = mm8::resistanceStatBinding(classType, a2);
+        if (binding.immune)
+            return 65000;
+        return mm8::resistanceWord(this->*binding.base) + binding.classBonus + GetItemsBonus(a2);
+    }
+
     int v7;  // esi@20
     int racialBonus = 0;
     const int16_t *resStat;
@@ -2293,6 +2305,23 @@ int Character::GetBaseResistance(Attribute a2) const {
 
 //----- (0048E7D0) --------------------------------------------------------
 int Character::GetActualResistance(Attribute resistance) const {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto binding = mm8::resistanceStatBinding(classType, resistance);
+        if (binding.immune)
+            return 65000;
+        int bonus = binding.classBonus;
+        if (resistance == ATTRIBUTE_RESIST_FIRE || resistance == ATTRIBUTE_RESIST_AIR ||
+            resistance == ATTRIBUTE_RESIST_WATER || resistance == ATTRIBUTE_RESIST_EARTH) {
+            const auto leather = getSkillValue(SKILL_LEATHER); // Native48F991/48F9BF reads the stored skill WORD/low6 level.
+            const auto armour = inventory.functionalEntry(ITEM_SLOT_ARMOUR);
+            if (leather.mastery() == MASTERY_GRANDMASTER && armour && armour->skill() == SKILL_LEATHER)
+                bonus += leather.level();
+        }
+        // Native48FB71 zero-extends the BASE bank. EVT bonus words are retained storage, not another combat term.
+        const int magicBonus = resistance == ATTRIBUTE_RESIST_SPIRIT ? 0 : GetMagicalBonus(resistance);
+        return mm8::resistanceWord(this->*binding.base) + bonus + GetItemsBonus(resistance) + magicBonus;
+    }
+
     signed int v10 = 0;  // [sp+14h] [bp-4h]@1
     const int16_t *resStat;
     int result;

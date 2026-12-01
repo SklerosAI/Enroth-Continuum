@@ -24,15 +24,15 @@ MM8CharacterResistances readMM8CharacterResistances(const MM8CharacterRecord &re
 void replaceMM8CharacterResistances(const MM8CharacterResistances &fields, MM8CharacterRecord *record);
 
 /**
- * Applies the ten proven storage pairs to a copied Character, refusing values above signed16 runtime capacity.
+ * Applies the ten proven storage pairs to a copied Character, retaining every unsigned16 bit pattern in existing signed16 storage.
  * Leaves all unowned runtime fields unchanged. This is a partial storage projection, not resistance gameplay
- * reconstruction, a getter/racial fix, or permission to admit a live Character/session save. Full unsigned16
- * native EVT wrapping is not representable in the current signed16 runtime storage.
+ * reconstruction or permission to admit a live Character/session save. MM8 consumers explicitly zero-extend
+ * these stored words; other titles retain their existing signed storage semantics.
  */
 void applyMM8CharacterResistances(const MM8CharacterRecord &src, Character *dst);
 
 /**
- * Captures the same ten pairs into copied original backing, refusing negative runtime values. The unowned
+ * Captures the same ten pairs into copied original backing, preserving the full unsigned16 storage bits. The unowned
  * native index4 pair retains its original bytes. Refusal leaves dst and sources unchanged, including aliased capture.
  */
 void captureMM8CharacterResistances(const Character &src, const MM8CharacterRecord &original, MM8CharacterRecord *dst);

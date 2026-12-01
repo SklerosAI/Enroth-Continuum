@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/MM8/MM8Resistance.h"
 
 #include "Engine/Mods/MinotaurCleric.h"
 
@@ -49,6 +50,29 @@ static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRe
 
 static bool isInRange(int value, auto first, auto last) {
     return value >= static_cast<int>(first) && value <= static_cast<int>(last);
+}
+
+static bool mutateMM8ResistanceEvent(Character &character, EvtOpcode opcode, EvtVariable variable, int operand) {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return false;
+    const auto binding = mm8::resistanceEventBinding(variable);
+    if (!binding)
+        return false;
+    if (!binding->storage)
+        return true; // Native Physical selectors have no stored field, animation or award side effect.
+    auto &storage = character.*binding->storage;
+    storage = mm8::resistanceStorage(mm8::changeResistanceWord(mm8::resistanceWord(storage), opcode, operand));
+    // Preserve these entry points' existing presentation hooks while changing only native storage arithmetic.
+    const bool bonusSpeech = binding->bonus && !(opcode == EVENT_Subtract &&
+        (variable == VAR_FireResistanceBonus || variable == VAR_AirResistanceBonus));
+    const SpeechId speech = bonusSpeech ? SPEECH_STAT_BONUS_INC : SPEECH_STAT_BASE_INC;
+    if (opcode == EVENT_Set)
+        character.PlayAwardSound_Anim_Face(speech);
+    else if (opcode == EVENT_Add)
+        character.PlayAwardSound_Anim97_Face(speech);
+    else
+        character.PlayAwardSound_AnimSubtract_Face(speech);
+    return true;
 }
 
 static Class dragoonKnightQuestClass(Class classType) {
@@ -134,6 +158,11 @@ static bool CmpSkillValue(int valToCompare, CombinedSkillValue skillValue) {
 
 //----- (00449BB4) --------------------------------------------------------
 bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bool knightPromotion, bool clericPromotion) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (const auto binding = mm8::resistanceEventBinding(VarNum))
+            return binding->storage ? mm8::compareResistanceWord(mm8::resistanceWord(character.*binding->storage), pValue) : -1 >= pValue;
+    }
+
     signed int v4;                         // edi@1
     uint8_t test_bit_value;        // eax@25
     uint8_t byteWithRequestedBit;  // cl@25
@@ -532,6 +561,9 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
 
 //----- (0044A5CB) --------------------------------------------------------
 void setEvtVariable(Character &character, EvtVariable var_type, int var_value, bool knightPromotion, bool clericPromotion) {
+    if (mutateMM8ResistanceEvent(character, EVENT_Set, var_type, var_value))
+        return;
+
     int gold = 0, food = 0;
     LocationInfo *ddm;
     Item item;
@@ -1123,6 +1155,9 @@ static void addJoinedSkillValue(Character &character, Skill skill, int joinedVal
 
 //----- (0044AFFB) --------------------------------------------------------
 void addEvtVariable(Character &character, EvtVariable var_type, signed int val) {
+    if (mutateMM8ResistanceEvent(character, EVENT_Add, var_type, val))
+        return;
+
     int food = 0;
     LocationInfo *ddm;
     Item item;
@@ -1683,6 +1718,9 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
 
 //----- (0044B9C4) --------------------------------------------------------
 bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pValue) {
+    if (mutateMM8ResistanceEvent(character, EVENT_Subtract, VarNum, pValue))
+        return true;
+
     LocationInfo *locationHeader;  // eax@90
     int randGold;
     int randFood;

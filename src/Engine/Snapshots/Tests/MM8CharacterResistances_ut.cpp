@@ -6,6 +6,7 @@
 #include "Testing/Unit/UnitTest.h"
 
 #include "Engine/Objects/Character.h"
+#include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8CharacterRecord.h"
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 
@@ -192,65 +193,63 @@ UNIT_TEST(MM8CharacterResistances, ExtraEvtStorageUsesAuditedOffsetsWithoutOwnin
     EXPECT_EQ(bytesOf(record), native); // Includes high-bit index4 and every unrelated byte.
 }
 
-UNIT_TEST(MM8CharacterResistances, EveryOwnedNativeWordAcceptsBoundaryAndRefusesHighBitsBeforeAnyRuntimePublication) {
+UNIT_TEST(MM8CharacterResistances, EveryOwnedNativeWordAcceptsFullUnsignedRangeWithoutChangingSources) {
     auto record = patternedRecord(41);
-    auto fields = supportedFields();
-    Character destination = sentinelCharacter();
-    replaceMM8CharacterResistances(fields, &record);
-    applyMM8CharacterResistances(record, &destination);
-    const auto before = runtimeValues(destination);
+    const auto fields = supportedFields();
     for (size_t index : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 8u, 9u, 10u}) {
         for (bool bonus : {false, true}) {
-            for (uint16_t value : {32768, 65535}) {
-                auto invalid = fields;
-                (bonus ? invalid.bonus : invalid.base)[index] = value;
-                replaceMM8CharacterResistances(invalid, &record);
+            for (uint16_t value : {0, 32767, 32768, 65000, 65535}) {
+                auto edited = fields;
+                (bonus ? edited.bonus : edited.base)[index] = value;
+                replaceMM8CharacterResistances(edited, &record);
                 const std::string rawBefore = bytesOf(record);
-                EXPECT_THROW(applyMM8CharacterResistances(record, &destination), Exception);
-                EXPECT_EQ(runtimeValues(destination), before);
+                Character destination = sentinelCharacter();
+                applyMM8CharacterResistances(record, &destination);
                 EXPECT_EQ(destination.name, "Untouched name");
                 EXPECT_EQ(destination.health, 1234);
+                EXPECT_EQ(destination.sResPhysicalBase, -400);
+                EXPECT_EQ(destination.sResPhysicalBonus, -410);
+                auto captured = patternedRecord(42);
+                captureMM8CharacterResistances(destination, record, &captured);
+                EXPECT_EQ(bytesOf(captured), rawBefore);
                 EXPECT_EQ(bytesOf(record), rawBefore);
             }
         }
     }
-    for (size_t index : {0u, 1u, 2u, 3u, 5u, 6u, 7u, 8u, 9u, 10u}) {
-        fields.base[index] = 0;
-        fields.bonus[index] = 32767;
-    }
-    replaceMM8CharacterResistances(fields, &record);
-    EXPECT_NO_THROW(applyMM8CharacterResistances(record, &destination));
 }
 
-UNIT_TEST(MM8CharacterResistances, EveryNegativeRuntimeWordRefusesWithoutChangingSourcesOrAliasedOutput) {
-    using Field = int16_t Character::*;
-    const std::array<Field, 20> fields = {
-        &Character::sResFireBase, &Character::sResAirBase, &Character::sResWaterBase, &Character::sResEarthBase,
-        &Character::sResMagicBase, &Character::sResSpiritBase, &Character::sResMindBase, &Character::sResBodyBase,
-        &Character::sResLightBase, &Character::sResDarkBase,
-        &Character::sResFireBonus, &Character::sResAirBonus, &Character::sResWaterBonus, &Character::sResEarthBonus,
-        &Character::sResMagicBonus, &Character::sResSpiritBonus, &Character::sResMindBonus, &Character::sResBodyBonus,
-        &Character::sResLightBonus, &Character::sResDarkBonus,
-    };
+UNIT_TEST(MM8CharacterResistances, EverySignedRuntimePatternCapturesExactUnsignedWordWithAliasedOutput) {
+    struct Field { int16_t Character::*member; size_t offset; };
+    const std::array<Field, 20> fields = {{
+        {&Character::sResFireBase, 0x1A08}, {&Character::sResAirBase, 0x1A0A},
+        {&Character::sResWaterBase, 0x1A0C}, {&Character::sResEarthBase, 0x1A0E},
+        {&Character::sResMagicBase, 0x1A12}, {&Character::sResSpiritBase, 0x1A14},
+        {&Character::sResMindBase, 0x1A16}, {&Character::sResBodyBase, 0x1A18},
+        {&Character::sResLightBase, 0x1A1A}, {&Character::sResDarkBase, 0x1A1C},
+        {&Character::sResFireBonus, 0x1A1E}, {&Character::sResAirBonus, 0x1A20},
+        {&Character::sResWaterBonus, 0x1A22}, {&Character::sResEarthBonus, 0x1A24},
+        {&Character::sResMagicBonus, 0x1A28}, {&Character::sResSpiritBonus, 0x1A2A},
+        {&Character::sResMindBonus, 0x1A2C}, {&Character::sResBodyBonus, 0x1A2E},
+        {&Character::sResLightBonus, 0x1A30}, {&Character::sResDarkBonus, 0x1A32},
+    }};
     auto original = patternedRecord(53);
     replaceMM8CharacterResistances(supportedFields(), &original);
     Character source = sentinelCharacter();
     applyMM8CharacterResistances(original, &source);
-    for (Field field : fields) {
-        for (int16_t value : {-1, -32768}) {
-            Character invalid = source;
-            invalid.sResFireBase = 9; // A valid early edit must not leak when a later value refuses.
-            invalid.*field = value;
-            const auto runtimeBefore = runtimeValues(invalid);
-            auto output = patternedRecord(71);
-            const std::string outputBefore = bytesOf(output);
-            EXPECT_THROW(captureMM8CharacterResistances(invalid, original, &output), Exception);
-            EXPECT_EQ(bytesOf(output), outputBefore);
+    for (const auto &field : fields) {
+        for (int16_t value : {-1, -32768, -536, 0, 32767}) {
+            Character edited = source;
+            edited.*field.member = value;
+            auto expected = bytesOf(original);
+            writeExpected(&expected, field.offset, mm8::resistanceWord(value));
+            const auto runtimeBefore = runtimeValues(edited);
             auto aliased = original;
-            EXPECT_THROW(captureMM8CharacterResistances(invalid, aliased, &aliased), Exception);
-            EXPECT_EQ(bytesOf(aliased), bytesOf(original));
-            EXPECT_EQ(runtimeValues(invalid), runtimeBefore);
-            EXPECT_EQ(invalid.name, source.name);
+            captureMM8CharacterResistances(edited, aliased, &aliased);
+            EXPECT_EQ(bytesOf(aliased), expected);
+            EXPECT_EQ(runtimeValues(edited), runtimeBefore);
+            Character restored = sentinelCharacter();
+            applyMM8CharacterResistances(aliased, &restored);
+            EXPECT_EQ(runtimeValues(restored), runtimeBefore);
         }
     }
 }

@@ -12,11 +12,14 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8NpcResources.cpp
         MM8SessionRng.cpp
         MM8PartyGlobals.cpp
+        MM8PartyServices.cpp
         MM8PartyContinuation.cpp
         MM8PartyItemStores.cpp
         MM8PartyFieldProjection.cpp
         MM8NewSessionBacking.cpp
         MM8SessionBacking.cpp
+        MM8SessionSchema.cpp
+        MM8ForkState.cpp
         MM8FreshPartyCapture.cpp
         MM8FreshSessionCapture.cpp
         MM8StagedSession.cpp
@@ -60,11 +63,14 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8NpcResources.h
         MM8SessionRng.h
         MM8PartyGlobals.h
+        MM8PartyServices.h
         MM8PartyContinuation.h
         MM8PartyItemStores.h
         MM8PartyFieldProjection.h
         MM8NewSessionBacking.h
         MM8SessionBacking.h
+        MM8SessionSchema.h
+        MM8ForkState.h
         MM8FreshPartyCapture.h
         MM8FreshSessionCapture.h
         MM8StagedSession.h
@@ -107,6 +113,9 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_item_snapshot)
     add_library(test_engine_mm8_party_globals OBJECT
         Tests/MM8PartyGlobals_ut.cpp
+        Tests/MM8PartyServices_ut.cpp
+        Tests/MM8SessionSchema_ut.cpp
+        Tests/MM8ForkState_ut.cpp
         Tests/MM8MapPreflight_ut.cpp
         Tests/MM8IndoorGeometry_ut.cpp
         Tests/MM8MapDecode_ut.cpp

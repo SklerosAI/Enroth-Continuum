@@ -199,6 +199,7 @@ void Party::zero(bool resetMouseCursor) {
     mm6LastTown = MAP_INVALID;
     monster_id_for_hunting.fill(MONSTER_INVALID);
     monster_for_hunting_killed.fill(false);
+    mm8BountyBoards.fill({});
     days_played_without_rest = 1;
     _questBits.reset();
     pArcomageWins.fill(0);

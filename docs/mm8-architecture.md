@@ -372,7 +372,7 @@ Legacy save formats retain their existing compaction and refuse MM8 opaque spell
 
 Fresh NPC capture freezes the authored baseline before observing live rows. Domains come from copied authored
 records and independently validated additions, never from current values. Canonical names, three unowned words,
-generated/custom NPC banks and legacy hirelings cannot disappear silently. The first-session packet refuses
+generated/custom NPC banks and legacy hirelings cannot disappear silently. Current packet capture refuses
 nonneutral unowned state. Native 5000-plus NPC namespaces need their own owner.
 
 The header retains its 100 bytes, with two 20-byte terminated text fields and signed Party time. New unspecified
@@ -383,8 +383,20 @@ records retain the native minus-one identity/year defaults over explicit port-ze
 packet capture supports only an empty bank and refuses date opcodes. Nonempty date scheduling remains open.
 
 `ec8rng.bin` is a versioned port extension with explicit MM8 and engine tags, bounded exact-EOF decoding and local
-endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. Global restoration at the
-post-map, pre-callback admission point, native extension compatibility and durable IO remain open.
+endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. The internal restore
+coordinator restores it after map preparation and before callbacks. The title-owned atomic file layer retains the
+complete packet receipt. Ordinary profile/menu admission and native-import compatibility remain open.
+
+`ec8session.bin` declares the port producer schema and required extension owners. Version 1 requires the paired
+`ec8fork.bin` owner. A packet containing only one of the pair, an unknown schema or unknown required features
+refuses staging. Earlier port packets containing neither owner decode with explicitly neutral fork state.
+`ec8fork.bin` stores the three ring claims and per-character legacy Architect trait. Its records bind separate
+namespaced instance and definition identities plus a definition version. Copied bindings require every retained
+character and reject missing, duplicate or incompatible identities before mutation. Native bindings retain all fifty
+original records. Custom bindings cannot replace them, and metadata registration alone creates no live instance.
+The native Party capture result includes its fork owner, so standalone capture cannot silently drop these fields.
+The unported artifact collection ledger, initialization/version fields and legacy generation ledger still require
+neutral values. Unknown archive entries remain preserved through retained recapture.
 
 `MM8CharacterRecord` preserves each native 7,464-byte character record, with audited typed access to names,
 biography, classes, skills, learned spells, spellbook state and the signed roster receipt. Typed access refuses
@@ -399,6 +411,11 @@ or claim that arbitrary signed header values are safe for live physics.
 The audited scalar fields retain native signedness: experience is signed 64-bit, HP/SP are signed 32-bit, skill
 points are unsigned 32-bit and base/bonus levels are signed 16-bit. Wider setter arguments are range-checked before
 writing. Recovery is unsigned 16-bit in native consumers. Negative or wider runtime durations refuse capture.
+
+`MM8CharacterResistances` preserves all unsigned16 words and projects ten named storage pairs without signed
+narrowing. MM8 EVT writes and runtime getters retain the full 0..65535 range. Magic, Light and Dark bindings establish
+storage identity without adding combat behavior. The unnamed native pair stays raw-backed, and native Physical EVT
+selectors remain no-ops. Other titles keep their existing signed storage semantics.
 
 The detached `MM8CharacterSnapshot` field groups project progression, biography/receipt, attributes, conditions,
 appearance and recovery over the original character backing. Appearance requires explicit MM8 portrait rules rather
@@ -461,16 +478,23 @@ spell eligibility caps while decoding. Noncanonical receipts and wider counters 
 The Fire Spike counter, neighboring reset-tail bytes and other fields stay untouched. Applying this group neither
 consumes a potion nor performs the native active-party daily reset.
 
+`MM8PartyServices` owns five native bounty boards with signed deadlines, catalog-bound targets and killed receipts,
+the arena selection and four victory counters, and the Armageddon timer/skill. Actor death updates all five matching
+boards. Native reload clears arena selection and the active Armageddon timer before callbacks, retaining victory
+counts and skill. The fork impulse budget is derived and resets to zero. These reload effects do not discard the
+retained original packet.
+
 `MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
 Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact
 representation before applying the group and derives calendar caches with MM8's epoch. Its strict integer-position
-policy is a partial-projection constraint. Ordinary gameplay save-position policy remains open.
+policy is a partial-projection constraint. The outer capture preparation applies the explicit copied-coordinate policy.
 
 `MM8PartyFieldProjection` composes these groups into an owned, detached party containing all 50 records and the
 occupied order. Capture visits inactive records too, updates copied original backing and publishes no partial output
 on refusal. Native capture requires exactly the original 50 records. Future custom records need explicit extended
-ownership and persistence. The composition is not a playable party or whole-session codec. It neither fabricates
-native new-game backing nor enables disk save/load.
+ownership and persistence. The field-group composition remains separate from the outer session codec, provenance
+and atomic file transaction.
+It neither fabricates native new-game backing nor enables ordinary preview save/load admission.
 
 Native character inventory stores 138 item records, but the ordinary MM8 allocator scans 126. Raw access retains
 all records, the 126 grid cells and 16 equipment links. The extra records cannot be declared unused or zeroed.
@@ -700,6 +724,9 @@ interfaces, not by assigning two people to `Character.cpp`. Reuse the single can
 dependency builds. The [implementation plan](mm8-implementation-plan.md) defines checkpoint gates and test cadence.
 
 ## Source
+
+- [Native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork owner](../src/Engine/Snapshots/MM8ForkState.h),
+  [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h) and [resistance storage](../src/Engine/Snapshots/MM8CharacterResistances.h)
 
 - [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp), [PathResolver.cpp](../src/Application/Startup/PathResolver.cpp)
 - [ResourceManager.cpp](../src/Engine/Resources/ResourceManager.cpp), [LodReader.cpp](../src/Library/Lod/LodReader.cpp)

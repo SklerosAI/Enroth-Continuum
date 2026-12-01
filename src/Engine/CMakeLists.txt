@@ -36,6 +36,7 @@ set(ENGINE_SOURCES
 set(ENGINE_HEADERS
         AtomicSaveFile.h
         MM8/MM8SessionFile.h
+        MM8/MM8PartyServices.h
         MM8/MM8SessionRestore.h
         ArenaEnumFunctions.h
         ArenaEnums.h

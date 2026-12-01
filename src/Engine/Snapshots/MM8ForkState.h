@@ -1,0 +1,68 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "Engine/GameTitle.h"
+
+class Blob;
+struct Party;
+namespace mm8 { class RecruitCatalog; }
+
+inline constexpr std::string_view MM8_FORK_STATE_ENTRY = "ec8fork.bin";
+
+/** Stable instance and definition identities are distinct; neither is an occupied slot or manifest ordinal. */
+struct MM8ForkCharacterState {
+    std::string instanceId;
+    std::string definitionId;
+    uint32_t definitionVersion = 1;
+    bool architectAlchemyTraining = false;
+    bool operator==(const MM8ForkCharacterState &) const = default;
+};
+
+/** Fork-owned claims/traits only. Native progression, full custom characters and collection ledgers are separate owners. */
+struct MM8ForkState {
+    bool architectRingClaimed = false;
+    bool warlordRingClaimed = false;
+    bool magisterRingClaimed = false;
+    std::vector<MM8ForkCharacterState> characters;
+    bool operator==(const MM8ForkState &) const = default;
+};
+
+struct MM8ForkCharacterBinding {
+    std::string instanceId;
+    std::string definitionId;
+    uint32_t definitionVersion = 1;
+    size_t rosterIndex = 0;
+};
+
+/** Copied live-instance bindings. Custom metadata alone never binds or replaces a native record. */
+class MM8ForkContext {
+ public:
+    MM8ForkContext(GameTitle title, std::span<const MM8ForkCharacterBinding> bindings);
+    const std::vector<MM8ForkCharacterBinding> &bindings() const { return _bindings; }
+
+ private:
+    std::vector<MM8ForkCharacterBinding> _bindings;
+};
+
+/** Native factory ignores unbound custom definitions. Future extended live rosters supply their own complete bindings. */
+MM8ForkContext makeMM8NativeForkContext(const mm8::RecruitCatalog &catalog);
+MM8ForkContext makeMM8NativeForkContext();
+MM8ForkState makeMM8NeutralForkState(const MM8ForkContext &context);
+
+/** Version1/title8, bounded1MiB, variable-count ID-keyed records. Unknown flags/versions and malformed identities refuse. */
+void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst);
+/** Checks lengths, uniqueness and exact EOF before replacing dst. No resource/global lookup or live publication. */
+void decodeMM8ForkState(const Blob &bytes, GameTitle title, MM8ForkState *dst);
+
+/** Pure complete identity/version/storage preflight, also used to preserve retained packet identity. */
+void validateMM8ForkBindings(const MM8ForkState &state, const MM8ForkContext &context, size_t rosterSize);
+
+MM8ForkState captureMM8ForkState(const Party &party, const MM8ForkContext &context);
+/** Checks complete instance/definition/version and storage bindings before any field changes. Other owners remain untouched. */
+void applyMM8ForkState(const MM8ForkState &state, const MM8ForkContext &context, Party *party);

@@ -11,6 +11,7 @@
 #include "MM8SessionRng.h"
 
 class MM8MapEntityContext;
+class MM8PartyServicesContext;
 class EvtProgram;
 class LodReader;
 class Timer;
@@ -28,7 +29,11 @@ struct MM8SessionResources {
     MM8NpcDomains additionalNpcDomains = {};
     std::vector<Sizei> chestSizes = {};
     const MM8MapEntityContext *entities = nullptr;
+    const MM8ForkContext *forkContext = nullptr; // Null uses only the reserved native instance bindings.
 };
+
+/** Derives the explicit native bounty target domain from matching copied map-entity definitions. No globals. */
+MM8PartyServicesContext makeMM8SessionServicesContext(const MM8SessionResources &resources);
 
 struct MM8FreshSessionSource {
     const Party &party;

@@ -12,10 +12,13 @@
 #include "Engine/Timer.h"
 
 #include "MM8DateSchedule.h"
+#include "MM8PartyServices.h"
+#include "MM8MapEntityReferences.h"
 #include "MM8BeaconResources.h"
 #include "MM8SessionBacking.h"
 #include "MM8SessionClock.h"
 #include "MM8SessionHeader.h"
+#include "MM8SessionSchema.h"
 #include "MM8StagedSession.h"
 
 #include "Utility/Exception.h"
@@ -25,6 +28,15 @@ static bool usesDateOpcodes(const EvtProgram &program) {
     // enumerateTriggers currently has a non-const interface but only reads its event table.
     EvtProgram copy = program;
     return !copy.enumerateTriggers(EVENT_OnDateTimer).empty() || !copy.enumerateTriggers(EVENT_EnableDateTimer).empty();
+}
+
+MM8PartyServicesContext makeMM8SessionServicesContext(const MM8SessionResources &resources) {
+    if (!resources.entities)
+        throw Exception("MM8 session services require copied native monster definitions");
+    std::vector<MonsterId> monsters;
+    for (const auto &monster : resources.entities->bindings().monsters)
+        monsters.push_back(static_cast<MonsterId>(monster.id));
+    return MM8PartyServicesContext(GameTitle::MM8, monsters);
 }
 
 void inspectMM8SessionPacket(const MM8SaveEnvelope &packet, const MM8SessionResources &resources) {
@@ -62,8 +74,9 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     const auto dates = makeFreshMM8DateSchedule();
     requireMM8EmptyDateSchedule(dates, usesDateOpcodes(source.globalEvents) || usesDateOpcodes(source.localEvents));
     requireNpcCapability(source);
+    const auto services = makeMM8SessionServicesContext(resources);
     auto party = captureMM8FreshParty(source.party, resources.portraits, resources.inventory,
-                                     resources.presentation, resources.beacons);
+                                     resources.presentation, resources.beacons, resources.forkContext, &services);
     auto npc = captureMM8NewSessionNpcs(GameTitle::MM8, source.npcs, resources.additionalNpcDomains);
     MM8NpcState checkedNpcs;
     applyMM8NpcState(npc, resources.npcs, &checkedNpcs);
@@ -85,6 +98,10 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     Blob rng;
     encodeMM8SessionRng(source.rng, GameTitle::MM8, &rng);
     files.push_back({std::string(MM8_SESSION_RNG_ENTRY), std::move(rng)});
+    Blob fork;
+    encodeMM8ForkState(party.fork, GameTitle::MM8, &fork);
+    files.push_back({std::string(MM8_FORK_STATE_ENTRY), std::move(fork)});
+    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8)});
     for (const auto &[name, bytes] : source.mapDeltas) {
         if (!name.ends_with(".ddm") && !name.ends_with(".dlv"))
             throw Exception("MM8 parked map owner contains a non-delta resource");
@@ -104,12 +121,21 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
                                          const MM8SaveEnvelope &original) {
     requireNpcCapability(source);
     requireMM8ImportedSessionPacket(source.party, original);
+    const auto nativeFork = makeMM8NativeForkContext();
+    const auto &forkContext = resources.forkContext ? *resources.forkContext : nativeFork;
+    auto oldFork = makeMM8NeutralForkState(forkContext);
+    if (std::ranges::any_of(original.entries(), [](const auto &entry) {
+        return ascii::noCaseEquals(entry.name, MM8_FORK_STATE_ENTRY);
+    }))
+        decodeMM8ForkState(original.read(MM8_FORK_STATE_ENTRY), GameTitle::MM8, &oldFork);
+    validateMM8ForkBindings(oldFork, forkContext, source.party.pCharacters.rosterSize());
     const auto retained = retainMM8ImportedSessionBacking(source.party);
     const MM8PartyRecord originalParty(original.read("party.bin"));
     if (!std::ranges::equal(retained.bytes(), originalParty.bytes()))
         throw Exception("MM8 original envelope differs from the installed imported-session receipt");
+    const auto services = makeMM8SessionServicesContext(resources);
     auto party = captureMM8RetainedParty(source.party, resources.portraits, resources.inventory,
-                                        resources.presentation, resources.beacons);
+                                        resources.presentation, resources.beacons, resources.forkContext, &services);
     MM8DateSchedule dates;
     deserialize(original.read("schedule.bin"), &dates);
     requireMM8EmptyDateSchedule(dates, usesDateOpcodes(source.globalEvents) || usesDateOpcodes(source.localEvents));
@@ -144,6 +170,10 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     Blob rng;
     encodeMM8SessionRng(source.rng, GameTitle::MM8, &rng);
     files.push_back({std::string(MM8_SESSION_RNG_ENTRY), std::move(rng)});
+    Blob fork;
+    encodeMM8ForkState(party.fork, GameTitle::MM8, &fork);
+    files.push_back({std::string(MM8_FORK_STATE_ENTRY), std::move(fork)});
+    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8)});
     for (const auto &entry : original.entries())
         if ((entry.name.ends_with(".ddm") || entry.name.ends_with(".dlv")) && !source.mapDeltas.contains(ascii::toLower(entry.name)))
             throw Exception("MM8 retained capture cannot silently omit a parked map owner");

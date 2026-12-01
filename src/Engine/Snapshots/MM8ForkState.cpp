@@ -1,0 +1,228 @@
+#include "MM8ForkState.h"
+
+#include <algorithm>
+#include <array>
+#include <map>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Engine/MM8/MM8RecruitCatalog.h"
+#include "Engine/MM8/MM8Roster.h"
+#include "Engine/Party.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+
+static constexpr size_t maximumForkBytes = 1024 * 1024;
+static constexpr size_t forkHeaderBytes = 20;
+
+static void requireForkTitle(GameTitle title) {
+    if (title != GameTitle::MM8)
+        throw Exception("MM8 fork state requires the MM8 title");
+}
+
+static bool forkIdentityComponent(std::string_view text) {
+    return !text.empty() && text.front() >= 'a' && text.front() <= 'z' &&
+        std::ranges::all_of(text, [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-';
+        });
+}
+
+static void requireForkIdentity(std::string_view id) {
+    const size_t separator = id.find(':');
+    if (id.size() > 128 || separator == std::string_view::npos || separator != id.rfind(':') ||
+        !forkIdentityComponent(id.substr(0, separator)) || !forkIdentityComponent(id.substr(separator + 1)))
+        throw Exception("MM8 fork state contains a malformed stable identity");
+}
+
+static void validateForkState(const MM8ForkState &state) {
+    std::set<std::string_view> instances;
+    if (state.characters.size() > maximumForkBytes / 12)
+        throw Exception("MM8 fork state exceeds its bounded character count");
+    for (const auto &character : state.characters) {
+        requireForkIdentity(character.instanceId);
+        requireForkIdentity(character.definitionId);
+        if (!character.definitionVersion || !instances.insert(character.instanceId).second)
+            throw Exception("MM8 fork state contains a duplicate or unversioned instance");
+    }
+}
+
+MM8ForkContext::MM8ForkContext(GameTitle title, std::span<const MM8ForkCharacterBinding> bindings) {
+    requireForkTitle(title);
+    std::vector<MM8ForkCharacterBinding> copied(bindings.begin(), bindings.end());
+    std::ranges::sort(copied, {}, &MM8ForkCharacterBinding::instanceId);
+    const mm8::RecruitCatalog natives;
+    std::set<size_t> indexes;
+    std::string_view previous;
+    for (const auto &binding : copied) {
+        requireForkIdentity(binding.instanceId);
+        requireForkIdentity(binding.definitionId);
+        if (!binding.definitionVersion || binding.instanceId == previous || !indexes.insert(binding.rosterIndex).second)
+            throw Exception("MM8 fork context contains duplicate or unversioned live bindings");
+        if (std::string_view(binding.instanceId).starts_with("mm8:")) {
+            const auto native = natives.find(binding.instanceId);
+            if (!native || !native->nativeRosterIndex || static_cast<size_t>(*native->nativeRosterIndex) != binding.rosterIndex ||
+                binding.definitionId != native->id || binding.definitionVersion != native->definitionVersion)
+                throw Exception("MM8 fork context cannot rebind a native character identity");
+        } else if (binding.rosterIndex < mm8::kRosterSize) {
+            throw Exception("A custom MM8 instance cannot replace a retained native record");
+        }
+        previous = binding.instanceId;
+    }
+    _bindings = std::move(copied);
+}
+
+MM8ForkContext makeMM8NativeForkContext(const mm8::RecruitCatalog &catalog) {
+    std::vector<MM8ForkCharacterBinding> bindings;
+    for (const auto &identity : catalog.identities())
+        if (identity.nativeRosterIndex)
+            bindings.push_back({identity.id, identity.id, identity.definitionVersion, static_cast<size_t>(*identity.nativeRosterIndex)});
+    return MM8ForkContext(GameTitle::MM8, bindings);
+}
+
+MM8ForkContext makeMM8NativeForkContext() {
+    return makeMM8NativeForkContext(mm8::RecruitCatalog());
+}
+
+MM8ForkState makeMM8NeutralForkState(const MM8ForkContext &context) {
+    MM8ForkState state;
+    for (const auto &binding : context.bindings())
+        state.characters.push_back({binding.instanceId, binding.definitionId, binding.definitionVersion, false});
+    return state;
+}
+
+static void appendForkWord(std::string *bytes, uint32_t word, size_t width = 4) {
+    for (size_t i = 0; i < width; i++)
+        bytes->push_back(static_cast<char>(word >> (8 * i)));
+}
+
+static uint32_t takeForkWord(std::string_view bytes, size_t *offset, size_t width = 4) {
+    if (*offset > bytes.size() || width > bytes.size() - *offset)
+        throw Exception("MM8 fork state is truncated");
+    uint32_t word = 0;
+    for (size_t i = 0; i < width; i++)
+        word |= static_cast<uint32_t>(static_cast<unsigned char>(bytes[(*offset)++])) << (8 * i);
+    return word;
+}
+
+void encodeMM8ForkState(const MM8ForkState &state, GameTitle title, Blob *dst) {
+    requireForkTitle(title);
+    validateForkState(state);
+    std::string bytes = "EC8F";
+    appendForkWord(&bytes, 1);
+    appendForkWord(&bytes, 8);
+    appendForkWord(&bytes, state.architectRingClaimed | (state.warlordRingClaimed << 1) | (state.magisterRingClaimed << 2));
+    appendForkWord(&bytes, static_cast<uint32_t>(state.characters.size()));
+    auto characters = state.characters;
+    std::ranges::sort(characters, {}, &MM8ForkCharacterState::instanceId);
+    for (const auto &character : characters) {
+        const size_t required = 12 + character.instanceId.size() + character.definitionId.size();
+        if (required > maximumForkBytes - bytes.size())
+            throw Exception("MM8 fork state exceeds its bounded byte size");
+        appendForkWord(&bytes, static_cast<uint32_t>(character.instanceId.size()), 2);
+        appendForkWord(&bytes, static_cast<uint32_t>(character.definitionId.size()), 2);
+        appendForkWord(&bytes, character.definitionVersion);
+        appendForkWord(&bytes, character.architectAlchemyTraining);
+        bytes += character.instanceId;
+        bytes += character.definitionId;
+    }
+    *dst = Blob::fromString(std::move(bytes));
+}
+
+void decodeMM8ForkState(const Blob &source, GameTitle title, MM8ForkState *dst) {
+    requireForkTitle(title);
+    const auto bytes = source.str();
+    if (bytes.size() < forkHeaderBytes || bytes.size() > maximumForkBytes || bytes.substr(0, 4) != "EC8F")
+        throw Exception("Invalid MM8 fork state envelope");
+    size_t offset = 4;
+    if (takeForkWord(bytes, &offset) != 1 || takeForkWord(bytes, &offset) != 8)
+        throw Exception("Unsupported MM8 fork state version or title");
+    const uint32_t flags = takeForkWord(bytes, &offset);
+    const uint32_t count = takeForkWord(bytes, &offset);
+    if ((flags & ~7u) || count > (bytes.size() - offset) / 12)
+        throw Exception("Invalid MM8 fork state flags or count");
+    MM8ForkState state;
+    state.architectRingClaimed = flags & 1;
+    state.warlordRingClaimed = flags & 2;
+    state.magisterRingClaimed = flags & 4;
+    state.characters.reserve(count);
+    for (uint32_t index = 0; index < count; index++) {
+        const uint32_t instanceBytes = takeForkWord(bytes, &offset, 2);
+        const uint32_t definitionBytes = takeForkWord(bytes, &offset, 2);
+        const uint32_t version = takeForkWord(bytes, &offset);
+        const uint32_t traits = takeForkWord(bytes, &offset);
+        if ((traits & ~1u) || instanceBytes > 128 || definitionBytes > 128 ||
+            instanceBytes + definitionBytes > bytes.size() - offset)
+            throw Exception("Invalid MM8 fork character shape");
+        MM8ForkCharacterState character;
+        character.instanceId = bytes.substr(offset, instanceBytes);
+        offset += instanceBytes;
+        character.definitionId = bytes.substr(offset, definitionBytes);
+        offset += definitionBytes;
+        character.definitionVersion = version;
+        character.architectAlchemyTraining = traits;
+        state.characters.push_back(std::move(character));
+    }
+    if (offset != bytes.size())
+        throw Exception("MM8 fork state contains trailing bytes");
+    validateForkState(state);
+    *dst = std::move(state);
+}
+
+static void requireCompleteForkBindings(const Party &party, const MM8ForkContext &context) {
+    if (party.pCharacters.gameTitle() != GameTitle::MM8 || context.bindings().size() != party.pCharacters.rosterSize())
+        throw Exception("MM8 fork state needs a complete retained-roster binding context");
+    for (const auto &binding : context.bindings())
+        if (binding.rosterIndex >= party.pCharacters.rosterSize())
+            throw Exception("MM8 fork context references a missing retained character");
+}
+
+MM8ForkState captureMM8ForkState(const Party &party, const MM8ForkContext &context) {
+    requireCompleteForkBindings(party, context);
+    auto state = makeMM8NeutralForkState(context);
+    state.architectRingClaimed = party.architectRingClaimed;
+    state.warlordRingClaimed = party.warlordRingClaimed;
+    state.magisterRingClaimed = party.magisterRingClaimed;
+    for (size_t index = 0; index < state.characters.size(); index++)
+        state.characters[index].architectAlchemyTraining = party.pCharacters.rosterAt(context.bindings()[index].rosterIndex).architectAlchemyTraining;
+    return state;
+}
+
+static std::vector<std::pair<size_t, bool>> resolveForkBindings(const MM8ForkState &state, const MM8ForkContext &context, size_t rosterSize) {
+    validateForkState(state);
+    if (context.bindings().size() != rosterSize)
+        throw Exception("MM8 fork context does not cover the retained roster");
+    for (const auto &binding : context.bindings())
+        if (binding.rosterIndex >= rosterSize)
+            throw Exception("MM8 fork context references a missing character");
+    if (state.characters.size() != context.bindings().size())
+        throw Exception("MM8 fork state does not cover every retained character");
+    std::map<std::string_view, const MM8ForkCharacterState *> instances;
+    for (const auto &character : state.characters)
+        instances.emplace(character.instanceId, &character);
+    std::vector<std::pair<size_t, bool>> traits;
+    for (const auto &binding : context.bindings()) {
+        const auto entry = instances.find(binding.instanceId);
+        if (entry == instances.end() || entry->second->definitionId != binding.definitionId ||
+            entry->second->definitionVersion != binding.definitionVersion)
+            throw Exception("MM8 fork state requires a missing or incompatible character definition");
+        traits.emplace_back(binding.rosterIndex, entry->second->architectAlchemyTraining);
+    }
+    return traits;
+}
+
+void validateMM8ForkBindings(const MM8ForkState &state, const MM8ForkContext &context, size_t rosterSize) {
+    (void)resolveForkBindings(state, context, rosterSize);
+}
+
+void applyMM8ForkState(const MM8ForkState &state, const MM8ForkContext &context, Party *party) {
+    requireForkTitle(party->pCharacters.gameTitle());
+    const auto traits = resolveForkBindings(state, context, party->pCharacters.rosterSize());
+    party->architectRingClaimed = state.architectRingClaimed;
+    party->warlordRingClaimed = state.warlordRingClaimed;
+    party->magisterRingClaimed = state.magisterRingClaimed;
+    for (const auto &[index, training] : traits)
+        party->pCharacters.rosterAt(index).architectAlchemyTraining = training;
+}

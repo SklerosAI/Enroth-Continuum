@@ -293,3 +293,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added internal direct MM8 saved-world publication and full-session atomic file storage. Separate-process
   indoor/outdoor save/reload, read-only backup, RNG ordering and publication failure controls pass. Ordinary preview
   save/load admission, native import continuation and custom persistence remain open.
+- 2026-12-01: Added native MM8 bounty/arena/Armageddon ownership, full unsigned16 resistance storage and ID-keyed
+  fork claims/traits with paired producer-schema validation. Unit/MM8/MM7, focused MM6 and separate-process MM8
+  continuation/failure controls pass. Ordinary profile admission, native imports, full custom persistence and campaign
+  acceptance remain open.

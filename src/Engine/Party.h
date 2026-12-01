@@ -10,6 +10,7 @@
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/PartyCharacters.h"
+#include "Engine/MM8/MM8PartyServices.h"
 #include "Engine/Timer.h"
 
 #include "Engine/Data/SoundEnums.h"
@@ -350,6 +351,7 @@ struct Party {
     int uNumBountiesCollected = 0;
     IndexedArray<MonsterId, HOUSE_FIRST_TOWN_HALL, HOUSE_LAST_TOWN_HALL> monster_id_for_hunting;
     IndexedArray<bool, HOUSE_FIRST_TOWN_HALL, HOUSE_LAST_TOWN_HALL> monster_for_hunting_killed;
+    std::array<MM8BountyBoard, 5> mm8BountyBoards = {};
     unsigned char days_played_without_rest = 0;
     IndexedBitset<QBIT_FIRST, QBIT_LAST> _questBits;
     IndexedArray<bool, HOUSE_FIRST_ARCOMAGE_TAVERN, HOUSE_LAST_ARCOMAGE_TAVERN> pArcomageWins;

@@ -1996,9 +1996,16 @@ void Actor::Die(unsigned int uActorID) {
     Actor::playSound(uActorID, ACTOR_DEATH_SOUND);
     actor->UpdateAnimation();
 
-    for (HouseId house : allTownhallHouses())
-        if (pParty->monster_id_for_hunting[house] == actor->monsterInfo.id)
-            pParty->monster_for_hunting_killed[house] = true;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8-Rel.exe402F50..402F6D checks all five physical boards using MonsterInfo.id.
+        for (auto &board : pParty->mm8BountyBoards)
+            if (board.target == actor->monsterInfo.id)
+                board.killed = true;
+    } else {
+        for (HouseId house : allTownhallHouses())
+            if (pParty->monster_id_for_hunting[house] == actor->monsterInfo.id)
+                pParty->monster_for_hunting_killed[house] = true;
+    }
 
     for (SpellBuff &buff : actor->buffs)
         buff.Reset();

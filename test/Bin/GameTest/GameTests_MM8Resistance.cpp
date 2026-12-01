@@ -131,6 +131,19 @@ GAME_TEST(MM8Resistance, NativeGettersSeparateSpiritFromBodyAndOnlyLichHasAbsolu
         hero.sResFireBonus = mm8::resistanceStorage(65535);
         EXPECT_EQ(hero.GetBaseResistance(ATTRIBUTE_RESIST_FIRE), 32768);
         EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 32768 + 63); // Native stored level is not capped to60.
+        hero.setSkillValue(SKILL_LEATHER, CombinedSkillValue(12, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 32768 + 12);
+        Item ring(ITEM_MM8_WARLORDS_RING);
+        ring.SetIdentified();
+        ASSERT_TRUE(hero.inventory.equip(ITEM_SLOT_RING1, ring));
+        EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 32768 + 17);
+        EXPECT_EQ(hero.getSkillValue(SKILL_LEATHER), CombinedSkillValue(12, MASTERY_GRANDMASTER));
+        hero.inventory.entry(ITEM_SLOT_RING1)->flags |= ITEM_BROKEN;
+        EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 32768 + 12);
+        hero.inventory.entry(ITEM_SLOT_RING1)->flags &= ~ITEM_BROKEN;
+        EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 32768 + 17);
+        hero.inventory.take(hero.inventory.entry(ITEM_SLOT_RING1));
+        EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 32768 + 12);
         hero.inventory.clear();
         hero.classType = CLASS_MM8_LICH;
         EXPECT_EQ(hero.GetBaseResistance(ATTRIBUTE_RESIST_MIND), 65000);

@@ -78,8 +78,10 @@ current vacated metadata and refused unsupported graphs. The party projection ch
 inactive refusal. `MM8ItemLeaves.*` covers world null/marker roles, strict default-null refusal and pure generated
 creation/rebinding. `MM8ChestSnapshot.*` covers all 140 physical chest owners, hidden stash records, opaque matrix
 tails and late refusal. `MM8CharacterFlagsSnapshot.*` checks numeric award/player-event bit boundaries and full
-record preservation. `MM8CharacterResistances.*` checks unsigned raw banks, seven explicit pairs, retained opaque
-positions and refused signed narrowing. `MM8CharacterBuffs.*` covers all 27 personal slots, unsigned powers, raw
+record preservation. `MM8CharacterResistances.*` checks full unsigned16 banks, ten named storage pairs and the
+retained unnamed pair. `MM8Resistance.*` checks native EVT writes and MM8 getters across high-bit values.
+Physical EVT selectors remain no-ops, and MM6/MM7 signed storage semantics remain separate.
+`MM8CharacterBuffs.*` covers all 27 personal slots, unsigned powers, raw
 metadata preservation, exact cleared reset/expiry conversion and strict unknown-metadata refusal. Hammerhands keeps
 its full metadata word, while the other personal slots refuse nonzero overlays. `MM8PersonalBuffs.*` exercises all
 twenty buff potions through the fifth portrait, targeted spells, nonadjacent roster membership, high Hammerhands
@@ -193,6 +195,15 @@ ordinary preview load actions stay refused. Independent `ENROTH_MM8_RESTORE_PREF
 `ENROTH_MM8_RESTORE_COMPLETION_FAULT` controls exercise refusal before publication, quarantine after Party
 publication, quarantine before map callbacks and cleanup of windows/messages after callback failure. These fixture paths are
 private test artifacts, never installed profiles or repository content.
+
+The session fixtures include native bounty boards, arena selection/victories, Armageddon skill/timer, high-bit
+resistance storage, ring claims and inactive-character legacy Architect traits. The pre-event checkpoint checks
+native reload cancellation of arena selection and the active effect without losing wins or skill.
+`MM8PartyServices.*`, `MM8ForkState.*` and `MM8SessionSchema.*` cover raw preservation, complete ID bindings, late
+atomic refusal, insertion-order independence and required extension pairing. Current producer packets require both
+`ec8session.bin` and `ec8fork.bin`. Compatibility controls accept earlier port packets with neither owner and neutral
+fork state, but reject a lone owner, unknown schema or incompatible character identity/version. Extended custom
+character serialization, ordinary profile/menu admission and native-import campaign acceptance remain separate.
 
 The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
@@ -472,6 +483,9 @@ The full option list, file layout and caps are in [tools/MM7_PLAYTEST_CAPTURE.md
 - [OffscreenCaptureForTest.h](../test/Bin/GameTest/OffscreenCaptureForTest.h)
 - [GameTest.h](../test/Testing/Game/GameTest.h), [TestController.cpp](../test/Testing/Game/TestController.cpp), [TestTape.h](../test/Testing/Game/TestTape.h)
 - [MM6TestData.h](../test/Testing/Unit/MM6TestData.h)
+- [MM8 session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)
+- [MM8 native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork state](../src/Engine/Snapshots/MM8ForkState.h),
+  [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)
 - [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp), [PathResolver.h](../src/Application/Startup/PathResolver.h)
 - [run_mm6_firstmap_gate.py](../tools/run_mm6_firstmap_gate.py), [run_mm6_map_sweep.py](../tools/run_mm6_map_sweep.py), [run_mm6_combat_sweep.py](../tools/run_mm6_combat_sweep.py)
 - [run_mm7_campaign_chain.py](../tools/run_mm7_campaign_chain.py), [run_mm7_gameplay_harness.py](../tools/run_mm7_gameplay_harness.py)

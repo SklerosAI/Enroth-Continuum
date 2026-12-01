@@ -2312,7 +2312,8 @@ int Character::GetActualResistance(Attribute resistance) const {
         int bonus = binding.classBonus;
         if (resistance == ATTRIBUTE_RESIST_FIRE || resistance == ATTRIBUTE_RESIST_AIR ||
             resistance == ATTRIBUTE_RESIST_WATER || resistance == ATTRIBUTE_RESIST_EARTH) {
-            const auto leather = getSkillValue(SKILL_LEATHER); // Native48F991/48F9BF reads the stored skill WORD/low6 level.
+            // Preserve the native stored level (including63) before composing the fork's equipped skill effects.
+            const auto leather = arcomage::applySkillEffects(*this, SKILL_LEATHER, getSkillValue(SKILL_LEATHER));
             const auto armour = inventory.functionalEntry(ITEM_SLOT_ARMOUR);
             if (leather.mastery() == MASTERY_GRANDMASTER && armour && armour->skill() == SKILL_LEATHER)
                 bonus += leather.level();

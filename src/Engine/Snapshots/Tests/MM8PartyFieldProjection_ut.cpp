@@ -1,4 +1,5 @@
 #include <array>
+#include <bit>
 #include <limits>
 #include <memory>
 #include <string>
@@ -64,7 +65,7 @@ static MM8PartyRecord nativeFixture() {
             resistances.bonus[slot] = 200 * slot + index;
         }
         resistances.base[4] = 65535; // Unmapped native words stay opaque to the runtime bridge.
-        resistances.bonus[10] = 65534;
+        resistances.bonus[4] = 65534;
         replaceMM8CharacterResistances(resistances, &character);
         MM8CharacterBuffs buffs;
         for (int slot = 0; slot < 27; ++slot) {
@@ -333,7 +334,7 @@ UNIT_TEST(MM8PartyFieldProjection, InactiveResistanceAndPersonalBuffEditsPreserv
     const MM8PartyRecord original = nativeFixture();
     MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
     Character &inactive = projected.party().pCharacters.rosterAt(48);
-    inactive.sResSpiritBase = 32767;
+    inactive.sResSpiritBase = std::bit_cast<int16_t>(uint16_t(65535));
     inactive.sResBodyBase = 12345;
     inactive.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].power = 65535;
     inactive._pureStatPotionUsed[ATTRIBUTE_MIGHT] = true;
@@ -341,7 +342,7 @@ UNIT_TEST(MM8PartyFieldProjection, InactiveResistanceAndPersonalBuffEditsPreserv
     MM8PartyRecord expected = original;
     auto character = expected.character(48);
     auto resistances = readMM8CharacterResistances(character);
-    resistances.base[6] = 32767;
+    resistances.base[6] = 65535;
     resistances.base[8] = 12345;
     replaceMM8CharacterResistances(resistances, &character);
     auto buffs = readMM8CharacterBuffs(character);
@@ -358,19 +359,17 @@ UNIT_TEST(MM8PartyFieldProjection, InactiveResistanceAndPersonalBuffEditsPreserv
 
 UNIT_TEST(MM8PartyFieldProjection, LateInactiveFieldRefusalsDoNotPublishEarlierEdits) {
     const MM8PartyRecord original = nativeFixture();
-    for (int failure : {0, 1, 2}) {
+    for (int failure : {1, 2}) {
         SCOPED_TRACE(failure);
         MM8PartyFieldProjection projected(original, portraitRules(), MM8InventoryContext({}));
         projected.party().pCharacters.rosterAt(0).health = 12345;
         Character &inactive = projected.party().pCharacters.rosterAt(48);
-        if (failure == 0)
-            inactive.sResSpiritBase = -1;
-        else if (failure == 1)
+        if (failure == 1)
             inactive.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster = 1;
         else if constexpr (std::numeric_limits<char>::is_signed)
             inactive.uNumArmageddonCasts = static_cast<char>(-1);
         else
-            inactive.sResSpiritBase = -1;
+            inactive.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster = 1;
         MM8PartyRecord output = original;
         EXPECT_THROW(output = projected.capture(), Exception);
         EXPECT_EQ(bytesOf(output), bytesOf(original));
@@ -387,10 +386,6 @@ UNIT_TEST(MM8PartyFieldProjection, LateInactiveFieldRefusalsDoNotPublishEarlierE
             auto usage = readMM8CharacterUsage(character);
             usage.pureStatPotionUsed[6] = 2;
             replaceMM8CharacterUsage(usage, &character);
-        } else {
-            auto resistances = readMM8CharacterResistances(character);
-            resistances.base[6] = 32768;
-            replaceMM8CharacterResistances(resistances, &character);
         }
         invalid.replaceCharacter(48, character);
         const std::string before = bytesOf(invalid);

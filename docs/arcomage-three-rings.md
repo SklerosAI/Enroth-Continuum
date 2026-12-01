@@ -8,9 +8,9 @@ All three championship rings are implemented natively. MM6 adds the inherited ch
 New Sorpigal chest; MM7 and MM8 extend their existing reward chests. Matching sapphire, emerald and ruby art is
 embedded. Shared equipment effects work with title-specific item identities and skill availability.
 
-MM6 and MM7 have save ownership for championship claims. MM8 remains internal headless and session-only: it has no
-native save encoder or durable reward ownership, and public runtime admission remains closed. Cross-game transfers
-are not implemented. Source verification does not constitute ordinary owner play or campaign acceptance.
+MM6 and MM7 have save ownership for championship claims. MM8's internal native session codec and atomic file layer
+now preserve ring claims and pass separate-process continuation controls. Ordinary preview save/load and public
+campaign admission remain closed. Cross-game transfers are not implemented. Source verification does not constitute ordinary owner play or campaign acceptance.
 
 The equipment-only design below supersedes the earlier Architect training and class-cap override. The rings grant
 no permanent skill ranks, skill points, trained mastery or class permissions. No ordinary training requirement changes.
@@ -45,8 +45,9 @@ is made. A completed championship must not require a second tournament to receiv
 MM8's native championship is handed in to Tonk Blueswan in Ravenshore after winning at its 11 taverns. The reward
 binding is Ravenshore outdoor event 99 and chest 18, gated by the original championship award. Tonk's original experience,
 award and quest transitions remain native. The ring is inserted only in that existing reward chest,
-with a full-chest retry and separate claim state. MM8 reward and skill regressions run only through the internal headless, in-memory test path, with public runtime admission
-closed and no save encoder or durable ownership.
+with a full-chest retry and separate claim state. MM8 reward, skill and persistence regressions run through the
+internal headless path. Native venue results and win/loss totals use their native Party owners. The separate
+`ec8fork.bin` owner retains claims without modifying native bytes. Installed preview save/load remains closed.
 
 ## Equipment effects
 
@@ -95,8 +96,9 @@ is not proof that two title-native items have the same collection identity.
 
 Championship completion and ring claim are separate state. Regenerating a map, reopening a reward chest or repeating
 a hand-in must not generate another claimable ring. A ring left in a reward chest remains unclaimed and must survive
-ordinary saves. Acquisition records a durable claim where the title supports saving. MM8 currently supports only
-runtime ownership and cannot promise durable duplicate prevention until its native save/load path exists.
+ordinary saves. Acquisition records a durable claim where the title supports saving. MM8's internal session path
+preserves all three claim flags and per-character legacy Architect traits through an ID-keyed fork owner, paired
+with its producer schema. This is internal persistence evidence, not installed-preview save/load admission.
 
 MM7's existing save extension preserves its claim independently of the optional random-artifact ledger. Earlier
 Architect training-permission flags are legacy save data, not a new class permission. Regression coverage preserves its saved raw training without using those legacy flags to clamp skills or grant permissions.
@@ -130,8 +132,9 @@ and native tooltip caps.
 
 Reward tests cover championship completion, locked chest access, preserved vanilla rewards, full-chest retries,
 repeat claims and regeneration. MM6 and MM7 include fresh-process save/load fixtures. MM6 retains a separate legacy
-save fixture without the new championship owner. MM8 persistence remains blocked on its native save implementation;
-session-only tests are not save/load acceptance. Headless checks do not establish physical input or heard audio.
+save fixture without the new championship owner. MM8's internal native session fixtures include ring claims across
+separate indoor/outdoor save and reload processes. Broader campaign and installed-save acceptance remain open.
+Headless checks do not establish physical input or heard audio.
 
 ## Source
 
@@ -139,6 +142,7 @@ session-only tests are not save/load acceptance. Headless checks do not establis
 - [Arcomage artifacts](../src/Engine/Mods/ArcomageArtifacts.cpp), [Character](../src/Engine/Objects/Character.cpp)
 - [MM7 ring regressions](../test/Bin/GameTest/GameTests_MM7ArchitectRing.cpp)
 - [MM7 snapshot extension](../src/Engine/Snapshots/EntitySnapshots.cpp)
+- [MM8 fork claims](../src/Engine/Snapshots/MM8ForkState.h), [session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp)
 - [MM7 championship coverage](../test/Bin/GameTest/GameTests_MM7ArcomageChampion.cpp)
 - [Resource loading](../src/Engine/Resources/ResourceManager.cpp), [embedded images](../resources/CMakeLists.txt)
 - [Atlas page](../launcher/Atlas/index.html), [existing Arcomage](../src/Arcomage/Arcomage.cpp)

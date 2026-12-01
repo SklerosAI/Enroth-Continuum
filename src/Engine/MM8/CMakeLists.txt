@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.27 FATAL_ERROR)
 
 add_library(engine_mm8_executable STATIC
     MM8Executable.cpp MM8Executable.h
+    MM8Resistance.cpp MM8Resistance.h
     MM8ClassRules.cpp MM8ClassRules.h MM8CreationRules.h
     MM8SpellRules.cpp MM8SpellRules.h
     MM8HouseMovies.cpp MM8HouseMovies.h
@@ -41,7 +42,7 @@ target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable)
 target_check_style(engine_mm8_combat_rules)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_executable OBJECT Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp)
+    add_library(test_engine_mm8_executable OBJECT Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp)
     target_link_libraries(test_engine_mm8_executable PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_executable)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_executable)

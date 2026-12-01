@@ -55,9 +55,10 @@ mutable registry. Manifest order and inserting another definition do not change 
 Custom entries remain explicitly unbound. Every native roster record already belongs to a vanilla character,
 including inactive characters, and none is reserved or overwritten for a custom recruit. The external definition
 loader, complete class/asset validation, extended roster storage, custom Inn offers and durable save ownership remain open.
-This identity foundation does not make custom characters playable or choose a session save format.
+This identity foundation does not make custom characters playable. The internal native session codec now composes
+its versioned fork owners alongside the native records.
 
-The partial native party field projection captures all 50 native records, including inactive characters, against
+The native party field projection captures all 50 native records, including inactive characters, against
 original backing. It refuses a roster shape other than those 50 records. Extended custom instances require their
 own verified persistence before native capture can support them. An inactive custom character must not be dropped
 to produce a native-shaped output.
@@ -68,6 +69,16 @@ inventory path. This does not implement extended character storage or a custom d
 party item-store bridge owns cursor and stock independently of roster identities. The outer native party projection
 still refuses an extended roster, so future custom persistence must compose its own character owners without
 silently discarding inactive instances or repurposing a vanilla record.
+
+`MM8ForkState` provides an ID-keyed extension for ring claims and each retained character's legacy Architect trait.
+Instance identity, definition identity and definition version are separate. The native binding factory ignores
+metadata-only custom definitions. Explicit future custom bindings use storage beyond the original fifty records and
+cannot replace a native binding. Records are variable-count and independent of active order or manifest insertion.
+Every retained instance must resolve before application. Unknown versions, missing owners and incompatible
+definitions refuse instead of losing state. `ec8fork.bin` and producer declaration `ec8session.bin` are a required
+pair for the current schema. Older port packets with neither owner use an explicit neutral compatibility policy.
+This contract does not implement extended character encoding, custom Inn admission or a definition loader. The
+legacy artifact collection ledger still refuses nonneutral MM8 state until its own title-correct owner exists.
 
 Party-buff consumers resolve retained roster identities rather than occupied-slot indexes, with runtime bounds from
 the actual roster. Native capture still limits its byte encoding to the fifty vanilla records. Personal buffs keep
@@ -213,6 +224,7 @@ Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign 
 
 - [MM8 architecture](mm8-architecture.md), [MM8 data and rules](mm8-data-and-rules.md)
 - [Recruit identity catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [Native offer integration](../src/GUI/UI/NPCTopics.cpp)
+- [Fork state](../src/Engine/Snapshots/MM8ForkState.h), [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)
 - [Mods and Atlas](mods-and-atlas.md), [MM7 Dragoon](mm7-dragoon.md)
 - [PrivateMods.h](../src/Engine/Mods/PrivateMods.h), [PrivateMods.cpp](../src/Engine/Mods/PrivateMods.cpp)
 - [UIMonsterLoot.h](../src/GUI/UI/UIMonsterLoot.h), [MM6FortunesTurn.h](../src/GUI/UI/MM6FortunesTurn.h)

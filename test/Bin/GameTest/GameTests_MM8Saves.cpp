@@ -18,6 +18,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Evt/EvtVariables.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Tables/OverlayTable.h"
@@ -38,6 +39,9 @@
 #include "Engine/Snapshots/MM8CharacterResources.h"
 #include "Engine/Snapshots/MM8CharacterRecord.h"
 #include "Engine/Snapshots/MM8FreshPartyCapture.h"
+#include "Engine/Snapshots/MM8ForkState.h"
+#include "Engine/Snapshots/MM8SessionSchema.h"
+#include "Engine/Snapshots/MM8PartyServices.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Snapshots/MM8MapEntityReferences.h"
@@ -465,10 +469,22 @@ GAME_TEST(MM8Saves, ActualNewGameCapturesAllFiftyRecordsFromItsInitializationRec
     EXPECT_EQ(vrng->peek(1000000), visualRandom);
     const std::string original(reinterpret_cast<const char *>(receipt.bytes().data()), receipt.bytes().size());
     pParty->pCharacters.rosterAt(49).architectAlchemyTraining = true;
+    const auto withTraining = captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps);
+    const auto trained = std::ranges::find(withTraining.fork.characters, "mm8:roster-49", &MM8ForkCharacterState::instanceId);
+    ASSERT_NE(trained, withTraining.fork.characters.end());
+    EXPECT_TRUE(trained->architectAlchemyTraining);
+    pParty->pCharacters.rosterAt(49).sResPhysicalBase = 1;
     EXPECT_THROW(captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps), Exception);
+    pParty->pCharacters.rosterAt(49).sResPhysicalBase = 0;
     const auto retained = retainMM8NewSessionBacking(*pParty);
     EXPECT_EQ(std::string(reinterpret_cast<const char *>(retained.bytes().data()), retained.bytes().size()), original);
     pParty->pCharacters.rosterAt(49).architectAlchemyTraining = false;
+    pParty->artifactCollectionVersion = 1;
+    EXPECT_THROW(captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps), Exception);
+    pParty->artifactCollectionVersion = 0;
+    pParty->isArtifactCollected[pParty->isArtifactCollected.indices().front()] = true;
+    EXPECT_THROW(captureMM8FreshParty(*pParty, mm8::portraitRules(), inventory, presentation, maps), Exception);
+    pParty->isArtifactCollected.fill(false);
     LloydBeacon late;
     late.uBeaconTime = Time::fromTicks(100);
     late._partyPos = {1.75f, -2.5f, 4.25f};
@@ -553,12 +569,24 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
                                           engine->_globalEventMap, dateEvents, mapName, "MM8 packet control"};
     EXPECT_THROW(captureMM8FreshSession(dateSource, resources), Exception);
     auto packet = captureMM8FreshSession(source, resources);
-    EXPECT_EQ(packet.entries().size(), deltas.size() + 8);
+    EXPECT_EQ(packet.entries().size(), deltas.size() + 10);
     packet.upsert("future.bin", Blob::fromString("opaque extension retained"));
     packet.upsert("lloyd494.pcx", Blob::fromString("dormant native preview"));
     Blob packetBytes;
     serialize(packet, &packetBytes);
     const MM8StagedSession loaded(packetBytes, resources);
+    const auto originalFork = packet.read(MM8_FORK_STATE_ENTRY);
+    const auto originalSchema = packet.read(MM8_SESSION_SCHEMA_ENTRY);
+    packet.removeOwnedOptional(MM8_FORK_STATE_ENTRY);
+    EXPECT_THROW(inspectMM8SessionPacket(packet, resources), Exception);
+    packet.removeOwnedOptional(MM8_SESSION_SCHEMA_ENTRY);
+    EXPECT_NO_THROW(inspectMM8SessionPacket(packet, resources)); // Only old-port packets with neither owner default neutral.
+    packet.upsert(std::string(MM8_SESSION_SCHEMA_ENTRY), Blob::share(originalSchema));
+    std::string invalidFork(originalFork.str());
+    invalidFork[12] = 8; // A future party flag must never be silently discarded.
+    packet.upsert(std::string(MM8_FORK_STATE_ENTRY), Blob::fromString(invalidFork));
+    EXPECT_THROW(inspectMM8SessionPacket(packet, resources), Exception);
+    packet.replace(MM8_FORK_STATE_ENTRY, Blob::share(originalFork));
     EXPECT_FALSE(loaded.indoors());
     ASSERT_NE(loaded.outdoorBase(), nullptr);
     ASSERT_NE(loaded.outdoorDelta(), nullptr);
@@ -796,8 +824,28 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
         gameTimer->setPaused(true);
         withMM8RestoreResources([&](const MM8SessionResources &resources) {
             ASSERT_FALSE(pActors.empty());
+            for (size_t board = 0; board < pParty->mm8BountyBoards.size(); ++board)
+                pParty->mm8BountyBoards[board] = {Time::fromTicks(1000 + board), pActors[0].monsterInfo.id, false};
+            Actor::Die(0);
+            for (const auto &board : pParty->mm8BountyBoards)
+                EXPECT_TRUE(board.killed);
             pActors[0].radius = 91;
             pActors[0].moveSpeed = 86;
+            pParty->arenaState = ARENA_STATE_FIGHTING;
+            pParty->arenaLevel = ARENA_LEVEL_LORD;
+            pParty->uNumArenaWins[ARENA_LEVEL_LORD] = 17;
+            pParty->armageddon_timer = 256_ticks;
+            pParty->armageddonDamage = 7;
+            pParty->armageddonForceCount = 60;
+            pParty->pCharacters.rosterAt(49).architectAlchemyTraining = true;
+            setEvtVariable(pParty->pCharacters[0], VAR_MagicResistance, 73);
+            setEvtVariable(pParty->pCharacters[0], VAR_LightResistance, 74);
+            setEvtVariable(pParty->pCharacters[0], VAR_DarkResistanceBonus, 75);
+            Item ring;
+            mm8::setItemIdIntoNull(&ring, ITEM_MM8_WARLORDS_RING, std::to_underlying(ITEM_IDENTIFIED));
+            ASSERT_TRUE(pParty->pCharacters.rosterAt(49).inventory.tryAdd(ring));
+            pParty->recordArtifactAcquisition(ring);
+            EXPECT_TRUE(pParty->warlordRingClaimed);
             pParty->uNumGold = 12345;
             const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
             const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
@@ -807,6 +855,13 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             Blob bytes;
             serialize(packet, &bytes);
             const MM8StagedSession expected(bytes, resources);
+            EXPECT_EQ(expected.party().arenaState, ARENA_STATE_FIGHTING);
+            EXPECT_EQ(expected.party().arenaLevel, ARENA_LEVEL_LORD);
+            EXPECT_EQ(expected.party().armageddon_timer, 256_ticks);
+            EXPECT_EQ(expected.party().armageddonDamage, 7);
+            EXPECT_EQ(expected.party().armageddonForceCount, 0);
+            EXPECT_TRUE(expected.party().warlordRingClaimed);
+            EXPECT_TRUE(expected.party().pCharacters.rosterAt(49).architectAlchemyTraining);
             {
                 std::string borrowed(bytes.str());
                 const MM8StagedSession independent(Blob::view(borrowed), resources);
@@ -867,6 +922,14 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             GameplayRandomState afterCheckpoint;
             mm8::testing::setRestorePreEventCheckpoint([&] {
                 EXPECT_TRUE(gameTimer->isPaused());
+                EXPECT_EQ(pParty->arenaState, ARENA_STATE_INITIAL);
+                EXPECT_EQ(pParty->arenaLevel, ARENA_LEVEL_INVALID);
+                EXPECT_EQ(pParty->armageddon_timer, 0_ticks);
+                EXPECT_EQ(pParty->armageddonDamage, 7);
+                EXPECT_EQ(pParty->armageddonForceCount, 0);
+                EXPECT_EQ(pParty->uNumArenaWins[ARENA_LEVEL_LORD], 17);
+                EXPECT_TRUE(pParty->warlordRingClaimed);
+                EXPECT_TRUE(pParty->pCharacters.rosterAt(49).architectAlchemyTraining);
                 EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
                 EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
                 EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), rng);
@@ -887,6 +950,11 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             ASSERT_NE(engine->_mm8SessionRestore, nullptr);
             mm8::completeSessionRestore();
             EXPECT_EQ(pParty->uNumGold, 12345);
+            EXPECT_EQ(pParty->mm8BountyBoards, expected.party().mm8BountyBoards);
+            EXPECT_EQ(pParty->pCharacters[0].sResMagicBase, 73);
+            EXPECT_EQ(pParty->pCharacters[0].sResLightBase, 74);
+            EXPECT_EQ(pParty->pCharacters[0].sResDarkBonus, 75);
+            EXPECT_TRUE(pParty->pCharacters.rosterAt(49).inventory.find(ITEM_MM8_WARLORDS_RING));
             EXPECT_EQ(pParty->pos, expected.party().pos);
             EXPECT_EQ(pActors[0].radius, 91);
             EXPECT_EQ(pActors[0].moveSpeed, 86);
@@ -926,6 +994,7 @@ GAME_TEST(MM8Saves, DISABLED_FreshProcessMainMenuRestore) {
         mm8::testing::setRestorePreEventCheckpoint([&] {
             checkpointSeen = true;
             EXPECT_TRUE(gameTimer->isPaused());
+            ASSERT_FALSE(pActors.empty());
             EXPECT_EQ(pActors[0].radius, 91);
             if (worldFault)
                 throw Exception("Synthetic failure after world publication");
@@ -995,7 +1064,23 @@ GAME_TEST(MM8Saves, DISABLED_FreshProcessMainMenuRestore) {
         EXPECT_EQ(current_screen_type, SCREEN_GAME);
         EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo(std::getenv("ENROTH_MM8_RESTORE_INDOOR") ? "d05.blv" : "out01.odm"));
         EXPECT_EQ(pParty->uNumGold, 12345);
+        EXPECT_EQ(pParty->arenaState, ARENA_STATE_INITIAL);
+        EXPECT_EQ(pParty->arenaLevel, ARENA_LEVEL_INVALID);
+        EXPECT_EQ(pParty->uNumArenaWins[ARENA_LEVEL_LORD], 17);
+        EXPECT_EQ(pParty->armageddon_timer, 0_ticks);
+        EXPECT_EQ(pParty->armageddonDamage, 7);
+        EXPECT_EQ(pParty->armageddonForceCount, 0);
+        EXPECT_TRUE(pParty->warlordRingClaimed);
+        EXPECT_TRUE(pParty->pCharacters.rosterAt(49).architectAlchemyTraining);
+        EXPECT_EQ(pParty->pCharacters[0].sResMagicBase, 73);
+        EXPECT_EQ(pParty->pCharacters[0].sResLightBase, 74);
+        EXPECT_EQ(pParty->pCharacters[0].sResDarkBonus, 75);
+        EXPECT_TRUE(pParty->pCharacters.rosterAt(49).inventory.find(ITEM_MM8_WARLORDS_RING));
         ASSERT_FALSE(pActors.empty());
+        for (const auto &board : pParty->mm8BountyBoards) {
+            EXPECT_TRUE(board.killed);
+            EXPECT_EQ(board.target, pActors[0].monsterInfo.id);
+        }
         EXPECT_EQ(pActors[0].radius, 91);
         EXPECT_EQ(pActors[0].moveSpeed, 86);
         EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);

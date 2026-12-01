@@ -9,8 +9,9 @@ Internal headless tests use the inherited minigame with MM8's native conditions,
 Ring is appended with full-chest retry and session claim protection. The compatible three-ring projection checks
 native skills, combat effects and tooltip caps. See [the collection](arcomage-three-rings.md).
 
-This adapter adds no save encoder. Championship/claim state remains RAM-only in the session preview;
-durable reward uniqueness and a playable campaign are not established by these tests.
+The internal session codec now captures championship results, totals and ring claims, with separate-process
+continuation controls. Installed-preview saving and loading remain unavailable. A playable campaign and ordinary
+Mac acceptance are not established by these tests.
 
 ## Current state
 
@@ -102,7 +103,7 @@ Startup metadata assigns MM8 its native 1172 calendar epoch. MM6 retains 1165 an
 new-game civil date and time. This metadata does not start an MM8 session.
 
 MM8 autonotes now have separate title-owned storage through note 300. Event mutation and book queries use that
-storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. No runtime MM8 save path captures these notes yet.
+storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. The internal MM8 Party codec captures these notes.
 
 ## Implementation resumed on 2026-11-30
 
@@ -139,24 +140,26 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,563 unit tests with three expected MM6 reference-data skips and all 189
-regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
+The 2026-12-01 service-state checkpoint passes 1,591 unit tests with three expected MM6 reference-data skips and
+all 192 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
-while original backing is retained. Unsupported
-imported buff metadata, other character fields and whole-session reconstruction remain open.
+while original backing is retained. Unsupported imported metadata and remaining character owners still refuse.
+Internal whole-session reconstruction and its current limits are described below.
 Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
 indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
 Explicit footprints avoid a global MM7 table, and vacated slots retain current maximum charges and padding.
 Unsupported graph states refuse rather than being repaired. Live item producers now retain native backing through
-creation, reset, by-ID insertion and audited transformations. Whole-session capture remains open. A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
+creation, reset, by-ID insertion and audited transformations. Internal whole-session capture preserves these owners.
+A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
 native Inn dismissal/rehire. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
 MM8 helper. The installed preview is unchanged.
-The periodic regular MM7 suite passes 830 cases with 37 expected feature-gated skips. MM6 passes 655 with 11 skipped
-optional gates. All three patch-reference and inherited-Arcomage cases pass separately when enabled, leaving the
+The current regular MM7 suite passes 830 cases with 37 expected feature-gated skips. The preceding `a31aee8a7`
+checkpoint passes the full MM6 suite with 655 cases and 11 optional skips. The current round passes eleven focused
+MM6 bounty/save controls. All three patch-reference and inherited-Arcomage cases pass separately when enabled, leaving the
 same eight mod-specific gates as the preceding checkpoint. Focused MM7 controls cover the legacy note/recovery wire,
 targeted scrolls, hireling input and required shared-core regressions. Enabled mod controls
 retain the preceding checkpoint's evidence; exhaustive equipment catalogues and disabled extended gates are outside
-this batch. Native MM8 session saves and ordinary Mac campaign acceptance remain open.
+this batch. Ordinary MM8 save/profile admission, native-import continuation and Mac campaign acceptance remain open.
 Explicit native world-leaf codecs now distinguish concrete items, opaque null records and random markers. Detached
 actor/sprite and indoor/outdoor delta overloads preserve their native item backing. The chest adapter retains all
 140 physical owners and opaque matrix tails. Pure generated-item creation and union-preserving ID rebind helpers
@@ -200,10 +203,11 @@ black-potion receipts and daily Divine Intervention/Armageddon counters. Persona
 and Hammerhands' full overlay word. Exact cleared reset/expiry states capture without changing the live Haste
 notification. Shared personal spells, three racial producers and all twenty buff potions use native Set metadata.
 Fifteen potion types retain mastery None. Invalid held-potion consumption refuses before effects or recovery.
-Raw groups preserve unsigned values and opaque bytes. Runtime projection refuses signed narrowing, noncanonical
-receipts, unsupported buff metadata and partial lifecycle signatures. All 50 records participate, including inactive
-characters and late refusal. Focused field/input controls and a fresh-process MM7 save pair pass. Gameplay getter
-repairs, whole-character reset semantics and complete character/session ownership remain open.
+Raw groups preserve unsigned values and opaque bytes. Resistance storage retains every unsigned16 bit pattern
+through ten named pairs, MM8 EVT operations and getters. Runtime projection refuses noncanonical receipts,
+unsupported buff metadata and partial lifecycle signatures. All 50 records participate, including inactive
+characters and late refusal. Focused field/input controls and a fresh-process MM7 save pair pass. Remaining
+unrepresented character state and native-import compatibility remain open.
 
 The current explicit wire controls and owned-map chest sweep pass, alongside 32 focused MM7 and eight MM6 controls
 and a fresh-process MM7 write/reload pair. The
@@ -288,6 +292,8 @@ The requested mod suite includes Dragoon, enhanced Minotaur Body/Mind/Spirit/Lig
 easy custom Inn recruit registration, Fortune's Turn and the existing mod ports. They remain opt-in for play and
 depend on verified vanilla mechanisms and durable saves. See the [mod specification](mm8-mods-and-custom-characters.md).
 
+## Internal session persistence
+
 The actual new-game path now supplies explicit native backing and captures all fifty records through input.
 A detached first-session packet combines native Party/NPC/overlay/header/clock/date owners, all map deltas, current
 beacon PCXs and versioned fork RNG. It reparses and inspects those resources before returning. Stale current maps,
@@ -305,12 +311,31 @@ entries and checks whole-packet provenance instead of minting fresh backing afte
 Source now includes an internal direct saved-world restore path, with paused publication, geometry/tile/EVT
 preflight, preserved entity state and RNG restoration before map callbacks. The preview's ordinary save/load actions
 remain closed. An internal title-owned atomic `.mm8` file layer passes separate-process indoor/outdoor save/reload,
-read-only backup selection and refusal/quarantine controls. Normal profile/menu routing, broader resource/physics
-admission, native import continuation, extended custom persistence and ordinary installed acceptance remain open.
+read-only backup selection and refusal/quarantine controls.
+
+Native Party service ownership now includes all five bounty boards, arena selection/victories and Armageddon
+timer/skill. Actor death updates every matching board. Native reload clears arena selection and the active timer
+before callbacks while retaining victories and skill. The impulse-budget counter is derived zero. Full unsigned16
+resistance storage survives native EVT operations and MM8 getters, including high-bit values. Magic, Light and Dark
+retain proven storage identities without claiming new combat effects.
+
+The ID-keyed `ec8fork.bin` owner preserves ring claims and per-character legacy Architect traits. Its paired
+`ec8session.bin` producer schema requires that owner and refuses missing or unknown required features. Earlier port
+packets containing neither owner use neutral fork state. Definitions and instances remain distinct, and custom
+metadata cannot replace a native record. The unported collection ledger still refuses nonneutral state.
+
+This checkpoint also passes the full regular MM7 suite, focused MM6 bounty/save controls, an MM7 fresh-process
+save/reload pair and all twelve MM8 indoor/outdoor write, reload and failure controls. The MM6 reference-data unit
+skips and MM7 feature-gated skips remain expected. Normal profile/menu routing, native import continuation, full
+custom-character storage/UI, complete campaign acceptance and ordinary installed acceptance remain open.
+The installed preview is unchanged.
 
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)
+- [Native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork owner](../src/Engine/Snapshots/MM8ForkState.h),
+  [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)
 - [Recruitment controls](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp), [Turn combat controls](../test/Bin/GameTest/GameTests_MM8TurnBased.cpp)
 - [Recruit identities](../src/Engine/MM8/MM8RecruitCatalog.h), [Custom character requirements](mm8-mods-and-custom-characters.md)
 - [Roster companion](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [Native envelope](../src/Engine/Snapshots/MM8SaveEnvelope.h)

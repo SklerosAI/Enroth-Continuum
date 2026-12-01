@@ -5,12 +5,14 @@
 #include "Engine/MM8/MM8Portraits.h"
 
 #include "MM8InventorySnapshot.h"
+#include "MM8ForkState.h"
 #include "MM8PartyRecord.h"
 #include "MM8SaveEnvelope.h"
 
 struct Party;
 class MM8CharacterPresentationContext;
 class MM8BeaconContext;
+class MM8PartyServicesContext;
 
 /** Current native/fork owner coverage. Unowned nonneutral progression must never silently disappear. */
 void requireMM8SupportedPartyState(const Party &party);
@@ -18,6 +20,7 @@ void requireMM8SupportedPartyState(const Party &party);
 struct MM8PartyCapture {
     MM8PartyRecord party;
     std::vector<MM8SaveEnvelopeFile> beaconImages;
+    MM8ForkState fork;
 };
 
 /**
@@ -32,9 +35,9 @@ struct MM8PartyCapture {
  */
 MM8PartyCapture captureMM8FreshParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
-    const MM8BeaconContext &beacons);
+    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext = nullptr, const MM8PartyServicesContext *services = nullptr);
 
 /** Current fields over the matching retained imported Party receipt, with all the same coverage/resource checks. */
 MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::PortraitRules &portraits,
     const MM8InventoryContext &inventory, const MM8CharacterPresentationContext &presentation,
-    const MM8BeaconContext &beacons);
+    const MM8BeaconContext &beacons, const MM8ForkContext *forkContext = nullptr, const MM8PartyServicesContext *services = nullptr);

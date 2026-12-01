@@ -16,6 +16,7 @@
 #include "Item.h"
 
 struct Chest_MM7;
+struct Chest;
 struct Character_MM7;
 class ChestInventory;
 class CharacterInventory;
@@ -326,6 +327,8 @@ class Inventory {
     friend void applyMM8Inventory(const MM8CharacterRecord &src, const MM8InventoryContext &context, CharacterInventory *dst);
     friend void captureMM8Inventory(const CharacterInventory &src, const MM8CharacterRecord &original,
                                     const MM8InventoryContext &context, MM8CharacterRecord *dst);
+    friend void applyMM8Chest(const Chest_MM7 &src, Sizei nativeGridSize, const MM8InventoryContext &context, Chest *dst);
+    friend void captureMM8Chest(const Chest &src, const MM8InventoryContext &context, Chest_MM7 *dst);
 
  private:
     friend class InventoryConstEntry;
@@ -408,6 +411,9 @@ class ChestInventory : private Inventory {
 
     friend void snapshot(const ChestInventory &src, Chest_MM7 *dst);
     friend void reconstruct(const Chest_MM7 &src, ChestInventory *dst, ContextTag<int> chestId);
+
+    friend void applyMM8Chest(const Chest_MM7 &src, Sizei nativeGridSize, const MM8InventoryContext &context, Chest *dst);
+    friend void captureMM8Chest(const Chest &src, const MM8InventoryContext &context, Chest_MM7 *dst);
 
  private:
     friend class Inventory;

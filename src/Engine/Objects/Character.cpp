@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -5310,6 +5311,7 @@ void Character::Zero() {
     uNumArmageddonCasts = 0;
     uNumFireSpikeCasts = 0; // TODO(pskelton): firespike meant to remain permanantly??
     std::ranges::fill(vBeacons, std::nullopt);
+    mm8BeaconBacking = {};
     // Character bits
     _characterEventBits.reset();
     _achievedAwardsBits.reset();
@@ -5366,6 +5368,10 @@ bool Character::matchesAttackPreference(MonsterAttackPreference preference) cons
 }
 
 void Character::cleanupBeacons() {
+    if (engine && engine->gameTitle() == GameTitle::MM8) {
+        cleanupMM8Beacons(pParty->GetPlayingTime());
+        return;
+    }
     for (int i = 0; i < 5; i++) {
         if (!vBeacons[i] || vBeacons[i]->uBeaconTime >= pParty->GetPlayingTime())
             continue;
@@ -5373,7 +5379,36 @@ void Character::cleanupBeacons() {
     }
 }
 
+void Character::cleanupMM8Beacons(Time now) {
+    for (size_t i = 0; i < vBeacons.size(); ++i) {
+        int64_t expiry;
+        if (vBeacons[i]) {
+            expiry = vBeacons[i]->uBeaconTime.ticks();
+        } else {
+            uint64_t bits = 0;
+            for (size_t byte = 0; byte < 8; ++byte)
+                bits |= std::to_integer<uint64_t>(mm8BeaconBacking[i][byte]) << (8 * byte);
+            expiry = std::bit_cast<int64_t>(bits);
+        }
+        if (expiry < now.ticks()) {
+            vBeacons[i].reset();
+            mm8BeaconBacking[i].fill(std::byte{});
+        }
+    }
+}
+
+void Character::replaceMM8Beacon(int index, LloydBeacon beacon) {
+    if (index < 0 || static_cast<size_t>(index) >= vBeacons.size())
+        throw Exception("MM8 beacon slot is outside its five owned records");
+    beacon.unknown = vBeacons[index] ? vBeacons[index]->unknown :
+        static_cast<uint16_t>(std::to_integer<unsigned int>(mm8BeaconBacking[index][24]) |
+                              (std::to_integer<unsigned int>(mm8BeaconBacking[index][25]) << 8));
+    vBeacons[index] = std::move(beacon);
+}
+
 bool Character::setBeacon(int index, Duration duration) {
+    if (index < 0 || static_cast<size_t>(index) >= vBeacons.size())
+        return false;
     if (engine->_currentLoadedMapId == MAP_INVALID) {
         return false;
     }
@@ -5387,7 +5422,10 @@ bool Character::setBeacon(int index, Duration duration) {
     beacon._partyViewPitch = pParty->_viewPitch;
     beacon.mapId = engine->_currentLoadedMapId;
 
-    vBeacons[index] = std::move(beacon);
+    if (engine->gameTitle() == GameTitle::MM8)
+        replaceMM8Beacon(index, std::move(beacon));
+    else
+        vBeacons[index] = std::move(beacon);
 
     return true;
 }

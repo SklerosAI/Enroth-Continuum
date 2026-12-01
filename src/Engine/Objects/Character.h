@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <cstddef>
+#include <array>
 #include <memory>
 #include <vector>
 #include <string>
@@ -326,6 +328,10 @@ class Character {
     static void _42ECB5_CharacterAttacksActor();
     static void _42FA66_do_explosive_impact(Vec3f pos, int a4, int16_t a5, int actchar);
     void cleanupBeacons();
+    /** Explicit MM8 lifecycle; detached callers supply time without consulting the live Party. */
+    void cleanupMM8Beacons(Time now);
+    /** Native Set retains the previous slot's opaque word, including dormant absent storage. */
+    void replaceMM8Beacon(int index, LloydBeacon beacon);
     bool setBeacon(int index, Duration duration);
 
     // TODO(captainurist): check all usages, most should be using getActualSkillValue.
@@ -418,6 +424,8 @@ class Character {
     int16_t portraitImageIndex = 0;
     TalkAnimation talkAnimation;
     std::array<std::optional<LloydBeacon>, 5> vBeacons;
+    // Current physical owners, including dormant absent slots; copy with Character, not native roster indexes.
+    std::array<std::array<std::byte, 28>, 5> mm8BeaconBacking = {};
     char uNumDivineInterventionCastsThisDay = 0;
     char uNumArmageddonCasts = 0;
     char uNumFireSpikeCasts = 0;

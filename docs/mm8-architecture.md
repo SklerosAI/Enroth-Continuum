@@ -747,6 +747,17 @@ Layer roles and fitting coordinates are independently implemented against GrayFa
 and [PaperDoll module reference](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Modules/PaperDoll.lua).
 No original images or private asset inventory are included in source.
 
+The MM8 skill screen decodes its four ordered groups from the selected native executable. They cover 38 visible
+skills from the 39-skill catalog. The three racial abilities belong to Magic and Regeneration belongs to Miscellaneous.
+Stealing remains absent from the native screen groups. MM6 and MM7 retain their existing group lists.
+
+Rank purchases use the native cap of 60, charge the next stored rank and preserve mastery. Skill messages validate
+their full unsigned parameter and current displayed row before converting to an engine skill. Display, permanent
+hover status and right-click descriptions use the same title-specific boundaries. Native save owners still preserve
+six-bit stored ranks through 63. The independent effective-rank boundary is native `0x490C95..0x490CAF`:
+`Character::actualSkillLevel` currently returns the four extra skills' stored ranks before applying that cap. Closing
+that model-level discrepancy is separate from making their screen rows and purchases reachable.
+
 Resource discovery covers creation, HUD, inventory, stats, skills, awards, spellbooks, shops, dialogue, travel, books,
 menus, load/save, death and ending screens. Test clipping, target highlights and input areas against the same layout.
 Retina/scaling, focus, keyboard shortcuts and held-item behavior remain part of Mac acceptance.
@@ -768,6 +779,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 ## Source
 
 - [MM8Paperdoll.h](../src/GUI/UI/MM8Paperdoll.h), [MM8 paperdoll input tests](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp)
+- [MM8SkillScreen.h](../src/GUI/UI/MM8SkillScreen.h), [Skill purchase and hover tests](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp)
 
 - [Native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork owner](../src/Engine/Snapshots/MM8ForkState.h),
   [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h) and [resistance storage](../src/Engine/Snapshots/MM8CharacterResistances.h)

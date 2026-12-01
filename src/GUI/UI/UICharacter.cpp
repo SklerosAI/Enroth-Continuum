@@ -4,12 +4,14 @@
 #include <array>
 #include <cstdio>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "Engine/Mods/ArcomageArtifacts.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/MinotaurEquipment.h"
 #include "Engine/Mods/MinotaurItemArt.h"
@@ -40,6 +42,7 @@
 #include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/MM6PaperdollArt.h"
 #include "GUI/UI/MM8Paperdoll.h"
+#include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UIInventory.h"
 
 #include "Io/Mouse.h"
@@ -800,7 +803,7 @@ std::unique_ptr<TargetedSpellUI> CastSpellInfo::GetCastSpellInInventoryWindow() 
     return CS_inventory_window;
 }
 
-static int drawSkillTable(Character *player, int x, int y, const std::initializer_list<Skill> skill_list,
+static int drawSkillTable(Character *player, int x, int y, std::span<const Skill> skill_list,
                           int right_margin, std::string_view skill_group_name, Skill focusedSkill) {
     int y_offset = y;
     Pointi pt = mouse->position();
@@ -827,16 +830,18 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
             const bool ringEffect = arcomage::applySkillEffects(*player, skill, trained) != trained;
             const CombinedSkillValue displayed = ringEffect ? player->getActualSkillValue(skill) : trained;
             const int invested = player->getSkillValue(skill).level();
+            const int cap = engine->gameTitle() == GameTitle::MM8 ? mm8SkillPurchaseLimit(skill) : skills_max_level[skill];
             int skill_level = displayed.level();
 
             Color skill_color = colorTable.White;
             Color skill_mastery_color;
-            if (invested > 0 && player->uSkillPoints > invested && skills_max_level[skill] != 1) {
+            if (invested > 0 && player->uSkillPoints > invested && cap != 1 &&
+                (engine->gameTitle() != GameTitle::MM8 || invested < cap)) {
                 skill_color = ui_character_skill_upgradeable_color;
             }
 
             if (engine->gameTitle() == GameTitle::MM6 ? skill == focusedSkill : button->Contains(pt)) {
-                if (invested > 0 && player->uSkillPoints > invested && skills_max_level[skill] > invested && skills_max_level[skill] != 1) {
+                if (invested > 0 && player->uSkillPoints > invested && cap > invested && cap != 1) {
                     skill_mastery_color = ui_character_bonus_text_color;
                 } else {
                     skill_mastery_color = ui_character_skill_default_color;
@@ -847,7 +852,7 @@ static int drawSkillTable(Character *player, int x, int y, const std::initialize
             Mastery skill_mastery = displayed.mastery();
             if (skill_mastery == MASTERY_NOVICE) {
                 std::string Strsk;
-                if (skills_max_level[skill] == 1) { // Non-investable skill
+                if (cap == 1) { // Non-investable skill
                     Strsk = fmt::format("{}\r{:03}-", localization->skillName(skill), right_margin);
                 } else {
                     Strsk = fmt::format("{}\r{:03}{}", localization->skillName(skill), right_margin, skill_level);
@@ -892,16 +897,16 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_Draw(Character *player) {
     GUIWindow::DrawText(assets->pFontArrus.get(), {24, 18}, colorTable.White, str, pGUIWindow_CurrentMenu->frameRect);
 
     int y = 2 * assets->pFontLucida->GetHeight() + 13;
-    y = drawSkillTable(player, 24, y, allWeaponSkills(), 400, localization->str(LSTR_WEAPONS), _focusedSkill);
+    y = drawSkillTable(player, 24, y, characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Weapons), 400, localization->str(LSTR_WEAPONS), _focusedSkill);
 
     y += groupGap;
-    drawSkillTable(player, 24, y, allMagicSkills(), 400, localization->str(LSTR_MAGIC), _focusedSkill);
+    drawSkillTable(player, 24, y, characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Magic), 400, localization->str(LSTR_MAGIC), _focusedSkill);
 
     y = 2 * assets->pFontLucida->GetHeight() + 13;
-    y = drawSkillTable(player, 248, y, allArmorSkills(), 177, localization->str(LSTR_ARMOR), _focusedSkill);
+    y = drawSkillTable(player, 248, y, characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Armor), 177, localization->str(LSTR_ARMOR), _focusedSkill);
 
     y += groupGap;
-    y = drawSkillTable(player, 248, y, allMiscSkills(), 177, localization->str(LSTR_MISC), _focusedSkill);
+    y = drawSkillTable(player, 248, y, characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Misc), 177, localization->str(LSTR_MISC), _focusedSkill);
 }
 
 std::string GUIWindow_CharacterRecord::getAchievedAwardsString(int idx) {
@@ -1756,44 +1761,52 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     int uCurrFontHeght = assets->pFontLucida->GetHeight();
     int current_Y = 2 * uCurrFontHeght + 13;
     int width = 204;
-    for (Skill skill : allWeaponSkills()) {
+    for (Skill skill : characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Weapons)) {
         if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level()) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             ++first_rows;
             unsigned skill_id = std::to_underlying(skill);
-            pGUIWindow_CurrentMenu->CreateButton({24, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            GUIButton *button = pGUIWindow_CurrentMenu->CreateButton({24, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            if (engine->gameTitle() == GameTitle::MM8)
+                button->id = fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill));
         }
     }
     if (!first_rows) current_Y += uCurrFontHeght - 3;
     current_Y += 2 * uCurrFontHeght - 6;
-    for (Skill skill : allMagicSkills()) {
+    for (Skill skill : characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Magic)) {
         if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level() /*&& buttons_count < 15*/) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             unsigned skill_id = std::to_underlying(skill);
-            pGUIWindow_CurrentMenu->CreateButton({24, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            GUIButton *button = pGUIWindow_CurrentMenu->CreateButton({24, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            if (engine->gameTitle() == GameTitle::MM8)
+                button->id = fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill));
         }
     }
     first_rows = 0;
     current_Y = 2 * uCurrFontHeght + 13;
-    for (Skill skill : allArmorSkills()) {
+    for (Skill skill : characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Armor)) {
         if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level()) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             ++first_rows;
             unsigned skill_id = std::to_underlying(skill);
-            pGUIWindow_CurrentMenu->CreateButton({246, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            GUIButton *button = pGUIWindow_CurrentMenu->CreateButton({246, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            if (engine->gameTitle() == GameTitle::MM8)
+                button->id = fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill));
         }
     }
     if (!first_rows) current_Y += uCurrFontHeght - 3;
     current_Y += 2 * uCurrFontHeght - 6;
-    for (Skill skill : allMiscSkills()) {
+    for (Skill skill : characterSkillGroup(engine->gameTitle(), CharacterSkillGroup::Misc)) {
         if (arcomage::applySkillEffects(*curr_player, skill, curr_player->getSkillValue(skill)).level()) {
             current_Y += uCurrFontHeght - 3;
             ++buttons_count;
             unsigned skill_id = std::to_underlying(skill);
-            pGUIWindow_CurrentMenu->CreateButton({246, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            GUIButton *button = pGUIWindow_CurrentMenu->CreateButton({246, current_Y}, {width, uCurrFontHeght - 3}, BUTTON_TYPE_SKILLS, skill_id | 0x8000, UIMSG_SkillUp, skill_id);
+            if (engine->gameTitle() == GameTitle::MM8)
+                button->id = fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill));
         }
     }
     const std::vector<GUIButton *> &buttons = pGUIWindow_CurrentMenu->vButtons;

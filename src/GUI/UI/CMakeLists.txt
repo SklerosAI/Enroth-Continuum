@@ -8,6 +8,7 @@ set(GUI_UI_SOURCES
         UICharacter.cpp
         MM6CharacterScreen.cpp
         MM8Paperdoll.cpp
+        MM8SkillScreen.cpp
         MM6Spellbook.cpp
         MM6NpcDialogue.cpp
         MM6StreetNpcTalk.cpp
@@ -54,6 +55,7 @@ set(GUI_UI_HEADERS
         MM6StreetNpcTalk.h
         MM6PaperdollArt.h
         MM8Paperdoll.h
+        MM8SkillScreen.h
         UIChest.h
         UIMonsterLoot.h
         MM6FortunesTurn.h

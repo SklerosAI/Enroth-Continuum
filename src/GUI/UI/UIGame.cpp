@@ -61,6 +61,7 @@
 #include "GUI/UI/Books/MM6LloydsBook.h"
 #include "GUI/UI/Books/TownPortalBook.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UISpellbook.h"
@@ -1285,11 +1286,14 @@ void GameUI_WritePointedObjectStatusString() {
                             break;
                         case BUTTON_TYPE_SKILLS:  // hovering over buttons
                             if (pButton->Contains(pX, pY)) {
+                                if (engine->gameTitle() == GameTitle::MM8 && !isCurrentMM8SkillScreenRow(pButton->msg_param))
+                                    continue;
                                 Skill skill = static_cast<Skill>(pButton->msg_param);
                                 int skillLevel = pParty->activeCharacter().getSkillValue(skill).level();
                                 requiredSkillpoints = skillLevel + 1;
 
-                                if (skills_max_level[skill] <= skillLevel)
+                                const int cap = engine->gameTitle() == GameTitle::MM8 ? mm8SkillPurchaseLimit(skill) : skills_max_level[skill];
+                                if (cap <= skillLevel)
                                     engine->_statusBar->setPermanent(LSTR_YOU_HAVE_ALREADY_MASTERED_THIS_SKILL);
                                 else if (pParty->activeCharacter().uSkillPoints < requiredSkillpoints)
                                     engine->_statusBar->setPermanent(LSTR_YOU_NEED_D_MORE_SKILL_POINTS_TO_ADVANCE, requiredSkillpoints - pParty->activeCharacter().uSkillPoints);

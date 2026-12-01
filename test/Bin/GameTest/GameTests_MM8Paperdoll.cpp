@@ -1,7 +1,10 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <limits>
+#include <set>
 #include <string>
+#include <utility>
 
 #include "Testing/Game/GameTest.h"
 
@@ -11,6 +14,11 @@
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
@@ -18,7 +26,9 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM8Paperdoll.h"
+#include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UICharacter.h"
 
 #include "Io/KeyboardActionMapping.h"
@@ -92,7 +102,8 @@ static ItemId paperdollItemType(ItemType type) {
 static InventoryEntry equipPaperdollItem(Character *character, ItemSlot slot, ItemId id) {
     Item item;
     mm8::setItemIdIntoNull(&item, id, std::to_underlying(ITEM_IDENTIFIED));
-    character->setSkillValue(item.skill(), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    if (mm8::nativeSkill(item.skill()))
+        character->setSkillValue(item.skill(), CombinedSkillValue(10, MASTERY_GRANDMASTER));
     const auto context = mm8::liveInventoryContext();
     return character->inventory.tryEquip(slot, item, {id, context.definition(id).footprint});
 }
@@ -224,6 +235,7 @@ GAME_TEST(MM8Paperdoll, UnavailableBodyArtPreservesFaceAndExposesEveryEquippedOw
     const ItemId ringId = ring->itemId;
     hero.uCurrentFace = 28;
     auto text = tapes.drawnTexts();
+    test.startTaping();
     openPaperdollInventory(game);
     for (int face : {28, 29}) {
         hero.uCurrentFace = face;
@@ -286,6 +298,233 @@ GAME_TEST(MM8Paperdoll, RectangularJewelryAndTransparentLayersKeepTopmostClickOw
     EXPECT_EQ(hits.query({11, 11}, -1), -1);
 }
 
+static std::string paperdollItemBytes(const Item &item) {
+    const MM8ItemRecord raw = captureMM8WorldItem(item, mm8::liveInventoryContext());
+    return {reinterpret_cast<const char *>(raw.bytes().data()), raw.bytes().size()};
+}
+
+GAME_TEST(MM8Paperdoll, NativeKnightArtifactUsesClassGateAndKeepsRejectedCursorOwner) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.classType = CLASS_MM8_KNIGHT; // Explicit native-class fixture, independent of the creation portrait's class.
+    hero.uCurrentFace = 0;
+    pParty->alignment = PartyAlignment_Neutral;
+    Item artifact;
+    mm8::setItemIdIntoNull(&artifact, static_cast<ItemId>(515), std::to_underlying(ITEM_IDENTIFIED));
+    if (mm8::nativeSkill(artifact.skill()))
+        hero.setSkillValue(artifact.skill(), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    artifact.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 197);
+    const auto slot = mm8::equipSlot(artifact.type());
+    ASSERT_TRUE(slot.has_value());
+    openPaperdollInventory(game);
+    pParty->setHoldingItem(artifact);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(540, 180));
+    game.tick();
+    ASSERT_TRUE(hero.inventory.entry(*slot));
+    EXPECT_EQ(hero.inventory.entry(*slot)->itemId, artifact.itemId);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    Item rejected = hero.inventory.take(hero.inventory.entry(*slot));
+    pParty->setHoldingItem(rejected);
+    hero.classType = CLASS_MM8_CLERIC;
+    if (mm8::nativeSkill(rejected.skill()))
+        hero.setSkillValue(rejected.skill(), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+    const std::string before = paperdollItemBytes(pParty->pPickedItem);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(540, 180));
+    game.tick();
+    EXPECT_EQ(hero.inventory.size(), 0);
+    ASSERT_EQ(pParty->pPickedItem.itemId, artifact.itemId);
+    EXPECT_EQ(paperdollItemBytes(pParty->pPickedItem), before);
+}
+
+GAME_TEST(MM8Paperdoll, NativeBodyRestrictionsRefuseMinotaurHeadFeetAndDragonWeaponsWithoutConsumingCursor) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    openPaperdollInventory(game);
+    struct Case { int face; Class cls; ItemType type; };
+    const std::array<Case, 3> cases = {{{20, CLASS_MM8_MINOTAUR, ITEM_TYPE_HELMET},
+        {21, CLASS_MM8_MINOTAUR, ITEM_TYPE_BOOTS}, {24, CLASS_MM8_DRAGON, ITEM_TYPE_SINGLE_HANDED}}};
+    for (const Case &testCase : cases) {
+        hero.uCurrentFace = testCase.face;
+        hero.classType = testCase.cls;
+        Item item;
+        mm8::setItemIdIntoNull(&item, paperdollItemType(testCase.type), std::to_underlying(ITEM_IDENTIFIED));
+        if (mm8::nativeSkill(item.skill()))
+            hero.setSkillValue(item.skill(), CombinedSkillValue(10, MASTERY_GRANDMASTER));
+        item.mm8RawRecord->setRawByte(MM8ItemByte::OWNER, 198);
+        pParty->setHoldingItem(item);
+        const std::string before = paperdollItemBytes(pParty->pPickedItem);
+        game.pressAndReleaseButton(BUTTON_LEFT, Pointi(540, 180));
+        game.tick();
+        EXPECT_EQ(hero.inventory.size(), 0);
+        ASSERT_EQ(pParty->pPickedItem.itemId, item.itemId);
+        EXPECT_EQ(paperdollItemBytes(pParty->pPickedItem), before);
+        pParty->takeHoldingItem();
+    }
+}
+
+static void prepareNativeSkillFixture(Character *character, Skill skill, int rank) {
+    // Synthetic learned-state fixture, using an actual native class that can train this skill through Expert.
+    const int native = *mm8::nativeSkill(skill);
+    int matchingClass = -1;
+    for (int index = 0; index < mm8::kClassCount; ++index)
+        if (mm8::classRules().masteryCaps[index][native] >= std::to_underlying(MASTERY_EXPERT)) {
+            matchingClass = index;
+            break;
+        }
+    ASSERT_GE(matchingClass, 0);
+    character->classType = *mm8::engineClass(matchingClass);
+    for (int index = 0; index < 39; ++index)
+        character->setSkillValue(*mm8::engineSkill(index), CombinedSkillValue::none());
+    character->setSkillValue(skill, CombinedSkillValue(rank, MASTERY_EXPERT));
+    character->uSkillPoints = 1000;
+}
+
+GAME_TEST(MM8CharacterSkills, NativeGroupOrderCoversThirtyEightAndPreservesLegacyGroups) {
+    std::set<Skill> seen;
+    const std::array<int, 4> counts = {9, 12, 5, 12};
+    int groupIndex = 0;
+    for (CharacterSkillGroup group : {CharacterSkillGroup::Weapons, CharacterSkillGroup::Magic,
+                                     CharacterSkillGroup::Armor, CharacterSkillGroup::Misc}) {
+        const auto native = characterSkillGroup(GameTitle::MM8, group);
+        EXPECT_EQ(native.size(), counts[groupIndex++]);
+        for (Skill skill : native) {
+            EXPECT_TRUE(mm8::nativeSkill(skill).has_value());
+            EXPECT_TRUE(seen.insert(skill).second);
+            EXPECT_EQ(mm8SkillPurchaseLimit(skill), 60);
+        }
+        const auto mm6 = characterSkillGroup(GameTitle::MM6, group);
+        const auto mm7 = characterSkillGroup(GameTitle::MM7, group);
+        EXPECT_TRUE(std::ranges::equal(mm6, mm7));
+        EXPECT_FALSE(std::ranges::contains(mm6, SKILL_DARK_ELF_ABILITY));
+        EXPECT_FALSE(std::ranges::contains(mm7, SKILL_REGENERATION));
+    }
+    EXPECT_EQ(seen.size(), 38u);
+    EXPECT_FALSE(seen.contains(SKILL_STEALING));
+    const auto magic = characterSkillGroup(GameTitle::MM8, CharacterSkillGroup::Magic);
+    ASSERT_EQ(magic.size(), 12u);
+    EXPECT_EQ(magic[9], SKILL_DARK_ELF_ABILITY);
+    EXPECT_EQ(magic[10], SKILL_VAMPIRE_ABILITY);
+    EXPECT_EQ(magic[11], SKILL_DRAGON_ABILITY);
+    const auto misc = characterSkillGroup(GameTitle::MM8, CharacterSkillGroup::Misc);
+    ASSERT_EQ(misc.size(), 12u);
+    EXPECT_EQ(misc[10], SKILL_REGENERATION);
+    EXPECT_EQ(mm8SkillPurchaseLimit(SKILL_STEALING), 0);
+    EXPECT_EQ(mm8SkillPurchaseLimit(SKILL_MISC), 0);
+    EXPECT_EQ(mm8SkillPurchaseLimit(SKILL_INVALID), 0);
+    EXPECT_EQ(CombinedSkillValue(63, MASTERY_EXPERT).level(), 63); // Purchase caps do not narrow native save storage.
+}
+
+GAME_TEST(MM8CharacterSkills, FourNativeRowsBuyTheNextRankAndShowLocalizedHoverDescriptions) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    openPaperdollInventory(game);
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    for (Skill skill : {SKILL_DARK_ELF_ABILITY, SKILL_VAMPIRE_ABILITY, SKILL_DRAGON_ABILITY, SKILL_REGENERATION}) {
+        SCOPED_TRACE(std::to_underlying(skill));
+        prepareNativeSkillFixture(&hero, skill, 2);
+        const std::string id = fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill));
+        game.pressGuiButton("CharacterWindow_Skills");
+        game.tick();
+        ASSERT_TRUE(isCurrentMM8SkillScreenRow(std::to_underlying(skill)));
+        game.hoverGuiButton(id);
+        game.tick();
+        const auto found = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, id, &GUIButton::id);
+        ASSERT_NE(found, pGUIWindow_CurrentMenu->vButtons.end());
+        const Pointi hover = (*found)->rect.center();
+        game.pressButton(BUTTON_RIGHT, hover);
+        game.tick();
+        const std::string &name = localization->skillName(skill);
+        const std::string &description = localization->skillDescription(skill);
+        ASSERT_FALSE(name.empty());
+        ASSERT_FALSE(description.empty());
+        EXPECT_TRUE(std::ranges::any_of(titles.flatten(), [&](const DrawnLine &line) {
+            return line.text.find(name) != std::string::npos;
+        }));
+        EXPECT_TRUE(std::ranges::any_of(text.flatten(), [&](const DrawnText &line) {
+            return line.text.find(description.substr(0, 12)) != std::string::npos;
+        }));
+        game.releaseButton(BUTTON_RIGHT, hover);
+        game.tick();
+        game.pressGuiButton(id);
+        game.tick();
+        EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(3, MASTERY_EXPERT));
+        EXPECT_EQ(hero.uSkillPoints, 997u);
+        hero.uSkillPoints = 0;
+        game.pressGuiButton(id);
+        game.tick();
+        EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(3, MASTERY_EXPERT));
+        EXPECT_EQ(hero.uSkillPoints, 0u);
+        game.pressGuiButton("CharacterWindow_Stats");
+        game.tick();
+    }
+}
+
+GAME_TEST(MM8CharacterSkills, RankCapAndStaleOrOversizedMessagesRefuseBeforeMutation) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    openPaperdollInventory(game);
+    for (Skill skill : {SKILL_DARK_ELF_ABILITY, SKILL_VAMPIRE_ABILITY, SKILL_DRAGON_ABILITY, SKILL_REGENERATION}) {
+        SCOPED_TRACE(std::to_underlying(skill));
+        prepareNativeSkillFixture(&hero, skill, 59);
+        const std::string id = fmt::format("CharacterSkill_{}", *mm8::nativeSkill(skill));
+        game.pressGuiButton("CharacterWindow_Skills");
+        game.tick();
+        game.pressGuiButton(id);
+        game.tick();
+        EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(60, MASTERY_EXPERT));
+        EXPECT_EQ(hero.uSkillPoints, 940u);
+        for (int rank : {60, 63}) {
+            hero.setSkillValue(skill, CombinedSkillValue(rank, MASTERY_EXPERT));
+            game.hoverGuiButton(id);
+            game.tick(); // Includes the ordinary permanent-status hover path, formerly a legacy-cap out-of-bounds read.
+            game.pressGuiButton(id);
+            game.tick();
+            EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(rank, MASTERY_EXPERT));
+            EXPECT_EQ(hero.getActualSkillValue(skill), CombinedSkillValue(mm8::kSkillLevelCap, MASTERY_EXPERT));
+            EXPECT_EQ(hero.uSkillPoints, 940u);
+        }
+        for (unsigned int parameter : {std::numeric_limits<unsigned int>::max(), 255u,
+                256u + static_cast<unsigned int>(skill), static_cast<unsigned int>(SKILL_DIPLOMACY),
+                static_cast<unsigned int>(SKILL_CLUB), static_cast<unsigned int>(SKILL_MISC),
+                static_cast<unsigned int>(SKILL_STEALING)}) {
+            EXPECT_FALSE(isCurrentMM8SkillScreenRow(parameter));
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_SkillUp, parameter, 0);
+            game.tick();
+            EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(63, MASTERY_EXPERT));
+            EXPECT_EQ(hero.uSkillPoints, 940u);
+        }
+        GUIButton *stale = pGUIWindow_CurrentMenu->CreateButton("Synthetic_OversizedSkill", {300, 250}, {100, 20},
+            BUTTON_TYPE_SKILLS, 0x807F, UIMSG_SkillUp, 256u + static_cast<unsigned int>(skill));
+        game.hoverGuiButton("Synthetic_OversizedSkill");
+        game.pressButton(BUTTON_RIGHT, Pointi(320, 260));
+        game.tick(); // Both normal status and right-click description paths must reject before narrowing the parameter.
+        game.releaseButton(BUTTON_RIGHT, Pointi(320, 260));
+        game.tick();
+        game.pressGuiButton("Synthetic_OversizedSkill");
+        game.tick();
+        EXPECT_EQ(hero.uSkillPoints, 940u);
+        EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(63, MASTERY_EXPERT));
+        stale->Release();
+        game.pressGuiButton("CharacterWindow_Stats");
+        game.tick();
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_SkillUp, std::to_underlying(skill), 0);
+        game.tick();
+        EXPECT_EQ(hero.getSkillValue(skill), CombinedSkillValue(63, MASTERY_EXPERT));
+        EXPECT_EQ(hero.uSkillPoints, 940u);
+    }
+    pParty->setActiveCharacterIndex(-1);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SkillUp, std::to_underlying(SKILL_REGENERATION), 0);
+    game.tick(); // An absent active member must refuse before activeCharacter() asserts.
+    EXPECT_EQ(hero.uSkillPoints, 940u);
+    pParty->setActiveCharacterIndex(0);
+}
+
 GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
     ASSERT_FALSE(window->isVisible());
@@ -295,8 +534,10 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     ASSERT_NE(stem, nullptr);
     const std::string native = std::string(stem) + "-native.png";
     const std::string unavailable = std::string(stem) + "-unavailable.png";
+    const std::string skills = std::string(stem) + "-skills.png";
     ASSERT_TRUE(isOffscreenCapturePath(native.c_str()));
     ASSERT_TRUE(isOffscreenCapturePath(unavailable.c_str()));
+    ASSERT_TRUE(isOffscreenCapturePath(skills.c_str()));
     createPaperdollHero(game);
     fillPaperdollParty();
     Character &fifth = pParty->pCharacters[4];
@@ -312,6 +553,17 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     fifth.uCurrentFace = 29;
     game.tick();
     writeOffscreenCapture(unavailable.c_str(), drawOffscreenGameFrame(game, true));
+    // Explicit synthetic learned-state layout fixture: all four special rows on one body, not a native class template.
+    fifth.uCurrentFace = 0;
+    fifth.name = "Skill layout fixture";
+    for (int native = 0; native < 39; ++native)
+        fifth.setSkillValue(*mm8::engineSkill(native), CombinedSkillValue::none());
+    for (Skill skill : {SKILL_DARK_ELF_ABILITY, SKILL_VAMPIRE_ABILITY, SKILL_DRAGON_ABILITY, SKILL_REGENERATION})
+        fifth.setSkillValue(skill, CombinedSkillValue::novice(2));
+    fifth.uSkillPoints = 20;
+    game.pressGuiButton("CharacterWindow_Skills");
+    game.tick();
+    writeOffscreenCapture(skills.c_str(), drawOffscreenGameFrame(game, true));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
 }

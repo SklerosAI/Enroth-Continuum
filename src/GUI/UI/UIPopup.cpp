@@ -40,6 +40,7 @@
 #include "Engine/MM6/MM6PartyBuffs.h"
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM6/MM6PlainItemProjection.h"
 #include "Engine/Evt/MM6AutonoteState.h"
 #include "Engine/Tables/ChestTable.h"
@@ -56,6 +57,7 @@
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/MM6MonsterPopup.h"
 
@@ -1075,6 +1077,9 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
   * @param uPlayerSkillType              Skill type identifier.
   */
 std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) {
+    if (engine->gameTitle() == GameTitle::MM8 &&
+        (uPlayerID < 0 || uPlayerID >= std::ssize(pParty->pCharacters) || !mm8::nativeSkill(uPlayerSkillType)))
+        return {};
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
     size_t line_width = std::max({
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_NORMAL)),
@@ -1119,6 +1124,8 @@ void CharacterUI_SkillsTab_ShowHint() {
     if (pX < 24 || pX > 455 || pY < 18 || pY > 36) {
         for (GUIButton *pButton : pGUIWindow_CurrentMenu->vButtons) {
             if (pButton->msg == UIMSG_SkillUp && pButton->Contains(pX, pY)) {
+                if (engine->gameTitle() == GameTitle::MM8 && !isCurrentMM8SkillScreenRow(pButton->msg_param))
+                    continue;
                 Skill skill = static_cast<Skill>(pButton->msg_param);
                 std::string pSkillDescText = CharacterUI_GetSkillDescText(pParty->activeCharacterIndex(), skill);
                 CharacterUI_DrawTooltip(localization->skillName(skill), pSkillDescText);

@@ -87,6 +87,7 @@
 #include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/UIBooks.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIGame.h"
@@ -1484,16 +1485,20 @@ void Game::processQueuedMessages() {
                 continue;
             case UIMSG_SkillUp:
             {
+                const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+                if (isMM8 && !isCurrentMM8SkillScreenRow(uMessageParam))
+                    continue;
                 Skill skill = static_cast<Skill>(uMessageParam);
                 Character *character = &pParty->activeCharacter();
                 CombinedSkillValue skillValue = character->getSkillValue(skill);
                 if (!skillValue)
                     continue; // Equipment can grant an effective skill without teaching it.
                 int cost = skillValue.level() + 1;
+                const int rankLimit = isMM8 ? mm8SkillPurchaseLimit(skill) : skills_max_level[skill];
 
                 if (character->uSkillPoints < cost) {
                     engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_SKILL_POINTS);
-                } else if (skillValue.level() < skills_max_level[skill]) {
+                } else if (skillValue.level() < rankLimit) {
                     character->setSkillValue(skill, CombinedSkillValue::increaseLevel(skillValue));
                     character->uSkillPoints -= cost;
                     character->playReaction(SPEECH_SKILL_INCREASE);

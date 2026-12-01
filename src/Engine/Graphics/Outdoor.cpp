@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
@@ -1063,6 +1064,18 @@ OutdoorLocation::~OutdoorLocation() {
     engine->config->graphics.SeasonsChange.removeListeners(this);
 }
 
+static bool partyBuffHasMovementMana(PartyBuff key, bool allMagic) {
+    SpellBuff &buff = pParty->pPartyBuffs[key];
+    Character *caster = mm8::resolvePartyBuffCaster(pParty->pCharacters, buff.caster);
+    if (!caster) {
+        buff.Reset(); // A flag0 external buff has no mana owner; never index or impersonate an occupied member.
+        if (key == PARTY_BUFF_FLY)
+            pParty->bFlying = false;
+        return false;
+    }
+    return caster->mana > 0 || allMagic;
+}
+
 // TODO(pskelton): Magic numbers
 // TODO(pskelton): check pointer maths for updating fly and waterwalk overlays
 // TODO(pskelton): Split function up
@@ -1074,8 +1087,7 @@ void ODM_ProcessPartyActions() {
     if (pParty->WaterWalkActive()) {
         waterWalkActive = true;
         engine->_persistentVariables.decorVars[20 * pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].overlayId + 119] |= 1;
-        if (!pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM &&
-            pParty->pCharacters[pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].caster].mana <= 0)
+        if (!pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM && !partyBuffHasMovementMana(PARTY_BUFF_WATER_WALK, false))
             waterWalkActive = false;
     }
 
@@ -1158,7 +1170,7 @@ void ODM_ProcessPartyActions() {
                 pParty->bFlying = false;
                 if (engine->IsUnderwater() ||
                     pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM ||
-                    (pParty->pCharacters[pParty->pPartyBuffs[PARTY_BUFF_FLY].caster].mana > 0 || engine->config->debug.AllMagic.value())) {
+                    partyBuffHasMovementMana(PARTY_BUFF_FLY, engine->config->debug.AllMagic.value())) {
                     if (pParty->sPartySavedFlightZ < engine->config->gameplay.MaxFlightHeight.value() || partyNotTouchingFloor) {
                         pParty->bFlying = true;
                         pParty->velocity.z = 0;
@@ -1373,7 +1385,7 @@ void ODM_ProcessPartyActions() {
             pParty->bFlying = false;
             if (engine->IsUnderwater() ||
                 pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM ||
-                (pParty->pCharacters[pParty->pPartyBuffs[PARTY_BUFF_FLY].caster].mana > 0 || engine->config->debug.AllMagic.value())) {
+                partyBuffHasMovementMana(PARTY_BUFF_FLY, engine->config->debug.AllMagic.value())) {
                 partyOldFlightZ = pParty->pos.z;
                 partyInputSpeed.z = -pParty->walkSpeed * 4;
                 pParty->bFlying = true;

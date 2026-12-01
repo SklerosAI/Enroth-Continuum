@@ -8,6 +8,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -641,4 +643,145 @@ GAME_TEST(MM8SharedSpells1, GrandmasterFlyNeedsManaForOrdinaryLiftInput) {
     game.tick();
     EXPECT_TRUE(pParty->bFlying);
     EXPECT_GT(pParty->pos.z, beforeLift);
+}
+
+static void nonAdjacentBuffParty() {
+    const Character prototype = pParty->pCharacters[0];
+    constexpr std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+    for (size_t roster : members)
+        if (roster != 0)
+            pParty->pCharacters.rosterAt(roster) = prototype; // Explicit fixture, not authored placement or a new recruit definition.
+    pParty->pCharacters.setActiveRosterIds(members);
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
+}
+
+GAME_TEST(MM8SharedSpells1, FifthCasterProducesRetainedPartyBuffSourcesThroughOrdinaryInput) {
+    createCaster(game);
+    clearMonsters(game);
+    nonAdjacentBuffParty();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 4);
+    struct Case { SpellId spell; Skill skill; PartyBuff key; };
+    const std::array cases = {
+        Case{SPELL_FIRE_IMMOLATION, SKILL_FIRE, PARTY_BUFF_IMMOLATION},
+        Case{SPELL_AIR_FLY, SKILL_AIR, PARTY_BUFF_FLY},
+        Case{SPELL_WATER_WATER_WALK, SKILL_WATER, PARTY_BUFF_WATER_WALK},
+        Case{SPELL_DRAGON_FLIGHT, SKILL_DRAGON_ABILITY, PARTY_BUFF_FLY},
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(std::to_underlying(c.spell));
+        Character &caster = pParty->pCharacters[4];
+        caster.classType = c.spell == SPELL_DRAGON_FLIGHT ? CLASS_MM8_DRAGON : CLASS_MM8_VAMPIRE;
+        caster.setSkillValue(c.skill, CombinedSkillValue(4, MASTERY_MASTER));
+        caster.setSpellKnown(c.spell, true);
+        caster.mana = 100;
+        caster.timeToRecovery = 0_ticks;
+        pParty->pPartyBuffs[c.key].Reset();
+        castFromSpellbook(game, c.spell);
+        ASSERT_TRUE(pParty->pPartyBuffs[c.key].Active());
+        EXPECT_EQ(pParty->pPartyBuffs[c.key].caster, 28);
+        EXPECT_EQ(mm8::resolvePartyBuffCaster(pParty->pCharacters, pParty->pPartyBuffs[c.key].caster), &pParty->pCharacters[4]);
+    }
+}
+
+GAME_TEST(MM8SharedSpells1, InactiveRetainedCasterOwnsManaAndCanActAfterCompaction) {
+    createCaster(game);
+    clearMonsters(game);
+    nonAdjacentBuffParty();
+    constexpr std::array<size_t, 4> compacted = {0, 7, 12, 28};
+    pParty->pCharacters.setActiveRosterIds(compacted); // Imported buff provenance may legitimately name inactive49.
+    game.runGameRoutine([&] {
+        Character &retained = pParty->pCharacters.rosterAt(49);
+        const bool oldFix = engine->config->gameplay.FixWaterWalkManaDrain.value();
+        engine->config->gameplay.FixWaterWalkManaDrain.setValue(false);
+        for (PartyBuff key : {PARTY_BUFF_FLY, PARTY_BUFF_WATER_WALK}) {
+            SCOPED_TRACE(std::to_underlying(key));
+            pParty->pPartyBuffs[PARTY_BUFF_FLY].Reset();
+            pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Reset();
+            pParty->last_regenerated = Time::fromHours(9);
+            pParty->playing_time = pParty->last_regenerated + Duration::fromMinutes(10);
+            SpellBuff &buff = pParty->pPartyBuffs[key];
+            buff.Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 1, 0, 49);
+            retained.mana = 17;
+            pParty->pCharacters[1].mana = 91; // Roster7 now occupies the old caster's slot.
+            pParty->bFlying = key == PARTY_BUFF_FLY;
+            pParty->uFlags = key == PARTY_BUFF_WATER_WALK ? PARTY_FLAG_STANDING_ON_WATER : PartyFlags();
+            RegeneratePartyHealthMana();
+            EXPECT_EQ(retained.mana, 15);
+            EXPECT_EQ(pParty->pCharacters[1].mana, 91);
+            EXPECT_EQ(buff.caster, 49);
+            EXPECT_TRUE(buff.Active());
+            pParty->last_regenerated = pParty->GetPlayingTime();
+            _494035_timed_effects__water_walking_damage__etc(0_ticks);
+            EXPECT_TRUE(buff.Active());
+            retained.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+            _494035_timed_effects__water_walking_damage__etc(0_ticks);
+            EXPECT_FALSE(buff.Active());
+            if (key == PARTY_BUFF_FLY)
+                EXPECT_FALSE(pParty->bFlying);
+            retained.conditions.reset(CONDITION_UNCONSCIOUS);
+        }
+        engine->config->gameplay.FixWaterWalkManaDrain.setValue(oldFix);
+        pParty->uFlags = {};
+        pParty->bFlying = false;
+    });
+}
+
+GAME_TEST(MM8SharedSpells1, ExternalMovementBuffsWithoutBypassResetWithoutIndexingAMember) {
+    createCaster(game);
+    clearMonsters(game);
+    game.runGameRoutine([&] {
+        const int mana = pParty->pCharacters[0].mana;
+        for (bool bypass : {false, true}) {
+            for (PartyBuff key : {PARTY_BUFF_FLY, PARTY_BUFF_WATER_WALK}) {
+                SpellBuff &buff = pParty->pPartyBuffs[key];
+                buff = SpellBuff();
+                buff.Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 1, 0, -1);
+                buff.isGM = bypass;
+            }
+            _494035_timed_effects__water_walking_damage__etc(0_ticks);
+            EXPECT_EQ(pParty->FlyActive(), bypass);
+            EXPECT_EQ(pParty->WaterWalkActive(), bypass);
+            // Exercise the Outdoor path independently of the timed CanAct path.
+            for (PartyBuff key : {PARTY_BUFF_FLY, PARTY_BUFF_WATER_WALK}) {
+                SpellBuff &buff = pParty->pPartyBuffs[key];
+                buff = SpellBuff();
+                buff.Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 1, 0, -1);
+                buff.isGM = bypass;
+            }
+            pPartyActionQueue->Add(PARTY_FlyUp);
+            ODM_ProcessPartyActions();
+            EXPECT_EQ(pParty->FlyActive(), bypass);
+            EXPECT_EQ(pParty->WaterWalkActive(), bypass);
+            EXPECT_EQ(pParty->pCharacters[0].mana, mana);
+            EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_FLY].caster, -1);
+        }
+        pParty->pPartyBuffs[PARTY_BUFF_FLY].Reset();
+        pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Reset();
+        pParty->bFlying = false;
+    });
+}
+
+GAME_TEST(MM8SharedSpells1, ImmolationAttributesDamageToItsInactiveRetainedCaster) {
+    createCaster(game);
+    clearMonsters(game);
+    nonAdjacentBuffParty();
+    constexpr std::array<size_t, 4> compacted = {0, 7, 12, 28};
+    pParty->pCharacters.setActiveRosterIds(compacted);
+    const int target = game.spawnMonster(pParty->pos + Vec3f(100, 0, 0), MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    pActors[target].pos = pParty->pos + Vec3f(100, 0, 0);
+    pActors[target].hp = 1000;
+    game.runGameRoutine([&] {
+        pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].Apply(pParty->GetPlayingTime() + Duration::fromDays(1), MASTERY_MASTER, 4, 0, 49);
+        pParty->last_regenerated = Time::fromHours(9);
+        pParty->playing_time = pParty->last_regenerated + Duration::fromMinutes(5);
+        RegeneratePartyHealthMana();
+        EXPECT_LT(pActors[target].hp, 1000);
+        EXPECT_TRUE(std::ranges::any_of(pSpriteObjects, [](const SpriteObject &sprite) {
+            return sprite.uSpellID == SPELL_FIRE_IMMOLATION && sprite.spell_caster_pid == Pid(OBJECT_Character, 49);
+        }));
+        EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].caster, 49);
+    });
 }

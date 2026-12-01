@@ -20,6 +20,18 @@ Pid worldCharacterSource(const PartyCharacters &party, size_t activeSlot) {
     return Pid(OBJECT_Character, static_cast<int>(source));
 }
 
+int partyBuffCasterFromActiveSlot(const PartyCharacters &party, size_t activeSlot) {
+    return worldCharacterSource(party, activeSlot).id();
+}
+
+Character *resolvePartyBuffCaster(PartyCharacters &party, int caster) {
+    if (caster == -1)
+        return nullptr;
+    if (caster < 0 || caster > Pid::ID_MAX)
+        throw Exception("Party buff caster {} is outside character-source capacity", caster);
+    return &resolveWorldCharacterSource(party, Pid(OBJECT_Character, caster));
+}
+
 Character &resolveWorldCharacterSource(PartyCharacters &party, Pid source) {
     requireCharacterSource(party, source);
     return party.gameTitle() == GameTitle::MM8 ? party.rosterAt(source.id()) : party[source.id()];

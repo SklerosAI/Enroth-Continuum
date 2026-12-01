@@ -397,36 +397,45 @@ GAME_TEST(MM8Inn, AdditionalMetadataNeverOccupiesNativeRecords) {
 
 GAME_TEST(MM8Inn, MiddleDismissalPreservesSelectionRecoveryAndCasterOwnership) {
     createHero(game);
-    for (int roster : {2, 3, 4, 5})
+    for (int roster : {49, 7, 12, 28})
         recruitFixture(roster);
-    pParty->setActiveCharacterIndex(3); // Keep roster4 selected across removing roster2.
+    pParty->setActiveCharacterIndex(3); // Keep roster12 selected across removing roster49.
     pParty->pTurnBasedCharacterRecoveryTimes = {1_ticks, 2_ticks, 3_ticks, 4_ticks, 5_ticks};
     pParty->playerAlreadyPicked.fill(false);
     pParty->playerAlreadyPicked[4] = true;
-    pParty->pPartyBuffs[PARTY_BUFF_HASTE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 7, 0, 1);
-    pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 8, 0, 4);
+    pParty->pPartyBuffs[PARTY_BUFF_HASTE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 7, 0, 49);
+    pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 8, 0, 28);
+    SpellBuff &expired = pParty->pPartyBuffs[PARTY_BUFF_FEATHER_FALL];
+    expired.expireTime = Time::fromTicks(-1);
+    expired.caster = 49;
+    expired.power = 17;
+    expired.isGM = true;
     Character &inactive = pParty->pCharacters.rosterAt(20);
     inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 9, 0, 4);
-    pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(
+    pParty->pCharacters.rosterAt(49).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(
         pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 4, 0, 1);
     auto *effects = EngineIocContainer::ResolveSpellFxRenderer();
     effects->pCharacterBuffs[4].uSpellIconID = 123;
     pParty->pPickedItem = Item(ITEM_SCROLL_FIRE_BOLT);
     pParty->_delayedReactionCharacterId = 4;
-    const auto identity = mm8::resolveNativeRecruitOffer(602);
+    const auto identity = mm8::resolveNativeRecruitOffer(649);
     ASSERT_EQ(mm8::dismissRosterMember(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
         mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
-    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 3, 4, 5}));
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 7, 12, 28}));
     EXPECT_EQ(pParty->activeCharacterIndex(), 2);
     EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes, (std::array<Duration, 5>{1_ticks, 3_ticks, 4_ticks, 5_ticks, Duration()}));
     EXPECT_TRUE(pParty->playerAlreadyPicked[3]);
     EXPECT_FALSE(pParty->playerAlreadyPicked[4]);
     EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active());
-    EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].caster, 3);
-    // Personal metadata is not governed by the party-buff occupied-slot contract.
+    EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].caster, 28);
+    EXPECT_EQ(expired.expireTime, Time::fromTicks(-1));
+    EXPECT_EQ(expired.caster, 49);
+    EXPECT_EQ(expired.power, 17);
+    EXPECT_TRUE(expired.isGM);
+    // Personal metadata is not governed by the party-buff retained-roster contract.
     EXPECT_EQ(inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].caster, 4);
-    EXPECT_TRUE(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
-    EXPECT_EQ(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster, 1);
+    EXPECT_TRUE(pParty->pCharacters.rosterAt(49).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
+    EXPECT_EQ(pParty->pCharacters.rosterAt(49).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster, 1);
     EXPECT_EQ(pParty->_delayedReactionCharacterId, 3);
     EXPECT_EQ(effects->pCharacterBuffs[3].uSpellIconID, 123);
     EXPECT_EQ(effects->pCharacterBuffs[4].uSpellIconID, 0);

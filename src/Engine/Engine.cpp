@@ -1516,7 +1516,8 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
         }
 
         if (!pBuff->isGM) {
-            if (!pParty->pCharacters[pBuff->caster].CanAct()) {
+            Character *caster = mm8::resolvePartyBuffCaster(pParty->pCharacters, pBuff->caster);
+            if (!caster || !caster->CanAct()) {
                 pBuff->Reset();
                 if (buffIdx == PARTY_BUFF_FLY) {
                     pParty->bFlying = false;
@@ -1636,20 +1637,23 @@ void RegeneratePartyHealthMana() {
     // GM does not drain
     if (!engine->config->debug.AllMagic.value() && pParty->FlyActive() && !pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM) {
         if (pParty->bFlying) {
-            int caster = pParty->pPartyBuffs[PARTY_BUFF_FLY].caster;
-            if (engine->gameTitle() == GameTitle::MM8) {
+            Character *caster = mm8::resolvePartyBuffCaster(pParty->pCharacters, pParty->pPartyBuffs[PARTY_BUFF_FLY].caster);
+            if (!caster) {
+                pParty->pPartyBuffs[PARTY_BUFF_FLY].Reset(); // External flag0 has no member whose mana can pay.
+                pParty->bFlying = false;
+            } else if (engine->gameTitle() == GameTitle::MM8) {
                 // MM8-Rel.exe 0x493ACF..493AEC retains the low32 product and clamps only a negative result bit.
                 const uint32_t drain = static_cast<uint32_t>(ticks5) * pParty->pPartyBuffs[PARTY_BUFF_FLY].power;
-                const int32_t remaining = std::bit_cast<int32_t>(static_cast<uint32_t>(pParty->pCharacters[caster].mana) - drain);
-                pParty->pCharacters[caster].mana = std::max(0, remaining);
+                const int32_t remaining = std::bit_cast<int32_t>(static_cast<uint32_t>(caster->mana) - drain);
+                caster->mana = std::max(0, remaining);
                 if (remaining < 0) {
                     pParty->bFlying = false;
                     pParty->uFlags &= ~static_cast<PartyFlag>(0x40);
                 }
             } else {
-                if (engine->gameTitle() == GameTitle::MM6 && pParty->pCharacters[caster].mana < ticks5)
+                if (engine->gameTitle() == GameTitle::MM6 && caster->mana < ticks5)
                     pParty->bFlying = false; // MM6 drops the party once the drain would take the caster below zero.
-                pParty->pCharacters[caster].mana = std::max(0, pParty->pCharacters[caster].mana - ticks5);
+                caster->mana = std::max(0, caster->mana - ticks5);
             }
         }
     }
@@ -1658,14 +1662,19 @@ void RegeneratePartyHealthMana() {
     // GM does not drain
     if (!engine->config->debug.AllMagic.value() && pParty->WaterWalkActive() && !pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].isGM) {
         if (pParty->uFlags & PARTY_FLAG_STANDING_ON_WATER) {
-            int caster = pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].caster;
+            Character *caster = mm8::resolvePartyBuffCaster(pParty->pCharacters, pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].caster);
 
             int ticksW = ticks5;
             // Vanilla bug: Water Walk drains mana with the same speed as Fly.
             if (engine->config->gameplay.FixWaterWalkManaDrain.value())
                 ticksW = ticksBetween(oldTime, newTime, Duration::fromMinutes(20));
 
-            pParty->pCharacters[caster].mana = std::max(0, pParty->pCharacters[caster].mana - ticksW);
+            if (caster) {
+                caster->mana = std::max(0, caster->mana - ticksW);
+            } else {
+                pParty->pPartyBuffs[PARTY_BUFF_WATER_WALK].Reset();
+                pParty->uFlags &= ~PARTY_FLAG_STANDING_ON_WATER;
+            }
         }
     }
 
@@ -1686,9 +1695,16 @@ void RegeneratePartyHealthMana() {
         spellSprite.uSectorID = 0;
         spellSprite.timeSinceCreated = 0_ticks;
         int caster = pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].caster;
-        if (caster == -1) // Cast by a map event, or loaded from a vanilla save.
-            caster = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : 0;
-        spellSprite.spell_caster_pid = mm8::worldCharacterSource(pParty->pCharacters, caster);
+        if (engine->gameTitle() == GameTitle::MM8 && caster != -1) {
+            mm8::resolvePartyBuffCaster(pParty->pCharacters, caster); // Validate retained provenance, including inactive owners.
+            spellSprite.spell_caster_pid = Pid(OBJECT_Character, caster);
+        } else {
+            // Existing external-effect attribution policy; this does not change the buff's external metadata.
+            // Native external Immolation attribution remains a separate audit from retained member ownership.
+            if (caster == -1)
+                caster = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : 0;
+            spellSprite.spell_caster_pid = mm8::worldCharacterSource(pParty->pCharacters, caster);
+        }
         spellSprite.uFacing = 0;
 
         int actorsAffectedByImmolation[100];

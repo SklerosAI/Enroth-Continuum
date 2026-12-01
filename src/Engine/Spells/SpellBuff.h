@@ -8,8 +8,8 @@
 struct SpellBuff {
     /**
      * @offset 0x4584E0
-     * TODO(pskelton): check for inconsistent use of caster
-     * caster is the 0-based party character index, or -1 for an external source like a potion or an npc
+     * Party-buff caster is a retained zero-based roster identity in MM8, an occupied slot in MM6/MM7,
+     * or -1 for an external source. Personal/actor metadata keeps its own producer conventions.
      */
     bool Apply(Time time, Mastery uSkillMastery,
                int uPower, int uOverlayID, int caster);
@@ -43,6 +43,6 @@ struct SpellBuff {
     uint16_t power = 0; // Spell power, semantics are spell-specific.
     Mastery skillMastery = MASTERY_NONE;
     uint16_t overlayId = 0;
-    int caster = -1; // -1 when the buff came from a potion or an npc.
+    int caster = -1; // Role/title-specific provenance; MM8 party buffs use retained roster identities, never active slots.
     bool isGM = false; // Buff was casted at grandmaster mastery
 };

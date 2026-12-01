@@ -78,3 +78,43 @@ UNIT_TEST(MM8WorldSource, InvalidSourcesCannotAliasAnOccupiedSuccessor) {
         EXPECT_THROW(mm8::activeSlotForWorldCharacterSource(party, source), Exception);
     }
 }
+
+UNIT_TEST(MM8WorldSource, PartyBuffCasterRetainsInactiveIdentityRatherThanCompactingOrFallingBack) {
+    PartyCharacters party;
+    party.configureForTitle(GameTitle::MM8);
+    constexpr std::array<size_t, 5> active = {0, 49, 7, 12, 28};
+    party.setActiveRosterIds(active);
+    for (size_t slot = 0; slot < active.size(); ++slot) {
+        EXPECT_EQ(mm8::partyBuffCasterFromActiveSlot(party, slot), active[slot]);
+        EXPECT_EQ(mm8::resolvePartyBuffCaster(party, active[slot]), &party[slot]);
+    }
+    const int source = mm8::partyBuffCasterFromActiveSlot(party, 1);
+    constexpr std::array<size_t, 4> compacted = {0, 7, 12, 28};
+    party.setActiveRosterIds(compacted);
+    party[1].mana = 99;
+    party.rosterAt(49).mana = 17;
+    mm8::resolvePartyBuffCaster(party, source)->mana -= 2;
+    EXPECT_EQ(party.rosterAt(49).mana, 15);
+    EXPECT_EQ(party[1].mana, 99);
+    EXPECT_EQ(mm8::resolvePartyBuffCaster(party, -1), nullptr);
+    for (int invalid : {-2, 50, Pid::ID_MAX + 1})
+        EXPECT_THROW(mm8::resolvePartyBuffCaster(party, invalid), Exception);
+    EXPECT_THROW(mm8::partyBuffCasterFromActiveSlot(party, 4), std::out_of_range);
+    constexpr std::array<size_t, 5> rehired = {0, 7, 12, 28, 49};
+    party.setActiveRosterIds(rehired);
+    EXPECT_EQ(mm8::partyBuffCasterFromActiveSlot(party, 4), source);
+}
+
+UNIT_TEST(MM8WorldSource, LegacyPartyBuffCastersRemainOccupiedSlotsAndExternalStaysExplicit) {
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
+        PartyCharacters party;
+        party.configureForTitle(title);
+        for (size_t slot = 0; slot < party.size(); ++slot) {
+            EXPECT_EQ(mm8::partyBuffCasterFromActiveSlot(party, slot), slot);
+            EXPECT_EQ(mm8::resolvePartyBuffCaster(party, slot), &party[slot]);
+        }
+        EXPECT_EQ(mm8::resolvePartyBuffCaster(party, -1), nullptr);
+        EXPECT_THROW(mm8::resolvePartyBuffCaster(party, -2), Exception);
+        EXPECT_THROW(mm8::resolvePartyBuffCaster(party, 4), Exception);
+    }
+}

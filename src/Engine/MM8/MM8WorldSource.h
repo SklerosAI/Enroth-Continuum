@@ -16,6 +16,12 @@ namespace mm8 {
  */
 Pid worldCharacterSource(const PartyCharacters &party, size_t activeSlot);
 
+/** MM8 party buffs retain a zero-based roster identity; legacy party buffs keep an occupied-slot identity. */
+int partyBuffCasterFromActiveSlot(const PartyCharacters &party, size_t activeSlot);
+
+/** Resolves retained party-buff provenance. Only -1 denotes an external source; other invalid identities refuse. */
+Character *resolvePartyBuffCaster(PartyCharacters &party, int caster);
+
 /** Resolves a character world source. MM8 can resolve an inactive retained roster record. */
 Character &resolveWorldCharacterSource(PartyCharacters &party, Pid source);
 

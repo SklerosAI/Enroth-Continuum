@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 from mm6_native_icon import default_icon_source, install_staged_mm6_icon, read_native_icon
+from mm8_native_icon import default_icon_source as default_mm8_icon_source, install_staged_mm8_icon, read_native_icon as read_mm8_native_icon
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -138,14 +139,21 @@ def verify_mm7_dependency_notices(build_root: Path) -> Path:
 
 def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path | None = None,
              build_infos: dict[str, Path] | None = None, reuse_from: Path | None = None,
-             mm6_icon_source: Path | None = None) -> None:
+             mm6_icon_source: Path | None = None, mm8_icon_source: Path | None = None) -> None:
     if mm6_icon_source is not None and "MM6" not in helpers:
         raise ValueError("--mm6-icon-source requires an MM6 helper")
+    if mm8_icon_source is not None and "MM8" not in helpers:
+        raise ValueError("--mm8-icon-source requires an MM8 helper")
     native_mm6_icon = None
     if "MM6" in helpers:
         icon_source = mm6_icon_source if mm6_icon_source is not None else default_icon_source()
         if icon_source is not None:
             native_mm6_icon = read_native_icon(icon_source.expanduser().resolve(strict=True))
+    native_mm8_icon = None
+    if "MM8" in helpers:
+        icon_source = mm8_icon_source if mm8_icon_source is not None else default_mm8_icon_source()
+        if icon_source is not None:
+            native_mm8_icon = read_mm8_native_icon(icon_source.expanduser().resolve(strict=True))
     sdk = Path(run("/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path").stdout.strip())
     swiftc = Path(run("/usr/bin/xcrun", "--find", "swiftc").stdout.strip())
     if not sdk.is_dir() or not swiftc.is_file():
@@ -198,6 +206,11 @@ def assemble(output: Path, helpers: dict[str, Path], mm7_deps_build_root: Path |
                 install_staged_mm6_icon(destination, icon_bytes, icon_provenance)
                 (contents / "Resources/Helpers/MM6-ICON-SOURCE.json").write_text(
                     json.dumps(icon_provenance, indent=2) + "\n")
+            if title == "MM8" and native_mm8_icon is not None:
+                icon_bytes, icon_provenance = native_mm8_icon
+                install_staged_mm8_icon(destination, icon_bytes, icon_provenance)
+                (contents / "Resources/Helpers/MM8-ICON-SOURCE.json").write_text(
+                    json.dumps(icon_provenance, indent=2) + "\n")
             run("codesign", "--force", "--sign", "-", destination)
             run("codesign", "--verify", "--strict", destination)
         run("codesign", "--force", "--sign", "-", app)
@@ -222,6 +235,8 @@ def main() -> None:
     parser.add_argument("--mm6-icon-source", type=Path,
                         help="Owner's MM6 GOG ICO; defaults to OPENENROTH_MM6_PATH/goggame-1207661253.ico when available")
     parser.add_argument("--mm8-app", type=Path, help="Verified MM8.app, only after its play gate")
+    parser.add_argument("--mm8-icon-source", type=Path,
+                        help="Owner's MM8-Rel.exe original icon; defaults to OPENENROTH_MM8_PATH/MM8-Rel.exe when available")
     parser.add_argument("--openenroth-app", type=Path,
                         help="Optional upstream OpenEnroth.app for playtesting; its sibling BUILD-INFO.txt is kept")
     parser.add_argument("--mm7-deps-build-root", type=Path,
@@ -252,7 +267,7 @@ def main() -> None:
         raise ValueError("A title-locked MM7.app is required; pass --mm7-app or --reuse-from")
     assemble(options.output.resolve(), helpers,
              options.mm7_deps_build_root.expanduser().resolve() if options.mm7_deps_build_root else None,
-             build_infos, options.reuse_from, options.mm6_icon_source)
+             build_infos, options.reuse_from, options.mm6_icon_source, options.mm8_icon_source)
 
 
 if __name__ == "__main__":

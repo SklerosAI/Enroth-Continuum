@@ -175,6 +175,14 @@ from the editable `AtlasIcon.svg`. Packaging does not require Homebrew or SVG
 conversion tools. If the icon art changes, regenerate and review the tracked
 ICNS before committing the artwork.
 
+For an owner-local MM8 helper, `--mm8-icon-source /path/to/MM8-Rel.exe` packages the original executable's dragon-head
+icon. It defaults to `OPENENROTH_MM8_PATH/MM8-Rel.exe` when that data directory is supplied. The native 64x64 pixels
+and transparency mask are preserved in a 64px ICNS entry, without resizing or external image dependencies. The GOG
+cover-art ICO is a different image and is not selected. Only the staged `MM8.app` icon changes, before its existing
+signing step; Atlas, MM7 and the MM6 icon path retain their own artwork. Without an owned source, public builders keep
+the helper's existing icon. Generated artwork and the private `MM8-ICON-SOURCE.json` provenance stay in the staged
+bundle, outside Git. Tests use synthetic resources: `python3 -m unittest discover -s launcher/tests -p 'test_*native_icon.py'`.
+
 When staging an MM7 helper linked to the repository-owned media libraries,
 pass `--mm7-deps-build-root` with the output directory from
 [`build_mm7_macos_dependencies.py`](../tools/build_mm7_macos_dependencies.py).

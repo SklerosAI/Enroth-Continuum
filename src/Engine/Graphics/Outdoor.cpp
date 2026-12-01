@@ -2075,6 +2075,7 @@ void loadAndPrepareRestoredMM8ODM(MapId mapid, const OutdoorLocation_MM8 &base, 
     if (!filename.ends_with(".odm") || filename.size() <= 4)
         throw Exception("Restored MM8 outdoor map has no canonical minimap identity");
 
+    pGameLoadingUI_ProgressBar->Reset(8);
     pOutdoor->decal_builder->Reset(0);
     engine->particle_engine->ResetParticles();
     pOutdoor->Release();
@@ -2101,6 +2102,11 @@ void loadAndPrepareRestoredMM8ODM(MapId mapid, const OutdoorLocation_MM8 &base, 
     pOutdoor->UpdateFog();
     MM7Initialization(); // Only derived outdoor render parameters; not Engine::_461103_load_level_sub.
     viewparams->_443365();
+    PlayLevelMusic();
+    for (int decorIdx : decorationsWithSound) {
+        const DecorationData *decoration = pDecorationTable->decoration(pLevelDecorations[decorIdx].uDecorationDescID);
+        pAudioPlayer->playSound(decoration->uSoundID, SOUND_MODE_PID, Pid(OBJECT_Decoration, decorIdx));
+    }
 }
 
 // returns 0xXXYYZZ fog color

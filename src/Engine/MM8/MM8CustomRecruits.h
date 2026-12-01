@@ -81,10 +81,13 @@ class CustomRecruitCatalog {
     const std::vector<CustomRecruitInstance> &instances() const { return _instances; }
     std::optional<CustomRecruitDefinition> findDefinition(std::string_view id) const;
     MM8CharacterRecord initialBody(std::string_view definitionId) const;
+    /** Explicit NEW-instance factory at the checked campaign year; never an imported-body fallback. */
+    MM8CharacterRecord freshBodyAtYear(std::string_view definitionId, int currentYear) const;
+    int initialYear() const { return _rules.initialYear; }
 
  private:
     std::map<std::string, CustomRecruitDefinition, std::less<>> _definitions;
-    std::map<std::string, MM8CharacterRecord, std::less<>> _templates;
+    CustomRecruitRules _rules;
     std::vector<CustomRecruitInstance> _instances;
 };
 
@@ -105,5 +108,7 @@ struct StagedCustomRecruit {
 /** Creates one normal retained body plus its explicit fresh backing, for the parent's atomic roster admission. */
 StagedCustomRecruit makeCustomRecruit(const CustomRecruitCatalog &catalog, const MM8ForkCharacterBinding &binding,
                                      const MM8ExtendedCharacterContext &context);
+StagedCustomRecruit makeCustomRecruitAtYear(const CustomRecruitCatalog &catalog, const MM8ForkCharacterBinding &binding,
+                                           const MM8ExtendedCharacterContext &context, int currentYear);
 
 } // namespace mm8

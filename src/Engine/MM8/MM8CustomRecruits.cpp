@@ -58,7 +58,7 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         definition.birthYear > rules.initialYear || definition.hireCost < 0 || definition.experience < 0 ||
         (definition.requiredQuestBit && (*definition.requiredQuestBit < 1 || *definition.requiredQuestBit > 512)))
         throw Exception("MM8 custom recruit has invalid class, progression or hiring rules");
-    if (rules.initialYear < 1172 || rules.initialYear > 100000 || rules.combat.statBonusSteps.back().threshold != 0)
+    if (rules.initialYear < 1172 || rules.combat.statBonusSteps.back().threshold != 0)
         throw Exception("MM8 custom recruit needs matching copied calendar and stat rules");
     for (int cap : rules.effectiveSkillCaps)
         if (cap < 0 || cap > 63)
@@ -132,7 +132,15 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
             throw Exception("MM8 custom recruit requires a nonempty display name");
         MM8ExtendedCharacter candidate;
         candidate.binding = {"validation:instance", definition.identity.id, definition.identity.definitionVersion, 50};
-        candidate.body = makeFreshCustomBody(definition, rules);
+        if (definition.birthYear < 0 ||
+            (definition.health && *definition.health <= 0) || (definition.mana && *definition.mana < 0))
+            throw Exception("MM8 custom recruit has invalid initial calendar or vital override");
+        auto sampleRules = rules;
+        sampleRules.initialYear = std::max(rules.initialYear, definition.birthYear);
+        auto sampleDefinition = definition;
+        sampleDefinition.health.reset();
+        sampleDefinition.mana.reset();
+        candidate.body = makeFreshCustomBody(sampleDefinition, sampleRules);
         Character checked;
         applyMM8ExtendedCharacter(candidate, context, &checked);
         copied.emplace(definition.identity.id, definition);
@@ -157,7 +165,7 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     Blob checked;
     encodeMM8ExtendedRoster(initial, GameTitle::MM8, &checked); // Actual extension format, not a separate estimated roster cap.
     _definitions = std::move(copied);
-    _templates = std::move(templates);
+    _rules = rules;
     _instances = std::move(owned);
 }
 
@@ -174,10 +182,16 @@ std::optional<CustomRecruitDefinition> CustomRecruitCatalog::findDefinition(std:
 }
 
 MM8CharacterRecord CustomRecruitCatalog::initialBody(std::string_view definitionId) const {
-    const auto found = _templates.find(definitionId);
-    if (found == _templates.end())
+    return freshBodyAtYear(definitionId, _rules.initialYear);
+}
+
+MM8CharacterRecord CustomRecruitCatalog::freshBodyAtYear(std::string_view definitionId, int currentYear) const {
+    const auto found = _definitions.find(definitionId);
+    if (found == _definitions.end())
         throw Exception("MM8 recruit factory references a missing definition");
-    return found->second;
+    auto rules = _rules;
+    rules.initialYear = currentYear;
+    return makeFreshCustomBody(found->second, rules);
 }
 
 StagedCustomRecruit::StagedCustomRecruit() = default;
@@ -187,6 +201,11 @@ StagedCustomRecruit &StagedCustomRecruit::operator=(StagedCustomRecruit &&) noex
 
 StagedCustomRecruit makeCustomRecruit(const CustomRecruitCatalog &catalog, const MM8ForkCharacterBinding &binding,
                                      const MM8ExtendedCharacterContext &context) {
+    return makeCustomRecruitAtYear(catalog, binding, context, catalog.initialYear());
+}
+
+StagedCustomRecruit makeCustomRecruitAtYear(const CustomRecruitCatalog &catalog, const MM8ForkCharacterBinding &binding,
+                                           const MM8ExtendedCharacterContext &context, int currentYear) {
     const auto definition = catalog.findDefinition(binding.definitionId);
     const auto instance = std::ranges::find(catalog.instances(), binding.instanceId, &CustomRecruitInstance::instanceId);
     if (binding.rosterIndex < 50 || !definition || definition->identity.definitionVersion != binding.definitionVersion ||
@@ -195,7 +214,7 @@ StagedCustomRecruit makeCustomRecruit(const CustomRecruitCatalog &catalog, const
     StagedCustomRecruit result;
     result.backing = std::make_unique<MM8ExtendedCharacter>();
     result.backing->binding = binding;
-    result.backing->body = catalog.initialBody(binding.definitionId);
+    result.backing->body = catalog.freshBodyAtYear(binding.definitionId, currentYear);
     result.character = std::make_unique<Character>();
     applyMM8ExtendedCharacter(*result.backing, context, result.character.get());
     return result;

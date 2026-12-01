@@ -184,3 +184,42 @@ UNIT_TEST(MM8CustomRecruits, InitialBatchMustFitTheActualDurableExtensionBeforeA
     EXPECT_EQ(retained.instances().size(), 1u);
     EXPECT_EQ(retained.initialBody("test:knight").health(), 36);
 }
+
+UNIT_TEST(MM8CustomRecruits, ExplicitCurrentYearChangesOnlyNewBodyAgeBasedVitals) {
+    const auto context = recruitContext();
+    auto rules = recruitRules();
+    rules.combat.ageStatPercent[3] = {100, 50, 25, 10};
+    rules.combat.ageStatPercent[1] = {100, 50, 25, 10};
+    rules.combat.statBonusSteps[0] = {10, 2};
+    rules.combat.statBonusSteps[1] = {5, 1};
+    auto definition = recruitDefinition();
+    definition.birthYear = 1156;
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, rules);
+    const MM8ForkCharacterBinding binding{"test:hero", "test:knight", 3, 50};
+    const auto original = mm8::makeCustomRecruit(catalog, binding, context);
+    const auto aged = mm8::makeCustomRecruitAtYear(catalog, binding, context, 1206);
+    EXPECT_EQ(original.character->health, 36);
+    EXPECT_EQ(aged.character->health, 34);
+    EXPECT_EQ(original.character->mana, 29);
+    EXPECT_EQ(aged.character->mana, 26);
+    EXPECT_EQ(catalog.initialBody("test:knight").health(), original.character->health);
+    EXPECT_THROW(mm8::makeCustomRecruitAtYear(catalog, binding, context, 1155), Exception);
+    EXPECT_THROW(mm8::makeCustomRecruitAtYear(catalog, binding, context, 1171), Exception);
+}
+
+UNIT_TEST(MM8CustomRecruits, FutureBirthAndVitalOverridesValidateStructurallyWithoutBecomingEpochProvenance) {
+    const auto context = recruitContext();
+    auto definition = recruitDefinition();
+    definition.birthYear = 1200;
+    definition.health = 20;
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, recruitRules());
+    EXPECT_THROW(catalog.initialBody("test:knight"), Exception);
+    const auto later = mm8::makeCustomRecruitAtYear(catalog, {"test:hero", "test:knight", 3, 50}, context, 1216);
+    EXPECT_EQ(later.character->uBirthYear, 1200);
+    EXPECT_EQ(later.character->health, 20);
+    definition.health = 1000000; // Structurally representable but not valid for this actual admission year.
+    const mm8::CustomRecruitCatalog tooWounded(std::span(&definition, 1), instances, context, recruitRules());
+    EXPECT_THROW(mm8::makeCustomRecruitAtYear(tooWounded, {"test:hero", "test:knight", 3, 50}, context, 1216), Exception);
+}

@@ -173,3 +173,33 @@ UNIT_TEST(MM8SessionResources, InvalidTitleAndLateProvidersCannotReplaceAnExisti
     EXPECT_THROW(MM8SessionResourceBundle(GameTitle::MM8, fixture->inputs()), Exception);
     EXPECT_EQ(bundle->view().originalGames.directoryEntryCount(), 1);
 }
+
+UNIT_TEST(MM8SessionResources, ExplicitInstanceBindingsRemainOwnedAfterCallerReplacementAndDestruction) {
+    auto fixture = std::make_unique<SessionResourceFixture>();
+    auto bindings = makeMM8NativeForkContext().bindings();
+    bindings.push_back({"example:alice-instance", "example:cleric", 3, 50});
+    std::unique_ptr<MM8SessionResourceBundle> bundle;
+    {
+        auto caller = std::make_unique<MM8ForkContext>(GameTitle::MM8, bindings);
+        auto input = fixture->inputs();
+        input.forkContext = caller.get();
+        bundle = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, input);
+        // Replacing the provider and its input pointer must neither rebind nor invalidate the owned context.
+        bindings.back() = {"other:bob-instance", "other:knight", 4, 50};
+        caller = std::make_unique<MM8ForkContext>(GameTitle::MM8, bindings);
+        input.forkContext = caller.get();
+    }
+    const auto &owned = bundle->view().forkContext->bindings();
+    ASSERT_EQ(owned.size(), 51);
+    const auto instance = std::ranges::find(owned, "example:alice-instance", &MM8ForkCharacterBinding::instanceId);
+    ASSERT_NE(instance, owned.end());
+    EXPECT_EQ(instance->definitionId, "example:cleric");
+    EXPECT_EQ(instance->definitionVersion, 3);
+    EXPECT_EQ(instance->rosterIndex, 50);
+    EXPECT_EQ(std::ranges::find(owned, "other:bob-instance", &MM8ForkCharacterBinding::instanceId), owned.end());
+    bindings.back().rosterIndex = 49;
+    EXPECT_THROW(MM8ForkContext(GameTitle::MM8, bindings), Exception);
+    EXPECT_EQ(bundle->view().forkContext->bindings().size(), 51);
+    // This resource hook retains future instance metadata. Native body capture still requires its original50.
+    EXPECT_THROW(validateMM8ForkBindings(makeMM8NeutralForkState(*bundle->view().forkContext), *bundle->view().forkContext, 50), Exception);
+}

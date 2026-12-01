@@ -51,7 +51,7 @@ struct MM8SessionResourceBundle::State {
         overlays(GameTitle::MM8, inputs.overlays.overlays.size()),
         entities(makeMM8MapEntityContext(GameTitle::MM8, inputs.monsterStats, inputs.monsters, inputs.objects,
                                          inputs.spriteFrames, inputs.spells, inputs.hostility, MM8NpcBacking::npcCount)),
-        fork(makeMM8NativeForkContext()),
+        fork(inputs.forkContext ? *inputs.forkContext : makeMM8NativeForkContext()),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
                   nativeMM8SessionChestSizes(), &entities, &fork} {}
 };

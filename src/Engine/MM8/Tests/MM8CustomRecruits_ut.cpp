@@ -223,3 +223,25 @@ UNIT_TEST(MM8CustomRecruits, FutureBirthAndVitalOverridesValidateStructurallyWit
     const mm8::CustomRecruitCatalog tooWounded(std::span(&definition, 1), instances, context, recruitRules());
     EXPECT_THROW(mm8::makeCustomRecruitAtYear(tooWounded, {"test:hero", "test:knight", 3, 50}, context, 1216), Exception);
 }
+
+UNIT_TEST(MM8CustomRecruits, OlderCampaignCanAdmitAnOverrideThatIsIllegalAtTheNewGameEpoch) {
+    const auto context = recruitContext();
+    auto rules = recruitRules();
+    rules.combat.ageStatPercent[1] = {50, 100, 100, 100}; // Explicit copied rule where intellect improves with age.
+    rules.combat.statBonusSteps[0] = {10, 2};
+    rules.combat.statBonusSteps[1] = {5, 1};
+    auto definition = recruitDefinition();
+    definition.birthYear = 1156;
+    definition.mana = 28; // Actual maxima:26 at1172,29 at1206. Structural samples must not reject this override.
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, rules);
+    EXPECT_THROW(mm8::validateCustomRecruitNewGame(catalog, context), Exception);
+    const auto body = mm8::makeCustomRecruitAtYear(catalog, {"test:hero", "test:knight", 3, 50}, context, 1206);
+    EXPECT_EQ(body.character->mana, 28);
+    definition.mana.reset();
+    definition.health = 35;
+    rules.combat.ageStatPercent[3] = {100, 50, 25, 10};
+    const mm8::CustomRecruitCatalog laterInvalid(std::span(&definition, 1), instances, context, rules);
+    mm8::validateCustomRecruitNewGame(laterInvalid, context); //36 max at1172.
+    EXPECT_THROW(mm8::makeCustomRecruitAtYear(laterInvalid, {"test:hero", "test:knight", 3, 50}, context, 1206), Exception); //34 max.
+}

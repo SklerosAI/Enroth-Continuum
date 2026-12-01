@@ -23,6 +23,7 @@
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Evt/MM6QuestBitState.h"
 #include "Engine/Evt/MM8EvtRules.h"
+#include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/Evt/MM6DayOfYear.h"
 #include "Engine/Evt/MM6MonthOfYear.h"
 #include "Engine/Evt/MM6PartyFlying.h"
@@ -115,63 +116,35 @@ static bool isOriginalOreSmithReward(const EvtContext &context, std::span<const 
     return true;
 }
 
-/**
- * @return                              Roster index of each of MM8's five party slots, -1 for an empty slot.
- */
 static std::array<int, 5> mm8PartyRosterIndexes() {
     std::array<int, 5> result;
     result.fill(-1);
-    for (size_t i = 0; i < pParty->pCharacters.size(); i++)
+    for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
         result[i] = pParty->pCharacters.rosterIdAt(i);
     return result;
 }
 
-/**
- * Adds a roster character to the party, as adding to MM8's "Players" variable does.
- *
- * @param rosterIndex                   Roster index as the script holds it.
- */
+/** Native event membership policy permits removing any occupied slot, unlike the Inn UI. */
 static void mm8RecruitRosterCharacter(int rosterIndex) {
-    rosterIndex = mm8RosterIndex(rosterIndex);
-    const MM8Recruit recruit = mm8RecruitToParty(rosterIndex, mm8PartyRosterIndexes(), pParty->bTurnBasedModeOn);
-    if (recruit.outcome == MM8_RECRUIT_JOINED) {
-        std::vector<size_t> members;
-        for (size_t i = 0; i < pParty->pCharacters.size(); i++)
-            members.push_back(pParty->pCharacters.rosterIdAt(i));
-        assert(recruit.slot == std::ssize(members));
-        members.push_back(rosterIndex);
-        pParty->pCharacters.setActiveRosterIds(members);
-        GameUI_ReloadPlayerPortraits(recruit.slot, pParty->pCharacters.rosterAt(rosterIndex).uCurrentFace);
-    }
-    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+    const auto identity = mm8::resolveNativeRecruitOffer(600 + mm8RosterIndex(rosterIndex));
+    assert(identity);
+    if (mm8::recruitRosterCharacter(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_EVENT) ==
+        mm8::RosterActionResult::ROSTER_ACTION_JOINED)
+        for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
+            GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
 }
 
-/**
- * Removes a member from the party, as subtracting from MM8's "Players" variable does. The party buffs the member cast
- * end, and the member's roster quest bit is set.
- *
- * @param slot                          Party slot as the script holds it.
- * @throws Exception                    For a slot no member holds.
- */
 static void mm8DismissPartySlot(int slot) {
     if (pParty->bTurnBasedModeOn)
         return;
     if (slot < 0 || slot >= std::ssize(pParty->pCharacters))
         throw Exception("MM8 evt dismisses party slot {} of {}", slot, pParty->pCharacters.size());
-    for (SpellBuff &buff : pParty->pPartyBuffs)
-        if (buff.Active() && buff.caster == slot)
-            buff.Reset();
-    std::vector<size_t> members;
-    for (size_t i = 0; i < pParty->pCharacters.size(); i++)
-        if (std::cmp_not_equal(i, slot))
-            members.push_back(pParty->pCharacters.rosterIdAt(i));
-    const size_t rosterIndex = pParty->pCharacters.rosterIdAt(slot);
-    pParty->pCharacters.setActiveRosterIds(members);
-    if (pParty->hasActiveCharacter() && pParty->activeCharacterIndex() >= std::ssize(pParty->pCharacters)) {
-        pParty->setActiveCharacterIndex(-1);
-        pParty->switchToNextActiveCharacter();
-    }
-    pParty->_questBits.set(static_cast<QuestBit>(400 + rosterIndex));
+    const mm8::RecruitCatalog catalog;
+    const auto identity = mm8::activeRecruitIdentity(*pParty, slot, catalog);
+    assert(identity);
+    mm8::dismissRosterMember(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_EVENT);
+    for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
+        GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
 }
 
 /**

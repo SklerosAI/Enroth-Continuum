@@ -10,6 +10,7 @@
 
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
+#include "Engine/MM8/MM8RosterActions.h"
 
 #include "Engine/ArenaEnumFunctions.h"
 #include "Engine/AssetsManager.h"
@@ -770,19 +771,13 @@ bool completeMM8RecruitmentOffer(DialogueId topic, NPCData *npcData) {
 
     const int rosterIndex = *recruitIdentity->nativeRosterIndex;
     if (topic == DIALOGUE_MM8_RECRUIT_JOIN) {
-        std::array<int, 5> rosterIds;
-        rosterIds.fill(-1);
-        std::vector<size_t> members;
-        for (size_t i = 0; i < pParty->pCharacters.size(); ++i) {
-            rosterIds[i] = pParty->pCharacters.rosterIdAt(i);
-            members.push_back(rosterIds[i]);
-        }
-        const MM8Recruit recruit = mm8RecruitToParty(rosterIndex, rosterIds, pParty->bTurnBasedModeOn);
-        if (recruit.outcome == MM8_RECRUIT_JOINED) {
-            members.push_back(rosterIndex);
-            pParty->pCharacters.setActiveRosterIds(members);
-            GameUI_ReloadPlayerPortraits(recruit.slot, pParty->pCharacters.rosterAt(rosterIndex).uCurrentFace);
-        } else if (recruit.outcome == MM8_RECRUIT_REFUSED) {
+        const auto result = mm8::recruitRosterCharacter(*pParty, *recruitIdentity,
+            mm8::RosterActionPolicy::ROSTER_ACTION_EVENT);
+        if (result == mm8::RosterActionResult::ROSTER_ACTION_JOINED) {
+            for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
+                GameUI_ReloadPlayerPortraits(i, pParty->pCharacters[i].uCurrentFace);
+        } else if (result == mm8::RosterActionResult::ROSTER_ACTION_FULL ||
+                   result == mm8::RosterActionResult::ROSTER_ACTION_TURN_BASED) {
             engine->_statusBar->setEvent(pNPCTopics[198 + 2 * rosterIndex].pText);
         }
     }

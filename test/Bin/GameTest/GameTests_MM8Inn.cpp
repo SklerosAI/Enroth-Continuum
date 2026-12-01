@@ -1,0 +1,405 @@
+#include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "OffscreenCaptureForTest.h"
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/EngineIocContainer.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8RosterActions.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/SpellFxRenderer.h"
+#include "Engine/Spells/CastSpellInfo.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIGame.h"
+#include "Utility/Math/TrigLut.h"
+
+static void createHero(EngineController &game) {
+    // Creates the MM8 hero with the default class and enters the first map.
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+}
+
+static void pressNpcTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(pDialogueWindow, nullptr);
+    std::string buttonId;
+    for (GUIButton *button : pDialogueWindow->vButtons)
+        if ((button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
+            button->msg_param == std::to_underlying(topic))
+            buttonId = button->id;
+    ASSERT_FALSE(buttonId.empty()) << std::to_underlying(topic);
+    game.pressGuiButton(buttonId);
+    game.tick();
+}
+
+static std::vector<size_t> rosterIds() {
+    std::vector<size_t> result;
+    for (size_t i = 0; i < pParty->pCharacters.size(); ++i)
+        result.push_back(pParty->pCharacters.rosterIdAt(i));
+    return result;
+}
+
+static void enterNativeRecruitHouse(EngineController &game, HouseId house) {
+    const auto door = std::ranges::find_if(pOutdoor->faces, [house](const BLVFace &face) {
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.hasEvent(face.eventId))
+            return false;
+        return std::ranges::any_of(engine->_localEventMap.function(face.eventId), [house](const EvtInstruction &instruction) {
+            return instruction.opcode == EVENT_SpeakInHouse && instruction.data.house_id == house;
+        });
+    });
+    ASSERT_NE(door, pOutdoor->faces.end());
+    const Vec3f center = door->boundingBox.center();
+    const Vec3f approach = center + door->facePlane.normal * 220;
+    const Vec2f delta = center.xy() - approach.xy();
+    game.teleportTo(engine->_currentLoadedMapId, approach, TrigLUT.atan2(delta.x, delta.y) * 90 / 512);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), house);
+}
+
+static void selectNativeHouseResident(EngineController &game, int npc) {
+    const auto resident = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[npc], &HouseNpcDesc::npc);
+    ASSERT_NE(resident, houseNpcs.end());
+    if (currentHouseNpc == -1) {
+        game.pressGuiButton(fmt::format("House_Npc{}", resident - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].npc, &pNPCStats->pNPCData[npc]);
+}
+
+static void exitNativeRecruitHouse(EngineController &game) {
+    for (int i = 0; i < 4 && current_screen_type == SCREEN_HOUSE; ++i) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void recruitFixture(int roster) {
+    EvtInstruction add(EVENT_Add);
+    add.data.variable_descr.type = VAR_MM8_Players;
+    add.data.variable_descr.value = roster;
+    EXPECT_EQ(EvtInterpreter().executeInstruction(add).type, EVT_FLOW_NEXT);
+}
+
+static bool innButton(std::string_view id) {
+    return std::ranges::any_of(window_SpeakInHouse->vButtons, [id](const GUIButton *button) { return button->id == id; });
+}
+
+static unsigned innAction(std::string_view id) {
+    for (const GUIButton *button : window_SpeakInHouse->vButtons)
+        if (button->id == id)
+            return button->msg_param;
+    ADD_FAILURE() << id;
+    return 0;
+}
+
+static void dismissSelected(EngineController &game) {
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+}
+
+GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
+    createHero(game);
+    // Original first-map doors, topics and delivery unlock; no membership, item or receipt fixtures.
+    enterNativeRecruitHouse(game, static_cast<HouseId>(173));
+    selectNativeHouseResident(game, 1);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_2);
+    exitNativeRecruitHouse(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(237));
+    selectNativeHouseResident(game, 32);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_3);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    if (current_screen_type == SCREEN_HOUSE)
+        exitNativeRecruitHouse(game);
+    ASSERT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
+    Character *record = &pParty->pCharacters[1];
+    record->health = 17;
+    record->mana = 11;
+    const auto items = std::ranges::distance(record->inventory.entries());
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    EXPECT_FALSE(innButton("MM8Inn_Offer1")); // An active member is not an Inn offer.
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2})); // First click only asks.
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE); // Escape cancels the confirmation.
+    dismissSelected(game);
+    ASSERT_EQ(rosterIds(), std::vector<size_t>({0}));
+    EXPECT_EQ(&pParty->pCharacters.rosterAt(2), record);
+    EXPECT_EQ(record->health, 17);
+    EXPECT_EQ(record->mana, 11);
+    EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
+    EXPECT_FALSE(innButton("MM8Inn_Dismiss")); // Native first/last occupied slot restriction.
+    ASSERT_TRUE(innButton("MM8Inn_Offer1"));
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    if (const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH")) {
+        ASSERT_TRUE(isOffscreenCapturePath(capture));
+        writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
+    }
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
+    EXPECT_EQ(&pParty->pCharacters[1], record);
+    EXPECT_EQ(record->health, 17);
+    EXPECT_EQ(record->mana, 11);
+    EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
+    exitNativeRecruitHouse(game);
+}
+
+GAME_TEST(MM8Inn, PagesRejectStaleRowsAndHireConfirmations) {
+    createHero(game);
+    // Availability fixture exercises more offers than the authored early quest path supplies.
+    for (int roster = 1; roster <= 12; ++roster)
+        pParty->_questBits.set(static_cast<QuestBit>(400 + roster));
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    const unsigned oldRow = innAction("MM8Inn_Offer1");
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectProprietorDialogueOption, innAction("MM8Inn_Next"), 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectProprietorDialogueOption, oldRow, 0);
+    game.tick();
+    EXPECT_FALSE(innButton("MM8Inn_Hire"));
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    const unsigned oldHire = innAction("MM8Inn_Hire");
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectProprietorDialogueOption, innAction("MM8Inn_Offer2"), 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectProprietorDialogueOption, oldHire, 0);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 10}));
+    EXPECT_FALSE(innButton("MM8Inn_Hire"));
+    exitNativeRecruitHouse(game);
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectProprietorDialogueOption, oldHire, 0);
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 10}));
+    exitNativeRecruitHouse(game);
+}
+
+GAME_TEST(MM8Inn, CapacityAndFirstOccupiedSlotAreProtected) {
+    createHero(game);
+    for (int roster : {2, 3, 4, 5})
+        recruitFixture(roster);
+    pParty->_questBits.set(static_cast<QuestBit>(406));
+    const auto expected = rosterIds();
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(rosterIds(), expected);
+    game.pressGuiButton("Game_Character5");
+    game.tick();
+    EXPECT_EQ(pParty->activeCharacterIndex(), 4);
+    EXPECT_TRUE(innButton("MM8Inn_Dismiss"));
+    game.pressGuiButton("Game_Character1");
+    game.tick();
+    EXPECT_FALSE(innButton("MM8Inn_Dismiss"));
+    exitNativeRecruitHouse(game);
+    // Script policy can reorder the party; the Inn still protects the new first occupied slot.
+    const auto first = mm8::resolveNativeRecruitOffer(600);
+    ASSERT_EQ(mm8::dismissRosterMember(*pParty, *first, mm8::RosterActionPolicy::ROSTER_ACTION_EVENT),
+        mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
+    const auto newFirst = mm8::resolveNativeRecruitOffer(602);
+    EXPECT_EQ(mm8::dismissRosterMember(*pParty, *newFirst, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_FIRST_MEMBER);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({2, 3, 4, 5}));
+}
+
+GAME_TEST(MM8Inn, AdditionalMetadataNeverOccupiesNativeRecords) {
+    createHero(game);
+    mm8::RecruitCatalog catalog;
+    const std::array custom = {mm8::RecruitIdentity{"example:new-companion", 3, std::nullopt, std::nullopt}};
+    catalog.registerCustom(custom);
+    pParty->_questBits.set(static_cast<QuestBit>(402));
+    const auto offers = mm8::availableInnRecruits(*pParty, catalog);
+    ASSERT_EQ(offers.size(), 1);
+    EXPECT_EQ(offers[0], catalog.nativeOffer(602));
+    EXPECT_EQ(mm8::recruitRosterCharacter(*pParty, custom[0], mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_UNAVAILABLE);
+    EXPECT_EQ(pParty->pCharacters.rosterSize(), 50);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+}
+
+GAME_TEST(MM8Inn, MiddleDismissalPreservesSelectionRecoveryAndCasterOwnership) {
+    createHero(game);
+    for (int roster : {2, 3, 4, 5})
+        recruitFixture(roster);
+    pParty->setActiveCharacterIndex(3); // Keep roster4 selected across removing roster2.
+    pParty->pTurnBasedCharacterRecoveryTimes = {1_ticks, 2_ticks, 3_ticks, 4_ticks, 5_ticks};
+    pParty->playerAlreadyPicked.fill(false);
+    pParty->playerAlreadyPicked[4] = true;
+    pParty->pPartyBuffs[PARTY_BUFF_HASTE].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 7, 0, 1);
+    pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 8, 0, 4);
+    Character &inactive = pParty->pCharacters.rosterAt(20);
+    inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 9, 0, 4);
+    pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Apply(
+        pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 4, 0, 1);
+    auto *effects = EngineIocContainer::ResolveSpellFxRenderer();
+    effects->pCharacterBuffs[4].uSpellIconID = 123;
+    pParty->pPickedItem = Item(ITEM_SCROLL_FIRE_BOLT);
+    pParty->_delayedReactionCharacterId = 4;
+    const auto identity = mm8::resolveNativeRecruitOffer(602);
+    ASSERT_EQ(mm8::dismissRosterMember(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 3, 4, 5}));
+    EXPECT_EQ(pParty->activeCharacterIndex(), 2);
+    EXPECT_EQ(pParty->pTurnBasedCharacterRecoveryTimes, (std::array<Duration, 5>{1_ticks, 3_ticks, 4_ticks, 5_ticks, Duration()}));
+    EXPECT_TRUE(pParty->playerAlreadyPicked[3]);
+    EXPECT_FALSE(pParty->playerAlreadyPicked[4]);
+    EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_HASTE].Active());
+    EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].caster, 3);
+    EXPECT_EQ(inactive.pCharacterBuffs[CHARACTER_BUFF_BLESS].caster, 3);
+    EXPECT_TRUE(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
+    EXPECT_EQ(pParty->pCharacters.rosterAt(2).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].caster, -1);
+    EXPECT_EQ(pParty->_delayedReactionCharacterId, 3);
+    EXPECT_EQ(effects->pCharacterBuffs[3].uSpellIconID, 123);
+    EXPECT_EQ(effects->pCharacterBuffs[4].uSpellIconID, 0);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_SCROLL_FIRE_BOLT);
+}
+
+GAME_TEST(MM8Inn, QueuedSpellKeepsOriginalCasterAndTargetAfterMiddleDismissal) {
+    createHero(game);
+    for (int roster : {2, 3, 4})
+        recruitFixture(roster);
+    Character &caster = pParty->pCharacters.rosterAt(3);
+    Character &target = pParty->pCharacters.rosterAt(4);
+    caster.mana = 100;
+    target.health = 1;
+    const int manaBefore = caster.mana;
+    ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_BODY_FIRST_AID, 2, CombinedSkillValue(5, MASTERY_NOVICE), {}));
+    spellTargetPicked(Pid(), 3);
+    const auto identity = mm8::resolveNativeRecruitOffer(602);
+    ASSERT_EQ(mm8::dismissRosterMember(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
+    CastSpellInfoHelpers::castSpell();
+    EXPECT_GT(target.health, 1);
+    EXPECT_LT(caster.mana, manaBefore);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 3, 4}));
+}
+
+GAME_TEST(MM8Inn, DepartingTargetedScrollCasterRefundsPartyOwnedScroll) {
+    createHero(game);
+    recruitFixture(2);
+    // The scroll queue is prepared between frames, then the same membership service as the Inn cancels it.
+    const Item scroll(ITEM_SCROLL_FIRE_BOLT);
+    pushScrollSpell(SPELL_FIRE_FIRE_BOLT, 1, scroll);
+    ASSERT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    const auto identity = mm8::resolveNativeRecruitOffer(602);
+    ASSERT_EQ(mm8::dismissRosterMember(*pParty, *identity, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_SCROLL_FIRE_BOLT);
+}
+
+GAME_TEST(MM8Inn, FifthMemberSelectionHistoryCyclesAllOccupiedSlots) {
+    createHero(game);
+    for (int roster : {2, 3, 4, 5})
+        recruitFixture(roster);
+    pParty->playerAlreadyPicked.fill(false);
+    pParty->setActiveCharacterIndex(-1);
+    std::vector<size_t> selected;
+    for (int i = 0; i < 5; ++i) {
+        pParty->switchToNextActiveCharacter();
+        ASSERT_TRUE(pParty->hasActiveCharacter());
+        selected.push_back(pParty->pCharacters.rosterIdAt(pParty->activeCharacterIndex()));
+    }
+    std::ranges::sort(selected);
+    EXPECT_EQ(selected, std::vector<size_t>({0, 2, 3, 4, 5}));
+    pParty->switchToNextActiveCharacter();
+    EXPECT_TRUE(pParty->hasActiveCharacter());
+}
+
+GAME_TEST(MM8Inn, ReusedQueueProjectileDoesNotRetainFormerCharacterTarget) {
+    createHero(game);
+    for (int roster : {2, 3})
+        recruitFixture(roster);
+    Character &caster = pParty->pCharacters.rosterAt(2);
+    caster.mana = 100;
+    ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_BODY_FIRST_AID, 1, CombinedSkillValue(5, MASTERY_NOVICE), {}));
+    spellTargetPicked(Pid(), 2);
+    CastSpellInfoHelpers::castSpell();
+    ASSERT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    caster.timeToRecovery = Duration();
+    ASSERT_TRUE(pushSpellOrRangedAttack(SPELL_FIRE_FIRE_BOLT, 1, CombinedSkillValue(5, MASTERY_NOVICE), {}, Pid(OBJECT_Actor, 0)));
+    const auto formerTarget = mm8::resolveNativeRecruitOffer(603);
+    ASSERT_EQ(mm8::dismissRosterMember(*pParty, *formerTarget, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
+        mm8::RosterActionResult::ROSTER_ACTION_DISMISSED);
+    EXPECT_TRUE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    const int manaBefore = caster.mana;
+    CastSpellInfoHelpers::castSpell();
+    EXPECT_LT(caster.mana, manaBefore);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+}
+
+GAME_TEST(MM8Inn, TurnBasedModeRechecksHireAndDismissAtConfirmation) {
+    createHero(game);
+    recruitFixture(2);
+    pParty->_questBits.set(static_cast<QuestBit>(403));
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    game.runGameRoutine([] {
+        pTurnEngine->Start();
+        pParty->bTurnBasedModeOn = true;
+    });
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    dismissSelected(game);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2}));
+    game.runGameRoutine([] {
+        pParty->bTurnBasedModeOn = false;
+        pTurnEngine->End(false);
+    });
+    exitNativeRecruitHouse(game);
+}

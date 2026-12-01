@@ -43,6 +43,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/Houses/MM8AdventurersInn.h"
 #include "GUI/UI/Houses/MagicGuild.h"
 #include "GUI/UI/Houses/Bank.h"
 #include "GUI/UI/Houses/Jail.h"
@@ -616,6 +617,12 @@ void updateHouseNPCTopics(int npc) {
 }
 
 void selectProprietorDialogueOption(DialogueId option) {
+    if (engine->gameTitle() == GameTitle::MM8 && GUIWindow_MM8AdventurersInn::isAction(option)) {
+        if (current_screen_type == SCREEN_HOUSE)
+            if (auto *inn = dynamic_cast<GUIWindow_MM8AdventurersInn *>(window_SpeakInHouse.get()))
+                inn->selectOption(option);
+        return;
+    }
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6HouseWindow()->selectService(std::to_underlying(option));
         return;
@@ -633,6 +640,11 @@ void selectProprietorDialogueOption(DialogueId option) {
 }
 
 bool houseDialogueGoBack() {
+    if (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_HOUSE)
+        if (auto *inn = dynamic_cast<GUIWindow_MM8AdventurersInn *>(window_SpeakInHouse.get())) {
+            engine->_messageQueue->clear();
+            return inn->goBack();
+        }
     cancelMM8RecruitmentOffer();
     engine->_messageQueue->clear();
     current_npc_text.clear();
@@ -684,6 +696,10 @@ void houseDialogueGoBackToTop() {
 void createHouseUI(HouseId houseId) {
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6CreateHouseUI(houseId);
+        return;
+    }
+    if (engine->gameTitle() == GameTitle::MM8 && houseTable[houseId].uType == HOUSE_TYPE_ADVENTURERS_INN) {
+        window_SpeakInHouse = std::make_unique<GUIWindow_MM8AdventurersInn>(houseId);
         return;
     }
     switch (houseTable[houseId].uType) {

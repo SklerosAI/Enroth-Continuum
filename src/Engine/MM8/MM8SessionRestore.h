@@ -2,15 +2,16 @@
 
 #include <memory>
 #include <functional>
+#include <string_view>
 
 class Blob;
 struct MM8SessionResources;
 
 namespace mm8 {
-/** Internal publication transaction. Ordinary preview save/load admission remains closed. */
+/** Paused publication transaction used by the title-owned profile bridge and internal controls. */
 class SessionRestore {
  public:
-    SessionRestore(const Blob &bytes, const MM8SessionResources &resources);
+    SessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName = {});
     ~SessionRestore();
     void publishParty();
     void buildWorld();
@@ -25,9 +26,9 @@ class SessionRestore {
 /**
  * Validates detached owners and resources before replacing live state. Caller must quarantine the engine until
  * DoPrepareWorld(true, ...) succeeds. There is no rollback of an already published world; failures abandon to
- * Main Menu. This internal route neither reads a profile nor authorizes an in-game replacement or native import.
+ * Main Menu. This route does not read a profile. Native import compatibility remains a separate owner-coverage gate.
  */
-void beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources);
+void beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName = {});
 /**
  * Quarantines a partial restore, or an explicit Main Menu refusal before publication.
  * Preserves old backing in the latter case.

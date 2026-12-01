@@ -16,6 +16,8 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SessionRestore.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Interaction.h"
 #include "Engine/AssetsManager.h"
 
@@ -1088,6 +1090,12 @@ void Engine::SecondaryInitialization() {
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 map archive.");
     Initialize_GamesLOD_NewLOD();
+    if (gameTitle() == GameTitle::MM8) {
+        const Blob games = dfs->read("data/games.lod");
+        _mm8SessionResources = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8,
+            MM8SessionResourceInputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+                *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable});
+    }
 }
 
 void Engine::Initialize() {

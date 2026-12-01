@@ -380,12 +380,16 @@ bytes use an explicit port-zero policy. The independent 40-byte clock retains te
 restores simulation time paused and discards prior-process timing. Capture rebases OS/frame fields explicitly.
 The 324-byte schedule is a ten-record date-trigger bank plus count, independently of ordinary map timers. Fresh
 records retain the native minus-one identity/year defaults over explicit port-zero unspecified bytes. Current
-packet capture supports only an empty bank and refuses date opcodes. Nonempty date scheduling remains open.
+packet capture supports only an empty bank and refuses date opcodes. `MM8DateRuntime` supplies a disconnected pure
+manager for checked registration, first-match enable and one-row-at-a-time due evaluation. It does not install
+event callbacks or bypass the empty-bank guard. The owned campaign census finds no date instructions. Native
+EnableDateTimer dispatch behavior remains an unresolved live-integration policy.
 
 `ec8rng.bin` is a versioned port extension with explicit MM8 and engine tags, bounded exact-EOF decoding and local
 endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. The internal restore
 coordinator restores it after map preparation and before callbacks. The title-owned atomic file layer retains the
-complete packet receipt. Ordinary profile/menu admission and native-import compatibility remain open.
+complete packet receipt. Explicit source profiles use this route. The RAM-only preview and native-import
+compatibility retain their separate admission boundaries.
 
 `ec8session.bin` declares the port producer schema and required extension owners. Version 1 requires the paired
 `ec8fork.bin` owner. A packet containing only one of the pair, an unknown schema or unknown required features
@@ -463,7 +467,7 @@ unsigned overlay word, which its producer uses for spell level. The other 26 slo
 Raw access retains every other encoding. Capture maps only the exact cleared runtime Reset signature to native zero
 and the exact cleared expiry sentinel to native expiry zero. Dormant native time-zero payload stays intact. Capture
 does not change live expiry or consume the Haste weakness notification. Unknown metadata and partial negative-time
-signatures still refuse, and whole-session admission remains closed.
+signatures still refuse. The outer session owner controls capture and live admission.
 
 MM8 personal spell and potion producers use a separate native Set helper. It accepts mastery None, writes literal
 caster zero, preserves flags and refuses strictly earlier expiry while accepting equality. Fifteen buff potions use
@@ -494,7 +498,7 @@ occupied order. Capture visits inactive records too, updates copied original bac
 on refusal. Native capture requires exactly the original 50 records. Future custom records need explicit extended
 ownership and persistence. The field-group composition remains separate from the outer session codec, provenance
 and atomic file transaction.
-It neither fabricates native new-game backing nor enables ordinary preview save/load admission.
+It neither fabricates native new-game backing nor selects a profile or grants preview save/load admission.
 
 Native character inventory stores 138 item records, but the ordinary MM8 allocator scans 126. Raw access retains
 all records, the 126 grid cells and 16 equipment links. The extra records cannot be declared unused or zeroed.
@@ -667,33 +671,50 @@ Derived door geometry, decoration bindings, graphics and audio are rebuilt while
 remain authoritative. Gameplay RNG restores immediately before reload/timer callbacks, with the clock paused.
 Imported whole-packet backing arms only after world preparation and callbacks succeed.
 
-This path remains internal to explicit headless controls; ordinary preview save/load admission stays closed.
+The title-locked source helper uses this route with an explicitly selected native profile. No-profile and installed
+previews retain RAM-only save/load refusal.
 A detached refusal preserves live owners. A failure after publication abandons to Main Menu with timers paused,
 input queues and world windows cleared, and no imported capture receipt. This is quarantine, with no rollback to a previous live world.
-Durable profile routing, complete native imports, broader resource/physics admission and in-game world replacement
-remain separate gates. Round-trip tests include unrecognized native bytes where the importer retains them.
+Complete native imports, broader resource/physics admission and full campaign compatibility remain separate gates.
+Round-trip tests include unrecognized native bytes where the importer retains them.
 
 ### Reuse disk transactions without merging title policies
 
 `Engine/AtomicSaveFile` now supplies the shared bounded byte transaction, with explicit suffix/size policy and a
 complete content validator. MM7's wrapper keeps its startup profile guard, `.mm7` policy, backup selection, fault
-seams and uncertain-commit behavior. MM6 retains its separate wrapper and policy. This extraction grants no MM8
-profile or save admission. Keep title wrappers responsible for schema, recovery and user messages.
+seams and uncertain-commit behavior. MM6 retains its separate wrapper and policy. MM8's title wrapper owns profile
+admission, schema, recovery and user messages.
 
 MM8's internal `SessionFile` wrapper uses explicit MM8 title, `.mm8`/64MiB policy and complete detached session
 validation for proposed, prior and readback bytes. Read-only primary/backup selection returns a session that owns
-its bytes independently of the file buffer and resource arguments. Content refusals preserve files; allocation,
+its bytes independently of the file buffer and resource arguments. Content refusals preserve files. Allocation,
 process and IO errors propagate. Separate-process indoor/outdoor controls exercise this wrapper and live restore,
-including pre-rename preservation, backup selection and publication failure quarantine. Ordinary preview profile,
-manual/quick/auto-save and menu admission remain closed.
+including pre-rename preservation, backup selection and publication failure quarantine. Explicit source profiles
+route manual, quick and transition autosaves through `MM8SessionPersistence`. The no-profile preview remains RAM-only.
 
 MM6 and MM7 currently differ in backup admission and load fallback. Preserve both through tests. Do not replace them
 with a common recovery policy just to share the writer. Read/list operations never silently repair an original save.
 Use the existing fault-injection pattern for partial writes, readback failure, rename and directory synchronization.
 
-Manual, quick, auto, initial-session and transition saves all go through the same MM8 capture/validate/commit route.
-Native import writes a new MM8-profile slot only after full staging and explicit import success. Profile isolation is enforced
-at startup, slot admission and the launcher, not only by using a different extension.
+An Engine-owned, immovable `MM8SessionResourceBundle` freezes authored contexts after table initialization. Its
+view retains copied archive bytes, inventory definitions, NPC baseline/domains, entity and presentation bindings.
+An optional copied fork context preserves the extension seam without admitting extended character bodies. Capture
+never re-derives an NPC baseline from live edits.
+
+The source helper enables disk persistence only with explicit `--user-path`. Startup validates the MM8 title marker,
+configuration/log paths and save directory before configuration writes, rejects foreign-title state and requires
+profile and game-data directories to be disjoint. Save/Load uses the native ten-row layout. A save requires a settled
+action boundary and refuses the native MM8 Arena in every mode, including autosave. RAM map parking remains
+independent of durable-save success.
+
+A save allocates its staged packet and next instance-bound receipt before atomic IO. Receipt publication performs
+no allocation and follows confirmed writes. A missing or incomplete imported receipt refuses rather than using new
+game backing. Restore retires all world windows before replacing Party/NPC owners and updates selected-slot
+metadata only after callbacks and restore completion.
+
+Manual, quick and transition autosaves share the MM8 capture/validate/commit route.
+Native import remains unadmitted. A future importer must stage completely before writing a new MM8-profile slot.
+Profile isolation is enforced at startup and slot admission, not only by using a different extension.
 
 ## Presentation and media
 
@@ -740,6 +761,8 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)
 - [MM8CharacterSnapshot.h](../src/Engine/Snapshots/MM8CharacterSnapshot.h), [MM8PartyGlobals.h](../src/Engine/Snapshots/MM8PartyGlobals.h)
 - [MM8StagedSession.h](../src/Engine/Snapshots/MM8StagedSession.h), [MM8MapDecode.h](../src/Engine/Snapshots/MM8MapDecode.h)
+- [MM8SessionResources.h](../src/Engine/MM8/MM8SessionResources.h), [MM8SessionPersistence.h](../src/Engine/MM8/MM8SessionPersistence.h)
+- [MM8SessionProfile.h](../src/Engine/MM8/MM8SessionProfile.h), [MM8DateRuntime.h](../src/Engine/MM8/MM8DateRuntime.h)
 - [MM8SessionFile.h](../src/Engine/MM8/MM8SessionFile.h), [MM8SessionRestore.h](../src/Engine/MM8/MM8SessionRestore.h), [Indoor geometry](../src/Engine/Snapshots/MM8IndoorGeometry.h), [Outdoor geometry](../src/Engine/Graphics/MM8OutdoorGeometry.h)
 - [MM8MapEntityReferences.h](../src/Engine/Snapshots/MM8MapEntityReferences.h), [Sprite wire tests](../src/Engine/Snapshots/Tests/MM8SpriteSpellWire_ut.cpp)
 - [Actor wire tests](../src/Engine/Snapshots/Tests/MM8ActorSpellWire_ut.cpp), [Bounded decode tests](../src/Engine/Snapshots/Tests/MM8MapDecode_ut.cpp)

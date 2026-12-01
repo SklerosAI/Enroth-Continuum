@@ -117,7 +117,8 @@ portrait clicks, followed by dismissal/rehire, without claiming native-save impo
 `MM8ItemWire.*` runs under MM8 and checks explicit actor/sprite leaves, both native delta formats and late item or
 extra-metadata refusals. Its owned-data sweep round-trips native actor, sprite and chest item records without repair or generation. Live
 input checks cover hero starting owners, retained by-ID destination seeds, paperdoll swap versus simple unequip,
-and generated inventory-to-cursor drops through outdoor/indoor map parking. These leave durable save admission closed.
+and generated inventory-to-cursor drops through outdoor/indoor map parking. These controls exercise map parking
+independently of durable save admission.
 
 `MM8ItemLifecycle.*` has unit and MM8 GameTest cases. The units check native reset without a running engine. Game
 cases cover each generator return, standard/special/artifact branches, exact random draw counts, artifact overlay
@@ -133,16 +134,17 @@ full list.
 | Option | Meaning |
 |---|---|
 | `--test-path PATH` | Test data folder, normally `test/Data`. Required. |
-| `--game mm6\|mm7\|mm8` | Title. Defaults to `mm7`. MM8 tests use restricted RAM-only admission. |
+| `--game mm6\|mm7\|mm8` | Title. Defaults to `mm7`. MM8 tests default to restricted RAM-only admission. |
 | `--data-path PATH` | Game data. Required for MM6/MM8 and for MM7 `--offscreen-gl`. |
 | `--headless` | Null platform and null renderer. |
 | `--offscreen-gl` | Hidden OpenGL window for a capture test. macOS only. |
 | `--mm7-disposable-profile PATH` | Real MM7 profile for the MM7 save gates and campaign chain. Needs `--headless` and `--data-path`. |
+| `--mm8-disposable-profile PATH` | Real isolated MM8 profile for the three disabled native save/reload gates below. |
 | `--mm6-chain-profile PATH` | Real MM6 profile for one MM6 campaign chain chapter. Needs `--game mm6`, `--headless` and `--data-path`. |
 | `--speed`, `--tracing-rng`, `--log-level`, `-v` | Playback speed, tracing RNG, logging. |
 
-User data lives in a RAM filesystem. `--mm7-disposable-profile` replaces it with the given folder. MM6 tests that
-write real saves send them through the MM6 save code to a native temp profile instead.
+User data defaults to a RAM filesystem. `--mm7-disposable-profile` and the isolated MM8 option replace it with the
+given folder. MM6 tests that write real saves send them through the MM6 save code to a native temp profile instead.
 
 ### MM6 rules
 
@@ -172,8 +174,8 @@ python3 thirdparty/gtest_parallel/gtest-parallel build/test/Bin/GameTest/OpenEnr
 Add `--gtest_filter=MM6Houses.*` (the `=` is required) to narrow the run.
 
 Regular MM8 game tests require `--game mm8`, explicit `--data-path "$MM8_DATA_PATH"` and `--headless`.
-On macOS, isolated disabled capture tests use `--offscreen-gl` instead. User data remains in RAM and MM8 disk
-profiles/save admission stay closed. Focused recruitment
+On macOS, isolated disabled capture tests use `--offscreen-gl` instead. Regular tests keep user data in RAM.
+Only the exact disabled persistence gates below admit a native MM8 test profile. Focused recruitment
 coverage uses `--gtest_filter='MM8Inn.*:MM8Recruitment.*:MM8TurnBased.*:MM8WorldSource.*'`. The authored Inn
 dismiss/rehire route can capture its selected-recruit frame in a hidden OpenGL window:
 
@@ -190,7 +192,8 @@ It captures, stages, restores and recaptures a session entirely in RAM. `ENROTH_
 indoor variant. For a private fresh-process fixture, `ENROTH_MM8_RESTORE_WRITE` optionally writes that packet to
 an explicit disposable `PROFILE/saves/SLOT.mm8` path through the title-owned atomic writer. The disabled `MM8Saves.DISABLED_FreshProcessMainMenuRestore` reads only
 `ENROTH_MM8_RESTORE_READ`, with the same indoor selector. It uses a synthetic Main Menu load callback;
-ordinary preview load actions stay refused. Independent `ENROTH_MM8_RESTORE_PREFLIGHT_FAULT`,
+RAM-preview load actions stay refused. The explicit native-profile gate below uses ordinary GUI actions. Independent
+`ENROTH_MM8_RESTORE_PREFLIGHT_FAULT`,
 `ENROTH_MM8_RESTORE_PUBLICATION_FAULT`, `ENROTH_MM8_RESTORE_WORLD_FAULT` and
 `ENROTH_MM8_RESTORE_COMPLETION_FAULT` controls exercise refusal before publication, quarantine after Party
 publication, quarantine before map callbacks and cleanup of windows/messages after callback failure. These fixture paths are
@@ -203,7 +206,24 @@ native reload cancellation of arena selection and the active effect without losi
 atomic refusal, insertion-order independence and required extension pairing. Current producer packets require both
 `ec8session.bin` and `ec8fork.bin`. Compatibility controls accept earlier port packets with neither owner and neutral
 fork state, but reject a lone owner, unknown schema or incompatible character identity/version. Extended custom
-character serialization, ordinary profile/menu admission and native-import campaign acceptance remain separate.
+character serialization and native-import campaign acceptance remain separate.
+
+The native-profile gates are `MM8SessionPersistence.DISABLED_WriteNativeProfile`,
+`MM8SessionPersistence.DISABLED_ReloadNativeProfile` and
+`MM8SessionPersistence.DISABLED_VerifyRetainedNativeProfile`. Run each in a separate process with `--game mm8`,
+`--headless`, explicit `--data-path`, `--mm8-disposable-profile PATH`, `--gtest_also_run_disabled_tests` and its exact
+filter. Other filters, offscreen capture and another title's profile option are refused.
+
+The profile must be an ordinary canonical owner-only directory directly under the system temporary directory,
+named `mm8-session-profile-*`. Its `.codex-mm8-disposable-profile` marker must contain exactly
+`disposable-mm8-session-profile-v1` followed by a newline. Symlinks and foreign saved data are refused. The writer
+starts with an empty save directory. Both readers require primary `save000.mm8`. The allowlist contains that slot,
+`autosave.mm8`, `quicksave0.mm8`, `quicksave1.mm8` and their backups. Test resets preserve the disposable marker and
+production `.enroth-mm8-profile` marker, and the reader retains the save directory. These are private disposable
+profiles, never installed profiles or repository fixtures. The writer checks real door travel and RAM parking
+when corrupt autosave refuses. The second process checks GUI load, loaded-session F5/F9, authored arrival dialogue,
+failed-write menu/receipt preservation and read-only backup recovery. The third process loads the retained resave
+through Main Menu and checks the preserved unknown entry. See [MM8 status](mm8-status.md) for verified gate results.
 
 The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
@@ -483,6 +503,8 @@ The full option list, file layout and caps are in [tools/MM7_PLAYTEST_CAPTURE.md
 - [OffscreenCaptureForTest.h](../test/Bin/GameTest/OffscreenCaptureForTest.h)
 - [GameTest.h](../test/Testing/Game/GameTest.h), [TestController.cpp](../test/Testing/Game/TestController.cpp), [TestTape.h](../test/Testing/Game/TestTape.h)
 - [MM6TestData.h](../test/Testing/Unit/MM6TestData.h)
+- [MM8 native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp),
+  [session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile guard](../src/Engine/MM8/MM8SessionProfile.h)
 - [MM8 session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)
 - [MM8 native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork state](../src/Engine/Snapshots/MM8ForkState.h),
   [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)

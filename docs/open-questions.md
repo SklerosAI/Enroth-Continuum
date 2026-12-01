@@ -125,8 +125,10 @@ mandatory headless acceptance gates.
 ## MM8
 
 - **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
-  creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. There is no
-  complete MM8 save codec. The full runtime gate still needs fresh-process save/reload and visible Mac acceptance.
+  creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full
+  campaign acceptance remains open. Current source supports native session capture, atomic profile storage and fresh-process
+  GUI save/load through an explicitly selected isolated MM8 profile. Native imports, complete campaign branches and
+  installed Mac acceptance remain open.
   See [MM8 status](mm8-status.md).
 - **Payload and rules validation.** Production language, executable-table and map/binary-record readers pass local
   checks. Resource/audio providers use MM8 archive roles. Broader rule execution, media presentation and campaign
@@ -138,8 +140,14 @@ mandatory headless acceptance gates.
   Complete recruit inspection, remaining runtime ID consumers, unresolved event execution and explicit localized-art
   bindings remain open.
 - **Autonote persistence.** MM8 has separate runtime storage through note 300. MM6/MM7 retain their original 208 bits
-  and the MM7 26-byte snapshot contract. Detached MM8 party fields retain all 300 notes. Whole-session save/load
-  still needs to compose that owner.
+  and the MM7 26-byte snapshot contract. Native MM8 Party capture and the whole-session codec compose all 300 notes.
+  Remaining campaign/event completeness is tracked independently of this completed owner.
+- **Authored indoor item placement.** A shipped dungeon sprite reaches the shared no-floor deletion branch in
+  [SpriteObject::updateObjectBLV](../src/Engine/Objects/SpriteObject.cpp). Its native intent, reachability and possible
+  unused status remain unproven. The loss is independent of the new save path and needs the full P6 item/map audit.
+- **Date-trigger integration.** A pure MM8 date-bank manager is implemented and tested, but live dispatch remains
+  disconnected. The owned campaign script census finds no date instructions. Empty-bank guards remain active, and
+  native EnableDateTimer dispatch behavior still needs an explicit policy.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 

@@ -271,7 +271,7 @@ GAME_TEST(MM8Headless, CreationWalksAndOpensHouse) {
     EXPECT_EQ(window_SpeakInHouse, nullptr);
 }
 
-GAME_TEST(MM8Headless, SessionPreviewIsTitleLockedAndNeverUsesDiskProfiles) {
+GAME_TEST(MM8Headless, SessionPreviewIsTitleLockedAndRequiresExplicitProfileSelection) {
     GameStarterOptions options;
     options.gameTitle = GameTitle::MM8;
     options.dataPath = Path("/synthetic-mm8");
@@ -288,6 +288,8 @@ GAME_TEST(MM8Headless, SessionPreviewIsTitleLockedAndNeverUsesDiskProfiles) {
     options.gameTitle = GameTitle::MM8;
     options.userPath = Path("/synthetic-native-profile");
     EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "without a disk profile");
+    options.ramFsUserData = false;
+    EXPECT_NO_THROW(validateGameStarterOptions(options)); // Explicit disk profile, independently validated before initialization.
     options.userPath = Path();
     options.ramFsUserData = false;
     EXPECT_THROW_MESSAGE(validateGameStarterOptions(options), "RAM-only user data");

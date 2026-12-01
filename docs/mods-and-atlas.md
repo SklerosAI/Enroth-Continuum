@@ -512,6 +512,17 @@ deterministic weapon effects and ground items that already exist keep their norm
 the mod on arms a one-time test setup. On the first visit to Emerald Isle's Dragon's Lair in that session the first live
 dragon is already a lootable corpse. Loading another save cancels it.
 
+#### Required bookshelf coverage
+
+Bookshelves are a required Fortune's Turn source wherever a title supplies an eligible random bookshelf reward.
+This is a requirement, not a claim of verified bookshelf support in the current MM6/MM7 builds. Audit each title's
+actual shelf/event route. Reuse the clicked-item preview/Reroll/Take flow and Chests & other loot control with the
+shelf's native reward pool and eligibility. Fixed books, quest rewards and lore-only shelves keep their ordinary
+behavior. Costs, traps and unrelated event effects execute once, and source consumption/pending offers survive
+repeated clicks, refused delivery, travel, refill, reload and mod toggles without duplicate rewards. MM8's explicit
+acceptance rows live in the [full implementation checklist](mm8-full-implementation-todo.md#22-fortunes-turn) and
+[mod requirements](mm8-mods-and-custom-characters.md#fortunes-turn-coverage).
+
 #### MM6
 
 `ENROTH_MM6_MONSTER_LOOT_REROLL` accepts only the exact string `1` (`mm6::mods::monsterLootRerollEnabled` in

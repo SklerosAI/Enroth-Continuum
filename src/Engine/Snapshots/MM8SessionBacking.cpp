@@ -18,6 +18,7 @@ struct MM8SessionBackingOwner {
 };
 
 static std::unique_ptr<MM8SessionBackingOwner> sessionBacking;
+static uint64_t sessionGeneration = 0;
 
 static void requireNativeParty(const Party &party) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() != MM8PartyRecord::rosterSize)
@@ -41,12 +42,14 @@ void beginMM8NewSessionBacking(const Party &party) {
     header.jumpStrength = party.jump_strength;
     auto staged = std::make_unique<MM8SessionBackingOwner>(&party, false, makeMM8NewSessionBacking(GameTitle::MM8, header));
     sessionBacking = std::move(staged);
+    ++sessionGeneration;
 }
 
 void beginMM8ImportedSessionBacking(const Party &party, const MM8PartyRecord &backing) {
     requireNativeParty(party);
     auto staged = std::make_unique<MM8SessionBackingOwner>(&party, true, backing);
     sessionBacking = std::move(staged);
+    ++sessionGeneration;
 }
 
 void beginMM8ImportedSessionBacking(const Party &party, const MM8StagedSession &session) {
@@ -56,6 +59,7 @@ void beginMM8ImportedSessionBacking(const Party &party, const MM8StagedSession &
     const MM8PartyRecord backing(session.originalPacket().read("party.bin"));
     auto staged = std::make_unique<MM8SessionBackingOwner>(&party, true, backing, std::move(packet));
     sessionBacking = std::move(staged);
+    ++sessionGeneration;
 }
 
 MM8PartyRecord retainMM8NewSessionBacking(const Party &party) {
@@ -84,4 +88,39 @@ void requireMM8ImportedSessionPacket(const Party &party, const MM8SaveEnvelope &
 
 void clearMM8SessionBacking() {
     sessionBacking.reset();
+    ++sessionGeneration;
+}
+
+std::optional<MM8SaveEnvelope> retainMM8SessionPacket(const Party &party) {
+    requireNativeParty(party);
+    if (!sessionBacking || sessionBacking->source != &party)
+        throw Exception("MM8 session capture has no matching provenance receipt");
+    if (!sessionBacking->imported)
+        return std::nullopt;
+    if (!sessionBacking->packet.size())
+        throw Exception("MM8 session capture cannot replace an incomplete imported packet receipt");
+    MM8SaveEnvelope packet;
+    deserialize(sessionBacking->packet, &packet);
+    return packet;
+}
+
+MM8SessionBackingCommit::MM8SessionBackingCommit(const Party &party, const MM8StagedSession &session) :
+    _generation(sessionGeneration) {
+    // Require existing provenance even for a first successful disk save; a live Party cannot mint it here.
+    (void)retainMM8SessionPacket(party);
+    Blob bytes;
+    serialize(session.originalPacket(), &bytes);
+    _next = std::make_unique<MM8SessionBackingOwner>(&party, true,
+        MM8PartyRecord(session.originalPacket().read("party.bin")), std::move(bytes));
+}
+
+MM8SessionBackingCommit::~MM8SessionBackingCommit() = default;
+
+bool MM8SessionBackingCommit::commit() noexcept {
+    if (!_next || _generation != sessionGeneration)
+        return false;
+    sessionBacking.swap(_next);
+    ++sessionGeneration;
+    _next.reset();
+    return true;
 }

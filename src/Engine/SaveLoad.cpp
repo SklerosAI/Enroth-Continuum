@@ -26,6 +26,8 @@
 #include "Engine/MM6/MM6NewGameSession.h"
 #include "Engine/MM7/MM7AtomicSaveFile.h"
 #include "Engine/MM7/MM7SaveValidation.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
+#include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Timer.h"
@@ -45,6 +47,7 @@
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/MM6SaveLoadMenu.h"
+#include "GUI/UI/MM8SaveLoadMenu.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -118,6 +121,8 @@ bool loadGame(std::string_view fileName) {
                 return false;
             }
         }
+        if (mm8::startupSessionProfile())
+            return mm8::loadSession(fileName);
         engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
         return false;
     }
@@ -451,13 +456,21 @@ SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path,
     return std::move(staged.header);
 }
 
+bool isCurrentMapArena() {
+    return engine->gameTitle() == GameTitle::MM8
+        ? engine->_currentLoadedMapId == pMapTable->GetMapInfo("d42.blv")
+        : engine->_currentLoadedMapId == MAP_ARENA;
+}
+
 void autoSave() {
     if (engine->gameTitle() == GameTitle::MM6) {
         mm6AutoSave();
         return;
     }
     if (engine->gameTitle() == GameTitle::MM8) {
-        parkCurrentMap();
+        if (mm8::startupSessionProfile())
+            mm8::saveSession("autosave.mm8", localization->str(LSTR_AUTOSAVE), mm8::SessionSaveBoundary::BeforeTransition);
+        parkCurrentMap(); // Travel retains RAM state even if a durable autosave was refused.
         return;
     }
     saveGame(true, false, fmt::format("saves/{}", autosaveFileName), localization->str(LSTR_AUTOSAVE));
@@ -465,7 +478,10 @@ void autoSave() {
 
 void doSavegame(std::string fileName, std::string_view title) {
     if (engine->gameTitle() == GameTitle::MM8) {
-        engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+        if (mm8::startupSessionProfile())
+            mm8SaveFromMenu(fileName, title);
+        else
+            engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
         return;
     }
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -497,7 +513,7 @@ void doSavegame(std::string fileName, std::string_view title) {
 
 void saveNewGame() {
     if (engine->gameTitle() == GameTitle::MM8) {
-        // A native MM8 session starts from its own archive deltas. There is no MM8 save encoder yet.
+        // Start from native deltas. The initial durable save waits until the first world is prepared.
         std::unordered_map<std::string, Blob> nativeDeltas;
         for (const std::string &name : pGames_LOD->ls())
             if (name.ends_with(".ddm") || name.ends_with(".dlv"))
@@ -558,7 +574,19 @@ void saveNewGame() {
 
 void quickSaveGame() {
     if (engine->gameTitle() == GameTitle::MM8) {
-        engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+        if (!mm8::startupSessionProfile()) {
+            engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
+            return;
+        }
+        auto &index = engine->config->gameplay.QuickSavesCount;
+        const int previous = index.value();
+        index.cycleIncrement();
+        if (!mm8::saveSession(getCurrentQuickSave(), localization->str(LSTR_QUICKSAVE), mm8::SessionSaveBoundary::QuickInput)) {
+            index.setValue(previous);
+            return;
+        }
+        engine->_statusBar->setEvent(LSTR_GAME_SAVED);
+        pAudioPlayer->playUISound(SOUND_StartMainChoice02);
         return;
     }
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -587,7 +615,10 @@ void quickSaveGame() {
 
 void quickLoadGame() {
     if (engine->gameTitle() == GameTitle::MM8) {
-        engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
+        if (loadGame(getCurrentQuickSave())) {
+            uGameState = GAME_STATE_LOADING_GAME;
+            pAudioPlayer->playUISound(SOUND_StartMainChoice02);
+        }
         return;
     }
     std::string fileName = getCurrentQuickSave();
@@ -612,7 +643,7 @@ void quickLoadGame() {
 }
 
 std::string getCurrentQuickSave() {
-    const std::string_view extension = engine->gameTitle() == GameTitle::MM6 ? "ec6" : "mm7";
+    const std::string_view extension = engine->gameTitle() == GameTitle::MM6 ? "ec6" : engine->gameTitle() == GameTitle::MM8 ? "mm8" : "mm7";
     return fmt::format("{}{}.{}", quickSaveFileNamePrefix,
                        engine->config->gameplay.QuickSavesCount.value(), extension);
 }

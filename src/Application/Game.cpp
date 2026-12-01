@@ -751,7 +751,7 @@ void Game::processQueuedMessages() {
                 bool stayingPut = false;
                 if (destination.map() != MAP_INVALID) {
                     //pGameLoadingUI_ProgressBar->Initialize(GUIProgressBar::TYPE_Box);
-                    bool leavingArena = engine->_currentLoadedMapId == MAP_ARENA;
+                    bool leavingArena = isCurrentMapArena();
                     onMapLeave();
                     startMapTransition(destination);
                     if (leavingArena)
@@ -1605,7 +1605,7 @@ void Game::processQueuedMessages() {
                 break;
             }
             case UIMSG_QuickSave:
-                if (engine->_currentLoadedMapId == MAP_ARENA) {
+                if (isCurrentMapArena()) {
                     engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
                     pAudioPlayer->playUISound(SOUND_error);
                 } else {
@@ -1714,8 +1714,8 @@ void Game::gameLoop() {
             return;
         }
         gameTimer->setPaused(false);
-        if (!bLoading && engine->gameTitle() == GameTitle::MM6)
-            autoSave(); // MM6 autosaves a new party where it starts.
+        if (!bLoading && (engine->gameTitle() == GameTitle::MM6 || engine->gameTitle() == GameTitle::MM8))
+            autoSave(); // Autosave a new party only after world preparation finishes.
         engineFlags |= ENGINE_SKIP_NEXT_USER_INPUT;
         // uGame_if_0_else_ui_id__11_save__else_load__8_drawSpellInfoPopup__22_final_window__26_keymapOptions__2_options__28_videoOptions
         // = 0;

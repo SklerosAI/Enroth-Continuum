@@ -24,6 +24,7 @@ set(GUI_UI_SOURCES
         MM6RoomDescriptors.cpp
         MM6TransitionDialog.cpp
         MM6SaveLoadMenu.cpp
+        MM8SaveLoadMenu.cpp
         UIInventory.cpp
         UIMainMenu.cpp
         UIPartyCreation.cpp
@@ -68,6 +69,7 @@ set(GUI_UI_HEADERS
         MM6RoomDescriptors.h
         MM6TransitionDialog.h
         MM6SaveLoadMenu.h
+        MM8SaveLoadMenu.h
         MainMenuResources.h
         UIInventory.h
         UIMainMenu.h

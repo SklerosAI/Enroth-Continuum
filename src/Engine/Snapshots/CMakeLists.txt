@@ -115,6 +115,7 @@ if(OE_BUILD_TESTS)
         Tests/MM8PartyGlobals_ut.cpp
         Tests/MM8PartyServices_ut.cpp
         Tests/MM8SessionSchema_ut.cpp
+        Tests/MM8SessionResources_ut.cpp
         Tests/MM8ForkState_ut.cpp
         Tests/MM8MapPreflight_ut.cpp
         Tests/MM8IndoorGeometry_ut.cpp

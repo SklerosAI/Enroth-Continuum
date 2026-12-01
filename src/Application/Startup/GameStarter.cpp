@@ -19,6 +19,7 @@
 #include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/MM7/MM7AtomicSaveFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Graphics/Renderer/RendererFactory.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -107,8 +108,8 @@ class OffscreenCaptureGuard final : public ProxyPlatform, public ProxyWindow {
 void validateGameStarterOptions(const GameStarterOptions &options) {
     const GameTitleStartupInfo info = gameTitleStartupInfo(options.gameTitle);
     if (options.mm8SessionPreview && (options.gameTitle != GameTitle::MM8 || options.mm8FoundationTest ||
-                                      !options.ramFsUserData || options.dataPath.isEmpty() || !options.userPath.isEmpty()))
-        throw Exception("MM8 session preview requires explicit MM8 data and RAM-only user data without a disk profile.");
+                                      options.dataPath.isEmpty() || (options.ramFsUserData ? !options.userPath.isEmpty() : options.userPath.isEmpty())))
+        throw Exception("MM8 session preview requires explicit MM8 data and either RAM-only user data without a disk profile or an explicit native profile.");
     if (options.mm8FoundationTest && (options.gameTitle != GameTitle::MM8 || options.headless == options.offscreenCapture ||
                                      !options.ramFsUserData || options.dataPath.isEmpty() || !options.userPath.isEmpty()))
         throw Exception("MM8 foundation admission requires offscreen or headless tests, explicit MM8 data and RAM-only user data.");
@@ -122,12 +123,13 @@ GameStarter::GameStarter(GameStarterOptions options): _options(std::move(options
     // Note: basic logging is initialized in LogStarter constructor, so it's safe to log here.
     Engine::LogEngineBuildInfo(_options.gameTitle, _options.mm7AppIdentity);
     if (_options.mm8SessionPreview)
-        MM_INFO("MM8 session preview: RAM-only user data; saving and loading unavailable.");
+        MM_INFO("MM8 session: {} user data.", _options.ramFsUserData ? "RAM-only preview" : "explicit native profile");
 
     try {
         initialize();
     } catch (const std::exception &e) {
         mm7::setStartupNativeProfileRoot(GameTitle::MM7, true, {});
+        mm8::setStartupSessionProfile(GameTitle::MM8, true, {});
         MM_CRITICAL("Terminated with exception: {}", e.what());
         throw;
     }
@@ -144,12 +146,26 @@ void GameStarter::initialize() {
 
     // Resolve user path & create user fs.
     resolveUserPath(_environment.get(), &_options);
+    if (_options.gameTitle == GameTitle::MM8 && !_options.ramFsUserData) {
+        mm8::setStartupSessionProfile(_options.gameTitle, false, std::filesystem::path(_options.userPath.native()),
+            std::filesystem::path(_options.dataPath.native()));
+        // The user filesystem and the atomic writer must keep the same resolved root, including parent aliases.
+        const auto profile = mm8::startupSessionProfile();
+        if (!profile)
+            throw Exception("MM8 native profile could not be confirmed before filesystem initialization");
+        _options.userPath = Path::fromNative(profile->native());
+    }
     _fsStarter.initUserFs(_options.ramFsUserData, _options.userPath);
     MM_INFO("Using user path '{}'.", ufs->displayPath(""));
     mm7::setStartupNativeProfileRoot(_options.gameTitle, _options.ramFsUserData,
                                     std::filesystem::path(_options.userPath.native()));
     if (_options.gameTitle == GameTitle::MM6)
         mm6::setStartupNativeProfileRoot(_options.ramFsUserData, std::filesystem::path(_options.userPath.native()));
+
+    if (!_options.ramFsUserData && _options.gameTitle != GameTitle::MM8 && ufs->exists(".enroth-mm8-profile"))
+        throw Exception("An MM8 profile cannot be opened by another title.");
+    if (_options.gameTitle != GameTitle::MM8 || _options.ramFsUserData)
+        mm8::setStartupSessionProfile(_options.gameTitle, true, {});
 
     // Init config.
     _config = std::make_shared<GameConfig>();
@@ -322,6 +338,7 @@ GameStarter::~GameStarter() {
     _application->removeComponent<EngineControlComponent>(); // Join the control thread first.
     mm7::setStartupNativeProfileRoot(GameTitle::MM7, true, {});
 
+    mm8::setStartupSessionProfile(GameTitle::MM8, true, {});
     _game.reset();
     _engine.reset();
     _overlaySystem.reset();
@@ -412,6 +429,8 @@ void GameStarter::run() {
 
         _application->component<GameWindowHandler>()->UpdateConfigFromWindow(_config.get());
         const std::string_view configName = gameTitleStartupInfo(_options.gameTitle).configName;
+        if (_options.gameTitle == GameTitle::MM8 && !_options.ramFsUserData && !mm8::startupSessionProfile())
+            throw Exception("MM8 profile changed before configuration could be saved");
         _config->save(ufs->openForWriting(configName).get());
         MM_INFO("Configuration file '{}' saved!", ufs->displayPath(configName));
     } catch (const std::exception &e) {

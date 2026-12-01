@@ -70,6 +70,7 @@ class GUIWindow_SaveLoad : public GUIWindow {
      * @param actionId                      Id of the Save or Load button.
      */
     void createMM6Buttons(std::string_view idPrefix, std::string_view actionId);
+    void createMM8Buttons(std::string_view idPrefix, std::string_view actionId, bool saving);
 
  protected:
     std::vector<SavegameSlot> _slots;

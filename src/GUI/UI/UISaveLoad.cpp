@@ -1,6 +1,7 @@
 #include "GUI/UI/UISaveLoad.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 #include <string_view>
@@ -26,6 +27,7 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM6GameMenuLayout.h"
 #include "GUI/UI/MM6SaveLoadMenu.h"
+#include "GUI/UI/MM8SaveLoadMenu.h"
 
 #include "Library/Image/Pcx.h"
 #include "Library/Logger/Logger.h"
@@ -44,6 +46,20 @@ GraphicsImage *saveload_ui_x_d = nullptr;
 
 static GraphicsImage *scrollstop = nullptr;
 
+static constexpr std::array<int, 10> mm8SaveSlotRows = {207, 231, 254, 278, 301, 325, 349, 372, 396, 419};
+
+static int saveLoadVisibleSlots() { return engine->gameTitle() == GameTitle::MM8 ? 10 : 7; }
+
+static void drawMM8SaveLoadPanel(bool saving) {
+    render->DrawQuad2D(assets->getLocalizedIcon("Lsave640"), {0, 0});
+    render->DrawQuad2D(assets->getLocalizedIcon(saving ? "bt_sageU" : "bt_loagU"), {79, 142});
+    render->DrawQuad2D(assets->getLocalizedIcon(saving ? "bt_saveU" : "bt_loadU"), {345, 384});
+    render->DrawQuad2D(assets->getLocalizedIcon("bt_cnclU"), {459, 384});
+    render->DrawQuad2D(assets->getIcon("ar_up_up"), {283, 208});
+    render->DrawQuad2D(assets->getIcon("ar_dn_up"), {283, 418});
+}
+
+
 /**
  * @return                          Slots to show in the load menu - all saves from the saves folder, sorted by
  *                                  display name with file name as a tie-breaker.
@@ -53,6 +69,8 @@ static std::vector<SavegameSlot> loadMenuSlots() {
 
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6LoadMenuSlots();
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8LoadMenuSlots();
 
     if (!ufs->exists("saves"))
         return result;
@@ -125,7 +143,8 @@ static std::vector<SavegameSlot> saveMenuSlots() {
     std::vector<SavegameSlot> result = loadMenuSlots();
     std::erase_if(result, [](const SavegameSlot &slot) {
         return ascii::noCaseEquals(slot.fileName, autosaveFileName) ||
-               ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix) || isMM6AutoOrQuickSaveSlot(slot.fileName);
+               ascii::noCaseStartsWith(slot.fileName, quickSaveFileNamePrefix) || isMM6AutoOrQuickSaveSlot(slot.fileName) ||
+               (engine->gameTitle() == GameTitle::MM8 && isMM8AutoOrQuickSaveSlot(slot.fileName));
     });
     result.insert(result.begin(), SavegameSlot()); // New save slot goes first.
     return result;
@@ -149,7 +168,7 @@ void GUIWindow_SaveLoad::preselectSlot(std::string_view fileName) {
     if (pos == _slots.end())
         return;
     _selectedSlot = pos - _slots.begin();
-    _scrollPosition = std::min(_selectedSlot, std::max<int>(0, std::ssize(_slots) - 7));
+    _scrollPosition = std::min(_selectedSlot, std::max<int>(0, std::ssize(_slots) - saveLoadVisibleSlots()));
 }
 
 void GUIWindow_SaveLoad::scrollUp() {
@@ -157,30 +176,35 @@ void GUIWindow_SaveLoad::scrollUp() {
 }
 
 void GUIWindow_SaveLoad::scrollDown() {
-    if (_scrollPosition + 7 < std::ssize(_slots))
+    if (_scrollPosition + saveLoadVisibleSlots() < std::ssize(_slots))
         ++_scrollPosition;
 }
 
 void GUIWindow_SaveLoad::scrollWithMouse(Pointi mousePos) {
     int slotCount = std::ssize(_slots);
-    if (slotCount < 7)
+    const int visible = saveLoadVisibleSlots();
+    const bool mm8 = engine->gameTitle() == GameTitle::MM8;
+    if (slotCount < visible)
         return; // Too few saves to scroll yet.
     // 216 is the scroll bar offset from the top of the dialog, 107 is its total height.
-    int my = mousePos.y - frameRect.y - 216;
-    float fmy = static_cast<float>(my) / 107.0f;
-    int newPosition = std::round((slotCount - 7) * fmy);
-    _scrollPosition = std::clamp(newPosition, 0, slotCount - 7);
+    int my = mousePos.y - frameRect.y - (mm8 ? 225 : 216);
+    float fmy = static_cast<float>(my) / (mm8 ? 193.0f : 107.0f);
+    int newPosition = std::round((slotCount - visible) * fmy);
+    _scrollPosition = std::clamp(newPosition, 0, slotCount - visible);
     pAudioPlayer->playUISound(SOUND_StartMainChoice02);
 }
 
 void GUIWindow_SaveLoad::drawSaveLoad() {
     const bool mm6 = engine->gameTitle() == GameTitle::MM6;
+    const bool mm8 = engine->gameTitle() == GameTitle::MM8;
     if (hasSelectedSlot() && !selectedSlot().fileName.empty()) {
         const SavegameSlot &slot = selectedSlot();
         Recti titleRect(frameRect.x + (mm6 ? 248 : 240), (frameRect.y - assets->pFontSmallnum->GetHeight()) + 157,
                         220, assets->pFontSmallnum->GetHeight());
+        if (mm8)
+            titleRect = Recti(339, 153, 229, 30);
         if (slot.thumbnail)
-            render->DrawQuad2D(slot.thumbnail.get(), frameRect.topLeft() + (mm6 ? Pointi(283, 160) : Pointi(276, 171)));
+            render->DrawQuad2D(slot.thumbnail.get(), frameRect.topLeft() + (mm8 ? Pointi(324, 200) : mm6 ? Pointi(283, 160) : Pointi(276, 171)));
 
         // Draw map name
         GUIWindow::DrawTitleText(assets->pFontSmallnum.get(), 0, 0, colorTable.White,
@@ -188,7 +212,7 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
 
         // Draw date
         CivilTime time = slot.header.playingTime.toCivilTime();
-        titleRect.y = frameRect.y + (mm6 ? 274 : 261);
+        titleRect.y = frameRect.y + (mm8 ? 310 : mm6 ? 274 : 261);
         std::string str = fmt::format(
             "{} {}:{:02} {}\n{} {} {}",
             localization->dayName(time.dayOfWeek - 1),
@@ -225,25 +249,28 @@ void GUIWindow_SaveLoad::drawSaveLoad() {
     } else {
         int slotCount = std::ssize(_slots);
         int stopPos = 0;
-        if (slotCount > 7) {
-            stopPos = (float(_scrollPosition) / (slotCount - 7)) * 89.0f;
-            if (_scrollPosition > slotCount - 7)
-                stopPos = 89;
+        const int visible = saveLoadVisibleSlots();
+        const int thumbTravel = mm8 ? 176 : 89;
+        if (slotCount > visible) {
+            stopPos = (float(_scrollPosition) / (slotCount - visible)) * thumbTravel;
+            if (_scrollPosition > slotCount - visible)
+                stopPos = thumbTravel;
         }
         if (engine->gameTitle() != GameTitle::MM6)
-            render->DrawQuad2D(scrollstop, {216 + frameRect.x, static_cast<int>(217 + frameRect.y + stopPos)});
+            render->DrawQuad2D(scrollstop, {(mm8 ? 283 : 216) + frameRect.x, (mm8 ? 225 : 217) + frameRect.y + stopPos});
 
         int slot_Y = 199;
-        for (int i = _scrollPosition; i < slotCount; ++i) {
-            if (slot_Y >= 346)
-                break;
+        const int slotX = mm8 ? 78 : 27;
+        for (int i = _scrollPosition; i < std::min(slotCount, _scrollPosition + visible); ++i) {
+            if (mm8)
+                slot_Y = mm8SaveSlotRows[i - _scrollPosition];
             bool isNewSaveSlot = _slots[i].fileName.empty();
             if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS || i != _selectedSlot) {
-                DrawTextInRect(assets->pFontSmallnum.get(), {27, slot_Y}, i == _selectedSlot ? colorTable.LaserLemon : colorTable.White,
+                DrawTextInRect(assets->pFontSmallnum.get(), {slotX, slot_Y}, i == _selectedSlot ? colorTable.LaserLemon : colorTable.White,
                                isNewSaveSlot ? localization->str(LSTR_NEW_SAVE) : _slots[i].header.name, 185, 0);
             } else {
-                GUIWindow::DrawFlashingInputCursor(DrawTextInRect(assets->pFontSmallnum.get(), {27, slot_Y},
-                    colorTable.LaserLemon, keyboardInputHandler->GetTextInput(), 175, 1) + 27, slot_Y, assets->pFontSmallnum.get(), frameRect);
+                GUIWindow::DrawFlashingInputCursor(DrawTextInRect(assets->pFontSmallnum.get(), {slotX, slot_Y},
+                    colorTable.LaserLemon, keyboardInputHandler->GetTextInput(), 175, 1) + slotX, slot_Y, assets->pFontSmallnum.get(), frameRect);
             }
             slot_Y += 21;
         }
@@ -264,11 +291,38 @@ void GUIWindow_SaveLoad::createMM6Buttons(std::string_view idPrefix, std::string
     pBtnDownArrow = button(fmt::format("{}_Down", idPrefix), mm6SaveLoadDownRect, UIMSG_DownArrow, "sarr2_pr");
 }
 
+
+void GUIWindow_SaveLoad::createMM8Buttons(std::string_view prefix, std::string_view action, bool saving) {
+    for (size_t i = 0; i < mm8SaveSlotRows.size(); ++i)
+        CreateButton(fmt::format("{}_Slot{}", prefix, i), {77, mm8SaveSlotRows[i]}, {190, 17}, BUTTON_TYPE_NORMAL, 0, UIMSG_SelectLoadSlot, i);
+    saveload_ui_ls_saved = assets->getLocalizedIcon(saving ? "bt_saveD" : "bt_loadD");
+    saveload_ui_x_d = assets->getLocalizedIcon("bt_cnclD");
+    ui_ar_up_dn = assets->getIcon("AR_UP_DN");
+    ui_ar_dn_dn = assets->getIcon("AR_DN_DN");
+    scrollstop = assets->getIcon("but_thum");
+    pBtnLoadSlot = CreateButton(std::string(action), {345, 384}, {105, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadBtn, 0,
+        INPUT_ACTION_INVALID, "", {saveload_ui_ls_saved});
+    pBtnCancel = CreateButton(fmt::format("{}_Cancel", prefix), {459, 384}, {105, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_Cancel, 0,
+        INPUT_ACTION_INVALID, "", {saveload_ui_x_d});
+    pBtnArrowUp = CreateButton(fmt::format("{}_Up", prefix), {283, 208}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_ArrowUp, 0,
+        INPUT_ACTION_INVALID, "", {ui_ar_up_dn});
+    pBtnDownArrow = CreateButton(fmt::format("{}_Down", prefix), {283, 418}, {16, 16}, BUTTON_TYPE_NORMAL, 0, UIMSG_DownArrow, 0,
+        INPUT_ACTION_INVALID, "", {ui_ar_dn_dn});
+    CreateButton(fmt::format("{}_Scroll", prefix), {283, 225}, {16, 192}, BUTTON_TYPE_NORMAL, 0, UIMSG_SaveLoadScroll, 0);
+}
+
 Pointi saveLoadPressedPosition(const GUIButton *button, Pointi mm7Position) {
-    return engine->gameTitle() == GameTitle::MM6 ? button->rect.topLeft() : mm7Position;
+    return engine->gameTitle() != GameTitle::MM7 ? button->rect.topLeft() : mm7Position;
 }
 
 GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, render->GetRenderDimensions()) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        frameRect = Recti(0, 0, 640, 480);
+        _slots = saveMenuSlots();
+        preselectSlot(engine->_lastLoadedSaveFileName);
+        createMM8Buttons("SaveMenu", "SaveMenu_Save", true);
+        return;
+    }
     saveload_ui_loadsave = assets->getIcon("loadsave");
     saveload_ui_save_up = assets->getIcon("save_up");
     saveload_ui_saveu = assets->getIcon("LS_saveU");
@@ -309,6 +363,11 @@ GUIWindow_Save::GUIWindow_Save() : GUIWindow_SaveLoad(WINDOW_SAVE, {0, 0}, rende
 }
 
 void GUIWindow_Save::Update() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        drawMM8SaveLoadPanel(true);
+        drawSaveLoad();
+        return;
+    }
     if (GetCurrentMenuID() != MENU_SAVELOAD && GetCurrentMenuID() != MENU_LoadingProcInMainMenu) {
         render->DrawQuad2D(saveload_ui_loadsave, {8, 8});
         if (engine->gameTitle() == GameTitle::MM6) {
@@ -338,6 +397,13 @@ void GUIWindow_Save::slotClicked(int slotIndex, bool isDoubleClick) {
 
 GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0, 0}, {0, 0}) {
     current_screen_type = SCREEN_LOADGAME;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        frameRect = Recti(0, 0, 640, 480);
+        _slots = loadMenuSlots();
+        preselectSlot(engine->_lastLoadedSaveFileName);
+        createMM8Buttons("LoadMenu", "LoadMenu_Load", false);
+        return;
+    }
 
     saveload_ui_loadsave = assets->getIcon("loadsave");
     saveload_ui_load_up = assets->getIcon("load_up");
@@ -399,6 +465,11 @@ GUIWindow_Load::GUIWindow_Load(bool ingame) : GUIWindow_SaveLoad(WINDOW_LOAD, {0
 }
 
 void GUIWindow_Load::Update() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        drawMM8SaveLoadPanel(false);
+        drawSaveLoad();
+        return;
+    }
     if (main_menu_background != nullptr) {
         render->DrawQuad2D(main_menu_background, {0, 0});
     }

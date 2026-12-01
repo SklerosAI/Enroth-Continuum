@@ -1,10 +1,16 @@
 #pragma once
 
+#include <cstdint>
+#include <memory>
+#include <optional>
+
 #include "MM8PartyRecord.h"
+#include "MM8SaveEnvelope.h"
 
 struct Party;
 class MM8StagedSession;
 class MM8SaveEnvelope;
+struct MM8SessionBackingOwner;
 
 /**
  * Installs explicit reset-phase backing at the actual new-game initialization boundary. A later capture cannot
@@ -26,6 +32,22 @@ MM8PartyRecord retainMM8ImportedSessionBacking(const Party &party);
 
 /** Requires a whole-packet receipt and exact original envelope identity before retained capture. */
 void requireMM8ImportedSessionPacket(const Party &party, const MM8SaveEnvelope &original);
+
+/** Returns no packet only for an explicitly matching fresh receipt. Missing or incomplete imported provenance refuses. */
+std::optional<MM8SaveEnvelope> retainMM8SessionPacket(const Party &party);
+
+/** Allocate the complete next receipt before durable IO. A failed write simply destroys this uncommitted proposal. */
+class MM8SessionBackingCommit {
+ public:
+    MM8SessionBackingCommit(const Party &party, const MM8StagedSession &session);
+    ~MM8SessionBackingCommit();
+    /** No allocation. Refuses a reset/replacement since preparation, or a second commit. */
+    bool commit() noexcept;
+
+ private:
+    uint64_t _generation;
+    std::unique_ptr<MM8SessionBackingOwner> _next;
+};
 
 /** Full live Party reset invalidates its old session receipt before initialization. Detached copies do not. */
 void clearMM8SessionBacking();

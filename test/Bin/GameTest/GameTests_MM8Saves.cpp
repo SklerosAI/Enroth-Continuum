@@ -678,6 +678,25 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     EXPECT_EQ(loaded.originalPacket().read("lloyd494.pcx").str(), "dormant native preview");
     EXPECT_EQ(loaded.party().uNumGold, priorGold);
     EXPECT_EQ(randomComponent->captureGameplayState(), rng);
+    const auto originalReceipt = retainMM8SessionPacket(*pParty);
+    ASSERT_TRUE(originalReceipt);
+    requireMM8ImportedSessionPacket(*pParty, *originalReceipt);
+    {
+        MM8SessionBackingCommit uncommitted(*pParty, second);
+        requireMM8ImportedSessionPacket(*pParty, loaded.originalPacket());
+    }
+    requireMM8ImportedSessionPacket(*pParty, loaded.originalPacket()); // A failed write cannot advance the receipt.
+    MM8SessionBackingCommit replaced(*pParty, second);
+    beginMM8ImportedSessionBacking(*pParty, loaded);
+    EXPECT_FALSE(replaced.commit()); // Reset/replacement while prepared invalidates the proposal.
+    MM8SessionBackingCommit committed(*pParty, second);
+    EXPECT_TRUE(committed.commit());
+    EXPECT_FALSE(committed.commit());
+    const auto committedReceipt = retainMM8SessionPacket(*pParty);
+    ASSERT_TRUE(committedReceipt);
+    EXPECT_EQ(committedReceipt->read("future.bin").str(), "opaque extension retained");
+    requireMM8ImportedSessionPacket(*pParty, second.originalPacket());
+    EXPECT_THROW(requireMM8ImportedSessionPacket(*pParty, loaded.originalPacket()), Exception);
 }
 
 GAME_TEST(MM8Saves, FullResetClearsDiscardedNativeItemsWithoutReleasingOldBuffOverlays) {

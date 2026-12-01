@@ -30,9 +30,9 @@ std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::
     std::string_view slotName, const MM8SessionResources &resources);
 
 /**
- * Internal foundation only: validates the entire proposed/old/readback session through the shared durable atomic
- * transaction. Explicit MM8 title, ordinary native paths and .mm8/64MiB policy are mandatory; no startup profile,
- * UI or production save admission is granted. Content refusals preserve existing files. Allocation/process/IO
+ * Validates the entire proposed/old/readback session through the shared durable atomic transaction. Explicit MM8
+ * title, ordinary native paths and .mm8/64MiB policy are mandatory. Startup/profile/UI admission belongs to the
+ * outer session bridge. Content refusals preserve existing files. Allocation/process/IO
  * failures propagate. A post-rename failure has an uncertain commit, never an implied successful save or rollback.
  * Fault callbacks are deterministic test seams and must not be installed by gameplay.
  */

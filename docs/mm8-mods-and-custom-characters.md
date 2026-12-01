@@ -54,7 +54,7 @@ mutable registry. Manifest order and inserting another definition do not change 
 
 Custom entries remain explicitly unbound. Every native roster record already belongs to a vanilla character,
 including inactive characters, and none is reserved or overwritten for a custom recruit. The external definition
-loader, complete class/asset validation, extended roster storage, custom Inn offers and durable save ownership remain open.
+loader, complete class/asset validation, extended roster storage, custom Inn offers and full custom-character durable ownership remain open.
 This identity foundation does not make custom characters playable. The internal native session codec now composes
 its versioned fork owners alongside the native records.
 
@@ -77,6 +77,8 @@ cannot replace a native binding. Records are variable-count and independent of a
 Every retained instance must resolve before application. Unknown versions, missing owners and incompatible
 definitions refuse instead of losing state. `ec8fork.bin` and producer declaration `ec8session.bin` are a required
 pair for the current schema. Older port packets with neither owner use an explicit neutral compatibility policy.
+The Engine-owned resource bundle copies an optional caller-supplied fork context, so custom binding metadata does
+not dangle or disappear when its provider is replaced. It does not infer live instances from catalog insertion.
 This contract does not implement extended character encoding, custom Inn admission or a definition loader. The
 legacy artifact collection ledger still refuses nonneutral MM8 state until its own title-correct owner exists.
 
@@ -159,6 +161,7 @@ campaign receipts, rather than another hard-coded recruit path.
 | Random chest loot | Keep original random-slot provenance. Preserve fixed items, flags, traps and eligibility. Taking loot closes reroll eligibility. |
 | Random monster loot | Reroll the ordinary MM8 gold/drop/item result. Take pays once and retires the source once. |
 | Clicked random event items | Reroll only the random item. The event's other effects execute once. Fixed or quest rewards keep their normal route. |
+| Bookshelves with random rewards | Include random books and other eligible items through the shelf's native pool. Fixed books, quest items and lore-only shelves keep their native behavior. |
 | Bounties | Use the MM8 eligible pool, current period and completion state. A killed or claimed bounty cannot be rerolled. |
 | Reward trades/services | Bind MM8's actual equivalents of the existing reward-exchange hooks. Consume payment once and preserve the service's native item pool. |
 | Weapon Enchant Item | Reroll only a successful eligible random weapon enchantment. Spend the original cast's mana and recovery once. |
@@ -166,6 +169,13 @@ campaign receipts, rather than another hard-coded recruit path.
 The adapter census records an MM8 route or an evidence-backed absence for each source family. Do not copy MM7 ore
 event IDs or MM6 Circus scripts into MM8, and do not silently omit an MM8 equivalent that exists.
 MM7-specific diagnostic setup, such as its one-time dragon corpse, is not a portable MM8 world event.
+
+Bookshelves are an explicit required source, even when their implementation shares the clicked-event adapter.
+Audit native shelf prerequisites, reward type, treasure level, exclusions, costs, traps and consumption/reset rules.
+Use the shared preview/Reroll/Take flow under Chests & other loot. Reroll only the eligible random reward, with other
+event effects executed once. Preserve consumed-source and required pending-offer receipts across repeated clicks,
+cancel/exit, failed delivery, dungeon exit/re-entry, refill, fresh reload and mod toggles. Full inventory or an
+occupied cursor cannot duplicate or silently discard the reward. Previews neither identify nor collect the item.
 
 Keep the launch switch distinct from the per-session non-chest dice checkbox, including chest-only compatibility
 where the existing UI exposes it. Previewing does not collect an artifact or consume eligibility. Accepted rolls
@@ -225,6 +235,7 @@ Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign 
 - [MM8 architecture](mm8-architecture.md), [MM8 data and rules](mm8-data-and-rules.md)
 - [Recruit identity catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [Native offer integration](../src/GUI/UI/NPCTopics.cpp)
 - [Fork state](../src/Engine/Snapshots/MM8ForkState.h), [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)
+- [Owned session resources](../src/Engine/MM8/MM8SessionResources.h), [session persistence](../src/Engine/MM8/MM8SessionPersistence.h)
 - [Mods and Atlas](mods-and-atlas.md), [MM7 Dragoon](mm7-dragoon.md)
 - [PrivateMods.h](../src/Engine/Mods/PrivateMods.h), [PrivateMods.cpp](../src/Engine/Mods/PrivateMods.cpp)
 - [UIMonsterLoot.h](../src/GUI/UI/UIMonsterLoot.h), [MM6FortunesTurn.h](../src/GUI/UI/MM6FortunesTurn.h)

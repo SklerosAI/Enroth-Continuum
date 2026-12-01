@@ -58,19 +58,20 @@ struct mm8::SessionRestore::State {
     std::vector<Sizei> chestSizes;
     TileTable tiles;
     MapId map;
+    std::string slotName;
     bool partyPublished = false;
     bool worldBuilt = false;
 
-    State(const Blob &bytes, const MM8SessionResources &resources) :
+    State(const Blob &bytes, const MM8SessionResources &resources, std::string_view selectedSlot) :
         session(bytes, resources), inventory(resources.inventory), chestSizes(resources.chestSizes),
-        map(pMapTable->GetMapInfo(session.header().mapName())) {}
+        map(pMapTable->GetMapInfo(session.header().mapName())), slotName(selectedSlot) {}
 };
 
-mm8::SessionRestore::SessionRestore(const Blob &bytes, const MM8SessionResources &resources) {
+mm8::SessionRestore::SessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName) {
     if (!engine || engine->gameTitle() != GameTitle::MM8 || !pMapTable || !pNPCStats || !gameTimer ||
         engine->config->debug.NoActors.value() || engine->config->debug.NoDecorations.value())
         throw Exception("MM8 restore requires matching live resources without destructive debug filters");
-    auto staged = std::make_unique<State>(bytes, resources);
+    auto staged = std::make_unique<State>(bytes, resources, slotName);
     if (application->component<EngineRandomComponent>()->type() != staged->session.rng().type)
         throw Exception("MM8 restored gameplay RNG differs from the selected engine");
     if (staged->map == MAP_INVALID || isMapIndoor(GameTitle::MM8, staged->map) != staged->session.indoors())
@@ -109,6 +110,7 @@ void mm8::SessionRestore::publishParty() {
     CastSpellInfoHelpers::cancelSpellCastInProgress();
     if (pParty->bTurnBasedModeOn)
         pTurnEngine->End(false);
+    windowManager.DeleteAllVisibleWindows(); // Retire old character/NPC views before replacing their owners.
     pPartyActionQueue->uNumActions = 0;
     clearMM8SessionBacking();
     *pParty = std::move(*party);
@@ -160,12 +162,14 @@ void mm8::SessionRestore::complete() {
     if (restoreCompletionCheckpoint)
         restoreCompletionCheckpoint();
     beginMM8ImportedSessionBacking(*pParty, _state->session);
+    if (!_state->slotName.empty())
+        engine->_lastLoadedSaveFileName.swap(_state->slotName);
 }
 
-void mm8::beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources) {
+void mm8::beginSessionRestore(const Blob &bytes, const MM8SessionResources &resources, std::string_view slotName) {
     if (engine->_mm8SessionRestore)
         throw Exception("An MM8 restore is already pending");
-    auto staged = std::make_unique<SessionRestore>(bytes, resources);
+    auto staged = std::make_unique<SessionRestore>(bytes, resources, slotName);
     engine->_mm8SessionRestore = std::move(staged);
     engine->_mm8SessionRestore->publishParty();
 }

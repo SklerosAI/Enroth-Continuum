@@ -18,7 +18,7 @@ struct GameStarterOptions {
                                 // from/to disk. This also means that default config will be used.
     bool headless = false; // Run in headless mode.
     bool mm8FoundationTest = false; // Internal GameTest admission, restricted to explicit MM8 data and RAM user data.
-    bool mm8SessionPreview = false; // Title-locked MM8 helper only, with RAM-only configuration and saves.
+    bool mm8SessionPreview = false; // Title-locked MM8 session; RAM preview or an explicitly selected native profile.
     bool offscreenCapture = false; // Test-only hidden SDL OpenGL window; no focus or mouse takeover.
     bool tracingRng = false; // Use tracing random engine?
     bool quickStart = false; // Skip whatever slow initialization that we have, including additional asset generation.

@@ -55,6 +55,8 @@ bool loadGame(std::string_view fileName);
 std::pair<SaveGameHeader, Blob> createSaveData(bool resetWorld, std::string_view title);
 SaveGameHeader saveGame(bool isAutoSave, bool resetWorld, std::string_view path, std::string_view title = {});
 void autoSave();
+/** Resolves the current title's actual Arena, without sharing map ordinals between titles. */
+bool isCurrentMapArena();
 
 /**
  * Saves the game.

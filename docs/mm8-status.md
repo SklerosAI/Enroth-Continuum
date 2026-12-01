@@ -15,8 +15,8 @@ ledger and disappear after Tonk's hand-in. Focused input and hidden captures cov
 controls, the barkeep list and map changes. This source follow-up is not installed and adds no persistence owner
 or campaign admission.
 
-The internal session codec now captures championship results, totals and ring claims, with separate-process
-continuation controls. Installed-preview saving and loading remain unavailable. A playable campaign and ordinary
+The source session codec captures championship results, totals and ring claims through an explicit native profile,
+with separate-process continuation controls. Installed-preview saving and loading remain unavailable. A playable campaign and ordinary
 Mac acceptance are not established by these tests.
 
 ## Current state
@@ -24,18 +24,23 @@ Mac acceptance are not established by these tests.
 As of 2026-11-27, the owner's MM8 installation is extracted and verified. The local files are sufficient to begin
 runtime discovery and asset-loader work. See [asset readiness](mm8-assets.md) for the checks and their limits.
 
-MM8 does not yet support a durable campaign. The installed title-locked MM8 session-preview helper can start a new character,
+A complete MM8 campaign is not yet verified. The installed title-locked MM8 session-preview helper can start a new character,
 walk, fight, cast spells, use the spellbook and ordinary services, and revisit maps using native deltas in memory.
 Atlas labels it **Try MM8 preview** and states that saving and loading are unavailable. Dialogue recruitment,
 the Adventurer's Inn and some screens remain unfinished in that installed build. The fifth portrait has no key.
 Resumed source work is described below.
 
-The preview keeps configuration and saves in RAM, reads only explicitly selected MM8 data and refuses disk-profile
+The installed preview keeps configuration and saves in RAM, reads only explicitly selected MM8 data and refuses disk-profile
 arguments. It never imports an MM6 or MM7 profile. Save/load menu actions, quick keys and the legacy codec refuse
 MM8 cleanly. Quitting discards the session. General OpenEnroth MM8 admission remains closed. The independent
-headless GameTest admission also remains restricted to explicit data and RAM-only user data.
+headless GameTest admission defaults to explicit data and RAM-only user data. An exact-filter disposable-profile
+gate now exercises the source native save/load path without touching installed profiles.
 
-This preview packages the current implementation. It does not close the full campaign, native-save, media or
+The current source title-locked MM8 helper accepts an explicit `--user-path` for an isolated native profile. Without
+it, the helper keeps the RAM-only preview. The general runtime flag remains unimplemented, and this source admission
+does not establish full campaign or installed Mac acceptance. The installed helper is unchanged.
+
+The installed preview packages its earlier source checkpoint. It does not close the full campaign, native-save, media or
 ordinary Mac acceptance gates.
 
 ### Installed November 30 preview
@@ -58,7 +63,7 @@ These checks do not establish visual presentation, heard sound, native MM8 saves
 `resolveMm8Paths` supports the exclusive `OPENENROTH_MM8_PATH` override and prefers Atlas's canonical
 `Enroth Continuum/Game Data/MM8` folder on macOS. Its independent default profile is `Profiles/MM8`. Required-file
 validation uses the MM8 language/graphics/map/movie archives and `MM8-Rel.exe`, not MM7's events/SND files.
-These are startup boundaries, not an implemented save format or playable session.
+These startup checks alone do not establish native-import continuation or a playable campaign.
 
 The LOD library preserves full MM8 language-entry names. Its archive-aware header conversion and `LodTool` can
 decode language payloads, including the locally checked text, image and audio entries. Runtime resource/audio
@@ -115,7 +120,8 @@ storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. The internal MM8 Pa
 
 The owner resumes full MM8 implementation with subagents and at most three task worktrees. Source work continues
 on `codex/mm8` from the consolidated common build. The installed RAM-only preview remains the installed acceptance
-boundary. New source work does not enable disk profiles or save/load.
+boundary. Current source additionally supports an explicitly selected, isolated native MM8 profile as described
+below. It does not change the installed preview.
 
 The resumed source work adds:
 
@@ -137,14 +143,15 @@ The resumed source work adds:
   a whole playable session or enables MM8 save/load.
 - Lossless native character and party backing, including all 50 records, isolated record replacement and atomic
   active-index edits. Audited character accessors cover identity, spells/skills and scalar fields with their native
-  signedness. Unknown bytes stay intact; runtime reconstruction and whole-session save ownership remain open.
+  signedness. Unknown bytes stay intact. These raw APIs are distinct from the runtime and whole-session projection
+  described below.
 - Stable native recruit identities and transactional custom identity metadata registration. Additional identities
   stay unbound until extended storage, complete definition validation, Inn integration and durable saves exist.
 
 The focused input and unit controls pass, including the original starting-area recruitment route without injected
 quest bits, items, topics or membership. The larger note store and solo turn-start regression tests also fail when
-their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
-preview is unchanged by this source round.
+their repairs are reverted. Original-native import continuation, complete campaign acceptance and ordinary Mac
+acceptance remain open. The installed preview is unchanged by this source round.
 
 The 2026-12-01 service-state checkpoint passes 1,591 unit tests with three expected MM6 reference-data skips and
 all 192 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
@@ -159,13 +166,15 @@ creation, reset, by-ID insertion and audited transformations. Internal whole-ses
 A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
 native Inn dismissal/rehire. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
 MM8 helper. The installed preview is unchanged.
-The current regular MM7 suite passes 830 cases with 37 expected feature-gated skips. The preceding `a31aee8a7`
-checkpoint passes the full MM6 suite with 655 cases and 11 optional skips. The current round passes eleven focused
+The service-state checkpoint's regular MM7 suite passes 830 cases with 37 expected feature-gated skips. The preceding
+`a31aee8a7` checkpoint passes the full MM6 suite with 655 cases and 11 optional skips. The service-state checkpoint
+passes eleven focused
 MM6 bounty/save controls. All three patch-reference and inherited-Arcomage cases pass separately when enabled, leaving the
 same eight mod-specific gates as the preceding checkpoint. Focused MM7 controls cover the legacy note/recovery wire,
 targeted scrolls, hireling input and required shared-core regressions. Enabled mod controls
 retain the preceding checkpoint's evidence; exhaustive equipment catalogues and disabled extended gates are outside
-this batch. Ordinary MM8 save/profile admission, native-import continuation and Mac campaign acceptance remain open.
+that batch. The subsequent native-profile checkpoint below adds ordinary MM8 save/profile admission. Native-import
+continuation and Mac campaign acceptance remain open.
 Explicit native world-leaf codecs now distinguish concrete items, opaque null records and random markers. Detached
 actor/sprite and indoor/outdoor delta overloads preserve their native item backing. The chest adapter retains all
 140 physical owners and opaque matrix tails. Pure generated-item creation and union-preserving ID rebind helpers
@@ -237,9 +246,10 @@ MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
   offscreen captures of any map.
 - Leaving a map keeps its delta in MM8's native layout, so dungeons and exits work.
 
-Open, in rough order of what a player meets first:
+The installed-preview checkpoint retains these limitations. Later source progress is described above and below:
 
-- Saving and loading. Map deltas work, but there is no complete MM8 save codec or native-save continuation yet.
+- Saving and loading remain unavailable in that installed preview. The source explicit-profile path now has native
+  session capture and continuation controls. Original-native save imports remain unverified.
 - Full Adventurer's Inn inspection and item transfer for inactive characters. Basic hire/dismiss/rehire is added in
   the resumed source work.
 - The game menu, rest, books, character screen and dialogue background still use MM7 layouts. The resumed source
@@ -315,8 +325,9 @@ spell IDs translate at their wire boundaries, and removed opaque sprite metadata
 indexes. Arcomage win/loss totals now have their native Party owner. Retained recapture preserves unknown archive
 entries and checks whole-packet provenance instead of minting fresh backing after load.
 Source now includes an internal direct saved-world restore path, with paused publication, geometry/tile/EVT
-preflight, preserved entity state and RNG restoration before map callbacks. The preview's ordinary save/load actions
-remain closed. An internal title-owned atomic `.mm8` file layer passes separate-process indoor/outdoor save/reload,
+preflight, preserved entity state and RNG restoration before map callbacks. Installed and no-profile preview
+save/load actions remain closed. Explicit source profiles use the production capture, file and restore owners. A
+title-owned atomic `.mm8` file layer passes separate-process indoor/outdoor save/reload,
 read-only backup selection and refusal/quarantine controls.
 
 Native Party service ownership now includes all five bounty boards, arena selection/victories and Armageddon
@@ -332,13 +343,47 @@ metadata cannot replace a native record. The unported collection ledger still re
 
 This checkpoint also passes the full regular MM7 suite, focused MM6 bounty/save controls, an MM7 fresh-process
 save/reload pair and all twelve MM8 indoor/outdoor write, reload and failure controls. The MM6 reference-data unit
-skips and MM7 feature-gated skips remain expected. Normal profile/menu routing, native import continuation, full
-custom-character storage/UI, complete campaign acceptance and ordinary installed acceptance remain open.
+skips and MM7 feature-gated skips remain expected. Native import continuation, full custom-character storage/UI,
+complete campaign acceptance and ordinary installed acceptance remain open.
 The installed preview is unchanged.
+
+### Explicit native-profile source admission
+
+The source helper's explicit profile path now supports the native ten-row Save/Load layout, manual GUI saves, F5
+quicksave, transition autosave and Main Menu loading through the MM8 session owner. Three separate native-profile
+processes pass writer, expanded reader and retained-resave verification. They cover outdoor/indoor door travel,
+corrupt-autosave refusal with independent RAM map parking, loaded-session F5/F9, Main Menu F9, authored arrival
+dialogue, failed-write menu/byte/receipt preservation, read-only valid-backup recovery and backup-only discovery.
+The third process loads the retained resave through Main Menu and verifies its unknown archive entry.
+
+The resumed working-tree baseline passes 1,608 unit cases with three expected MM6 reference-data skips and all
+194 regular MM8 cases without skips. A fresh three-process native-profile writer, reader and retained-resave
+verification also passes. The earlier save-admission checkpoint's focused, sibling-title and twelve internal MM8
+fresh-process controls pass at their recorded revision. Current sibling-title reruns and final committed-revision
+build verification remain pending. These working-tree results do not certify the final installed candidate.
+
+The ordinary manual-save input control fails when its production routing is disconnected, then all three native
+profile processes pass after restoration. The resumed MM7 checks include the Arcomage replay with its Play click
+target adjusted for the additional progress row. Recorded RNG checkpoints and match assertions stay unchanged.
+The combined candidate still needs its final committed-revision build and sibling-title reruns.
+
+Startup checks the profile title marker, configuration/log paths and save directory before configuration writes.
+Slot IO separately rechecks its endpoints through the atomic writer. MM8 profile and game-data directories must be disjoint. The native profile path is canonicalized before filesystem startup,
+so session IO and atomic writes share one root. One Engine-owned resource bundle freezes authored NPC names/domains,
+inventory definitions, entity references and other providers before play. Saves preallocate their next receipt
+before IO and publish it only after confirmed durable writes. Missing imported provenance cannot fall back to fresh
+backing. World windows retire before Party/NPC replacement, and slot selection changes only after restore completes.
+The native MM8 Arena refuses durable saves, including autosave. Map parking remains independent of that refusal.
+
+The pure date-bank manager passes seven unit controls but remains disconnected from live event dispatch. The owned
+campaign script census finds no date instructions. Empty-bank capture/restore guards remain active, and the native
+EnableDateTimer dispatch quirk still needs an explicit policy. This does not close campaign compatibility.
 
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
+  [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
 - [Session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)
 - [Native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork owner](../src/Engine/Snapshots/MM8ForkState.h),
   [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h)
@@ -357,4 +402,4 @@ The installed preview is unchanged.
 - [AtlasApp.swift](../launcher/AtlasApp.swift), [GameBuild.swift](../launcher/GameBuild.swift)
 - [Asset readiness](mm8-assets.md), checked locally on 2026-11-27
 
-See also: [MM8 assets](mm8-assets.md), [Project overview](project-overview.md), [Open questions](open-questions.md), [Testing](testing.md)
+See also: [Full checklist](mm8-full-implementation-todo.md), [Assets](mm8-assets.md), [Overview](project-overview.md), [Open questions](open-questions.md), [Testing](testing.md)

@@ -15,6 +15,7 @@
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Timer.h"
 #include "Engine/EngineIocContainer.h"
 
@@ -78,7 +79,7 @@ void Game_QuitGameWhilePlaying(bool force_quit) {
 }
 
 void Game_OpenLoadGameDialog() {
-    if (engine->gameTitle() == GameTitle::MM8) {
+    if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
         engine->_statusBar->setEvent("Loading is unavailable in the MM8 session preview.");
         return;
     }
@@ -187,11 +188,11 @@ void Menu::EventLoop() {
                 continue;
             }
             case UIMSG_Game_OpenSaveGameDialog: {
-                if (engine->gameTitle() == GameTitle::MM8) {
+                if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
                     engine->_statusBar->setEvent("Saving is unavailable in the MM8 session preview.");
                     continue;
                 }
-                if (engine->_currentLoadedMapId == MAP_ARENA) {
+                if (isCurrentMapArena()) {
                     engine->_statusBar->setEvent(LSTR_NO_SAVING_IN_THE_ARENA);
                     pAudioPlayer->playUISound(SOUND_error);
                 } else {

@@ -31,6 +31,7 @@ static constexpr std::string_view mm8DisposableMarker = ".codex-mm8-disposable-p
 static constexpr std::string_view mm8NativeProfileMarker = ".enroth-mm8-profile";
 static constexpr std::string_view mm8ProfileWriteFilter = "MM8SessionPersistence.DISABLED_WriteNativeProfile";
 static constexpr std::string_view mm8ProfileReadFilter = "MM8SessionPersistence.DISABLED_ReloadNativeProfile";
+static constexpr std::string_view mm8ProfileVerifyFilter = "MM8SessionPersistence.DISABLED_VerifyRetainedNativeProfile";
 
 static bool matchesMm8ProfileText(const std::filesystem::path &path, std::string_view expected) {
     if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path)) ||
@@ -412,7 +413,7 @@ int platformMain(int argc, char **argv) {
             throw Exception("--offscreen-gl requires one of the title's isolated disabled capture test filters.");
         const std::string filter = GTEST_FLAG_GET(filter);
         const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter;
-        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter;
+        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||

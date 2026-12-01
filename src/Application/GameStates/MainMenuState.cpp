@@ -3,6 +3,7 @@
 #include <Media/Audio/AudioPlayer.h>
 #include <Engine/Engine.h>
 #include <Engine/SaveLoad.h>
+#include <Engine/MM8/MM8SessionProfile.h>
 #include <Engine/Resources/EngineFileSystem.h>
 #include <GUI/GUIMessageQueue.h>
 #include <GUI/GUIWindow.h>
@@ -55,7 +56,7 @@ FsmAction MainMenuState::update() {
             transition = "newGame";
             break;
         case UIMSG_MainMenu_ShowLoadWindow:
-            if (engine->gameTitle() == GameTitle::MM8) {
+            if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
                 MM_INFO("Loading is unavailable in the MM8 session preview.");
                 break;
             }
@@ -77,7 +78,7 @@ FsmAction MainMenuState::update() {
                 transition = "quickLoadGame";
                 break;
             }
-            if (engine->gameTitle() == GameTitle::MM8) {
+            if (engine->gameTitle() == GameTitle::MM8 && !mm8::startupSessionProfile()) {
                 MM_INFO("Loading is unavailable in the MM8 session preview.");
                 break;
             }
@@ -95,7 +96,8 @@ FsmAction MainMenuState::update() {
                 break;
             }
             std::string fileName = getCurrentQuickSave();
-            if (ufs->exists(fmt::format("saves/{}", fileName))) {
+            if (ufs->exists(fmt::format("saves/{}", fileName)) ||
+                (engine->gameTitle() == GameTitle::MM8 && ufs->exists(fmt::format("saves/{}.bak", fileName)))) {
                 pAudioPlayer->playUISound(SOUND_StartMainChoice02);
                 engine->_pendingLoadFileName = fileName;
                 SetCurrentMenuID(MENU_LoadingProcInMainMenu);

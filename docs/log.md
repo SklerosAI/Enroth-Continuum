@@ -300,3 +300,11 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
   title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
   capture checks pass. Source only, installed apps unchanged.
+- 2026-12-01: Added explicit isolated MM8 source-helper profiles, native save/load menus, frozen session resources
+  and preallocated provenance commits without fresh-save fallback. Three separate-process GUI save/load, travel,
+  retained-resave and read-only backup controls pass. Earlier unit/title and internal fresh-process checkpoints pass,
+  with final committed-source regression verification pending. Installed previews, native imports, full custom-character
+  persistence and campaign acceptance remain unchanged.
+- 2026-12-01: Integrated the explicit MM8 native-profile save/load bridge and exhaustive implementation checklist.
+  Fresh profile processes cover manual, quick, auto, backup and retained-entry paths. Current unit/MM8 baseline and
+  manual-routing negative controls pass. Final revision, full campaign and installed acceptance remain open.

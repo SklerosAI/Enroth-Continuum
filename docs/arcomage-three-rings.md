@@ -5,12 +5,13 @@ The trilogy artifact collection, its equipment effects, championship rewards and
 ## Integration status
 
 All three championship rings are implemented natively. MM6 adds the inherited championship and its locked
-New Sorpigal chest; MM7 and MM8 extend their existing reward chests. Matching sapphire, emerald and ruby art is
+New Sorpigal chest. MM7 and MM8 extend their existing reward chests. Matching sapphire, emerald and ruby art is
 embedded. Shared equipment effects work with title-specific item identities and skill availability.
 
-MM6 and MM7 have save ownership for championship claims. MM8's internal native session codec and atomic file layer
-now preserve ring claims and pass separate-process continuation controls. Ordinary preview save/load and public
-campaign admission remain closed. Cross-game transfers are not implemented. Source verification does not constitute ordinary owner play or campaign acceptance.
+MM6 and MM7 have save ownership for championship claims. MM8's native session codec preserves ring claims through
+GUI save/load in an explicitly selected source-helper profile, with separate-process continuation controls. The
+installed and no-profile previews remain RAM-only. Cross-game transfers and full campaign acceptance remain open.
+Source verification does not constitute ordinary owner play.
 
 The equipment-only design below supersedes the earlier Architect training and class-cap override. The rings grant
 no permanent skill ranks, skill points, trained mastery or class permissions. No ordinary training requirement changes.
@@ -112,9 +113,9 @@ is not proof that two title-native items have the same collection identity.
 
 Championship completion and ring claim are separate state. Regenerating a map, reopening a reward chest or repeating
 a hand-in must not generate another claimable ring. A ring left in a reward chest remains unclaimed and must survive
-ordinary saves. Acquisition records a durable claim where the title supports saving. MM8's internal session path
-preserves all three claim flags and per-character legacy Architect traits through an ID-keyed fork owner, paired
-with its producer schema. This is internal persistence evidence, not installed-preview save/load admission.
+ordinary saves. Acquisition records a durable claim where the title supports saving. MM8's explicit native-profile
+session path preserves all three claim flags and per-character legacy Architect traits through an ID-keyed fork
+owner, paired with its producer schema. Installed-preview save/load remains closed.
 
 MM7's existing save extension preserves its claim independently of the optional random-artifact ledger. Earlier
 Architect training-permission flags are legacy save data, not a new class permission. Regression coverage preserves its saved raw training without using those legacy flags to clamp skills or grant permissions.

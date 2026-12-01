@@ -33,7 +33,7 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
 #elif defined(EC_MM7_ONLY)
     app->add_option("--game", game, "Game to launch: mm7 only.")->option_text("GAME");
 #elif defined(EC_MM8_ONLY)
-    app->add_option("--game", game, "Game to launch: mm8 session preview only. Saving is unavailable.")->option_text("GAME");
+    app->add_option("--game", game, "Game to launch: mm8 only. Use --user-path for a separate persistent session profile.")->option_text("GAME");
 #else
     app->add_option("--game", game, "Game to select: mm6, mm7 or mm8 (runtime unavailable). Defaults to mm7.")->option_text("GAME");
 #endif
@@ -101,7 +101,7 @@ OpenEnrothOptions OpenEnrothOptions::parse(int argc, char **argv) {
         throw Exception("This MM8 app only accepts --game mm8.");
     result.gameTitle = GameTitle::MM8;
     result.mm8SessionPreview = true;
-    result.ramFsUserData = true;
+    result.ramFsUserData = result.userPath.isEmpty();
 #else
     if (game == "mm6") {
         result.gameTitle = GameTitle::MM6;

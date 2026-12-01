@@ -67,6 +67,7 @@ struct PersistentVariables {
 
 namespace mm6 { class V5FirstMapLoadAttempt; }
 namespace mm8 { class SessionRestore; }
+class MM8SessionResourceBundle;
 
 class Engine {
  public:
@@ -162,6 +163,7 @@ class Engine {
     std::string _pendingLoadFileName; // Savegame to load when the main menu FSM exits into the game loop.
     std::unique_ptr<mm6::V5FirstMapLoadAttempt> _mm6FirstMapLoadAttempt;
     std::unique_ptr<mm8::SessionRestore> _mm8SessionRestore;
+    std::unique_ptr<MM8SessionResourceBundle> _mm8SessionResources;
     OverlaySystem &_overlaySystem;
 
     std::unique_ptr<GUIMessageQueue> _messageQueue;

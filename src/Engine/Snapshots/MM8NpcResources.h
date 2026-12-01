@@ -17,3 +17,6 @@ MM8NpcContext makeMM8NpcContext(GameTitle title, const NPCStats &provider, MM8Np
  * Never substitutes for imported backing. No globals, resource loading, RNG or live state changes occur.
  */
 MM8NpcBacking captureMM8NewSessionNpcs(GameTitle title, const NPCStats &provider, MM8NpcDomains additionalValidatedDomains = {});
+
+/** Captures current rows against an already frozen authored context. Never re-derives domains or canonical names. */
+MM8NpcBacking captureMM8NewSessionNpcs(const MM8NpcContext &context, const NPCStats &provider);

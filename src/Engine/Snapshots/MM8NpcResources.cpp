@@ -46,13 +46,16 @@ MM8NpcContext makeMM8NpcContext(GameTitle title, const NPCStats &provider, MM8Np
 
 MM8NpcBacking captureMM8NewSessionNpcs(GameTitle title, const NPCStats &provider, MM8NpcDomains additionalValidatedDomains) {
     const auto context = makeMM8NpcContext(title, provider, std::move(additionalValidatedDomains));
-    if (provider.pNPCData.size() != MM8NpcBacking::npcCount)
+    return captureMM8NewSessionNpcs(context, provider);
+}
+
+MM8NpcBacking captureMM8NewSessionNpcs(const MM8NpcContext &context, const NPCStats &provider) {
+    if (provider.pNPCData.size() != MM8NpcBacking::npcCount || provider.uNumNewNPCs != MM8NpcBacking::npcCount)
         throw Exception("Fresh MM8 NPC capture requires all 551 live rows");
     MM8NpcBacking backing(Blob::fromString(std::string(MM8NpcBacking::npcByteSize, '\0')),
                           Blob::fromString(std::string(MM8NpcBacking::groupByteSize, '\0')));
     MM8NpcState staged;
-    staged.records = provider.pOriginalNPCData;
-    // Freeze the canonical authored baseline before observing live edits, never silently omit current unknowns.
+    // The context owns canonical names/domains, independently of any later changes to the original live provider.
     applyMM8NpcState(backing, context, &staged);
     staged.records = provider.pNPCData;
     staged.groups = provider.pGroups;

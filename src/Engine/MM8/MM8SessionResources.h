@@ -1,0 +1,61 @@
+#pragma once
+
+#include <memory>
+
+#include "Engine/GameTitle.h"
+#include "Engine/Snapshots/MM8NpcState.h"
+
+class Blob;
+struct ItemTable;
+struct MapTable;
+struct PortraitFrameTable;
+struct OverlayTable;
+struct MonsterStats;
+struct MonsterList;
+struct ObjectTable;
+struct SpriteFrameTable;
+struct SpellStats;
+struct HostilityTable;
+struct MM8SessionResources;
+namespace mm8 { struct PortraitRules; }
+
+/** Matching selected MM8 resources, supplied after table initialization and before any session mutations. */
+struct MM8SessionResourceInputs {
+    const Blob &originalGames;
+    const mm8::PortraitRules &portraits;
+    const ItemTable &items;
+    const MapTable &maps;
+    const PortraitFrameTable &portraitFrames;
+    const NPCStats &npcs;
+    const OverlayTable &overlays;
+    const MonsterStats &monsterStats;
+    const MonsterList &monsters;
+    const ObjectTable &objects;
+    const SpriteFrameTable &spriteFrames;
+    const SpellStats &spells;
+    const HostilityTable &hostility;
+    MM8NpcDomains additionalNpcDomains = {}; // Independently validated definitions, never inferred from live edits.
+};
+
+/**
+ * Owns copied archive bytes and resource meanings for one MM8 resource generation. Construction performs no global
+ * lookup, asset loading, RNG, session staging or live publication. Rebuild explicitly when selected definitions
+ * change, not at each capture/menu refresh. Current/custom NPC values never expand its frozen authored domains.
+ */
+class MM8SessionResourceBundle {
+ public:
+    MM8SessionResourceBundle(GameTitle title, const MM8SessionResourceInputs &inputs);
+    ~MM8SessionResourceBundle();
+    MM8SessionResourceBundle(const MM8SessionResourceBundle &) = delete;
+    MM8SessionResourceBundle &operator=(const MM8SessionResourceBundle &) = delete;
+    MM8SessionResourceBundle(MM8SessionResourceBundle &&) = delete;
+    MM8SessionResourceBundle &operator=(MM8SessionResourceBundle &&) = delete;
+
+    /** Borrow only while this immovable bundle lives. The view contains no references to the original inputs. */
+    const MM8SessionResources &view() const &;
+    const MM8SessionResources &view() const && = delete;
+
+ private:
+    struct State;
+    std::unique_ptr<State> _state;
+};

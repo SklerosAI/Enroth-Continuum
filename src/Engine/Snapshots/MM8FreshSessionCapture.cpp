@@ -77,12 +77,7 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     const auto services = makeMM8SessionServicesContext(resources);
     auto party = captureMM8FreshParty(source.party, resources.portraits, resources.inventory,
                                      resources.presentation, resources.beacons, resources.forkContext, &services);
-    auto npc = captureMM8NewSessionNpcs(GameTitle::MM8, source.npcs, resources.additionalNpcDomains);
-    MM8NpcState checkedNpcs;
-    applyMM8NpcState(npc, resources.npcs, &checkedNpcs);
-    checkedNpcs.records = source.npcs.pNPCData;
-    checkedNpcs.groups = source.npcs.pGroups;
-    captureMM8NpcState(checkedNpcs, &npc);
+    auto npc = captureMM8NewSessionNpcs(resources.npcs, source.npcs);
     const auto clock = captureMM8SessionClockPortRebased(source.clock, makeFreshMM8SessionClock());
     const auto header = makeFreshMM8SessionHeader(source.saveTitle, source.mapName, source.party.playing_time.ticks());
     MM8OverlayRecord overlays(Blob::fromString(std::string(MM8OverlayRecord::byteSize, '\0')));

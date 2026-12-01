@@ -73,6 +73,10 @@ Party-buff consumers resolve retained roster identities rather than occupied-slo
 the actual roster. Native capture still limits its byte encoding to the fifty vanilla records. Personal buffs keep
 literal native caster zero independently of either character's identity. Extended custom persistence must retain
 its own identities and references rather than squeeze them into these native metadata fields.
+Beacon metadata and preview policy are per-character owners keyed by a stable namespaced identity and slot. They
+do not require a native roster number in the leaf API. Native party composition validates its fifty reserved
+identities, while future extended instances must keep their own preview resources and persistence. Native beacon
+map indexes also remain distinct from custom stable map filenames.
 
 ## Minotaur and Minotaur Lord
 

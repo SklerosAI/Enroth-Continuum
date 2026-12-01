@@ -15,6 +15,8 @@
 #include "Engine/Snapshots/MM8PartyBuffs.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyItemStores.h"
+#include "Engine/Snapshots/MM8CharacterPresentation.h"
+#include "Engine/Snapshots/MM8CharacterBeacons.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -577,4 +579,59 @@ UNIT_TEST(MM8PartyFieldProjection, AllFiftyPersonalLifecycleStatesCaptureWithout
     EXPECT_THROW(*captured = projection->capture(), Exception);
     EXPECT_EQ(bytesOf(*captured), destination);
     EXPECT_EQ(bytesOf(*original), originalBytes);
+}
+
+UNIT_TEST(MM8PartyFieldProjection, AllFiftyPresentationAndBeaconOwnersRoundTripWithCopiedResourceBindings) {
+    auto original = std::make_unique<MM8PartyRecord>(nativeFixture());
+    const std::array<MM8PresentationExpression, 6> expressions = {{{0, PORTRAIT_INVALID}, {1, PORTRAIT_NORMAL},
+        {21, PORTRAIT_TALK}, {22, PORTRAIT_MOUTH_OPEN_WIDE}, {23, PORTRAIT_MOUTH_OPEN_A}, {24, PORTRAIT_MOUTH_OPEN_O}}};
+    const std::array<MM8PresentationTalkFrame, 4> frames = {{{21, PORTRAIT_TALK, 64_ticks, 64_ticks},
+        {22, PORTRAIT_MOUTH_OPEN_WIDE, 64_ticks, 64_ticks}, {23, PORTRAIT_MOUTH_OPEN_A, 64_ticks, 64_ticks},
+        {24, PORTRAIT_MOUTH_OPEN_O, 64_ticks, 64_ticks}}};
+    const MM8CharacterPresentationContext presentation(GameTitle::MM8, expressions, frames);
+    const std::array<MM8BeaconMapBinding, 2> maps = {{{10, "alpha.blv", static_cast<MapId>(7)}, {2, "zeta.odm", static_cast<MapId>(3)}}};
+    const MM8BeaconContext beacons(GameTitle::MM8, 30, maps);
+    std::array<MM8BeaconPreviews, 50> previews;
+    for (int roster = 0; roster < 50; ++roster) {
+        auto record = original->character(roster);
+        MM8CharacterPresentation fields;
+        fields.expression = roster % 2 ? 21 : 1;
+        fields.elapsed = 65535 - roster;
+        fields.duration = 65534 - roster;
+        fields.cachedTexture = roster % 56;
+        fields.talkFrame = 21 + roster % 4;
+        fields.talkElapsed = roster;
+        replaceMM8CharacterPresentation(fields, &record);
+        MM8CharacterBeacons slots;
+        for (int slot = 0; slot < 5; ++slot) {
+            auto &beacon = slots.beacons[slot];
+            beacon.expireTimeTicks = 1000 + roster * 5 + slot;
+            beacon.position = {roster, slot, -100};
+            beacon.yaw = -100 - roster;
+            beacon.pitch = 100 + slot;
+            beacon.unknown = 65535 - slot;
+            beacon.mapIndex = slot % 2 ? 2 : 10;
+        }
+        replaceMM8CharacterBeacons(slots, &record);
+        original->replaceCharacter(roster, record);
+        previews[roster].characterIdentity = "mm8:roster-" + std::to_string(roster);
+    }
+    auto projection = std::make_unique<MM8PartyFieldProjection>(*original, portraitRules(), inventoryContext(), presentation, beacons, previews);
+    auto captured = std::make_unique<MM8PartyRecord>(projection->capture());
+    EXPECT_EQ(bytesOf(*captured), bytesOf(*original));
+    for (int roster = 0; roster < 50; ++roster) {
+        const Character &character = projection->party().pCharacters.rosterAt(roster);
+        EXPECT_EQ(character.talkAnimation.captureState().elapsed, Duration::fromTicks(roster));
+        ASSERT_TRUE(character.vBeacons[4].has_value());
+        EXPECT_EQ(character.vBeacons[4]->unknown, 65531);
+        EXPECT_EQ(character.vBeacons[4]->mapId, static_cast<MapId>(7));
+        EXPECT_EQ(character.vBeacons[4]->_partyPos, Vec3f(roster, 4, -100));
+    }
+    projection->party().pCharacters.rosterAt(0).health = 777;
+    projection->party().pCharacters.rosterAt(48).portraitTimeLength = 65536_ticks;
+    const auto before = bytesOf(*captured);
+    EXPECT_THROW(*captured = projection->capture(), Exception);
+    EXPECT_EQ(bytesOf(*captured), before);
+    previews[49].characterIdentity = "custom:another-character";
+    EXPECT_THROW(MM8PartyFieldProjection(*original, portraitRules(), inventoryContext(), presentation, beacons, previews), Exception);
 }

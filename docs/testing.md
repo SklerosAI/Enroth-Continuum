@@ -85,6 +85,13 @@ its full metadata word, while the other personal slots refuse nonzero overlays. 
 twenty buff potions through the fifth portrait, targeted spells, nonadjacent roster membership, high Hammerhands
 capture and Haste's live weakness notification. The composed projection covers lifecycle states in all fifty records.
 An invalid native potion cursor refuses before effects, recovery or consumption, with its original backing retained.
+`MM8PartyHeader.*` distinguishes current and default dimensions, retains opaque header words and checks native widths.
+`MM8CapturePreparation.*` checks signed32 boundaries, rounding/truncation, inactive beacons and unchanged source on
+late refusal. `MM8CharacterPresentation.*` checks copied expression/talk bindings and exact RNG-free state restore.
+`MM8CharacterBeacons.*` covers raw dormant slots, full-slot cleanup, replacement word retention, map identity and
+explicit preview policy. `MM8CharacterResources.*` checks original archive order and actual portrait head/texture
+bindings. Composed controls cover these groups across all fifty records. `MM8Saves.*` includes ordinary fractional
+movement, fifth-caster beacon input, live preview validation, exact talk restore and native hazard intervals.
 `MM8CharacterUsage.*` checks native potion order,
 raw receipt/counter bits, canonical booleans and platform counter limits. The party projection composes these groups
 across inactive records too, including refusal after earlier edits. These do not activate live item producers or

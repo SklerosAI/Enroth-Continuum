@@ -309,6 +309,8 @@ struct Party {
 
     int height = 0; // Party height, 192 by default.
     int eyeLevel = 0; // Party eye level, 160 by default.
+    int mm8DefaultHeight = 192; // Native defaults remain distinct from current crouched/adjusted dimensions.
+    int mm8DefaultEyeLevel = 160;
     int radius = 0; // Party radius, 37 by default.
     int _yawGranularity = 0;
     int walkSpeed = 0; // Party walk speed, units per real time second.

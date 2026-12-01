@@ -30,6 +30,7 @@ add_library(engine_mm8_roster STATIC
     MM8RosterActions.cpp MM8RosterActions.h
     MM8WorldSource.cpp MM8WorldSource.h
     MM8PersonalBuffs.cpp MM8PersonalBuffs.h
+    MM8HazardRules.h
     MM8RecruitCatalog.cpp MM8RecruitCatalog.h
     MM8PcNames.cpp MM8PcNames.h)
 target_link_libraries(engine_mm8_roster PUBLIC engine_objects utility)

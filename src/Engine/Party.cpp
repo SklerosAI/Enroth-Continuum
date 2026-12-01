@@ -135,6 +135,8 @@ void Party::generateMM8GuildStock(HouseId house) {
 void Party::zero(bool resetMouseCursor) {
     height = engine ? engine->config->gameplay.PartyHeight.value() : 192;
     eyeLevel = engine ? engine->config->gameplay.PartyEyeLevel.value() : 160;
+    mm8DefaultHeight = height;
+    mm8DefaultEyeLevel = eyeLevel;
     radius = 37;
     _yawGranularity = 25;
     walkSpeed = engine ? engine->config->gameplay.PartyWalkSpeed.value() : 384;

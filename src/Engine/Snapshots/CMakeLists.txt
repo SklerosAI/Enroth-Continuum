@@ -13,6 +13,11 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8PartyContinuation.cpp
         MM8PartyItemStores.cpp
         MM8PartyFieldProjection.cpp
+        MM8CapturePreparation.cpp
+        MM8PartyHeader.cpp
+        MM8CharacterResources.cpp
+        MM8CharacterPresentation.cpp
+        MM8CharacterBeacons.cpp
         MM8CharacterSnapshot.cpp
         MM8CharacterResistances.cpp
         MM8CharacterBuffs.cpp
@@ -42,6 +47,11 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8PartyContinuation.h
         MM8PartyItemStores.h
         MM8PartyFieldProjection.h
+        MM8CapturePreparation.h
+        MM8PartyHeader.h
+        MM8CharacterResources.h
+        MM8CharacterPresentation.h
+        MM8CharacterBeacons.h
         MM8CharacterSnapshot.h
         MM8CharacterResistances.h
         MM8CharacterBuffs.h
@@ -67,7 +77,19 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_item_snapshot PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_item_snapshot)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_item_snapshot)
-    add_library(test_engine_mm8_party_globals OBJECT Tests/MM8PartyGlobals_ut.cpp Tests/MM8PartyFieldProjection_ut.cpp Tests/MM8PartyItemStores_ut.cpp Tests/MM8PartyContinuation_ut.cpp Tests/MM8PartyBuffs_ut.cpp Tests/MM8NpcState_ut.cpp Tests/MM8OverlaySnapshot_ut.cpp)
+    add_library(test_engine_mm8_party_globals OBJECT
+        Tests/MM8PartyGlobals_ut.cpp
+        Tests/MM8PartyFieldProjection_ut.cpp
+        Tests/MM8PartyItemStores_ut.cpp
+        Tests/MM8PartyContinuation_ut.cpp
+        Tests/MM8PartyBuffs_ut.cpp
+        Tests/MM8NpcState_ut.cpp
+        Tests/MM8OverlaySnapshot_ut.cpp
+        Tests/MM8CapturePreparation_ut.cpp
+        Tests/MM8PartyHeader_ut.cpp
+        Tests/MM8CharacterResources_ut.cpp
+        Tests/MM8CharacterPresentation_ut.cpp
+        Tests/MM8CharacterBeacons_ut.cpp)
     target_link_libraries(test_engine_mm8_party_globals PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_party_globals)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_party_globals)

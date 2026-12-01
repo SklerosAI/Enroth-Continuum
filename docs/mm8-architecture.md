@@ -332,6 +332,9 @@ unsupported encodings while raw decoding and encoding preserve them. Text edits 
 Character replacements and active-index updates copy the backing before publication. Raw active indexes/count stay
 inspectable even when malformed; semantic access requires compact, unique native indexes and matching count.
 Neither record reconstructs a runtime party or initializes a native new game from sparse known offsets.
+`MM8PartyHeader` owns the nine current/default scalar fields in the first 44 bytes, retaining its two opaque words.
+Current height and eye level are distinct from their native defaults. Detached apply does not change configuration
+or claim that arbitrary signed header values are safe for live physics.
 The audited scalar fields retain native signedness: experience is signed 64-bit, HP/SP are signed 32-bit, skill
 points are unsigned 32-bit and base/bonus levels are signed 16-bit. Wider setter arguments are range-checked before
 writing. Recovery is unsigned 16-bit in native consumers. Negative or wider runtime durations refuse capture.
@@ -342,6 +345,33 @@ than live global title dispatch. Unsupported condition slots, portrait/voice bin
 spells refuse conversion. A separate flag group maps all 512 numeric award bits and 512 player-event bits without
 award notification side effects. Checked native bit access preserves adjacent bytes and uses one-based, MSB-first
 numbering. Each field group changes only its own bytes.
+
+`MM8CharacterPresentation` owns unsigned expression, elapsed/duration and cached-face fields, plus signed talking
+elapsed time and the native frame-table index. Opaque neighboring bytes stay intact. An exact `TalkAnimation` value
+seam restores state without init, emotion playback or RNG. Copied bindings connect expressions and native talk heads
+to the actual MM8 table. Stable talking states require a nonnegative elapsed value below the head duration.
+Dormant frame zero is accepted for non-talking expressions. Unknown or overdue states remain raw-preserved and
+refuse runtime projection. Cached face indexes must fit the 56-frame bank.
+
+`MM8CharacterBeacons` owns five 28-byte records and keeps dormant slot bytes with the Character. Map identity uses
+the original zero-based Games LOD directory position, resolved through copied, unambiguous MapStats filenames.
+It never uses the sorted archive listing or MM7 map-index tables. Native cleanup clears the entire expired slot,
+including dormant payload. Set preserves the old opaque word. Preview pixels are separate resources. Explicit
+detached mode allows metadata staging, while live policy requires decoded 92 by 68 images bound to a stable character
+identity and slot. The resource-taking party projection composes these groups across all fifty records. Pixel archive
+read/write and complete live session admission remain separate owners.
+
+Checked coordinate preparation copies the Party before rounding positions halfway away from zero and truncating
+all three velocity components toward zero. It includes present beacons of inactive characters, checks finite signed32
+range before conversion and leaves live fractional pose, images, selection and RNG unchanged. This is the port's
+integer save-boundary policy. The original MM8 writer copies already-integer memory. Standing-facet validation
+against the prepared pose remains required before whole-session publication.
+
+MM8's water/lava deadline is signed32 at party offset 0x70C, despite the inherited runtime field name containing
+`6FC`. Water advances by 64 ticks and lava by 128, storing the low 32 bits before signed comparison. Negative
+rollover deadlines remain valid. MM6/MM7 retain their existing 128-tick intervals. Native indoor standing-face IDs
+are plain indexes, while outdoor IDs pack a model/local face reference. Runtime outdoor flattened face indexes need
+an explicit map correspondence and cannot be copied directly into that native field.
 
 `MM8CharacterResistances` retains eleven unsigned base words and eleven unsigned bonus words. The runtime bridge
 maps only the seven proven Fire, Air, Water, Earth, Spirit, Mind and Body pairs. The other four positions remain
@@ -599,6 +629,9 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8PartyContinuation.h](../src/Engine/Snapshots/MM8PartyContinuation.h), [MM8NpcState.h](../src/Engine/Snapshots/MM8NpcState.h)
 - [MM8PartyBuffs.h](../src/Engine/Snapshots/MM8PartyBuffs.h), [MM8OverlaySnapshot.h](../src/Engine/Snapshots/MM8OverlaySnapshot.h)
 - [MM8CharacterBuffs.h](../src/Engine/Snapshots/MM8CharacterBuffs.h), [MM8PersonalBuffs.h](../src/Engine/MM8/MM8PersonalBuffs.h)
+- [MM8PartyHeader.h](../src/Engine/Snapshots/MM8PartyHeader.h), [MM8CapturePreparation.h](../src/Engine/Snapshots/MM8CapturePreparation.h)
+- [MM8CharacterPresentation.h](../src/Engine/Snapshots/MM8CharacterPresentation.h), [MM8CharacterBeacons.h](../src/Engine/Snapshots/MM8CharacterBeacons.h)
+- [MM8CharacterResources.h](../src/Engine/Snapshots/MM8CharacterResources.h), [MM8HazardRules.h](../src/Engine/MM8/MM8HazardRules.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
 - [MM8LiveItems.h](../src/Engine/Snapshots/MM8LiveItems.h), [MM8ChestSnapshot.h](../src/Engine/Snapshots/MM8ChestSnapshot.h)

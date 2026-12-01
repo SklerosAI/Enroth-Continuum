@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <span>
 
 #include "Engine/MM8/MM8Portraits.h"
 
@@ -8,14 +9,19 @@
 #include "MM8PartyRecord.h"
 
 struct Party;
+class MM8CharacterPresentationContext;
+class MM8BeaconContext;
+struct MM8BeaconPreviews;
 
 /**
  * Detached composition of the audited native party and character field groups over original native backing.
  * Owns all fifty runtime records and their occupied order, independently of the live engine's title.
  *
  * This remains a partial field projection. Resistance and personal-buff bridges cover only their audited runtime
- * subsets and refuse unsupported representations. Beacons, presentation fields, remaining timers and
- * session resources are not reconstructed. It must not be published as a playable Party or admitted as a session save.
+ * subsets and refuse unsupported representations. The resource-taking constructor also reconstructs all fifty
+ * presentation/beacon groups with an explicit preview policy. The three-argument constructor retains those groups
+ * raw-only. Remaining timers, map validation and full session resources are separate gates. This must not be
+ * published as a playable Party or admitted as a session save.
  * No native new-game backing is fabricated. Future custom instances require extended ownership/persistence;
  * native capture refuses any roster shape other than the fifty original native records, including inactive extras.
  */
@@ -23,6 +29,10 @@ class MM8PartyFieldProjection {
  public:
     MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
                             const MM8InventoryContext &inventoryContext);
+    /** Adds all fifty presentation/beacon owners with explicit copied resources and stable native preview identities. */
+    MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
+                            const MM8InventoryContext &inventoryContext, const MM8CharacterPresentationContext &presentation,
+                            const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews);
     ~MM8PartyFieldProjection();
     MM8PartyFieldProjection(const MM8PartyFieldProjection &) = delete;
     MM8PartyFieldProjection &operator=(const MM8PartyFieldProjection &) = delete;
@@ -39,4 +49,6 @@ class MM8PartyFieldProjection {
     MM8PartyRecord _backing;
     mm8::PortraitRules _portraits;
     MM8InventoryContext _inventoryContext;
+    struct CharacterResources;
+    std::unique_ptr<CharacterResources> _characterResources;
 };

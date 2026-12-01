@@ -1,20 +1,31 @@
 #include "MM8PartyFieldProjection.h"
 
 #include <utility>
+#include <memory>
 #include <vector>
+#include <string>
 
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8CharacterSnapshot.h"
 #include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Engine/Snapshots/MM8CharacterPresentation.h"
+#include "Engine/Snapshots/MM8CharacterBeacons.h"
 #include "Engine/Snapshots/MM8CharacterResistances.h"
 #include "Engine/Snapshots/MM8CharacterUsage.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyHeader.h"
 #include "Engine/Snapshots/MM8PartyBuffs.h"
 #include "Engine/Snapshots/MM8OverlaySnapshot.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyItemStores.h"
 
 #include "Utility/Exception.h"
+
+struct MM8PartyFieldProjection::CharacterResources {
+    MM8CharacterPresentationContext presentation;
+    MM8BeaconContext beacons;
+    std::vector<MM8BeaconPreviews> previews;
+};
 
 MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
                                                const MM8InventoryContext &inventoryContext)
@@ -28,6 +39,7 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
     characters.configureForTitle(GameTitle::MM8);
     _party->pCharacters = std::move(characters);
     _party->setActiveCharacterIndex(-1);
+    applyMM8PartyHeader(backing, _party.get());
     applyMM8PartyGlobals(readMM8PartyGlobals(backing), _party.get());
     applyMM8PartyContinuation(backing, _party.get());
     applyMM8PartyItemStores(backing, _inventoryContext, _party.get());
@@ -51,6 +63,26 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
     // Selection is a transient session/UI policy, not inferred from this partial native field group.
 }
 
+MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, const mm8::PortraitRules &portraits,
+                                               const MM8InventoryContext &inventoryContext,
+                                               const MM8CharacterPresentationContext &presentation,
+                                               const MM8BeaconContext &beacons, std::span<const MM8BeaconPreviews> previews)
+    : MM8PartyFieldProjection(backing, portraits, inventoryContext) {
+    if (previews.size() != MM8PartyRecord::rosterSize)
+        throw Exception("Native MM8 character resources need a preview binding for every retained record");
+    _characterResources = std::make_unique<CharacterResources>(presentation, beacons,
+        std::vector<MM8BeaconPreviews>(previews.begin(), previews.end()));
+    for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
+        const auto &preview = _characterResources->previews[index];
+        if (preview.characterIdentity != "mm8:roster-" + std::to_string(index))
+            throw Exception("Native MM8 preview identity differs from its retained character owner");
+        Character &character = _party->pCharacters.rosterAt(index);
+        const auto record = backing.character(index);
+        applyMM8CharacterPresentation(readMM8CharacterPresentation(record), _characterResources->presentation, &character);
+        applyMM8CharacterBeacons(record, _characterResources->beacons, preview, &character);
+    }
+}
+
 MM8PartyFieldProjection::~MM8PartyFieldProjection() = default;
 
 Party &MM8PartyFieldProjection::party() {
@@ -70,6 +102,7 @@ MM8PartyRecord MM8PartyFieldProjection::capture() const {
     for (size_t slot = 0; slot < _party->pCharacters.size(); ++slot)
         members.push_back(static_cast<int>(_party->pCharacters.rosterIdAt(slot)));
     MM8PartyRecord staged = _backing;
+    captureMM8PartyHeader(*_party, _backing, &staged);
     for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
         MM8CharacterRecord record = _backing.character(index);
         const Character &character = _party->pCharacters.rosterAt(index);
@@ -81,6 +114,10 @@ MM8PartyRecord MM8PartyFieldProjection::capture() const {
         captureMM8CharacterRecovery(character, record, &record);
         captureMM8CharacterResistances(character, record, &record);
         replaceMM8CharacterBuffs(captureMM8CharacterBuffs(character), &record);
+        if (_characterResources) {
+            replaceMM8CharacterPresentation(captureMM8CharacterPresentation(character, _characterResources->presentation), &record);
+            captureMM8CharacterBeacons(character, record, _characterResources->beacons, _characterResources->previews[index], &record);
+        }
         replaceMM8CharacterUsage(captureMM8CharacterUsage(character), &record);
         captureMM8Inventory(character.inventory, record, _inventoryContext, &record);
         staged.replaceCharacter(index, record);

@@ -276,3 +276,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   cleared reset/expiry capture and lossless Hammerhands metadata across all fifty records. Invalid potion
   consumption refuses before effect/recovery publication. Unit/MM8/MM7 suites, focused MM6 controls and an MM7
   fresh-process save pair pass. Native session save admission and custom character persistence remain open.
+- 2026-12-01: Added source-bound MM8 presentation/talk state, native beacon backing/lifecycle and explicit preview
+  policy across all fifty records, copied coordinate preparation, independent party dimensions and native hazard
+  timing. Unit/MM8/MM7 controls pass. Complete session assembly, fresh backing and custom persistence remain open.

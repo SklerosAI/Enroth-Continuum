@@ -13,6 +13,7 @@ struct MM8PartyContinuation {
     std::array<int64_t, 3> velocity = {};
     int64_t stableFlightZ = 0;
     int64_t standingFacet = 0;
+    int64_t hazardDeadlineTicks = 0;
     int64_t fallStartZ = 0;
     uint64_t flying = 0;
     uint64_t partyFlags = 0;
@@ -34,7 +35,8 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
  * Atomic partial projection to a detached MM8 Party. Velocity must be exactly representable; boolean/artifact
  * encodings must be canonical. Checks explicit MM8 epoch1172 conversions and runtime regeneration interval count.
  * Safely expired ban clocks are supported; event clocks are restricted to nonnegative representable timestamps.
- * Standing facet stays raw-only pending base-map validation. No reset, observers, RNG or session publication.
+ * The hazard deadline is signed32 at native70C, including negative rollover states. Standing facet stays raw-only
+ * pending base-map validation. No reset, observers, RNG or session publication.
  */
 void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst);
 

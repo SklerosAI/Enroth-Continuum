@@ -139,7 +139,7 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,454 unit tests with three expected MM6 reference-data skips and all 181
+The latest integration checkpoint passes 1,484 unit tests with three expected MM6 reference-data skips and all 185
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals, cursor, shop/guild stock and refresh deadlines. Unsupported values refuse conversion
 while original backing is retained. Unsupported
@@ -184,6 +184,13 @@ party handles are checked before publication. Ordinary cast metadata, allocation
 visibility have native controls. Hammerhands retains its high WORD metadata without accessing memory beyond the
 owned overlay bank. Overlay animation/rendering, whole-character reset semantics, remaining character/session
 resources and justified new-game backing remain open. No save admission is enabled.
+Explicit resource bindings now compose presentation and five beacon slots for all fifty records. Native archive
+order supplies beacon map identity, and live preview policy validates character/slot images. Exact talking state
+restores without RNG. Dormant raw bytes and native cleanup/Set behavior retain their distinct owners. Coordinate
+preparation handles ordinary fractional movement and inactive beacons on a copy, leaving live pose unchanged.
+Current/default party dimensions are captured separately. The native signed water/lava deadline is captured at its
+verified offset, with 64/128-tick cadence and signed rollover. Full scene/facet validation, remaining native services,
+fresh backing and complete session assembly remain open.
 The detached character projection also includes seven audited resistance pairs, all 27 personal buff slots,
 black-potion receipts and daily Divine Intervention/Armageddon counters. Personal buffs retain literal source zero
 and Hammerhands' full overlay word. Exact cleared reset/expiry states capture without changing the live Haste

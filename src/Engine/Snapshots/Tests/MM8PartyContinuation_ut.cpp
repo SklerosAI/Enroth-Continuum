@@ -35,6 +35,7 @@ static MM8PartyContinuation runtimeFields() {
     fields.velocity = {INT32_MIN, 16777216, -123};
     fields.stableFlightZ = INT32_MAX;
     fields.standingFacet = INT32_MIN; // Raw-only: no base-map context is supplied to this bridge.
+    fields.hazardDeadlineTicks = INT32_MIN;
     fields.fallStartZ = INT32_MIN;
     fields.flying = 1;
     fields.partyFlags = UINT32_MAX;
@@ -113,6 +114,7 @@ UNIT_TEST(MM8PartyContinuation, IndependentOffsetLedgerReplacesOnlyAuditedBytes)
     for (size_t i = 0; i < 3; ++i)
         integer(0x6F0 + 4 * i, 4, fields.velocity[i]);
     integer(0x700, 4, fields.stableFlightZ);
+    integer(0x70C, 4, fields.hazardDeadlineTicks);
     integer(0x704, 4, fields.standingFacet);
     integer(0x710, 4, fields.fallStartZ);
     integer(0x714, 4, fields.flying);
@@ -137,7 +139,7 @@ UNIT_TEST(MM8PartyContinuation, WidenedRawFieldRefusalsPreserveCompleteBacking) 
     using Mutation = std::function<void(MM8PartyContinuation *)>;
     std::vector<Mutation> mutations;
     for (auto member : {&MM8PartyContinuation::yaw, &MM8PartyContinuation::pitch, &MM8PartyContinuation::stableFlightZ,
-                       &MM8PartyContinuation::standingFacet, &MM8PartyContinuation::fallStartZ}) {
+                       &MM8PartyContinuation::standingFacet, &MM8PartyContinuation::fallStartZ, &MM8PartyContinuation::hazardDeadlineTicks}) {
         mutations.push_back([member](auto *f) { f->*member = static_cast<int64_t>(INT32_MIN) - 1; });
         mutations.push_back([member](auto *f) { f->*member = static_cast<int64_t>(INT32_MAX) + 1; });
     }

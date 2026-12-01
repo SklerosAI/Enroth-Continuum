@@ -14,6 +14,7 @@
 #include "Engine/Engine.h"
 
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/Interaction.h"
 #include "Engine/AssetsManager.h"
 
@@ -1423,7 +1424,8 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
 
     // water damage
     if (pParty->uFlags & PARTY_FLAG_WATER_DAMAGE && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
-        pParty->_6FC_water_lava_timer = pParty->GetPlayingTime() + 128_ticks;
+        pParty->_6FC_water_lava_timer = engine->gameTitle() == GameTitle::MM8
+            ? mm8::nextHazardDamageDeadline(pParty->GetPlayingTime(), false) : pParty->GetPlayingTime() + 128_ticks;
         for (Character &character : pParty->pCharacters) {
             if (character.wearsItem(ITEM_RELIC_HARECKS_LEATHER) ||
                 (engine->gameTitle() == GameTitle::MM7 && character.wearsItem(ITEM_ARTIFACT_LADYS_ESCORT)) ||
@@ -1441,7 +1443,8 @@ void _494035_timed_effects__water_walking_damage__etc(Duration dt) {
 
     // lava damage
     if (pParty->uFlags & PARTY_FLAG_BURNING && !levitates && pParty->_6FC_water_lava_timer < pParty->GetPlayingTime()) {
-        pParty->_6FC_water_lava_timer = pParty->GetPlayingTime() + 128_ticks;
+        pParty->_6FC_water_lava_timer = engine->gameTitle() == GameTitle::MM8
+            ? mm8::nextHazardDamageDeadline(pParty->GetPlayingTime(), true) : pParty->GetPlayingTime() + 128_ticks;
 
         for (Character &character : pParty->pCharacters) {
             character.receiveDamage((int64_t)character.GetMaxHealth() * 0.1, DAMAGE_FIRE);

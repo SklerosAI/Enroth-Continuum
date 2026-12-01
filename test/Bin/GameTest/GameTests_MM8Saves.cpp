@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <numbers>
 #include <string>
 #include <utility>
@@ -16,14 +18,28 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
+#include "Engine/Random/Random.h"
+#include "Engine/Snapshots/MM8CapturePreparation.h"
+#include "Engine/Snapshots/MM8PartyGlobals.h"
+#include "Engine/Snapshots/MM8PartyContinuation.h"
+#include "Engine/Snapshots/MM8PartyRecord.h"
+#include "Engine/Snapshots/MM8CharacterResources.h"
+#include "Engine/Snapshots/MM8CharacterRecord.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/Tables/PortraitFrameTable.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Library/FileSystem/Interface/FileSystem.h"
+#include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
+#include "Utility/String/Ascii.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters Dagger Wound Island.
@@ -214,4 +230,155 @@ GAME_TEST(MM8Saves, PreviewRefusesPersistenceButKeepsTheLiveDungeonSession) {
     ASSERT_EQ(engine->_currentLoadedMapId, temple);
     EXPECT_EQ(chestItems(), originalChest);
     EXPECT_TRUE(!ufs->exists("saves") || ufs->ls("saves").empty());
+}
+
+GAME_TEST(MM8Saves, OrdinaryFractionalMovementPreparesNativeCoordinatesWithoutChangingLiveState) {
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    auto fractional = [] {
+        const Vec3f position = pParty->pos;
+        return std::round(position.x) != position.x || std::round(position.y) != position.y || std::round(position.z) != position.z;
+    };
+    game.pressKey(PlatformKey::KEY_LEFT);
+    game.tick(3);
+    game.releaseKey(PlatformKey::KEY_LEFT);
+    game.tick();
+    game.pressKey(PlatformKey::KEY_UP);
+    for (int frame = 0; frame < 40; ++frame) {
+        game.tick();
+        if (fractional())
+            break;
+    }
+    game.releaseKey(PlatformKey::KEY_UP);
+    ASSERT_TRUE(fractional()); // The input path must demonstrate a real source state the strict wire bridge refuses.
+    const Vec3f position = pParty->pos;
+    const Vec3f velocity = pParty->velocity;
+    const int selection = pParty->activeCharacterIndex();
+    const int random = grng->peek(1000000);
+    const int visualRandom = vrng->peek(1000000);
+    EXPECT_THROW(captureMM8PartyGlobals(*pParty), Exception);
+    auto prepared = prepareMM8CaptureCoordinates(*pParty);
+    const auto globals = captureMM8PartyGlobals(*prepared);
+    // Synthetic backing for these two field groups only, not a native new-session factory.
+    MM8PartyRecord record(Blob::fromString(std::string(MM8PartyRecord::byteSize, '\0')));
+    replaceMM8PartyGlobals(globals, &record);
+    captureMM8PartyContinuation(*prepared, record, &record);
+    EXPECT_EQ(readMM8PartyGlobals(record).position, globals.position);
+    const auto continuation = readMM8PartyContinuation(record);
+    EXPECT_EQ(continuation.velocity, (std::array<int64_t, 3>{static_cast<int64_t>(prepared->velocity.x),
+        static_cast<int64_t>(prepared->velocity.y), static_cast<int64_t>(prepared->velocity.z)}));
+    EXPECT_EQ(prepared->pos, Vec3f(std::round(position.x), std::round(position.y), std::round(position.z)));
+    EXPECT_EQ(prepared->velocity, Vec3f(std::trunc(velocity.x), std::trunc(velocity.y), std::trunc(velocity.z)));
+    EXPECT_EQ(pParty->pos, position);
+    EXPECT_EQ(pParty->velocity, velocity);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selection);
+    EXPECT_EQ(grng->peek(1000000), random);
+    EXPECT_EQ(vrng->peek(1000000), visualRandom);
+}
+
+GAME_TEST(MM8Saves, InputCreatedBeaconUsesNativeArchiveIdentityAndValidatedPreviewAfterCompaction) {
+    createHero(game);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    const std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+    for (size_t index : members)
+        if (index != 0)
+            pParty->pCharacters.rosterAt(index) = pParty->pCharacters.rosterAt(0);
+    pParty->pCharacters.setActiveRosterIds(members);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    Character &caster = pParty->pCharacters.rosterAt(28);
+    caster.setSkillValue(SKILL_WATER, CombinedSkillValue(6, MASTERY_GRANDMASTER));
+    caster.setSpellKnown(SPELL_WATER_LLOYDS_BEACON, true);
+    caster.mana = 1000;
+    caster.timeToRecovery = 0_ticks;
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(SPELL_WATER_LLOYDS_BEACON), 4);
+    game.tick(2); // Casting queues the book-open message for the next frame.
+    game.pressGuiButton("LloydsBook_Slot4");
+    game.tick();
+    if (current_screen_type != SCREEN_GAME) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    ASSERT_TRUE(caster.vBeacons[4].has_value());
+    ASSERT_NE(caster.vBeacons[4]->image, nullptr);
+    EXPECT_EQ(caster.vBeacons[4]->image->size(), Sizei(92, 68));
+    EXPECT_NO_THROW(makeMM8CharacterPresentationContext(GameTitle::MM8, *pPortraitFrameTable));
+    LodReader games(dfs->read("data/games.lod"));
+    const auto context = makeMM8BeaconContext(GameTitle::MM8, games, *pMapTable);
+    const auto nativeMap = context.runtimeMap(engine->_currentLoadedMapId);
+    EXPECT_TRUE(ascii::noCaseEquals(games.entryNameAtDirectoryIndex(nativeMap.nativeIndex + 1), nativeMap.filename));
+    games.close();
+    auto prepared = prepareMM8CaptureCoordinates(*pParty);
+    MM8CharacterRecord record;
+    MM8BeaconPreviews previews;
+    previews.policy = MM8BeaconPreviewPolicy::REQUIRE_LIVE;
+    previews.characterIdentity = "mm8:roster-28";
+    previews.images[4] = caster.vBeacons[4]->image;
+    captureMM8CharacterBeacons(prepared->pCharacters.rosterAt(28), record, context, previews, &record);
+    EXPECT_EQ(readMM8CharacterBeacons(record).beacons[4].mapIndex, nativeMap.nativeIndex);
+    Character restored;
+    applyMM8CharacterBeacons(record, context, previews, &restored);
+    ASSERT_TRUE(restored.vBeacons[4].has_value());
+    EXPECT_EQ(restored.vBeacons[4]->mapId, engine->_currentLoadedMapId);
+    EXPECT_EQ(restored.vBeacons[4]->image, caster.vBeacons[4]->image);
+    EXPECT_EQ(restored.vBeacons[4]->_partyPos, prepared->pCharacters.rosterAt(28).vBeacons[4]->_partyPos);
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 3>{49, 7, 28});
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(2), 28u);
+    EXPECT_EQ(pParty->pCharacters[2].vBeacons[4]->image, previews.images[4]);
+}
+
+GAME_TEST(MM8Saves, NativeHazardTimerUsesWaterAndLavaCadenceAndStrictExpiry) {
+    createHero(game);
+    game.runGameRoutine([&] {
+        const Time now = pParty->GetPlayingTime();
+        pParty->uFlags = PARTY_FLAG_WATER_DAMAGE;
+        pParty->_6FC_water_lava_timer = now - 1_ticks;
+        _494035_timed_effects__water_walking_damage__etc(0_ticks);
+        EXPECT_EQ(pParty->_6FC_water_lava_timer, now + 64_ticks);
+        pParty->_6FC_water_lava_timer = now;
+        const int health = pParty->pCharacters[0].health;
+        _494035_timed_effects__water_walking_damage__etc(0_ticks);
+        EXPECT_EQ(pParty->_6FC_water_lava_timer, now);
+        EXPECT_EQ(pParty->pCharacters[0].health, health);
+        pParty->uFlags = PARTY_FLAG_BURNING;
+        pParty->_6FC_water_lava_timer = now - 1_ticks;
+        _494035_timed_effects__water_walking_damage__etc(0_ticks);
+        EXPECT_EQ(pParty->_6FC_water_lava_timer, now + 128_ticks);
+    });
+}
+
+GAME_TEST(MM8Saves, NativeTalkingPresentationRestoresExactStateWithoutRandomDraws) {
+    createHero(game);
+    const auto context = makeMM8CharacterPresentationContext(GameTitle::MM8, *pPortraitFrameTable);
+    Character &hero = pParty->pCharacters[0];
+    game.runGameRoutine([&] {
+        hero.playEmotion(PORTRAIT_TALK, 512_ticks);
+        hero.talkAnimation.update(1_ticks);
+        const auto before = hero.talkAnimation.captureState();
+        const int gameplayRandom = grng->peek(1000000);
+        const int visualRandom = vrng->peek(1000000);
+        const auto fields = captureMM8CharacterPresentation(hero, context);
+        MM8CharacterRecord record;
+        replaceMM8CharacterPresentation(fields, &record);
+        Character restored;
+        applyMM8CharacterPresentation(readMM8CharacterPresentation(record), context, &restored);
+        EXPECT_EQ(restored.portrait, hero.portrait);
+        EXPECT_EQ(restored.portraitTimePassed, hero.portraitTimePassed);
+        EXPECT_EQ(restored.portraitTimeLength, hero.portraitTimeLength);
+        EXPECT_EQ(restored.talkAnimation.captureState().portrait, before.portrait);
+        EXPECT_EQ(restored.talkAnimation.captureState().elapsed, before.elapsed);
+        EXPECT_EQ(restored.talkAnimation.currentFrameIndex(), hero.talkAnimation.currentFrameIndex());
+        EXPECT_EQ(grng->peek(1000000), gameplayRandom);
+        EXPECT_EQ(vrng->peek(1000000), visualRandom);
+    });
 }

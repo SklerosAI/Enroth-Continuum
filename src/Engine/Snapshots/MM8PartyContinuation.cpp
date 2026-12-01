@@ -37,7 +37,7 @@ static void writeInteger(std::string *bytes, size_t offset, size_t width, uint64
 }
 
 static void requireWidths(const MM8PartyContinuation &fields) {
-    for (int64_t value : {fields.yaw, fields.pitch, fields.stableFlightZ, fields.standingFacet, fields.fallStartZ,
+    for (int64_t value : {fields.yaw, fields.pitch, fields.stableFlightZ, fields.standingFacet, fields.hazardDeadlineTicks, fields.fallStartZ,
                           fields.velocity[0], fields.velocity[1], fields.velocity[2]})
         if (value < INT32_MIN || value > INT32_MAX)
             throw Exception("MM8 continuation scalar exceeds its signed32 backing");
@@ -130,6 +130,7 @@ MM8PartyContinuation readMM8PartyContinuation(const MM8PartyRecord &src) {
         result.velocity[i] = readSigned(bytes, 0x6F0 + 4 * i, 4);
     result.stableFlightZ = readSigned(bytes, 0x700, 4);
     result.standingFacet = readSigned(bytes, 0x704, 4);
+    result.hazardDeadlineTicks = readSigned(bytes, 0x70C, 4);
     result.fallStartZ = readSigned(bytes, 0x710, 4);
     result.flying = readUnsigned(bytes, 0x714, 4);
     result.partyFlags = readUnsigned(bytes, 0x5BBF8, 4);
@@ -152,6 +153,7 @@ void replaceMM8PartyContinuation(const MM8PartyContinuation &fields, MM8PartyRec
     for (size_t i = 0; i < 3; ++i)
         writeInteger(&bytes, 0x6F0 + 4 * i, 4, static_cast<uint64_t>(fields.velocity[i]));
     writeInteger(&bytes, 0x700, 4, static_cast<uint64_t>(fields.stableFlightZ));
+    writeInteger(&bytes, 0x70C, 4, static_cast<uint64_t>(fields.hazardDeadlineTicks));
     writeInteger(&bytes, 0x704, 4, static_cast<uint64_t>(fields.standingFacet));
     writeInteger(&bytes, 0x710, 4, static_cast<uint64_t>(fields.fallStartZ));
     writeInteger(&bytes, 0x714, 4, fields.flying);
@@ -175,6 +177,7 @@ void applyMM8PartyContinuation(const MM8PartyRecord &src, Party *dst) {
     staged->_viewPitch = static_cast<int>(fields.pitch);
     staged->velocity = Vec3f(fields.velocity[0], fields.velocity[1], fields.velocity[2]);
     staged->sPartySavedFlightZ = static_cast<int>(fields.stableFlightZ);
+    staged->_6FC_water_lava_timer = Time::fromTicks(fields.hazardDeadlineTicks);
     staged->uFallStartZ = static_cast<int>(fields.fallStartZ);
     staged->bFlying = static_cast<unsigned int>(fields.flying);
     staged->uFlags = PartyFlags(std::bit_cast<int32_t>(static_cast<uint32_t>(fields.partyFlags)));
@@ -198,6 +201,7 @@ void captureMM8PartyContinuation(const Party &src, const MM8PartyRecord &origina
     fields.pitch = src._viewPitch;
     fields.velocity = {captureVelocity(src.velocity.x), captureVelocity(src.velocity.y), captureVelocity(src.velocity.z)};
     fields.stableFlightZ = src.sPartySavedFlightZ;
+    fields.hazardDeadlineTicks = src._6FC_water_lava_timer.ticks();
     fields.fallStartZ = src.uFallStartZ;
     fields.flying = src.bFlying;
     fields.partyFlags = std::bit_cast<uint32_t>(std::to_underlying(src.uFlags));

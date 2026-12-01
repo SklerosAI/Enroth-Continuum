@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <vector>
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -116,6 +117,72 @@ int minimum_cards_at_hand = 5;
 int quarry_bonus = 1;  // acts as effective min level
 int magic_bonus = 1;
 int zoo_bonus = 1;
+
+static std::vector<HouseId> championshipTaverns() {
+    std::vector<HouseId> result;
+    if (engine->gameTitle() == GameTitle::MM7) {
+        for (HouseId house : allArcomageTaverns())
+            result.push_back(house);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        for (int house = mm8::kFirstArcomageTavern; house <= mm8::kLastArcomageTavern; ++house)
+            result.push_back(static_cast<HouseId>(house));
+    }
+    return result;
+}
+
+std::vector<HouseId> remainingArcomageTaverns() {
+    std::vector<HouseId> result;
+    for (HouseId house : championshipTaverns()) {
+        const bool won = engine->gameTitle() == GameTitle::MM8 ?
+            pParty->mm8ArcomageWins[static_cast<int>(house) - mm8::kFirstArcomageTavern] : pParty->pArcomageWins[house];
+        if (!won)
+            result.push_back(house);
+    }
+    return result;
+}
+
+static std::string championshipSummary(size_t remaining) {
+    const size_t total = championshipTaverns().size();
+    return "Arcomage: " + std::to_string(total - remaining) + " / " + std::to_string(total) + " inns won.";
+}
+
+std::string arcomageChampionshipText() {
+    if (championshipTaverns().empty())
+        return {};
+    const std::vector<HouseId> remaining = remainingArcomageTaverns();
+    std::string text = championshipSummary(remaining.size());
+    if (remaining.empty())
+        return text + " All inns have been defeated.";
+    text += " Still to win:";
+    for (HouseId house : remaining)
+        text += "\n" + houseTable[house].name;
+    return text;
+}
+
+std::vector<std::string> arcomageChampionshipJournalEntries() {
+    const std::vector<HouseId> remaining = remainingArcomageTaverns();
+    if (engine->gameTitle() == GameTitle::MM7) {
+        if (pParty->_questBits[QBIT_ARCOMAGE_QUEST_FINISHED] ||
+            (!pParty->_questBits[QBIT_ARCOMAGE_ALL_TAVERNS_ACTIVE] && !pParty->_questBits[QBIT_ARCOMAGE_CHAMPION]))
+            return {};
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        const bool handedIn = pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)] ||
+            std::ranges::any_of(pParty->pCharacters.roster(), [](const Character &character) {
+                return character._achievedAwardsBits[static_cast<AwardId>(mm8::kArcomageChampionAward)];
+            });
+        const bool hasWin = remaining.size() != championshipTaverns().size();
+        if (handedIn || (!hasWin && !pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageActiveQuest)] &&
+                         !pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageChampionQuest)]))
+            return {};
+    } else {
+        return {};
+    }
+    std::vector<std::string> result = {championshipSummary(remaining.size()) +
+        (remaining.empty() ? " All inns defeated. Return to the championship quest giver." : " Still to win:")};
+    for (HouseId house : remaining)
+        result.push_back("Arcomage: " + houseTable[house].name);
+    return result;
+}
 
 void recordArcomageGameResult(HouseId houseId, bool playerWon) {
     if (engine->gameTitle() == GameTitle::MM6) {

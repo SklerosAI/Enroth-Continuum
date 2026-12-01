@@ -11,6 +11,7 @@ class Executable;
 
 inline constexpr int kFirstArcomageTavern = 107;
 inline constexpr int kLastArcomageTavern = 117;
+inline constexpr int kArcomageActiveQuest = 173;
 inline constexpr int kArcomageChampionQuest = 174;
 inline constexpr int kArcomageRewardQuest = 175;
 inline constexpr int kArcomageChampionAward = 41;

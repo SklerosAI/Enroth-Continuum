@@ -297,3 +297,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   fork claims/traits with paired producer-schema validation. Unit/MM8/MM7, focused MM6 and separate-process MM8
   continuation/failure controls pass. Ordinary profile admission, native imports, full custom persistence and campaign
   acceptance remain open.
+- 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
+  title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
+  capture checks pass. Source only, installed apps unchanged.

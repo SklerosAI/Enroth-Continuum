@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "Engine/Data/HouseEnums.h"
 #include "Engine/Graphics/FrameLimiter.h"
@@ -13,6 +14,12 @@
 #include "Library/Platform/Interface/PlatformEnums.h"
 
 class GraphicsImage;
+
+/** Current title's native venue ledger; MM6 keeps its separate championship implementation. */
+std::vector<HouseId> remainingArcomageTaverns();
+std::string arcomageChampionshipText();
+/** Short entries for normal quest-book pagination, shown only during a native championship quest. */
+std::vector<std::string> arcomageChampionshipJournalEntries();
 
 struct ArcomageStartConditions {
     int16_t max_tower;

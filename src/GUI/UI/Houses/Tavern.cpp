@@ -88,6 +88,8 @@ void GUIWindow_Tavern::arcomageMainDialogue() {
     std::vector<std::string> optionsText = {localization->str(LSTR_RULES), localization->str(LSTR_VICTORY_CONDITIONS)};
     if (hasArcomageDeck())
         optionsText.push_back(localization->str(LSTR_PLAY));
+    if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8)
+        optionsText.push_back("Championship progress");
 
     drawOptions(optionsText, colorTable.PaleCanary);
 }
@@ -203,6 +205,9 @@ void GUIWindow_Tavern::houseSpecificDialogue() {
       case DIALOGUE_TAVERN_ARCOMAGE_RESULT:
         arcomageResultDialogue();
         break;
+      case DIALOGUE_TAVERN_ARCOMAGE_PROGRESS:
+        DrawDialoguePanel(arcomageChampionshipText());
+        break;
       case DIALOGUE_TAVERN_REST:
         restDialogue();
         break;
@@ -230,12 +235,14 @@ std::vector<DialogueId> GUIWindow_Tavern::listDialogueOptions() {
         if (engine->gameTitle() == GameTitle::MM8)
             return mm8TaughtSkillDialogues();
         return {DIALOGUE_LEARN_STEALING, DIALOGUE_LEARN_TRAP_DISARM, DIALOGUE_LEARN_PERCEPTION};
-      case DIALOGUE_TAVERN_ARCOMAGE_MAIN:
-        if (hasArcomageDeck()) {
-            return {DIALOGUE_TAVERN_ARCOMAGE_RULES, DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS, DIALOGUE_TAVERN_ARCOMAGE_RESULT};
-        } else {
-            return {DIALOGUE_TAVERN_ARCOMAGE_RULES, DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS};
-        }
+      case DIALOGUE_TAVERN_ARCOMAGE_MAIN: {
+        std::vector<DialogueId> options = {DIALOGUE_TAVERN_ARCOMAGE_RULES, DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS};
+        if (hasArcomageDeck())
+            options.push_back(DIALOGUE_TAVERN_ARCOMAGE_RESULT);
+        if (engine->gameTitle() == GameTitle::MM7 || engine->gameTitle() == GameTitle::MM8)
+            options.push_back(DIALOGUE_TAVERN_ARCOMAGE_PROGRESS);
+        return options;
+      }
       default:
         return {};
     }
@@ -248,7 +255,8 @@ void GUIWindow_Tavern::updateDialogueOnEscape() {
     }
     if (_currentDialogue == DIALOGUE_TAVERN_ARCOMAGE_RULES ||
         _currentDialogue == DIALOGUE_TAVERN_ARCOMAGE_VICTORY_CONDITIONS ||
-        _currentDialogue == DIALOGUE_TAVERN_ARCOMAGE_RESULT) {
+        _currentDialogue == DIALOGUE_TAVERN_ARCOMAGE_RESULT ||
+        _currentDialogue == DIALOGUE_TAVERN_ARCOMAGE_PROGRESS) {
         _currentDialogue = DIALOGUE_TAVERN_ARCOMAGE_MAIN;
         return;
     }

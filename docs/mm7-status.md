@@ -59,6 +59,10 @@ The Architect reward preserves Gina Barnes's native championship chest contents.
 projection and the compatible three-ring set do not change trained skills or class caps. Native potion mixing and
 permanent-stat potion limits are retained. See [the collection](arcomage-three-rings.md).
 
+MM7's native championship now lists the remaining 13 inns through a barkeep progress option and paginated quest
+book reminders. Focused input checks cover count updates, native save/reload and Gina's hand-in. Hidden captures
+verify the barkeep list and journal pagination. This source follow-up is not installed yet.
+
 ## Historical November 26 replacement
 
 The earlier installed Atlas exactly matched the verified `6e779e1dd` candidate, including file contents, modes and symlinks.

@@ -36,6 +36,7 @@
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/Lighting.h"
 #include "Engine/Graphics/MM8OutdoorTiles.h"
+#include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/Graphics/LightsStack.h"
 #include "Engine/Graphics/ParticleEngine.h"
 #include "Engine/Graphics/Sprites.h"
@@ -2044,6 +2045,62 @@ void loadAndPrepareODM(MapId mapid, bool bLoading) {
         const DecorationData *decoration = pDecorationTable->decoration(pLevelDecorations[decorIdx].uDecorationDescID);
         pAudioPlayer->playSound(decoration->uSoundID, SOUND_MODE_PID, Pid(OBJECT_Decoration, decorIdx));
     }
+}
+
+static void prepareRestoredMM8OutdoorDecorations() {
+    decorationsWithSound.clear();
+    int eventVariable = 0;
+    for (size_t i = 0; i < pLevelDecorations.size(); i++) {
+        auto &decor = pLevelDecorations[i];
+        const auto *definition = pDecorationTable->decoration(decor.uDecorationDescID);
+        if (definition->uSoundID != SOUND_Invalid)
+            decorationsWithSound.push_back(i);
+        // eventVarId is derived from authored order. Saved visibility and every other flag remain authoritative.
+        if (!decor.uEventID && decor.IsInteractive() && eventVariable < 124)
+            decor.eventVarId = eventVariable++;
+    }
+}
+
+void loadAndPrepareRestoredMM8ODM(MapId mapid, const OutdoorLocation_MM8 &base, const OutdoorDelta_MM8 &delta,
+                                 const TileTable &selectedTiles, const MM8InventoryContext &inventory,
+                                 std::span<const Sizei> chestSizes) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !isMapOutdoor(GameTitle::MM8, mapid) ||
+        engine->_currentLoadedMapId != mapid)
+        throw Exception("Restored MM8 outdoor construction needs the selected MM8 map identity");
+    validateMM8OutdoorGeometry(base, delta, selectedTiles);
+    validateMM8MapDelta(base, delta, inventory, chestSizes);
+    // Resolve names/copy the bank before touching live map owners. The caller stages table IO separately.
+    TileTable tiles = selectedTiles;
+    const std::string &filename = pMapTable->pInfos[mapid].fileName;
+    if (!filename.ends_with(".odm") || filename.size() <= 4)
+        throw Exception("Restored MM8 outdoor map has no canonical minimap identity");
+
+    pOutdoor->decal_builder->Reset(0);
+    engine->particle_engine->ResetParticles();
+    pOutdoor->Release();
+    *pTileTable = std::move(tiles);
+    uCurrentlyLoadedLevelType = LEVEL_OUTDOOR;
+    pOutdoor->mm8TileTable = static_cast<unsigned char>(base.description.back());
+    reconstruct(base, pOutdoor, GameTitle::MM8);
+    reconstruct(delta, pOutdoor, inventory, chestSizes);
+    viewparams->location_minimap = assets->getIcon(std::string_view(filename).substr(0, filename.size() - 4));
+    pOutdoor->sky_texture = assets->getBitmap(pOutdoor->weather.skyTextureName);
+    if (engine->config->graphics.SeasonsChange.value())
+        pOutdoor->pTerrain.changeSeason(pParty->uCurrentMonth, GameTitle::MM8);
+    prepareRestoredMM8OutdoorDecorations();
+    // Rebuild purely visual snow positions deterministically; neither gameplay nor visual RNG is advanced here.
+    const int width = std::max(1, pViewport.w);
+    const int height = std::max(1, pViewport.h);
+    for (size_t i = 0; i < pWeather->Screen_Coord.size(); i++)
+        pWeather->Screen_Coord[i] = {pViewport.x + (static_cast<int>(i) * 37) % width,
+                                   pViewport.y + (static_cast<int>(i) * 53) % height};
+    pWeather->bRenderSnow = false;
+    pCamera3D->_viewYaw = pParty->_viewYaw;
+    pCamera3D->_viewPitch = pParty->_viewPitch;
+    pOutdoor->UpdateSunlightVectors();
+    pOutdoor->UpdateFog();
+    MM7Initialization(); // Only derived outdoor render parameters; not Engine::_461103_load_level_sub.
+    viewparams->_443365();
 }
 
 // returns 0xXXYYZZ fog color

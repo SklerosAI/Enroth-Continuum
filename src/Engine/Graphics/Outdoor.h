@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <span>
 #include <vector>
 #include <string>
 
@@ -21,6 +22,10 @@
 struct DecalBuilder;
 struct SpellFxRenderer;
 struct TileData;
+class TileTable;
+class MM8InventoryContext;
+struct OutdoorLocation_MM8;
+struct OutdoorDelta_MM8;
 struct RenderVertexSoft;
 struct ODMRenderParams;
 
@@ -126,6 +131,17 @@ void ODM_ProcessPartyActions();
  * @offset 0x4610AA
  */
 void loadAndPrepareODM(MapId mapid, bool bLoading);
+
+/**
+ * Constructs the already staged saved MM8 outdoor world directly, with no map/table reads, respawn, item arrangement,
+ * encounters, actor initialization, placement or map callbacks. Caller supplies the exact selected tile bank and
+ * validated session/resource owners. Assets/decor/camera/weather are derived; authoritative entity state is retained.
+ * Raw geometry and item/reference preflight precede publication. Later asset/allocation failures are not a rollback
+ * transaction; the restore coordinator owns that boundary and admission. Does not index or constrain party identities.
+ */
+void loadAndPrepareRestoredMM8ODM(MapId mapid, const OutdoorLocation_MM8 &base, const OutdoorDelta_MM8 &delta,
+                                 const TileTable &selectedTiles, const MM8InventoryContext &inventory,
+                                 std::span<const Sizei> chestSizes);
 Color GetLevelFogColor();
 
 void sub_481ED9_MessWithODMRenderParams();

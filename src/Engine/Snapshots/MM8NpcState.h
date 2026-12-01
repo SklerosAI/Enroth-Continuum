@@ -71,13 +71,14 @@ struct MM8NpcState {
     friend void captureMM8NpcState(const MM8NpcState &, MM8NpcBacking *);
     std::optional<MM8NpcBacking> _original;
     std::optional<MM8NpcContext> _context;
-    std::vector<std::array<int, 6>> _unownedBaseline;
+    std::vector<std::array<int, 3>> _unownedBaseline;
 };
 
 /**
- * Stages all551 records and51groups. Row0 requires null saved pointer and neutral runtime sentinel, but all its other
- * raw words stay opaque. Rows1..550 bind canonical names regardless of saved pointer. Proven fields replace existing
- * runtime values; Fame/Rep/TellsNews/Sex/UsedSpell/NewsTopic retain existing runtime values (or authored defaults).
+ * Stages all551 records and51groups. Row0 requires null saved pointer and neutral runtime sentinel except its owned
+ * signed32 UsedSpell counter; all other row0 raw words stay opaque. Rows1..550 bind canonical names regardless of
+ * saved pointer. Reputation and UsedSpell retain full signed32 values; Sex supports only canonical0/1. Unproven
+ * Fame/TellsNews/NewsTopic retain existing runtime values (or authored defaults).
  */
 void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM8NpcState *dst);
 

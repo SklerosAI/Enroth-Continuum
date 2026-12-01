@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cstdint>
 #include <functional>
 #include <span>
 #include <string>
@@ -52,7 +54,7 @@ static MM8NpcBacking fixture() {
     for (int i = 1; i < MM8NpcBacking::npcCount; ++i) {
         // Saved pointers are zero, one, high-bit stale addresses, independent of authored name presence.
         result.setDword(i, 0, i % 3 == 0 ? 0 : i % 3 == 1 ? 1 : 0xfedcba98);
-        for (size_t offset : {4, 20, 24, 28, 32, 40, 44, 48, 52, 56, 60})
+        for (size_t offset : {4, 20, 24, 28, 32, 40, 44, 48, 52, 56, 60, 64})
             result.setDword(i, offset, 0);
     }
     for (int i = 0; i < MM8NpcBacking::groupCount; ++i)
@@ -128,10 +130,10 @@ TEST(MM8NpcState, CopiedCanonicalNamesIgnoreSavedPointersAndRetainExistingUnowne
         SCOPED_TRACE(i);
         EXPECT_EQ(state.records[i].name, expectedNames[i].name);
         EXPECT_EQ(state.records[i].fame, 31);
-        EXPECT_EQ(state.records[i].rep, -400);
+        EXPECT_EQ(state.records[i].rep, std::bit_cast<int32_t>(source.dword(i, 16)));
         EXPECT_EQ(state.records[i].field_24, -2);
-        EXPECT_EQ(state.records[i].sex, SEX_FEMALE);
-        EXPECT_EQ(state.records[i].hasUsedAbility, 5);
+        EXPECT_EQ(state.records[i].sex, SEX_MALE);
+        EXPECT_EQ(state.records[i].hasUsedAbility, std::bit_cast<int32_t>(source.dword(i, 68)));
         EXPECT_EQ(state.records[i].newsTopic, 7);
     }
     EXPECT_EQ(state.groups[0], 65535);
@@ -149,6 +151,9 @@ TEST(MM8NpcState, IsolatedMutableFieldsRetainPointersAndEveryUnownedWireWord) {
     NPCData &npc = state.records[550];
     npc.portraitId = 2;
     npc.flags = NpcFlags(0xfedcba98); // Includes hired and unnamed native bits, independent of any active roster.
+    npc.rep = INT32_MIN;
+    npc.sex = SEX_FEMALE;
+    npc.hasUsedAbility = INT32_MAX;
     npc.house = static_cast<HouseId>(2);
     npc.profession = static_cast<NpcProfession>(2);
     npc.greetingIndex = 2;
@@ -164,6 +169,9 @@ TEST(MM8NpcState, IsolatedMutableFieldsRetainPointersAndEveryUnownedWireWord) {
     for (size_t offset : {4, 20, 24, 28})
         expected.setDword(550, offset, 2);
     expected.setDword(550, 8, 0xfedcba98);
+    expected.setDword(550, 16, 0x80000000);
+    expected.setDword(550, 64, 1);
+    expected.setDword(550, 68, INT32_MAX);
     expected.setDword(550, 32, 1);
     expected.setDword(550, 40, 602);
     expected.setDword(550, 44, 649);
@@ -185,6 +193,12 @@ TEST(MM8NpcState, ContextRequiresNativeShapeTitleSentinelAndExplicitUniqueDomain
     EXPECT_THROW((MM8NpcContext(GameTitle::MM7, names, domains())), Exception);
     EXPECT_THROW((MM8NpcContext(GameTitle::MM8, std::span(names).first(501), domains())), Exception);
     names[0].name = "Unowned row0 name";
+    EXPECT_THROW((MM8NpcContext(GameTitle::MM8, names, domains())), Exception);
+    names = authored();
+    names[0].hasUsedAbility = 1; // Only the runtime sentinel, not the authored context, owns this counter.
+    EXPECT_THROW((MM8NpcContext(GameTitle::MM8, names, domains())), Exception);
+    names = authored();
+    names[550].sex = static_cast<Sex>(2);
     EXPECT_THROW((MM8NpcContext(GameTitle::MM8, names, domains())), Exception);
     names = authored();
     names[550].dialogue_6_evt_id = 777;
@@ -210,6 +224,8 @@ TEST(MM8NpcState, LateApplyRefusalsLeaveExistingRuntimeAndRetainedOwnerUnchanged
             [](auto *b) { b->setDword(550, 4, 1); }, // Explicit allowed IDs are sparse, not ordinal ranges.
             [](auto *b) { b->setDword(550, 20, 0xffffffff); }, [](auto *b) { b->setDword(550, 24, 3); },
             [](auto *b) { b->setDword(550, 28, 3); }, [](auto *b) { b->setDword(550, 60, 777); },
+            [](auto *b) { b->setDword(550, 64, 2); }, [](auto *b) { b->setDword(550, 64, 256); },
+            [](auto *b) { b->setDword(550, 64, 0xffffffff); },
             [](auto *b) { b->setGroup(50, 2); }}) {
         auto bad = original;
         mutate(&bad);
@@ -231,8 +247,8 @@ TEST(MM8NpcState, EveryUnownedRuntimeEditAndLateOwnedFailureRefuseCaptureAtomica
     MM8NpcState state;
     applyMM8NpcState(original, context(), &state);
     for (const auto &mutate : std::vector<std::function<void(NPCData *)>>{
-            [](auto *n) { ++n->fame; }, [](auto *n) { --n->rep; }, [](auto *n) { ++n->field_24; },
-            [](auto *n) { n->sex = SEX_FEMALE; }, [](auto *n) { ++n->hasUsedAbility; }, [](auto *n) { ++n->newsTopic; },
+            [](auto *n) { ++n->fame; }, [](auto *n) { ++n->field_24; }, [](auto *n) { ++n->newsTopic; },
+            [](auto *n) { n->sex = static_cast<Sex>(2); }, [](auto *n) { n->sex = static_cast<Sex>(255); },
             [](auto *n) { n->name = "Renamed"; }, [](auto *n) { n->dialogue_6_evt_id = 777; },
             [](auto *n) { n->portraitId = 0xffffffff; }, [](auto *n) { n->house = static_cast<HouseId>(-1); },
             [](auto *n) { n->profession = static_cast<NpcProfession>(-1); }, [](auto *n) { n->greetingIndex = -1; }}) {
@@ -244,11 +260,13 @@ TEST(MM8NpcState, EveryUnownedRuntimeEditAndLateOwnedFailureRefuseCaptureAtomica
         EXPECT_EQ(bytes(output.npcBytes()), bytes(before.npcBytes()));
         EXPECT_EQ(bytes(output.groupBytes()), bytes(before.groupBytes()));
     }
-    for (int kind = 0; kind < 3; ++kind) {
+    for (int kind = 0; kind < 5; ++kind) {
         auto changed = state;
         if (kind == 0) changed.records[0].flags |= NPC_HIRED;
         if (kind == 1) changed.groups[50] = 2;
         if (kind == 2) changed.records.resize(501);
+        if (kind == 3) changed.records[0].rep = -1;
+        if (kind == 4) changed.records[0].sex = SEX_FEMALE;
         auto output = patterned();
         const auto before = output;
         EXPECT_THROW(captureMM8NpcState(changed, &output), Exception);
@@ -275,4 +293,42 @@ TEST(MM8NpcState, MissingContextOrOutputRefusesWithoutPublishing) {
     EXPECT_THROW(applyMM8NpcState(original, retained, &state), Exception);
     expectSame(state, before);
     EXPECT_EQ(moved.npcBytes().size(), MM8NpcBacking::npcByteSize);
+}
+
+TEST(MM8NpcState, SignedReputationAndAll551DailyCountersPersistWithoutNormalizingOtherWords) {
+    auto original = fixture();
+    const std::array<uint32_t, 3> signedBits = {0x80000000, 0x7fffffff, 0xffffffff};
+    for (int i = 0; i < MM8NpcBacking::npcCount; ++i) {
+        original.setDword(i, 68, signedBits[i % signedBits.size()]);
+        if (i != 0) {
+            original.setDword(i, 16, signedBits[(i + 1) % signedBits.size()]);
+            original.setDword(i, 64, i % 2);
+        }
+    }
+    MM8NpcState state;
+    applyMM8NpcState(original, context(), &state);
+    ASSERT_EQ(state.records[0].hasUsedAbility, INT32_MIN);
+    for (int i = 0; i < MM8NpcBacking::npcCount; ++i) {
+        SCOPED_TRACE(i);
+        EXPECT_EQ(state.records[i].hasUsedAbility, std::bit_cast<int32_t>(original.dword(i, 68)));
+        if (i != 0) {
+            EXPECT_EQ(state.records[i].rep, std::bit_cast<int32_t>(original.dword(i, 16)));
+            EXPECT_EQ(std::to_underlying(state.records[i].sex), i % 2);
+        }
+    }
+    auto output = patterned();
+    captureMM8NpcState(state, &output);
+    EXPECT_EQ(bytes(output.npcBytes()), bytes(original.npcBytes()));
+    // Native daily cleanup clears all551 full-width counters, including the otherwise opaque sentinel row.
+    auto expected = original;
+    for (int i = 0; i < MM8NpcBacking::npcCount; ++i) {
+        state.records[i].hasUsedAbility = 0;
+        expected.setDword(i, 68, 0);
+    }
+    captureMM8NpcState(state, &output);
+    EXPECT_EQ(bytes(output.npcBytes()), bytes(expected.npcBytes()));
+    EXPECT_EQ(bytes(output.groupBytes()), bytes(original.groupBytes()));
+    MM8NpcState reloaded;
+    applyMM8NpcState(output, context(), &reloaded);
+    expectSame(reloaded, state);
 }

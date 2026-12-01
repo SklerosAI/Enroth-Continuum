@@ -492,6 +492,8 @@ static bool equipMM8RosterItem(Character &character, const Item &item) {
  */
 static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharacter &record) {
     character.name = record.name;
+    character.mm8Biography = record.biography;
+    character.mm8RosterReceiptBit = record.questBit;
     character.classType = record.classType;
     character.uBirthYear = record.birthYear;
     character.uCurrentFace = character.uPrevFace = record.picture;
@@ -538,6 +540,7 @@ static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharac
 void Party::createDefaultParty() {
     if (engine->gameTitle() == GameTitle::MM8) {
         Character &hero = pCharacters.rosterAt(0);
+        hero.mm8RosterReceiptBit = roster[0].questBit;
         hero.uLevel = 1;
         hero.uCurrentFace = hero.uPrevFace = 1;
         hero.uVoiceID = hero.uPrevVoiceID = 1;

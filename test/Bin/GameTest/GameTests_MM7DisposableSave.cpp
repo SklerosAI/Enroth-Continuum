@@ -434,10 +434,16 @@ GAME_TEST(MM7SaveCapture, LegacySnapshotKeepsNoteAndRecoveryWidths) {
 
     auto restored = std::make_unique<Party>(*pParty);
     restored->pTurnBasedCharacterRecoveryTimes.fill(999_ticks);
+    restored->pCharacters[0].mm8Biography = "Synthetic title-owned identity";
+    restored->pCharacters[0].mm8RosterReceiptBit = 449;
+    restored->pCharacters[0].mm8SpellbookPage = 11;
     reconstruct(*wire, restored.get());
     EXPECT_TRUE(restored->hasAutonote(1));
     EXPECT_TRUE(restored->hasAutonote(208));
     for (size_t i = 0; i < wire->turnBasedPlayerRecoveryTimes.size(); i++)
         EXPECT_EQ(restored->pTurnBasedCharacterRecoveryTimes[i], Duration::fromTicks(123 + i));
     EXPECT_EQ(restored->pTurnBasedCharacterRecoveryTimes.back(), 0_ticks);
+    EXPECT_TRUE(restored->pCharacters[0].mm8Biography.empty());
+    EXPECT_EQ(restored->pCharacters[0].mm8RosterReceiptBit, 0);
+    EXPECT_EQ(restored->pCharacters[0].mm8SpellbookPage, 0);
 }

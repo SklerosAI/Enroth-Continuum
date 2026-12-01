@@ -348,6 +348,8 @@ class Character {
     CharacterConditions conditions;
     uint64_t experience = 0;
     std::string name;
+    std::string mm8Biography;
+    int mm8RosterReceiptBit = 0; // Native signed16 field. Custom recruit receipts do not reuse native quest bits.
     Sex uSex = SEX_MALE;
     Class classType = CLASS_KNIGHT;
     uint8_t uCurrentFace = 0;

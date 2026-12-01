@@ -79,6 +79,9 @@ static std::vector<int> backpack(const Character &character) {
 GAME_TEST(MM8Recruitment, RecruitCarriesRosterRecord) {
     // A recruit joined as a blank character, because new game never read roster.txt.
     createHero(game);
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(2).mm8Biography.empty());
+    ASSERT_EQ(pParty->pCharacters.rosterAt(2).mm8RosterReceiptBit, 402);
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).mm8RosterReceiptBit, 400);
     auto namesTape = charTapes.custom([](const Character &character) { return character.name; });
     auto classesTape = charTapes.custom([](const Character &character) { return character.classType; });
     auto levelsTape = charTapes.custom([](const Character &character) { return static_cast<int>(character.uLevel); });

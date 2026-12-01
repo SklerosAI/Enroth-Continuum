@@ -5250,6 +5250,8 @@ Character::Character() {
 
 void Character::Zero() {
     name = std::string();
+    mm8Biography.clear();
+    mm8RosterReceiptBit = 0;
     uSex = SEX_MALE;
     classType = CLASS_KNIGHT;
     uCurrentFace = uPrevFace = 0;
@@ -5304,6 +5306,7 @@ void Character::Zero() {
     bHaveSpell.fill(false);
     mm8KnownSpells.fill(false);
     lastOpenedSpellbookPage = MAGIC_SCHOOL_FIRE;
+    mm8SpellbookPage = 0;
     uQuickSpell = SPELL_NONE;
     uNumDivineInterventionCastsThisDay = 0;
     uNumArmageddonCasts = 0;

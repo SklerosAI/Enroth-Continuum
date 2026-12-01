@@ -39,6 +39,17 @@ class HitMap {
         }
     }
 
+    /** Adds an explicitly rectangular hit owner, including transparent pixels. Empty rectangles add nothing. */
+    void addRect(Recti rect, T value) {
+        if (rect.w <= 0 || rect.h <= 0)
+            return;
+        _entries.emplace_back(rect, std::move(value));
+        if (_entries.size() == 1)
+            _bounds = rect;
+        else
+            _bounds |= rect;
+    }
+
     /**
      * Clear all images from the canvas.
      */
@@ -63,6 +74,12 @@ class HitMap {
         for (auto it = _entries.rbegin(); it != _entries.rend(); ++it) {
             const Entry &entry = *it;
 
+            if (!entry.image) {
+                if (entry.rect.contains(point))
+                    return entry.value;
+                continue;
+            }
+
             Pointi relativePos = point - entry.position;
             if (entry.image->rgba().geometry().contains(relativePos)) {
                 Color color = entry.image->rgba()[relativePos];
@@ -78,9 +95,11 @@ class HitMap {
     struct Entry {
         Pointi position;
         GraphicsImage *image = nullptr;
+        Recti rect;
         T value;
 
         Entry(Pointi pos, GraphicsImage *img, T val) : position(pos), image(img), value(val) {}
+        Entry(Recti rectangle, T val) : rect(rectangle), value(std::move(val)) {}
     };
 
     std::vector<Entry> _entries;

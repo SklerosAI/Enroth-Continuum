@@ -39,6 +39,7 @@
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/MM6PaperdollArt.h"
+#include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/UIInventory.h"
 
 #include "Io/Mouse.h"
@@ -206,14 +207,14 @@ void set_default_ui_skin_colors() {
     ui_house_player_cant_interact_color = colorTable.PaleCanary;
 }
 
-GraphicsImage *paperdoll_drhs[4];
-GraphicsImage *paperdoll_dlhus[4];
-GraphicsImage *paperdoll_dlhs[4];
+GraphicsImage *paperdoll_drhs[5];
+GraphicsImage *paperdoll_dlhus[5];
+GraphicsImage *paperdoll_dlhs[5];
 GraphicsImage *paperdoll_dbods[5];
 IndexedArray<std::array<std::array<GraphicsImage *, 3>, 17>, BODY_TYPE_FIRST, BODY_TYPE_LAST> paperdoll_armor_texture;  // 0x511294
 // int paperdoll_array_51132C[165];
 GraphicsImage *paperdoll_dlaus[5];
-GraphicsImage *paperdoll_dlads[4];
+GraphicsImage *paperdoll_dlads[5];
 GraphicsImage *paperdoll_flying_feet[27];      // 005115E0
 IndexedArray<std::array<GraphicsImage *, 6>, BODY_TYPE_FIRST, BODY_TYPE_LAST> paperdoll_boots_texture;  // 511638
 IndexedArray<std::array<GraphicsImage *, 10>, BODY_TYPE_FIRST, BODY_TYPE_LAST> paperdoll_cloak_collar_texture;
@@ -562,6 +563,8 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
 
     if (engine->gameTitle() == GameTitle::MM6) {
         createMM6CharacterScreenButtons(this);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        createMM8CharacterScreenButtons(this);
     } else {
         pCharacterScreen_StatsBtn = CreateButton(pViewport.topLeft() + Pointi(12, 308),
                                                  paperdoll_dbrds[9]->size(), BUTTON_TYPE_NORMAL, 0,
@@ -598,9 +601,9 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
     ui_character_skills_background = assets->getIcon("fr_skill");
     ui_character_awards_background = assets->getIcon("fr_award");
     ui_character_stats_background = assets->getIcon("fr_stats");
-    ui_character_inventory_background_strip = assets->getIcon("fr_strip");
+    ui_character_inventory_background_strip = engine->gameTitle() == GameTitle::MM8 ? nullptr : assets->getIcon("fr_strip");
 
-    scrollstop = assets->getIcon("con_x");
+    scrollstop = engine->gameTitle() == GameTitle::MM8 ? nullptr : assets->getIcon("con_x");
 }
 
 void GUIWindow_CharacterRecord::releaseAwardsScrollBar() {
@@ -656,7 +659,8 @@ void GUIWindow_CharacterRecord::Update() {
                 drawMM6StatsTab(this, player);
             } else {
                 CharacterUI_StatsTab_Draw(player);
-                render->DrawQuad2D(assets->getIcon("ib-cd1-d"), pCharacterScreen_StatsBtn->rect.topLeft());
+                if (engine->gameTitle() != GameTitle::MM8)
+                    render->DrawQuad2D(assets->getIcon("ib-cd1-d"), pCharacterScreen_StatsBtn->rect.topLeft());
             }
             break;
         }
@@ -669,7 +673,7 @@ void GUIWindow_CharacterRecord::Update() {
             if (Skill hovered = hoveredSkill(this); isMM6 && hovered != SKILL_INVALID)
                 _focusedSkill = hovered;
             CharacterUI_SkillsTab_Draw(player);
-            if (!isMM6)
+            if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
                 render->DrawQuad2D(assets->getIcon("ib-cd2-d"), pCharacterScreen_SkillsBtn->rect.topLeft());
             break;
         }
@@ -677,7 +681,7 @@ void GUIWindow_CharacterRecord::Update() {
             CharacterUI_ReleaseButtons();
             createAwardsScrollBar();
             CharacterUI_AwardsTab_Draw(player);
-            if (!isMM6)
+            if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
                 render->DrawQuad2D(assets->getIcon("ib-cd4-d"), pCharacterScreen_AwardsBtn->rect.topLeft());
             break;
         }
@@ -685,7 +689,7 @@ void GUIWindow_CharacterRecord::Update() {
             CharacterUI_ReleaseButtons();
             releaseAwardsScrollBar();
             CharacterUI_InventoryTab_Draw(player, false);
-            if (!isMM6)
+            if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
                 render->DrawQuad2D(assets->getIcon("ib-cd3-d"), pCharacterScreen_InventoryBtn->rect.topLeft());
             break;
         }
@@ -696,6 +700,8 @@ void GUIWindow_CharacterRecord::Update() {
 
     if (isMM6)
         drawMM6CharacterScreenActiveTab(current_character_screen_window);
+    else if (engine->gameTitle() == GameTitle::MM8)
+        drawMM8CharacterScreenButtons();
 
     if (bRingsShownInCharScreen)
         CharacterUI_DrawPaperdollWithRingOverlay(player);
@@ -747,7 +753,12 @@ void GUIWindow_CharacterRecord::ToggleRingsOverlay() {
     bRingsShownInCharScreen ^= 1;
     pCharacterScreen_DetalizBtn->Release();
     pCharacterScreen_DollBtn->Release();
-    if (bRingsShownInCharScreen && engine->gameTitle() == GameTitle::MM6) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        h = 30;
+        w = 30;
+        y = 300;
+        x = 600;
+    } else if (bRingsShownInCharScreen && engine->gameTitle() == GameTitle::MM6) {
         h = 31; // CreateButton adds a pixel, MM6's hit box is 64x32.
         w = 63;
         y = MM6_DETAIL_TOGGLE_POSITION.y;
@@ -1009,7 +1020,7 @@ void GUIWindow_CharacterRecord::CharacterUI_AwardsTab_Draw(Character *player) {
     if (isMM6) { // MM6's award frame has no arrows in it and no scroll position marker.
         render->DrawQuad2D(ui_ar_up_up, pBtn_Up->rect.topLeft());
         render->DrawQuad2D(ui_ar_dn_up, pBtn_Down->rect.topLeft());
-    } else {
+    } else if (scrollstop) {
         render->DrawQuad2D(scrollstop, {439, 65 + stopPos});
     }
 }
@@ -1166,6 +1177,33 @@ static void drawMinotaurPaperdoll(Character *player) {
 
 //----- (0043CC7C) --------------------------------------------------------
 void CharacterUI_DrawPaperdoll(Character *player) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const bool unavailable = !mm8PaperdollFaces().at(player->uCurrentFace).suppliedBody;
+        const auto layers = makeMM8PaperdollLayers(*player, bRingsShownInCharScreen);
+        equipmentHitMap.clear();
+        render->ResetUIClipRect();
+        for (const MM8PaperdollLayer &layer : layers) {
+            GraphicsImage *image = assets->getMM8PaperdollIcon(layer.image, layer.rotateOffhand,
+                unavailable && layer.inventoryIndex >= 0);
+            Pointi position = layer.position;
+            if (layer.rotateOffhand)
+                position.y -= image->height(); // Native rotation uses the unrotated lower-left origin.
+            if (layer.centered)
+                position -= Pointi(image->width() / 2, image->height() / 2);
+            if (layer.inventoryIndex >= 0) {
+                InventoryEntry entry = player->inventory.entry(layer.inventoryIndex);
+                CharacterUI_DrawItem(position.x, position.y, entry.get(), entry.index(), image, !layer.rectangularHit);
+                if (layer.rectangularHit)
+                    equipmentHitMap.addRect(Recti(position, image->size()), entry.index());
+            } else {
+                render->DrawQuad2D(image, position);
+            }
+        }
+        if (unavailable)
+            GUIWindow::DrawText(assets->pFontArrus.get(), {480, 45}, colorTable.White,
+                "Paperdoll unavailable", {0, 0, 640, 480});
+        return;
+    }
     int index;
     int item_X;
     int item_Y;
@@ -1501,7 +1539,7 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
     render->DrawQuad2D(ui_character_inventory_background,
                        engine->gameTitle() == GameTitle::MM6 ? MM6_INVENTORY_BACKGROUND_POSITION : Pointi(8, 8));
 
-    if (Cover_Strip && engine->gameTitle() != GameTitle::MM6) { // MM6's icons.lod has no fr_strip.
+    if (Cover_Strip && engine->gameTitle() == GameTitle::MM7) { // MM6 and MM8 do not have MM7's fr_strip.
         ui_character_inventory_background_strip = assets->getIcon("fr_strip");
         render->DrawQuad2D(ui_character_inventory_background_strip, {8, 305});
     }
@@ -1587,6 +1625,8 @@ static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage
 //----- (0043E825) --------------------------------------------------------
 void CharacterUI_DrawPaperdollWithRingOverlay(Character *player) {
     CharacterUI_DrawPaperdoll(player);
+    if (engine->gameTitle() == GameTitle::MM8)
+        return; // Native recipe includes centered jewelry and matching hit masks.
 
     if (engine->gameTitle() == GameTitle::MM6) {
         render->DrawQuad2D(assets->getIcon("backhand"), MM6_DETAIL_BACKGROUND_POSITION);
@@ -1622,6 +1662,20 @@ void CharacterUI_LoadPaperdollTextures() {
     ui_character_inventory_magnification_glass = assets->getIcon("MAGNIF-B");
     ui_character_inventory_paperdoll_background = assets->getIcon("BACKDOLL");
     ui_character_inventory_paperdoll_rings_background = assets->getIcon("BACKHAND");
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native recipes use current Character values, never MM7 face maps or active-slot caches.
+        ui_ar_up_up = assets->getIcon("ar_up_up");
+        ui_ar_up_dn = assets->getIcon("ar_up_dn");
+        ui_ar_dn_up = assets->getIcon("ar_dn_up");
+        ui_ar_dn_dn = assets->getIcon("ar_dn_dn");
+        for (int i = 0; i < 5; ++i) {
+            const int index = 9 - 2 * i;
+            paperdoll_dbrds[index] = assets->getLocalizedIcon(fmt::format("but{}D", 20 + i));
+            paperdoll_dbrds[index + 1] = assets->getLocalizedIcon(fmt::format("but{}U", 20 + i));
+        }
+        return;
+    }
 
     for (int i = 0; i < pParty->pCharacters.size(); ++i) {
         if (engine->gameTitle() != GameTitle::MM6 && pParty->pCharacters[i].hasUnderwaterSuitEquipped()) {
@@ -1927,6 +1981,8 @@ void GUIWindow_CharacterRecord::fillAwardsData() {
 }
 
 void WetsuitOn(int characterIndex) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return;
     Character *player = &pParty->pCharacters[characterIndex];
     int texture_num = std::to_underlying(player->bodyType());
     paperdoll_dbods[characterIndex] = assets->getIcon(fmt::format("pc23v{}Bod", texture_num));  // Body texture
@@ -1943,6 +1999,8 @@ void WetsuitOn(int characterIndex) {
 }
 
 void WetsuitOff(int characterIndex) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return;
     Character *player = &pParty->pCharacters[characterIndex];
 
     if (engine->gameTitle() == GameTitle::MM7 && player->GetRace() == RACE_MINOTAUR) {
@@ -2301,7 +2359,7 @@ void OnPaperdollLeftClick() {
     // no hold item
 
     // check if on rings screen - it doesnt use zbuffer
-    if (bRingsShownInCharScreen) {
+    if (bRingsShownInCharScreen && engine->gameTitle() != GameTitle::MM8) {
         // assume slot width 32 as per inventory
         if (mousex < 490 || mousex > 618) return;
 
@@ -2416,7 +2474,7 @@ void OnPaperdollLeftClick() {
                     pParty->setHoldingItem(pParty->activeCharacter().inventory.take(entry));
                 }
             }
-        } else {
+        } else if (engine->gameTitle() != GameTitle::MM8) {
             if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(ITEM_SLOT_BOW)) {
                 pParty->setHoldingItem(pParty->activeCharacter().inventory.take(entry));
             }

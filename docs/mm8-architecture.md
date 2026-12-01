@@ -731,6 +731,22 @@ Portrait/voice identity belongs to the character. Slot-dependent image arrays ar
 membership changes. Paperdolls need species/body bindings, equipment anchors and restrictions. Existing MM6 human and
 MM7 human/dwarf art paths are not proof of MM8 Dragon, Minotaur, Troll, Vampire or Lich behavior.
 
+The native MM8 paperdoll path reads its face/image bindings and body positions from the owned executable. Equipment
+layers use native picture identities, model fits, free and occupied arm poses, finger layers and weapon grip anchors.
+Offhand weapons rotate counterclockwise with the same transformed image used for hit testing. Jewelry uses native
+rectangular hit areas. The renderer reads the selected character directly rather than indexing a four-member cache.
+MM8 character tabs use its localized artwork and geometry.
+
+The native archives supply body layers for 28 of the 30 portrait IDs. The two portrait-only rows keep their identities
+and inventory, show an explicit unavailable-paperdoll label, and expose equipped items as removable icons. They do not
+borrow an earlier face. This native renderer does not yet define an arbitrary custom appearance provider or fitted art
+for a new body family.
+
+Layer roles and fitting coordinates are independently implemented against GrayFace's pinned public
+[MM8 PaperDol table](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Misc/Paper%20Doll/mm8/PaperDol.txt)
+and [PaperDoll module reference](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Modules/PaperDoll.lua).
+No original images or private asset inventory are included in source.
+
 Resource discovery covers creation, HUD, inventory, stats, skills, awards, spellbooks, shops, dialogue, travel, books,
 menus, load/save, death and ending screens. Test clipping, target highlights and input areas against the same layout.
 Retina/scaling, focus, keyboard shortcuts and held-item behavior remain part of Mac acceptance.
@@ -750,6 +766,8 @@ interfaces, not by assigning two people to `Character.cpp`. Reuse the single can
 dependency builds. The [implementation plan](mm8-implementation-plan.md) defines checkpoint gates and test cadence.
 
 ## Source
+
+- [MM8Paperdoll.h](../src/GUI/UI/MM8Paperdoll.h), [MM8 paperdoll input tests](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp)
 
 - [Native services](../src/Engine/Snapshots/MM8PartyServices.h), [fork owner](../src/Engine/Snapshots/MM8ForkState.h),
   [producer schema](../src/Engine/Snapshots/MM8SessionSchema.h) and [resistance storage](../src/Engine/Snapshots/MM8CharacterResistances.h)

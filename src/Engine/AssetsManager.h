@@ -30,6 +30,8 @@ class AssetsManager {
     GraphicsImage *getIcon(std::string_view name);
     /** Explicit localized art with a cache separate from same-named icons.lod entries. */
     GraphicsImage *getLocalizedIcon(std::string_view name);
+    /** Native MM8 offhand rotation, or a bounded 32px equipment icon for an unavailable body model. */
+    GraphicsImage *getMM8PaperdollIcon(std::string_view name, bool rotate, bool thumbnail = false);
     /** Decodes MM6's selected-portrait sprite for the two-dimensional UI. */
     GraphicsImage *getMM6SelectionFrame();
     GraphicsImage *getMM6SelectionFrame(Duration elapsed);

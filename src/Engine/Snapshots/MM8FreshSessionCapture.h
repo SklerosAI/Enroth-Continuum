@@ -17,6 +17,7 @@ class EvtProgram;
 class LodReader;
 class Timer;
 struct ActiveOverlayList;
+namespace mm8 { class CustomRecruitCatalog; }
 
 /** Explicit matching MM8 providers. No lookup through global resource registries during packet construction. */
 struct MM8SessionResources {
@@ -31,6 +32,7 @@ struct MM8SessionResources {
     std::vector<Sizei> chestSizes = {};
     const MM8MapEntityContext *entities = nullptr;
     const MM8ForkContext *forkContext = nullptr; // Null uses only the reserved native instance bindings.
+    const mm8::CustomRecruitCatalog *customRecruits = nullptr; // Copied definitions owned by the resource bundle.
 };
 
 /** Derives the explicit native bounty target domain from matching copied map-entity definitions. No globals. */

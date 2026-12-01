@@ -43,6 +43,18 @@ class MM8CharacterRecord {
     int levelBonus() const;
     void setLevelBonus(int bonus);
 
+    /** The seven native base/bonus attributes have signed16 backing, with Speed before Accuracy. */
+    int baseAttribute(Attribute attribute) const;
+    void setBaseAttribute(Attribute attribute, int value);
+    int attributeBonus(Attribute attribute) const;
+    void setAttributeBonus(Attribute attribute, int value);
+    int armorClassBonus() const;
+    void setArmorClassBonus(int value);
+    int ageBonus() const;
+    void setAgeBonus(int value);
+    int32_t birthYear() const;
+    void setBirthYear(int64_t year);
+
     Class classType() const;
     void setClassType(Class classType);
     CombinedSkillValue skill(Skill skill) const;

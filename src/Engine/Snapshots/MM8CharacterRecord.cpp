@@ -1,5 +1,6 @@
 #include "MM8CharacterRecord.h"
 
+#include <array>
 #include <cstring>
 #include <limits>
 #include <string_view>
@@ -28,6 +29,11 @@ static constexpr size_t spellsOffset = 0x406;
 static constexpr size_t receiptOffset = 0x1BF0;
 static constexpr size_t bookOffset = 0x1C44;
 static constexpr size_t quickSpellOffset = 0x1C45;
+static constexpr size_t attributesOffset = 0x354;
+static constexpr size_t armorClassBonusOffset = 0x370;
+static constexpr size_t ageBonusOffset = 0x376;
+static constexpr size_t birthYearOffset = 0x1C00;
+static_assert(attributesOffset + 7 * 4 == armorClassBonusOffset);
 static_assert(nameOffset + nameWidth == biographyOffset);
 static_assert(biographyOffset + biographyWidth == classOffset);
 static_assert(skillsOffset + 39 * 2 == 0x3C6);
@@ -106,6 +112,70 @@ void MM8CharacterRecord::setLevelBonus(int bonus) {
     if (bonus < std::numeric_limits<int16_t>::min() || bonus > std::numeric_limits<int16_t>::max())
         throw Exception("Native MM8 level bonus does not fit its signed16 backing");
     writeInteger(levelBonusOffset, 2, static_cast<uint64_t>(bonus));
+}
+
+static size_t nativeAttributeOffset(Attribute attribute) {
+    static constexpr std::array<Attribute, 7> order = {
+        ATTRIBUTE_MIGHT, ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY, ATTRIBUTE_ENDURANCE,
+        ATTRIBUTE_SPEED, ATTRIBUTE_ACCURACY, ATTRIBUTE_LUCK,
+    };
+    for (size_t i = 0; i < order.size(); ++i)
+        if (order[i] == attribute)
+            return attributesOffset + 4 * i;
+    throw Exception("Attribute has no native MM8 base/bonus stat pair");
+}
+
+static void requireSignedWord(int value) {
+    if (value < std::numeric_limits<int16_t>::min() || value > std::numeric_limits<int16_t>::max())
+        throw Exception("Native MM8 attribute or bonus does not fit its signed16 backing");
+}
+
+int MM8CharacterRecord::baseAttribute(Attribute attribute) const {
+    return static_cast<int>(readSignedInteger(nativeAttributeOffset(attribute), 2));
+}
+
+void MM8CharacterRecord::setBaseAttribute(Attribute attribute, int value) {
+    const size_t offset = nativeAttributeOffset(attribute);
+    requireSignedWord(value);
+    writeInteger(offset, 2, static_cast<uint64_t>(value));
+}
+
+int MM8CharacterRecord::attributeBonus(Attribute attribute) const {
+    return static_cast<int>(readSignedInteger(nativeAttributeOffset(attribute) + 2, 2));
+}
+
+void MM8CharacterRecord::setAttributeBonus(Attribute attribute, int value) {
+    const size_t offset = nativeAttributeOffset(attribute) + 2;
+    requireSignedWord(value);
+    writeInteger(offset, 2, static_cast<uint64_t>(value));
+}
+
+int MM8CharacterRecord::armorClassBonus() const {
+    return static_cast<int>(readSignedInteger(armorClassBonusOffset, 2));
+}
+
+void MM8CharacterRecord::setArmorClassBonus(int value) {
+    requireSignedWord(value);
+    writeInteger(armorClassBonusOffset, 2, static_cast<uint64_t>(value));
+}
+
+int MM8CharacterRecord::ageBonus() const {
+    return static_cast<int>(readSignedInteger(ageBonusOffset, 2));
+}
+
+void MM8CharacterRecord::setAgeBonus(int value) {
+    requireSignedWord(value);
+    writeInteger(ageBonusOffset, 2, static_cast<uint64_t>(value));
+}
+
+int32_t MM8CharacterRecord::birthYear() const {
+    return static_cast<int32_t>(readSignedInteger(birthYearOffset, 4));
+}
+
+void MM8CharacterRecord::setBirthYear(int64_t year) {
+    if (year < std::numeric_limits<int32_t>::min() || year > std::numeric_limits<int32_t>::max())
+        throw Exception("Native MM8 birth year does not fit its signed32 backing");
+    writeInteger(birthYearOffset, 4, static_cast<uint64_t>(year));
 }
 
 Class MM8CharacterRecord::classType() const {

@@ -11,6 +11,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8CharacterSnapshot.cpp
         MM8CharacterRecord.cpp
         MM8ItemSnapshot.cpp
+        MM8InventorySnapshot.cpp
         MM8SaveEnvelope.cpp
         MM8RosterExtrasSnapshot.cpp
         MM6IndoorSnapshot.cpp
@@ -29,6 +30,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8CharacterSnapshot.h
         MM8CharacterRecord.h
         MM8ItemSnapshot.h
+        MM8InventorySnapshot.h
         MM8SaveEnvelope.h
         MM8RosterExtrasSnapshot.h
         MM6IndoorSnapshot.h
@@ -49,7 +51,7 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_mm8_party_globals PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_mm8_party_globals)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_party_globals)
-    add_library(test_engine_serialization OBJECT Tests/MM6IndoorSnapshot_ut.cpp Tests/MM6MonsterList_ut.cpp Tests/MM6OutdoorDeltaSnapshot_ut.cpp Tests/MM6TileTable_ut.cpp Tests/MM7ChestSnapshot_ut.cpp Tests/MM8PartyRecord_ut.cpp Tests/MM8CharacterStatusSnapshot_ut.cpp Tests/MM8CharacterSnapshot_ut.cpp Tests/MM8CharacterRecord_ut.cpp Tests/MM8InventoryRecord_ut.cpp Tests/MM8SaveEnvelope_ut.cpp Tests/MM8RosterExtrasSnapshot_ut.cpp Tests/MM8MapDeltas_ut.cpp Tests/MM8Maps_ut.cpp Tests/MM8Tables_ut.cpp Tests/MM8TerrainLiquid_ut.cpp)
+    add_library(test_engine_serialization OBJECT Tests/MM6IndoorSnapshot_ut.cpp Tests/MM6MonsterList_ut.cpp Tests/MM6OutdoorDeltaSnapshot_ut.cpp Tests/MM6TileTable_ut.cpp Tests/MM7ChestSnapshot_ut.cpp Tests/MM8PartyRecord_ut.cpp Tests/MM8CharacterStatusSnapshot_ut.cpp Tests/MM8CharacterSnapshot_ut.cpp Tests/MM8CharacterRecord_ut.cpp Tests/MM8InventoryRecord_ut.cpp Tests/MM8InventorySnapshot_ut.cpp Tests/MM8SaveEnvelope_ut.cpp Tests/MM8RosterExtrasSnapshot_ut.cpp Tests/MM8MapDeltas_ut.cpp Tests/MM8Maps_ut.cpp Tests/MM8Tables_ut.cpp Tests/MM8TerrainLiquid_ut.cpp)
     target_link_libraries(test_engine_serialization PUBLIC testing_unit engine_serialization)
     target_check_style(test_engine_serialization)
 

@@ -1315,7 +1315,7 @@ void reconstruct(const Character_MM7 &src, CharacterInventory *dst, ContextTag<i
 
             if (dst->canAdd({x, y}, items[index])) {
                 processed[index] = true;
-                dst->addAt({x, y}, items[index], index); // We need to preserve item indices.
+                dst->addAt({x, y}, items[index], index, items[index].inventorySize()); // We need to preserve item indices.
             } else {
                 pending[index] = true;
                 MM_WARNING("Overlapping item in backpack for character #{}, itemId={}, index={}, pos=({},{})",
@@ -1366,7 +1366,7 @@ void reconstruct(const Character_MM7 &src, CharacterInventory *dst, ContextTag<i
             MM_WARNING("Invisible item was dropped from inventory for character #{}, itemId={}, index={}",
                        *characterIndex, std::to_underlying(items[index].itemId), index);
         } else if (std::optional<Pointi> pos = dst->findSpace(items[index])) {
-            dst->addAt(*pos, items[index], index);
+            dst->addAt(*pos, items[index], index, items[index].inventorySize());
         } else {
             MM_WARNING("Overlapping item was dropped from inventory for character #{}, itemId={}, index={}",
                        *characterIndex, std::to_underlying(items[index].itemId), index);
@@ -2017,7 +2017,7 @@ void reconstruct(const Chest_MM7 &src, ChestInventory *dst, ContextTag<int> ches
 
             if (dst->canAdd({x, y}, items[index])) {
                 processed[index] = true;
-                dst->addAt({x, y}, items[index], index); // We need to preserve item indices.
+                dst->addAt({x, y}, items[index], index, items[index].inventorySize()); // We need to preserve item indices.
             }
         }
     }

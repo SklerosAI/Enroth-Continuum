@@ -20,6 +20,8 @@ struct Character_MM7;
 class ChestInventory;
 class CharacterInventory;
 class Inventory;
+class MM8CharacterRecord;
+class MM8InventoryContext;
 
 /**
  * Logical location of an `Item` inside an `Inventory`.
@@ -40,6 +42,16 @@ enum class InventoryZone {
     INVENTORY_ZONE_EQUIPMENT = 3,
 };
 using enum InventoryZone;
+
+
+/**
+ * An item definition's grid footprint, supplied by the caller's validated catalog. Explicit insertion/restore
+ * checks that the positive ID matches the item and that both dimensions are positive; no global table is read.
+ */
+struct InventoryItemGeometry {
+    ItemId itemId = ITEM_NULL;
+    Sizei size;
+};
 
 
 /**
@@ -268,14 +280,21 @@ class Inventory {
     InventoryEntry add(const Item &item);
     InventoryEntry tryAdd(Pointi position, const Item &item);
     InventoryEntry tryAdd(const Item &item);
+    InventoryEntry tryAdd(Pointi position, const Item &item, const InventoryItemGeometry &geometry);
+    InventoryEntry tryAdd(const Item &item, const InventoryItemGeometry &geometry);
 
     /** Place a saved item at its original record index after checking bounds and occupancy. */
     InventoryEntry tryRestoreAt(int index, Pointi position, const Item &item);
     InventoryEntry tryRestoreAt(int index, ItemSlot slot, const Item &item);
 
+    /** Restore with a matching explicit definition, including IDs outside the legacy table's range. */
+    InventoryEntry tryRestoreAt(int index, Pointi position, const Item &item, const InventoryItemGeometry &geometry);
+    InventoryEntry tryRestoreAt(int index, ItemSlot slot, const Item &item, const InventoryItemGeometry &geometry);
+
     [[nodiscard]] bool canEquip(ItemSlot slot) const;
     InventoryEntry equip(ItemSlot slot, const Item &item);
     InventoryEntry tryEquip(ItemSlot slot, const Item &item);
+    InventoryEntry tryEquip(ItemSlot slot, const Item &item, const InventoryItemGeometry &geometry);
 
     [[nodiscard]] bool canStash() const;
     InventoryEntry stash(const Item &item);
@@ -293,12 +312,20 @@ class Inventory {
         return const_cast<Inventory *>(this)->find(itemId);
     }
 
+    /**
+     * Clear represented records. MM8-backed records use native item reset, retaining maximum charges and padding;
+     * this is an explicit mutation, including for already-null backing. Invalid native maxima leave all state intact.
+     * Unrepresented native character records are outside this container's scope.
+     */
     void clear();
 
     friend void snapshot(const ChestInventory &src, Chest_MM7 *dst);
     friend void reconstruct(const Chest_MM7 &src, ChestInventory *dst, ContextTag<int> chestId);
     friend void snapshot(const CharacterInventory &src, Character_MM7 *dst);
     friend void reconstruct(const Character_MM7 &src, CharacterInventory *dst, ContextTag<int> characterIndex);
+    friend void applyMM8Inventory(const MM8CharacterRecord &src, const MM8InventoryContext &context, CharacterInventory *dst);
+    friend void captureMM8Inventory(const CharacterInventory &src, const MM8CharacterRecord &original,
+                                    const MM8InventoryContext &context, MM8CharacterRecord *dst);
 
  private:
     friend class InventoryConstEntry;
@@ -307,13 +334,14 @@ class Inventory {
         Item item;
         InventoryZone zone = INVENTORY_ZONE_INVALID;
         Pointi position;
+        Sizei footprint;
         ItemSlot slot = ITEM_SLOT_INVALID;
     };
 
     [[nodiscard]] int findFreeIndex() const;
     [[nodiscard]] bool isGridFree(Pointi position, Sizei size) const;
-    InventoryEntry addAt(Pointi position, const Item &item, int index);
-    InventoryEntry equipAt(ItemSlot slot, const Item &item, int index);
+    InventoryEntry addAt(Pointi position, const Item &item, int index, Sizei footprint);
+    InventoryEntry equipAt(ItemSlot slot, const Item &item, int index, Sizei footprint = {});
     InventoryEntry stashAt(const Item &item, int index);
     void checkInvariants() const;
 
@@ -420,6 +448,9 @@ class CharacterInventory : private Inventory {
 
     friend void snapshot(const CharacterInventory &src, Character_MM7 *dst);
     friend void reconstruct(const Character_MM7 &src, CharacterInventory *dst, ContextTag<int> characterIndex);
+    friend void applyMM8Inventory(const MM8CharacterRecord &src, const MM8InventoryContext &context, CharacterInventory *dst);
+    friend void captureMM8Inventory(const CharacterInventory &src, const MM8CharacterRecord &original,
+                                    const MM8InventoryContext &context, MM8CharacterRecord *dst);
 
  private:
     friend class Inventory;
@@ -463,7 +494,7 @@ Recti InventoryConstEntry::geometry() const {
     if (!*this)
         return {};
     const auto &data = _inventory->_records[_index];
-    return data.zone == INVENTORY_ZONE_GRID ? Recti(data.position, data.item.inventorySize()) : Recti();
+    return data.zone == INVENTORY_ZONE_GRID ? Recti(data.position, data.footprint) : Recti();
 }
 
 ItemSlot InventoryConstEntry::slot() const {

@@ -1,8 +1,29 @@
 #include "Inventory.h"
 
 #include <cassert>
+#include <utility>
+
+#include "Utility/Exception.h"
 
 #include "Engine/Tables/ItemTable.h"
+
+static bool matchesGeometry(const Item &item, const InventoryItemGeometry &geometry) {
+    return item.itemId >= ITEM_FIRST_VALID && geometry.itemId == item.itemId && geometry.size.w > 0 && geometry.size.h > 0;
+}
+
+static Item vacatedRecord(const Item &item) {
+    Item empty;
+    if (item.mm8RawRecord) {
+        if (item.maxCharges < 0 || item.maxCharges > 255)
+            throw Exception("MM8 inventory maximum charges {} cannot be retained in a vacated native slot", item.maxCharges);
+        MM8ItemRecord raw = *item.mm8RawRecord;
+        raw.setRawByte(MM8ItemByte::MAX_CHARGES, item.maxCharges);
+        raw.reset();
+        empty.mm8RawRecord = raw;
+        empty.maxCharges = item.maxCharges;
+    }
+    return empty;
+}
 
 Inventory::Inventory(Sizei gridSize, int capacity) : _gridSize(gridSize), _capacity(capacity) {
     assert(gridSize.w > 0 && gridSize.h > 0);
@@ -53,7 +74,9 @@ InventoryEntry Inventory::entry(int index) {
 bool Inventory::canAdd(Pointi position, Sizei size) const {
     assert(size.h > 0 && size.w > 0);
 
-    if (!gridRect().contains(Recti(position, size)))
+    // Compare extents before constructing a rectangle, so malformed positions/sizes cannot overflow x+w/y+h.
+    if (position.x < 0 || position.y < 0 || size.w > _gridSize.w || size.h > _gridSize.h ||
+        position.x > _gridSize.w - size.w || position.y > _gridSize.h - size.h)
         return false;
 
     if (_size >= _capacity)
@@ -68,12 +91,13 @@ bool Inventory::canAdd(Sizei size) const {
 
 InventoryEntry Inventory::add(Pointi position, const Item &item) {
     assert(item.itemId != ITEM_NULL);
-    assert(canAdd(position, item));
+    const Sizei footprint = item.inventorySize();
+    assert(canAdd(position, footprint));
 
     int index = findFreeIndex();
     assert(index != -1); // Can store item => we should have free indices.
 
-    return addAt(position, item, index);
+    return addAt(position, item, index, footprint);
 }
 
 InventoryEntry Inventory::add(const Item &item) {
@@ -91,14 +115,24 @@ InventoryEntry Inventory::tryAdd(const Item &item) {
     return position ? add(*position, item) : InventoryEntry();
 }
 
+InventoryEntry Inventory::tryAdd(Pointi position, const Item &item, const InventoryItemGeometry &geometry) {
+    if (!matchesGeometry(item, geometry) || !canAdd(position, geometry.size))
+        return {};
+    return addAt(position, item, findFreeIndex(), geometry.size);
+}
+
+InventoryEntry Inventory::tryAdd(const Item &item, const InventoryItemGeometry &geometry) {
+    if (!matchesGeometry(item, geometry))
+        return {};
+    const std::optional<Pointi> position = findSpace(geometry.size);
+    return position ? addAt(*position, item, findFreeIndex(), geometry.size) : InventoryEntry();
+}
+
 InventoryEntry Inventory::tryRestoreAt(int index, Pointi position, const Item &item) {
     if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL ||
         item.itemId < ITEM_FIRST_VALID || item.itemId > ITEM_LAST_VALID || !pItemTable)
         return {};
-    Sizei size = item.inventorySize();
-    if (size.w <= 0 || size.h <= 0 || !canAdd(position, size))
-        return {};
-    return addAt(position, item, index);
+    return tryRestoreAt(index, position, item, {item.itemId, item.inventorySize()});
 }
 
 InventoryEntry Inventory::tryRestoreAt(int index, ItemSlot slot, const Item &item) {
@@ -106,7 +140,21 @@ InventoryEntry Inventory::tryRestoreAt(int index, ItemSlot slot, const Item &ite
         item.itemId < ITEM_FIRST_VALID || item.itemId > ITEM_LAST_VALID ||
         slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || !canEquip(slot))
         return {};
-    return equipAt(slot, item, index);
+    return equipAt(slot, item, index); // Legacy equipment restore is deliberately table-independent.
+}
+
+InventoryEntry Inventory::tryRestoreAt(int index, Pointi position, const Item &item, const InventoryItemGeometry &geometry) {
+    if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL ||
+        !matchesGeometry(item, geometry) || !canAdd(position, geometry.size))
+        return {};
+    return addAt(position, item, index, geometry.size);
+}
+
+InventoryEntry Inventory::tryRestoreAt(int index, ItemSlot slot, const Item &item, const InventoryItemGeometry &geometry) {
+    if (index < 0 || index >= _capacity || _records[index].item.itemId != ITEM_NULL || !matchesGeometry(item, geometry) ||
+        slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || !canEquip(slot))
+        return {};
+    return equipAt(slot, item, index, geometry.size);
 }
 
 bool Inventory::canEquip(ItemSlot slot) const {
@@ -125,6 +173,12 @@ InventoryEntry Inventory::equip(ItemSlot slot, const Item &item) {
 
 InventoryEntry Inventory::tryEquip(ItemSlot slot, const Item &item) {
     return canEquip(slot) ? equip(slot, item) : InventoryEntry();
+}
+
+InventoryEntry Inventory::tryEquip(ItemSlot slot, const Item &item, const InventoryItemGeometry &geometry) {
+    if (!matchesGeometry(item, geometry) || slot < ITEM_SLOT_FIRST_VALID || slot > ITEM_SLOT_LAST_VALID || !canEquip(slot))
+        return {};
+    return equipAt(slot, item, findFreeIndex(), geometry.size);
 }
 
 bool Inventory::canStash() const {
@@ -149,6 +203,8 @@ Item Inventory::take(InventoryEntry entry) {
     assert(entry);
     assert(entry._inventory == this);
 
+    // Stage native reset before changing any grid or equipment references; a bad maximum must leave the item live.
+    Item empty = vacatedRecord(*entry);
     if (entry.zone() == INVENTORY_ZONE_GRID) {
         Recti geometry = entry.geometry();
         int xy = geometry.y * _gridSize.w + geometry.x;
@@ -163,6 +219,7 @@ Item Inventory::take(InventoryEntry entry) {
 
     Item result = *entry;
     _records[entry.index()] = {};
+    _records[entry.index()].item = std::move(empty);
     _size--;
 
     checkInvariants();
@@ -194,8 +251,12 @@ InventoryEntry Inventory::find(ItemId itemId) {
 }
 
 void Inventory::clear() {
+    std::array<InventoryRecord, MAX_ITEMS> cleared;
+    for (size_t index = 0; index < _records.size(); ++index)
+        cleared[index].item = vacatedRecord(_records[index].item);
+    // Publication follows complete preflight, including already-null raw-backed records.
+    _records = std::move(cleared);
     _size = 0;
-    _records.fill(InventoryRecord());
     _grid.fill(0);
     _equipment.fill(0);
     checkInvariants();
@@ -215,9 +276,9 @@ bool Inventory::isGridFree(Pointi position, Sizei size) const {
     return true;
 }
 
-InventoryEntry Inventory::addAt(Pointi position, const Item &item, int index) {
+InventoryEntry Inventory::addAt(Pointi position, const Item &item, int index, Sizei footprint) {
     int cornerXy = position.y * _gridSize.w + position.x;
-    Sizei itemSize = item.inventorySize();
+    const Sizei itemSize = footprint;
     for (int y = 0, xy = cornerXy; y < itemSize.h; y++, xy += _gridSize.w - itemSize.w)
         for (int x = 0; x < itemSize.w; x++, xy++)
             _grid[xy] = -cornerXy - 1;
@@ -227,6 +288,7 @@ InventoryEntry Inventory::addAt(Pointi position, const Item &item, int index) {
     record.item = item;
     record.zone = INVENTORY_ZONE_GRID;
     record.position = position;
+    record.footprint = footprint;
     record.slot = ITEM_SLOT_INVALID;
     _size++;
 
@@ -234,13 +296,14 @@ InventoryEntry Inventory::addAt(Pointi position, const Item &item, int index) {
     return InventoryEntry(this, index);
 }
 
-InventoryEntry Inventory::equipAt(ItemSlot slot, const Item &item, int index) {
+InventoryEntry Inventory::equipAt(ItemSlot slot, const Item &item, int index, Sizei footprint) {
     _equipment[slot] = index + 1;
 
     InventoryRecord &record = _records[index];
     record.item = item;
     record.zone = INVENTORY_ZONE_EQUIPMENT;
     record.position = Pointi();
+    record.footprint = footprint;
     record.slot = slot;
     _size++;
 
@@ -252,6 +315,7 @@ InventoryEntry Inventory::stashAt(const Item &item, int index) {
     InventoryRecord &record = _records[index];
     record.item = item;
     record.zone = INVENTORY_ZONE_STASH;
+    record.footprint = Sizei();
     record.position = Pointi();
     record.slot = ITEM_SLOT_INVALID;
     _size++;

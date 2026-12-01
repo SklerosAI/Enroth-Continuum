@@ -308,3 +308,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Integrated the explicit MM8 native-profile save/load bridge and exhaustive implementation checklist.
   Fresh profile processes cover manual, quick, auto, backup and retained-entry paths. Current unit/MM8 baseline and
   manual-routing negative controls pass. Final revision, full campaign and installed acceptance remain open.
+- 2026-12-01: Connected the MM8 date-bank source owner to events and session persistence, with synthetic fixtures
+  for source ordering and full-bank continuation. Added shared look/flight key-binding controls, including MM6's
+  missing entry point. Combined runtime verification remains pending.

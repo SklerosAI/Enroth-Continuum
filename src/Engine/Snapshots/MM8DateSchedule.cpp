@@ -8,6 +8,8 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 
+static constexpr int64_t maximumDateTicks = ((int64_t{std::numeric_limits<int32_t>::max()} + 1) * 128 - 1) / 30;
+
 static uint64_t readDateWord(const unsigned char *bytes, size_t width) {
     uint64_t result = 0;
     for (size_t i = 0; i < width; i++)
@@ -73,11 +75,23 @@ MM8DateSchedule makeFreshMM8DateSchedule() {
     return result;
 }
 
-void requireMM8EmptyDateSchedule(const MM8DateSchedule &src, bool usesDateOpcodes) {
+void validateMM8DateScheduleForRuntime(const MM8DateSchedule &src) {
     if (src.count < 0 || src.count > 9)
         throw Exception("Native MM8 date schedule count is outside the supported producer range");
-    if (src.count != 0)
-        throw Exception("Nonempty native MM8 date schedules have no runtime owner yet");
-    if (usesDateOpcodes)
-        throw Exception("MM8 date-trigger opcodes61/62 have no runtime owner yet");
+    for (int32_t i = 0; i < src.count; ++i) {
+        const auto &record = src.records[i];
+        if (!record.enabled)
+            continue;
+        if (record.lastFiringTicks < 0 || record.lastFiringTicks > maximumDateTicks)
+            throw Exception("MM8 date evaluation exceeds native signed32 calendar seconds");
+        if (record.eventId > std::numeric_limits<uint16_t>::max() || record.triggerStep > std::numeric_limits<uint8_t>::max())
+            throw Exception("MM8 date callback exceeds native EVT event/step widths");
+    }
+}
+
+void validateMM8DateScheduleForRuntime(const MM8DateSchedule &src, int64_t playingTicks) {
+    validateMM8DateScheduleForRuntime(src);
+    for (int32_t i = 0; i < src.count; ++i)
+        if (src.records[i].enabled && (playingTicks < 0 || playingTicks > maximumDateTicks))
+            throw Exception("MM8 enabled date bank exceeds the current native signed32 calendar range");
 }

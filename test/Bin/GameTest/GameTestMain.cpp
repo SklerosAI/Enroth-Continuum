@@ -134,7 +134,8 @@ bool isTitleOnlyFilter(std::string_view filter, std::string_view titlePrefix) {
  */
 bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
     if (title == GameTitle::MM6)
-        return filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
+        return filter == "MM6KeyBindings.DISABLED_OffscreenCapture" ||
+               filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
                filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PartyCreationCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_CharacterScreenCapture" ||
@@ -150,10 +151,12 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6OffscreenFrame.DISABLED_PopulatedSaveLoadCapture" ||
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
-        return filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture" ||
+        return filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
+               filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_InnCapture" || filter == "MM8OffscreenFrame.DISABLED_QuickReferenceCapture" ||
                filter == "MM8Arcomage.ProgressUsesNativeElevenVenuesAndBarkeepAndJournalInputs";
-    return filter == "MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
+    return filter == "MM7KeyBindings.DISABLED_OffscreenCapture" ||
+           filter == "MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
            filter == "MM7OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM7OffscreenFrame.DISABLED_MapCapture" ||
            filter == "MM7InterfaceCapture.DISABLED_CharacterScreens" ||
            filter == "MM7InterfaceCapture.DISABLED_BooksAndSpellbook" ||

@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Engine/Engine.h"
@@ -15,6 +17,7 @@
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM6/MM6MapVisit.h"
+#include "Engine/MM8/MM8DateRuntime.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Objects/Decoration.h"
@@ -43,6 +46,38 @@ static std::vector<EventTrigger> onMapLeaveTriggers;
 
 static std::vector<MapTimer> onLongTimerTriggers;
 static std::vector<MapTimer> onTimerTriggers;
+
+static MM8DateRuntime mm8Dates = MM8DateRuntime::fresh(GameTitle::MM8);
+
+MM8DateSchedule snapshotMM8DateSchedule() { return mm8Dates.schedule(); }
+
+void restoreMM8DateSchedule(const MM8DateSchedule &schedule) {
+    MM8DateRuntime staged(GameTitle::MM8, schedule);
+    validateMM8DateScheduleForRuntime(staged.schedule(), pParty->GetPlayingTime().ticks());
+    mm8Dates = std::move(staged);
+}
+
+void resetMM8DateSchedule() { mm8Dates = MM8DateRuntime::fresh(GameTitle::MM8); }
+
+void enableMM8DateTimer(uint32_t nativeId, bool on) {
+    MM8DateRuntime staged = mm8Dates;
+    staged.enable(nativeId, on);
+    validateMM8DateScheduleForRuntime(staged.schedule(), pParty->GetPlayingTime().ticks());
+    mm8Dates = std::move(staged);
+}
+
+static void registerMM8DateTrigger(const EventTrigger &trigger) {
+    const auto &ir = engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep);
+    const auto &date = ir.data.mm8_date_registration;
+    MM8DateRegistration registration;
+    registration.idByte = date.id;
+    registration.fullYearPlusOne = date.fullYearPlusOne;
+    registration.eventId = trigger.eventId;
+    registration.triggerStep = trigger.eventStep;
+    registration.enableAfter = date.enableAfter;
+    std::ranges::copy(date.dateOperands, registration.dateOperands.begin());
+    (void)mm8Dates.registerTrigger(registration); // Native full-bank append is a no-op.
+}
 
 static std::vector<int> decorationsWithEvents;
 
@@ -397,8 +432,18 @@ void onMapLoad() {
 
     timerGuard = pParty->GetPlayingTime();
 
-    for (EventTrigger &triggers : onMapLoadTriggers)
-        runEvent(EvtContext(EVT_SOURCE_MAP, triggers.eventId, Pid(), /* duringMapLoad = */ true), triggers.eventStep + 1);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native441CAF walks source records, interleaving registrations and reload callbacks.
+        for (const auto &trigger : engine->_localEventMap.enumerateTriggersInSourceOrder({EVENT_OnMapReload, EVENT_OnDateTimer})) {
+            if (engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).opcode == EVENT_OnDateTimer)
+                registerMM8DateTrigger(trigger);
+            else
+                runEvent(EvtContext(EVT_SOURCE_MAP, trigger.eventId, Pid(), /* duringMapLoad = */ true), trigger.eventStep + 1);
+        }
+    } else {
+        for (EventTrigger &triggers : onMapLoadTriggers)
+            runEvent(EvtContext(EVT_SOURCE_MAP, triggers.eventId, Pid(), /* duringMapLoad = */ true), triggers.eventStep + 1);
+    }
 
     // The original painting pickups persist only their quest bits. Reapply their authored empty-wall texture after
     // normal reload events so revisiting the map cannot make a taken painting appear again.
@@ -468,5 +513,12 @@ void onTimer() {
 
     for (MapTimer &timer : onLongTimerTriggers) {
         checkTimer(timer, EVENT_OnLongTimer);
+    }
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Dispatch immediately and reread count: a callback may enable later rows or append on a map load.
+        for (size_t row = 0; row < mm8Dates.count(); ++row)
+            if (const auto due = mm8Dates.takeDue(row, pParty->GetPlayingTime().ticks()))
+                runEvent(EvtContext(EVT_SOURCE_MAP, static_cast<int>(due->eventId)), static_cast<int>(due->triggerStep) + 1);
     }
 }

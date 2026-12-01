@@ -33,7 +33,10 @@ void serialize(const MM8DateSchedule &src, Blob *dst);
 MM8DateSchedule makeFreshMM8DateSchedule();
 
 /**
- * Only the empty-bank capability is implemented. Caller supplies independently established opcode61/62 absence.
- * Nonempty banks, invalid native producer counts and date-opcode maps refuse; generic map timers are unrelated.
+ * Checks the native live bank before capture/publication. Only enabled rows consume signed32 calendar seconds
+ * and native callback widths. Disabled and dormant metadata stays opaque and unchanged.
  */
-void requireMM8EmptyDateSchedule(const MM8DateSchedule &src, bool usesDateOpcodes);
+void validateMM8DateScheduleForRuntime(const MM8DateSchedule &src);
+
+/** Also preflights the current native calendar, only when at least one enabled row will consume it. */
+void validateMM8DateScheduleForRuntime(const MM8DateSchedule &src, int64_t playingTicks);

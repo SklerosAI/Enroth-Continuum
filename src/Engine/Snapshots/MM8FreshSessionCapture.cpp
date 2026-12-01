@@ -24,12 +24,6 @@
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
 
-static bool usesDateOpcodes(const EvtProgram &program) {
-    // enumerateTriggers currently has a non-const interface but only reads its event table.
-    EvtProgram copy = program;
-    return !copy.enumerateTriggers(EVENT_OnDateTimer).empty() || !copy.enumerateTriggers(EVENT_EnableDateTimer).empty();
-}
-
 MM8PartyServicesContext makeMM8SessionServicesContext(const MM8SessionResources &resources) {
     if (!resources.entities)
         throw Exception("MM8 session services require copied native monster definitions");
@@ -71,8 +65,8 @@ static void requireNpcCapability(const MM8FreshSessionSource &source) {
 }
 
 MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, const MM8SessionResources &resources) {
-    const auto dates = makeFreshMM8DateSchedule();
-    requireMM8EmptyDateSchedule(dates, usesDateOpcodes(source.globalEvents) || usesDateOpcodes(source.localEvents));
+    const auto &dates = source.dates;
+    validateMM8DateScheduleForRuntime(dates, source.party.playing_time.ticks());
     requireNpcCapability(source);
     const auto services = makeMM8SessionServicesContext(resources);
     auto party = captureMM8FreshParty(source.party, resources.portraits, resources.inventory,
@@ -131,9 +125,8 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     const auto services = makeMM8SessionServicesContext(resources);
     auto party = captureMM8RetainedParty(source.party, resources.portraits, resources.inventory,
                                         resources.presentation, resources.beacons, resources.forkContext, &services);
-    MM8DateSchedule dates;
-    deserialize(original.read("schedule.bin"), &dates);
-    requireMM8EmptyDateSchedule(dates, usesDateOpcodes(source.globalEvents) || usesDateOpcodes(source.localEvents));
+    const auto &dates = source.dates;
+    validateMM8DateScheduleForRuntime(dates, source.party.playing_time.ticks());
     MM8NpcBacking npc(original.read("npcdata.bin"), original.read("npcgroup.bin"));
     MM8NpcState npcs;
     applyMM8NpcState(npc, resources.npcs, &npcs);

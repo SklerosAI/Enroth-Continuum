@@ -8,6 +8,7 @@
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/MM8/MM8SessionFile.h"
@@ -68,8 +69,9 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
         const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
         const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
         const auto &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+        const auto dates = snapshotMM8DateSchedule();
         const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
-            engine->_globalEventMap, engine->_localEventMap, mapName, title};
+            engine->_globalEventMap, engine->_localEventMap, mapName, title, dates};
         const auto retained = retainMM8SessionPacket(*pParty);
         const auto packet = retained ? captureMM8RetainedSession(source, resources, *retained) : captureMM8FreshSession(source, resources);
         Blob bytes;

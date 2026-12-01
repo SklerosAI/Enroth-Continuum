@@ -549,25 +549,44 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     EXPECT_EQ(pOutdoor->lastVisitTime, visitTime);
     EXPECT_EQ(pMapDeltas.at("out01.ddm").str(), oldCurrent.str());
     const auto &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+    auto dates = snapshotMM8DateSchedule();
+    // Synthetic bank: the shipped campaign does not register date triggers.
+    dates.count = 2;
+    dates.records[0].id = 0x3D01;
+    dates.records[0].yearPlusOne = 0;
+    dates.records[0].enabled = 1;
+    dates.records[0].eventId = 60000;
+    dates.records[0].triggerStep = 0;
+    dates.records[1].lastFiringTicks = -777; // Disabled metadata stays opaque.
+    dates.records[1].eventId = UINT32_MAX;
+    dates.records[9].padding = {0x81, 0x7D};
     const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, deltas,
-                                      engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control"};
+                                      engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control", dates};
     const auto staleDeltas = captureMM8MapDeltas(pParty->playing_time - Duration::fromTicks(1));
     const MM8FreshSessionSource staleSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, staleDeltas,
-                                           engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control"};
+                                           engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control", dates};
     EXPECT_THROW(captureMM8FreshSession(staleSource, resources), Exception);
     auto foreignNpcs = std::make_unique<NPCStats>(*pNPCStats);
     foreignNpcs->pOriginalNPCData.back().name += " foreign";
     foreignNpcs->pNPCData.back().name = foreignNpcs->pOriginalNPCData.back().name;
     const MM8FreshSessionSource foreignSource{*pParty, *gameTimer, *pActiveOverlayList, *foreignNpcs, rng, deltas,
-                                             engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control"};
+                                             engine->_globalEventMap, engine->_localEventMap, mapName, "MM8 packet control", dates};
     EXPECT_THROW(captureMM8FreshSession(foreignSource, resources), Exception);
     EvtProgram dateEvents;
     EvtInstruction date;
     date.opcode = EVENT_EnableDateTimer;
     dateEvents.add(1, date);
     const MM8FreshSessionSource dateSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, deltas,
-                                          engine->_globalEventMap, dateEvents, mapName, "MM8 packet control"};
-    EXPECT_THROW(captureMM8FreshSession(dateSource, resources), Exception);
+                                          engine->_globalEventMap, dateEvents, mapName, "MM8 packet control", dates};
+    EXPECT_NO_THROW(captureMM8FreshSession(dateSource, resources));
+    const auto savedTime = pParty->playing_time;
+    constexpr int64_t maximumDateTicks = ((int64_t{INT32_MAX} + 1) * 128 - 1) / 30;
+    pParty->playing_time = Time::fromTicks(maximumDateTicks + 1);
+    const auto futureMaps = captureMM8MapDeltas(pParty->playing_time);
+    const MM8FreshSessionSource futureSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, futureMaps,
+        engine->_globalEventMap, engine->_localEventMap, mapName, "Out-of-range date clock", dates};
+    EXPECT_THROW(captureMM8FreshSession(futureSource, resources), Exception);
+    pParty->playing_time = savedTime;
     auto packet = captureMM8FreshSession(source, resources);
     EXPECT_EQ(packet.entries().size(), deltas.size() + 10);
     packet.upsert("future.bin", Blob::fromString("opaque extension retained"));
@@ -601,6 +620,7 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     EXPECT_TRUE(loaded.clock().isPaused());
     EXPECT_EQ(loaded.clock().time(), gameTimer->time());
     EXPECT_EQ(loaded.rng(), rng);
+    EXPECT_EQ(loaded.dates(), dates);
     EXPECT_EQ(loaded.party().uNumArcomageWins, pParty->uNumArcomageWins);
     EXPECT_EQ(loaded.party().uNumArcomageLoses, pParty->uNumArcomageLoses);
     Blob retainedPacket;
@@ -666,12 +686,16 @@ GAME_TEST(MM8Saves, ActualNewGameBuildsAndInspectsCompleteDetachedSessionPacket)
     EXPECT_THROW(captureMM8FreshSession(source, resources), Exception);
     const int priorGold = pParty->uNumGold;
     pParty->uNumGold += 123;
+    dates.records[0].lastFiringTicks = 1234;
+    dates.records[9].padding = {3, 7};
     const auto recaptured = captureMM8RetainedSession(source, resources, loaded.originalPacket());
     Blob recapturedBytes;
     serialize(recaptured, &recapturedBytes);
     const MM8StagedSession second(recapturedBytes, resources);
     EXPECT_EQ(second.party().uNumGold, priorGold + 123);
     EXPECT_EQ(second.rng(), rng);
+    EXPECT_EQ(second.dates(), dates);
+    EXPECT_NE(loaded.dates(), dates);
     EXPECT_EQ(second.outdoorDelta()->opaqueSpriteSpellIds[opaqueSlot], 108);
     EXPECT_EQ(second.originalPacket().read("future.bin").str(), "opaque extension retained");
     EXPECT_THROW(second.originalPacket().read("lloyd494.pcx"), Exception);
@@ -868,8 +892,9 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             pParty->uNumGold = 12345;
             const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
             const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+            const auto dates = snapshotMM8DateSchedule();
             const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
-                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Restore control"};
+                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Restore control", dates};
             const auto packet = captureMM8FreshSession(source, resources);
             Blob bytes;
             serialize(packet, &bytes);
@@ -985,8 +1010,9 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             EXPECT_NO_THROW(requireMM8ImportedSessionPacket(*pParty, expected.originalPacket()));
             const auto restoredMaps = captureMM8MapDeltas(pParty->GetPlayingTime());
             const auto restoredRng = application->component<EngineRandomComponent>()->captureGameplayState();
+            const auto restoredDates = snapshotMM8DateSchedule();
             const MM8FreshSessionSource restoredSource{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, restoredRng, restoredMaps,
-                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Restored control"};
+                engine->_globalEventMap, engine->_localEventMap, pMapTable->pInfos[engine->_currentLoadedMapId].fileName, "Restored control", restoredDates};
             EXPECT_NO_THROW(captureMM8RetainedSession(restoredSource, resources, expected.originalPacket()));
             completed = true;
         });

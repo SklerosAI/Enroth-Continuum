@@ -14,6 +14,7 @@ struct IndoorDelta_MM8;
 struct OutdoorLocation_MM8;
 struct OutdoorDelta_MM8;
 struct MM8NpcState;
+struct MM8DateSchedule;
 struct MM8SessionResources;
 class MM8SessionHeader;
 class MM8SaveEnvelope;
@@ -40,6 +41,7 @@ class MM8StagedSession {
     const MM8NpcState &npcs() const;
     const ActiveOverlayList &overlays() const;
     const Timer &clock() const;
+    const MM8DateSchedule &dates() const;
     const GameplayRandomState &rng() const;
     const std::unordered_map<std::string, Blob> &mapDeltas() const;
     bool indoors() const;

@@ -380,10 +380,15 @@ bytes use an explicit port-zero policy. The independent 40-byte clock retains te
 restores simulation time paused and discards prior-process timing. Capture rebases OS/frame fields explicitly.
 The 324-byte schedule is a ten-record date-trigger bank plus count, independently of ordinary map timers. Fresh
 records retain the native minus-one identity/year defaults over explicit port-zero unspecified bytes. Current
-packet capture supports only an empty bank and refuses date opcodes. `MM8DateRuntime` supplies a disconnected pure
-manager for checked registration, first-match enable and one-row-at-a-time due evaluation. It does not install
-event callbacks or bypass the empty-bank guard. The owned campaign census finds no date instructions. Native
-EnableDateTimer dispatch behavior remains an unresolved live-integration policy.
+packet capture owns the live bank, including disabled and dormant records and padding. `MM8DateRuntime` supplies
+checked registration, first-match enable and one-row-at-a-time due evaluation. MM8 map loading interleaves date
+registration with reload callbacks in source order. The bank persists across map changes and saved-session reloads.
+Actual new-game reset initializes it separately from detached Party staging. The owned campaign census finds no
+date instructions, so live date coverage uses explicit synthetic scripts.
+
+Enabled rows require native callback widths and supported signed32 calendar seconds for both saved timestamps and
+current playing time. Disabled raw metadata stays lossless. Restore installs the validated bank before map callbacks.
+Native opcode 62 retains the recognized executable's shifted operand reads. MM6/MM7 keep their existing timer paths.
 
 `ec8rng.bin` is a versioned port extension with explicit MM8 and engine tags, bounded exact-EOF decoding and local
 endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. The internal restore

@@ -2177,9 +2177,16 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_SetActorItem:
             Actor::giveItem(ir.data.npc_item_descr.id, ir.data.npc_item_descr.item, ir.data.npc_item_descr.is_give);
             break;
-        // None of these appear in MM7 data.
         case EVENT_OnDateTimer:
+            if (engine->gameTitle() == GameTitle::MM8)
+                break; // Native trigger header is a no-op when encountered during ordinary execution.
+            assert(false);
+            break;
         case EVENT_EnableDateTimer:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                enableMM8DateTimer(ir.data.mm8_date_enable.nativeId, ir.data.mm8_date_enable.on);
+                break;
+            }
             assert(false);
             break;
         case EVENT_StopAnimation:

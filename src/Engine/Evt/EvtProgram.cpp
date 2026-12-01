@@ -46,11 +46,21 @@ EvtProgram EvtProgram::load(const Blob &rawData, GameTitle gameTitle) {
 }
 
 void EvtProgram::add(int eventId, EvtInstruction ir) {
+    _sourceOrder.push_back({ir.opcode, {eventId, ir.step}});
     _eventsById[eventId].push_back(std::move(ir));
 }
 
 void EvtProgram::clear() {
     _eventsById.clear();
+    _sourceOrder.clear();
+}
+
+std::vector<EventTrigger> EvtProgram::enumerateTriggersInSourceOrder(std::initializer_list<EvtOpcode> triggerTypes) const {
+    std::vector<EventTrigger> result;
+    for (const auto &[opcode, trigger] : _sourceOrder)
+        if (std::ranges::find(triggerTypes, opcode) != triggerTypes.end())
+            result.push_back(trigger);
+    return result;
 }
 
 const EvtInstruction &EvtProgram::instruction(int eventId, int step) const {

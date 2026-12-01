@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Indoor.h"
@@ -143,6 +144,8 @@ void Party::zero(bool resetMouseCursor) {
     if (this == pParty)
         clearMM8SessionBacking();
     const bool mm8 = (engine ? engine->gameTitle() : pCharacters.gameTitle()) == GameTitle::MM8;
+    if (mm8 && this == pParty)
+        resetMM8DateSchedule();
     Item freshNativeNull;
     if (mm8)
         freshNativeNull.mm8RawRecord.emplace();

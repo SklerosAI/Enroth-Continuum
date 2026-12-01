@@ -52,23 +52,63 @@ UNIT_TEST(MM8DateSchedule, FreshEmptyDefaultsAreNotAnAllZeroBank) {
     EXPECT_EQ(scheduleBytes(fresh), expected);
     EXPECT_NE(scheduleBytes(fresh), std::string(324, '\0'));
     EXPECT_EQ(fresh.count, 0);
-    EXPECT_NO_THROW(requireMM8EmptyDateSchedule(fresh, false));
+    EXPECT_NO_THROW(validateMM8DateScheduleForRuntime(fresh));
 }
 
-UNIT_TEST(MM8DateSchedule, EmptyCapabilityPreservesDormantDataButRefusesNonemptyAndDateOpcodes) {
+UNIT_TEST(MM8DateSchedule, RuntimeValidationOnlyConsumesEnabledRowsAndNeverChangesBytes) {
     MM8DateSchedule schedule;
     deserialize(Blob::fromString(std::string(324, static_cast<char>(0xFD))), &schedule);
-    schedule.count = 0;
-    const std::string original = scheduleBytes(schedule);
-    EXPECT_NO_THROW(requireMM8EmptyDateSchedule(schedule, false));
-    EXPECT_THROW(requireMM8EmptyDateSchedule(schedule, true), Exception);
-    EXPECT_EQ(scheduleBytes(schedule), original);
-    for (int32_t count : {-1, 1, 9, 10, std::numeric_limits<int32_t>::max()}) {
-        schedule.count = count;
-        const std::string before = scheduleBytes(schedule);
-        EXPECT_THROW(requireMM8EmptyDateSchedule(schedule, false), Exception);
-        EXPECT_EQ(scheduleBytes(schedule), before);
+    schedule.count = 9;
+    for (size_t i = 0; i < 9; ++i)
+        schedule.records[i].enabled = 0;
+    const auto dormant = schedule;
+    EXPECT_NO_THROW(validateMM8DateScheduleForRuntime(schedule));
+    EXPECT_EQ(schedule, dormant);
+    auto &active = schedule.records[8];
+    active.enabled = 7; // Native truth is nonzero, rather than a normalized bool.
+    active.lastFiringTicks = 0;
+    active.eventId = UINT16_MAX;
+    active.triggerStep = UINT8_MAX;
+    EXPECT_NO_THROW(validateMM8DateScheduleForRuntime(schedule));
+    const auto supported = schedule;
+    constexpr int64_t maximumTicks = ((int64_t{INT32_MAX} + 1) * 128 - 1) / 30;
+    active.lastFiringTicks = maximumTicks;
+    EXPECT_NO_THROW(validateMM8DateScheduleForRuntime(schedule));
+    for (int64_t ticks : {-int64_t{1}, maximumTicks + 1}) {
+        active.lastFiringTicks = ticks;
+        const auto before = schedule;
+        EXPECT_THROW(validateMM8DateScheduleForRuntime(schedule), Exception);
+        EXPECT_EQ(schedule, before);
     }
+    schedule = supported;
+    schedule.records[8].eventId = UINT16_MAX + uint32_t{1};
+    EXPECT_THROW(validateMM8DateScheduleForRuntime(schedule), Exception);
+    schedule = supported;
+    schedule.records[8].triggerStep = UINT8_MAX + uint32_t{1};
+    EXPECT_THROW(validateMM8DateScheduleForRuntime(schedule), Exception);
+    for (int32_t count : {-1, 10, std::numeric_limits<int32_t>::max()}) {
+        schedule = dormant;
+        schedule.count = count;
+        const auto before = schedule;
+        EXPECT_THROW(validateMM8DateScheduleForRuntime(schedule), Exception);
+        EXPECT_EQ(schedule, before);
+    }
+}
+
+UNIT_TEST(MM8DateSchedule, ActiveBankPreflightsCurrentCalendarBeforePublication) {
+    auto schedule = makeFreshMM8DateSchedule();
+    schedule.count = 1;
+    schedule.records[0].eventId = 5;
+    schedule.records[0].enabled = 1;
+    const auto original = schedule;
+    constexpr int64_t maximumTicks = ((int64_t{INT32_MAX} + 1) * 128 - 1) / 30;
+    EXPECT_NO_THROW(validateMM8DateScheduleForRuntime(schedule, maximumTicks));
+    for (int64_t ticks : {-int64_t{1}, maximumTicks + 1}) {
+        EXPECT_THROW(validateMM8DateScheduleForRuntime(schedule, ticks), Exception);
+        EXPECT_EQ(schedule, original);
+    }
+    schedule.records[0].enabled = 0;
+    EXPECT_NO_THROW(validateMM8DateScheduleForRuntime(schedule, std::numeric_limits<int64_t>::max()));
 }
 
 UNIT_TEST(MM8DateSchedule, WrongRawSizeLeavesPriorBankUnchanged) {

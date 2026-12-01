@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "MM8FreshPartyCapture.h"
+#include "MM8DateSchedule.h"
 #include "MM8NpcResources.h"
 #include "MM8OverlaySnapshot.h"
 #include "MM8SessionRng.h"
@@ -46,11 +47,12 @@ struct MM8FreshSessionSource {
     const EvtProgram &localEvents;
     std::string_view mapName;
     std::string_view saveTitle;
+    const MM8DateSchedule &dates;
 };
 
 /**
  * Assembles all seven native owners, required PCXs, every supplied parked/current map and the versioned port RNG.
- * Requires the actual new-game receipt and the current first-session capability. Date opcodes, generated NPCs and
+ * Requires the actual new-game receipt and the current first-session capability. Generated NPCs and
  * unowned progression refuse. Re-parses the completed envelope and inspects its detached owners before returning.
  * No IO, renderer calls, live parking or session publication. Complete map construction, callback ordering and
  * durable load/save admission remain outer gates. Future custom identities need their own extension owner.

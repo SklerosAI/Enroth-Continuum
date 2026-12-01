@@ -11,6 +11,7 @@
 #include "Engine/MapEnumFunctions.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Overlays.h"
@@ -78,10 +79,6 @@ mm8::SessionRestore::SessionRestore(const Blob &bytes, const MM8SessionResources
         throw Exception("MM8 restore map metadata does not match its staged geometry");
     const std::string name(staged->session.header().mapName());
     EvtProgram events = EvtProgram::load(engine->resources()->eventsData(name.substr(0, name.size() - 4) + ".evt"), GameTitle::MM8);
-    EvtProgram globalEvents = EvtProgram::load(engine->resources()->eventsData("global.evt"), GameTitle::MM8);
-    if (!events.enumerateTriggers(EVENT_OnDateTimer).empty() || !events.enumerateTriggers(EVENT_EnableDateTimer).empty() ||
-        !globalEvents.enumerateTriggers(EVENT_OnDateTimer).empty() || !globalEvents.enumerateTriggers(EVENT_EnableDateTimer).empty())
-        throw Exception("MM8 restore does not own date-trigger execution");
     const size_t chestCount = staged->session.indoors() ? staged->session.indoorDelta()->chests.size() : staged->session.outdoorDelta()->chests.size();
     for (const auto trigger : events.enumerateTriggers(EVENT_OpenChest)) {
         const int id = events.instruction(trigger.eventId, trigger.eventStep).data.chest_id;
@@ -151,6 +148,7 @@ void mm8::SessionRestore::buildWorld() {
 void mm8::SessionRestore::restoreBeforeEvents() {
     if (!_state->worldBuilt || !gameTimer->isPaused())
         throw Exception("MM8 restore cannot run callbacks before its paused world is complete");
+    restoreMM8DateSchedule(_state->session.dates());
     application->component<EngineRandomComponent>()->restoreGameplayState(_state->session.rng());
     if (restorePreEventCheckpoint)
         restorePreEventCheckpoint();

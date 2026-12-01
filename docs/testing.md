@@ -229,6 +229,22 @@ The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
 behavior. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.
 
+### Look and flight bindings
+
+`MM6KeyBindings.*`, `MM7KeyBindings.*` and `MM8KeyBindings.*` exercise the Controls entry point, page-two row
+selection, rebinding, both exit routes, conflict refusal and serialized configuration reload. Each title has an
+isolated disabled hidden-OpenGL capture for the Controls screen and page two. These share the existing explicit
+single-filter capture admission and do not launch a visible game window.
+
+### Date-bank runtime and persistence
+
+`MM8DateRuntime.*` and `MM8DateSchedule.*` cover native registration, retained raw bytes and calendar bounds.
+`MM8EvtDialect.*` covers operand decoding and source ordering. `MM8Events.DateBankRegistersInSourceOrderAndInputEnablesRetainedTimer`
+uses explicit synthetic instructions for registration, pause handling, callbacks, real decoration input and map
+lifetime. The shipped MM8 script census has no date instructions. The three native-profile persistence controls also
+carry an enabled synthetic bank and dormant raw bytes through fresh processes. These checks do not establish
+original-save import compatibility or complete campaign acceptance.
+
 ### Consolidated coverage
 
 For a broad catalogue such as spells, items or books, prefer a sweep through one input-created party and one loaded

@@ -313,7 +313,7 @@ depend on verified vanilla mechanisms and durable saves. See the [mod specificat
 The actual new-game path now supplies explicit native backing and captures all fifty records through input.
 A detached first-session packet combines native Party/NPC/overlay/header/clock/date owners, all map deltas, current
 beacon PCXs and versioned fork RNG. It reparses and inspects those resources before returning. Stale current maps,
-foreign canonical NPC providers, missing previews, date opcodes and unowned nonneutral state refuse. Full reset
+foreign canonical NPC providers, missing previews and unowned nonneutral state refuse. Full reset
 clears discarded native item bytes without releasing old buff overlays. Detached map inspection stages item owners
 and validates geometry/door links against raw base maps before any world publication. MM8 map rows no longer
 inherit the colliding legacy map-specific monster/loot/map-variable corrections. A real preparation control fails
@@ -346,6 +346,14 @@ save/reload pair and all twelve MM8 indoor/outdoor write, reload and failure con
 skips and MM7 feature-gated skips remain expected. Native import continuation, full custom-character storage/UI,
 complete campaign acceptance and ordinary installed acceptance remain open.
 The installed preview is unchanged.
+
+### Date-owner integration candidate
+
+The source date manager is connected to MM8 event registration, enablement and unpaused polling. Fresh and retained
+capture carry the full live bank, and staged restore publishes it before callbacks. Native source ordering, duplicate
+registration and map lifetime remain distinct from periodic map timers. The native script census contains no date
+instructions. Synthetic live events and profile-bank continuation cover this implementation boundary when enabled.
+The combined runtime build and focused verification of this candidate remain pending.
 
 ### Explicit native-profile source admission
 

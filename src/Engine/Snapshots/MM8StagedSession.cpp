@@ -42,6 +42,7 @@ struct MM8StagedSession::State {
     MM8NpcState npcs;
     ActiveOverlayList overlays;
     Timer clock;
+    MM8DateSchedule dates;
     GameplayRandomState rng;
     std::unique_ptr<MM8MapEntityContext> entities;
     std::unordered_map<std::string, Blob> maps;
@@ -120,9 +121,8 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     MM8SessionClock clock;
     deserialize(staged->packet.read("clock.bin"), &clock);
     applyMM8SessionClock(clock, &staged->clock);
-    MM8DateSchedule dates;
-    deserialize(staged->packet.read("schedule.bin"), &dates);
-    requireMM8EmptyDateSchedule(dates, false);
+    deserialize(staged->packet.read("schedule.bin"), &staged->dates);
+    validateMM8DateScheduleForRuntime(staged->dates, staged->projection->party().playing_time.ticks());
     decodeMM8SessionRng(staged->packet.read(MM8_SESSION_RNG_ENTRY), GameTitle::MM8, &staged->rng);
     bool found = false;
     for (const std::string &baseName : resources.originalGames.ls()) {
@@ -196,6 +196,7 @@ const MM8SaveEnvelope &MM8StagedSession::originalPacket() const { return _state-
 const MM8NpcState &MM8StagedSession::npcs() const { return _state->npcs; }
 const ActiveOverlayList &MM8StagedSession::overlays() const { return _state->overlays; }
 const Timer &MM8StagedSession::clock() const { return _state->clock; }
+const MM8DateSchedule &MM8StagedSession::dates() const { return _state->dates; }
 const GameplayRandomState &MM8StagedSession::rng() const { return _state->rng; }
 const std::unordered_map<std::string, Blob> &MM8StagedSession::mapDeltas() const { return _state->maps; }
 bool MM8StagedSession::indoors() const { return static_cast<bool>(_state->indoorBase); }

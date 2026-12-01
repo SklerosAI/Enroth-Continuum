@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -144,4 +145,40 @@ UNIT_TEST(MM8EvtDialect, MalformedRecordsAreRefused) {
     EXPECT_THROW(loadMM8(record(1, EVENT_CheckItemsCount, bytes({1, 0, 2, 0, 3, 0}))), Exception);
     EXPECT_THROW(loadMM8(record(1, EVENT_ForPartyMember, bytes({8}))), Exception);
     EXPECT_THROW(EvtProgram::load(Blob::fromString(record(1, EVENT_IsNPCInParty, bytes({12, 0, 0, 0, 9}))), GameTitle::MM7), Exception);
+}
+
+UNIT_TEST(MM8EvtDialect, DateOperandsRetainNativeWidthsAndShiftedEnableReads) {
+    const auto program = loadMM8(record(90, EVENT_OnDateTimer, bytes({62, 24, 28, 4, 12, 0x94, 4, 2})) +
+        record(91, EVENT_EnableDateTimer, bytes({0x3D, 0, 1})) + record(92, EVENT_EnableDateTimer, bytes({0x3D, 2, 0})));
+    const auto &registration = program.instruction(90, 0).data.mm8_date_registration;
+    EXPECT_EQ(registration.id, 62);
+    EXPECT_EQ(registration.dateOperands, (std::array<uint8_t, 4>{24, 28, 4, 12}));
+    EXPECT_EQ(registration.fullYearPlusOne, 1172);
+    EXPECT_TRUE(registration.enableAfter);
+    const auto &disabled = program.instruction(91, 0).data.mm8_date_enable;
+    EXPECT_EQ(disabled.nativeId, 0x3D3E);
+    EXPECT_FALSE(disabled.on); // Executable consumes the second operand, not the documented third.
+    const auto &enabled = program.instruction(92, 0).data.mm8_date_enable;
+    EXPECT_EQ(enabled.nativeId, 0x3D3E);
+    EXPECT_TRUE(enabled.on);
+    EXPECT_THROW(loadMM8(record(90, EVENT_OnDateTimer, bytes({62, 24, 28, 4, 12, 0x94, 4}))), Exception);
+    EXPECT_THROW(loadMM8(record(91, EVENT_EnableDateTimer, bytes({0x3D, 1}))), Exception);
+}
+
+UNIT_TEST(MM8EvtDialect, SourceOrderedTriggersDoNotChangeLegacySortedEnumeration) {
+    auto program = loadMM8(record(90, EVENT_OnDateTimer, bytes({62, 1, 0, 0, 0, 0, 0, 1})) +
+        record(10, EVENT_OnMapReload, bytes({0})) + record(5, EVENT_OnDateTimer, bytes({63, 1, 0, 0, 0, 0, 0, 1})));
+    auto ordered = program.enumerateTriggersInSourceOrder({EVENT_OnDateTimer, EVENT_OnMapReload});
+    ASSERT_EQ(ordered.size(), 3u);
+    EXPECT_EQ(ordered[0].eventId, 90);
+    EXPECT_EQ(ordered[1].eventId, 10);
+    EXPECT_EQ(ordered[2].eventId, 5);
+    const auto legacy = program.enumerateTriggers(EVENT_OnDateTimer);
+    ASSERT_EQ(legacy.size(), 2u);
+    EXPECT_EQ(legacy[0].eventId, 5);
+    EXPECT_EQ(legacy[1].eventId, 90);
+    const auto copy = program;
+    program.clear();
+    EXPECT_TRUE(program.enumerateTriggersInSourceOrder({EVENT_OnDateTimer, EVENT_OnMapReload}).empty());
+    EXPECT_EQ(copy.enumerateTriggersInSourceOrder({EVENT_OnDateTimer, EVENT_OnMapReload}).size(), 3u);
 }

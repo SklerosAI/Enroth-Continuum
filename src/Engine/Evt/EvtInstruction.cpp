@@ -864,10 +864,15 @@ std::string EvtInstruction::toString(EvtSource source) const {
         case EVENT_SetActorItem:
             return fmt::format("{}: SetActorItem({}, {}, {})", step, data.npc_item_descr.id, std::to_underlying(data.npc_item_descr.item), data.npc_item_descr.is_give);
         case EVENT_OnDateTimer:
-            // TODO
+            if (gameTitle == GameTitle::MM8)
+                return fmt::format("{}: OnDateTimer({}, {}, {}, {}, {}, {}, {})", step, data.mm8_date_registration.id,
+                    data.mm8_date_registration.dateOperands[0], data.mm8_date_registration.dateOperands[1],
+                    data.mm8_date_registration.dateOperands[2], data.mm8_date_registration.dateOperands[3],
+                    data.mm8_date_registration.fullYearPlusOne, data.mm8_date_registration.enableAfter);
             break;
         case EVENT_EnableDateTimer:
-            // TODO
+            if (gameTitle == GameTitle::MM8)
+                return fmt::format("{}: EnableDateTimerNative({}, {})", step, data.mm8_date_enable.nativeId, data.mm8_date_enable.on);
             break;
         case EVENT_StopAnimation:
             // TODO
@@ -1317,11 +1322,26 @@ EvtInstruction EvtInstruction::parse(InputStream &stream, size_t size, GameTitle
             ir.who = readTarget();
             ir.data.speech_id = static_cast<SpeechId>(fromStream<uint8_t>(stream));
             break;
-        case EVENT_OnDateTimer:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_OnDateTimer:
+            if (!mm8)
+                break;
+            requireSize(13);
+            ir.data.mm8_date_registration.id = fromStream<uint8_t>(stream);
+            for (auto &operand : ir.data.mm8_date_registration.dateOperands)
+                operand = fromStream<uint8_t>(stream);
+            ir.data.mm8_date_registration.fullYearPlusOne = fromStream<uint16_t>(stream);
+            ir.data.mm8_date_registration.enableAfter = fromStream<uint8_t>(stream) != 0;
             break;
-        case EVENT_EnableDateTimer:  // TODO(yoctozepto): not present in used MM7 data
-            // TODO
+        case EVENT_EnableDateTimer:
+            if (!mm8)
+                break;
+            requireSize(8);
+            // GOG4447E3 reads frame+4/+5 as ID and frame+6 as on; +4 is the opcode itself.
+            // The documented Lua operand layout differs. Preserve the executable's shifted reads explicitly.
+            ir.data.mm8_date_enable.nativeId = std::to_underlying(EVENT_EnableDateTimer) |
+                (static_cast<uint16_t>(fromStream<uint8_t>(stream)) << 8);
+            ir.data.mm8_date_enable.on = fromStream<uint8_t>(stream) != 0;
+            (void)fromStream<uint8_t>(stream);
             break;
         case EVENT_StopAnimation:
             requireMM8();

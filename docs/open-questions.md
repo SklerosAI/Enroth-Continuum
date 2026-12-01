@@ -145,9 +145,9 @@ mandatory headless acceptance gates.
 - **Authored indoor item placement.** A shipped dungeon sprite reaches the shared no-floor deletion branch in
   [SpriteObject::updateObjectBLV](../src/Engine/Objects/SpriteObject.cpp). Its native intent, reachability and possible
   unused status remain unproven. The loss is independent of the new save path and needs the full P6 item/map audit.
-- **Date-trigger integration.** A pure MM8 date-bank manager is implemented and tested, but live dispatch remains
-  disconnected. The owned campaign script census finds no date instructions. Empty-bank guards remain active, and
-  native EnableDateTimer dispatch behavior still needs an explicit policy.
+- **Date-trigger verification.** The source bank now owns registration, enablement, polling and full session
+  persistence, with the recognized executable's operand behavior. The owned campaign script census finds no date
+  instructions. The combined candidate still needs its synthetic live-input and fresh-process bank checks.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 

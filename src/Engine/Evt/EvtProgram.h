@@ -3,6 +3,8 @@
 #include <unordered_map>
 #include <vector>
 #include <string>
+#include <initializer_list>
+#include <utility>
 
 #include "Engine/Evt/EvtInstruction.h"
 
@@ -45,6 +47,9 @@ class EvtProgram {
      */
     std::vector<EventTrigger> enumerateTriggers(EvtOpcode triggerType);
 
+    /** Retains file/add order for MM8's interleaved map reload callbacks and date registrations. */
+    std::vector<EventTrigger> enumerateTriggersInSourceOrder(std::initializer_list<EvtOpcode> triggerTypes) const;
+
     /**
      *
      * @param eventId                   Event id to check.
@@ -76,4 +81,5 @@ class EvtProgram {
 
  private:
     std::unordered_map<int, std::vector<EvtInstruction>> _eventsById;
+    std::vector<std::pair<EvtOpcode, EventTrigger>> _sourceOrder;
 };

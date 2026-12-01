@@ -8,6 +8,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Chest.h"
@@ -138,6 +139,21 @@ static void loadNativeSlot(EngineController &game, std::string_view name) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
+static MM8DateSchedule syntheticPersistentDateBank() {
+    // The shipped campaign has no date instructions. This fixture proves the live bank's durable owner.
+    auto dates = makeFreshMM8DateSchedule();
+    dates.count = 2;
+    dates.records[0].id = 0x3D01;
+    dates.records[0].yearPlusOne = 0;
+    dates.records[0].enabled = 1;
+    dates.records[0].eventId = 60000;
+    dates.records[0].triggerStep = 0;
+    dates.records[1].lastFiringTicks = -777;
+    dates.records[1].eventId = UINT32_MAX;
+    dates.records[9].padding = {0x81, 0x7D};
+    return dates;
+}
+
 GAME_TEST(MM8SessionPersistence, DISABLED_WriteNativeProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     createHero(game);
@@ -145,6 +161,8 @@ GAME_TEST(MM8SessionPersistence, DISABLED_WriteNativeProfile) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_TRUE(ascii::noCaseEquals(pParty->pCharacters[0].name, "ari"));
     ASSERT_TRUE(ufs->exists("saves/autosave.mm8"));
+    EXPECT_EQ(snapshotMM8DateSchedule().count, 0); // Actual new-game reset owns the process bank.
+    restoreMM8DateSchedule(syntheticPersistentDateBank());
     travel(game, 501);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
     ASSERT_GT(vChests.size(), 4);
@@ -236,6 +254,7 @@ GAME_TEST(MM8SessionPersistence, DISABLED_ReloadNativeProfile) {
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_TRUE(ascii::noCaseEquals(pParty->pCharacters[0].name, "ari"));
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    EXPECT_EQ(snapshotMM8DateSchedule(), syntheticPersistentDateBank());
     EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
     auto packet = retainMM8SessionPacket(*pParty);
     ASSERT_TRUE(packet);
@@ -310,6 +329,7 @@ GAME_TEST(MM8SessionPersistence, DISABLED_VerifyRetainedNativeProfile) {
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     EXPECT_TRUE(ascii::noCaseEquals(pParty->pCharacters[0].name, "ari"));
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm8");
+    EXPECT_EQ(snapshotMM8DateSchedule(), syntheticPersistentDateBank());
     EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
     const auto packet = retainMM8SessionPacket(*pParty);
     ASSERT_TRUE(packet);

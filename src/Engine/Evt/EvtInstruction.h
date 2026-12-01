@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <string>
 
 #include "Engine/Data/HouseEnums.h"
@@ -46,6 +47,16 @@ class EvtInstruction {
         int movie_unknown_field;
         int can_show_npc_dialogue;
         int roster_id;
+        struct {
+            uint8_t id;
+            std::array<uint8_t, 4> dateOperands;
+            uint16_t fullYearPlusOne;
+            bool enableAfter;
+        } mm8_date_registration;
+        struct {
+            uint16_t nativeId;
+            bool on;
+        } mm8_date_enable;
         struct {
             std::array<int, 6> random_goto;  // TODO(yoctozepto): only a byte is read in
             int random_goto_len;

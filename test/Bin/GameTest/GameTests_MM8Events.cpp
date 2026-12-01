@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <utility>
 
@@ -8,11 +10,13 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/EvtVariables.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8DateSchedule.h"
 #include "Engine/Tables/AutonoteTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -20,6 +24,8 @@
 #include "GUI/UI/UIChest.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+#include "Utility/Memory/Blob.h"
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters the first map.
@@ -191,4 +197,91 @@ GAME_TEST(MM8Autonotes, HighNotesAreAwardedComparedListedAndRemoved) {
         EXPECT_FALSE(pParty->hasAutonote(note));
         EXPECT_EQ(interpreter.executeInstruction(instruction(EVENT_Compare, note)).type, EVT_FLOW_NEXT);
     }
+}
+
+static std::string dateEventRecord(int eventId, int step, EvtOpcode opcode, std::initializer_list<int> payload) {
+    std::string bytes;
+    for (int value : {static_cast<int>(payload.size()) + 4, eventId & 255, eventId >> 8, step, static_cast<int>(std::to_underlying(opcode))})
+        bytes.push_back(static_cast<char>(value));
+    for (int value : payload)
+        bytes.push_back(static_cast<char>(value));
+    return bytes;
+}
+
+GAME_TEST(MM8Events, DateBankRegistersInSourceOrderAndInputEnablesRetainedTimer) {
+    createHero(game);
+    const auto originalProgram = engine->_localEventMap;
+    const auto originalDates = snapshotMM8DateSchedule();
+    const Time originalTime = pParty->GetPlayingTime();
+    const bool originalPause = gameTimer->isPaused();
+    ScopeGuard restore([&] {
+        onMapLeave();
+        engine->_localEventMap = originalProgram;
+        restoreMM8DateSchedule(originalDates);
+        pParty->playing_time = originalTime;
+        gameTimer->setPaused(originalPause);
+    });
+    // No vanilla MM8 file uses these opcodes. This synthetic source exercises the actual decoder and dispatcher.
+    // The first reload callback sorts BEFORE the date event numerically, but follows it in native file order.
+    const std::string source = dateEventRecord(500, 0, EVENT_OnDateTimer, {62, 1, 0, 0, 0, 0, 0, 1}) +
+        dateEventRecord(100, 0, EVENT_OnMapReload, {0}) +
+        dateEventRecord(100, 1, EVENT_EnableDateTimer, {0x3D, 1, 0}) + dateEventRecord(100, 2, EVENT_Exit, {0}) +
+        dateEventRecord(500, 1, EVENT_Add, {0x7D, 0, 1, 0, 0, 0}) +
+        dateEventRecord(500, 2, EVENT_EnableDateTimer, {0x3D, 0, 1}) + dateEventRecord(500, 3, EVENT_Exit, {0}) +
+        dateEventRecord(600, 0, EVENT_EnableDateTimer, {0x3D, 1, 0}) + dateEventRecord(600, 1, EVENT_Exit, {0});
+    game.runGameRoutine([&] {
+        onMapLeave();
+        resetMM8DateSchedule();
+        engine->_localEventMap = EvtProgram::load(Blob::fromString(source), GameTitle::MM8);
+        pParty->playing_time = Time::fromSeconds(61);
+        engine->_persistentVariables.mapVars[0] = 0;
+        onMapLoad();
+    });
+    auto dates = snapshotMM8DateSchedule();
+    ASSERT_EQ(dates.count, 1);
+    EXPECT_EQ(dates.records[0].id, 0x3D3Eu);
+    EXPECT_EQ(dates.records[0].enabled, 1);
+    EXPECT_EQ(dates.records[0].triggerStep, 0u);
+    game.runGameRoutine([] {
+        gameTimer->setPaused(true);
+        pParty->playing_time += Duration::fromSeconds(31);
+        onTimer();
+    });
+    EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0); // Paused clocks do not poll or consume a due row.
+    game.runGameRoutine([] { gameTimer->setPaused(false); onTimer(); });
+    EXPECT_EQ(engine->_persistentVariables.mapVars[0], 1);
+    ASSERT_EQ(snapshotMM8DateSchedule().records[0].enabled, 0); // Callback disables itself through real opcode62.
+    const auto saved = snapshotMM8DateSchedule();
+    Blob bytes;
+    serialize(saved, &bytes);
+    resetMM8DateSchedule();
+    MM8DateSchedule reloaded;
+    deserialize(bytes, &reloaded);
+    restoreMM8DateSchedule(reloaded);
+    EXPECT_EQ(snapshotMM8DateSchedule(), saved);
+    game.runGameRoutine([] { onMapLeave(); onMapLoad(); });
+    dates = snapshotMM8DateSchedule();
+    ASSERT_EQ(dates.count, 2); // Ordinary map setup appends; it must never clear this persistent owner.
+    EXPECT_EQ(dates.records[0].enabled, 1);
+    EXPECT_EQ(dates.records[1].enabled, 0); // First-match enable does not affect the appended duplicate.
+    enableMM8DateTimer(0x3D3E, false);
+
+    const Vec3f decorationPos(3744, 14632, 544);
+    const int decoration = decorationAt(decorationPos);
+    pLevelDecorations[decoration].uEventID = 600;
+    game.teleportTo(engine->_currentLoadedMapId, decorationPos - Vec3f(300, 0, 0), 0);
+    clickDecoration(game, decoration);
+    ASSERT_EQ(snapshotMM8DateSchedule().records[0].enabled, 1);
+    game.runGameRoutine([] { pParty->playing_time += Duration::fromSeconds(31); onTimer(); });
+    EXPECT_EQ(engine->_persistentVariables.mapVars[0], 2);
+    EXPECT_EQ(snapshotMM8DateSchedule().records[0].enabled, 0);
+    EXPECT_EQ(snapshotMM8DateSchedule().records[1].enabled, 0);
+    const auto before = snapshotMM8DateSchedule();
+    auto invalid = before;
+    invalid.records[1].enabled = 1;
+    invalid.records[1].eventId = UINT32_MAX;
+    EXPECT_THROW(restoreMM8DateSchedule(invalid), Exception);
+    EXPECT_EQ(snapshotMM8DateSchedule(), before);
+    EXPECT_THROW(enableMM8DateTimer(0x3DFF, true), Exception);
+    EXPECT_EQ(snapshotMM8DateSchedule(), before);
 }

@@ -1,8 +1,20 @@
 #pragma once
 
 #include <string>
+#include <cstdint>
 
 #include "Engine/Evt/EvtContext.h"
+
+struct MM8DateSchedule;
+
+/** Copied live native date bank; separate from periodic map timer vectors and their lifetime. */
+MM8DateSchedule snapshotMM8DateSchedule();
+/** Checks consumed calendar/dispatch fields before publishing a copied bank. No callbacks or clock changes. */
+void restoreMM8DateSchedule(const MM8DateSchedule &schedule);
+/** Actual new-session reset only; ordinary map leave/load must preserve the bank. */
+void resetMM8DateSchedule();
+/** Implements the native first-matching-ID operation with checked dispatch widths before enabling. */
+void enableMM8DateTimer(uint32_t nativeId, bool on);
 
 /**
  * @offset 0x4613C4

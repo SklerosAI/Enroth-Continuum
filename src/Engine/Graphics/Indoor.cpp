@@ -1012,6 +1012,9 @@ void loadAndPrepareRestoredMM8BLV(const IndoorLocation_MM8 &base, const IndoorDe
     reconstruct(base, pIndoor);
     reconstruct(delta, pIndoor, inventory, chestSizes);
     BLV_InitialiseDoors();
+    // Geometry may clamp an already completed movement, but the saved state advances on the next normal tick.
+    for (size_t index = 0; index < delta.doors.size(); ++index)
+        pIndoor->doors[index].state = static_cast<DoorState>(delta.doors[index].state);
 
     // Rebuild light/sound/event-var bindings, retaining the captured entity and item owners verbatim.
     decorationsWithSound.clear();

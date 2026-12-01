@@ -27,6 +27,93 @@
 #include "GameTestOptions.h"
 #include "MM6CampaignChain.h"
 
+static constexpr std::string_view mm8DisposableMarker = ".codex-mm8-disposable-profile";
+static constexpr std::string_view mm8NativeProfileMarker = ".enroth-mm8-profile";
+static constexpr std::string_view mm8ProfileWriteFilter = "MM8SessionPersistence.DISABLED_WriteNativeProfile";
+static constexpr std::string_view mm8ProfileReadFilter = "MM8SessionPersistence.DISABLED_ReloadNativeProfile";
+
+static bool matchesMm8ProfileText(const std::filesystem::path &path, std::string_view expected) {
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path)) ||
+        std::filesystem::file_size(path) != expected.size())
+        return false;
+    std::ifstream input(path, std::ios::binary);
+    std::array<char, 64> bytes = {};
+    if (expected.size() > bytes.size())
+        return false;
+    input.read(bytes.data(), expected.size());
+    return input.gcount() == static_cast<std::streamsize>(expected.size()) &&
+        std::string_view(bytes.data(), expected.size()) == expected && input.peek() == std::char_traits<char>::eof();
+}
+
+static bool isMm8ProfileLog(std::string_view name) {
+    constexpr std::string_view prefix = "enroth-continuum-mm8_";
+    if (name == "enroth-continuum-mm8.log")
+        return true;
+    if (!name.starts_with(prefix) || !name.ends_with(".log"))
+        return false;
+    const auto stamp = name.substr(prefix.size(), name.size() - prefix.size() - 4);
+    if (stamp.size() != 19)
+        return false;
+    for (size_t index = 0; index < stamp.size(); ++index) {
+        const bool separator = index == 4 || index == 7 || index == 10 || index == 13 || index == 16;
+        if (separator ? stamp[index] != '_' : stamp[index] < '0' || stamp[index] > '9')
+            return false;
+    }
+    return true;
+}
+
+static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer) {
+    namespace fs = std::filesystem;
+    constexpr std::string_view prefix = "mm8-session-profile-";
+    if (!supplied.is_absolute() || !fs::is_directory(fs::symlink_status(supplied)))
+        throw Exception("MM8 session gate requires an ordinary absolute profile directory.");
+    const fs::path root = fs::canonical(supplied);
+    const auto filename = root.filename().string();
+    if (root != supplied || root.parent_path() != fs::canonical(fs::temp_directory_path()) ||
+        !filename.starts_with(prefix) || filename.size() == prefix.size() ||
+        (fs::status(root).permissions() & (fs::perms::group_all | fs::perms::others_all)) != fs::perms::none)
+        throw Exception("MM8 session gate requires a canonical owner-only mm8-session-profile-* system-temp directory.");
+    if (!matchesMm8ProfileText(root / mm8DisposableMarker, "disposable-mm8-session-profile-v1\n"))
+        throw Exception("MM8 session gate has no exact disposable profile marker.");
+    bool primaryFound = false;
+    for (const auto &entry : fs::directory_iterator(root)) {
+        const auto name = entry.path().filename().string();
+        const auto status = entry.symlink_status();
+        if (name == mm8DisposableMarker)
+            continue; // Its exact regular-file contents were checked above.
+        if (name == mm8NativeProfileMarker) {
+            if (!matchesMm8ProfileText(entry.path(), "Enroth Continuum MM8 profile v1\n"))
+                throw Exception("MM8 session gate has an incompatible native profile marker.");
+        } else if (name == "enroth-continuum-mm8.ini") {
+            if (!fs::is_regular_file(status))
+                throw Exception("MM8 session gate config is not an ordinary file.");
+        } else if (name == "logs") {
+            if (!fs::is_directory(status))
+                throw Exception("MM8 session gate logs are not an ordinary directory.");
+            for (const auto &log : fs::directory_iterator(entry.path()))
+                if (!fs::is_regular_file(log.symlink_status()) || !isMm8ProfileLog(log.path().filename().string()))
+                    throw Exception("MM8 session gate contains a foreign or nonregular log.");
+        } else if (name == "saves") {
+            if (!fs::is_directory(status))
+                throw Exception("MM8 session gate saves are not an ordinary directory.");
+            for (const auto &save : fs::directory_iterator(entry.path())) {
+                const auto slot = save.path().filename().string();
+                bool allowed = false;
+                for (std::string_view known : {"save000.mm8", "autosave.mm8", "quicksave1.mm8"})
+                    allowed |= slot == known || slot == std::string(known) + ".bak";
+                if (writer || !allowed || !fs::is_regular_file(save.symlink_status()))
+                    throw Exception("MM8 session gate contains a foreign, unexpected or nonempty writer save.");
+                primaryFound |= slot == "save000.mm8";
+            }
+        } else {
+            throw Exception("MM8 session gate profile contains an unexpected entry.");
+        }
+    }
+    if (!writer && !primaryFound)
+        throw Exception("MM8 session reload gate requires a regular primary save000.mm8.");
+    return root;
+}
+
 namespace {
 bool isTitleOnlyFilter(std::string_view filter, std::string_view titlePrefix) {
     std::string_view positive = filter.substr(0, filter.find('-'));
@@ -322,6 +409,15 @@ int platformMain(int argc, char **argv) {
         if (opts.offscreenCapture && (!isOffscreenCaptureFilter(opts.gameTitle, GTEST_FLAG_GET(filter)) || !GTEST_FLAG_GET(also_run_disabled_tests)))
             throw Exception("--offscreen-gl requires one of the title's isolated disabled capture test filters.");
         const std::string filter = GTEST_FLAG_GET(filter);
+        const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter;
+        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter;
+        const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
+        if (usesMm8Profile || hasMm8ProfileGate) {
+            if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||
+                opts.offscreenCapture || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
+                throw Exception("MM8 disposable profile requires its exact isolated disabled native save/reload filter.");
+            opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter).string());
+        }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {
             return filter == entry.filter;
         });
@@ -367,10 +463,11 @@ int platformMain(int argc, char **argv) {
         int exitCode = 0;
         starter.runInstrumented([&] (EngineController *game) {
             NativeFileSystem tfs(opts.testPath);
-            TestController test(game, &tfs, opts.speed, opts.disposableMm7Profile,
-                                opts.disposableMm7Profile &&
+            TestController test(game, &tfs, opts.speed, opts.disposableMm7Profile || usesMm8Profile,
+                                (usesMm8Profile && !mm8ProfileWriter) || (opts.disposableMm7Profile &&
                                     (usesMm7WarDarkChainProfile ? warDarkGate->preserveSave :
-                                     usesMm7DarkChainProfile ? darkGate->preserveSave : gate->preserveSave),
+                                     usesMm7DarkChainProfile ? darkGate->preserveSave : gate->preserveSave)),
+                                usesMm8Profile ? std::string(mm8DisposableMarker) :
                                 usesMm7WarDarkChainProfile ? std::string(mm7WarDarkChainProfileLayout.marker) :
                                 usesMm7DarkChainProfile ? std::string(mm7DarkChainProfileLayout.marker) :
                                                          std::string(mm7ProfileLayout.marker));

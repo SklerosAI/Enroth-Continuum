@@ -138,6 +138,8 @@ void TestController::prepareForNextTestInternal() {
     for (const DirectoryEntry &entry : ufs->ls("")) {
         if (_disposableMm7Profile && entry.name == _disposableMm7Marker)
             continue;
+        if (_disposableMm7Profile && _disposableMm7Marker == ".codex-mm8-disposable-profile" && entry.name == ".enroth-mm8-profile")
+            continue; // MM8's validated startup registry retains this title marker across the isolated test reset.
         if (_preserveDisposableMm7Save && entry.name == "saves")
             continue;
         ufs->remove(entry.name);

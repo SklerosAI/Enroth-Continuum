@@ -30,6 +30,10 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
         "Owner-only temporary MM7 profile for the isolated save/reload gate.")
         ->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
     app->add_option(
+        "--mm8-disposable-profile", result.mm8DisposableProfile,
+        "Marked owner-only temporary MM8 profile for the isolated native save/reload gate.")
+        ->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
+    app->add_option(
         "--mm6-chain-profile", result.mm6ChainProfile,
         "Owner-only temporary MM6 profile for one campaign chain chapter.")
         ->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
@@ -69,6 +73,15 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
     if (!result.mm6ChainProfile.isEmpty() && (game != "mm6" || !result.headless || result.dataPath.isEmpty()))
         throw Exception("--mm6-chain-profile requires MM6, --headless and explicit --data-path.");
 
+    if (!result.mm8DisposableProfile.isEmpty()) {
+        if (game != "mm8" || !result.headless || result.offscreenCapture || result.dataPath.isEmpty() ||
+            !result.userPath.isEmpty() || !result.mm6ChainProfile.isEmpty())
+            throw Exception("--mm8-disposable-profile requires MM8, --headless, explicit --data-path and no other profile option.");
+        result.userPath = result.mm8DisposableProfile;
+        result.ramFsUserData = false;
+        result.mm8SessionPreview = true;
+    }
+
     if (game == "mm6") {
         result.gameTitle = GameTitle::MM6;
         if (result.headless && result.offscreenCapture)
@@ -93,7 +106,7 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
 #endif
         if (result.dataPath.isEmpty() && !result.helpPrinted && !result.listRequested)
             throw Exception("MM8 game tests require an explicit --data-path.");
-        result.mm8FoundationTest = true;
+        result.mm8FoundationTest = result.mm8DisposableProfile.isEmpty();
     } else if (game != "mm7") {
         throw Exception("Unsupported game '{}'; choose mm6, mm7 or mm8.", game);
     } else if (result.offscreenCapture) {

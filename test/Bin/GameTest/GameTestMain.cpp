@@ -35,6 +35,8 @@ static constexpr std::string_view mm8ProfileVerifyFilter = "MM8SessionPersistenc
 static constexpr std::string_view mm8CustomProfileWriteFilter = "MM8CustomProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8CustomProfileReadFilter = "MM8CustomProfile.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8CustomProfileVerifyFilter = "MM8CustomProfile.DISABLED_VerifyRetainedProfile";
+static constexpr std::string_view mm8JumpProfileWriteFilter = "MM8SpecialJump.DISABLED_WriteProfile";
+static constexpr std::string_view mm8JumpProfileReadFilter = "MM8SpecialJump.DISABLED_ReloadProfile";
 
 static bool matchesMm8ProfileText(const std::filesystem::path &path, std::string_view expected) {
     if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path)) ||
@@ -453,8 +455,9 @@ int platformMain(int argc, char **argv) {
         const std::string filter = GTEST_FLAG_GET(filter);
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter;
-        const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter;
-        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter || customMm8Profile;
+        const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter || filter == mm8JumpProfileWriteFilter;
+        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
+            filter == mm8JumpProfileReadFilter || customMm8Profile;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||

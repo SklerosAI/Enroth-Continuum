@@ -34,6 +34,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CharacterUI.cpp
         GameTests_MM8Paperdoll.cpp
         GameTests_MM8PartyDeath.cpp
+        GameTests_MM8SpecialJump.cpp
         GameTests_MM8SpellsSF.cpp
         GameTests_MM8Resistance.cpp
         GameTests_MM8SessionResources.cpp

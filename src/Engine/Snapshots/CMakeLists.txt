@@ -14,6 +14,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8PartyGlobals.cpp
         MM8PartyServices.cpp
         MM8PartyContinuation.cpp
+        MM8SpriteCarrier.cpp
         MM8PartyItemStores.cpp
         MM8PartyFieldProjection.cpp
         MM8NewSessionBacking.cpp
@@ -67,6 +68,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8PartyGlobals.h
         MM8PartyServices.h
         MM8PartyContinuation.h
+        MM8SpriteCarrier.h
         MM8PartyItemStores.h
         MM8PartyFieldProjection.h
         MM8NewSessionBacking.h

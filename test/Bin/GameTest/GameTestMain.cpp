@@ -99,7 +99,7 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
             for (const auto &save : fs::directory_iterator(entry.path())) {
                 const auto slot = save.path().filename().string();
                 bool allowed = false;
-                for (std::string_view known : {"save000.mm8", "autosave.mm8", "quicksave1.mm8"})
+                for (std::string_view known : {"save000.mm8", "autosave.mm8", "quicksave0.mm8", "quicksave1.mm8"})
                     allowed |= slot == known || slot == std::string(known) + ".bak";
                 if (writer || !allowed || !fs::is_regular_file(save.symlink_status()))
                     throw Exception("MM8 session gate contains a foreign, unexpected or nonempty writer save.");

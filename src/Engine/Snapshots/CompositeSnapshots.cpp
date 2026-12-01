@@ -424,6 +424,59 @@ static MM8StagedMapEntities stageMM8MapEntities(const Delta &src, const MM8Inven
     return staged;
 }
 
+static void validateMM8DoorData(const IndoorLocation_MM8 &base, const IndoorDelta_MM8 &delta) {
+    if (delta.doors.size() != base.doorCount || base.header.doorsDataSizeBytes < 0 ||
+        base.header.doorsDataSizeBytes % sizeof(int16_t) != 0 ||
+        delta.doorsData.size() != static_cast<size_t>(base.header.doorsDataSizeBytes) / sizeof(int16_t))
+        throw Exception("MM8 indoor door storage differs from its raw base map");
+    size_t offset = 0;
+    auto take = [&](size_t count, std::optional<size_t> bound = std::nullopt) {
+        if (count > delta.doorsData.size() - offset)
+            throw Exception("MM8 indoor door data segment exceeds its backing");
+        if (bound) {
+            for (size_t index = offset; index < offset + count; ++index)
+                if (delta.doorsData[index] < 0 || static_cast<size_t>(delta.doorsData[index]) >= *bound)
+                    throw Exception("MM8 indoor door link exceeds its raw base map");
+        }
+        offset += count;
+    };
+    for (const BLVDoor_MM7 &door : delta.doors) {
+        // Reconstruction indexes offsets by vertex number when producing the closed-door geometry.
+        if (door.numOffsets < door.numVertices)
+            throw Exception("MM8 indoor door has fewer offsets than vertices");
+        take(door.numVertices, base.vertices.size());
+        take(door.numFaces, base.faces.size());
+        take(door.numSectors, base.sectors.size());
+        take(door.numFaces); // Texture U and V deltas and XYZ offsets are values, not map links.
+        take(door.numFaces);
+        take(door.numOffsets);
+        take(door.numOffsets);
+        take(door.numOffsets);
+    }
+    // Unconsumed backing words remain opaque, as in ordinary reconstruction.
+}
+
+void validateMM8MapDelta(const IndoorLocation_MM8 &base, const IndoorDelta_MM8 &delta,
+                         const MM8InventoryContext &context, std::span<const Sizei> chestSizes) {
+    if (delta.faceAttributes.size() != base.faces.size() || delta.decorationFlags.size() != base.decorations.size())
+        throw Exception("MM8 indoor delta shape differs from its raw base map");
+    validateMM8DoorData(base, delta);
+    stageMM8MapEntities(delta, context, chestSizes);
+}
+
+void validateMM8MapDelta(const OutdoorLocation_MM8 &base, const OutdoorDelta_MM8 &delta,
+                         const MM8InventoryContext &context, std::span<const Sizei> chestSizes) {
+    size_t remainingFaces = delta.faceAttributes.size();
+    for (const BSPModelData_MM7 &model : base.models) {
+        if (model.numFaces > remainingFaces)
+            throw Exception("MM8 outdoor delta has fewer faces than its raw base map");
+        remainingFaces -= model.numFaces;
+    }
+    if (remainingFaces != 0 || delta.decorationFlags.size() != base.decorations.size())
+        throw Exception("MM8 outdoor delta shape differs from its raw base map");
+    stageMM8MapEntities(delta, context, chestSizes);
+}
+
 static void preflightMM8MapShape(size_t faceCount, size_t decorationCount, size_t expectedFaces) {
     if (faceCount != expectedFaces || decorationCount != pLevelDecorations.size())
         throw Exception("MM8 map delta geometry/decorations differ from the loaded base map");

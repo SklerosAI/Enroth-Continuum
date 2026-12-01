@@ -110,6 +110,12 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst, const MM8Inventor
               std::span<const Sizei> chestSizes);
 void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst, const MM8InventoryContext &context,
                  std::span<const Sizei> chestSizes);
+/**
+ * Validates the delta against its detached raw base and stages all MM8 item owners without publishing globals.
+ * This is not a resource-table/reference validator for every actor, sprite or base-map field.
+ */
+void validateMM8MapDelta(const IndoorLocation_MM8 &base, const IndoorDelta_MM8 &delta,
+                         const MM8InventoryContext &context, std::span<const Sizei> chestSizes);
 void serialize(const IndoorDelta_MM8 &src, OutputStream *dst);
 void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocation_MM7> ctx);
 
@@ -205,6 +211,9 @@ void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst, const MM8Invent
               std::span<const Sizei> chestSizes);
 void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst, const MM8InventoryContext &context,
                  std::span<const Sizei> chestSizes);
+/** @see validateMM8MapDelta(const IndoorLocation_MM8 &, const IndoorDelta_MM8 &, const MM8InventoryContext &, std::span<const Sizei>) */
+void validateMM8MapDelta(const OutdoorLocation_MM8 &base, const OutdoorDelta_MM8 &delta,
+                         const MM8InventoryContext &context, std::span<const Sizei> chestSizes);
 void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst);
 void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLocation_MM7> ctx);
 

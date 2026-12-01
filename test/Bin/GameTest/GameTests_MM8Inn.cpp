@@ -177,6 +177,9 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     EXPECT_EQ(record->mana, 11);
     EXPECT_EQ(std::ranges::distance(record->inventory.entries()), items);
     EXPECT_FALSE(innButton("MM8Inn_Dismiss")); // Native first/last occupied slot restriction.
+    game.pressGuiButton("MM8Inn_Empty2");
+    game.tick();
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
     ASSERT_TRUE(innButton("MM8Inn_Offer1"));
     game.pressGuiButton("MM8Inn_Offer1");
     game.tick();
@@ -252,6 +255,9 @@ GAME_TEST(MM8Inn, CapacityAndFirstOccupiedSlotAreProtected) {
     EXPECT_EQ(mm8::dismissRosterMember(*pParty, *newFirst, mm8::RosterActionPolicy::ROSTER_ACTION_INN),
         mm8::RosterActionResult::ROSTER_ACTION_FIRST_MEMBER);
     EXPECT_EQ(rosterIds(), std::vector<size_t>({2, 3, 4, 5}));
+    const mm8::RecruitCatalog catalog;
+    const auto offers = mm8::availableInnRecruits(*pParty, catalog);
+    EXPECT_FALSE(std::ranges::any_of(offers, [](const mm8::RecruitIdentity &identity) { return identity.nativeRosterIndex == 0; }));
 }
 
 GAME_TEST(MM8Inn, AdditionalMetadataNeverOccupiesNativeRecords) {

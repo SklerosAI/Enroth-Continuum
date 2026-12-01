@@ -1,0 +1,42 @@
+#pragma once
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string_view>
+
+#include "Engine/AtomicSaveFile.h"
+#include "Engine/GameTitle.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
+
+struct MM8SessionResources;
+
+namespace mm8 {
+
+struct SessionFileCandidate {
+    std::unique_ptr<MM8StagedSession> session;
+    bool fromBackup = false;
+};
+
+/**
+ * Read-only primary/valid-backup selection for an explicit native .mm8 slot. Returns no candidate when neither
+ * file exists; refuses when no existing candidate validates as a complete detached session. Does not repair the
+ * primary. The returned session owns its packet bytes independently of the file/read buffer and resource arguments.
+ * Matching copied resources remain the caller's responsibility. No startup profile or live load admission.
+ */
+std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
+    std::string_view slotName, const MM8SessionResources &resources);
+
+/**
+ * Internal foundation only: validates the entire proposed/old/readback session through the shared durable atomic
+ * transaction. Explicit MM8 title, ordinary native paths and .mm8/64MiB policy are mandatory; no startup profile,
+ * UI or production save admission is granted. Content refusals preserve existing files. Allocation/process/IO
+ * failures propagate. A post-rename failure has an uncertain commit, never an implied successful save or rollback.
+ * Fault callbacks are deterministic test seams and must not be installed by gameplay.
+ */
+void writeSessionFile(GameTitle title, const std::filesystem::path &profileRoot, std::string_view slotName,
+    std::span<const uint8_t> bytes, const MM8SessionResources &resources, const atomic_save::AtomicSaveFault &fault = {});
+
+} // namespace mm8

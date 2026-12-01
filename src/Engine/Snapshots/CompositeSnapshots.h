@@ -94,6 +94,8 @@ void deserialize(InputStream &src, IndoorDelta_MM7 *dst, ContextTag<IndoorLocati
  */
 struct IndoorDelta_MM8 : IndoorDelta_MM7 {
     std::vector<ActorExtraBuffs_MM8> actorExtraBuffs; // One per entry in `actors`.
+    // One per semantic sprite, or empty for an explicit all-semantic baseline. Unknown native spell provenance.
+    std::vector<std::optional<int32_t>> opaqueSpriteSpellIds;
     std::array<MapNote_MM8, 100> mapNotes;
     std::optional<int32_t> mapNoteCount; // MM8-Rel.exe writes it, the deltas in games.lod don't have it.
 };
@@ -195,6 +197,8 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
  */
 struct OutdoorDelta_MM8 : OutdoorDelta_MM7 {
     std::vector<ActorExtraBuffs_MM8> actorExtraBuffs; // One per entry in `actors`.
+    // One per semantic sprite, or empty for an explicit all-semantic baseline. Unknown native spell provenance.
+    std::vector<std::optional<int32_t>> opaqueSpriteSpellIds;
     std::array<MapNote_MM8, 100> mapNotes;
     std::optional<int32_t> mapNoteCount; // MM8-Rel.exe writes it, the deltas in games.lod don't have it.
 };

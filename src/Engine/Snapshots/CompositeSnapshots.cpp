@@ -376,20 +376,66 @@ static Sizei mm8ChestSize(unsigned int type, std::span<const Sizei> sizes) {
     return size;
 }
 
+static std::optional<int32_t> mm8SpriteOwnerAt(std::span<const std::optional<int32_t>> owners, size_t index) {
+    return owners.empty() ? std::nullopt : owners[index];
+}
+
+static void validateMM8SpriteOwners(std::span<const SpriteObject_MM7> sprites, std::span<const std::optional<int32_t>> owners) {
+    if (!owners.empty() && owners.size() != sprites.size())
+        throw Exception("MM8 sprite spell provenance count differs from the sprite count");
+    for (size_t i = 0; i < sprites.size(); i++) {
+        SpriteObject_MM8 checked;
+        snapshot(sprites[i], mm8SpriteOwnerAt(owners, i), &checked);
+    }
+}
+
+static std::vector<SpriteObject_MM8> nativeMM8Sprites(std::span<const SpriteObject_MM7> sprites,
+                                                     std::span<const std::optional<int32_t>> owners) {
+    validateMM8SpriteOwners(sprites, owners);
+    std::vector<SpriteObject_MM8> result(sprites.size());
+    for (size_t i = 0; i < sprites.size(); i++)
+        snapshot(sprites[i], mm8SpriteOwnerAt(owners, i), &result[i]);
+    return result;
+}
+
+static void deserializeMM8Sprites(InputStream &src, std::vector<SpriteObject_MM7> *dst,
+                                  std::vector<std::optional<int32_t>> *owners) {
+    std::vector<SpriteObject_MM8> native;
+    deserialize(src, &native);
+    std::vector<SpriteObject_MM7> staged(native.size());
+    std::vector<std::optional<int32_t>> stagedOwners(native.size());
+    for (size_t i = 0; i < native.size(); i++)
+        reconstruct(native[i], &staged[i], &stagedOwners[i]);
+    *dst = std::move(staged);
+    *owners = std::move(stagedOwners);
+}
+
 template<class Delta>
-static void snapshotMapEntities(Delta *dst, const MM8InventoryContext *context, std::span<const Sizei> chestSizes) {
-    if (!context) {
+static void snapshotMapEntities(Delta *dst, const MM8InventoryContext *context, std::span<const Sizei> chestSizes,
+                                std::vector<std::optional<int32_t>> *opaqueSpriteSpells) {
+    if (context) {
+        dst->actors.resize(pActors.size());
+        for (size_t index = 0; index < pActors.size(); ++index)
+            snapshotMM8Actor(pActors[index], &dst->actors[index], *context);
+    } else {
         snapshot(pActors, &dst->actors);
-        snapshot(pSpriteObjects, &dst->spriteObjects);
+    }
+    if (opaqueSpriteSpells) {
+        opaqueSpriteSpells->resize(pSpriteObjects.size());
+        dst->spriteObjects.resize(pSpriteObjects.size());
+        for (size_t index = 0; index < pSpriteObjects.size(); ++index) {
+            if (context)
+                snapshotMM8SpriteObject(pSpriteObjects[index], &dst->spriteObjects[index], *context, &(*opaqueSpriteSpells)[index]);
+            else
+                snapshotMM8SpriteObject(pSpriteObjects[index], &dst->spriteObjects[index], &(*opaqueSpriteSpells)[index]);
+        }
+    } else {
+        snapshot(pSpriteObjects, &dst->spriteObjects); // Legacy MM7 capture must not discard an MM8 opaque owner.
+    }
+    if (!context) {
         snapshot(vChests, &dst->chests);
         return;
     }
-    dst->actors.resize(pActors.size());
-    for (size_t index = 0; index < pActors.size(); ++index)
-        snapshotMM8Actor(pActors[index], &dst->actors[index], *context);
-    dst->spriteObjects.resize(pSpriteObjects.size());
-    for (size_t index = 0; index < pSpriteObjects.size(); ++index)
-        snapshotMM8SpriteObject(pSpriteObjects[index], &dst->spriteObjects[index], *context);
     dst->chests.resize(vChests.size());
     for (size_t index = 0; index < vChests.size(); ++index) {
         if (vChests[index].inventory.gridSize() != mm8ChestSize(vChests[index].chestTypeId, chestSizes))
@@ -403,6 +449,7 @@ static MM8StagedMapEntities stageMM8MapEntities(const Delta &src, const MM8Inven
                                               std::span<const Sizei> chestSizes) {
     if (src.actorExtraBuffs.size() != src.actors.size())
         throw Exception("MM8 actor extra-buff count differs from its actor count");
+    validateMM8SpriteOwners(src.spriteObjects, src.opaqueSpriteSpellIds);
     MM8StagedMapEntities staged;
     staged.actors.resize(src.actors.size());
     for (size_t index = 0; index < src.actors.size(); ++index) {
@@ -413,7 +460,7 @@ static MM8StagedMapEntities stageMM8MapEntities(const Delta &src, const MM8Inven
     }
     staged.sprites.resize(src.spriteObjects.size());
     for (size_t index = 0; index < src.spriteObjects.size(); ++index)
-        reconstructMM8SpriteObject(src.spriteObjects[index], &staged.sprites[index], context);
+        reconstructMM8SpriteObject(src.spriteObjects[index], &staged.sprites[index], context, mm8SpriteOwnerAt(src.opaqueSpriteSpellIds, index));
     staged.chests.resize(src.chests.size());
     for (size_t index = 0; index < src.chests.size(); ++index)
         applyMM8Chest(src.chests[index], mm8ChestSize(src.chests[index].chestTypeId, chestSizes), context, &staged.chests[index]);
@@ -483,7 +530,8 @@ static void preflightMM8MapShape(size_t faceCount, size_t decorationCount, size_
 }
 
 static void snapshotIndoorDelta(const IndoorLocation &src, IndoorDelta_MM7 *dst,
-                                const MM8InventoryContext *context, std::span<const Sizei> chestSizes) {
+                                const MM8InventoryContext *context, std::span<const Sizei> chestSizes,
+                                std::vector<std::optional<int32_t>> *opaqueSpriteSpells = nullptr) {
     snapshot(src.dlv, &dst->header.info);
     dst->header.totalFacesCount = src.faces.size();
     dst->header.bmodelCount = 0;
@@ -502,7 +550,7 @@ static void snapshotIndoorDelta(const IndoorLocation &src, IndoorDelta_MM7 *dst,
 
     // TODO(captainurist): vanilla MM7 only allocated memory for 500 actors, 1000 sprite objects, and 20 chests at
     //                     runtime. We should either cap these or fail gracefully on save to maintain compatibility.
-    snapshotMapEntities(dst, context, chestSizes);
+    snapshotMapEntities(dst, context, chestSizes, opaqueSpriteSpells);
     snapshot(src.doors, &dst->doors);
     snapshot(src.doorsData, &dst->doorsData);
     snapshot(engine->_persistentVariables, &dst->eventVariables);
@@ -723,19 +771,22 @@ static void deserializeMapNoteCount(InputStream &src, std::optional<int32_t> *ds
 }
 
 void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst) {
-    snapshot(src, static_cast<IndoorDelta_MM7 *>(dst));
+    snapshotIndoorDelta(src, dst, nullptr, {}, &dst->opaqueSpriteSpellIds);
     snapshotMM8Extras(src.mm8MapNotes, dst);
 }
 
 void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst) {
+    validateMM8SpriteOwners(src.spriteObjects, src.opaqueSpriteSpellIds);
     reconstruct(static_cast<const IndoorDelta_MM7 &>(src), dst);
+    for (size_t i = 0; i < pSpriteObjects.size(); i++)
+        pSpriteObjects[i].mm8OpaqueSpellId = mm8SpriteOwnerAt(src.opaqueSpriteSpellIds, i);
     reconstructMM8Extras(src, &dst->mm8MapNotes);
 }
 
 void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst, const MM8InventoryContext &context,
               std::span<const Sizei> chestSizes) {
     IndoorDelta_MM8 staged{};
-    snapshotIndoorDelta(src, &staged, &context, chestSizes);
+    snapshotIndoorDelta(src, &staged, &context, chestSizes, &staged.opaqueSpriteSpellIds);
     snapshotMM8Extras(src.mm8MapNotes, &staged);
     *dst = std::move(staged);
 }
@@ -749,12 +800,13 @@ void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst, const MM8Inven
 }
 
 void serialize(const IndoorDelta_MM8 &src, OutputStream *dst) {
+    const auto sprites = nativeMM8Sprites(src.spriteObjects, src.opaqueSpriteSpellIds);
     serialize(src.header, dst);
     serialize(src.visibleOutlines, dst);
     serialize(src.faceAttributes, dst, tags::unsized);
     serialize(src.decorationFlags, dst, tags::unsized);
     serializeMM8Actors(src.actors, src.actorExtraBuffs, dst);
-    serialize(src.spriteObjects, dst);
+    serialize(sprites, dst);
     serialize(src.chests, dst);
     serialize(src.doors, dst, tags::unsized);
     serialize(src.doorsData, dst, tags::unsized);
@@ -771,7 +823,7 @@ void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocati
     deserialize(src, &dst->faceAttributes, tags::presized(ctx->faces.size()));
     deserialize(src, &dst->decorationFlags, tags::presized(ctx->decorations.size()));
     deserializeMM8Actors(src, &dst->actors, &dst->actorExtraBuffs);
-    deserialize(src, &dst->spriteObjects);
+    deserializeMM8Sprites(src, &dst->spriteObjects, &dst->opaqueSpriteSpellIds);
     deserialize(src, &dst->chests);
     deserialize(src, &dst->doors, tags::presized(ctx->doorCount));
     deserialize(src, &dst->doorsData, tags::presized(ctx->header.doorsDataSizeBytes / sizeof(int16_t)));
@@ -961,7 +1013,8 @@ void deserialize(InputStream &src, OutdoorLocation_MM8 *dst) {
 }
 
 static void snapshotOutdoorDelta(const OutdoorLocation &src, OutdoorDelta_MM7 *dst,
-                                const MM8InventoryContext *context, std::span<const Sizei> chestSizes) {
+                                const MM8InventoryContext *context, std::span<const Sizei> chestSizes,
+                                 std::vector<std::optional<int32_t>> *opaqueSpriteSpells = nullptr) {
     snapshot(src.ddm, &dst->header.info);
     dst->header.totalFacesCount = src.faces.size();
     dst->header.bmodelCount = src.pBModels.size();
@@ -981,7 +1034,7 @@ static void snapshotOutdoorDelta(const OutdoorLocation &src, OutdoorDelta_MM7 *d
 
     // TODO(captainurist): vanilla MM7 only allocated memory for 500 actors, 1000 sprite objects, and 20 chests at
     //                     runtime. We should either cap these or fail gracefully on save to maintain compatibility.
-    snapshotMapEntities(dst, context, chestSizes);
+    snapshotMapEntities(dst, context, chestSizes, opaqueSpriteSpells);
     snapshot(engine->_persistentVariables, &dst->eventVariables);
     snapshot(src.weather, &dst->weather);
     dst->lastVisitTime = src.lastVisitTime.ticks();
@@ -1069,19 +1122,22 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
 }
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst) {
-    snapshot(src, static_cast<OutdoorDelta_MM7 *>(dst));
+    snapshotOutdoorDelta(src, dst, nullptr, {}, &dst->opaqueSpriteSpellIds);
     snapshotMM8Extras(src.mm8MapNotes, dst);
 }
 
 void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst) {
+    validateMM8SpriteOwners(src.spriteObjects, src.opaqueSpriteSpellIds);
     reconstruct(static_cast<const OutdoorDelta_MM7 &>(src), dst);
+    for (size_t i = 0; i < pSpriteObjects.size(); i++)
+        pSpriteObjects[i].mm8OpaqueSpellId = mm8SpriteOwnerAt(src.opaqueSpriteSpellIds, i);
     reconstructMM8Extras(src, &dst->mm8MapNotes);
 }
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst, const MM8InventoryContext &context,
               std::span<const Sizei> chestSizes) {
     OutdoorDelta_MM8 staged{};
-    snapshotOutdoorDelta(src, &staged, &context, chestSizes);
+    snapshotOutdoorDelta(src, &staged, &context, chestSizes, &staged.opaqueSpriteSpellIds);
     snapshotMM8Extras(src.mm8MapNotes, &staged);
     *dst = std::move(staged);
 }
@@ -1095,13 +1151,14 @@ void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst, const MM8Inv
 }
 
 void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst) {
+    const auto sprites = nativeMM8Sprites(src.spriteObjects, src.opaqueSpriteSpellIds);
     serialize(src.header, dst);
     serialize(src.fullyRevealedCells, dst);
     serialize(src.partiallyRevealedCells, dst);
     serialize(src.faceAttributes, dst, tags::unsized);
     serialize(src.decorationFlags, dst, tags::unsized);
     serializeMM8Actors(src.actors, src.actorExtraBuffs, dst);
-    serialize(src.spriteObjects, dst);
+    serialize(sprites, dst);
     serialize(src.chests, dst);
     serialize(src.eventVariables, dst);
     serialize(src.lastVisitTime, dst);
@@ -1121,7 +1178,7 @@ void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLoca
     deserialize(src, &dst->faceAttributes, tags::presized(totalFaces));
     deserialize(src, &dst->decorationFlags, tags::presized(ctx->decorations.size()));
     deserializeMM8Actors(src, &dst->actors, &dst->actorExtraBuffs);
-    deserialize(src, &dst->spriteObjects);
+    deserializeMM8Sprites(src, &dst->spriteObjects, &dst->opaqueSpriteSpellIds);
     deserialize(src, &dst->chests);
     deserialize(src, &dst->eventVariables);
     deserialize(src, &dst->lastVisitTime);

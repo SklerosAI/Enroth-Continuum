@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "Engine/Objects/Item.h"
@@ -78,6 +80,9 @@ struct SpriteObject {
     int16_t field_22_glow_radius_multiplier = 1;
     Item containing_item; // For arrows this contains the bow that was used, enchantments are checked on impact.
     SpellId uSpellID = SPELL_NONE;
+    // An unrecognized native MM8 spell stays opaque behind semantic marker -1, independently of sprite index.
+    // Copies and Remove retain this owner; a fresh SpriteObject has none. Known semantic edits supersede it on capture.
+    std::optional<int32_t> mm8OpaqueSpellId;
     int spell_level = 0;
     Mastery spell_skill = MASTERY_NONE;
     int field_54 = 0;

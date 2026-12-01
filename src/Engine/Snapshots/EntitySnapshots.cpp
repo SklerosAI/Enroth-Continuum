@@ -1949,6 +1949,75 @@ void reconstruct(const SpawnPoint_MM7 &src, SpawnPoint *dst) {
     dst->group = src.group;
 }
 
+static std::optional<SpellId> engineMM8SpriteSpell(int32_t native) {
+    switch (native) {
+        case 0: return SPELL_NONE;
+        case 133: return SPELL_BOW_ARROW;
+        case 134: return SPELL_101;
+        case 135: return SPELL_BLASTER_PROJECTILE;
+        case 137: return SPELL_DRAGON_RANGED_ATTACK;
+        default: break;
+    }
+    // The book mapper accepts its own bounded domain, not arbitrary signed sprite metadata.
+    return native >= 1 && native <= 132 ? mm8::engineSpell(native) : std::nullopt;
+}
+
+static int32_t nativeMM8SpriteSpell(int32_t semantic) {
+    switch (static_cast<SpellId>(semantic)) {
+        case SPELL_NONE: return 0;
+        case SPELL_BOW_ARROW: return 133;
+        case SPELL_101: return 134;
+        case SPELL_BLASTER_PROJECTILE: return 135;
+        case SPELL_DRAGON_RANGED_ATTACK: return 137;
+        default: break;
+    }
+    const auto native = mm8::nativeSpellNumber(static_cast<SpellId>(semantic));
+    if (!native)
+        throw Exception("Semantic sprite spell {} has no native MM8 encoding", semantic);
+    return *native;
+}
+
+void reconstruct(const SpriteObject_MM8 &src, SpriteObject_MM7 *dst, std::optional<int32_t> *opaqueSpell) {
+    SpriteObject_MM7 staged;
+    memcpy(&staged, src.bytes.data(), sizeof(staged));
+    std::optional<int32_t> opaque;
+    if (const auto semantic = engineMM8SpriteSpell(staged.uSpellID)) {
+        staged.uSpellID = std::to_underlying(*semantic);
+    } else {
+        opaque = staged.uSpellID;
+        staged.uSpellID = MM8_OPAQUE_SPRITE_SPELL_ID;
+    }
+    *dst = staged;
+    *opaqueSpell = opaque;
+}
+
+void snapshot(const SpriteObject_MM7 &src, const std::optional<int32_t> &opaqueSpell, SpriteObject_MM8 *dst) {
+    int32_t native;
+    if (opaqueSpell) {
+        if (src.uSpellID != MM8_OPAQUE_SPRITE_SPELL_ID || engineMM8SpriteSpell(*opaqueSpell))
+            throw Exception("MM8 opaque sprite spell provenance does not match its semantic marker");
+        native = *opaqueSpell;
+    } else {
+        native = nativeMM8SpriteSpell(src.uSpellID);
+    }
+    SpriteObject_MM7 wire = src;
+    wire.uSpellID = native;
+    SpriteObject_MM8 staged;
+    memcpy(staged.bytes.data(), &wire, sizeof(wire));
+    *dst = staged;
+}
+
+static std::optional<int32_t> currentMM8OpaqueSpriteSpell(const SpriteObject &src) {
+    const int32_t semantic = std::to_underlying(src.uSpellID);
+    if (semantic == MM8_OPAQUE_SPRITE_SPELL_ID) {
+        if (!src.mm8OpaqueSpellId || engineMM8SpriteSpell(*src.mm8OpaqueSpellId))
+            throw Exception("MM8 opaque runtime sprite has no matching native spell owner");
+        return src.mm8OpaqueSpellId;
+    }
+    (void)nativeMM8SpriteSpell(semantic); // An explicit current semantic edit supersedes stale opaque provenance.
+    return std::nullopt;
+}
+
 static void snapshotSpriteWithContext(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext *context) {
     memzero(dst);
 
@@ -1987,6 +2056,7 @@ static void reconstructSpriteWithContext(const SpriteObject_MM7 &src, SpriteObje
     dst->field_22_glow_radius_multiplier = src.field_22_glow_radius_multiplier;
     reconstructItemWithContext(src.containing_item, &dst->containing_item, context);
     dst->uSpellID = static_cast<SpellId>(src.uSpellID);
+    dst->mm8OpaqueSpellId.reset();
     dst->spell_level = src.spell_level;
     dst->spell_skill = static_cast<Mastery>(src.spell_skill);
     dst->field_54 = src.field_54;
@@ -1998,6 +2068,8 @@ static void reconstructSpriteWithContext(const SpriteObject_MM7 &src, SpriteObje
 }
 
 void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst) {
+    if (src.mm8OpaqueSpellId)
+        throw Exception("Legacy sprite snapshot cannot discard MM8 opaque spell provenance");
     snapshotSpriteWithContext(src, dst, nullptr);
 }
 
@@ -2005,15 +2077,34 @@ void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
     reconstructSpriteWithContext(src, dst, nullptr);
 }
 
-void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext &context) {
+static void snapshotMM8SpriteCarrier(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext *context,
+                                     std::optional<int32_t> *opaqueSpell) {
+    const auto opaque = currentMM8OpaqueSpriteSpell(src);
+    if (opaque && !opaqueSpell)
+        throw Exception("MM8 opaque sprite capture requires a provenance destination");
     SpriteObject_MM7 staged;
-    snapshotSpriteWithContext(src, &staged, &context);
-    *dst = std::move(staged);
+    snapshotSpriteWithContext(src, &staged, context);
+    *dst = staged;
+    if (opaqueSpell)
+        *opaqueSpell = opaque;
 }
 
-void reconstructMM8SpriteObject(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext &context) {
+void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext &context,
+                             std::optional<int32_t> *opaqueSpell) {
+    snapshotMM8SpriteCarrier(src, dst, &context, opaqueSpell);
+}
+
+void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, std::optional<int32_t> *opaqueSpell) {
+    snapshotMM8SpriteCarrier(src, dst, nullptr, opaqueSpell);
+}
+
+void reconstructMM8SpriteObject(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext &context,
+                                std::optional<int32_t> opaqueSpell) {
+    SpriteObject_MM8 checked;
+    snapshot(src, opaqueSpell, &checked); // Check provenance/inverse shape before publishing any runtime item fields.
     SpriteObject staged = *dst;
     reconstructSpriteWithContext(src, &staged, &context);
+    staged.mm8OpaqueSpellId = opaqueSpell;
     *dst = std::move(staged);
 }
 

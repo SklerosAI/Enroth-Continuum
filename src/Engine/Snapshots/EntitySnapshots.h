@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 #include "Engine/Objects/ItemEnums.h"
 
@@ -1163,12 +1164,34 @@ struct SpriteObject_MM7 {
 static_assert(sizeof(SpriteObject_MM7) == 0x70);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteObject_MM7)
 
+/** Native MM8 sprite wire, deliberately distinct from the semantic MM7 carrier despite the identical112-byte layout. */
+struct SpriteObject_MM8 {
+    std::array<char, sizeof(SpriteObject_MM7)> bytes;
+};
+static_assert(sizeof(SpriteObject_MM8) == 112);
+MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteObject_MM8)
+
+inline constexpr int32_t MM8_OPAQUE_SPRITE_SPELL_ID = -1;
+
+/** Unknown native spell metadata remains raw behind the invalid semantic marker; resource admission is separate. */
+void reconstruct(const SpriteObject_MM8 &src, SpriteObject_MM7 *dst, std::optional<int32_t> *opaqueSpell);
+/** Only an unchanged opaque-marker/owner pair can bypass semantic inverse translation. Refusal is atomic. */
+void snapshot(const SpriteObject_MM7 &src, const std::optional<int32_t> &opaqueSpell, SpriteObject_MM8 *dst);
+
+
 void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst);
 void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst);
 
-/** Explicit MM8 world-item semantics, including opaque nulls and markers. Keeps sprite wire identities unchanged. */
-void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext &context);
-void reconstructMM8SpriteObject(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext &context);
+/**
+ * Explicit MM8 world-item handling into a semantic sprite carrier. Optional opaque spell metadata requires the
+ * provenance output; known semantic edits supersede a stale runtime opaque owner. No native spell translation here.
+ */
+void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext &context,
+                             std::optional<int32_t> *opaqueSpell = nullptr);
+/** Semantic MM8 carrier capture with legacy item handling; opaque provenance must be retained by the caller. */
+void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, std::optional<int32_t> *opaqueSpell);
+void reconstructMM8SpriteObject(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext &context,
+                                std::optional<int32_t> opaqueSpell = {});
 
 
 struct ChestData_MM7 {

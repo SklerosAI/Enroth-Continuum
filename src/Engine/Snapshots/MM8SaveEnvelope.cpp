@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -39,19 +40,149 @@ const MM8SaveEnvelopeEntry &MM8SaveEnvelope::find(std::string_view name) const {
     throw Exception("MM8 save envelope has no entry '{}'", name);
 }
 
+static size_t checkedWireSize(size_t value) {
+    if (value > std::numeric_limits<uint32_t>::max())
+        throw Exception("MM8 save envelope exceeds its 32-bit wire size");
+    return value;
+}
+
+static void appendBytes(std::string *dst, std::string_view bytes) {
+    if (bytes.size() > std::numeric_limits<uint32_t>::max() - checkedWireSize(dst->size()))
+        throw Exception("MM8 save envelope exceeds its 32-bit wire size");
+    if (!bytes.empty())
+        dst->append(bytes);
+}
+
+static void validateOutputCount(size_t count) {
+    if (count > 300)
+        throw Exception("MM8 native save reader supports at most 300 entries");
+}
+
+static void validateNewName(std::string_view name) {
+    if (name.empty() || name.size() > 15 || name == "." || name == ".." || ascii::toLower(name) == "ec8party.bin")
+        throw Exception("Invalid new MM8 save entry name");
+    for (unsigned char c : name)
+        if (c < 33 || c > 126 || c == '/' || c == '\\' || c == ':')
+            throw Exception("Invalid new MM8 save entry name");
+}
+
+static void validateRequiredSize(std::string_view name, size_t size, bool removing) {
+    for (const auto &[required, expected] : requiredEntries)
+        if (ascii::toLower(name) == required && (removing || size != expected))
+            throw Exception("MM8 save envelope entry '{}' must retain {} bytes", required, expected);
+    checkedWireSize(size);
+}
+
 Blob MM8SaveEnvelope::read(std::string_view name) const {
     const auto &entry = find(name);
-    auto replacement = _replacements.find(ascii::toLower(entry.name));
-    if (replacement != _replacements.end())
-        return Blob::share(replacement->second);
     return _archive.subBlob(entry.offset, entry.size);
 }
 
 void MM8SaveEnvelope::replace(std::string_view name, Blob bytes) {
-    const auto &entry = find(name);
-    if (bytes.size() != entry.size)
-        throw Exception("MM8 save envelope entry '{}' needs {} bytes, got {}", entry.name, entry.size, bytes.size());
-    _replacements.insert_or_assign(ascii::toLower(entry.name), std::move(bytes));
+    find(name);
+    rewrite(name, &bytes, false);
+}
+
+void MM8SaveEnvelope::upsert(std::string_view name, Blob bytes) {
+    rewrite(name, &bytes, true);
+}
+
+void MM8SaveEnvelope::removeOwnedOptional(std::string_view name) {
+    find(name);
+    rewrite(name, nullptr, false);
+}
+
+void MM8SaveEnvelope::rewrite(std::string_view name, const Blob *replacement, bool allowInsertion) {
+    if (_entries.empty())
+        throw Exception("Cannot rewrite an uninitialized MM8 save envelope");
+    const std::string key = ascii::toLower(name);
+    const auto target = std::ranges::find_if(_entries, [&](const auto &entry) { return ascii::toLower(entry.name) == key; });
+    const bool inserting = target == _entries.end();
+    if (inserting && (!allowInsertion || !replacement))
+        throw Exception("MM8 save envelope has no entry '{}'", name);
+    if (inserting)
+        validateNewName(name);
+    validateRequiredSize(name, replacement ? replacement->size() : 0, !replacement);
+    const size_t count = _entries.size() + (inserting ? 1 : 0) - (replacement ? 0 : 1);
+    validateOutputCount(count);
+
+    if (!inserting && replacement && replacement->size() == target->size) {
+        std::string bytes(_archive.str());
+        if (target->size)
+            std::memcpy(bytes.data() + target->offset, replacement->data(), target->size);
+        MM8SaveEnvelope staged;
+        deserialize(Blob::fromString(std::move(bytes)), &staged);
+        *this = std::move(staged);
+        return;
+    }
+
+    const auto root = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + sizeof(LodHeader_MM6));
+    struct PlannedEntry {
+        LodEntry_MM6 record;
+        Blob payload;
+        size_t originalIndex;
+        bool emitted = false;
+    };
+    std::vector<PlannedEntry> plan;
+    plan.reserve(count);
+    for (size_t i = 0; i < _entries.size(); i++) {
+        const auto &entry = _entries[i];
+        if (!replacement && ascii::toLower(entry.name) == key)
+            continue;
+        auto record = readUnaligned<LodEntry_MM6>(static_cast<const char *>(_archive.data()) + root.dataOffset + i * sizeof(LodEntry_MM6));
+        Blob payload = replacement && ascii::toLower(entry.name) == key ? Blob::share(*replacement) : read(entry.name);
+        record.dataSize = checkedWireSize(payload.size());
+        plan.push_back({record, std::move(payload), i});
+    }
+    if (inserting) {
+        LodEntry_MM6 record = {};
+        std::memcpy(record.name.data(), name.data(), name.size());
+        record.dataSize = checkedWireSize(replacement->size());
+        auto position = std::ranges::find_if(plan, [&](const auto &entry) { return ascii::toLower(readName(entry.record.name)) > key; });
+        plan.insert(position, {record, Blob::share(*replacement), _entries.size()});
+    }
+
+    std::string bytes(_archive.str().substr(0, root.dataOffset));
+    appendBytes(&bytes, std::string(plan.size() * sizeof(LodEntry_MM6), '\0'));
+    std::vector<size_t> physicalOrder;
+    for (size_t i = 0; i < _entries.size(); i++)
+        if (_entries[i].size)
+            physicalOrder.push_back(i);
+    std::ranges::sort(physicalOrder, [&](size_t a, size_t b) { return _entries[a].offset < _entries[b].offset; });
+    size_t cursor = root.dataOffset + _entries.size() * sizeof(LodEntry_MM6);
+    for (size_t i : physicalOrder) {
+        const auto &original = _entries[i];
+        appendBytes(&bytes, _archive.str().substr(cursor, original.offset - cursor));
+        auto entry = std::ranges::find(plan, i, &PlannedEntry::originalIndex);
+        if (entry != plan.end()) {
+            entry->record.dataOffset = checkedWireSize(bytes.size() - root.dataOffset);
+            appendBytes(&bytes, entry->payload.str());
+            entry->emitted = true;
+        }
+        cursor = original.offset + original.size;
+    }
+    const size_t oldRootEnd = static_cast<size_t>(root.dataOffset) + root.dataSize;
+    appendBytes(&bytes, _archive.str().substr(cursor, oldRootEnd - cursor));
+    for (auto &entry : plan) {
+        if (!entry.emitted && !entry.payload.empty()) {
+            entry.record.dataOffset = checkedWireSize(bytes.size() - root.dataOffset);
+            appendBytes(&bytes, entry.payload.str());
+        }
+    }
+    const size_t rootSize = checkedWireSize(bytes.size() - root.dataOffset);
+    for (size_t i = 0; i < plan.size(); i++) {
+        if (!plan[i].record.dataSize)
+            plan[i].record.dataOffset = rootSize;
+        writeUnaligned(plan[i].record, bytes.data() + root.dataOffset + i * sizeof(LodEntry_MM6));
+    }
+    auto updatedRoot = root;
+    updatedRoot.dataSize = rootSize;
+    updatedRoot.numItems = count;
+    writeUnaligned(updatedRoot, bytes.data() + sizeof(LodHeader_MM6));
+    appendBytes(&bytes, _archive.str().substr(oldRootEnd));
+    MM8SaveEnvelope staged;
+    deserialize(Blob::fromString(std::move(bytes)), &staged);
+    *this = std::move(staged);
 }
 
 void deserialize(const Blob &src, MM8SaveEnvelope *dst) {
@@ -108,17 +239,56 @@ void deserialize(const Blob &src, MM8SaveEnvelope *dst) {
 void serialize(const MM8SaveEnvelope &src, Blob *dst) {
     if (src._entries.empty())
         throw Exception("Cannot write an uninitialized MM8 save envelope");
-    if (src._replacements.empty()) {
-        *dst = Blob::share(src._archive);
-        return;
+    *dst = Blob::share(src._archive);
+}
+
+void buildMM8SaveEnvelope(std::span<const MM8SaveEnvelopeFile> files, MM8SaveEnvelope *dst) {
+    validateOutputCount(files.size());
+    std::vector<const MM8SaveEnvelopeFile *> ordered;
+    std::unordered_set<std::string> names;
+    size_t rootSize = files.size() * sizeof(LodEntry_MM6);
+    for (const auto &file : files) {
+        validateNewName(file.name);
+        validateRequiredSize(file.name, file.bytes.size(), false);
+        if (!names.insert(ascii::toLower(file.name)).second)
+            throw Exception("MM8 save envelope has duplicate entry '{}'", file.name);
+        if (file.bytes.size() > std::numeric_limits<uint32_t>::max() - rootSize)
+            throw Exception("MM8 save envelope exceeds its 32-bit wire size");
+        rootSize += file.bytes.size();
+        ordered.push_back(&file);
     }
-    std::string bytes(src._archive.str());
-    for (const auto &[name, replacement] : src._replacements) {
-        const auto &entry = src.find(name);
-        if (replacement.size() != entry.size)
-            throw Exception("MM8 save envelope replacement changed size");
-        if (entry.size)
-            std::memcpy(bytes.data() + entry.offset, replacement.data(), entry.size);
+    checkedWireSize(sizeof(LodHeader_MM6) + sizeof(LodEntry_MM6) + rootSize);
+    for (const auto &[name, size] : requiredEntries)
+        if (!names.contains(std::string(name)))
+            throw Exception("MM8 save envelope has no entry '{}'", name);
+    std::ranges::sort(ordered, [](const auto *a, const auto *b) { return ascii::toLower(a->name) < ascii::toLower(b->name); });
+
+    // Explicit port writer policy for unspecified container bytes, not a claim that native stack tails were zero.
+    LodHeader_MM6 header = {};
+    header.signature = {'L', 'O', 'D', '\0'};
+    std::memcpy(header.version.data(), "MMVII", 5);
+    constexpr std::string_view description = "newmaps for MMVII";
+    std::memcpy(header.description.data(), description.data(), description.size());
+    header.size = 100;
+    header.numDirectories = 1;
+    LodEntry_MM6 root = {};
+    std::memcpy(root.name.data(), "current", 7);
+    root.dataOffset = sizeof(header) + sizeof(root);
+    root.dataSize = rootSize;
+    root.numItems = files.size();
+    std::string bytes(root.dataOffset + ordered.size() * sizeof(LodEntry_MM6), '\0');
+    writeUnaligned(header, bytes.data());
+    writeUnaligned(root, bytes.data() + sizeof(header));
+    for (size_t i = 0; i < ordered.size(); i++) {
+        const auto &file = *ordered[i];
+        LodEntry_MM6 record = {};
+        std::memcpy(record.name.data(), file.name.data(), file.name.size());
+        record.dataOffset = bytes.size() - root.dataOffset;
+        record.dataSize = file.bytes.size();
+        writeUnaligned(record, bytes.data() + root.dataOffset + i * sizeof(record));
+        appendBytes(&bytes, file.bytes.str());
     }
-    *dst = Blob::fromString(std::move(bytes));
+    MM8SaveEnvelope staged;
+    deserialize(Blob::fromString(std::move(bytes)), &staged);
+    *dst = std::move(staged);
 }

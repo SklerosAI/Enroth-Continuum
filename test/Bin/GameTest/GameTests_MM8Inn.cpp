@@ -184,7 +184,9 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     record->mana = 11;
     const auto items = std::ranges::distance(record->inventory.entries());
     enterNativeRecruitHouse(game, static_cast<HouseId>(185));
-    EXPECT_FALSE(innButton("MM8Inn_Offer1")); // An active member is not an Inn offer.
+    EXPECT_FALSE(std::ranges::any_of(window_SpeakInHouse->vButtons, [record](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_Offer") && button->label == record->name;
+    })); // An active member is not an Inn offer; other native recruits may already be registered.
     game.pressGuiButton("Game_Character2");
     game.tick();
     game.pressGuiButton("MM8Inn_Dismiss");
@@ -203,8 +205,12 @@ GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectCharacter, 4, 0);
     game.tick();
     EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
-    ASSERT_TRUE(innButton("MM8Inn_Offer1"));
-    game.pressGuiButton("MM8Inn_Offer1");
+    const auto offer = std::ranges::find_if(window_SpeakInHouse->vButtons, [record](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_Offer") && button->label == record->name;
+    });
+    ASSERT_NE(offer, window_SpeakInHouse->vButtons.end());
+    const std::string offerId = (*offer)->id;
+    game.pressGuiButton(offerId);
     game.tick();
     if (const char *capture = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH")) {
         ASSERT_TRUE(isOffscreenCapturePath(capture));

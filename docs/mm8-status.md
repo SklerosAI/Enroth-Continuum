@@ -321,9 +321,13 @@ inserted instance leave the saved bodies and storage bindings intact. New manife
 to that existing session. Explicit admission into existing campaigns is a further requirement.
 New class rules and custom model registration remain required work, using MM7's Dragoon as the class reference.
 
-Source inspection also finds an MM8 character-screen prerequisite: shared paperdoll caches have four arm slots,
-and MM8 faces reach MM7-only lookup arrays. The native MM8 paperdoll repair is in progress. The existing HUD and
-targeting checks do not establish character-record rendering or custom-model support.
+The source now includes a native MM8 face/layer resolver, equipment fitting and five-member arm caches. All thirty
+accepted portrait identities remain distinct; two without supplied native body art use an explicit unavailable-body
+state with removable equipment icons. Native jewelry uses rectangular hit targets, while fitted layers share their
+transformed alpha masks with hit testing. Focused runtime tests and hidden fitting captures remain pending.
+Native defeat continuation is also integrated in source: quest93 selects island or Ravenshore placement, only
+occupied bodies revive, and penalties preserve inactive records and independent item/NPC owners. Its unit and
+combat-driven integration checks are pending. Neither repair establishes arbitrary custom-model support.
 
 ## Internal session persistence
 

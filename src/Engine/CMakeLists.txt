@@ -19,6 +19,7 @@ set(ENGINE_SOURCES
         MM8/MM8SessionPersistence.cpp
         MM8/MM8SessionProfile.cpp
         MM8/MM8SessionRestore.cpp
+        MM8/MM8PartyDeath.cpp
         Mods/ArcomageArtifacts.cpp
         Mods/MinotaurItemArt.cpp
         Mods/MinotaurCleric.cpp
@@ -44,6 +45,7 @@ set(ENGINE_HEADERS
         MM8/MM8SessionProfile.h
         MM8/MM8PartyServices.h
         MM8/MM8SessionRestore.h
+        MM8/MM8PartyDeath.h
         ArenaEnumFunctions.h
         ArenaEnums.h
         AssetsManager.h
@@ -144,7 +146,8 @@ if(OE_BUILD_TESTS)
     target_check_style(test_engine_party_characters)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_party_characters)
 
-    add_library(test_engine_atomic_save OBJECT Tests/AtomicSaveFile_ut.cpp MM8/Tests/MM8SessionProfile_ut.cpp)
+    add_library(test_engine_atomic_save OBJECT Tests/AtomicSaveFile_ut.cpp MM8/Tests/MM8SessionProfile_ut.cpp
+        MM8/Tests/MM8PartyDeath_ut.cpp)
     target_link_libraries(test_engine_atomic_save PUBLIC testing_unit engine)
     target_check_style(test_engine_atomic_save)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_atomic_save)

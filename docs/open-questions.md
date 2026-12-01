@@ -124,11 +124,10 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Native character-screen paperdolls.** Opening the shared character-record window loads paperdoll textures for
-  every occupied member, while four arm/grip caches have only four entries. MM8's fifth member reaches out-of-bounds
-  writes. MM8 also reaches MM7-only face-name arrays that cannot cover its full accepted portrait range. Provide a
-  native MM8 resolver and layered equipment path, preserve portrait-only identities without inventing missing body
-  art, and verify actual screen input and fitting before custom-model registration. See
+- **Native character-screen paperdolls.** The source now integrates a native MM8 resolver, layered equipment path
+  and five-member caches. Two accepted portrait identities without supplied body art retain explicit unavailable-body
+  states with removable equipment icons. Verify actual screen input, fitting and hidden captures before claiming
+  runtime acceptance or custom-model registration. See
   [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
 - **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
   creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full

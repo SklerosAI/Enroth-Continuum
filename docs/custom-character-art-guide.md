@@ -155,8 +155,9 @@ Read draw order from the selected renderer. The Minotaur path broadly draws stor
 poses, fitted armor, cloak front, belt, main hand, weapon, foreground grip, then off-hand weapon and fingers.
 This is an example, not a promise that MM7 human or future MM8 model paths share one identical order.
 
-Art and hit testing must use the **same transformed image**. The equipment hit map selects the topmost pixel whose
-alpha is greater than zero. Even an almost invisible stray pixel can intercept a click. Crop or clear accidental
+Art and hit testing must use the **same transformed image**. Clothing and weapon layers select the topmost pixel whose
+alpha is greater than zero; native MM8 jewelry instead uses rectangular targets, including transparent holes.
+Even an almost invisible stray pixel in an alpha-tested layer can intercept a click. Crop or clear accidental
 pixels, test overlapping items and confirm the correct item can be removed. Inventory icons and item grid sizes are
 independent from fitted paperdoll layers. The shared inventory view uses 32-pixel cells, with footprints supplied
 by the matching item catalog. Do not stretch an inventory icon into a fitted armor texture or change its footprint
@@ -213,10 +214,10 @@ A useful commission brief for a “Storm Lancer” would therefore contain:
 
 ## Renderer and registration work still required
 
-The MM8 source currently reaches shared paperdoll code with MM7 texture mappings and several four-slot caches.
-That is a renderer prerequisite, not a supported MM8 arbitrary-model contract. Native MM8 body/hand references and
-creation art do not mean the entire native MM8 equipment renderer has been integrated. This guide does not mark
-that issue as runtime verified or fixed.
+The MM8 source now has a native face/layer resolver and equipment path, and shared arm caches accommodate five
+members. It preserves all thirty accepted portrait identities: twenty-eight have supplied native body layers;
+the other two show an explicit unavailable-body state with removable equipment icons. Integration tests and
+hidden fitting captures for that repair are pending. This does not establish arbitrary custom-model registration.
 
 Full custom-class/model support additionally needs title-owned class/rule registration, stable appearance IDs,
 portrait/bust/body/voice provider registration, validated equipment fits and safe fallback/refusal policies. Assets

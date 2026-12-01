@@ -2278,7 +2278,7 @@
             "isDoubleClick": true,
             "pos": {
                 "x": 549,
-                "y": 293
+                "y": 255
             },
             "type": "mouseButtonPress"
         },
@@ -2293,7 +2293,7 @@
             "isDoubleClick": false,
             "pos": {
                 "x": 549,
-                "y": 293
+                "y": 255
             },
             "type": "mouseButtonRelease"
         },

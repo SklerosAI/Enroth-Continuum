@@ -23,8 +23,10 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIPopup.h"
 #include "Utility/Math/TrigLut.h"
 
 static void createHero(EngineController &game) {
@@ -434,4 +436,50 @@ GAME_TEST(MM8Inn, EmptyPortraitMessagePreservesSelectionAndHeldItem) {
     EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_SCROLL_FIRE_BOLT);
     pParty->pPickedItem.Reset();
     exitNativeRecruitHouse(game);
+}
+
+// Internal renderer also accepts indices from the shared popup dispatcher; exercise its defensive boundary directly.
+void GameUI_CharacterQuickRecord_Draw(Recti window, int characterIndex);
+
+GAME_TEST(MM8Inn, SoloPortraitHintsAndPopupRejectUnoccupiedSlots) {
+    createHero(game);
+    pParty->pPickedItem = Item(ITEM_POTION_CURE_WOUNDS);
+    pParty->pPickedItem.potionPower = 5;
+    const Pointi emptyPortrait = mm8HudPortraitPosition(4) + Pointi(31, 40);
+    EXPECT_FALSE(tryUseItemOnPortrait(emptyPortrait));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_POTION_CURE_WOUNDS);
+    EXPECT_EQ(pParty->pPickedItem.potionPower, 5);
+    const int selection = pParty->activeCharacterIndex();
+    EXPECT_NO_THROW(game.runGameRoutine([emptyPortrait] {
+        for (int slot : {-1, 4, 5})
+            GameUI_handleHintMessage(UIMSG_ShowStatus_Player, slot);
+        for (int oneBasedSlot : {0, 5, 6})
+            GameUI_handleHintMessage(UIMSG_ShowStatus_ManaHP, oneBasedSlot);
+        for (int slot : {-1, 4, 5})
+            GameUI_CharacterQuickRecord_Draw(Recti(38, 60, 400, 200), slot);
+        UI_OnMouseRightClick(emptyPortrait);
+    }));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_POTION_CURE_WOUNDS);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selection);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0}));
+}
+
+GAME_TEST(MM8Inn, HeldHealingPotionUsesOnlyTheFifthNativePortrait) {
+    createHero(game);
+    for (int roster : {2, 3, 4, 5})
+        recruitFixture(roster);
+    for (Character &member : pParty->pCharacters)
+        member.health = 1;
+    pParty->setActiveCharacterIndex(0);
+    // Native MM8 items.txt222 is the healing potion, matching the shared enum and useItem branch.
+    pParty->pPickedItem = Item(ITEM_POTION_CURE_WOUNDS);
+    pParty->pPickedItem.potionPower = 5;
+    const Pointi fifthPortrait = mm8HudPortraitPosition(4) + Pointi(31, 40);
+    game.pressAndReleaseButton(BUTTON_RIGHT, fifthPortrait.x, fifthPortrait.y);
+    game.tick();
+    for (int slot = 0; slot < 4; ++slot)
+        EXPECT_EQ(pParty->pCharacters[slot].health, 1);
+    EXPECT_EQ(pParty->pCharacters[4].health, 16); // Five strength plus ten healing.
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(rosterIds(), std::vector<size_t>({0, 2, 3, 4, 5}));
 }

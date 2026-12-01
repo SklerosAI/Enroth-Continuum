@@ -3676,6 +3676,11 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             pAudioPlayer->playUISound(SOUND_error);
             return;
         }
+        if (engine->gameTitle() == GameTitle::MM8) {
+            // Prove that consumption can clear the native item before publishing effects or recovery.
+            Item consumed = pParty->pPickedItem;
+            consumed.Reset();
+        }
         // TODO(Nik-RE-dev): no CanAct check?
         int potionStrength = pParty->pPickedItem.potionPower;
         Duration buffDuration = Duration::fromMinutes(30 * potionStrength); // all buffs have same duration based on potion strength

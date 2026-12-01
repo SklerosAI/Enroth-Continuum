@@ -349,10 +349,19 @@ opaque native storage. Values above 32767 refuse projection into the current sig
 runtime values refuse capture. This storage adapter does not repair resistance getters or establish racial bonuses.
 
 `MM8CharacterBuffs` retains all 27 native personal buffs. Explicit mapping includes Water Breathing at native slot
-23 and the three racial slots, without borrowing party-buff caster identities. Runtime projection currently requires
-nonnegative expiry, mastery 0 through 4 and zero caster, flags and overlay metadata. Raw access retains every other
-encoding. Runtime reset/expiry sentinels and active overlay ownership still need explicit native lifecycle conversion.
-These limits prevent normalization of unknown metadata and do not enable playable session admission.
+23 and the three racial slots, without borrowing party-buff caster identities. Runtime projection requires
+nonnegative expiry, mastery 0 through 4 and literal caster zero with zero flags. Hammerhands retains its complete
+unsigned overlay word, which its producer uses for spell level. The other 26 slots require zero overlay metadata.
+Raw access retains every other encoding. Capture maps only the exact cleared runtime Reset signature to native zero
+and the exact cleared expiry sentinel to native expiry zero. Dormant native time-zero payload stays intact. Capture
+does not change live expiry or consume the Haste weakness notification. Unknown metadata and partial negative-time
+signatures still refuse, and whole-session admission remains closed.
+
+MM8 personal spell and potion producers use a separate native Set helper. It accepts mastery None, writes literal
+caster zero, preserves flags and refuses strictly earlier expiry while accepting equality. Fifteen buff potions use
+mastery None and three times potion strength. The five Haste, Heroism, Bless, Stoneskin and Water Breathing potions
+use Master and power five. Shared spell, racial and potion producers retain their separate payloads. MM6/MM7 keep
+their existing Apply behavior. Neither a source nor a target roster identity is encoded into personal caster zero.
 
 `MM8CharacterUsage` retains seven 32-bit black-potion receipts in native Luck, Speed, Intelligence, Endurance,
 Personality, Accuracy and Might order, plus unsigned daily Divine Intervention and Armageddon counters. Runtime
@@ -476,7 +485,7 @@ Travel visibility changes bit zero of the referenced record's control word at of
 script decoration variables. An absent handle performs no write, and typed party/travel references require the
 owned native bank. Generic buff words have role-specific meanings. Hammerhands stores spell level there, so high
 metadata words remain representable and reset without following an out-of-bank reference. This avoids copying the
-native out-of-bounds release into unrelated memory. The separate personal-buff persistence bridge remains bounded.
+native out-of-bounds release into unrelated memory. The personal-buff bridge retains Hammerhands metadata directly.
 
 Ordinary native casts also retain their metadata classes. Wizard Eye, Feather Fall and Detect Life store the
 caster's roster index plus one in POWER, with external caster metadata and zero overlay. Fourteen other ordinary
@@ -589,6 +598,7 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [MM8PartyFieldProjection.h](../src/Engine/Snapshots/MM8PartyFieldProjection.h), [MM8PartyItemStores.h](../src/Engine/Snapshots/MM8PartyItemStores.h)
 - [MM8PartyContinuation.h](../src/Engine/Snapshots/MM8PartyContinuation.h), [MM8NpcState.h](../src/Engine/Snapshots/MM8NpcState.h)
 - [MM8PartyBuffs.h](../src/Engine/Snapshots/MM8PartyBuffs.h), [MM8OverlaySnapshot.h](../src/Engine/Snapshots/MM8OverlaySnapshot.h)
+- [MM8CharacterBuffs.h](../src/Engine/Snapshots/MM8CharacterBuffs.h), [MM8PersonalBuffs.h](../src/Engine/MM8/MM8PersonalBuffs.h)
 - [MM8ItemRecord.h](../src/Engine/MM8/MM8ItemRecord.h), [MM8ItemSnapshot.h](../src/Engine/Snapshots/MM8ItemSnapshot.h)
 - [MM8InventorySnapshot.h](../src/Engine/Snapshots/MM8InventorySnapshot.h), [Inventory.h](../src/Engine/Objects/Inventory.h)
 - [MM8LiveItems.h](../src/Engine/Snapshots/MM8LiveItems.h), [MM8ChestSnapshot.h](../src/Engine/Snapshots/MM8ChestSnapshot.h)

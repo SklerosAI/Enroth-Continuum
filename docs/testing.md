@@ -80,7 +80,12 @@ creation/rebinding. `MM8ChestSnapshot.*` covers all 140 physical chest owners, h
 tails and late refusal. `MM8CharacterFlagsSnapshot.*` checks numeric award/player-event bit boundaries and full
 record preservation. `MM8CharacterResistances.*` checks unsigned raw banks, seven explicit pairs, retained opaque
 positions and refused signed narrowing. `MM8CharacterBuffs.*` covers all 27 personal slots, unsigned powers, raw
-metadata preservation and strict expiry/mastery/metadata refusal. `MM8CharacterUsage.*` checks native potion order,
+metadata preservation, exact cleared reset/expiry conversion and strict unknown-metadata refusal. Hammerhands keeps
+its full metadata word, while the other personal slots refuse nonzero overlays. `MM8PersonalBuffs.*` exercises all
+twenty buff potions through the fifth portrait, targeted spells, nonadjacent roster membership, high Hammerhands
+capture and Haste's live weakness notification. The composed projection covers lifecycle states in all fifty records.
+An invalid native potion cursor refuses before effects, recovery or consumption, with its original backing retained.
+`MM8CharacterUsage.*` checks native potion order,
 raw receipt/counter bits, canonical booleans and platform counter limits. The party projection composes these groups
 across inactive records too, including refusal after earlier edits. These do not activate live item producers or
 establish playable save/load.

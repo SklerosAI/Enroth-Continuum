@@ -69,6 +69,11 @@ party item-store bridge owns cursor and stock independently of roster identities
 still refuses an extended roster, so future custom persistence must compose its own character owners without
 silently discarding inactive instances or repurposing a vanilla record.
 
+Party-buff consumers resolve retained roster identities rather than occupied-slot indexes, with runtime bounds from
+the actual roster. Native capture still limits its byte encoding to the fifty vanilla records. Personal buffs keep
+literal native caster zero independently of either character's identity. Extended custom persistence must retain
+its own identities and references rather than squeeze them into these native metadata fields.
+
 ## Minotaur and Minotaur Lord
 
 The owner also plans Minotaur and Dragoon for MM6/MM7/MM8 as the first transfer cohort. The

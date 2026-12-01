@@ -9,6 +9,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Graphics/Overlays.h"
@@ -17,12 +18,18 @@
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8CharacterBuffs.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/OverlayTable.h"
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIPopup.h"
+
+#include "Io/Mouse.h"
 
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
@@ -253,6 +260,9 @@ GAME_TEST(MM8Overlays, HighHammerhandsMetadataRemainsPlayableAndNeverReleasesUno
     ASSERT_TRUE(buff.Active());
     EXPECT_EQ(buff.power, 60); // Effective skill is capped at 60, still above the owned overlay bank.
     EXPECT_EQ(buff.overlayId, 60);
+    const auto captured = captureMM8CharacterBuffs(caster);
+    EXPECT_EQ(captured.buffs[6].overlayId, 60);
+    EXPECT_EQ(captured.buffs[6].caster, 0);
     game.runGameRoutine([&] {
         const Time oldExpiry = buff.expireTime;
         pActiveOverlayList->pOverlays[49].mm8OpaqueWord = 0xBEEF;
@@ -270,4 +280,240 @@ GAME_TEST(MM8Overlays, HighHammerhandsMetadataRemainsPlayableAndNeverReleasesUno
         EXPECT_EQ(pActiveOverlayList->mm8OpaqueTail, 0x87654321);
         EXPECT_EQ(pActiveOverlayList->mm8Redraw, 0);
     });
+}
+
+GAME_TEST(MM8PersonalBuffs, AllTwentyPotionsUseNativeMetadataThroughTheFifthPortrait) {
+    createCaster(game);
+    clearMonsters(game);
+    const std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+    for (size_t index : members)
+        if (index != 0)
+            pParty->pCharacters.rosterAt(index) = pParty->pCharacters.rosterAt(0);
+    pParty->pCharacters.setActiveRosterIds(members);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    struct Case { ItemId item; CharacterBuff buff; bool master; };
+    const std::array cases = {
+        Case{ITEM_POTION_HASTE, CHARACTER_BUFF_HASTE, true},
+        Case{ITEM_POTION_HEROISM, CHARACTER_BUFF_HEROISM, true},
+        Case{ITEM_POTION_BLESS, CHARACTER_BUFF_BLESS, true},
+        Case{ITEM_POTION_STONESKIN, CHARACTER_BUFF_STONESKIN, true},
+        Case{ITEM_POTION_WATER_BREATHING, CHARACTER_BUFF_WATER_WALK, true},
+        Case{ITEM_POTION_PRESERVATION, CHARACTER_BUFF_PRESERVATION, false},
+        Case{ITEM_POTION_SHIELD, CHARACTER_BUFF_SHIELD, false},
+        Case{ITEM_POTION_MIGHT_BOOST, CHARACTER_BUFF_STRENGTH, false},
+        Case{ITEM_POTION_INTELLECT_BOOST, CHARACTER_BUFF_INTELLIGENCE, false},
+        Case{ITEM_POTION_PERSONALITY_BOOST, CHARACTER_BUFF_PERSONALITY, false},
+        Case{ITEM_POTION_ENDURANCE_BOOST, CHARACTER_BUFF_ENDURANCE, false},
+        Case{ITEM_POTION_SPEED_BOOST, CHARACTER_BUFF_SPEED, false},
+        Case{ITEM_POTION_ACCURACY_BOOST, CHARACTER_BUFF_ACCURACY, false},
+        Case{ITEM_POTION_LUCK_BOOST, CHARACTER_BUFF_LUCK, false},
+        Case{ITEM_POTION_FIRE_RESISTANCE, CHARACTER_BUFF_RESIST_FIRE, false},
+        Case{ITEM_POTION_AIR_RESISTANCE, CHARACTER_BUFF_RESIST_AIR, false},
+        Case{ITEM_POTION_WATER_RESISTANCE, CHARACTER_BUFF_RESIST_WATER, false},
+        Case{ITEM_POTION_EARTH_RESISTANCE, CHARACTER_BUFF_RESIST_EARTH, false},
+        Case{ITEM_POTION_MIND_RESISTANCE, CHARACTER_BUFF_RESIST_MIND, false},
+        Case{ITEM_POTION_BODY_RESISTANCE, CHARACTER_BUFF_RESIST_BODY, false},
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(std::to_underlying(c.item));
+        for (Character &member : pParty->pCharacters)
+            member.pCharacterBuffs[c.buff].Reset();
+        Character &target = pParty->pCharacters[4];
+        target.conditions.reset(CONDITION_WEAK);
+        target.timeToRecovery = 0_ticks;
+        pParty->pPickedItem = Item(c.item);
+        pParty->pPickedItem.potionPower = 7;
+        const Time before = pParty->GetPlayingTime();
+        const Pointi portrait = mm8HudPortraitPosition(4) + Pointi(31, 40);
+        game.pressAndReleaseButton(BUTTON_RIGHT, portrait.x, portrait.y);
+        game.tick();
+        const SpellBuff &buff = target.pCharacterBuffs[c.buff];
+        ASSERT_TRUE(buff.Active());
+        EXPECT_EQ(buff.expireTime, before + Duration::fromMinutes(210));
+        EXPECT_EQ(buff.power, c.master ? 5 : 21);
+        EXPECT_EQ(buff.skillMastery, c.master ? MASTERY_MASTER : MASTERY_NONE);
+        EXPECT_EQ(buff.caster, 0); // Literal personal token, independent of caster slot and retained roster28.
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_FALSE(buff.isGM);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        for (int slot = 0; slot < 4; ++slot)
+            EXPECT_FALSE(pParty->pCharacters[slot].pCharacterBuffs[c.buff].Active());
+        EXPECT_NO_THROW(captureMM8CharacterBuffs(target));
+    }
+}
+
+GAME_TEST(MM8PersonalBuffs, FifthCasterBlessKeepsLiteralMetadataAcrossRosterCompaction) {
+    createCaster(game);
+    clearMonsters(game);
+    const std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+    for (size_t index : members)
+        if (index != 0)
+            pParty->pCharacters.rosterAt(index) = pParty->pCharacters.rosterAt(0);
+    pParty->pCharacters.setActiveRosterIds(members);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    Character &caster = pParty->pCharacters[4];
+    caster.setSkillValue(SKILL_SPIRIT, CombinedSkillValue(4, MASTERY_MASTER));
+    caster.setSpellKnown(SPELL_SPIRIT_BLESS, true);
+    caster.mana = 1000;
+    caster.timeToRecovery = 0_ticks;
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(SPELL_SPIRIT_BLESS), 4);
+    game.tick();
+    for (Character &member : pParty->pCharacters) {
+        const SpellBuff &buff = member.pCharacterBuffs[CHARACTER_BUFF_BLESS];
+        ASSERT_TRUE(buff.Active());
+        EXPECT_EQ(buff.power, 9);
+        EXPECT_EQ(buff.caster, 0);
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_NO_THROW(captureMM8CharacterBuffs(member));
+    }
+    const auto before = captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(28));
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 3>{49, 7, 28});
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(2), 28u);
+    EXPECT_EQ(captureMM8CharacterBuffs(pParty->pCharacters[2]), before);
+}
+
+GAME_TEST(MM8PersonalBuffs, CaptureDoesNotConsumeHasteExpiryOrCauseWeaknessFromReset) {
+    createCaster(game);
+    clearMonsters(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.conditions.reset(CONDITION_WEAK);
+    SpellBuff &haste = hero.pCharacterBuffs[CHARACTER_BUFF_HASTE];
+    haste.expireTime = pParty->GetPlayingTime() - 1_ticks;
+    haste.power = 5;
+    haste.skillMastery = MASTERY_MASTER;
+    haste.caster = 0;
+    haste.overlayId = 0;
+    EXPECT_TRUE(haste.IsBuffExpiredToTime(pParty->GetPlayingTime()));
+    ASSERT_TRUE(haste.Expired());
+    EXPECT_NO_THROW(captureMM8CharacterBuffs(hero));
+    EXPECT_TRUE(haste.Expired()); // Capture must not consume the live weakness notification.
+    game.tick(4);
+    EXPECT_TRUE(hero.conditions.has(CONDITION_WEAK));
+    EXPECT_FALSE(haste.Active());
+    EXPECT_FALSE(haste.Expired());
+    EXPECT_NO_THROW(captureMM8CharacterBuffs(hero));
+    hero.conditions.reset(CONDITION_WEAK);
+    haste.Reset();
+    game.tick(4);
+    EXPECT_FALSE(hero.conditions.has(CONDITION_WEAK));
+    EXPECT_NO_THROW(captureMM8CharacterBuffs(hero));
+}
+
+GAME_TEST(MM8PersonalBuffs, TargetedSpellsRetainTheFifthCharacterAndLiteralSource) {
+    createCaster(game);
+    clearMonsters(game);
+    const std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+    for (size_t index : members)
+        if (index != 0)
+            pParty->pCharacters.rosterAt(index) = pParty->pCharacters.rosterAt(0);
+    pParty->pCharacters.setActiveRosterIds(members);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    struct Case { SpellId spell; Skill skill; Mastery mastery; CharacterBuff buff; };
+    const std::array cases = {
+        Case{SPELL_SPIRIT_BLESS, SKILL_SPIRIT, MASTERY_NOVICE, CHARACTER_BUFF_BLESS},
+        Case{SPELL_SPIRIT_FATE, SKILL_SPIRIT, MASTERY_NOVICE, CHARACTER_BUFF_FATE},
+        Case{SPELL_SPIRIT_PRESERVATION, SKILL_SPIRIT, MASTERY_EXPERT, CHARACTER_BUFF_PRESERVATION},
+        Case{SPELL_BODY_REGENERATION, SKILL_BODY, MASTERY_EXPERT, CHARACTER_BUFF_REGENERATION},
+        Case{SPELL_BODY_HAMMERHANDS, SKILL_BODY, MASTERY_MASTER, CHARACTER_BUFF_HAMMERHANDS},
+        Case{SPELL_DARK_PAIN_REFLECTION, SKILL_DARK, MASTERY_EXPERT, CHARACTER_BUFF_PAIN_REFLECTION},
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(std::to_underlying(c.spell));
+        Character &caster = pParty->pCharacters[0];
+        caster.setSkillValue(c.skill, CombinedSkillValue(4, c.mastery));
+        caster.setSpellKnown(c.spell, true);
+        caster.mana = 1000;
+        caster.timeToRecovery = 0_ticks;
+        for (Character &member : pParty->pCharacters)
+            member.pCharacterBuffs[c.buff].Reset();
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(c.spell), 0);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+        game.tick();
+        const SpellBuff &buff = pParty->pCharacters.rosterAt(28).pCharacterBuffs[c.buff];
+        ASSERT_TRUE(buff.Active());
+        EXPECT_EQ(buff.caster, 0);
+        EXPECT_EQ(buff.overlayId, c.buff == CHARACTER_BUFF_HAMMERHANDS ? 4 : 0);
+        for (size_t index : {0u, 49u, 7u, 12u})
+            EXPECT_FALSE(pParty->pCharacters.rosterAt(index).pCharacterBuffs[c.buff].Active());
+        EXPECT_NO_THROW(captureMM8CharacterBuffs(pParty->pCharacters.rosterAt(28)));
+    }
+}
+
+GAME_TEST(MM8PersonalBuffs, NativeReplacementPreservesFlagsAndBoundsPhysicalRelease) {
+    createCaster(game);
+    clearMonsters(game);
+    game.runGameRoutine([&] {
+        SpellBuff &buff = pParty->pCharacters[0].pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS];
+        buff.Reset();
+        const Time expiry = pParty->GetPlayingTime() + Duration::fromHours(2);
+        ASSERT_TRUE(mm8::applyPersonalBuff(&buff, expiry, MASTERY_NONE, 65535, 50));
+        buff.isGM = true; // Set preserves this flag even though audited personal producers do not set it.
+        auto &overlay = pActiveOverlayList->pOverlays[49];
+        overlay.mm8OpaqueWord = 0xBEEF;
+        overlay.projSize = 7;
+        pActiveOverlayList->mm8OpaqueTail = 0x87654321;
+        pActiveOverlayList->mm8Redraw = 0;
+        EXPECT_FALSE(mm8::applyPersonalBuff(&buff, expiry - 1_ticks, MASTERY_GRANDMASTER, 7, 0));
+        EXPECT_EQ(buff.expireTime, expiry);
+        EXPECT_EQ(buff.power, 65535);
+        EXPECT_EQ(buff.overlayId, 50);
+        EXPECT_TRUE(buff.isGM);
+        EXPECT_EQ(overlay.projSize, 7);
+        EXPECT_EQ(pActiveOverlayList->mm8Redraw, 0);
+        EXPECT_TRUE(mm8::applyPersonalBuff(&buff, expiry, MASTERY_NONE, 3, 60));
+        EXPECT_EQ(buff.power, 3);
+        EXPECT_EQ(buff.skillMastery, MASTERY_NONE);
+        EXPECT_EQ(buff.overlayId, 60);
+        EXPECT_EQ(buff.caster, 0);
+        EXPECT_TRUE(buff.isGM);
+        EXPECT_EQ(overlay.projSize, 0);
+        EXPECT_EQ(overlay.mm8OpaqueWord, 0xBEEF);
+        EXPECT_EQ(pActiveOverlayList->mm8Redraw, 1);
+        overlay.projSize = 9;
+        pActiveOverlayList->mm8Redraw = 0;
+        EXPECT_THROW(mm8::applyPersonalBuff(&buff, expiry, MASTERY_MASTER, 4, 65536), Exception);
+        EXPECT_EQ(buff.overlayId, 60);
+        EXPECT_EQ(buff.power, 3);
+        EXPECT_TRUE(mm8::applyPersonalBuff(&buff, expiry + 1_ticks, MASTERY_MASTER, 4));
+        EXPECT_EQ(buff.overlayId, 0);
+        EXPECT_TRUE(buff.isGM);
+        EXPECT_EQ(overlay.projSize, 9);
+        EXPECT_EQ(pActiveOverlayList->mm8Redraw, 0);
+        EXPECT_EQ(pActiveOverlayList->mm8OpaqueTail, 0x87654321);
+    });
+}
+
+GAME_TEST(MM8PersonalBuffs, InvalidHeldPotionRefusesBeforeEffectRecoveryOrConsumption) {
+    createCaster(game);
+    clearMonsters(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.pCharacterBuffs[CHARACTER_BUFF_BLESS].Reset();
+    hero.timeToRecovery = 0_ticks;
+    const auto before = captureMM8CharacterBuffs(hero);
+    Item potion;
+    mm8::setItemIdIntoNull(&potion, ITEM_POTION_BLESS, std::to_underlying(ITEM_IDENTIFIED));
+    potion.potionPower = 7;
+    pParty->setHoldingItem(potion);
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord.has_value());
+    const auto backing = *pParty->pPickedItem.mm8RawRecord;
+    pParty->pPickedItem.maxCharges = 256;
+    const Pointi portrait = mm8HudPortraitPosition(0) + Pointi(31, 40);
+    game.runGameRoutine([&] {
+        mouse->setPosition(portrait);
+        rightClickItemActionPerformed = false;
+        EXPECT_THROW(tryUseItemOnPortrait(portrait), Exception);
+        EXPECT_EQ(captureMM8CharacterBuffs(hero), before);
+        EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+        EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_POTION_BLESS);
+        EXPECT_EQ(pParty->pPickedItem.potionPower, 7);
+        EXPECT_EQ(pParty->pPickedItem.maxCharges, 256);
+        ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord.has_value());
+        EXPECT_TRUE(std::ranges::equal(pParty->pPickedItem.mm8RawRecord->bytes(), backing.bytes()));
+    });
+    pParty->pPickedItem.maxCharges = 0; // Restore a supported cursor for ordinary fixture teardown.
 }

@@ -535,3 +535,46 @@ UNIT_TEST(MM8PartyFieldProjection, PartyBuffsRetainInactiveRosterSourcesAndOwned
     EXPECT_THROW(destination = projected.capture(), Exception);
     EXPECT_EQ(bytesOf(destination), bytesOf(original));
 }
+
+UNIT_TEST(MM8PartyFieldProjection, AllFiftyPersonalLifecycleStatesCaptureWithoutLosingDormantOrOpaqueFields) {
+    auto original = std::make_unique<MM8PartyRecord>(nativeFixture());
+    for (int roster = 0; roster < 50; ++roster) {
+        auto record = original->character(roster);
+        auto fields = readMM8CharacterBuffs(record);
+        fields.buffs[6].overlayId = roster == 49 ? 65535 : 51 + roster;
+        replaceMM8CharacterBuffs(fields, &record);
+        original->replaceCharacter(roster, record);
+    }
+    const std::string originalBytes = bytesOf(*original);
+    auto projection = std::make_unique<MM8PartyFieldProjection>(*original, portraitRules(), inventoryContext());
+    auto expected = std::make_unique<MM8PartyRecord>(*original);
+    for (int roster = 0; roster < 50; ++roster) {
+        Character &character = projection->party().pCharacters.rosterAt(roster);
+        // Directly form the exact generic Reset signature without releasing global overlays in this detached test.
+        character.pCharacterBuffs[CHARACTER_BUFF_BLESS] = SpellBuff();
+        SpellBuff &expired = character.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM];
+        expired.expireTime = Time::fromTicks(-1);
+        expired.power = 0;
+        expired.skillMastery = MASTERY_NONE;
+        expired.overlayId = 0;
+        // Native time0 can retain dormant payload. It must not be mistaken for the exact cleared Reset signature.
+        character.pCharacterBuffs[CHARACTER_BUFF_HAMMERHANDS].expireTime = Time();
+        auto record = expected->character(roster);
+        auto fields = readMM8CharacterBuffs(record);
+        fields.buffs[1] = {};
+        fields.buffs[26] = {};
+        fields.buffs[6].expireTimeTicks = 0;
+        replaceMM8CharacterBuffs(fields, &record);
+        expected->replaceCharacter(roster, record);
+    }
+    auto captured = std::make_unique<MM8PartyRecord>(projection->capture());
+    EXPECT_EQ(bytesOf(*captured), bytesOf(*expected));
+    EXPECT_EQ(projection->party().pCharacters.rosterAt(49).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].expireTime.ticks(), -1);
+    const std::string destination = bytesOf(*captured);
+    projection->party().pCharacters.rosterAt(0).health = 777;
+    // A partial expiry signature in the final inactive record cannot publish the earlier character change.
+    projection->party().pCharacters.rosterAt(48).mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].power = 1;
+    EXPECT_THROW(*captured = projection->capture(), Exception);
+    EXPECT_EQ(bytesOf(*captured), destination);
+    EXPECT_EQ(bytesOf(*original), originalBytes);
+}

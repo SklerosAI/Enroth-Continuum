@@ -272,3 +272,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   cast metadata and bounded overlay lifecycle/travel controls. Unit/MM8 suites, periodic MM7/MM6 suites, focused
   legacy controls and an MM7 fresh-process save pair pass. Native session saves, personal-buff lifecycle projection
   and custom character persistence remain open.
+- 2026-12-01: Added MM8 personal-buff Set metadata for shared spells, racial abilities and twenty potions, exact
+  cleared reset/expiry capture and lossless Hammerhands metadata across all fifty records. Invalid potion
+  consumption refuses before effect/recovery publication. Unit/MM8/MM7 suites, focused MM6 controls and an MM7
+  fresh-process save pair pass. Native session save admission and custom character persistence remain open.

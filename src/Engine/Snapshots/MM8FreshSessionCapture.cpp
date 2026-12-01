@@ -27,6 +27,7 @@
 #include "MM8StagedSession.h"
 
 #include "Utility/Exception.h"
+#include "Library/Lod/LodReader.h"
 #include "Utility/String/Ascii.h"
 
 MM8PartyServicesContext makeMM8SessionServicesContext(const MM8SessionResources &resources) {
@@ -95,7 +96,7 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     requireNpcCapability(source);
     const auto services = makeMM8SessionServicesContext(resources);
     const auto carrier = sourceCarrierContext(source, resources);
-    const bool activeCarrier = (source.party.uFlags & static_cast<PartyFlag>(0x800)) != 0;
+    const bool activeCarrier = bool(source.party.uFlags & static_cast<PartyFlag>(0x800));
     const bool extended = source.party.pCharacters.rosterSize() > 50;
     std::optional<MM8ExtendedRoster> extra;
     if (extended) {
@@ -154,7 +155,7 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     requireNpcCapability(source);
     requireMM8ImportedSessionPacket(source.party, original);
     const auto carrier = sourceCarrierContext(source, resources);
-    const bool activeCarrier = (source.party.uFlags & static_cast<PartyFlag>(0x800)) != 0;
+    const bool activeCarrier = bool(source.party.uFlags & static_cast<PartyFlag>(0x800));
     const auto features = readMM8SessionOwnerFeatures(original);
     const bool extended = source.party.pCharacters.rosterSize() > 50;
     if (features.requiresExtendedRoster != extended)

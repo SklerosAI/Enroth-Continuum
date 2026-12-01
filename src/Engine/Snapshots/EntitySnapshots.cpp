@@ -15,6 +15,7 @@
 
 #include "Engine/ArenaEnumFunctions.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
@@ -1701,20 +1702,46 @@ void reconstructMM8Actor(const Actor_MM7 &src, Actor *dst, const MM8InventoryCon
     *dst = std::move(staged);
 }
 
+static constexpr size_t mm8MonsterSpell1Offset = offsetof(MonsterInfo_MM7, spell1Id) - offsetof(MonsterInfo_MM7, specialAttackType);
+static constexpr size_t mm8MonsterSpell2Offset = offsetof(MonsterInfo_MM7, spell2Id) - offsetof(MonsterInfo_MM7, specialAttackType);
+static_assert(mm8MonsterSpell2Offset < sizeof(MonsterInfo_MM8::specialAttackToSpell2Id));
+
+static uint8_t engineSpellFromMM8MonsterByte(uint8_t native) {
+    if (native == 0)
+        return 0; // Native no-spell sentinel is not a numbered spell-table entry.
+    const auto spell = mm8::engineSpell(native);
+    if (!spell || std::to_underlying(*spell) > UINT8_MAX)
+        throw Exception("Native MM8 monster spell {} has no semantic carrier encoding", native);
+    return static_cast<uint8_t>(std::to_underlying(*spell));
+}
+
+static uint8_t nativeSpellFromMM8MonsterCarrier(uint8_t semantic) {
+    if (semantic == 0)
+        return 0;
+    const auto native = mm8::nativeSpellNumber(static_cast<SpellId>(semantic));
+    if (!native || *native > UINT8_MAX)
+        throw Exception("Semantic monster spell {} has no native MM8 encoding", semantic);
+    return static_cast<uint8_t>(*native);
+}
+
 void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst) {
     static_assert(offsetof(MonsterInfo_MM7, hostilityType) - offsetof(MonsterInfo_MM7, level) + 1 == sizeof(src.levelToHostilityType));
     static_assert(offsetof(MonsterInfo_MM7, spell2Id) - offsetof(MonsterInfo_MM7, specialAttackType) + 1 == sizeof(src.specialAttackToSpell2Id));
     static_assert(offsetof(MonsterInfo_MM7, numCharactersAttackedPerSpecialAbility) - offsetof(MonsterInfo_MM7, specialAbilityType) + 1 ==
                   sizeof(src.specialAbility));
 
-    memzero(dst);
-    dst->name = src.name;
-    dst->internalName = src.internalName;
-    memcpy(&dst->level, src.levelToHostilityType.data(), src.levelToHostilityType.size());
-    dst->field_12 = src.field_12;
-    memcpy(&dst->specialAttackType, src.specialAttackToSpell2Id.data(), src.specialAttackToSpell2Id.size());
-    std::array<uint8_t *, 10> resistances = {&dst->resFire, &dst->resAir, &dst->resWater, &dst->resEarth, &dst->resMind,
-                                             &dst->resSpirit, &dst->resBody, &dst->resLight, &dst->resDark, &dst->resPhysical};
+    const uint8_t spell1 = engineSpellFromMM8MonsterByte(src.specialAttackToSpell2Id[mm8MonsterSpell1Offset]);
+    const uint8_t spell2 = engineSpellFromMM8MonsterByte(src.specialAttackToSpell2Id[mm8MonsterSpell2Offset]);
+    MonsterInfo_MM7 staged{};
+    staged.name = src.name;
+    staged.internalName = src.internalName;
+    memcpy(&staged.level, src.levelToHostilityType.data(), src.levelToHostilityType.size());
+    staged.field_12 = src.field_12;
+    memcpy(&staged.specialAttackType, src.specialAttackToSpell2Id.data(), src.specialAttackToSpell2Id.size());
+    staged.spell1Id = spell1;
+    staged.spell2Id = spell2;
+    std::array<uint8_t *, 10> resistances = {&staged.resFire, &staged.resAir, &staged.resWater, &staged.resEarth, &staged.resMind,
+                                             &staged.resSpirit, &staged.resBody, &staged.resLight, &staged.resDark, &staged.resPhysical};
     for (size_t i = 0; i < resistances.size(); i++) {
         if (src.resistances[i] == 65000) {
             *resistances[i] = 200; // MM8's immunity in the encoding MM7's monster table loader uses.
@@ -1724,46 +1751,52 @@ void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst) {
             throw Exception("MM8 monster {} has resistance {}, which has no MM7 encoding", src.id, src.resistances[i]);
         }
     }
-    memcpy(&dst->specialAbilityType, src.specialAbility.data(), src.specialAbility.size());
-    dst->id = src.id;
-    dst->bloodSplatOnDeath = src.bloodSplatOnDeath;
-    dst->spell1SkillMastery = src.spell1SkillMastery;
-    dst->spell2SkillMastery = src.spell2SkillMastery;
-    dst->field_3C_some_special_attack = src.field_3C_some_special_attack;
-    dst->hp = src.hp;
-    dst->ac = src.ac;
-    dst->exp = src.exp;
-    dst->baseSpeed = src.baseSpeed;
-    dst->recoveryTime = src.recoveryTime;
-    dst->attackPreferences = src.attackPreferences;
+    memcpy(&staged.specialAbilityType, src.specialAbility.data(), src.specialAbility.size());
+    staged.id = src.id;
+    staged.bloodSplatOnDeath = src.bloodSplatOnDeath;
+    staged.spell1SkillMastery = src.spell1SkillMastery;
+    staged.spell2SkillMastery = src.spell2SkillMastery;
+    staged.field_3C_some_special_attack = src.field_3C_some_special_attack;
+    staged.hp = src.hp;
+    staged.ac = src.ac;
+    staged.exp = src.exp;
+    staged.baseSpeed = src.baseSpeed;
+    staged.recoveryTime = src.recoveryTime;
+    staged.attackPreferences = src.attackPreferences;
+    *dst = staged;
 }
 
 void snapshot(const MonsterInfo_MM7 &src, MonsterInfo_MM8 *dst) {
-    memzero(dst);
-    dst->name = src.name;
-    dst->internalName = src.internalName;
-    memcpy(dst->levelToHostilityType.data(), &src.level, dst->levelToHostilityType.size());
-    dst->field_12 = src.field_12;
-    memcpy(dst->specialAttackToSpell2Id.data(), &src.specialAttackType, dst->specialAttackToSpell2Id.size());
+    const uint8_t spell1 = nativeSpellFromMM8MonsterCarrier(src.spell1Id);
+    const uint8_t spell2 = nativeSpellFromMM8MonsterCarrier(src.spell2Id);
+    MonsterInfo_MM8 staged{};
+    staged.name = src.name;
+    staged.internalName = src.internalName;
+    memcpy(staged.levelToHostilityType.data(), &src.level, staged.levelToHostilityType.size());
+    staged.field_12 = src.field_12;
+    memcpy(staged.specialAttackToSpell2Id.data(), &src.specialAttackType, staged.specialAttackToSpell2Id.size());
+    staged.specialAttackToSpell2Id[mm8MonsterSpell1Offset] = spell1;
+    staged.specialAttackToSpell2Id[mm8MonsterSpell2Offset] = spell2;
     std::array<uint8_t, 10> resistances = {src.resFire, src.resAir, src.resWater, src.resEarth, src.resMind,
                                            src.resSpirit, src.resBody, src.resLight, src.resDark, src.resPhysical};
     for (size_t i = 0; i < resistances.size(); i++) {
         if (resistances[i] > 200)
             throw Exception("Monster {} has resistance {}, which has no MM8 encoding", src.id, resistances[i]);
-        dst->resistances[i] = resistances[i] == 200 ? 65000 : resistances[i];
+        staged.resistances[i] = resistances[i] == 200 ? 65000 : resistances[i];
     }
-    memcpy(dst->specialAbility.data(), &src.specialAbilityType, dst->specialAbility.size());
-    dst->id = src.id;
-    dst->bloodSplatOnDeath = src.bloodSplatOnDeath;
-    dst->spell1SkillMastery = src.spell1SkillMastery;
-    dst->spell2SkillMastery = src.spell2SkillMastery;
-    dst->field_3C_some_special_attack = src.field_3C_some_special_attack;
-    dst->hp = src.hp;
-    dst->ac = src.ac;
-    dst->exp = src.exp;
-    dst->baseSpeed = src.baseSpeed;
-    dst->recoveryTime = src.recoveryTime;
-    dst->attackPreferences = src.attackPreferences;
+    memcpy(staged.specialAbility.data(), &src.specialAbilityType, staged.specialAbility.size());
+    staged.id = src.id;
+    staged.bloodSplatOnDeath = src.bloodSplatOnDeath;
+    staged.spell1SkillMastery = src.spell1SkillMastery;
+    staged.spell2SkillMastery = src.spell2SkillMastery;
+    staged.field_3C_some_special_attack = src.field_3C_some_special_attack;
+    staged.hp = src.hp;
+    staged.ac = src.ac;
+    staged.exp = src.exp;
+    staged.baseSpeed = src.baseSpeed;
+    staged.recoveryTime = src.recoveryTime;
+    staged.attackPreferences = src.attackPreferences;
+    *dst = staged;
 }
 
 static_assert(offsetof(Actor_MM8, monsterInfo) == offsetof(Actor_MM7, monsterInfo));
@@ -1790,28 +1823,33 @@ void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst, ActorExtraBuffs_MM8 *extr
         if (src.buffs[i].expireTime != 0)
             throw Exception("MM8 actor buff slot {} is active, its effect isn't known", i + 1);
 
+    Actor_MM7 staged{};
+    ActorExtraBuffs_MM8 stagedExtra{};
     const auto *from = reinterpret_cast<const char *>(&src);
-    auto *to = reinterpret_cast<char *>(dst);
+    auto *to = reinterpret_cast<char *>(&staged);
     memcpy(to, from, offsetof(Actor_MM7, monsterInfo));
-    reconstruct(src.monsterInfo, &dst->monsterInfo);
+    reconstruct(src.monsterInfo, &staged.monsterInfo);
     memcpy(to + offsetof(Actor_MM7, field_84), from + offsetof(Actor_MM8, field_84), offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84));
     memcpy(to + offsetof(Actor_MM7, items), from + offsetof(Actor_MM8, items), sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
     for (size_t i = 0; i < dst->buffs.size(); i++)
-        dst->buffs[i] = src.buffs[mm8ActorBuffSlot(i + 1) - 1];
-    std::copy_n(src.buffs.begin() + dst->buffs.size(), extraBuffs->size(), extraBuffs->begin());
+        staged.buffs[i] = src.buffs[mm8ActorBuffSlot(i + 1) - 1];
+    std::copy_n(src.buffs.begin() + dst->buffs.size(), extraBuffs->size(), stagedExtra.begin());
+    *dst = staged;
+    *extraBuffs = stagedExtra;
 }
 
 void snapshot(const Actor_MM7 &src, const ActorExtraBuffs_MM8 &extraBuffs, Actor_MM8 *dst) {
-    memzero(dst);
+    Actor_MM8 staged{};
     const auto *from = reinterpret_cast<const char *>(&src);
-    auto *to = reinterpret_cast<char *>(dst);
+    auto *to = reinterpret_cast<char *>(&staged);
     memcpy(to, from, offsetof(Actor_MM7, monsterInfo));
-    snapshot(src.monsterInfo, &dst->monsterInfo);
+    snapshot(src.monsterInfo, &staged.monsterInfo);
     memcpy(to + offsetof(Actor_MM8, field_84), from + offsetof(Actor_MM7, field_84), offsetof(Actor_MM7, items) - offsetof(Actor_MM7, field_84));
     memcpy(to + offsetof(Actor_MM8, items), from + offsetof(Actor_MM7, items), sizeof(Actor_MM7) - offsetof(Actor_MM7, items));
     for (size_t i = 0; i < src.buffs.size(); i++)
-        dst->buffs[mm8ActorBuffSlot(i + 1) - 1] = src.buffs[i];
-    std::ranges::copy(extraBuffs, dst->buffs.begin() + src.buffs.size());
+        staged.buffs[mm8ActorBuffSlot(i + 1) - 1] = src.buffs[i];
+    std::ranges::copy(extraBuffs, staged.buffs.begin() + src.buffs.size());
+    *dst = staged;
 }
 
 void snapshot(const BLVDoor &src, BLVDoor_MM7 *dst) {

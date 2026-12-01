@@ -880,12 +880,16 @@ static_assert(sizeof(MonsterInfo_MM8) == 0x60);
 MM_DECLARE_MEMCOPY_SERIALIZABLE(MonsterInfo_MM8)
 
 /**
- * @throws Exception                    When a resistance is above 199 and isn't MM8's immunity value.
+ * Converts both native spell bytes into semantic engine IDs exactly once. The MM7 carrier is not native MM8 wire.
+ * @throws Exception                    When a resistance is above 199 and isn't MM8 immunity, or a native spell is unknown.
+ * Refusal leaves the entire destination unchanged.
  */
 void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst);
 
 /**
- * @throws Exception                    When a resistance is above 200, MM7's immunity value.
+ * Converts semantic carrier spell IDs back to native MM8 numbers; it does not reinterpret them as native IDs first.
+ * @throws Exception                    When a resistance exceeds 200 or a semantic spell has no MM8 number.
+ * Refusal leaves the entire destination unchanged.
  */
 void snapshot(const MonsterInfo_MM7 &src, MonsterInfo_MM8 *dst);
 
@@ -945,7 +949,9 @@ using ActorExtraBuffs_MM8 = std::array<SpellBuff_MM7, 3>;
  * @param src                           MM8 actor.
  * @param[out] dst                      The actor in MM7's layout.
  * @param[out] extraBuffs               The actor's buffs in native slots 22 to 24.
- * @throws Exception                    When a buff past slot 24 is active, or a resistance can't be converted.
+ * Both spell IDs are translated at the nested native MonsterInfo boundary. Destinations, including extra buffs,
+ * remain unchanged if any spell, resistance or unknown native buff cannot be represented.
+ * @throws Exception                    When a buff past slot 24 is active, or a nested field can't be converted.
  */
 void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst, ActorExtraBuffs_MM8 *extraBuffs);
 
@@ -953,7 +959,8 @@ void reconstruct(const Actor_MM8 &src, Actor_MM7 *dst, ActorExtraBuffs_MM8 *extr
  * @param src                           Actor in MM7's layout.
  * @param extraBuffs                    The actor's buffs in native slots 22 to 24.
  * @param[out] dst                      The actor in MM8's layout.
- * @throws Exception                    When a resistance can't be converted.
+ * The input carrier already contains semantic engine spell IDs; inverse translation occurs exactly once.
+ * @throws Exception                    When a resistance or semantic spell can't be converted. Destination is unchanged.
  */
 void snapshot(const Actor_MM7 &src, const ActorExtraBuffs_MM8 &extraBuffs, Actor_MM8 *dst);
 

@@ -24,6 +24,8 @@
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 
+#include "Utility/Exception.h"
+
 class TestControllerTickCallback : public ProxyOpenGLContext {
  public:
     explicit TestControllerTickCallback(TestController *controller): _controller(controller) {}
@@ -45,15 +47,19 @@ class TestControllerTickCallback : public ProxyOpenGLContext {
 
 TestController::TestController(EngineController *controller, FileSystem *tfs, float playbackSpeed,
                                bool disposableMm7Profile, bool preserveDisposableMm7Save,
-                               std::string disposableMm7Marker) {
+                               std::string disposableMm7Marker, bool preserveMM8CustomManifest) {
     assert(controller);
     assert(tfs);
+    if (preserveMM8CustomManifest && (!disposableMm7Profile || disposableMm7Marker != ".codex-mm8-disposable-profile" ||
+        engine->gameTitle() != GameTitle::MM8))
+        throw Exception("Custom MM8 manifest retention requires its validated disposable MM8 profile.");
 
     _controller = controller;
     _tfs = tfs;
     _playbackSpeed = playbackSpeed;
     _disposableMm7Profile = disposableMm7Profile;
     _preserveDisposableMm7Save = preserveDisposableMm7Save;
+    _preserveMM8CustomManifest = preserveMM8CustomManifest;
     _disposableMm7Marker = std::move(disposableMm7Marker);
 
     assert(engine->callObserver == nullptr);
@@ -140,6 +146,8 @@ void TestController::prepareForNextTestInternal() {
             continue;
         if (_disposableMm7Profile && _disposableMm7Marker == ".codex-mm8-disposable-profile" && entry.name == ".enroth-mm8-profile")
             continue; // MM8's validated startup registry retains this title marker across the isolated test reset.
+        if (_preserveMM8CustomManifest && _disposableMm7Profile && _disposableMm7Marker == ".codex-mm8-disposable-profile" && entry.name == "mods")
+            continue; // Only exact custom-profile filters retain the manifest tree checked before engine startup.
         if (_preserveDisposableMm7Save && entry.name == "saves")
             continue;
         ufs->remove(entry.name);

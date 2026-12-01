@@ -88,10 +88,18 @@ indexes and may omit newly registered instances. An absent or incompatible saved
 than recreate or delete a retained character. Native-only sessions remain native-only when loaded with a provider
 that also contains custom definitions. The fresh factory is not a fallback for imported source bytes.
 
-Complete additional-character persistence is an independent session owner. It must retain every body, identity,
-first-hire receipt, beacon preview and source reference outside the fixed native fifty-record bank. Ordinary Inn
-coverage does not establish fresh-process durable restoration or full custom-mod delivery. Those acceptance gates
-remain tracked in the [MM8 status](mm8-status.md) and [full checklist](mm8-full-implementation-todo.md).
+Complete additional-character persistence uses the required versioned `ec8chars.bin` owner beside the unchanged
+native fifty-record bank. It retains bodies, stable bindings, first-hire receipts, occupied order, inline beacon
+previews and audited party-buff source references. The producer schema requires this owner explicitly, so an older
+reader cannot silently discard additional characters. Native-only packets keep their existing bytes and behavior.
+Saved storage remains authoritative when the manifest reorders or adds instances. Newly configured instances do
+not enter an existing saved session automatically. Retained capture preserves original body backing and refuses
+missing or incompatible definitions before publication. Current runtime verification is tracked separately in
+[MM8 status](mm8-status.md) and the [full checklist](mm8-full-implementation-todo.md).
+
+The [MM7 Dragoon](mm7-dragoon.md) is the reference for the requested class-level extension: distinct skill ceilings,
+HP/SP growth, promotion and save requirements, with optional independent artwork. Native-compatible recruits are
+the first storage and Inn capability. They do not complete new-class registration or custom-model asset delivery.
 
 ## Minotaur and Minotaur Lord
 

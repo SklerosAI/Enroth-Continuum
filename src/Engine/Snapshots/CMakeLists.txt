@@ -20,6 +20,8 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8SessionBacking.cpp
         MM8SessionSchema.cpp
         MM8ForkState.cpp
+        MM8ExtendedRoster.cpp
+        MM8ExtendedSession.cpp
         MM8FreshPartyCapture.cpp
         MM8FreshSessionCapture.cpp
         MM8StagedSession.cpp
@@ -71,6 +73,8 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8SessionBacking.h
         MM8SessionSchema.h
         MM8ForkState.h
+        MM8ExtendedRoster.h
+        MM8ExtendedSession.h
         MM8FreshPartyCapture.h
         MM8FreshSessionCapture.h
         MM8StagedSession.h
@@ -117,6 +121,8 @@ if(OE_BUILD_TESTS)
         Tests/MM8SessionSchema_ut.cpp
         Tests/MM8SessionResources_ut.cpp
         Tests/MM8ForkState_ut.cpp
+        Tests/MM8ExtendedRoster_ut.cpp
+        Tests/MM8ExtendedSession_ut.cpp
         Tests/MM8MapPreflight_ut.cpp
         Tests/MM8IndoorGeometry_ut.cpp
         Tests/MM8MapDecode_ut.cpp

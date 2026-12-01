@@ -92,14 +92,14 @@ class PartyCharacters {
     bool mm8FirstHirePaid(size_t index) const;
     void setMM8FirstHirePaid(size_t index, bool paid);
 
+    /** Native wire view only: retains50 bodies and filters occupied order, which may become empty. */
+    PartyCharacters nativeMM8View() const;
+
     /**
      * Builds a detached extended owner without changing this owner or any existing body. New bindings must append
      * contiguously, preserving all native identities. Callers retire live character views before publishing a
      * changed-size owner. Definition/body validation belongs to the copied definition and complete body codecs.
      */
-    /** Native wire view only: retains50 bodies and filters occupied order, which may become empty. */
-    PartyCharacters nativeMM8View() const;
-
     PartyCharacters withMM8AdditionalCharacters(std::span<const Character> bodies,
         std::span<const MM8ForkCharacterBinding> bindings, std::span<const uint8_t> firstHirePaid) const;
 

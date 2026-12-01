@@ -308,6 +308,18 @@ The requested mod suite includes Dragoon, enhanced Minotaur Body/Mind/Spirit/Lig
 easy custom Inn recruit registration, Fortune's Turn and the existing mod ports. They remain opt-in for play and
 depend on verified vanilla mechanisms and durable saves. See the [mod specification](mm8-mods-and-custom-characters.md).
 
+### Additional-character integration candidate
+
+The source integrates an external typed recruit manifest, copied definition resources, atomic new-game admission
+beyond the native fifty and generic Inn offers. Required additional-body persistence keeps saved storage and identity
+independent of manifest order, including inactive and custom-only parties. Synthetic complete-packet units and three
+separate-process profile controls are registered. Runtime verification of this combined candidate remains pending.
+New class rules and custom model registration remain required work, using MM7's Dragoon as the class reference.
+
+Source inspection also finds an MM8 character-screen prerequisite: shared paperdoll caches have four arm slots,
+and MM8 faces reach MM7-only lookup arrays. The native MM8 paperdoll repair is in progress. The existing HUD and
+targeting checks do not establish character-record rendering or custom-model support.
+
 ## Internal session persistence
 
 The actual new-game path now supplies explicit native backing and captures all fifty records through input.

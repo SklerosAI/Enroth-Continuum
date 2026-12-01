@@ -36,6 +36,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Resistance.cpp
         GameTests_MM8SessionResources.cpp
         GameTests_MM8SessionPersistence.cpp
+        GameTests_MM8CustomRecruits.cpp
+        GameTests_MM8CustomProfile.cpp
         GameTests_KeyBindings.cpp
         GameTests_MM8Saves.cpp
         GameTests_MM8ItemWire.cpp

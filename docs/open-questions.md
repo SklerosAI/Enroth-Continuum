@@ -124,6 +124,12 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Native character-screen paperdolls.** Opening the shared character-record window loads paperdoll textures for
+  every occupied member, while four arm/grip caches have only four entries. MM8's fifth member reaches out-of-bounds
+  writes. MM8 also reaches MM7-only face-name arrays that cannot cover its full accepted portrait range. Provide a
+  native MM8 resolver and layered equipment path, preserve portrait-only identities without inventing missing body
+  art, and verify actual screen input and fitting before custom-model registration. See
+  [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
 - **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
   creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full
   campaign acceptance remains open. Current source supports native session capture, atomic profile storage and fresh-process
@@ -147,7 +153,7 @@ mandatory headless acceptance gates.
   unused status remain unproven. The loss is independent of the new save path and needs the full P6 item/map audit.
 - **Date-trigger verification.** The source bank now owns registration, enablement, polling and full session
   persistence, with the recognized executable's operand behavior. The owned campaign script census finds no date
-  instructions. The combined candidate still needs its synthetic live-input and fresh-process bank checks.
+  instructions. Synthetic live-input and fresh-process bank checks pass at their recorded source checkpoints.
 - **Implementation sequence.** The [full plan](mm8-implementation-plan.md) and [architecture](mm8-architecture.md)
   track roster identity, translated IDs, native-first save completeness and the remaining data/rule evidence gates.
 

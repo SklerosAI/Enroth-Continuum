@@ -8,10 +8,12 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8CharacterIdentity.h"
 #include "Engine/Objects/Character.h"
 
 /** Owns roster records and exposes only occupied active members through its range interface. */
@@ -83,6 +85,24 @@ class PartyCharacters {
     Character &rosterAt(size_t index) { return _roster.at(index); }
     const Character &rosterAt(size_t index) const { return _roster.at(index); }
 
+    /** Stable retained identities are stored alongside the one body bank, in physical roster order. */
+    const std::vector<MM8ForkCharacterBinding> &mm8Bindings() const { return _mm8Bindings; }
+    const MM8ForkCharacterBinding &mm8BindingForRoster(size_t index) const;
+    std::optional<size_t> mm8RosterForInstance(std::string_view instanceId) const;
+    bool mm8FirstHirePaid(size_t index) const;
+    void setMM8FirstHirePaid(size_t index, bool paid);
+
+    /**
+     * Builds a detached extended owner without changing this owner or any existing body. New bindings must append
+     * contiguously, preserving all native identities. Callers retire live character views before publishing a
+     * changed-size owner. Definition/body validation belongs to the copied definition and complete body codecs.
+     */
+    /** Native wire view only: retains50 bodies and filters occupied order, which may become empty. */
+    PartyCharacters nativeMM8View() const;
+
+    PartyCharacters withMM8AdditionalCharacters(std::span<const Character> bodies,
+        std::span<const MM8ForkCharacterBinding> bindings, std::span<const uint8_t> firstHirePaid) const;
+
     /** Publishes an occupied-slot mapping only after validating its capacity, indexes and uniqueness. */
     void setActiveRosterIds(std::span<const size_t> indexes);
     size_t rosterIdAt(size_t activeIndex) const;
@@ -105,6 +125,8 @@ class PartyCharacters {
  private:
     GameTitle _title = GameTitle::MM7;
     std::vector<Character> _roster = std::vector<Character>(4);
+    std::vector<MM8ForkCharacterBinding> _mm8Bindings;
+    std::vector<uint8_t> _mm8FirstHirePaid;
     std::array<size_t, 5> _activeRosterIds = {0, 1, 2, 3, 0};
     size_t _activeCount = 4;
 };

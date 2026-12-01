@@ -205,3 +205,81 @@ UNIT_TEST(PartyAutonotes, LegacyTitlesRetainTheirBoundsAndSnapshotBytes) {
     EXPECT_TRUE(restored->hasAutonote(1));
     EXPECT_TRUE(restored->hasAutonote(208));
 }
+
+UNIT_TEST(MM8PartyCharacters, AdditionalBodiesKeepNativeIdentityAndCustomOnlyOccupiedOrder) {
+    PartyCharacters native;
+    native.configureForTitle(GameTitle::MM8);
+    native.rosterAt(0).name = "Native first";
+    native.rosterAt(49).name = "Native last";
+    const Character *first = &native.rosterAt(0);
+    std::array<Character, 2> bodies;
+    bodies[0].name = "Nora";
+    bodies[1].name = "Veira";
+    const std::array<MM8ForkCharacterBinding, 2> bindings = {{
+        {"demo:nora-instance", "demo:warden", 1, 50}, {"demo:veira-instance", "demo:warden", 1, 51}
+    }};
+    const std::array<uint8_t, 2> paid = {0, 1};
+    auto extended = native.withMM8AdditionalCharacters(bodies, bindings, paid);
+    EXPECT_EQ(native.rosterSize(), 50u);
+    EXPECT_EQ(&native.rosterAt(0), first);
+    ASSERT_EQ(extended.rosterSize(), 52u);
+    EXPECT_EQ(extended.rosterAt(0).name, "Native first");
+    EXPECT_EQ(extended.rosterAt(49).name, "Native last");
+    EXPECT_EQ(extended.rosterAt(50).name, "Nora");
+    EXPECT_EQ(extended.mm8RosterForInstance("demo:veira-instance"), 51u);
+    EXPECT_EQ(extended.mm8BindingForRoster(49).instanceId, "mm8:roster-49");
+    EXPECT_FALSE(extended.mm8FirstHirePaid(50));
+    EXPECT_TRUE(extended.mm8FirstHirePaid(51));
+    extended.setMM8FirstHirePaid(50, true);
+    EXPECT_TRUE(extended.mm8FirstHirePaid(50));
+    EXPECT_THROW(extended.setMM8FirstHirePaid(0, true), Exception);
+    select(&extended, {51, 0, 50});
+    auto core = extended.nativeMM8View();
+    EXPECT_EQ(core.rosterSize(), 50u);
+    ASSERT_EQ(core.size(), 1u);
+    EXPECT_EQ(core.rosterIdAt(0), 0u);
+    EXPECT_EQ(extended.size(), 3u);
+    select(&extended, {51, 50});
+    core = extended.nativeMM8View();
+    EXPECT_TRUE(core.empty());
+    EXPECT_EQ(core.rosterAt(49).name, "Native last");
+    EXPECT_EQ(extended.rosterIdAt(0), 51u);
+}
+
+UNIT_TEST(MM8PartyCharacters, LateAdditionalIdentityAndReceiptFailuresPreserveTheSource) {
+    PartyCharacters native;
+    native.configureForTitle(GameTitle::MM8);
+    native.rosterAt(49).name = "Untouched";
+    const std::array<Character, 2> bodies;
+    std::array<MM8ForkCharacterBinding, 2> bindings = {{
+        {"demo:first", "demo:definition", 1, 50}, {"demo:second", "demo:definition", 1, 51}
+    }};
+    std::array<uint8_t, 2> paid = {0, 0};
+    bindings[1].instanceId = bindings[0].instanceId;
+    EXPECT_THROW(native.withMM8AdditionalCharacters(bodies, bindings, paid), Exception);
+    bindings[1].instanceId = "demo:second";
+    bindings[1].rosterIndex = 49;
+    EXPECT_THROW(native.withMM8AdditionalCharacters(bodies, bindings, paid), Exception);
+    bindings[1].rosterIndex = 51;
+    paid[1] = 2;
+    EXPECT_THROW(native.withMM8AdditionalCharacters(bodies, bindings, paid), Exception);
+    EXPECT_EQ(native.rosterSize(), 50u);
+    EXPECT_EQ(native.mm8Bindings().size(), 50u);
+    EXPECT_EQ(native.rosterAt(49).name, "Untouched");
+    EXPECT_FALSE(native.mm8RosterForInstance("demo:first"));
+}
+
+UNIT_TEST(MM8PartyCharacters, ExtendedMovePublicationKeepsBodyAddressesAtUnchangedSize) {
+    PartyCharacters original;
+    original.configureForTitle(GameTitle::MM8);
+    const std::array<Character, 1> body;
+    const std::array<MM8ForkCharacterBinding, 1> binding = {{{"demo:instance", "demo:definition", 1, 50}}};
+    const std::array<uint8_t, 1> paid = {1};
+    auto staged = original.withMM8AdditionalCharacters(body, binding, paid);
+    PartyCharacters published(staged);
+    const Character *address = &published.rosterAt(50);
+    published = std::move(staged);
+    EXPECT_EQ(&published.rosterAt(50), address);
+    EXPECT_EQ(published.mm8RosterForInstance("demo:instance"), 50u);
+    EXPECT_TRUE(published.mm8FirstHirePaid(50));
+}

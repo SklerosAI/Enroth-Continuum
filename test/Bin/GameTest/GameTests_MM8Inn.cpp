@@ -416,8 +416,6 @@ GAME_TEST(MM8Inn, LegacyTitlesNeverPublishNativeOffers) {
     for (GameTitle title : {GameTitle::MM6, GameTitle::MM7}) {
         auto party = std::make_unique<Party>();
         party->pCharacters.configureForTitle(title);
-        const std::array<size_t, 1> members = {0};
-        party->pCharacters.setActiveRosterIds(members);
         party->_questBits.set(static_cast<QuestBit>(401));
         EXPECT_TRUE(mm8::availableInnRecruits(*party, catalog).empty());
         EXPECT_FALSE(mm8::activeRecruitIdentity(*party, 0, catalog));

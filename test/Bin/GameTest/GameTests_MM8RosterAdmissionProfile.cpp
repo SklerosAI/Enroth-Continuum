@@ -215,6 +215,7 @@ static void expectAdmittedBank() {
     EXPECT_EQ(beta.uLevel, 3);
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
     EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(51));
+    EXPECT_EQ(pParty->GetGold(), 0x80000000LL - 50);
     EXPECT_EQ(alpha.name, "Retained admitted Alpha");
     EXPECT_EQ(alpha.uSkillPoints, 47u);
     const auto item = alpha.inventory.entry(0);
@@ -379,11 +380,29 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_AdmitProfile) {
     loadAdmissionProfile(game, "save000.mm8"); // Immediate ordinary load validates the committed checkpoint.
     enterAdmissionInn(game);
     selectRetainedAdmission(game, "Admission Knight");
+    pParty->SetGold(0x80000000LL); // Explicit unsigned-balance fixture; the hire itself is ordinary Inn input.
     const auto gold = pParty->GetGold();
+    ASSERT_EQ(gold, 0x80000000LL);
     game.pressGuiButton("MM8Inn_Hire");
     game.tick();
     EXPECT_EQ(pParty->GetGold(), gold - 50);
     EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), 50u);
+    game.pressGuiButton("Game_Character2");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(50));
+    selectRetainedAdmission(game, "Admission Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(1), 50u);
+    EXPECT_EQ(pParty->GetGold(), gold - 50); // Settled receipt prevents a second fee, including after fresh reload below.
     // Explicit progressed-body fixture after ordinary admission/hire. Defaults must never replace this on fresh load.
     auto &alpha = pParty->pCharacters.rosterAt(50);
     alpha.name = "Retained admitted Alpha";

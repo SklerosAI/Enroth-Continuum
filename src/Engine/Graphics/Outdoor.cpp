@@ -1437,6 +1437,8 @@ void ODM_ProcessPartyActions() {
             setPartyTravelOverlayHidden(PARTY_BUFF_FLY, false);
         pParty->uFallStartZ = partyNewPos.z;
     } else if (partyNewPos.z < currentGroundLevel) {
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)))
+            mm8::releaseSpriteCarrier(pParty); // Native474BE1, independent of previous vertical speed.
         partyNewPos.z = currentGroundLevel;
         partyInputSpeed.z = 0;
         pParty->uFallStartZ = currentGroundLevel;
@@ -1507,6 +1509,9 @@ void ODM_ProcessPartyActions() {
         pParty->setAirborne(true);
 
     Vec3f partyOldPosition = pParty->pos;
+    if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)) &&
+        partyIsOnWater && partyOldPosition.z > currentGroundLevel && partyNewPos.z < currentGroundLevel)
+        mm8::releaseSpriteCarrier(pParty); // Native475819, crossing the old water surface.
     Vec2i partyOldGridPos = worldToGrid(pParty->pos);
     Vec2i partyNewGridPos = worldToGrid(partyNewPos);
 
@@ -1611,6 +1616,8 @@ void ODM_ProcessPartyActions() {
     if (!triggerID ||
         (runEvent(EvtContext(EVT_SOURCE_MAP, triggerID)), pParty->pos.x == partyNewPos.x) &&
         pParty->pos.y == partyNewPos.y && pParty->pos.z == partyNewPos.z) {
+        if (engine->gameTitle() == GameTitle::MM8 && (pParty->uFlags & static_cast<PartyFlag>(0x800)) && pParty->pos.z < newGroundLevel)
+            mm8::releaseSpriteCarrier(pParty); // Native475C1A, including non-falling lower-floor clamps.
         if (engine->gameTitle() == GameTitle::MM6) {
             if (pParty->pos.z < currentGroundLevel - 1) {
                 if (partyIsOnWater && savedZSpeed < -400.0f)

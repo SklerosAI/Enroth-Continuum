@@ -134,6 +134,7 @@ static void expectActiveCarrier() {
 
 static void expectFlightResumesAndReleases(EngineController &game) {
     expectActiveCarrier();
+    ASSERT_TRUE(pParty->uFlags & carriedFlag);
     const Vec3f start = pParty->pos;
     bool moved = false;
     for (int frame = 0; frame < 900; ++frame) {
@@ -162,6 +163,7 @@ GAME_TEST(MM8SpecialJump, SpaceDispatchAndCompleteMidflightPacketRejectInvalidCu
     jumpHero(game);
     spaceJumpSurface(game);
     expectActiveCarrier();
+    ASSERT_TRUE(pParty->uFlags & carriedFlag);
     const auto &resources = engine->_mm8SessionResources->view();
     const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
     const auto dates = snapshotMM8DateSchedule();
@@ -248,6 +250,7 @@ GAME_TEST(MM8SpecialJump, ExplicitFlightInputReleasesLiveCarrierBeforeItsLifetim
     jumpHero(game);
     nativeTimedJump(game);
     expectActiveCarrier();
+    ASSERT_TRUE(pParty->uFlags & carriedFlag);
     const int index = pParty->mm8CarriedSpriteIndex;
     const Duration age = pSpriteObjects[index].timeSinceCreated;
     game.pressAndReleaseKey(engine->keyboardActionMapping->keyFor(INPUT_ACTION_FLY_DOWN));
@@ -275,6 +278,7 @@ GAME_TEST(MM8SpecialJump, OutdoorPartyWallContactReleasesWhileStationaryCarrierR
     pParty->velocity = Vec3f();
     mm8::specialJump(0, 0, 0);
     expectActiveCarrier();
+    ASSERT_TRUE(pParty->uFlags & carriedFlag);
     const int index = pParty->mm8CarriedSpriteIndex;
     ObjectData stationary = pObjectTable->pObjects[pSpriteObjects[index].uObjectDescID];
     stationary.uFlags |= OBJECT_DESC_NO_GRAVITY;

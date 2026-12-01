@@ -1,6 +1,7 @@
 #include "CompositeSnapshots.h"
 
 #include <string>
+#include <deque>
 #include <algorithm>
 #include <cassert>
 #include <numeric>
@@ -9,6 +10,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+#include "MM8ChestSnapshot.h"
 
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -357,7 +360,77 @@ void deserialize(InputStream &src, IndoorLocation_MM8 *dst) {
         dst->lightGroups.push_back(light.group);
 }
 
-void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
+struct MM8StagedMapEntities {
+    std::deque<Actor> actors;
+    std::vector<SpriteObject> sprites;
+    std::vector<Chest> chests;
+    std::vector<uint8_t> notes;
+};
+
+static Sizei mm8ChestSize(unsigned int type, std::span<const Sizei> sizes) {
+    if (type >= sizes.size())
+        throw Exception("MM8 chest type {} has no explicit native geometry", type);
+    const Sizei size = sizes[type];
+    if (size.w < 1 || size.h < 1 || size.w > 140 || size.h > 140 || size.w > 140 / size.h)
+        throw Exception("MM8 chest geometry exceeds the native matrix");
+    return size;
+}
+
+template<class Delta>
+static void snapshotMapEntities(Delta *dst, const MM8InventoryContext *context, std::span<const Sizei> chestSizes) {
+    if (!context) {
+        snapshot(pActors, &dst->actors);
+        snapshot(pSpriteObjects, &dst->spriteObjects);
+        snapshot(vChests, &dst->chests);
+        return;
+    }
+    dst->actors.resize(pActors.size());
+    for (size_t index = 0; index < pActors.size(); ++index)
+        snapshotMM8Actor(pActors[index], &dst->actors[index], *context);
+    dst->spriteObjects.resize(pSpriteObjects.size());
+    for (size_t index = 0; index < pSpriteObjects.size(); ++index)
+        snapshotMM8SpriteObject(pSpriteObjects[index], &dst->spriteObjects[index], *context);
+    dst->chests.resize(vChests.size());
+    for (size_t index = 0; index < vChests.size(); ++index) {
+        if (vChests[index].inventory.gridSize() != mm8ChestSize(vChests[index].chestTypeId, chestSizes))
+            throw Exception("MM8 chest runtime geometry differs from its native type");
+        captureMM8Chest(vChests[index], *context, &dst->chests[index]);
+    }
+}
+
+template<class Delta>
+static MM8StagedMapEntities stageMM8MapEntities(const Delta &src, const MM8InventoryContext &context,
+                                              std::span<const Sizei> chestSizes) {
+    if (src.actorExtraBuffs.size() != src.actors.size())
+        throw Exception("MM8 actor extra-buff count differs from its actor count");
+    MM8StagedMapEntities staged;
+    staged.actors.resize(src.actors.size());
+    for (size_t index = 0; index < src.actors.size(); ++index) {
+        reconstructMM8Actor(src.actors[index], &staged.actors[index], context);
+        for (size_t buff = 0; buff < src.actorExtraBuffs[index].size(); ++buff)
+            reconstruct(src.actorExtraBuffs[index][buff],
+                        &staged.actors[index].mm8Buffs[static_cast<ActorBuff>(std::to_underlying(ACTOR_BUFF_FIRST_MM8) + buff)]);
+    }
+    staged.sprites.resize(src.spriteObjects.size());
+    for (size_t index = 0; index < src.spriteObjects.size(); ++index)
+        reconstructMM8SpriteObject(src.spriteObjects[index], &staged.sprites[index], context);
+    staged.chests.resize(src.chests.size());
+    for (size_t index = 0; index < src.chests.size(); ++index)
+        applyMM8Chest(src.chests[index], mm8ChestSize(src.chests[index].chestTypeId, chestSizes), context, &staged.chests[index]);
+    const int32_t count = src.mapNoteCount.value_or(std::ranges::count_if(src.mapNotes, [](const MapNote_MM8 &note) { return note.active != 0; }));
+    staged.notes.resize(sizeof(src.mapNotes) + sizeof(count));
+    memcpy(staged.notes.data(), src.mapNotes.data(), sizeof(src.mapNotes));
+    memcpy(staged.notes.data() + sizeof(src.mapNotes), &count, sizeof(count));
+    return staged;
+}
+
+static void preflightMM8MapShape(size_t faceCount, size_t decorationCount, size_t expectedFaces) {
+    if (faceCount != expectedFaces || decorationCount != pLevelDecorations.size())
+        throw Exception("MM8 map delta geometry/decorations differ from the loaded base map");
+}
+
+static void snapshotIndoorDelta(const IndoorLocation &src, IndoorDelta_MM7 *dst,
+                                const MM8InventoryContext *context, std::span<const Sizei> chestSizes) {
     snapshot(src.dlv, &dst->header.info);
     dst->header.totalFacesCount = src.faces.size();
     dst->header.bmodelCount = 0;
@@ -367,7 +440,7 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
 
     // Symmetric to what's happening in reconstruct - not all of the attributes need to be saved in a delta.
     dst->faceAttributes.clear();
-    for (const BLVFace &pFace : pIndoor->faces)
+    for (const BLVFace &pFace : src.faces)
         dst->faceAttributes.push_back(std::to_underlying(pFace.attributes & ~(FACE_EVENT_IS_HINT | FACE_ANIMATED)));
 
     dst->decorationFlags.clear();
@@ -376,9 +449,7 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
 
     // TODO(captainurist): vanilla MM7 only allocated memory for 500 actors, 1000 sprite objects, and 20 chests at
     //                     runtime. We should either cap these or fail gracefully on save to maintain compatibility.
-    snapshot(pActors, &dst->actors);
-    snapshot(pSpriteObjects, &dst->spriteObjects);
-    snapshot(vChests, &dst->chests);
+    snapshotMapEntities(dst, context, chestSizes);
     snapshot(src.doors, &dst->doors);
     snapshot(src.doorsData, &dst->doorsData);
     snapshot(engine->_persistentVariables, &dst->eventVariables);
@@ -386,7 +457,7 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
     dst->lastVisitTime = src.lastVisitTime.ticks();
 }
 
-void reconstruct(const IndoorDelta_MM7 &src, IndoorLocation *dst) {
+static void reconstructIndoorDelta(const IndoorDelta_MM7 &src, IndoorLocation *dst, MM8StagedMapEntities *staged) {
     reconstruct(src.header.info, &dst->dlv); // XXX
     reconstruct(src.visibleOutlines, &dst->_visible_outlines);
 
@@ -406,23 +477,33 @@ void reconstruct(const IndoorDelta_MM7 &src, IndoorLocation *dst) {
     for (size_t i = 0; i < pLevelDecorations.size(); ++i)
         pLevelDecorations[i].uFlags = LevelDecorationFlags(src.decorationFlags[i]);
 
-    reconstruct(src.actors, &pActors);
+    if (staged)
+        pActors = std::move(staged->actors);
+    else
+        reconstruct(src.actors, &pActors);
     nextActorReuseScanStart = 0;
     for (size_t i = 0; i < pActors.size(); i++)
         pActors[i].id = i;
 
-    reconstruct(src.spriteObjects, &pSpriteObjects);
+    if (staged)
+        pSpriteObjects = std::move(staged->sprites);
+    else
+        reconstruct(src.spriteObjects, &pSpriteObjects);
 
-    for (size_t i = 0; i < pSpriteObjects.size(); ++i) {
+    for (size_t i = 0; !staged && i < pSpriteObjects.size(); ++i) {
         if (pSpriteObjects[i].containing_item.itemId != ITEM_NULL && !(pSpriteObjects[i].uAttributes & SPRITE_MISSILE)) {
             pSpriteObjects[i].spriteId = static_cast<SpriteId>(pItemTable->items[pSpriteObjects[i].containing_item.itemId].spriteId);
             pSpriteObjects[i].uObjectDescID = pObjectTable->ObjectIDByItemID(pSpriteObjects[i].spriteId);
         }
     }
 
-    vChests.resize(src.chests.size());
-    for (size_t i = 0; i < src.chests.size(); ++i)
-        reconstruct(src.chests[i], &vChests[i], tags::context<int>(i));
+    if (staged) {
+        vChests = std::move(staged->chests);
+    } else {
+        vChests.resize(src.chests.size());
+        for (size_t i = 0; i < src.chests.size(); ++i)
+            reconstruct(src.chests[i], &vChests[i], tags::context<int>(i));
+    }
 
     reconstruct(src.doors, &dst->doors);
     reconstruct(src.doorsData, &dst->doorsData);
@@ -485,6 +566,14 @@ void reconstruct(const IndoorDelta_MM7 &src, IndoorLocation *dst) {
 
     reconstruct(src.eventVariables, &engine->_persistentVariables);
     dst->lastVisitTime = Time::fromTicks(src.lastVisitTime);
+}
+
+void snapshot(const IndoorLocation &src, IndoorDelta_MM7 *dst) {
+    snapshotIndoorDelta(src, dst, nullptr, {});
+}
+
+void reconstruct(const IndoorDelta_MM7 &src, IndoorLocation *dst) {
+    reconstructIndoorDelta(src, dst, nullptr);
 }
 
 void serialize(const IndoorDelta_MM7 &src, OutputStream *dst) {
@@ -588,6 +677,22 @@ void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst) {
 void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst) {
     reconstruct(static_cast<const IndoorDelta_MM7 &>(src), dst);
     reconstructMM8Extras(src, &dst->mm8MapNotes);
+}
+
+void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst, const MM8InventoryContext &context,
+              std::span<const Sizei> chestSizes) {
+    IndoorDelta_MM8 staged{};
+    snapshotIndoorDelta(src, &staged, &context, chestSizes);
+    snapshotMM8Extras(src.mm8MapNotes, &staged);
+    *dst = std::move(staged);
+}
+
+void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst, const MM8InventoryContext &context,
+                 std::span<const Sizei> chestSizes) {
+    preflightMM8MapShape(src.faceAttributes.size(), src.decorationFlags.size(), dst->faces.size());
+    MM8StagedMapEntities staged = stageMM8MapEntities(src, context, chestSizes);
+    reconstructIndoorDelta(src, dst, &staged);
+    dst->mm8MapNotes = std::move(staged.notes);
 }
 
 void serialize(const IndoorDelta_MM8 &src, OutputStream *dst) {
@@ -802,7 +907,8 @@ void deserialize(InputStream &src, OutdoorLocation_MM8 *dst) {
     deserializeOutdoorBody(src, dst);
 }
 
-void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst) {
+static void snapshotOutdoorDelta(const OutdoorLocation &src, OutdoorDelta_MM7 *dst,
+                                const MM8InventoryContext *context, std::span<const Sizei> chestSizes) {
     snapshot(src.ddm, &dst->header.info);
     dst->header.totalFacesCount = src.faces.size();
     dst->header.bmodelCount = src.pBModels.size();
@@ -822,15 +928,13 @@ void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst) {
 
     // TODO(captainurist): vanilla MM7 only allocated memory for 500 actors, 1000 sprite objects, and 20 chests at
     //                     runtime. We should either cap these or fail gracefully on save to maintain compatibility.
-    snapshot(pActors, &dst->actors);
-    snapshot(pSpriteObjects, &dst->spriteObjects);
-    snapshot(vChests, &dst->chests);
+    snapshotMapEntities(dst, context, chestSizes);
     snapshot(engine->_persistentVariables, &dst->eventVariables);
     snapshot(src.weather, &dst->weather);
     dst->lastVisitTime = src.lastVisitTime.ticks();
 }
 
-void reconstruct(const OutdoorDelta_MM7 &src, OutdoorLocation *dst) {
+static void reconstructOutdoorDelta(const OutdoorDelta_MM7 &src, OutdoorLocation *dst, MM8StagedMapEntities *staged) {
     reconstruct(src.header.info, &dst->ddm);
     reconstruct(src.fullyRevealedCells, &dst->uFullyRevealedCellOnMap);
     reconstruct(src.partiallyRevealedCells, &dst->uPartiallyRevealedCellOnMap);
@@ -845,20 +949,38 @@ void reconstruct(const OutdoorDelta_MM7 &src, OutdoorLocation *dst) {
     for (size_t i = 0; i < pLevelDecorations.size(); ++i)
         pLevelDecorations[i].uFlags = LevelDecorationFlags(src.decorationFlags[i]);
 
-    reconstruct(src.actors, &pActors);
+    if (staged)
+        pActors = std::move(staged->actors);
+    else
+        reconstruct(src.actors, &pActors);
     nextActorReuseScanStart = 0;
     for (size_t i = 0; i < pActors.size(); i++)
         pActors[i].id = i;
 
-    reconstruct(src.spriteObjects, &pSpriteObjects);
+    if (staged)
+        pSpriteObjects = std::move(staged->sprites);
+    else
+        reconstruct(src.spriteObjects, &pSpriteObjects);
 
-    vChests.resize(src.chests.size());
-    for (size_t i = 0; i < src.chests.size(); ++i)
-        reconstruct(src.chests[i], &vChests[i], tags::context<int>(i));
+    if (staged) {
+        vChests = std::move(staged->chests);
+    } else {
+        vChests.resize(src.chests.size());
+        for (size_t i = 0; i < src.chests.size(); ++i)
+            reconstruct(src.chests[i], &vChests[i], tags::context<int>(i));
+    }
 
     reconstruct(src.eventVariables, &engine->_persistentVariables);
     reconstruct(src.weather, &dst->weather);
     dst->lastVisitTime = Time::fromTicks(src.lastVisitTime);
+}
+
+void snapshot(const OutdoorLocation &src, OutdoorDelta_MM7 *dst) {
+    snapshotOutdoorDelta(src, dst, nullptr, {});
+}
+
+void reconstruct(const OutdoorDelta_MM7 &src, OutdoorLocation *dst) {
+    reconstructOutdoorDelta(src, dst, nullptr);
 }
 
 void serialize(const OutdoorDelta_MM7 &src, OutputStream *dst) {
@@ -901,6 +1023,22 @@ void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst) {
 void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst) {
     reconstruct(static_cast<const OutdoorDelta_MM7 &>(src), dst);
     reconstructMM8Extras(src, &dst->mm8MapNotes);
+}
+
+void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst, const MM8InventoryContext &context,
+              std::span<const Sizei> chestSizes) {
+    OutdoorDelta_MM8 staged{};
+    snapshotOutdoorDelta(src, &staged, &context, chestSizes);
+    snapshotMM8Extras(src.mm8MapNotes, &staged);
+    *dst = std::move(staged);
+}
+
+void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst, const MM8InventoryContext &context,
+                 std::span<const Sizei> chestSizes) {
+    preflightMM8MapShape(src.faceAttributes.size(), src.decorationFlags.size(), dst->faces.size());
+    MM8StagedMapEntities staged = stageMM8MapEntities(src, context, chestSizes);
+    reconstructOutdoorDelta(src, dst, &staged);
+    dst->mm8MapNotes = std::move(staged.notes);
 }
 
 void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst) {

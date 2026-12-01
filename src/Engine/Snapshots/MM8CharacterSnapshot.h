@@ -8,9 +8,9 @@ namespace mm8 { struct PortraitRules; }
  * Applies the audited native identity, progression and learned-state field group to a detached runtime character.
  * Unsupported native values refuse before dst changes. Fields outside this group retain dst's staged values.
  *
- * This is not a complete native Character reconstruction. Resistances, awards, inventory, native buffs,
- * portrait expressions/animations, event bits and beacons still need separate audited adapters before any
- * session can be admitted. Hidden Club/Misc skills remain the runtime's derived novice defaults.
+ * This field group alone does not reconstruct a complete native Character. Inventory and flags have their own adapters.
+ * Resistances, native buffs, portrait expressions/animations and beacons still need complete session ownership.
+ * Hidden Club/Misc skills remain the runtime's derived novice defaults.
  */
 void applyMM8CharacterProgression(const MM8CharacterRecord &src, Character *dst);
 
@@ -41,3 +41,7 @@ void captureMM8CharacterAppearance(const Character &src, const MM8CharacterRecor
 /** Native ordinary and turn-based consumers use an unsigned16 tick count. Runtime capture checks that range. */
 void applyMM8CharacterRecovery(const MM8CharacterRecord &src, Character *dst);
 void captureMM8CharacterRecovery(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst);
+
+/** Copies both complete512-bit native numeric groups directly, without giveAward, script, sound or animation effects. */
+void applyMM8CharacterFlags(const MM8CharacterRecord &src, Character *dst);
+void captureMM8CharacterFlags(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst);

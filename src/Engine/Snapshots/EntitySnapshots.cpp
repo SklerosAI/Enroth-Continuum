@@ -11,6 +11,8 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+
 #include "Engine/ArenaEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Indoor.h"
@@ -1460,7 +1462,27 @@ void reconstruct(const ActorJob_MM7 &src, ActorJob *dst) {
     dst->uMonth = src.month;
 }
 
-void snapshot(const Actor &src, Actor_MM7 *dst) {
+static void snapshotItemWithContext(const Item &src, Item_MM7 *dst, const MM8InventoryContext *context) {
+    if (!context) {
+        snapshot(src, dst, tags::context(ITEM_SLOT_INVALID));
+        return;
+    }
+    const MM8ItemRecord record = src.mm8RawRecord ? captureMM8WorldItem(src, *context) : captureMM8DefaultNullItem(src);
+    static_assert(sizeof(*dst) == MM8ItemRecord::byteSize);
+    memcpy(dst, record.bytes().data(), sizeof(*dst));
+}
+
+static void reconstructItemWithContext(const Item_MM7 &src, Item *dst, const MM8InventoryContext *context) {
+    if (!context) {
+        reconstruct(src, dst);
+        return;
+    }
+    MM8ItemRecord record;
+    deserialize(Blob::view(&src, sizeof(src)), &record);
+    applyMM8WorldItem(record, *context, dst);
+}
+
+static void snapshotActorWithContext(const Actor &src, Actor_MM7 *dst, const MM8InventoryContext *context) {
     memzero(dst);
 
     // Need to fill actor name, even though in OE we don't have this field. This is for vanilla savegame compatibility.
@@ -1545,7 +1567,8 @@ void snapshot(const Actor &src, Actor_MM7 *dst) {
     snapshot(src.spriteIds, &dst->spriteIds);
     snapshot(src.soundSampleIds, &dst->soundSampleIds, tags::cast<SoundId, uint16_t>);
     snapshot(src.buffs, &dst->buffs);
-    snapshot(src.items, &dst->items, tags::context(ITEM_SLOT_INVALID));
+    for (size_t index = 0; index < src.items.size(); ++index)
+        snapshotItemWithContext(src.items[index], &dst->items[index], context);
 
     dst->group = src.group;
     dst->hostilityGroup = src.hostilityGroup == MONSTER_TYPE_INVALID ? 9999 : std::to_underlying(src.hostilityGroup);
@@ -1557,7 +1580,7 @@ void snapshot(const Actor &src, Actor_MM7 *dst) {
     dst->uniqueNameIndex = src.uniqueNameIndex;
 }
 
-void reconstruct(const Actor_MM7 &src, Actor *dst) {
+static void reconstructActorWithContext(const Actor_MM7 &src, Actor *dst, const MM8InventoryContext *context) {
     dst->npcId = src.npcId;
     dst->attributes = ActorAttributes(src.attributes);
     dst->hp = src.hp;
@@ -1639,7 +1662,8 @@ void reconstruct(const Actor_MM7 &src, Actor *dst) {
     reconstruct(src.spriteIds, &dst->spriteIds);
     reconstruct(src.soundSampleIds, &dst->soundSampleIds, tags::cast<uint16_t, SoundId>);
     reconstruct(src.buffs, &dst->buffs);
-    reconstruct(src.items, &dst->items);
+    for (size_t index = 0; index < src.items.size(); ++index)
+        reconstructItemWithContext(src.items[index], &dst->items[index], context);
 
     dst->group = src.group;
     if (src.hostilityGroup == 9999) {
@@ -1655,6 +1679,26 @@ void reconstruct(const Actor_MM7 &src, Actor *dst) {
     dst->summonerId = Pid::fromPacked(src.summonerId);
     dst->lastCharacterIdToHit = Pid::fromPacked(src.lastCharacterIdToHit);
     dst->uniqueNameIndex = src.uniqueNameIndex;
+}
+
+void snapshot(const Actor &src, Actor_MM7 *dst) {
+    snapshotActorWithContext(src, dst, nullptr);
+}
+
+void reconstruct(const Actor_MM7 &src, Actor *dst) {
+    reconstructActorWithContext(src, dst, nullptr);
+}
+
+void snapshotMM8Actor(const Actor &src, Actor_MM7 *dst, const MM8InventoryContext &context) {
+    Actor_MM7 staged;
+    snapshotActorWithContext(src, &staged, &context);
+    *dst = std::move(staged);
+}
+
+void reconstructMM8Actor(const Actor_MM7 &src, Actor *dst, const MM8InventoryContext &context) {
+    Actor staged = *dst;
+    reconstructActorWithContext(src, &staged, &context);
+    *dst = std::move(staged);
 }
 
 void reconstruct(const MonsterInfo_MM8 &src, MonsterInfo_MM7 *dst) {
@@ -1867,7 +1911,7 @@ void reconstruct(const SpawnPoint_MM7 &src, SpawnPoint *dst) {
     dst->group = src.group;
 }
 
-void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst) {
+static void snapshotSpriteWithContext(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext *context) {
     memzero(dst);
 
     dst->spriteId = std::to_underlying(src.spriteId);
@@ -1880,7 +1924,7 @@ void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst) {
     dst->uTimeSinceCreated = src.timeSinceCreated.ticks();
     dst->tempLifetime = src.tempLifetime.ticks();
     dst->field_22_glow_radius_multiplier = src.field_22_glow_radius_multiplier;
-    snapshot(src.containing_item, &dst->containing_item, tags::context(ITEM_SLOT_INVALID));
+    snapshotItemWithContext(src.containing_item, &dst->containing_item, context);
     dst->uSpellID = std::to_underlying(src.uSpellID);
     dst->spell_level = src.spell_level;
     dst->spell_skill = std::to_underlying(src.spell_skill);
@@ -1892,7 +1936,7 @@ void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst) {
     dst->initialPosition = src.initialPosition.toInt();
 }
 
-void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
+static void reconstructSpriteWithContext(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext *context) {
     dst->spriteId = static_cast<SpriteId>(src.spriteId);
     dst->uObjectDescID = src.objectDescId;
     dst->vPosition = src.position.toFloat();
@@ -1903,7 +1947,7 @@ void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
     dst->timeSinceCreated = Duration::fromTicks(src.uTimeSinceCreated);
     dst->tempLifetime = Duration::fromTicks(src.tempLifetime);
     dst->field_22_glow_radius_multiplier = src.field_22_glow_radius_multiplier;
-    reconstruct(src.containing_item, &dst->containing_item);
+    reconstructItemWithContext(src.containing_item, &dst->containing_item, context);
     dst->uSpellID = static_cast<SpellId>(src.uSpellID);
     dst->spell_level = src.spell_level;
     dst->spell_skill = static_cast<Mastery>(src.spell_skill);
@@ -1913,6 +1957,26 @@ void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
     dst->field_60_distance_related_prolly_lod = src.field_60_distance_related_prolly_lod;
     dst->spellCasterAbility = static_cast<ActorAbility>(src.spellCasterAbility);
     dst->initialPosition = src.initialPosition.toFloat();
+}
+
+void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst) {
+    snapshotSpriteWithContext(src, dst, nullptr);
+}
+
+void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst) {
+    reconstructSpriteWithContext(src, dst, nullptr);
+}
+
+void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext &context) {
+    SpriteObject_MM7 staged;
+    snapshotSpriteWithContext(src, &staged, &context);
+    *dst = std::move(staged);
+}
+
+void reconstructMM8SpriteObject(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext &context) {
+    SpriteObject staged = *dst;
+    reconstructSpriteWithContext(src, &staged, &context);
+    *dst = std::move(staged);
 }
 
 void reconstruct(const DecorationData_MM6 &src, DecorationData *dst) {

@@ -248,3 +248,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   preserving physical indexes, transfers and current vacated metadata. Actual input transfer/Inn retention, unit/MM8
   suites, periodic legacy suites, enabled reference gates and a fresh-process MM7 save pair pass. New-item factories,
   whole-session saves and extended custom roster storage remain open.
+- 2026-11-30: Added explicit native MM8 item-owner codecs for actors, sprites, all 140 chest records and both map
+  delta formats, plus pure generated-item creation/rebind helpers and numeric character award/event flags.
+  Unit/MM8 suites, the owned-map chest sweep, focused legacy controls and a fresh-process MM7 save pair pass.
+  Live producer activation, whole-session saves and extended custom roster storage remain open.

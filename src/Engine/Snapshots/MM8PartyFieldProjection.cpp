@@ -25,6 +25,7 @@ MM8PartyFieldProjection::MM8PartyFieldProjection(const MM8PartyRecord &backing, 
     for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
         const MM8CharacterRecord record = backing.character(index);
         applyMM8CharacterProgression(record, &_party->pCharacters.rosterAt(index));
+        applyMM8CharacterFlags(record, &_party->pCharacters.rosterAt(index));
         applyMM8CharacterAttributes(record, &_party->pCharacters.rosterAt(index));
         applyMM8CharacterConditions(record, &_party->pCharacters.rosterAt(index));
         applyMM8CharacterAppearance(record, _portraits, &_party->pCharacters.rosterAt(index));
@@ -59,6 +60,7 @@ MM8PartyRecord MM8PartyFieldProjection::capture() const {
         MM8CharacterRecord record = _backing.character(index);
         const Character &character = _party->pCharacters.rosterAt(index);
         captureMM8CharacterProgression(character, record, &record);
+        captureMM8CharacterFlags(character, record, &record);
         captureMM8CharacterAttributes(character, record, &record);
         captureMM8CharacterConditions(character, record, &record);
         captureMM8CharacterAppearance(character, record, _portraits, &record);

@@ -139,14 +139,14 @@ quest bits, items, topics or membership. The larger note store and solo turn-sta
 their repairs are reverted. Native saves, a durable campaign and ordinary Mac acceptance remain open. The installed
 preview is unchanged by this source round.
 
-The latest integration checkpoint passes 1,365 unit tests with three expected MM6 reference-data skips and all 133
+The latest integration checkpoint passes 1,384 unit tests with three expected MM6 reference-data skips and all 137
 regular MM8 cases. Detached native field projection covers all 50 character records, including inactive records,
 plus audited party globals. Unsupported values refuse conversion while original backing is retained. Unmapped
 effects, other character fields and whole-session reconstruction remain open.
 Raw inventory access preserves all 138 stored item records. The detached ordinary-inventory graph keeps physical
 indexes and item-owned backing through moves, equipment changes, transfers and removal, including inactive records.
 Explicit footprints avoid a global MM7 table, and vacated slots retain current maximum charges and padding.
-Unsupported graph states refuse rather than being repaired. New-item creation/transformation and whole-session
+Unsupported graph states refuse rather than being repaired. Live new-item creation/transformation and whole-session
 capture remain open. A synthetic provenance fixture also follows actual inventory pickup and portrait transfer before
 native Inn dismissal/rehire. Owner-local packaging uses the original executable's dragon icon, verified in the signed built
 MM8 helper. The installed preview is unchanged.
@@ -156,7 +156,15 @@ same eight mod-specific gates as the preceding checkpoint. Focused MM7 controls 
 targeted scrolls, hireling input and required shared-core regressions. Enabled mod controls
 retain the preceding checkpoint's evidence; exhaustive equipment catalogues and disabled extended gates are outside
 this batch. Native MM8 session saves and ordinary Mac campaign acceptance remain open.
-A fresh-process MM7 write/reload pair passes again, along with ten focused MM7 and four MM6 controls. The
+Explicit native world-leaf codecs now distinguish concrete items, opaque null records and random markers. Detached
+actor/sprite and indoor/outdoor delta overloads preserve their native item backing. The chest adapter retains all
+140 physical owners and opaque matrix tails. Pure generated-item creation and union-preserving ID rebind helpers
+are available for the producer integration gate. Numeric awards and player-event bits project across all 50 records
+without award notification side effects. The default live delta route stays unchanged until reachable item producers
+and map read/write paths are integrated together. These additions do not open session-save admission.
+
+The current explicit wire controls and owned-map chest sweep pass, alongside 32 focused MM7 and five MM6 controls
+and a fresh-process MM7 write/reload pair. The
 selected-recruit Inn frame and five-column quick reference are checked in hidden OpenGL windows. This is not visible
 Mac input/audio acceptance.
 

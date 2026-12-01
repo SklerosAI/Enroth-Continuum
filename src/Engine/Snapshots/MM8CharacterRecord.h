@@ -87,6 +87,12 @@ class MM8CharacterRecord {
     int rosterReceiptBit() const;
     void setRosterReceiptBit(int bit);
 
+    /** Native numeric IDs1..512, MSB-first within each byte. These do not assign MM7 award meanings. */
+    bool awardBit(int id) const;
+    void setAwardBit(int id, bool value);
+    bool playerEventBit(int id) const;
+    void setPlayerEventBit(int id, bool value);
+
     static constexpr int nativeItemCount = 138;
     static constexpr int ordinaryItemCount = 126;
     static constexpr int inventoryCellCount = 126;
@@ -122,6 +128,8 @@ class MM8CharacterRecord {
     void writeWord(size_t offset, unsigned int value);
     std::string_view text(size_t offset, size_t width) const;
     void setText(size_t offset, size_t width, std::string_view value);
+    bool bitmapBit(size_t offset, int id) const;
+    void setBitmapBit(size_t offset, int id, bool value);
 
  private:
     std::array<std::byte, byteSize> _bytes{};

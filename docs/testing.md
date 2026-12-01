@@ -62,7 +62,10 @@ cover inactive records and late refusal, and do not establish native session-sav
 nonempty item scalar projection. Synthetic MM8 gold/potion contexts check union dispatch without MM7 numeric ranges.
 `MM8InventorySnapshot.*` adds exact ordinary-inventory graph round trips, source-backed moves/transfers/removal,
 current vacated metadata and refused unsupported graphs. The party projection checks all 50 inventories and late
-inactive refusal. These do not establish item creation/transformation or playable save/load.
+inactive refusal. `MM8ItemLeaves.*` covers world null/marker roles, strict default-null refusal and pure generated
+creation/rebinding. `MM8ChestSnapshot.*` covers all 140 physical chest owners, hidden stash records, opaque matrix
+tails and late refusal. `MM8CharacterFlagsSnapshot.*` checks numeric award/player-event bit boundaries and full
+record preservation. These do not activate live item producers or establish playable save/load.
 
 ## Game tests
 
@@ -76,6 +79,10 @@ against MM7 data because its legacy cases assert MM7 item footprints. Its explic
 bindings, cached footprints, MM8 table IDs and transactional native clearing. The MM8 Inn input transfer case uses
 synthetic item provenance after authored recruitment. It verifies backing ownership through actual inventory and
 portrait clicks, followed by dismissal/rehire, without claiming native-save import.
+
+`MM8ItemWire.*` runs under MM8 and checks explicit actor/sprite leaves, both native delta formats and late item or
+extra-metadata refusals. Its owned-data sweep round-trips every chest record from the native map archive without
+repair or generation. These explicit-context fixtures leave the default live delta route and save admission closed.
 
 ### Options
 

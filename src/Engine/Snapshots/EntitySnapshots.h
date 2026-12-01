@@ -25,6 +25,7 @@
 
 class Actor;
 class Character;
+class MM8InventoryContext;
 struct IconFrameData;
 class Pid;
 class SoundInfo;
@@ -846,6 +847,10 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(Actor_MM7)
 void snapshot(const Actor &src, Actor_MM7 *dst);
 void reconstruct(const Actor_MM7 &src, Actor *dst);
 
+/** Explicit MM8 item semantics in the shared actor wire carrier. Destination publication follows item validation. */
+void snapshotMM8Actor(const Actor &src, Actor_MM7 *dst, const MM8InventoryContext &context);
+void reconstructMM8Actor(const Actor_MM7 &src, Actor *dst, const MM8InventoryContext &context);
+
 
 /**
  * `MonsterInfo_MM7` with 16-bit resistances, where 65000 means immune, and without the 16-bit field before `hp`.
@@ -1153,6 +1158,10 @@ MM_DECLARE_MEMCOPY_SERIALIZABLE(SpriteObject_MM7)
 
 void snapshot(const SpriteObject &src, SpriteObject_MM7 *dst);
 void reconstruct(const SpriteObject_MM7 &src, SpriteObject *dst);
+
+/** Explicit MM8 world-item semantics, including opaque nulls and markers. Keeps sprite wire identities unchanged. */
+void snapshotMM8SpriteObject(const SpriteObject &src, SpriteObject_MM7 *dst, const MM8InventoryContext &context);
+void reconstructMM8SpriteObject(const SpriteObject_MM7 &src, SpriteObject *dst, const MM8InventoryContext &context);
 
 
 struct ChestData_MM7 {

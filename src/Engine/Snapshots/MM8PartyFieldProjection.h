@@ -13,7 +13,7 @@ struct Party;
  * Detached composition of the audited native party and character field groups over original native backing.
  * Owns all fifty runtime records and their occupied order, independently of the live engine's title.
  *
- * This remains a partial field projection. Resistances, awards, buffs, beacons and other unmapped
+ * This remains a partial field projection. Resistances, buffs, beacons and other unmapped
  * character fields, party buffs/stocks/timers and session
  * resources are not reconstructed. It must not be published as a playable Party or admitted as a session save.
  * No native new-game backing is fabricated. Future custom instances require extended ownership/persistence;

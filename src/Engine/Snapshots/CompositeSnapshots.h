@@ -1,12 +1,14 @@
 #pragma once
 
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 #include <tuple>
 #include <unordered_map>
 
 #include "EntitySnapshots.h"
+#include "Library/Geometry/Size.h"
 #include "Engine/GameTitle.h"
 
 #include "Utility/Memory/Blob.h"
@@ -98,6 +100,16 @@ struct IndoorDelta_MM8 : IndoorDelta_MM7 {
 
 void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst);
 void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst);
+
+/**
+ * Explicit MM8 item-owner route. Stages snapshot output and preflights all item owners, extra buffs and map-note
+ * storage before runtime item publication. Other map/body reconstruction still follows the existing loader.
+ * Default live map entry points stay separate until every reachable item producer supplies native backing.
+ */
+void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst, const MM8InventoryContext &context,
+              std::span<const Sizei> chestSizes);
+void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst, const MM8InventoryContext &context,
+                 std::span<const Sizei> chestSizes);
 void serialize(const IndoorDelta_MM8 &src, OutputStream *dst);
 void deserialize(InputStream &src, IndoorDelta_MM8 *dst, ContextTag<IndoorLocation_MM7> ctx);
 
@@ -183,6 +195,16 @@ struct OutdoorDelta_MM8 : OutdoorDelta_MM7 {
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst);
 void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst);
+
+/**
+ * Explicit MM8 item-owner route. Stages snapshot output and preflights all item owners, extra buffs and map-note
+ * storage before runtime item publication. Other map/body reconstruction still follows the existing loader.
+ * Default live map entry points stay separate until every reachable item producer supplies native backing.
+ */
+void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst, const MM8InventoryContext &context,
+              std::span<const Sizei> chestSizes);
+void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst, const MM8InventoryContext &context,
+                 std::span<const Sizei> chestSizes);
 void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst);
 void deserialize(InputStream &src, OutdoorDelta_MM8 *dst, ContextTag<OutdoorLocation_MM7> ctx);
 

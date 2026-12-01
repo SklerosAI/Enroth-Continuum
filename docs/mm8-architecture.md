@@ -339,7 +339,9 @@ writing. Recovery is unsigned 16-bit in native consumers. Negative or wider runt
 The detached `MM8CharacterSnapshot` field groups project progression, biography/receipt, attributes, conditions,
 appearance and recovery over the original character backing. Appearance requires explicit MM8 portrait rules rather
 than live global title dispatch. Unsupported condition slots, portrait/voice bindings and foreign learned skills or
-spells refuse conversion. These scalar groups leave inventory, resistances, awards, buffs, beacons and other bytes unchanged.
+spells refuse conversion. A separate flag group maps all 512 numeric award bits and 512 player-event bits without
+award notification side effects. Checked native bit access preserves adjacent bytes and uses one-based, MSB-first
+numbering. These groups leave resistances, buffs, beacons and other unmapped bytes unchanged.
 
 `MM8PartyGlobals` covers the audited clock, position, economy/counters, quest bits, 300 autonotes and 11 venue results.
 Raw access retains native signedness, unused venue bytes and autonote padding. The runtime bridge checks exact
@@ -361,7 +363,15 @@ lich-jar or reroll meanings. Legacy MM7 item snapshots refuse this backing rathe
 
 The item field bridge preserves signed charges and expiration, checks standard/special enchantment encodings and
 requires matching native/runtime definition IDs. Inventory placement and removal belong to the graph adapter.
-Creation and transformations without source backing remain open.
+Explicit world-leaf dispatch also preserves raw null records and signed random markers without positive definition
+lookup. Their non-ID/MAX bytes remain opaque. A separate default-null role accepts only a completely neutral,
+raw-absent item. Unbacked positive items refuse capture.
+
+Pure generated-item finalization has its own zero-initialized native backing, matching the native generator's full
+36-byte initialization. Generated-ID overrides encode the old union meaning before changing the native ID and
+decoding the new definition. This preserves union bits across gold/potion/template changes. These helpers do not
+activate live producers. Artifact selection, by-ID insertion, InitSpecial and native reset have different contracts
+and still need their own audited producer integration.
 
 `MM8InventorySnapshot` stages the ordinary 126-record inventory using owned MM8 definition types and footprints.
 Grid and equipment links must regenerate exactly at their original physical indexes. It refuses unsupported
@@ -378,11 +388,23 @@ so vacating preserves the current maximum charges and padding even after an inte
 Native reset retains bytes 25 and 27. Ordinary removal applies that reset to the vacated record. Explicit inventory
 clear preflights every represented record, then resets its backing, including already-empty slots. Unchanged capture
 preserves empty opaque bytes verbatim. The extra 12 records stay in original character backing, so this ordinary
-inventory clear is not a complete native character reset. New items from no source backing, template transformations
-and whole-session continuation still need their own verified owners.
+inventory clear is not a complete native character reset. Live creation and transformation producers and
+whole-session continuation still need their own verified owners.
 
 The party field projection applies and captures these supported inventories for every native record, including
 inactive characters. A late inactive inventory refusal prevents publication of the entire captured party.
+
+`MM8ChestSnapshot` owns all 140 physical chest records, including unplaced concrete items, random markers and raw
+null seeds. It preserves physical indexes, body/owner/padding bytes and the unused matrix tail. Linked grid cells
+must regenerate exactly. Explicit chest geometry is supplied by the MM8 caller. All eight native chest types use
+9 by 9 item grids, while records beyond those cells remain meaningful stash owners. Unsupported graph states
+refuse before publication instead of invoking legacy repair or generation.
+
+Explicit MM8 actor and sprite snapshots use the same leaf dispatcher. Context-taking indoor/outdoor delta overloads
+stage their actor, sprite and chest owners together, retaining MM8 extra actor buffs and wire sprite identifiers.
+Late item, geometry or extra-buff refusals leave the current owners untouched. This is item-owner preflight, not
+whole-map rollback or session admission. The default live delta route remains unchanged until reachable item
+producers and map read/write paths can be enabled as one coherent transaction.
 
 Fork-only state such as gameplay RNG belongs in versioned extra LOD entries only after validating that the native
 reader tolerates them and the fork restores them at the right admission point. Prove behavior when a native game

@@ -221,3 +221,22 @@ void captureMM8CharacterRecovery(const Character &src, const MM8CharacterRecord 
     staged.setRecoveryTicks(static_cast<uint64_t>(ticks));
     *dst = staged;
 }
+
+void applyMM8CharacterFlags(const MM8CharacterRecord &src, Character *dst) {
+    static_assert(std::to_underlying(AWARD_FIRST) == 1 && std::to_underlying(AWARD_LAST) == 512);
+    Character staged = *dst;
+    for (int id = 1; id <= 512; ++id) {
+        staged._achievedAwardsBits.set(static_cast<AwardId>(id), src.awardBit(id));
+        staged._characterEventBits.set(id, src.playerEventBit(id));
+    }
+    *dst = std::move(staged);
+}
+
+void captureMM8CharacterFlags(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst) {
+    MM8CharacterRecord staged = backing;
+    for (int id = 1; id <= 512; ++id) {
+        staged.setAwardBit(id, src._achievedAwardsBits[static_cast<AwardId>(id)]);
+        staged.setPlayerEventBit(id, src._characterEventBits[id]);
+    }
+    *dst = std::move(staged);
+}

@@ -38,10 +38,14 @@ static constexpr size_t attributesOffset = 0x354;
 static constexpr size_t armorClassBonusOffset = 0x370;
 static constexpr size_t ageBonusOffset = 0x376;
 static constexpr size_t birthYearOffset = 0x1C00;
+static constexpr size_t awardsOffset = 0x3C6;
+static constexpr size_t playerBitsOffset = 0x1C46;
 static_assert(attributesOffset + 7 * 4 == armorClassBonusOffset);
 static_assert(nameOffset + nameWidth == biographyOffset);
 static_assert(biographyOffset + biographyWidth == classOffset);
 static_assert(skillsOffset + 39 * 2 == 0x3C6);
+static_assert(awardsOffset + 64 == spellsOffset);
+static_assert(playerBitsOffset + 64 == 0x1C86);
 static_assert(spellsOffset + 132 == 0x48A);
 static_assert(quickSpellOffset < MM8CharacterRecord::byteSize);
 
@@ -475,6 +479,29 @@ void MM8CharacterRecord::setText(size_t offset, size_t width, std::string_view v
         std::memmove(_bytes.data() + offset, value.data(), value.size());
     _bytes[offset + value.size()] = std::byte{0};
 }
+
+static void requireBitmapId(int id) {
+    if (id < 1 || id > 512)
+        throw Exception("Native MM8 character bitmap ID {} is outside1..512", id);
+}
+
+bool MM8CharacterRecord::bitmapBit(size_t offset, int id) const {
+    requireBitmapId(id);
+    return readByte(offset + (id - 1) / 8) & (0x80u >> ((id - 1) % 8));
+}
+
+void MM8CharacterRecord::setBitmapBit(size_t offset, int id, bool value) {
+    requireBitmapId(id);
+    const size_t byte = offset + (id - 1) / 8;
+    const unsigned int mask = 0x80u >> ((id - 1) % 8);
+    const unsigned int current = readByte(byte);
+    writeByte(byte, value ? current | mask : current & ~mask);
+}
+
+bool MM8CharacterRecord::awardBit(int id) const { return bitmapBit(awardsOffset, id); }
+void MM8CharacterRecord::setAwardBit(int id, bool value) { setBitmapBit(awardsOffset, id, value); }
+bool MM8CharacterRecord::playerEventBit(int id) const { return bitmapBit(playerBitsOffset, id); }
+void MM8CharacterRecord::setPlayerEventBit(int id, bool value) { setBitmapBit(playerBitsOffset, id, value); }
 
 void deserialize(const Blob &src, MM8CharacterRecord *dst) {
     if (src.size() != MM8CharacterRecord::byteSize)

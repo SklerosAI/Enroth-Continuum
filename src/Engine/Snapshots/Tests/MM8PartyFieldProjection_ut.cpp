@@ -38,6 +38,9 @@ static MM8PartyRecord nativeFixture() {
         character.setMana(index + 2);
         character.setBaseLevel(index + 1);
         character.setRosterReceiptBit(400 + index);
+        character.setAwardBit(index + 1, true);
+        character.setAwardBit(512, true);
+        character.setPlayerEventBit(512 - index, true);
         character.setBaseAttribute(ATTRIBUTE_SPEED, 100 + index);
         character.setBaseAttribute(ATTRIBUTE_ACCURACY, 200 + index);
         character.setConditionTicks(0, 100 + index);
@@ -121,6 +124,9 @@ UNIT_TEST(MM8PartyFieldProjection, AllFiftyRecordsAndNonadjacentOrderRoundTripWi
         EXPECT_EQ(party.pCharacters.rosterAt(index).name, "Synthetic" + std::to_string(index));
         EXPECT_EQ(party.pCharacters.rosterAt(index).health, index + 1);
         EXPECT_EQ(party.pCharacters.rosterAt(index).mm8RosterReceiptBit, 400 + index);
+        EXPECT_TRUE(party.pCharacters.rosterAt(index)._achievedAwardsBits[static_cast<AwardId>(index + 1)]);
+        EXPECT_TRUE(party.pCharacters.rosterAt(index)._achievedAwardsBits[static_cast<AwardId>(512)]);
+        EXPECT_TRUE(party.pCharacters.rosterAt(index)._characterEventBits[512 - index]);
         EXPECT_EQ(party.pCharacters.rosterAt(index)._stats[ATTRIBUTE_SPEED], 100 + index);
         EXPECT_EQ(party.pCharacters.rosterAt(index)._stats[ATTRIBUTE_ACCURACY], 200 + index);
         EXPECT_EQ(party.pCharacters.rosterAt(index).conditions.get(CONDITION_CURSED).ticks(), 100 + index);

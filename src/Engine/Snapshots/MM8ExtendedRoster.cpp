@@ -355,6 +355,8 @@ void applyMM8ExtendedCharacter(const MM8ExtendedCharacter &src, const MM8Extende
 void captureMM8ExtendedCharacter(const Character &src, const MM8ExtendedCharacter &original,
                                  const MM8ExtendedCharacterContext &context, MM8ExtendedCharacter *dst) {
     requireBinding(original.binding);
+    if (src.mm8ClassForm)
+        throw Exception("MM8 extended character capture requires a complete class-form owner before preserving registered identity");
     requireCoveredState(src);
     MM8ExtendedCharacter staged = original;
     auto &record = staged.body;

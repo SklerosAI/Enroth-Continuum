@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <string>
 #include <utility>
@@ -12,6 +13,7 @@
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnums.h"
 #include "Engine/Data/SoundEnums.h"
+#include "Engine/MM8/MM8ClassFormIdentity.h"
 #include "Engine/Objects/NPCEnums.h"
 #include "Engine/Objects/ActorEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
@@ -357,7 +359,8 @@ class Character {
     std::string mm8Biography;
     int mm8RosterReceiptBit = 0; // Native signed16 field. Custom recruit receipts do not reuse native quest bits.
     Sex uSex = SEX_MALE;
-    Class classType = CLASS_KNIGHT;
+    Class classType = CLASS_KNIGHT; // Native wire shadow; a registered MM8 form has its own value identity.
+    std::optional<mm8::ClassFormRef> mm8ClassForm = std::nullopt;
     uint8_t uCurrentFace = 0;
     IndexedArray<int, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _stats;
     IndexedArray<int, ATTRIBUTE_FIRST_STAT, ATTRIBUTE_LAST_STAT> _statBonuses;

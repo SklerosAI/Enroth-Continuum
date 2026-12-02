@@ -5298,6 +5298,7 @@ void Character::Zero() {
     name = std::string();
     mm8Biography.clear();
     mm8RosterReceiptBit = 0;
+    mm8ClassForm.reset();
     uSex = SEX_MALE;
     classType = CLASS_KNIGHT;
     uCurrentFace = uPrevFace = 0;

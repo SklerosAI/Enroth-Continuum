@@ -70,7 +70,9 @@ UNIT_TEST(MM8CharacterSnapshot, NativeProgressionAppliesToDetachedCharacterAndCa
     character.lastOpenedSpellbookPage = MAGIC_SCHOOL_WATER;
     character.setSkillValue(SKILL_DIPLOMACY, CombinedSkillValue::novice(2));
     character.setSpellKnown(SPELL_LIGHT_SUMMON_ELEMENTAL);
+    character.mm8ClassForm = mm8::ClassFormRef{"test:stale-destination-form", 2};
     applyMM8CharacterProgression(native, &character);
+    EXPECT_FALSE(character.mm8ClassForm);
     EXPECT_EQ(character.name, native.name());
     EXPECT_EQ(character.mm8Biography, native.biography());
     EXPECT_EQ(character.mm8RosterReceiptBit, 449);
@@ -160,7 +162,7 @@ UNIT_TEST(MM8CharacterSnapshot, RuntimeValuesWithoutNativeRepresentationLeaveOut
     const MM8CharacterRecord backing = progressionFixture();
     const std::string original = recordBytes(backing);
     using Mutation = std::function<void(Character *)>;
-    const std::array<Mutation, 13> mutations = {
+    const std::array<Mutation, 14> mutations = {
         [](auto *c) { c->experience = std::numeric_limits<uint64_t>::max(); },
         [](auto *c) { c->uLevel = 32768; },
         [](auto *c) { c->uSkillPoints = -1; },
@@ -174,6 +176,7 @@ UNIT_TEST(MM8CharacterSnapshot, RuntimeValuesWithoutNativeRepresentationLeaveOut
         [](auto *c) { c->setSpellKnown(SPELL_DARK_SACRIFICE); },
         [](auto *c) { c->uQuickSpell = SPELL_DRAGON_RANGED_ATTACK; },
         [](auto *c) { c->mm8SpellbookPage = 12; },
+        [](auto *c) { c->mm8ClassForm = mm8::ClassFormRef{"test:uncaptured-form", 9}; },
     };
     for (size_t i = 0; i < mutations.size(); ++i) {
         SCOPED_TRACE(i);
@@ -264,4 +267,27 @@ UNIT_TEST(MM8CharacterSnapshot, NativeAttributeAccessorsRefuseBadIdentifiersAndN
     EXPECT_THROW(record.setBirthYear(static_cast<int64_t>(INT32_MIN) - 1), Exception);
     EXPECT_THROW(record.setBirthYear(static_cast<int64_t>(INT32_MAX) + 1), Exception);
     EXPECT_EQ(recordBytes(record), original);
+}
+
+UNIT_TEST(MM8CharacterSnapshot, NativeApplyClearsFormOnlyAfterAllProgressionValidationAndAliasedCaptureRefusesIt) {
+    const auto native = progressionFixture();
+    Character destination;
+    destination.name = "Retained destination";
+    destination.classType = CLASS_MM8_KNIGHT;
+    destination.mm8ClassForm = mm8::ClassFormRef{"test:retained", 5};
+    auto invalid = native;
+    invalid.setExperience(-1);
+    EXPECT_THROW(applyMM8CharacterProgression(invalid, &destination), Exception);
+    EXPECT_EQ(destination.mm8ClassForm, (mm8::ClassFormRef{"test:retained", 5}));
+    EXPECT_EQ(destination.name, "Retained destination");
+    EXPECT_EQ(destination.classType, CLASS_MM8_KNIGHT);
+    applyMM8CharacterProgression(native, &destination);
+    EXPECT_FALSE(destination.mm8ClassForm);
+    EXPECT_EQ(destination.classType, native.classType());
+    destination.mm8ClassForm = mm8::ClassFormRef{"test:newly-attached", 1};
+    auto aliased = native;
+    const auto original = recordBytes(aliased);
+    EXPECT_THROW(captureMM8CharacterProgression(destination, aliased, &aliased), Exception);
+    EXPECT_EQ(recordBytes(aliased), original);
+    EXPECT_EQ(destination.mm8ClassForm, (mm8::ClassFormRef{"test:newly-attached", 1}));
 }

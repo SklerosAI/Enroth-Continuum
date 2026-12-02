@@ -20,7 +20,7 @@ void requireMM8SupportedPartyState(const Party &party) {
     if (party.pCharacters.gameTitle() != GameTitle::MM8 || party.pCharacters.rosterSize() < MM8PartyRecord::rosterSize)
         throw Exception("MM8 state coverage requires all original native records");
     for (const Character &character : party.pCharacters.roster()) {
-        if (character._some_attack_bonus || character._melee_dmg_bonus || character._ranged_atk_bonus || character._ranged_dmg_bonus ||
+        if (character.mm8ClassForm || character._some_attack_bonus || character._melee_dmg_bonus || character._ranged_atk_bonus || character._ranged_dmg_bonus ||
             character.uFullHealthBonus || character._health_related || character.uFullManaBonus || character._mana_related ||
             character.sResPhysicalBase || character.sResPhysicalBonus ||
             character.uNumFireSpikeCasts)

@@ -738,3 +738,20 @@ UNIT_TEST(MM8PartyFieldProjection, NativeCoreOnlyReplacesProvenCustomCasterAndMe
         EXPECT_THROW(makeMM8NativePartyCoreView(*invalid, true), Exception);
     }
 }
+
+UNIT_TEST(MM8PartyFieldProjection, ActiveAndInactiveFormsRequireCompleteOwnershipBeforeNativeCapture) {
+    const auto original = nativeFixture();
+    for (int roster : {0, 48, 49}) {
+        auto projected = std::make_unique<MM8PartyFieldProjection>(original, portraitRules(), MM8InventoryContext({}));
+        projected->party().pCharacters.rosterAt(0).health = 999;
+        auto &character = projected->party().pCharacters.rosterAt(roster);
+        character.mm8ClassForm = mm8::ClassFormRef{"test:unowned-form", 7};
+        EXPECT_THROW(requireMM8SupportedPartyState(projected->party()), Exception);
+        MM8PartyRecord output = original;
+        EXPECT_THROW(output = projected->capture(), Exception);
+        EXPECT_EQ(bytesOf(output), bytesOf(original));
+        EXPECT_EQ(bytesOf(projected->originalBacking()), bytesOf(original));
+        EXPECT_EQ(character.mm8ClassForm, (mm8::ClassFormRef{"test:unowned-form", 7}));
+        EXPECT_EQ(projected->party().pCharacters.rosterAt(0).health, 999);
+    }
+}

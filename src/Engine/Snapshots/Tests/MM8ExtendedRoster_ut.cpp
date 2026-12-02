@@ -325,6 +325,7 @@ UNIT_TEST(MM8ExtendedRoster, LateRuntimeRefusalsKeepWholeBodyAndPixelsUnchanged)
         [](auto *c) { c->sResPhysicalBase = 1; },
         [](auto *c) { c->_ranged_dmg_bonus = 1; },
         [](auto *c) { c->mm8RosterReceiptBit = 400; },
+        [](auto *c) { c->mm8ClassForm = mm8::ClassFormRef{"test:requires-complete-owner", 3}; },
     };
     for (const auto &mutation : mutations) {
         auto bad = runtime;

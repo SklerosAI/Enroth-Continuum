@@ -10,24 +10,11 @@
 #include <vector>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8ClassFormIdentity.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8CombatRules.h"
 
 namespace mm8 {
-
-/** Stable registered form identity. This is neither a recruit definition nor a numeric Class enum value. */
-struct ClassFormRef {
-    std::string id;
-    uint32_t version = 1;
-    bool operator==(const ClassFormRef &) const = default;
-};
-
-/** Null form explicitly means native identity0..15; a registered form declares its separate native wire shadow. */
-struct ClassFormIdentity {
-    int nativeShadow = 0;
-    std::optional<ClassFormRef> form;
-    bool operator==(const ClassFormIdentity &) const = default;
-};
 
 /** Same stable namespaced grammar as recruit keys, but a separate identity domain; mm8 is reserved. */
 bool isValidClassFormRef(const ClassFormRef &form) noexcept;

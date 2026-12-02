@@ -50,6 +50,7 @@ void applyMM8CharacterProgression(const MM8CharacterRecord &src, Character *dst)
     staged.mm8Biography = src.biography();
     staged.mm8RosterReceiptBit = src.rosterReceiptBit();
     staged.classType = src.classType();
+    staged.mm8ClassForm.reset(); // The native body owns only its numeric class; a complete forms owner attaches later.
     staged.experience = static_cast<uint64_t>(src.experience());
     staged.health = src.health();
     staged.mana = src.mana();
@@ -75,6 +76,8 @@ void applyMM8CharacterProgression(const MM8CharacterRecord &src, Character *dst)
 }
 
 void captureMM8CharacterProgression(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst) {
+    if (src.mm8ClassForm)
+        throw Exception("Native MM8 character capture requires a complete class-form owner before preserving registered identity");
     requireRuntimeRepresentation(backing);
     requireNativeLearnedState(src);
     if (src.experience > static_cast<uint64_t>(std::numeric_limits<int64_t>::max()))

@@ -7,6 +7,7 @@
 
 #include "Engine/Evt/EvtContinuation.h"
 #include "Engine/Evt/EvtEnums.h"
+#include "Engine/MapEnums.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -61,7 +62,7 @@ class GUIWindow_BranchlessDialogue : public GUIWindow {
         uint64_t conversationGeneration = 0;
         int houseId = 0;
         int nativeNpcId = -1;
-        int mapId = 0;
+        MapId mapId = MAP_INVALID;
     };
     void captureMM8HouseUnderlay();
     static bool ownsMM8HouseUnderlayForClose(const MM8HouseUnderlay &underlay);

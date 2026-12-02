@@ -128,7 +128,7 @@ void GUIWindow_BranchlessDialogue::captureMM8HouseUnderlay() {
         return;
     _mm8HouseUnderlay = MM8HouseUnderlay{reinterpret_cast<uintptr_t>(window_SpeakInHouse.get()),
         reinterpret_cast<uintptr_t>(pDialogueWindow.get()), generation, std::to_underlying(window_SpeakInHouse->houseId()),
-        nativeNpcId, std::to_underlying(engine->_currentLoadedMapId)};
+        nativeNpcId, engine->_currentLoadedMapId};
 }
 
 bool GUIWindow_BranchlessDialogue::ownsMM8HouseUnderlayForClose(const MM8HouseUnderlay &underlay) {
@@ -140,7 +140,7 @@ bool GUIWindow_BranchlessDialogue::ownsMM8HouseUnderlayForClose(const MM8HouseUn
         window_SpeakInHouse->mm8ConversationGeneration() == underlay.conversationGeneration &&
         isCurrentMM8NpcConversation(underlay.conversationGeneration) &&
         std::to_underlying(window_SpeakInHouse->houseId()) == underlay.houseId &&
-        std::to_underlying(engine->_currentLoadedMapId) == underlay.mapId && underlay.nativeNpcId >= 0 &&
+        engine->_currentLoadedMapId == underlay.mapId && underlay.nativeNpcId >= 0 &&
         std::cmp_less(underlay.nativeNpcId, pNPCStats->pNPCData.size()) && currentHouseNpc >= 0 &&
         std::cmp_less(currentHouseNpc, houseNpcs.size()) && houseNpcs[currentHouseNpc].type == HOUSE_NPC &&
         houseNpcs[currentHouseNpc].npc == &pNPCStats->pNPCData[underlay.nativeNpcId];

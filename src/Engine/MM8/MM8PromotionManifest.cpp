@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Library/FileSystem/Interface/FileSystem.h"
 #include "Library/Json/Json.h"

@@ -8,6 +8,16 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
+- **Owner playtest defects, 2026-12-02.** The owner reports these symptoms while playing the installed MM6 build.
+  Causes and repair acceptance are unverified. Continue isolated MM8 development and hold installed-app replacements
+  until the owner says otherwise.
+  - Shop and house exits are missing their exit sounds and voice lines. See [houses and services](mm6-houses-and-services.md).
+  - Fall damage is much too high. Reproduce the height, party state and landing rules before changing balance.
+    See [combat and monsters](mm6-combat-and-monsters.md).
+  - A picked-up item cannot be placed back into a chest. See [items](mm6-characters-items-spells.md).
+  - Clicking an inventory item while holding another item does not swap the two items. See
+    [items](mm6-characters-items-spells.md).
+
 - **Owner replacement retest.** Replacement `b6c2c3044` is installed with native enemy-AI corrections across all
   173 variants and the earlier chest/media repairs. Broad campaign evidence belongs to the historical builds;
   the latest compact Fortune control replacement passed focused headless and save/startup checks.

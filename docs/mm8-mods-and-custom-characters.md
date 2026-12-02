@@ -134,11 +134,18 @@ explicit growth, skill ceilings, training factor, artifact policy, resistance ge
 Appearance restrictions remain separate. Promotion edges name exact native or registered targets and preserve current
 vitals. Unknown policies, invalid references and cyclic promotion graphs refuse the whole catalog.
 
-The detached `ec8forms.bin` codec distinguishes explicit native identity from a registered form sharing its storage
+The `ec8forms.bin` codec distinguishes explicit native identity from a registered form sharing its storage
 shadow. When required, its rows cover every retained instance, including inactive native and additional bodies.
 Complete copied contexts validate identity, storage shadow and exact catalog version before replacing an output.
 Missing optional state produces no inferred assignments. Bounded decoding, required-owner pairing and all-or-nothing
 validation have pure controls.
+
+The source session schema pairs required capability bit 8 with this complete class owner. Capture validates the
+original party's identities before making a native serialization copy and retains provenance from the original
+party. Staging checks saved-body coverage before provider compatibility and attaches saved forms before semantic
+validation. Retained saves keep the owner even after every form converts explicitly to native identity. Missing
+class content and future required schemas refuse compatibility rather than selecting an older native-only backup.
+This source integration awaits the coordinated transaction and fresh-process checks.
 
 The source resource bundle now deep-copies an explicitly selected native class catalog before gameplay. Both
 recruit-loader paths preserve that owned catalog. Pure mastery evaluation also accepts exact class-form identities,
@@ -156,8 +163,13 @@ resource generation, and refuse a purchase after either changes, including repla
 Input checks cover registered prices, mastery purchases and stale identity/provider refusal. These consumers do not
 activate production class-file admission.
 
-These helpers do not yet register a playable class. Session publication, class manifest loading
-and explicit promotion actions still need complete integration before a registered class is admitted.
+Exact promotion preparation resolves a declared direct edge. Its queued identity transaction validates all selected
+instances, provider/session generations and roster occupancy before changing any class identity. Current wounds,
+learned skills, equipment and appearance survive publication. Native class assignments have a separate path.
+These transactions await central validation and do not implement quest reward preflight or scoped EVT aliases.
+
+These helpers do not yet register a playable class. Class manifest loading and explicit promotion/quest integration
+still need complete acceptance before a registered class is admitted through ordinary startup.
 Native-compatible recruits remain the available path.
 
 ### Detached class-file authoring contract

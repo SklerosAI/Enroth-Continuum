@@ -46,6 +46,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8RegisteredClassRules.cpp
         GameTests_MM8NativePromotions.cpp
         GameTests_MM8ClericPromotions.cpp
+        GameTests_MM8ClericProfile.cpp
         GameTests_MM8ScopedPromotions.cpp
         GameTests_MM8ScopedPromotionProfile.cpp
         GameTests_MM8ClassEventAdmission.cpp

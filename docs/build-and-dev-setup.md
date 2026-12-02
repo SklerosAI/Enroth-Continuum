@@ -71,8 +71,37 @@ Private local runners belong there too. New disposable profile tests must inheri
 Python and the game process; profile admission still requires the canonical temporary directory and its existing
 ownership and marker checks. Do not recreate linked directories internally when the SSD is absent.
 
+The provisional total SSD development budget is **256 GB (256,000,000,000 bytes)** across tools, caches, builds,
+auxiliary worktrees and private artifacts. The owner requested 256 TB, which exceeds the attached 1 TB drive.
+The 256 GB interpretation awaits clarification. The sparse image's virtual capacity is not permission to exceed that
+budget. Compiler-cache allocations count toward it. Preserve saves/evidence and prefer evicting reproducible cache
+entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation steps before routine
+test rounds.
+
 Keep the drive connected during development. After a restart, run the wrapper before opening an external worktree
 or sourcing the linked toolchain environment. Quit development processes before unmounting the image or ejecting TB.
+
+## Shared compiler cache and allocation
+
+All owner-local build entry points use `/Volumes/EnrothDev/Enroth-Continuum/cache/ccache`, with the common
+`cache/ccache.conf` beside it. The checked SSD launcher and toolchain environment explicitly select that cache,
+including standalone object builds whose compile database omits the CMake launcher. Older cache paths are aliases
+to this store. Cache data stays local to the SSD and remote storage is disabled.
+
+The compiler cache may use **80 GiB**, within the total **256 GB** development budget. Compression and direct mode
+are enabled. The launcher counts the larger of mounted filesystem usage and the backing image's physical allocation,
+and reserves 4 GB before another command. Build guards check the allocation during work. Deleted APFS files may
+leave the sparse image's physical allocation unchanged, so measure the backing image too before reclaiming space.
+
+```sh
+python3 tools/dev-on-ssd.py --status
+python3 tools/dev-on-ssd.py -- ccache --show-stats
+```
+
+Reuse configured build trees and the shared cache across implementation batches. Keep normal dependency tracking
+for changed headers and source files. Cache probes measure compilation reuse separately from unit or game-test
+execution. The [batch policy](testing.md#targets) remains 3–4 implementation steps before a
+routine test round.
 
 ## Configured development checkout
 
@@ -96,7 +125,7 @@ then run its `bin/run-clang-tidy.py` against the intended compile database with 
 The November 26 panel's nine changed C++ translation units pass this scoped check. This does not establish a
 full-repository tidy pass or change the global toolchain.
 
-The owner's `enroth-build <target> ...` helper enforces the shared build slots and three-job limit. Use the current
+The owner's `enroth-build <target> ...` helper enforces the shared build slots and two-job limit. Use the current
 lane coordination policy from [agent workflow](agent-workflow.md). Keep at least 10 GB free disk space and check
 load and swap before long runs. A source-owned wrapper invoked directly also needs coordinated build capacity.
 

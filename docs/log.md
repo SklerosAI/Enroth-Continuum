@@ -240,3 +240,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
   capture checks pass. Source only, installed apps unchanged.
 - 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage; progress captures now use a rolling 250-image pool with a frame after each development update.
+- 2026-12-01: Shared wiki records the owner’s 3–4-step test cadence and six-checkout SSD ceiling. Local caches use
+  an 80 GiB allowance within a provisional 256 GB total, pending the storage-capacity clarification.

@@ -13,6 +13,20 @@ How to write a test is not repeated here:
 
 ## Targets
 
+Batch **3–4 coherent implementation steps before each routine test round**. Keep the steps in small, reversible
+commits and review/build the affected code as the batch takes shape. Do not turn each new helper, commit or document
+edit into another test-suite cycle.
+
+At the batch boundary, run focused checks for the changed behavior. Run full unit and affected title suites
+periodically at integration or save-transaction milestones. An actual failure or a shared ABI/save-format change may
+need an earlier focused reproducer or consistency check. Preserve the required shared-title controls, and collect
+them at the coherent transaction boundary. This owner-directed cadence applies to subagents and local runners too.
+Record a compact batch of completed steps and the next test boundary so a resumed agent continues implementation
+instead of starting another broad test round.
+
+Use the shared SSD compiler cache for CMake and standalone compilation. Cache probes and build validation do not
+require rerunning unit/game suites when product behavior has not changed. See [build setup](build-and-dev-setup.md#shared-compiler-cache-and-allocation).
+
 All targets are defined under [test/Bin](../test/Bin/CMakeLists.txt). `OE_TESTDATA_PATH` is `test/Data` and is passed
 as `--test-path`.
 

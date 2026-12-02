@@ -2,6 +2,8 @@
 """Mount the owner's development image and run a command with external scratch paths."""
 
 import argparse
+import json
+import shutil
 import os
 from pathlib import Path
 import plistlib
@@ -10,6 +12,7 @@ import subprocess
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--status", action="store_true", help="Show the mounted development allocation and budget.")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     volume = Path("/Volumes/EnrothDev")
@@ -30,13 +33,32 @@ def main():
     root = volume / "Enroth-Continuum"
     if not (root / "artifacts").is_dir() or not (root / "tools/enroth-tools").is_dir():
         parser.error("The external development layout is missing; no internal fallback was created.")
+    # Count the backing image allocation too: deleting APFS files need not shrink its physical SSD footprint.
+    cap = 256_000_000_000
+    reserve = 4_000_000_000
+    used = max(image.stat().st_blocks * 512, shutil.disk_usage(volume).used)
+    cache = root / "cache/ccache"
+    config = root / "cache/ccache.conf"
+    if args.status:
+        print(json.dumps({"root": str(root), "ssd_allocated_bytes": used, "cap_bytes": cap,
+                          "reserve_bytes": reserve, "remaining_bytes": cap - used, "compiler_cache": str(cache)}))
+        return
+    if used + reserve > cap:
+        parser.error("The 256 GB SSD development budget needs cleanup before another command (4 GB reserve).")
     scratch = root / "tmp"
     scratch.mkdir(mode=0o700, exist_ok=True)
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     env = os.environ.copy()
+    # Every build entry point uses this local-only cache, regardless of inherited shell settings.
+    for key in ("CCACHE_NOHASHDIR", "CCACHE_BASEDIR", "CCACHE_SLOPPINESS", "CCACHE_REMOTE_STORAGE", "CCACHE_SECONDARY_STORAGE"):
+        env.pop(key, None)
     env.update(TMPDIR=str(scratch) + "/", TMP=str(scratch), TEMP=str(scratch),
                ENROTH_ARTIFACT_ROOT=str(root / "artifacts"), ENROTH_DEV_ROOT=str(root),
                PYTHONPYCACHEPREFIX=str(root / "artifacts/python-cache"),
-               XDG_CACHE_HOME=str(root / "artifacts/cache"))
+               XDG_CACHE_HOME=str(root / "artifacts/cache"),
+               CCACHE_DIR=str(cache), CCACHE_CONFIGPATH=str(config), CCACHE_MAXSIZE="80GiB",
+               CCACHE_REMOTE_STORAGE="", ENROTH_DEV_CAP_BYTES=str(cap), ENROTH_DEV_RESERVE_BYTES=str(reserve),
+               ENROTH_DEV_IMAGE=str(image))
     command = args.command
     if command[:1] == ["--"]:
         command = command[1:]

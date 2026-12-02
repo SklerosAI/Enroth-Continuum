@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Refuse a new worktree when an agent's share of the checkout budget is used up.
+"""Refuse a new worktree when the applicable checkout budget is used up.
 
-Claude (all MM6 work) and Codex (MM7 work) get five linked worktrees each.
-The main checkout is the shared integration tree and counts against neither.
-Linked worktrees are assigned by their `claude/` or `codex/` branch prefix;
-unassigned legacy worktrees are reported but do not silently consume a title's
-allocation.
+With the owner's SSD mounted, all integration and temporary worktrees share six
+slots, including detached or unassigned checkouts. Without it, retain the legacy
+five-per-agent check. Agent counts are informational in SSD mode.
 
 Usage: check_worktree_budget.py --agent claude|codex
 """
@@ -17,6 +15,8 @@ import sys
 
 
 LIMIT_PER_AGENT = 5
+SSD_TOTAL_LIMIT = 6
+SSD_VOLUME = pathlib.Path("/Volumes/EnrothDev")
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -55,6 +55,7 @@ def main() -> int:
         print(result.stderr.strip() or "Could not list Git worktrees.", file=sys.stderr)
         return 2
     paths = worktree_records(result.stdout)
+    ssd_mode = SSD_VOLUME.is_mount() and (SSD_VOLUME / "Enroth-Continuum/tools/enroth-tools").is_dir()
     counts = {"claude": 0, "codex": 0}
     unassigned = []
     for record in paths:
@@ -67,10 +68,12 @@ def main() -> int:
         else:
             unassigned.append(path)
     for agent, count in counts.items():
-        print(f"{agent} worktrees: {count}/{LIMIT_PER_AGENT}")
+        print(f"{agent} worktrees: {count}" + ("" if ssd_mode else f"/{LIMIT_PER_AGENT}"))
     for path in unassigned:
         print(f"unassigned worktree: {path}")
-    if counts[args.agent] >= LIMIT_PER_AGENT:
+    if ssd_mode:
+        print(f"Total SSD development worktrees: {len(paths)}/{SSD_TOTAL_LIMIT}")
+    if (ssd_mode and len(paths) >= SSD_TOTAL_LIMIT) or (not ssd_mode and counts[args.agent] >= LIMIT_PER_AGENT):
         print("Reuse or clean up a finished worktree before creating another.", file=sys.stderr)
         return 1
     return 0

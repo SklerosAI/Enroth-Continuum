@@ -42,20 +42,36 @@ is Codex's and is not used for Claude lane edits.
 Worktree folder names are not a contract. A finished worktree is reused for the next lane by checking out a new
 branch in it, so a folder name often doesn't match its branch. `git worktree list` shows what is where.
 
+### Implementation and test cadence
+
+The owner directs **3–4 implementation steps before routine test rounds**. Use the batch policy in
+[testing](testing.md#targets), including for subagents and disconnected code. Keep small reversible commits, batch
+related changes, then run focused checks. Full unit/title runs belong to periodic integration milestones. Earlier
+checks address an actual failure or shared ABI/save consistency, rather than creating a test cycle for each edit.
+
 ### Budget
 
 Since 2026-11-20 temporary lane worktrees may exceed the old five-per-title cap during a round. At the end of a round
 each title keeps one branch and one worktree, `claude/mm6` for MM6, `codex/mm7` for MM7 and `codex/mm8` for MM8. Temporary branches and
 worktrees are retired once their work is merged or judged equivalent.
 [tools/check_worktree_budget.py](../tools/check_worktree_budget.py) assigns each worktree by its `claude/` or `codex/`
-branch prefix and prints both counts and any worktree without a prefix. Its exit code still enforces the old cap of
-five, so read its counts rather than its status:
+branch prefix and prints both counts and any worktree without a prefix. With the development SSD mounted, it
+refuses another checkout at six total, including integration and detached checkouts. Without the SSD it retains
+the legacy five-per-agent check:
 
 ```bash
 python3 tools/check_worktree_budget.py --agent claude
 ```
 
-Disk is the real limit. Keep at least 10 GB free on the system disk.
+While the SSD development volume is available, the owner sets a standing ceiling of **six development worktrees,
+six parallel agents and six concurrent builds** for this work. Count integration checkouts and temporary lanes, reuse
+available trees, and preserve the other title owners' work. These are ceilings, not targets. Use a lower actual
+agent-tool limit when the session provides one, and schedule builds within the shared RAM/disk floors. SSD capacity
+does not increase physical RAM. Return to a smaller local footprint when working without the SSD.
+
+Keep at least 10 GiB free on the system disk and at least 25% free memory. Check both before starting a build,
+test process, capture batch or another lane. Stop adding heavy work when either floor is reached and wait for
+resources to recover. The integrator coordinates the shared process budget across all MM8 trees.
 A new worktree build costs about 1.5 to 2 GB, so check `df -h /` before starting one. Under load, run game tests one
 process at a time, and check `uptime` and `sysctl vm.swapusage` before adding a lane. A finished lane's worktree takes
 the next lane, see [Lane slots](#lane-slots), or is retired, never kept for its own sake. Before removing one, save its

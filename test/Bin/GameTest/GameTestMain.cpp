@@ -178,7 +178,7 @@ static void validateMm8ClassPackProfileManifest(const std::filesystem::path &roo
         throw Exception("MM8 class-pack gate requires its recruits manifest.");
 }
 
-static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom, bool classPack) {
+static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom, bool classPack, bool retainedDragon) {
     namespace fs = std::filesystem;
     constexpr std::string_view prefix = "mm8-session-profile-";
     if (!supplied.is_absolute() || !fs::is_directory(fs::symlink_status(supplied)))
@@ -210,6 +210,9 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
         } else if (name == "enroth-continuum-mm8.ini") {
             if (!fs::is_regular_file(status))
                 throw Exception("MM8 session gate config is not an ordinary file.");
+        } else if (retainedDragon && name == "MM8_Win.Pcx") {
+            if (!fs::is_regular_file(status) || fs::file_size(entry.path()) == 0 || fs::file_size(entry.path()) > 4 * 1024 * 1024)
+                throw Exception("MM8 session gate certificate is not an ordinary bounded file.");
         } else if (name == "logs") {
             if (!fs::is_directory(status))
                 throw Exception("MM8 session gate logs are not an ordinary directory.");
@@ -581,7 +584,8 @@ int platformMain(int argc, char **argv) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||
                 opts.offscreenCapture || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
                 throw Exception("MM8 disposable profile requires its exact isolated disabled native save/reload filter.");
-            opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter, customMm8Profile, classPackMm8Profile).string());
+            opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter, customMm8Profile,
+                classPackMm8Profile, filter == mm8DragonProfileFilters.back()).string());
         }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {
             return filter == entry.filter;

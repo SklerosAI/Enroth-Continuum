@@ -100,7 +100,7 @@ static void createNativeQuestionHero(EngineController &game) {
 
 static void enterAuthoredQuestionHouse(EngineController &game) {
     game.goToGame();
-    game.teleportTo(pMapTable->GetMapInfo("d35.blv"), Vec3f(0, 0, 1000), 0);
+    game.teleportTo(pMapTable->GetMapInfo("d35.blv"), Vec3f(3550, 300, 1), 270);
     game.goToGame();
     ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
     ASSERT_TRUE(engine->_localEventMap.isInteractive(questionDoorEvent));

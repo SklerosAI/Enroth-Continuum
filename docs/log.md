@@ -341,3 +341,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Native MM8 Knight promotion input with 1–5 members, corrected/native empty fixed targets and copied NPC
   topic provenance with owned PressAnyKey and entry/exit continuations pass combined MM8/MM7/MM6 controls. Native
   InputString questions and scoped custom quest admission remain separate work.
+- 2026-12-02: Native MM8 questions, owned answer continuations and actual NPC reply/menu return pass original-input
+  and hidden-movie capture controls. Selected authored NPC definitions enable three-process riddle save continuation.
+  Unit/MM8 suites and shared-title controls pass. Custom quest admission and native event cannonballs remain open.

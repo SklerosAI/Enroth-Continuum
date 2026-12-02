@@ -130,9 +130,12 @@ size tables. The fare, a base of 25 or 50 by house type times the house's price 
 `mm8::decodeSpellPresentation` in [MM8SpellRules.h](../src/Engine/MM8/MM8SpellRules.h) reads spell sounds and sprite
 objects by MM8 spell number, as the monster spell routine (`0x404E2F`) and the cast queue (`0x42685F`) index them, so a
 consumer looks them up by MM8 number, not through `mm8::engineSpell`. By number they equal MM7's for spells 1 to 99.
-Object rows 133 to 137 are projectiles that aren't spells and have no sound: 133 is the bow's arrow (`0x42E5D2`) and
-137 the Dragon classes' ranged attack. The damage code at `0x437A9B` treats 134 like MM7's flaming arrow and 135 like
-MM7's blaster, and 136 is a physical ranged hit on the bow skill. What launches 134 to 136 is not found yet.
+Numbers 133 to 137 name projectiles outside the declared spell sound rows. Number 133 is the bow's arrow
+(`0x42E5D2`) and 137 the Dragon classes' ranged attack. The player damage code at `0x437A9B` treats 134 like MM7's
+flaming arrow, 135 like MM7's blaster and 136 as a physical bow hit. Launches for 134 and 135 remain unresolved.
+Primary inspection identifies a separate native event-136 cannonball route with gravity and area impact. Its damage
+and sound lookups reach adjacent table data. That route needs an explicit owned policy and remains unimplemented.
+The player-bow branch does not establish its event behavior.
 `mm8::decodeCombatRules` in [MM8CombatRules.h](../src/Engine/MM8/MM8CombatRules.h) reads the weapon recovery,
 condition order, condition and ageing modifier and stat bonus tables, which equal the MM7 tables OpenEnroth hardcodes.
 Recovery is indexed by the item's skill (`0x48F237`). Items parse only staff to plate as skills, so the last slot is
@@ -287,7 +290,7 @@ provisional until a native MM8 save is inspected.
 | --- | --- | --- | --- |
 | MoveToMap | House ID is 16-bit | Read | Shared handler |
 | IsActorKilled and its topic form | One more byte before the jump target, counting invisible actors as dead | Read into `invisible_as_dead` | MM8 actor predicate |
-| InputString | The question layout MM6 already has | Read into `question_descr` | Refused for MM8 |
+| InputString | The question layout MM6 already has | Read into `question_descr` | MM8-owned prompt, answer branches and NPC return |
 | SummonItem | First operand is an item ID, including random-item codes | Read into `item` | MM8 item generation and native item binding |
 | StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Title-owned layouts | Read, refused in other titles | Explicit MM8 handlers |
 | Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Skill storage and explicit roster membership/recruit/dismiss dispatch |
@@ -330,7 +333,15 @@ resource/session/conversation generations. Visibility and selection validate tha
 or indoor entry/exit window owns a private single-use continuation receipt. It records the live state at yield
 without rewriting the selected topic's origin. Cancellation retires the receipt, and confirmation validates and
 consumes it before event or placement effects. The [architecture](mm8-architecture.md#event-and-dialogue-ownership)
-describes this boundary. InputString remains separate work.
+describes this boundary.
+
+InputString copies its one-based NPC prompt and both zero-based current-map answer strings before yielding. Global
+EVT questions still read answers from the current map. Matching folds ASCII case only and keeps whitespace. Enter
+chooses the matching or incorrect continuation. Escape always chooses incorrect. The input owner limits answers to
+fifteen characters. The NPC body shows only the question, while the bottom status row shows only the typed answer.
+Underlying topic clicks cannot alter the pending question. Both answer receipts are claimed before input starts,
+and the unchosen receipt is retired on submission. A valid reply returns to the same concrete NPC conversation and
+rebuilds its updated topics. New windows, map changes or stale owners cannot restore the old surface.
 
 ## Identity spaces
 

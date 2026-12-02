@@ -288,7 +288,7 @@ behavior and tests. Do not feed unsupported operations into the MM7 default case
 
 The MM8 handler uses the native piecewise decoration-state mapping. NPC-party queries, item-count/removal commands,
 special jumps, date timers and animation operations also use explicit title-owned handlers. Their source presence
-and executed controls are distinct from complete authored-content coverage. InputString remains a separate gate.
+and executed controls are distinct from complete authored-content coverage. InputString has the owned dialogue path below.
 
 Variable translation owns storage identity. MM8's hundred event-variable IDs address a block of 75 map bytes and
 25 decoration bytes. Its final 25 IDs intentionally share decoration storage. The runtime keeps that alias instead
@@ -305,7 +305,13 @@ immutable, while the receipt independently records the live state at the yield. 
 before a prompt therefore remain valid. The concrete branchless-dialogue and indoor entry/exit windows claim their
 own private receipts. A claim can be consumed once and is retired on cancellation. Confirmation validates the
 receipt before any continuation, destination, placement or map effects. Chained prompts create fresh receipts.
-This mechanism does not persist an open dialogue or admit custom quest bindings.
+MM8 InputString claims both answer receipts before opening input. Submission retires the unused alternative and
+consumes the chosen receipt before resuming. Question text, answers and map/provider/session fences are owned values.
+The actual retained NPC body is hidden while the question draws, without clearing its authored reply. Only the same
+concrete conversation can receive the resumed reply and updated menu. Chained prompts keep that return scope, while
+new conversations, transition windows and map changes retain their new ownership. An older street window cannot
+clear a newer window's speaker, portrait or screen. This mechanism does not persist an open dialogue or admit custom
+quest bindings.
 
 World persistence owns active and parked map deltas. Map departure, return, respawn, autosave and fresh load must all
 use the same captured state. Include faces, decorations, doors, chests, actors, ground items, generated NPC links,
@@ -768,8 +774,11 @@ An Engine-owned, immovable `MM8SessionResourceBundle` freezes authored contexts 
 view retains copied archive bytes, inventory definitions, NPC baseline/domains, entity and presentation bindings.
 An optional copied fork context pins supported native-compatible additional-character definitions and body bindings.
 Capture never re-derives an NPC baseline from live edits. Named definitions from the selected MM8 house provider,
-including residences without a service type or an initial occupant, join the copied NPC location domain. Later live
-NPC or provider edits cannot expand that frozen domain, and unbound names, portraits and professions still refuse.
+including residences without a service type or an initial occupant, join the copied NPC location domain. Nonempty
+selected static greeting and event-label rows supply additional explicit IDs before play, including quest assignments
+unused by the initial NPC table. Event labels use raw topic indices. Question/message text alone does not define a
+topic. Empty/default provider tables refuse. Later live NPC, static-text or caller-domain edits cannot expand the
+frozen copied context, and unbound names, portraits, professions and unsupported fields still refuse.
 
 The source helper enables disk persistence only with explicit `--user-path`. Startup validates the MM8 title marker,
 configuration/log paths and save directory before configuration writes, rejects foreign-title state and requires

@@ -242,7 +242,8 @@ MM8-Rel.exe, each covered by MM8 game tests through input or the spellbook:
   spells, the Dragon ranged attack and MM8's buffs on characters and monsters.
 - The twelve-page spellbook, with the Dark Elf, Vampire and Dragon pages.
 - Event scripts with MM8 meanings: decorations, summoned items, light groups, door pauses, kill checks, item counts,
-  bounties and roster recruits. InputString and SpecialJump still refuse, and event spell 136 is skipped.
+  bounties and roster recruits. This older checkpoint still refused InputString and SpecialJump and skipped event
+  spell 136. Later source gates below supersede the question and jump boundaries.
 - House services: boats and stables, shops, training, temples, taverns, guild books by school and Learn Skills lists.
 - New game fills the 49 roster records from `roster.txt`, and an event recruit joins with its record.
 - MM8's game screen, terrain with lava, water and tar shores, all outdoor building textures, map types and
@@ -515,12 +516,49 @@ Native NPC topic visibility and execution now carry actual selected NPC/topic, s
 resource/session/conversation provenance. Owned single-use continuations cover PressAnyKey and indoor entry/exit
 confirmation, including authored changes before yield, chained prompts, stale or copied receipts, cancellation and
 map/placement effects. MM6 question/house/street and MM7 dialogue/transition controls pass. A fresh hidden progress
-capture matches the earlier first-map baseline. InputString questions remain the next separate core event gate.
+capture matches the earlier first-map baseline. The native-question follow-up is below.
+
+
+## Native questions and NPC definitions
+
+At `9b218de00`, all 1,748 unit cases and 294 regular MM8 cases pass with no skips. Six MM7 controls cover the required
+shared checks, branchless character selection, chained prompts and transition continuation. Seven MM6 controls cover
+questions and house entry/topics. The earlier broader dialogue/service controls also pass at their named checkpoint.
+
+All three original MM8 InputString questions run through the actual dungeon door, NPC and authored topics. Controls
+cover both accepted answers, ASCII case, exact whitespace, blank input, Backspace, the fifteen-character limit,
+Enter/Escape, six completion orders, already-solved hints, full-pack held rewards and no duplicate completion. The
+native final path can leave its own solved bit unset. History receives the original once-only timestamp and local
+reputation stays unchanged. No prompt or accepted-answer text is embedded in the source tests.
+
+Owned question continuations preserve the actual NPC conversation, display its reply and rebuild updated topics.
+Synthetic controls cover chained question/PressAnyKey/question, both copied answer leases, stale providers/topics,
+new screens, new NPC owners, map travel and entry/exit windows. The sixth scripted topic displays its reply. Hidden
+OpenGL captures show the native room movie, separate question/input rows and returned reply without overlap. Pending
+questions retain the original NPC text and ignore the underlying topic buttons.
+
+A three-process isolated native profile chain saves partial progress, reloads to finish the original questions and
+quicksave, then reloads that completion and checks repeated hints. Quest bits, autonotes, the backed native reward,
+NPC state, history and reputation survive. Original writer primary/backup bytes remain unchanged through the readers,
+and the last verification changes no save bytes. Earlier exact-filter controls reject nine invalid CLI/profile
+combinations without changing their disposable profiles. Late-map access, prerequisites and combat protection are
+explicit fixtures. These checks do not establish their acquisition, late-map combat or a complete campaign.
+
+Startup now freezes nonempty selected greeting and event-label definitions with named houses before live mutation.
+This admits authored quest changes absent from the initial NPC table. Empty/default tables and text-only topic rows
+refuse. Later live/static/caller edits do not enlarge the copied domains. Canonical names and unowned field guards
+remain in force. Open dialogues add no save owner. Original imports, installed acceptance, ordinary class-file
+activation and scoped custom quest admission remain open. The native event cannonball is the next audited event gap.
 
 
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Native promotion input](../test/Bin/GameTest/GameTests_MM8NativePromotions.cpp),
+  [NPC context](../test/Bin/GameTest/GameTests_MM8NpcTopicContext.cpp),
+  [Question ownership](../test/Bin/GameTest/GameTests_MM8Questions.cpp),
+  [Native question/save journeys](../test/Bin/GameTest/GameTests_MM8NativeQuestions.cpp)
+- [NPC definition binding](../src/Engine/Snapshots/MM8NpcResources.h)
 - [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
   [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
 - [Session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)

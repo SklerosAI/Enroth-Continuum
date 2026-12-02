@@ -5,7 +5,7 @@ mods, future custom characters and Apple Silicon delivery.
 
 ## Scope and checkpoint
 
-Checkpoint: December 1, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
+Checkpoint: December 2, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word
@@ -14,9 +14,10 @@ catalogs, strict authoring, live form-driven factories/rules/UI, exact promotion
 Separate processes verify class promotion, inactive bodies, changed defaults and incompatible-provider refusal.
 
 The combined checkpoint at `f1398f30c` verifies empty fixed event targets, real native promotion input with 1–5
-members, and NPC provenance through ordinary and owned paused/resumed dialogue. Native InputString questions are the
-next core event gate. Ordinary class-file startup and scoped custom quest bindings remain closed. The
-[status page](mm8-status.md#registered-class-ownership-and-live-consumers) owns current executed checks.
+members, and NPC provenance through ordinary and owned paused/resumed dialogue. The `9b218de00` checkpoint adds
+native InputString questions, selected NPC definition ownership and separate-process riddle save continuation.
+Ordinary class-file startup and scoped custom quest bindings remain closed. The
+[status page](mm8-status.md#native-questions-and-npc-definitions) owns current executed checks.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -404,8 +405,8 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 - [ ] **MAGIC-21** Verify summons and pet limits, ownership, hostility and persistence after membership changes.
 - [ ] **MAGIC-22** Verify healing, cures, resurrection, instant-death effects, control spells and protected targets.
 - [ ] **MAGIC-23** Verify travel magic, beacons, environmental restrictions and native failure/refund behavior.
-- [ ] **MAGIC-24** Resolve remaining skipped or refused event spell sources, including the observed out-of-book event
-  projectile.
+- [ ] **MAGIC-24** Implement the native event cannonball with owned launch, area impact, damage, sound and session
+  semantics. Resolve its original out-of-range lookup policy explicitly. The player-bow damage path is separate.
 - [ ] **MAGIC-25** Run an ordinary-source spell catalog sweep and retain independent refusal/cancellation regressions.
 
 Source and existing controls: [spell dispatch](../src/Engine/Spells/CastSpellInfo.cpp), [MM8
@@ -493,9 +494,11 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [x] **EVT-23** Preserve NPC PressAnyKey and entry/exit confirmation continuations through owned single-use receipts.
   Cancellation, chained prompts, changed native state, replay and confirmation before placement/map effects pass
   focused controls. These owners do not persist open dialogue windows.
-- [ ] **EVT-24** Resolve native MM8 InputString question decoding, prompt/answer resources, matching, Enter/Escape
-  branches, input bounds and UI layout from primary evidence. Verify real reachable consumers instead of inheriting
-  MM6 behavior or treating the current unsupported branch as implemented.
+- [x] **EVT-24** Implement native MM8 InputString decoding, owned NPC prompt/current-map answers, ASCII matching,
+  Enter/Escape branches, fifteen-character input and separate body/input layout. Actual input covers all three native
+  questions, both answer alternatives, six completion orders, full-pack rewards and repeated hints. Hidden captures
+  include the native room movie. Three fresh processes verify partial progress, completion and retained reward/history
+  without serializing a transient dialogue. Late-map access, prerequisites and combat protection remain fixtures.
 
 Source and existing controls: [interpreter](../src/Engine/Evt/EvtInterpreter.cpp),
 [variables](../src/Engine/Evt/EvtVariables.cpp), [processor](../src/Engine/Evt/Processor.cpp), [date
@@ -800,7 +803,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   path only after complete live and durable ownership is verified.
 - [ ] **CUSTOM-40** Implement checked promotion transactions and explicit scoped quest/action bindings. Preserve
   current vitals and learned state, retire stale offers, and define native EVT Compare/Set/Add policy without shadow
-  aliasing or native pair arithmetic for custom forms.
+  aliasing or native pair arithmetic for custom forms. Preflight the whole scoped route before its first effect,
+  simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
 - [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and

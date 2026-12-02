@@ -124,12 +124,15 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Promotion quests and short parties.** The fixed-member EVT selector can refuse an unoccupied slot after earlier
-  quest effects. The GOG dispatcher redirects unused fixed slots to native roster 0. Corrected empty-slot behavior, its optional
-  native compatibility mode and complete scoped class-quest preflight still need runtime acceptance.
-  Instruction-level class atomicity does not roll back earlier rewards. Resolve these boundaries before claiming
-  complete native or registered-class promotion journeys. See [MM8 status](mm8-status.md) and
-  [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp).
+- **Scoped custom promotion quests.** Native Knight input controls now cover corrected empty fixed slots and the
+  optional original roster-zero fallback with 1–5 members. Whole scoped custom quest preflight and the callback/identity
+  publication contract remain open. Instruction-level class atomicity does not roll back earlier rewards. Repeated
+  legacy recipients need ordered class-comparison simulation. Other native promotion routes still need their content
+  acceptance. See [MM8 status](mm8-status.md) and [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp).
+- **Event cannonballs.** Primary inspection identifies the skipped native event projectile as a cannonball with
+  area impact. Its damage/sound paths read adjacent table data. Define an owned compatibility policy, implement the
+  dedicated route and verify session continuation. The separate physical player-bow path is not an event substitute.
+  See [data and rules](mm8-data-and-rules.md#events-and-strings).
 - **Ordinary custom class admission.** Complete class ownership, exact promotions and fresh-process continuation
   have controls using copied test providers. Ordinary class-file startup, scoped quest bindings and arbitrary model
   providers remain open. See [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).

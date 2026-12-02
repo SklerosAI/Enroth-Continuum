@@ -129,14 +129,13 @@ mandatory headless acceptance gates.
   Set/Add callee inspection shows an occupied-membership guard after the dispatcher's fallback. Decide whether to
   narrow this explicit compatibility extension in a separate reviewed change. Current behavior is unchanged.
 
-- **Additional scoped custom promotion families.** The first Knight pair and the Cleric, Troll, Minotaur, Vampire
+- **Additional scoped custom promotion families.** The first Knight pair and the Cleric, Troll, Minotaur, Vampire,
   Dragon and Dark Elf families support ordinary class-pack bindings, whole-invocation publication, actual NPC input and fresh-process
   continuation. Cleric seals its original bootstrap and future topics. Troll seals distinct resident/topic sites and
   the separate native recruit offer. Minotaur seals dual-item replies, terminal cleanup and completion feedback.
   Vampire seals all four item-presence outcomes and keeps its shared active/visibility flag consistent through
   feedback. Dragon covers all three exact resident scenes, native certificate/story continuation and ordinary-file
-  saves. Dark Elf preserves its separate street rescue/reward and house follow-up, with ordinary-file continuation
-  pending. Registered Lich and additional relocated Knight scopes remain open. Unsupported class-writing
+  saves. Dark Elf preserves its separate street rescue/reward and house follow-up through ordinary-file continuation. Registered Lich and additional relocated Knight scopes remain open. Unsupported class-writing
   functions refuse before effects when registered characters could participate. See
   [MM8 status](mm8-status.md#dark-elf-promotion-packs).
 - **Custom protagonist and appearance admission.** Ordinary class files now drive Inn admission, services,

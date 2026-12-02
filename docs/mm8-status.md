@@ -865,7 +865,15 @@ outside that invocation and is not rolled back.
 Focused pure, resource, native/registered input and stale-feedback controls pass. The periodic sweep passes all
 unit and regular MM8 cases. Relevant MM7 dialogue controls pass, including the separately enabled Fortune control,
 and selected MM6 dialogue, teacher and monster-spell controls pass. Hidden rescue-reply and promoted fifth-character
-sheet captures pass and are visually inspected. Ordinary-file fresh-process continuation is the next pending gate.
+sheet captures pass and are visually inspected. At `53e84ae3a`, all 1,860 unit tests and 377 regular MM8 cases pass. All 52 selected MM7 controls pass across
+the normal run and the separately enabled Fortune case. All 25 selected MM6 controls pass without skips.
+
+Three ordinary-file processes pass at the same source: writer, continuing reader and retained reader, alongside
+seven CLI and four malformed-startup refusals. Original statue/street/house input and real Inn admission preserve
+exact forms, rewards, both completion flags, independent NPC topics, wounds, learning and raw item vacancies.
+Changed/reordered pack defaults do not retrofit saved bodies. The exact pre-rescue/pre-reward primary backup
+remains pinned. The continuing reader creates the first natural quicksave, and the retained reader changes no
+saved bytes.
 
 These controls use explicit access, item and progression fixtures. They do not establish ordinary rescue-item
 acquisition or complete regional/campaign progression. Registered Lich and relocated Knight scopes, native imports,

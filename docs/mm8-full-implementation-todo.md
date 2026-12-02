@@ -32,10 +32,12 @@ ordinary-file continuation. A single-frame room playback repair and hidden recru
 publication. Periodic unit/MM8 coverage, a hidden sheet and ordinary-file fresh-process continuation pass with the
 reference-gate distinction recorded on the status page. The Vampire checkpoint adds four distinct item-presence
 outcomes, shared active/visibility ownership and ordinary-file continuation at `2ef5cb3a9`. The
-[status page](mm8-status.md#dragon-promotion-packs) owns current executed checks and acceptance boundaries.
+[status page](mm8-status.md#dark-elf-promotion-packs) owns current executed checks and acceptance boundaries.
 The Dragon checkpoint adds all three native resident sites, six explicit bindings, certificate/story continuation
 and ordinary-file persistence of both relocated states. The selected NPC-news owner admits future authored news
 without harvesting current group values.
+The Dark Elf checkpoint at `53e84ae3a` adds the original rescued street reward, two completion flags, a distinct
+house follow-up and ordinary-file save/relaunch continuation.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -837,7 +839,7 @@ These rows split the required class delivery into concrete steps. Completed deta
   Minotaur seals dual-item gates, terminal cleanup and new-only completion feedback. Vampire seals four item-presence
   outcomes and its shared active/visibility owner through the complete feedback tail. Dragon seals all six exact
   sites, story-flag precedence and first-occupied terminal quest feedback. Dark Elf seals the rescued street reward,
-  both completion flags, ordinary reply topic and distinct house follow-up. Its ordinary-file journey is pending.
+  both completion flags, ordinary reply topic and distinct house follow-up. Its ordinary-file journey passes.
   Shared native/staged cleanup
   follows held, active and grid/equipment order. Additional families and relocated Knight
   scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could

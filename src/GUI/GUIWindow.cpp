@@ -1,5 +1,6 @@
 #include "GUI/GUIWindow.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <string>
 #include <sstream>
@@ -356,7 +357,9 @@ void GUIWindow::DrawDialoguePanel(std::string_view text) {
     if (text.empty())
         return;
 
-    int frameWidth = pViewport.w;
+    int leatherWidth = ui_leather_mm7->width();
+    // MM8's world viewport spans the screen; this dialogue panel still ends before the NPC/topic column.
+    int frameWidth = engine->gameTitle() == GameTitle::MM8 ? std::min(pViewport.w, leatherWidth) : pViewport.w;
     int indent = 12;
 
     GUIFont *font = assets->pFontArrus.get();
@@ -366,7 +369,6 @@ void GUIWindow::DrawDialoguePanel(std::string_view text) {
         textHeight = font->CalcTextHeight(text, frameWidth, indent) + 7;
     }
 
-    int leatherWidth = ui_leather_mm7->width();
     render->DrawQuad2D(ui_leather_mm7, Recti(0, 0, leatherWidth, textHeight), Recti(8, 352 - textHeight, leatherWidth, textHeight));
     render->DrawQuad2D(_591428_endcap, {8, 347 - textHeight});
     DrawText(font, {indent, 354 - textHeight}, colorTable.White, font->WrapText(text, frameWidth, indent), frameRect);

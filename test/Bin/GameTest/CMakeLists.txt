@@ -49,6 +49,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8TrollPromotions.cpp
         GameTests_MM8TrollProfile.cpp
         GameTests_MM8MinotaurPromotions.cpp
+        GameTests_MM8MinotaurProfile.cpp
         GameTests_MM8ClericProfile.cpp
         GameTests_MM8ScopedPromotions.cpp
         GameTests_MM8ScopedPromotionProfile.cpp

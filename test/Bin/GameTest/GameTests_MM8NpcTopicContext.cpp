@@ -399,6 +399,9 @@ GAME_TEST(MM8NpcTopicContext, OwnedPromptResumeCanTransformANativeClassAndContin
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 71); // A settled owned resume must run its suffix.
         runEvent(receipt->context, receipt->step);
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 71); // Copied origin still cannot replay the receipt.
+        // Replaying Set-Lich would replace these with 26/27 even though the marker stayed 71.
+        EXPECT_EQ(pParty->pCharacters[0].uPrevFace, originalFace);
+        EXPECT_EQ(pParty->pCharacters[0].uPrevVoiceID, originalVoice);
     });
 }
 

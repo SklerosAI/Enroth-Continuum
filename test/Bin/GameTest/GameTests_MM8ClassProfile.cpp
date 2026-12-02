@@ -30,6 +30,7 @@
 #include "Engine/Snapshots/MM8ClassFormState.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8SessionSchema.h"
 #include "Engine/Spells/Spells.h"
@@ -393,8 +394,10 @@ GAME_TEST(MM8ClassProfile, DISABLED_WriteProfile) {
             character.name = roster == 0 ? "Retained native" : roster == 49 ? "Retained dormant native" :
                 roster == 50 ? "Retained class Alpha" : "Retained class Beta";
         }
-        Item ring(static_cast<ItemId>(798)); // MM8 Architect's Ring: temporary Alchemy, no learned-state grant.
-        ring.SetIdentified();
+        Item ringFields(static_cast<ItemId>(798)); // Temporary Alchemy, no learned-state grant.
+        ringFields.SetIdentified();
+        Item ring;
+        createMM8GeneratedItem(ringFields, {ringFields.itemId, pItemTable->items[ringFields.itemId].type}, &ring);
         ASSERT_TRUE(pParty->pCharacters.rosterAt(0).inventory.equip(ITEM_SLOT_RING1, ring));
         pParty->architectRingClaimed = true;
         pParty->pCharacters.rosterAt(50).architectAlchemyTraining = true;

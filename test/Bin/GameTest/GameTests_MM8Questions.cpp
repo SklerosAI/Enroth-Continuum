@@ -573,12 +573,11 @@ GAME_TEST(MM8Questions, PendingNpcQuestionOwnsBodyWithoutErasingItsUnderlyingRep
         EXPECT_EQ(dialogue->displayedDialogueType(), topic);
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0);
         typeQuestionText(game, "ng");
-        auto replyTape = tapes.drawnTexts();
         test.startTaping();
         game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
         game.tick(2);
         test.stopTaping();
         EXPECT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-        EXPECT_CONTAINS(replyTape.flatten().map([](const DrawnText &text) { return text.text; }), "Owned continuation reply");
+        EXPECT_CONTAINS(textTape.flatten().map([](const DrawnText &text) { return text.text; }), "Owned continuation reply");
     });
 }

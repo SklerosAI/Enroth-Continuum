@@ -112,7 +112,10 @@ GAME_TEST(MM8Headless, EventTargetsUseOccupiedRosterSlots) {
         addTo(CHOOSE_ACTIVE, 1);
     }
     EXPECT_EQ(party->pCharacters[0].uSkillPoints, before + 32);
-    EXPECT_THROW_MESSAGE(addTo(CHOOSE_PLAYER5, 1), "unoccupied fifth party slot");
+    const int inactiveZeroBefore = party->pCharacters.rosterAt(0).uSkillPoints;
+    addTo(CHOOSE_PLAYER5, 1); // The corrected default has no recipient for an unoccupied fixed slot.
+    EXPECT_EQ(party->pCharacters[0].uSkillPoints, before + 32);
+    EXPECT_EQ(party->pCharacters.rosterAt(0).uSkillPoints, inactiveZeroBefore);
     party->pCharacters.setActiveRosterIds({});
     EXPECT_THROW_MESSAGE(addTo(CHOOSE_RANDOM, 1), "empty party");
 }

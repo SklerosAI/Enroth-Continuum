@@ -480,6 +480,7 @@ GAME_TEST(MM8NativeQuestions, NativeQuestionBodyAndTypedRowRemainSeparateDuringR
 }
 
 GAME_TEST(MM8NativeQuestions, PendingHouseQuestionIgnoresLiveUnderlayTopicAndHidesItsOldReply) {
+    auto drawn = tapes.drawnTexts();
     for (bool confirm : {true, false}) {
         SCOPED_TRACE(fmt::format("confirm={}", confirm));
         prepareNativeQuestionJourney(game);
@@ -514,7 +515,6 @@ GAME_TEST(MM8NativeQuestions, PendingHouseQuestionIgnoresLiveUnderlayTopicAndHid
         // Opening a topic normally clears the old reply. Retain the actual preceding authored reply as a body-state
         // fixture: modal presentation must hide it without erasing it, and a live underlay click must not replace it.
         current_npc_text = oldReply;
-        auto drawn = tapes.drawnTexts();
         test.startTaping();
         typeNativeQuestionText(game, typed);
         game.pressGuiButton(buttonId);

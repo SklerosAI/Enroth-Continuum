@@ -1,12 +1,12 @@
 # MM7 status
 
-Where Might and Magic VII stands through 2026-11-30: what is playable and verified, the audit and its fixes, the
+Where Might and Magic VII stands through 2026-12-01: what is playable and verified, the audit and its fixes, the
 harnesses that prove it, the runtime paths and what remains.
 
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `b6c2c3044`, with verified copied-save compatibility and protected originals unchanged.
+The installed MM7 runtime is `b6c2c3044`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -22,6 +22,18 @@ remain. The consolidation also includes the shared rest-overlay lifetime repair 
 Those changes pass the November 26 MM7 matrix and durability gates. The common candidate `6e779e1dd` replaced
 the installed Atlas on November 26 with both title helpers. The later installed replacement is `0c6f95bab`.
 Dragoon's removed bonuses remain absent. See [Dragoon](mm7-dragoon.md).
+
+## Bookshelf Fortune source follow-up
+
+Fortune's Turn now captures native randomized bookshelf books through actual face clicks and the existing keyboard
+interaction route. The authored book choices retain their empty outcomes, while quest gates and shelf exhaustion
+execute once per interaction. The outer scroll/empty decisions and fixed rewards keep their native behavior.
+The launch flag and Chests & other loot switch are required independently of the monster switch.
+
+Focused headless input checks cover every edge of a native book lottery, Take/Escape, disabled controls, full
+inventories, blocked quicksave during the popup and accepted-book/shelf-state save and normal menu reload.
+These are source checks, not installed or physical-input acceptance. The installed app remains the November 30
+candidate. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
 
 ## Enemy AI source audit
 
@@ -93,6 +105,9 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The 2026-12-02 MM6 replacement retains the MM7 helper and its build record byte-for-byte. See the current
+[MM6 installation record](mm6-campaign-status.md#final-installed-candidate) for that transaction.
 
 Common Release `b6c2c3044`, compiled as `ECv0.1.1-889-gb6c2c3044`, is installed on 2026-11-30. MM6 and MM7
 use the approved compact bottom-left Fortune's Turn grid: skull and X on the upper row for monster loot, chest and

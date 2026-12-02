@@ -3,8 +3,10 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/Objects/Decoration.h"
+#include "Engine/Party.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
@@ -35,6 +37,36 @@ static void startNewGameThroughInput(EngineController &game) {
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
     game.tick();
+}
+
+GAME_TEST(MM6Decorations, WalksUnderHangingFixturesButSolidDecorationsStillBlock) {
+    for (const char *name : {"Torch", "Chandlr", "Chandlr2", "Lntnrev0", "HangingCage", ""}) {
+        SCOPED_TRACE(name);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        startNewGameThroughInput(game);
+        // Reuse an authored outdoor decoration's spatial-index slot. Its original tree is the solid control.
+        // Each hanging fixture uses its real native descriptor, lifted above the party's feet.
+        LevelDecoration &fixture = pLevelDecorations[458];
+        const Vec3f position = fixture.vPosition;
+        if (*name) {
+            fixture.uDecorationDescID = pDecorationTable->decorationId(name);
+            ASSERT_NE(fixture.uDecorationDescID, DECORATION_NULL);
+            fixture.vPosition.z += 100;
+        }
+        game.teleportTo(engine->_currentLoadedMapId, position - Vec3f(300, 0, 0), 0);
+        const float startX = pParty->pos.x;
+        test.startTaping();
+        game.pressKey(PlatformKey::KEY_UP);
+        game.tick(30);
+        game.releaseKey(PlatformKey::KEY_UP);
+        if (*name) {
+            EXPECT_GT(pParty->pos.x, position.x + 80);
+        } else {
+            EXPECT_LT(pParty->pos.x, position.x);
+            EXPECT_GT(pParty->pos.x, startX);
+        }
+    }
 }
 
 GAME_TEST(MM6Decorations, HoverTreeShowsItsHint) {

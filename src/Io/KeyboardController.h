@@ -23,6 +23,9 @@ class KeyboardController: public PlatformEventFilter, public ProxyEventLoop {
      */
     [[nodiscard]] bool isKeyDownThisFrame(PlatformKey key) const;
 
+    /** Consumes the current press, including repeats, until release. A subsequent fresh press remains usable. */
+    void consumeKeyUntilRelease(PlatformKey key);
+
     void reset();
 
  private:
@@ -36,4 +39,5 @@ class KeyboardController: public PlatformEventFilter, public ProxyEventLoop {
 
     /** Whether the key was pressed this frame. */
     IndexedArray<bool, PlatformKey::KEY_FIRST, PlatformKey::KEY_LAST> _isKeyPressedThisFrame = {{}};
+    IndexedArray<bool, PlatformKey::KEY_FIRST, PlatformKey::KEY_LAST> _consumedUntilRelease = {{}};
 };

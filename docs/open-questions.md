@@ -8,25 +8,9 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner playtest defects, 2026-12-02.** The owner reports these symptoms while playing the installed MM6 build.
-  Causes and repair acceptance are unverified. Continue isolated MM8 development and hold installed-app replacements
-  until the owner says otherwise.
-  - Shop and house exits are missing their exit sounds and voice lines. See [houses and services](mm6-houses-and-services.md).
-  - Fall damage is much too high. Reproduce the height, party state and landing rules before changing balance.
-    See [combat and monsters](mm6-combat-and-monsters.md).
-  - Chest trap damage is much too high. One failed chest disarm nearly kills the party in the first dungeon.
-    The dungeon, party defenses and trap parameters are not yet recorded. Check native trap scaling separately from
-    falling. See [items](mm6-characters-items-spells.md).
-  - Signs, torches and hanging decorations have oversized movement-collision areas that snag the party.
-    This is reported as getting stuck while moving, rather than an oversized mouse-picking target. Reproduce the
-    obstruction and check native collision bounds. See [travel and maps](mm6-travel-and-maps.md).
-  - A picked-up item cannot be placed back into a chest. See [items](mm6-characters-items-spells.md).
-  - Clicking an inventory item while holding another item does not swap the two items. See
-    [items](mm6-characters-items-spells.md).
-
-- **Owner replacement retest.** Replacement `b6c2c3044` is installed with native enemy-AI corrections across all
-  173 variants and the earlier chest/media repairs. Broad campaign evidence belongs to the historical builds;
-  the latest compact Fortune control replacement passed focused headless and save/startup checks.
+- **Owner replacement retest.** Replacement `e824e1bae` is installed with chest transfers and reopening, inventory
+  swaps, house-exit audio, hanging-decoration collision and remappable scroll flight repaired. Broad campaign
+  evidence belongs to historical builds. The replacement passes focused interaction, equipment, save and startup checks.
   Ordinary owner retesting remains open, alongside heard media and extended play.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
@@ -62,6 +46,11 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
   relies on `planEventItemRemoval`.
 
 ## MM6: media and UI
+
+- **Interaction latency.** The owner notes a pause when opening chests, doors and dungeons during concurrent
+  development work. No independent performance defect is isolated. Recheck normal play without active builds before
+  changing interaction or save policy. See [chest interaction](../src/Engine/Objects/Chest.cpp) and
+  [game actions](../src/Application/Game.cpp).
 
 - **Luck-well portrait sparkle.** The owner reports the New Sorpigal +2 Luck drink succeeds without the portrait
   sparkle on 2026-11-30. The stat gain is correct. Native event-write feedback includes a sparkle, but the current

@@ -17,6 +17,11 @@ has no room, its room media can't load, or it would show nothing at all.
 
 Many MM6.exe addresses for these routines are in the `@offset` tags of the functions.
 
+Leaving a house plays the closing-door sound after the final menu backs out. The farewell follows MM6.exe
+`0x496310`: temples always say goodbye; banks and magic shops do so after a transaction. Weapon and armor shops
+and general stores use the purchased-service farewell after a transaction. A browsing party with over 10,000 gold
+gets the rude farewell and delayed party reaction. Backing out of a submenu does not play an exit farewell.
+
 ## House data
 
 `2devents.txt` has 557 houses. `initializeHouses` (`src/Engine/Tables/HouseTable.cpp`) reads the shared columns, and

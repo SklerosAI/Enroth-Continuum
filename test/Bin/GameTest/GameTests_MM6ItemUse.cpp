@@ -6,6 +6,7 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
@@ -28,6 +29,8 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UISpellbook.h"
 #include "GUI/UI/Houses/MM6Shop.h"
+
+#include "Io/KeyboardActionMapping.h"
 
 #include "Utility/Math/TrigLut.h"
 
@@ -71,6 +74,7 @@ static constexpr ItemId kFlameArrowBook = static_cast<ItemId>(301);
 static constexpr ItemId kFirstAidBook = static_cast<ItemId>(367);
 static constexpr ItemId kBlessScroll = static_cast<ItemId>(245);
 static constexpr ItemId kCureWoundsScroll = static_cast<ItemId>(270);
+static constexpr ItemId kFlyScroll = static_cast<ItemId>(220);
 static constexpr SpellId kFlameArrow = static_cast<SpellId>(2);
 static constexpr SpellId kFirstAid = static_cast<SpellId>(68);
 
@@ -371,6 +375,106 @@ GAME_TEST(MM6ItemUse, BlessScrollBlessesTheParty) {
     EXPECT_EQ(heldTape, tape(ITEM_NULL, kBlessScroll, ITEM_NULL));
     EXPECT_EQ(screenTape, tape(SCREEN_CHARACTERS, SCREEN_GAME));
     EXPECT_EQ(recoveryTape.max(), 207);
+}
+
+GAME_TEST(MM6ItemUse, HeldItemSwapsWithTheClickedItemAtTheGridEdge) {
+    startNewGameThroughInput(game);
+    Character &character = pParty->pCharacters[KNIGHT];
+    character.inventory.clear();
+    ItemId large = ITEM_NULL;
+    ItemId small = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        if (id == ITEM_NULL)
+            continue;
+        const Sizei size = pItemTable->itemSizes[id];
+        if (large == ITEM_NULL && size.h >= 4 && size.w <= 2)
+            large = id;
+        if (small == ITEM_NULL && size == Sizei(1, 1))
+            small = id;
+    }
+    ASSERT_NE(large, ITEM_NULL);
+    ASSERT_NE(small, ITEM_NULL);
+    character.inventory.add({0, 0}, Item(large));
+    character.inventory.add({13, 8}, Item(small));
+    openBackpack(game, KNIGHT);
+    test.startTaping();
+    // Grab the large item near its bottom. Its icon now extends outside the grid when aimed at the last cell.
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + Pointi(0, 3) * 32 + Pointi(16, 16));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, large);
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + Pointi(13, 8) * 32 + Pointi(16, 16));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, small);
+    EXPECT_TRUE(character.inventory.find(large));
+    EXPECT_FALSE(character.inventory.find(small));
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(14, 17) + Pointi(6, 4) * 32 + Pointi(16, 16));
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_TRUE(character.inventory.find(small));
+    EXPECT_EQ(character.inventory.size(), 2);
+}
+
+GAME_TEST(MM6ItemUse, FlyScrollUsesRemappedFlightKeysWithoutMana) {
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto scrollTape = tapes.custom([] { return backpackCount(KNIGHT, kFlyScroll); });
+    auto mpTape = charTapes.mp(KNIGHT);
+    auto flyingTape = tapes.custom([] { return pParty->bFlying; });
+    startNewGameThroughInput(game);
+    Character &reader = pParty->pCharacters[KNIGHT];
+    ASSERT_EQ(reader.mana, 0);
+    ASSERT_FALSE(reader.pActiveSkills[SKILL_AIR]);
+    reader.inventory.add(Item(kFlyScroll));
+    reader.inventory.add(Item(kFlyScroll));
+
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_Controls");
+    game.tick(2);
+    game.pressGuiButton("Controls_KeyBindings");
+    game.tick(2);
+    game.pressGuiButton("KeyBinding_Page2");
+    game.tick(2);
+    for (const auto &[action, key] : {std::pair(INPUT_ACTION_FLY_UP, PlatformKey::KEY_F15), std::pair(INPUT_ACTION_FLY_DOWN, PlatformKey::KEY_F16)}) {
+        game.pressGuiButton(fmt::format("KeyBinding_Row{}", std::to_underlying(action) - 14));
+        game.tick();
+        game.pressAndReleaseKey(key);
+        game.tick(2);
+    }
+    game.pressGuiButton("KeyBinding_Resume");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(keyboardActionMapping->keyFor(INPUT_ACTION_FLY_UP), PlatformKey::KEY_F15);
+    ASSERT_EQ(keyboardActionMapping->keyFor(INPUT_ACTION_FLY_DOWN), PlatformKey::KEY_F16);
+    test.startTaping();
+
+    openBackpack(game, KNIGHT);
+    pickUpFromBackpack(game, KNIGHT, kFlyScroll);
+    game.pressAndReleaseButton(BUTTON_LEFT, kPaperdoll);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(pParty->FlyActive());
+    const float groundZ = pParty->pos.z;
+    game.pressKey(PlatformKey::KEY_PAGEUP);
+    game.tick(3);
+    game.releaseKey(PlatformKey::KEY_PAGEUP);
+    EXPECT_FALSE(pParty->bFlying); // The old key no longer rises after remapping.
+    game.pressKey(PlatformKey::KEY_F15);
+    game.tick(10);
+    game.releaseKey(PlatformKey::KEY_F15);
+    const float raisedZ = pParty->pos.z;
+    EXPECT_GT(raisedZ, groundZ + 100);
+    EXPECT_TRUE(pParty->bFlying);
+    game.tick(120); // Cross a five-minute drain boundary with no spell points to spend.
+    EXPECT_TRUE(pParty->bFlying);
+    EXPECT_TRUE(pParty->FlyActive());
+    game.pressKey(PlatformKey::KEY_F16);
+    game.tick(3);
+    game.releaseKey(PlatformKey::KEY_F16);
+    EXPECT_LT(pParty->pos.z, raisedZ - 20);
+    EXPECT_EQ(mpTape, tape(0));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kFlyScroll, ITEM_NULL));
+    EXPECT_EQ(scrollTape.back(), 1); // Exactly one of the two scrolls was consumed.
+    EXPECT_CONTAINS(flyingTape, true);
 }
 
 GAME_TEST(MM6ItemUse, CureWoundsScrollAsksForItsTarget) {

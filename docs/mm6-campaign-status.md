@@ -1,13 +1,13 @@
 # MM6 campaign status
 
-Where Might and Magic VI stands through 2026-11-30: the installed owner repairs and optional Minotaur Cleric,
+Where Might and Magic VI stands through 2026-12-02: installed interaction repairs and flight controls,
 the campaign chain, GrayFace fix progress and remaining owner acceptance.
 
 ## Summary
 
 MM6 is a playtest candidate, not a released or campaign-complete title. The `ECv0.1.0` release ships an MM6 helper
 behind the Atlas **Play MM6** button for owner playtests only. The installed Atlas carries the Release helper built
-from the candidate `b6c2c3044`, see [Owner playtest build](#owner-playtest-build).
+from the candidate `e824e1bae`, see [Owner playtest build](#owner-playtest-build).
 
 An end-to-end playthrough remains **NO-GO**. In source the B1 to B9 crash paths are closed, all 99 player spells are
 admitted and every required system has input-driven coverage. The fresh C0 to C9 chain and first-map gate pass,
@@ -26,6 +26,19 @@ MM6 and MM7 now have separate live **Monster loot** and **Chests & other loot** 
 and similar non-monster sources. The installed compact skull/chest grid replaces the large labelled panel. Each setting
 persists independently, with explanatory hover text.
 See [the controls](mods-and-atlas.md#independent-in-game-checkboxes-mm6-and-mm7) and the installation record below.
+
+## Bookshelf Fortune source follow-up
+
+Fortune's Turn now captures native randomized bookshelf rewards through mouse and keyboard interaction. The native
+book pool and developer-area mixed-item shelves retain their four-use limits, and rerolls spend no additional uses.
+Shelf items retain native MM6 item backing.
+The launch flag and Chests & other loot switch are required independently of the monster switch. Fixed quest shelves
+keep their ordinary route. See [Fortune's Turn](mods-and-atlas.md#fortunes-turn).
+
+Focused headless input checks cover the native book choices, Take/Escape, the four-use limit, disabled controls,
+full inventories, inactive event-recipient selection and RNG order, blocked quicksave during the popup and
+accepted-book/shelf-state normal Save/Load menus.
+These changes are included in the current playtest build. The checks do not replace campaign or physical-input acceptance.
 
 ## Arcomage and Minotaur source follow-up
 
@@ -97,6 +110,26 @@ negatives reproduce the NPC and RNG failures. Projectile state already survived,
 check requires native damage bounds rather than equal rolls after helpers advance different AI frames.
 
 ## Final installed candidate
+
+The Release build from `e824e1bae`, compiled as `ECv0.1.1-902-ge824e1bae`, is installed on 2026-12-02. It restores house-exit
+farewells and closing-door sound, native chest deposits across pages, pointer-based inventory swaps and walking
+under hanging decorations. A held opening Space press cannot immediately loot the newly opened chest.
+Trap and fall damage values are unchanged.
+
+The Controls screen exposes **Key bindings**, with **Fly Up** and **Fly Down** on **Page 2**. Scroll flight works
+with a zero-mana reader and remapped keys. Ordinary spell flight keeps its mana requirements.
+
+Unit checks, focused MM6 interaction and equipment sweeps, and MM7 shared-core controls pass. A copied existing
+autosave passes ordinary save/reload with its character and inventory identity retained. The installed helper also
+loads that copy visibly and accepts a flight-key remap that persists in the copy's settings. Hidden before/after
+scroll-flight captures retain the complete HUD and portraits without overlap or placeholders.
+
+Protected original profile and recording contents match the verified external snapshot. Superseded app and stage
+bundles are removed. MM7 and MM8 helper bundles and their build records retain their bytes. Historical campaign-chain
+evidence remains separate from this replacement. Heard media, interaction latency under normal play and extended
+owner acceptance remain open.
+
+## Historical November 30 compact controls replacement
 
 Release `b6c2c3044`, compiled as `ECv0.1.1-889-gb6c2c3044`, is installed on 2026-11-30 with the approved compact
 Fortune's Turn controls. The bottom-left grid has a skull and X for monster loot above a chest and X for chests and
@@ -585,10 +618,10 @@ Earlier integrated work:
 
 ## Owner playtest build
 
-The installed MM6 helper is the Release arm64 build from `b6c2c3044`, installed 2026-11-30 with the owned
-dependencies. It includes the owner repairs and optional Minotaur Cleric, alongside the earlier campaign work.
-All three helper BUILD-INFO records name `b6c2c3044`, and their compiled version labels read
-`ECv0.1.1-889-gb6c2c3044`. See [final installed candidate](#final-installed-candidate) for the current evidence.
+The installed MM6 helper is the Release arm64 build from `e824e1bae`, installed 2026-12-02 with the owned
+dependencies. It includes the interaction repairs, remappable flight controls and optional Minotaur Cleric,
+alongside the earlier campaign work. Its build record and compiled version name `ECv0.1.1-902-ge824e1bae`.
+MM7 and MM8 retain their `b6c2c3044` helpers and build records. See [final installed candidate](#final-installed-candidate).
 The earlier `6e779e1dd` installation's stale configure-time version label is historical.
 The MM7 build is tracked on [MM7 status](mm7-status.md). The MM6 helper
 reports `git describe` as its version, see [Releases](releases.md#packaging-follow-ups). The previous installed bundle
@@ -596,7 +629,8 @@ was deleted without a backup, profiles and saves were left in place.
 
 The HUD's compact bottom-left grid shows skull/X for monster loot and chest/X for chests and other rewards.
 The owner's saved preferences are preserved. Earlier C0 to C9 evidence with Fortune's Turn and All Artifacts
-belongs to the historical installation records; the current UI replacement received focused checks only.
+belongs to the historical installation records. This replacement receives interaction, equipment, unit, save and
+shared-core checks.
 
 The owner's 2026-11-23 session on the previous helper, `626f5f431`, crashed when a Cleric read the First Aid
 spellbook. That crash is fixed in the installed build. See

@@ -393,3 +393,16 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   inactive/class coexistence, ordinary-file resave and missing-provider refusal before native-backup substitution.
 - 2026-12-02: MM8's main inventory frame adopts native grid and figure bounds, aligns item input, and hides
   exploration controls over the character record, with a displayed capture and focused cross-title controls.
+- 2026-12-01: Added MM6/MM7 Fortune's Turn bookshelf book rewards with native weighted choices, separate
+  exhaustion/use limits, inactive-event recipient retention and real mouse-face capture. Focused input, save/reload,
+  disabled-mode and loot/shared-core controls pass. Source only, installed apps unchanged.
+- 2026-12-01: Extended MM6 Fortune's Turn to the native mixed-item developer-area Shelves after an online/native
+  loot-source audit exposed their distinct pool. Recorded remaining prop, mining, resource and paid-prize adapter gaps.
+- 2026-12-01: Added MM7/MM8 native Arcomage remaining-inn lists to the barkeep and paginated quest book, with
+  title-specific ledgers, native hand-in cleanup and MM8's native parchment controls. Focused headless and hidden
+  capture checks pass. Source only, installed apps unchanged.
+- 2026-12-01: Development builds, auxiliary MM8 checkouts, private evidence and captures moved to external APFS storage; progress captures now use a rolling 250-image pool with a frame after each development update.
+- 2026-12-01: Shared wiki records the owner’s 3–4-step test cadence and six-checkout SSD ceiling. Local caches use
+  an 80 GiB allowance within a provisional 256 GB total, pending the storage-capacity clarification.
+
+- 2026-12-02: Installed the MM6 interaction repairs and remappable scroll-flight controls, preserving protected saves and the MM7/MM8 helpers.

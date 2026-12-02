@@ -1866,6 +1866,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             Actor::toggleFlag(ir.data.actor_flag_descr.id, ir.data.actor_flag_descr.attr, ir.data.actor_flag_descr.is_set);
             break;
         case EVENT_RandomGoTo:
+            if (std::optional<EvtFlow> captured = captureBookshelfReward(ir))
+                return *captured;
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
             if (engine->gameTitle() == GameTitle::MM8) {
@@ -2494,6 +2496,67 @@ bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {
     MM_ERROR("Skipping step {} of evt event {}, value {} is out of range for evt variable {}",
              ir.step, _context.eventId, ir.data.variable_descr.value, std::to_underlying(ir.data.variable_descr.type));
     return false;
+}
+
+std::optional<EvtFlow> EvtInterpreter::captureBookshelfReward(const EvtInstruction &ir) {
+    if ((engine->gameTitle() != GameTitle::MM6 && engine->gameTitle() != GameTitle::MM7) ||
+        _context.source != EVT_SOURCE_MAP || _who == CHOOSE_PARTY || !otherLootRerollSwitchedOn())
+        return std::nullopt;
+
+    const auto &random = ir.data.random_goto_descr;
+    auto endpoint = [&](int step) {
+        const EvtInstruction *next = instructionAt(step);
+        if (next && next->opcode == EVENT_Jmp) {
+            step = next->target_step;
+            next = instructionAt(step);
+        }
+        return !next ? -2 : next->opcode == EVENT_Exit ? -1 : step;
+    };
+    // The native developer-area shelves mix ordinary equipment and a reagent with their book reward.
+    const bool mixedShelf = engine->gameTitle() == GameTitle::MM6 && engine->_indoor->filename == "znwc.blv" &&
+                            _context.eventId == 60;
+    auto rewardAt = [&](int step) {
+        const EvtInstruction *grant = instructionAt(step);
+        if (!grant || grant->opcode != EVENT_Add || grant->data.variable_descr.type != VAR_PlayerItemInHands)
+            return ITEM_NULL;
+        ItemId id = static_cast<ItemId>(grant->data.variable_descr.value);
+        const ItemId last = engine->gameTitle() == GameTitle::MM6 ? static_cast<ItemId>(580) : ITEM_LAST_VALID;
+        if (id < ITEM_FIRST_VALID || id > last)
+            return ITEM_NULL;
+        return (mixedShelf ? id < static_cast<ItemId>(400) : pItemTable->items[id].type == ITEM_TYPE_BOOK) ? id : ITEM_NULL;
+    };
+
+    std::optional<int> common;
+    std::vector<ItemId> choices;
+    ItemId firstItem = ITEM_NULL;
+    bool distinctItems = false;
+    for (int i = 0; i < random.random_goto_len; ++i) {
+        const int step = random.random_goto[i];
+        ItemId item = rewardAt(step);
+        choices.push_back(item);
+        if (item == ITEM_NULL)
+            continue;
+        const int tail = endpoint(step + 1);
+        if (tail == -2 || (common && *common != tail))
+            return std::nullopt;
+        common = tail;
+        if (firstItem != ITEM_NULL && firstItem != item)
+            distinctItems = true;
+        firstItem = item;
+    }
+    if (!common || !distinctItems)
+        return std::nullopt;
+    for (int i = 0; i < random.random_goto_len; ++i)
+        if (choices[i] == ITEM_NULL && endpoint(random.random_goto[i]) != *common)
+            return std::nullopt;
+
+    // Keep every authored edge, including duplicates and empty results. The common tail owns shelf exhaustion.
+    const bool captured = engine->gameTitle() == GameTitle::MM6
+        ? captureClickedBookshelfLoot(choices, [this] { return activeMemberIndex(); })
+        : captureClickedBookshelfLoot(choices);
+    if (!captured)
+        return std::nullopt;
+    return *common == -1 ? EvtFlow{EVT_FLOW_STOP} : EvtFlow{EVT_FLOW_JUMP, *common};
 }
 
 const EvtInstruction *EvtInterpreter::instructionAt(int step) const {

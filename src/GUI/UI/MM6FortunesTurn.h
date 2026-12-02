@@ -45,5 +45,7 @@ void claimFortuneItem(ItemId itemId);
  * @param item                          Item the party takes.
  */
 void takeFortuneItem(const Item &item);
+/** Claim a staged event reward using the event's original cursor-relocation recipient. */
+void takeFortuneItem(const Item &item, int activeIndex);
 
 } // namespace mm6

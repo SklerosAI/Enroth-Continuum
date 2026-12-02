@@ -14,6 +14,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/Evt/MM6ItemEventWrite.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
@@ -41,6 +42,8 @@ struct ClickedLootReward {
     ItemTreasureLevel level;
     RandomItemType type;
     Item item;
+    std::vector<Item> shelfItems;
+    std::optional<int> recipient;
 };
 std::vector<ClickedLootReward> clickedRewards;
 struct PendingEnchant {
@@ -148,6 +151,12 @@ GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(ItemTreasureLevel level, RandomItem
     initializeControls();
 }
 
+GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(std::vector<Item> shelfItems, Item firstItem, std::optional<int> recipient) :
+    GUIWindow_MonsterLoot(ITEM_TREASURE_LEVEL_INVALID, RANDOM_ITEM_ANY, firstItem) {
+    _shelfItems = std::move(shelfItems);
+    _bookshelfRecipient = recipient;
+}
+
 GUIWindow_MonsterLoot::GUIWindow_MonsterLoot(HouseId bountyHall) :
     GUIWindow(WINDOW_MONSTER_LOOT, {0, 0}, render->GetRenderDimensions()), _actorId(-1),
     _kind(Kind::Bounty), _bountyHall(bountyHall) {
@@ -247,7 +256,7 @@ void GUIWindow_MonsterLoot::reroll() {
     switch (_kind) {
         case Kind::Clicked:
         case Kind::Ore:
-            _offer.item = rollClickedItem(_treasureLevel, _treasureType);
+            _offer.item = _shelfItems.empty() ? rollClickedItem(_treasureLevel, _treasureType) : grng->randomSample(_shelfItems);
             break;
         case Kind::Monster:
             _offer = pActors[_actorId].rollRerollLoot();
@@ -318,6 +327,7 @@ void takeMonsterLootPopup() {
     int actorId = lootPopup->actorId();
     GUIWindow_MonsterLoot::Kind kind = lootPopup->kind();
     MonsterLootOffer offer = lootPopup->offer();
+    std::optional<int> recipient = lootPopup->bookshelfRecipient();
     auto remaining = kind == GUIWindow_MonsterLoot::Kind::Clicked ?
                      std::move(clickedRewards) : std::vector<ClickedLootReward>();
     closeMonsterLootPopup();
@@ -326,7 +336,10 @@ void takeMonsterLootPopup() {
         return;
     if (kind == GUIWindow_MonsterLoot::Kind::Clicked) {
         if (offer.item.itemId != ITEM_NULL && engine->gameTitle() == GameTitle::MM6) {
-            mm6::takeFortuneItem(offer.item);
+            if (recipient)
+                mm6::takeFortuneItem(offer.item, *recipient);
+            else
+                mm6::takeFortuneItem(offer.item);
         } else if (offer.item.itemId != ITEM_NULL) {
             if (isSpawnableArtifact(offer.item.itemId))
                 pParty->isArtifactGenerated[offer.item.itemId] = true;
@@ -369,9 +382,12 @@ void openNextClickedReward() {
         return;
     ClickedLootReward reward = clickedRewards.front();
     clickedRewards.erase(clickedRewards.begin());
-    lootPopup = std::make_unique<GUIWindow_MonsterLoot>(reward.level, reward.type, reward.item);
+    if (reward.shelfItems.empty())
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(reward.level, reward.type, reward.item);
+    else
+        lootPopup = std::make_unique<GUIWindow_MonsterLoot>(std::move(reward.shelfItems), reward.item, reward.recipient);
 }
-}
+} // namespace
 
 void beginClickedLootCapture() {
     capturingClickedLoot = otherLootRerollSwitchedOn() && current_screen_type == SCREEN_GAME && !lootPopup;
@@ -386,7 +402,32 @@ void finishClickedLootCapture() {
 bool captureClickedRandomLoot(ItemTreasureLevel level, RandomItemType type) {
     if (!capturingClickedLoot || level == ITEM_TREASURE_LEVEL_INVALID)
         return false;
-    clickedRewards.push_back({level, type, rollClickedItem(level, type)});
+    clickedRewards.push_back({level, type, rollClickedItem(level, type), {}, {}});
+    return true;
+}
+
+bool captureClickedBookshelfLoot(std::span<const ItemId> choices, std::function<int()> selectRecipient) {
+    if (!capturingClickedLoot || choices.empty())
+        return false;
+    std::vector<Item> shelfItems;
+    for (ItemId id : choices) {
+        Item item;
+        if (id != ITEM_NULL) {
+            if (engine->gameTitle() == GameTitle::MM6) {
+                item = mm6::makeEventItem(17, std::to_underlying(id));
+            } else {
+                item.itemId = id;
+                item.SetIdentified();
+                item.postGenerate(ITEM_SOURCE_SCRIPT);
+            }
+        }
+        shelfItems.push_back(item);
+    }
+    Item first = grng->randomSample(shelfItems);
+    std::optional<int> recipient;
+    if (first.itemId != ITEM_NULL && selectRecipient)
+        recipient = selectRecipient();
+    clickedRewards.push_back({ITEM_TREASURE_LEVEL_INVALID, RANDOM_ITEM_ANY, first, std::move(shelfItems), recipient});
     return true;
 }
 
@@ -422,8 +463,8 @@ void updateFortunesTurnToggles() {
         bool checked;
     };
     const char *otherTooltip = title == GameTitle::MM7 ?
-        "Fortune's Turn: reroll chests, garbage, random rewards, bounties, ore trades and weapon enchantments. Monster loot unchanged." :
-        "Fortune's Turn: reroll chests, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
+        "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties, ore trades and weapon enchantments. Monster loot unchanged." :
+        "Fortune's Turn: reroll chests, bookshelves, garbage, random rewards, bounties and Circus trades. Monster loot unchanged.";
     const std::array<Row, 2> rows = {{{"MonsterLoot_InGameToggle",
         "Fortune's Turn: reroll monster corpse loot. Does not change chest or other loot rerolls.", monsters, monsterState},
         {"OtherLoot_InGameToggle", otherTooltip, others, otherState}}};

@@ -8,14 +8,21 @@ bool KeyboardController::isKeyPressedThisFrame(PlatformKey key) const {
     if (key == PlatformKey::KEY_NONE)
         return false;
 
-    return _isKeyPressedThisFrame[key];
+    return !_consumedUntilRelease[key] && _isKeyPressedThisFrame[key];
 }
 
 bool KeyboardController::isKeyDownThisFrame(PlatformKey key) const {
     if (key == PlatformKey::KEY_NONE)
         return false;
 
-    return _isKeyDown[key] || _isKeyPressedThisFrame[key];
+    return !_consumedUntilRelease[key] && (_isKeyDown[key] || _isKeyPressedThisFrame[key]);
+}
+
+void KeyboardController::consumeKeyUntilRelease(PlatformKey key) {
+    if (key == PlatformKey::KEY_NONE)
+        return;
+    _consumedUntilRelease[key] = _isKeyDown[key];
+    _isKeyPressedThisFrame[key] = false;
 }
 
 bool KeyboardController::keyPressEvent(const PlatformKeyEvent *event) {
@@ -29,6 +36,7 @@ bool KeyboardController::keyPressEvent(const PlatformKeyEvent *event) {
 
 bool KeyboardController::keyReleaseEvent(const PlatformKeyEvent *event) {
     _isKeyDown[event->key] = false;
+    _consumedUntilRelease[event->key] = false;
     return false;
 }
 
@@ -40,4 +48,5 @@ void KeyboardController::processMessages(PlatformEventHandler *eventHandler) {
 void KeyboardController::reset() {
     _isKeyDown.fill(false);
     _isKeyPressedThisFrame.fill(false);
+    _consumedUntilRelease.fill(false);
 }

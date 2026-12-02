@@ -286,6 +286,10 @@ MM6.exe treats 14 decoration rows as interactive (`isInteractiveDecoration` in `
 event, clicking one runs global event `decorVars[eventVarId] + 400` and hovering names it by that event's topic. On
 respawn, `decorationGlobalEvent` picks the first event with MM6.exe's own odds. `ChangeEvent` (opcode 42) rebinds it.
 
+MM6 decoration collisions follow the feet-centre height check at `0x45F180`, so hanging lights and cages do not
+block a party walking underneath. Ground-level solid decorations still block movement. Mouse picking and the
+other titles' collision rules are unchanged.
+
 ## Chests
 
 Shipped maps have 20 chest records each, 4,204 bytes: a 4-byte header (id, flags), 140 item slots of 28 bytes, then
@@ -347,6 +351,14 @@ item fields, opaque bytes, chest RNG and reroll eligibility remain unchanged; in
 The port supports Space to collect one item from the current page and Control+Space to collect across pages.
 Both use the same native pickup transaction as a mouse click. Items go to the active backpack when space permits;
 an item that does not fit remains on the cursor. Taking loot ends that chest's reroll eligibility.
+The interaction press that opens an MM6 chest is consumed until release. Holding Space through the opening cannot
+also take loot; a new press inside the chest still collects one item, or all pages with Control. The guard follows
+the mapped interaction key and gamepad button.
+
+A held item can be returned to an empty area of the current chest page. The placement stages the live chest and
+native map record together, carrying all 28 item bytes through the move. Occupied cells, an oversized item or a
+full record/page table refuse without changing the chest or cursor. Depositing an item also claims the chest's
+reroll result, so the added item cannot become part of a new randomized layout.
 
 Chest types 1, 2 and 6 put their grid at (18, 30), the others at (42, 34) (`MM6ChestTypeLayout.h`). The click, the
 hover name and the right-click info box all map the cursor through the chest's own type. Of the 53 maps a game test

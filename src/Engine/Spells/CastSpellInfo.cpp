@@ -316,7 +316,8 @@ static bool castMM6PlayerSpell(CastSpellInfo *pCastSpell, int spellLevel, Master
             return fail(LSTR_CAN_NOT_CAST_FLY_INDOORS);
         pParty->pPartyBuffs[PARTY_BUFF_FLY].Apply(pParty->GetPlayingTime() + mm6::travelBuffDuration(mastery, spellLevel),
                                                    mastery, 1, 0, pCastSpell->casterCharacterIndex);
-        pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = false;
+        // Scroll flight has no spell-point owner, just like flight supplied by a hireling.
+        pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM = bool(pCastSpell->flags & ON_CAST_CastViaScroll);
     } else if (spell == mm6::SPELL_PROTECTION_FROM_MAGIC) {
         pParty->pPartyBuffs[PARTY_BUFF_PROTECTION_FROM_MAGIC].Apply(pParty->GetPlayingTime() + Duration::fromHours(spellLevel), mastery,
                                                                      mm6::masteryRank(mastery) * spellLevel, 0, -1);

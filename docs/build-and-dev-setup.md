@@ -147,7 +147,7 @@ then run its `bin/run-clang-tidy.py` against the intended compile database with 
 The November 26 panel's nine changed C++ translation units pass this scoped check. This does not establish a
 full-repository tidy pass or change the global toolchain.
 
-The owner's `enroth-build <target> ...` helper enforces the shared build slots and three-job limit. Use the current
+The owner's `enroth-build <target> ...` helper enforces the shared build slots and two-job limit. Use the current
 lane coordination policy from [agent workflow](agent-workflow.md). Keep at least 10 GB free disk space and check
 load and swap before long runs. A source-owned wrapper invoked directly also needs coordinated build capacity.
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -7,13 +8,15 @@
 #include <utility>
 
 #include "Engine/MM6/MM6ChestRuntimeProjection.h"
+#include "Engine/MM6/MM6BoundedItemProjection.h"
 #include "Engine/MM6/MM6RawHeldCursorOwner.h"
 
 namespace mm6 {
 
 enum class ChestInteractionAction {
     OpenOnly,
-    TakeGridItem
+    TakeGridItem,
+    PlaceHeldGridItem
 };
 
 struct ChestFirstOpenInput {
@@ -76,6 +79,45 @@ inline std::optional<ChestFirstOpenResult> stageChestFirstOpenInteraction(
         return std::nullopt;
     if (input.action == ChestInteractionAction::OpenOnly)
         return result;
+    if (input.action == ChestInteractionAction::PlaceHeldGridItem) {
+        if (!input.heldItem.mm6RawRecord || input.heldItem.itemId == ITEM_NULL || input.page < 0 || input.netGoldCredit ||
+            !Recti(0, 0, 9, 9).contains(Recti(input.gridPoint, input.heldItem.inventorySize())))
+            return std::nullopt;
+        auto item = stageBoundedItem(*input.heldItem.mm6RawRecord, *pItemTable, input.title);
+        if (!item)
+            return std::nullopt;
+        setBoundedItem(*item, input.heldItem);
+        auto raw = captureBoundedItem(*item, *pItemTable, input.title);
+        if (!raw)
+            return std::nullopt;
+        Item placed = input.heldItem;
+        placed.mm6RawRecord = *raw;
+        placed.chestRerollSource = 0;
+        InventoryEntry added;
+        if (input.page == 0) {
+            added = projection->chest.inventory.tryAdd(input.gridPoint, placed);
+        } else {
+            for (int y = input.gridPoint.y; y < input.gridPoint.y + placed.inventorySize().h; ++y)
+                for (int x = input.gridPoint.x; x < input.gridPoint.x + placed.inventorySize().w; ++x)
+                    if (chestPageEntry(projection->chest, input.page, {x, y}))
+                        return std::nullopt;
+            added = projection->chest.inventory.tryStash(placed);
+            if (added) {
+                projection->chest.mm6Pages.push_back({input.page, added.index(), input.gridPoint.y * 9 + input.gridPoint.x});
+                std::ranges::sort(projection->chest.mm6Pages, {}, &ChestPageItem::page);
+            }
+        }
+        if (!added)
+            return std::nullopt;
+        // The moved item brings its complete native record. Unused bytes of other slots stay in the sidecar.
+        std::copy(raw->begin(), raw->end(), projection->wireSidecar.begin() + 4 + added.index() * 28);
+        const auto changed = stageChestRuntimeRecord(input.title, *projection);
+        if (!changed || !stageChestRuntimeProjection(input.title, *changed, input.chestIndex))
+            return std::nullopt;
+        result.record = *changed;
+        result.heldItem.Reset();
+        return result;
+    }
     if (input.action != ChestInteractionAction::TakeGridItem ||
         input.gridPoint.x < 0 || input.gridPoint.x >= 9 ||
         input.gridPoint.y < 0 || input.gridPoint.y >= 9 ||

@@ -377,6 +377,33 @@ static void CollideWithDecoration(int id) {
     if (desc->canMoveThrough())
         return;
 
+    if (engine->gameTitle() == GameTitle::MM6) {
+        // MM6.exe 0x45F180 checks the low sphere's centre against the decoration's vertical span.
+        const Vec3f offset = decor->vPosition - collision_state.position_lo;
+        const Vec3f direction = collision_state.direction;
+        const float along = offset.x * direction.x + offset.y * direction.y;
+        if (along <= 0)
+            return;
+        const float z = collision_state.position_lo.z + direction.z * along;
+        if (z < decor->vPosition.z || z > decor->vPosition.z + desc->uDecorationHeight)
+            return;
+        const float radius = desc->uRadius + collision_state.radius_lo;
+        const float across = offset.x * direction.y - offset.y * direction.x;
+        if (radius <= 0 || std::abs(across) > radius)
+            return;
+        const float distance = std::max(0.0f, along - std::sqrt(radius * radius - across * across));
+        if (distance >= collision_state.adjusted_move_distance)
+            return;
+        collision_state.adjusted_move_distance = distance;
+        collision_state.pid = Pid(OBJECT_Decoration, id);
+        Vec3f contact = collision_state.position_lo + direction * distance;
+        Vec3f normal = contact - decor->vPosition;
+        normal.z = 0;
+        normal.normalize();
+        collision_state.collisionPos = contact - normal * collision_state.radius_lo;
+        return;
+    }
+
     CollideWithCylinder(decor->vPosition, desc->uRadius, desc->uDecorationHeight, Pid(OBJECT_Decoration, id), false);
 }
 

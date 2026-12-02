@@ -35,7 +35,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     GraphicsImage *_background = nullptr;
     GraphicsImage *_portrait = nullptr;
     struct BodyLayer {
-        Pointi position;
+        Recti rectangle;
         std::unique_ptr<GraphicsImage> image;
     };
     std::vector<BodyLayer> _bodyLayers;

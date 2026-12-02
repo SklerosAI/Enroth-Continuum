@@ -325,10 +325,11 @@ inserted instance leave the saved bodies and storage bindings intact. New manife
 to that existing session. Explicit admission into existing campaigns is a further requirement.
 New class rules and custom model registration remain required work, using MM7's Dragoon as the class reference.
 
-The source now includes a native MM8 face/layer resolver, equipment fitting and five-member arm caches. All thirty
-accepted portrait identities remain distinct; two without supplied native body art use an explicit unavailable-body
-state with removable equipment icons. Native jewelry uses rectangular hit targets, while fitted layers share their
-transformed alpha masks with hit testing. Focused runtime tests and hidden fitting captures remain pending.
+The source now includes a native MM8 face/layer resolver, equipment fitting and five-member arm caches.
+All thirty accepted numeric face IDs remain distinct. The last two table slots lack supplied portrait and body art
+and use an explicit unavailable-body state with removable equipment icons when forced by a diagnostic.
+Native jewelry uses rectangular hit targets, while fitted layers share their transformed alpha masks with hit testing.
+Focused runtime tests and hidden fitting captures now pass.
 Native defeat continuation is also integrated in source: quest93 selects island or Ravenshore placement, only
 occupied bodies revive, and penalties preserve inactive records and independent item/NPC owners. Its unit and
 combat-driven integration checks are pending. Neither repair establishes arbitrary custom-model support.
@@ -1021,8 +1022,37 @@ without skips. The two-job build, affected-file style and hidden captures pass. 
 registered-appearance profile/rendering/save admission and installed Mac acceptance remain open. Installed apps and
 live profiles remain unchanged.
 
+## Complete native body and arm audit
+
+The owner-requested audit checks all 30 native face-table slots through eight inventory views: bare, one-handed,
+shield, weapon/shield, two-handed, dual wield, a complete ordinary outfit and jewelry detail. It also exercises all
+24 creation previews through actual face-arrow input while retaining the registered class. Each supplied body/arm
+binding decodes with visible foreground and the expected transparent background.
+
+The audit produces 240 native inventory scenes, 24 full creation frames and native-size review sheets. Every
+appearance and creation body is visually reviewed. All 26 articulated bodies and both precomposed Dragons have
+their required parts. The last two table slots have neither supplied portraits nor body artwork. Forcing those IDs
+in the diagnostic exercises explicit unavailable-body panels with equipped-item thumbnails. They are not two supplied characters
+with missing bodies. Native creation selects only the first 24 faces.
+
+The review finds creation hands extending over the panel border on some wider silhouettes. The creation window
+now fits the complete visible body-and-arm bounds with one shared transform and an inset. All 24 fresh creation
+frames pass rendered border-pixel checks. Native inventory scenes remain identical outside the cursor region.
+The arrow background and targeting-cursor background now use their correct palette-index masks, preserving the
+cursor foreground and black outline. A fresh inventory capture displays the arrow over an empty grid cell without
+an opaque rectangle.
+
+The final rerun passes all three isolated audit phases and records 58 private images, with visual review complete.
+The full regression checkpoint passes 1,888 units, 395 regular MM8 cases, five MM7 and 25 MM6 controls without skips.
+This verifies native body/arm assembly and selected ordinary equipment poses. Complete per-item fitting, every mood,
+platform scaling, arbitrary appearance admission and installed acceptance remain open. Installed apps and live
+profiles remain unchanged.
+
 ## Source
 
+- [Full native body and arm audit](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp),
+  [all-creation audit](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp),
+  [private-capture composition helpers](../test/Bin/GameTest/MM8PaperdollAuditHelpers.h)
 - [Appearance provider catalog](../src/Engine/MM8/MM8AppearanceCatalog.h),
   [appearance controls](../src/Engine/MM8/Tests/MM8AppearanceCatalog_ut.cpp)
 - [Registered creation input](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp),

@@ -672,6 +672,9 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
   failures.
 - [ ] **UI-04** Verify every native body, portrait, mood, equipment layer, weapon and accessory combination needed by
   vanilla classes.
+  Native body/arm coverage now has all 30 face-table slots in eight rendered views and all 24 creation previews.
+  The 28 supplied bodies pass. Two extra slots lack both portrait and body art and exercise fallback panels.
+  Complete mood, per-item fitting, equipment combinations and platform scales remain open.
 - [ ] **UI-05** Verify all five portraits, empty positions, HP/SP bars, selection, conditions and recovery indicators.
 - [ ] **UI-06** Verify left/right click, keyboard selection, drag/drop, double click, tooltips and popups on each
   surface.

@@ -385,3 +385,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   the creation panel color key and full-frame repaint. Live and durable custom appearance admission remain open.
 - 2026-12-02: MM8 native model contracts derive from selected item/body rules and shared live layer roles. Creation
   restores both arm pieces, with displayed human, Minotaur and Troll captures and a full unit/MM8 checkpoint.
+- 2026-12-02: Full MM8 body/arm review covers 240 native inventory scenes and all 24 creation previews. Whole-model
+  preview fitting and cursor transparency are corrected, with the two empty native face-table slots distinguished from supplied appearances.

@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <string>
 #include <charconv>
 #include <string_view>
 #include <system_error>
@@ -9,6 +11,7 @@
 #include "Testing/Game/GameTest.h"
 
 #include "MM8CreationTestHelpers.h"
+#include "MM8PaperdollAuditHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -180,4 +183,65 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_StartingFormAndSkillPageCapture) {
     EXPECT_NE(frame[60][460], Color(255, 0, 255)); // Other rooms keep their own authored backdrop colors.
     EXPECT_NE(frame[60][460], Color(0, 255, 255));
     writeOffscreenCapture(path, frame);
+}
+
+GAME_TEST(MM8RegisteredCreation, DISABLED_AllCreationBodiesAudit) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    Json report = {{"faces", Json::array()}};
+    const RgbaImage background = engine->resources()->localizedIcon("makeme.pcx");
+    std::array<RgbaImage, 4> sheets;
+    for (auto &sheet : sheets)
+        sheet = RgbaImage::solid(Color(0, 0, 0), 3 * 172, 2 * 402);
+    for (int step = 0; step < mm8::kStartingFaceCount; ++step) {
+        const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+        pParty->pCharacters.rosterAt(0).name = fmt::format("Audit {:02}", face);
+        EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), creation_test::starting());
+        game.pressGuiButton("PartyCreation_SkillsNext");
+        game.tick();
+        RgbaImage frame;
+        game.runGameRoutine([&] {
+            render->ClearTarget(Color(0, 0, 0));
+            render->BeginScene2D();
+            render->FillRect({0, 0, 640, 480}, Color(255, 0, 255));
+            pGUIWindow_CurrentMenu->Update();
+            render->flushAndScale();
+            frame = render->MakeFullScreenshot();
+            for (Color &pixel : frame.pixels()) pixel.a = 255;
+        });
+        int borderMismatches = 0;
+        const auto checkBorder = [&](int x, int y) {
+            const Color expected = background[y][x].a ? background[y][x] : Color(0, 0, 0);
+            const Color actual = frame[y][x];
+            borderMismatches += std::abs(int(actual.r) - expected.r) > 1 || std::abs(int(actual.g) - expected.g) > 1 ||
+                std::abs(int(actual.b) - expected.b) > 1;
+        };
+        for (int y = 55; y < 433; ++y) {
+            checkBorder(453, y);
+            checkBorder(627, y);
+        }
+        for (int x = 454; x < 626; ++x) {
+            checkBorder(x, 54);
+            checkBorder(x, 433);
+        }
+        EXPECT_EQ(borderMismatches, 0) << "Creation body overlaps its panel border for face " << face;
+        const std::string path = mm8PaperdollAuditPath(fmt::format("creation-{:02}.png", face));
+        writeOffscreenCapture(path.c_str(), frame);
+        RgbaImage &sheet = sheets[face / 6];
+        const Pointi tile(face % 3 * 172, face % 6 / 3 * 402);
+        mm8AuditPaste(&sheet, tile, frame, {70, 74, 128, 24});
+        mm8AuditPaste(&sheet, tile + Pointi(0, 24), frame, {454, 55, 172, 378});
+        report["faces"].push_back({{"face", face}, {"capture", path}, {"bare_layers", makeMM8BarePaperdollLayers(face).size()}, {"panel_border_mismatches", borderMismatches}});
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    for (int sheet = 0; sheet < sheets.size(); ++sheet) {
+        const std::string path = mm8PaperdollAuditPath(fmt::format("creation-sheet-{}.png", sheet));
+        writeOffscreenCapture(path.c_str(), sheets[sheet]);
+    }
+    mm8AuditWriteReport("creation", report);
+    EXPECT_EQ(report["faces"].size(), 24u);
 }

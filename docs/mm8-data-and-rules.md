@@ -634,6 +634,12 @@ Their source coverage does not establish full campaign or fresh-process post-def
 - Which of the 1.1 code-only fixes beyond Psychic Shock change rules.
 - The inn and dismissal screens, and how a recruit's starting equipment is placed when its skills don't allow it.
 
+## Cursor transparency
+
+MM8's arrow and crosshair use title-owned palette-index masks rather than the MM7 mask table. Their clear indices
+are distinct from the crosshair's black foreground outline. The resource provider clears the background without
+erasing that outline. This applies to the native arrow and the rendered targeting cursor.
+
 ## Source
 
 - [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h), [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp)

@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 #include <tuple>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -43,6 +44,7 @@
 #include "Utility/Exception.h"
 
 #include "OffscreenCaptureForTest.h"
+#include "MM8PaperdollAuditHelpers.h"
 
 static void createPaperdollHero(EngineController &game) {
     // Creates the MM8 hero with the default class and enters the first map.
@@ -658,6 +660,152 @@ GAME_TEST(MM8Paperdoll, SelectedNativeContractsCoverEveryFaceItemAndActualLayerR
     EXPECT_THROW(makeMM8NativeAppearanceRequirements(GameTitle::MM8, {"test:model", 1}, 30, *pItemTable), Exception);
 }
 
+static Json inspectNativeBodyParts(int face) {
+    const auto &art = mm8PaperdollFaces()[face];
+    Json row = {{"face", face}, {"model", art.model}, {"supplied_body", art.suppliedBody}, {"parts", Json::array()}, {"ok", true}};
+    if (!art.suppliedBody) {
+        row["status"] = "empty-native-face-slot";
+        return row;
+    }
+    const std::vector<std::pair<std::string, std::string>> pieces = art.model == 4 ?
+        std::vector<std::pair<std::string, std::string>>{{"precomposed-dragon", art.background}} :
+        std::vector<std::pair<std::string, std::string>>{{"body", art.body}, {"left-free", art.freeLeftArm},
+            {"left-closed", art.closedLeftHand}, {"left-two-handed", art.twoHandedLeftArm},
+            {"right-free", art.freeRightArm}, {"right-holding", art.holdingRightArm}, {"right-fingers", art.rightFingers}};
+    for (const auto &[role, image] : pieces) {
+        const auto &pixels = assets->getMM8PaperdollIcon(image, false)->rgba();
+        const size_t visible = std::ranges::count_if(pixels.pixels(), [](Color c) { return c.a != 0; });
+        const size_t transparent = pixels.pixels().size() - visible;
+        const bool valid = pixels && visible && (art.model == 4 || transparent);
+        EXPECT_TRUE(valid) << "Face " << face << " body part " << role;
+        row["parts"].push_back({{"role", role}, {"width", pixels.width()}, {"height", pixels.height()},
+            {"visible_pixels", visible}, {"transparent_pixels", transparent}, {"ok", valid}});
+        row["ok"] = row["ok"].get<bool>() && valid;
+    }
+    row["status"] = row["ok"].get<bool>() ? "native-art-present" : "unexpected-missing-or-opaque-art";
+    return row;
+}
+
+GAME_TEST(MM8Paperdoll, NativeCursorMasksClearBackgroundsAndPreserveVisibleOutlines) {
+    const auto arrow = engine->resources()->icon("micon1");
+    ASSERT_TRUE(arrow);
+    EXPECT_EQ(arrow[0][arrow.width() - 1].a, 0);
+    EXPECT_GT(std::ranges::count(arrow.pixels(), 0, &Color::a), 0);
+    EXPECT_GT(std::ranges::count(arrow.pixels(), Color(255, 255, 255)), 0);
+    EXPECT_GT(std::ranges::count(arrow.pixels(), Color(19, 19, 19)), 0);
+    const auto crosshair = engine->resources()->icon("micon2");
+    ASSERT_TRUE(crosshair);
+    EXPECT_EQ(crosshair[0][0].a, 0);
+    EXPECT_GT(std::ranges::count(crosshair.pixels(), 0, &Color::a), 0);
+    EXPECT_GT(std::ranges::count(crosshair.pixels(), Color(255, 255, 255)), 0);
+    EXPECT_GT(std::ranges::count(crosshair.pixels(), Color(0, 0, 0)), 0); // Its black outline is not the transparent index.
+}
+
+GAME_TEST(MM8Paperdoll, EverySuppliedNativeBodyAndArmPieceDecodesWithVisibleForeground) {
+    int articulated = 0, precomposed = 0, unavailable = 0;
+    Json report = {{"faces", Json::array()}};
+    for (int face = 0; face < mm8::kPortraitCount; ++face) {
+        const auto row = inspectNativeBodyParts(face);
+        report["faces"].push_back(row);
+        if (!row["supplied_body"].get<bool>()) ++unavailable;
+        else if (row["model"] == 4) ++precomposed;
+        else ++articulated;
+    }
+    EXPECT_EQ(articulated, 26);
+    EXPECT_EQ(precomposed, 2);
+    EXPECT_EQ(unavailable, 2);
+    if (std::getenv("MM8_PAPERDOLL_AUDIT_DIR"))
+        mm8AuditWriteReport("body-assets", report);
+}
+
+static void equipAuditType(Character *hero, ItemSlot slot, ItemType type) {
+    if (!mm8::canWearByAppearance(hero->uCurrentFace, type))
+        return;
+    ASSERT_TRUE(equipPaperdollItem(hero, slot, paperdollItemType(type)));
+}
+
+GAME_TEST(MM8Paperdoll, DISABLED_AllBodiesAndArmPosesAudit) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    createPaperdollHero(game);
+    fillPaperdollParty();
+    Character &hero = pParty->pCharacters[4];
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    openPaperdollInventory(game);
+    constexpr std::array<std::string_view, 8> labels = {"bare", "one-hand", "shield", "weapon-shield", "two-hand", "dual", "outfit", "jewelry"};
+    Json report = {{"faces", Json::array()}, {"scene_count", 0}, {"unexpected_art_failures", 0}};
+    for (int face = 0; face < mm8::kPortraitCount; ++face) {
+        SCOPED_TRACE(face);
+        if (ringscreenactive()) {
+            game.pressAndReleaseButton(BUTTON_LEFT, Pointi(615, 315));
+            game.tick();
+            ASSERT_FALSE(ringscreenactive());
+        }
+        hero.uCurrentFace = face;
+        hero.inventory.clear();
+        GameUI_ReloadPlayerPortraits(4, face);
+        game.tick();
+        Json row = inspectNativeBodyParts(face);
+        row["scenes"] = Json::array();
+        if (!row["ok"].get<bool>()) {
+            report["unexpected_art_failures"] = report["unexpected_art_failures"].get<int>() + 1;
+            report["faces"].push_back(row);
+            continue;
+        }
+        RgbaImage sheet = RgbaImage::solid(Color(0, 0, 0), 4 * 173, 2 * 401);
+        std::set<std::string> reached;
+        for (int stance = 0; stance < labels.size(); ++stance) {
+            hero.inventory.clear();
+            if (stance == 1 || stance == 3 || stance == 5 || stance >= 6)
+                equipAuditType(&hero, ITEM_SLOT_MAIN_HAND, ITEM_TYPE_SINGLE_HANDED);
+            if (stance == 2 || stance == 3 || stance >= 6)
+                equipAuditType(&hero, ITEM_SLOT_OFF_HAND, ITEM_TYPE_SHIELD);
+            if (stance == 4)
+                equipAuditType(&hero, ITEM_SLOT_MAIN_HAND, ITEM_TYPE_TWO_HANDED);
+            if (stance == 5)
+                equipAuditType(&hero, ITEM_SLOT_OFF_HAND, ITEM_TYPE_SINGLE_HANDED);
+            if (stance >= 6) {
+                for (ItemType type : {ITEM_TYPE_ARMOUR, ITEM_TYPE_BOW, ITEM_TYPE_HELMET, ITEM_TYPE_BELT, ITEM_TYPE_CLOAK,
+                                     ITEM_TYPE_GAUNTLETS, ITEM_TYPE_BOOTS, ITEM_TYPE_AMULET})
+                    equipAuditType(&hero, *mm8::equipSlot(type), type);
+                for (int ring = 0; ring < 6; ++ring)
+                    equipAuditType(&hero, ringSlot(ring), ITEM_TYPE_RING);
+            }
+            game.tick();
+            if (stance == 7 && mm8PaperdollFaces()[face].suppliedBody) {
+                game.pressAndReleaseButton(BUTTON_LEFT, Pointi(615, 315));
+                game.tick();
+                ASSERT_TRUE(ringscreenactive());
+            }
+            for (const auto &layer : makeMM8PaperdollLayers(hero, ringscreenactive())) {
+                if (!layer.appearancePose.empty())
+                    reached.insert(layer.appearancePose);
+            }
+            assertAppearanceContract(hero, ringscreenactive());
+            RgbaImage frame = mm8AuditInventoryFrame(game, fmt::format("{:02} {}", face, labels[stance]));
+            mm8AuditPaste(&sheet, {stance % 4 * 173, stance / 4 * 401}, frame, {467, 0, 173, 401});
+            row["scenes"].push_back({{"stance", labels[stance]}, {"equipped_items", hero.inventory.size()},
+                {"detail", ringscreenactive()}});
+            report["scene_count"] = report["scene_count"].get<int>() + 1;
+        }
+        row["reached_body_roles"] = reached;
+        if (mm8PaperdollFaces()[face].suppliedBody && mm8PaperdollFaces()[face].model != 4)
+            for (std::string_view role : {"body", "left-free", "left-closed", "left-two-handed", "right-free", "right-holding", "right-fingers"})
+                EXPECT_TRUE(reached.contains(std::string(role))) << face << " " << role;
+        const std::string path = mm8PaperdollAuditPath(fmt::format("paperdoll-{:02}.png", face));
+        writeOffscreenCapture(path.c_str(), sheet);
+        row["capture"] = path;
+        report["faces"].push_back(std::move(row));
+    }
+    mm8AuditWriteReport("paperdolls", report);
+    EXPECT_EQ(report["scene_count"], 240);
+    EXPECT_EQ(report["unexpected_art_failures"], 0);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+}
+
 GAME_TEST(MM8Paperdoll, DISABLED_AppearanceContractCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
@@ -678,6 +826,8 @@ GAME_TEST(MM8Paperdoll, DISABLED_AppearanceContractCapture) {
     game.tick();
     openPaperdollInventory(game);
     assertAppearanceContract(fifth, false);
+    game.pressAndReleaseButton(BUTTON_LEFT, {250, 200}); // Empty inventory cell makes cursor transparency visible.
+    game.tick();
     writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }
 

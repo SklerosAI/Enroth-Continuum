@@ -222,6 +222,7 @@ void ResourceManager::open(float saturation, float lightness, GameTitle gameTitl
     if (gameTitle == GameTitle::MM8) {
         _masks.icons["sprites.pcx"] = ResourceMask{MASK_COLOR, Color(0, 0, 255)};
         _masks.icons["makeme.pcx"] = ResourceMask{MASK_COLOR, Color(0, 255, 255)}; // Clear creation artwork behind the model room.
+        _masks.icons["micon1"].mode = MASK_ZERO; // Arrow background is index zero, despite the missing image flag.
         _masks.icons["magnif-b"].mode = MASK_ZERO; // Native UI blits skip index zero despite the missing image flag.
         _masks.icons["pending"] = ResourceMask{MASK_COLOR, Color(0, 252, 252)};
     }
@@ -360,6 +361,8 @@ RgbaImage ResourceManager::readIcon(const GameResourceArchive &archive, std::str
     }
 
     LodImage image = lod::decodeImage(archive.read(name));
+    if (_gameTitle == GameTitle::MM8 && name == "micon2")
+        image.palette.colors[255] = Color(); // Crosshair clear area. Preserve its distinct black outline at index2.
     if (_gameTitle == GameTitle::MM6 && mask.mode == MASK_DEFAULT && isMM6IconBackground(image.palette.colors[0]))
         mask.mode = MASK_ZERO; // Hands, buttons, tabs and class icons have no transparency flag but a cyan background.
     return makeRgbaImage(image.image, maskedPalette(image, mask));

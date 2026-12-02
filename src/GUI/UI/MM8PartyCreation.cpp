@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -150,7 +152,7 @@ void GUIWindow_MM8PartyCreation::Update() {
                         44 * _portrait->width() / _portrait->height(), 44});
     render->DrawQuad2D(_bodyBackground, Recti(Pointi(), _bodyBackground->size()), {454, 55, 172, 378});
     for (const auto &layer : _bodyLayers)
-        render->DrawQuad2D(layer.image.get(), layer.position);
+        render->DrawQuad2D(layer.image.get(), Recti(Pointi(), layer.image->size()), layer.rectangle);
     if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
         const std::string input = keyboardInputHandler->GetTextInput();
         if (input.find_first_not_of(' ') != std::string::npos)
@@ -335,6 +337,8 @@ void GUIWindow_MM8PartyCreation::loadPortrait() {
     const auto bare = makeMM8BarePaperdollLayers(face);
     std::vector<BodyLayer> body;
     Pointi offset;
+    Pointi minimum(std::numeric_limits<int>::max(), std::numeric_limits<int>::max());
+    Pointi maximum(std::numeric_limits<int>::min(), std::numeric_limits<int>::min());
     for (const auto &layer : bare) {
         RgbaImage pixels = engine->resources()->icon(layer.image);
         if (!pixels)
@@ -344,10 +348,31 @@ void GUIWindow_MM8PartyCreation::loadPortrait() {
         for (Color &pixel : pixels.pixels())
             if (pixel == Color(0, 252, 252))
                 pixel = Color();
-        body.push_back({layer.position, GraphicsImage::Create(std::move(pixels))});
+        for (int y = 0; y < pixels.height(); ++y)
+            for (int x = 0; x < pixels.width(); ++x)
+                if (pixels[y][x].a) {
+                    const Pointi point = layer.position + Pointi(x, y);
+                    minimum.x = std::min(minimum.x, point.x);
+                    minimum.y = std::min(minimum.y, point.y);
+                    maximum.x = std::max(maximum.x, point.x + 1);
+                    maximum.y = std::max(maximum.y, point.y + 1);
+                }
+        body.push_back({Recti(layer.position, pixels.size()), GraphicsImage::Create(std::move(pixels))});
     }
+    if (maximum.x <= minimum.x || maximum.y <= minimum.y)
+        throw Exception("MM8 creation body has no visible pixels");
+    // Fit the complete visible silhouette, not the torso image's transparent margins. Preserve every joint offset.
+    constexpr Recti viewport(456, 57, 168, 374); // Two-pixel inset within the native creation body panel.
+    const Sizei visible(maximum.x - minimum.x, maximum.y - minimum.y);
+    const double scale = std::min({1.0, double(viewport.w) / visible.w, double(viewport.h) / visible.h});
+    const Sizei fitted(std::lround(visible.w * scale), std::lround(visible.h * scale));
+    const Pointi origin(std::clamp(minimum.x + offset.x, viewport.x, viewport.x + viewport.w - fitted.w),
+                        std::clamp(minimum.y + offset.y, viewport.y, viewport.y + viewport.h - fitted.h));
+    const auto map = [&](Pointi point) {
+        return origin + Pointi(std::lround((point.x - minimum.x) * scale), std::lround((point.y - minimum.y) * scale));
+    };
     for (auto &layer : body)
-        layer.position += offset;
+        layer.rectangle = Recti(map(layer.rectangle.topLeft()), map(layer.rectangle.bottomRight()));
     _bodyLayers = std::move(body);
     _bodyBackground = assets->getIcon(mm8CreationBodyBackground(face));
     _loadedFace = face;

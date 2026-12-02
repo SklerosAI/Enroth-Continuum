@@ -323,7 +323,7 @@ std::array<MM8PaperdollFace, 30> decodeMM8PaperdollFaces(const mm8::Executable &
         // Native model selection at 0x43AFaf..0x43AFF4; sex defaults male for faces above 27.
         art.model = face == 20 || face == 21 ? 2 : face == 22 || face == 23 ? 3 :
             face == 24 || face == 25 ? 4 : face < 28 && rules.sexes[face] == SEX_FEMALE ? 1 : 0;
-        // The original archives supply no body/arm art for the last two portrait-only face rows.
+        // The last two native face-table slots have neither supplied portraits nor body/arm art.
         art.suppliedBody = face < 28;
     }
     return result;

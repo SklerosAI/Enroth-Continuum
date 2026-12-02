@@ -111,8 +111,9 @@ invent another sex or a promotion costume. Reusing an existing body shape may pe
 but a new head, hair or horns still needs helmet/collar occlusion review.
 
 MM8's creation preview needs the bare torso/legs and both relaxed arm pieces. It uses the inventory recipe's
-relative offsets and moves the three pieces together into the creation scene. A bare body image by itself leaves
-the arms missing. The room background remains a separate layer. See
+relative offsets and fits the complete visible silhouette into the creation scene with one shared transform.
+Transparent margins in a torso bitmap do not define the model bounds. A bare body image by itself leaves the arms
+missing. The room background remains a separate layer. See
 [the native bare-body recipe](../src/GUI/UI/MM8Paperdoll.cpp) and
 [the creation window](../src/GUI/UI/MM8PartyCreation.cpp).
 
@@ -224,8 +225,9 @@ A useful commission brief for a “Storm Lancer” would therefore contain:
 ## Renderer and registration work still required
 
 The MM8 source now has a native face/layer resolver and equipment path, and shared arm caches accommodate five
-members. It preserves all thirty accepted face IDs: twenty-eight have supplied native body layers;
-the other two show a neutral unavailable-body panel with removable equipment icons. A retained numeric face ID
+members. It preserves all thirty accepted numeric face IDs. Twenty-eight have supplied native body layers.
+The last two table slots lack both portrait and body art and show a neutral unavailable-body panel with removable
+equipment icons when explicitly selected. A retained numeric face ID
 does not guarantee installed portrait images; missing portrait art keeps a missing-art indicator instead of
 substituting another identity. Hidden fitting captures cover the native body, fallback and special skill rows;
 broader input verification remains pending. This does not establish arbitrary custom-model registration.

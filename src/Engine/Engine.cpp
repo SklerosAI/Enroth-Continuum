@@ -1115,7 +1115,7 @@ void Engine::SecondaryInitialization() {
         recruitRules.classForms = classForms;
         MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
             *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
-            makeMM8NpcHouseDomains(GameTitle::MM8, houseTable)};
+            makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, houseTable)};
         inputs.classForms = &*recruitRules.classForms;
         _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8, inputs, *ufs, recruitRules);
     }

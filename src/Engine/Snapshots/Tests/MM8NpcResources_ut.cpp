@@ -162,6 +162,103 @@ UNIT_TEST(MM8NpcResources, SelectedResidencesBindBeforeInitialOccupancyAndRemain
     EXPECT_THROW(makeMM8NpcHouseDomains(GameTitle::MM7, *houses), Exception);
 }
 
+UNIT_TEST(MM8NpcResources, SelectedStaticDefinitionsUseGreetingAndRawEventLabelIndexesOnly) {
+    auto source = provider();
+    std::array<NPCTopic, 1000> topics;
+    auto houses = std::make_unique<IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST>>();
+    (*houses)[static_cast<HouseId>(200)].name = "Authored residence";
+    source->pNPCGreetings[100].pGreeting1 = "First greeting";
+    source->pNPCGreetings[101].pGreeting2 = "Later greeting only";
+    source->pNPCGreetings.back().pGreeting1 = "Last authored greeting";
+    topics[170].pTopic = "Authored event label";
+    topics[171].pText = "Question/message text alone does not define an event";
+    topics.back().pTopic = "Last authored event label";
+    const auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, *houses);
+    EXPECT_EQ(domains.greetings, (std::vector<int>{100, 101, 205}));
+    EXPECT_EQ(domains.topics, (std::vector<uint32_t>{170, 999})); // Neither text index171 nor label index minus one.
+    EXPECT_EQ(domains.houses, std::vector<int>{200});
+    EXPECT_TRUE(domains.portraits.empty());
+    EXPECT_TRUE(domains.professions.empty());
+    EXPECT_TRUE(domains.news.empty());
+    source->pNPCData[550].greetingIndex = 101;
+    source->pNPCData[550].dialogue_6_evt_id = 170;
+    source->pNPCData[550].house = static_cast<HouseId>(200);
+    EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+    const auto captured = captureMM8NewSessionNpcs(GameTitle::MM8, *source, domains);
+    EXPECT_EQ(captured.dword(550, 28), 101u);
+    EXPECT_EQ(captured.dword(550, 60), 170u);
+    EXPECT_EQ(captured.dword(550, 20), 200u);
+}
+
+UNIT_TEST(MM8NpcResources, SelectedDefinitionSnapshotDoesNotExpandAfterStaticOrLiveEdits) {
+    auto source = provider();
+    std::array<NPCTopic, 1000> topics;
+    auto houses = std::make_unique<IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST>>();
+    source->pNPCGreetings[100].pGreeting1 = "Authored greeting";
+    topics[170].pTopic = "Authored event label";
+    topics[171].pText = "Text-only slot";
+    auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, *houses);
+    const auto context = makeMM8NpcContext(GameTitle::MM8, *source, domains);
+    source->pNPCData[550].greetingIndex = 100;
+    source->pNPCData[550].dialogue_6_evt_id = 170;
+    auto captured = captureMM8NewSessionNpcs(context, *source);
+    const auto original = bytes(captured.npcBytes());
+    MM8NpcState state;
+    applyMM8NpcState(captured, context, &state);
+    // Neither a live NPC edit nor later edits to the same selected tables can rederive an existing context.
+    source->pNPCGreetings[102].pGreeting1 = "Later definition";
+    topics[172].pTopic = "Later event label";
+    source->pNPCData[550].greetingIndex = 102;
+    source->pNPCData[550].dialogue_6_evt_id = 172;
+    domains.greetings.push_back(102);
+    domains.topics.push_back(172);
+    source->pNPCGreetings[100] = {};
+    topics[170] = {};
+    const NPCData allowed = state.records[550];
+    for (const auto &mutate : std::vector<std::function<void(NPCData *)>>{
+            [](auto *npc) { npc->greetingIndex = 102; },
+            [](auto *npc) { npc->greetingIndex = 103; }, // Still-default greeting row.
+            [](auto *npc) { npc->dialogue_6_evt_id = 172; },
+            [](auto *npc) { npc->dialogue_6_evt_id = 171; }, // Text-only row.
+            [](auto *npc) { npc->dialogue_6_evt_id = 169; }, // No one-based text/event alias.
+            [](auto *npc) { npc->dialogue_6_evt_id = 173; }, // Still-default topic row.
+            [](auto *npc) { npc->portraitId = 999999; },
+            [](auto *npc) { npc->fame = 1; },
+            [](auto *npc) { npc->field_24 = 1; },
+            [](auto *npc) { npc->newsTopic = 1; }}) {
+        state.records[550] = allowed;
+        mutate(&state.records[550]);
+        EXPECT_THROW(captureMM8NpcState(state, &captured), Exception);
+        EXPECT_EQ(bytes(captured.npcBytes()), original);
+    }
+    EXPECT_THROW(captureMM8NewSessionNpcs(context, *source), Exception);
+    state.records[550] = allowed;
+    captureMM8NpcState(state, &captured); // Removing source definitions does not invalidate their copied snapshot.
+    EXPECT_EQ(bytes(captured.npcBytes()), original);
+}
+
+UNIT_TEST(MM8NpcResources, UndefinedOrForeignSelectedDefinitionTablesRefuse) {
+    std::array<NPCGreeting, 206> greetings;
+    std::array<NPCTopic, 1000> topics;
+    auto houses = std::make_unique<IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST>>();
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    greetings[0].pGreeting1 = "NULL does not define a greeting";
+    topics[0].pTopic = "NULL does not define an event";
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    topics[170].pText = "Text is not a topic definition";
+    greetings[100].pGreeting1 = "Greeting";
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    topics[170].pTopic = "Event label";
+    for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
+        EXPECT_THROW(makeMM8NpcDefinitionDomains(title, greetings, topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, {}, topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, {}, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, std::span(greetings).first(205), topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, std::span(topics).first(999), *houses), Exception);
+    greetings = {};
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+}
+
 UNIT_TEST(MM8NpcResources, LateNameUnownedAndSentinelChangesLeavePreviousOutputAndProviderUntouched) {
     for (const auto &mutate : std::vector<std::function<void(NPCStats *)>>{
             [](auto *p) { p->pNPCData[550].name = "Unbound"; },

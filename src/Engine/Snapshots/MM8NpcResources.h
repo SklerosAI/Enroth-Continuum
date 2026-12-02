@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include "MM8NpcState.h"
 #include "Engine/Tables/HouseTable.h"
 
@@ -8,6 +10,15 @@
  * Unnamed/default table slots are not definitions. No live NPC values or global provider are consulted.
  */
 MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses);
+
+/**
+ * Copies definitions from the selected static MM8 greeting/topic/house tables before live quest edits. Only
+ * nonempty greetings, event-label pTopic rows and named houses define IDs; pText is not an event definition.
+ * Topic indices are raw native event IDs, not the one-based question/message text indices. No live NPC is read.
+ * Zero remains NULL. Foreign titles, non-native table shapes and undefined nonzero greeting/topic tables refuse.
+ */
+MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGreeting> greetings,
+    std::span<const NPCTopic> topics, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses);
 
 /**
  * Copies the matching MM8 authored table's 551 canonical rows and explicit ID domains. The provider must have

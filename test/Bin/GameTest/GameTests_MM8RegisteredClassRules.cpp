@@ -15,6 +15,7 @@
 #include "GUI/UI/NPCTopics.h"
 
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIDialogue.h"
 
 #include "Testing/Game/GameTest.h"
 
@@ -147,8 +148,8 @@ static void createRegisteredClassKnight(EngineController &game) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    game.tick(2);
-    game.goToGame(); // Close any authored arrival dialogue through the ordinary input helper.
+    game.tick(11); // Let the starting guard's authored arrival finish before later teacher input.
+    game.goToGame();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
 }
@@ -160,7 +161,7 @@ static void normalizeClassMathFixture(Character *hero) {
     hero->mm8CharacterBuffs.fill(SpellBuff{});
     pParty->pPartyBuffs.fill(SpellBuff{});
     hero->conditions.resetAll();
-    hero->_stats.fill(10);
+    hero->_stats.fill(13); // Native neutral stat bonus;10 gives -2.
     hero->_statBonuses.fill(0);
     hero->uLevel = 10;
     hero->sLevelModifier = 0;
@@ -202,7 +203,7 @@ GAME_TEST(MM8RegisteredClassRules, ActualGettersUseRegisteredRulesRatherThanTheK
         // Explicit class attachment fixture only. Production class-file admission and durable owner remain closed.
         hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
         ScopeGuard clearForm([&] { hero.mm8ClassForm.reset(); });
-        EXPECT_EQ(hero.GetMaxHealth(), 235); //123+7×(10+3×2), with native stat10 bonus0.
+        EXPECT_EQ(hero.GetMaxHealth(), 235); //123+7×(10+3×2), with native stat13 bonus0.
         EXPECT_EQ(hero.GetMaxMana(), 87); //31+4×(10+2×2), now Intellect-based despite the Knight shadow.
         EXPECT_NE(hero.GetMaxHealth(), nativeHealth);
         EXPECT_NE(hero.GetMaxMana(), nativeMana);
@@ -398,7 +399,7 @@ static void pressRegisteredTeacherTopic(EngineController &game, DialogueId topic
         if ((button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
             button->msg_param == std::to_underlying(topic))
             id = button->id;
-    ASSERT_FALSE(id.empty());
+    ASSERT_FALSE(id.empty()) << "Missing topic " << std::to_underlying(topic);
     game.pressGuiButton(id);
     game.tick();
 }
@@ -422,10 +423,12 @@ static void openRegisteredFireTeacher(EngineController &game) {
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_EQ(speakingNpcId, npcId);
     const auto fields = registeredTeacherEvents(pNPCStats->pNPCData[npcId]);
     const auto found = std::ranges::find(fields, 336);
     ASSERT_NE(found, fields.end());
     pressRegisteredTeacherTopic(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + (found - fields.begin())));
+    ASSERT_EQ(static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType(), DIALOGUE_MASTERY_TEACHER_OFFER);
 }
 
 static void replaceRegisteredProviderAtSameAddress() {
@@ -459,6 +462,7 @@ GAME_TEST(MM8RegisteredClassRules, TeacherUsesRegisteredCapsAndRefusesAChangedId
     ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
     createRegisteredClassKnight(game);
     for (int scenario = 0; scenario < 3; ++scenario) {
+        SCOPED_TRACE(scenario);
         auto &hero = pParty->pCharacters[0];
         hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
         hero.setSkillValue(SKILL_FIRE, CombinedSkillValue::novice(4));

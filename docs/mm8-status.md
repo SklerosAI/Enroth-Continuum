@@ -484,10 +484,16 @@ at their explicit reset boundary, and native/all-fifty/additional capture refuse
 ownership is connected. The full ABI rebuild passes, followed by 58 focused units, 19 MM8 controls, the regular MM7
 suite with its 37 expected feature skips, and 67 MM6 house controls. These changes preserve native wire structures.
 
-The source still admits native-compatible custom recruits only. Class-file activation, live rule consumers,
-class-rule consumers, promotion transactions and required class-state session publication remain open. The live
-teacher UI retains its native path until those owners are connected. These foundations do not close arbitrary class
-or model registration, original native-save continuation, installed acceptance or the complete campaign.
+The live-consumer batch connects copied form-driven recruit factories, HP/SP and skill calculations, resistances,
+artifact eligibility, primary attacks, labels, training prices and teacher quotes. Appearance restrictions stay
+separate from class rules. Zero effective ranks preserve learned state, including temporary ring overrides.
+Focused checks pass 77 units, 31 MM8 cases, 15 MM7 controls and six MM6 controls. One MM6 artwork-dependent case
+initially skips without its configured reference and passes when that reference is enabled. A deliberately restored
+native-shadow HP lookup fails the registered-rule counterexample. The outdoor capture matches the prior baseline.
+
+The source still admits native-compatible custom recruits only. Class-file activation, explicit promotion/quest
+bindings and required class-state session publication remain open integration gates. These foundations do not close
+arbitrary class or model registration, original native-save continuation, installed acceptance or the complete campaign.
 
 ## Source
 

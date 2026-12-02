@@ -333,3 +333,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Build-version definitions now affect only Engine.cpp, and standalone object compilation uses the shared cache.
 - 2026-12-01: SSD development adopts a six-worktree/agent/build ceiling and provisionally expands to 256 GB total
   with an 80 GiB compiler cache, pending clarification of the owner's 256 TB request.
+- 2026-12-01: MM8 copied class factories and live calculation, equipment, attack, UI and trainer consumers integrate
+  with focused native/custom counterexamples and shared-title controls. Production class admission remains closed.

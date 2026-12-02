@@ -777,12 +777,13 @@ These rows split the required class delivery into concrete steps. Completed deta
   Reject stale quoted identities and prevent the native API from accepting a custom form through its shadow.
 - [x] **CUSTOM-34** Verify value-owned form identity through Character copy/move, Zero, native apply and active/inactive
   capture refusal. The full ABI rebuild, focused native controls and applicable MM7/MM6 controls pass.
-- [ ] **CUSTOM-35** Route live HP/SP, Bodybuilding/Meditation contributions, mastery, effective ranks, resistances,
+- [x] **CUSTOM-35** Route live HP/SP, Bodybuilding/Meditation contributions, mastery, effective ranks, resistances,
   incoming damage, equipment/artifact eligibility and primary attacks through the selected form.
-- [ ] **CUSTOM-36** Route displayed class names/descriptions, skill offers, mastery guidance, level-training prices,
+- [x] **CUSTOM-36** Route displayed class names/descriptions, skill offers, mastery guidance, level-training prices,
   popup caps and all duplicate UI lookups through the same resolved identity/rules.
-- [ ] **CUSTOM-37** Integrate optional recruit form references and copied form-driven factories, including native16
-  parity, actual-year defaults, wounded overrides and strict missing/version/shadow refusal. Lane code is prepared.
+- [x] **CUSTOM-37** Integrate optional recruit form references and copied form-driven factories, including native16
+  parity, actual-year defaults, wounded overrides and strict missing/version/shadow refusal. Live class-file admission
+  remains gated by complete durable ownership and promotion/quest integration below.
 - [ ] **CUSTOM-38** Publish required class-state schema and owner together. Capture all retained identities, attach
   saved forms before rule-dependent staged validation and preserve native-only packet compatibility.
 - [ ] **CUSTOM-39** Activate the class-file loader and pack preflight through the ordinary selected-profile startup

@@ -148,12 +148,13 @@ Live source consumers resolve HP/SP, skill ceilings/ranks, resistance, artifact 
 through the selected catalog. Face/body equipment restrictions remain independent. A zero effective rank produces
 no effective mastery while preserving learned state. The Three Rings apply their temporary equipment projection
 after natural rank caps, including a class cap of zero. They preserve learned mastery when granting positive ranks.
-These consumer changes await central batch validation.
+Focused central checks cover native parity, registered counterexamples, zero ranks and temporary ring overrides.
 
 The source UI adapters resolve a character's exact form for labels, descriptions, training factors and mastery
 colors. Promotion guidance follows explicit catalog edges. Teacher quotes retain the form identity and immutable
 resource generation, and refuse a purchase after either changes, including replacement at the same bundle address.
-These consumers are part of the pending integration batch and do not activate production class-file admission.
+Input checks cover registered prices, mastery purchases and stale identity/provider refusal. These consumers do not
+activate production class-file admission.
 
 These helpers do not yet register a playable class. Session publication, class manifest loading
 and explicit promotion actions still need complete integration before a registered class is admitted.

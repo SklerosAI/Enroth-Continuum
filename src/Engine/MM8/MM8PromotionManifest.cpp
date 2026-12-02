@@ -117,8 +117,9 @@ std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const B
             PromotionQuestBindingDefinition definition;
             definition.scope = scope(row.at("scope"));
             const auto family = promotionQuestFamilyForEvent(definition.scope.eventId);
-            if (!family || (legacyKnight && *family != PromotionQuestFamily::KNIGHT))
-                throw Exception("MM8 promotion manifest contract does not admit this promotion family");
+            if (!family || (legacyKnight && (*family != PromotionQuestFamily::KNIGHT ||
+                definition.scope.nativeNpcId != promotionQuestFamilyProfile(PromotionQuestFamily::KNIGHT).initial.sites.front().nativeNpcId)))
+                throw Exception("MM8 promotion manifest contract does not admit this promotion family or scope");
             if (!row.at("participants").is_array())
                 throw Exception("MM8 promotion manifest participants must be an array");
             for (const auto &participant : row.at("participants")) {

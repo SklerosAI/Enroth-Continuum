@@ -101,7 +101,7 @@ struct PromotionQuestFamilyProfile {
     int completionQuestAddStep = -1;
     int secondaryCompletionQuest = 0;
     int secondaryCompletionQuestAddStep = -1;
-    std::array<PromotionQuestTopicAddress, 2> observedTopics;
+    std::array<PromotionQuestTopicAddress, 3> observedTopics;
     size_t observedTopicCount;
     std::array<PromotionQuestTopicWrite, 2> initialTopicWrites;
     size_t initialTopicWriteCount;
@@ -176,7 +176,8 @@ struct PromotionQuestParticipantBinding {
  * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur, Vampire, Dragon, Dark Elf and/or Lich families.
  * Exact selected decoded signatures of both global routes and actual NPC/room/map/column scope are owned by value.
  * No live globals, factory defaults, shadow aliases, quest effects, callbacks, RNG or class-file activation.
- * Each admitted family requires every compiled site of both routes, with independent explicit roles. Cleric, Minotaur, Vampire and Lich additionally seal their native bootstraps.
+ * Each admitted family requires every compiled site of both routes, with independent explicit roles.
+ * Original Knight pairs remain valid without relocation authority. Any relocated Knight site requires all seven sites. Cleric, Minotaur, Vampire and Lich additionally seal their native bootstraps.
  */
 class PromotionQuestBindingCatalog {
  public:

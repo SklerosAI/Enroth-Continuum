@@ -155,7 +155,7 @@ UNIT_TEST(MM8PromotionQuestStage, ReorderedFiveMemberPlanKeepsNativeAndExplicitC
     EXPECT_EQ(vacant.maxCharges, 19);
     EXPECT_EQ(vacant.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 165);
     EXPECT_EQ(stage.activeQuest, false);
-    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{735, 735}));
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{735, 735}));
     EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-4"); // Actual fifth slot carries party-owned feedback.
     EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLASS_SET), 2u);
     std::vector<int> feedbackSteps;
@@ -460,7 +460,7 @@ UNIT_TEST(MM8PromotionQuestStage, ClericFiveMembersUseExactRewardsOneGateAndOnly
         EXPECT_TRUE(patchFor(stage, roster).awards->honorary);
     }
     EXPECT_EQ(stage.activeQuest, false);
-    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{737, 0}));
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{737, 0}));
     ASSERT_TRUE(stage.heldItem);
     EXPECT_EQ(stage.heldItem->itemId, ITEM_NULL);
     EXPECT_EQ(stage.heldItem->maxCharges, 23);
@@ -701,7 +701,7 @@ UNIT_TEST(MM8PromotionQuestStage, TrollFiveMembersKeepItemsAndIndependentFollowu
     EXPECT_FALSE(stage.heldItem);
     EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR), 0u);
     EXPECT_EQ(stage.activeQuest, false);
-    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{612, 734}));
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{612, 734}));
     EXPECT_EQ(stage.feedback.back().step, 46);
     EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-50");
     for (const auto &effect : stage.feedback)
@@ -711,7 +711,7 @@ UNIT_TEST(MM8PromotionQuestStage, TrollFiveMembersKeepItemsAndIndependentFollowu
     EXPECT_EQ(input.heldItem.maxCharges, 23);
     EXPECT_EQ(input.heldItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 81);
     EXPECT_EQ(input.recipients[0].inventory.size(), 1);
-    EXPECT_EQ(input.npcTopics, (std::array<int, 2>{36, 734}));
+    EXPECT_EQ(input.npcTopics, (std::array<int, 3>{36, 734}));
     EXPECT_TRUE(input.visibleQuest);
     input.activeQuest = false; // Q68 is cleared, never invented as a completion prerequisite.
     EXPECT_EQ(mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input).replyTextId, 401);
@@ -775,7 +775,7 @@ UNIT_TEST(MM8PromotionQuestStage, TrollCompatibilityReadsEvolvingNativeZeroAndLa
     EXPECT_TRUE(patchFor(legacy, 0).awards->honorary);
     EXPECT_FALSE(patchFor(legacy, 0).inventory);
     EXPECT_FALSE(legacy.heldItem);
-    EXPECT_EQ(legacy.npcTopics, (std::array<int, 2>{612, 734}));
+    EXPECT_EQ(legacy.npcTopics, (std::array<int, 3>{612, 734}));
     EXPECT_EQ(input.recipients[0].identity, source);
     EXPECT_EQ(input.recipients[0].experience, 0u);
     input = trollSnapshot();
@@ -791,7 +791,7 @@ UNIT_TEST(MM8PromotionQuestStage, TrollCompatibilityReadsEvolvingNativeZeroAndLa
     EXPECT_EQ(input.recipients[0].identity, (mm8::ClassFormIdentity{6, std::nullopt}));
     EXPECT_EQ(input.recipients[0].experience, 0u);
     EXPECT_TRUE(input.activeQuest);
-    EXPECT_EQ(input.npcTopics, (std::array<int, 2>{36, 734}));
+    EXPECT_EQ(input.npcTopics, (std::array<int, 3>{36, 734}));
     input.quest22 = true;
     EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input), Exception);
 }
@@ -907,7 +907,7 @@ UNIT_TEST(MM8PromotionQuestStage, MinotaurFivePromotionsConsumeSixPairsAndKeepEx
     EXPECT_EQ(stage.activeQuest, false);
     EXPECT_EQ(stage.completionQuest, true);
     EXPECT_FALSE(stage.questBookFlashing); // Selected native completion text is empty in the ordinary route.
-    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{740, 0}));
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{740, 0}));
     EXPECT_EQ(stage.feedback.back().step, 64);
     EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-2"); // Fifth promotion reaches Party63.
     EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD), 0u);
@@ -1173,7 +1173,7 @@ UNIT_TEST(MM8PromotionQuestStage, VampireFivePromotionsConsumeSixPairsButQuestFe
     EXPECT_EQ(patchFor(stage, 50).experience, UINT64_C(4000000000));
     EXPECT_EQ(patchFor(stage, 0).inventory->size(), 0);
     EXPECT_EQ(input.recipients[0].inventory.size(), 12);
-    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{739, 0}));
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{739, 0}));
     EXPECT_EQ(stage.feedback.back().kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT);
     EXPECT_EQ(stage.feedback.back().step, 66);
     EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-50"); // Even a fifth promotion clears BEFORE Party67.
@@ -1399,7 +1399,7 @@ UNIT_TEST(MM8PromotionQuestStage, DragonFiniteStoryRepliesWorkAtEverySiteWithout
             EXPECT_EQ(stage.scope, current); // No native relocation is part of this detached reward plan.
             EXPECT_EQ(stage.before.quest21, input.quest21);
             EXPECT_EQ(stage.before.quest22, input.quest22);
-            EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{736, 736}));
+            EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{736, 736}));
             EXPECT_EQ(stage.activeQuest, false);
             EXPECT_TRUE(stage.before.visibleQuest); // Q75 stays separate from the cleared active Q74.
         }
@@ -1505,7 +1505,7 @@ UNIT_TEST(MM8PromotionQuestStage, DragonReplyOnlyLatePolicyCannotInheritFromAnot
     EXPECT_THROW((void)mm8::stagePromotionQuest(dragonScope(62, 2), catalog, classForms, program, input), Exception);
     EXPECT_EQ(input.recipients[0].experience, 0u);
     EXPECT_EQ(input.recipients[0].identity, (mm8::ClassFormIdentity{14, std::nullopt}));
-    EXPECT_EQ(input.npcTopics, (std::array<int, 2>{62, 62}));
+    EXPECT_EQ(input.npcTopics, (std::array<int, 3>{62, 62}));
     EXPECT_TRUE(input.activeQuest);
 }
 
@@ -1574,7 +1574,7 @@ UNIT_TEST(MM8PromotionQuestStage, DarkElfPublishesBothFlagsWithNewOnlyFeedbackAn
         EXPECT_EQ(stage.activeQuest, false);
         EXPECT_EQ(stage.completionQuest, true);
         EXPECT_EQ(stage.secondaryCompletionQuest, true);
-        EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{38, 733}));
+        EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{38, 733}));
         EXPECT_EQ(patchFor(stage, 0).identity, (mm8::ClassFormIdentity{11, std::nullopt}));
         EXPECT_EQ(patchFor(stage, 50).identity, target);
         EXPECT_EQ(patchFor(stage, 50).experience, 35000u);
@@ -1593,7 +1593,7 @@ UNIT_TEST(MM8PromotionQuestStage, DarkElfPublishesBothFlagsWithNewOnlyFeedbackAn
         if (!(prior & 2)) expected.push_back(43);
         EXPECT_EQ(steps, expected);
         EXPECT_EQ(stage.questBookFlashing.has_value(), prior != 3);
-        EXPECT_EQ(input.npcTopics, (std::array<int, 2>{25, 733})); // Pure staging leaves the source intact.
+        EXPECT_EQ(input.npcTopics, (std::array<int, 3>{25, 733})); // Pure staging leaves the source intact.
     }
 }
 
@@ -1721,7 +1721,7 @@ UNIT_TEST(MM8PromotionQuestStage, LichHeldJarAuthorizesEveryPrecheckWithoutReser
     EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR), 1u);
     EXPECT_EQ(stage.feedback.back().step, 78);
     EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-0");
-    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{742, 738}));
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 3>{742, 738}));
     EXPECT_EQ(stage.activeQuest, false);
     EXPECT_EQ(patchFor(stage, 0).inventory->size(), 0);
     // With the quest item held and jars in every selected inventory, its cursor cleanup precedes quest feedback.
@@ -1766,4 +1766,45 @@ UNIT_TEST(MM8PromotionQuestStage, LichFollowupAwardGatePrecedesJarChecksAndExclu
     EXPECT_FALSE(result.activeQuest);
     EXPECT_FALSE(result.npcTopics);
     EXPECT_EQ(feedbackCount(result, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_EXPERIENCE), 0u);
+}
+
+UNIT_TEST(MM8PromotionBindings, KnightOriginalPairKeepsItsAuthorityAndRelocationRequiresAllSevenExplicitSites) {
+    const auto program = QuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog original(GameTitle::MM8, classForms, program, bindings());
+    const auto definitions = relocatedKnightBindings();
+    ASSERT_EQ(definitions.size(), 7u);
+    const mm8::PromotionQuestBindingCatalog complete(GameTitle::MM8, classForms, program, definitions);
+    for (const auto &definition : definitions) {
+        EXPECT_EQ(complete.resolve(definition.scope, program, source).promotion->target, target);
+        if (definition.scope.nativeNpcId != 19)
+            EXPECT_THROW((void)original.resolve(definition.scope, program, source), Exception);
+    }
+    for (size_t missing = 0; missing < definitions.size(); ++missing) {
+        auto incomplete = definitions;
+        incomplete.erase(incomplete.begin() + missing);
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, incomplete), Exception);
+    }
+    auto wrong = definitions;
+    wrong.back().scope.eventId = 58; // The substitute resident authors only follow-up, never an initial reward.
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, wrong), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, KnightSubstituteFollowupOwnsItsFirstColumnAndInitialWritesNeverChangeIt) {
+    const auto program = QuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, relocatedKnightBindings());
+    auto input = snapshot();
+    input.npcTopics = {58, 58, 735};
+    const auto initial = mm8::stagePromotionQuest(relocatedKnightScope(58, 1), catalog, classForms, program, input);
+    EXPECT_EQ(initial.npcTopics, (std::array<int, 3>{735, 735, 735}));
+    input.npcTopics = *initial.npcTopics;
+    input.recipients[0].awards.honorary = true;
+    const auto followup = mm8::stagePromotionQuest(relocatedKnightScope(735, 3), catalog, classForms, program, input);
+    ASSERT_EQ(followup.recipients.size(), 1u);
+    EXPECT_EQ(patchFor(followup, 50).identity, target);
+    EXPECT_FALSE(followup.npcTopics);
+    EXPECT_FALSE(followup.activeQuest);
+    input.npcTopics[2] = 58;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(relocatedKnightScope(735, 3), catalog, classForms, program, input), Exception);
 }

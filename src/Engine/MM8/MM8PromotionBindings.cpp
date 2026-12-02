@@ -26,7 +26,13 @@ bool matchesSite(const PromotionQuestScope &scope, int eventId, const PromotionQ
 } // namespace
 
 const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family) {
-    static constexpr std::array knightSites = {PromotionQuestRouteSite{19, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv", 179, 58}};
+    static constexpr std::array knightSites = {
+        PromotionQuestRouteSite{19, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv", 179, 58},
+        PromotionQuestRouteSite{65, MM8NpcTopicSurface::HOUSE, 175, 175, 20, 2, "d09.blv", 0, 58},
+        PromotionQuestRouteSite{65, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv", 0, 58}};
+    static constexpr std::array knightFollowupSites = {
+        knightSites[0], knightSites[1], knightSites[2],
+        PromotionQuestRouteSite{64, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 0, "d16.blv", 0, 735}};
     static constexpr std::array clericSites = {PromotionQuestRouteSite{72, MM8NpcTopicSurface::HOUSE, 390, 390, 7, 2, "out07.odm", 390, 78}};
     static constexpr std::array trollInitialSites = {PromotionQuestRouteSite{56, MM8NpcTopicSurface::HOUSE, 339, 339, 4, 1, "out04.odm", 339, 36}};
     static constexpr std::array trollFollowupSites = {PromotionQuestRouteSite{80, MM8NpcTopicSurface::HOUSE, 339, 339, 4, 0, "out04.odm", 339, 734}};
@@ -43,13 +49,13 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
     static constexpr PromotionQuestFamilyProfile knight{
         .family = PromotionQuestFamily::KNIGHT,
         .initial = {58, knightSites},
-        .followup = {735, knightSites}, .bootstrapEvent = 0,
+        .followup = {735, knightFollowupSites}, .bootstrapEvent = 0,
         .nativeSourceClass = 4, .nativeTargetClass = 5,
         .promotionAward = 23, .honoraryAward = 24, .initialStoryPolicy = PromotionQuestInitialStoryPolicy::KNIGHT_Q22,
         .initialItemGates = {PromotionQuestItemGate{539, 6, 7}, PromotionQuestItemGate{}}, .initialItemGateCount = 1,
         .promotionItemRemovals = {PromotionQuestItemRemoval{539, 8}, PromotionQuestItemRemoval{}}, .promotionItemRemovalCount = 1,
         .activeQuest = 70, .visibleQuest = 73,
-        .observedTopics = {PromotionQuestTopicAddress{19, 2}, PromotionQuestTopicAddress{65, 2}}, .observedTopicCount = 2,
+        .observedTopics = {PromotionQuestTopicAddress{19, 2}, PromotionQuestTopicAddress{65, 2}, PromotionQuestTopicAddress{64, 0}}, .observedTopicCount = 3,
         .initialTopicWrites = {PromotionQuestTopicWrite{{19, 2}, 735, 59}, PromotionQuestTopicWrite{{65, 2}, 735, 60}},
         .initialTopicWriteCount = 2,
         .promotionExperience = 50000, .honoraryExperience = 35000,
@@ -599,11 +605,19 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
     }
     for (const auto &signature : state->signatures) {
         const auto &profile = promotionQuestFamilyProfile(signature.family);
-        for (const auto &event : {profile.initial, profile.followup})
-            for (const auto &site : event.sites)
+        const bool originalKnightOnly = signature.family == PromotionQuestFamily::KNIGHT &&
+            std::ranges::none_of(state->routes, [&](const auto &route) {
+                return promotionQuestFamilyForEvent(route.scope.eventId) == PromotionQuestFamily::KNIGHT &&
+                    route.scope.nativeNpcId != profile.initial.sites.front().nativeNpcId;
+            });
+        // Existing Knight packs retain their original pair. Opting into relocation requires all seven exact sites.
+        for (const auto &event : {profile.initial, profile.followup}) {
+            const auto required = originalKnightOnly ? event.sites.first(1) : event.sites;
+            for (const auto &site : required)
                 requireBinding(std::ranges::any_of(state->routes, [&](const auto &route) {
                     return matchesSite(route.scope, event.eventId, site);
                 }), "complete compiled site coverage for every admitted family");
+        }
     }
     _state = std::move(state);
 }

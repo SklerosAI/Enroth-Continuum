@@ -55,6 +55,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8DragonPromotions.cpp
         GameTests_MM8DragonProfile.cpp
         GameTests_MM8LichProfile.cpp
+        GameTests_MM8KnightRelocationProfile.cpp
+        GameTests_MM8KnightRelocations.cpp
         GameTests_MM8LichPromotions.cpp
         GameTests_MM8DarkElfPromotions.cpp
         GameTests_MM8DarkElfProfile.cpp

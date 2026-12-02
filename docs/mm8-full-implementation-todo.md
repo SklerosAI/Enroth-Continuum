@@ -844,7 +844,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   both completion flags, ordinary reply topic and distinct house follow-up. Its ordinary-file journey passes.
   Lich seals native jar branches and combines checked native Set transformations with explicit registered edges.
   Its ordinary-file journey passes. Shared native/staged cleanup
-  follows held, active and grid/equipment order. Additional relocated Knight scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
+  follows held, active and grid/equipment order. The relocated Knight extension now has seven explicit bindings, independent substitute-topic ownership and native
+  input checks. Its ordinary-file continuation is pending. Unsupported class-writing functions refuse before effects when registered characters could
   participate.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.

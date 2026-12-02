@@ -49,7 +49,7 @@ struct PromotionQuestSnapshot {
     bool secondaryCompletionQuestHasText = false;
     bool questBookFlashing = false; // Only read for families with an explicit completion quest.
     bool visibleQuest = false; // Knight/Troll quest-bit visibility, false for item-based families.
-    std::array<int, 2> npcTopics = {}; // Values ordered by profile.observedTopics; unused entries are zero.
+    std::array<int, 3> npcTopics = {}; // Values ordered by profile.observedTopics; unused entries are zero.
     bool promotionAwardHasText = false;
     bool honoraryAwardHasText = false;
 };
@@ -102,7 +102,7 @@ struct PromotionQuestStage {
     std::optional<bool> completionQuest;
     std::optional<bool> secondaryCompletionQuest;
     std::optional<bool> questBookFlashing;
-    std::optional<std::array<int, 2>> npcTopics; // Terminal observed values; live publication writes ONLY initialTopicWrites.
+    std::optional<std::array<int, 3>> npcTopics; // Terminal observed values; live publication writes ONLY initialTopicWrites.
     std::vector<PromotionQuestFeedback> feedback;
 };
 

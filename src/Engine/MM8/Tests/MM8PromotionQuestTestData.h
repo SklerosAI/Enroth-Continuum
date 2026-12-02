@@ -875,4 +875,28 @@ std::vector<mm8::PromotionQuestBindingDefinition> lichBindings() {
     return result;
 }
 
+mm8::PromotionQuestScope relocatedKnightScope(int event, size_t site) {
+    if (site == 0)
+        return scope(event);
+    if (site == 1)
+        return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, 65, MM8NpcTopicSurface::HOUSE, 175, 175, 20, 2, "d09.blv"};
+    if (site == 2)
+        return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, 65, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv"};
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, 64, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 0, "d16.blv"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> relocatedKnightBindings() {
+    std::vector<mm8::PromotionQuestBindingDefinition> result;
+    for (size_t site = 0; site < 4; ++site) {
+        for (const auto &definition : bindings()) {
+            if (site == 3 && definition.scope.eventId == 58)
+                continue; // The independently placed substitute authors only follow-up735 in its first column.
+            auto copied = definition;
+            copied.scope = relocatedKnightScope(copied.scope.eventId, site);
+            result.push_back(std::move(copied));
+        }
+    }
+    return result;
+}
+
 } // namespace

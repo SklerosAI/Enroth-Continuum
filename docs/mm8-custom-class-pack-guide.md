@@ -403,6 +403,21 @@ families independently or together. Every compiled site requires its own explici
 and behavior. The legacy Knight contract cannot admit Cleric scopes. The loader checks the
 original offer bootstrap and selected topic/reply resources before publishing either family.
 
+The original two-binding Knight example remains valid and authorizes only its original resident and scene.
+To enable relocated Knight rewards, use `native-house-promotions-v1` and declare all seven bindings with explicit
+participants. The compiled scenes are:
+
+| NPC | House | Map | Topic slot | Events |
+| --- | --- | --- | --- | --- |
+| 19 | 179 | 27 / `d16.blv` | 2 | 58 and 735 |
+| 65 | 175 | 20 / `d09.blv` | 2 | 58 and 735 |
+| 65 | 179 | 27 / `d16.blv` | 2 | 58 and 735 |
+| 64 | 179 | 27 / `d16.blv` | 0 | 735 only |
+
+All use global house scopes with both house fields equal to the house above. The original definitions of NPC64
+and NPC65 are unplaced, distinct from their current scenes. NPC64's follow-up column is independent of the two
+promoter columns, and the initial reward never rewrites it. A partial relocation set refuses admission.
+
 The Cleric offer bootstrap remains a separate native invocation. The initial reward route requires the native quest
 item, consumes one per promoted recipient while supply lasts, clears its quest bit and advances its topic. A lost
 item yields the native refusal reply. The follow-up gates on the first occupied member's promotion or honorary

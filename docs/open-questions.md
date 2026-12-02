@@ -139,7 +139,7 @@ mandatory headless acceptance gates.
   Lich preserves original jar branches and native transformations separately from registered edges through
   ordinary-file continuation. Additional relocated Knight scopes remain open. Unsupported class-writing
   functions refuse before effects when registered characters could participate. See
-  [MM8 status](mm8-status.md#lich-promotion-packs).
+  [MM8 status](mm8-status.md#relocated-knight-promotion-packs).
 - **Custom protagonist and appearance admission.** Ordinary class files now drive Inn admission, services,
   exact promotion and fresh-process continuation with native appearances. The starting-protagonist picker retains
   native classes, and arbitrary model providers remain open. See

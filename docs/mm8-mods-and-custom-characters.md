@@ -225,7 +225,9 @@ Promotion files use version 1, game `mm8` and a `bindings` array. Contract `nati
 complete audited Knight, Cleric, Troll, Minotaur, Vampire, Dragon, Dark Elf and/or Lich families. Legacy
 `native-knight-champion-house-v1` remains Knight-only. Each binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
 house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes and every compiled site require
-explicit independent bindings when active.
+explicit independent bindings when active. Original Knight packs can retain just their original pair, with no
+authority at relocated sites. Opting into any relocated Knight scope requires all seven explicit Knight bindings.
+The legacy Knight-only contract remains restricted to the original resident and scene.
 Registered source identities include native shadow, form ID and version. `promote` requires an exact declared target;
 `honorary` forbids a target. The selected program, map, authored NPC source, frozen topic domains and reply resources
 validate before the candidate is returned. Cleric admission also seals its original offer bootstrap and both future

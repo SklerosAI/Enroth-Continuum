@@ -915,8 +915,33 @@ Access, item and progression state remain explicit fixtures. Ordinary item acqui
 complete campaign coverage, original native-save imports, enhanced-Minotaur delivery, custom protagonist/model
 admission and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Relocated Knight promotion packs
+
+The Knight adapter now covers the original promoter, both relocated promoter scenes and the independent substitute
+who supplies follow-up while the promoter is away. The complete extension has seven exact bindings. Original
+Knight packs retain their two bindings and gain no relocation authority. The general contract admits relocation
+only with all seven explicit bindings, while the legacy Knight contract remains confined to its original scene.
+
+The selected native leave/reload scripts perform both promoter moves and the substitute's placement/removal.
+The reward observes three separate NPC topic fields but writes only its two authored promoter topics. An edit to
+the independent substitute topic stops an old feedback tail after terminal publication. The substitute's first
+column admits follow-up only, with first-member award gating, later-member promotion and no XP or topic changes.
+
+Actual native and registered input passes across all relocation scenes, including the original certificate/story
+sequence. The original-pair refusal at the council, independent substitute input and third-topic callback control
+pass. All 116 focused unit, 87 MM8 promotion/context, four MM7 and 21 MM6 controls pass without skips. An
+all-family pack validates all 25 explicit sites together. Hidden substitute-reply and promoted fifth-character
+sheet captures pass with native room playback and are visually inspected. Ordinary-file fresh-process
+continuation is the next pending gate.
+
+Access, alliance, item and progression state remain explicit fixtures. Ordinary quest acquisition, complete
+campaign coverage, native imports, enhanced-Minotaur delivery, custom protagonist/model admission and installed
+Mac acceptance remain open. Installed apps and live profiles remain unchanged.
+
 ## Source
 
+- [Relocated Knight input](../test/Bin/GameTest/GameTests_MM8KnightRelocations.cpp),
+  [ordinary-file Knight relocation](../test/Bin/GameTest/GameTests_MM8KnightRelocationProfile.cpp)
 - [Lich promotion input](../test/Bin/GameTest/GameTests_MM8LichPromotions.cpp),
   [ordinary-file Lich continuation](../test/Bin/GameTest/GameTests_MM8LichProfile.cpp)
 - [Dark Elf rescue and promotion input](../test/Bin/GameTest/GameTests_MM8DarkElfPromotions.cpp),

@@ -310,7 +310,8 @@ void assertUntouchedQuestRows(const Party &party, const Party &backup, bool ever
         SCOPED_TRACE(roster);
         const auto &actual = party.pCharacters.rosterAt(roster);
         const auto &original = backup.pCharacters.rosterAt(roster);
-        EXPECT_EQ(mm8::characterClassIdentity(actual), mm8::characterClassIdentity(original));
+        EXPECT_EQ(actual.classType, original.classType);
+        EXPECT_EQ(actual.mm8ClassForm, original.mm8ClassForm);
         EXPECT_EQ(actual.name, original.name);
         EXPECT_EQ(actual.health, original.health);
         EXPECT_EQ(actual.mana, original.mana);
@@ -469,7 +470,9 @@ void refuseQuestProfile(EngineController &game, QuestProfileProvider mode) {
     ASSERT_EQ(pParty->pCharacters.size(), source->pCharacters.size());
     for (size_t slot = 0; slot < source->pCharacters.size(); ++slot)
         EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), source->pCharacters.rosterIdAt(slot));
-    EXPECT_EQ(pParty->activeCharacterIndex(), source->activeCharacterIndex());
+    ASSERT_EQ(pParty->hasActiveCharacter(), source->hasActiveCharacter());
+    if (source->hasActiveCharacter())
+        EXPECT_EQ(pParty->activeCharacterIndex(), source->activeCharacterIndex());
     EXPECT_EQ(pParty->_questBits, source->_questBits);
     EXPECT_EQ(pParty->GetGold(), source->GetGold());
     EXPECT_EQ(pParty->architectRingClaimed, source->architectRingClaimed);

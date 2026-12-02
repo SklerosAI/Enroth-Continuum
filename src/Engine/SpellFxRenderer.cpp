@@ -704,6 +704,11 @@ float SpellFxRenderer::_4A806F_get_mass_distortion_value(Actor *pActor) {
 
 //----- (004A81CA) --------------------------------------------------------
 bool SpellFxRenderer::RenderAsSprite(SpriteObject *a2) {
+    // Native MM8's event cannon uses its selected560 descriptor/frame. The inherited unknown-projectile branch
+    // below replaces560 with collision particles and suppresses that sprite; other identities retain that behavior.
+    if (engine->gameTitle() == GameTitle::MM8 && a2->uSpellID == SPELL_MM8_CANNONBALL &&
+        !a2->mm8OpaqueSpellId && a2->spriteId == SPRITE_560)
+        return true;
     // SpellFxRenderer *v2; // ebx@1
     SpriteId result;  // eax@1
                  //  int v4; // eax@27

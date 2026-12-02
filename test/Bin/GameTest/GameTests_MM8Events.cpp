@@ -19,12 +19,20 @@
 #include "Engine/MM8/MM8ClassFormIdentity.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8QuestMutationSource.h"
+#include "Engine/MM8/MM8Resistance.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/Random/Random.h"
+#include "Engine/Snapshots/MM8CharacterResistances.h"
+#include "Engine/Snapshots/MM8CharacterSnapshot.h"
 #include "Engine/Snapshots/MM8DateSchedule.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Tables/AutonoteTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -312,14 +320,73 @@ static void selectClassEventTarget(EvtInterpreter *interpreter, EvtTargetCharact
     EXPECT_EQ(interpreter->executeInstruction(selection).type, EVT_FLOW_NEXT);
 }
 
-GAME_TEST(MM8Events, NativeClassSetAndAddRemainAssignmentsWithoutResettingLearnedStateOrVitals) {
+static void seedNativeClassMutation(Character &hero, int face = 1) {
+    hero.health = 17;
+    hero.mana = 7;
+    hero.uBirthYear = 1101;
+    hero.uSkillPoints = 29;
+    hero.uCurrentFace = face;
+    hero.uVoiceID = face == 1 ? 0 : 1; // Deliberately disagree: native Set chooses by face, not voice.
+    hero.uSex = face == 1 ? SEX_FEMALE : SEX_MALE;
+    hero.uPrevFace = 4;
+    hero.uPrevVoiceID = 5;
+    hero.setSkillValue(SKILL_FIRE, CombinedSkillValue(13, MASTERY_GRANDMASTER));
+    hero.setSpellKnown(*mm8::engineSpell(2), true);
+    hero.conditions.set(CONDITION_WEAK, Time::fromTicks(123));
+    for (const auto &binding : mm8::resistanceStorageBindings()) {
+        hero.*binding.base = mm8::resistanceStorage(100 + binding.nativeIndex);
+        hero.*binding.bonus = mm8::resistanceStorage(200 + binding.nativeIndex);
+    }
+    hero.sResFireBase = 3;
+    hero.sResAirBase = 20;
+    hero.sResWaterBase = mm8::resistanceStorage(65535);
+    hero.sResEarthBase = mm8::resistanceStorage(32768);
+    hero.sResPhysicalBase = 317;
+    hero.sResPhysicalBonus = 318;
+}
+
+static void expectNativeClassMutation(const Character &hero, const Character &before, bool lichSet) {
+    const int face = before.uCurrentFace == 1 ? 27 : 26;
+    EXPECT_EQ(hero.uCurrentFace, lichSet ? face : before.uCurrentFace);
+    EXPECT_EQ(hero.uVoiceID, lichSet ? face : before.uVoiceID);
+    EXPECT_EQ(hero.uPrevFace, lichSet ? before.uCurrentFace : before.uPrevFace);
+    EXPECT_EQ(hero.uPrevVoiceID, lichSet ? before.uVoiceID : before.uPrevVoiceID);
+    EXPECT_EQ(hero.uSex, before.uSex);
+    for (const auto &binding : mm8::resistanceStorageBindings()) {
+        uint16_t expected = mm8::resistanceWord(before.*binding.base);
+        if (lichSet && binding.nativeIndex <= 3)
+            expected = std::max<uint16_t>(20, expected);
+        if (lichSet && (binding.nativeIndex == 7 || binding.nativeIndex == 8))
+            expected = 65000;
+        EXPECT_EQ(mm8::resistanceWord(hero.*binding.base), expected) << binding.nativeIndex;
+        EXPECT_EQ(hero.*binding.bonus, before.*binding.bonus) << binding.nativeIndex;
+    }
+    EXPECT_EQ(hero.sResPhysicalBase, before.sResPhysicalBase);
+    EXPECT_EQ(hero.sResPhysicalBonus, before.sResPhysicalBonus);
+    EXPECT_EQ(hero.health, before.health);
+    EXPECT_EQ(hero.mana, before.mana);
+    EXPECT_EQ(hero.uBirthYear, before.uBirthYear);
+    EXPECT_EQ(hero.experience, before.experience);
+    EXPECT_EQ(hero.uSkillPoints, before.uSkillPoints);
+    EXPECT_EQ(hero._stats, before._stats);
+    EXPECT_EQ(hero._statBonuses, before._statBonuses);
+    EXPECT_EQ(hero.pActiveSkills, before.pActiveSkills);
+    EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
+    EXPECT_EQ(hero.bHaveSpell, before.bHaveSpell);
+    EXPECT_EQ(hero.mm8KnownSpells, before.mm8KnownSpells);
+    EXPECT_TRUE(mm8::sameQuestInventorySource(hero.inventory, before.inventory));
+    for (int condition = std::to_underlying(CONDITION_FIRST); condition <= std::to_underlying(CONDITION_LAST); ++condition)
+        EXPECT_EQ(hero.conditions.get(static_cast<Condition>(condition)), before.conditions.get(static_cast<Condition>(condition)));
+}
+
+GAME_TEST(MM8Events, NativeClassSetAndAddPreserveStateWithSetOnlyLichTransformation) {
     game.goToMainMenu();
     createHero(game);
     game.goToGame();
     game.runGameRoutine([&] {
         auto &hero = pParty->pCharacters[0];
         const Character original = hero;
-        ScopeGuard restore([&] { hero = original; });
+        ScopeGuard restore([&] { hero = original; GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace); });
         EvtInterpreter interpreter;
         selectClassEventTarget(&interpreter, CHOOSE_PLAYER1);
         for (EvtOpcode opcode : {EVENT_Set, EVENT_Add}) {
@@ -328,28 +395,141 @@ GAME_TEST(MM8Events, NativeClassSetAndAddRemainAssignmentsWithoutResettingLearne
                     SCOPED_TRACE(fmt::format("opcode={} source={} destination={}", std::to_underlying(opcode), source, destination));
                     hero = original;
                     hero.classType = *mm8::engineClass(source);
-                    hero.health = 17;
-                    hero.mana = 7;
-                    hero.uBirthYear = 1101;
-                    hero.uSkillPoints = 29;
-                    hero.setSkillValue(SKILL_FIRE, CombinedSkillValue(13, MASTERY_GRANDMASTER));
+                    seedNativeClassMutation(hero, source % 2);
                     const Character before = hero;
                     EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(opcode, destination)).type, EVT_FLOW_NEXT);
                     EXPECT_EQ(hero.classType, *mm8::engineClass(destination));
                     EXPECT_FALSE(hero.mm8ClassForm);
-                    EXPECT_EQ(hero.health, before.health);
-                    EXPECT_EQ(hero.mana, before.mana);
-                    EXPECT_EQ(hero.uBirthYear, before.uBirthYear);
-                    EXPECT_EQ(hero.experience, before.experience);
-                    EXPECT_EQ(hero.uSkillPoints, before.uSkillPoints);
-                    EXPECT_EQ(hero._stats, before._stats);
-                    EXPECT_EQ(hero.pActiveSkills, before.pActiveSkills);
-                    EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
-                    EXPECT_EQ(hero.bHaveSpell, before.bHaveSpell);
-                    EXPECT_EQ(hero.mm8KnownSpells, before.mm8KnownSpells);
+                    expectNativeClassMutation(hero, before, opcode == EVENT_Set && destination == 1);
                 }
             }
         }
+    });
+}
+
+GAME_TEST(MM8Events, DirectNativeSetTransformsByFaceAndRepeatedLichOverwritesPreviousAppearanceButAddDoesNot) {
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        const Character original = hero;
+        ScopeGuard restore([&] { hero = original; GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace); });
+        for (int face : {0, 1}) {
+            hero = original;
+            hero.classType = CLASS_MM8_DRAGON; // Native callee does not require Necromancer as the source.
+            seedNativeClassMutation(hero, face);
+            ASSERT_TRUE(mm8::addItemById(&hero.inventory, static_cast<ItemId>(539)));
+            const Character before = hero;
+            auto *random = application->component<EngineRandomComponent>();
+            const auto rng = random->captureGameplayState();
+            addEvtVariable(hero, VAR_Class, std::to_underlying(CLASS_MM8_LICH));
+            EXPECT_EQ(hero.classType, CLASS_MM8_LICH);
+            expectNativeClassMutation(hero, before, false);
+            setEvtVariable(hero, VAR_Class, std::to_underlying(CLASS_MM8_LICH));
+            expectNativeClassMutation(hero, before, true);
+            const int lichFace = face == 1 ? 27 : 26;
+            hero.uPrevFace = 6;
+            hero.uPrevVoiceID = 7;
+            setEvtVariable(hero, VAR_Class, std::to_underlying(CLASS_MM8_LICH));
+            EXPECT_EQ(hero.uCurrentFace, lichFace);
+            EXPECT_EQ(hero.uVoiceID, lichFace);
+            EXPECT_EQ(hero.uPrevFace, lichFace); // Repeated native Set is not an identity-equality no-op.
+            EXPECT_EQ(hero.uPrevVoiceID, lichFace);
+            EXPECT_EQ(random->captureGameplayState(), rng);
+        }
+    });
+}
+
+GAME_TEST(MM8Events, NativeLichSetTargetsTheFifthOrWholePartyAndLeavesInactiveBodiesUntouched) {
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->activeCharacterIndex();
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            GameUI_ReloadPlayerPortraits(0, pParty->pCharacters[0].uCurrentFace);
+        });
+        const std::array<size_t, 5> order = {7, 0, 12, 28, 49};
+        pParty->pCharacters.setActiveRosterIds(order);
+        pParty->setActiveCharacterIndex(0);
+        for (size_t slot = 0; slot < order.size(); ++slot) {
+            auto &body = pParty->pCharacters[slot];
+            body.classType = CLASS_MM8_NECROMANCER;
+            seedNativeClassMutation(body, slot % 2);
+        }
+        const auto before = pParty->pCharacters;
+        EvtInterpreter interpreter;
+        selectClassEventTarget(&interpreter, CHOOSE_PLAYER5);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 1)).type, EVT_FLOW_NEXT);
+        for (size_t slot = 0; slot < order.size(); ++slot) {
+            EXPECT_EQ(pParty->pCharacters[slot].classType, slot == 4 ? CLASS_MM8_LICH : CLASS_MM8_NECROMANCER);
+            expectNativeClassMutation(pParty->pCharacters[slot], before[slot], slot == 4);
+        }
+        const auto afterFifth = pParty->pCharacters;
+        auto *random = application->component<EngineRandomComponent>();
+        const auto rng = random->captureGameplayState();
+        selectClassEventTarget(&interpreter, CHOOSE_PARTY);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 1)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(random->captureGameplayState(), rng);
+        for (size_t slot = 0; slot < 4; ++slot) {
+            EXPECT_EQ(pParty->pCharacters[slot].classType, CLASS_MM8_LICH);
+            expectNativeClassMutation(pParty->pCharacters[slot], afterFifth[slot], true);
+        }
+        EXPECT_EQ(pParty->pCharacters[4].uPrevFace, afterFifth[4].uCurrentFace);
+        EXPECT_EQ(pParty->pCharacters[4].uPrevVoiceID, afterFifth[4].uVoiceID);
+        for (size_t roster = 0; roster < original.rosterSize(); ++roster)
+            if (!pParty->pCharacters.activeIndexForRoster(roster)) {
+                const auto &body = pParty->pCharacters.rosterAt(roster);
+                EXPECT_EQ(body.classType, before.rosterAt(roster).classType);
+                expectNativeClassMutation(body, before.rosterAt(roster), false);
+            }
+    });
+}
+
+GAME_TEST(MM8Events, TransformedNativeLichFieldsSurviveDetachedNativeCaptureApplyAndRecapture) {
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        const Character original = hero;
+        ScopeGuard restore([&] { hero = original; GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace); });
+        seedNativeClassMutation(hero);
+        hero.classType = CLASS_MM8_NECROMANCER;
+        const Character before = hero;
+        EvtInterpreter interpreter;
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 1)).type, EVT_FLOW_NEXT);
+        const auto backing = retainMM8NewSessionBacking(*pParty).character(0);
+        auto captured = backing;
+        captureMM8CharacterProgression(hero, captured, &captured);
+        captureMM8CharacterAppearance(hero, captured, mm8::portraitRules(), &captured);
+        captureMM8CharacterResistances(hero, captured, &captured);
+        captureMM8CharacterConditions(hero, captured, &captured);
+        EXPECT_EQ(captured.classType(), CLASS_MM8_LICH);
+        EXPECT_EQ(captured.face(), 27);
+        EXPECT_EQ(captured.voice(), 27);
+        EXPECT_EQ(captured.previousFace(), 1);
+        EXPECT_EQ(captured.previousVoice(), 0);
+        const auto fields = readMM8CharacterResistances(captured);
+        EXPECT_EQ(fields.base[0], 20);
+        EXPECT_EQ(fields.base[2], 65535);
+        EXPECT_EQ(fields.base[3], 32768);
+        EXPECT_EQ(fields.base[7], 65000);
+        EXPECT_EQ(fields.base[8], 65000);
+        Character restored = before;
+        applyMM8CharacterProgression(captured, &restored);
+        applyMM8CharacterAppearance(captured, mm8::portraitRules(), &restored);
+        applyMM8CharacterResistances(captured, &restored);
+        applyMM8CharacterConditions(captured, &restored);
+        expectNativeClassMutation(restored, before, true);
+        auto recaptured = captured;
+        captureMM8CharacterProgression(restored, recaptured, &recaptured);
+        captureMM8CharacterAppearance(restored, recaptured, mm8::portraitRules(), &recaptured);
+        captureMM8CharacterResistances(restored, recaptured, &recaptured);
+        captureMM8CharacterConditions(restored, recaptured, &recaptured);
+        EXPECT_TRUE(std::ranges::equal(captured.bytes(), recaptured.bytes()));
+        // Detached native-field roundtrip only; actual profile/fresh-process persistence remains a separate gate.
     });
 }
 
@@ -557,6 +737,8 @@ GAME_TEST(MM8Events, EmptyFixedSlotsSkipByDefaultAndCompatibilityTargetsNativeSt
                     if (slot < count) {
                         target = order[slot];
                     } else if (!fixed) {
+                        // Explicit port compatibility extension when native0 is inactive. The original dispatcher
+                        // resolves0 too, but native Set/Add class callees independently require an occupied receiver.
                         target = 0;
                     }
                     const auto beforeRng = random->captureGameplayState();

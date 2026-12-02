@@ -24,6 +24,8 @@
 #include "Engine/Evt/MM6QuestBitState.h"
 #include "Engine/Evt/MM8EvtRules.h"
 #include "Engine/MM8/MM8RosterActions.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Evt/MM6DayOfYear.h"
 #include "Engine/Evt/MM6MonthOfYear.h"
 #include "Engine/Evt/MM6PartyFlying.h"
@@ -1598,6 +1600,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             if (engine->gameTitle() == GameTitle::MM7 && engine->_currentLoadedMapId == MAP_COLONY_ZOD && _context.eventId == 376 &&
                 ir.data.variable_descr.type == VAR_PlayerItemInHands && pParty->_questBits[QBIT_TALKED_TO_ROLAND])
                 break; // Roland's cage script adds the key on every click, it never checks the quest bit.
+            if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_Class)
+                return executeMM8ClassAssignment(ir);
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
                 addEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value);
             break;
@@ -1734,6 +1738,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                 break;
             if (!validateVariableValue(ir))
                 break;
+            if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_Class)
+                return executeMM8ClassAssignment(ir);
             for (Character &character : iterateCharacters(_who, ir.data.variable_descr.type, grng))
                 setEvtVariable(character, ir.data.variable_descr.type, ir.data.variable_descr.value,
                                _context.source == EVT_SOURCE_GLOBAL && _context.eventId >= 71 && _context.eventId <= 76,
@@ -2370,6 +2376,44 @@ EvtContinuation EvtInterpreter::continuation(int step) const {
     EvtContext context = _context;
     context.duringMapLoad = false; // The loading screen is gone by the time the dialogue closes.
     return EvtContinuation(context, step);
+}
+
+EvtFlow EvtInterpreter::executeMM8ClassAssignment(const EvtInstruction &ir) {
+    std::vector<size_t> selected;
+    // Materialize the existing selector once, including its one native random choice when applicable.
+    for (Character &character : iterateCharacters(_who, VAR_Class, grng))
+        selected.push_back(pParty->pCharacters.rosterIdAt(pParty->pCharacters.activeIndexOf(&character)));
+    if (selected.empty())
+        return {EVT_FLOW_NEXT};
+    const auto refuse = [] {
+        engine->_statusBar->setEvent("This class change is unavailable for this character.");
+        return EvtFlow{EVT_FLOW_STOP};
+    };
+    const int target = *mm8::nativeClass(static_cast<Class>(ir.data.variable_descr.value));
+    std::vector<mm8::CharacterClassTransitionRequest> requests;
+    requests.reserve(selected.size());
+    for (size_t roster : selected) {
+        const auto &character = pParty->pCharacters.rosterAt(roster);
+        // Registered quest aliases require their own scoped route and prerequisite preflight.
+        if (character.mm8ClassForm)
+            return refuse();
+        requests.push_back({pParty->pCharacters.mm8BindingForRoster(roster).instanceId,
+            mm8::characterClassIdentity(character), {target, std::nullopt}});
+    }
+    auto assignment = mm8::prepareNativeCharacterClassAssignments(requests);
+    if (!assignment.commit())
+        return refuse();
+    // Instruction atomicity only: this does not roll back side effects from earlier quest instructions.
+    // Every selected identity is already published before any feedback can observe the changed party.
+    for (size_t roster : selected) {
+        auto &character = pParty->pCharacters.rosterAt(roster);
+        if (ir.opcode == EVENT_Set) {
+            character.PlayAwardSound_Anim();
+        } else {
+            character.PlayAwardSound_Anim97();
+        }
+    }
+    return {EVT_FLOW_NEXT};
 }
 
 bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {

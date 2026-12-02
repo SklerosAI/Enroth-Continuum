@@ -7,6 +7,7 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8Classes.h"
 
 #include "Engine/Mods/MinotaurCleric.h"
 
@@ -170,6 +171,8 @@ static bool CmpSkillValue(int valToCompare, CombinedSkillValue skillValue) {
 //----- (00449BB4) --------------------------------------------------------
 bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bool knightPromotion, bool clericPromotion) {
     if (engine->gameTitle() == GameTitle::MM8) {
+        if (VarNum == VAR_Class)
+            return !character.mm8ClassForm && pValue == std::to_underlying(character.classType);
         if (VarNum == VAR_RandomGold)
             return mm8::compareCurrency(UINT32_MAX, mm8::currencyWord(pValue));
         if (const auto binding = mm8::resistanceEventBinding(VarNum))
@@ -576,8 +579,20 @@ bool compareEvtVariable(Character &character, EvtVariable VarNum, int pValue, bo
     }
 }
 
+static void requireNativeMM8EventClass(const Character &character, int destination) {
+    if (character.mm8ClassForm || !mm8::nativeClass(character.classType) ||
+        destination < std::to_underlying(CLASS_FIRST_MM8) || destination > std::to_underlying(CLASS_LAST_MM8))
+        throw Exception("MM8 native event class assignment requires native identities, not registered form aliases");
+}
+
 //----- (0044A5CB) --------------------------------------------------------
 void setEvtVariable(Character &character, EvtVariable var_type, int var_value, bool knightPromotion, bool clericPromotion) {
+    if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_Class) {
+        requireNativeMM8EventClass(character, var_value);
+        character.classType = static_cast<Class>(var_value);
+        character.PlayAwardSound_Anim();
+        return;
+    }
     if (mutateMM8ResistanceEvent(character, EVENT_Set, var_type, var_value))
         return;
 
@@ -1175,6 +1190,12 @@ static void addJoinedSkillValue(Character &character, Skill skill, int joinedVal
 
 //----- (0044AFFB) --------------------------------------------------------
 void addEvtVariable(Character &character, EvtVariable var_type, signed int val) {
+    if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_Class) {
+        requireNativeMM8EventClass(character, val);
+        character.classType = static_cast<Class>(val);
+        character.PlayAwardSound_Anim97();
+        return;
+    }
     if (mutateMM8ResistanceEvent(character, EVENT_Add, var_type, val))
         return;
 

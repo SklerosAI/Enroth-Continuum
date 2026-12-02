@@ -92,6 +92,9 @@ class EvtInterpreter {
       */
      [[nodiscard]] EvtContinuation continuation(int step) const;
 
+     /** MM8 native class assignment validates the whole selected instruction before any identity or feedback. */
+     [[nodiscard]] EvtFlow executeMM8ClassAssignment(const EvtInstruction &ir);
+
      /**
       * Logs an error naming the event and step when the command's value is out of range for its variable.
       *

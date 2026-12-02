@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -8,20 +9,28 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/EvtVariables.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/MM8/MM8ClassFormIdentity.h"
+#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8DateSchedule.h"
 #include "Engine/Tables/AutonoteTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/Books/AutonotesBook.h"
 #include "GUI/UI/UIChest.h"
+#include "GUI/UI/UIStatusBar.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Exception.h"
 #include "Utility/ScopeGuard.h"
@@ -284,4 +293,210 @@ GAME_TEST(MM8Events, DateBankRegistersInSourceOrderAndInputEnablesRetainedTimer)
     EXPECT_EQ(snapshotMM8DateSchedule(), before);
     EXPECT_THROW(enableMM8DateTimer(0x3DFF, true), Exception);
     EXPECT_EQ(snapshotMM8DateSchedule(), before);
+}
+
+static EvtInstruction classEventInstruction(EvtOpcode opcode, int nativeDestination) {
+    EvtInstruction instruction(opcode);
+    instruction.data.variable_descr.type = VAR_Class;
+    instruction.data.variable_descr.value = std::to_underlying(*mm8::engineClass(nativeDestination));
+    instruction.target_step = 17;
+    return instruction;
+}
+
+static void selectClassEventTarget(EvtInterpreter *interpreter, EvtTargetCharacter target) {
+    EvtInstruction selection(EVENT_ForPartyMember);
+    selection.who = target;
+    EXPECT_EQ(interpreter->executeInstruction(selection).type, EVT_FLOW_NEXT);
+}
+
+GAME_TEST(MM8Events, NativeClassSetAndAddRemainAssignmentsWithoutResettingLearnedStateOrVitals) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        const Character original = hero;
+        ScopeGuard restore([&] { hero = original; });
+        EvtInterpreter interpreter;
+        selectClassEventTarget(&interpreter, CHOOSE_PLAYER1);
+        for (EvtOpcode opcode : {EVENT_Set, EVENT_Add}) {
+            for (int source = 0; source < mm8::kClassCount; ++source) {
+                for (int destination = 0; destination < mm8::kClassCount; ++destination) {
+                    SCOPED_TRACE(fmt::format("opcode={} source={} destination={}", std::to_underlying(opcode), source, destination));
+                    hero = original;
+                    hero.classType = *mm8::engineClass(source);
+                    hero.health = 17;
+                    hero.mana = 7;
+                    hero.uBirthYear = 1101;
+                    hero.uSkillPoints = 29;
+                    hero.setSkillValue(SKILL_FIRE, CombinedSkillValue(13, MASTERY_GRANDMASTER));
+                    const Character before = hero;
+                    EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(opcode, destination)).type, EVT_FLOW_NEXT);
+                    EXPECT_EQ(hero.classType, *mm8::engineClass(destination));
+                    EXPECT_FALSE(hero.mm8ClassForm);
+                    EXPECT_EQ(hero.health, before.health);
+                    EXPECT_EQ(hero.mana, before.mana);
+                    EXPECT_EQ(hero.uBirthYear, before.uBirthYear);
+                    EXPECT_EQ(hero.experience, before.experience);
+                    EXPECT_EQ(hero.uSkillPoints, before.uSkillPoints);
+                    EXPECT_EQ(hero._stats, before._stats);
+                    EXPECT_EQ(hero.pActiveSkills, before.pActiveSkills);
+                    EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
+                    EXPECT_EQ(hero.bHaveSpell, before.bHaveSpell);
+                    EXPECT_EQ(hero.mm8KnownSpells, before.mm8KnownSpells);
+                }
+            }
+        }
+    });
+}
+
+GAME_TEST(MM8Events, ClassInstructionUsesTheFifthFixedActivePartyAndSingleRandomSelections) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        ScopeGuard restore([&] { pParty->pCharacters = original; pParty->setActiveCharacterIndex(active); });
+        const std::array<size_t, 5> members = {0, 2, 5, 7, 49};
+        const auto resetMembers = [&] {
+            for (size_t roster : members) {
+                pParty->pCharacters.rosterAt(roster).classType = CLASS_MM8_KNIGHT;
+                pParty->pCharacters.rosterAt(roster).mm8ClassForm.reset();
+            }
+            pParty->pCharacters.setActiveRosterIds(members);
+            pParty->setActiveCharacterIndex(3);
+        };
+        resetMembers();
+        EvtInterpreter interpreter;
+        selectClassEventTarget(&interpreter, CHOOSE_PLAYER5);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 2)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(49).classType, CLASS_MM8_CLERIC);
+        for (size_t slot = 0; slot < 4; ++slot)
+            EXPECT_EQ(pParty->pCharacters[slot].classType, CLASS_MM8_KNIGHT);
+        selectClassEventTarget(&interpreter, CHOOSE_ACTIVE);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Add, 5)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(7).classType, CLASS_MM8_CHAMPION);
+        resetMembers();
+        auto *random = application->component<EngineRandomComponent>();
+        const auto before = random->captureGameplayState();
+        const size_t chosen = grng->random(static_cast<int>(members.size()));
+        const auto afterOneChoice = random->captureGameplayState();
+        random->restoreGameplayState(before);
+        selectClassEventTarget(&interpreter, CHOOSE_RANDOM);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Add, 3)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(random->captureGameplayState(), afterOneChoice);
+        for (size_t slot = 0; slot < members.size(); ++slot)
+            EXPECT_EQ(pParty->pCharacters[slot].classType, slot == chosen ? CLASS_MM8_PRIEST_OF_LIGHT : CLASS_MM8_KNIGHT);
+        selectClassEventTarget(&interpreter, CHOOSE_PARTY);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 0)).type, EVT_FLOW_NEXT);
+        for (const auto &character : pParty->pCharacters)
+            EXPECT_EQ(character.classType, CLASS_MM8_NECROMANCER);
+        pParty->pCharacters.setActiveRosterIds({});
+        pParty->setActiveCharacterIndex(-1);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Add, 4)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(49).classType, CLASS_MM8_NECROMANCER); // Empty party selection is still a no-op.
+    });
+}
+
+GAME_TEST(MM8Events, UnboundRegisteredClassRefusesTheWholeInstructionAndNeverAliasesItsNativeShadow) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const auto global = engine->_globalEventMap;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->_globalEventMap = global;
+        });
+        const std::array<size_t, 5> members = {0, 2, 5, 7, 49};
+        for (size_t roster : members)
+            pParty->pCharacters.rosterAt(roster).classType = CLASS_MM8_KNIGHT;
+        pParty->pCharacters.setActiveRosterIds(members);
+        pParty->setActiveCharacterIndex(0);
+        auto &last = pParty->pCharacters.rosterAt(49);
+        // Explicit identity-only negative fixture. An unbound native command must refuse any registered identity
+        // before consulting its provider or using its wire shadow. No fixture refs survive into a drawn frame.
+        last.mm8ClassForm = mm8::ClassFormRef{"test.evt:registered", 1};
+        const auto ref = last.mm8ClassForm;
+        const int health = last.health;
+        const auto skills = last.pActiveSkills;
+        EvtInterpreter interpreter;
+        selectClassEventTarget(&interpreter, CHOOSE_PARTY);
+        for (EvtOpcode opcode : {EVENT_Set, EVENT_Add}) {
+            EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(opcode, 5)).type, EVT_FLOW_STOP);
+            for (size_t roster : members)
+                EXPECT_EQ(pParty->pCharacters.rosterAt(roster).classType, CLASS_MM8_KNIGHT);
+            EXPECT_EQ(last.mm8ClassForm, ref);
+            EXPECT_EQ(last.health, health);
+            EXPECT_EQ(last.pActiveSkills, skills);
+            EXPECT_EQ(engine->_statusBar->get(), "This class change is unavailable for this character.");
+        }
+        EXPECT_THROW(setEvtVariable(last, VAR_Class, std::to_underlying(CLASS_MM8_CHAMPION)), Exception);
+        EXPECT_THROW(addEvtVariable(last, VAR_Class, std::to_underlying(CLASS_MM8_CHAMPION)), Exception);
+        EXPECT_EQ(last.classType, CLASS_MM8_KNIGHT);
+        EXPECT_EQ(last.mm8ClassForm, ref);
+        EXPECT_FALSE(compareEvtVariable(last, VAR_Class, std::to_underlying(CLASS_MM8_KNIGHT)));
+        selectClassEventTarget(&interpreter, CHOOSE_PLAYER5);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)).type, EVT_FLOW_NEXT);
+        last.mm8ClassForm.reset();
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)).type, EVT_FLOW_JUMP);
+        for (int invalid : std::array<int, 3>{std::to_underlying(CLASS_KNIGHT),
+            std::to_underlying(CLASS_MM8_CHAMPION) + 256, std::to_underlying(CLASS_MM8_CHAMPION) - 256}) {
+            EXPECT_THROW(setEvtVariable(last, VAR_Class, invalid), Exception);
+            EXPECT_THROW(addEvtVariable(last, VAR_Class, invalid), Exception);
+            EXPECT_EQ(last.classType, CLASS_MM8_KNIGHT);
+        }
+        // The ordinary topic check must use the same nonaliasing rule, even when a shadow would satisfy it.
+        for (size_t roster : members)
+            pParty->pCharacters.rosterAt(roster).mm8ClassForm = ref;
+        auto *random = application->component<EngineRandomComponent>();
+        const auto before = random->captureGameplayState();
+        (void)grng->random(static_cast<int>(members.size()));
+        const auto afterOneChoice = random->captureGameplayState();
+        random->restoreGameplayState(before);
+        selectClassEventTarget(&interpreter, CHOOSE_RANDOM);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 5)).type, EVT_FLOW_STOP);
+        EXPECT_EQ(random->captureGameplayState(), afterOneChoice);
+        const std::string topic = dateEventRecord(1800, 0, EVENT_OnCanShowDialogItemCmp, {2, 0, 4, 0, 0, 0, 3}) +
+            dateEventRecord(1800, 1, EVENT_SetCanShowDialogItem, {0}) + dateEventRecord(1800, 2, EVENT_EndCanShowDialogItem, {0}) +
+            dateEventRecord(1800, 3, EVENT_SetCanShowDialogItem, {1}) + dateEventRecord(1800, 4, EVENT_EndCanShowDialogItem, {0});
+        engine->_globalEventMap = EvtProgram::load(Blob::fromString(topic), GameTitle::MM8);
+        EXPECT_FALSE(canShowTopic(1800));
+        last.mm8ClassForm.reset();
+        EXPECT_TRUE(canShowTopic(1800));
+    });
+}
+
+GAME_TEST(MM8Events, RefusedClassInstructionStopsLaterRewardsWithoutClaimingEarlierQuestRollback) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const auto program = engine->_localEventMap;
+        const int oldValue = engine->_persistentVariables.mapVars[0];
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->_localEventMap = program;
+            engine->_persistentVariables.mapVars[0] = oldValue;
+        });
+        pParty->pCharacters[0].mm8ClassForm = mm8::ClassFormRef{"test.evt:registered", 1};
+        engine->_persistentVariables.mapVars[0] = 0;
+        // This is deliberately an instruction guard, not whole-quest preflight. The earlier write remains and
+        // the later one never executes. Audited promotion routes must preflight before their first side effect.
+        const std::string source = dateEventRecord(1800, 0, EVENT_Set, {0x7D, 0, 9, 0, 0, 0}) +
+            dateEventRecord(1800, 1, EVENT_Set, {2, 0, 5, 0, 0, 0}) +
+            dateEventRecord(1800, 2, EVENT_Set, {0x7D, 0, 10, 0, 0, 0}) + dateEventRecord(1800, 3, EVENT_Exit, {0});
+        engine->_localEventMap = EvtProgram::load(Blob::fromString(source), GameTitle::MM8);
+        runEvent(EvtContext(EVT_SOURCE_MAP, 1800));
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 9);
+        EXPECT_EQ(pParty->pCharacters[0].mm8ClassForm, (mm8::ClassFormRef{"test.evt:registered", 1}));
+        EXPECT_EQ(engine->_statusBar->get(), "This class change is unavailable for this character.");
+    });
 }

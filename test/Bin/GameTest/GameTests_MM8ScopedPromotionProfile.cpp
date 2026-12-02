@@ -14,6 +14,7 @@
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
@@ -467,7 +468,14 @@ void refuseQuestProfile(EngineController &game, QuestProfileProvider mode) {
     EXPECT_EQ(gameTimer->time(), clock);
     EXPECT_EQ(gameTimer->isPaused(), paused);
     EXPECT_EQ(current_screen_type, screen);
-    EXPECT_EQ(pParty->pCharacters.mm8Bindings(), bindings);
+    const auto &actualBindings = pParty->pCharacters.mm8Bindings();
+    ASSERT_EQ(actualBindings.size(), bindings.size());
+    for (size_t index = 0; index < bindings.size(); ++index) {
+        EXPECT_EQ(actualBindings[index].instanceId, bindings[index].instanceId);
+        EXPECT_EQ(actualBindings[index].definitionId, bindings[index].definitionId);
+        EXPECT_EQ(actualBindings[index].definitionVersion, bindings[index].definitionVersion);
+        EXPECT_EQ(actualBindings[index].rosterIndex, bindings[index].rosterIndex);
+    }
     ASSERT_EQ(pParty->pCharacters.size(), source->pCharacters.size());
     for (size_t slot = 0; slot < source->pCharacters.size(); ++slot)
         EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), source->pCharacters.rosterIdAt(slot));

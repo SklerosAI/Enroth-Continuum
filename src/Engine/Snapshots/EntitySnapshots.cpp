@@ -1955,6 +1955,7 @@ static std::optional<SpellId> engineMM8SpriteSpell(int32_t native) {
         case 133: return SPELL_BOW_ARROW;
         case 134: return SPELL_101;
         case 135: return SPELL_BLASTER_PROJECTILE;
+        case 136: return SPELL_MM8_CANNONBALL;
         case 137: return SPELL_DRAGON_RANGED_ATTACK;
         default: break;
     }
@@ -1968,6 +1969,7 @@ static int32_t nativeMM8SpriteSpell(int32_t semantic) {
         case SPELL_BOW_ARROW: return 133;
         case SPELL_101: return 134;
         case SPELL_BLASTER_PROJECTILE: return 135;
+        case SPELL_MM8_CANNONBALL: return 136;
         case SPELL_DRAGON_RANGED_ATTACK: return 137;
         default: break;
     }

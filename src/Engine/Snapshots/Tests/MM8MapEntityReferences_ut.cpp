@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -308,4 +309,56 @@ UNIT_TEST(MM8MapEntityReferences, AdditionalCharacterSourcesRequireAnExplicitVal
     EXPECT_NO_THROW(validateMM8MapEntityReferences(actors, sprites, context, shape));
     shape.nativeRosterCount = 49;
     EXPECT_THROW(validateMM8MapEntityReferences({}, {}, context, shape), Exception);
+}
+
+UNIT_TEST(MM8MapEntityReferences, ActiveCannonRequiresItsOwnedEventPacketAndFirstDescriptor) {
+    auto bindings = referenceBindings();
+    bindings.objects = {{0, 0, true, false}, {560, 1, false, true}, {560, 2, false, true}, {561, 1, false, false}};
+    bindings.spells.push_back(std::to_underlying(SPELL_MM8_CANNONBALL));
+    const MM8MapEntityContext context(GameTitle::MM8, bindings);
+    SpriteObject_MM7 cannon{};
+    cannon.spriteId = 560;
+    cannon.objectDescId = 1;
+    cannon.uAttributes = std::to_underlying(SPRITE_IGNORE_RANGE);
+    cannon.uSpellID = std::to_underlying(SPELL_MM8_CANNONBALL);
+    cannon.spell_level = 1;
+    cannon.spell_skill = std::to_underlying(MASTERY_EXPERT);
+    cannon.spell_caster_pid = Pid::sprite(1000).packed();
+    const auto check = [&](const SpriteObject_MM7 &sprite) {
+        const std::array sprites = {sprite};
+        validateMM8MapEntityReferences({}, sprites, context, referenceShape());
+    };
+    EXPECT_NO_THROW(check(cannon));
+    const std::vector<std::function<void(SpriteObject_MM7 &)>> invalid = {
+        [](auto &s) { s.spell_caster_pid = Pid(OBJECT_Character, 0).packed(); },
+        [](auto &s) { s.spell_caster_pid = Pid::sprite(0).packed(); },
+        [](auto &s) { s.spell_target_pid = Pid(OBJECT_Character, 0).packed(); },
+        [](auto &s) { s.spriteId = 1010; },
+        [](auto &s) { s.objectDescId = 2; }, // A later duplicate has different native object properties.
+        [](auto &s) { s.containing_item.itemId = 1; },
+        [](auto &s) { s.uAttributes = 0; },
+        [](auto &s) { s.spell_level = -1; },
+        [](auto &s) { s.spell_level = 256; },
+        [](auto &s) { s.spell_skill = 0; },
+        [](auto &s) { s.spell_skill = 5; },
+    };
+    for (const auto &mutate : invalid) {
+        auto changed = cannon;
+        mutate(changed);
+        const auto before = changed;
+        EXPECT_THROW(check(changed), Exception);
+        EXPECT_EQ(std::memcmp(&before, &changed, sizeof(changed)), 0);
+    }
+    cannon.spriteId = 561;
+    cannon.objectDescId = 3;
+    EXPECT_NO_THROW(check(cannon)); // A defined impact visual can remain after its queue has been consumed.
+    bindings.spells.pop_back();
+    const MM8MapEntityContext missingSpell(GameTitle::MM8, bindings);
+    const std::array unbound = {cannon};
+    EXPECT_THROW(validateMM8MapEntityReferences({}, unbound, missingSpell, referenceShape()), Exception);
+    cannon.objectDescId = 0;
+    cannon.spell_level = INT32_MIN;
+    cannon.spell_skill = INT32_MAX;
+    cannon.spell_caster_pid = -1;
+    EXPECT_NO_THROW(check(cannon)); // Removed dormant payloads are still retained, not consumed as live packets.
 }

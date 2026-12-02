@@ -7,6 +7,7 @@
 
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SpellRules.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Spells/MM8SpellData.h"
 #include "Engine/Spells/Spells.h"
 
@@ -88,4 +89,15 @@ UNIT_TEST(MM8SpellData, PresentationByMM8Number) {
 
     EXPECT_THROW(mm8::spriteForSpell(presentation, SPELL_LIGHT_SUMMON_ELEMENTAL), Exception);
     EXPECT_THROW(mm8::soundForSpell(presentation, SPELL_DARK_SACRIFICE), Exception);
+}
+
+UNIT_TEST(MM8SpellData, CannonPresentationUsesItsNativeObjectAndOwnedSoundWithoutBookAdmission) {
+    mm8::SpellPresentation presentation;
+    presentation.objects[118] = 9998; // Native118 is an unused racial row, not semantic118's projectile.
+    presentation.objects[136] = 560;
+    presentation.sounds[118] = 9997;
+    EXPECT_EQ(mm8::spriteForSpell(presentation, SPELL_MM8_CANNONBALL), SPRITE_560);
+    EXPECT_EQ(mm8::soundForSpell(presentation, SPELL_MM8_CANNONBALL), static_cast<SoundId>(3));
+    EXPECT_FALSE(mm8::engineSpell(136));
+    EXPECT_FALSE(mm8::nativeSpellNumber(SPELL_MM8_CANNONBALL));
 }

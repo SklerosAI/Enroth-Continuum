@@ -162,7 +162,7 @@ UNIT_TEST(MM8CharacterSnapshot, RuntimeValuesWithoutNativeRepresentationLeaveOut
     const MM8CharacterRecord backing = progressionFixture();
     const std::string original = recordBytes(backing);
     using Mutation = std::function<void(Character *)>;
-    const std::array<Mutation, 14> mutations = {
+    const std::array<Mutation, 15> mutations = {
         [](auto *c) { c->experience = std::numeric_limits<uint64_t>::max(); },
         [](auto *c) { c->uLevel = 32768; },
         [](auto *c) { c->uSkillPoints = -1; },
@@ -175,6 +175,7 @@ UNIT_TEST(MM8CharacterSnapshot, RuntimeValuesWithoutNativeRepresentationLeaveOut
         [](auto *c) { c->setSpellKnown(SPELL_LIGHT_SUMMON_ELEMENTAL); },
         [](auto *c) { c->setSpellKnown(SPELL_DARK_SACRIFICE); },
         [](auto *c) { c->uQuickSpell = SPELL_DRAGON_RANGED_ATTACK; },
+        [](auto *c) { c->uQuickSpell = SPELL_MM8_CANNONBALL; },
         [](auto *c) { c->mm8SpellbookPage = 12; },
         [](auto *c) { c->mm8ClassForm = mm8::ClassFormRef{"test:uncaptured-form", 9}; },
     };

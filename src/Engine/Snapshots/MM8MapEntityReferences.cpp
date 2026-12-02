@@ -1,4 +1,5 @@
 #include "MM8MapEntityReferences.h"
+#include "Engine/MM8/MM8CannonRules.h"
 
 #include <algorithm>
 #include <limits>
@@ -88,7 +89,7 @@ MM8MapEntityContext makeMM8MapEntityContext(GameTitle title, const MonsterStats 
         if (!spells.pInfos[id].name.empty())
             bindings.spells.push_back(std::to_underlying(id));
     // This attack has a dedicated MM8 damage path and no SpellStats row (the table ends at Wing Buffet).
-    for (SpellId spell : {SPELL_BOW_ARROW, SPELL_101, SPELL_BLASTER_PROJECTILE, SPELL_DRAGON_RANGED_ATTACK})
+    for (SpellId spell : {SPELL_BOW_ARROW, SPELL_101, SPELL_BLASTER_PROJECTILE, SPELL_DRAGON_RANGED_ATTACK, SPELL_MM8_CANNONBALL})
         if (!std::ranges::contains(bindings.spells, std::to_underlying(spell)))
             bindings.spells.push_back(std::to_underlying(spell));
     for (MonsterType id : hostility.relations.indices())
@@ -299,6 +300,23 @@ void validateMM8MapEntityReferences(std::span<const Actor_MM7> actors, std::span
             continue;
         requireEntityReference(sprite.objectDescId < bindings.objects.size(), "object descriptor index");
         const auto &object = bindings.objects[sprite.objectDescId];
+        if (sprite.uSpellID == std::to_underlying(SPELL_MM8_CANNONBALL)) {
+            requireEntityReference(containsEntityId(bindings.spells, sprite.uSpellID), "cannon spell resource");
+            requireEntityReference(sprite.spell_caster_pid == Pid::sprite(1000).packed() && sprite.spell_target_pid == 0,
+                "cannon event source and empty target");
+            requireEntityReference(!attached && (sprite.uAttributes & std::to_underlying(SPRITE_IGNORE_RANGE)) &&
+                sprite.containing_item.itemId == 0, "cannon event packet flags and empty item");
+            requireEntityReference(sprite.spell_level >= 0 && sprite.spell_level <= 255 &&
+                sprite.spell_skill >= std::to_underlying(MASTERY_NOVICE) &&
+                sprite.spell_skill <= std::to_underlying(MASTERY_GRANDMASTER), "cannon native level and mastery");
+            requireEntityReference(sprite.spriteId == mm8::kCannonLaunchObject || sprite.spriteId == mm8::kCannonImpactObject,
+                "cannon object identity");
+            const auto first = std::ranges::find(bindings.objects, sprite.spriteId, &MM8MapObjectBinding::spriteId);
+            requireEntityReference(first != bindings.objects.end() && first - bindings.objects.begin() == sprite.objectDescId,
+                "first cannon object descriptor");
+            requireEntityReference(sprite.spriteId != mm8::kCannonLaunchObject || object.interactable,
+                "cannon launch collision consumer");
+        }
         if (!object.noSprite)
             requireFrame(bindings, object.frame);
         // spriteId selects impact behavior independently of the descriptor; do not require their IDs to be equal.

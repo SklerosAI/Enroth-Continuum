@@ -185,6 +185,8 @@ UNIT_TEST(MM8CharacterRecord, AllSpellSlotsTranslateOrRefuseWithoutNormalizingRa
     EXPECT_THROW(empty.knowsSpell(SPELL_LIGHT_SUMMON_ELEMENTAL), Exception);
     EXPECT_THROW(empty.setSpellKnown(SPELL_LIGHT_SUMMON_ELEMENTAL, true), Exception);
     EXPECT_THROW(empty.setQuickSpell(SPELL_DRAGON_RANGED_ATTACK), Exception);
+    EXPECT_THROW(empty.setQuickSpell(SPELL_MM8_CANNONBALL), Exception);
+    EXPECT_THROW(empty.setSpellKnown(SPELL_MM8_CANNONBALL, true), Exception);
     EXPECT_EQ(recordBytes(empty), blank);
 }
 

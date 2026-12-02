@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8CannonRules.h"
 #include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
@@ -53,6 +54,8 @@ const SpellPresentation &spellPresentation() {
 }
 
 SpriteId spriteForSpell(const SpellPresentation &presentation, SpellId spell) {
+    if (spell == SPELL_MM8_CANNONBALL)
+        return static_cast<SpriteId>(presentation.objects[kCannonNativeSpell]);
     if (spell == SPELL_DRAGON_RANGED_ATTACK)
         return static_cast<SpriteId>(presentation.objects[kDragonRangedAttackRow]);
     if (spell >= SPELL_BOW_ARROW && spell <= SPELL_BLASTER_PROJECTILE)
@@ -61,6 +64,8 @@ SpriteId spriteForSpell(const SpellPresentation &presentation, SpellId spell) {
 }
 
 SoundId soundForSpell(const SpellPresentation &presentation, SpellId spell) {
+    if (spell == SPELL_MM8_CANNONBALL)
+        return static_cast<SoundId>(cannonCompatibility(CannonCompatibilityPolicy::SelectedGog).castSound);
     if (spell == SPELL_DRAGON_RANGED_ATTACK)
         return static_cast<SoundId>(18080); // MM8-Rel.exe 0x42E5FC plays Dragon Breath's cast sound when a Dragon attacks.
     if (spell >= SPELL_BOW_ARROW && spell <= SPELL_BLASTER_PROJECTILE)

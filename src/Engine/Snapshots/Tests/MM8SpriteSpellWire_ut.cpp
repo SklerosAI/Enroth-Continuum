@@ -43,11 +43,11 @@ static int32_t nativeSpell(const SpriteObject_MM8 &wire) {
 }
 
 UNIT_TEST(MM8SpriteSpellWire, BookAndPseudoSpellsTranslateExactlyOnceAndKeepEveryOtherWireByte) {
-    constexpr std::array<std::pair<int32_t, SpellId>, 14> cases = {{
+    constexpr std::array<std::pair<int32_t, SpellId>, 15> cases = {{
         {0, SPELL_NONE}, {56, SPELL_MIND_TELEPATHY}, {57, SPELL_MIND_REMOVE_FEAR}, {59, SPELL_MIND_MIND_BLAST},
         {82, SPELL_LIGHT_SUMMON_WISP}, {96, SPELL_DARK_DARK_GRASP}, {100, SPELL_DARK_ELF_GLAMOUR},
         {103, SPELL_DARK_ELF_DARKFIRE_BOLT}, {111, SPELL_VAMPIRE_LIFEDRAIN}, {125, SPELL_DRAGON_WING_BUFFET},
-        {133, SPELL_BOW_ARROW}, {134, SPELL_101}, {135, SPELL_BLASTER_PROJECTILE}, {137, SPELL_DRAGON_RANGED_ATTACK},
+        {133, SPELL_BOW_ARROW}, {134, SPELL_101}, {135, SPELL_BLASTER_PROJECTILE}, {136, SPELL_MM8_CANNONBALL}, {137, SPELL_DRAGON_RANGED_ATTACK},
     }};
     for (const auto &[native, semantic] : cases) {
         const auto original = nativeSprite(native);
@@ -76,7 +76,7 @@ UNIT_TEST(MM8SpriteSpellWire, AllByteIdsAndSignedDormantMetadataRoundTripWithout
         SpriteObject_MM7 carrier{};
         std::optional<int32_t> opaque;
         reconstruct(original, &carrier, &opaque);
-        const bool pseudo = id == 133 || id == 134 || id == 135 || id == 137;
+        const bool pseudo = id == 133 || id == 134 || id == 135 || id == 136 || id == 137;
         const bool book = id >= 1 && id <= 132 && mm8::engineSpell(id).has_value();
         if (id == 0 || pseudo || book) {
             EXPECT_FALSE(opaque);

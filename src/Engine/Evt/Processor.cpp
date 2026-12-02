@@ -565,12 +565,16 @@ MM8NpcTopicContinuationOwner::~MM8NpcTopicContinuationOwner() {
         _state->receipt->consumed = true;
 }
 
-static MM8NpcTopicEventResult executeEvent(EvtContext context, int startStep) {
+namespace {
+enum class EventInvocation { FRESH, OWNED_CONTINUATION };
+} // namespace
+
+static MM8NpcTopicEventResult executeEvent(EvtContext context, int startStep, EventInvocation invocation) {
     auto scoped = mm8::tryPromotionQuest(context, startStep);
     if (scoped.scopedPromotionHandled)
         return scoped;
-    if (context.mm8NpcTopic && startStep == 0)
-        current_npc_text.clear(); // Fresh ordinary topics only; yielded question replies and scoped refusals retain theirs.
+    if (invocation == EventInvocation::FRESH && context.mm8NpcTopic && startStep == 0)
+        current_npc_text.clear(); // An owned continuation can also target step0; it must retain the current reply.
     if (!context.eventId) {
         engine->_statusBar->nothingHere();
         return {};
@@ -598,11 +602,11 @@ MM8NpcTopicEventResult runEventWithResult(EvtContext context, int startStep) {
         return {};
     }
     if (!context.mm8NpcTopic)
-        return executeEvent(context, startStep);
+        return executeEvent(context, startStep, EventInvocation::FRESH);
     auto authority = std::make_shared<MM8NpcEventDispatchAuthority>(context);
     context._mm8NpcDispatch = authority;
     ScopeGuard finish([&] { authority->active = false; });
-    return executeEvent(context, startStep);
+    return executeEvent(context, startStep, EventInvocation::FRESH);
 }
 
 void runEvent(EvtContext context, int startStep) {
@@ -651,7 +655,7 @@ bool MM8NpcTopicContinuationOwner::resume() {
     auto authority = std::make_shared<MM8NpcEventDispatchAuthority>(context);
     context._mm8NpcDispatch = authority;
     ScopeGuard finish([&] { authority->active = false; });
-    executeEvent(context, receipt.step);
+    executeEvent(context, receipt.step, EventInvocation::OWNED_CONTINUATION);
     _state->resumedSuccessfully = true;
     return true;
 }

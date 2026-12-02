@@ -24,6 +24,10 @@ class Inventory;
 class MM8CharacterRecord;
 class MM8InventoryContext;
 
+namespace mm8 {
+bool sameQuestInventorySource(const CharacterInventory &left, const CharacterInventory &right) noexcept;
+}
+
 /**
  * Logical location of an `Item` inside an `Inventory`.
  */
@@ -335,6 +339,7 @@ class Inventory {
 
  private:
     friend class InventoryConstEntry;
+    friend bool mm8::sameQuestInventorySource(const CharacterInventory &, const CharacterInventory &) noexcept;
 
     struct InventoryRecord {
         Item item;
@@ -465,6 +470,7 @@ class CharacterInventory : private Inventory {
 
  private:
     friend class Inventory;
+    friend bool mm8::sameQuestInventorySource(const CharacterInventory &, const CharacterInventory &) noexcept;
 
     explicit CharacterInventory(int capacity): Inventory(Sizei(14, 9), capacity) {}
 };

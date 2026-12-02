@@ -274,7 +274,7 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
     static_assert(std::is_nothrow_swappable_v<std::string>);
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
-    static_assert(std::to_underlying(AWARD_FIRST) <= 21 && std::to_underlying(AWARD_LAST) >= 31);
+    static_assert(std::to_underlying(AWARD_FIRST) <= 21 && std::to_underlying(AWARD_LAST) >= 33);
     static_assert(std::to_underlying(QBIT_FIRST) <= 68 && std::to_underlying(QBIT_LAST) >= 87);
     for (auto &identity : identities) {
         auto &character = pParty->pCharacters.roster()[identity.roster];

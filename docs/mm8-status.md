@@ -632,7 +632,7 @@ staging has no selection, and a fresh load selects the first member who can act.
 The current source loads selected-profile `classes.json`, `recruits.json` and optional `promotions.json` through
 one complete preflight before publishing session resources. Classes use their own rules independently of native
 wire shadows and appearance. Configured Inn previews show bounded class names/descriptions and keep admission
-actions above the party HUD. The starting-protagonist picker still offers native classes.
+actions above the party HUD. Explicit starting-form opt-ins also appear in the protagonist picker.
 The [class pack guide](mm8-custom-class-pack-guide.md) contains the complete verified example and compatibility rules.
 
 At `723449ccc`, nine isolated ordinary-file processes pass without provider swaps or registered-form setters.
@@ -658,8 +658,8 @@ capture and rendered text bounds pass. Installed apps and live profiles remain u
 Other promotion families still need explicit adapters. Unsupported class-writing functions with possible registered
 participants refuse before their first instruction, including later/unreached class writes and possible native
 recruitment. Continuation confirmation rechecks before sound or placement. This conservative guard does not establish
-those quests' completion. Arbitrary model registration, custom protagonist selection, native imports, full campaigns
-and installed Mac acceptance remain open.
+those quests' completion. Arbitrary model registration, native imports, full campaigns and installed Mac acceptance
+remain open.
 
 ## Native Lich class changes
 
@@ -877,7 +877,7 @@ saved bytes.
 
 These controls use explicit access, item and progression fixtures. They do not establish ordinary rescue-item
 acquisition or complete regional/campaign progression. Registered Lich and relocated Knight scopes, native imports,
-enhanced-Minotaur delivery, custom protagonist/model admission and installed Mac acceptance remain open.
+enhanced-Minotaur delivery, custom model admission and installed Mac acceptance remain open.
 Installed apps and live profiles remain unchanged.
 
 ## Lich promotion packs
@@ -959,8 +959,21 @@ apply choices after resource or session replacement.
 Focused input verifies registered class cycling, two-page skill selection, all 15 points, starter spells/items and
 first-map entry. Existing native creation and selected MM6/MM7 controls pass without skips. The hidden complete
 creation frame is visually inspected after class-label, stat-text, portrait and native body transparency repairs.
-Ordinary-file creation, save/reload and promotion continuation are the next verification gate. Installed apps and
-live profiles remain unchanged.
+At `69534d5ae`, all 1,875 unit tests and 390 regular MM8 cases pass, with four shared MM7 controls, two MM7 creation
+controls and 25 MM6 controls without skips. Three ordinary-file processes also pass without provider swaps or
+protagonist class/stat/learning setters during creation. The writer selects a registered form through actual input,
+casts its starter spell despite its native shadow's restriction, hires a companion and saves. Later progression,
+quest access and resource state remain explicit fixtures.
+
+Fresh continuation removes creation eligibility and changes starting defaults in the pack before loading. Saved
+protagonist stats, learning, appearance and wounds remain authoritative. Native promotion dialogue promotes the
+protagonist and companion through declared edges, preserving learning, wounds and opaque item vacancies. The first
+natural quicksave carries the result. A third process reloads it without body setters and changes no saved bytes.
+The original primary and exact earlier backup remain pinned throughout continuation.
+
+Seven CLI refusals and six malformed-pack startup controls pass at the same commit. This closes CUSTOM-42's
+registered creation and service gate with native appearances. Arbitrary model providers, native imports, full
+campaign acceptance and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
 
 ## Source
 

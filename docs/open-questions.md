@@ -131,8 +131,8 @@ mandatory headless acceptance gates.
 
 - **Custom appearance admission.** Ordinary class files drive Inn admission, services, exact promotion and
   fresh-process continuation with native appearances. Explicit starting-form opt-ins also reach the first map
-  through the creation picker. Their separate-process continuation gate is pending. Arbitrary model providers
-  remain open. See
+  through the creation picker and retain their saved state through fresh-process promotion continuation. Arbitrary
+  model providers remain open. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Native character-screen paperdolls.** The source now integrates a native MM8 resolver, layered equipment path
   and five-member caches. Two accepted portrait identities without supplied body art retain explicit unavailable-body

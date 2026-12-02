@@ -42,6 +42,7 @@ The Lich checkpoint at `fab32f32f` completes the remaining native promotion fami
 native transformation fencing and ordinary-file fresh-process durability. The Knight checkpoint at `c46a77d98`
 adds all relocated scenes and the independent substitute's follow-up, with seven explicit bindings, ordinary-file
 continuation and preserved authority for existing original-pair packs. CUSTOM-40's binding gate is complete.
+Explicit registered starting forms now pass creation and ordinary-file continuation, closing CUSTOM-42 with native appearances.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -848,10 +849,11 @@ These rows split the required class delivery into concrete steps. Completed deta
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
   Required class-file absence, missing form, version and shadow cases pass through ordinary startup and typed file
   refusal with a usable native backup. Arbitrary appearance-provider dependencies remain open with CUSTOM-44.
-- [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
+- [x] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
   level training with a registered form that allows something its shadow forbids and refuses something it permits.
-  Ordinary-file Inn recruitment and all listed service/equipment paths pass. Explicit custom starting forms now
-  reach the first map through the creation picker. Separate-process protagonist continuation remains to verify.
+  Ordinary-file Inn recruitment and all listed service/equipment paths pass. Explicit custom starting forms reach
+  the first map through actual creation input. Separate writer, reader/promoter and retained-reader processes
+  preserve the protagonist's chosen stats, learning, appearance and wounds after creation eligibility is removed.
 - [x] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
   including promotion, inactive bodies, insertion/reordering, changed recruit defaults and missing-provider refusal.
   Copied test providers establish this transaction gate, including the authored initial/follow-up quest journey and

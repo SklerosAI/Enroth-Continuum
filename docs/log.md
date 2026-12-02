@@ -344,3 +344,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: Native MM8 questions, owned answer continuations and actual NPC reply/menu return pass original-input
   and hidden-movie capture controls. Selected authored NPC definitions enable three-process riddle save continuation.
   Unit/MM8 suites and shared-title controls pass. Custom quest admission and native event cannonballs remain open.
+- 2026-12-02: SSD development budget honors the owner's nominal 256 TB cap with physical image/backing-drive
+  free-space checks; six-worktree, agent and build ceilings remain subject to RAM and disk floors.

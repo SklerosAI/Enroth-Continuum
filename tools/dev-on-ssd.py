@@ -34,17 +34,24 @@ def main():
     if not (root / "artifacts").is_dir() or not (root / "tools/enroth-tools").is_dir():
         parser.error("The external development layout is missing; no internal fallback was created.")
     # Count the backing image allocation too: deleting APFS files need not shrink its physical SSD footprint.
-    cap = 256_000_000_000
+    cap = 256_000_000_000_000
     reserve = 4_000_000_000
     used = max(image.stat().st_blocks * 512, shutil.disk_usage(volume).used)
+    # A nominal budget larger than the drive does not replace physical free-space checks.
+    available = min(shutil.disk_usage(volume).free, shutil.disk_usage(image.parent).free)
+    free_floor = 10 * 1024**3
     cache = root / "cache/ccache"
     config = root / "cache/ccache.conf"
     if args.status:
         print(json.dumps({"root": str(root), "ssd_allocated_bytes": used, "cap_bytes": cap,
-                          "reserve_bytes": reserve, "remaining_bytes": cap - used, "compiler_cache": str(cache)}))
+                          "reserve_bytes": reserve, "remaining_bytes": cap - used,
+                          "available_bytes": available, "free_floor_bytes": free_floor,
+                          "compiler_cache": str(cache)}))
         return
     if used + reserve > cap:
-        parser.error("The 256 GB SSD development budget needs cleanup before another command (4 GB reserve).")
+        parser.error("The 256 TB SSD development budget needs cleanup before another command (4 GB reserve).")
+    if available < free_floor + reserve:
+        parser.error("The development image or backing SSD needs free space (10 GiB floor plus 4 GB reserve).")
     scratch = root / "tmp"
     scratch.mkdir(mode=0o700, exist_ok=True)
     cache.mkdir(mode=0o700, parents=True, exist_ok=True)

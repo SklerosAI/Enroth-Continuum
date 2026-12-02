@@ -209,7 +209,7 @@ UNIT_TEST(MM8SpriteSpellWire, IndoorAndOutdoorDeltasTranslateOnlyAtWireBoundaryA
     auto outdoorBase = std::make_unique<OutdoorLocation_MM8>();
     OutdoorDelta_MM8 outdoor{};
     outdoor.spriteObjects = indoor.spriteObjects;
-    outdoor.opaqueSpriteSpellIds = {std::nullopt, 136};
+    outdoor.opaqueSpriteSpellIds = {std::nullopt, 118}; // Native118 stays opaque despite the new semantic118 cannon.
     serialize(outdoor, &bytes);
     OutdoorDelta_MM8 restored{};
     decodeMM8OutdoorDelta(bytes, *outdoorBase, &restored);

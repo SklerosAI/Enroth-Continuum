@@ -299,7 +299,9 @@ UNIT_TEST(MM8ClassFormState, ContextRequiresCompleteUniqueDenseBodyDomainAndNati
     EXPECT_THROW(MM8ClassFormStateContext(GameTitle::MM6, instances, original, catalog), Exception);
 
     auto sparse = instances.bindings();
-    sparse.back().rosterIndex = 999;
+    const auto extra = std::ranges::find(sparse, size_t{50}, &MM8ForkCharacterBinding::rosterIndex);
+    ASSERT_NE(extra, sparse.end());
+    extra->rosterIndex = 999;
     const MM8ForkContext sparseInstances(GameTitle::MM8, sparse);
     EXPECT_THROW(MM8ClassFormStateContext(GameTitle::MM8, sparseInstances, original, catalog), Exception);
 }

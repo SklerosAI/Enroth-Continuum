@@ -12,6 +12,7 @@
 
 #include "Engine/Data/SoundEnums.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -19,6 +20,7 @@
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/ItemTable.h"

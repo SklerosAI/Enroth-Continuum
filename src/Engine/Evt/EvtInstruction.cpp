@@ -764,6 +764,9 @@ std::string EvtInstruction::toString(EvtSource source) const {
             return fmt::format("{}: RandomJmp -> ({})", step,
                                fmt::join(std::span(data.random_goto_descr.random_goto).subspan(0, data.random_goto_descr.random_goto_len), ", "));
         case EVENT_InputString:
+            if (gameTitle == GameTitle::MM8)
+                return fmt::format("{}: MM8Question(NPC text {}, map answers {}, {}) -> {}", step,
+                    data.question_descr.question, data.question_descr.answer1, data.question_descr.answer2, target_step);
             if (data.text_id < engine->_levelStrings.size()) {
                  return fmt::format("{}: InputString(\"{}\")", step, engine->_levelStrings[data.text_id]);
             } else {

@@ -1837,8 +1837,25 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_RandomGoTo:
             return {EVT_FLOW_JUMP, ir.data.random_goto_descr.random_goto[grng->random(ir.data.random_goto_descr.random_goto_len)]};
         case EVENT_InputString:
-            if (engine->gameTitle() == GameTitle::MM8)
-                throw Exception("MM8 InputString needs its answers, and where MM8 reads global.evt's answer strings is not known");
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (pGUIWindow_BranchlessDialogue)
+                    return {EVT_FLOW_STOP}; // Do not replace another question's owned input/continuations.
+                const auto &question = ir.data.question_descr;
+                if (question.question <= 0 || static_cast<size_t>(question.question) > pNPCTopics.size())
+                    throw Exception("MM8 question text {} is outside the NPC text table", question.question);
+                auto answerAt = [&](int id) -> std::string {
+                    if (id < 0 || static_cast<size_t>(id) >= engine->_levelStrings.size())
+                        throw Exception("MM8 question answer {} is outside the current map", id);
+                    return engine->_levelStrings[id];
+                };
+                // The original dispatcher reads NPC text for the prompt and current-map .str for both answers,
+                // even when the question instruction belongs to global.evt. Copy all three before yielding.
+                const std::string prompt = pNPCTopics[question.question - 1].pText;
+                const std::string answer1 = answerAt(question.answer1);
+                const std::string answer2 = answerAt(question.answer2);
+                startMM8QuestionDialogue({prompt, answer1, answer2, continuation(ir.target_step), continuation(ir.step + 1)});
+                return {EVT_FLOW_YIELD};
+            }
             if (engine->gameTitle() == GameTitle::MM6) {
                 if (pGUIWindow_BranchlessDialogue)
                     return {EVT_FLOW_STOP}; // MM6.exe 0x43E26D ends the event when a window is already up.

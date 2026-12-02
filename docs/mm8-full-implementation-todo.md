@@ -21,7 +21,9 @@ The `d9f0975ae` checkpoint connects copied scoped promotion bindings and whole-r
 native quest input, feedback and visible custom-form sheets. `4ca9842b6` adds the authored quest's separate-process
 save/follow-up/reload journey and required-provider refusals. The `723449ccc` checkpoint verifies ordinary class-pack
 startup, Inn admission/services and fresh-process quest continuation; `181450d15` closes its regular MM8 test round.
-The [status page](mm8-status.md#scoped-promotion-quests) owns current
+The native Lich correction at `5d85ff67a` adds exact Set/Add semantics, actual original initial/follow-up input,
+callback/continuation guards and fresh-process native-field durability.
+The [status page](mm8-status.md#native-lich-class-changes) owns current
 executed checks and acceptance boundaries.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
@@ -271,7 +273,7 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 - [ ] **CLASS-15** Exercise creation-to-training-to-promotion-to-fresh-reload for each native family.
 - [ ] **CLASS-16** Keep class metadata, eligibility queries, spellbooks, tooltips, UI and saved progression
   consistent.
-- [ ] **CLASS-17** Preserve native Set-to-Lich stored resistance, face/voice and appearance history without healing
+- [x] **CLASS-17** Preserve native Set-to-Lich stored resistance, face/voice and appearance history without healing
   or resetting learning. Keep Add and custom promotion semantics separate, stop stale callback tails, and verify
   actual initial/follow-up input plus exact native fields after fresh-process reload.
 

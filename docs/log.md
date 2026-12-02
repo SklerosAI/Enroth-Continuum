@@ -361,3 +361,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Periodic unit/MM8 suites and shared controls pass; other promotion families, custom protagonists and arbitrary models remain open.
 - 2026-12-02: The MM8 class pack guide publishes complete independently authored class/recruit/promotion examples
   matching the accepted ordinary-file fixture, with profile installation, stable identity and compatibility rules.
+- 2026-12-02: Native MM8 Set-to-Lich transformation, callback/continuation ownership and original promotion input
+  verified with exact stored-field fresh-process reload and an unchanged pre-transformation backup.

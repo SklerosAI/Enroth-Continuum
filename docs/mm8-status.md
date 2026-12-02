@@ -674,8 +674,16 @@ resource/session owners, occupied order, map, UI, conversation epoch and executi
 or replaced owner stops the remaining old instruction/script. Legitimate opaque prompt continuations can still
 resume native class changes after returning to the game screen.
 
+At `5d85ff67a`, the focused batch passes 15 units, 62 MM8 controls, six MM7 controls and three MM6 controls,
+with no skips. Two independent writer/reader processes preserve all native Lich fields, first/third/fifth occupied
+identities and an inactive witness. The writer retains an exact pre-transformation backup, and the reader leaves
+primary and backup bytes unchanged. Nine isolated profile-admission refusals preserve their input profiles.
+A fresh hidden capture verifies the native Lich portrait/model, class label and stored resistance display.
+
 Actual quest controls use original initial and follow-up NPC input with explicit late-map/prerequisite fixtures.
-They establish bounded promotion behavior, not campaign acquisition. Installed apps and live profiles remain unchanged.
+They establish bounded promotion behavior, not campaign acquisition. These are focused checks after the preceding
+periodic full-suite checkpoint, not a new full-suite run. Other native/custom promotion families, native-save imports,
+full campaigns and installed acceptance remain open. Installed apps and live profiles remain unchanged.
 
 ## Source
 

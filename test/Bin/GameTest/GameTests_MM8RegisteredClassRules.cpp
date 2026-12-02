@@ -3,6 +3,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Engine/Localization.h"
 
@@ -33,6 +34,7 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Tables/HostilityTable.h"
@@ -104,7 +106,16 @@ static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool wi
     auto promoted = custom;
     promoted.identity = {5, mm8::ClassFormRef{"test.forms:explicit-promotion", registeredVersion}};
     promoted.rules.name = "Synthetic explicit promotion";
+    promoted.rules.allowedRestrictedArtifacts.fill(false);
     promoted.rules.masteryCaps[*mm8::nativeSkill(SKILL_LIGHT)] = 4;
+    promoted.rules.masteryCaps[*mm8::nativeSkill(SKILL_FIRE)] = 0;
+    promoted.rules.effectiveRankCaps[*mm8::nativeSkill(SKILL_FIRE)] = 0;
+    promoted.rules.hpBase = 1;
+    promoted.rules.hpPerLevel = 1;
+    promoted.rules.spBase = 0;
+    promoted.rules.spPerLevel = 0;
+    promoted.rules.manaAttribute = mm8::ManaAttribute::None;
+    promoted.promotions.push_back({{3, std::nullopt}}); // Exact deliberate native conversion, not the base form's edge.
     custom.promotions.push_back({promoted.identity});
     const std::array definitions = {custom, grounded, promoted};
     const mm8::ClassFormCatalog catalog(GameTitle::MM8, copied, definitions);
@@ -485,4 +496,235 @@ GAME_TEST(MM8RegisteredClassRules, TeacherUsesRegisteredCapsAndRefusesAChangedId
         }
         game.goToGame();
     }
+}
+
+static mm8::ClassFormIdentity registeredBaseIdentity() {
+    return {4, mm8::ClassFormRef{registeredId, registeredVersion}};
+}
+
+static mm8::ClassFormIdentity registeredPromotedIdentity() {
+    return {5, mm8::ClassFormRef{"test.forms:explicit-promotion", registeredVersion}};
+}
+
+GAME_TEST(MM8RegisteredClassRules, ExactPromotionPreparationRefusesNonedgesAndNativeShadowInference) {
+    game.goToMainMenu();
+    auto provider = registeredClassProvider();
+    const auto &catalog = *provider->view().classForms;
+    const auto source = registeredBaseIdentity();
+    const auto target = registeredPromotedIdentity();
+    const auto plan = mm8::prepareClassFormPromotion(catalog, source, target);
+    EXPECT_EQ(plan.source, source);
+    EXPECT_EQ(plan.target, target);
+    EXPECT_EQ(plan.vitals, mm8::ClassPromotionVitalsPolicy::CLASS_PROMOTION_VITALS_PRESERVE_CURRENT);
+    const mm8::ClassFormIdentity nativeTarget{3, std::nullopt};
+    EXPECT_EQ(mm8::prepareClassFormPromotion(catalog, target, nativeTarget).target, nativeTarget);
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, source, nativeTarget), Exception); // Indirect only.
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, source, {5, std::nullopt}), Exception); // Same shadow is not an edge.
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, source, source), Exception);
+    auto invalid = target;
+    ++invalid.form->version;
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, source, invalid), Exception);
+    invalid = target;
+    invalid.form->id = "test.forms:missing";
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, source, invalid), Exception);
+    invalid = target;
+    invalid.nativeShadow = 4;
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, source, invalid), Exception);
+    invalid = source;
+    ++invalid.form->version;
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, invalid, target), Exception);
+    invalid = source;
+    invalid.form->id = "test.forms:missing-source";
+    EXPECT_THROW(mm8::prepareClassFormPromotion(catalog, invalid, target), Exception);
+    EXPECT_THROW(mm8::prepareNativeClassAssignment(catalog, source, {5, std::nullopt}), Exception);
+    EXPECT_THROW(mm8::prepareNativeClassAssignment(catalog, {4, std::nullopt}, target), Exception);
+    for (int nativeSource = 0; nativeSource < 16; ++nativeSource)
+        for (int nativeDestination = 0; nativeDestination < 16; ++nativeDestination) {
+            const auto assignment = mm8::prepareNativeClassAssignment(catalog, {nativeSource, std::nullopt}, {nativeDestination, std::nullopt});
+            EXPECT_EQ(assignment.source, (mm8::ClassFormIdentity{nativeSource, std::nullopt}));
+            EXPECT_EQ(assignment.target, (mm8::ClassFormIdentity{nativeDestination, std::nullopt}));
+        }
+    EXPECT_THROW(mm8::prepareNativeClassAssignment(catalog, {-1, std::nullopt}, {4, std::nullopt}), Exception);
+    EXPECT_THROW(mm8::prepareNativeClassAssignment(catalog, {4, std::nullopt}, {16, std::nullopt}), Exception);
+}
+
+GAME_TEST(MM8RegisteredClassRules, PromotionPublishesOnlyIdentityAndPreservesLiveLearnedStateAndVitals) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        normalizeClassMathFixture(&hero);
+        hero.mm8ClassForm = registeredBaseIdentity().form;
+        ScopeGuard restoreIdentity([&] { hero.classType = CLASS_MM8_KNIGHT; hero.mm8ClassForm.reset(); });
+        hero.health = 1234;
+        hero.mana = 567;
+        hero.uSkillPoints = 19;
+        Item retainedArtifact(static_cast<ItemId>(504));
+        retainedArtifact.SetIdentified();
+        ASSERT_TRUE(hero.inventory.equip(ITEM_SLOT_MAIN_HAND, retainedArtifact));
+        hero.setSpellKnown(SPELL_FIRE_FIRE_BOLT, true);
+        const std::string instance = pParty->pCharacters.mm8BindingForRoster(0).instanceId;
+        const std::array requests = {mm8::CharacterClassTransitionRequest{instance, registeredBaseIdentity(), registeredPromotedIdentity()}};
+        auto queued = mm8::prepareCharacterClassPromotions(requests);
+        auto promotion = std::move(queued);
+        EXPECT_FALSE(queued.commit());
+        EXPECT_TRUE(promotion.stillCurrent());
+        // Edits while a confirmation is queued must survive, rather than being overwritten by a staged body copy.
+        hero.health = 1233;
+        hero.mana = 566;
+        hero.experience += 71;
+        hero.uBirthYear -= 2;
+        const Character before = hero;
+        const auto time = pParty->GetPlayingTime();
+        const auto gold = pParty->uNumGold;
+        EXPECT_TRUE(promotion.commit());
+        EXPECT_FALSE(promotion.commit());
+        EXPECT_FALSE(promotion.stillCurrent());
+        EXPECT_EQ(mm8::characterClassIdentity(hero), registeredPromotedIdentity());
+        EXPECT_EQ(hero.health, before.health);
+        EXPECT_EQ(hero.mana, before.mana);
+        EXPECT_GT(hero.health, hero.GetMaxHealth());
+        EXPECT_GT(hero.mana, hero.GetMaxMana());
+        EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue());
+        EXPECT_EQ(hero.maxSkillMastery(SKILL_FIRE), MASTERY_NONE);
+        EXPECT_EQ(hero.bHaveSpell, before.bHaveSpell);
+        EXPECT_EQ(hero.mm8KnownSpells, before.mm8KnownSpells);
+        EXPECT_EQ(hero.pActiveSkills, before.pActiveSkills);
+        EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
+        EXPECT_EQ(hero.inventory.size(), before.inventory.size());
+        ASSERT_TRUE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+        EXPECT_EQ(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->itemId, static_cast<ItemId>(504));
+        EXPECT_TRUE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->IsIdentified());
+        EXPECT_FALSE(mm8::classFormAllowsArtifact(mm8::characterClassForm(hero), 504));
+        EXPECT_EQ(hero._stats, before._stats);
+        EXPECT_EQ(hero._statBonuses, before._statBonuses);
+        EXPECT_EQ(hero.uBirthYear, before.uBirthYear);
+        EXPECT_EQ(hero.uCurrentFace, before.uCurrentFace);
+        EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
+        EXPECT_EQ(hero.uSkillPoints, before.uSkillPoints);
+        EXPECT_EQ(hero.uLevel, before.uLevel);
+        EXPECT_EQ(hero.experience, before.experience);
+        EXPECT_EQ(pParty->GetPlayingTime(), time);
+        EXPECT_EQ(pParty->uNumGold, gold);
+        const std::array conversion = {mm8::CharacterClassTransitionRequest{instance, registeredPromotedIdentity(), {3, std::nullopt}}};
+        auto native = mm8::prepareCharacterClassPromotions(conversion);
+        hero.health = 1; // A wounded current value also survives queued promotion, without a refill.
+        EXPECT_TRUE(native.commit());
+        EXPECT_EQ(mm8::characterClassIdentity(hero), (mm8::ClassFormIdentity{3, std::nullopt}));
+        EXPECT_EQ(hero.health, 1);
+        EXPECT_EQ(hero.mana, before.mana);
+        const std::array assignment = {mm8::CharacterClassTransitionRequest{instance, {3, std::nullopt}, {14, std::nullopt}}};
+        auto nativeAssignment = mm8::prepareNativeCharacterClassAssignments(assignment);
+        EXPECT_TRUE(nativeAssignment.commit()); // Native cross-family assignment is not constrained to a promotion graph.
+        EXPECT_EQ(mm8::characterClassIdentity(hero), (mm8::ClassFormIdentity{14, std::nullopt}));
+        const std::array downgrade = {mm8::CharacterClassTransitionRequest{instance, {14, std::nullopt}, {0, std::nullopt}}};
+        auto nativeDowngrade = mm8::prepareNativeCharacterClassAssignments(downgrade);
+        EXPECT_TRUE(nativeDowngrade.commit());
+        EXPECT_EQ(mm8::characterClassIdentity(hero), (mm8::ClassFormIdentity{0, std::nullopt}));
+        EXPECT_EQ(hero.health, 1);
+        EXPECT_EQ(hero.mana, before.mana);
+    });
+}
+
+GAME_TEST(MM8RegisteredClassRules, PromotionBatchRefusesBeforeTheFirstIdentityWriteIfTheLastTargetIsInvalidOrStale) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        ScopeGuard restoreBank([&] { pParty->pCharacters = original; pParty->setActiveCharacterIndex(0); });
+        const std::array<size_t, 5> members = {0, 1, 2, 3, 49};
+        std::vector<mm8::CharacterClassTransitionRequest> requests;
+        for (size_t roster : members) {
+            auto &character = pParty->pCharacters.rosterAt(roster);
+            character.classType = CLASS_MM8_KNIGHT;
+            character.mm8ClassForm = registeredBaseIdentity().form;
+            requests.push_back({pParty->pCharacters.mm8BindingForRoster(roster).instanceId, registeredBaseIdentity(), registeredPromotedIdentity()});
+        }
+        pParty->pCharacters.setActiveRosterIds(members);
+        auto invalid = requests;
+        invalid.back().exactTarget = {3, std::nullopt}; // Only reachable indirectly from the base form.
+        EXPECT_THROW(mm8::prepareCharacterClassPromotions(invalid), Exception);
+        auto duplicate = requests;
+        duplicate.back() = duplicate.front();
+        EXPECT_THROW(mm8::prepareCharacterClassPromotions(duplicate), Exception);
+        auto wrongSource = requests;
+        ++wrongSource.back().expectedSource.form->version;
+        EXPECT_THROW(mm8::prepareCharacterClassPromotions(wrongSource), Exception);
+        for (size_t roster : members)
+            EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(roster)), registeredBaseIdentity());
+        auto transaction = mm8::prepareCharacterClassPromotions(requests);
+        pParty->pCharacters.rosterAt(49).mm8ClassForm.reset();
+        EXPECT_FALSE(transaction.commit());
+        for (size_t slot = 0; slot < 4; ++slot)
+            EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[slot]), registeredBaseIdentity());
+        EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(49)), (mm8::ClassFormIdentity{4, std::nullopt}));
+        pParty->pCharacters.rosterAt(49).mm8ClassForm = registeredBaseIdentity().form;
+        EXPECT_FALSE(transaction.commit()); // A refused queued publication is consumed too.
+        auto inactive = mm8::prepareCharacterClassPromotions(std::span(requests).last(1));
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 1>{0});
+        EXPECT_FALSE(inactive.commit()); // Changed occupancy/order invalidates the earlier selection.
+        auto inactiveAgain = mm8::prepareCharacterClassPromotions(std::span(requests).last(1));
+        EXPECT_TRUE(inactiveAgain.commit()); // Explicit retained instances also work while inactive.
+        EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(49)), registeredPromotedIdentity());
+    });
+}
+
+GAME_TEST(MM8RegisteredClassRules, PromotionQueueRefusesResourceSessionBindingAndOccupiedOrderReplacements) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        ScopeGuard restoreBank([&] { pParty->pCharacters = original; pParty->setActiveCharacterIndex(0); });
+        for (int stale = 0; stale < 6; ++stale) {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(0);
+            auto &hero = pParty->pCharacters[0];
+            hero.mm8ClassForm = registeredBaseIdentity().form;
+            if (stale == 3) {
+                const std::array bodies = {hero};
+                const std::array bindings = {MM8ForkCharacterBinding{"test.forms:queued-extra", "test.forms:queued-body", 1, 50}};
+                const std::array<uint8_t, 1> paid = {0};
+                pParty->pCharacters = pParty->pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+            }
+            const std::array request = {mm8::CharacterClassTransitionRequest{
+                pParty->pCharacters.mm8BindingForRoster(0).instanceId, registeredBaseIdentity(), registeredPromotedIdentity()}};
+            auto queued = mm8::prepareCharacterClassPromotions(request);
+            if (stale == 0) {
+                replaceRegisteredProviderAtSameAddress();
+            } else if (stale == 1) {
+                clearMM8SessionBacking();
+            } else if (stale == 2) {
+                pParty->pCharacters.setActiveRosterIds(std::array<size_t, 1>{1});
+            } else if (stale == 3) {
+                // Same body count, selected identity, occupancy and class values. Only a retained binding changes.
+                const std::array bodies = {pParty->pCharacters.rosterAt(50)};
+                const std::array bindings = {MM8ForkCharacterBinding{"test.forms:queued-extra", "test.forms:queued-body", 2, 50}};
+                const std::array<uint8_t, 1> paid = {0};
+                pParty->pCharacters = pParty->pCharacters.nativeMM8View().withMM8AdditionalCharacters(bodies, bindings, paid);
+            } else if (stale == 4) {
+                const std::array bodies = {pParty->pCharacters.rosterAt(0)};
+                const std::array bindings = {MM8ForkCharacterBinding{"test.forms:queued-extra", "test.forms:queued-body", 1, 50}};
+                const std::array<uint8_t, 1> paid = {0};
+                pParty->pCharacters = pParty->pCharacters.withMM8AdditionalCharacters(bodies, bindings, paid);
+            } else {
+                pParty->setActiveCharacterIndex(-1);
+            }
+            EXPECT_FALSE(queued.stillCurrent());
+            EXPECT_FALSE(queued.commit());
+            EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), registeredBaseIdentity());
+        }
+    });
 }

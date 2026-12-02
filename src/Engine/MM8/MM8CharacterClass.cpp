@@ -1,6 +1,11 @@
 #include "MM8CharacterClass.h"
 
+#include <algorithm>
 #include <array>
+#include <memory>
+#include <type_traits>
+#include <utility>
+#include <vector>
 #include <cstdint>
 
 #include "Engine/Engine.h"
@@ -8,6 +13,8 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Character.h"
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 
 #include "Utility/Exception.h"
@@ -65,6 +72,135 @@ ResistanceStatBinding characterResistanceBinding(const Character &character, Att
 
 ResistanceStatBinding characterResistanceBinding(const Character &character, Attribute attribute) {
     return characterResistanceBinding(character, attribute, liveClassForms());
+}
+
+ClassFormTransitionPlan prepareClassFormPromotion(const ClassFormCatalog &catalog, const ClassFormIdentity &current,
+                                                  const ClassFormIdentity &exactTarget) {
+    const auto &source = catalog.resolve(current.nativeShadow, current.form);
+    (void)catalog.resolve(exactTarget.nativeShadow, exactTarget.form);
+    const auto edge = std::ranges::find(source.promotions, exactTarget, &ClassFormPromotion::target);
+    if (edge == source.promotions.end())
+        throw Exception("MM8 class promotion requires an exact direct declared edge");
+    if (edge->vitals != ClassPromotionVitalsPolicy::CLASS_PROMOTION_VITALS_PRESERVE_CURRENT)
+        throw Exception("MM8 class promotion has an unsupported vitals policy");
+    return {current, exactTarget, edge->vitals};
+}
+
+ClassFormTransitionPlan prepareNativeClassAssignment(const ClassFormCatalog &catalog, const ClassFormIdentity &current,
+                                                     const ClassFormIdentity &exactTarget) {
+    if (current.form || exactTarget.form)
+        throw Exception("Native MM8 class assignment cannot discard or infer a registered form");
+    (void)catalog.resolve(current.nativeShadow);
+    (void)catalog.resolve(exactTarget.nativeShadow);
+    return {current, exactTarget};
+}
+
+struct CharacterClassTransaction::State {
+    struct Change {
+        size_t rosterIndex;
+        Class sourceClass;
+        Class targetClass;
+        std::optional<ClassFormRef> sourceForm;
+        std::optional<ClassFormRef> targetForm;
+    };
+    const Party *party = nullptr; // Identity fence only. Always compare to pParty before dereferencing the live Party.
+    uint64_t resources = 0;
+    uint64_t session = 0;
+    std::vector<MM8ForkCharacterBinding> bindings;
+    std::vector<size_t> occupied;
+    int activeIndex = -1;
+    std::vector<Change> changes;
+    bool attempted = false;
+};
+
+CharacterClassTransaction::CharacterClassTransaction() = default;
+CharacterClassTransaction::~CharacterClassTransaction() = default;
+CharacterClassTransaction::CharacterClassTransaction(CharacterClassTransaction &&) noexcept = default;
+CharacterClassTransaction &CharacterClassTransaction::operator=(CharacterClassTransaction &&) noexcept = default;
+
+CharacterClassTransaction CharacterClassTransaction::prepare(std::span<const CharacterClassTransitionRequest> requests,
+                                                            Operation operation) {
+    const auto &catalog = liveClassForms();
+    if (!pParty || pParty->pCharacters.gameTitle() != GameTitle::MM8 || requests.empty())
+        throw Exception("MM8 class transaction requires a nonempty explicit live roster selection");
+    CharacterClassTransaction result;
+    result._state = std::make_unique<State>();
+    auto &state = *result._state;
+    state.party = pParty;
+    state.resources = engine->_mm8SessionResources->generation();
+    state.session = mm8SessionBackingGeneration();
+    state.bindings = pParty->pCharacters.mm8Bindings();
+    state.activeIndex = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        state.occupied.push_back(pParty->pCharacters.rosterIdAt(slot));
+    state.changes.reserve(requests.size());
+    for (const auto &request : requests) {
+        const auto roster = pParty->pCharacters.mm8RosterForInstance(request.instanceId);
+        if (!roster || std::ranges::find(state.changes, *roster, &State::Change::rosterIndex) != state.changes.end())
+            throw Exception("MM8 class transaction needs unique retained instance identities");
+        const auto &character = pParty->pCharacters.rosterAt(*roster);
+        const auto current = characterClassIdentity(character);
+        if (current != request.expectedSource)
+            throw Exception("MM8 class transaction source changed before preparation");
+        const auto plan = operation == Operation::PROMOTION ? prepareClassFormPromotion(catalog, current, request.exactTarget) :
+            prepareNativeClassAssignment(catalog, current, request.exactTarget);
+        state.changes.push_back({*roster, *engineClass(plan.source.nativeShadow), *engineClass(plan.target.nativeShadow),
+            plan.source.form, plan.target.form});
+    }
+    return result;
+}
+
+bool CharacterClassTransaction::stillCurrent() const noexcept {
+    if (!_state || _state->attempted || !engine || engine->gameTitle() != GameTitle::MM8 || !pParty ||
+        _state->party != pParty || !engine->_mm8SessionResources ||
+        _state->resources != engine->_mm8SessionResources->generation() || _state->session != mm8SessionBackingGeneration())
+        return false;
+    const auto &state = *_state;
+    const auto &characters = pParty->pCharacters;
+    if (characters.gameTitle() != GameTitle::MM8 || characters.rosterSize() != state.bindings.size() ||
+        characters.mm8Bindings().size() != state.bindings.size() || characters.size() != state.occupied.size() ||
+        state.activeIndex != (pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1))
+        return false;
+    const auto &bindings = characters.mm8Bindings();
+    for (size_t index = 0; index < bindings.size(); ++index)
+        if (bindings[index].instanceId != state.bindings[index].instanceId ||
+            bindings[index].definitionId != state.bindings[index].definitionId ||
+            bindings[index].definitionVersion != state.bindings[index].definitionVersion ||
+            bindings[index].rosterIndex != state.bindings[index].rosterIndex)
+            return false;
+    for (size_t slot = 0; slot < characters.size(); ++slot)
+        if (characters.rosterIdAt(slot) != state.occupied[slot])
+            return false;
+    for (const auto &change : state.changes) {
+        const auto &character = characters.roster()[change.rosterIndex];
+        if (character.classType != change.sourceClass || character.mm8ClassForm != change.sourceForm)
+            return false;
+    }
+    return true;
+}
+
+bool CharacterClassTransaction::commit() noexcept {
+    if (!_state || _state->attempted)
+        return false;
+    const bool current = stillCurrent();
+    _state->attempted = true;
+    if (!current)
+        return false;
+    static_assert(std::is_nothrow_swappable_v<std::optional<ClassFormRef>>);
+    for (auto &change : _state->changes) {
+        auto &character = pParty->pCharacters.roster()[change.rosterIndex];
+        character.mm8ClassForm.swap(change.targetForm);
+        character.classType = change.targetClass;
+    }
+    return true;
+}
+
+CharacterClassTransaction prepareCharacterClassPromotions(std::span<const CharacterClassTransitionRequest> requests) {
+    return CharacterClassTransaction::prepare(requests, CharacterClassTransaction::Operation::PROMOTION);
+}
+
+CharacterClassTransaction prepareNativeCharacterClassAssignments(std::span<const CharacterClassTransitionRequest> requests) {
+    return CharacterClassTransaction::prepare(requests, CharacterClassTransaction::Operation::NATIVE_ASSIGNMENT);
 }
 
 } // namespace mm8

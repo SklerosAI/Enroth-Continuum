@@ -160,8 +160,15 @@ Class caps and artifact permissions cannot remove a body's required fits. The te
 separate from the registered model ID and any future appearance wire shadow. Native conditional omissions become
 checked sublayer permissions, rather than missing assets or implicit fallbacks.
 
-Profile asset loading, rendering from registered model definitions, selector integration, retained character
-identities and saved required-provider dependencies remain unfinished. CUSTOM-44 stays open, and the ordinary class
+[The detached appearance file loader](../src/Engine/MM8/MM8AppearanceManifest.h) reads a strict
+`mods/mm8/appearances.json` document and PNG assets under `mods/mm8/appearances/`. It materializes the copied catalog
+against caller-selected renderer requirements. The file declares asset IDs and relative paths separately. Missing
+referenced files need explicit optional declarations and usable declared fallbacks. Present malformed images refuse.
+Bounded streaming also rejects files that grow beyond their limits after the initial stat. Manifest size/depth,
+encoded-image totals and decoded pixel totals are checked before their corresponding allocations.
+
+Selected-profile startup activation, rendering from registered model definitions, selector integration, retained
+character identities and saved required-provider dependencies remain unfinished. CUSTOM-44 stays open, and the ordinary class
 pack path continues to use native appearances.
 
 ### Detached class-form foundations

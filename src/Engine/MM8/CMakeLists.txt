@@ -15,13 +15,14 @@ add_library(engine_mm8_executable STATIC
 target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe utility)
 target_check_style(engine_mm8_executable)
 
-add_library(engine_mm8_appearances STATIC MM8AppearanceCatalog.cpp MM8AppearanceCatalog.h)
-target_link_libraries(engine_mm8_appearances PUBLIC library_image utility)
+add_library(engine_mm8_appearances STATIC MM8AppearanceCatalog.cpp MM8AppearanceCatalog.h
+    MM8AppearanceManifest.cpp MM8AppearanceManifest.h)
+target_link_libraries(engine_mm8_appearances PUBLIC library_image library_filesystem_interface library_json utility)
 target_check_style(engine_mm8_appearances)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_appearances OBJECT Tests/MM8AppearanceCatalog_ut.cpp)
-    target_link_libraries(test_engine_mm8_appearances PUBLIC testing_unit engine_mm8_appearances)
+    add_library(test_engine_mm8_appearances OBJECT Tests/MM8AppearanceCatalog_ut.cpp Tests/MM8AppearanceManifest_ut.cpp)
+    target_link_libraries(test_engine_mm8_appearances PUBLIC testing_unit engine_mm8_appearances library_filesystem_memory library_filesystem_proxy)
     target_check_style(test_engine_mm8_appearances)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_appearances)
 endif()

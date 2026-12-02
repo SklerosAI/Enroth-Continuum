@@ -867,7 +867,9 @@ These rows split the required class delivery into concrete steps. Completed deta
   A detached copied catalog now validates explicit appearance/model dependencies, decoded assets, exact selected
   pose/equipment contracts and declared fallbacks. Native template requirements now come from the selected item
   table, body policy and the live recipe's semantic roles, including explicit permitted sublayer omissions.
-  Profile loading, rendering/selection from registered models and retained character/save dependencies remain open.
+  A strict detached appearance-file loader now materializes PNG assets with bounded streaming, complete selected
+  contracts and explicit fallback/refusal. Selected-profile startup activation, rendering/selection from registered
+  models and retained character/save dependencies remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

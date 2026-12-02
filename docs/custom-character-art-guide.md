@@ -222,6 +222,35 @@ A useful commission brief for a “Storm Lancer” would therefore contain:
 4. A declaration of shared voices, condition effects and spells, or the separate replacement resources being commissioned.
 5. Original source files, transparent exports, attachment metadata and licensing/credits.
 
+## Detached MM8 appearance file contract
+
+The [appearance file loader](../src/Engine/MM8/MM8AppearanceManifest.h) accepts `mods/mm8/appearances.json` and PNG
+paths below `mods/mm8/appearances/`. This is a validated authoring API. Selected-profile startup, live rendering,
+character selection and saved provider dependencies still need integration before an authored pack is playable.
+
+The root has exactly `version: 1`, `game: "mm8"`, `assets`, `models` and `appearances` arrays.
+
+| Entry | Required fields | Policy |
+| --- | --- | --- |
+| Asset | Namespaced `id`, relative `path` ending in `.png` | `optional: true` permits a missing file. A referenced missing image also needs a usable explicit fallback. |
+| Model | `id`, positive `version`, `nativeTemplate`, `canvas: [width, height]`, `poses`, `equipment` | Every selected pose and equipment fit must be covered. |
+| Pose | `key`, ordered `layers` | Each layer has `art`, `position: [x, y]` and optional boolean `rectangularHit`. |
+| Equipment fit | Native `item`, `pose`, `part` | Exactly one of `layers`, `inventoryThumbnail: [x, y, width, height]`, or contract-permitted `hidden: true`. |
+| Appearance | `id`, `version`, `nativeShadow`, `name`, `model`, `portraits`, `innBust`, `creationBackground` | Exact model ID/version and 56 portrait bindings. |
+
+Every image binding has `image` and optionally `fallback`, both declared asset IDs. For example, a layer's `art`
+may be `{"image":"example:coat","fallback":"example:neutral-coat"}`. The primary's asset declaration may be
+`{"id":"example:coat","path":"storm/coat.png","optional":true}`. A present damaged primary refuses instead of
+silently selecting the fallback. Reusing one image for multiple portrait slots still requires 56 explicit bindings.
+
+The native template selects the independent equipment/pose contract, not the appearance's stored face shadow.
+The selected game-data provider supplies that contract. Authors cannot remove required fits or permit additional
+hidden parts by editing the recipe. The complete provider is returned only after all definitions and images pass.
+
+Limits are 1 MiB JSON, nesting depth 32, 4 MiB per encoded image, 64 MiB total encoded images and 64 MiB decoded
+pixels. Each image and model canvas is at most 512 by 512. Unknown or duplicate properties, coerced numeric types,
+unsupported IDs and noncanonical paths refuse. The supplied filesystem owns physical root and symlink policy.
+
 ## Renderer and registration work still required
 
 The MM8 source now has a native face/layer resolver and equipment path, and shared arm caches accommodate five

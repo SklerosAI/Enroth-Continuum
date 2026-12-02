@@ -18,6 +18,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8AppearanceManifest.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -39,6 +40,8 @@
 
 #include "Io/KeyboardActionMapping.h"
 
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Image/Png.h"
 #include "Library/LodFormats/LodImage.h"
 
 #include "Utility/Exception.h"
@@ -875,4 +878,55 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     writeOffscreenCapture(skills.c_str(), drawOffscreenGameFrame(game, true));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+GAME_TEST(MM8Paperdoll, AppearanceFileLoaderUsesSelectedNativeContractsRatherThanAuthoredFitClaims) {
+    createPaperdollHero(game);
+    MemoryFileSystem files("appearance-native-contracts");
+    Json manifest = {{"version", 1}, {"game", "mm8"}, {"assets", Json::array()},
+        {"models", Json::array()}, {"appearances", Json::array()}};
+    for (const auto &[name, size] : std::array<std::pair<std::string, Sizei>, 4>{{
+        {"portrait", {59, 79}}, {"bust", {63, 73}}, {"room", {172, 378}}, {"body", {4, 6}}}}) {
+        manifest["assets"].push_back({{"id", "art:" + name}, {"path", name + ".png"}});
+        files.write("mods/mm8/appearances/" + name + ".png", png::encode(RgbaImage::solid(Color(20, 40, 60), size)));
+    }
+    for (int face : {0, 20, 24, 28}) {
+        const mm8::AppearanceModelRef ref{"test:rig" + std::to_string(face), 3};
+        const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, ref, face, *pItemTable);
+        Json model = {{"id", ref.id}, {"version", ref.version}, {"nativeTemplate", face}, {"canvas", {173, 378}},
+            {"poses", Json::array()}, {"equipment", Json::array()}};
+        for (const auto &pose : contract.poses)
+            model["poses"].push_back({{"key", pose}, {"layers", {{{"art", {{"image", "art:body"}}}, {"position", {2, 3}}}}}});
+        for (const auto &fit : contract.equipment) {
+            Json entry = {{"item", fit.nativeItem}, {"pose", fit.pose}, {"part", fit.part}};
+            if (std::ranges::find(contract.mayHide, fit) != contract.mayHide.end())
+                entry["hidden"] = true;
+            else
+                entry["inventoryThumbnail"] = {4, 5, 8, 9};
+            model["equipment"].push_back(std::move(entry));
+        }
+        manifest["models"].push_back(std::move(model));
+        manifest["appearances"].push_back({{"id", "test:face" + std::to_string(face)}, {"version", 2}, {"nativeShadow", 4},
+            {"name", "Synthetic copied file appearance"}, {"model", {{"id", ref.id}, {"version", ref.version}}},
+            {"portraits", std::vector<Json>(56, {{"image", "art:portrait"}})},
+            {"innBust", {{"image", "art:bust"}}}, {"creationBackground", {{"image", "art:room"}}}});
+    }
+    files.write(mm8::appearanceManifestPath, Blob::fromString(manifest.dump()));
+    int calls = 0;
+    const auto requirements = [&](const mm8::AppearanceModelRef &ref, int face) {
+        ++calls;
+        return makeMM8NativeAppearanceRequirements(GameTitle::MM8, ref, face, *pItemTable);
+    };
+    const auto catalog = mm8::loadAppearanceCatalog(files, GameTitle::MM8, requirements);
+    EXPECT_EQ(calls, 4);
+    EXPECT_EQ(catalog.registeredAppearances().size(), 4u);
+    for (int face : {0, 20, 24, 28}) {
+        const mm8::AppearanceModelRef ref{"test:rig" + std::to_string(face), 3};
+        EXPECT_EQ(catalog.model(ref).equipment.size(),
+            makeMM8NativeAppearanceRequirements(GameTitle::MM8, ref, face, *pItemTable).equipment.size());
+    }
+    manifest["models"][0]["equipment"].erase(0);
+    files.write(mm8::appearanceManifestPath, Blob::fromString(manifest.dump()));
+    EXPECT_THROW(mm8::loadAppearanceCatalog(files, GameTitle::MM8, requirements), Exception);
+    EXPECT_EQ(catalog.registeredAppearances().size(), 4u);
 }

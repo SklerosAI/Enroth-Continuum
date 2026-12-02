@@ -995,9 +995,9 @@ localized image now uses the native color key, and the creation window fills its
 frame. The corrected hidden frame passes with deliberately unrelated pixels painted first, is visually inspected
 and is displayed in the development chat. The body and room render over black with readable controls.
 
-Arbitrary appearances are not yet loadable or selectable. The native-template requirement producer below now
-covers its selected renderer and body policy. Profile asset loading, rendering from registered definitions and
-character/save dependencies remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+Arbitrary appearances are not yet selectable in the live runtime. The native-template requirement producer below
+covers its selected renderer and body policy. The detached file loader described below now materializes assets,
+while selected-profile activation, rendering and character/save dependencies remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
 
 ## Native model contracts and complete creation bodies
 
@@ -1048,8 +1048,29 @@ This verifies native body/arm assembly and selected ordinary equipment poses. Co
 platform scaling, arbitrary appearance admission and installed acceptance remain open. Installed apps and live
 profiles remain unchanged.
 
+## Detached appearance file loading
+
+The strict MM8 appearance manifest loader materializes complete copied catalogs from JSON and PNG files. It keeps
+asset IDs separate from canonical relative paths, and uses the selected renderer's native-template requirements
+independently of the appearance's native shadow. Missing referenced primary images require explicit optional files
+and validated fallback bindings. Present malformed images refuse. Bounded streams reject growth after stat, and
+encoded/decoded budgets are checked before image allocation.
+
+Fourteen new loader cases pass, including ownership after filesystem deletion, strict JSON/property/type handling,
+path validation, missing/broken assets, selected-provider mismatches and per-file/aggregate byte and pixel budgets.
+A selected-data game case loads four distinct native template contracts and proves a missing authored fit refuses
+without changing the previous catalog. Focused controls pass 28 units, 18 MM8 cases, five MM7 and 25 MM6 cases.
+The integration checkpoint passes all 1,902 units and 396 regular MM8 cases without skips. The two-job build and
+affected-file style checks pass.
+
+This closes detached file materialization only. Selected-profile startup, registered-model rendering and selection,
+retained character identities and required saved appearance/model providers remain open under CUSTOM-44. There is
+no new visual surface in this batch. Installed apps and live profiles remain unchanged.
+
 ## Source
 
+- [Appearance file loader](../src/Engine/MM8/MM8AppearanceManifest.h),
+  [loader controls](../src/Engine/MM8/Tests/MM8AppearanceManifest_ut.cpp)
 - [Full native body and arm audit](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp),
   [all-creation audit](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp),
   [private-capture composition helpers](../test/Bin/GameTest/MM8PaperdollAuditHelpers.h)

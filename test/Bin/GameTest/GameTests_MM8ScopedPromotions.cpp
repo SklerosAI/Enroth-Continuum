@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -18,6 +19,7 @@
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/ObjectTable.h"

@@ -71,6 +71,12 @@ Private local runners belong there too. New disposable profile tests must inheri
 Python and the game process; profile admission still requires the canonical temporary directory and its existing
 ownership and marker checks. Do not recreate linked directories internally when the SSD is absent.
 
+The owner's total SSD development budget is **124 GB (124,000,000,000 bytes)** across tools, caches, builds,
+auxiliary worktrees and private artifacts. The sparse image's virtual capacity is not permission to exceed that
+budget. Compiler-cache allocations count toward it. Preserve saves/evidence and prefer evicting reproducible cache
+entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation steps before routine
+test rounds.
+
 Keep the drive connected during development. After a restart, run the wrapper before opening an external worktree
 or sourcing the linked toolchain environment. Quit development processes before unmounting the image or ejecting TB.
 

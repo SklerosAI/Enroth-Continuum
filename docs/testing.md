@@ -13,10 +13,16 @@ How to write a test is not repeated here:
 
 ## Targets
 
-Use focused unit checks and lint for new code that has no runtime callers. Run full affected title suites
-periodically, after shared runtime changes and at integration or save-transaction milestones. A new disconnected
-helper does not require every title suite after each commit. Keep changes in small commits so an unsuccessful
-approach can be reverted without discarding unrelated work.
+Batch **3–4 coherent implementation steps before each routine test round**. Keep the steps in small, reversible
+commits and review/build the affected code as the batch takes shape. Do not turn each new helper, commit or document
+edit into another test-suite cycle.
+
+At the batch boundary, run focused checks for the changed behavior. Run full unit and affected title suites
+periodically at integration or save-transaction milestones. An actual failure or a shared ABI/save-format change may
+need an earlier focused reproducer or consistency check. Preserve the required shared-title controls, and collect
+them at the coherent transaction boundary. This owner-directed cadence applies to subagents and local runners too.
+Record a compact batch of completed steps and the next test boundary so a resumed agent continues implementation
+instead of starting another broad test round.
 
 All targets are defined under [test/Bin](../test/Bin/CMakeLists.txt). `OE_TESTDATA_PATH` is `test/Data` and is passed
 as `--test-path`.

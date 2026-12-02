@@ -42,6 +42,13 @@ is Codex's and is not used for Claude lane edits.
 Worktree folder names are not a contract. A finished worktree is reused for the next lane by checking out a new
 branch in it, so a folder name often doesn't match its branch. `git worktree list` shows what is where.
 
+### Implementation and test cadence
+
+The owner directs **3–4 implementation steps before routine test rounds**. Use the batch policy in
+[testing](testing.md#targets), including for subagents and disconnected code. Keep small reversible commits, batch
+related changes, then run focused checks. Full unit/title runs belong to periodic integration milestones. Earlier
+checks address an actual failure or shared ABI/save consistency, rather than creating a test cycle for each edit.
+
 ### Budget
 
 Since 2026-11-20 temporary lane worktrees may exceed the old five-per-title cap during a round. At the end of a round
@@ -83,8 +90,9 @@ takes 20 to 30 minutes. A reused build recompiles only what changed.
   ```bash
   git -C ../enroth-worktrees/<slot> switch -c claude/mm6-<next-lane> claude/mm6
   ```
-- Every lane still builds and runs its own tests before it reports, including the test that fails with its fix
-  reverted. A slot never batches several lanes' fixes into one build or one test run.
+- A lane reports exactly what has been built or tested. Coordinate 3–4 implementation steps per routine test batch.
+  The integrator may build/test several reviewed steps together while preserving source ownership, exact source
+  receipts and required fix-reverted reproducers. Pending central validation must stay explicit.
 - After about six lanes, or after `claude/mm6` is rebased onto `master`, the slot gets one clean build. Delete its
   `build/`, configure, and build again. A long incremental chain can carry stale objects and old CMake settings.
 - A slot with nothing queued is removed rather than left holding its build. At the end of a round only the

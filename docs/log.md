@@ -327,3 +327,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   regular MM8, periodic unit/MM7, focused MM6 and fresh-profile continuation controls.
 - 2026-12-01: Detached MM8 class-form rules and complete retained class bindings integrate with native parity,
   bounded ownership and promotion-graph controls. Live class registration remains open.
+- 2026-12-01: Owner sets a 124 GB total SSD development budget and 3–4 implementation steps before routine test
+  rounds. Full suites remain periodic integration checks.

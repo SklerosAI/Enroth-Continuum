@@ -1012,9 +1012,15 @@ Maintain a rolling maximum of **250 progress images across titles**. Capture a f
 update, reserve capacity before writing and replace the oldest images as the pool fills. Keep both images and their
 receipts physically on the SSD. During an ABI rebuild, finish the consistent candidate before running a capture.
 
-Run focused checks for local changes and disconnected code, and broad suites/chains at transaction milestones.
-Shared Character changes require rebuilt objects and the applicable MM7/MM6 controls. See [testing](testing.md) and
-[the agent workflow](agent-workflow.md) for the current execution policy.
+Batch **3–4 implementation steps before routine test rounds**, including disconnected code and subagent work.
+Then run focused checks. Full unit/title suites and chains run periodically at coherent transaction milestones.
+Shared Character changes require rebuilt objects and the applicable MM7/MM6 controls. An actual failure or ABI/save
+consistency issue may need an earlier focused check. See [testing](testing.md#targets) and
+[the agent workflow](agent-workflow.md#implementation-and-test-cadence) for the owner-directed policy.
+
+The total Enroth development allocation on the SSD is capped at **124 GB (124,000,000,000 bytes)**, including all
+compiler caches, build trees, development tools, auxiliary worktrees, captures, logs and temporary/private artifacts.
+Cache budgets share this limit. Preserve live saves and evidence, and reclaim reproducible cache/build output first.
 
 ## Separately deferred work
 

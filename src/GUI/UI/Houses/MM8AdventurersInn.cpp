@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <sstream>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Engine/AssetsManager.h"
@@ -12,6 +15,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
@@ -22,6 +26,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/GUIFont.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8Hud.h"
 #include "GUI/UI/UIGame.h"
@@ -33,6 +38,61 @@ static const mm8::CustomRecruitCatalog *customRecruits() {
 
 static Pointi offerPosition(int row) {
     return {32 + 75 * (row % 2), 46 + 75 * (row / 2)};
+}
+
+static void drawPreviewText(GUIFont *font, std::string_view text, Recti bounds, Recti window) {
+    // Pack-authored names/descriptions are prose here, never GUI caret-position or color commands.
+    std::string plain(text);
+    for (char &c : plain)
+        if (c == '\r')
+            c = '\n';
+        else if (static_cast<unsigned char>(c) < 32 && c != '\n')
+            c = ' ';
+    const int lineStep = std::max(1, font->GetHeight() - 3);
+    const int maxLines = bounds.h < font->GetHeight() ? 0 : 1 + (bounds.h - font->GetHeight()) / lineStep;
+    if (!maxLines)
+        return;
+    std::istringstream wrapped(font->WrapText(plain, bounds.w, 0));
+    std::vector<std::string> lines;
+    for (std::string line; lines.size() <= static_cast<size_t>(maxLines) && std::getline(wrapped, line);)
+        lines.push_back(std::move(line));
+    if (lines.size() > static_cast<size_t>(maxLines)) {
+        lines.resize(maxLines);
+        std::string &last = lines.back();
+        while (!last.empty() && font->GetLineWidth(last + "...") > bounds.w)
+            last.pop_back();
+        last += "...";
+    }
+    for (size_t index = 0; index < lines.size(); ++index)
+        GUIWindow::DrawText(font, bounds.topLeft() + Pointi(0, static_cast<int>(index) * lineStep), colorTable.White,
+            lines[index], window, window.y + bounds.y + bounds.h);
+}
+
+void GUIWindow_MM8AdventurersInn::drawConfiguredPreview(const mm8::CustomRecruitDefinition &definition) {
+    std::string className = "Class unavailable";
+    std::string description = "Required class rules are unavailable.";
+    const auto *forms = engine->_mm8SessionResources ? engine->_mm8SessionResources->view().classForms : nullptr;
+    if (forms) {
+        const auto native = mm8::nativeClass(definition.classType);
+        if (native) {
+            try {
+                const auto &rules = forms->resolve(*native, definition.classForm).rules;
+                className = rules.name;
+                description = rules.description;
+            } catch (const Exception &) {
+                // A stale/missing registered provider is never permission to display its native shadow instead.
+            }
+        }
+    } else if (!definition.classForm && mm8::nativeClass(definition.classType)) {
+        // Legacy native-only resource fixtures can omit the catalog entirely.
+        className = localization->className(definition.classType);
+        description = localization->classDescription(definition.classType);
+    }
+    drawPreviewText(assets->pFontArrus.get(), definition.name, {200, 144, 280, 24}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), className, {200, 168, 280, 36}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), description, {200, 208, 280, 72}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), fmt::format("Level {} | Born {}\nHiring fee: {} gold",
+        definition.level, definition.birthYear, definition.hireCost), {200, 294, 280, 38}, frameRect);
 }
 
 GUIWindow_MM8AdventurersInn::GUIWindow_MM8AdventurersInn(HouseId houseId) : GUIWindow_House(houseId) {
@@ -255,16 +315,13 @@ void GUIWindow_MM8AdventurersInn::Update() {
     }
     if (_admissionMode) {
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, "Add configured recruits", frameRect);
-        DrawText(assets->pFontArrus.get(), {200, 80}, colorTable.White,
-            "Select recruits, then choose a save checkpoint.\nNew bodies begin inactive and unpaid.", frameRect);
+        drawPreviewText(assets->pFontArrus.get(),
+            "Select recruits, then choose a save checkpoint.\nNew bodies begin inactive and unpaid.", {200, 80, 280, 56}, frameRect);
         if (_previewAdmission) {
             const auto found = std::ranges::find(_newOffers, *_previewAdmission, &mm8::CustomRecruitInstance::instanceId);
             if (found != _newOffers.end()) {
                 const auto definition = customRecruits()->findDefinition(found->definitionId);
-                DrawText(assets->pFontArrus.get(), {200, 150}, colorTable.White, definition->name, frameRect);
-                DrawText(assets->pFontSmallnum.get(), {200, 180}, colorTable.White, found->instanceId, frameRect);
-                DrawText(assets->pFontArrus.get(), {200, 210}, colorTable.White,
-                    fmt::format("Level {}\nBorn {}\nHiring fee: {} gold", definition->level, definition->birthYear, definition->hireCost), frameRect);
+                drawConfiguredPreview(*definition);
             }
         }
     } else if (_selected) {

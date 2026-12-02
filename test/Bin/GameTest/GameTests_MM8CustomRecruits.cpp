@@ -3,6 +3,7 @@
 #include <cmath>
 #include <exception>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -10,6 +11,9 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "MM8ProfileTestHelpers.h"
+
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/mm7_data.h"
@@ -39,6 +43,7 @@
 #include "Engine/Tables/PortraitFrameTable.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
@@ -315,4 +320,100 @@ GAME_TEST(MM8CustomRecruits, LoaderOwnsDefinitionsAndRejectsMalformedBatchBefore
     ASSERT_NE(preserved->view().customRecruits, nullptr);
     EXPECT_EQ(preserved->view().customRecruits->instances().size(), 2u);
     EXPECT_EQ(engine->_mm8SessionResources.get(), original);
+}
+
+GAME_TEST(MM8CustomRecruits, ConfiguredPreviewResolvesFormAndBoundsLongProseBeforeAdmission) {
+    game.goToMainMenu();
+    createClassProfileHero(game); // Ordinary native creation; the authored arrival finishes before Inn input.
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    const auto &native = engine->_mm8SessionResources->view();
+    ASSERT_NE(native.classForms, nullptr);
+    const auto nativeName = native.classForms->resolve(4).rules.name;
+    mm8::ClassFormDefinition form{{4, mm8::ClassFormRef{"test.preview:wayfarer", 1}}, native.classForms->resolve(4).rules};
+    form.rules.name = "Registered Wayfarer " + std::string(180, 'W');
+    form.rules.description = "Configured description marker. ";
+    for (int line = 0; line < 30; ++line)
+        form.rules.description += "Long prose stays inside this preview.\t999\r";
+    const std::array forms = {form};
+    const mm8::ClassFormCatalog classes(GameTitle::MM8, copyProfileNativeClasses(*native.classForms), forms);
+    mm8::CustomRecruitDefinition registered;
+    registered.identity = {"test.preview:registered", 1};
+    registered.name = "Wayfarer";
+    registered.classType = CLASS_MM8_KNIGHT;
+    registered.classForm = form.identity.form;
+    registered.portrait = registered.voice = recruitFace(native.portraits, registered.classType);
+    registered.level = 3;
+    registered.hireCost = 50;
+    auto legacy = registered;
+    legacy.identity.id = "test.preview:native";
+    legacy.name = "Native recruit";
+    legacy.classForm.reset();
+    const std::array definitions = {registered, legacy};
+    const std::array instances = {
+        mm8::CustomRecruitInstance{"test.preview:alpha", registered.identity.id, 1},
+        mm8::CustomRecruitInstance{"test.preview:beta", legacy.identity.id, 1},
+    };
+    mm8::CustomRecruitRules rules;
+    rules.classForms = classes;
+    const MM8ExtendedCharacterContext context{native.portraits, native.inventory, native.presentation, native.beacons};
+    const mm8::CustomRecruitCatalog recruits(definitions, instances, context, rules);
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = native.additionalNpcDomains;
+    inputs.classForms = &classes;
+    inputs.customRecruits = &recruits;
+    auto replacement = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+
+    enterCustomRecruitInn(game);
+    game.pressGuiButton("MM8Inn_ConfiguredRecruits");
+    game.tick();
+    const auto gold = pParty->GetGold();
+    auto drawn = tapes.drawnTexts();
+    auto selectConfigured = [&](std::string_view instance) {
+        const auto button = std::ranges::find_if(window_SpeakInHouse->vButtons, [&](const GUIButton *candidate) {
+            return candidate->id.starts_with("MM8Inn_ConfiguredOffer") && candidate->label.find(instance) != std::string::npos;
+        });
+        ASSERT_NE(button, window_SpeakInHouse->vButtons.end());
+        const std::string id = (*button)->id;
+        game.pressGuiButton(id);
+        game.tick(2);
+    };
+    test.startTaping();
+    selectConfigured("test.preview:alpha");
+    test.stopTaping();
+    const auto registeredText = drawn.flatten();
+    EXPECT_TRUE(std::ranges::any_of(registeredText, [](const DrawnText &line) {
+        return line.position == Pointi(200, 168) && line.text.starts_with("Registered Wayfarer");
+    }));
+    EXPECT_TRUE(std::ranges::any_of(registeredText, [](const DrawnText &line) {
+        return line.position == Pointi(200, 208) && line.text.starts_with("Configured description marker.");
+    }));
+    EXPECT_TRUE(std::ranges::any_of(registeredText, [](const DrawnText &line) {
+        return line.position.x == 200 && line.position.y >= 168 && line.position.y < 280 && line.text.ends_with("...");
+    }));
+    for (const auto &line : registeredText) {
+        if (line.position.x != 200 || line.position.y < 144 || line.position.y >= 340)
+            continue;
+        EXPECT_LE(line.position.x + assets->pFontArrus->GetLineWidth(line.text), 480);
+        EXPECT_LE(line.position.y + assets->pFontArrus->GetHeight(), 332);
+        EXPECT_EQ(line.text.find_first_of("\t\r\f"), std::string::npos);
+        EXPECT_EQ(line.text.find("test.preview:"), std::string::npos);
+        if (line.position.y >= 168 && line.position.y < 204)
+            EXPECT_NE(line.text, nativeName);
+    }
+    test.startTaping();
+    selectConfigured("test.preview:beta");
+    test.stopTaping();
+    const auto allText = drawn.flatten();
+    EXPECT_TRUE(std::ranges::any_of(std::span(allText).subspan(registeredText.size()), [&](const DrawnText &line) {
+        return line.position == Pointi(200, 168) && line.text == nativeName;
+    }));
+    EXPECT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.preview:alpha"));
+    EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.preview:beta"));
+    EXPECT_EQ(pParty->GetGold(), gold);
 }

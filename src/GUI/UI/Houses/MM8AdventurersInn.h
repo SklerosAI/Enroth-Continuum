@@ -22,6 +22,7 @@ class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
  private:
     void rebuild();
     void reloadPortraits();
+    void drawConfiguredPreview(const mm8::CustomRecruitDefinition &definition);
 
     std::vector<mm8::RecruitOffer> _offers;
     std::optional<mm8::RecruitOffer> _selected;

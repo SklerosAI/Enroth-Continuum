@@ -23,6 +23,7 @@ set(ENGINE_SOURCES
         MM8/MM8PartyDeath.cpp
         MM8/MM8Arena.cpp
         MM8/MM8Currency.cpp
+        MM8/MM8CharacterClass.cpp
         MM8/MM8SpecialJump.cpp
         Mods/ArcomageArtifacts.cpp
         Mods/MinotaurItemArt.cpp
@@ -54,6 +55,7 @@ set(ENGINE_HEADERS
         MM8/MM8PartyDeath.h
         MM8/MM8Arena.h
         MM8/MM8Currency.h
+        MM8/MM8CharacterClass.h
         MM8/MM8SpecialJump.h
         ArenaEnumFunctions.h
         ArenaEnums.h

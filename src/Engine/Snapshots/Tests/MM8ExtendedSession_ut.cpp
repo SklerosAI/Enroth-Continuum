@@ -58,19 +58,26 @@ static MM8ExtendedCharacterContext characterContext() {
 }
 
 static mm8::CustomRecruitRules rules() {
-    mm8::CustomRecruitRules result;
-    for (auto &caps : result.classes.masteryCaps)
+    mm8::ClassFormNativeContext native;
+    for (auto &caps : native.classes.masteryCaps)
         caps.fill(4);
-    result.classes.hpBase.fill(10);
-    result.classes.hpPerLevel.fill(2);
-    result.classes.spBase.fill(5);
-    result.classes.spPerLevel.fill(3);
-    result.classes.manaAttribute.fill(mm8::ManaAttribute::Intellect);
-    result.effectiveSkillCaps.fill(60);
-    result.combat.ageThresholds = {50, 100, 150, 65535};
-    for (auto &percent : result.combat.ageStatPercent)
+    native.classes.hpBase.fill(10);
+    native.classes.hpPerLevel.fill(2);
+    native.classes.spBase.fill(5);
+    native.classes.spPerLevel.fill(3);
+    native.classes.manaAttribute.fill(mm8::ManaAttribute::Intellect);
+    for (int cls = 0; cls < mm8::kClassCount; ++cls) {
+        native.names[cls] = "Synthetic native " + std::to_string(cls);
+        for (auto &stat : native.classes.startingStats[cls])
+            stat = {10, 30, 1, 1};
+    }
+    native.effectiveRankCaps.fill(60);
+    native.combat.ageThresholds = {50, 100, 150, 65535};
+    for (auto &percent : native.combat.ageStatPercent)
         percent.fill(100);
-    result.combat.statBonusSteps[0] = {10, 2};
+    native.combat.statBonusSteps[0] = {10, 2};
+    mm8::CustomRecruitRules result;
+    result.classForms.emplace(GameTitle::MM8, native, std::span<const mm8::ClassFormDefinition>{});
     return result;
 }
 

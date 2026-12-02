@@ -1101,24 +1101,22 @@ void Engine::SecondaryInitialization() {
     Initialize_GamesLOD_NewLOD();
     if (gameTitle() == GameTitle::MM8) {
         const Blob games = dfs->read("data/games.lod");
-        mm8::CustomRecruitRules recruitRules;
-        recruitRules.classes = mm8::classRules();
-        recruitRules.combat = mm8::decodeCombatRules(mm8::executable());
-        recruitRules.effectiveSkillCaps.fill(mm8::kSkillLevelCap);
         mm8::ClassFormNativeContext classContext;
-        classContext.classes = recruitRules.classes;
-        classContext.combat = recruitRules.combat;
-        classContext.effectiveRankCaps = recruitRules.effectiveSkillCaps;
+        classContext.classes = mm8::classRules();
+        classContext.combat = mm8::decodeCombatRules(mm8::executable());
+        classContext.effectiveRankCaps.fill(mm8::kSkillLevelCap);
         for (int native = 0; native < mm8::kClassCount; ++native) {
             const Class cls = *mm8::engineClass(native);
             classContext.names[native] = localization->className(cls);
             classContext.descriptions[native] = localization->classDescription(cls);
         }
         const mm8::ClassFormCatalog classForms(GameTitle::MM8, classContext, {});
+        mm8::CustomRecruitRules recruitRules;
+        recruitRules.classForms = classForms;
         MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
             *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
             makeMM8NpcHouseDomains(GameTitle::MM8, houseTable)};
-        inputs.classForms = &classForms;
+        inputs.classForms = &*recruitRules.classForms;
         _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8, inputs, *ufs, recruitRules);
     }
 }

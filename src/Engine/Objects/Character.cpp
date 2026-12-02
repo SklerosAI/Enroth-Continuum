@@ -49,6 +49,7 @@
 #include "Engine/MM6/MM6VoiceRules.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8RosterRules.h"
@@ -1355,8 +1356,9 @@ int Character::CalculateIncommingDamage(DamageType dmg_type, int dmg) {
             break;
     }
 
-    // Native48E9B7..48E9CB: only a Lich treats a65000-or-greater getter value as absolute immunity.
-    if (engine->gameTitle() == GameTitle::MM8 && classType == CLASS_MM8_LICH && resist_value >= 65000)
+    // Native48E9B7..48E9CB belongs to the native Lich policy, separately from getter sentinel masks.
+    if (engine->gameTitle() == GameTitle::MM8 && resist_value >= 65000 &&
+        mm8::characterClassForm(*this).rules.highResistance == mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_NEGATE_AT_65000)
         return 0;
 
     int player_luck = GetActualLuck();
@@ -2082,11 +2084,10 @@ float Character::GetArmorRecoveryMultiplierFromSkillLevel(Skill armour_skill_typ
 //----- (0048E4F8) --------------------------------------------------------
 int Character::GetMaxHealth() const {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const int native = requireMM8Class(classType);
-        const auto &rules = mm8::classRules();
-        // MM8-Rel.exe 0x48F5B9: full class ID, not a MM7 class-family index; minimum one HP.
-        const int perLevel = rules.hpPerLevel[native] * (GetActualLevel() + GetParameterBonus(GetActualEndurance()));
-        return std::max(1, rules.hpBase[native] + GetSkillBonus(ATTRIBUTE_HEALTH) + GetItemsBonus(ATTRIBUTE_HEALTH) + perLevel);
+        const auto &rules = mm8::characterClassForm(*this).rules;
+        // The native backend retains MM8-Rel.exe0x48F5B9, with a minimum of one HP.
+        const int perLevel = rules.hpPerLevel * (GetActualLevel() + GetParameterBonus(GetActualEndurance()));
+        return std::max(1, rules.hpBase + GetSkillBonus(ATTRIBUTE_HEALTH) + GetItemsBonus(ATTRIBUTE_HEALTH) + perLevel);
     }
     if (engine->gameTitle() == GameTitle::MM6) {
         // The source arrays are exact; this combination with bonuses remains
@@ -2115,16 +2116,15 @@ int Character::GetMaxHealth() const {
 //----- (0048E565) --------------------------------------------------------
 int Character::GetMaxMana() const {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const int native = requireMM8Class(classType);
-        const auto &rules = mm8::classRules();
+        const auto &rules = mm8::characterClassForm(*this).rules;
         int statBonus = 0;
-        switch (rules.manaAttribute[native]) {
+        switch (rules.manaAttribute) {
         case mm8::ManaAttribute::None: return 0;
         case mm8::ManaAttribute::Intellect: statBonus = GetParameterBonus(GetActualIntelligence()); break;
         case mm8::ManaAttribute::Personality: statBonus = GetParameterBonus(GetActualPersonality()); break;
         }
-        const int perLevel = rules.spPerLevel[native] * (GetActualLevel() + statBonus);
-        return std::max(0, rules.spBase[native] + GetSkillBonus(ATTRIBUTE_MANA) + GetItemsBonus(ATTRIBUTE_MANA) + perLevel);
+        const int perLevel = rules.spPerLevel * (GetActualLevel() + statBonus);
+        return std::max(0, rules.spBase + GetSkillBonus(ATTRIBUTE_MANA) + GetItemsBonus(ATTRIBUTE_MANA) + perLevel);
     }
     if (engine->gameTitle() == GameTitle::MM6) {
         // The mana attribute dispatch is executable-backed. The remaining
@@ -2266,7 +2266,7 @@ int Character::GetActualAge() const {
 //----- (0048E73F) --------------------------------------------------------
 int Character::GetBaseResistance(Attribute a2) const {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const auto binding = mm8::resistanceStatBinding(classType, a2);
+        const auto binding = mm8::characterResistanceBinding(*this, a2);
         if (binding.immune)
             return 65000;
         return mm8::resistanceWord(this->*binding.base) + binding.classBonus + GetItemsBonus(a2);
@@ -2318,7 +2318,7 @@ int Character::GetBaseResistance(Attribute a2) const {
 //----- (0048E7D0) --------------------------------------------------------
 int Character::GetActualResistance(Attribute resistance) const {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const auto binding = mm8::resistanceStatBinding(classType, resistance);
+        const auto binding = mm8::characterResistanceBinding(*this, resistance);
         if (binding.immune)
             return 65000;
         int bonus = binding.classBonus;
@@ -2813,7 +2813,8 @@ static int hiredAlchemyBonus() {
 int Character::actualSkillLevel(Skill skill) const {
     if (skill >= SKILL_FIRST_MM8 && skill <= SKILL_LAST_MM8) {
         const int storedLevel = getSkillValue(skill).level();
-        return engine->gameTitle() == GameTitle::MM8 ? std::min(storedLevel, mm8::kSkillLevelCap) : storedLevel;
+        return engine->gameTitle() == GameTitle::MM8 ?
+            std::min(storedLevel, mm8::characterSkillRankCap(*this, *mm8::nativeSkill(skill))) : storedLevel;
     }
     if (skill == SKILL_CLUB && engine->config->gameplay.TreatClubAsMace.value()) {
         // some items loaded in as clubs
@@ -2979,7 +2980,10 @@ int Character::actualSkillLevel(Skill skill) const {
             break;
     }
 
-    // Cap skill and bonus at 60.
+    if (engine->gameTitle() == GameTitle::MM8)
+        if (const auto native = mm8::nativeSkill(skill))
+            return std::min(mm8::characterSkillRankCap(*this, *native), bonus + base);
+    // Hidden internal skills retain their existing behavior outside the native skill vocabulary.
     return std::min(skills_max_level[skill], bonus + base);
 }
 
@@ -2990,7 +2994,7 @@ Mastery Character::maxSkillMastery(Skill skill) const {
     }
     if (engine->gameTitle() == GameTitle::MM8) {
         const auto native = mm8::nativeSkill(skill);
-        return native ? static_cast<Mastery>(mm8::classRules().masteryCaps[requireMM8Class(classType)][*native]) : MASTERY_NONE;
+        return native ? static_cast<Mastery>(mm8::characterClassForm(*this).rules.masteryCaps[*native]) : MASTERY_NONE;
     }
     return minotaur::masteryCap(classType, skill);
 }
@@ -3035,14 +3039,14 @@ int Character::GetSkillBonus(Attribute inSkill) const {
 
         case ATTRIBUTE_HEALTH: {
             int base_value = engine->gameTitle() == GameTitle::MM8 ?
-                mm8::classRules().hpPerLevel[requireMM8Class(classType)] : (minotaur::isMM7Class(classType) ? minotaur::healthGrowth(classType) : pBaseHealthPerLevelByClass[classType]);
+                mm8::characterClassForm(*this).rules.hpPerLevel : (minotaur::isMM7Class(classType) ? minotaur::healthGrowth(classType) : pBaseHealthPerLevelByClass[classType]);
             int attrib_modif = GetBodybuilding();
             return base_value * attrib_modif;
         }
 
         case ATTRIBUTE_MANA: {
             int base_value = engine->gameTitle() == GameTitle::MM8 ?
-                mm8::classRules().spPerLevel[requireMM8Class(classType)] : pBaseManaPerLevelByClass[minotaur::clericClass(GameTitle::MM7, classType)];
+                mm8::characterClassForm(*this).rules.spPerLevel : pBaseManaPerLevelByClass[minotaur::clericClass(GameTitle::MM7, classType)];
             int attrib_modif = GetMeditation();
             return base_value * attrib_modif;
         }

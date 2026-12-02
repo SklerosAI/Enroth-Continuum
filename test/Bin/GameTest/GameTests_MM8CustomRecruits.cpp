@@ -92,12 +92,9 @@ static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider(bool read
     const auto &native = engine->_mm8SessionResources->view();
     const MM8ExtendedCharacterContext context{native.portraits, native.inventory, native.presentation, native.beacons};
     mm8::CustomRecruitRules rules;
-    rules.classes = mm8::classRules();
-    rules.combat = mm8::decodeCombatRules(mm8::executable());
-    for (int nativeSkill = 0; nativeSkill < 39; ++nativeSkill) {
-        const Skill skill = *mm8::engineSkill(nativeSkill);
-        rules.effectiveSkillCaps[nativeSkill] = skill <= SKILL_LAST ? skills_max_level[skill] : 63;
-    }
+    if (!native.classForms)
+        throw Exception("Custom recruit fixture requires the selected class catalog");
+    rules.classForms = *native.classForms;
     const int knight = recruitFace(native.portraits, CLASS_MM8_KNIGHT);
     const int cleric = recruitFace(native.portraits, CLASS_MM8_CLERIC);
     const std::string manifest = fmt::format(R"({{"version":1,"game":"mm8","definitions":[

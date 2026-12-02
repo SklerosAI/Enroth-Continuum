@@ -114,6 +114,9 @@ class GUIWindow_House : public GUIWindow {
         return _houseId;
     }
 
+    /** Read-only concrete presentation identity; confers no NPC event or continuation authority. */
+    uint64_t mm8ConversationGeneration() const noexcept { return _mm8ConversationGeneration; }
+
     DialogueId currentDialogue() const {
         return _currentDialogue;
     }

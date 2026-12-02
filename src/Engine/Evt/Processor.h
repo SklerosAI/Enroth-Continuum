@@ -58,6 +58,8 @@ uint64_t beginMM8NpcConversation();
 void endMM8NpcConversation(uint64_t generation);
 /** Read-only teardown check. Only a different nonzero active MM8 epoch supersedes an old concrete owner. */
 bool isMM8NpcConversationSuperseded(uint64_t generation);
+/** Read-only concrete presentation identity, never dispatch or continuation authority. */
+bool isCurrentMM8NpcConversation(uint64_t generation);
 /** Captures an NPC resume receipt only while the actual validated event dispatch is active. */
 EvtContinuation makeEvtContinuation(EvtContext context, int step);
 

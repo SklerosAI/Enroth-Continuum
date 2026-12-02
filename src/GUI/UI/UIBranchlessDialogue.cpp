@@ -65,6 +65,8 @@ GUIWindow_BranchlessDialogue::GUIWindow_BranchlessDialogue(EvtOpcode opcode, std
         _mm8PreviousGamePaused = gameTimer->isPaused();
         _mm8PreviousAnimPaused = animTimer->isPaused();
     }
+    if (!_continuation)
+        captureMM8HouseUnderlay();
     prev_screen_type = current_screen_type;
     keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 15, this);
     current_screen_type = SCREEN_BRANCHLESS_NPC_DIALOG;
@@ -97,11 +99,50 @@ GUIWindow_BranchlessDialogue::GUIWindow_BranchlessDialogue(MM8QuestionDialogue q
 }
 
 GUIWindow_BranchlessDialogue::~GUIWindow_BranchlessDialogue() {
-    if (!_mm8Question && !_mm8PreserveConversation)
+    if (_mm8HouseUnderlay) {
+        if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG)
+            current_screen_type = SCREEN_HOUSE;
+    } else if (!_mm8Question && !_mm8PreserveConversation)
         current_screen_type = prev_screen_type;
     else if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG)
         current_screen_type = _mm8QuestionPreviousScreen;
     keyboardInputHandler->EndTextInput(this);
+}
+
+void GUIWindow_BranchlessDialogue::captureMM8HouseUnderlay() {
+    if (engine->gameTitle() != GameTitle::MM8 || current_screen_type != SCREEN_HOUSE || !window_SpeakInHouse ||
+        !pDialogueWindow || pDialogueWindow->eWindowType != WINDOW_DIALOGUE || !pNPCStats || currentHouseNpc < 0 ||
+        std::cmp_greater_equal(currentHouseNpc, houseNpcs.size()) || houseNpcs[currentHouseNpc].type != HOUSE_NPC)
+        return;
+    const uint64_t generation = window_SpeakInHouse->mm8ConversationGeneration();
+    if (!isCurrentMM8NpcConversation(generation))
+        return;
+    int nativeNpcId = -1;
+    for (size_t index = 0; index < pNPCStats->pNPCData.size(); ++index)
+        if (houseNpcs[currentHouseNpc].npc == &pNPCStats->pNPCData[index]) {
+            nativeNpcId = static_cast<int>(index);
+            break;
+        }
+    if (nativeNpcId < 0)
+        return;
+    _mm8HouseUnderlay = MM8HouseUnderlay{reinterpret_cast<uintptr_t>(window_SpeakInHouse.get()),
+        reinterpret_cast<uintptr_t>(pDialogueWindow.get()), generation, std::to_underlying(window_SpeakInHouse->houseId()),
+        nativeNpcId, std::to_underlying(engine->_currentLoadedMapId)};
+}
+
+bool GUIWindow_BranchlessDialogue::ownsMM8HouseUnderlayForClose(const MM8HouseUnderlay &underlay) {
+    // Addresses are compared only as opaque identities; all dereferences below use current live owners.
+    return engine->gameTitle() == GameTitle::MM8 && !pGUIWindow_BranchlessDialogue && current_screen_type == SCREEN_HOUSE &&
+        window_SpeakInHouse && pDialogueWindow && pDialogueWindow->eWindowType == WINDOW_DIALOGUE && pNPCStats &&
+        reinterpret_cast<uintptr_t>(window_SpeakInHouse.get()) == underlay.houseWindow &&
+        reinterpret_cast<uintptr_t>(pDialogueWindow.get()) == underlay.dialogueWindow &&
+        window_SpeakInHouse->mm8ConversationGeneration() == underlay.conversationGeneration &&
+        isCurrentMM8NpcConversation(underlay.conversationGeneration) &&
+        std::to_underlying(window_SpeakInHouse->houseId()) == underlay.houseId &&
+        std::to_underlying(engine->_currentLoadedMapId) == underlay.mapId && underlay.nativeNpcId >= 0 &&
+        std::cmp_less(underlay.nativeNpcId, pNPCStats->pNPCData.size()) && currentHouseNpc >= 0 &&
+        std::cmp_less(currentHouseNpc, houseNpcs.size()) && houseNpcs[currentHouseNpc].type == HOUSE_NPC &&
+        houseNpcs[currentHouseNpc].npc == &pNPCStats->pNPCData[underlay.nativeNpcId];
 }
 
 bool GUIWindow_BranchlessDialogue::isCurrentMM8Question() const {
@@ -292,6 +333,7 @@ void releaseBranchlessDialogue() {
     const bool currentQuestion = !question || pGUIWindow_BranchlessDialogue->isCurrentMM8Question();
     const bool previousGamePaused = pGUIWindow_BranchlessDialogue->_mm8PreviousGamePaused;
     const bool previousAnimPaused = pGUIWindow_BranchlessDialogue->_mm8PreviousAnimPaused;
+    const auto houseUnderlay = pGUIWindow_BranchlessDialogue->_mm8HouseUnderlay;
     std::optional<EvtContinuation> continuation = pGUIWindow_BranchlessDialogue->continuation();
     auto owner = pGUIWindow_BranchlessDialogue->takeNpcContinuationOwner();
     const bool npc = continuation && continuation->context.mm8NpcTopic.has_value();
@@ -343,6 +385,18 @@ void releaseBranchlessDialogue() {
             gameTimer->setPaused(previousGamePaused);
             animTimer->setPaused(previousAnimPaused);
         }
+        return;
+    }
+
+    if (houseUnderlay) {
+        if (!ownsModal || !GUIWindow_BranchlessDialogue::ownsMM8HouseUnderlayForClose(*houseUnderlay))
+            return; // A newer conversation/screen owns the UI; this record carries no event authority.
+        pMediaPlayer->Unload();
+        if (!GUIWindow_BranchlessDialogue::ownsMM8HouseUnderlayForClose(*houseUnderlay))
+            return;
+        window_SpeakInHouse.reset(); // Retire its Update before clearing the dialogue it requires.
+        DialogueEnding();
+        current_screen_type = SCREEN_GAME;
         return;
     }
 

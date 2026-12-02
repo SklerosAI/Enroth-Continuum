@@ -54,6 +54,18 @@ class GUIWindow_BranchlessDialogue : public GUIWindow {
 
  private:
     friend void releaseBranchlessDialogue();
+    /** Teardown identity only. This cannot authorize an event, continuation or conversation restoration. */
+    struct MM8HouseUnderlay {
+        uintptr_t houseWindow = 0;
+        uintptr_t dialogueWindow = 0;
+        uint64_t conversationGeneration = 0;
+        int houseId = 0;
+        int nativeNpcId = -1;
+        int mapId = 0;
+    };
+    void captureMM8HouseUnderlay();
+    static bool ownsMM8HouseUnderlayForClose(const MM8HouseUnderlay &underlay);
+
     EvtOpcode _opcode = EVENT_Invalid;
     std::optional<EvtContinuation> _continuation;
     std::optional<MM6QuestionDialogue> _mm6Question;
@@ -68,6 +80,7 @@ class GUIWindow_BranchlessDialogue : public GUIWindow {
     bool _mm8PreserveConversation = false;
     bool _mm8PreviousGamePaused = false;
     bool _mm8PreviousAnimPaused = false;
+    std::optional<MM8HouseUnderlay> _mm8HouseUnderlay;
 };
 
 /**

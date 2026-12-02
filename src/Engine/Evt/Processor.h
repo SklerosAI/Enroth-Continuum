@@ -37,6 +37,8 @@ void checkDecorationEvents();
  * @param startStep                     Step to start from.
  */
 void runEvent(EvtContext context, int startStep = 0);
+/** Actual NPC gateway result. The void wrapper discards this without changing legacy event callers. */
+MM8NpcTopicEventResult runEventWithResult(EvtContext context, int startStep = 0);
 
 /**
  * @param eventId                       Global event behind an NPC's scripted topic.
@@ -49,6 +51,8 @@ bool canShowTopic(EvtContext context);
 std::optional<EvtContext> makeMM8NpcTopicContext(const NPCData &npc, int topicSlot);
 /** Checks supplied native identity/topic/surface/map/resource values against the current selected conversation. */
 bool isCurrentMM8NpcTopicContext(const EvtContext &context);
+/** Read-only internal authority proof: public/copied provenance alone cannot mint an active dispatch lease. */
+bool isActiveMM8NpcTopicDispatch(const EvtContext &context);
 /** Concrete NPC window owners begin/end copied epochs. An older owner's close cannot end a newer conversation. */
 uint64_t beginMM8NpcConversation();
 void endMM8NpcConversation(uint64_t generation);

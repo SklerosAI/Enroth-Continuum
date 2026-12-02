@@ -21,6 +21,7 @@
 #include "Engine/MM6/MM6MapVisit.h"
 #include "Engine/MM8/MM8DateRuntime.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8PromotionQuest.h"
 #include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -501,6 +502,12 @@ struct MM8NpcEventDispatchAuthority {
     bool active = true;
 };
 
+bool isActiveMM8NpcTopicDispatch(const EvtContext &context) {
+    const auto &authority = context._mm8NpcDispatch;
+    return authority && authority->active && sameMM8NpcEventContext(context, authority->context) &&
+        isCurrentMM8NpcTopicContext(context);
+}
+
 struct MM8NpcTopicContinuationReceipt {
     EvtContext context; // Immutable actual NPC event origin.
     MM8NpcTopicProvenance yielded; // Independent live NPC/topic/house/map fences captured at this yield.
@@ -558,10 +565,15 @@ MM8NpcTopicContinuationOwner::~MM8NpcTopicContinuationOwner() {
         _state->receipt->consumed = true;
 }
 
-static void executeEvent(EvtContext context, int startStep) {
+static MM8NpcTopicEventResult executeEvent(EvtContext context, int startStep) {
+    auto scoped = mm8::tryPromotionQuest(context, startStep);
+    if (scoped.scopedPromotionHandled)
+        return scoped;
+    if (context.mm8NpcTopic && startStep == 0)
+        current_npc_text.clear(); // Fresh ordinary topics only; yielded question replies and scoped refusals retain theirs.
     if (!context.eventId) {
         engine->_statusBar->nothingHere();
-        return;
+        return {};
     }
     EvtInterpreter interpreter;
     MM_TRACE("Executing event starting from step {}", startStep);
@@ -569,26 +581,32 @@ static void executeEvent(EvtContext context, int startStep) {
     if (!interpreter.isValid()) {
         MM_WARNING("Face has invalid event ID");
         engine->_statusBar->nothingHere();
-        return;
+        return {};
     }
     if (interpreter.execute(startStep) == EVT_TRANSITION_STARTED)
         onMapLeave();
+    return {};
 }
 
-void runEvent(EvtContext context, int startStep) {
+MM8NpcTopicEventResult runEventWithResult(EvtContext context, int startStep) {
+    context._mm8NpcDispatch.reset(); // Only this gateway can issue a new actual dispatch, never a supplied copy.
     if (context.mm8NpcTopic && (startStep != 0 || !isCurrentMM8NpcTopicContext(context))) {
+        auto scoped = mm8::tryPromotionQuest(context, startStep);
+        if (scoped.scopedPromotionHandled)
+            return scoped;
         engine->_statusBar->setEvent("This conversation is no longer available.");
-        return;
+        return {};
     }
-    context._mm8NpcDispatch.reset();
-    if (!context.mm8NpcTopic) {
-        executeEvent(context, startStep);
-        return;
-    }
+    if (!context.mm8NpcTopic)
+        return executeEvent(context, startStep);
     auto authority = std::make_shared<MM8NpcEventDispatchAuthority>(context);
     context._mm8NpcDispatch = authority;
     ScopeGuard finish([&] { authority->active = false; });
-    executeEvent(context, startStep);
+    return executeEvent(context, startStep);
+}
+
+void runEvent(EvtContext context, int startStep) {
+    (void)runEventWithResult(std::move(context), startStep);
 }
 
 bool MM8NpcTopicContinuationOwner::valid() const {

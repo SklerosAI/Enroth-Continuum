@@ -9,6 +9,7 @@
 
 struct EvtContinuation;
 struct MM8NpcEventDispatchAuthority;
+struct MM8NpcTopicEventResult;
 class MM8NpcTopicContinuationOwner;
 
 enum class MM8NpcTopicSurface { STREET, HOUSE };
@@ -55,8 +56,15 @@ struct EvtContext {
     std::optional<MM8NpcTopicProvenance> mm8NpcTopic;
 
  private:
-    friend void runEvent(EvtContext context, int startStep);
+    friend MM8NpcTopicEventResult runEventWithResult(EvtContext context, int startStep);
+    friend bool isActiveMM8NpcTopicDispatch(const EvtContext &context);
     friend EvtContinuation makeEvtContinuation(EvtContext context, int step);
     friend class MM8NpcTopicContinuationOwner;
     std::shared_ptr<MM8NpcEventDispatchAuthority> _mm8NpcDispatch;
+};
+
+/** A handled scoped quest stops the ordinary UI/event tail. postContext is a value fence, never a resume lease. */
+struct MM8NpcTopicEventResult {
+    bool scopedPromotionHandled = false;
+    std::optional<EvtContext> postContext;
 };

@@ -25,6 +25,14 @@ void requirePack(bool valid, const char *field) {
         throw Exception("MM8 session pack has an invalid {}", field);
 }
 
+template<class Npc>
+auto &authoredPromotionTopic(Npc &npc, int slot) noexcept {
+    static constexpr std::array<unsigned int NPCData::*, 6> fields = {
+        &NPCData::dialogue_1_evt_id, &NPCData::dialogue_2_evt_id, &NPCData::dialogue_3_evt_id,
+        &NPCData::dialogue_4_evt_id, &NPCData::dialogue_5_evt_id, &NPCData::dialogue_6_evt_id};
+    return npc.*fields[slot];
+}
+
 void preflightPromotionResources(const MM8SessionResourceInputs &base, const EvtProgram &program,
                                 std::span<const NPCTopic> topics, std::span<const PromotionQuestBindingDefinition> bindings) {
     const auto &authored = base.npcs.pOriginalNPCData;
@@ -36,29 +44,40 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
                     npc.dialogue_4_evt_id == id || npc.dialogue_5_evt_id == id || npc.dialogue_6_evt_id == id;
             });
     };
-    std::array<bool, 2> admitted = {};
+    std::array<bool, 3> admitted = {};
     for (const auto &binding : bindings) {
         const auto family = promotionQuestFamilyForEvent(binding.scope.eventId);
         requirePack(family.has_value(), "audited reward family");
-        const size_t index = *family == PromotionQuestFamily::KNIGHT ? 0 : 1;
+        const size_t index = static_cast<size_t>(*family);
+        requirePack(index < admitted.size(), "compiled promotion family");
         if (admitted[index])
             continue;
         admitted[index] = true;
         const auto &profile = promotionQuestFamilyProfile(*family);
-        const auto &npc = authored[profile.nativeNpcId];
-        const int startTopic = profile.bootstrapEvent ? profile.bootstrapEvent : profile.initialEvent;
-        requirePack(!npc.name.empty() && std::to_underlying(npc.house) == profile.npcHouseId &&
-                    npc.dialogue_3_evt_id == static_cast<uint32_t>(startTopic), "audited authored NPC/house/bootstrap topic");
-        for (size_t recipient = 0; recipient < profile.topicCount; ++recipient)
-            requirePack(!authored[profile.topicNpcIds[recipient]].name.empty(), "authored topic recipient identity");
-        for (int event : {profile.initialEvent, profile.followupEvent, startTopic})
+        // Initial and follow-up may have different NPCs and topic columns. Validate both authored sites.
+        for (const auto &route : {profile.initial, profile.followup}) {
+            const auto &npc = authored[route.nativeNpcId];
+            requirePack(!npc.name.empty() && std::to_underlying(npc.house) == route.npcHouseId &&
+                authoredPromotionTopic(npc, route.topicSlot) == static_cast<unsigned int>(route.sourceAuthoredEventId),
+                "audited authored NPC/house/topic site");
+        }
+        for (size_t site = 0; site < profile.observedTopicCount; ++site)
+            requirePack(!authored[profile.observedTopics[site].nativeNpcId].name.empty(), "authored observed topic identity");
+        std::vector<int> events = {profile.initial.eventId, profile.followup.eventId};
+        if (profile.bootstrapEvent)
+            events.push_back(profile.bootstrapEvent);
+        for (size_t write = 0; write < profile.initialTopicWriteCount; ++write)
+            events.push_back(profile.initialTopicWrites[write].eventId);
+        for (int event : events)
             requirePack(event > 0 && std::cmp_less(event, topics.size()) && !topics[event].pTopic.empty() &&
                         permitsTopic(event), "frozen authored promotion topic definition");
         std::vector<std::pair<int, int>> responses = {
-            {profile.initialEvent, profile.initialMissingReplyStep}, {profile.initialEvent, profile.initialSuccessReplyStep},
-            {profile.followupEvent, profile.followupMissingReplyStep}, {profile.followupEvent, profile.followupSuccessReplyStep}};
+            {profile.initial.eventId, profile.initialSuccessReplyStep},
+            {profile.followup.eventId, profile.followupMissingReplyStep}, {profile.followup.eventId, profile.followupSuccessReplyStep}};
+        if (profile.initialMissingReplyStep >= 0)
+            responses.push_back({profile.initial.eventId, profile.initialMissingReplyStep});
         if (profile.initialAlternateReplyStep >= 0)
-            responses.push_back({profile.initialEvent, profile.initialAlternateReplyStep});
+            responses.push_back({profile.initial.eventId, profile.initialAlternateReplyStep});
         if (profile.bootstrapEvent)
             responses.push_back({profile.bootstrapEvent, profile.bootstrapReplyStep});
         for (const auto &[event, step] : responses) {

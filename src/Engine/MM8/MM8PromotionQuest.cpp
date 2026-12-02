@@ -1,9 +1,11 @@
 #include "MM8PromotionQuest.h"
 
 #include <algorithm>
+#include <array>
 #include <climits>
 #include <exception>
 #include <optional>
+#include <span>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -41,6 +43,14 @@
 
 namespace mm8 {
 namespace {
+
+template<class Npc>
+auto &promotionTopic(Npc &npc, int slot) noexcept {
+    static constexpr std::array<unsigned int NPCData::*, 6> fields = {
+        &NPCData::dialogue_1_evt_id, &NPCData::dialogue_2_evt_id, &NPCData::dialogue_3_evt_id,
+        &NPCData::dialogue_4_evt_id, &NPCData::dialogue_5_evt_id, &NPCData::dialogue_6_evt_id};
+    return npc.*fields[slot]; // Addresses come only from the immutable, admitted family profile.
+}
 
 bool promotionInProgress = false; // Private synchronous guard; no queued/reusable publication ticket exists.
 
@@ -115,8 +125,9 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, 
     result.quest22 = family == PromotionQuestFamily::KNIGHT && pParty->_questBits[static_cast<QuestBit>(22)];
     result.activeQuest = pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)];
     result.visibleQuest = profile.visibleQuest && pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)];
-    for (size_t index = 0; index < profile.topicCount; ++index) {
-        const auto topic = pNPCStats->pNPCData[profile.topicNpcIds[index]].dialogue_3_evt_id;
+    for (size_t index = 0; index < profile.observedTopicCount; ++index) {
+        const auto &address = profile.observedTopics[index];
+        const auto topic = promotionTopic(pNPCStats->pNPCData[address.nativeNpcId], address.topicSlot);
         requireQuest(topic <= INT_MAX, "native promoter topic word");
         result.npcTopics[index] = static_cast<int>(topic);
     }
@@ -158,9 +169,11 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
             live._achievedAwardsBits[honoraryAward] != row.awards.honorary || !sameQuestInventorySource(live.inventory, row.inventory))
             return false;
     }
-    for (size_t index = 0; index < profile.topicCount; ++index)
-        if (pNPCStats->pNPCData[profile.topicNpcIds[index]].dialogue_3_evt_id != before.npcTopics[index])
+    for (size_t index = 0; index < profile.observedTopicCount; ++index) {
+        const auto &address = profile.observedTopics[index];
+        if (promotionTopic(pNPCStats->pNPCData[address.nativeNpcId], address.topicSlot) != before.npcTopics[index])
             return false;
+    }
     return sameQuestItemSource(pParty->pPickedItem, before.heldItem) &&
         engine->config->gameplay.FixMM8EmptyEventTargets.value() == before.fixEmptyTargets &&
         (before.family != PromotionQuestFamily::KNIGHT || pParty->_questBits[static_cast<QuestBit>(22)] == before.quest22) &&
@@ -200,17 +213,43 @@ struct PreparedIdentity {
     std::optional<ClassFormRef> form;
 };
 
+struct PreparedTopicWrite {
+    PromotionQuestTopicAddress address;
+    unsigned int eventId;
+};
+
+std::vector<PreparedTopicWrite> prepareTopicWrites(const PromotionQuestStage &stage, const PromotionQuestFamilyProfile &profile) {
+    std::vector<PreparedTopicWrite> result;
+    if (!stage.npcTopics)
+        return result;
+    requireQuest(stage.scope.eventId == profile.initial.eventId, "initial-only topic publication");
+    for (size_t index = 0; index < profile.initialTopicWriteCount; ++index) {
+        const auto &write = profile.initialTopicWrites[index];
+        const auto observed = std::span(profile.observedTopics).first(profile.observedTopicCount);
+        const auto found = std::ranges::find(observed, write.address);
+        requireQuest(found != observed.end(), "observed topic destination");
+        const size_t position = found - observed.begin();
+        requireQuest((*stage.npcTopics)[position] == write.eventId, "sealed terminal topic value");
+        result.push_back({write.address, static_cast<unsigned int>(write.eventId)});
+    }
+    for (size_t index = 0; index < profile.observedTopicCount; ++index)
+        requireQuest((*stage.npcTopics)[index] == stage.before.npcTopics[index] ||
+            std::ranges::any_of(result, [&](const auto &write) { return write.address == profile.observedTopics[index]; }),
+            "declared changed topic address");
+    return result;
+}
+
 // Every throwing lookup, reset, allocation and source check is outside this write-only region.
 void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile &profile, std::vector<PreparedIdentity> &identities,
-                  std::string &reply, std::string &emptyBranchless) noexcept {
+                  std::span<const PreparedTopicWrite> topics, std::string &reply, std::string &emptyBranchless) noexcept {
     static_assert(std::is_nothrow_swappable_v<std::optional<ClassFormRef>>);
     static_assert(std::is_nothrow_swappable_v<CharacterInventory>);
     static_assert(std::is_nothrow_swappable_v<Item>);
     static_assert(std::is_nothrow_swappable_v<std::string>);
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
-    static_assert(std::to_underlying(AWARD_FIRST) <= 23 && std::to_underlying(AWARD_LAST) >= 31);
-    static_assert(std::to_underlying(QBIT_FIRST) <= 70 && std::to_underlying(QBIT_LAST) >= 78);
+    static_assert(std::to_underlying(AWARD_FIRST) <= 21 && std::to_underlying(AWARD_LAST) >= 31);
+    static_assert(std::to_underlying(QBIT_FIRST) <= 68 && std::to_underlying(QBIT_LAST) >= 78);
     for (auto &identity : identities) {
         auto &character = pParty->pCharacters.roster()[identity.roster];
         character.mm8ClassForm.swap(identity.form);
@@ -231,9 +270,8 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
         std::swap(pParty->pPickedItem, *stage.heldItem);
     if (stage.activeQuest)
         pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] = *stage.activeQuest;
-    if (stage.npcTopics)
-        for (size_t index = 0; index < profile.topicCount; ++index)
-            pNPCStats->pNPCData[profile.topicNpcIds[index]].dialogue_3_evt_id = (*stage.npcTopics)[index];
+    for (const auto &write : topics)
+        promotionTopic(pNPCStats->pNPCData[write.address.nativeNpcId], write.address.topicSlot) = write.eventId;
     current_npc_text.swap(reply);
     branchless_dialogue_str.swap(emptyBranchless);
 }
@@ -278,6 +316,7 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         const auto source = captureQuestSource(view, family);
         auto stage = stagePromotionQuest(scope, *catalog, *view.classForms, engine->_globalEventMap, source);
         const auto terminal = terminalSource(stage);
+        const auto topicWrites = prepareTopicWrites(stage, profile);
         for (const auto &row : terminal.recipients)
             validateInventory(row.inventory, view.inventory);
         validateHeldItem(terminal.heldItem, view.inventory);
@@ -296,7 +335,11 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
                 requireQuest(native.has_value(), "prepared target shadow");
                 identities.push_back({patch.rosterIndex, *native, patch.identity->form});
             }
-        EvtContext post(EVT_SOURCE_GLOBAL, stage.npcTopics ? (*stage.npcTopics)[0] : context.eventId);
+        int postEvent = context.eventId;
+        for (const auto &write : topicWrites)
+            if (write.address == PromotionQuestTopicAddress{provided.nativeNpcId, provided.topicSlot})
+                postEvent = static_cast<int>(write.eventId);
+        EvtContext post(EVT_SOURCE_GLOBAL, postEvent);
         post.mm8NpcTopic = provided;
         post.mm8NpcTopic->expectedEventId = post.eventId;
         MM8NpcTopicEventResult result{true, post}; // Value proof only: no private dispatch/continuation receipt is copied.
@@ -326,7 +369,7 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         requireQuest(sealed && sameOwner() && isActiveMM8NpcTopicDispatch(context) && sameQuestSource(stage.before) &&
                      current_npc_text == originalReply && branchless_dialogue_str == originalBranchless &&
                      pNPCTopics[replyIndex].pText == selectedReply, "unchanged complete quest source");
-        publishQuest(stage, profile, identities, reply, emptyBranchless);
+        publishQuest(stage, profile, identities, topicWrites, reply, emptyBranchless);
 
         // Gameplay is complete. Existing compound helpers support observational/non-destructive observers only.
         // Window/epoch replacement stops the next entry; no saved Character pointer survives a callback.

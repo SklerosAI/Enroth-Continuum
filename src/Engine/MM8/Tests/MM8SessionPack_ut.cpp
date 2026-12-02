@@ -29,10 +29,10 @@ Json formJson(const mm8::ClassFormIdentity &identity) {
     return result;
 }
 
-Json promotionJson(bool cleric = false) {
-    Json result = {{"version", 1}, {"game", "mm8"}, {"contract", cleric ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
+Json promotionJson(bool cleric = false, bool troll = false) {
+    Json result = {{"version", 1}, {"game", "mm8"}, {"contract", (cleric || troll) ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
                    {"bindings", Json::array()}};
-    for (const auto &definition : cleric ? clericBindings() : bindings()) {
+    for (const auto &definition : troll ? trollBindings() : cleric ? clericBindings() : bindings()) {
         const auto &s = definition.scope;
         Json row = {{"scope", {{"source", "global"}, {"eventId", s.eventId}, {"nativeNpcId", s.nativeNpcId},
             {"surface", "house"}, {"surfaceHouseId", s.surfaceHouseId}, {"npcHouseId", s.npcHouseId},
@@ -93,13 +93,15 @@ mm8::ClassFormNativeContext packNativeClasses() {
 struct PackFixture {
     std::unique_ptr<SessionResourceFixture> resources;
     bool cleric;
+    bool troll;
     MemoryFileSystem files{"synthetic selected-profile pack"};
     mm8::ClassFormNativeContext native = packNativeClasses();
     QuestScripts scripts;
     EvtProgram program = scripts.program();
     std::array<NPCTopic, 1000> topics;
 
-    explicit PackFixture(bool withCleric = false) : resources(std::make_unique<SessionResourceFixture>(true, withCleric)), cleric(withCleric) {
+    explicit PackFixture(bool withCleric = false, bool withTroll = false) :
+        resources(std::make_unique<SessionResourceFixture>(true, withCleric, withTroll)), cleric(withCleric), troll(withTroll) {
         resources->npcs.pOriginalNPCData[19].name = "Authored promoter";
         resources->npcs.pOriginalNPCData[19].house = static_cast<HouseId>(179);
         resources->npcs.pOriginalNPCData[19].dialogue_3_evt_id = 58;
@@ -114,19 +116,34 @@ struct PackFixture {
             for (int id : {301, 302, 303, 304, 305})
                 topics[id - 1].pText = "Synthetic Cleric response";
         }
+        if (troll) {
+            resources->npcs.pOriginalNPCData[56].name = "Authored initial Troll promoter";
+            resources->npcs.pOriginalNPCData[56].house = static_cast<HouseId>(339);
+            resources->npcs.pOriginalNPCData[56].dialogue_2_evt_id = 36;
+            resources->npcs.pOriginalNPCData[80].name = "Authored follow-up Troll promoter";
+            resources->npcs.pOriginalNPCData[80].house = static_cast<HouseId>(339);
+            resources->npcs.pOriginalNPCData[80].dialogue_1_evt_id = 734;
+            TrollQuestScripts().appendTo(program);
+            for (int event : {36, 734, 612})
+                topics[event].pTopic = "Synthetic Troll topic label";
+            for (int text : {401, 402, 403})
+                topics[text - 1].pText = "Synthetic Troll response";
+        }
         resources->npcs.pNPCData = resources->npcs.pOriginalNPCData;
         topics[58].pTopic = "Synthetic initial label";
         topics[735].pTopic = "Synthetic follow-up label";
         for (int id : {101, 102, 103, 201, 202})
             topics[id - 1].pText = "Independent synthetic response";
         files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
-        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric).dump()));
+        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric, troll).dump()));
         files.write(mm8::customRecruitManifestPath, Blob::fromString(recruitsJson().dump()));
     }
 
     MM8SessionResourceInputs inputs() const {
         MM8NpcDomains domains;
         domains.topics = cleric ? std::vector<uint32_t>{735, 81, 737} : std::vector<uint32_t>{735};
+        if (troll)
+            domains.topics.insert(domains.topics.end(), {36, 734, 612});
         return resources->inputs(std::move(domains));
     }
 
@@ -368,4 +385,65 @@ UNIT_TEST(MM8SessionPack, ClericStartupRequiresAuthoredBootstrapAndEveryFrozenTo
     EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, missingFutureDomain, fixture->files,
         fixture->native, fixture->program, fixture->topics), Exception);
     EXPECT_TRUE(fixture->load());
+}
+
+UNIT_TEST(MM8PromotionManifest, TrollRequiresGenericContractAndCopiesDifferentNpcAndColumnScopes) {
+    auto manifest = promotionJson(false, true);
+    const auto parsed = mm8::parsePromotionQuestBindings(Blob::fromString(manifest.dump()), GameTitle::MM8);
+    ASSERT_EQ(parsed.size(), 2u);
+    EXPECT_EQ(parsed[0].scope, trollScope());
+    EXPECT_EQ(parsed[1].scope, trollScope(734));
+    EXPECT_NE(parsed[0].scope.nativeNpcId, parsed[1].scope.nativeNpcId);
+    EXPECT_NE(parsed[0].scope.topicSlot, parsed[1].scope.topicSlot);
+    manifest["contract"] = "native-knight-champion-house-v1";
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(manifest.dump()), GameTitle::MM8), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, TrollAdmitsBothAuthoredSitesAndPostRecruitDefinitionWithoutGlobalRecruitProgram) {
+    auto fixture = std::make_unique<PackFixture>(false, true);
+    ASSERT_FALSE(fixture->program.hasEvent(35)); // No invented offer bootstrap prerequisite.
+    ASSERT_FALSE(fixture->program.hasEvent(612)); // Native recruitment owns this topic, not the EVT program.
+    const auto selected = fixture->load();
+    ASSERT_TRUE(selected->promotionQuestBindings());
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(trollScope(), fixture->program, source).promotion->target, target);
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(trollScope(734), fixture->program, source).promotion->target, target);
+    EXPECT_THROW(selected->promotionQuestBindings()->resolve(scope(), fixture->program, source), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, TrollStartupRejectsChangedSecondNpcColumnPostDefinitionOrReplyWithoutLiveWhitelist) {
+    auto fixture = std::make_unique<PackFixture>(false, true);
+    fixture->resources->npcs.pOriginalNPCData[80].dialogue_1_evt_id = 36;
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->resources->npcs.pOriginalNPCData[80].dialogue_1_evt_id = 734;
+    fixture->resources->npcs.pOriginalNPCData[56].dialogue_2_evt_id = 612;
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->resources->npcs.pOriginalNPCData[56].dialogue_2_evt_id = 36;
+    for (int event : {36, 734, 612}) {
+        const auto label = std::exchange(fixture->topics[event].pTopic, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[event].pTopic = label;
+    }
+    for (int text : {401, 402, 403}) {
+        const auto reply = std::exchange(fixture->topics[text - 1].pText, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[text - 1].pText = reply;
+    }
+    auto missingPostDomain = fixture->inputs();
+    std::erase(missingPostDomain.additionalNpcDomains.topics, uint32_t{612});
+    fixture->resources->npcs.pNPCData[56].dialogue_2_evt_id = 612;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, missingPostDomain, fixture->files, fixture->native,
+        fixture->program, fixture->topics), Exception); // Changed live values cannot admit an undefined post-topic.
+    EXPECT_TRUE(fixture->load());
+}
+
+UNIT_TEST(MM8SessionPack, AllThreeCompleteFamiliesCoexistWithIndependentScopesAndGraphs) {
+    auto fixture = std::make_unique<PackFixture>(true, true);
+    auto manifest = promotionJson(false, true);
+    for (const auto &family : {promotionJson(), promotionJson(true)})
+        for (const auto &row : family["bindings"])
+            manifest["bindings"].push_back(row);
+    fixture->files.write(mm8::promotionManifestPath, Blob::fromString(manifest.dump()));
+    const auto selected = fixture->load();
+    for (const auto &route : {scope(), scope(735), clericScope(), clericScope(737), trollScope(), trollScope(734)})
+        EXPECT_EQ(selected->promotionQuestBindings()->resolve(route, fixture->program, source).promotion->target, target);
 }

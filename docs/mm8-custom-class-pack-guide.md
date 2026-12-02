@@ -397,7 +397,7 @@ target and participant roles:
 | `loadedMapId` / `mapFilename` | 7 / `out07.odm` | 7 / `out07.odm` |
 | `topicSlot` | 2 | 2 |
 
-Both retain `source: "global"` and `surface: "house"`. This shared contract can include complete pairs for both
+Both retain `source: "global"` and `surface: "house"`. This shared contract can include complete pairs for any of the three
 supported families in one file. The legacy Knight contract cannot admit Cleric scopes. The loader checks the
 original offer bootstrap and selected topic/reply resources before publishing either family.
 
@@ -407,6 +407,29 @@ item yields the native refusal reply. The follow-up gates on the first occupied 
 award, promotes only slots two through five, and gives no further XP or item cleanup. Registered forms participate
 through their explicit roles and edges regardless of their numeric native shadow. Quest rewards never reset wounds,
 learning or appearance. Preflight atomicity covers the selected reward invocation, not earlier offer/acquisition steps.
+
+### Use the Troll promotion family
+
+The same class and recruit files can opt into Troll promotions under `native-house-promotions-v1`. Use the same
+explicit participant policies, with these two different NPC/topic scopes:
+
+| Scope field | Initial | Follow-up |
+| --- | --- | --- |
+| `eventId` | 36 | 734 |
+| `nativeNpcId` | 56 | 80 |
+| `surfaceHouseId` / `npcHouseId` | 339 / 339 | 339 / 339 |
+| `loadedMapId` / `mapFilename` | 4 / `out04.odm` | 4 / `out04.odm` |
+| `topicSlot` | 1 | 0 |
+
+Both use `source: "global"` and `surface: "house"`. Preserve the distinct NPCs and zero-based topic columns.
+Initial completion changes the first NPC's topic to the native recruit offer. It does not change that topic into
+the second NPC's follow-up. Opening the offer and choosing whether to recruit remain separate player actions.
+
+The Troll reward invocation has no item predicate or consumption. The custom adapter rechecks the quest's visible
+offer condition before publication, and does not invent another active-quest prerequisite. The follow-up gates on
+its first occupied member's promotion or honorary award, excludes that member from changes, and awards no further
+XP. Exact custom roles and edges remain independent of native shadow. A compatible class save can load without
+these quest bindings, but the unavailable registered reward invocation refuses before effects.
 
 ## Startup and load refusals
 

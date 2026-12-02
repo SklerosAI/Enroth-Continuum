@@ -170,7 +170,7 @@ learned skills, equipment and appearance survive publication. Native class assig
 Live transaction and fresh-process controls cover these class-only promotions. Whole-route quest preparation uses
 the separate binding owner below.
 
-The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies complete audited Knight and Cleric
+The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies complete audited Knight, Cleric and Troll
 initial/follow-up quest pairs, exact NPC/room/map/topic scopes and versioned participant forms. Promotion requires a
 declared direct edge. Honorary participation must be explicit, and unknown forms or changed programs refuse.
 The [quest value stage](../src/Engine/MM8/MM8PromotionQuestStage.h) prepares terminal identities, rewards, item
@@ -223,13 +223,15 @@ the candidate; absent class/recruit files retain native/empty defaults. Missing 
 registered quest unavailable without preventing a compatible saved character from loading.
 
 Promotion files use version 1, game `mm8` and a `bindings` array. Contract `native-house-promotions-v1` supports
-complete audited Knight and/or Cleric route pairs. Legacy `native-knight-champion-house-v1` remains Knight-only. Each
+complete audited Knight, Cleric and/or Troll route pairs. Legacy `native-knight-champion-house-v1` remains Knight-only. Each
 binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
 house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes are required when active.
 Registered source identities include native shadow, form ID and version. `promote` requires an exact declared target;
 `honorary` forbids a target. The selected program, map, authored NPC source, frozen topic domains and reply resources
 validate before the candidate is returned. Cleric admission also seals its original offer bootstrap and both future
-topics. Live NPC edits do not admit new scope.
+topics. Troll admission checks two different NPC/topic columns and a separate post-reward recruit definition.
+Observed topic sites and declared writes remain distinct, and a reply never fabricates another NPC's provenance.
+Live NPC edits do not admit new scope.
 
 Unsupported class-writing event functions refuse before their first instruction when a registered character could
 participate. The conservative domain includes occupied members, optional legacy storage zero and native recruits

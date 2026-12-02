@@ -29,7 +29,7 @@
 #include "Utility/Exception.h"
 #include "Utility/Streams/BlobOutputStream.h"
 
-inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = false) {
+inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = false, bool trollMap = false) {
     Blob bytes;
     BlobOutputStream output(&bytes);
     LodWriter writer(&output, {LOD_VERSION_MM6_GAME, "synthetic resources", "maps"});
@@ -38,6 +38,8 @@ inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = f
         writer.write("d16.blv", Blob::fromString("synthetic undecoded bound-map payload"));
     if (clericMap)
         writer.write("out07.odm", Blob::fromString("synthetic undecoded Cleric map payload"));
+    if (trollMap)
+        writer.write("out04.odm", Blob::fromString("synthetic undecoded Troll map payload"));
     writer.close();
     output.close();
     return bytes;
@@ -60,8 +62,8 @@ struct SessionResourceFixture {
     SpellStats spells;
     HostilityTable hostility{};
 
-    explicit SessionResourceFixture(bool promotionMap = false, bool clericMap = false) :
-        original(sessionResourceArchive(promotionMap, clericMap)) {
+    explicit SessionResourceFixture(bool promotionMap = false, bool clericMap = false, bool trollMap = false) :
+        original(sessionResourceArchive(promotionMap, clericMap, trollMap)) {
         for (ItemId id : items.items.indices()) {
             items.items[id].type = ITEM_TYPE_RING;
             items.itemSizes[id] = Sizei(1, 1);
@@ -72,6 +74,8 @@ struct SessionResourceFixture {
             maps.pInfos[static_cast<MapId>(27)].fileName = "D16.BLV"; // Selected canonicalization is case-insensitive.
         if (clericMap)
             maps.pInfos[static_cast<MapId>(7)].fileName = "Out07.odm";
+        if (trollMap)
+            maps.pInfos[static_cast<MapId>(4)].fileName = "Out04.odm";
         portraitFrames.pFrames.resize(25);
         for (auto &frame : portraitFrames.pFrames)
             frame.textureIndex = 1;

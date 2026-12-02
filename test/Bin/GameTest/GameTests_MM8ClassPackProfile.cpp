@@ -325,6 +325,7 @@ std::pair<int, int> exercisePackServices(EngineController &game) {
     EXPECT_TRUE(pParty->pCharacters.rosterAt(50).knowsSpell(SPELL_FIRE_TORCH_LIGHT));
     const int mana = pParty->pCharacters.rosterAt(50).mana;
     game.castSpell(4, SPELL_FIRE_TORCH_LIGHT);
+    game.tick(2); // Book confirmation queues casting for the next world frame after closing the window.
     EXPECT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
     EXPECT_LT(pParty->pCharacters.rosterAt(50).mana, mana);
 

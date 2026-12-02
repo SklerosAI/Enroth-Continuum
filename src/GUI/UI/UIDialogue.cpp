@@ -276,7 +276,9 @@ void GUIWindow_Dialogue::Update() {
             break;
 
         default:
-            if (_displayedDialogue >= DIALOGUE_SCRIPTED_LINE_1 && _displayedDialogue < DIALOGUE_SCRIPTED_LINE_6 &&
+            if (_displayedDialogue >= DIALOGUE_SCRIPTED_LINE_1 &&
+                (_displayedDialogue < DIALOGUE_SCRIPTED_LINE_6 ||
+                 (engine->gameTitle() == GameTitle::MM8 && _displayedDialogue == DIALOGUE_SCRIPTED_LINE_6)) &&
                 branchless_dialogue_str.empty()) {
                 dialogue_string = current_npc_text;
             } else if (engine->gameTitle() == GameTitle::MM6 && isMm6StreetNpc(speakingNpcId)) {

@@ -22,12 +22,20 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIDialogues.h"
@@ -44,6 +52,7 @@
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
 
 #include "OffscreenCaptureForTest.h"
 
@@ -463,6 +472,46 @@ GAME_TEST(MM8NativeQuestions, NativeQuestionBodyAndTypedRowRemainSeparateDuringR
     EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
     submitNativeQuestion(game, false);
     expectNativeQuestionReply(0, 2);
+}
+
+static void replaceSelectedNativeQuestionResources() {
+    const auto &view = engine->_mm8SessionResources->view();
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, view.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = view.additionalNpcDomains;
+    inputs.forkContext = view.forkContext;
+    inputs.customRecruits = view.customRecruits;
+    inputs.classForms = view.classForms;
+    // Deep-copy the current selected native meanings before retiring their original owner. No invented provider.
+    auto replacement = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+    EXPECT_NE(replacement->generation(), engine->_mm8SessionResources->generation());
+    engine->_mm8SessionResources = std::move(replacement);
+}
+
+GAME_TEST(MM8NativeQuestions, StaleSelectedProviderRefusesTheAnswerAndRetiresItsRealHouseAndDialogue) {
+    prepareNativeQuestionJourney(game);
+    const NativeQuestionProgress expected;
+    openNativeQuestion(game, 0);
+    const std::string answer = nativeAnswer(0, false);
+    ASSERT_NE(window_SpeakInHouse, nullptr);
+    ASSERT_NE(pDialogueWindow, nullptr);
+    replaceSelectedNativeQuestionResources();
+    EXPECT_FALSE(pGUIWindow_BranchlessDialogue->isCurrentMM8Question());
+    typeNativeQuestionText(game, answer);
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(2);
+    EXPECT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+    EXPECT_EQ(window_SpeakInHouse, nullptr);
+    EXPECT_EQ(pDialogueWindow, nullptr);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    expectNativeQuestionProgress(expected);
+    EXPECT_EQ(nativeQuestionTopics(), (std::array<unsigned int, 6>{164, 165, 166, 0, 0, 0})); // No incorrect branch either.
+    game.tick(2); // A retained HOUSE would update with a null dialogue window here.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(window_SpeakInHouse, nullptr);
+    EXPECT_EQ(pDialogueWindow, nullptr);
+    expectNativeQuestionProgress(expected);
 }
 
 GAME_TEST(MM8NativeQuestions, EveryCompletionOrderKeepsTheAuthoredLastBitHistoryNotesAndSingleReward) {

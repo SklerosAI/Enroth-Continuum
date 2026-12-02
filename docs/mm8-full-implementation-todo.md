@@ -9,9 +9,19 @@ Checkpoint: December 1, 2026. Full MM8 implementation has resumed. This checklis
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source transaction integrates native Arcomage progress displays, the session/profile/menu bridge, trainer and
-Arena services, full-word currency and explicit configured-recruit admission on `codex/mm8`. Current source and
-completed receipts outrank older planning statements. The status page owns current validation. The installed preview
-remains unchanged.
+Arena services, full-word currency and explicit configured-recruit admission on `codex/mm8`. The completed
+class-authoring checkpoint is `98ba23975`: copied class catalogs, strict authoring, explicit promotion graphs,
+class-aware pure trainer evaluation and a detached complete class-binding codec have verified foundations.
+
+Current work adds value-owned class identity to `Character` at `97affb690`. Its full ABI rebuild passes. Affected
+save/shared-title verification is pending. Class-aware recruit factories and live class-query helpers are prepared
+in isolated lanes and await central integration. Checked foundations below do not mean registered classes are
+playable. The [status page](mm8-status.md#registered-class-foundations) owns current executed checks.
+
+Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
+older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
+checkpoint. Current source and completed receipts outrank older planning statements. The installed preview remains
+unchanged.
 
 Keep six verdicts separate: vanilla system coverage, port-produced save durability, original native-save
 compatibility, campaign completion, installed Mac acceptance, and requested mods/custom-character delivery. A parser,
@@ -61,6 +71,21 @@ The resumed working-tree unit and regular MM8 baseline and three native-profile 
 runs also cover sibling titles, internal MM8 fresh-process controls, focused legacy checks, lint and clang-tidy.
 These receipts are bounded evidence, with current results owned by the status/testing pages. Installed-candidate
 verification and campaign acceptance remain open. Installed apps and owner profiles are unchanged.
+
+## Immediate execution order
+
+1. Finish the character-layout rebuild. Run the new identity/reset/native-capture guards and shared MM7/MM6 controls
+   against the rebuilt binaries. Do not link or run ABI-changing code with older `Character` objects.
+2. Integrate the class-aware recruit factory using the same copied catalog supplied to session resources. Preserve
+   existing recruit defaults and validate new instances at the actual campaign year.
+3. Route live HP/SP, skill ceilings/rank caps, resistance, equipment, attack traits, prices and class labels through
+   resolved form rules. Prove counterexamples where the registered class and native shadow disagree.
+4. Connect complete required class-state ownership to schema, capture, staged restore and fresh-process continuation.
+   Keep the temporary refusal guards until metadata cannot be dropped or inferred from current defaults.
+5. Finish explicit promotion/EVT policy, live teacher offers and stale actions. Activate class manifests only after
+   the whole supported character path is coherent. Keep custom model registration as its own required capability.
+6. Continue the remaining vanilla systems/content, required mods, native-save compatibility, campaign chains and
+   installed Mac acceptance in the full sections below. Class foundations do not replace those requirements.
 
 ## How to close an item
 
@@ -713,7 +738,8 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
 - [x] **CUSTOM-16** Treat changed definition defaults as defaults for new recruits, without resetting existing
   progression.
 - [ ] **CUSTOM-17** Implement definition-version compatibility/migration and clear missing-pack refusal before
-  publication.
+  publication. Required recruit-definition refusal now preserves the selected extended primary instead of silently
+  loading an older native-only backup. Full migration and class/model-provider coverage remain open.
 - [ ] **CUSTOM-18** Preserve compatible disabled state inertly where supported and refuse incompatible feature removal
   without deletion.
 - [x] **CUSTOM-19** Exercise at least two additional synthetic definitions through the actual Inn UI.
@@ -729,6 +755,51 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
   and retain their fresh provenance without using factory fallback for missing saved bodies.
 - [x] **CUSTOM-26** Provide an illustrated artwork guide using MM7 Dragoon as the class reference, covering portraits,
   expressions, Inn art, body/grip layers, equipment fits, conditional forms and optional voices/world sprites.
+
+### Registered class and model implementation breakdown
+
+These rows split the required class delivery into concrete steps. Completed detached foundations do not close
+**CUSTOM-05**, complete custom saves or playable class/model registration.
+
+- [x] **CUSTOM-27** Own an immutable copied class catalog with separate native identities, stable registered form
+  IDs/versions and checked native storage shadows.
+- [x] **CUSTOM-28** Represent growth, mana, mastery/rank ceilings, training factor, artifact eligibility, resistance
+  getter/damage policies and primary attack mode explicitly. Keep appearance restrictions separate.
+- [x] **CUSTOM-29** Validate exact native/registered promotion targets, duplicate edges and cycles, with explicit
+  preserve-current-vitals policy.
+- [x] **CUSTOM-30** Provide a strict detached `classes.json` parser with checked template materialization, independent
+  shadow identity, bounded input/depth, duplicate-key refusal and complete graph validation. Runtime activation is open.
+- [x] **CUSTOM-31** Provide a bounded detached class-binding codec covering every retained native/additional instance,
+  including inactive bodies, with exact version/shadow checks and atomic decoding. Session-schema integration is open.
+- [x] **CUSTOM-32** Deep-copy selected native class/combat/cap/text inputs into session resource ownership and preserve
+  that catalog through empty and populated recruit-loader paths.
+- [x] **CUSTOM-33** Evaluate pure mastery transactions against resolved class caps and explicit promotion identities.
+  Reject stale quoted identities and prevent the native API from accepting a custom form through its shadow.
+- [ ] **CUSTOM-34** Verify value-owned form identity through Character copy/move, Zero, native apply and active/inactive
+  capture refusal. Source and the full ABI rebuild pass. Affected runtime/shared-title controls remain in progress.
+- [ ] **CUSTOM-35** Route live HP/SP, Bodybuilding/Meditation contributions, mastery, effective ranks, resistances,
+  incoming damage, equipment/artifact eligibility and primary attacks through the selected form.
+- [ ] **CUSTOM-36** Route displayed class names/descriptions, skill offers, mastery guidance, level-training prices,
+  popup caps and all duplicate UI lookups through the same resolved identity/rules.
+- [ ] **CUSTOM-37** Integrate optional recruit form references and copied form-driven factories, including native16
+  parity, actual-year defaults, wounded overrides and strict missing/version/shadow refusal. Lane code is prepared.
+- [ ] **CUSTOM-38** Publish required class-state schema and owner together. Capture all retained identities, attach
+  saved forms before rule-dependent staged validation and preserve native-only packet compatibility.
+- [ ] **CUSTOM-39** Activate the class-file loader and pack preflight through the ordinary selected-profile startup
+  path only after complete live and durable ownership is verified.
+- [ ] **CUSTOM-40** Implement checked promotion transactions and explicit scoped quest/action bindings. Preserve
+  current vitals and learned state, retire stale offers, and define native EVT Compare/Set/Add policy without shadow
+  aliasing or native pair arithmetic for custom forms.
+- [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
+  backup substitution. Distinguish unsupported required content from malformed cross-owner data.
+- [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
+  level training with a registered form that allows something its shadow forbids and refuses something it permits.
+- [ ] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
+  including promotion, inactive bodies, insertion/reordering, changed recruit defaults and missing-provider refusal.
+- [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
+  artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
+- [ ] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
+  guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
 
 Source and existing controls: [custom-character specification](mm8-mods-and-custom-characters.md),
 [catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [fork state](../src/Engine/Snapshots/MM8ForkState.h), [resource
@@ -927,10 +998,23 @@ model](mm6-playthrough-go-no-go.md).
 
 ## Execution constraints
 
-Use bounded lane ownership, the live local mailbox and at most three MM8 worktrees for this goal. Leave active MM6 work alone. Serialize heavy builds/game
-suites, reuse dependencies and watch the actual resource readings. Maintain at least 10 GB free disk. The current
-round uses normal memory pressure and at least 25 percent system-wide free memory as its additional operating floor.
-Preserve staged changes, local-only commits and ignored private files before any worktree retirement.
+Use bounded lane ownership, the live local mailbox and at most three MM8 worktrees for this goal. Leave active MM6
+work alone. Serialize heavy builds/game suites, reuse dependencies and watch actual resource readings. Maintain at
+least 10 GiB free system disk and 25 percent system-wide free memory, with normal memory pressure. Preserve staged
+changes, local-only commits and ignored private files before worktree retirement.
+
+Development builds, auxiliary MM8 checkouts, captures, temporary profiles, logs and other non-product artifacts live
+on the SSD development volume. Use the checked SSD launcher and external temporary/cache paths. Main title checkouts,
+installed game data and live profiles/saves retain their authorized locations. Refuse a missing SSD instead of silently
+writing development artifacts to the system disk.
+
+Maintain a rolling maximum of **250 progress images across titles**. Capture a fresh image after each development
+update, reserve capacity before writing and replace the oldest images as the pool fills. Keep both images and their
+receipts physically on the SSD. During an ABI rebuild, finish the consistent candidate before running a capture.
+
+Run focused checks for local changes and disconnected code, and broad suites/chains at transaction milestones.
+Shared Character changes require rebuilt objects and the applicable MM7/MM6 controls. See [testing](testing.md) and
+[the agent workflow](agent-workflow.md) for the current execution policy.
 
 ## Separately deferred work
 

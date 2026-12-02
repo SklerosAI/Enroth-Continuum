@@ -406,3 +406,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   an 80 GiB allowance within a provisional 256 GB total, pending the storage-capacity clarification.
 
 - 2026-12-02: Installed the MM6 interaction repairs and remappable scroll-flight controls, preserving protected saves and the MM7/MM8 helpers.
+- 2026-12-02: MM8 character tabs align with the native frame, with inspected hidden captures and passing input and shared-title controls. Source only, installed apps unchanged.

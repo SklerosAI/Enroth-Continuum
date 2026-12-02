@@ -116,12 +116,12 @@ std::string withoutHeaderColors(std::string_view text) {
 
 std::string expectHeaderBounds(const std::vector<DrawnText> &drawn, bool fullClass) {
     const auto line = std::find_if(drawn.rbegin(), drawn.rend(), [](const DrawnText &text) {
-        return text.position == Pointi(26, 18) && text.text.find("\r180") != std::string::npos;
+        return text.position == Pointi(16, 33) && text.text.find("\r190") != std::string::npos;
     });
     EXPECT_NE(line, drawn.rend());
     if (line == drawn.rend())
         return {};
-    const auto marker = line->text.find("\r180");
+    const auto marker = line->text.find("\r190");
     const auto title = withoutHeaderColors(std::string_view(line->text).substr(0, marker));
     const auto points = withoutHeaderColors(std::string_view(line->text).substr(marker + 4,
         line->text.find('\n', marker) - marker - 4));
@@ -132,7 +132,7 @@ std::string expectHeaderBounds(const std::vector<DrawnText> &drawn, bool fullCla
     auto *font = assets->pFontArrus.get();
     const auto frame = pGUIWindow_CurrentMenu->frameRect;
     // Match actual DrawText coordinates, including its last margin digit and color-suffixed glyph spacing.
-    const int pointsLeft = frame.x + frame.w - 1 - 180 - font->GetLineWidth(std::string_view(line->text).substr(marker + 3));
+    const int pointsLeft = frame.x + frame.w - 1 - 190 - font->GetLineWidth(std::string_view(line->text).substr(marker + 3));
     EXPECT_LE(line->position.x + font->GetLineWidth(std::string_view(line->text).substr(0, marker)) + 8, pointsLeft);
     if (fullClass)
         EXPECT_NE(title.find(localization->className(body)), std::string::npos);
@@ -516,7 +516,7 @@ GAME_TEST(MM8ClericPromotions, DISABLED_ClericPromotionCapture) {
     const auto title = expectHeaderBounds(drawn, true);
     EXPECT_NE(title.find("..."), std::string::npos); // Shorten the native character name, retaining this full class.
     EXPECT_TRUE(std::ranges::any_of(drawn, [](const DrawnText &line) {
-        return line.position == Pointi(26, 18) && line.text.find("Cleric-route promoted") != std::string::npos;
+        return line.position == Pointi(16, 33) && line.text.find("Cleric-route promoted") != std::string::npos;
     }));
     const auto hud = quads.flatten();
     const auto stem = ascii::toLower(mm8::portraitRules().stems.at(before[order[4]].body.uCurrentFace));

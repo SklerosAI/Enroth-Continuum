@@ -538,7 +538,7 @@ GAME_TEST(MM8NativePromotions, DISABLED_NativeLichPromotionCapture) {
     }));
     const auto drawnText = text.flatten();
     EXPECT_TRUE(std::ranges::any_of(drawnText, [&](const DrawnText &line) {
-        return line.position == Pointi(26, 18) && line.text.find(localization->className(CLASS_MM8_LICH)) != std::string::npos;
+        return line.position == Pointi(16, 33) && line.text.find(localization->className(CLASS_MM8_LICH)) != std::string::npos;
     }));
     EXPECT_EQ(pParty->pCharacters[2].health, 19); // Actual Set did not refill the wounded fixture.
     EXPECT_EQ(pParty->pCharacters[2].uPrevFace, 1);

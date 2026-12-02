@@ -520,7 +520,7 @@ GAME_TEST(MM8DragonPromotions, DISABLED_DragonPromotionCapture) {
     game.tick();
     test.stopTaping();
     EXPECT_TRUE(std::ranges::any_of(text.flatten(), [](const DrawnText &line) {
-        return line.position == Pointi(26, 18) && line.text.find("Dragon-route promoted") != std::string::npos;
+        return line.position == Pointi(16, 33) && line.text.find("Dragon-route promoted") != std::string::npos;
     }));
     const auto stem = ascii::toLower(mm8::portraitRules().stems.at(before[order[4]].body.uCurrentFace));
     EXPECT_TRUE(std::ranges::any_of(quads.flatten(), [&](const DrawnQuad &quad) {

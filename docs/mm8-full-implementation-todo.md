@@ -668,6 +668,9 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 - [ ] **UI-01** Complete native main/options/save/load/creation/Inn/shop/training/dialogue/rest/death/ending screens.
 - [ ] **UI-02** Complete stats, skills, spells, inventory, paperdoll, awards, biography and inactive-character
   inspection.
+  The active character's Stats, Skills, Inventory and Awards use native panel bounds with inspected hidden captures.
+  Controls cover Stats hints, Skills row edges, Awards counters and both scroll-track ends. Other inspection
+  surfaces and platform-scale acceptance remain open.
 - [ ] **UI-03** Audit remaining legacy resource requests, including observed inventory/paperdoll/dialogue lookup
   failures.
 - [ ] **UI-04** Verify every native body, portrait, mood, equipment layer, weapon and accessory combination needed by

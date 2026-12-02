@@ -681,7 +681,7 @@ GAME_TEST(MM8ScopedPromotions, DISABLED_AuthoredPromotionReplyAndRegisteredSheet
     test.stopTaping();
     const auto sheetText = text.flatten();
     EXPECT_TRUE(std::ranges::any_of(sheetText, [&](const DrawnText &line) {
-        return line.position == Pointi(26, 18) && line.text.find(rules.name) != std::string::npos;
+        return line.position == Pointi(16, 33) && line.text.find(rules.name) != std::string::npos;
     }));
     for (const auto [label, maximum] : {std::pair{LSTR_HIT_POINTS, promoted.GetMaxHealth()},
                                       std::pair{LSTR_SPELL_POINTS, promoted.GetMaxMana()}})

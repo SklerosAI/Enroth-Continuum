@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <memory>
@@ -13,6 +14,7 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/AwardEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
@@ -31,23 +33,29 @@
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/AwardTable.h"
+#include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIInventory.h"
+#include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIGame.h"
 
 #include "Io/KeyboardActionMapping.h"
+#include "Io/Mouse.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/Image/Png.h"
 #include "Library/LodFormats/LodImage.h"
 
 #include "Utility/Exception.h"
+#include "Utility/String/Format.h"
 
 #include "OffscreenCaptureForTest.h"
 #include "MM8PaperdollAuditHelpers.h"
@@ -853,9 +861,13 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     const std::string native = std::string(stem) + "-native.png";
     const std::string unavailable = std::string(stem) + "-unavailable.png";
     const std::string skills = std::string(stem) + "-skills.png";
+    const std::string stats = std::string(stem) + "-stats.png";
+    const std::string awards = std::string(stem) + "-awards.png";
     ASSERT_TRUE(isOffscreenCapturePath(native.c_str()));
     ASSERT_TRUE(isOffscreenCapturePath(unavailable.c_str()));
     ASSERT_TRUE(isOffscreenCapturePath(skills.c_str()));
+    ASSERT_TRUE(isOffscreenCapturePath(stats.c_str()));
+    ASSERT_TRUE(isOffscreenCapturePath(awards.c_str()));
     createPaperdollHero(game);
     fillPaperdollParty();
     Character &fifth = pParty->pCharacters[4];
@@ -885,8 +897,150 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     game.pressGuiButton("CharacterWindow_Skills");
     game.tick();
     writeOffscreenCapture(skills.c_str(), drawOffscreenGameFrame(game, true));
+    game.pressGuiButton("CharacterWindow_Stats");
+    game.tick();
+    writeOffscreenCapture(stats.c_str(), drawOffscreenGameFrame(game, true));
+    for (AwardId award : allAwards())
+        if (!pAwards[award].pText.empty())
+            fifth._achievedAwardsBits.set(award);
+    pParty->uNumArcomageWins = 31;
+    pParty->uNumArcomageLoses = 32;
+    pParty->uNumDeaths = 33;
+    pParty->uNumBountiesCollected = 34;
+    pParty->uNumPrisonTerms = 35;
+    game.pressGuiButton("CharacterWindow_Awards");
+    game.tick();
+    writeOffscreenCapture(awards.c_str(), drawOffscreenGameFrame(game, true));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+GAME_TEST(MM8CharacterTabs, StatsAndSkillRowsFollowTheNativePanelAndHoverRegions) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.name = "Panel fixture";
+    hero.pActiveSkills.fill(CombinedSkillValue::none());
+    hero.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(2));
+    hero.uSkillPoints = 20;
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    auto quads = tapes.hudQuads();
+    auto rank = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_SWORD).level(); });
+    auto points = charTapes.custom(0, [](const Character &character) { return character.uSkillPoints; });
+    openPaperdollInventory(game);
+    test.startTaping();
+    game.pressGuiButton("CharacterWindow_Stats");
+    game.tick();
+    EXPECT_TRUE(quads.back().contains(DrawnQuad{"fr_stats", {0, 23}}));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+        return line.position == Pointi(16, 68) && line.text.starts_with(localization->str(LSTR_MIGHT));
+    }));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+        return line.position == Pointi(264, 65) && line.text.starts_with(localization->str(LSTR_AGE));
+    }));
+    game.pressButton(BUTTON_RIGHT, {30, 86});
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(titles.back(), [](const DrawnLine &line) {
+        return line.text.find(localization->str(LSTR_MIGHT)) != std::string::npos;
+    }));
+    game.releaseButton(BUTTON_RIGHT, {30, 86});
+    game.tick();
+    game.pressGuiButton("CharacterWindow_Skills");
+    game.tick();
+    EXPECT_TRUE(quads.back().contains(DrawnQuad{"fr_skill", {0, 23}}));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+        return line.position == Pointi(16, 34) && line.text == localization->str(LSTR_SKILLS_FOR);
+    }));
+    const auto row = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "CharacterSkill_1", &GUIButton::id);
+    ASSERT_NE(row, pGUIWindow_CurrentMenu->vButtons.end());
+    const int rowY = 3 * assets->pFontLucida->GetHeight() + 25;
+    EXPECT_EQ((*row)->rect, Recti(24, rowY, 194, assets->pFontLucida->GetHeight() - 3));
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [rowY](const DrawnText &line) {
+        return line.position == Pointi(24, rowY) && line.text == localization->skillName(SKILL_SWORD);
+    }));
+    game.pressAndReleaseButton(BUTTON_LEFT, {217, rowY});
+    game.tick();
+    EXPECT_EQ(rank, tape(2, 3));
+    EXPECT_EQ(points, tape(20, 17));
+}
+
+GAME_TEST(MM8CharacterTabs, AwardsUseNativeCountersAndReachTheLastRowThroughTheVisibleScrollTrack) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.name = "Award fixture";
+    pParty->uNumArcomageWins = 31;
+    pParty->uNumArcomageLoses = 32;
+    pParty->uNumDeaths = 33;
+    pParty->uNumBountiesCollected = 34;
+    pParty->uNumPrisonTerms = 35;
+    pParty->uNumArenaWins[ARENA_LEVEL_PAGE] = 36;
+    pParty->uNumArenaWins[ARENA_LEVEL_SQUIRE] = 37;
+    pParty->uNumArenaWins[ARENA_LEVEL_KNIGHT] = 38;
+    pParty->uNumArenaWins[ARENA_LEVEL_LORD] = 39;
+    auto text = tapes.drawnTexts();
+    auto quads = tapes.hudQuads();
+    openPaperdollInventory(game);
+    test.startTaping();
+    const std::array counters = {std::pair(36, 31), std::pair(37, 32), std::pair(43, 33), std::pair(44, 34),
+        std::pair(45, 35), std::pair(46, 36), std::pair(47, 37), std::pair(48, 38), std::pair(49, 39)};
+    for (const auto &[id, value] : counters) {
+        SCOPED_TRACE(id);
+        hero._achievedAwardsBits.reset();
+        const AwardId award = static_cast<AwardId>(id);
+        hero._achievedAwardsBits.set(award);
+        game.pressGuiButton("CharacterWindow_Awards");
+        game.tick();
+        const std::string expected = fmt::sprintf(pAwards[award].pText, value);
+        EXPECT_TRUE(std::ranges::any_of(text.back(), [&](const DrawnText &line) {
+            return line.position == Pointi(0, 0) && line.text == expected;
+        }));
+        EXPECT_TRUE(quads.back().contains(DrawnQuad{"fr_award", {0, 23}}));
+        EXPECT_TRUE(quads.back().contains(DrawnQuad{"ar_up_up", {434, 64}}));
+        EXPECT_TRUE(quads.back().contains(DrawnQuad{"ar_dn_up", {434, 311}}));
+        game.pressGuiButton("CharacterWindow_Stats");
+        game.tick();
+    }
+    std::vector<AwardId> awards;
+    for (AwardId award : allAwards()) {
+        if (!pAwards[award].pText.empty()) {
+            hero._achievedAwardsBits.set(award);
+            awards.push_back(award);
+        }
+    }
+    std::stable_sort(awards.begin(), awards.end(), [](AwardId a, AwardId b) { return pAwards[a].uPriority < pAwards[b].uPriority; });
+    std::vector<std::string> expectedRows;
+    for (AwardId award : awards) {
+        const auto counter = std::ranges::find_if(counters, [award](const auto &row) { return row.first == std::to_underlying(award); });
+        expectedRows.push_back(counter == counters.end() ? pAwards[award].pText : fmt::sprintf(pAwards[award].pText, counter->second));
+    }
+    ASSERT_FALSE(expectedRows.empty());
+    game.pressGuiButton("CharacterWindow_Awards");
+    game.tick();
+    auto awardAtTop = [&] {
+        const auto row = std::ranges::find_if(text.back(), [&](const DrawnText &line) {
+            return line.position == Pointi(0, 0) && std::ranges::find(expectedRows, line.text) != expectedRows.end();
+        });
+        return row == text.back().end() ? std::string() : row->text;
+    };
+    const std::string first = awardAtTop();
+    ASSERT_FALSE(first.empty());
+    game.pressAndReleaseButton(BUTTON_LEFT, {434, 311});
+    game.tick();
+    EXPECT_NE(awardAtTop(), first);
+    game.pressAndReleaseButton(BUTTON_LEFT, {434, 64});
+    game.tick();
+    EXPECT_EQ(awardAtTop(), first);
+    game.pressAndReleaseButton(BUTTON_LEFT, {449, 306});
+    game.tick();
+    const std::string atEnd = awardAtTop();
+    EXPECT_NE(atEnd, first);
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [&](const DrawnText &line) { return line.text == expectedRows.back(); }));
+    game.pressAndReleaseButton(BUTTON_LEFT, {434, 311});
+    game.tick();
+    EXPECT_EQ(awardAtTop(), atEnd);
+    game.pressAndReleaseButton(BUTTON_LEFT, {434, 80});
+    game.tick();
+    EXPECT_EQ(awardAtTop(), first);
 }
 
 GAME_TEST(MM8Paperdoll, AppearanceFileLoaderUsesSelectedNativeContractsRatherThanAuthoredFitClaims) {
@@ -960,6 +1114,48 @@ GAME_TEST(MM8Paperdoll, NativeInventoryBoundaryClicksMatchTheDisplayedFirstAndLa
     game.tick();
     EXPECT_FALSE(hero.inventory.entry(Pointi(13, 8)));
     EXPECT_EQ(pParty->pPickedItem.itemId, ring.itemId);
+}
+
+GAME_TEST(MM8Paperdoll, NativeGridSwapsThePointedItemWhenTheHeldIconExtendsBeyondTheGrid) {
+    createPaperdollHero(game);
+    Character &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    Item large;
+    Item small;
+    ItemId largeId = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices())
+        if (pItemTable->items[id].type == ITEM_TYPE_SINGLE_HANDED && pItemTable->itemSizes[id].h >= 4) {
+            largeId = id;
+            break;
+        }
+    ASSERT_NE(largeId, ITEM_NULL);
+    mm8::setItemIdIntoNull(&large, largeId, std::to_underlying(ITEM_IDENTIFIED));
+    mm8::setItemIdIntoNull(&small, paperdollItemType(ITEM_TYPE_RING), std::to_underlying(ITEM_IDENTIFIED));
+    const auto context = mm8::liveInventoryContext();
+    ASSERT_GE(context.definition(large.itemId).footprint.h, 4);
+    ASSERT_TRUE(hero.inventory.tryAdd({0, 0}, large));
+    ASSERT_TRUE(hero.inventory.tryAdd({13, 8}, small));
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto count = charTapes.custom(0, [](const Character &character) { return character.inventory.size(); });
+    openPaperdollInventory(game);
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {22, 144});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, large.itemId);
+    game.pressAndReleaseButton(BUTTON_LEFT, {438, 304});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, small.itemId);
+    EXPECT_TRUE(hero.inventory.find(large.itemId));
+    EXPECT_FALSE(hero.inventory.find(small.itemId));
+    const Sizei icon = engine->resources()->iconSize(small.GetIconName());
+    const Pointi target = mapFromInventoryGrid({6, 4}, {6, 32}) + Pointi(itemOffset(icon.w), itemOffset(icon.h)) - mouse->pickedItemOffset;
+    game.pressAndReleaseButton(BUTTON_LEFT, target);
+    game.tick();
+    EXPECT_EQ(held, tape(ITEM_NULL, large.itemId, small.itemId, ITEM_NULL));
+    EXPECT_EQ(count, tape(2, 1, 2));
+    ASSERT_TRUE(hero.inventory.entry(Pointi(6, 4)));
+    EXPECT_EQ(hero.inventory.entry(Pointi(6, 4))->itemId, small.itemId);
 }
 
 GAME_TEST(MM8Paperdoll, NativeBodyClickRegionIncludesEquippedBootsBelowTheLegacyPanelBottom) {
@@ -1056,10 +1252,12 @@ GAME_TEST(MM8Paperdoll, CharacterRecordDismissRejectsStaleSelectionAndRechecksCo
     game.pressGuiButton("CharacterWindow_Dismiss");
     game.tick();
     EXPECT_EQ(pParty->pCharacters.size(), 5u); // Previous member's confirmation cannot dismiss this one.
+    pTurnEngine->Start();
     pParty->bTurnBasedModeOn = true;
     game.pressGuiButton("CharacterWindow_Dismiss");
     game.tick();
     EXPECT_EQ(pParty->pCharacters.size(), 5u);
+    pTurnEngine->End(false);
     pParty->bTurnBasedModeOn = false;
     game.pressGuiButton("CharacterWindow_Dismiss");
     game.tick();

@@ -439,7 +439,7 @@ GAME_TEST(MM8TrollPromotions, DISABLED_TrollPromotionCapture) {
     test.stopTaping();
     const auto drawn = text.flatten();
     EXPECT_TRUE(std::ranges::any_of(drawn, [](const DrawnText &line) {
-        return line.position == Pointi(26, 18) && line.text.find("Troll-route promoted") != std::string::npos;
+        return line.position == Pointi(16, 33) && line.text.find("Troll-route promoted") != std::string::npos;
     }));
     EXPECT_EQ(pParty->activeCharacter().health, before[order[4]].body.health);
     EXPECT_EQ(pParty->activeCharacter().mana, before[order[4]].body.mana);

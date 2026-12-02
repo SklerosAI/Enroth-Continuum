@@ -146,8 +146,9 @@ mandatory headless acceptance gates.
   The two empty slots retain explicit unavailable-body panels when forced by the diagnostic. Preview fitting and
   cursor transparency are corrected. The main inventory frame now uses native grid and clipped-figure bounds,
   with exploration controls hidden and drawing/picking aligned. Character-record dismissal retains native and
-  configured recruit bodies, and the inventory spell-target frame shares the native bounds. Remaining tabs, complete
-  per-item visual fitting, platform scales and registered-model rendering still need acceptance. See
+  configured recruit bodies, and the inventory spell-target frame shares the native bounds. Stats, Skills and Awards
+  have native panel alignment, matching hover/click regions and inspected hidden captures. Complete per-item visual
+  fitting, platform scales, other inspection surfaces and registered-model rendering still need acceptance. See
   [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
 - **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
   creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full

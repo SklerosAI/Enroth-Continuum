@@ -1117,11 +1117,22 @@ position. Cancel releases the queued spell without applying it. Native and confi
 confirmation, stale selection, combat refusal, retained bodies and Inn rehire. Both inventory variants have fresh
 private displayed captures.
 
-Remaining tab layouts, platform scaling and complete equipment fitting still need acceptance. The installed preview
-and live profiles remain unchanged.
+Stats, Skills and Awards also use the native panel offsets. Stats labels and all 26 hover regions align with the
+original layout. Skills use separate fitted name/mastery labels and rank fields, with matching clickable rows.
+Awards use MM8's party-counter IDs, visible arrow controls and a scroll track whose exposed ends reach the first
+and last rows. Long custom names, class labels and large skill-point totals retain the header bounds.
+
+Hidden full-frame captures of all four tabs are inspected and displayed. The complete regular MM8 suite, unit checks
+with their local-reference gates enabled, and shared MM6/MM7 controls pass. The grid-edge swap control retains the
+native MM8 origin after the shared MM6 interaction changes.
+
+Platform scaling, complete equipment fitting and the other inspection surfaces still need acceptance. The installed
+preview and live profiles remain unchanged.
 
 ## Source
 
+- [Character panel layout](../src/GUI/UI/MM8CharacterLayout.h),
+  [drawing and input](../src/GUI/UI/UICharacter.cpp), [hover regions](../src/GUI/UI/UIPopup.cpp)
 - [Required appearance state](../src/Engine/Snapshots/MM8AppearanceState.h),
   [state controls](../src/Engine/Snapshots/Tests/MM8AppearanceState_ut.cpp),
   [whole-session controls](../src/Engine/Snapshots/Tests/MM8ExtendedSession_ut.cpp)

@@ -455,7 +455,7 @@ GAME_TEST(MM8ClassPackProfile, DISABLED_WriteProfile) {
     test.stopTaping();
     const auto serviceText = text.flatten();
     EXPECT_TRUE(std::ranges::any_of(serviceText, [](const DrawnText &line) {
-        return line.position == Pointi(26, 18) && line.text.find("Pack arcanist") != std::string::npos;
+        return line.position == Pointi(16, 33) && line.text.find("Pack arcanist") != std::string::npos;
     }));
     for (const auto [label, maximum] : {std::pair{LSTR_HIT_POINTS, sheetMaxima.first}, std::pair{LSTR_SPELL_POINTS, sheetMaxima.second}})
         EXPECT_TRUE(std::ranges::any_of(serviceText, [&](const DrawnText &line) {

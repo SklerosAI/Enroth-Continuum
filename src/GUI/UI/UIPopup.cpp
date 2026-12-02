@@ -59,6 +59,7 @@
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/MM8SkillScreen.h"
+#include "GUI/UI/MM8CharacterLayout.h"
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/MM6MonsterPopup.h"
 
@@ -1123,7 +1124,9 @@ void CharacterUI_SkillsTab_ShowHint() {
     int pX = mousePos.x;
     int pY = mousePos.y;
 
-    if (pX < 24 || pX > 455 || pY < 18 || pY > 36) {
+    const bool header = engine->gameTitle() == GameTitle::MM8 ? mm8SkillsHeaderHintRect.contains(mousePos) :
+        pX >= 24 && pX <= 455 && pY >= 18 && pY <= 36;
+    if (!header) {
         for (GUIButton *pButton : pGUIWindow_CurrentMenu->vButtons) {
             if (pButton->msg == UIMSG_SkillUp && pButton->Contains(pX, pY)) {
                 if (engine->gameTitle() == GameTitle::MM8 && !isCurrentMM8SkillScreenRow(pButton->msg_param))
@@ -1147,6 +1150,8 @@ void CharacterUI_StatsTab_ShowHint() {
     std::string pDayWord;   // eax@20
 
     Pointi pt = mouse->position();
+    if (engine->gameTitle() == GameTitle::MM8)
+        pt.y -= 15; // Native MM8's complete 26-row hint table retains x/width and moves every y by +15.
     for (pStringNum = 0; pStringNum < stat_string_coord.size(); ++pStringNum) {
         if (pt.x >= stat_string_coord[pStringNum].x &&
             pt.x <= stat_string_coord[pStringNum].x +

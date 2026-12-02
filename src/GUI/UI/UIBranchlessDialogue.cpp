@@ -100,7 +100,8 @@ GUIWindow_BranchlessDialogue::GUIWindow_BranchlessDialogue(MM8QuestionDialogue q
 
 GUIWindow_BranchlessDialogue::~GUIWindow_BranchlessDialogue() {
     if (_mm8HouseUnderlay) {
-        if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG)
+        if (current_screen_type == SCREEN_BRANCHLESS_NPC_DIALOG &&
+            (!pGUIWindow_BranchlessDialogue || pGUIWindow_BranchlessDialogue.get() == this))
             current_screen_type = SCREEN_HOUSE;
     } else if (!_mm8Question && !_mm8PreserveConversation)
         current_screen_type = prev_screen_type;

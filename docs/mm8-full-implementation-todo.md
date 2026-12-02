@@ -23,7 +23,10 @@ save/follow-up/reload journey and required-provider refusals. The `723449ccc` ch
 startup, Inn admission/services and fresh-process quest continuation; `181450d15` closes its regular MM8 test round.
 The native Lich correction at `5d85ff67a` adds exact Set/Add semantics, actual original initial/follow-up input,
 callback/continuation guards and fresh-process native-field durability.
-The [status page](mm8-status.md#native-lich-class-changes) owns current
+The Cleric pack checkpoint at `9428789f7` adds a second sealed custom promotion family and native item-removal
+priority. Its fresh-process journey and the corrected custom-title display pass. The final regular MM8 checkpoint
+is `f36ab1a61`.
+The [status page](mm8-status.md#cleric-promotion-packs) owns current
 executed checks and acceptance boundaries.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
@@ -820,8 +823,10 @@ These rows split the required class delivery into concrete steps. Completed deta
   simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
-  stale modal ownership, hidden reply/sheet captures and the first audited quest family's fresh-process journey.
-  Ordinary pack bindings for that family now load from explicit files. Acceptance of additional promotion families
+  stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight and Cleric
+  families. Ordinary files admit complete pairs independently or together. The Cleric family seals its original
+  bootstrap and future topics. Shared native/staged cleanup follows held, active and grid/equipment order.
+  Acceptance of additional promotion families
   remains open; unsupported class-writing functions refuse before effects when registered characters could participate.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.

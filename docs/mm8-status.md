@@ -685,6 +685,36 @@ They establish bounded promotion behavior, not campaign acquisition. These are f
 periodic full-suite checkpoint, not a new full-suite run. Other native/custom promotion families, native-save imports,
 full campaigns and installed acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Cleric promotion packs
+
+Ordinary promotion files now support complete Knight and Cleric route pairs through
+`native-house-promotions-v1`. The legacy Knight contract remains restricted to Knight. Cleric startup admission
+seals the original offer bootstrap, concrete NPC/house/map/topic scope, both future topic definitions and all reply
+resources. Registered forms participate through explicit roles and declared edges independently of their shadows.
+Initial and follow-up input preserve wounds, learning and appearance. Missing items, unbound forms and changed
+ownership refuse at their respective boundaries. Whole-invocation publication precedes feedback, and nested event
+execution also retires the old post-feedback UI result.
+
+The shared MM8 item-Subtract selector now takes held items first, then the active member's owned backpack grid and
+equipment, then occupied order. Native dispatch and detached quest staging use the same decision. Distinct item
+markers verify ownership and vacated native bytes. No-active and nonpositive raw-link cases use safe owned scans
+instead of reproducing adjacent-memory aliases.
+
+At `9428789f7`, all 1,812 unit tests pass with no skips. Three ordinary-file writer/continuing-reader/retained-reader
+processes also pass, alongside seven CLI and four malformed-startup refusals. They cover real Inn hiring, original
+Cleric offer/reward/follow-up input, a later additional recipient, changed/reordered defaults, saved wounds/learning,
+raw item vacancies and primary/pre-quest-backup preservation. The continuing reader creates the first natural
+quicksave, and final verification leaves all saved bytes unchanged.
+
+A later stats-header correction fits long resolved class titles beside skill points and neutralizes rendering
+controls. The corrected hidden capture at `99d73472c` passes and is visually inspected. Only that UI file changes
+product source after the unit/profile checkpoint. At `f36ab1a61`, all 335 regular MM8 tests, six MM7 controls and three
+MM6 controls pass with no skips. Intervening changes repair two test setups without changing product behavior.
+
+These controls use explicit quest/access/progression fixtures. They do not establish prerequisite acquisition,
+remaining promotion families, original native-save imports, complete campaigns, custom protagonist selection,
+arbitrary model registration or installed acceptance. Installed apps and live profiles remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
@@ -698,6 +728,9 @@ full campaigns and installed acceptance remain open. Installed apps and live pro
 - [Cannon rules](../src/Engine/MM8/MM8CannonRules.h), [runtime](../src/Engine/Spells/MM8Cannon.h),
   [actual input/physics/render controls](../test/Bin/GameTest/GameTests_MM8Cannons.cpp),
   [fresh-process cannon journey](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
+- [Cleric actual input and rendering](../test/Bin/GameTest/GameTests_MM8ClericPromotions.cpp),
+  [ordinary-file Cleric continuation](../test/Bin/GameTest/GameTests_MM8ClericProfile.cpp),
+  [shared item-removal priority](../src/Engine/MM8/MM8EventItemRemoval.h)
 - [Promotion bindings](../src/Engine/MM8/MM8PromotionBindings.h),
   [promotion manifest](../src/Engine/MM8/MM8PromotionManifest.h),
   [ordinary pack preflight](../src/Engine/MM8/MM8SessionPack.h),

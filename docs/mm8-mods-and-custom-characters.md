@@ -239,6 +239,9 @@ and compare-only functions keep their existing behavior. Other promotion familie
 Inn factories support registered classes with native appearances. The starting-protagonist picker retains native
 choices. Configured Inn previews show the resolved class name/description within bounded text areas before admission.
 
+MM8 stats headers fit resolved class labels beside skill points. Long names shorten first, followed by class
+labels only when necessary. Display text cannot inject font-position controls into that header.
+
 ### Class-file authoring contract
 
 The strict parser recognizes `mods/mm8/classes.json` in the selected profile filesystem. A missing file creates a

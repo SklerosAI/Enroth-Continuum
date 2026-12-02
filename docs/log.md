@@ -363,3 +363,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   matching the accepted ordinary-file fixture, with profile installation, stable identity and compatibility rules.
 - 2026-12-02: Native MM8 Set-to-Lich transformation, callback/continuation ownership and original promotion input
   verified with exact stored-field fresh-process reload and an unchanged pre-transformation backup.
+- 2026-12-02: Sealed Cleric class-pack promotion, native held/active/grid item priority and bounded custom stats
+  headers verified through actual input, full unit/MM8 checks and ordinary-file fresh-process continuation.

@@ -1,0 +1,544 @@
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "MM8PromotionTestHelpers.h"
+
+#include "Engine/Data/SoundEnums.h"
+#include "Engine/EngineCallObserver.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8PromotionBindings.h"
+#include "Engine/MM8/MM8QuestMutationSource.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+
+#include "GUI/UI/UIBranchlessDialogue.h"
+
+#include "Utility/Memory/Blob.h"
+
+namespace {
+
+// Explicit copied-provider fixtures, not production classes or quest acquisition. All positive journeys use the
+// complete selected native global program and actual D16 door/NPC19/house179/topic-button input without rewriting it.
+mm8::ClassFormIdentity scopedBase() { return {4, mm8::ClassFormRef{"test.quest:base", 3}}; }
+mm8::ClassFormIdentity scopedPromoted() { return {5, mm8::ClassFormRef{"test.quest:promoted", 3}}; }
+mm8::ClassFormIdentity scopedHonorary() { return {4, mm8::ClassFormRef{"test.quest:honorary", 3}}; }
+mm8::ClassFormIdentity scopedUnbound() { return {4, mm8::ClassFormRef{"test.quest:unbound", 3}}; }
+
+mm8::PromotionQuestScope nativePromotionScope(int event) {
+    mm8::PromotionQuestScope scope;
+    scope.eventId = event;
+    scope.nativeNpcId = promotionNpc;
+    scope.surfaceHouseId = std::to_underlying(promotionHouse);
+    scope.npcHouseId = scope.surfaceHouseId;
+    scope.loadedMapId = 27;
+    scope.topicSlot = 2;
+    scope.mapFilename = "d16.blv";
+    return scope;
+}
+
+std::unique_ptr<MM8SessionResourceBundle> scopedPromotionProvider(bool bindings = true) {
+    const auto &native = engine->_mm8SessionResources->view();
+    if (!native.classForms)
+        throw Exception("Scoped promotion fixture requires selected native class rules");
+    mm8::ClassFormNativeContext copied;
+    copied.combat = native.classForms->combatRules();
+    copied.effectiveRankCaps = native.classForms->resolve(0).rules.effectiveRankCaps;
+    for (int cls = 0; cls < mm8::kClassCount; ++cls) {
+        const auto &rules = native.classForms->resolve(cls).rules;
+        copied.classes.hpBase[cls] = rules.hpBase;
+        copied.classes.hpPerLevel[cls] = rules.hpPerLevel;
+        copied.classes.spBase[cls] = rules.spBase;
+        copied.classes.spPerLevel[cls] = rules.spPerLevel;
+        copied.classes.manaAttribute[cls] = rules.manaAttribute;
+        copied.classes.startingStats[cls] = rules.startingStats;
+        copied.classes.masteryCaps[cls] = rules.masteryCaps;
+        if (cls % 2 == 0)
+            copied.classes.startingSkills[cls / 2] = rules.startingSkills;
+        copied.names[cls] = rules.name;
+        copied.descriptions[cls] = rules.description;
+    }
+    mm8::ClassFormDefinition base{scopedBase(), native.classForms->resolve(4).rules};
+    base.rules.name = "Synthetic quest source";
+    base.promotions.push_back({scopedPromoted()});
+    mm8::ClassFormDefinition promoted{scopedPromoted(), native.classForms->resolve(5).rules};
+    promoted.rules.name = "Synthetic quest target";
+    // Make an accidental class-change heal/default grant obvious while retaining the original wounded resources.
+    promoted.rules.hpBase = 1;
+    promoted.rules.hpPerLevel = 1;
+    promoted.rules.spBase = 0;
+    promoted.rules.spPerLevel = 0;
+    promoted.rules.manaAttribute = mm8::ManaAttribute::None;
+    mm8::ClassFormDefinition honorary{scopedHonorary(), native.classForms->resolve(4).rules};
+    honorary.rules.name = "Synthetic explicit honorary";
+    mm8::ClassFormDefinition unbound{scopedUnbound(), native.classForms->resolve(4).rules};
+    unbound.rules.name = "Synthetic unbound source";
+    const std::array forms = {base, promoted, honorary, unbound};
+    const mm8::ClassFormCatalog catalog(GameTitle::MM8, copied, forms);
+    std::array<mm8::PromotionQuestBindingDefinition, 2> definitions;
+    for (size_t index = 0; index < definitions.size(); ++index) {
+        definitions[index].scope = nativePromotionScope(index == 0 ? initialPromotionTopic : recurringPromotionTopic);
+        definitions[index].participants = {
+            {scopedBase(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE, scopedPromoted()},
+            {scopedPromoted(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
+            {scopedHonorary(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
+        };
+    }
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = native.additionalNpcDomains;
+    inputs.forkContext = native.forkContext;
+    inputs.customRecruits = native.customRecruits;
+    inputs.classForms = &catalog;
+    if (bindings) {
+        inputs.promotionQuestBindings = definitions;
+        inputs.promotionQuestProgram = &engine->_globalEventMap;
+    }
+    return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+}
+
+class ScopedPromotionFixture {
+ public:
+    explicit ScopedPromotionFixture(EngineController &game, bool bindings = true)
+        : _game(game), _oldFix(engine->config->gameplay.FixMM8EmptyEventTargets.value()) {
+        createNativePromotionHero(game);
+        auto replacement = scopedPromotionProvider(bindings);
+        _previous = std::move(engine->_mm8SessionResources);
+        engine->_mm8SessionResources = std::move(replacement);
+        engine->config->gameplay.FixMM8EmptyEventTargets.setValue(true);
+    }
+    ~ScopedPromotionFixture() {
+        _game.goToMainMenu();
+        engine->_mm8SessionResources = std::move(_previous);
+        engine->config->gameplay.FixMM8EmptyEventTargets.setValue(_oldFix);
+    }
+ private:
+    EngineController &_game;
+    bool _oldFix;
+    std::unique_ptr<MM8SessionResourceBundle> _previous;
+};
+
+void setScopedIdentity(size_t roster, const mm8::ClassFormIdentity &identity) {
+    auto &character = pParty->pCharacters.rosterAt(roster);
+    character.classType = *mm8::engineClass(identity.nativeShadow);
+    character.mm8ClassForm = identity.form;
+}
+
+void initializeScopedSubjects(std::span<const size_t> occupied) {
+    initializePromotionSubjects(occupied);
+    // Same Knight wire shadow has deliberately different meanings: this must never infer a promotion from4→5.
+    if (occupied.size() >= 3)
+        setScopedIdentity(occupied[2], scopedBase());
+    else
+        setScopedIdentity(occupied.front(), scopedBase());
+    if (occupied.size() == 5)
+        setScopedIdentity(occupied[4], scopedHonorary());
+}
+
+struct ScopedSubject {
+    NativePromotionSubject state;
+    mm8::ClassFormIdentity identity;
+    CharacterInventory inventory;
+};
+
+std::vector<ScopedSubject> scopedSubjects() {
+    const auto native = snapshotPromotionSubjects();
+    std::vector<ScopedSubject> result;
+    for (size_t roster = 0; roster < native.size(); ++roster) {
+        const auto &character = pParty->pCharacters.rosterAt(roster);
+        result.push_back({native[roster], mm8::characterClassIdentity(character), character.inventory});
+    }
+    return result;
+}
+
+void expectScopedSubject(size_t roster, const ScopedSubject &before, const mm8::ClassFormIdentity &identity,
+                         uint64_t xp, bool promoted, bool honorary) {
+    SCOPED_TRACE(roster);
+    const auto &character = pParty->pCharacters.rosterAt(roster);
+    EXPECT_EQ(mm8::characterClassIdentity(character), identity);
+    EXPECT_EQ(character.experience, before.state.experience + xp);
+    EXPECT_EQ(character._achievedAwardsBits[promotionAward], promoted);
+    EXPECT_EQ(character._achievedAwardsBits[honoraryAward], honorary);
+    EXPECT_EQ(character.health, before.state.health);
+    EXPECT_EQ(character.mana, before.state.mana);
+    EXPECT_EQ(character.uSkillPoints, before.state.skillPoints);
+    EXPECT_EQ(character.uBirthYear, before.state.birthYear);
+    for (int skill = 0; skill < 39; ++skill)
+        EXPECT_EQ(character.getSkillValue(*mm8::engineSkill(skill)), before.state.learned[skill]);
+    for (int spell = 1; spell <= 132; ++spell)
+        if (const auto engineSpell = mm8::engineSpell(spell))
+            EXPECT_EQ(character.knowsSpell(*engineSpell), before.state.spells[spell - 1]);
+}
+
+bool takesPromotion(const mm8::ClassFormIdentity &identity) {
+    return identity == scopedBase() || identity == mm8::ClassFormIdentity{4, std::nullopt};
+}
+
+void expectScopedInitial(const std::vector<ScopedSubject> &before, int remainingItems = 0) {
+    for (size_t roster = 0; roster < before.size(); ++roster) {
+        const bool occupied = pParty->pCharacters.activeIndexForRoster(roster).has_value();
+        const bool promote = occupied && takesPromotion(before[roster].identity);
+        auto identity = before[roster].identity;
+        if (promote)
+            identity = identity.form ? scopedPromoted() : mm8::ClassFormIdentity{5, std::nullopt};
+        expectScopedSubject(roster, before[roster], identity, occupied ? (promote ? 50000 : 35000) : 0,
+            before[roster].state.promoted || promote, before[roster].state.honorary || (occupied && !promote));
+    }
+    EXPECT_EQ(countPromotionItems(), remainingItems); // Cleanup becomes a no-op after the available items are exhausted.
+    EXPECT_FALSE(pParty->_questBits[activePromotionQuest]);
+    EXPECT_EQ(pNPCStats->pNPCData[promotionNpc].dialogue_3_evt_id, recurringPromotionTopic);
+    EXPECT_EQ(pNPCStats->pNPCData[relocatedPromotionNpc].dialogue_3_evt_id, recurringPromotionTopic);
+}
+
+std::string initialReply() {
+    const int step = pParty->_questBits[static_cast<QuestBit>(22)] ? 12 : 10;
+    const int text = engine->_globalEventMap.instruction(initialPromotionTopic, step).data.text_id;
+    return pNPCTopics.at(text - 1).pText; // Selected native text is inspected only at runtime, never embedded here.
+}
+
+class QuestFeedbackObserver : public EngineCallObserver {
+ public:
+    explicit QuestFeedbackObserver(std::function<void()> first = {}) : _previous(engine->callObserver), _first(std::move(first)) {
+        engine->callObserver = this;
+    }
+    ~QuestFeedbackObserver() override { engine->callObserver = _previous; }
+    int questSounds = 0;
+ private:
+    void notify(EngineCall call, const std::type_info &type, const void *data) override {
+        if (call != CALL_PLAY_SOUND || type != typeid(SoundId) || *static_cast<const SoundId *>(data) != SOUND_quest)
+            return;
+        if (++questSounds == 1 && _first)
+            _first();
+    }
+    EngineCallObserver *_previous;
+    std::function<void()> _first;
+};
+
+} // namespace
+
+GAME_TEST(MM8ScopedPromotions, AuthoredInitialMixedPartyCommitsEveryTerminalFieldBeforeFirstFeedback) {
+    ScopedPromotionFixture fixture(game);
+    game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+    enterAuthoredPromotionHouse(game);
+    const auto before = scopedSubjects();
+    const auto reply = initialReply();
+    ASSERT_FALSE(reply.empty());
+    const auto time = pParty->GetPlayingTime();
+    const auto gold = pParty->GetGold();
+    QuestFeedbackObserver observer([&] {
+        expectScopedInitial(before);
+        EXPECT_EQ(current_npc_text, reply);
+        EXPECT_EQ(pParty->GetPlayingTime(), time);
+        EXPECT_EQ(pParty->GetGold(), gold);
+    });
+    pressPromotionChoice(game, initialPromotionTopic);
+    EXPECT_GT(observer.questSounds, 0);
+    expectScopedInitial(before);
+    EXPECT_EQ(current_npc_text, reply);
+    EXPECT_EQ(pParty->GetPlayingTime(), time);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    // The honorary form deliberately retains the same Knight shadow as the promoted custom source.
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(28)), scopedHonorary());
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(49)), scopedPromoted());
+}
+
+GAME_TEST(MM8ScopedPromotions, AuthoredInitialOneThroughFiveOccupiedIncludesLastCustomMemberWithoutGhostRewards) {
+    for (size_t count = 1; count <= 5; ++count) {
+        SCOPED_TRACE(count);
+        ScopedPromotionFixture fixture(game);
+        game.runGameRoutine([&] {
+            initializeScopedSubjects(std::span(promotionRosterOrder).first(count));
+            setScopedIdentity(promotionRosterOrder[count - 1], scopedBase());
+            givePromotionItem();
+        });
+        enterAuthoredPromotionHouse(game);
+        const auto before = scopedSubjects();
+        pressPromotionChoice(game, initialPromotionTopic);
+        expectScopedInitial(before);
+        ASSERT_EQ(pParty->pCharacters.size(), count);
+        for (size_t slot = 0; slot < count; ++slot)
+            EXPECT_EQ(pParty->pCharacters.rosterIdAt(slot), promotionRosterOrder[slot]);
+    }
+}
+
+GAME_TEST(MM8ScopedPromotions, AuthoredFollowupExcludesSlotZeroAndRepeatsWithoutExperienceOrItemConsumption) {
+    ScopedPromotionFixture fixture(game);
+    game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+    enterAuthoredPromotionHouse(game);
+    pressPromotionChoice(game, initialPromotionTopic);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        setScopedIdentity(12, scopedBase());
+        setScopedIdentity(49, scopedBase());
+        pParty->pCharacters.rosterAt(0).classType = CLASS_MM8_KNIGHT;
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{12, 28, 0, 7, 49});
+        pParty->setActiveCharacterIndex(0);
+        for (size_t slot = 0; slot < 5; ++slot)
+            GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+        givePromotionItem();
+    });
+    enterAuthoredPromotionHouse(game);
+    const auto before = scopedSubjects();
+    const Item held = pParty->pPickedItem;
+    pressPromotionChoice(game, recurringPromotionTopic);
+    for (size_t roster = 0; roster < before.size(); ++roster) {
+        const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+        const bool target = slot && *slot > 0;
+        const bool promote = target && takesPromotion(before[roster].identity);
+        auto identity = before[roster].identity;
+        if (promote)
+            identity = identity.form ? scopedPromoted() : mm8::ClassFormIdentity{5, std::nullopt};
+        expectScopedSubject(roster, before[roster], identity, 0, before[roster].state.promoted || promote,
+            before[roster].state.honorary || (target && !promote));
+        EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, before[roster].inventory));
+    }
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(12)), scopedBase());
+    EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(49)), scopedPromoted());
+    EXPECT_EQ(countPromotionItems(), 1);
+    EXPECT_TRUE(mm8::sameQuestItemSource(pParty->pPickedItem, held));
+    const auto repeated = scopedSubjects();
+    pressPromotionChoice(game, recurringPromotionTopic);
+    for (size_t roster = 0; roster < repeated.size(); ++roster) {
+        const auto slot = pParty->pCharacters.activeIndexForRoster(roster);
+        // As in the original native quest, an already promoted later member can gain honorary on a repeat;
+        // the invariant here is no XP, no identity rollback and no item consumption, not award suppression.
+        expectScopedSubject(roster, repeated[roster], repeated[roster].identity, 0,
+            repeated[roster].state.promoted, repeated[roster].state.honorary || (slot && *slot > 0));
+        EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, repeated[roster].inventory));
+    }
+    EXPECT_EQ(countPromotionItems(), 1);
+}
+
+GAME_TEST(MM8ScopedPromotions, AuthoredLateRefusalsLeaveEarlierNativeAndCustomRewardsUntouched) {
+    // Each refusal reaches the actual displayed house button. None replaces a positive test's native program.
+    // Invalid catalog declarations are covered by pure admission tests; these are live dispatch/source refusals.
+    for (int refusal = 0; refusal < 6; ++refusal) {
+        SCOPED_TRACE(refusal);
+        ScopedPromotionFixture fixture(game, refusal != 1); //1: valid class provider, no quest binding opt-in.
+        game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+        enterAuthoredPromotionHouse(game);
+        const auto button = promotionChoiceButton();
+        ASSERT_FALSE(button.empty());
+        auto &programStep = const_cast<EvtInstruction &>(engine->_globalEventMap.instruction(initialPromotionTopic, 50));
+        const int oldTarget = programStep.target_step;
+        const int textId = engine->_globalEventMap.instruction(initialPromotionTopic, 10).data.text_id;
+        std::string oldText = pNPCTopics.at(textId - 1).pText;
+        auto &item = *pParty->pCharacters.back().inventory.find(promotionItem);
+        const auto itemOwner = item.mm8RawRecord;
+        const HouseId oldHouse = pNPCStats->pNPCData[promotionNpc].house;
+        ScopeGuard restoreSources([&] {
+            programStep.target_step = oldTarget;
+            pNPCTopics.at(textId - 1).pText = std::move(oldText);
+            item.mm8RawRecord = itemOwner;
+            pNPCStats->pNPCData[promotionNpc].house = oldHouse;
+        });
+        game.runGameRoutine([&] {
+            if (refusal == 0)
+                setScopedIdentity(promotionRosterOrder.back(), scopedUnbound()); // Late fifth, valid class/unknown binding.
+            if (refusal == 2)
+                ++programStep.target_step; // Same selected program owner, altered last recipient branch after offer.
+            if (refusal == 3)
+                pNPCTopics.at(textId - 1).pText.clear(); // Selected success text absent, not an invented replacement.
+            if (refusal == 4)
+                item.mm8RawRecord.reset(); // Positive native item loses its retained source owner before input.
+            if (refusal == 5)
+                pNPCStats->pNPCData[promotionNpc].house = static_cast<HouseId>(180); // Same NPC/body, wrong live scope.
+        });
+        const auto before = scopedSubjects();
+        const Item held = pParty->pPickedItem;
+        const auto reply = current_npc_text;
+        const auto otherTopic = pNPCStats->pNPCData[relocatedPromotionNpc].dialogue_3_evt_id;
+        QuestFeedbackObserver observer;
+        game.pressGuiButton(button);
+        game.tick(2);
+        for (size_t roster = 0; roster < before.size(); ++roster) {
+            expectScopedSubject(roster, before[roster], before[roster].identity, 0,
+                before[roster].state.promoted, before[roster].state.honorary);
+            EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, before[roster].inventory));
+        }
+        EXPECT_TRUE(mm8::sameQuestItemSource(pParty->pPickedItem, held));
+        EXPECT_TRUE(pParty->_questBits[activePromotionQuest]);
+        EXPECT_EQ(pNPCStats->pNPCData[promotionNpc].dialogue_3_evt_id, initialPromotionTopic);
+        EXPECT_EQ(pNPCStats->pNPCData[relocatedPromotionNpc].dialogue_3_evt_id, otherTopic);
+        EXPECT_EQ(current_npc_text, reply);
+        EXPECT_EQ(countPromotionItems(), 1);
+        EXPECT_EQ(observer.questSounds, 0);
+    }
+}
+
+GAME_TEST(MM8ScopedPromotions, AuthoredCompatibilityFallbackEvolvesRegisteredStorageZeroEvenWhenInactive) {
+    for (bool inactiveZero : {false, true}) {
+        SCOPED_TRACE(inactiveZero);
+        ScopedPromotionFixture fixture(game);
+        engine->config->gameplay.FixMM8EmptyEventTargets.setValue(false);
+        const size_t occupied = inactiveZero ? 7 : 0;
+        game.runGameRoutine([&] {
+            initializeScopedSubjects(std::span(&occupied, 1));
+            setScopedIdentity(0, scopedBase());
+            givePromotionItem();
+        });
+        enterAuthoredPromotionHouse(game);
+        const auto before = scopedSubjects();
+        QuestFeedbackObserver observer;
+        pressPromotionChoice(game, initialPromotionTopic);
+        for (size_t roster = 0; roster < before.size(); ++roster) {
+            const bool selected = roster == occupied || roster == 0;
+            const uint64_t xp = roster == 0 ? (inactiveZero ? 50000 + 3 * 35000 : 50000 + 4 * 35000) :
+                (roster == occupied ? 50000 : 0);
+            expectScopedSubject(roster, before[roster], selected ? scopedPromoted() : before[roster].identity, xp,
+                before[roster].state.promoted || selected, before[roster].state.honorary || roster == 0);
+        }
+        EXPECT_GT(observer.questSounds, 0);
+        EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), occupied);
+        EXPECT_EQ(pParty->pCharacters.activeIndexForRoster(0).has_value(), !inactiveZero);
+        EXPECT_EQ(countPromotionItems(), 0);
+        EXPECT_FALSE(pParty->_questBits[activePromotionQuest]);
+        EXPECT_EQ(pNPCStats->pNPCData[promotionNpc].dialogue_3_evt_id, recurringPromotionTopic);
+        EXPECT_EQ(pNPCStats->pNPCData[relocatedPromotionNpc].dialogue_3_evt_id, recurringPromotionTopic);
+    }
+}
+
+GAME_TEST(MM8ScopedPromotions, AuthoredItemCleanupUsesNativeCursorPriorityAndRetainsVacantBackingAfterExhaustion) {
+    for (int supply = 0; supply < 3; ++supply) {
+        SCOPED_TRACE(supply);
+        ScopedPromotionFixture fixture(game);
+        int itemIndex = -1;
+        size_t itemRoster = 0;
+        Item heldBefore;
+        const bool inventoryFirst = supply != 0;
+        const bool spareHeld = supply == 2;
+        game.runGameRoutine([&] {
+            initializeScopedSubjects(std::span(promotionRosterOrder).first(spareHeld ? 2 : 3));
+            if (inventoryFirst) {
+                // Supply2 has one promoted member and both sources: the first occupied inventory must win and
+                // leave the held item byte-for-byte intact. Supply1 has two promotions and exhausts both owners.
+                auto item = mm8::addItemById(&pParty->pCharacters.front().inventory, promotionItem);
+                ASSERT_TRUE(item);
+                itemIndex = item.index();
+                itemRoster = pParty->pCharacters.rosterIdAt(0);
+                item->maxCharges = 71;
+                item->mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 71);
+                item->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 83);
+            }
+            mm8::setItemIdIntoNull(&pParty->pPickedItem, promotionItem);
+            pParty->pPickedItem.maxCharges = 79;
+            pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 79);
+            pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 89);
+            heldBefore = pParty->pPickedItem;
+        });
+        enterAuthoredPromotionHouse(game);
+        const auto before = scopedSubjects();
+        QuestFeedbackObserver observer([&] { expectScopedInitial(before, spareHeld ? 1 : 0); });
+        pressPromotionChoice(game, initialPromotionTopic);
+        expectScopedInitial(before, spareHeld ? 1 : 0);
+        // Inspect the native reset contract independently: only MAX and padding survive, not production Reset().
+        auto expectVacantOwner = [](const Item &item, int maximum, int padding) {
+            EXPECT_EQ(item.itemId, ITEM_NULL);
+            EXPECT_EQ(item.maxCharges, maximum);
+            EXPECT_FALSE(item.mm6RawRecord);
+            ASSERT_TRUE(item.mm8RawRecord);
+            for (size_t byte = 0; byte < MM8ItemRecord::byteSize; ++byte)
+                EXPECT_EQ(std::to_integer<int>(item.mm8RawRecord->bytes()[byte]),
+                    byte == 25 ? maximum : byte == 27 ? padding : 0) << byte;
+        };
+        if (spareHeld)
+            EXPECT_TRUE(mm8::sameQuestItemSource(pParty->pPickedItem, heldBefore));
+        else
+            expectVacantOwner(pParty->pPickedItem, 79, 89);
+        if (inventoryFirst)
+            expectVacantOwner(pParty->pCharacters.rosterAt(itemRoster).inventory.vacantItem(itemIndex), 71, 83);
+        EXPECT_GT(observer.questSounds, 0);
+    }
+}
+
+GAME_TEST(MM8ScopedPromotions, FirstFeedbackCanOpenANewRealModalWithoutOldConversationRestorationOrFurtherFeedback) {
+    ScopedPromotionFixture fixture(game);
+    game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+    enterAuthoredPromotionHouse(game);
+    const auto before = scopedSubjects();
+    GUIWindow_BranchlessDialogue *newModal = nullptr;
+    QuestFeedbackObserver observer([&] {
+        expectScopedInitial(before);
+        // Synthetic observer side effect, after actual native button input and terminal publication. This invokes
+        // the real modal owner API, without replacing Party, provider, script, NPC data or a window with a fake object.
+        startBranchlessDialogue(EVENT_Invalid, std::nullopt);
+        newModal = pGUIWindow_BranchlessDialogue.get();
+        ASSERT_NE(newModal, nullptr);
+        current_npc_text = "Synthetic observer-owned modal";
+    });
+    const auto button = promotionChoiceButton();
+    ASSERT_FALSE(button.empty());
+    game.pressGuiButton(button);
+    game.tick(2);
+    expectScopedInitial(before);
+    ASSERT_NE(newModal, nullptr);
+    EXPECT_EQ(pGUIWindow_BranchlessDialogue.get(), newModal);
+    EXPECT_EQ(current_npc_text, "Synthetic observer-owned modal");
+    EXPECT_EQ(observer.questSounds, 1); // The committed quest is durable; obsolete feedback delivery must stop.
+    releaseBranchlessDialogue();
+}
+
+GAME_TEST(MM8ScopedPromotions, AuthoredMissingItemAndFollowupAwardProduceOnlyTheSelectedNativeReply) {
+    ScopedPromotionFixture fixture(game);
+    game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+    enterAuthoredPromotionHouse(game);
+    game.runGameRoutine([&] {
+        const auto item = pParty->pCharacters.back().inventory.find(promotionItem);
+        ASSERT_TRUE(item);
+        (void)pParty->pCharacters.back().inventory.take(item); // Offer was drawn while the hand-in item existed.
+    });
+    const auto before = scopedSubjects();
+    const auto otherTopic = pNPCStats->pNPCData[relocatedPromotionNpc].dialogue_3_evt_id;
+    const int missingText = engine->_globalEventMap.instruction(initialPromotionTopic, 7).data.text_id;
+    {
+        QuestFeedbackObserver observer;
+        pressPromotionChoice(game, initialPromotionTopic);
+        for (size_t roster = 0; roster < before.size(); ++roster) {
+            expectScopedSubject(roster, before[roster], before[roster].identity, 0,
+                before[roster].state.promoted, before[roster].state.honorary);
+            EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, before[roster].inventory));
+        }
+        EXPECT_EQ(current_npc_text, pNPCTopics.at(missingText - 1).pText);
+        EXPECT_TRUE(pParty->_questBits[activePromotionQuest]);
+        EXPECT_EQ(pNPCStats->pNPCData[promotionNpc].dialogue_3_evt_id, initialPromotionTopic);
+        EXPECT_EQ(pNPCStats->pNPCData[relocatedPromotionNpc].dialogue_3_evt_id, otherTopic);
+        EXPECT_EQ(observer.questSounds, 0);
+    }
+    game.runGameRoutine([&] { givePromotionItem(); });
+    pressPromotionChoice(game, initialPromotionTopic);
+    expectScopedInitial(before);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        pParty->pCharacters.front()._achievedAwardsBits.reset(promotionAward);
+        pParty->pCharacters.front()._achievedAwardsBits.reset(honoraryAward);
+        setScopedIdentity(promotionRosterOrder.back(), scopedBase());
+        givePromotionItem();
+    });
+    enterAuthoredPromotionHouse(game);
+    const auto blocked = scopedSubjects();
+    const int awardText = engine->_globalEventMap.instruction(recurringPromotionTopic, 3).data.text_id;
+    QuestFeedbackObserver observer;
+    pressPromotionChoice(game, recurringPromotionTopic);
+    for (size_t roster = 0; roster < blocked.size(); ++roster) {
+        expectScopedSubject(roster, blocked[roster], blocked[roster].identity, 0,
+            blocked[roster].state.promoted, blocked[roster].state.honorary);
+        EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(roster).inventory, blocked[roster].inventory));
+    }
+    EXPECT_EQ(current_npc_text, pNPCTopics.at(awardText - 1).pText);
+    EXPECT_FALSE(pParty->_questBits[activePromotionQuest]);
+    EXPECT_EQ(countPromotionItems(), 1);
+    EXPECT_EQ(observer.questSounds, 0);
+}

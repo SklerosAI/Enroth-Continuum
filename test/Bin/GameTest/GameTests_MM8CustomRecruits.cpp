@@ -334,7 +334,7 @@ static void checkConfiguredPreview(EngineController &game, TestController &test,
     ASSERT_NE(native.classForms, nullptr);
     const auto nativeName = native.classForms->resolve(4).rules.name;
     mm8::ClassFormDefinition form{{4, mm8::ClassFormRef{"test.preview:wayfarer", 1}}, native.classForms->resolve(4).rules};
-    form.rules.name = "Registered Wayfarer " + std::string(180, 'W');
+    form.rules.name = "Registered Wayfarer " + std::string(100, 'W'); // Long while remaining within the catalog's128-byte limit.
     form.rules.description = "Configured description marker. ";
     for (int line = 0; line < 30; ++line)
         form.rules.description += "Long prose stays inside this preview.\t999\r";

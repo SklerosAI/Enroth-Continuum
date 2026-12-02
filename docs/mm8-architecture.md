@@ -409,6 +409,10 @@ compatibility retain their separate admission boundaries.
 `ec8session.bin` declares the port producer schema and required extension owners. Version 1 requires the paired
 `ec8fork.bin` owner. A packet containing only one of the pair, an unknown schema or unknown required features
 refuses staging. Earlier port packets containing neither owner decode with explicitly neutral fork state.
+Required flag `0x8` pairs the complete `ec8forms.bin` class owner with every retained native/additional identity.
+Body coverage precedes class-provider compatibility, and saved refs attach before semantic validation. Retained
+capture keeps this owner even after explicit conversion to native forms. Future producer schemas and missing class
+content refuse compatibility before an older native-only backup can replace the selected candidate.
 `ec8fork.bin` stores the three ring claims and per-character legacy Architect trait. Its records bind separate
 namespaced instance and definition identities plus a definition version. Copied bindings require every retained
 character and reject missing, duplicate or incompatible identities before mutation. Native bindings retain all fifty

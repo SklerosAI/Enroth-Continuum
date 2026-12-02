@@ -168,6 +168,12 @@ instances, provider/session generations and roster occupancy before changing any
 learned skills, equipment and appearance survive publication. Native class assignments have a separate path.
 These transactions await central validation and do not implement quest reward preflight or scoped EVT aliases.
 
+The native creation reset stages the complete character, clears its form at that explicit reset boundary and
+publishes only after all native defaults and vitals validate. It remains separate from promotion.
+Native EVT Class Set/Add prepare every selected native assignment before identity publication and feedback.
+Unbound registered comparisons do not alias native shadows, and writes stop before changing this instruction's
+participants. These guards do not undo earlier quest side effects. Audited scoped quest preflight remains required.
+
 These helpers do not yet register a playable class. Class manifest loading and explicit promotion/quest integration
 still need complete acceptance before a registered class is admitted through ordinary startup.
 Native-compatible recruits remain the available path.

@@ -47,7 +47,6 @@ bool isTitleOnlyFilter(std::string_view filter, std::string_view titlePrefix) {
 bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
     if (title == GameTitle::MM6)
         return filter == "MM6KeyBindings.DISABLED_OffscreenCapture" ||
-               filter == "MM6ItemUse.DISABLED_FlyScrollFlightCapture" ||
                filter == "MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue" ||
                filter == "MM6OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM6OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM6OffscreenFrame.DISABLED_PartyCreationCapture" ||

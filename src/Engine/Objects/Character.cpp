@@ -4615,16 +4615,16 @@ void Character::OnInventoryLeftClick() {
     Pointi inventoryPos = mapToInventoryGrid(mousePos + mouseOffset, Pointi(14, 17), &(pParty->pPickedItem));
     // A swap targets the cell under the pointer. The held icon's grab offset only controls empty-cell placement.
     const Pointi clickedPos = mapToInventoryGrid(mousePos, Pointi(14, 17));
-    const bool clickedItem = inventory.gridRect().contains(clickedPos) && bool(inventory.entry(clickedPos));
-    if (pParty->pPickedItem.itemId != ITEM_NULL && !clickedItem &&
+    const InventoryEntry clickedEntry = inventory.gridRect().contains(clickedPos) ? inventory.entry(clickedPos) : InventoryEntry();
+    if (pParty->pPickedItem.itemId != ITEM_NULL && !clickedEntry &&
         !inventory.gridRect().contains(Recti(inventoryPos, pParty->pPickedItem.inventorySize()))) {
         pAudioPlayer->playUISound(SOUND_error);
         return;
     }
 
-    if (inventory.gridRect().contains(clickedPos)) {
+    if (clickedEntry || inventory.gridRect().contains(inventoryPos)) {
         if (IsEnchantingInProgress) {
-            InventoryEntry enchantedItemPos = inventory.entry(clickedPos);
+            InventoryEntry enchantedItemPos = clickedEntry;
 
             if (enchantedItemPos) {
                 CastSpellInfo* pSpellInfo;
@@ -4649,7 +4649,7 @@ void Character::OnInventoryLeftClick() {
         if (ptr_50C9A4_ItemToEnchant)
             return;
 
-        InventoryEntry entry = inventory.entry(clickedPos);
+        InventoryEntry entry = clickedEntry;
         if (!entry && pParty->pPickedItem.itemId == ITEM_NULL) {
             return; // nothing to do
         }

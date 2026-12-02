@@ -109,7 +109,7 @@ inline std::optional<ChestFirstOpenResult> stageChestFirstOpenInteraction(
         }
         if (!added)
             return std::nullopt;
-        // The moved item brings its complete native record; unused bytes of other slots stay in the sidecar.
+        // The moved item brings its complete native record. Unused bytes of other slots stay in the sidecar.
         std::copy(raw->begin(), raw->end(), projection->wireSidecar.begin() + 4 + added.index() * 28);
         const auto changed = stageChestRuntimeRecord(input.title, *projection);
         if (!changed || !stageChestRuntimeProjection(input.title, *changed, input.chestIndex))

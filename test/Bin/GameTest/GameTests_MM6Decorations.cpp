@@ -45,8 +45,8 @@ GAME_TEST(MM6Decorations, WalksUnderHangingFixturesButSolidDecorationsStillBlock
         test.prepareForNextTest();
         engine->config->debug.NoActors.setValue(true);
         startNewGameThroughInput(game);
-        // Reuse an authored outdoor decoration's spatial-index slot. Its original tree is the solid control;
-        // each hanging fixture uses its real native descriptor, lifted above the party's feet.
+        // Reuse an authored outdoor decoration's spatial-index slot. Its original tree is the solid control.
+        // Each hanging fixture uses its real native descriptor, lifted above the party's feet.
         LevelDecoration &fixture = pLevelDecorations[458];
         const Vec3f position = fixture.vPosition;
         if (*name) {

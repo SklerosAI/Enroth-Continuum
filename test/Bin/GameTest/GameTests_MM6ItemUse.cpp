@@ -1,4 +1,3 @@
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,8 +33,6 @@
 #include "Io/KeyboardActionMapping.h"
 
 #include "Utility/Math/TrigLut.h"
-
-#include "OffscreenCaptureForTest.h"
 
 static constexpr AwardId kElementalGuildMember = static_cast<AwardId>(64);
 static constexpr int kElementalGuild = 137;
@@ -417,8 +414,7 @@ GAME_TEST(MM6ItemUse, HeldItemSwapsWithTheClickedItemAtTheGridEdge) {
     EXPECT_EQ(character.inventory.size(), 2);
 }
 
-static void flyScrollUsesRemappedFlightKeysWithoutMana(EngineController &game, TestController &test,
-    CommonTapeRecorder &tapes, CharacterTapeRecorder &charTapes, bool capture) {
+GAME_TEST(MM6ItemUse, FlyScrollUsesRemappedFlightKeysWithoutMana) {
     auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto scrollTape = tapes.custom([] { return backpackCount(KNIGHT, kFlyScroll); });
     auto mpTape = charTapes.mp(KNIGHT);
@@ -430,7 +426,6 @@ static void flyScrollUsesRemappedFlightKeysWithoutMana(EngineController &game, T
     reader.inventory.add(Item(kFlyScroll));
     reader.inventory.add(Item(kFlyScroll));
 
-    // Set the two keys through the same controls the player uses, rather than injecting an action mapping.
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick(2);
     game.pressGuiButton("GameMenu_Controls");
@@ -472,13 +467,6 @@ static void flyScrollUsesRemappedFlightKeysWithoutMana(EngineController &game, T
     game.tick(120); // Cross a five-minute drain boundary with no spell points to spend.
     EXPECT_TRUE(pParty->bFlying);
     EXPECT_TRUE(pParty->FlyActive());
-    if (capture) {
-        const char *path = std::getenv("MM6_FLY_SCROLL_CAPTURE_PATH");
-        ASSERT_NE(path, nullptr);
-        ASSERT_TRUE(isOffscreenCapturePath(path));
-        ASSERT_FALSE(window->isVisible());
-        writeOffscreenCapture(path, drawOffscreenGameFrame(game));
-    }
     game.pressKey(PlatformKey::KEY_F16);
     game.tick(3);
     game.releaseKey(PlatformKey::KEY_F16);
@@ -487,14 +475,6 @@ static void flyScrollUsesRemappedFlightKeysWithoutMana(EngineController &game, T
     EXPECT_EQ(heldTape, tape(ITEM_NULL, kFlyScroll, ITEM_NULL));
     EXPECT_EQ(scrollTape.back(), 1); // Exactly one of the two scrolls was consumed.
     EXPECT_CONTAINS(flyingTape, true);
-}
-
-GAME_TEST(MM6ItemUse, FlyScrollUsesRemappedFlightKeysWithoutMana) {
-    flyScrollUsesRemappedFlightKeysWithoutMana(game, test, tapes, charTapes, false);
-}
-
-GAME_TEST(MM6ItemUse, DISABLED_FlyScrollFlightCapture) {
-    flyScrollUsesRemappedFlightKeysWithoutMana(game, test, tapes, charTapes, true);
 }
 
 GAME_TEST(MM6ItemUse, CureWoundsScrollAsksForItsTarget) {

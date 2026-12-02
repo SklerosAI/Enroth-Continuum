@@ -709,7 +709,7 @@ NPCData *GUIWindow_MM6House::selectedNpc() const {
 }
 
 void GUIWindow_MM6House::playHouseGoodbyeSpeech() {
-    // MM6.exe 0x496310: shops distinguish a purchase from browsing; bank and magic-shop farewells need a transaction.
+    // MM6.exe 0x496310: shops distinguish a purchase from browsing. Bank and magic-shop farewells need a transaction.
     switch (_house.type) {
     case HOUSE_TYPE_WEAPON_SHOP:
     case HOUSE_TYPE_ARMOR_SHOP:

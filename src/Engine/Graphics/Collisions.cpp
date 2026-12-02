@@ -377,8 +377,7 @@ static void CollideWithDecoration(int id) {
         return;
 
     if (engine->gameTitle() == GameTitle::MM6) {
-        // MM6.exe 0x45F180 checks the low sphere's centre against the decoration's vertical span. Treating
-        // the whole party as a capsule here makes overhead lamps, cages and torches block walking underneath.
+        // MM6.exe 0x45F180 checks the low sphere's centre against the decoration's vertical span.
         const Vec3f offset = decor->vPosition - collision_state.position_lo;
         const Vec3f direction = collision_state.direction;
         const float along = offset.x * direction.x + offset.y * direction.y;

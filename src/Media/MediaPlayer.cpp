@@ -474,8 +474,9 @@ class Movie : public IMovie {
               video.decode_frame(avpacket);
             }
             // Movies can contain other audio tracks; decode only the selected streams.
+        // A frame at the desired timestamp is ready, including a single-frame room at PTS zero.
         } while (avpacket->stream_index != video.stream_idx ||
-                 avpacket->pts <= desired_frame_number);
+                 avpacket->pts < desired_frame_number);
 
         av_packet_free(&avpacket);
 
@@ -847,8 +848,26 @@ void MPlayer::HouseMovieLoop() {
         return;
     }
 
-    if (!pMovie_Track->IsPlaying()) {
-        pMovie_Track->Play(false);
+    Blob buffer;
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        if (!pMovie_Track->IsPlaying())
+            pMovie_Track->Play(false);
+        buffer = pMovie_Track->GetFrame();
+        if (buffer)
+            break;
+
+        pMovie_Track = nullptr;
+        if (attempt == 1)
+            return; // A movie with no decodable frame must not recursively reopen itself.
+
+        Blob blob = LoadMovie(sInHouseMovie);
+        auto movie = std::make_shared<Movie>();
+        if (!blob || !movie->LoadFromLOD(blob)) {
+            if (engine->gameTitle() == GameTitle::MM6)
+                Unload();
+            return;
+        }
+        pMovie_Track = std::move(movie);
     }
 
     render->BeginScene2D();
@@ -856,38 +875,19 @@ void MPlayer::HouseMovieLoop() {
     // TODO(captainurist): function-local static that owns a texture, make it a member.
     static std::unique_ptr<GraphicsImage> tex;
 
-    Blob buffer = pMovie_Track->GetFrame();
-    if (buffer) {
-        Recti rect;
-        Sizei wsize = render->GetRenderDimensions();
-        rect.x = render->config->graphics.HouseMovieX1.value();
-        rect.y = render->config->graphics.HouseMovieY1.value();
-        rect.w = wsize.w - render->config->graphics.HouseMovieX2.value();
-        rect.h = wsize.h - render->config->graphics.HouseMovieY2.value();
-        if (engine->gameTitle() == GameTitle::MM6)
-            rect = Recti(8, 8, pMovie_Track->GetWidth(), pMovie_Track->GetHeight()); // MM6 copies its 460x344 room movies unscaled.
+    Recti rect;
+    Sizei wsize = render->GetRenderDimensions();
+    rect.x = render->config->graphics.HouseMovieX1.value();
+    rect.y = render->config->graphics.HouseMovieY1.value();
+    rect.w = wsize.w - render->config->graphics.HouseMovieX2.value();
+    rect.h = wsize.h - render->config->graphics.HouseMovieY2.value();
+    if (engine->gameTitle() == GameTitle::MM6)
+        rect = Recti(8, 8, pMovie_Track->GetWidth(), pMovie_Track->GetHeight()); // MM6 copies its 460x344 room movies unscaled.
 
-        // create texture from buffer
-        // TODO(captainurist): no need to copy here.
-        RgbaImage frameImage = RgbaImage::copy(static_cast<const Color *>(buffer.data()), pMovie_Track->GetWidth(), pMovie_Track->GetHeight());
-        tex = GraphicsImage::Create(std::move(frameImage));
-
-        render->DrawImage(tex.get(), rect);
-
-    } else {
-        pMovie_Track = nullptr;
-        Blob blob = LoadMovie(sInHouseMovie);
-        std::shared_ptr<Movie> pMovie = std::make_shared<Movie>();
-        if (!blob || !pMovie->LoadFromLOD(blob)) {
-            if (engine->gameTitle() == GameTitle::MM6)
-                Unload();
-            return;
-        }
-        pMovie_Track = std::dynamic_pointer_cast<IMovie>(pMovie);
-        pMovie_Track->Play();
-        // callback to prevent skipped frame draw
-        HouseMovieLoop();
-    }
+    // TODO(captainurist): no need to copy here.
+    RgbaImage frameImage = RgbaImage::copy(static_cast<const Color *>(buffer.data()), pMovie_Track->GetWidth(), pMovie_Track->GetHeight());
+    tex = GraphicsImage::Create(std::move(frameImage));
+    render->DrawImage(tex.get(), rect);
 }
 
 std::unique_ptr<IMovie> MPlayer::loadFullScreenMovie(std::string_view movieFileName) {

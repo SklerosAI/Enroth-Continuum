@@ -17,11 +17,13 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8CreationItems.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8HouseMovies.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/HouseTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIGame.h"
@@ -36,6 +38,7 @@
 
 #include "Utility/Exception.h"
 #include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 GAME_TEST(MM8Media, NativeLogoPlaybackHandlesMultipleAudioTracks) {
     game.runGameRoutine([&] {
@@ -51,6 +54,35 @@ GAME_TEST(MM8Media, NativeLogoPlaybackHandlesMultipleAudioTracks) {
         EXPECT_GE(frame.size(), static_cast<size_t>(movie->GetWidth()) * movie->GetHeight() * 4);
         movie->Stop();
         EXPECT_FALSE(movie->IsPlaying());
+    });
+}
+
+GAME_TEST(MM8Media, SingleFrameHouseMovieDecodesAndSurvivesRepeatedRoomUpdates) {
+    game.runGameRoutine([&] {
+        // Resolve the actual Troll promotion room through the selected house and executable tables.
+        const auto &room = mm8::houseMovie(houseTable[static_cast<HouseId>(339)].uAnimationID);
+        auto movie = pMediaPlayer->loadFullScreenMovie(room.name);
+        ASSERT_NE(movie, nullptr);
+        ASSERT_EQ(movie->GetWidth(), 460u);
+        ASSERT_EQ(movie->GetHeight(), 344u);
+        const size_t pixels = static_cast<size_t>(movie->GetWidth()) * movie->GetHeight() * 4;
+        movie->Play();
+        const Blob first = movie->GetFrame();
+        ASSERT_GE(first.size(), pixels); // PTS zero is the only packet and must not be lost at EOF.
+        movie->Stop();
+
+        const bool noVideo = engine->config->debug.NoVideo.value();
+        ScopeGuard restore([&] { pMediaPlayer->Unload(); engine->config->debug.NoVideo.setValue(noVideo); });
+        engine->config->debug.NoVideo.setValue(false);
+        ASSERT_TRUE(pMediaPlayer->tryOpenHouseMovie(room.name, true));
+        for (int update = 0; update < 8; ++update) {
+            pMediaPlayer->HouseMovieLoop();
+            ASSERT_NE(pMovie_Track, nullptr);
+            EXPECT_EQ(pMovie_Track->GetWidth(), 460u);
+            EXPECT_EQ(pMovie_Track->GetHeight(), 344u);
+            EXPECT_TRUE(pMovie_Track->IsPlaying());
+            // No sleeps: each room update must reuse or restart the clip and retain a playable frame.
+        }
     });
 }
 

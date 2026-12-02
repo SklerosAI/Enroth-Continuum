@@ -402,7 +402,7 @@ static void checkConfiguredPreview(EngineController &game, TestController &test,
     for (const auto &line : registeredText) {
         if (line.position.x != 200 || line.position.y < 144 || line.position.y >= 340)
             continue;
-        EXPECT_LE(line.position.x + assets->pFontArrus->GetLineWidth(line.text), 480);
+        EXPECT_LE(line.position.x + assets->pFontArrus->GetLineWidth(line.text), 428);
         EXPECT_LE(line.position.y + assets->pFontArrus->GetHeight(), 332);
         EXPECT_EQ(line.text.find_first_of("\t\r\f"), std::string::npos);
         EXPECT_EQ(line.text.find("test.preview:"), std::string::npos);

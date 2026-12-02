@@ -88,11 +88,11 @@ void GUIWindow_MM8AdventurersInn::drawConfiguredPreview(const mm8::CustomRecruit
         className = localization->className(definition.classType);
         description = localization->classDescription(definition.classType);
     }
-    drawPreviewText(assets->pFontArrus.get(), definition.name, {200, 144, 280, 24}, frameRect);
-    drawPreviewText(assets->pFontArrus.get(), className, {200, 168, 280, 36}, frameRect);
-    drawPreviewText(assets->pFontArrus.get(), description, {200, 208, 280, 72}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), definition.name, {200, 144, 228, 24}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), className, {200, 168, 228, 36}, frameRect);
+    drawPreviewText(assets->pFontArrus.get(), description, {200, 208, 228, 72}, frameRect);
     drawPreviewText(assets->pFontArrus.get(), fmt::format("Level {} | Born {}\nHiring fee: {} gold",
-        definition.level, definition.birthYear, definition.hireCost), {200, 294, 280, 38}, frameRect);
+        definition.level, definition.birthYear, definition.hireCost), {200, 294, 228, 38}, frameRect);
 }
 
 GUIWindow_MM8AdventurersInn::GUIWindow_MM8AdventurersInn(HouseId houseId) : GUIWindow_House(houseId) {
@@ -316,7 +316,7 @@ void GUIWindow_MM8AdventurersInn::Update() {
     if (_admissionMode) {
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, "Add configured recruits", frameRect);
         drawPreviewText(assets->pFontArrus.get(),
-            "Select recruits, then choose a save checkpoint.\nNew bodies begin inactive and unpaid.", {200, 80, 280, 56}, frameRect);
+            "Select recruits, then save.\nThey start inactive and unpaid.", {200, 80, 228, 56}, frameRect);
         if (_previewAdmission) {
             const auto found = std::ranges::find(_newOffers, *_previewAdmission, &mm8::CustomRecruitInstance::instanceId);
             if (found != _newOffers.end()) {

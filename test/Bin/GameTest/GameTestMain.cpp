@@ -35,6 +35,12 @@ static constexpr std::string_view mm8ProfileVerifyFilter = "MM8SessionPersistenc
 static constexpr std::string_view mm8CustomProfileWriteFilter = "MM8CustomProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8CustomProfileReadFilter = "MM8CustomProfile.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8CustomProfileVerifyFilter = "MM8CustomProfile.DISABLED_VerifyRetainedProfile";
+static constexpr std::string_view mm8ClassProfileWriteFilter = "MM8ClassProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 7> mm8ClassProfileFilters = {
+    mm8ClassProfileWriteFilter, "MM8ClassProfile.DISABLED_ReloadProfile", "MM8ClassProfile.DISABLED_VerifyRetainedProfile",
+    "MM8ClassProfile.DISABLED_RefuseMissingProvider", "MM8ClassProfile.DISABLED_RefuseMissingForm",
+    "MM8ClassProfile.DISABLED_RefuseVersion", "MM8ClassProfile.DISABLED_RefuseShadow",
+};
 static constexpr std::string_view mm8JumpProfileWriteFilter = "MM8SpecialJump.DISABLED_WriteProfile";
 static constexpr std::string_view mm8JumpProfileReadFilter = "MM8SpecialJump.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8AdmissionProfileWriteFilter = "MM8RosterAdmissionProfile.DISABLED_WriteProfile";
@@ -463,11 +469,12 @@ int platformMain(int argc, char **argv) {
         const std::string filter = GTEST_FLAG_GET(filter);
         const bool admissionMm8Profile = filter == mm8AdmissionProfileWriteFilter || filter == mm8AdmissionProfileAdmitFilter ||
             filter == mm8AdmissionProfileReadFilter;
+        const bool classMm8Profile = std::ranges::find(mm8ClassProfileFilters, filter) != mm8ClassProfileFilters.end();
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
-            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile;
+            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile || classMm8Profile;
         const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
-            filter == mm8AdmissionProfileWriteFilter;
+            filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter || customMm8Profile;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();

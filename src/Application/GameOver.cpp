@@ -128,7 +128,7 @@ std::unique_ptr<GraphicsImage> CreateWinnerCertificate() {
  * @param frameRect                     Frame the text is drawn in.
  * @return                              The file's text, wrapped to the frame.
  */
-static std::string mm6EndingText(GUIFont *font, std::string_view fileName, const Recti &frameRect) {
+static std::string endingText(GUIFont *font, std::string_view fileName, const Recti &frameRect) {
     std::string text(engine->resources()->eventsData(fileName).str());
     std::ranges::replace(text, '\0', '\n');
     return font->WrapText(text, frameRect.w, 12);
@@ -138,7 +138,7 @@ static std::string mm6EndingText(GUIFont *font, std::string_view fileName, const
  * @param background                    Background icon the screen was drawn over, released here.
  * @return                              Everything drawn since `BeginScene2D`, as an image.
  */
-static std::unique_ptr<GraphicsImage> captureMM6EndingScreen(GraphicsImage *background) {
+static std::unique_ptr<GraphicsImage> captureEndingScreen(GraphicsImage *background) {
     engineFlags |= ENGINE_ESCAPE_ENABLED; // GameOver_Setup turned it off, and party creation needs it.
     render->DrawTwodVerts();
     render->EndLines2D();
@@ -169,7 +169,7 @@ std::unique_ptr<GraphicsImage> CreateMM6WinScreen() {
                                                       localization->className(character.classType)), 3, frameRect);
         experience += character.experience;
     }
-    GUIWindow::DrawTitleText(font.get(), 1, 5 * (font->GetHeight() + 7), colorTable.Black, mm6EndingText(font.get(), "win.str", frameRect), 0,
+    GUIWindow::DrawTitleText(font.get(), 1, 5 * (font->GetHeight() + 7), colorTable.Black, endingText(font.get(), "win.str", frameRect), 0,
                              frameRect);
 
     const std::string &years = localization->str(static_cast<LstrId>(duration.years == 1 ? 245 : 132));
@@ -181,7 +181,7 @@ std::unique_ptr<GraphicsImage> CreateMM6WinScreen() {
     GUIWindow::DrawTitleText(font.get(), 1, frameRect.h, colorTable.Black,
                              localization->format(static_cast<LstrId>(94), experience / totalDays), 3, frameRect); // "Your score: %lu"
 
-    std::unique_ptr<GraphicsImage> result = captureMM6EndingScreen(background);
+    std::unique_ptr<GraphicsImage> result = captureEndingScreen(background);
     ufs->write("MM6_Win.Pcx", pcx::encode(result->rgba()));
     return result;
 }
@@ -194,6 +194,35 @@ std::unique_ptr<GraphicsImage> CreateMM6LoseScreen() {
     const Recti frameRect(75, 60, 495, 338);
     std::unique_ptr<GUIFont> font = GUIFont::LoadFont("endgame.fnt");
     GUIWindow::DrawTitleText(font.get(), 1, 35, colorTable.Black, localization->str(static_cast<LstrId>(9)), 3, frameRect);
-    GUIWindow::DrawTitleText(font.get(), 1, 110, colorTable.Black, mm6EndingText(font.get(), "lose.str", frameRect), 0, frameRect);
-    return captureMM6EndingScreen(background);
+    GUIWindow::DrawTitleText(font.get(), 1, 110, colorTable.Black, endingText(font.get(), "lose.str", frameRect), 0, frameRect);
+    return captureEndingScreen(background);
+}
+
+// MM8-Rel.exe 0x4BFA20: only occupied slot zero appears on the certificate and supplies its score.
+std::unique_ptr<GraphicsImage> CreateMM8WinnerCertificate() {
+    render->Present();
+    render->BeginScene2D();
+    GraphicsImage *background = assets->getIcon("winbg.pcx");
+    render->DrawQuad2D(background, {0, 0});
+    const Recti frameRect(75, 60, 469, 338);
+    auto font = GUIFont::LoadFont("endgame.fnt");
+    const Character &hero = pParty->pCharacters.front();
+    const Duration elapsed = pParty->GetPlayingTime() - Time::fromTicks(0x21c00);
+    const LongCivilDuration duration = elapsed.toLongCivilDuration();
+    const int totalDays = std::max(1, elapsed.days());
+
+    GUIWindow::DrawTitleText(font.get(), 1, 90, colorTable.White, localization->str(static_cast<LstrId>(9)), 3, frameRect);
+    GUIWindow::DrawTitleText(font.get(), 1, font->GetHeight() + 91, colorTable.White,
+        localization->format(static_cast<LstrId>(129), hero.name, hero.GetBaseLevel(), localization->className(hero)), 3, frameRect);
+    GUIWindow::DrawTitleText(font.get(), 1, 5 * (font->GetHeight() + 13), colorTable.White,
+        font->WrapText(localization->str(static_cast<LstrId>(676)), frameRect.w, 12), 0, frameRect);
+    const auto nativeText = [](int id) -> const std::string & { return localization->str(static_cast<LstrId>(id)); };
+    GUIWindow::DrawTitleText(font.get(), 1, frameRect.h - 2 * font->GetHeight() - 5, colorTable.White,
+        fmt::format("{} {} {}, {} {}, {} {} ", nativeText(37), duration.years, nativeText(duration.years == 1 ? 245 : 132),
+            duration.months, nativeText(duration.months == 1 ? 146 : 148), duration.days, nativeText(duration.days == 1 ? 56 : 57)), 3, frameRect);
+    GUIWindow::DrawTitleText(font.get(), 1, frameRect.h, colorTable.White,
+        localization->format(static_cast<LstrId>(94), hero.experience / totalDays), 3, frameRect);
+    auto result = captureEndingScreen(background);
+    ufs->write("MM8_Win.Pcx", pcx::encode(result->rgba()));
+    return result;
 }

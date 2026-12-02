@@ -81,6 +81,7 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIDialogue.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIGameOver.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UITransition.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -1186,6 +1187,11 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_Exit:
             return {EVT_FLOW_STOP};
         case EVENT_SpeakInHouse:
+            if (engine->gameTitle() == GameTitle::MM8 &&
+                (ir.data.house_id == HOUSE_THRONEROOM_WIN_GOOD || ir.data.house_id == HOUSE_THRONEROOM_WIN_EVIL)) {
+                pGameOverWindow = std::make_unique<GUIWindow_MM8GameOver>(continuation(ir.step + 1));
+                return {EVT_FLOW_YIELD};
+            }
             if (enterHouse(ir.data.house_id)) {
                 if (engine->gameTitle() != GameTitle::MM6)
                     pAudioPlayer->playHouseSound(SOUND_enter, false);

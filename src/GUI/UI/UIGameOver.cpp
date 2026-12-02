@@ -1,6 +1,7 @@
 #include "GUI/UI/UIGameOver.h"
 
 #include <memory>
+#include <utility>
 
 #include "GUI/GUIMessageQueue.h"
 
@@ -10,8 +11,13 @@
 #include "Engine/Timer.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "Library/Platform/Interface/Platform.h"
+#include "Library/Image/Pcx.h"
 
 #include "Application/GameOver.h"
 
@@ -36,7 +42,8 @@ void GUIWindow_GameOver::Update() {
 }
 
 GUIWindow_GameOver::~GUIWindow_GameOver() {
-    engine->_messageQueue->addMessageCurrentFrame(_releaseEvent, 0, 0);
+    if (_releaseEvent != UIMSG_0)
+        engine->_messageQueue->addMessageCurrentFrame(_releaseEvent, _releaseParam, 0);
 
     current_screen_type = prev_screen_type;
     GameOverNoSound = false;
@@ -48,6 +55,17 @@ bool GUIWindow_GameOver::toggleAndTestFinished() {
 
     _showPopUp = true;
     return false;
+}
+
+std::optional<EvtContinuation> GUIWindow_GameOver::takeContinuation() {
+    return std::nullopt;
+}
+
+void finishGameOverWindow() {
+    auto continuation = pGameOverWindow->takeContinuation();
+    pGameOverWindow = nullptr;
+    if (continuation)
+        runEvent(continuation->context, continuation->step);
 }
 
 GUIWindow_GameOver::GUIWindow_GameOver(UIMessageType releaseEvent, std::unique_ptr<GraphicsImage> (*createScreen)())
@@ -81,4 +99,54 @@ bool GUIWindow_MM6GameOver::toggleAndTestFinished() {
         return true;
     _showPopUp = true;
     return false;
+}
+
+static std::unique_ptr<GraphicsImage> loadMM8Certificate() {
+    return GraphicsImage::Create(pcx::decode(ufs->read("MM8_Win.Pcx")));
+}
+
+GUIWindow_MM8GameOver::GUIWindow_MM8GameOver(EvtContinuation continuation)
+    : GUIWindow_GameOver(UIMSG_ShowGameOverWindow, &CreateMM8WinnerCertificate), _continuation(std::move(continuation)),
+      _acceptsInputAt(platform->tickCount() + 5000), _sessionGeneration(mm8SessionBackingGeneration()),
+      _resourceGeneration(engine->_mm8SessionResources->generation()), _map(std::to_underlying(engine->_currentLoadedMapId)) {
+    _releaseParam = 1;
+}
+
+GUIWindow_MM8GameOver::GUIWindow_MM8GameOver() : GUIWindow_GameOver(UIMSG_OnGameOverWindowClose, &loadMM8Certificate) {
+    _showPopUp = true;
+    sHint = fmt::format("{}\n \n{}\n \n{}", localization->str(static_cast<LstrId>(151)),
+        localization->str(static_cast<LstrId>(118)), localization->str(static_cast<LstrId>(167)));
+}
+
+GUIWindow_MM8GameOver::~GUIWindow_MM8GameOver() {
+    if (!_completed)
+        _releaseEvent = UIMSG_0; // Teardown or stale ownership must not trigger the farewell/return journey.
+}
+
+void GUIWindow_MM8GameOver::Update() {
+    uGameState = GAME_STATE_FINAL_WINDOW;
+    render->DrawQuad2D(_winnerCert.get(), {0, 0});
+    if (_showPopUp) {
+        Recti popupRect(120, 140, 400, 100);
+        DrawMessageBox(popupRect, sHint);
+    }
+}
+
+bool GUIWindow_MM8GameOver::toggleAndTestFinished() {
+    if (platform->tickCount() < _acceptsInputAt)
+        return false;
+    _completed = true;
+    return true;
+}
+
+std::optional<EvtContinuation> GUIWindow_MM8GameOver::takeContinuation() {
+    if (!_continuation)
+        return std::nullopt;
+    if (!_completed || engine->gameTitle() != GameTitle::MM8 ||
+        _sessionGeneration != mm8SessionBackingGeneration() || !engine->_mm8SessionResources ||
+        _resourceGeneration != engine->_mm8SessionResources->generation() || _map != std::to_underlying(engine->_currentLoadedMapId)) {
+        _completed = false;
+        return std::nullopt;
+    }
+    return std::exchange(_continuation, std::nullopt);
 }

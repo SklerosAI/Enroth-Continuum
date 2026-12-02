@@ -545,7 +545,7 @@ void Game::processQueuedMessages() {
 
                 if (pGameOverWindow) {
                     if (pGameOverWindow->toggleAndTestFinished()) {
-                        pGameOverWindow = nullptr;
+                        finishGameOverWindow();
                     }
                     continue;
                 }
@@ -1002,6 +1002,13 @@ void Game::processQueuedMessages() {
                 continue;
 
             case UIMSG_ShowGameOverWindow: {
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    if (uMessageParam == 1) {
+                        pGameOverWindow = std::make_unique<GUIWindow_MM8GameOver>();
+                        uGameState = GAME_STATE_FINAL_WINDOW;
+                    }
+                    continue;
+                }
                 if (engine->gameTitle() == GameTitle::MM6) {
                     mm6::playFinaleEnding(static_cast<mm6::FinaleEnding>(uMessageParam));
                     continue;
@@ -1011,6 +1018,13 @@ void Game::processQueuedMessages() {
                 continue;
             }
             case UIMSG_OnGameOverWindowClose:
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    const MapId ravenshore = pMapTable->GetMapInfo("out02.odm");
+                    onMapLeave();
+                    engine->_pendingTransition = MapDestination(ravenshore, MAP_START_POINT_PARTY);
+                    uGameState = GAME_STATE_CHANGE_LOCATION;
+                    continue;
+                }
                 if (engine->gameTitle() == GameTitle::MM6) {
                     mm6::closeFinaleEnding();
                     continue;

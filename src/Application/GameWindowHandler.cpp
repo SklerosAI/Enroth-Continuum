@@ -8,6 +8,7 @@
 #include "Arcomage/Arcomage.h"
 
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UIGameOver.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -288,6 +289,12 @@ extern InputAction currently_selected_action_for_binding;
 void GameWindowHandler::OnKey(PlatformKey key) {
     if (!keyboardInputHandler || !keyboardActionMapping)
         return;
+
+    if (engine->gameTitle() == GameTitle::MM8 && pGameOverWindow) {
+        if (pGameOverWindow->toggleAndTestFinished())
+            finishGameOverWindow();
+        return;
+    }
 
     // TODO: many of hardcoded keys below should be moved out of there and made configurable
     if (keyboardActionMapping->isBound(INPUT_ACTION_TAKE_SCREENSHOT, key)) {

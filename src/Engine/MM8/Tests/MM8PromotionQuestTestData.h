@@ -99,6 +99,99 @@ struct QuestScripts {
     }
 };
 
+// Independently assembled Cleric contract. Its three-step bootstrap and item-based visibility prelude deliberately
+// differ from the Knight fixture. Text IDs below are synthetic references, not copied native dialogue content.
+struct ClericQuestScripts {
+    std::array<EvtInstruction, 3> bootstrap;
+    std::array<EvtInstruction, 57> initial;
+    std::array<EvtInstruction, 31> followup;
+
+    ClericQuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(bootstrap), std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        auto var = [](auto &route, int step, EvtOpcode op, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = op;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        auto jump = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        text(bootstrap, 0, 301);
+        var(bootstrap, 1, EVENT_Add, VAR_QBits_QuestsDone, 78);
+        bootstrap[2].opcode = EVENT_SetNPCTopic;
+        bootstrap[2].data.npc_topic_descr = {72, 2, 81}; // No Exit follows this authored shape.
+        var(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_PlayerItemInHands, 626, 3);
+        initial[1].opcode = EVENT_SetCanShowDialogItem;
+        initial[1].data.can_show_npc_dialogue = false;
+        initial[2].opcode = EVENT_EndCanShowDialogItem;
+        initial[3].opcode = EVENT_SetCanShowDialogItem;
+        initial[3].data.can_show_npc_dialogue = true;
+        who(initial, 4, CHOOSE_PARTY); // No success-side EndCanShow precedes this selector.
+        var(initial, 5, EVENT_Compare, VAR_PlayerItemInHands, 626, 8);
+        text(initial, 6, 302);
+        text(initial, 8, 303);
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 9 + 9 * slot;
+            who(initial, start, targets[slot]);
+            var(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_CLERIC), start + 5);
+            var(initial, start + 2, EVENT_Add, VAR_Experience, 25000);
+            var(initial, start + 3, EVENT_Add, VAR_Award, 31);
+            jump(initial, start + 4, start + 9);
+            var(initial, start + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_PRIEST_OF_LIGHT));
+            var(initial, start + 6, EVENT_Add, VAR_Experience, 35000);
+            var(initial, start + 7, EVENT_Add, VAR_Award, 30);
+            var(initial, start + 8, EVENT_Subtract, VAR_PlayerItemInHands, 626);
+        }
+        var(initial, 54, EVENT_Subtract, VAR_QBits_QuestsDone, 78);
+        initial[55].opcode = EVENT_SetNPCTopic;
+        initial[55].data.npc_topic_descr = {72, 2, 737};
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 30, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 31, 5);
+        text(followup, 3, 304);
+        text(followup, 5, 305);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 6 + 6 * (slot - 1);
+            who(followup, start, targets[slot]);
+            var(followup, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_CLERIC), start + 4);
+            var(followup, start + 2, EVENT_Add, VAR_Award, 31);
+            jump(followup, start + 3, start + 6);
+            var(followup, start + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_PRIEST_OF_LIGHT));
+            var(followup, start + 5, EVENT_Add, VAR_Award, 30);
+        }
+    }
+
+    void appendTo(EvtProgram &result) const {
+        for (const auto &ir : bootstrap)
+            result.add(78, ir);
+        for (const auto &ir : initial)
+            result.add(81, ir);
+        for (const auto &ir : followup)
+            result.add(737, ir);
+    }
+
+    EvtProgram program() const {
+        EvtProgram result;
+        appendTo(result);
+        return result;
+    }
+};
+
 mm8::ClassFormNativeContext nativeContext() {
     mm8::ClassFormNativeContext result;
     for (int cls = 0; cls < mm8::kClassCount; ++cls) {
@@ -136,6 +229,17 @@ std::vector<mm8::PromotionQuestBindingDefinition> bindings() {
                       {target, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt}}},
         {scope(735), {{target, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt}, {source, PROMOTION_QUEST_ROLE_PROMOTE, target},
                       {honorary, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt}}}};
+}
+
+mm8::PromotionQuestScope clericScope(int eventId = 81) {
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 72, MM8NpcTopicSurface::HOUSE, 390, 390, 7, 2, "out07.odm"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> clericBindings() {
+    auto result = bindings();
+    result[0].scope = clericScope(81);
+    result[1].scope = clericScope(737);
+    return result;
 }
 
 } // namespace

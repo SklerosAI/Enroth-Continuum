@@ -4,13 +4,12 @@
 #include <utility>
 
 #include "Engine/Evt/EvtProgram.h"
+#include "Engine/MM8/MM8EventItemRemoval.h"
 
 #include "Utility/Exception.h"
 
 namespace mm8 {
 namespace {
-
-constexpr ItemId questItem = static_cast<ItemId>(539);
 
 void requireStage(bool valid, const char *field) {
     if (!valid)
@@ -34,6 +33,8 @@ std::optional<size_t> fixedRow(const PromotionQuestSnapshot &snapshot, size_t sl
 void validateSnapshot(const PromotionQuestSnapshot &snapshot) {
     requireStage(!snapshot.occupiedRosterIds.empty() && snapshot.occupiedRosterIds.size() <= 5 &&
                  snapshot.recipients.size() <= 6, "bounded occupied/native-zero projection");
+    requireStage(snapshot.activeIndex >= -1 && (snapshot.activeIndex < 0 ||
+                 static_cast<size_t>(snapshot.activeIndex) < snapshot.occupiedRosterIds.size()), "occupied active UI index");
     (void)rowFor(snapshot, 0);
     for (size_t index = 0; index < snapshot.recipients.size(); ++index) {
         const auto &row = snapshot.recipients[index];
@@ -63,11 +64,17 @@ struct Changed {
 PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const PromotionQuestBindingCatalog &bindings,
     const ClassFormCatalog &forms, const EvtProgram &globalProgram, const PromotionQuestSnapshot &snapshot) {
     validateSnapshot(snapshot);
-    requireStage(scope.eventId == 58 || scope.eventId == 735, "audited route");
+    const auto family = promotionQuestFamilyForEvent(scope.eventId);
+    requireStage(family.has_value() && snapshot.family == *family, "consistent audited family and reward route");
+    const auto &profile = promotionQuestFamilyProfile(*family);
+    const ItemId questItem = static_cast<ItemId>(profile.questItem);
     requireStage(snapshot.npcTopics[0] == scope.eventId, "current promoter topic");
-    const bool initial = scope.eventId == 58;
-    if (initial)
-        requireStage(snapshot.quest73, "current initial visibility prerequisite");
+    if (*family == PromotionQuestFamily::CLERIC)
+        requireStage(!snapshot.quest22 && !snapshot.visibleQuest && snapshot.npcTopics[1] == 0,
+                     "Cleric-only source domain and unused topic sentinel");
+    const bool initial = scope.eventId == profile.initialEvent;
+    if (initial && profile.visibleQuest)
+        requireStage(snapshot.visibleQuest, "current initial visibility prerequisite");
 
     // Preflight even reply-only paths. The binding lookup checks exact scope and both selected route signatures.
     // Do not require policies for an inactive native0 skipped by the chosen empty-slot policy.
@@ -102,16 +109,16 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     auto award = [&](size_t row, bool promotion, int step) {
         auto &recipient = working.recipients[row];
         bool &achieved = promotion ? recipient.awards.promotion : recipient.awards.honorary;
-        const bool hasText = promotion ? working.award23HasText : working.award24HasText;
+        const bool hasText = promotion ? working.promotionAwardHasText : working.honoraryAwardHasText;
         if (!achieved && hasText)
-            feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_NEW_AWARD, step, row, promotion ? 23 : 24);
+            feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_NEW_AWARD, step, row, promotion ? profile.promotionAward : profile.honoraryAward);
         if (!achieved)
             changed[row].awards = true;
         achieved = true;
     };
     auto experience = [&](size_t row, uint64_t amount, int step) {
         auto &recipient = working.recipients[row];
-        recipient.experience = std::min<uint64_t>(recipient.experience + amount, UINT64_C(4000000000));
+        recipient.experience = std::min<uint64_t>(std::min<uint64_t>(recipient.experience, UINT64_C(4000000000)) + amount, UINT64_C(4000000000));
         changed[row].experience = true;
         feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_EXPERIENCE, step, row);
     };
@@ -125,31 +132,31 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
             requireStage(policy.promotion.has_value(), "prepared exact registered transition");
             recipient.identity = prepareClassFormPromotion(forms, current, policy.promotion->target).target;
         } else {
-            if (current.nativeShadow != 4)
+            if (current.nativeShadow != profile.nativeSourceClass)
                 return false;
-            recipient.identity = prepareNativeClassAssignment(forms, current, {5, std::nullopt}).target;
+            recipient.identity = prepareNativeClassAssignment(forms, current, {profile.nativeTargetClass, std::nullopt}).target;
         }
         changed[row].identity = true;
         feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLASS_SET, step, row);
         return true;
     };
+    std::vector<const CharacterInventory *> occupiedInventories;
+    occupiedInventories.reserve(working.occupiedRosterIds.size());
+    for (size_t roster : working.occupiedRosterIds)
+        occupiedInventories.push_back(&working.recipients[rowFor(working, roster)].inventory);
     auto removeOne = [&](int step) {
-        // Match the ordinary port's party-wide loop and inventory-before-held priority within the first match.
-        for (size_t roster : working.occupiedRosterIds) {
-            const size_t row = rowFor(working, roster);
+        const auto selected = selectEventItemRemoval(occupiedInventories, working.heldItem.itemId, questItem, working.activeIndex);
+        if (!selected)
+            return; // One initial gate, followed by silently exhausted per-promotion cleanup.
+        if (selected->kind == EventItemRemovalKind::HELD) {
+            working.heldItem.Reset(); // Only the copied native owner changes; MAX/padding and reset validation remain owned.
+            heldChanged = true;
+            result.feedback.push_back({PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR, step, {}, 0});
+        } else {
+            const size_t row = rowFor(working, working.occupiedRosterIds[selected->occupiedSlot]);
             auto &inventory = working.recipients[row].inventory;
-            auto item = inventory.find(questItem);
-            if (working.heldItem.itemId != questItem && !item)
-                continue;
-            if (item) {
-                (void)inventory.take(item); // Native vacated-slot reset can throw, but only our copied state changes.
-                changed[row].inventory = true;
-            } else {
-                working.heldItem.Reset(); // Preserve native MAX/backing; no Party/cursor helper or globals.
-                heldChanged = true;
-                result.feedback.push_back({PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR, step, {}, 0});
-            }
-            break; // Once exhausted, later cleanup instructions silently do nothing.
+            (void)inventory.take(inventory.entry(selected->recordIndex));
+            changed[row].inventory = true;
         }
     };
 
@@ -159,37 +166,38 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         });
         if (!hasItem) {
             result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
-            result.replyTextId = globalProgram.instruction(58, 7).data.text_id;
+            result.replyTextId = globalProgram.instruction(profile.initialEvent, profile.initialMissingReplyStep).data.text_id;
             return result;
         }
-        result.replyTextId = globalProgram.instruction(58, working.quest22 ? 12 : 10).data.text_id;
+        result.replyTextId = globalProgram.instruction(profile.initialEvent,
+            profile.family == PromotionQuestFamily::KNIGHT && working.quest22 ? profile.initialAlternateReplyStep : profile.initialSuccessReplyStep).data.text_id;
         for (size_t slot = 0; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
             if (!selected)
                 continue;
-            const int start = 13 + 9 * slot;
+            const int start = profile.initialBlockStart + 9 * slot;
             if (promote(*selected, start + 5)) {
-                experience(*selected, 50000, start + 6);
+                experience(*selected, profile.promotionExperience, start + 6);
                 award(*selected, true, start + 7);
                 removeOne(start + 8);
             } else {
-                experience(*selected, 35000, start + 2);
+                experience(*selected, profile.honoraryExperience, start + 2);
                 award(*selected, false, start + 3);
             }
         }
-        result.quest70 = false;
-        result.npcTopics = std::array<int, 2>{735, 735};
+        result.activeQuest = false;
+        result.npcTopics = std::array<int, 2>{profile.followupEvent, profile.topicCount == 2 ? profile.followupEvent : 0};
         // Party-owned subtraction executes once even when fixed slot4 is empty under the default correction.
         const size_t carrier = fixedRow(working, 4).value_or(rowFor(working, working.occupiedRosterIds.front()));
-        feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, 58, carrier);
+        feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, profile.initialQuestSubtractStep, carrier);
     } else {
         const auto &gate = working.recipients[*fixedRow(working, 0)].awards;
         if (!gate.promotion && !gate.honorary) {
             result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_AWARD;
-            result.replyTextId = globalProgram.instruction(735, 3).data.text_id;
+            result.replyTextId = globalProgram.instruction(profile.followupEvent, profile.followupMissingReplyStep).data.text_id;
             return result;
         }
-        result.replyTextId = globalProgram.instruction(735, 5).data.text_id;
+        result.replyTextId = globalProgram.instruction(profile.followupEvent, profile.followupSuccessReplyStep).data.text_id;
         for (size_t slot = 1; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
             if (!selected)

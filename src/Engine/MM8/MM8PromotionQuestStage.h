@@ -13,8 +13,8 @@
 namespace mm8 {
 
 struct PromotionQuestAwards {
-    bool promotion = false; // Native award23, independently of the shared MM7 AwardId names.
-    bool honorary = false; // Native award24.
+    bool promotion = false; // The selected family's native award, independent of shared MM7 AwardId names.
+    bool honorary = false;
     bool operator==(const PromotionQuestAwards &) const = default;
 };
 
@@ -34,16 +34,18 @@ struct PromotionQuestRecipient {
  * Award text presence is copied selected-resource metadata, not a fallback text definition.
  */
 struct PromotionQuestSnapshot {
+    PromotionQuestFamily family = PromotionQuestFamily::KNIGHT;
     std::vector<PromotionQuestRecipient> recipients;
     std::vector<size_t> occupiedRosterIds;
     Item heldItem;
     bool fixEmptyTargets = true;
-    bool quest22 = false;
-    bool quest70 = false;
-    bool quest73 = false;
-    std::array<int, 2> npcTopics = {}; // Native NPC19/NPC65, dialogue column2 only.
-    bool award23HasText = false;
-    bool award24HasText = false;
+    int activeIndex = 0; // Occupied UI member, -1 when none. Item removal is independent of the EVT selector.
+    bool quest22 = false; // Knight-only branch input, false for Cleric.
+    bool activeQuest = false;
+    bool visibleQuest = false; // Knight quest-bit visibility only, false for Cleric's item visibility.
+    std::array<int, 2> npcTopics = {}; // Profile topicNpcIds, with a zero second sentinel for Cleric.
+    bool promotionAwardHasText = false;
+    bool honoraryAwardHasText = false;
 };
 
 enum class PromotionQuestFeedbackKind {
@@ -59,7 +61,7 @@ struct PromotionQuestFeedback {
     PromotionQuestFeedbackKind kind;
     int step = 0;
     std::string instanceId; // Empty only for the held-cursor request.
-    int nativeAward = 0; //23/24 for NEW_AWARD, otherwise0.
+    int nativeAward = 0; // Selected-family award for NEW_AWARD, otherwise0.
 };
 
 struct PromotionQuestRecipientPatch {
@@ -89,14 +91,14 @@ struct PromotionQuestStage {
     int replyTextId = 0;
     std::vector<PromotionQuestRecipientPatch> recipients;
     std::optional<Item> heldItem;
-    std::optional<bool> quest70;
+    std::optional<bool> activeQuest;
     std::optional<std::array<int, 2>> npcTopics;
     std::vector<PromotionQuestFeedback> feedback;
 };
 
 /**
- * Pure audited58/735 model, not an EVT VM. Requires at least one reached registered participant policy.
- * Rechecks initial visibility73 as a stronger stale-action rule for this custom adapter; native-only EVT is unchanged.
+ * Pure Knight58/735 or Cleric81/737 model, not an EVT VM. Requires a reached registered participant policy.
+ * Knight initial visibility rechecks its quest bit. Cleric uses its authored item gate and missing-item reply.
  * Missing item/follow-up award returns a reply-only stage after binding/program/source validation.
  * Evolving comparisons include repeated fix-OFF native storage0; every reached registered identity needs a policy.
  * No live writes, UI/audio, callbacks, RNG, default grants, vitals/learning edits or production class activation.

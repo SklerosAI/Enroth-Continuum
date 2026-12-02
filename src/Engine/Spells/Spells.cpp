@@ -19,6 +19,7 @@
 #include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Spells/MM8SpellData.h"
+#include "Engine/Spells/MM8Cannon.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Random/Random.h"
@@ -630,6 +631,13 @@ void SpellStats::Initialize(const Blob &spells, GameTitle gameTitle) {
 }
 
 void eventCastSpell(SpellId uSpellID, Mastery skillMastery, int skillLevel, Vec3f from, Vec3f to) {
+    if (uSpellID == SPELL_MM8_CANNONBALL) {
+        if (!engine || engine->gameTitle() != GameTitle::MM8 || !pParty)
+            throw Exception("The native cannon is an MM8 event-only projectile");
+        mm8::castCannonEvent({mm8::kCannonNativeSpell, skillMastery, skillLevel, from, to,
+            pParty->pos + Vec3f(0, 0, pParty->eyeLevel)});
+        return;
+    }
     mm6::requireVerifiedSpellEffect(engine->gameTitle(), uSpellID, mm6::SpellEffectSource::Event);
 
     // For bug catching
@@ -902,6 +910,11 @@ bool IsSpellQuickCastableOnShiftClick(SpellId uSpellID) {
 }
 
 int CalcSpellDamage(SpellId uSpellID, int spellLevel, Mastery skillMastery, int currentHp) {
+    if (uSpellID == SPELL_MM8_CANNONBALL) {
+        if (!engine || engine->gameTitle() != GameTitle::MM8)
+            throw Exception("Native cannon damage requires the MM8 event identity");
+        return mm8::rollCannonDamage(spellLevel, skillMastery, *grng);
+    }
     mm6::requireVerifiedSpellEffect(engine->gameTitle(), uSpellID, mm6::SpellEffectSource::Damage);
 
     if (engine->gameTitle() == GameTitle::MM8)

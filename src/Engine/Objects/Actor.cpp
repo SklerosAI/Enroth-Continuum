@@ -51,6 +51,7 @@
 #include "Engine/Spells/MM8RacialSpells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Spells/MM8Cannon.h"
 #include "Engine/AttackList.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/HostilityTable.h"
@@ -4892,6 +4893,8 @@ void evaluateAoeDamage() {
         // attacker is an item (sprite)
         if (attackerType == OBJECT_Sprite) {
             pSpriteObj = &pSpriteObjects[attackerId];
+            if (pSpriteObj->uSpellID == SPELL_MM8_CANNONBALL)
+                mm8::requireCannonPacket(*pSpriteObj); // Refuse a foreign caster before any target receives damage.
             attackerType = pSpriteObjects[attackerId].spell_caster_pid.type();
             attackerId = pSpriteObjects[attackerId].spell_caster_pid.id();
             // This is triggered by the rock blast decorations Armageddon spawns.
@@ -5021,6 +5024,8 @@ double sub_43AE12(signed int a1) {
 
 //----- (0043B057) --------------------------------------------------------
 void ItemDamageFromActor(Pid uObjID, unsigned int uActorID, const Vec3f &pVelocity) {
+    if (uObjID.type() == OBJECT_Sprite && pSpriteObjects.at(uObjID.id()).uSpellID == SPELL_MM8_CANNONBALL)
+        mm8::requireCannonPacket(pSpriteObjects[uObjID.id()]);
     if (engine->gameTitle() == GameTitle::MM6)
         return; // The original monster damage routine ignores projectiles that an event launched.
 
@@ -5032,7 +5037,9 @@ void ItemDamageFromActor(Pid uObjID, unsigned int uActorID, const Vec3f &pVeloci
                     pSpriteObjects[uObjID.id()].spell_level,
                     pSpriteObjects[uObjID.id()].spell_skill,
                     pActors[uActorID].hp);
-                int damage = pActors[uActorID].CalcMagicalDamageToActor(DAMAGE_FIRE, spellDamage);
+                const auto type = pSpriteObjects[uObjID.id()].uSpellID == SPELL_MM8_CANNONBALL
+                    ? mm8::cannonCompatibility(mm8::CannonCompatibilityPolicy::SelectedGog).damageType : DAMAGE_FIRE;
+                int damage = pActors[uActorID].CalcMagicalDamageToActor(type, spellDamage);
                 pActors[uActorID].hp -= damage;
 
                 if (damage > 0) {

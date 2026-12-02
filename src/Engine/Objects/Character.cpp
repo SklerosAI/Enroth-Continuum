@@ -23,6 +23,7 @@
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/MM8DragonSpells.h"
+#include "Engine/Spells/MM8Cannon.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Graphics/Vis.h"
@@ -4490,6 +4491,8 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
     } else {  // is an item
         int spriteId = uObjID.id();
         SpriteObject *spritefrom = &pSpriteObjects[spriteId];
+        if (spritefrom->uSpellID == SPELL_MM8_CANNONBALL)
+            mm8::requireCannonPacket(*spritefrom); // Before target selection/RNG or any book/roster interpretation.
         ObjectType uActorType = spritefrom->spell_caster_pid.type();
         int uActorID = spritefrom->spell_caster_pid.id();
         if (engine->gameTitle() == GameTitle::MM7 && uActorType != OBJECT_Actor &&
@@ -4529,7 +4532,9 @@ void DamageCharacterFromMonster(Pid uObjID, ActorAbility dmgSource, signed int t
                 damage = CalcSpellDamage(spritefrom->uSpellID,
                                          spritefrom->spell_level,
                                          spritefrom->spell_skill, playerMaxHp);
-                damagetype = pSpellStats->pInfos[spritefrom->uSpellID].damageType;
+                damagetype = spritefrom->uSpellID == SPELL_MM8_CANNONBALL
+                    ? mm8::cannonCompatibility(mm8::CannonCompatibilityPolicy::SelectedGog).damageType
+                    : pSpellStats->pInfos[spritefrom->uSpellID].damageType;
             } else {
                 damage = mm8::resolveWorldCharacterSource(pParty->pCharacters, spritefrom->spell_caster_pid).CalculateRangedDamageTo(MONSTER_INVALID);
                 damagetype = DAMAGE_FIRE; // TODO(captainurist): doesn't look like a proper default.

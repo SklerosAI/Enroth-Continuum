@@ -59,6 +59,7 @@
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Spells/MM8Cannon.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/Tables/MapTable.h"
@@ -1767,9 +1768,14 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         case EVENT_CastSpell: {
             SpellId spell = ir.data.spell_descr.spell_id;
             if (engine->gameTitle() == GameTitle::MM8) {
+                if (std::to_underlying(spell) == mm8::kCannonNativeSpell) {
+                    eventCastSpell(SPELL_MM8_CANNONBALL, ir.data.spell_descr.spell_mastery, ir.data.spell_descr.spell_level,
+                        Vec3f(ir.data.spell_descr.fromx, ir.data.spell_descr.fromy, ir.data.spell_descr.fromz),
+                        Vec3f(ir.data.spell_descr.tox, ir.data.spell_descr.toy, ir.data.spell_descr.toz));
+                    break;
+                }
                 std::optional<SpellId> engineSpell = mm8::engineSpell(std::to_underlying(spell));
                 if (!engineSpell) {
-                    // TODO: MM8's out01.evt also casts spell 136, a projectile past MM8's spellbook.
                     MM_ERROR("Skipping step {} of evt event {}, MM8 spell {} has no engine spell", ir.step, _context.eventId, std::to_underlying(spell));
                     break;
                 }

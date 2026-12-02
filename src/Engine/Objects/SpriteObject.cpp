@@ -6,6 +6,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SpecialJump.h"
+#include "Engine/Spells/MM8Cannon.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Timer.h"
@@ -70,7 +71,7 @@ int SpriteObject::Create(int yaw, int pitch, int speed, int which_char) {
     // find free sprite slot
     int sprite_slot = -1;
     for (unsigned int i = 0; i < pSpriteObjects.size(); ++i) {
-        if (!pSpriteObjects[i].uObjectDescID) {
+        if (!pSpriteObjects[i].uObjectDescID && !mm8::isPendingCannonSource(i)) {
             sprite_slot = i;
             break;
         }
@@ -755,6 +756,8 @@ static void updateSpriteOnImpact(SpriteObject *object) {
 }
 
 bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
+    if (pSpriteObjects.at(uLayingItemID).uSpellID == SPELL_MM8_CANNONBALL)
+        return mm8::processCannonImpact(uLayingItemID, pid);
     SpriteObject *object = &pSpriteObjects[uLayingItemID];
     ObjectData *objectData = &pObjectTable->pObjects[object->uObjectDescID];
 

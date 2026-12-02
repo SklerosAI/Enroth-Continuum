@@ -134,8 +134,10 @@ Numbers 133 to 137 name projectiles outside the declared spell sound rows. Numbe
 (`0x42E5D2`) and 137 the Dragon classes' ranged attack. The player damage code at `0x437A9B` treats 134 like MM7's
 flaming arrow, 135 like MM7's blaster and 136 as a physical bow hit. Launches for 134 and 135 remain unresolved.
 Primary inspection identifies a separate native event-136 cannonball route with gravity and area impact. Its damage
-and sound lookups reach adjacent table data. That route needs an explicit owned policy and remains unimplemented.
-The player-bow branch does not establish its event behavior.
+and sound lookups reach adjacent table data. The dedicated owner uses the explicit `SelectedGog` compatibility
+policy described under [native event cannon](#native-event-cannon). The player-bow branch does not establish its
+event behavior.
+
 `mm8::decodeCombatRules` in [MM8CombatRules.h](../src/Engine/MM8/MM8CombatRules.h) reads the weapon recovery,
 condition order, condition and ageing modifier and stat bonus tables, which equal the MM7 tables OpenEnroth hardcodes.
 Recovery is indexed by the item's skill (`0x48F237`). Items parse only staff to plate as skills, so the last slot is
@@ -517,6 +519,41 @@ every fix by class and status against our engine, with GOG 1.0 hook addresses an
 owner decided that MM8 fixes default on. Each is ported as behavior behind a `gameplay.fix_*` flag, never by patching
 the executable.
 
+## Native event cannon
+
+Native event spell 136 has a dedicated cannon producer. The first outdoor map supplies actual clickable cannon
+faces and an independent periodic firing path. A click also launches a separate Fireball muzzle effect. Runtime
+face input resolves the authored model/local-face pair through the port's flattened outdoor face mapping.
+
+The producer selects the first object descriptor with identity 560. Its selected descriptor supplies gravity,
+speed and lifetime. Direct Actor contact passes through without direct damage or an explosion. Other eligible
+impact calls seek object 561, stop velocity, reset age and enqueue deferred area damage with radius 512. The
+selected original table has no 561 descriptor, so the visible object is removed before that damage request runs.
+Shared water and lifetime removal paths remain distinct from an eligible impact.
+
+Damage before resistance is one die per level, with sides 4, 6, 8 or 10 for Novice through Grandmaster and no
+additive bonus. Level zero consumes no dice draws. The EVT decoder already adds one to the raw mastery byte.
+The cannon owner clamps an out-of-range decoded mastery to Novice without adding one again. Launch and impact
+registration do not consume gameplay RNG. Target selection and resistance remain separate damage consumers.
+
+The original event damage-type and sound accesses extend beyond the declared spell rows. On the selected GOG
+image/data they observe Fire damage, cast sound 3 and impact sound 4. `CannonCompatibilityPolicy::SelectedGog`
+owns those values explicitly. It does not reproduce adjacent-memory reads, infer a bow damage type, create a
+spell-text row or claim an intended cannon correction from GrayFace. A changed neighboring table is not a
+supported way to configure this policy.
+
+The packet uses the non-owning script caster sentinel Sprite 1000 and an empty target PID. That caster does not
+index the live sprite pool. An exactly zero target-position vector selects the current party eye position.
+The native `_ftol` helper truncates toward zero to an integer. Its angle callers retain the low 32 bits and the
+packet distance field retains the low byte. The port makes those conversions and wrapping explicit after bounded
+validation, including the signed32-to-float coordinate endpoints. This does not claim identical x87 intermediate
+square-root precision.
+
+[MM8CannonRules](../src/Engine/MM8/MM8CannonRules.h) owns the pure packet, compatibility and dice contracts.
+[MM8Cannon](../src/Engine/Spells/MM8Cannon.h) supplies the guarded runtime producer and impact path. Source controls
+separate actual face input and ballistic flight from controlled target placement and forced impact. Runtime,
+rendered and fresh-process profile acceptance of this cannon implementation remains pending.
+
 ## Native party defeat
 
 The GOG 1.0 defeat continuation is at `0x4629E2–0x462D53`. It uses one-based quest bit 93, not MM7's
@@ -579,6 +616,10 @@ Their source coverage does not establish full campaign or fresh-process post-def
 - [TableSerialization.cpp](../src/Engine/Snapshots/TableSerialization.cpp), [Engine.cpp](../src/Engine/Engine.cpp)
 - [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h), [CompositeSnapshots.h](../src/Engine/Snapshots/CompositeSnapshots.h)
 - [EvtInstruction.cpp](../src/Engine/Evt/EvtInstruction.cpp), [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp)
+- [Cannon rules](../src/Engine/MM8/MM8CannonRules.h), [Cannon runtime](../src/Engine/Spells/MM8Cannon.cpp),
+  [Cannon unit source](../src/Engine/MM8/Tests/MM8CannonRules_ut.cpp)
+- [Native cannon input and damage controls](../test/Bin/GameTest/GameTests_MM8Cannons.cpp),
+  [Fresh-process cannon profile controls](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
 - [CharacterEnums.h](../src/Engine/Objects/CharacterEnums.h), [mm7_data.cpp](../src/Engine/mm7_data.cpp), [Party.h](../src/Engine/Party.h)
 - [PeImage.h](../src/Library/Pe/PeImage.h), [MM8Executable.h](../src/Engine/MM8/MM8Executable.h), [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h)
 - [MM8ChestRules.cpp](../src/Engine/MM8/MM8ChestRules.cpp), [MM8CreationItems.cpp](../src/Engine/MM8/MM8CreationItems.cpp)

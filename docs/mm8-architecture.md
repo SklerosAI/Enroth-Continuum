@@ -276,6 +276,31 @@ resources exactly once and schedules the effect. Cancellation, invalid targets a
 Retain damage/source provenance so species immunity, reflection, draining and condition rules can be applied at
 the correct point without blanket immunity or duplicated hits.
 
+### Event-only cannon projectile
+
+The implemented cannon source path keeps native event spell 136 separate from spellbook dispatch. Its signed32
+sprite codec translates native 136 to semantic `SPELL_MM8_CANNONBALL` 118 and reverses that mapping on capture.
+Native 118 remains an unused racial slot with opaque sprite provenance. It cannot alias the new semantic identity.
+Learned, quick-spell and racial/book range limits remain unchanged.
+
+[MM8CannonRules](../src/Engine/MM8/MM8CannonRules.h) validates copied event inputs without touching the world.
+[MM8Cannon](../src/Engine/Spells/MM8Cannon.cpp) validates the selected MM8 world, native-backed empty item and
+first matching object descriptor before publishing a shot. Its damage consumers use owned dice and the explicit
+`SelectedGog` Fire/sound policy instead of indexing a missing `SpellInfo` row. The
+[native rules](mm8-data-and-rules.md#native-event-cannon) distinguish that policy from player-bow behavior.
+
+The script caster PID Sprite 1000 is a sentinel. The deferred area-damage request instead references the actual
+projectile slot. When missing object 561 removes the visible projectile, `SpriteObject::Create` skips that slot
+while its cannon damage request remains in `attackList`. Queue consumption releases the pin. This retains the
+source packet until damage completes without inventing a live object for the caster sentinel or a new save owner.
+
+Active cannon save admission checks the event source, empty target, packet flags, empty item, level byte, effective
+mastery, caster ability and first selected 560/561 descriptor. A live 560 also requires a collision consumer.
+Descriptor-zero dormant payloads keep their existing lossless retention rules and do not authorize a live effect.
+The ordinary session boundary refuses pending attacks before changing save files or backing receipts. A validated
+in-flight packet can use the existing retained sprite codec. A pending area-damage queue cannot be serialized.
+The runtime, rendering and fresh-process continuation controls are source-present with acceptance still pending.
+
 ## World and event adaptation
 
 Keep geometry, rendering, pathfinding, actor scheduling and common interaction mechanisms. Decode title wire records
@@ -389,7 +414,7 @@ Current structural/item validation remains separate from broader live geometry, 
 
 Native actor spell bytes translate once into semantic carriers and invert at native serialization. For example,
 native Mind Blast 59 is semantic 57. Sprite spell storage is a separate signed32 field. It includes the native
-bow/fire-arrow/blaster/Dragon pseudo-IDs 133, 134, 135 and 137, outside the learned-spell/racial domain.
+bow/fire-arrow/blaster/cannon/Dragon pseudo-IDs 133 through 137, outside the learned-spell/racial domain.
 Unknown dormant sprite IDs retain an explicit raw owner and invalid semantic marker through copies, removal,
 map parking and recapture. They cannot alias a valid engine spell, and active unknown spell effects refuse.
 MM8 capture retains sprite pool slots and parallel provenance, preserving packed reference identities.
@@ -870,6 +895,9 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 - [Party.h](../src/Engine/Party.h), [Pid.h](../src/Engine/Pid.h), [NPC.h](../src/Engine/Objects/NPC.h)
 - [TurnEngine.cpp](../src/Engine/TurnEngine/TurnEngine.cpp), [CharacterEnumFunctions.h](../src/Engine/Objects/CharacterEnumFunctions.h)
 - [SpellEnums.h](../src/Engine/Spells/SpellEnums.h), [SpellEnumFunctions.h](../src/Engine/Spells/SpellEnumFunctions.h)
+- [Cannon packet and dice rules](../src/Engine/MM8/MM8CannonRules.h), [Cannon runtime](../src/Engine/Spells/MM8Cannon.h),
+  [Cannon input controls](../test/Bin/GameTest/GameTests_MM8Cannons.cpp),
+  [Cannon profile controls](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
 - [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp), [EntitySnapshots.h](../src/Engine/Snapshots/EntitySnapshots.h)
 - [MM8RosterExtrasSnapshot.h](../src/Engine/Snapshots/MM8RosterExtrasSnapshot.h), [MM8SaveEnvelope.h](../src/Engine/Snapshots/MM8SaveEnvelope.h)
 - [MM8CharacterRecord.h](../src/Engine/Snapshots/MM8CharacterRecord.h), [MM8PartyRecord.h](../src/Engine/Snapshots/MM8PartyRecord.h)

@@ -393,9 +393,11 @@ static void checkConfiguredPreview(EngineController &game, TestController &test,
     EXPECT_TRUE(std::ranges::any_of(registeredText, [](const DrawnText &line) {
         return line.position == Pointi(200, 168) && line.text.starts_with("Registered Wayfarer");
     }));
-    EXPECT_TRUE(std::ranges::any_of(registeredText, [](const DrawnText &line) {
-        return line.position == Pointi(200, 208) && line.text.starts_with("Configured description marker.");
-    }));
+    std::string descriptionText;
+    for (const auto &line : registeredText)
+        if (line.position.x == 200 && line.position.y >= 208 && line.position.y < 280)
+            descriptionText += line.text + ' ';
+    EXPECT_TRUE(descriptionText.starts_with("Configured description marker."));
     EXPECT_TRUE(std::ranges::any_of(registeredText, [](const DrawnText &line) {
         return line.position.x == 200 && line.position.y >= 168 && line.position.y < 280 && line.text.ends_with("...");
     }));

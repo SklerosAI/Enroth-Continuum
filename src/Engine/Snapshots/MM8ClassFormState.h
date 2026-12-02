@@ -52,18 +52,24 @@ class MM8ClassFormStateContext {
 };
 
 /**
- * Disconnected EC8L/version1/title8 owner, at most1MiB; the existing fork identity grammar/128-byte limit applies.
+ * EC8L/version1/title8 owner, at most1MiB; the existing fork identity grammar/128-byte limit applies.
  * Rows are canonically ordered by instance ID. Decode checks kinds, widths, duplicates and exact EOF atomically.
  * Structural encoding alone does not prove complete coverage or resource compatibility: validate before admission.
  */
 void encodeMM8ClassFormState(const MM8ClassFormState &state, GameTitle title, Blob *dst);
 void decodeMM8ClassFormState(const Blob &bytes, GameTitle title, MM8ClassFormState *dst);
 
+/** Pure structural coverage and row-to-body shadow check, before consulting any selected definition provider. */
+void validateMM8ClassFormBodyBindings(const MM8ClassFormState &state, const MM8ForkContext &instances,
+                                     std::span<const MM8ClassFormBodyBinding> bodies);
+/** Required saved content compatibility. Only called after structural body validation. */
+void requireMM8ClassFormResources(const MM8ClassFormState &state, const mm8::ClassFormCatalog *catalog);
+
 /** Checks every retained identity exactly once, both body shadows, and exact definition/version compatibility. */
 void validateMM8ClassFormState(const MM8ClassFormState &state, const MM8ClassFormStateContext &context);
 
 /**
- * Pure required-capability/owner pairing concept. No packet schema or production reader calls this yet.
+ * Pure required-capability/owner pairing check. Whole-session admission additionally classifies resource failures.
  * Absence without the capability produces an empty result; presence without it and missing required owners refuse.
  * Required owners are fully decoded and context-validated before replacing dst. No native-only owner is synthesized.
  */

@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Snapshots/MM8BeaconResources.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
@@ -114,4 +115,65 @@ MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::Portrait
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext, const MM8PartyServicesContext *services,
     bool allowEmptyNativeParty, const MM8SpriteCarrierContext *carrier) {
     return captureParty(source, retainMM8ImportedSessionBacking(source), portraits, inventory, presentation, beacons, forkContext, services, allowEmptyNativeParty, carrier);
+}
+
+MM8ClassCaptureView::MM8ClassCaptureView(const Party &source, MM8ClassFormState forms, std::unique_ptr<Party> shadow)
+    : _source(&source), _forms(std::move(forms)), _shadow(std::move(shadow)) {}
+
+MM8ClassCaptureView::~MM8ClassCaptureView() = default;
+
+void MM8ClassCaptureView::requireSource(const Party &source) const {
+    if (&source != _source || source.pCharacters.gameTitle() != GameTitle::MM8 ||
+        source.pCharacters.rosterSize() != _forms.characters.size())
+        throw Exception("MM8 class capture view belongs to another complete Party");
+    for (size_t i = 0; i < _forms.characters.size(); ++i) {
+        const auto &row = _forms.characters[i];
+        const auto &binding = source.pCharacters.mm8BindingForRoster(i);
+        const auto &saved = _shadow->pCharacters.mm8BindingForRoster(i);
+        const auto &character = source.pCharacters.rosterAt(i);
+        if (binding.instanceId != row.instanceId || binding.definitionId != saved.definitionId ||
+            binding.definitionVersion != saved.definitionVersion || binding.rosterIndex != saved.rosterIndex ||
+            mm8::nativeClass(character.classType) != row.nativeShadow || character.mm8ClassForm != row.form)
+            throw Exception("MM8 class capture view has stale character bindings or class identities");
+    }
+}
+
+std::unique_ptr<MM8ClassCaptureView> prepareMM8ClassCapture(const Party &source, const mm8::ClassFormCatalog &catalog) {
+    const MM8ForkContext fork(GameTitle::MM8, source.pCharacters.mm8Bindings());
+    MM8ClassFormState state;
+    std::vector<MM8ClassFormBodyBinding> bodies;
+    for (size_t i = 0; i < source.pCharacters.rosterSize(); ++i) {
+        const auto &character = source.pCharacters.rosterAt(i);
+        const auto shadow = mm8::nativeClass(character.classType);
+        if (!shadow)
+            throw Exception("MM8 class capture has a non-native body shadow");
+        const auto &binding = source.pCharacters.mm8BindingForRoster(i);
+        state.characters.push_back({binding.instanceId, *shadow, character.mm8ClassForm});
+        bodies.push_back({binding.instanceId, *shadow});
+    }
+    validateMM8ClassFormBodyBindings(state, fork, bodies);
+    requireMM8ClassFormResources(state, &catalog);
+    auto shadow = std::make_unique<Party>(source);
+    for (auto &character : shadow->pCharacters.roster())
+        character.mm8ClassForm.reset();
+    requireMM8SupportedPartyState(*shadow);
+    return std::unique_ptr<MM8ClassCaptureView>(new MM8ClassCaptureView(source, std::move(state), std::move(shadow)));
+}
+
+MM8PartyCapture captureMM8ClassFreshParty(const Party &original, const MM8ClassCaptureView &view,
+    const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
+    const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
+    const MM8ForkContext &fork, const MM8PartyServicesContext &services, bool extended, const MM8SpriteCarrierContext &carrier) {
+    const auto backing = retainMM8NewSessionBacking(original);
+    view.requireSource(original);
+    return captureParty(view.shadow(), backing, portraits, inventory, presentation, beacons, &fork, &services, extended, &carrier);
+}
+
+MM8PartyCapture captureMM8ClassRetainedParty(const Party &original, const MM8ClassCaptureView &view,
+    const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
+    const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
+    const MM8ForkContext &fork, const MM8PartyServicesContext &services, bool extended, const MM8SpriteCarrierContext &carrier) {
+    const auto backing = retainMM8ImportedSessionBacking(original);
+    view.requireSource(original);
+    return captureParty(view.shadow(), backing, portraits, inventory, presentation, beacons, &fork, &services, extended, &carrier);
 }

@@ -17,7 +17,7 @@ UNIT_TEST(MM8SessionSchema, RequiredForkOwnerDeclarationHasExplicitVersionTitleA
     EXPECT_THROW(requireMM8SessionSchema(bytes, GameTitle::MM6), Exception);
     for (size_t offset : {size_t(0), size_t(4), size_t(8), size_t(12), size_t(15)}) {
         std::string invalid(bytes.str());
-        invalid[offset] ^= offset == 12 ? 8 : 2;
+        invalid[offset] ^= offset == 12 ? 16 : 2;
         EXPECT_THROW(requireMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
     }
     EXPECT_THROW(requireMM8SessionSchema(Blob::view(bytes.str().substr(0, 15)), GameTitle::MM8), Exception);
@@ -91,4 +91,16 @@ UNIT_TEST(MM8SessionSchema, ActiveCarrierRequiresFeatureAndInactivePacketsRetain
     EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
     packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8));
     EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresSpriteCarrier);
+}
+
+UNIT_TEST(MM8SessionSchema, ClassFormsRequireTheirCompleteOwnerWithoutChangingNativeDeclarations) {
+    auto packet = schemaPacket();
+    packet.upsert("ec8fork.bin", Blob::fromString("separately validated owner"));
+    packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8, false, false, true));
+    EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+    packet.upsert("ec8forms.bin", Blob::fromString("separately validated complete class owner"));
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresClassForms);
+    EXPECT_EQ(static_cast<unsigned char>(packet.read("ec8session.bin").str()[12]), 9);
+    packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8));
+    EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
 }

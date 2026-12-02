@@ -10,6 +10,7 @@
 
 #include "Engine/Party.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
@@ -93,6 +94,34 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     if (features.requiresExtendedRoster) {
         extra.emplace();
         decodeMM8ExtendedRoster(staged->packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &*extra);
+    }
+    std::optional<MM8ClassFormState> classState;
+    if (features.requiresClassForms) {
+        // Structural coverage is checked against actual saved body shadows before selected content is consulted.
+        auto bindings = makeMM8NativeForkContext().bindings();
+        std::vector<MM8ClassFormBodyBinding> bodies;
+        const auto appendBody = [&](const std::string &id, const MM8CharacterRecord &body) {
+            const auto shadow = mm8::nativeClass(body.classType());
+            if (!shadow)
+                throw Exception("MM8 saved class owner has a non-native body shadow");
+            bodies.push_back({id, *shadow});
+        };
+        for (int index = 0; index < MM8PartyRecord::rosterSize; ++index)
+            appendBody("mm8:roster-" + std::to_string(index), party.character(index));
+        if (extra) {
+            for (const auto &row : extra->characters) {
+                bindings.push_back(row.binding);
+                appendBody(row.binding.instanceId, row.body);
+            }
+            validateMM8ExtendedRosterBindings(*extra, bindings);
+        }
+        const MM8ForkContext domain(GameTitle::MM8, bindings);
+        classState.emplace();
+        decodeMM8ClassFormState(staged->packet.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &*classState);
+        validateMM8ClassFormBodyBindings(*classState, domain, bodies);
+        requireMM8ClassFormResources(*classState, resources.classForms);
+    }
+    if (extra) {
         if (!resources.customRecruits)
             throw mm8::SessionCompatibilityError("MM8 additional session owner requires its copied definition provider");
         validateMM8ExtendedSessionRoster(*extra, *resources.customRecruits, characterContext);
@@ -110,6 +139,16 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     requireCoveredParty(party, *staged->projection, resources, previews, features.requiresExtendedRoster, &carrier);
     if (extra)
         applyMM8AdditionalCharacters(*extra, *resources.customRecruits, characterContext, &staged->projection->party());
+    if (classState) {
+        // All leaf coverage checks run over strict native bodies. Saved refs then precede every semantic owner.
+        auto &characters = staged->projection->party().pCharacters;
+        for (const auto &row : classState->characters) {
+            const auto index = characters.mm8RosterForInstance(row.instanceId);
+            if (!index || mm8::nativeClass(characters.rosterAt(*index).classType) != row.nativeShadow)
+                throw Exception("MM8 staged class attachment differs from its validated saved bodies");
+            characters.rosterAt(*index).mm8ClassForm = row.form;
+        }
+    }
     const MM8ForkContext forkContext(GameTitle::MM8, staged->projection->party().pCharacters.mm8Bindings());
     auto fork = makeMM8NeutralForkState(forkContext);
     if (features.requiresFork)

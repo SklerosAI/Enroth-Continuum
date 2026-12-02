@@ -59,7 +59,9 @@ struct MM8FreshSessionSource {
  * unowned progression refuse. Re-parses the completed envelope and inspects its detached owners before returning.
  * No IO, renderer calls, live parking or session publication. Complete map construction, callback ordering and
  * durable load/save admission remain outer gates. Additional bodies require copied definitions and the complete
- * ec8chars owner, paired atomically with its required producer feature. Native-only output remains unchanged.
+ * ec8chars owner, paired atomically with its required producer feature. Registered forms require a complete
+ * ec8forms owner over all retained identities. Their detached native serialization view retains provenance from
+ * the original Party. Native-only output remains unchanged.
  */
 MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, const MM8SessionResources &resources);
 

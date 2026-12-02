@@ -2,6 +2,14 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+
+#ifndef _WIN32
+#include <stdlib.h>
+#endif
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +23,12 @@
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8RosterAdmission.h"
+#include "Engine/Snapshots/MM8ClassFormState.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -57,7 +71,7 @@ static MM8ExtendedCharacterContext characterContext() {
             MM8BeaconContext(GameTitle::MM8, 1, maps)};
 }
 
-static mm8::CustomRecruitRules rules() {
+static mm8::ClassFormNativeContext classRulesContext() {
     mm8::ClassFormNativeContext native;
     for (auto &caps : native.classes.masteryCaps)
         caps.fill(4);
@@ -76,8 +90,12 @@ static mm8::CustomRecruitRules rules() {
     for (auto &percent : native.combat.ageStatPercent)
         percent.fill(100);
     native.combat.statBonusSteps[0] = {10, 2};
+    return native;
+}
+
+static mm8::CustomRecruitRules rules() {
     mm8::CustomRecruitRules result;
-    result.classForms.emplace(GameTitle::MM8, native, std::span<const mm8::ClassFormDefinition>{});
+    result.classForms.emplace(GameTitle::MM8, classRulesContext(), std::span<const mm8::ClassFormDefinition>{});
     return result;
 }
 
@@ -231,11 +249,16 @@ struct ExtendedSessionFixture {
     }
 };
 
+static mm8::ClassFormCatalog sessionClasses(bool registered = true, uint32_t version = 7, int shadow = 4);
+
 UNIT_TEST(MM8ExtendedSession, NativeOnlyPacketRemainsByteIdenticalWithAnUnadmittedCustomProvider) {
     ExtendedSessionFixture fixture(false);
+    const auto classes = sessionClasses();
     auto withDefinitions = fixture.resources();
+    withDefinitions.classForms = &classes;
     auto withoutDefinitions = withDefinitions;
     withoutDefinitions.customRecruits = nullptr;
+    withoutDefinitions.classForms = nullptr;
     const auto a = captureMM8FreshSession(fixture.source(), withoutDefinitions);
     const auto b = captureMM8FreshSession(fixture.source(), withDefinitions);
     EXPECT_EQ(packetBytes(a), packetBytes(b));
@@ -382,4 +405,282 @@ UNIT_TEST(MM8ExtendedSession, FeeSettlementIsIndependentOfStartingOrScriptedMemb
     const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
     EXPECT_EQ(loaded.party().pCharacters.rosterIdAt(0), 50);
     EXPECT_FALSE(loaded.party().pCharacters.mm8FirstHirePaid(50));
+}
+
+static mm8::ClassFormCatalog sessionClasses(bool registered, uint32_t version, int shadow) {
+    const auto native = classRulesContext();
+    const mm8::ClassFormCatalog nativeOnly(GameTitle::MM8, native, {});
+    if (!registered)
+        return nativeOnly;
+    mm8::ClassFormDefinition first;
+    first.identity = {shadow, mm8::ClassFormRef{"test:dragoon", version}};
+    first.rules = nativeOnly.resolve(shadow).rules;
+    first.rules.name = "Synthetic Dragoon";
+    first.rules.hpBase = 97;
+    first.rules.effectiveRankCaps[12] = 0; // Historical learned state must survive a form which masks it.
+    auto second = first;
+    second.identity.nativeShadow = shadow + 1;
+    second.identity.form->id = "test:elder-dragoon";
+    second.rules.hpBase = 111;
+    first.promotions.push_back({second.identity});
+    return mm8::ClassFormCatalog(GameTitle::MM8, native, std::array{first, second});
+}
+
+static void assignSessionForms(ExtendedSessionFixture *fixture) {
+    fixture->party->pCharacters.rosterAt(0).classType = CLASS_MM8_KNIGHT;
+    fixture->party->pCharacters.rosterAt(0).mm8ClassForm = mm8::ClassFormRef{"test:dragoon", 7};
+    fixture->party->pCharacters.rosterAt(51).classType = CLASS_MM8_CHAMPION;
+    fixture->party->pCharacters.rosterAt(51).mm8ClassForm = mm8::ClassFormRef{"test:elder-dragoon", 7};
+    fixture->party->pCharacters.rosterAt(51).pActiveSkills[SKILL_FIRE] = CombinedSkillValue(63, MASTERY_GRANDMASTER);
+}
+
+UNIT_TEST(MM8ExtendedSession, CompleteClassOwnerRestoresInactiveFormsAndPreservesHistoricalLearnedState) {
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    const auto baseline = captureMM8FreshSession(fixture.source(), resources);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(baseline).requiresClassForms);
+    assignSessionForms(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresClassForms);
+    MM8ClassFormState state;
+    decodeMM8ClassFormState(packet.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &state);
+    EXPECT_EQ(state.characters.size(), 52u);
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    const auto &native = loaded.party().pCharacters.rosterAt(0);
+    const auto &inactive = loaded.party().pCharacters.rosterAt(51);
+    EXPECT_EQ(native.mm8ClassForm, fixture.party->pCharacters.rosterAt(0).mm8ClassForm);
+    EXPECT_EQ(inactive.mm8ClassForm, fixture.party->pCharacters.rosterAt(51).mm8ClassForm);
+    EXPECT_EQ(inactive.pActiveSkills[SKILL_FIRE], fixture.party->pCharacters.rosterAt(51).pActiveSkills[SKILL_FIRE]);
+    EXPECT_EQ(loaded.party().pCharacters.rosterIdAt(0), 50u);
+    EXPECT_EQ(inactive.vBeacons[4]->_partyPos.x, 2);
+    EXPECT_EQ(fixture.party->pCharacters.rosterAt(51).vBeacons[4]->_partyPos.x, 1.5f);
+    EXPECT_EQ(loaded.party().pPartyBuffs[PARTY_BUFF_FLY].caster, 51);
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(50).health, 123);
+    EXPECT_EQ(MM8PartyRecord(packet.read("party.bin")).character(0).classType(), CLASS_MM8_KNIGHT);
+    EXPECT_THROW(requireMM8SupportedPartyState(*fixture.party), Exception);
+    EXPECT_THROW(captureMM8FreshParty(*fixture.party, resources.portraits, resources.inventory,
+        resources.presentation, resources.beacons), Exception);
+    EXPECT_THROW(captureMM8FreshAdditionalCharacters(*fixture.party, fixture.definitions, fixture.context), Exception);
+    auto wrongSource = std::make_unique<Party>(*fixture.party);
+    auto view = prepareMM8ClassCapture(*fixture.party, classes);
+    EXPECT_THROW(view->requireSource(*wrongSource), Exception);
+    fixture.party->pCharacters.rosterAt(51).mm8ClassForm->version = 8;
+    EXPECT_THROW(view->requireSource(*fixture.party), Exception);
+    EXPECT_THROW(captureMM8FreshSession(fixture.source(), resources), mm8::SessionCompatibilityError);
+    EXPECT_EQ(fixture.party->pCharacters.rosterAt(51).mm8ClassForm->version, 8u);
+}
+
+UNIT_TEST(MM8ExtendedSession, RetainedClassOwnerStaysRequiredAfterConversionAndKeepsUnknownEntries) {
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    assignSessionForms(&fixture);
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    packet.upsert("unknown.bin", Blob::fromString("independent opaque owner"));
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    fixture.party = std::make_unique<Party>(loaded.party());
+    beginMM8ImportedSessionBacking(*fixture.party, loaded);
+    fixture.party->pCharacters.rosterAt(0).classType = CLASS_MM8_CHAMPION;
+    fixture.party->pCharacters.rosterAt(0).mm8ClassForm = mm8::ClassFormRef{"test:elder-dragoon", 7};
+    fixture.party->pCharacters.rosterAt(0).health = 321;
+    const auto promoted = captureMM8RetainedSession(fixture.source(), resources, packet);
+    const MM8StagedSession next(Blob::fromString(packetBytes(promoted)), resources);
+    EXPECT_EQ(next.party().pCharacters.rosterAt(0).mm8ClassForm, fixture.party->pCharacters.rosterAt(0).mm8ClassForm);
+    EXPECT_EQ(next.party().pCharacters.rosterAt(0).health, 321);
+    for (auto &character : fixture.party->pCharacters.roster())
+        character.mm8ClassForm.reset();
+    const auto converted = captureMM8RetainedSession(fixture.source(), resources, packet);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(converted).requiresClassForms);
+    EXPECT_EQ(converted.read("unknown.bin").str(), "independent opaque owner");
+    const MM8StagedSession nativeAgain(Blob::fromString(packetBytes(converted)), resources);
+    EXPECT_FALSE(nativeAgain.party().pCharacters.rosterAt(0).mm8ClassForm);
+    EXPECT_FALSE(nativeAgain.party().pCharacters.rosterAt(51).mm8ClassForm);
+    auto missing = resources;
+    missing.classForms = nullptr;
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(converted)), missing), mm8::SessionCompatibilityError);
+}
+
+UNIT_TEST(MM8ExtendedSession, ClassResourceFailuresDifferFromMalformedBodyBindingsAndDoNotReplaceReceipts) {
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    assignSessionForms(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    auto wrong = std::make_unique<Party>(loaded.party());
+    wrong->pCharacters.rosterAt(51).mm8ClassForm.reset();
+    EXPECT_THROW(beginMM8ImportedSessionBacking(*wrong, loaded), Exception);
+    wrong->pCharacters.rosterAt(51).mm8ClassForm = loaded.party().pCharacters.rosterAt(51).mm8ClassForm;
+    wrong->pCharacters.rosterAt(51).classType = CLASS_MM8_KNIGHT;
+    EXPECT_THROW(beginMM8ImportedSessionBacking(*wrong, loaded), Exception);
+    EXPECT_NO_THROW(retainMM8NewSessionBacking(*fixture.party));
+    MM8SessionBackingCommit commit(*fixture.party, loaded);
+    fixture.party->pCharacters.rosterAt(51).mm8ClassForm.reset();
+    EXPECT_FALSE(commit.commit());
+    EXPECT_NO_THROW(retainMM8NewSessionBacking(*fixture.party));
+    for (const auto &incompatible : std::array{sessionClasses(false), sessionClasses(true, 8), sessionClasses(true, 7, 6)}) {
+        auto selected = resources;
+        selected.classForms = &incompatible;
+        EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), selected), mm8::SessionCompatibilityError);
+    }
+    MM8SaveEnvelope malformed;
+    deserialize(Blob::fromString(packetBytes(packet)), &malformed);
+    MM8ClassFormState state;
+    decodeMM8ClassFormState(malformed.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &state);
+    state.characters.back().nativeShadow ^= 1;
+    Blob bytes;
+    encodeMM8ClassFormState(state, GameTitle::MM8, &bytes);
+    malformed.upsert(MM8_CLASS_FORM_STATE_ENTRY, std::move(bytes));
+    auto missing = resources;
+    missing.classForms = nullptr;
+    try {
+        const MM8StagedSession rejected(Blob::fromString(packetBytes(malformed)), missing);
+        FAIL() << "Malformed body agreement must refuse";
+    } catch (const mm8::SessionCompatibilityError &) {
+        FAIL() << "Actual saved row-to-body mismatch is corruption before provider compatibility";
+    } catch (const Exception &) {}
+}
+
+#ifndef _WIN32
+class ClassSessionTestProfile {
+ public:
+    ClassSessionTestProfile() {
+        std::string pattern = (std::filesystem::temp_directory_path() / "mm8-class-session-XXXXXX").string();
+        if (!::mkdtemp(pattern.data()))
+            throw std::runtime_error("Cannot create class session test profile");
+        root = pattern;
+    }
+    ~ClassSessionTestProfile() {
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+    std::filesystem::path root;
+};
+
+static std::string classSessionFileBytes(const std::filesystem::path &file) {
+    std::ifstream input(file, std::ios::binary);
+    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+UNIT_TEST(MM8ExtendedSession, MissingClassOrFutureRequiredCapabilitiesNeverSubstituteTheOlderNativeBackup) {
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    const auto nativePacket = captureMM8FreshSession(fixture.source(), resources);
+    const auto nativeBytes = packetBytes(nativePacket);
+    ClassSessionTestProfile profile;
+    const auto write = [&](const std::string &bytes, const MM8SessionResources &selected) {
+        mm8::writeSessionFile(GameTitle::MM8, profile.root, "save000.mm8",
+            std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), selected);
+    };
+    write(nativeBytes, resources);
+    assignSessionForms(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    const auto savedBytes = packetBytes(packet);
+    write(savedBytes, resources);
+    const auto primary = profile.root / "saves/save000.mm8";
+    const auto backup = profile.root / "saves/save000.mm8.bak";
+    EXPECT_EQ(classSessionFileBytes(backup), nativeBytes);
+    const auto nativeClasses = sessionClasses(false);
+    const auto wrongVersion = sessionClasses(true, 8);
+    const auto wrongShadow = sessionClasses(true, 7, 6);
+    for (const auto *provider : std::array<const mm8::ClassFormCatalog *, 4>{nullptr, &nativeClasses, &wrongVersion, &wrongShadow}) {
+        auto incompatible = resources;
+        incompatible.classForms = provider;
+        EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", incompatible), mm8::SessionCompatibilityError);
+        EXPECT_THROW(write(savedBytes, incompatible), mm8::SessionCompatibilityError);
+        EXPECT_EQ(classSessionFileBytes(primary), savedBytes);
+        EXPECT_EQ(classSessionFileBytes(backup), nativeBytes);
+    }
+    const auto replacePrimary = [&](const MM8SaveEnvelope &changed) {
+        const auto bytes = packetBytes(changed);
+        std::ofstream output(primary, std::ios::binary | std::ios::trunc);
+        output.write(bytes.data(), bytes.size());
+        output.close();
+        return bytes;
+    };
+    for (int futureLayout = 0; futureLayout < 6; ++futureLayout) {
+        MM8SaveEnvelope future;
+        deserialize(Blob::fromString(savedBytes), &future);
+        if (futureLayout == 1 || futureLayout >= 4) {
+            std::string owner(future.read(MM8_CLASS_FORM_STATE_ENTRY).str());
+            owner[4] = 2;
+            if (futureLayout == 4)
+                owner.resize(12);
+            if (futureLayout == 5)
+                owner.resize(1024 * 1024 + 1, 'x');
+            future.upsert(MM8_CLASS_FORM_STATE_ENTRY, Blob::fromString(std::move(owner)));
+        } else {
+            std::string schema(future.read(MM8_SESSION_SCHEMA_ENTRY).str());
+            if (futureLayout == 0) {
+                schema[12] |= 16;
+            } else {
+                schema[4] = 2;
+                schema.resize(futureLayout == 2 ? 12 : 4096, 'x');
+            }
+            future.upsert(MM8_SESSION_SCHEMA_ENTRY, Blob::fromString(std::move(schema)));
+        }
+        future.upsert(MM8_SESSION_RNG_ENTRY, Blob::fromString("unknown future RNG encoding"));
+        const auto futureBytes = replacePrimary(future);
+        EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources), mm8::SessionCompatibilityError);
+        EXPECT_EQ(classSessionFileBytes(primary), futureBytes);
+        EXPECT_EQ(classSessionFileBytes(backup), nativeBytes);
+    }
+    MM8SaveEnvelope corrupt;
+    deserialize(Blob::fromString(savedBytes), &corrupt);
+    std::string malformed(corrupt.read(MM8_CLASS_FORM_STATE_ENTRY).str());
+    malformed.push_back('x');
+    corrupt.upsert(MM8_CLASS_FORM_STATE_ENTRY, Blob::fromString(std::move(malformed)));
+    const auto corruptBytes = replacePrimary(corrupt);
+    const auto recovered = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources);
+    ASSERT_TRUE(recovered);
+    EXPECT_TRUE(recovered->fromBackup);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(recovered->session->originalPacket()).requiresClassForms);
+    EXPECT_EQ(classSessionFileBytes(primary), corruptBytes);
+    EXPECT_EQ(classSessionFileBytes(backup), nativeBytes);
+}
+#endif
+
+UNIT_TEST(MM8ExtendedSession, AdmissionAppendsSelectedClassDefaultsAndPreservesEveryExistingSavedForm) {
+    for (bool oldClassOwner : {false, true}) {
+        ExtendedSessionFixture fixture(oldClassOwner);
+        const auto classes = sessionClasses();
+        auto resources = fixture.resources();
+        resources.classForms = &classes;
+        if (oldClassOwner)
+            assignSessionForms(&fixture);
+        const auto packet = captureMM8FreshSession(fixture.source(), resources);
+        const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+        fixture.party = std::make_unique<Party>(loaded.party());
+        beginMM8ImportedSessionBacking(*fixture.party, loaded);
+        auto definitions = fixture.definitions.definitions();
+        definitions[0].classForm = mm8::ClassFormRef{"test:dragoon", 7};
+        definitions[0].name = "Changed current recruit default";
+        auto instances = fixture.definitions.instances();
+        instances.push_back({"test:new", "test:knight", 3});
+        auto selectedRules = rules();
+        selectedRules.classForms = classes;
+        const mm8::CustomRecruitCatalog selected(definitions, instances, fixture.context, selectedRules);
+        resources.customRecruits = &selected;
+        auto plan = prepareMM8RosterAdmission(fixture.source(), resources, std::array<std::string, 1>{"test:new"});
+        const auto &expanded = plan.checkpoint().party().pCharacters;
+        EXPECT_TRUE(readMM8SessionOwnerFeatures(plan.checkpoint().originalPacket()).requiresClassForms);
+        ASSERT_EQ(expanded.rosterSize(), fixture.party->pCharacters.rosterSize() + 1);
+        for (size_t index = 0; index < fixture.party->pCharacters.rosterSize(); ++index) {
+            EXPECT_EQ(expanded.rosterAt(index).classType, fixture.party->pCharacters.rosterAt(index).classType);
+            EXPECT_EQ(expanded.rosterAt(index).mm8ClassForm, fixture.party->pCharacters.rosterAt(index).mm8ClassForm);
+            EXPECT_EQ(expanded.rosterAt(index).health, fixture.party->pCharacters.rosterAt(index).health);
+        }
+        EXPECT_EQ(expanded.rosterAt(expanded.rosterSize() - 1).mm8ClassForm, definitions[0].classForm);
+        EXPECT_EQ(expanded.rosterAt(expanded.rosterSize() - 1).classType, CLASS_MM8_KNIGHT);
+        EXPECT_NO_THROW(plan.validate(fixture.source(), resources));
+        fixture.party->pCharacters.rosterAt(0).mm8ClassForm = mm8::ClassFormRef{"test:dragoon", 8};
+        EXPECT_THROW(plan.validate(fixture.source(), resources), Exception);
+        EXPECT_EQ(packetBytes(*retainMM8SessionPacket(*fixture.party)), packetBytes(packet));
+    }
 }

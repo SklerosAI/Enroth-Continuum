@@ -8,6 +8,7 @@
 
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8Roster.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -120,11 +121,16 @@ void encodeMM8ClassFormState(const MM8ClassFormState &state, GameTitle title, Bl
 void decodeMM8ClassFormState(const Blob &source, GameTitle title, MM8ClassFormState *dst) {
     requireClassFormTitle(title);
     const std::string_view bytes = source.str();
-    if (bytes.size() < classFormHeaderBytes || bytes.size() > maximumClassFormBytes || bytes.substr(0, 4) != "EC8L")
+    if (bytes.size() < 12 || bytes.substr(0, 4) != "EC8L")
         throw Exception("Invalid MM8 class form state envelope");
     size_t offset = 4;
-    if (takeClassFormWord(bytes, &offset) != 1 || takeClassFormWord(bytes, &offset) != 8 || takeClassFormWord(bytes, &offset) != 0)
-        throw Exception("Unsupported MM8 class form state version, title or flags");
+    const auto version = takeClassFormWord(bytes, &offset);
+    if (!version || takeClassFormWord(bytes, &offset) != 8)
+        throw Exception("Invalid MM8 class form state version or title");
+    if (version != 1)
+        throw mm8::SessionCompatibilityError("MM8 saved class owner needs a newer class-state reader");
+    if (bytes.size() < classFormHeaderBytes || bytes.size() > maximumClassFormBytes || takeClassFormWord(bytes, &offset) != 0)
+        throw Exception("Invalid MM8 class form state flags or framing");
     const uint32_t count = takeClassFormWord(bytes, &offset);
     if (!count || count > (bytes.size() - offset) / classFormRowBytes)
         throw Exception("Invalid MM8 class form state count");
@@ -154,16 +160,47 @@ void decodeMM8ClassFormState(const Blob &source, GameTitle title, MM8ClassFormSt
     *dst = std::move(state);
 }
 
-void validateMM8ClassFormState(const MM8ClassFormState &state, const MM8ClassFormStateContext &context) {
+void validateMM8ClassFormBodyBindings(const MM8ClassFormState &state, const MM8ForkContext &instances,
+                                     std::span<const MM8ClassFormBodyBinding> bodies) {
     validateClassFormShape(state);
-    if (state.characters.size() != context.instances().size())
+    if (state.characters.size() != instances.bindings().size() || bodies.size() != state.characters.size() ||
+        bodies.size() < mm8::kRosterSize)
         throw Exception("MM8 class form owner does not cover every retained instance");
-    for (const auto &row : state.characters) {
-        const auto body = std::ranges::lower_bound(context.bodies(), row.instanceId, {}, &MM8ClassFormBodyBinding::instanceId);
-        if (body == context.bodies().end() || body->instanceId != row.instanceId || body->nativeShadow != row.nativeShadow)
-            throw Exception("MM8 class form owner has an orphan instance or mismatched native body shadow");
-        (void)context.catalog().resolve(row.nativeShadow, row.form);
+    auto sorted = std::vector<MM8ClassFormBodyBinding>(bodies.begin(), bodies.end());
+    std::ranges::sort(sorted, {}, &MM8ClassFormBodyBinding::instanceId);
+    std::set<size_t> indexes;
+    for (size_t i = 0; i < sorted.size(); ++i) {
+        const auto &binding = instances.bindings()[i];
+        if (binding.rosterIndex >= sorted.size() || !indexes.insert(binding.rosterIndex).second ||
+            sorted[i].instanceId != binding.instanceId)
+            throw Exception("MM8 class form body domain has missing, duplicate or orphan retained bodies");
+        requireClassFormShadow(sorted[i].nativeShadow);
     }
+    for (const auto &row : state.characters) {
+        const auto body = std::ranges::lower_bound(sorted, row.instanceId, {}, &MM8ClassFormBodyBinding::instanceId);
+        if (body == sorted.end() || body->instanceId != row.instanceId || body->nativeShadow != row.nativeShadow)
+            throw Exception("MM8 class form owner has an orphan instance or mismatched native body shadow");
+    }
+}
+
+void requireMM8ClassFormResources(const MM8ClassFormState &state, const mm8::ClassFormCatalog *catalog) {
+    if (!catalog)
+        throw mm8::SessionCompatibilityError("MM8 saved class owner requires its copied class definition provider");
+    for (const auto &row : state.characters) {
+        try {
+            (void)catalog->resolve(row.nativeShadow, row.form);
+        } catch (const Exception &) {
+            // Shape and actual body agreement have already passed. This is selected content incompatibility.
+            throw mm8::SessionCompatibilityError("MM8 saved class identity needs a missing or incompatible class definition");
+        }
+    }
+}
+
+void validateMM8ClassFormState(const MM8ClassFormState &state, const MM8ClassFormStateContext &context) {
+    const MM8ForkContext instances(GameTitle::MM8, context.instances());
+    validateMM8ClassFormBodyBindings(state, instances, context.bodies());
+    for (const auto &row : state.characters)
+        (void)context.catalog().resolve(row.nativeShadow, row.form);
 }
 
 void readMM8ClassFormOwner(const Blob *bytes, bool required, GameTitle title,

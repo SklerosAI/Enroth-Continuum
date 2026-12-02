@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <vector>
+
+#include "Engine/MM8/MM8ClassFormIdentity.h"
 
 #include "MM8PartyRecord.h"
 #include "MM8SaveEnvelope.h"
@@ -43,11 +46,12 @@ class MM8SessionBackingCommit {
  public:
     MM8SessionBackingCommit(const Party &party, const MM8StagedSession &session);
     ~MM8SessionBackingCommit();
-    /** No allocation. Refuses a reset/replacement since preparation, or a second commit. */
+    /** No allocation. Refuses reset/replacement or changed class identities since preparation, and a second commit. */
     bool commit() noexcept;
 
  private:
     uint64_t _generation;
+    std::vector<mm8::ClassFormIdentity> _classes;
     std::unique_ptr<MM8SessionBackingOwner> _next;
 };
 

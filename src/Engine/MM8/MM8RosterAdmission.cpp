@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Classes.h"
+#include "Engine/Snapshots/MM8ClassFormState.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SessionFile.h"
@@ -133,7 +135,23 @@ MM8RosterAdmissionPlan prepareMM8RosterAdmission(const MM8FreshSessionSource &so
     encodeMM8ForkState(fork, GameTitle::MM8, &forkBytes);
     current.upsert(MM8_EXTENDED_ROSTER_ENTRY, std::move(extraBytes));
     current.upsert(MM8_FORK_STATE_ENTRY, std::move(forkBytes));
-    current.upsert(MM8_SESSION_SCHEMA_ENTRY, makeMM8SessionSchema(GameTitle::MM8, true, features.requiresSpriteCarrier));
+    const bool classOwner = features.requiresClassForms || std::ranges::any_of(expanded.roster(), [](const Character &character) {
+        return character.mm8ClassForm.has_value();
+    });
+    if (classOwner) {
+        MM8ClassFormState forms;
+        for (size_t index = 0; index < expanded.rosterSize(); ++index) {
+            const auto &character = expanded.rosterAt(index);
+            const auto shadow = mm8::nativeClass(character.classType);
+            if (!shadow)
+                throw Exception("MM8 admission has an invalid native class storage shadow");
+            forms.characters.push_back({expanded.mm8BindingForRoster(index).instanceId, *shadow, character.mm8ClassForm});
+        }
+        Blob bytes;
+        encodeMM8ClassFormState(forms, GameTitle::MM8, &bytes);
+        current.upsert(MM8_CLASS_FORM_STATE_ENTRY, std::move(bytes));
+    }
+    current.upsert(MM8_SESSION_SCHEMA_ENTRY, makeMM8SessionSchema(GameTitle::MM8, true, features.requiresSpriteCarrier, classOwner));
     serialize(current, &state.proposed);
     state.staged = std::make_unique<MM8StagedSession>(state.proposed, resources);
     state.receipt = std::make_unique<MM8RosterAdmissionBackingCommit>(source.party, std::move(expanded), *state.staged);

@@ -6,6 +6,7 @@
 #include <type_traits>
 
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/Pid.h"
 #include "Engine/Snapshots/MM8NewSessionBacking.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
@@ -41,6 +42,21 @@ static void requireRetainedParty(const Party &party) {
         throw Exception("MM8 retained session backing requires a complete identity-bound roster");
 }
 
+static mm8::ClassFormIdentity retainedClassIdentity(const Character &character) {
+    const auto shadow = mm8::nativeClass(character.classType);
+    if (!shadow)
+        throw Exception("MM8 session receipt requires a native class storage shadow");
+    return {*shadow, character.mm8ClassForm};
+}
+
+static bool matchesRetainedClass(const Character &character, const mm8::ClassFormIdentity &identity) noexcept {
+    return mm8::nativeClass(character.classType) == identity.nativeShadow && character.mm8ClassForm == identity.form;
+}
+
+static bool sameRetainedClass(const Character &a, const Character &b) noexcept {
+    return a.classType == b.classType && a.mm8ClassForm == b.mm8ClassForm;
+}
+
 static void requireStagedRoster(const Party &party, const MM8StagedSession &session) {
     requireRetainedParty(party);
     const auto &expected = session.party().pCharacters;
@@ -52,6 +68,8 @@ static void requireStagedRoster(const Party &party, const MM8StagedSession &sess
         if (actual.instanceId != saved.instanceId || actual.definitionId != saved.definitionId ||
             actual.definitionVersion != saved.definitionVersion || actual.rosterIndex != saved.rosterIndex)
             throw Exception("MM8 staged session backing differs from the live character identity");
+        if (!sameRetainedClass(party.pCharacters.rosterAt(index), expected.rosterAt(index)))
+            throw Exception("MM8 staged session backing differs from the live class identity or native shadow");
     }
 }
 
@@ -139,6 +157,8 @@ MM8SessionBackingCommit::MM8SessionBackingCommit(const Party &party, const MM8St
     // Require existing provenance even for a first successful disk save; a live Party cannot mint it here.
     (void)retainMM8SessionPacket(party);
     requireStagedRoster(party, session);
+    for (const auto &character : party.pCharacters.roster())
+        _classes.push_back(retainedClassIdentity(character));
     Blob bytes;
     serialize(session.originalPacket(), &bytes);
     _next = std::make_unique<MM8SessionBackingOwner>(&party, true,
@@ -148,8 +168,12 @@ MM8SessionBackingCommit::MM8SessionBackingCommit(const Party &party, const MM8St
 MM8SessionBackingCommit::~MM8SessionBackingCommit() = default;
 
 bool MM8SessionBackingCommit::commit() noexcept {
-    if (!_next || _generation != sessionGeneration)
+    if (!_next || _generation != sessionGeneration || _next->source->pCharacters.gameTitle() != GameTitle::MM8 ||
+        _next->source->pCharacters.rosterSize() != _classes.size())
         return false;
+    for (size_t index = 0; index < _classes.size(); ++index)
+        if (!matchesRetainedClass(_next->source->pCharacters.rosterAt(index), _classes[index]))
+            return false;
     sessionBacking.swap(_next);
     ++sessionGeneration;
     _next.reset();
@@ -166,6 +190,7 @@ struct MM8RosterAdmissionBackingCommit::State {
     uint64_t generation;
     std::vector<MM8ForkCharacterBinding> oldBindings;
     std::vector<uint8_t> oldPaid;
+    std::vector<mm8::ClassFormIdentity> oldClasses;
     std::vector<size_t> oldOccupied;
     int oldSelected;
     PartyCharacters expanded;
@@ -188,13 +213,16 @@ MM8RosterAdmissionBackingCommit::MM8RosterAdmissionBackingCommit(const Party &pa
     state->oldSelected = party.hasActiveCharacter() ? party.activeCharacterIndex() : -1;
     for (size_t index = 0; index < expanded.rosterSize(); ++index) {
         if (!equalAdmissionBinding(expanded.mm8BindingForRoster(index), saved.mm8BindingForRoster(index)) ||
-            expanded.mm8FirstHirePaid(index) != saved.mm8FirstHirePaid(index))
+            expanded.mm8FirstHirePaid(index) != saved.mm8FirstHirePaid(index) ||
+            !sameRetainedClass(expanded.rosterAt(index), saved.rosterAt(index)))
             throw Exception("MM8 admission candidate differs from its validated body/receipt bindings");
         if (index < old.rosterSize()) {
             if (!equalAdmissionBinding(old.mm8BindingForRoster(index), expanded.mm8BindingForRoster(index)) ||
-                old.mm8FirstHirePaid(index) != expanded.mm8FirstHirePaid(index))
+                old.mm8FirstHirePaid(index) != expanded.mm8FirstHirePaid(index) ||
+                !sameRetainedClass(old.rosterAt(index), expanded.rosterAt(index)))
                 throw Exception("MM8 admission cannot rewrite an existing identity or hire receipt");
             state->oldPaid.push_back(old.mm8FirstHirePaid(index));
+            state->oldClasses.push_back(retainedClassIdentity(old.rosterAt(index)));
         } else if (expanded.mm8FirstHirePaid(index) || expanded.activeIndexForRoster(index)) {
             throw Exception("New MM8 campaign admissions must begin inactive and unpaid");
         }
@@ -225,7 +253,8 @@ bool MM8RosterAdmissionBackingCommit::stillCurrent() const noexcept {
         return false;
     for (size_t index = 0; index < live.rosterSize(); ++index)
         if (!equalAdmissionBinding(live.mm8BindingForRoster(index), _state->oldBindings[index]) ||
-            live.mm8FirstHirePaid(index) != (_state->oldPaid[index] != 0))
+            live.mm8FirstHirePaid(index) != (_state->oldPaid[index] != 0) ||
+            !matchesRetainedClass(live.rosterAt(index), _state->oldClasses[index]))
             return false;
     for (size_t slot = 0; slot < live.size(); ++slot)
         if (live.rosterIdAt(slot) != _state->oldOccupied[slot])

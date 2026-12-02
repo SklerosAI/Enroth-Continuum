@@ -10,6 +10,8 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8SessionRng.h"
+#include "Engine/Snapshots/MM8SessionSchema.h"
+#include "Engine/Snapshots/MM8ClassFormState.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -32,6 +34,12 @@ static std::unique_ptr<MM8StagedSession> stageSessionCandidate(std::span<const u
         const Blob view = Blob::view(bytes.data(), bytes.size());
         MM8SaveEnvelope envelope;
         deserialize(view, &envelope);
+        // Required producer capabilities take precedence over leaf encodings from a future producer.
+        const auto features = readMM8SessionOwnerFeatures(envelope);
+        if (features.requiresClassForms) {
+            MM8ClassFormState classes;
+            decodeMM8ClassFormState(envelope.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &classes);
+        }
         GameplayRandomState rngState;
         try {
             // The local MT text parser uses plain std::runtime_error for malformed text. Keep this conversion

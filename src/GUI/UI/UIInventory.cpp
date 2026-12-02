@@ -17,6 +17,10 @@ GUIWindow_Inventory_CastSpell::GUIWindow_Inventory_CastSpell(Pointi position, Si
     if (engine->gameTitle() == GameTitle::MM6) {
         pBtn_ExitCancel = CreateButton("CastSpell_Cancel", {392, 318}, {74, 32}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
                                        localization->str(LSTR_CANCEL), {assets->getIcon("buttesc2")});
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        pBtn_ExitCancel = CreateButton("CastSpell_Cancel", {371, 340}, {74, 25}, BUTTON_TYPE_NORMAL, 0,
+            UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_CANCEL),
+            {assets->getLocalizedIcon("but24u"), assets->getLocalizedIcon("but24d")});
     } else {
         pBtn_ExitCancel = CreateButton({392, 318}, {75, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID, localization->str(LSTR_CANCEL), {ui_buttdesc2});
     }
@@ -25,7 +29,8 @@ GUIWindow_Inventory_CastSpell::GUIWindow_Inventory_CastSpell(Pointi position, Si
 }
 
 void GUIWindow_Inventory_CastSpell::Update() {
-    draw_leather();
+    if (engine->gameTitle() != GameTitle::MM8)
+        draw_leather();
     CharacterUI_InventoryTab_Draw(&pParty->activeCharacter(), true);
     if (engine->gameTitle() == GameTitle::MM6) {
         drawMM6CharacterScreenBorders();
@@ -33,5 +38,6 @@ void GUIWindow_Inventory_CastSpell::Update() {
         return;
     }
     CharacterUI_DrawPaperdoll(&pParty->activeCharacter());
-    render->DrawQuad2D(dialogue_ui_x_x_u, pBtn_ExitCancel->rect.topLeft());
+    render->DrawQuad2D(engine->gameTitle() == GameTitle::MM8 ? assets->getLocalizedIcon("but24u") : dialogue_ui_x_x_u,
+        pBtn_ExitCancel->rect.topLeft());
 }

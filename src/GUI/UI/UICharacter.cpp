@@ -12,6 +12,8 @@
 
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/MinotaurEquipment.h"
 #include "Engine/Mods/MinotaurItemArt.h"
@@ -44,6 +46,8 @@
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UIInventory.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Io/Mouse.h"
 
@@ -611,6 +615,72 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
     ui_character_inventory_background_strip = engine->gameTitle() == GameTitle::MM8 ? nullptr : assets->getIcon("fr_strip");
 
     scrollstop = engine->gameTitle() == GameTitle::MM8 ? nullptr : assets->getIcon("con_x");
+    updateMM8DismissButton();
+}
+
+static const mm8::CustomRecruitCatalog *characterScreenCustomRecruits() {
+    return engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
+}
+
+void GUIWindow_CharacterRecord::updateMM8DismissButton() {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return;
+    const auto active = !pGUIWindow_CastTargetedSpell && pParty->hasActiveCharacter() && pParty->activeCharacterIndex() > 0 ?
+        mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), characterScreenCustomRecruits()) : std::nullopt;
+    if (active == _displayedDismissMember)
+        return;
+    _dismissConfirmation.reset();
+    _displayedDismissMember = active;
+    if (_dismissButton) {
+        _dismissButton->Release();
+        _dismissButton = nullptr;
+    }
+    if (active) {
+        static uint32_t nextToken = 0;
+        _dismissToken = ++nextToken;
+        auto *normal = assets->getLocalizedIcon("but26u");
+        // Native 0x4CC696..0x4CC6E6: localized Dismiss at (520, 420), hidden for occupied slot one.
+        _dismissButton = CreateButton("CharacterWindow_Dismiss", {520, 420}, Sizei(normal->width() - 1, normal->height() - 1),
+            BUTTON_TYPE_NORMAL, 0, UIMSG_MM8DismissCharacter, _dismissToken, INPUT_ACTION_INVALID,
+            localization->format(LSTR_DISMISS_S, pParty->activeCharacter().name),
+            {normal, assets->getLocalizedIcon("but26d")});
+    }
+}
+
+void GUIWindow_CharacterRecord::clickMM8Dismiss(uint32_t token) {
+    if (engine->gameTitle() != GameTitle::MM8 || current_screen_type != SCREEN_CHARACTERS || pGUIWindow_CastTargetedSpell)
+        return;
+    const auto active = pParty->hasActiveCharacter() ?
+        mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), characterScreenCustomRecruits()) : std::nullopt;
+    if (!_dismissButton || token != _dismissToken || !active || active != _displayedDismissMember ||
+        pParty->activeCharacterIndex() == 0) {
+        updateMM8DismissButton();
+        return;
+    }
+    if (pParty->bTurnBasedModeOn) {
+        _dismissConfirmation.reset();
+        engine->_statusBar->setEvent("Dismissal is unavailable during turn-based combat.");
+        return;
+    }
+    if (_dismissConfirmation != active) {
+        _dismissConfirmation = active;
+        engine->_statusBar->setEvent(static_cast<LstrId>(704)); // Native two-click confirmation prompt.
+        return;
+    }
+    _dismissConfirmation.reset();
+    // Both native player interfaces protect the first occupied member and retain the dismissed body for rehire.
+    if (mm8::dismissRosterMember(*pParty, *active, mm8::RosterActionPolicy::ROSTER_ACTION_INN,
+        characterScreenCustomRecruits()) == mm8::RosterActionResult::ROSTER_ACTION_DISMISSED) {
+        pParty->setActiveCharacterIndex(0); // Native character-record dismissal returns to occupied slot one.
+        for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+            GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+        for (const auto buttons = vButtons; GUIButton *button : buttons)
+            if (button->msg == UIMSG_SelectCharacter)
+                button->Release();
+        CreateCharacterButtons();
+        engine->_statusBar->clearEvent();
+    }
+    updateMM8DismissButton();
 }
 
 void GUIWindow_CharacterRecord::releaseAwardsScrollBar() {
@@ -652,6 +722,7 @@ void GUIWindow_CharacterRecord::createAwardsScrollBar() {
 void GUIWindow_CharacterRecord::Update() {
     if (!pParty->hasActiveCharacter())
         return;
+    updateMM8DismissButton();
     auto player = &pParty->activeCharacter();
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
 
@@ -717,6 +788,8 @@ void GUIWindow_CharacterRecord::Update() {
 
     if (isMM6)
         drawMM6CharacterScreenBorders();
+    if (_dismissButton)
+        render->DrawQuad2D(_dismissButton->vTextures[0], _dismissButton->rect.topLeft());
 }
 
 void GUIWindow_CharacterRecord::ShowStatsTab() {
@@ -796,14 +869,20 @@ std::unique_ptr<TargetedSpellUI> CastSpellInfo::GetCastSpellInInventoryWindow() 
     current_screen_type = SCREEN_CASTING;
     std::unique_ptr<TargetedSpellUI> CS_inventory_window = std::make_unique<GUIWindow_Inventory_CastSpell>(Pointi(0, 0), render->GetRenderDimensions(), this, "");
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6; // MM6's screen has no paperdoll and only the window's Cancel button.
-    if (!isMM6) {
+    const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    if (!isMM6 && !isMM8) {
         pCharacterScreen_ExitBtn = CS_inventory_window->CreateButton({394, 318}, {75, 33}, BUTTON_TYPE_NORMAL, 0,
             UIMSG_ClickExitCharacterWindowBtn, 0, INPUT_ACTION_INVALID, localization->str(LSTR_EXIT_DIALOGUE),
             {{paperdoll_dbrds[2], paperdoll_dbrds[1]}});
     }
-    CS_inventory_window->CreateButton({0, 0}, {0x1DCu, 0x159u}, BUTTON_TYPE_NORMAL, 122, UIMSG_InventoryLeftClick, 0);
-    if (!isMM6)
-        pCharacterScreen_DollBtn = CS_inventory_window->CreateButton({0x1DCu, 0}, {0xA4u, 0x159u}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
+    CS_inventory_window->CreateButton({0, 0}, isMM8 ? Sizei(466, 339) : Sizei(476, 345),
+        BUTTON_TYPE_NORMAL, 122, UIMSG_InventoryLeftClick, 0);
+    if (isMM8) {
+        pCharacterScreen_DollBtn = CS_inventory_window->CreateButton(mm8PaperdollViewport.topLeft(),
+            {mm8PaperdollViewport.w - 1, mm8PaperdollViewport.h - 1}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
+    } else if (!isMM6) {
+        pCharacterScreen_DollBtn = CS_inventory_window->CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
+    }
 
     CS_inventory_window->CreateCharacterButtons();
 
@@ -1194,8 +1273,11 @@ void CharacterUI_DrawPaperdoll(Character *player) {
         const auto layers = makeMM8PaperdollLayers(*player, bRingsShownInCharScreen);
         equipmentHitMap.clear();
         render->SetUIClipRect(mm8PaperdollViewport);
-        if (pCharacterScreen_DetalizBtn)
-            pCharacterScreen_DetalizBtn->rect = unavailable ? Recti() : Recti(600, 300, 30, 30);
+        // Inventory casting can outlive the last character record and its global button pointer.
+        if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))
+            for (GUIButton *button : record->vButtons)
+                if (button->msg == UIMSG_ChangeDetaliz)
+                    button->rect = unavailable ? Recti() : Recti(600, 300, 30, 30);
         if (unavailable) {
             render->FillRect({467, 23, 173, 378}, Color(24, 29, 27));
             render->FillRect({470, 26, 167, 372}, Color(47, 54, 50));

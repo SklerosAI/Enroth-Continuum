@@ -29,6 +29,7 @@
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/ItemTable.h"
 
 #include "GUI/GUIButton.h"
@@ -37,6 +38,7 @@
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIGame.h"
 
 #include "Io/KeyboardActionMapping.h"
@@ -989,4 +991,107 @@ GAME_TEST(MM8Paperdoll, NativeBodyClickRegionIncludesEquippedBootsBelowTheLegacy
     game.tick();
     EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_BOOTS));
     EXPECT_EQ(pParty->pPickedItem.itemId, item);
+}
+
+static GUIButton *characterDismissButton() {
+    const auto found = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "CharacterWindow_Dismiss", &GUIButton::id);
+    return found == pGUIWindow_CurrentMenu->vButtons.end() ? nullptr : *found;
+}
+
+GAME_TEST(MM8Paperdoll, CharacterRecordDismissConfirmsAndRetainsTheSelectedNativeMember) {
+    createPaperdollHero(game);
+    fillPaperdollParty();
+    openPaperdollInventory(game);
+    EXPECT_EQ(characterDismissButton(), nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 4);
+    const size_t roster = pParty->pCharacters.rosterIdAt(4);
+    auto &member = pParty->pCharacters[4];
+    member.inventory.clear();
+    member.health = 17;
+    member.uSkillPoints = 12;
+    const ItemId itemId = paperdollItemType(ITEM_TYPE_RING);
+    Item item;
+    mm8::setItemIdIntoNull(&item, itemId, std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(member.inventory.tryAdd({13, 8}, item));
+    ASSERT_NE(characterDismissButton(), nullptr);
+    EXPECT_EQ(characterDismissButton()->rect.topLeft(), Pointi(520, 420));
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5u);
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 4u);
+    EXPECT_EQ(pParty->activeCharacterIndex(), 0);
+    EXPECT_EQ(characterDismissButton(), nullptr);
+    EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(roster));
+    EXPECT_EQ(member.health, 17);
+    EXPECT_EQ(member.uSkillPoints, 12);
+    EXPECT_TRUE(member.inventory.find(itemId));
+    EvtInstruction rehire(EVENT_Add);
+    rehire.data.variable_descr.type = VAR_MM8_Players;
+    rehire.data.variable_descr.value = roster;
+    ASSERT_EQ(EvtInterpreter().executeInstruction(rehire).type, EVT_FLOW_NEXT);
+    ASSERT_EQ(pParty->pCharacters.size(), 5u);
+    EXPECT_EQ(&pParty->pCharacters[4], &member);
+    EXPECT_TRUE(pParty->pCharacters[4].inventory.find(itemId));
+}
+
+GAME_TEST(MM8Paperdoll, CharacterRecordDismissRejectsStaleSelectionAndRechecksCombatAtConfirmation) {
+    createPaperdollHero(game);
+    fillPaperdollParty();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    openPaperdollInventory(game);
+    ASSERT_NE(characterDismissButton(), nullptr);
+    const unsigned int oldToken = characterDismissButton()->msg_param;
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4);
+    game.tick();
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8DismissCharacter, oldToken);
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5u);
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5u); // Previous member's confirmation cannot dismiss this one.
+    pParty->bTurnBasedModeOn = true;
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5u);
+    pParty->bTurnBasedModeOn = false;
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5u); // Refusal cleared the old confirmation.
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 4u);
+    EXPECT_EQ(pParty->activeCharacterIndex(), 0);
+    EXPECT_EQ(current_screen_type, SCREEN_CHARACTERS);
+}
+
+GAME_TEST(MM8Paperdoll, DISABLED_InventorySpellCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createPaperdollHero(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.mana = 100;
+    hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_EXPERT));
+    hero.inventory.clear();
+    hero.uCurrentFace = 4;
+    GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace);
+    Item wand;
+    mm8::setItemIdIntoNull(&wand, paperdollItemType(ITEM_TYPE_WAND), std::to_underlying(ITEM_IDENTIFIED));
+    wand.numCharges = 1;
+    wand.maxCharges = 10;
+    ASSERT_TRUE(hero.inventory.tryAdd({0, 0}, wand));
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(SPELL_WATER_RECHARGE_ITEM), 0);
+    game.tick(2);
+    ASSERT_NE(dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }

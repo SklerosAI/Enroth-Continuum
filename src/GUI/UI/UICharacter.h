@@ -1,9 +1,12 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
 #include <vector>
 #include <string>
 
 #include "Engine/HitMap.h"
+#include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Objects/CharacterEnums.h"
 
@@ -21,6 +24,7 @@ class GUIWindow_CharacterRecord : public GUIWindow {
     void ShowInventoryTab();
     void ShowAwardsTab();
     void ToggleRingsOverlay();
+    void clickMM8Dismiss(uint32_t token);
 
     void clickAwardsUp();
     void clickAwardsDown();
@@ -48,6 +52,13 @@ class GUIWindow_CharacterRecord : public GUIWindow {
     std::string getAchievedAwardsString(int idx);
 
  private:
+    void updateMM8DismissButton();
+
+ private:
+    GUIButton *_dismissButton = nullptr;
+    std::optional<mm8::RecruitOffer> _displayedDismissMember;
+    std::optional<mm8::RecruitOffer> _dismissConfirmation;
+    uint32_t _dismissToken = 0;
     bool _awardsScrollBarCreated = false;
     Skill _focusedSkill = SKILL_INVALID; // MM6 highlights this skill row, the last one the mouse was over.
     int _awardsCharacterId = -1;

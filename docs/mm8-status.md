@@ -1105,9 +1105,18 @@ the opaque lower-right stone panel remain. The native layout was compared with t
 A fresh private offscreen capture was inspected and displayed. Input checks cover the first/last inventory cells
 and boots below the inherited MM7 figure-button edge. Focused inventory/paperdoll controls and MM6/MM7 controls pass.
 
-This corrects the main inventory frame rather than completing every character-screen feature. Native dismissal
-from the character record, the inventory spell-target window layout, remaining tab layouts, platform scaling and
-complete equipment fitting still need acceptance. The installed preview and live profiles remain unchanged.
+Character records also expose the native localized Dismiss control for occupied slots after the first. Two clicks
+confirm the same stable roster identity. Changing selection invalidates the queued button and confirmation, and
+turn-based combat is checked again before dismissal. The retained body, raw items and paid hiring receipt remain
+available for Inn rehire. Dismissal returns selection to the first occupied slot.
+
+The inventory spell-target window uses the same figure and grid bounds, with the native Exit art at the tab-row
+position. Cancel releases the queued spell without applying it. Native and configured-recruit input controls cover
+confirmation, stale selection, combat refusal, retained bodies and Inn rehire. Both inventory variants have fresh
+private displayed captures.
+
+Remaining tab layouts, platform scaling and complete equipment fitting still need acceptance. The installed preview
+and live profiles remain unchanged.
 
 ## Source
 

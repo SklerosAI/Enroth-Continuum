@@ -49,6 +49,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIGame.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
@@ -440,4 +441,58 @@ GAME_TEST(MM8CustomRecruits, DISABLED_ConfiguredClassPreviewCapture) {
     const char *path = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
     ASSERT_NE(path, nullptr);
     checkConfiguredPreview(game, test, tapes, path);
+}
+
+GAME_TEST(MM8CustomRecruits, CharacterRecordDismissRetainsConfiguredBodyAndInnRehireReceipt) {
+    game.goToMainMenu();
+    auto replacement = customRecruitProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createCustomRecruitHero(game);
+    pParty->SetGold(200);
+    enterCustomRecruitInn(game);
+    selectCustomOffer(game, "Extra Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    const size_t roster = pParty->pCharacters.rosterIdAt(1);
+    auto &member = pParty->pCharacters[1];
+    member.health = 17;
+    member.uSkillPoints = 5;
+    auto item = mm8::addItemById(&member.inventory, static_cast<ItemId>(1));
+    ASSERT_TRUE(item);
+    item->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0xA5);
+    game.pressGuiButton("MM8Inn_Exit");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 2u);
+    game.pressGuiButton("CharacterWindow_Dismiss");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(roster));
+    EXPECT_TRUE(pParty->pCharacters.mm8FirstHirePaid(roster));
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    enterCustomRecruitInn(game);
+    selectCustomOffer(game, "Extra Knight");
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.size(), 2u);
+    EXPECT_EQ(pParty->GetGold(), 150);
+    EXPECT_EQ(&pParty->pCharacters[1], &member);
+    EXPECT_EQ(member.health, 17);
+    EXPECT_EQ(member.uSkillPoints, 5);
+    const auto retained = member.inventory.find(static_cast<ItemId>(1));
+    ASSERT_TRUE(retained);
+    ASSERT_TRUE(retained->mm8RawRecord);
+    EXPECT_EQ(retained->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
 }

@@ -227,6 +227,7 @@ enum UIMessageType : uint32_t {
     UIMSG_OpenMM7SessionMods = 2004,
     UIMSG_MM8CreationClass = 2005,
     UIMSG_MM8CreationSkillPage = 2006,
+    UIMSG_MM8DismissCharacter = 2007,
 
     UIMSG_Invalid = 0xffffffff
 };

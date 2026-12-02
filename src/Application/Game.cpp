@@ -1569,6 +1569,10 @@ void Game::processQueuedMessages() {
             case UIMSG_ClickAwardsBtn:
                 ((GUIWindow_CharacterRecord *)pGUIWindow_CurrentMenu.get())->ShowAwardsTab();
                 continue;
+            case UIMSG_MM8DismissCharacter:
+                if (auto *window = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))
+                    window->clickMM8Dismiss(uMessageParam);
+                continue;
             case UIMSG_ClickExitCharacterWindowBtn:
                 new OnCancel2(pCharacterScreen_ExitBtn->rect.topLeft(), {0, 0}, pCharacterScreen_ExitBtn);
                 continue;

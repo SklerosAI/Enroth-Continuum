@@ -8,6 +8,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/mm7_data.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Actor.h"
@@ -19,6 +20,8 @@
 #include "Engine/Spells/Spells.h"
 
 #include "GUI/GUIEnums.h"
+#include "GUI/GUIButton.h"
+#include "GUI/UI/UIInventory.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIGame.h"
@@ -494,7 +497,7 @@ GAME_TEST(MM8SharedSpells1, RechargeFullWand) {
     test.startTaping();
 
     castFromSpellbook(game, SPELL_WATER_RECHARGE_ITEM);
-    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.pressAndReleaseButton(BUTTON_LEFT, 22, 48);
     game.tick();
 
     EXPECT_EQ(chargesTape, tape(std::pair(10, 10), std::pair(5, 5)));
@@ -521,7 +524,7 @@ GAME_TEST(MM8SharedSpells1, EnchantItemCheapItem) {
         test.startTaping();
 
         castFromSpellbook(game, SPELL_WATER_ENCHANT_ITEM);
-        game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+        game.pressAndReleaseButton(BUTTON_LEFT, 22, 48);
         game.tick();
 
         EXPECT_EQ(brokenTape.back(), mastery == MASTERY_NOVICE);
@@ -546,7 +549,7 @@ GAME_TEST(MM8SharedSpells1, EnchantItemNovice) {
     test.startTaping();
 
     castFromSpellbook(game, SPELL_WATER_ENCHANT_ITEM);
-    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.pressAndReleaseButton(BUTTON_LEFT, 22, 48);
     game.tick();
 
     ASSERT_TRUE(bonusTape.back().first);
@@ -784,4 +787,31 @@ GAME_TEST(MM8SharedSpells1, ImmolationAttributesDamageToItsInactiveRetainedCaste
         }));
         EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_IMMOLATION].caster, 49);
     });
+}
+
+GAME_TEST(MM8SharedSpells1, InventoryTargetCancelUsesNativeExitAndReleasesTheQueuedSpell) {
+    createCaster(game);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    ASSERT_NE(pCharacterScreen_DetalizBtn, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_EXPERT));
+    castFromSpellbook(game, SPELL_WATER_RECHARGE_ITEM);
+    ASSERT_NE(dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
+    // Model address reuse: the closed record's stale pointer may now alias this live Cancel button.
+    pCharacterScreen_DetalizBtn = pBtn_ExitCancel;
+    game.tick();
+    EXPECT_EQ(pBtn_ExitCancel->rect, Recti(371, 340, 75, 26));
+    game.pressGuiButton("CastSpell_Cancel");
+    game.tick(2);
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_FALSE(IsEnchantingInProgress);
 }

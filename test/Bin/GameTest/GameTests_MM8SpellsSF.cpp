@@ -316,7 +316,7 @@ GAME_TEST(MM8SpellsSF, VampiricWeaponTakesRegnanCrossbow) {
 
     game.tick();
     castFromSpellbook(game, SPELL_DARK_VAMPIRIC_WEAPON);
-    game.pressAndReleaseButton(BUTTON_LEFT, 30, 30);
+    game.pressAndReleaseButton(BUTTON_LEFT, 22, 48);
     game.tick();
 
     EXPECT_EQ(enchantmentTape, tape(ITEM_ENCHANTMENT_NULL, ITEM_ENCHANTMENT_VAMPIRIC));

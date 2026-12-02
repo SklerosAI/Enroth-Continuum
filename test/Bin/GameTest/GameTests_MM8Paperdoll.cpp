@@ -2,9 +2,11 @@
 #include <array>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
+#include <tuple>
 
 #include "Testing/Game/GameTest.h"
 
@@ -19,6 +21,7 @@
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8RosterRules.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -581,6 +584,101 @@ GAME_TEST(MM8CharacterSkills, RankCapAndStaleOrOversizedMessagesRefuseBeforeMuta
     game.tick(); // An absent active member must refuse before activeCharacter() asserts.
     EXPECT_EQ(hero.uSkillPoints, 940u);
     pParty->setActiveCharacterIndex(0);
+}
+
+static void assertAppearanceContract(const Character &character, bool rings) {
+    const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, {"test:render-model", 1}, character.uCurrentFace, *pItemTable);
+    std::set<std::tuple<int, std::string, std::string>> keys;
+    for (const auto &key : contract.equipment) {
+        EXPECT_TRUE(keys.emplace(key.nativeItem, key.pose, key.part).second);
+        EXPECT_TRUE(std::ranges::find(contract.poses, key.pose) != contract.poses.end());
+        EXPECT_TRUE(mm8::canWearByAppearance(character.uCurrentFace, pItemTable->items[static_cast<ItemId>(key.nativeItem)].type));
+    }
+    for (const auto &key : contract.mayHide) {
+        EXPECT_TRUE(keys.contains({key.nativeItem, key.pose, key.part}));
+        EXPECT_TRUE(std::ranges::any_of(contract.equipment, [&](const auto &other) {
+            return other.nativeItem == key.nativeItem && std::ranges::find(contract.mayHide, other) == contract.mayHide.end();
+        }));
+    }
+    for (const auto &layer : makeMM8PaperdollLayers(character, rings)) {
+        if (layer.inventoryIndex >= 0) {
+            ASSERT_TRUE(layer.appearanceFit);
+            EXPECT_TRUE(layer.appearancePose.empty());
+            EXPECT_EQ(layer.appearanceFit->nativeItem, std::to_underlying(character.inventory.entry(layer.inventoryIndex)->itemId));
+            EXPECT_TRUE(keys.contains({layer.appearanceFit->nativeItem, layer.appearanceFit->pose, layer.appearanceFit->part}));
+            EXPECT_TRUE(std::ranges::find(contract.mayHide, *layer.appearanceFit) == contract.mayHide.end());
+        } else if (!layer.appearancePose.empty()) {
+            EXPECT_TRUE(std::ranges::find(contract.poses, layer.appearancePose) != contract.poses.end());
+        } else {
+            EXPECT_EQ(layer.image, "magnif-b"); // Common screen control is not model artwork.
+        }
+    }
+}
+
+GAME_TEST(MM8Paperdoll, SelectedNativeContractsCoverEveryFaceItemAndActualLayerRole) {
+    createPaperdollHero(game);
+    auto storage = std::make_unique<Character>(pParty->pCharacters[0]);
+    Character &hero = *storage;
+    for (int face = 0; face < mm8::kPortraitCount; ++face) {
+        SCOPED_TRACE(face);
+        hero.uCurrentFace = face;
+        const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, {"test:render-model", 1}, face, *pItemTable);
+        for (ItemId id : pItemTable->items.indices()) {
+            const auto &item = pItemTable->items[id];
+            const bool expected = mm8::equipSlot(item.type).has_value() && mm8::canWearByAppearance(face, item.type);
+            const bool present = std::ranges::any_of(contract.equipment, [id](const auto &key) {
+                return key.nativeItem == std::to_underlying(id);
+            });
+            EXPECT_EQ(present, expected); // Includes every selected row, independently of one class's skill caps.
+        }
+        for (int stance = 0; stance < 6; ++stance) {
+            SCOPED_TRACE(stance);
+            hero.inventory.clear();
+            for (ItemSlot slot : allItemSlots()) {
+                if (slot == ITEM_SLOT_MAIN_HAND && (stance == 0 || stance == 2)) continue;
+                if (slot == ITEM_SLOT_OFF_HAND && stance != 2 && stance != 3 && stance != 5) continue;
+                for (ItemId id : pItemTable->items.indices()) {
+                    const auto &item = pItemTable->items[id];
+                    if (!mm8::canWearByAppearance(face, item.type)) continue;
+                    const auto natural = mm8::equipSlot(item.type);
+                    const bool match = slot == ITEM_SLOT_MAIN_HAND ? item.type == (stance == 4 ? ITEM_TYPE_TWO_HANDED : ITEM_TYPE_SINGLE_HANDED) :
+                        slot == ITEM_SLOT_OFF_HAND ? item.type == (stance == 5 ? ITEM_TYPE_SINGLE_HANDED : ITEM_TYPE_SHIELD) :
+                        slot >= ITEM_SLOT_RING1 ? item.type == ITEM_TYPE_RING : natural == slot;
+                    if (!match) continue;
+                    ASSERT_TRUE(equipPaperdollItem(&hero, slot, id));
+                    break;
+                }
+            }
+            assertAppearanceContract(hero, false);
+            assertAppearanceContract(hero, true);
+        }
+    }
+    EXPECT_THROW(makeMM8NativeAppearanceRequirements(GameTitle::MM7, {"test:model", 1}, 0, *pItemTable), Exception);
+    EXPECT_THROW(makeMM8NativeAppearanceRequirements(GameTitle::MM8, {"mm8:reserved", 1}, 0, *pItemTable), Exception);
+    EXPECT_THROW(makeMM8NativeAppearanceRequirements(GameTitle::MM8, {"test:model", 1}, 30, *pItemTable), Exception);
+}
+
+GAME_TEST(MM8Paperdoll, DISABLED_AppearanceContractCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createPaperdollHero(game);
+    fillPaperdollParty();
+    Character &fifth = pParty->pCharacters[4];
+    fifth.inventory.clear();
+    fifth.uCurrentFace = 20;
+    GameUI_ReloadPlayerPortraits(4, fifth.uCurrentFace);
+    ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_ARMOUR, paperdollItem("item084")));
+    ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_MAIN_HAND, paperdollItemType(ITEM_TYPE_SINGLE_HANDED)));
+    ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_OFF_HAND, paperdollItemType(ITEM_TYPE_SHIELD)));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    openPaperdollInventory(game);
+    assertAppearanceContract(fifth, false);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
 }
 
 GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {

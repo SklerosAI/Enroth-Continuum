@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 #include <type_traits>
 
 #include "Engine/AssetsManager.h"
@@ -33,6 +34,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/UI/MM8Paperdoll.h"
 
 #include "Io/KeyboardInputHandler.h"
 
@@ -147,7 +149,8 @@ void GUIWindow_MM8PartyCreation::Update() {
                        {132 - 22 * _portrait->width() / _portrait->height(), 205,
                         44 * _portrait->width() / _portrait->height(), 44});
     render->DrawQuad2D(_bodyBackground, Recti(Pointi(), _bodyBackground->size()), {454, 55, 172, 378});
-    render->DrawQuad2D(_body.get(), {540 - _body->width() / 2, 100});
+    for (const auto &layer : _bodyLayers)
+        render->DrawQuad2D(layer.image.get(), layer.position);
     if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
         const std::string input = keyboardInputHandler->GetTextInput();
         if (input.find_first_not_of(' ') != std::string::npos)
@@ -328,13 +331,24 @@ void GUIWindow_MM8PartyCreation::loadPortrait() {
             assets->releaseImage(image);
     const std::string &stem = mm8::portraitRules().stems.at(face);
     _portrait = assets->getIcon(stem + "01");
-    // The native creation body uses cyan as its color key, independently of the archive's zero-index flag.
-    // Keep this preview-owned copy separate from other consumers of the cached paperdoll image.
-    RgbaImage body = engine->resources()->icon(stem.substr(0, stem.size() - 1) + "bod");
-    for (Color &pixel : body.pixels())
-        if (pixel == Color(0, 252, 252))
-            pixel = Color();
-    _body = GraphicsImage::Create(std::move(body));
+    // Use the native bare pose's separate arms as well as its torso/legs, keeping their fitted offsets together.
+    const auto bare = makeMM8BarePaperdollLayers(face);
+    std::vector<BodyLayer> body;
+    Pointi offset;
+    for (const auto &layer : bare) {
+        RgbaImage pixels = engine->resources()->icon(layer.image);
+        if (!pixels)
+            throw Exception("MM8 creation body part is unavailable");
+        if (layer.appearancePose == "body")
+            offset = Pointi(540 - pixels.width() / 2, 100) - layer.position;
+        for (Color &pixel : pixels.pixels())
+            if (pixel == Color(0, 252, 252))
+                pixel = Color();
+        body.push_back({layer.position, GraphicsImage::Create(std::move(pixels))});
+    }
+    for (auto &layer : body)
+        layer.position += offset;
+    _bodyLayers = std::move(body);
     _bodyBackground = assets->getIcon(mm8CreationBodyBackground(face));
     _loadedFace = face;
 }

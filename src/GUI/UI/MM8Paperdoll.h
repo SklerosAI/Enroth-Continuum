@@ -1,12 +1,16 @@
 #pragma once
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
+
+#include "Engine/MM8/MM8AppearanceCatalog.h"
 
 #include "Library/Geometry/Point.h"
 
 class Character;
+struct ItemTable;
 namespace mm8 { class Executable; }
 
 /** Owned native appearance data, independent of active-party slots and retained-character identities. */
@@ -31,11 +35,20 @@ struct MM8PaperdollLayer {
     bool rotateOffhand = false;
     bool centered = false;
     bool rectangularHit = false;
+    std::string appearancePose; // Empty for common UI controls and equipped layers.
+    std::optional<mm8::AppearanceFitKey> appearanceFit; // Exact item/pose/part, independent of physical inventory index.
 };
 
 /** GOG's thirty face rows; unavailable body art remains explicit, never aliases an earlier face. */
 std::array<MM8PaperdollFace, 30> decodeMM8PaperdollFaces(const mm8::Executable &exe);
 const std::array<MM8PaperdollFace, 30> &mm8PaperdollFaces();
+
+/** Bare articulated body and both relaxed arms, in the same coordinates/order as the inventory recipe. */
+std::vector<MM8PaperdollLayer> makeMM8BarePaperdollLayers(int face);
+
+/** Complete native-template contract from selected item definitions and native body policy, independent of class/shadow. */
+mm8::AppearanceModelRequirements makeMM8NativeAppearanceRequirements(GameTitle title,
+    const mm8::AppearanceModelRef &model, int templateFace, const ItemTable &items);
 
 /** Native layered drawing recipe, using current equipment's physical inventory indices for hit testing. */
 std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character, bool rings);

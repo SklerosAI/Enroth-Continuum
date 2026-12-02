@@ -144,15 +144,25 @@ selected renderer and legal-equipment requirements separately from the author's 
 every exact pose and item/pose/part fit once. Equipment may use fitted layers or an explicit bounded inventory-icon
 thumbnail rectangle. A thumbnail keeps the original item identity and footprint. Layer positions and alpha must
 leave visible pixels inside the canvas. The same layer metadata preserves alpha versus rectangular hit policy.
+A deliberately omitted equipment sublayer needs both an explicit `hidden` disposition and permission in the
+selected contract. It cannot also supply art or a thumbnail. Contracts cannot make every fit for an item optional
+to hide.
 
 A missing image may use only a declared validated image fallback. Present invalid images refuse. Asset IDs are
 stable namespaced keys, separate from filesystem paths. Images are bounded to 512 by 512 and the entire decoded
 catalog to 64 MiB. Contracts and model recipes each have a 65,536-entry aggregate limit, including layers. Duplicate
 IDs, unsupported references and ambiguous or incomplete contracts refuse before a provider is returned.
 
-This detached provider has unit coverage. Profile asset loading, production requirement derivation, renderer and
-selector integration, retained character identities and saved required-provider dependencies remain unfinished.
-CUSTOM-44 stays open, and the ordinary class pack path continues to use native appearances.
+[The native recipe](../src/GUI/UI/MM8Paperdoll.cpp) derives template requirements from the selected MM8 item table,
+its body equipment policy and the same semantic roles emitted by the live paperdoll. This includes alternate
+armor sleeves, cloak layers, both weapon hands, stored bows, every ring position and the unavailable-body panel.
+Class caps and artifact permissions cannot remove a body's required fits. The template face is an explicit input,
+separate from the registered model ID and any future appearance wire shadow. Native conditional omissions become
+checked sublayer permissions, rather than missing assets or implicit fallbacks.
+
+Profile asset loading, rendering from registered model definitions, selector integration, retained character
+identities and saved required-provider dependencies remain unfinished. CUSTOM-44 stays open, and the ordinary class
+pack path continues to use native appearances.
 
 ### Detached class-form foundations
 

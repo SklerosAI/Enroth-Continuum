@@ -64,6 +64,7 @@ struct AppearanceEquipmentFit {
     std::vector<AppearanceImageLayer> layers;
     // Explicit removable inventory-icon fallback. Mutually exclusive with fitted layers. No item semantics change.
     std::optional<Recti> inventoryThumbnail;
+    bool hidden = false; // Only an independently permitted omitted sublayer. Never an implicit missing fit.
 };
 struct AppearanceModelDefinition {
     AppearanceModelRef identity;
@@ -85,6 +86,7 @@ struct AppearanceModelRequirements {
     AppearanceModelRef model;
     std::vector<std::string> poses;
     std::vector<AppearanceFitKey> equipment;
+    std::vector<AppearanceFitKey> mayHide; // Subset of equipment, owned by the selected renderer contract.
 };
 struct AppearanceAssetInput {
     std::string id;

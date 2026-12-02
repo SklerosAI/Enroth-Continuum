@@ -383,3 +383,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 detached appearance/model providers gain copied decoded-asset ownership and exact pose/equipment
   validation, with required-content refusal and explicit image fallbacks. A fresh displayed capture also verifies
   the creation panel color key and full-frame repaint. Live and durable custom appearance admission remain open.
+- 2026-12-02: MM8 native model contracts derive from selected item/body rules and shared live layer roles. Creation
+  restores both arm pieces, with displayed human, Minotaur and Troll captures and a full unit/MM8 checkpoint.

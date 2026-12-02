@@ -34,7 +34,11 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     std::unique_ptr<GUIFont> _font;
     GraphicsImage *_background = nullptr;
     GraphicsImage *_portrait = nullptr;
-    std::unique_ptr<GraphicsImage> _body;
+    struct BodyLayer {
+        Pointi position;
+        std::unique_ptr<GraphicsImage> image;
+    };
+    std::vector<BodyLayer> _bodyLayers;
     GraphicsImage *_bodyBackground = nullptr;
     int _loadedFace = -1;
     Attribute _selectedStat = ATTRIBUTE_MIGHT;

@@ -285,3 +285,30 @@ UNIT_TEST(MM8AppearanceCatalog, SharedAssetsCannotHideAnUnboundedLayerRecipe) {
     }
     EXPECT_THROW((void)source.catalog(), Exception);
 }
+
+UNIT_TEST(MM8AppearanceCatalog, OnlySelectedOmittedSublayersMayBeExplicitlyHidden) {
+    Provider source;
+    const mm8::AppearanceFitKey alternate{7, "two-handed", "armor"};
+    source.models[0].equipment.push_back({alternate, {source.layer}, std::nullopt});
+    source.contracts[0].equipment.push_back(alternate);
+    auto &fit = source.models[0].equipment[0];
+    fit.layers.clear();
+    fit.hidden = true;
+    EXPECT_THROW((void)source.catalog(), Exception);
+    source.contracts[0].mayHide.push_back(fit.key);
+    const auto catalog = source.catalog();
+    EXPECT_TRUE(catalog.fit(source.rig, fit.key).hidden);
+    EXPECT_EQ(catalog.requirements(source.rig).mayHide, (std::vector{fit.key}));
+    fit.layers.push_back(source.layer);
+    EXPECT_THROW((void)source.catalog(), Exception);
+    fit.layers.clear();
+    fit.inventoryThumbnail = Recti(0, 0, 5, 5);
+    EXPECT_THROW((void)source.catalog(), Exception);
+    fit.inventoryThumbnail.reset();
+    source.contracts[0].mayHide.push_back(fit.key);
+    EXPECT_THROW((void)source.catalog(), Exception);
+    source.contracts[0].mayHide = {{8, "bare", "armor"}};
+    EXPECT_THROW((void)source.catalog(), Exception);
+    source.contracts[0].mayHide = {fit.key, alternate};
+    EXPECT_THROW((void)source.catalog(), Exception); // A selected contract cannot waive all visible fits for an item.
+}

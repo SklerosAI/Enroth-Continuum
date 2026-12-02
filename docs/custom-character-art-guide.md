@@ -110,6 +110,12 @@ Count one complete set for each distinct body variant you actually support. A si
 invent another sex or a promotion costume. Reusing an existing body shape may permit its existing equipment fits,
 but a new head, hair or horns still needs helmet/collar occlusion review.
 
+MM8's creation preview needs the bare torso/legs and both relaxed arm pieces. It uses the inventory recipe's
+relative offsets and moves the three pieces together into the creation scene. A bare body image by itself leaves
+the arms missing. The room background remains a separate layer. See
+[the native bare-body recipe](../src/GUI/UI/MM8Paperdoll.cpp) and
+[the creation window](../src/GUI/UI/MM8PartyCreation.cpp).
+
 The existing borrowed MM8 Minotaur adapter is a useful seven-piece appearance example:
 
 | Piece | Purpose |

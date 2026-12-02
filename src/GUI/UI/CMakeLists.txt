@@ -100,6 +100,7 @@ target_link_libraries(gui_ui
         arcomage
         core_serialization
         engine_mm8_executable
+        engine_mm8_appearances
         engine_spells
         utility)
 

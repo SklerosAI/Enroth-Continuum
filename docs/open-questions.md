@@ -134,10 +134,11 @@ mandatory headless acceptance gates.
   through the creation picker and retain their saved state through fresh-process promotion continuation. Arbitrary
   model providers remain open. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
-- **Native character-screen paperdolls.** The source now integrates a native MM8 resolver, layered equipment path
-  and five-member caches. Two accepted portrait identities without supplied body art retain explicit unavailable-body
-  states with removable equipment icons. Verify actual screen input, fitting and hidden captures before claiming
-  runtime acceptance or custom-model registration. See
+- **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit
+  unavailable-body panels for the two portrait-only identities. Native item/pose/part contracts now derive from the
+  selected table and body policy. Layer recipes are checked across all 30 faces and six hand configurations, and
+  selected native scenes have displayed hidden captures. Creation includes the separate arm pieces. Complete
+  per-item visual fitting, platform scales and registered-model rendering still need acceptance. See
   [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
 - **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
   creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full

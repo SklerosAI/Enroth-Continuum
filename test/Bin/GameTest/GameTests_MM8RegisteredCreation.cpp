@@ -1,4 +1,7 @@
 #include <algorithm>
+#include <charconv>
+#include <string_view>
+#include <system_error>
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -15,6 +18,7 @@
 #include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/UI/MM8PartyCreation.h"
+#include "GUI/UI/MM8Paperdoll.h"
 
 GAME_TEST(MM8RegisteredCreation, NativeCreationPanelKeysItsPlaceholderWithoutErasingTheFrame) {
     const RgbaImage background = engine->resources()->localizedIcon("makeme.pcx");
@@ -23,6 +27,31 @@ GAME_TEST(MM8RegisteredCreation, NativeCreationPanelKeysItsPlaceholderWithoutEra
     EXPECT_EQ(std::ranges::count(background.pixels(), Color(0, 255, 255)), 0);
     EXPECT_GT(std::ranges::count(background.pixels(), 0, &Color::a), 0);
     EXPECT_GT(std::ranges::count(background.pixels(), 255, &Color::a), 640 * 300); // Preserve the authored frame/text.
+}
+
+GAME_TEST(MM8RegisteredCreation, EveryCreationFaceHasItsNativeBodyAndBothRelaxedArms) {
+    creation_test::Fixture fixture(game);
+    auto storage = std::make_unique<Character>(pParty->pCharacters.rosterAt(0));
+    auto &hero = *storage;
+    for (int face = 0; face < mm8::kStartingFaceCount; ++face) {
+        SCOPED_TRACE(face);
+        hero.uCurrentFace = face;
+        const auto bare = makeMM8BarePaperdollLayers(face);
+        const auto inventory = makeMM8PaperdollLayers(hero, false);
+        ASSERT_EQ(bare.size(), 3u);
+        EXPECT_EQ(bare[0].appearancePose, "body");
+        EXPECT_EQ(bare[1].appearancePose, "right-free");
+        EXPECT_EQ(bare[2].appearancePose, "left-free");
+        for (const auto &part : bare) {
+            const auto found = std::ranges::find(inventory, part.appearancePose, &MM8PaperdollLayer::appearancePose);
+            ASSERT_NE(found, inventory.end());
+            EXPECT_EQ(found->image, part.image);
+            EXPECT_EQ(found->position, part.position);
+            EXPECT_TRUE(engine->resources()->icon(part.image));
+        }
+    }
+    EXPECT_THROW(makeMM8BarePaperdollLayers(24), Exception);
+    EXPECT_THROW(makeMM8BarePaperdollLayers(29), Exception);
 }
 
 GAME_TEST(MM8RegisteredCreation, ClassCycleFiltersOptInsAndClearAndFaceKeepTheChosenForm) {
@@ -116,6 +145,21 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_StartingFormAndSkillPageCapture) {
     ASSERT_TRUE(isOffscreenCapturePath(path));
     creation_test::Fixture fixture(game);
     creation_test::chooseStarting(game);
+    if (const char *value = std::getenv("MM8_CREATION_CAPTURE_FACE")) {
+        const std::string_view text(value);
+        int face = -1;
+        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), face);
+        ASSERT_EQ(parsed.ec, std::errc());
+        ASSERT_EQ(parsed.ptr, text.data() + text.size());
+        ASSERT_GE(face, 0);
+        ASSERT_LT(face, mm8::kStartingFaceCount);
+        for (int steps = 0; pParty->pCharacters.rosterAt(0).uCurrentFace != face && steps < mm8::kStartingFaceCount; ++steps) {
+            game.pressGuiButton("PartyCreation_FaceNext");
+            game.tick();
+        }
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
+        ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), creation_test::starting());
+    }
     game.pressGuiButton("PartyCreation_SkillsNext");
     game.tick();
     RgbaImage frame;
@@ -131,6 +175,9 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_StartingFormAndSkillPageCapture) {
         for (auto &pixel : frame.pixels())
             pixel.a = 255;
     });
-    ASSERT_EQ(frame[60][460], Color(0, 0, 0)); // Native panel key exposes the window's own cleared background.
+    if (pParty->pCharacters.rosterAt(0).uCurrentFace == 1)
+        EXPECT_EQ(frame[60][460], Color(0, 0, 0)); // Female room has a transparent top corner.
+    EXPECT_NE(frame[60][460], Color(255, 0, 255)); // Other rooms keep their own authored backdrop colors.
+    EXPECT_NE(frame[60][460], Color(0, 255, 255));
     writeOffscreenCapture(path, frame);
 }

@@ -994,9 +994,32 @@ localized image now uses the native color key, and the creation window fills its
 frame. The corrected hidden frame passes with deliberately unrelated pixels painted first, is visually inspected
 and is displayed in the development chat. The body and room render over black with readable controls.
 
-Arbitrary appearances are not yet loadable or selectable. Production renderer/eligibility requirements, profile
-asset loading, live rendering and character/save dependencies remain open under CUSTOM-44. Installed apps and live
-profiles remain unchanged.
+Arbitrary appearances are not yet loadable or selectable. The native-template requirement producer below now
+covers its selected renderer and body policy. Profile asset loading, rendering from registered definitions and
+character/save dependencies remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+
+## Native model contracts and complete creation bodies
+
+The native paperdoll emits item/pose/part identities alongside physical inventory owners. The template-contract
+producer uses those same roles and selected item definitions, including both weapon hands, armor sleeve states,
+cloak sublayers, stored bows, each ring position and unavailable-body thumbnails. It keeps native body restrictions
+separate from class caps and artifact permissions. Explicit hidden sublayers need independent contract permission,
+and a contract cannot waive every visible fit of one item.
+
+Owned-data controls check key coverage for every selected equippable item and native layer recipes across all 30
+faces, six hand configurations and ordinary/detail views. This establishes role coverage, not complete rendered
+fitting for every item or arbitrary model registration. A hidden fifth-member Minotaur scene verifies the actual
+native armor, weapon and shield recipe and is displayed in the development chat.
+
+The creation screen now draws the native torso/legs and both relaxed arm layers with their shared fitted offsets.
+Previously it drew only the torso/legs piece. All 24 creation faces have matching available bare-body parts.
+Displayed hidden captures verify the female, Minotaur and Troll creation scenes with the registered class retained
+when the portrait changes. The selector is exercised through actual face-arrow input.
+
+This checkpoint passes all 1,888 unit tests and 393 regular MM8 cases, plus five MM7 and 25 MM6 controls,
+without skips. The two-job build, affected-file style and hidden captures pass. Full campaign, native imports,
+registered-appearance profile/rendering/save admission and installed Mac acceptance remain open. Installed apps and
+live profiles remain unchanged.
 
 ## Source
 

@@ -10,6 +10,7 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Tables/ItemTable.h"
@@ -333,27 +334,149 @@ const std::array<MM8PaperdollFace, 30> &mm8PaperdollFaces() {
     return result;
 }
 
+namespace {
+
+constexpr std::array<Pointi, 4> rightFree = {{{29, 110}, {25, 132}, {14, 168}, {8, 159}}};
+constexpr std::array<Pointi, 4> leftFree = {{{132, 150}, {129, 148}, {122, 162}, {131, 159}}};
+
+struct WearablePart {
+    ItemSlot slot;
+    std::string_view nativePiece;
+    std::string_view pose;
+    std::string_view part;
+};
+
+// The renderer and contract collector share these roles, including intentionally absent native sublayers.
+constexpr WearablePart wearableParts[] = {
+    {ITEM_SLOT_CLOAK, "", "body", "cloak-back"},
+    {ITEM_SLOT_ARMOUR, "", "body", "armor"},
+    {ITEM_SLOT_BOOTS, "", "body", "boots"},
+    {ITEM_SLOT_ARMOUR, "arm1", "right-holding", "sleeve"},
+    {ITEM_SLOT_ARMOUR, "arm1f", "right-free", "sleeve"},
+    {ITEM_SLOT_BELT, "", "body", "belt"},
+    {ITEM_SLOT_CLOAK, "scarf", "body", "cloak-front"},
+    {ITEM_SLOT_HELMET, "", "body", "helmet"},
+    {ITEM_SLOT_CLOAK, "scarf2", "body", "cloak-collar"},
+};
+
+const MM8PaperdollFit *nativeFit(int model, std::string_view picture, std::string_view piece) {
+    const MM8PaperdollFit *result = nullptr;
+    for (const auto &candidate : fits)
+        if (candidate.model == model && candidate.picture == picture && candidate.piece == piece)
+            result = &candidate; // Native table's last matching entry remains authoritative.
+    return result;
+}
+
+mm8::AppearanceFitKey appearanceFit(ItemId id, ItemSlot slot, std::string_view piece = "", bool unavailable = false) {
+    const int nativeItem = std::to_underlying(id);
+    if (unavailable)
+        return {nativeItem, "background", fmt::format("slot-{}", std::to_underlying(slot))};
+    if (slot >= ITEM_SLOT_RING1 && slot <= ITEM_SLOT_RING6)
+        return {nativeItem, "jewelry-background", fmt::format("ring-{}", std::to_underlying(slot) - std::to_underlying(ITEM_SLOT_RING1) + 1)};
+    switch (slot) {
+    case ITEM_SLOT_MAIN_HAND: return {nativeItem, "right-holding", "main-hand"};
+    case ITEM_SLOT_OFF_HAND: return {nativeItem, "left-closed", "off-hand"};
+    case ITEM_SLOT_BOW: return {nativeItem, "body", "stored-bow"};
+    case ITEM_SLOT_AMULET: return {nativeItem, "jewelry-background", "amulet"};
+    case ITEM_SLOT_GAUNTLETS: return {nativeItem, "jewelry-background", "gauntlets"};
+    default: break;
+    }
+    for (const auto &part : wearableParts)
+        if (part.slot == slot && part.nativePiece == piece)
+            return {nativeItem, std::string(part.pose), std::string(part.part)};
+    throw Exception("MM8 paperdoll layer has no selected appearance fit role");
+}
+
+} // namespace
+
+std::vector<MM8PaperdollLayer> makeMM8BarePaperdollLayers(int face) {
+    if (face < 0 || face >= mm8::kPortraitCount)
+        throw Exception("MM8 bare-body preview needs a native articulated face");
+    const auto &art = mm8PaperdollFaces()[face];
+    if (!art.suppliedBody || art.model < 0 || art.model >= 4)
+        throw Exception("MM8 bare-body preview has no articulated body provider for this face");
+    constexpr Pointi origin(467, 23);
+    return {
+        {art.body, origin + art.bodyPosition, -1, false, false, false, "body"},
+        {art.freeRightArm, origin + rightFree[art.model], -1, false, false, false, "right-free"},
+        {art.freeLeftArm, origin + leftFree[art.model], -1, false, false, false, "left-free"},
+    };
+}
+
+mm8::AppearanceModelRequirements makeMM8NativeAppearanceRequirements(GameTitle title,
+    const mm8::AppearanceModelRef &model, int templateFace, const ItemTable &items) {
+    if (title != GameTitle::MM8 || !mm8::isValidAppearanceModelRef(model) || templateFace < 0 || templateFace >= mm8::kPortraitCount)
+        throw Exception("MM8 native appearance requirements need selected MM8 data, a model identity and a native template face");
+    const auto &art = mm8PaperdollFaces()[templateFace];
+    mm8::AppearanceModelRequirements result;
+    result.model = model;
+    result.poses = {"background"};
+    if (art.suppliedBody) {
+        result.poses.push_back("jewelry-background");
+        if (art.model != 4)
+            for (std::string_view pose : {"body", "right-free", "right-holding", "left-free", "left-two-handed", "left-closed", "right-fingers"})
+                result.poses.emplace_back(pose);
+    }
+    for (ItemId id : items.items.indices()) {
+        const auto &definition = items.items[id];
+        const auto slot = mm8::equipSlot(definition.type);
+        if (!slot || !mm8::canWearByAppearance(templateFace, definition.type))
+            continue; // Class caps/artifact rules cannot narrow a body's complete fitting contract.
+        if (definition.iconName.empty())
+            throw Exception("MM8 selected equippable item {} has no native icon binding", std::to_underlying(id));
+        const auto add = [&](ItemSlot target, std::string_view piece = "") {
+            result.equipment.push_back(appearanceFit(id, target, piece, !art.suppliedBody));
+        };
+        if (*slot == ITEM_SLOT_RING1) {
+            for (int i = 0; i < 6; ++i)
+                add(ringSlot(i));
+        } else if (!art.suppliedBody) {
+            add(*slot);
+        } else if (*slot == ITEM_SLOT_MAIN_HAND || *slot == ITEM_SLOT_OFF_HAND || *slot == ITEM_SLOT_BOW ||
+                   *slot == ITEM_SLOT_AMULET || *slot == ITEM_SLOT_GAUNTLETS) {
+            add(*slot);
+        } else {
+            for (const auto &part : wearableParts) {
+                if (part.slot != *slot)
+                    continue;
+                add(*slot, part.nativePiece);
+                const auto *fit = nativeFit(art.model, ascii::toLower(definition.iconName), part.nativePiece);
+                if (fit ? fit->image.empty() : !part.nativePiece.empty())
+                    result.mayHide.push_back(result.equipment.back());
+            }
+        }
+        if (definition.type == ITEM_TYPE_SINGLE_HANDED)
+            add(ITEM_SLOT_OFF_HAND); // Any allowed class may unlock an ordinary single-handed weapon's offhand use.
+    }
+    return result;
+}
+
 std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character, bool rings) {
     if (character.uCurrentFace >= mm8PaperdollFaces().size())
         throw Exception("MM8 paperdoll has no appearance provider for face {}", character.uCurrentFace);
     const MM8PaperdollFace &art = mm8PaperdollFaces()[character.uCurrentFace];
     constexpr Pointi origin(467, 23); // Native 0x4F7858 / 0x4F785C.
     std::vector<MM8PaperdollLayer> result;
-    auto part = [&](const std::string &image, Pointi position) {
+    auto part = [&](const std::string &image, Pointi position, std::string_view pose) {
         result.push_back({image, origin + position});
+        result.back().appearancePose = pose;
+    };
+    const auto equipped = [&](InventoryConstEntry entry, ItemSlot slot, const std::string &image, Pointi position,
+        std::string_view piece = "", bool rotate = false, bool centered = false, bool rectangular = false) {
+        result.push_back({image, position, entry.index(), rotate, centered, rectangular});
+        result.back().appearanceFit = appearanceFit(entry->itemId, slot, piece, !art.suppliedBody);
     };
     if (!art.suppliedBody) {
         // The UI supplies a neutral panel: the native room art contains decorative weapons that look like gear.
         for (ItemSlot slot : allItemSlots()) {
             if (auto entry = character.inventory.entry(slot)) {
                 int cell = std::to_underlying(slot) - std::to_underlying(ITEM_SLOT_FIRST_VALID);
-                result.push_back({entry->GetIconName(), {492 + cell % 4 * 40, 96 + cell / 4 * 54},
-                    entry.index(), false, true, true});
+                equipped(entry, slot, entry->GetIconName(), {492 + cell % 4 * 40, 96 + cell / 4 * 54}, "", false, true, true);
             }
         }
         return result;
     }
-    part(art.background, {});
+    part(art.background, {}, "background");
     if (art.model != 4) { // Dragons have their own full-body background, with jewelry handled below.
         const int model = art.model;
         const auto main = character.inventory.entry(ITEM_SLOT_MAIN_HAND);
@@ -364,32 +487,27 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
             if (!entry)
                 return;
             const std::string picture = ascii::toLower(entry->GetIconName());
-            const MM8PaperdollFit *fit = nullptr;
-            for (const auto &candidate : fits)
-                if (candidate.model == model && candidate.picture == picture && candidate.piece == piece)
-                    fit = &candidate;
+            const MM8PaperdollFit *fit = nativeFit(model, picture, piece);
             if (fit) {
                 if (!fit->image.empty())
-                    result.push_back({std::string(fit->image), origin + fit->position, entry.index()});
+                    equipped(entry, slot, std::string(fit->image), origin + fit->position, piece);
             } else if (piece.empty()) {
-                result.push_back({picture, origin + pItemTable->items[entry->itemId].paperdollAnchorOffset, entry.index()});
+                equipped(entry, slot, picture, origin + pItemTable->items[entry->itemId].paperdollAnchorOffset, piece);
             }
         };
         if (auto bow = character.inventory.entry(ITEM_SLOT_BOW))
-            result.push_back({bow->GetIconName(), origin + Pointi(98, 117) -
-                pItemTable->items[bow->itemId].paperdollAnchorOffset, bow.index()});
+            equipped(bow, ITEM_SLOT_BOW, bow->GetIconName(), origin + Pointi(98, 117) -
+                pItemTable->items[bow->itemId].paperdollAnchorOffset);
         item(ITEM_SLOT_CLOAK);
-        part(art.body, art.bodyPosition);
+        part(art.body, art.bodyPosition, "body");
         static constexpr std::array<Pointi, 4> rightHolding = {{{27, 117}, {43, 142}, {12, 166}, {3, 156}}};
-        static constexpr std::array<Pointi, 4> rightFree = {{{29, 110}, {25, 132}, {14, 168}, {8, 159}}};
-        static constexpr std::array<Pointi, 4> leftFree = {{{132, 150}, {129, 148}, {122, 162}, {131, 159}}};
         static constexpr std::array<Pointi, 4> leftClosed = {{{138, 150}, {129, 148}, {122, 162}, {131, 159}}};
         static constexpr std::array<Pointi, 4> leftTwo = {{{138, 150}, {117, 148}, {119, 161}, {131, 159}}};
-        part(main ? art.holdingRightArm : art.freeRightArm, main ? rightHolding[model] : rightFree[model]);
+        part(main ? art.holdingRightArm : art.freeRightArm, main ? rightHolding[model] : rightFree[model], main ? "right-holding" : "right-free");
         if (!off)
-            part(twoHands ? art.twoHandedLeftArm : art.freeLeftArm, twoHands ? leftTwo[model] : leftFree[model]);
+            part(twoHands ? art.twoHandedLeftArm : art.freeLeftArm, twoHands ? leftTwo[model] : leftFree[model], twoHands ? "left-two-handed" : "left-free");
         else if (off->isShield())
-            part(art.closedLeftHand, leftClosed[model]);
+            part(art.closedLeftHand, leftClosed[model], "left-closed");
         item(ITEM_SLOT_ARMOUR);
         item(ITEM_SLOT_BOOTS);
         item(ITEM_SLOT_ARMOUR, main ? "arm1" : "arm1f");
@@ -400,28 +518,28 @@ std::vector<MM8PaperdollLayer> makeMM8PaperdollLayers(const Character &character
         if (main) {
             static constexpr std::array<Pointi, 4> grip = {{{37, 125}, {51, 149}, {20, 182}, {13, 169}}};
             static constexpr std::array<Pointi, 4> fingers = {{{27, 118}, {43, 142}, {12, 170}, {3, 157}}};
-            result.push_back({main->GetIconName(), origin + grip[model] -
-                pItemTable->items[main->itemId].paperdollAnchorOffset, main.index()});
-            part(art.rightFingers, fingers[model]);
+            equipped(main, ITEM_SLOT_MAIN_HAND, main->GetIconName(), origin + grip[model] -
+                pItemTable->items[main->itemId].paperdollAnchorOffset);
+            part(art.rightFingers, fingers[model], "right-fingers");
         }
         if (off) {
             static constexpr std::array<Pointi, 4> grip = {{{144, 194}, {133, 200}, {145, 232}, {149, 209}}};
             const Pointi anchor = pItemTable->items[off->itemId].paperdollAnchorOffset;
-            result.push_back({off->GetIconName(), origin + grip[model] -
-                (off->isShield() ? anchor : Pointi(anchor.y, -anchor.x)), off.index(), !off->isShield()});
+            equipped(off, ITEM_SLOT_OFF_HAND, off->GetIconName(), origin + grip[model] -
+                (off->isShield() ? anchor : Pointi(anchor.y, -anchor.x)), "", !off->isShield());
             if (!off->isShield())
-                part(art.closedLeftHand, leftClosed[model]);
+                part(art.closedLeftHand, leftClosed[model], "left-closed");
         }
     }
     if (rings) {
-        part("backhand", {});
+        part("backhand", {}, "jewelry-background");
         for (int i = 0; i < 6; ++i)
             if (auto entry = character.inventory.entry(ringSlot(i)))
-                result.push_back({entry->GetIconName(), {490 + i % 3 * 48, 202 + i / 3 * 48}, entry.index(), false, false, true});
+                equipped(entry, ringSlot(i), entry->GetIconName(), {490 + i % 3 * 48, 202 + i / 3 * 48}, "", false, false, true);
         if (auto entry = character.inventory.entry(ITEM_SLOT_AMULET))
-            result.push_back({entry->GetIconName(), {509, 131}, entry.index(), false, true, true});
+            equipped(entry, ITEM_SLOT_AMULET, entry->GetIconName(), {509, 131}, "", false, true, true);
         if (auto entry = character.inventory.entry(ITEM_SLOT_GAUNTLETS))
-            result.push_back({entry->GetIconName(), {600, 128}, entry.index(), false, true, true});
+            equipped(entry, ITEM_SLOT_GAUNTLETS, entry->GetIconName(), {600, 128}, "", false, true, true);
     }
     result.push_back({"magnif-b", {603, 299}});
     return result;

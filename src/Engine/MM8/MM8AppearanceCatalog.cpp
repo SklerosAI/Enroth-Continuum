@@ -125,9 +125,9 @@ AppearanceCatalog::AppearanceCatalog(GameTitle title, std::span<const Appearance
     size_t contractEntries = 0;
     for (const auto &requirement : requirements) {
         if (!isValidAppearanceModelRef(requirement.model) || requirement.poses.empty() || requirement.poses.size() > 64 ||
-            requirement.equipment.size() > 8192)
+            requirement.equipment.size() > 8192 || requirement.mayHide.size() > requirement.equipment.size())
             throw Exception("MM8 appearance needs one bounded selected contract per model identity");
-        contractEntries += requirement.poses.size() + requirement.equipment.size();
+        contractEntries += requirement.poses.size() + requirement.equipment.size() + requirement.mayHide.size();
         if (contractEntries > maxRecipeEntries)
             throw Exception("MM8 appearance contracts exceed the aggregate recipe budget");
         std::set<std::string> poses;
@@ -140,6 +140,17 @@ AppearanceCatalog::AppearanceCatalog(GameTitle title, std::span<const Appearance
             if (!fits.insert(fitKey(key)).second)
                 throw Exception("MM8 appearance contract repeats an equipment fit");
         }
+        std::set<decltype(fitKey(AppearanceFitKey()))> hidden;
+        for (const auto &key : requirement.mayHide)
+            if (!fits.contains(fitKey(key)) || !hidden.insert(fitKey(key)).second)
+                throw Exception("MM8 appearance contract may hide only unique declared equipment sublayers");
+        std::set<int> requiredVisibleItems;
+        for (const auto &key : requirement.equipment)
+            if (!hidden.contains(fitKey(key)))
+                requiredVisibleItems.insert(key.nativeItem);
+        for (const auto &key : requirement.mayHide)
+            if (!requiredVisibleItems.contains(key.nativeItem))
+                throw Exception("MM8 appearance contract cannot permit every fit of one item to be hidden");
         if (!state->contracts.emplace(requirement.model.id, requirement).second)
             throw Exception("MM8 appearance needs one selected contract per model identity");
     }
@@ -176,7 +187,10 @@ AppearanceCatalog::AppearanceCatalog(GameTitle title, std::span<const Appearance
             requireFitKey(fit.key, poses);
             if (!expectedFits.erase(fitKey(fit.key)))
                 throw Exception("MM8 appearance model has missing, extra or repeated equipment fits");
-            if (fit.inventoryThumbnail) {
+            if (fit.hidden) {
+                if (!fit.layers.empty() || fit.inventoryThumbnail || std::ranges::find(contract->second.mayHide, fit.key) == contract->second.mayHide.end())
+                    throw Exception("MM8 appearance can omit only a contract-permitted sublayer without competing art");
+            } else if (fit.inventoryThumbnail) {
                 if (!fit.layers.empty() || !inside(*fit.inventoryThumbnail, model.canvas))
                     throw Exception("MM8 appearance inventory fallback needs one bounded rectangle and no fitted layers");
             } else {

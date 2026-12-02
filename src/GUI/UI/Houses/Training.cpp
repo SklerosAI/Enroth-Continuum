@@ -1,6 +1,5 @@
 #include <algorithm>
 #include <limits>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,10 +16,8 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Party.h"
 #include "Engine/Engine.h"
-#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ServiceRules.h"
-
-#include "Utility/Exception.h"
 
 static constexpr IndexedArray<int, HOUSE_FIRST_TRAINING_HALL, HOUSE_LAST_TRAINING_HALL> trainingHallMaxLevels = {
     {HOUSE_TRAINING_HALL_EMERALD_ISLAND, 5},
@@ -47,10 +44,7 @@ static int trainingMaxLevel(HouseId houseId) {
 static int mm8TrainingCost(const Character &character, const HouseData &house) {
     if (character.experience < 1000ull * character.uLevel * (character.uLevel + 1) / 2)
         return 0;
-    std::optional<int> nativeClass = mm8::nativeClass(character.classType);
-    if (!nativeClass)
-        throw Exception("MM8 training has no price for engine class {}", std::to_underlying(character.classType));
-    const int classFactor = *nativeClass % 2 + 1; // MM8 numbers each promoted class right after its base class.
+    const int classFactor = mm8::characterClassForm(character).rules.trainingFactor;
     const int price = character.uLevel * house.fPriceMultiplier * classFactor;
     return std::max(PriceCalculator::applyMerchantDiscount(&character, price), price / 3);
 }

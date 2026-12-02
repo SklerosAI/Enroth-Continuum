@@ -22,6 +22,8 @@
 
 #include "LocalizationEnums.h"
 
+class Character;
+
 class Localization {
  public:
     bool initialize();
@@ -94,6 +96,10 @@ class Localization {
     const std::string &classDescription(Class index) const {
         return minotaur::isMM7Class(index) ? minotaur::classDescription(index) : _classDescriptions[index];
     }
+
+    /** Resolves the selected MM8 class form; other titles retain their native class labels. */
+    const std::string &className(const Character &character) const;
+    const std::string &classDescription(const Character &character) const;
 
     const std::string &attributeName(Attribute index) const {
         return _attributeNames[index];
@@ -330,5 +336,6 @@ struct NPCData;
 
 std::string NameAndTitle(std::string_view name, std::string_view title);
 std::string NameAndTitle(std::string_view name, Class class_type);
+std::string NameAndTitle(const Character &character);
 std::string NameAndTitle(std::string_view name, NpcProfession profession);
 std::string NameAndTitle(NPCData *npc);

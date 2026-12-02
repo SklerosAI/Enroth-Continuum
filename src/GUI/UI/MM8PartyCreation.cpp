@@ -204,7 +204,7 @@ void GUIWindow_MM8PartyCreation::Update() {
     DrawTextInRect(_font.get(), {72, 78}, colorTable.White, name, 120, 0);
     if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS)
         DrawFlashingInputCursor(72 + _font->GetLineWidth(name), 78, _font.get(), frameRect);
-    DrawTextInRect(_font.get(), {70, 121}, colorTable.White, localization->className(hero.classType), 122, 1);
+    DrawTextInRect(_font.get(), {70, 121}, colorTable.White, localization->className(hero), 122, 1);
     DrawText(_font.get(), {78, 216}, colorTable.White, "<", frameRect);
     DrawText(_font.get(), {176, 216}, colorTable.White, ">", frameRect);
     DrawText(_font.get(), {154, 264}, colorTable.White, std::to_string(CharacterCreation_GetUnspentAttributePointCount()), frameRect);

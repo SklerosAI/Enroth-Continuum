@@ -13,6 +13,8 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/Objects/Character.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/mm7text_ru.h"
 #include "Engine/Tables/NPCTable.h"
@@ -28,6 +30,18 @@ Localization *localization = nullptr;
 
 const std::string &Localization::str(LstrId index) const {
     return this->_localizationStrings[index];
+}
+
+const std::string &Localization::className(const Character &character) const {
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        return mm8::characterClassForm(character).rules.name;
+    return className(character.classType);
+}
+
+const std::string &Localization::classDescription(const Character &character) const {
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        return mm8::characterClassForm(character).rules.description;
+    return classDescription(character.classType);
 }
 
 std::string Localization::expand(std::string_view str) const {
@@ -1493,6 +1507,11 @@ std::string NameAndTitle(std::string_view name, Class class_type) {
         name,
         localization->className(class_type)
     );
+}
+
+
+std::string NameAndTitle(const Character &character) {
+    return NameAndTitle(character.name, localization->className(character));
 }
 
 

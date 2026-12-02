@@ -1,5 +1,7 @@
 #include "MM8SessionResources.h"
 
+#include <atomic>
+#include <limits>
 #include <memory>
 #include <algorithm>
 #include <utility>
@@ -20,6 +22,16 @@
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+
+static uint64_t nextMM8ResourceGeneration() {
+    static std::atomic<uint64_t> sequence = 0;
+    uint64_t current = sequence.load(std::memory_order_relaxed);
+    do {
+        if (current == std::numeric_limits<uint64_t>::max())
+            throw Exception("MM8 resource generation exhausted");
+    } while (!sequence.compare_exchange_weak(current, current + 1, std::memory_order_relaxed));
+    return current + 1;
+}
 
 static MM8InventoryContext copyMM8InventoryDefinitions(const ItemTable &items) {
     std::vector<MM8InventoryItemDefinition> definitions;
@@ -93,12 +105,17 @@ MM8SessionResourceBundle::MM8SessionResourceBundle(GameTitle title, const MM8Ses
     if (title != GameTitle::MM8)
         throw Exception("MM8 session resources require the explicit MM8 title");
     _state = std::make_unique<State>(inputs);
+    _generation = nextMM8ResourceGeneration();
 }
 
 MM8SessionResourceBundle::~MM8SessionResourceBundle() = default;
 
 const MM8SessionResources &MM8SessionResourceBundle::view() const & {
     return _state->resources;
+}
+
+uint64_t MM8SessionResourceBundle::generation() const noexcept {
+    return _generation;
 }
 
 std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle title,

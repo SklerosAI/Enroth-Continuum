@@ -273,7 +273,7 @@ void GUIWindow_MM8AdventurersInn::Update() {
         render->DrawQuad2D(portrait, {0, 0, portrait->width(), portrait->height()}, {486, 56, 126, 146});
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, member.name, frameRect);
         DrawText(assets->pFontArrus.get(), {200, 80}, colorTable.White,
-            localization->expand(localization->className(member.classType)), frameRect);
+            localization->expand(localization->className(member)), frameRect);
         DrawText(assets->pFontArrus.get(), {200, 110}, colorTable.White,
             fmt::format("{}: {}\n{}: {}\n{}: {}", localization->str(LSTR_LEVEL), member.GetActualLevel(),
                 localization->str(LSTR_HIT_POINTS), member.health, localization->str(LSTR_SPELL_POINTS), member.mana), frameRect);

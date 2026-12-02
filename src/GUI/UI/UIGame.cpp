@@ -2060,7 +2060,7 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
             if (param < 0 || param >= std::ssize(pParty->pCharacters))
                 break;
             Character* character = &pParty->pCharacters[param];
-            engine->_statusBar->setPermanent(fmt::format("{}: {}", NameAndTitle(character->name, character->classType),
+            engine->_statusBar->setPermanent(fmt::format("{}: {}", NameAndTitle(*character),
                 localization->characterConditionName(character->GetMajorConditionIdx())));
             break;
         }

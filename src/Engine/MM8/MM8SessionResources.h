@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 #include "Engine/GameTitle.h"
@@ -60,11 +61,15 @@ class MM8SessionResourceBundle {
     const MM8SessionResources &view() const &;
     const MM8SessionResources &view() const && = delete;
 
+    /** Immutable process-local generation, distinct even when an allocator reuses a previous bundle address. */
+    uint64_t generation() const noexcept;
+
  private:
     friend std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionResourceBundle(GameTitle,
         const MM8SessionResourceInputs &, const FileSystem &, const mm8::CustomRecruitRules &);
     struct State;
     std::unique_ptr<State> _state;
+    uint64_t _generation = 0;
 };
 
 /** Reads the optional local manifest against copied selected resources before publishing a complete provider. */

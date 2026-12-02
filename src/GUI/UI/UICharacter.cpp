@@ -992,7 +992,7 @@ void GUIWindow_CharacterRecord::CharacterUI_AwardsTab_Draw(Character *player) {
     render->DrawQuad2D(ui_character_awards_background, isMM6 ? MM6_CHARACTER_TAB_BACKGROUND_POSITION : Pointi(8, 8));
 
     std::string str = fmt::format("{} {::}{}\f00000", localization->str(LSTR_AWARDS_FOR),
-                                  ui_character_header_text_color.tag(), NameAndTitle(player->name, player->classType));
+                                  ui_character_header_text_color.tag(), NameAndTitle(*player));
 
     GUIWindow::DrawText(assets->pFontArrus.get(), {24, 18}, colorTable.White, str, pGUIWindow_CurrentMenu->frameRect);
 
@@ -1833,7 +1833,7 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     auto str1 =
         fmt::format("{::}{}\f00000\r180{}: {::}{}\f00000\n\n\n",
                     ui_character_header_text_color.tag(),
-                    NameAndTitle(player->name, player->classType),
+                    NameAndTitle(*player),
                     localization->str(LSTR_SKILL_POINTS),
                     player->uSkillPoints ? ui_character_bonus_text_color.tag() : ui_character_default_text_color.tag(),
                     player->uSkillPoints);

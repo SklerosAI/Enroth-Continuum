@@ -1305,8 +1305,8 @@ void CharacterUI_StatsTab_ShowHint() {
             break;
 
         case 26:  // Class description
-            CharacterUI_DrawTooltip(localization->expand(localization->className(pParty->activeCharacter().classType)),
-                                    localization->classDescription(pParty->activeCharacter().classType));
+            CharacterUI_DrawTooltip(localization->expand(localization->className(pParty->activeCharacter())),
+                                    localization->classDescription(pParty->activeCharacter()));
             break;
 
         default:
@@ -1728,7 +1728,7 @@ void GameUI_CharacterQuickRecord_Draw(Recti window, int characterIndex) {
 
     // TODO(captainurist): do a 2nd rewrite here
     auto str =
-        fmt::format("{::}{}\f00000\n", ui_character_header_text_color.tag(), NameAndTitle(player->name, player->classType))
+        fmt::format("{::}{}\f00000\n", ui_character_header_text_color.tag(), NameAndTitle(*player))
         + fmt::format("{} : {::}{}\f00000 / {}\n",
                       localization->str(LSTR_HIT_POINTS),
                       UI_GetHealthManaAndOtherQualitiesStringColor(player->health, player->GetMaxHealth()).tag(),

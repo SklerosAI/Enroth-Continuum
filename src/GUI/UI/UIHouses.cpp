@@ -1138,7 +1138,7 @@ void GUIWindow_House::learnSkillsDialogue(Color selectColor) {
 
     if (!haveLearnableSkills) {
         Character &player = pParty->activeCharacter();
-        std::string str = localization->format(LSTR_SEEK_KNOWLEDGE_ELSEWHERE_S_THE_S, player.name, localization->className(player.classType));
+        std::string str = localization->format(LSTR_SEEK_KNOWLEDGE_ELSEWHERE_S_THE_S, player.name, localization->className(player));
         str = str + "\n \n" + localization->str(LSTR_I_CAN_OFFER_YOU_NOTHING_FURTHER);
 
         int text_height = assets->pFontArrus->CalcTextHeight(str, dialogue.w, 0);

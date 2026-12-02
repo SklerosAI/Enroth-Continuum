@@ -150,7 +150,12 @@ no effective mastery while preserving learned state. The Three Rings apply their
 after natural rank caps, including a class cap of zero. They preserve learned mastery when granting positive ranks.
 These consumer changes await central batch validation.
 
-These helpers do not yet register a playable class. Session publication, class manifest loading, live teacher UI
+The source UI adapters resolve a character's exact form for labels, descriptions, training factors and mastery
+colors. Promotion guidance follows explicit catalog edges. Teacher quotes retain the form identity and immutable
+resource generation, and refuse a purchase after either changes, including replacement at the same bundle address.
+These consumers are part of the pending integration batch and do not activate production class-file admission.
+
+These helpers do not yet register a playable class. Session publication, class manifest loading
 and explicit promotion actions still need complete integration before a registered class is admitted.
 Native-compatible recruits remain the available path.
 

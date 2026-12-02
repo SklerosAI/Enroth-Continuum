@@ -32,7 +32,9 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8Classes.h"
-#include "Engine/MM8/MM8ClassRules.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Random/Random.h"
@@ -879,11 +881,14 @@ Color GetSkillColor(const Character &character, Skill uPlayerSkillType, Mastery 
     if (engine->gameTitle() == GameTitle::MM8) {
         if (character.maxSkillMastery(uPlayerSkillType) >= skill_mastery)
             return ui_character_skillinfo_can_learn;
-        const auto nativeClass = mm8::nativeClass(character.classType);
         const auto nativeSkill = mm8::nativeSkill(uPlayerSkillType);
-        if (nativeClass && nativeSkill && *nativeClass % 2 == 0 &&
-            mm8::classRules().masteryCaps[*nativeClass + 1][*nativeSkill] >= static_cast<int>(skill_mastery))
-            return ui_character_skillinfo_can_learn_gm;
+        if (nativeSkill) {
+            const auto &form = mm8::characterClassForm(character);
+            const auto &catalog = *engine->_mm8SessionResources->view().classForms;
+            for (const auto &promotion : form.promotions)
+                if (catalog.resolve(promotion.target.nativeShadow, promotion.target.form).rules.masteryCaps[*nativeSkill] >= static_cast<int>(skill_mastery))
+                    return ui_character_skillinfo_can_learn_gm;
+        }
         return ui_character_skillinfo_cant_learn;
     }
 

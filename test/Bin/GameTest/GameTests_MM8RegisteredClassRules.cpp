@@ -1,7 +1,20 @@
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <string>
 #include <utility>
+
+#include "Engine/Localization.h"
+
+#include "Engine/MM8/MM8MasteryTraining.h"
+
+#include "Engine/Objects/Actor.h"
+
+#include "GUI/GUIButton.h"
+
+#include "GUI/UI/NPCTopics.h"
+
+#include "GUI/UI/UIHouses.h"
 
 #include "Testing/Game/GameTest.h"
 
@@ -63,6 +76,7 @@ static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool wi
     custom.rules = native.classForms->resolve(4).rules;
     custom.rules.name = "Synthetic registered knight";
     custom.rules.description = "A copied-provider counterexample, not a production class manifest.";
+    custom.rules.trainingFactor = 7;
     custom.rules.hpBase = 123;
     custom.rules.hpPerLevel = 7;
     custom.rules.spBase = 31;
@@ -85,7 +99,12 @@ static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool wi
     grounded.identity = {14, mm8::ClassFormRef{"test.forms:grounded-dragon", registeredVersion}};
     grounded.rules = native.classForms->resolve(14).rules;
     grounded.rules.primaryAttack = mm8::ClassPrimaryAttackPolicy::CLASS_PRIMARY_ATTACK_EQUIPPED_WEAPON;
-    const std::array definitions = {custom, grounded};
+    auto promoted = custom;
+    promoted.identity = {5, mm8::ClassFormRef{"test.forms:explicit-promotion", registeredVersion}};
+    promoted.rules.name = "Synthetic explicit promotion";
+    promoted.rules.masteryCaps[*mm8::nativeSkill(SKILL_LIGHT)] = 4;
+    custom.promotions.push_back({promoted.identity});
+    const std::array definitions = {custom, grounded, promoted};
     const mm8::ClassFormCatalog catalog(GameTitle::MM8, copied, definitions);
     const Blob games = dfs->read("data/games.lod");
     MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
@@ -188,6 +207,12 @@ GAME_TEST(MM8RegisteredClassRules, ActualGettersUseRegisteredRulesRatherThanTheK
         EXPECT_NE(hero.GetMaxMana(), nativeMana);
         EXPECT_EQ(hero.maxSkillMastery(SKILL_FIRE), MASTERY_GRANDMASTER);
         EXPECT_EQ(hero.maxSkillMastery(SKILL_SWORD), MASTERY_NONE);
+        EXPECT_EQ(localization->className(hero), "Synthetic registered knight");
+        EXPECT_EQ(localization->classDescription(hero), "A copied-provider counterexample, not a production class manifest.");
+        EXPECT_EQ(NameAndTitle(hero), NameAndTitle(hero.name, "Synthetic registered knight"));
+        EXPECT_EQ(GetSkillColor(hero, SKILL_FIRE, MASTERY_GRANDMASTER), ui_character_skillinfo_can_learn);
+        EXPECT_EQ(GetSkillColor(hero, SKILL_LIGHT, MASTERY_GRANDMASTER), ui_character_skillinfo_can_learn_gm);
+        EXPECT_EQ(GetSkillColor(hero, SKILL_SWORD, MASTERY_MASTER), ui_character_skillinfo_cant_learn);
         EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue(2, MASTERY_GRANDMASTER));
         EXPECT_EQ(hero.getActualSkillValue(SKILL_DRAGON_ABILITY), CombinedSkillValue(7, MASTERY_GRANDMASTER));
         EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
@@ -222,6 +247,8 @@ GAME_TEST(MM8RegisteredClassRules, InvalidIdentityOrMissingProviderRefusesWithou
         ScopeGuard validBeforeDrawing([&] { hero.classType = CLASS_MM8_KNIGHT; hero.mm8ClassForm.reset(); });
         const auto refuses = [&] {
             const Character before = hero;
+            EXPECT_THROW(localization->className(hero), Exception);
+            EXPECT_THROW(localization->classDescription(hero), Exception);
             EXPECT_THROW(hero.GetMaxHealth(), Exception);
             EXPECT_THROW(hero.GetMaxMana(), Exception);
             EXPECT_THROW(hero.maxSkillMastery(SKILL_FIRE), Exception);
@@ -333,4 +360,124 @@ GAME_TEST(MM8RegisteredClassRules, EquipmentAndPrimaryAttacksSeparateClassRulesF
         hero.uCurrentFace = 0;
         EXPECT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(1)));
     });
+}
+
+GAME_TEST(MM8RegisteredClassRules, TrainingHallChargesTheRegisteredFactorRatherThanTheWireShadowTier) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+    hero.experience = 1000;
+    pParty->SetGold(10000, true);
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(12872, 4680, 736), 90);
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    EXPECT_EQ(hero.uLevel, 2);
+    EXPECT_EQ(pParty->uNumGold, 9930); // Native Knight shadow factor1 would charge10. Registered factor7 charges70.
+    EXPECT_EQ(hero.mm8ClassForm, (mm8::ClassFormRef{registeredId, registeredVersion}));
+}
+
+static std::array<unsigned int, 6> registeredTeacherEvents(const NPCData &npc) {
+    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+        npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+}
+
+static void pressRegisteredTeacherTopic(EngineController &game, DialogueId topic) {
+    ASSERT_NE(pDialogueWindow, nullptr);
+    std::string id;
+    for (const GUIButton *button : pDialogueWindow->vButtons)
+        if ((button->msg == UIMSG_SelectNPCDialogueOption || button->msg == UIMSG_SelectHouseNPCDialogueOption) &&
+            button->msg_param == std::to_underlying(topic))
+            id = button->id;
+    ASSERT_FALSE(id.empty());
+    game.pressGuiButton(id);
+    game.tick();
+}
+
+static void openRegisteredFireTeacher(EngineController &game) {
+    int npcId = -1;
+    for (size_t i = 1; i < pNPCStats->pNPCData.size(); ++i)
+        if (std::ranges::contains(registeredTeacherEvents(pNPCStats->pNPCData[i]), 336)) {
+            npcId = i;
+            break;
+        }
+    ASSERT_GE(npcId, 0);
+    // Surface fixture: actual teacher definition/topic, attached to an existing friendly actor for bounded input.
+    auto actor = std::ranges::find_if(pActors, [](const Actor &candidate) {
+        return candidate.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && candidate.aiState == Standing;
+    });
+    ASSERT_NE(actor, pActors.end());
+    actor->npcId = npcId;
+    game.teleportTo(engine->_currentLoadedMapId, actor->pos - Vec3f(180, 0, 0), 0);
+    game.pointMouseAtActor(actor->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    const auto fields = registeredTeacherEvents(pNPCStats->pNPCData[npcId]);
+    const auto found = std::ranges::find(fields, 336);
+    ASSERT_NE(found, fields.end());
+    pressRegisteredTeacherTopic(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + (found - fields.begin())));
+}
+
+static void replaceRegisteredProviderAtSameAddress() {
+    // Keep a complete independent provider alive while reconstructing the selected bundle at its old address.
+    // This isolates the generation fence from the older raw-pointer comparison in a queued teacher offer.
+    auto copied = registeredClassProvider();
+    const auto &view = copied->view();
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, view.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = view.additionalNpcDomains;
+    inputs.forkContext = view.forkContext;
+    inputs.customRecruits = view.customRecruits;
+    inputs.classForms = view.classForms;
+    auto *address = engine->_mm8SessionResources.release();
+    std::destroy_at(address);
+    try {
+        engine->_mm8SessionResources.reset(std::construct_at(address, GameTitle::MM8, inputs));
+    } catch (...) {
+        ::operator delete(address);
+        throw;
+    }
+    EXPECT_EQ(engine->_mm8SessionResources.get(), address);
+}
+
+GAME_TEST(MM8RegisteredClassRules, TeacherUsesRegisteredCapsAndRefusesAChangedIdentityOrResourceGeneration) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    for (int scenario = 0; scenario < 3; ++scenario) {
+        auto &hero = pParty->pCharacters[0];
+        hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+        hero.setSkillValue(SKILL_FIRE, CombinedSkillValue::novice(4));
+        pParty->SetGold(10000, true);
+        openRegisteredFireTeacher(game);
+        if (scenario == 1) {
+            hero.mm8ClassForm.reset(); // Same roster, class byte, learned skill and gold, but different rules identity.
+        } else if (scenario == 2) {
+            const auto oldGeneration = engine->_mm8SessionResources->generation();
+            replaceRegisteredProviderAtSameAddress();
+            EXPECT_GT(engine->_mm8SessionResources->generation(), oldGeneration);
+        }
+        pressRegisteredTeacherTopic(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        if (scenario == 0) {
+            EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(4, MASTERY_EXPERT));
+            EXPECT_EQ(pParty->uNumGold, 10000 - mm8::masteryTrainingRules().fees[12][0]);
+        } else {
+            EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue::novice(4));
+            EXPECT_EQ(pParty->uNumGold, 10000);
+        }
+        game.goToGame();
+    }
 }

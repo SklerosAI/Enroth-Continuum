@@ -147,7 +147,7 @@ void TestController::prepareForNextTestInternal() {
         if (_disposableMm7Profile && _disposableMm7Marker == ".codex-mm8-disposable-profile" && entry.name == ".enroth-mm8-profile")
             continue; // MM8's validated startup registry retains this title marker across the isolated test reset.
         if (_preserveMM8CustomManifest && _disposableMm7Profile && _disposableMm7Marker == ".codex-mm8-disposable-profile" && entry.name == "mods")
-            continue; // Only exact custom-profile filters retain the manifest tree checked before engine startup.
+            continue; // Exact custom/class-pack filters retain only the manifest tree checked before engine startup.
         if (_preserveDisposableMm7Save && entry.name == "saves")
             continue;
         ufs->remove(entry.name);

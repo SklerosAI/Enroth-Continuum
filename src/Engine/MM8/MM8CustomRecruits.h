@@ -12,8 +12,7 @@
 #include <vector>
 
 #include "Engine/MM8/MM8CharacterIdentity.h"
-#include "Engine/MM8/MM8ClassRules.h"
-#include "Engine/MM8/MM8CombatRules.h"
+#include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8RecruitCatalog.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/CombinedSkillValue.h"
@@ -39,7 +38,8 @@ struct CustomRecruitDefinition {
     RecruitIdentity identity;
     std::string name;
     std::string biography;
-    Class classType = CLASS_MM8_KNIGHT;
+    Class classType = CLASS_MM8_KNIGHT; // Native wire shadow; never the rules source for a registered form.
+    std::optional<ClassFormRef> classForm;
     int portrait = 0;
     int voice = 0;
     int level = 1;
@@ -63,15 +63,13 @@ struct CustomRecruitInstance {
     uint32_t definitionVersion = 1;
 };
 
-/** Copied native rules for a fully rested initial body; no live engine, hired NPCs, items or RNG are consulted. */
+/** One copied mechanics source for a NEW body. Empty rules are valid only with an absent/empty recruit provider. */
 struct CustomRecruitRules {
-    ClassRules classes;
-    CombatRules combat;
-    std::array<int, kSkillCount> effectiveSkillCaps = {}; // Native skill order; copied from selected runtime rules.
+    std::optional<ClassFormCatalog> classForms;
     int initialYear = 1172;
 };
 
-/** Copied, validated external definitions and immutable fresh templates; no mutable runtime Character store. */
+/** Copied, validated external definitions and factory rules; no mutable runtime Character store. */
 class CustomRecruitCatalog {
  public:
     CustomRecruitCatalog() = default;
@@ -94,7 +92,7 @@ class CustomRecruitCatalog {
 /** Validate the complete actual1172 new-game batch without changing any live owner or consuming RNG. */
 void validateCustomRecruitNewGame(const CustomRecruitCatalog &catalog, const MM8ExtendedCharacterContext &context);
 
-/** Strict versioned JSON with native-compatible existing classes/portraits and an explicit empty equipment policy. */
+/** Strict versioned JSON with checked native shadows, optional classForm{id,version}, and explicit empty equipment. */
 CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules);
 /** Missing manifest means an empty catalog; malformed present files refuse, never silently disable their instances. */
 CustomRecruitCatalog loadCustomRecruitCatalog(const FileSystem &files, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules);

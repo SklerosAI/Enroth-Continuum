@@ -9,10 +9,12 @@
 
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Json/Json.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -32,8 +34,8 @@ static MM8ExtendedCharacterContext recruitContext() {
         MM8CharacterPresentationContext(GameTitle::MM8, expressions, frames), MM8BeaconContext(GameTitle::MM8, 20, maps)};
 }
 
-static mm8::CustomRecruitRules recruitRules() {
-    mm8::CustomRecruitRules rules;
+static mm8::ClassFormNativeContext recruitNativeContext() {
+    mm8::ClassFormNativeContext rules;
     for (auto &caps : rules.classes.masteryCaps)
         caps.fill(4);
     rules.classes.hpBase.fill(10);
@@ -41,11 +43,22 @@ static mm8::CustomRecruitRules recruitRules() {
     rules.classes.spBase.fill(5);
     rules.classes.spPerLevel.fill(3);
     rules.classes.manaAttribute.fill(mm8::ManaAttribute::Intellect);
-    rules.effectiveSkillCaps.fill(60);
+    rules.effectiveRankCaps.fill(60);
     rules.combat.ageThresholds = {50, 100, 150, 65535};
     for (auto &percent : rules.combat.ageStatPercent)
         percent.fill(100);
     rules.combat.statBonusSteps[0] = {10, 2};
+    for (size_t cls = 0; cls < rules.names.size(); ++cls) {
+        rules.names[cls] = "Synthetic native " + std::to_string(cls);
+        for (auto &stat : rules.classes.startingStats[cls])
+            stat = {10, 30, 1, 1};
+    }
+    return rules;
+}
+
+static mm8::CustomRecruitRules recruitRules(const mm8::ClassFormNativeContext &native = recruitNativeContext()) {
+    mm8::CustomRecruitRules rules;
+    rules.classForms.emplace(GameTitle::MM8, native, std::span<const mm8::ClassFormDefinition>());
     return rules;
 }
 
@@ -115,12 +128,13 @@ UNIT_TEST(MM8CustomRecruits, DefinitionInsertionOrderDoesNotChangeInstancesOrRet
 
 UNIT_TEST(MM8CustomRecruits, CopiedEffectiveCapsAgeAndOptionalOverridesControlFreshResources) {
     const auto context = recruitContext();
-    auto rules = recruitRules();
+    auto native = recruitNativeContext();
     auto definition = recruitDefinition();
     definition.skills[0].value = CombinedSkillValue(63, MASTERY_GRANDMASTER);
-    rules.effectiveSkillCaps[27] = 12;
+    native.effectiveRankCaps[27] = 12;
+    native.combat.ageStatPercent[3][1] = 50;
+    auto rules = recruitRules(native);
     rules.initialYear = 1230;
-    rules.combat.ageStatPercent[3][1] = 50;
     const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
     const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, rules);
     EXPECT_EQ(catalog.initialBody("test:knight").health(), 10 + 2 * (3 + 12 * 5));
@@ -187,11 +201,12 @@ UNIT_TEST(MM8CustomRecruits, InitialBatchMustFitTheActualDurableExtensionBeforeA
 
 UNIT_TEST(MM8CustomRecruits, ExplicitCurrentYearChangesOnlyNewBodyAgeBasedVitals) {
     const auto context = recruitContext();
-    auto rules = recruitRules();
-    rules.combat.ageStatPercent[3] = {100, 50, 25, 10};
-    rules.combat.ageStatPercent[1] = {100, 50, 25, 10};
-    rules.combat.statBonusSteps[0] = {10, 2};
-    rules.combat.statBonusSteps[1] = {5, 1};
+    auto native = recruitNativeContext();
+    native.combat.ageStatPercent[3] = {100, 50, 25, 10};
+    native.combat.ageStatPercent[1] = {100, 50, 25, 10};
+    native.combat.statBonusSteps[0] = {10, 2};
+    native.combat.statBonusSteps[1] = {5, 1};
+    const auto rules = recruitRules(native);
     auto definition = recruitDefinition();
     definition.birthYear = 1156;
     const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
@@ -226,10 +241,11 @@ UNIT_TEST(MM8CustomRecruits, FutureBirthAndVitalOverridesValidateStructurallyWit
 
 UNIT_TEST(MM8CustomRecruits, OlderCampaignCanAdmitAnOverrideThatIsIllegalAtTheNewGameEpoch) {
     const auto context = recruitContext();
-    auto rules = recruitRules();
-    rules.combat.ageStatPercent[1] = {50, 100, 100, 100}; // Explicit copied rule where intellect improves with age.
-    rules.combat.statBonusSteps[0] = {10, 2};
-    rules.combat.statBonusSteps[1] = {5, 1};
+    auto native = recruitNativeContext();
+    native.combat.ageStatPercent[1] = {50, 100, 100, 100}; // Explicit copied rule where intellect improves with age.
+    native.combat.statBonusSteps[0] = {10, 2};
+    native.combat.statBonusSteps[1] = {5, 1};
+    auto rules = recruitRules(native);
     auto definition = recruitDefinition();
     definition.birthYear = 1156;
     definition.mana = 28; // Actual maxima:26 at1172,29 at1206. Structural samples must not reject this override.
@@ -240,8 +256,193 @@ UNIT_TEST(MM8CustomRecruits, OlderCampaignCanAdmitAnOverrideThatIsIllegalAtTheNe
     EXPECT_EQ(body.character->mana, 28);
     definition.mana.reset();
     definition.health = 35;
-    rules.combat.ageStatPercent[3] = {100, 50, 25, 10};
+    native.combat.ageStatPercent[3] = {100, 50, 25, 10};
+    rules = recruitRules(native);
     const mm8::CustomRecruitCatalog laterInvalid(std::span(&definition, 1), instances, context, rules);
     mm8::validateCustomRecruitNewGame(laterInvalid, context); //36 max at1172.
     EXPECT_THROW(mm8::makeCustomRecruitAtYear(laterInvalid, {"test:hero", "test:knight", 3, 50}, context, 1206), Exception); //34 max.
+}
+
+static mm8::CustomRecruitRules registeredRecruitRules() {
+    auto native = recruitNativeContext();
+    native.classes.masteryCaps[4][12] = 0; // The wire shadow forbids Fire, while its registered form will allow it.
+    native.combat.statBonusSteps[0] = {18, 2};
+    native.combat.statBonusSteps[1] = {15, 1};
+    native.combat.ageStatPercent[3] = {100, 50, 25, 10};
+    native.combat.ageStatPercent[2] = {100, 50, 25, 10};
+    const mm8::ClassFormCatalog templates(GameTitle::MM8, native, {});
+    mm8::ClassFormDefinition form;
+    form.identity = {4, mm8::ClassFormRef{"test:dragoon", 7}};
+    form.rules = templates.resolve(4).rules;
+    form.rules.name = "Synthetic Dragoon";
+    form.rules.hpBase = 20;
+    form.rules.hpPerLevel = 7;
+    form.rules.spBase = 8;
+    form.rules.spPerLevel = 6;
+    form.rules.manaAttribute = mm8::ManaAttribute::Personality;
+    form.rules.masteryCaps.fill(0);
+    for (int skill : {12, 27, 28})
+        form.rules.masteryCaps[skill] = 4;
+    form.rules.effectiveRankCaps[27] = 3;
+    form.rules.effectiveRankCaps[28] = 4;
+    form.rules.startingSkills.fill(2); // These creation defaults must NOT grant a recruit learned skills.
+    for (auto &stat : form.rules.startingStats)
+        stat.base = 25;
+    mm8::CustomRecruitRules result;
+    result.classForms.emplace(GameTitle::MM8, native, std::array{form});
+    return result;
+}
+
+static mm8::CustomRecruitDefinition registeredRecruit() {
+    auto result = recruitDefinition();
+    result.classForm = mm8::ClassFormRef{"test:dragoon", 7};
+    result.stats[3] = 18;
+    result.stats[2] = 15;
+    result.skills = {{SKILL_BODYBUILDING, CombinedSkillValue(10, MASTERY_EXPERT)},
+                     {SKILL_MEDITATION, CombinedSkillValue(10, MASTERY_GRANDMASTER)},
+                     {SKILL_FIRE, CombinedSkillValue(1, MASTERY_NOVICE)}};
+    result.spells = {*mm8::engineSpell(1)};
+    return result;
+}
+
+UNIT_TEST(MM8CustomRecruits, RegisteredFormUsesOwnGrowthManaAndEffectiveRanksWhileRawShadowStaysNative) {
+    const auto context = recruitContext();
+    const auto definition = registeredRecruit();
+    auto rules = registeredRecruitRules();
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, rules);
+    const auto result = mm8::makeCustomRecruit(catalog, {"test:hero", "test:knight", 3, 50}, context);
+    // HP20+7*(level3+EnduranceBonus2+ExpertBodybuilding(min(10,3)*2))=97.
+    // SP8+6*(level3+PersonalityBonus1+GMMeditation(min(10,4)*5))=152.
+    EXPECT_EQ(result.character->health, 97);
+    EXPECT_EQ(result.character->mana, 152);
+    EXPECT_EQ(result.backing->body.health(), 97);
+    EXPECT_EQ(result.backing->body.mana(), 152);
+    EXPECT_EQ(result.backing->body.classType(), CLASS_MM8_KNIGHT);
+    EXPECT_EQ(result.character->classType, CLASS_MM8_KNIGHT);
+    EXPECT_EQ(result.character->mm8ClassForm, definition.classForm);
+    EXPECT_EQ(result.character->getSkillValue(SKILL_BODYBUILDING).level(), 10); // Clamp does not rewrite learned state.
+    EXPECT_EQ(result.character->getSkillValue(SKILL_MEDITATION).level(), 10);
+    EXPECT_FALSE(result.character->getSkillValue(SKILL_SWORD));
+    EXPECT_EQ(result.character->_stats[ATTRIBUTE_MIGHT], 10); // No implicit creation defaults/starter grants.
+    EXPECT_TRUE(result.character->knowsSpell(*mm8::engineSpell(1)));
+    rules.classForms.reset();
+    EXPECT_EQ(catalog.initialBody("test:knight").health(), 97); // The selected catalog was deeply copied.
+    EXPECT_EQ(catalog.findDefinition("test:knight")->classForm, definition.classForm);
+}
+
+UNIT_TEST(MM8CustomRecruits, NativeSixteenInitialVitalsRemainParityIdenticalWithExplicitNativeIdentity) {
+    auto native = recruitNativeContext();
+    native.combat.statBonusSteps[0] = {10, 2};
+    for (int cls = 0; cls < 16; ++cls) {
+        native.classes.hpBase[cls] = 10 + cls;
+        native.classes.hpPerLevel[cls] = 1 + cls;
+        native.classes.spBase[cls] = 20 + cls;
+        native.classes.spPerLevel[cls] = 2 + cls;
+        native.classes.manaAttribute[cls] = cls % 3 == 0 ? mm8::ManaAttribute::None :
+            cls % 3 == 1 ? mm8::ManaAttribute::Intellect : mm8::ManaAttribute::Personality;
+    }
+    const auto context = recruitContext();
+    const auto rules = recruitRules(native);
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    for (int cls = 0; cls < 16; ++cls) {
+        auto definition = recruitDefinition();
+        definition.classType = *mm8::engineClass(cls);
+        const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, rules);
+        const auto result = mm8::makeCustomRecruit(catalog, {"test:hero", "test:knight", 3, 50}, context);
+        EXPECT_EQ(result.character->health, 10 + cls + (1 + cls) * (3 + 2 + 4 * 2));
+        EXPECT_EQ(result.character->mana, cls % 3 == 0 ? 0 : 20 + cls + (2 + cls) * (3 + 2 + 3));
+        EXPECT_EQ(result.character->classType, definition.classType);
+        EXPECT_FALSE(result.character->mm8ClassForm);
+    }
+}
+
+UNIT_TEST(MM8CustomRecruits, RegisteredCapsAndSpellsRefuseByFormRatherThanItsMorePermissiveShadow) {
+    const auto context = recruitContext();
+    const auto rules = registeredRecruitRules();
+    const auto original = registeredRecruit();
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const mm8::CustomRecruitCatalog retained(std::span(&original, 1), instances, context, rules);
+    auto bad = original;
+    bad.skills.push_back({SKILL_SWORD, CombinedSkillValue(1, MASTERY_NOVICE)});
+    EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&bad, 1), instances, context, rules), Exception);
+    bad = original;
+    bad.spells.push_back(*mm8::engineSpell(12)); // Air is available to the synthetic shadow, not the form.
+    EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&bad, 1), instances, context, rules), Exception);
+    bad = original;
+    bad.classForm.reset(); // The shadow's Fire cap is0, so this learned Fire skill cannot be initialized.
+    EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&bad, 1), instances, context, rules), Exception);
+    for (const mm8::ClassFormRef &ref : std::array{mm8::ClassFormRef{"test:missing", 7}, mm8::ClassFormRef{"test:dragoon", 8}}) {
+        bad = original;
+        bad.classForm = ref;
+        EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&bad, 1), instances, context, rules), Exception);
+    }
+    bad = original;
+    bad.classType = CLASS_MM8_CHAMPION;
+    EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&bad, 1), instances, context, rules), Exception);
+    EXPECT_EQ(retained.initialBody("test:knight").health(), 97);
+}
+
+UNIT_TEST(MM8CustomRecruits, RegisteredNewBodyYearAndWoundedOverridesRemainSeparateFromStructuralDefaults) {
+    const auto context = recruitContext();
+    const auto rules = registeredRecruitRules();
+    auto definition = registeredRecruit();
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    const MM8ForkCharacterBinding binding{"test:hero", "test:knight", 3, 50};
+    const mm8::CustomRecruitCatalog catalog(std::span(&definition, 1), instances, context, rules);
+    const auto older = mm8::makeCustomRecruitAtYear(catalog, binding, context, 1206);
+    EXPECT_EQ(older.character->health, 83);
+    EXPECT_EQ(older.character->mana, 146);
+    EXPECT_EQ(older.character->mm8ClassForm, definition.classForm);
+    EXPECT_EQ(catalog.initialBody("test:knight").health(), 97);
+    definition.health = 96;
+    definition.mana = 150;
+    const mm8::CustomRecruitCatalog wounded(std::span(&definition, 1), instances, context, rules);
+    mm8::validateCustomRecruitNewGame(wounded, context);
+    EXPECT_EQ(mm8::makeCustomRecruit(wounded, binding, context).character->health, 96);
+    EXPECT_THROW(mm8::makeCustomRecruitAtYear(wounded, binding, context, 1206), Exception);
+    definition.health = 98;
+    const mm8::CustomRecruitCatalog invalidNow(std::span(&definition, 1), instances, context, rules);
+    EXPECT_THROW(mm8::validateCustomRecruitNewGame(invalidNow, context), Exception);
+    definition.health = 7;
+    definition.mana = 0;
+    const mm8::CustomRecruitCatalog injured(std::span(&definition, 1), instances, context, rules);
+    const auto injuredBody = mm8::makeCustomRecruit(injured, binding, context);
+    EXPECT_EQ(injuredBody.character->health, 7);
+    EXPECT_EQ(injuredBody.character->mana, 0);
+}
+
+UNIT_TEST(MM8CustomRecruits, StrictClassFormManifestAndMissingRulesCannotFallBackToNativeMechanics) {
+    const auto context = recruitContext();
+    const auto rules = registeredRecruitRules();
+    auto source = Json::parse(manifest());
+    source["definitions"][0]["skills"] = Json::array();
+    source["definitions"][0]["classForm"] = {{"id", "test:dragoon"}, {"version", 7}};
+    const auto provider = mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, rules);
+    const auto created = mm8::makeCustomRecruit(provider, {"test:hero", "test:knight", 3, 50}, context);
+    EXPECT_EQ(created.character->mm8ClassForm, (std::optional<mm8::ClassFormRef>(mm8::ClassFormRef{"test:dragoon", 7})));
+    EXPECT_EQ(created.character->health, 41); // Defaultstats10, no stat bonus or implicit Bodybuilding.
+    EXPECT_FALSE(created.character->getSkillValue(SKILL_BODYBUILDING));
+    std::vector<Json> invalid;
+    for (const Json &value : std::vector<Json>{nullptr, Json::array(), {{"id", "test:dragoon"}},
+        {{"id", "test:dragoon"}, {"version", 7}, {"shadow", 4}}, {{"id", "test:dragoon"}, {"version", 0}},
+        {{"id", "test:dragoon"}, {"version", 1.0}}, {{"id", "test:dragoon"}, {"version", UINT64_MAX}}}) {
+        invalid.push_back(source);
+        invalid.back()["definitions"][0]["classForm"] = value;
+    }
+    for (const Json &bad : invalid)
+        EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(bad.dump()), context, rules), Exception);
+    std::string duplicate = source.dump();
+    const auto position = duplicate.find("\"version\":7");
+    ASSERT_NE(position, std::string::npos);
+    duplicate.replace(position, 11, "\"version\":7,\"version\":7");
+    EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(duplicate), context, rules), Exception);
+    EXPECT_THROW(mm8::parseCustomRecruitCatalog(Blob::fromString(source.dump()), context, recruitRules()), Exception);
+    const auto definition = registeredRecruit();
+    const std::array instances = {mm8::CustomRecruitInstance{"test:hero", "test:knight", 3}};
+    EXPECT_THROW(mm8::CustomRecruitCatalog(std::span(&definition, 1), instances, context, {}), Exception);
+    const mm8::CustomRecruitCatalog absent;
+    EXPECT_TRUE(absent.instances().empty());
+    MemoryFileSystem files("missing class/recruit provider");
+    EXPECT_TRUE(mm8::loadCustomRecruitCatalog(files, context, {}).instances().empty());
 }

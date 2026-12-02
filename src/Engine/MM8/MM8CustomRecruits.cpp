@@ -27,53 +27,54 @@
 
 namespace mm8 {
 
-static int skillContribution(const CustomRecruitDefinition &definition, Skill skill, const CustomRecruitRules &rules) {
+static int skillContribution(const CustomRecruitDefinition &definition, Skill skill, const ClassFormRules &rules) {
     const auto found = std::ranges::find(definition.skills, skill, &CustomRecruitSkill::skill);
     if (found == definition.skills.end())
         return 0;
     constexpr std::array<int, 5> multipliers = {0, 1, 2, 3, 5};
     const int native = *nativeSkill(skill);
-    return std::min(found->value.level(), rules.effectiveSkillCaps[native]) * multipliers[std::to_underlying(found->value.mastery())];
+    return std::min(found->value.level(), rules.effectiveRankCaps[native]) * multipliers[std::to_underlying(found->value.mastery())];
 }
 
-static int initialParameterBonus(const CustomRecruitDefinition &definition, int stat, const CustomRecruitRules &rules) {
-    const int age = rules.initialYear - definition.birthYear;
+static int initialParameterBonus(const CustomRecruitDefinition &definition, int stat, const CombatRules &rules, int currentYear) {
+    const int age = currentYear - definition.birthYear;
     int percent = 100;
-    for (size_t bracket = 0; bracket < rules.combat.ageThresholds.size(); ++bracket) {
-        if (age < rules.combat.ageThresholds[bracket]) {
-            percent = rules.combat.ageStatPercent[stat][bracket];
+    for (size_t bracket = 0; bracket < rules.ageThresholds.size(); ++bracket) {
+        if (age < rules.ageThresholds[bracket]) {
+            percent = rules.ageStatPercent[stat][bracket];
             break;
         }
     }
     const int64_t value = int64_t(definition.stats[stat]) * percent / 100;
-    for (const auto &step : rules.combat.statBonusSteps)
+    for (const auto &step : rules.statBonusSteps)
         if (value >= step.threshold)
             return step.bonus;
     throw Exception("MM8 custom recruit stat rules have no terminal threshold");
 }
 
-static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &definition, const CustomRecruitRules &rules) {
+static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &definition, const CustomRecruitRules &rules, int currentYear) {
+    if (!rules.classForms)
+        throw Exception("MM8 custom recruit factory requires a copied class catalog");
     const auto native = nativeClass(definition.classType);
     if (!native || definition.level < 1 || definition.level > UINT16_MAX || definition.birthYear < 0 ||
-        definition.birthYear > rules.initialYear || definition.hireCost < 0 || definition.experience < 0 ||
+        definition.birthYear > currentYear || definition.hireCost < 0 || definition.experience < 0 ||
         (definition.requiredQuestBit && (*definition.requiredQuestBit < 1 || *definition.requiredQuestBit > 512)))
         throw Exception("MM8 custom recruit has invalid class, progression or hiring rules");
-    if (rules.initialYear < 1172 || rules.initialYear > 100000 || rules.combat.statBonusSteps.back().threshold != 0)
+    if (currentYear < 1172 || currentYear > 100000)
         throw Exception("MM8 custom recruit needs matching copied calendar and stat rules");
-    for (int cap : rules.effectiveSkillCaps)
-        if (cap < 0 || cap > 63)
-            throw Exception("MM8 custom recruit effective skill cap is outside the native rank domain");
+    const auto &classRules = rules.classForms->resolve(*native, definition.classForm).rules;
+    const auto &combat = rules.classForms->combatRules();
     std::set<Skill> skills;
     for (const auto &learned : definition.skills) {
         const auto nativeSkillId = nativeSkill(learned.skill);
         if (!nativeSkillId || !learned.value || !skills.insert(learned.skill).second ||
-            std::to_underlying(learned.value.mastery()) > rules.classes.masteryCaps[*native][*nativeSkillId])
+            std::to_underlying(learned.value.mastery()) > classRules.masteryCaps[*nativeSkillId])
             throw Exception("MM8 custom recruit has duplicate, unavailable or unsupported learned skills");
     }
     std::set<SpellId> spells;
     for (SpellId spell : definition.spells) {
         const auto number = nativeSpellNumber(spell);
-        if (!number || !spells.insert(spell).second || rules.classes.masteryCaps[*native][12 + (*number - 1) / 11] == 0)
+        if (!number || !spells.insert(spell).second || classRules.masteryCaps[12 + (*number - 1) / 11] == 0)
             throw Exception("MM8 custom recruit has duplicate or class-incompatible native spells");
     }
     // Explicit NEW-instance provenance: all native words, inventory leaves and dormant fields start at zero.
@@ -102,13 +103,13 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
         body.setSkill(learned.skill, learned.value);
     for (SpellId spell : definition.spells)
         body.setSpellKnown(spell, true);
-    const int64_t hp = std::max<int64_t>(1, int64_t(rules.classes.hpBase[*native]) + int64_t(rules.classes.hpPerLevel[*native]) *
-        (int64_t(definition.level) + initialParameterBonus(definition, 3, rules) + skillContribution(definition, SKILL_BODYBUILDING, rules)));
+    const int64_t hp = std::max<int64_t>(1, int64_t(classRules.hpBase) + int64_t(classRules.hpPerLevel) *
+        (int64_t(definition.level) + initialParameterBonus(definition, 3, combat, currentYear) + skillContribution(definition, SKILL_BODYBUILDING, classRules)));
     int64_t sp = 0;
-    if (rules.classes.manaAttribute[*native] != ManaAttribute::None) {
-        const int stat = rules.classes.manaAttribute[*native] == ManaAttribute::Intellect ? 1 : 2;
-        sp = std::max<int64_t>(0, int64_t(rules.classes.spBase[*native]) + int64_t(rules.classes.spPerLevel[*native]) *
-            (int64_t(definition.level) + initialParameterBonus(definition, stat, rules) + skillContribution(definition, SKILL_MEDITATION, rules)));
+    if (classRules.manaAttribute != ManaAttribute::None) {
+        const int stat = classRules.manaAttribute == ManaAttribute::Intellect ? 1 : 2;
+        sp = std::max<int64_t>(0, int64_t(classRules.spBase) + int64_t(classRules.spPerLevel) *
+            (int64_t(definition.level) + initialParameterBonus(definition, stat, combat, currentYear) + skillContribution(definition, SKILL_MEDITATION, classRules)));
     }
     if ((definition.health && (*definition.health <= 0 || *definition.health > hp)) ||
         (definition.mana && (*definition.mana < 0 || *definition.mana > sp)))
@@ -120,6 +121,9 @@ static MM8CharacterRecord makeFreshCustomBody(const CustomRecruitDefinition &def
 
 CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefinition> definitions,
     std::span<const CustomRecruitInstance> instances, const MM8ExtendedCharacterContext &context, const CustomRecruitRules &rules) {
+    auto copiedRules = rules;
+    if (!definitions.empty() && !copiedRules.classForms)
+        throw Exception("MM8 custom recruit definitions require a copied selected class catalog");
     RecruitCatalog identities;
     std::vector<RecruitIdentity> keys;
     for (const auto &definition : definitions)
@@ -135,12 +139,10 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
         if (definition.birthYear < 0 ||
             (definition.health && *definition.health <= 0) || (definition.mana && *definition.mana < 0))
             throw Exception("MM8 custom recruit has invalid initial calendar or vital override");
-        auto sampleRules = rules;
-        sampleRules.initialYear = std::max(rules.initialYear, definition.birthYear);
         auto sampleDefinition = definition;
         sampleDefinition.health.reset();
         sampleDefinition.mana.reset();
-        candidate.body = makeFreshCustomBody(sampleDefinition, sampleRules);
+        candidate.body = makeFreshCustomBody(sampleDefinition, copiedRules, std::max(copiedRules.initialYear, definition.birthYear));
         Character checked;
         applyMM8ExtendedCharacter(candidate, context, &checked);
         copied.emplace(definition.identity.id, definition);
@@ -165,7 +167,7 @@ CustomRecruitCatalog::CustomRecruitCatalog(std::span<const CustomRecruitDefiniti
     Blob checked;
     encodeMM8ExtendedRoster(initial, GameTitle::MM8, &checked); // Actual extension format, not a separate estimated roster cap.
     _definitions = std::move(copied);
-    _rules = rules;
+    _rules = std::move(copiedRules);
     _instances = std::move(owned);
 }
 
@@ -189,9 +191,7 @@ MM8CharacterRecord CustomRecruitCatalog::freshBodyAtYear(std::string_view defini
     const auto found = _definitions.find(definitionId);
     if (found == _definitions.end())
         throw Exception("MM8 recruit factory references a missing definition");
-    auto rules = _rules;
-    rules.initialYear = currentYear;
-    return makeFreshCustomBody(found->second, rules);
+    return makeFreshCustomBody(found->second, _rules, currentYear);
 }
 
 StagedCustomRecruit::StagedCustomRecruit() = default;
@@ -217,6 +217,7 @@ StagedCustomRecruit makeCustomRecruitAtYear(const CustomRecruitCatalog &catalog,
     result.backing->body = catalog.freshBodyAtYear(binding.definitionId, currentYear);
     result.character = std::make_unique<Character>();
     applyMM8ExtendedCharacter(*result.backing, context, result.character.get());
+    result.character->mm8ClassForm = definition->classForm;
     return result;
 }
 
@@ -264,7 +265,20 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
     if (manifest.size() > 1024 * 1024)
         throw Exception("MM8 recruit manifest exceeds its 1MiB bounded input size");
     try {
-        const Json source = Json::parse(manifest.str());
+        std::vector<std::set<std::string>> keys;
+        const auto callback = [&keys](int depth, Json::parse_event_t event, Json &value) {
+            if (depth > 32)
+                throw Exception("MM8 recruit manifest exceeds its bounded nesting depth");
+            if (event == Json::parse_event_t::object_start) {
+                keys.emplace_back();
+            } else if (event == Json::parse_event_t::object_end) {
+                keys.pop_back();
+            } else if (event == Json::parse_event_t::key && !keys.back().insert(value.get<std::string>()).second) {
+                throw Exception("MM8 recruit manifest repeats a JSON property");
+            }
+            return true;
+        };
+        const Json source = Json::parse(manifest.str(), callback);
         requireManifestKeys(source, {"version", "game", "definitions", "instances"});
         if (manifestInteger(source.at("version")) != 1 || source.at("game").get<std::string>() != "mm8" ||
             !source.at("definitions").is_array() || !source.at("instances").is_array())
@@ -272,7 +286,7 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
         std::vector<CustomRecruitDefinition> definitions;
         for (const Json &value : source.at("definitions")) {
             requireManifestKeys(value, {"id", "version", "name", "biography", "nativeClass", "portrait", "voice", "level",
-                "birthYear", "experience", "skillPoints", "stats", "skills", "spells", "equipment", "health", "mana", "hireCost", "requiredQuestBit"});
+                "birthYear", "experience", "skillPoints", "stats", "skills", "spells", "equipment", "health", "mana", "hireCost", "requiredQuestBit", "classForm"});
             if (value.at("equipment").get<std::string>() != "none")
                 throw Exception("MM8 custom recruits currently support only explicit equipment:none; starter items need a validated factory policy");
             CustomRecruitDefinition definition;
@@ -284,6 +298,11 @@ CustomRecruitCatalog parseCustomRecruitCatalog(const Blob &manifest, const MM8Ex
             if (!cls)
                 throw Exception("MM8 custom recruit requires an existing native class");
             definition.classType = *cls;
+            if (value.contains("classForm")) {
+                const Json &form = value.at("classForm");
+                requireManifestKeys(form, {"id", "version"});
+                definition.classForm = ClassFormRef{form.at("id").get<std::string>(), manifestVersion(form.at("version"))};
+            }
             definition.portrait = manifestInt(value.at("portrait"));
             definition.voice = manifestInt(value.at("voice"));
             if (value.contains("level")) definition.level = manifestInt(value.at("level"));

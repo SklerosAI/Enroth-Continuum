@@ -52,12 +52,14 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
             continue;
         admitted.push_back(*family);
         const auto &profile = promotionQuestFamilyProfile(*family);
-        // Initial and follow-up may have different NPCs and topic columns. Validate both authored sites.
+        // An authored NPC can start unplaced and later occupy several exact, independently admitted sites.
         for (const auto &route : {profile.initial, profile.followup}) {
-            const auto &npc = authored[route.nativeNpcId];
-            requirePack(!npc.name.empty() && std::to_underlying(npc.house) == route.npcHouseId &&
-                authoredPromotionTopic(npc, route.topicSlot) == static_cast<unsigned int>(route.sourceAuthoredEventId),
-                "audited authored NPC/house/topic site");
+            for (const auto &site : route.sites) {
+                const auto &npc = authored[site.nativeNpcId];
+                requirePack(!npc.name.empty() && std::to_underlying(npc.house) == site.sourceAuthoredHouseId &&
+                    authoredPromotionTopic(npc, site.topicSlot) == static_cast<unsigned int>(site.sourceAuthoredEventId),
+                    "audited authored NPC/house/topic site");
+            }
         }
         for (size_t site = 0; site < profile.observedTopicCount; ++site)
             requirePack(!authored[profile.observedTopics[site].nativeNpcId].name.empty(), "authored observed topic identity");

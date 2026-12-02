@@ -15,7 +15,7 @@ inline constexpr std::string_view promotionManifestPath = "mods/mm8/promotions.j
 
 /**
  * Strict version1/game:mm8 authoring, bounded to1MiB/depth32. native-house-promotions-v1 admits the audited
- * Knight/Cleric/Troll/Minotaur/Vampire families. Legacy native-knight-champion-house-v1 remains restricted to Knight.
+ * Knight/Cleric/Troll/Minotaur/Vampire/Dragon families. Legacy native-knight-champion-house-v1 remains restricted to Knight.
  * Scopes and registered participant roles are explicit; no EVT, reward overrides, shadow aliases or live authority.
  * Complete selected program/form/map/NPC/resource admission belongs to loadMM8SessionPack and the copied catalog.
  */

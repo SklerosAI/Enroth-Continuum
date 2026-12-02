@@ -17,17 +17,23 @@ class EvtProgram;
 
 namespace mm8 {
 
-enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE };
+enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE, DRAGON };
 
-struct PromotionQuestRouteProfile {
-    int eventId;
+struct PromotionQuestRouteSite {
     int nativeNpcId;
+    MM8NpcTopicSurface surface;
     int surfaceHouseId;
     int npcHouseId;
     int loadedMapId;
     int topicSlot;
     std::string_view mapFilename;
+    int sourceAuthoredHouseId; // Original definition identity, separate from the current scene's NPC.house.
     int sourceAuthoredEventId; // Original selected NPC table value, not necessarily this reward event.
+};
+
+struct PromotionQuestRouteProfile {
+    int eventId;
+    std::span<const PromotionQuestRouteSite> sites; // Static compiled definitions; never borrowed from caller input.
 };
 
 struct PromotionQuestTopicAddress {
@@ -41,6 +47,9 @@ struct PromotionQuestTopicWrite {
     int eventId = 0;
     int instructionStep = 0;
 };
+
+enum class PromotionQuestTerminalRecipientPolicy { FIXED_FIFTH, PARTY_ALWAYS, PARTY_AFTER_FIFTH_PROMOTION };
+enum class PromotionQuestInitialStoryPolicy { NONE, KNIGHT_Q22, DRAGON_Q22_OVERRIDES_Q21 };
 
 enum class PromotionQuestInitialItemPolicy { ORDERED_GATES, DUAL_PRESENCE };
 /** Four finite presence patterns for the compiled dual-item reply contract. */
@@ -62,7 +71,7 @@ struct PromotionQuestTerminalItemRemoval {
     int instructionStep = 0;
 };
 
-/** Immutable mechanics of five audited families, never a caller-supplied EVT adapter description. */
+/** Immutable mechanics of six audited families, never a caller-supplied EVT adapter description. */
 struct PromotionQuestFamilyProfile {
     PromotionQuestFamily family;
     PromotionQuestRouteProfile initial;
@@ -72,6 +81,8 @@ struct PromotionQuestFamilyProfile {
     int nativeTargetClass;
     int promotionAward;
     int honoraryAward;
+    PromotionQuestInitialStoryPolicy initialStoryPolicy = PromotionQuestInitialStoryPolicy::NONE;
+    PromotionQuestTerminalRecipientPolicy questSubtractRecipient = PromotionQuestTerminalRecipientPolicy::FIXED_FIFTH;
     PromotionQuestInitialItemPolicy initialItemPolicy = PromotionQuestInitialItemPolicy::ORDERED_GATES;
     std::array<int, 4> initialItemPresenceReplySteps = {-1, -1, -1, -1};
     int visibilityItem = 0; // Offer predicate only; execution uses ordered initialItemGates.
@@ -94,9 +105,10 @@ struct PromotionQuestFamilyProfile {
     int initialInstructionCount;
     int initialBlockStart;
     int initialBlockStride;
+    int initialLastHonoraryJumpTarget;
     int initialQuestSubtractStep;
     int initialSuccessReplyStep;
-    int initialAlternateReplyStep; //-1 outside the Knight's quest22 branch.
+    int initialAlternateReplyStep; //-1 without an alternate compiled story reply.
     int followupInstructionCount;
     int followupMissingReplyStep;
     int followupSuccessReplyStep;
@@ -125,6 +137,9 @@ struct PromotionQuestScope {
     bool operator==(const PromotionQuestScope &) const = default;
 };
 
+/** Pure exact compiled-site lookup only; grants no live dispatch, continuation or conversation authority. */
+const PromotionQuestRouteSite &promotionQuestRouteSite(const PromotionQuestScope &scope);
+
 enum class PromotionQuestRole {
     PROMOTION_QUEST_ROLE_UNSPECIFIED,
     PROMOTION_QUEST_ROLE_PROMOTE,
@@ -150,10 +165,10 @@ struct PromotionQuestParticipantBinding {
 };
 
 /**
- * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur and/or Vampire initial/follow-up route pairs.
+ * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur, Vampire and/or Dragon initial/follow-up route pairs.
  * Exact selected decoded signatures of both global routes and actual NPC/room/map/column scope are owned by value.
  * No live globals, factory defaults, shadow aliases, quest effects, callbacks, RNG or class-file activation.
- * Each admitted family requires both routes with independent roles. Cleric, Minotaur and Vampire additionally seal their native bootstraps.
+ * Each admitted family requires every compiled site of both routes, with independent explicit roles. Cleric, Minotaur and Vampire additionally seal their native bootstraps.
  */
 class PromotionQuestBindingCatalog {
  public:

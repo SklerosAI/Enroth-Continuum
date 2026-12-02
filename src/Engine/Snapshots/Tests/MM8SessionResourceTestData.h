@@ -29,7 +29,7 @@
 #include "Utility/Exception.h"
 #include "Utility/Streams/BlobOutputStream.h"
 
-inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false) {
+inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false, bool dragonMaps = false) {
     Blob bytes;
     BlobOutputStream output(&bytes);
     LodWriter writer(&output, {LOD_VERSION_MM6_GAME, "synthetic resources", "maps"});
@@ -44,6 +44,10 @@ inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = f
         writer.write("d24.blv", Blob::fromString("synthetic undecoded Minotaur map payload"));
     if (vampireMap)
         writer.write("out06.odm", Blob::fromString("synthetic undecoded Vampire map payload"));
+    if (dragonMaps) {
+        writer.write("d17.blv", Blob::fromString("synthetic undecoded main Dragon map payload"));
+        writer.write("d09.blv", Blob::fromString("synthetic undecoded relocated Dragon map payload"));
+    }
     writer.close();
     output.close();
     return bytes;
@@ -66,8 +70,8 @@ struct SessionResourceFixture {
     SpellStats spells;
     HostilityTable hostility{};
 
-    explicit SessionResourceFixture(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false) :
-        original(sessionResourceArchive(promotionMap, clericMap, trollMap, minotaurMap, vampireMap)) {
+    explicit SessionResourceFixture(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false, bool dragonMaps = false) :
+        original(sessionResourceArchive(promotionMap, clericMap, trollMap, minotaurMap, vampireMap, dragonMaps)) {
         for (ItemId id : items.items.indices()) {
             items.items[id].type = ITEM_TYPE_RING;
             items.itemSizes[id] = Sizei(1, 1);
@@ -84,6 +88,10 @@ struct SessionResourceFixture {
             maps.pInfos[static_cast<MapId>(35)].fileName = "D24.blv";
         if (vampireMap)
             maps.pInfos[static_cast<MapId>(6)].fileName = "Out06.odm";
+        if (dragonMaps) {
+            maps.pInfos[static_cast<MapId>(28)].fileName = "D17.blv";
+            maps.pInfos[static_cast<MapId>(20)].fileName = "D09.blv";
+        }
         portraitFrames.pFrames.resize(25);
         for (auto &frame : portraitFrames.pFrames)
             frame.textureIndex = 1;

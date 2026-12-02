@@ -124,7 +124,9 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, 
     validateHeldItem(pParty->pPickedItem, resources.inventory);
     result.heldItem = pParty->pPickedItem;
     result.fixEmptyTargets = engine->config->gameplay.FixMM8EmptyEventTargets.value();
-    result.quest22 = family == PromotionQuestFamily::KNIGHT && pParty->_questBits[static_cast<QuestBit>(22)];
+    result.quest21 = profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21 &&
+        pParty->_questBits[static_cast<QuestBit>(21)];
+    result.quest22 = profile.initialStoryPolicy != PromotionQuestInitialStoryPolicy::NONE && pParty->_questBits[static_cast<QuestBit>(22)];
     result.activeQuest = pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)];
     result.visibleQuest = profile.visibleQuest && pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)];
     result.completionQuest = profile.completionQuest && pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)];
@@ -181,7 +183,10 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
     }
     return sameQuestItemSource(pParty->pPickedItem, before.heldItem) &&
         engine->config->gameplay.FixMM8EmptyEventTargets.value() == before.fixEmptyTargets &&
-        (before.family != PromotionQuestFamily::KNIGHT || pParty->_questBits[static_cast<QuestBit>(22)] == before.quest22) &&
+        (profile.initialStoryPolicy != PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21 ||
+            pParty->_questBits[static_cast<QuestBit>(21)] == before.quest21) &&
+        (profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::NONE ||
+            pParty->_questBits[static_cast<QuestBit>(22)] == before.quest22) &&
         pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] == before.activeQuest &&
         (!profile.visibleQuest || pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)] == before.visibleQuest) &&
         (!profile.completionQuest ||
@@ -205,6 +210,10 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
             result.visibleQuest = value;
         if (profile.completionQuest == bit)
             result.completionQuest = value;
+        if (bit == 21 && profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21)
+            result.quest21 = value;
+        if (bit == 22 && profile.initialStoryPolicy != PromotionQuestInitialStoryPolicy::NONE)
+            result.quest22 = value;
     };
     requireQuest(!stage.activeQuest || !stage.completionQuest || profile.activeQuest != profile.completionQuest ||
                  *stage.activeQuest == *stage.completionQuest, "consistent terminal quest bit aliases");

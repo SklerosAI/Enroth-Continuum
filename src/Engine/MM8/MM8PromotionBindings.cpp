@@ -14,13 +14,34 @@
 
 namespace mm8 {
 
+namespace {
+
+bool matchesSite(const PromotionQuestScope &scope, int eventId, const PromotionQuestRouteSite &site) noexcept {
+    return scope.title == GameTitle::MM8 && scope.source == EVT_SOURCE_GLOBAL && scope.eventId == eventId &&
+        scope.nativeNpcId == site.nativeNpcId && scope.surface == site.surface && scope.surfaceHouseId == site.surfaceHouseId &&
+        scope.npcHouseId == site.npcHouseId && scope.loadedMapId == site.loadedMapId && scope.topicSlot == site.topicSlot &&
+        scope.mapFilename == site.mapFilename;
+}
+
+} // namespace
+
 const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family) {
+    static constexpr std::array knightSites = {PromotionQuestRouteSite{19, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv", 179, 58}};
+    static constexpr std::array clericSites = {PromotionQuestRouteSite{72, MM8NpcTopicSurface::HOUSE, 390, 390, 7, 2, "out07.odm", 390, 78}};
+    static constexpr std::array trollInitialSites = {PromotionQuestRouteSite{56, MM8NpcTopicSurface::HOUSE, 339, 339, 4, 1, "out04.odm", 339, 36}};
+    static constexpr std::array trollFollowupSites = {PromotionQuestRouteSite{80, MM8NpcTopicSurface::HOUSE, 339, 339, 4, 0, "out04.odm", 339, 734}};
+    static constexpr std::array minotaurSites = {PromotionQuestRouteSite{71, MM8NpcTopicSurface::HOUSE, 418, 418, 35, 0, "d24.blv", 418, 69}};
+    static constexpr std::array vampireSites = {PromotionQuestRouteSite{75, MM8NpcTopicSurface::HOUSE, 360, 360, 6, 1, "out06.odm", 360, 83}};
+    static constexpr std::array dragonSites = {
+        PromotionQuestRouteSite{21, MM8NpcTopicSurface::HOUSE, 178, 178, 28, 2, "d17.blv", 178, 62},
+        PromotionQuestRouteSite{66, MM8NpcTopicSurface::HOUSE, 175, 175, 20, 2, "d09.blv", 0, 62},
+        PromotionQuestRouteSite{66, MM8NpcTopicSurface::HOUSE, 178, 178, 28, 2, "d17.blv", 0, 62}};
     static constexpr PromotionQuestFamilyProfile knight{
         .family = PromotionQuestFamily::KNIGHT,
-        .initial = {58, 19, 179, 179, 27, 2, "d16.blv", 58},
-        .followup = {735, 19, 179, 179, 27, 2, "d16.blv", 58}, .bootstrapEvent = 0,
+        .initial = {58, knightSites},
+        .followup = {735, knightSites}, .bootstrapEvent = 0,
         .nativeSourceClass = 4, .nativeTargetClass = 5,
-        .promotionAward = 23, .honoraryAward = 24,
+        .promotionAward = 23, .honoraryAward = 24, .initialStoryPolicy = PromotionQuestInitialStoryPolicy::KNIGHT_Q22,
         .initialItemGates = {PromotionQuestItemGate{539, 6, 7}, PromotionQuestItemGate{}}, .initialItemGateCount = 1,
         .promotionItemRemovals = {PromotionQuestItemRemoval{539, 8}, PromotionQuestItemRemoval{}}, .promotionItemRemovalCount = 1,
         .activeQuest = 70, .visibleQuest = 73,
@@ -28,15 +49,15 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         .initialTopicWrites = {PromotionQuestTopicWrite{{19, 2}, 735, 59}, PromotionQuestTopicWrite{{65, 2}, 735, 60}},
         .initialTopicWriteCount = 2,
         .promotionExperience = 50000, .honoraryExperience = 35000,
-        .initialInstructionCount = 62, .initialBlockStart = 13, .initialBlockStride = 9, .initialQuestSubtractStep = 58,
+        .initialInstructionCount = 62, .initialBlockStart = 13, .initialBlockStride = 9, .initialLastHonoraryJumpTarget = 58, .initialQuestSubtractStep = 58,
         .initialSuccessReplyStep = 10, .initialAlternateReplyStep = 12,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 0, .bootstrapReplyStep = -1,
     };
     static constexpr PromotionQuestFamilyProfile cleric{
         .family = PromotionQuestFamily::CLERIC,
-        .initial = {81, 72, 390, 390, 7, 2, "out07.odm", 78},
-        .followup = {737, 72, 390, 390, 7, 2, "out07.odm", 78}, .bootstrapEvent = 78,
+        .initial = {81, clericSites},
+        .followup = {737, clericSites}, .bootstrapEvent = 78,
         .nativeSourceClass = 2, .nativeTargetClass = 3,
         .promotionAward = 30, .honoraryAward = 31, .visibilityItem = 626,
         .initialItemGates = {PromotionQuestItemGate{626, 5, 6}, PromotionQuestItemGate{}}, .initialItemGateCount = 1,
@@ -45,31 +66,32 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         .observedTopics = {PromotionQuestTopicAddress{72, 2}, PromotionQuestTopicAddress{}}, .observedTopicCount = 1,
         .initialTopicWrites = {PromotionQuestTopicWrite{{72, 2}, 737, 55}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
         .promotionExperience = 35000, .honoraryExperience = 25000,
-        .initialInstructionCount = 57, .initialBlockStart = 9, .initialBlockStride = 9, .initialQuestSubtractStep = 54,
+        .initialInstructionCount = 57, .initialBlockStart = 9, .initialBlockStride = 9, .initialLastHonoraryJumpTarget = 54, .initialQuestSubtractStep = 54,
         .initialSuccessReplyStep = 8, .initialAlternateReplyStep = -1,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 3, .bootstrapReplyStep = 0,
     };
     static constexpr PromotionQuestFamilyProfile troll{
         .family = PromotionQuestFamily::TROLL,
-        .initial = {36, 56, 339, 339, 4, 1, "out04.odm", 36},
-        .followup = {734, 80, 339, 339, 4, 0, "out04.odm", 734}, .bootstrapEvent = 0,
+        .initial = {36, trollInitialSites},
+        .followup = {734, trollFollowupSites}, .bootstrapEvent = 0,
         .nativeSourceClass = 6, .nativeTargetClass = 7,
         .promotionAward = 21, .honoraryAward = 22, .activeQuest = 68, .visibleQuest = 69,
         .observedTopics = {PromotionQuestTopicAddress{56, 1}, PromotionQuestTopicAddress{80, 0}}, .observedTopicCount = 2,
         .initialTopicWrites = {PromotionQuestTopicWrite{{56, 1}, 612, 47}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
         .promotionExperience = 35000, .honoraryExperience = 25000,
-        .initialInstructionCount = 49, .initialBlockStart = 6, .initialBlockStride = 8, .initialQuestSubtractStep = 46,
+        .initialInstructionCount = 49, .initialBlockStart = 6, .initialBlockStride = 8, .initialLastHonoraryJumpTarget = 46, .initialQuestSubtractStep = 46,
         .initialSuccessReplyStep = 5, .initialAlternateReplyStep = -1,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 0, .bootstrapReplyStep = -1,
     };
     static constexpr PromotionQuestFamilyProfile minotaur{
         .family = PromotionQuestFamily::MINOTAUR,
-        .initial = {71, 71, 418, 418, 35, 0, "d24.blv", 69},
-        .followup = {740, 71, 418, 418, 35, 0, "d24.blv", 69}, .bootstrapEvent = 69,
+        .initial = {71, minotaurSites},
+        .followup = {740, minotaurSites}, .bootstrapEvent = 69,
         .nativeSourceClass = 8, .nativeTargetClass = 9,
-        .promotionAward = 28, .honoraryAward = 29, .visibilityItem = 732,
+        .promotionAward = 28, .honoraryAward = 29,
+        .questSubtractRecipient = PromotionQuestTerminalRecipientPolicy::PARTY_AFTER_FIFTH_PROMOTION, .visibilityItem = 732,
         .initialItemGates = {PromotionQuestItemGate{541, 6, 7}, PromotionQuestItemGate{732, 9, 10}}, .initialItemGateCount = 2,
         .promotionItemRemovals = {PromotionQuestItemRemoval{541, 8}, PromotionQuestItemRemoval{732, 9}}, .promotionItemRemovalCount = 2,
         .terminalItemRemovals = {PromotionQuestTerminalItemRemoval{541, 66}, PromotionQuestTerminalItemRemoval{732, 67}},
@@ -78,15 +100,15 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         .observedTopics = {PromotionQuestTopicAddress{71, 0}, PromotionQuestTopicAddress{}}, .observedTopicCount = 1,
         .initialTopicWrites = {PromotionQuestTopicWrite{{71, 0}, 740, 68}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
         .promotionExperience = 35000, .honoraryExperience = 25000,
-        .initialInstructionCount = 70, .initialBlockStart = 13, .initialBlockStride = 10, .initialQuestSubtractStep = 64,
+        .initialInstructionCount = 70, .initialBlockStart = 13, .initialBlockStride = 10, .initialLastHonoraryJumpTarget = 64, .initialQuestSubtractStep = 64,
         .initialSuccessReplyStep = 12, .initialAlternateReplyStep = -1,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 3, .bootstrapReplyStep = 0,
     };
     static constexpr PromotionQuestFamilyProfile vampire{
         .family = PromotionQuestFamily::VAMPIRE,
-        .initial = {90, 75, 360, 360, 6, 1, "out06.odm", 83},
-        .followup = {739, 75, 360, 360, 6, 1, "out06.odm", 83}, .bootstrapEvent = 83,
+        .initial = {90, vampireSites},
+        .followup = {739, vampireSites}, .bootstrapEvent = 83,
         .nativeSourceClass = 12, .nativeTargetClass = 13,
         .promotionAward = 32, .honoraryAward = 33,
         .initialItemPolicy = PromotionQuestInitialItemPolicy::DUAL_PRESENCE, .initialItemPresenceReplySteps = {8, 13, 10, 15},
@@ -98,10 +120,30 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         .observedTopics = {PromotionQuestTopicAddress{75, 1}, PromotionQuestTopicAddress{}}, .observedTopicCount = 1,
         .initialTopicWrites = {PromotionQuestTopicWrite{{75, 1}, 739, 70}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
         .promotionExperience = 35000, .honoraryExperience = 25000,
-        .initialInstructionCount = 72, .initialBlockStart = 16, .initialBlockStride = 10, .initialQuestSubtractStep = 66,
+        .initialInstructionCount = 72, .initialBlockStart = 16, .initialBlockStride = 10, .initialLastHonoraryJumpTarget = 66, .initialQuestSubtractStep = 66,
         .initialSuccessReplyStep = 15, .initialAlternateReplyStep = -1,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 4, .bootstrapReplyStep = 0,
+    };
+    static constexpr PromotionQuestFamilyProfile dragon{
+        .family = PromotionQuestFamily::DRAGON,
+        .initial = {62, dragonSites}, .followup = {736, dragonSites}, .bootstrapEvent = 0,
+        .nativeSourceClass = 14, .nativeTargetClass = 15,
+        .promotionAward = 26, .honoraryAward = 27,
+        .initialStoryPolicy = PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21,
+        .questSubtractRecipient = PromotionQuestTerminalRecipientPolicy::PARTY_ALWAYS,
+        .initialItemGates = {PromotionQuestItemGate{540, 6, 7}, PromotionQuestItemGate{}}, .initialItemGateCount = 1,
+        .promotionItemRemovals = {PromotionQuestItemRemoval{540, 8}, PromotionQuestItemRemoval{}}, .promotionItemRemovalCount = 1,
+        .activeQuest = 74, .visibleQuest = 75,
+        .observedTopics = {PromotionQuestTopicAddress{21, 2}, PromotionQuestTopicAddress{66, 2}}, .observedTopicCount = 2,
+        .initialTopicWrites = {PromotionQuestTopicWrite{{21, 2}, 736, 62}, PromotionQuestTopicWrite{{66, 2}, 736, 63}},
+        .initialTopicWriteCount = 2,
+        .promotionExperience = 35000, .honoraryExperience = 25000,
+        .initialInstructionCount = 65, .initialBlockStart = 15, .initialBlockStride = 9,
+        .initialLastHonoraryJumpTarget = 60, .initialQuestSubtractStep = 61,
+        .initialSuccessReplyStep = 11, .initialAlternateReplyStep = 13,
+        .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
+        .bootstrapInstructionCount = 0, .bootstrapReplyStep = -1,
     };
     switch (family) {
     case PromotionQuestFamily::KNIGHT: return knight;
@@ -109,6 +151,7 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
     case PromotionQuestFamily::TROLL: return troll;
     case PromotionQuestFamily::MINOTAUR: return minotaur;
     case PromotionQuestFamily::VAMPIRE: return vampire;
+    case PromotionQuestFamily::DRAGON: return dragon;
     default: throw Exception("MM8 promotion family is unsupported");
     }
 }
@@ -120,6 +163,7 @@ std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) no
     case 36: case 734: return PromotionQuestFamily::TROLL;
     case 71: case 740: return PromotionQuestFamily::MINOTAUR;
     case 90: case 739: return PromotionQuestFamily::VAMPIRE;
+    case 62: case 736: return PromotionQuestFamily::DRAGON;
     default: return std::nullopt;
     }
 }
@@ -130,6 +174,14 @@ const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId) {
         throw Exception("MM8 promotion route is unsupported");
     const auto &profile = promotionQuestFamilyProfile(*family);
     return profile.initial.eventId == eventId ? profile.initial : profile.followup;
+}
+
+const PromotionQuestRouteSite &promotionQuestRouteSite(const PromotionQuestScope &scope) {
+    const auto &route = promotionQuestRouteProfile(scope.eventId);
+    const auto site = std::ranges::find_if(route.sites, [&](const auto &candidate) { return matchesSite(scope, route.eventId, candidate); });
+    if (site == route.sites.end())
+        throw Exception("MM8 promotion scope has no exact compiled site");
+    return *site;
 }
 
 namespace {
@@ -282,7 +334,7 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(initial, 10);
         opcode(initial, 11, EVENT_Exit);
         message(initial, 12);
-    } else {
+    } else if (profile.family == PromotionQuestFamily::VAMPIRE) {
         // Vampire distinguishes neither item, only627, only612 and both before any reward or removal.
         variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 80, 3);
         for (int step : {1, 3}) {
@@ -301,6 +353,23 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(initial, 13);
         opcode(initial, 14, EVENT_Exit);
         message(initial, 15);
+    } else {
+        variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 75, 3);
+        for (int step : {1, 3}) {
+            opcode(initial, step, EVENT_SetCanShowDialogItem);
+            requireBinding(initial[step].operands[0] == (step == 3), "Dragon visibility policy");
+            opcode(initial, step + 1, EVENT_EndCanShowDialogItem);
+        }
+        selector(initial, 5, CHOOSE_PARTY);
+        variable(initial, 6, EVENT_Compare, VAR_PlayerItemInHands, 540, 9);
+        message(initial, 7);
+        opcode(initial, 8, EVENT_Exit);
+        variable(initial, 9, EVENT_Compare, VAR_QBits_QuestsDone, 22, 11);
+        variable(initial, 10, EVENT_Compare, VAR_QBits_QuestsDone, 21, 13);
+        message(initial, 11);
+        jump(initial, 12, 15);
+        message(initial, 13);
+        jump(initial, 14, 15);
     }
     const int sourceClass = std::to_underlying(*engineClass(profile.nativeSourceClass));
     const int targetClass = std::to_underlying(*engineClass(profile.nativeTargetClass));
@@ -310,8 +379,8 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         variable(initial, start + 1, EVENT_Compare, VAR_Class, sourceClass, start + 5);
         variable(initial, start + 2, EVENT_Add, VAR_Experience, static_cast<int>(profile.honoraryExperience));
         variable(initial, start + 3, EVENT_Add, VAR_Award, profile.honoraryAward);
-        // In Minotaur's fifth honorary branch this jumps64, bypassing the Party selector at63.
-        jump(initial, start + 4, slot == 4 ? profile.initialQuestSubtractStep : start + profile.initialBlockStride);
+        // Compiled last targets preserve Minotaur's bypass and Dragon's always-reached Party selector.
+        jump(initial, start + 4, slot == 4 ? profile.initialLastHonoraryJumpTarget : start + profile.initialBlockStride);
         variable(initial, start + 5, EVENT_Set, VAR_Class, targetClass);
         variable(initial, start + 6, EVENT_Add, VAR_Experience, static_cast<int>(profile.promotionExperience));
         variable(initial, start + 7, EVENT_Add, VAR_Award, profile.promotionAward);
@@ -322,6 +391,8 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
     }
     if (profile.family == PromotionQuestFamily::MINOTAUR)
         selector(initial, 63, CHOOSE_PARTY);
+    if (profile.family == PromotionQuestFamily::DRAGON)
+        selector(initial, 60, CHOOSE_PARTY);
     variable(initial, profile.initialQuestSubtractStep, EVENT_Subtract, VAR_QBits_QuestsDone, profile.activeQuest);
     if (profile.family == PromotionQuestFamily::VAMPIRE)
         selector(initial, 67, CHOOSE_PARTY); // Q80 subtraction is still under the fixed fifth selector.
@@ -362,8 +433,10 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(result[2], 0);
         variable(result[2], 1, EVENT_Add, VAR_QBits_QuestsDone, profile.activeQuest);
         opcode(result[2], 2, EVENT_SetNPCTopic);
+        requireBinding(profile.initial.sites.size() == 1, "single-site native bootstrap family");
+        const auto &site = profile.initial.sites.front();
         requireBinding(result[2][2].operands ==
-                       std::array<int, 3>{profile.initial.nativeNpcId, profile.initial.topicSlot, profile.initial.eventId},
+                       std::array<int, 3>{site.nativeNpcId, site.topicSlot, profile.initial.eventId},
                        "native bootstrap continuation");
         if (profile.family == PromotionQuestFamily::VAMPIRE)
             opcode(result[2], 3, EVENT_Exit);
@@ -374,12 +447,7 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
 PromotionQuestFamily requireScope(const PromotionQuestScope &scope) {
     const auto family = promotionQuestFamilyForEvent(scope.eventId);
     requireBinding(family.has_value(), "audited reward route");
-    const auto &route = promotionQuestRouteProfile(scope.eventId);
-    requireBinding(scope.title == GameTitle::MM8 && scope.source == EVT_SOURCE_GLOBAL &&
-                   scope.nativeNpcId == route.nativeNpcId && scope.surface == MM8NpcTopicSurface::HOUSE &&
-                   scope.surfaceHouseId == route.surfaceHouseId && scope.npcHouseId == route.npcHouseId &&
-                   scope.loadedMapId == route.loadedMapId && scope.topicSlot == route.topicSlot &&
-                   scope.mapFilename == route.mapFilename, "audited NPC/room/map/topic scope");
+    (void)promotionQuestRouteSite(scope);
     return *family;
 }
 
@@ -406,7 +474,13 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
         _state = std::move(state);
         return;
     }
-    requireBinding(definitions.size() == 2 || definitions.size() == 4 || definitions.size() == 6 || definitions.size() == 8 || definitions.size() == 10, "complete audited family route pairs");
+    size_t maximumDefinitions = 0;
+    for (auto family : {PromotionQuestFamily::KNIGHT, PromotionQuestFamily::CLERIC, PromotionQuestFamily::TROLL,
+                       PromotionQuestFamily::MINOTAUR, PromotionQuestFamily::VAMPIRE, PromotionQuestFamily::DRAGON}) {
+        const auto &profile = promotionQuestFamilyProfile(family);
+        maximumDefinitions += profile.initial.sites.size() + profile.followup.sites.size();
+    }
+    requireBinding(definitions.size() <= maximumDefinitions, "bounded compiled family site definitions");
     for (const auto &definition : definitions) {
         const auto family = requireScope(definition.scope);
         if (std::ranges::find(state->signatures, family, &State::FamilySignature::family) == state->signatures.end())
@@ -438,9 +512,11 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
     }
     for (const auto &signature : state->signatures) {
         const auto &profile = promotionQuestFamilyProfile(signature.family);
-        for (int event : {profile.initial.eventId, profile.followup.eventId})
-            requireBinding(std::ranges::any_of(state->routes, [=](const auto &route) { return route.scope.eventId == event; }),
-                           "complete initial/follow-up pair for every admitted family");
+        for (const auto &event : {profile.initial, profile.followup})
+            for (const auto &site : event.sites)
+                requireBinding(std::ranges::any_of(state->routes, [&](const auto &route) {
+                    return matchesSite(route.scope, event.eventId, site);
+                }), "complete compiled site coverage for every admitted family");
     }
     _state = std::move(state);
 }

@@ -73,8 +73,10 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     requireStage(observed != profile.observedTopics.end() &&
                  static_cast<size_t>(observed - profile.observedTopics.begin()) < profile.observedTopicCount &&
                  snapshot.npcTopics[observed - profile.observedTopics.begin()] == scope.eventId, "current exact promoter topic address");
-    if (*family != PromotionQuestFamily::KNIGHT)
-        requireStage(!snapshot.quest22, "Knight-only reply branch input");
+    if (profile.initialStoryPolicy != PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21)
+        requireStage(!snapshot.quest21, "unused quest21 story source");
+    if (profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::NONE)
+        requireStage(!snapshot.quest22, "unused quest22 story source");
     if (!profile.visibleQuest)
         requireStage(!snapshot.visibleQuest, "item-only visibility source domain");
     if (profile.visibleQuest && profile.activeQuest == profile.visibleQuest)
@@ -203,8 +205,10 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
                 }
             }
         }
+        const bool alternate = (profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::KNIGHT_Q22 && working.quest22) ||
+            (profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21 && working.quest21 && !working.quest22);
         result.replyTextId = globalProgram.instruction(profile.initial.eventId,
-            profile.family == PromotionQuestFamily::KNIGHT && working.quest22 ? profile.initialAlternateReplyStep : successReplyStep).data.text_id;
+            alternate ? profile.initialAlternateReplyStep : successReplyStep).data.text_id;
         bool fifthPromoted = false;
         for (size_t slot = 0; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
@@ -225,9 +229,10 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
             }
         }
         result.activeQuest = false;
-        // Minotaur's fifth promotion reaches Party63; its honorary jump bypasses63 and retains the fixed selector.
         const size_t first = rowFor(working, working.occupiedRosterIds.front());
-        const size_t carrier = *family == PromotionQuestFamily::MINOTAUR && fifthPromoted ? first : fixedRow(working, 4).value_or(first);
+        const bool partyCarrier = profile.questSubtractRecipient == PromotionQuestTerminalRecipientPolicy::PARTY_ALWAYS ||
+            (profile.questSubtractRecipient == PromotionQuestTerminalRecipientPolicy::PARTY_AFTER_FIFTH_PROMOTION && fifthPromoted);
+        const size_t carrier = partyCarrier ? first : fixedRow(working, 4).value_or(first);
         feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, profile.initialQuestSubtractStep, carrier);
         if (profile.completionQuest) {
             result.completionQuest = true;

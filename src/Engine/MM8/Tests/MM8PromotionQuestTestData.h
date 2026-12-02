@@ -472,6 +472,99 @@ struct VampireQuestScripts {
     }
 };
 
+// Synthetic Dragon reward contract only. Native relocation and actual room entry are separate live invocations.
+struct DragonQuestScripts {
+    std::array<EvtInstruction, 65> initial;
+    std::array<EvtInstruction, 31> followup;
+
+    DragonQuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        auto var = [](auto &route, int step, EvtOpcode op, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = op;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        auto jump = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        var(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 75, 3);
+        for (int step : {1, 3}) {
+            initial[step].opcode = EVENT_SetCanShowDialogItem;
+            initial[step].data.can_show_npc_dialogue = step == 3;
+            initial[step + 1].opcode = EVENT_EndCanShowDialogItem;
+        }
+        who(initial, 5, CHOOSE_PARTY);
+        var(initial, 6, EVENT_Compare, VAR_PlayerItemInHands, 540, 9);
+        text(initial, 7, 701);
+        var(initial, 9, EVENT_Compare, VAR_QBits_QuestsDone, 22, 11);
+        var(initial, 10, EVENT_Compare, VAR_QBits_QuestsDone, 21, 13);
+        text(initial, 11, 702);
+        jump(initial, 12, 15);
+        text(initial, 13, 703);
+        jump(initial, 14, 15);
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 15 + 9 * slot;
+            who(initial, start, targets[slot]);
+            var(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_DRAGON), start + 5);
+            var(initial, start + 2, EVENT_Add, VAR_Experience, 25000);
+            var(initial, start + 3, EVENT_Add, VAR_Award, 27);
+            jump(initial, start + 4, start + 9);
+            var(initial, start + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_GREAT_WYRM));
+            var(initial, start + 6, EVENT_Add, VAR_Experience, 35000);
+            var(initial, start + 7, EVENT_Add, VAR_Award, 26);
+            var(initial, start + 8, EVENT_Subtract, VAR_PlayerItemInHands, 540);
+        }
+        who(initial, 60, CHOOSE_PARTY); // Both fifth branches reach this selector.
+        var(initial, 61, EVENT_Subtract, VAR_QBits_QuestsDone, 74);
+        for (int step : {62, 63}) {
+            initial[step].opcode = EVENT_SetNPCTopic;
+            initial[step].data.npc_topic_descr = {step == 62 ? 21 : 66, 2, 736};
+        }
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 26, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 27, 5);
+        text(followup, 3, 704);
+        text(followup, 5, 705);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 6 + 6 * (slot - 1);
+            who(followup, start, targets[slot]);
+            var(followup, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_DRAGON), start + 4);
+            var(followup, start + 2, EVENT_Add, VAR_Award, 27);
+            jump(followup, start + 3, start + 6);
+            var(followup, start + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_GREAT_WYRM));
+            var(followup, start + 5, EVENT_Add, VAR_Award, 26);
+        }
+    }
+
+    void appendTo(EvtProgram &result) const {
+        for (const auto &ir : initial)
+            result.add(62, ir);
+        for (const auto &ir : followup)
+            result.add(736, ir);
+    }
+
+    EvtProgram program() const {
+        EvtProgram result;
+        appendTo(result);
+        return result;
+    }
+};
+
 mm8::ClassFormNativeContext nativeContext() {
     mm8::ClassFormNativeContext result;
     for (int cls = 0; cls < mm8::kClassCount; ++cls) {
@@ -554,6 +647,25 @@ std::vector<mm8::PromotionQuestBindingDefinition> vampireBindings() {
     auto result = bindings();
     result[0].scope = vampireScope(90);
     result[1].scope = vampireScope(739);
+    return result;
+}
+
+mm8::PromotionQuestScope dragonScope(int eventId = 62, size_t site = 0) {
+    const std::array<mm8::PromotionQuestScope, 3> sites = {
+        mm8::PromotionQuestScope{GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 21, MM8NpcTopicSurface::HOUSE, 178, 178, 28, 2, "d17.blv"},
+        mm8::PromotionQuestScope{GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 66, MM8NpcTopicSurface::HOUSE, 175, 175, 20, 2, "d09.blv"},
+        mm8::PromotionQuestScope{GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 66, MM8NpcTopicSurface::HOUSE, 178, 178, 28, 2, "d17.blv"}};
+    return sites.at(site);
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> dragonBindings() {
+    std::vector<mm8::PromotionQuestBindingDefinition> result;
+    for (size_t site = 0; site < 3; ++site) {
+        auto pair = bindings();
+        pair[0].scope = dragonScope(62, site);
+        pair[1].scope = dragonScope(736, site);
+        result.insert(result.end(), pair.begin(), pair.end());
+    }
     return result;
 }
 

@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstring>
 #include <limits>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -99,10 +100,10 @@ static void validateDomain(std::vector<T> *values) {
 }
 
 template<class T, class U>
-static void requireId(const std::vector<T> &values, U value) {
+static void requireId(const std::vector<T> &values, U value, std::string_view field) {
     if (static_cast<uint64_t>(value) > static_cast<uint64_t>(std::numeric_limits<T>::max()) ||
         !std::ranges::binary_search(values, static_cast<T>(value)))
-        throw Exception("MM8 NPC field has no explicit native definition binding");
+        throw Exception("MM8 NPC field has no explicit native definition binding: {} ID {}", field, value);
 }
 
 MM8NpcContext::MM8NpcContext(GameTitle title, std::span<const NPCData> authored, MM8NpcDomains domains) {
@@ -123,12 +124,12 @@ MM8NpcContext::MM8NpcContext(GameTitle title, std::span<const NPCData> authored,
 void MM8NpcContext::validate(const NPCData &npc) const {
     if (npc.sex != SEX_MALE && npc.sex != SEX_FEMALE)
         throw Exception("MM8 NPC runtime Sex supports only canonical0/1");
-    requireId(_domains.portraits, npc.portraitId);
-    requireId(_domains.houses, std::to_underlying(npc.house));
-    requireId(_domains.professions, std::to_underlying(npc.profession));
-    requireId(_domains.greetings, npc.greetingIndex);
+    requireId(_domains.portraits, npc.portraitId, "portrait");
+    requireId(_domains.houses, std::to_underlying(npc.house), "house");
+    requireId(_domains.professions, std::to_underlying(npc.profession), "profession");
+    requireId(_domains.greetings, npc.greetingIndex, "greeting");
     for (uint32_t topic : topics(npc))
-        requireId(_domains.topics, topic);
+        requireId(_domains.topics, topic, "topic");
 }
 
 void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM8NpcState *dst) {
@@ -171,7 +172,7 @@ void applyMM8NpcState(const MM8NpcBacking &src, const MM8NpcContext &context, MM
     }
     for (int i = 0; i < MM8NpcBacking::groupCount; ++i) {
         staged.groups[i] = src.group(i);
-        requireId(context._domains.news, staged.groups[i]);
+        requireId(context._domains.news, staged.groups[i], "news");
     }
     static_assert(std::is_nothrow_move_assignable_v<MM8NpcState>);
     *dst = std::move(staged);
@@ -203,7 +204,7 @@ void captureMM8NpcState(const MM8NpcState &src, MM8NpcBacking *dst) {
             staged.setDword(i, 40 + 4 * topic, values[topic]);
     }
     for (int i = 0; i < MM8NpcBacking::groupCount; ++i) {
-        requireId(context._domains.news, src.groups[i]);
+        requireId(context._domains.news, src.groups[i], "news");
         staged.setGroup(i, src.groups[i]);
     }
     static_assert(std::is_nothrow_move_assignable_v<MM8NpcBacking>);

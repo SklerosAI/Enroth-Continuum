@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <bitset>
+#include <climits>
 
 #include "Engine/MM8/MM8ClassRules.h"
 
@@ -43,6 +45,29 @@ inline int increasedCreationStat(const StartingStat &rule, int current, int rema
     const int cost = current < rule.base ? rule.gain : rule.cost;
     const int gain = current < rule.base ? rule.cost : rule.gain;
     return remaining >= cost && current + gain <= rule.max ? current + gain : current;
+}
+
+/** Exact finite reachability under the existing plus/minus controls, including the two-point below-base floor. */
+inline bool hasCreationPointAllocation(const std::array<StartingStat, kStatCount> &rules) {
+    constexpr int refundBound = 2 * INT8_MAX * kStatCount;
+    std::bitset<2 * refundBound + kCreationPointBudget + 1> possible;
+    possible.set(refundBound);
+    for (const auto &rule : rules) {
+        requireCreationStat(rule);
+        if (rule.base < 0 || rule.max < rule.base || rule.max > INT8_MAX || rule.cost > INT8_MAX || rule.gain > INT8_MAX)
+            throw Exception("MM8 creation allocation requires bounded native stat rules");
+        decltype(possible) next;
+        for (int increments = 0; rule.base + increments * rule.gain <= rule.max; ++increments) {
+            const int cost = increments * rule.cost;
+            if (cost > refundBound + kCreationPointBudget)
+                break; // Even all remaining below-base refunds cannot bring this choice back to the target.
+            next |= possible << cost;
+        }
+        for (int decrements = 1; decrements * rule.cost <= 2; ++decrements)
+            next |= possible >> (decrements * rule.gain);
+        possible = next;
+    }
+    return possible.test(refundBound + kCreationPointBudget);
 }
 
 } // namespace mm8

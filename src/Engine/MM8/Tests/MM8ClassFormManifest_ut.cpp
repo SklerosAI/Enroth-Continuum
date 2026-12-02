@@ -299,3 +299,25 @@ UNIT_TEST(MM8ClassFormManifest, TextBoundsAndExplicitTemplateChoiceCannotFallBac
     source["forms"][0].erase("nativeTemplate");
     EXPECT_THROW(parseForms(source), Exception); // NativeShadow4 must never become an implicit rules template.
 }
+
+UNIT_TEST(MM8ClassFormManifest, StartingFormOptInUsesStrictBooleanAndValidatedResolvedRules) {
+    auto source = templateManifest();
+    source["forms"][0]["playerCreation"] = true;
+    auto rules = fullManifestRules();
+    for (auto &skill : rules["skills"])
+        skill["masteryCap"] = 4;
+    rules["skills"][0]["starting"] = rules["skills"][3]["starting"] = 2;
+    rules["skills"][5]["starting"] = rules["skills"][12]["starting"] = 1;
+    source["forms"][0]["rules"] = rules;
+    const auto catalog = parseForms(source);
+    ASSERT_EQ(catalog.playerCreationForms().size(), 1u);
+    EXPECT_TRUE(catalog.resolve(4, mm8::ClassFormRef{"example:dragoon", 7}).playerCreation);
+    for (const Json &bad : {Json(1), Json("true"), Json(nullptr), Json::array()}) {
+        source["forms"][0]["playerCreation"] = bad;
+        EXPECT_THROW((void)parseForms(source), Exception);
+    }
+    source["forms"][0]["playerCreation"] = false;
+    EXPECT_TRUE(parseForms(source).playerCreationForms().empty());
+    source["forms"][0].erase("playerCreation");
+    EXPECT_TRUE(parseForms(source).playerCreationForms().empty());
+}

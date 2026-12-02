@@ -444,7 +444,7 @@ int CharacterCreation_GetUnspentAttributePointCount() {
         std::array<int, mm8::kStatCount> stats;
         for (Attribute stat : allStatAttributes())
             stats[std::to_underlying(stat)] = hero._stats[stat];
-        return mm8::creationPointsRemaining(mm8::classRules().startingStats[requireMM8Class(hero.classType)], stats);
+        return mm8::creationPointsRemaining(mm8::characterClassForm(hero).rules.startingStats, stats);
     }
     if (engine->gameTitle() == GameTitle::MM6) {
         int remaining = 50;
@@ -3329,7 +3329,7 @@ BodyType Character::bodyType() const {
 //----- (00490188) --------------------------------------------------------
 void Character::SetInitialStats() {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const auto &rules = mm8::classRules().startingStats[requireMM8Class(classType)];
+        const auto &rules = mm8::characterClassForm(*this).rules.startingStats;
         for (Attribute stat : allStatAttributes())
             _stats[stat] = rules[std::to_underlying(stat)].base;
         return;
@@ -3391,22 +3391,7 @@ void Character::SetSexByVoice() {
 //----- (0049024A) --------------------------------------------------------
 void Character::ChangeClass(Class cls) {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const int native = requireMM8Class(cls);
-        if (!mm8::isStartingClass(native))
-            throw std::runtime_error("Invalid MM8 starting class choice");
-        // Explicit native creation reset, separate from promotion. Resolve/refill only after clearing the staged form.
-        auto staged = std::make_unique<Character>(*this);
-        staged->classType = cls;
-        staged->mm8ClassForm.reset();
-        staged->uBirthYear = 1152; // ResetStartingPlayer, MM8-Rel.exe 0x4921C1.
-        const auto &codes = mm8::classRules().startingSkills[native / 2];
-        for (int source = 0; source < mm8::kSkillCount; ++source)
-            staged->setSkillValue(*mm8::engineSkill(source), codes[source] == 2 ? CombinedSkillValue::novice() : CombinedSkillValue::none());
-        staged->SetInitialStats();
-        staged->health = staged->GetMaxHealth();
-        staged->mana = staged->GetMaxMana();
-        static_assert(std::is_nothrow_move_assignable_v<Character>);
-        *this = std::move(*staged);
+        mm8::resetCharacterCreation(*this, {requireMM8Class(cls), std::nullopt});
         return;
     }
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -3463,9 +3448,9 @@ void Character::ChangeClass(Class cls) {
 //----- (004903C9) --------------------------------------------------------
 Skill Character::GetSkillIdxByOrder(signed int order) {
     if (engine->gameTitle() == GameTitle::MM8) {
-        if (order < 0 || order > 12)
+        if (order < 0 || order >= mm8::kSkillCount + 4)
             return SKILL_INVALID;
-        const auto &codes = mm8::classRules().startingSkills[requireMM8Class(classType) / 2];
+        const auto &codes = mm8::characterClassForm(*this).rules.startingSkills;
         const bool primary = order <= 1;
         const bool selected = order >= 2 && order <= 3;
         const int wanted = primary ? order : selected ? order - 2 : order - 4;
@@ -3536,7 +3521,7 @@ Skill Character::GetSkillIdxByOrder(signed int order) {
 // uint16_t PartyCreation_BtnMinusClick(Character *_this, int eAttribute)
 void Character::DecreaseAttribute(Attribute eAttribute) {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const auto &rule = mm8::classRules().startingStats[requireMM8Class(classType)][std::to_underlying(eAttribute)];
+        const auto &rule = mm8::characterClassForm(*this).rules.startingStats[std::to_underlying(eAttribute)];
         _stats[eAttribute] = mm8::decreasedCreationStat(rule, _stats[eAttribute]);
         return;
     }
@@ -3567,7 +3552,7 @@ void Character::DecreaseAttribute(Attribute eAttribute) {
 // signed int  PartyCreation_BtnPlusClick(Character *this, int eAttribute)
 void Character::IncreaseAttribute(Attribute eAttribute) {
     if (engine->gameTitle() == GameTitle::MM8) {
-        const auto &rule = mm8::classRules().startingStats[requireMM8Class(classType)][std::to_underlying(eAttribute)];
+        const auto &rule = mm8::characterClassForm(*this).rules.startingStats[std::to_underlying(eAttribute)];
         _stats[eAttribute] = mm8::increasedCreationStat(rule, _stats[eAttribute], CharacterCreation_GetUnspentAttributePointCount());
         return;
     }
@@ -3632,7 +3617,7 @@ void Character::resetTempBonuses() {
 Color Character::GetStatColor(Attribute uStat) const {
     int base_attribute_value;
     if (engine->gameTitle() == GameTitle::MM8) {
-        base_attribute_value = mm8::classRules().startingStats[requireMM8Class(classType)][std::to_underlying(uStat)].base;
+        base_attribute_value = mm8::characterClassForm(*this).rules.startingStats[std::to_underlying(uStat)].base;
     } else if (engine->gameTitle() == GameTitle::MM6) {
         const int classId = std::to_underlying(classType);
         if (!mm6::isValidClass(classId))
@@ -4234,7 +4219,9 @@ void Character::giveAward(AwardId award) {
 
 void Character::giveAutonote(int autonote) {
     if (!pParty->hasAutonote(autonote) && !pAutonoteTxt[autonote].pText.empty()) {
-        if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; }))
+        if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) {
+            return &character == this;
+        }))
             spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, characterIndex());
         playReaction(SPEECH_AWARD_GOT);
         bFlashAutonotesBook = true;
@@ -4255,7 +4242,9 @@ void Character::PlayAwardSound() {
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_Anim() {
     // Native MM8 events can target retained roster0 while it is inactive and has no occupied portrait.
-    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) {
+            return &character == this;
+        })) {
         int playerIndex = characterIndex();
         spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, playerIndex);
     }
@@ -4270,7 +4259,9 @@ void Character::PlayAwardSound_Anim_Face(SpeechId speech) {
 
 //----- (new function) --------------------------------------------------------
 void Character::SetSkillReaction() {
-    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) {
+            return &character == this;
+        })) {
         int playerIndex = characterIndex();
         spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, playerIndex);
     }
@@ -4279,7 +4270,9 @@ void Character::SetSkillReaction() {
 
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_Anim97() {
-    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) {
+            return &character == this;
+        })) {
         int playerIndex = characterIndex();
         spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, playerIndex);
     }
@@ -4304,7 +4297,9 @@ void Character::AddSkillByEvent(Skill skill, int level, Mastery mastery) {
 
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_AnimSubtract() {
-    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) {
+            return &character == this;
+        })) {
         int playerIndex = characterIndex();
         spell_fx_renderer->SetPlayerBuffAnim(SPELL_STAT_DECREASE, playerIndex);
     }

@@ -76,6 +76,7 @@ struct ClassFormDefinition {
     ClassFormIdentity identity;
     ClassFormRules rules;
     std::vector<ClassFormPromotion> promotions; // Explicit native or registered targets; no custom pair arithmetic.
+    bool playerCreation = false; // Explicit opt-in. Ordinary registered/promotion forms do not become starting choices.
 };
 using ResolvedClassForm = ClassFormDefinition;
 
@@ -102,6 +103,8 @@ class ClassFormCatalog {
     std::span<const ResolvedClassForm> nativeForms() const &;
     std::span<const ResolvedClassForm> nativeForms() const && = delete;
     std::vector<ClassFormRef> registeredForms() const;
+    /** Stable copied identities in ID order, restricted to validated explicit starting-form opt-ins. */
+    std::vector<ClassFormIdentity> playerCreationForms() const;
     const CombatRules &combatRules() const &;
     const CombatRules &combatRules() const && = delete;
 

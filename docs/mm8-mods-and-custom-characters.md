@@ -261,8 +261,11 @@ participate. The conservative domain includes occupied members, optional legacy 
 the function could add. Owned continuations recheck before confirmation effects. Native-only potential recipients
 and compare-only functions keep their existing behavior. New mod-authored promotion scopes require their own checked adapters.
 
-Inn factories support registered classes with native appearances. The starting-protagonist picker retains native
-choices. Configured Inn previews show the resolved class name/description within bounded text areas before admission.
+Inn factories and the starting-protagonist picker support registered classes with native appearances. A form enters
+creation only through explicit `playerCreation: true`. The native appearance-linked choice remains available.
+Changing the chosen class resets starting stats, learned skills and vitals. Changing the portrait retains a chosen
+registered class. Clear resets that same choice. Optional skills have nine rows per page, with page controls when
+needed. Starting inventory and spell grants follow the chosen form's learned skills. Configured Inn previews show the resolved class name/description within bounded text areas before admission.
 
 MM8 stats headers fit resolved class labels beside skill points. Long names shorten first, followed by class
 labels only when necessary. Display text cannot inject font-position controls into that header.
@@ -278,6 +281,13 @@ The root has `version: 1`, `game: "mm8"` and a `forms` array. Each form supplies
 `nativeShadow` in the native class range and a nonempty `name`. `description` is optional. `nativeTemplate` is an
 optional explicit native rule template. Its rules materialize into the new definition once. The shadow supplies no
 mechanical defaults, and a template supplies no identity or promotion edges.
+
+`playerCreation` is an optional strict boolean, defaulting to false. Opted-in forms require exactly two given
+starting skills (code 2), at least two optional skills (code 1), and positive mastery and effective-rank caps for
+every offered skill. Their starting-stat bases must be at least two, and the native plus/minus exchanges must admit
+an exact allocation of all 15 bonus points. Creation names reject control characters. Invalid opt-ins refuse the
+whole catalog before publication. Eligibility is a new-body default, so removing the opt-in does not invalidate a
+saved character whose exact class ID, version and shadow remain available.
 
 With a template, `rules` contains checked sparse overrides. Without one, all rule groups are required. These cover
 HP/SP bases and growth, mana attribute, seven starting-stat exchanges, all 39 native skill starting/mastery/rank

@@ -1,0 +1,123 @@
+#include <cstdlib>
+#include <memory>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+
+#include "MM8CreationTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8Skills.h"
+
+#include "GUI/UI/MM8PartyCreation.h"
+
+GAME_TEST(MM8RegisteredCreation, ClassCycleFiltersOptInsAndClearAndFaceKeepTheChosenForm) {
+    creation_test::Fixture fixture(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    ASSERT_FALSE(hero.mm8ClassForm);
+    const int face = hero.uCurrentFace;
+    creation_test::chooseStarting(game);
+    EXPECT_EQ(hero.uCurrentFace, face);
+    EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], 17);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 15);
+    game.pressGuiButton("PartyCreation_Plus0");
+    game.tick();
+    EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], 18);
+    EXPECT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 13); // Form's two-point cost, not its shadow.
+    game.pressGuiButton("PartyCreation_Clear");
+    game.tick();
+    EXPECT_EQ(mm8::characterClassIdentity(hero), creation_test::starting());
+    EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], 17);
+    game.pressGuiButton("PartyCreation_FaceNext");
+    game.tick();
+    EXPECT_EQ(mm8::characterClassIdentity(hero), creation_test::starting());
+    EXPECT_NE(hero.uCurrentFace, face);
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.tick();
+    EXPECT_EQ(mm8::characterClassIdentity(hero), creation_test::second());
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.tick();
+    EXPECT_FALSE(hero.mm8ClassForm); // The promoted form never appeared in the starting choices.
+    EXPECT_EQ(*mm8::nativeClass(hero.classType), mm8::portraitRules().nativeClasses.at(hero.uCurrentFace));
+}
+
+GAME_TEST(MM8RegisteredCreation, PagedOptionalSkillsAndStartingGrantsUseTheSelectedRulesInTheFirstMap) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+    creation_test::finish(game);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), creation_test::starting());
+    EXPECT_EQ(hero.uCurrentFace, face);
+    EXPECT_TRUE(hero.getSkillValue(*mm8::engineSkill(3)));
+    EXPECT_TRUE(hero.getSkillValue(*mm8::engineSkill(12)));
+    EXPECT_TRUE(hero.getSkillValue(*mm8::engineSkill(13))); // Second page is not a repeat of page one's first rows.
+    EXPECT_TRUE(hero.getSkillValue(*mm8::engineSkill(14)));
+    EXPECT_FALSE(hero.getSkillValue(*mm8::engineSkill(0)));
+    EXPECT_FALSE(hero.getSkillValue(SKILL_SWORD));
+    EXPECT_TRUE(hero.knowsSpell(*mm8::engineSpell(1)));
+    EXPECT_GT(hero.inventory.size(), 0);
+    EXPECT_EQ(hero.health, hero.GetMaxHealth());
+    EXPECT_EQ(hero.mana, hero.GetMaxMana());
+}
+
+GAME_TEST(MM8RegisteredCreation, ReplacedDefinitionsCannotApplyQueuedClassChoicesOrStartTheOldCharacter) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    const auto before = pParty->pCharacters.rosterAt(0);
+    auto replacement = creation_test::provider();
+    engine->_mm8SessionResources = std::move(replacement); // Same definitions, new owning generation.
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.pressGuiButton("PartyCreation_OK");
+    game.tick();
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), mm8::characterClassIdentity(before));
+    EXPECT_EQ(hero._stats, before._stats);
+    EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
+    EXPECT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+}
+
+GAME_TEST(MM8RegisteredCreation, ResetSessionCannotApplyOldClassChoicesOrFinishThePreviousCharacter) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    game.runGameRoutine([] { pParty->Reset(); }); // Same Party address and definitions, different body/session owner.
+    const auto before = pParty->pCharacters.rosterAt(0);
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.tick();
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), mm8::characterClassIdentity(before));
+    EXPECT_EQ(hero._stats, before._stats);
+    EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
+    EXPECT_FALSE(static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->completeCreation());
+}
+
+GAME_TEST(MM8RegisteredCreation, DISABLED_StartingFormAndSkillPageCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    game.pressGuiButton("PartyCreation_SkillsNext");
+    game.tick();
+    RgbaImage frame;
+    game.runGameRoutine([&] {
+        ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        ASSERT_TRUE(pGUIWindow_CurrentMenu);
+        render->ClearTarget(Color(0, 0, 0));
+        render->BeginScene2D();
+        pGUIWindow_CurrentMenu->Update(); // Same concrete creation window used by the normal UI loop.
+        render->flushAndScale();
+        frame = render->MakeFullScreenshot();
+        for (auto &pixel : frame.pixels())
+            pixel.a = 255;
+    });
+    writeOffscreenCapture(path, frame);
+}

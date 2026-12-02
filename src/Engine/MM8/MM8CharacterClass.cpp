@@ -13,8 +13,10 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8NativeClassEvent.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 
@@ -73,6 +75,24 @@ ResistanceStatBinding characterResistanceBinding(const Character &character, Att
 
 ResistanceStatBinding characterResistanceBinding(const Character &character, Attribute attribute) {
     return characterResistanceBinding(character, attribute, liveClassForms());
+}
+
+void resetCharacterCreation(Character &character, const ClassFormIdentity &identity) {
+    const auto &form = liveClassForms().resolve(identity.nativeShadow, identity.form);
+    if (identity.form ? !form.playerCreation : !isStartingClass(identity.nativeShadow))
+        throw Exception("MM8 creation requires a native starting class or an explicit starting-form opt-in");
+    auto staged = std::make_unique<Character>(character);
+    staged->classType = *engineClass(identity.nativeShadow);
+    staged->mm8ClassForm = identity.form;
+    staged->uBirthYear = 1152;
+    for (int skill = 0; skill < kSkillCount; ++skill)
+        staged->setSkillValue(*engineSkill(skill), form.rules.startingSkills[skill] == 2 ? CombinedSkillValue::novice() : CombinedSkillValue::none());
+    for (Attribute stat : allStatAttributes())
+        staged->_stats[stat] = form.rules.startingStats[std::to_underlying(stat)].base;
+    staged->health = staged->GetMaxHealth();
+    staged->mana = staged->GetMaxMana();
+    static_assert(std::is_nothrow_move_assignable_v<Character>);
+    character = std::move(*staged);
 }
 
 ClassFormTransitionPlan prepareClassFormPromotion(const ClassFormCatalog &catalog, const ClassFormIdentity &current,

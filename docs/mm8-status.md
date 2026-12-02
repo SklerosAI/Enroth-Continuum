@@ -946,11 +946,26 @@ scopes. This closes CUSTOM-40's checked native-quest binding gate across all eig
 not establish ordinary quest acquisition or campaign completion.
 
 Access, alliance, item and progression state remain explicit fixtures. Ordinary quest acquisition, complete
-campaign coverage, native imports, enhanced-Minotaur delivery, custom protagonist/model admission and installed
-Mac acceptance remain open. Installed apps and live profiles remain unchanged.
+campaign coverage, native imports, enhanced-Minotaur delivery, custom model admission and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
+
+## Registered starting protagonists
+
+The source creation picker accepts explicit `playerCreation: true` forms from the selected class catalog. The
+native appearance-linked choice remains available. Registered selection controls stat exchanges, skill choices,
+starting grants and vitals independently of its wire shadow. Portrait changes and Clear retain the chosen form.
+Optional skills page through longer lists. Invalid opt-ins refuse before publication, and stale windows cannot
+apply choices after resource or session replacement.
+
+Focused input verifies registered class cycling, two-page skill selection, all 15 points, starter spells/items and
+first-map entry. Existing native creation and selected MM6/MM7 controls pass without skips. The hidden complete
+creation frame is visually inspected after class-label, stat-text, portrait and native body transparency repairs.
+Ordinary-file creation, save/reload and promotion continuation are the next verification gate. Installed apps and
+live profiles remain unchanged.
 
 ## Source
 
+- [Registered creation input](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp),
+  [ordinary-file protagonist continuation](../test/Bin/GameTest/GameTests_MM8StartingClassProfile.cpp)
 - [Relocated Knight input](../test/Bin/GameTest/GameTests_MM8KnightRelocations.cpp),
   [ordinary-file Knight relocation](../test/Bin/GameTest/GameTests_MM8KnightRelocationProfile.cpp)
 - [Lich promotion input](../test/Bin/GameTest/GameTests_MM8LichPromotions.cpp),

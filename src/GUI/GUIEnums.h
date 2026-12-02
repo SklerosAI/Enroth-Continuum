@@ -225,6 +225,8 @@ enum UIMessageType : uint32_t {
     UIMSG_CreditsFinished = 2002,
     UIMSG_CastQuickSpellAtActor = 2003, // Shift-click on an actor, param is its id. No picker opens.
     UIMSG_OpenMM7SessionMods = 2004,
+    UIMSG_MM8CreationClass = 2005,
+    UIMSG_MM8CreationSkillPage = 2006,
 
     UIMSG_Invalid = 0xffffffff
 };

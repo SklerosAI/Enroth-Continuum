@@ -850,8 +850,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   refusal with a usable native backup. Arbitrary appearance-provider dependencies remain open with CUSTOM-44.
 - [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
   level training with a registered form that allows something its shadow forbids and refuses something it permits.
-  Ordinary-file Inn recruitment and all listed service/equipment paths pass. The custom starting-protagonist picker
-  remains open; native creation is retained.
+  Ordinary-file Inn recruitment and all listed service/equipment paths pass. Explicit custom starting forms now
+  reach the first map through the creation picker. Separate-process protagonist continuation remains to verify.
 - [x] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
   including promotion, inactive bodies, insertion/reordering, changed recruit defaults and missing-provider refusal.
   Copied test providers establish this transaction gate, including the authored initial/follow-up quest journey and

@@ -1046,14 +1046,18 @@ bool PartyCreationUI_LoopInternal() {
         }
     }
 
-    pGUIWindow_CurrentMenu = nullptr;
-
     if (engine->gameTitle() == GameTitle::MM8) {
-        if (!party_not_creation_flag)
-            finishMM8Creation();
+        if (!party_not_creation_flag && !static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->completeCreation()) {
+            party_not_creation_flag = true;
+            SetCurrentMenuID(MENU_MAIN);
+            uGameState = GAME_FINISHED;
+        }
+        pGUIWindow_CurrentMenu = nullptr;
         pAudioPlayer->stopSounds();
         return party_not_creation_flag;
     }
+
+    pGUIWindow_CurrentMenu = nullptr;
 
     item.Reset();
     for (unsigned i = 0; i < 4; ++i) {

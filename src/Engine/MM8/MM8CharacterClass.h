@@ -39,6 +39,9 @@ struct ClassFormTransitionPlan {
     ClassPromotionVitalsPolicy vitals = ClassPromotionVitalsPolicy::CLASS_PROMOTION_VITALS_PRESERVE_CURRENT;
 };
 
+/** Explicit creation reset only. Preserves appearance/name and unrelated fields, refills creation stats/skills/vitals. */
+void resetCharacterCreation(Character &character, const ClassFormIdentity &identity);
+
 /** Requires one exact direct promotion edge, including explicit native conversion edges. No pair arithmetic. */
 ClassFormTransitionPlan prepareClassFormPromotion(const ClassFormCatalog &catalog, const ClassFormIdentity &current,
                                                   const ClassFormIdentity &exactTarget);

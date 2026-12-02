@@ -1,5 +1,6 @@
 #include "MM8ClassForms.h"
 
+
 #include <algorithm>
 #include <climits>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/Objects/ItemEnums.h"
@@ -151,6 +153,20 @@ ClassFormCatalog::ClassFormCatalog(GameTitle title, const ClassFormNativeContext
         if (!definition.identity.form || !isValidClassFormRef(*definition.identity.form) || !engineClass(definition.identity.nativeShadow))
             throw Exception("Registered MM8 class form needs a stable non-native identity and explicit native shadow");
         requireFormRules(definition.rules);
+        if (definition.playerCreation) {
+            const auto &rules = definition.rules;
+            if (std::ranges::count(rules.startingSkills, 2) != 2 || std::ranges::count(rules.startingSkills, 1) < 2 ||
+                std::ranges::any_of(rules.name, [](unsigned char c) {
+                    return c < 32 || c == 127;
+                }) || !hasCreationPointAllocation(rules.startingStats))
+                throw Exception("MM8 starting form requires two given skills, two optional skills and a spendable point budget");
+            for (const auto &stat : rules.startingStats)
+                if (stat.base < 2)
+                    throw Exception("MM8 starting form stats must retain a representable two-point floor");
+            for (size_t skill = 0; skill < kSkillCount; ++skill)
+                if (rules.startingSkills[skill] && (!rules.masteryCaps[skill] || !rules.effectiveRankCaps[skill]))
+                    throw Exception("MM8 starting form cannot offer a forbidden or ineffective skill");
+        }
         if (!_registered.emplace(definition.identity.form->id, definition).second)
             throw Exception("MM8 class form batch repeats an identity, including another version of the same ID");
     }
@@ -218,6 +234,14 @@ std::vector<ClassFormRef> ClassFormCatalog::registeredForms() const {
     std::vector<ClassFormRef> result;
     for (const auto &[id, definition] : _registered)
         result.push_back(*definition.identity.form);
+    return result;
+}
+
+std::vector<ClassFormIdentity> ClassFormCatalog::playerCreationForms() const {
+    std::vector<ClassFormIdentity> result;
+    for (const auto &[id, definition] : _registered)
+        if (definition.playerCreation)
+            result.push_back(definition.identity);
     return result;
 }
 

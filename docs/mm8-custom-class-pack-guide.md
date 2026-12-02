@@ -5,8 +5,8 @@ Create a local MM8 class and recruit pack using native appearances and the suppo
 ## Choose the profile and runtime
 
 Use the title-locked MM8 helper from the [current source build](build-and-dev-setup.md) with an explicit persistent
-profile. The separately installed MM8 preview is older and unchanged. Protagonist selection at new game remains native.
-Registered forms enter through configured recruits and the Adventurer's Inn.
+profile. The separately installed MM8 preview is older and unchanged. Registered forms enter through configured recruits,
+the Adventurer's Inn or an explicit starting-class opt-in.
 
 From the repository root, create a separate MM8 profile folder:
 
@@ -364,10 +364,35 @@ For an existing campaign:
    all five occupied slots are filled.
 
 A new game with this pack creates the configured additional bodies at reset, already inactive in the retained bank.
-Use the Inn's ordinary offers to hire them. The starting protagonist still comes from the native picker.
+Use the Inn's ordinary offers to hire them. This example leaves the starting protagonist native.
 
 Changing a name, level or other factory default affects future bodies. It does not reset an existing instance.
 Adding a new instance to a loaded campaign uses the same explicit Inn admission and checkpoint flow.
+
+## Offer a form at character creation
+
+Add `"playerCreation": true` to an individual form object in `classes.json` to offer it alongside the native
+appearance-linked choice. Omission or false keeps the form available for recruits and saved characters without
+adding it to new-game choices. This field is a boolean, separate from class identity and file schema version.
+
+An opted-in form must have exactly two given starting skills (`starting: 2`) and at least two optional skills
+(`starting: 1`). Every offered skill needs positive mastery and effective-rank caps. Review the template's inherited
+skills as well as your overrides. The recruitment example above deliberately disables skills and is not a complete
+starting-class definition. Enabling the flag alone can therefore refuse that pack.
+
+Each of the seven starting-stat bases must be at least two. The stat maxima and cost/gain exchanges must let the
+player spend exactly the native 15 bonus points, including any allowed below-base refunds. Invalid skill or stat
+choices refuse at startup, before a creation screen can offer an unfinishable character. Names must contain no
+control characters.
+
+In New Game, use the arrows beside Class to choose the form. Portrait changes retain that registered form, while
+switching back to the native choice restores appearance-linked native classes. Class changes and Clear reset
+stats, skills and vitals. Choose two optional skills, using the page arrows for longer lists, enter a name and spend
+all bonus points. Create enters the first map with the resolved rules and skill-based starting equipment/spells.
+
+Changing `playerCreation` or starting defaults later affects new characters. It does not reset a saved protagonist.
+Keep its exact class ID, version and shadow installed for continuation, including declared promotion targets.
+Appearance and voice remain native. Arbitrary model registration is a separate unfinished gate.
 
 ## Understand the promotion boundary
 

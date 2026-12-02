@@ -65,6 +65,10 @@ static constexpr std::string_view mm8LichPackProfileWriteFilter = "MM8LichProfil
 static constexpr std::array<std::string_view, 3> mm8LichPackProfileFilters = {
     mm8LichPackProfileWriteFilter, "MM8LichProfile.DISABLED_ContinueProfile", "MM8LichProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8StartingClassProfileWriteFilter = "MM8StartingClassProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8StartingClassProfileFilters = {
+    mm8StartingClassProfileWriteFilter, "MM8StartingClassProfile.DISABLED_ContinueProfile", "MM8StartingClassProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8DarkElfProfileWriteFilter = "MM8DarkElfProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 3> mm8DarkElfProfileFilters = {
     mm8DarkElfProfileWriteFilter, "MM8DarkElfProfile.DISABLED_ContinueProfile", "MM8DarkElfProfile.DISABLED_VerifyRetainedProfile",
@@ -301,6 +305,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8TrollPromotions.DISABLED_TrollPromotionCapture" ||
                filter == "MM8MinotaurPromotions.DISABLED_MinotaurPromotionCapture" ||
                filter == "MM8VampirePromotions.DISABLED_VampirePromotionCapture" ||
+               filter == "MM8RegisteredCreation.DISABLED_StartingFormAndSkillPageCapture" ||
                filter == "MM8KnightRelocations.DISABLED_SubstituteReplyAndSheetCapture" ||
                filter == "MM8LichPromotions.DISABLED_PromotionReplyAndSheetCapture" ||
                filter == "MM8DarkElfPromotions.DISABLED_RescueReplyAndSheetCapture" ||
@@ -583,6 +588,7 @@ int platformMain(int argc, char **argv) {
             std::ranges::find(mm8KnightRelocationProfileFilters, filter) != mm8KnightRelocationProfileFilters.end() ||
             std::ranges::find(mm8DragonProfileFilters, filter) != mm8DragonProfileFilters.end() ||
             std::ranges::find(mm8LichPackProfileFilters, filter) != mm8LichPackProfileFilters.end() ||
+            std::ranges::find(mm8StartingClassProfileFilters, filter) != mm8StartingClassProfileFilters.end() ||
             std::ranges::find(mm8DarkElfProfileFilters, filter) != mm8DarkElfProfileFilters.end();
         const bool cannonMm8Profile = std::ranges::find(mm8CannonProfileFilters, filter) != mm8CannonProfileFilters.end();
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
@@ -594,7 +600,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
             filter == mm8LichProfileWriteFilter || filter == mm8ClericProfileWriteFilter || filter == mm8TrollProfileWriteFilter ||
             filter == mm8MinotaurProfileWriteFilter || filter == mm8VampireProfileWriteFilter || filter == mm8DragonProfileWriteFilter || filter == mm8KnightRelocationProfileWriteFilter ||
-            filter == mm8LichPackProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter;
+            filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
             customMm8Profile || questionMm8Profile || cannonMm8Profile || filter == mm8LichProfileReadFilter;

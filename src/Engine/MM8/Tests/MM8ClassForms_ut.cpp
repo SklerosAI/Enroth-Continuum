@@ -10,6 +10,7 @@
 
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/Objects/ItemEnums.h"
 
@@ -298,4 +299,70 @@ UNIT_TEST(MM8ClassForms, LongPromotionChainsAreCheckedWithoutRecursiveStackUse) 
     EXPECT_EQ(catalog.registeredForms().size(), chain.size());
     chain.back().promotions = {{chain.front().identity}};
     EXPECT_THROW(mm8::ClassFormCatalog(GameTitle::MM8, context, chain), Exception);
+}
+
+static mm8::ClassFormDefinition startingForm(const mm8::ClassFormCatalog &native, std::string id) {
+    auto result = formTestDefinition(native, std::move(id));
+    result.playerCreation = true;
+    result.rules.startingSkills.fill(0);
+    result.rules.startingSkills[0] = result.rules.startingSkills[3] = 2;
+    result.rules.startingSkills[5] = result.rules.startingSkills[12] = 1;
+    result.rules.masteryCaps.fill(4);
+    result.rules.effectiveRankCaps.fill(63);
+    for (auto &stat : result.rules.startingStats)
+        stat = {10, 30, 1, 1};
+    return result;
+}
+
+UNIT_TEST(MM8ClassForms, StartingChoicesAreExplicitCopiedOptInsInStableIdentityOrder) {
+    const auto context = formTestContext();
+    const mm8::ClassFormCatalog native(GameTitle::MM8, context, {});
+    auto z = startingForm(native, "test:z");
+    auto a = startingForm(native, "test:a");
+    auto hidden = startingForm(native, "test:hidden-promoted");
+    hidden.playerCreation = false;
+    const std::array definitions = {z, hidden, a};
+    const mm8::ClassFormCatalog catalog(GameTitle::MM8, context, definitions);
+    EXPECT_EQ(catalog.playerCreationForms(), (std::vector<mm8::ClassFormIdentity>{a.identity, z.identity}));
+    EXPECT_EQ(catalog.registeredForms().size(), 3u);
+    z.playerCreation = false;
+    a.rules.startingSkills.fill(0);
+    EXPECT_EQ(catalog.playerCreationForms().size(), 2u);
+    EXPECT_TRUE(native.playerCreationForms().empty());
+}
+
+UNIT_TEST(MM8ClassForms, StartingOptInRefusesUnfinishableSkillsStatsAndDisplayBeforeCatalogPublication) {
+    const auto context = formTestContext();
+    const mm8::ClassFormCatalog native(GameTitle::MM8, context, {});
+    const auto valid = startingForm(native, "test:starting");
+    for (int fault = 0; fault < 9; ++fault) {
+        auto form = valid;
+        if (fault == 0) form.rules.startingSkills[0] = 0;
+        if (fault == 1) form.rules.startingSkills[7] = 2;
+        if (fault == 2) form.rules.startingSkills[5] = 0;
+        if (fault == 3) form.rules.masteryCaps[12] = 0;
+        if (fault == 4) form.rules.effectiveRankCaps[0] = 0;
+        if (fault == 5) form.rules.name = "Invalid\ncreation label";
+        if (fault == 6) form.rules.startingStats[0].base = 1;
+        if (fault == 8) form.rules.name = "Hidden\fcontrol";
+        if (fault == 7)
+            for (auto &stat : form.rules.startingStats) stat = {10, 10, 2, 1};
+        EXPECT_THROW((void)mm8::ClassFormCatalog(GameTitle::MM8, context, std::span(&form, 1)), Exception);
+        form.playerCreation = false;
+        EXPECT_NO_THROW((void)mm8::ClassFormCatalog(GameTitle::MM8, context, std::span(&form, 1)));
+    }
+}
+
+UNIT_TEST(MM8ClassForms, StartingAllocationReachabilityIncludesBelowBaseRefundsAndRejectsImpossibleCaps) {
+    std::array<mm8::StartingStat, mm8::kStatCount> rules;
+    rules.fill({10, 12, 2, 1});
+    EXPECT_TRUE(mm8::hasCreationPointAllocation(rules)); // Spend16 on four stats and refund1 on a different stat.
+    rules.fill({10, 11, 2, 1});
+    EXPECT_FALSE(mm8::hasCreationPointAllocation(rules)); // Even all seven maxima spend only14.
+    rules.fill({10, 10, 1, 1});
+    EXPECT_FALSE(mm8::hasCreationPointAllocation(rules));
+    rules[0] = {10, 25, 1, 1};
+    EXPECT_TRUE(mm8::hasCreationPointAllocation(rules));
+    rules[0].gain = 0;
+    EXPECT_THROW((void)mm8::hasCreationPointAllocation(rules), Exception);
 }

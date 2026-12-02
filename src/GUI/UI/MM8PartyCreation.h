@@ -1,15 +1,18 @@
 #pragma once
 
 #include <memory>
+#include <cstdint>
+#include <vector>
+
+#include "Engine/MM8/MM8ClassFormIdentity.h"
 
 #include "Engine/Objects/CharacterEnums.h"
 
 #include "GUI/GUIWindow.h"
 
+struct Party;
 class GUIFont;
 class GraphicsImage;
-
-void finishMM8Creation();
 
 /** MM8 creates one protagonist; the other occupied slots are filled through recruitment. */
 class GUIWindow_MM8PartyCreation : public GUIWindow {
@@ -18,8 +21,12 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     ~GUIWindow_MM8PartyCreation() override;
     void Update() override;
     void processMessages();
+    bool completeCreation();
 
  private:
+    bool resourcesCurrent() const;
+    mm8::ClassFormIdentity selectedClass(int face) const;
+    void changeClass(int direction);
     void changeFace(int direction);
     void loadPortrait();
     void resetChoices();
@@ -27,9 +34,15 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     std::unique_ptr<GUIFont> _font;
     GraphicsImage *_background = nullptr;
     GraphicsImage *_portrait = nullptr;
-    GraphicsImage *_body = nullptr;
+    std::unique_ptr<GraphicsImage> _body;
     GraphicsImage *_bodyBackground = nullptr;
     int _loadedFace = -1;
     Attribute _selectedStat = ATTRIBUTE_MIGHT;
     bool _showIncomplete = false;
+    uint64_t _resources = 0;
+    uint64_t _session = 0;
+    const Party *_party = nullptr;
+    std::vector<mm8::ClassFormIdentity> _classes;
+    int _classIndex = -1; // Native appearance-linked choice, followed by explicit registered choices.
+    int _skillPage = 0;
 };

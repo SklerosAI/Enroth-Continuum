@@ -782,6 +782,7 @@ static void expectNativeQuestionProfileCheckpoint(bool complete) {
 }
 
 GAME_TEST(MM8NativeQuestions, DISABLED_WriteQuestionProfile) {
+    engine->config->debug.NoDamage.setValue(true); // Isolate late-map save continuation from the level-one combat fixture.
     ASSERT_TRUE(mm8::startupSessionProfile());
     prepareNativeQuestionJourney(game);
     saveNativeQuestionProfile(game, true); // Earlier native checkpoint becomes the independently retained .bak.
@@ -795,6 +796,7 @@ GAME_TEST(MM8NativeQuestions, DISABLED_WriteQuestionProfile) {
 }
 
 GAME_TEST(MM8NativeQuestions, DISABLED_ContinueQuestionProfile) {
+    engine->config->debug.NoDamage.setValue(true); // Isolate late-map save continuation from the level-one combat fixture.
     loadNativeQuestionProfile(game, "save000.mm8");
     expectNativeQuestionProfileCheckpoint(false);
     NativeQuestionProgress expected;
@@ -821,6 +823,7 @@ GAME_TEST(MM8NativeQuestions, DISABLED_ContinueQuestionProfile) {
 }
 
 GAME_TEST(MM8NativeQuestions, DISABLED_VerifyQuestionProfile) {
+    engine->config->debug.NoDamage.setValue(true); // Isolate late-map save continuation from the level-one combat fixture.
     loadNativeQuestionProfile(game, "quicksave0.mm8");
     expectNativeQuestionProfileCheckpoint(true);
     const auto history = pParty->PartyTimes.HistoryEventTimes[15];

@@ -28,8 +28,10 @@ priority. Its fresh-process journey and the corrected custom-title display pass.
 is `f36ab1a61`.
 The Troll pack checkpoint at `cfc4f182c` adds a third sealed family with distinct initial/follow-up residents and
 ordinary-file continuation. A single-frame room playback repair and hidden recruit-offer capture pass at
-`861a9b907`. The [status page](mm8-status.md#troll-promotion-packs) owns current executed checks and acceptance
-boundaries.
+`861a9b907`. The Minotaur checkpoint at `7e0547ea6` adds ordered dual-item rewards, terminal cleanup and completion
+publication. Periodic unit/MM8 coverage, a hidden sheet and ordinary-file fresh-process continuation pass with the
+reference-gate distinction recorded on the [status page](mm8-status.md#minotaur-promotion-packs). That page owns
+current executed checks and acceptance boundaries.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -825,10 +827,11 @@ These rows split the required class delivery into concrete steps. Completed deta
   simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
-  stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight, Cleric and
-  Troll families. Ordinary files admit complete pairs independently or together. The Cleric family seals its original
+  stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight, Cleric, Troll
+  and Minotaur families. Ordinary files admit complete pairs independently or together. Cleric seals its original
   bootstrap and future topics. Troll seals distinct initial/follow-up residents and a separate native recruit offer.
-  Shared native/staged cleanup follows held, active and grid/equipment order. Additional families and relocated Knight
+  Minotaur seals dual-item gates, per-promotion and terminal cleanup, and new-only completion feedback. Shared
+  native/staged cleanup follows held, active and grid/equipment order. Additional families and relocated Knight
   scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
   participate.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older

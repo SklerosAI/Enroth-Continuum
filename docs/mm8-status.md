@@ -747,9 +747,42 @@ behavior with explicit access/prerequisite fixtures. Remaining promotion familie
 save imports, complete campaigns, custom protagonist selection, arbitrary model registration and installed Mac
 acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Minotaur promotion packs
+
+Ordinary promotion files now support complete Knight, Cleric, Troll and Minotaur families. Minotaur startup admission
+seals its original bootstrap, exact indoor resident/topic scope, both missing-item replies and the future follow-up.
+The compiled rules separate offer visibility, ordered initial item gates, per-promotion removals and terminal cleanup.
+One pair admits the reward invocation. Later shortages do not block the remaining eligible recipients, and terminal
+cleanup still removes a pair when everyone receives honorary credit.
+
+The active-quest clear, completion flag, both item owners and future topic publish before feedback. The completion
+flag's selected native text is empty, so it adds no quest-acquisition cue or book flash. An explicit synthetic
+text-presence counterexample verifies new-only feedback and its original final-selector carrier. Empty fifth slots,
+fifth honorary credit, reordered members, unknown forms and nested callback execution keep their declared behavior.
+Registered roles and direct edges remain independent of native shadow. Wounds, learning and appearance survive.
+
+At `7e0547ea6`, the periodic unit sweep runs 1,832 cases with no failures. It passes 1,829 immediately and skips three
+MM6 reference gates because their local path is unset. Those three pass in a supplemental run with the decoded
+reference selected, completing the same-source unit coverage. All 353 regular MM8 cases, six MM7 controls and three
+MM6 controls also pass with no skips. A hidden capture passes and is visually inspected on the promoted fifth
+character's sheet, including the complete fitted class title, native appearance and retained wounds.
+
+Three ordinary-file processes pass at the same source: writer, continuing reader and retained reader, alongside
+seven CLI and four malformed-startup refusals. They cover real Inn recruitment, original bootstrap/reward/follow-up
+input, dual native item vacancies and held-item backing, completion state, changed/reordered pack defaults and saved
+wounds/learning. The primary and exact pre-reward backup remain pinned. The continuing reader creates the first
+natural quicksave, and the retained reader leaves every saved byte unchanged.
+
+These controls use an authored incoming dungeon placement and explicit access/item/progression fixtures. They do
+not establish quest-item acquisition, complete dungeon exploration or campaign completion. Remaining promotion
+families, enhanced-Minotaur mod delivery, native imports, custom protagonist selection, arbitrary model registration
+and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Minotaur promotion input](../test/Bin/GameTest/GameTests_MM8MinotaurPromotions.cpp),
+  [ordinary-file Minotaur continuation](../test/Bin/GameTest/GameTests_MM8MinotaurProfile.cpp)
 - [Troll promotion input](../test/Bin/GameTest/GameTests_MM8TrollPromotions.cpp),
   [ordinary-file Troll continuation](../test/Bin/GameTest/GameTests_MM8TrollProfile.cpp),
   [movie decoding and room playback](../src/Media/MediaPlayer.cpp)

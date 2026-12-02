@@ -367,3 +367,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   headers verified through actual input, full unit/MM8 checks and ordinary-file fresh-process continuation.
 - 2026-12-02: Sealed Troll class-pack promotion with independent resident/topic ownership verified through actual
   input, ordinary-file fresh-process continuation and a hidden recruit offer. Single-frame room playback is repaired.
+- 2026-12-02: Sealed Minotaur class-pack promotion with ordered dual-item cleanup and atomic completion verified
+  through actual input, periodic unit/MM8 checks, a hidden sheet and ordinary-file fresh-process continuation.

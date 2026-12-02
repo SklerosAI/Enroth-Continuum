@@ -1,0 +1,544 @@
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <numbers>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+
+#include "GUI/GUIButton.h"
+#include "GUI/GUIDialogues.h"
+#include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UIHouses.h"
+
+#include "Io/KeyboardInputHandler.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
+
+#include "Utility/Exception.h"
+
+#include "OffscreenCaptureForTest.h"
+
+// These tests fixture access to a late-game map and historical prerequisites. They do not acquire campaign access.
+// All geometry, NPCs, topics, strings, scripts and resource/class providers remain the actual selected native data.
+static constexpr int questionNpc = 26;
+static constexpr HouseId questionHouse = static_cast<HouseId>(184);
+static constexpr int questionDoorEvent = 201;
+static constexpr ItemId questionReward = static_cast<ItemId>(629);
+static constexpr std::array<int, 3> questionEvents = {164, 165, 166};
+static constexpr std::array<int, 3> questionSolvedBits = {94, 95, 96};
+
+static void createNativeQuestionHero(EngineController &game) {
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(11); // Finish the authored starting-guard arrival before entering a later native conversation.
+    game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
+}
+
+static void enterAuthoredQuestionHouse(EngineController &game) {
+    game.goToGame();
+    game.teleportTo(pMapTable->GetMapInfo("d35.blv"), Vec3f(0, 0, 1000), 0);
+    game.goToGame();
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+    ASSERT_TRUE(engine->_localEventMap.isInteractive(questionDoorEvent));
+    ASSERT_EQ(engine->_localEventMap.instruction(questionDoorEvent, 0).opcode, EVENT_SpeakInHouse);
+    ASSERT_EQ(engine->_localEventMap.instruction(questionDoorEvent, 0).data.house_id, questionHouse);
+    bool entered = false;
+    const auto correctHouse = [&] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == questionHouse;
+    };
+    for (size_t faceId = 0; faceId < pIndoor->faces.size() && !entered; ++faceId) {
+        const BLVFace face = pIndoor->faces[faceId];
+        if (face.eventId != questionDoorEvent || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) ||
+            face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        for (int side : {1, -1}) {
+            const Vec3f stand(center.x + side * normal.x * 150, center.y + side * normal.y * 150, face.boundingBox.z1 + 1);
+            if (!pIndoor->GetSector(stand))
+                continue;
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aimedPitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aimedPitch, 0, -20, 20}) {
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+                try {
+                    game.pointMouseAtFace(faceId);
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                } catch (const Exception &) {
+                    // A face can be occluded from one side. Try the next bounded real-input approach.
+                }
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+            }
+            if (entered)
+                break;
+        }
+    }
+    ASSERT_TRUE(entered) << "No clickable authored indoor face opened the native question house";
+    ASSERT_EQ(pNPCStats->pNPCData[questionNpc].house, questionHouse);
+    const auto npc = std::ranges::find(houseNpcs, &pNPCStats->pNPCData[questionNpc], &HouseNpcDesc::npc);
+    ASSERT_NE(npc, houseNpcs.end());
+    const int index = static_cast<int>(npc - houseNpcs.begin());
+    if (currentHouseNpc != index) {
+        game.pressGuiButton(fmt::format("House_Npc{}", index));
+        game.tick();
+    }
+    ASSERT_GE(currentHouseNpc, 0);
+    ASSERT_EQ(houseNpcs.at(currentHouseNpc).npc, &pNPCStats->pNPCData[questionNpc]);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), questionHouse);
+}
+
+static std::array<unsigned int, 6> nativeQuestionTopics() {
+    const auto &npc = pNPCStats->pNPCData[questionNpc];
+    return {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+        npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+}
+
+static void chooseNativeQuestionTopic(EngineController &game, int event) {
+    if (current_screen_type != SCREEN_HOUSE)
+        enterAuthoredQuestionHouse(game);
+    const auto topics = nativeQuestionTopics();
+    const auto found = std::ranges::find(topics, event);
+    ASSERT_NE(found, topics.end());
+    const int slot = static_cast<int>(found - topics.begin());
+    const auto context = makeMM8NpcTopicContext(pNPCStats->pNPCData[questionNpc], slot);
+    ASSERT_TRUE(context);
+    ASSERT_TRUE(context->mm8NpcTopic);
+    EXPECT_EQ(context->mm8NpcTopic->nativeNpcId, questionNpc);
+    EXPECT_EQ(context->mm8NpcTopic->surface, MM8NpcTopicSurface::HOUSE);
+    EXPECT_EQ(context->mm8NpcTopic->surfaceHouseId, std::to_underlying(questionHouse));
+    EXPECT_EQ(context->mm8NpcTopic->loadedMapId, 46);
+    EXPECT_EQ(context->eventId, event);
+    ASSERT_TRUE(isCurrentMM8NpcTopicContext(*context));
+    ASSERT_NE(pDialogueWindow, nullptr);
+    const auto button = std::ranges::find_if(pDialogueWindow->vButtons, [slot](const GUIButton *candidate) {
+        return candidate->msg == UIMSG_SelectHouseNPCDialogueOption &&
+            candidate->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + slot;
+    });
+    ASSERT_NE(button, pDialogueWindow->vButtons.end());
+    game.pressGuiButton((*button)->id);
+    game.tick(2);
+}
+
+static void expectRestoredQuestionTopics() {
+    EXPECT_EQ(nativeQuestionTopics(), (std::array<unsigned int, 6>{160, 161, 162, 171, 0, 0}));
+}
+
+static void prepareNativeQuestionJourney(EngineController &game) {
+    createNativeQuestionHero(game);
+    game.teleportTo(pMapTable->GetMapInfo("d35.blv"), Vec3f(3550, 300, 1), 270);
+    game.goToGame();
+    // Explicit late-game prerequisites and supply state. The journey itself must perform every NPC topic mutation.
+    for (int bit : {47, 48, 50, 52, 54, 94, 95, 96, 97, 98, 220, 235})
+        pParty->_questBits.reset(static_cast<QuestBit>(bit));
+    pParty->_questBits.set(static_cast<QuestBit>(46));
+    for (int note = 10; note <= 16; ++note)
+        pParty->setAutonote(note, false);
+    pParty->PartyTimes.HistoryEventTimes[15] = Time();
+    currentLocationInfo().reputation = 37;
+    pParty->pCharacters[0].inventory.clear();
+    (void)pParty->takeHoldingItem();
+    pParty->pCharacters[0].setSkillValue(SKILL_REGENERATION, CombinedSkillValue::none());
+    enterAuthoredQuestionHouse(game);
+    ASSERT_EQ(nativeQuestionTopics()[0], 159u);
+    chooseNativeQuestionTopic(game, 159);
+    EXPECT_EQ(nativeQuestionTopics(), (std::array<unsigned int, 6>{160, 161, 162, 163, 0, 0}));
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(235)]);
+    EXPECT_EQ(pNPCStats->pNPCData[23].dialogue_1_evt_id, 155u);
+    EXPECT_EQ(pNPCStats->pNPCData[23].dialogue_2_evt_id, 156u);
+    EXPECT_EQ(pNPCStats->pNPCData[23].greetingIndex,
+        engine->_globalEventMap.instruction(159, 7).data.npc_descr.greeting);
+    for (size_t counter = 29; counter <= 31; ++counter)
+        EXPECT_EQ(engine->_persistentVariables.mapVars[counter], 4);
+    // Native159 adds a fourth topic. Reopen through ordinary input so the existing menu is rebuilt from those data.
+    enterAuthoredQuestionHouse(game);
+    chooseNativeQuestionTopic(game, 163);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(98)]);
+    EXPECT_EQ(nativeQuestionTopics(), (std::array<unsigned int, 6>{164, 165, 166, 0, 0, 0}));
+}
+
+static void openNativeQuestion(EngineController &game, size_t question) {
+    if (nativeQuestionTopics()[3] == 171)
+        chooseNativeQuestionTopic(game, 171);
+    chooseNativeQuestionTopic(game, questionEvents[question]);
+    ASSERT_NE(pGUIWindow_BranchlessDialogue, nullptr);
+    ASSERT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+    const auto *owned = pGUIWindow_BranchlessDialogue->mm8Question();
+    ASSERT_NE(owned, nullptr);
+    const auto &instruction = engine->_globalEventMap.instruction(questionEvents[question], 1);
+    ASSERT_EQ(instruction.opcode, EVENT_InputString);
+    EXPECT_EQ(owned->question, pNPCTopics.at(instruction.data.question_descr.question - 1).pText);
+    EXPECT_EQ(owned->answer1, engine->_levelStrings.at(instruction.data.question_descr.answer1));
+    EXPECT_EQ(owned->answer2, engine->_levelStrings.at(instruction.data.question_descr.answer2));
+    EXPECT_EQ(owned->success.context.eventId, questionEvents[question]);
+    EXPECT_EQ(owned->success.step, instruction.target_step);
+    EXPECT_EQ(owned->incorrect.step, 2);
+    EXPECT_TRUE(keyboardInputHandler->GetTextInput().empty());
+}
+
+static void typeNativeQuestionText(EngineController &game, std::string_view text) {
+    for (unsigned char character : text) {
+        PlatformKey key;
+        PlatformModifiers modifiers = 0;
+        if (character == ' ') {
+            key = PlatformKey::KEY_SPACE;
+        } else {
+            const bool upper = character >= 'A' && character <= 'Z';
+            const unsigned char lower = upper ? character - 'A' + 'a' : character;
+            ASSERT_GE(lower, 'a');
+            ASSERT_LE(lower, 'z');
+            key = static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_A) + lower - 'a');
+            if (upper)
+                modifiers = MOD_SHIFT;
+        }
+        auto press = std::make_unique<PlatformKeyEvent>();
+        press->type = EVENT_KEY_PRESS;
+        press->window = application->window();
+        press->key = key;
+        press->mods = modifiers;
+        press->isAutoRepeat = false;
+        game.postEvent(std::move(press));
+        game.releaseKey(key);
+        game.tick();
+        ASSERT_NE(pGUIWindow_BranchlessDialogue, nullptr); // Ordinary typed characters never act like PressAnyKey.
+        EXPECT_EQ(pGUIWindow_BranchlessDialogue->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+    }
+}
+
+static void submitNativeQuestion(EngineController &game, bool confirm = true) {
+    game.pressAndReleaseKey(confirm ? PlatformKey::KEY_RETURN : PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    ASSERT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_NE(window_SpeakInHouse, nullptr);
+    EXPECT_EQ(window_SpeakInHouse->houseId(), questionHouse);
+    expectRestoredQuestionTopics();
+}
+
+static int countNativeQuestionRewards() {
+    int count = pParty->pPickedItem.itemId == questionReward;
+    for (const auto &character : pParty->pCharacters.roster())
+        for (const auto item : character.inventory.entries())
+            count += item->itemId == questionReward;
+    return count;
+}
+
+struct NativeQuestionProgress {
+    decltype(Party::_questBits) quests = pParty->_questBits;
+    decltype(Party::mm8AutonoteBits) notes = pParty->mm8AutonoteBits;
+    Time history = pParty->PartyTimes.HistoryEventTimes[15];
+    int reputation = currentLocationInfo().reputation;
+    int food = pParty->GetFood();
+    int gold = pParty->uNumGold;
+    int bankGold = pParty->uNumGoldInBank;
+    int health = pParty->pCharacters[0].health;
+    int mana = pParty->pCharacters[0].mana;
+    uint64_t experience = pParty->pCharacters[0].experience;
+    int skillPoints = pParty->pCharacters[0].uSkillPoints;
+    Class classType = pParty->pCharacters[0].classType;
+    int rewards = countNativeQuestionRewards();
+};
+
+static void expectNativeQuestionProgress(const NativeQuestionProgress &expected) {
+    EXPECT_EQ(pParty->_questBits, expected.quests);
+    EXPECT_EQ(pParty->mm8AutonoteBits, expected.notes);
+    EXPECT_EQ(pParty->PartyTimes.HistoryEventTimes[15], expected.history);
+    EXPECT_EQ(currentLocationInfo().reputation, expected.reputation);
+    EXPECT_EQ(pParty->GetFood(), expected.food);
+    EXPECT_EQ(pParty->uNumGold, expected.gold);
+    EXPECT_EQ(pParty->uNumGoldInBank, expected.bankGold);
+    EXPECT_EQ(pParty->pCharacters[0].health, expected.health);
+    EXPECT_EQ(pParty->pCharacters[0].mana, expected.mana);
+    EXPECT_EQ(pParty->pCharacters[0].experience, expected.experience);
+    EXPECT_EQ(pParty->pCharacters[0].uSkillPoints, expected.skillPoints);
+    EXPECT_EQ(pParty->pCharacters[0].classType, expected.classType);
+    EXPECT_EQ(countNativeQuestionRewards(), expected.rewards);
+}
+
+static void expectNativeQuestionReply(size_t question, int step) {
+    const auto &instruction = engine->_globalEventMap.instruction(questionEvents[question], step);
+    ASSERT_EQ(instruction.opcode, EVENT_ShowMessage);
+    EXPECT_EQ(current_npc_text, pNPCTopics.at(instruction.data.text_id - 1).pText);
+}
+
+static std::string nativeAnswer(size_t question, bool alternative) {
+    const auto &instruction = engine->_globalEventMap.instruction(questionEvents[question], 1);
+    return engine->_levelStrings.at(alternative ? instruction.data.question_descr.answer2 : instruction.data.question_descr.answer1);
+}
+
+static void addNativeSolvedProgress(NativeQuestionProgress *expected, size_t question, const std::array<bool, 3> &before) {
+    const int totalBefore = std::ranges::count(before, true);
+    if (totalBefore == 2) {
+        // The authored final path jumps past its own solved-bit write. Completion97, not all94..96, owns the reward.
+        for (int bit : {97, 48, 50, 52, 54, 47, 220})
+            expected->quests.set(static_cast<QuestBit>(bit));
+        expected->quests.reset(static_cast<QuestBit>(46));
+        for (int note : {11, 12, 15})
+            expected->notes.reset(note);
+        expected->notes.set(13);
+        if (!expected->history)
+            expected->history = pParty->GetPlayingTime();
+        ++expected->rewards;
+    } else {
+        expected->quests.set(static_cast<QuestBit>(questionSolvedBits[question]));
+        auto solved = before;
+        solved[question] = true;
+        for (int note = 10; note <= 16; ++note)
+            expected->notes.reset(note);
+        if (totalBefore == 0) {
+            constexpr std::array<int, 3> singleNotes = {10, 14, 16};
+            expected->notes.set(singleNotes[question]);
+        } else {
+            expected->notes.set(solved[0] && solved[1] ? 11 : solved[0] && solved[2] ? 12 : 15);
+        }
+    }
+}
+
+GAME_TEST(MM8NativeQuestions, AllThreeAuthoredQuestionsAcceptBothMapBankAlternativesAndAsciiCase) {
+    for (size_t question = 0; question < questionEvents.size(); ++question) {
+        for (bool alternative : {false, true}) {
+            SCOPED_TRACE(fmt::format("question={} alternative={}", question, alternative));
+            prepareNativeQuestionJourney(game);
+            NativeQuestionProgress expected;
+            openNativeQuestion(game, question);
+            expectNativeQuestionProgress(expected);
+            std::string answer = nativeAnswer(question, alternative);
+            ASSERT_FALSE(answer.empty());
+            ASSERT_LE(answer.size(), 15u);
+            if (alternative)
+                for (char &letter : answer)
+                    if (letter >= 'a' && letter <= 'z')
+                        letter = letter - 'a' + 'A';
+            typeNativeQuestionText(game, answer);
+            EXPECT_EQ(keyboardInputHandler->GetTextInput(), answer);
+            expectNativeQuestionProgress(expected);
+            submitNativeQuestion(game);
+            addNativeSolvedProgress(&expected, question, {});
+            expectNativeQuestionReply(question, 7);
+            expectNativeQuestionProgress(expected);
+            chooseNativeQuestionTopic(game, 171);
+            chooseNativeQuestionTopic(game, questionEvents[question]);
+            EXPECT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+            expectNativeQuestionReply(question, 20);
+            expectRestoredQuestionTopics();
+            expectNativeQuestionProgress(expected); // A solved-topic hint neither reopens input nor repeats its note/reward.
+        }
+    }
+}
+
+GAME_TEST(MM8NativeQuestions, IncorrectBlankWhitespaceAndEscapeExecuteOnlyTheAuthoredIncorrectBranch) {
+    for (size_t question = 0; question < questionEvents.size(); ++question) {
+        prepareNativeQuestionJourney(game);
+        const NativeQuestionProgress expected;
+        const std::string answer = nativeAnswer(question, false);
+        ASSERT_LT(answer.size(), 14u);
+        const std::array<std::string, 5> submissions = {std::string(15, 'x'), "", " " + answer, answer + " ", answer};
+        for (size_t variant = 0; variant < submissions.size(); ++variant) {
+            SCOPED_TRACE(fmt::format("question={} variant={}", question, variant));
+            openNativeQuestion(game, question);
+            typeNativeQuestionText(game, submissions[variant]);
+            EXPECT_EQ(keyboardInputHandler->GetTextInput(), submissions[variant]);
+            expectNativeQuestionProgress(expected);
+            submitNativeQuestion(game, variant != 4); // Escape after the exact correct word must still be incorrect.
+            expectNativeQuestionReply(question, 2);
+            expectNativeQuestionProgress(expected);
+        }
+    }
+}
+
+GAME_TEST(MM8NativeQuestions, FifteenthCharacterLimitAndBackspaceUseTheLiveKeyboardOwner) {
+    prepareNativeQuestionJourney(game);
+    NativeQuestionProgress expected;
+    openNativeQuestion(game, 0);
+    typeNativeQuestionText(game, std::string(16, 'x'));
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), std::string(15, 'x'));
+    expectNativeQuestionProgress(expected);
+    for (int erase = 0; erase < 15; ++erase) {
+        game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
+        game.tick();
+    }
+    EXPECT_TRUE(keyboardInputHandler->GetTextInput().empty());
+    const std::string answer = nativeAnswer(0, false);
+    typeNativeQuestionText(game, answer + "x");
+    game.pressAndReleaseKey(PlatformKey::KEY_BACKSPACE);
+    game.tick();
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), answer);
+    submitNativeQuestion(game);
+    addNativeSolvedProgress(&expected, 0, {});
+    expectNativeQuestionReply(0, 7);
+    expectNativeQuestionProgress(expected);
+}
+
+GAME_TEST(MM8NativeQuestions, NativeQuestionBodyAndTypedRowRemainSeparateDuringRealInput) {
+    prepareNativeQuestionJourney(game);
+    openNativeQuestion(game, 0);
+    const std::string prompt = pGUIWindow_BranchlessDialogue->mm8Question()->question;
+    const std::string typed = nativeAnswer(0, false).substr(0, 2);
+    ASSERT_EQ(typed.size(), 2u);
+    auto drawn = tapes.drawnTexts();
+    test.startTaping();
+    typeNativeQuestionText(game, typed);
+    game.tick();
+    const auto texts = drawn.flatten();
+    const int inputRow = mm8HudViewport.y + mm8HudViewport.h + 1;
+    EXPECT_CONTAINS(texts, (DrawnText{typed, colorTable.White, {13, inputRow}}));
+    // Wrapping may insert or replace whitespace. Compare the complete body text independently of that layout.
+    const auto withoutWrap = [](std::string value) {
+        std::erase_if(value, [](char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; });
+        return value;
+    };
+    EXPECT_TRUE(std::ranges::any_of(texts, [&](const DrawnText &text) {
+        return text.position.x == 12 && text.position.y < inputRow && withoutWrap(text.text) == withoutWrap(prompt);
+    }));
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), typed);
+    EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+    submitNativeQuestion(game, false);
+    expectNativeQuestionReply(0, 2);
+}
+
+GAME_TEST(MM8NativeQuestions, EveryCompletionOrderKeepsTheAuthoredLastBitHistoryNotesAndSingleReward) {
+    std::array<size_t, 3> order = {0, 1, 2};
+    do {
+        SCOPED_TRACE(fmt::format("order={}{}{}", order[0], order[1], order[2]));
+        prepareNativeQuestionJourney(game);
+        NativeQuestionProgress expected;
+        std::array<bool, 3> solved{};
+        for (size_t question : order) {
+            openNativeQuestion(game, question);
+            expectNativeQuestionProgress(expected);
+            typeNativeQuestionText(game, nativeAnswer(question, false));
+            submitNativeQuestion(game);
+            addNativeSolvedProgress(&expected, question, solved);
+            expectNativeQuestionReply(question, std::ranges::count(solved, true) == 2 ? 22 : 7);
+            expectNativeQuestionProgress(expected);
+            solved[question] = true;
+        }
+        EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(questionSolvedBits[order.back()])]);
+        EXPECT_EQ(pParty->pPickedItem.itemId, questionReward);
+        ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+        const auto &historyInstruction = engine->_globalEventMap.instruction(questionEvents.back(), 32);
+        EXPECT_EQ(historyInstruction.data.variable_descr.type,
+            static_cast<EvtVariable>(std::to_underlying(VAR_History_0) + 15));
+        EXPECT_EQ(historyInstruction.data.variable_descr.value, 0); // Native history event, not reputation assignment.
+        for (int repeat = 0; repeat < 2; ++repeat) {
+            chooseNativeQuestionTopic(game, 171);
+            ASSERT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+            const auto &reply = engine->_globalEventMap.instruction(171, 7);
+            EXPECT_EQ(current_npc_text, pNPCTopics.at(reply.data.text_id - 1).pText);
+            expectRestoredQuestionTopics();
+            expectNativeQuestionProgress(expected);
+        }
+    } while (std::next_permutation(order.begin(), order.end()));
+}
+
+GAME_TEST(MM8NativeQuestions, FullInventoryDoesNotDiscardTheNativeHeldCompletionItem) {
+    prepareNativeQuestionJourney(game);
+    auto &inventory = pParty->pCharacters[0].inventory;
+    while (mm8::addItemById(&inventory, ITEM_REAGENT_WIDOWSWEEP_BERRIES)) {}
+    ASSERT_FALSE(inventory.canAdd(mm8::liveInventoryContext().definition(questionReward).footprint));
+    const int inventoryCount = inventory.size();
+    pParty->PartyTimes.HistoryEventTimes[15] = Time::fromDays(5); // The final Add must preserve an existing timestamp.
+    NativeQuestionProgress expected;
+    std::array<bool, 3> solved{};
+    for (size_t question = 0; question < questionEvents.size(); ++question) {
+        openNativeQuestion(game, question);
+        typeNativeQuestionText(game, nativeAnswer(question, true));
+        submitNativeQuestion(game);
+        addNativeSolvedProgress(&expected, question, solved);
+        expectNativeQuestionProgress(expected);
+        solved[question] = true;
+        EXPECT_EQ(inventory.size(), inventoryCount);
+    }
+    EXPECT_EQ(pParty->pPickedItem.itemId, questionReward);
+    EXPECT_EQ(countNativeQuestionRewards(), 1);
+    // The authored questions consume no prerequisite item. A full pack still receives their held-cursor reward.
+    chooseNativeQuestionTopic(game, 171);
+    expectNativeQuestionProgress(expected);
+    EXPECT_EQ(inventory.size(), inventoryCount);
+}
+
+GAME_TEST(MM8NativeQuestions, DISABLED_NativePromptTypedRowAndReplyCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *promptPath = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    const char *replyPath = std::getenv("MM8_OFFSCREEN_REPLY_CAPTURE_PATH");
+    ASSERT_NE(promptPath, nullptr);
+    ASSERT_NE(replyPath, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(promptPath));
+    ASSERT_TRUE(isOffscreenCapturePath(replyPath));
+    prepareNativeQuestionJourney(game);
+    openNativeQuestion(game, 0);
+    const std::string answer = nativeAnswer(0, false);
+    typeNativeQuestionText(game, answer.substr(0, std::min<size_t>(2, answer.size())));
+    writeOffscreenCapture(promptPath, drawOffscreenGameFrame(game, true));
+    EXPECT_FALSE(window->isVisible());
+    EXPECT_FALSE(window->grabsMouse());
+    submitNativeQuestion(game, false);
+    expectNativeQuestionReply(0, 2);
+    writeOffscreenCapture(replyPath, drawOffscreenGameFrame(game, true));
+    EXPECT_FALSE(window->isVisible());
+    EXPECT_FALSE(window->grabsMouse());
+}

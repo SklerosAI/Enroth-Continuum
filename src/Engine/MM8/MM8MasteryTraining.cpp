@@ -92,22 +92,28 @@ std::optional<MasteryTrainingTopic> decodeMasteryTrainingTopic(const MasteryTrai
     return MasteryTrainingTopic{eventId, native, *skill, static_cast<Mastery>(2 + (eventId - 300) % 3)};
 }
 
-MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
-                                                 const MasteryTrainingStudent &student) {
+static void requireTrainingInputs(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                  const MasteryTrainingStudent &student) {
     const auto decoded = decodeMasteryTrainingTopic(rules, topic.eventId);
     if (!decoded || *decoded != topic || student.instanceId.empty() || student.nativeClass < 0 ||
         student.nativeClass >= kClassCount || student.gold < 0 || student.gold > UINT32_MAX || student.learned.level() > 63)
         throw Exception("MM8 mastery evaluation needs a matching topic, retained student and native state");
+}
+
+static MasteryTrainingEvaluation evaluateTrainingRequirements(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                                             const MasteryTrainingStudent &student, int cap,
+                                                             const std::optional<ClassFormIdentity> &promotion) {
     const int mastery = std::to_underlying(topic.mastery);
     MasteryTrainingEvaluation result;
     result.fee = rules.fees[topic.nativeSkill][mastery - 2];
     if (result.fee < 0)
         throw Exception("MM8 mastery evaluation has a negative fee");
-    if (rules.caps[student.nativeClass][topic.nativeSkill] < mastery) {
-        const int promoted = student.nativeClass / 2 * 2 + 1;
-        if (rules.caps[promoted][topic.nativeSkill] >= mastery) {
+    if (cap < mastery) {
+        if (promotion) {
             result.status = MasteryTrainingStatus::TRAINING_NEEDS_PROMOTION;
-            result.promotedClass = promoted;
+            result.promotionTarget = promotion;
+            if (!promotion->form)
+                result.promotedClass = promotion->nativeShadow;
         }
         return result;
     }
@@ -130,9 +136,39 @@ MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &ru
     return result;
 }
 
-MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
-                                           const MasteryTrainingStudent &student) {
-    const auto result = evaluateMasteryTraining(rules, topic, student);
+MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                                 const MasteryTrainingStudent &student) {
+    requireTrainingInputs(rules, topic, student);
+    if (student.classForm)
+        throw Exception("Native MM8 mastery training cannot discard a registered class form identity");
+    const int mastery = std::to_underlying(topic.mastery);
+    const int promoted = student.nativeClass / 2 * 2 + 1;
+    std::optional<ClassFormIdentity> promotion;
+    if (rules.caps[promoted][topic.nativeSkill] >= mastery)
+        promotion = ClassFormIdentity{promoted, std::nullopt};
+    return evaluateTrainingRequirements(rules, topic, student, rules.caps[student.nativeClass][topic.nativeSkill], promotion);
+}
+
+MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                                 const MasteryTrainingStudent &student, const ClassFormCatalog &catalog) {
+    requireTrainingInputs(rules, topic, student);
+    const auto &form = catalog.resolve(student.nativeClass, student.classForm);
+    const int mastery = std::to_underlying(topic.mastery);
+    std::optional<ClassFormIdentity> promotion;
+    if (form.rules.masteryCaps[topic.nativeSkill] < mastery) {
+        for (const auto &edge : form.promotions) {
+            const auto &target = catalog.resolve(edge.target.nativeShadow, edge.target.form);
+            if (target.rules.masteryCaps[topic.nativeSkill] >= mastery) {
+                promotion = target.identity;
+                break;
+            }
+        }
+    }
+    return evaluateTrainingRequirements(rules, topic, student, form.rules.masteryCaps[topic.nativeSkill], promotion);
+}
+
+static MasteryTrainingChange trainingChange(const MasteryTrainingTopic &topic, const MasteryTrainingStudent &student,
+                                           const MasteryTrainingEvaluation &result) {
     if (result.status != MasteryTrainingStatus::TRAINING_ALLOWED)
         throw Exception("MM8 mastery requirements changed before confirmation");
     std::optional<SpellId> spell;
@@ -142,6 +178,19 @@ MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, 
             throw Exception("MM8 mastery racial spell has no supported owner");
     }
     return {topic.skill, CombinedSkillValue(student.learned.level(), topic.mastery), spell, result.fee};
+}
+
+MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                           const MasteryTrainingStudent &student) {
+    return trainingChange(topic, student, evaluateMasteryTraining(rules, topic, student));
+}
+
+MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                           const MasteryTrainingStudent &student, const ClassFormCatalog &catalog,
+                                           const ClassFormIdentity &expectedIdentity) {
+    if (expectedIdentity != ClassFormIdentity{student.nativeClass, student.classForm})
+        throw Exception("MM8 mastery student class form changed before confirmation");
+    return trainingChange(topic, student, evaluateMasteryTraining(rules, topic, student, catalog));
 }
 
 } // namespace mm8

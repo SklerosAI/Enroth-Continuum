@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -41,6 +42,7 @@ struct MasteryTrainingStudent {
     int endurance = 0;
     int64_t gold = 0; // Full native unsigned32 carried balance, not a debug display override.
     bool canAct = false;
+    std::optional<ClassFormRef> classForm = std::nullopt; // Explicit identity; the native-only API refuses it.
 };
 
 enum class MasteryTrainingStatus {
@@ -57,7 +59,8 @@ enum class MasteryTrainingStatus {
 struct MasteryTrainingEvaluation {
     MasteryTrainingStatus status = MasteryTrainingStatus::TRAINING_UNAVAILABLE;
     int fee = 0;
-    std::optional<int> promotedClass;
+    std::optional<int> promotedClass; // Compatibility for native promotion targets only, never a custom shadow.
+    std::optional<ClassFormIdentity> promotionTarget;
 };
 
 struct MasteryTrainingChange {
@@ -72,8 +75,16 @@ const MasteryTrainingRules &masteryTrainingRules();
 std::optional<MasteryTrainingTopic> decodeMasteryTrainingTopic(const MasteryTrainingRules &rules, int eventId);
 MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
                                                  const MasteryTrainingStudent &student);
+/** Catalog rules are authoritative; the first eligible direct explicit promotion edge supplies guidance. */
+MasteryTrainingEvaluation evaluateMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                                 const MasteryTrainingStudent &student, const ClassFormCatalog &catalog);
 /** Returns the entire checked change before publication. Does not change the input, draw RNG or advance time. */
 MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
                                            const MasteryTrainingStudent &student);
+
+/** Revalidates the copied quoted identity; callers must still publish against the same live student. No state is erased. */
+MasteryTrainingChange prepareMasteryTraining(const MasteryTrainingRules &rules, const MasteryTrainingTopic &topic,
+                                           const MasteryTrainingStudent &student, const ClassFormCatalog &catalog,
+                                           const ClassFormIdentity &expectedIdentity);
 
 } // namespace mm8

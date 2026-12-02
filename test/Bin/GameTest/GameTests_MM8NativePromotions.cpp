@@ -76,8 +76,9 @@ static void createNativePromotionHero(EngineController &game) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    game.tick(2);
+    game.tick(11); // Finish the authored starting-guard arrival before entering a later native conversation.
     game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
 }
 

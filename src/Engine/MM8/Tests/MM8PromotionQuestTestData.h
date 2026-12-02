@@ -372,6 +372,106 @@ struct MinotaurQuestScripts {
     }
 };
 
+// Synthetic Vampire grammar: four presence branches, four-step bootstrap, and cleanup Party selector AFTER Q80.
+struct VampireQuestScripts {
+    std::array<EvtInstruction, 4> bootstrap;
+    std::array<EvtInstruction, 72> initial;
+    std::array<EvtInstruction, 31> followup;
+
+    VampireQuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(bootstrap), std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        auto var = [](auto &route, int step, EvtOpcode op, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = op;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        auto jump = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        text(bootstrap, 0, 601);
+        var(bootstrap, 1, EVENT_Add, VAR_QBits_QuestsDone, 80);
+        bootstrap[2].opcode = EVENT_SetNPCTopic;
+        bootstrap[2].data.npc_topic_descr = {75, 1, 90}; // Exit3 is intentionally present, unlike the three-step bootstraps.
+        var(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 80, 3);
+        for (int step : {1, 3}) {
+            initial[step].opcode = EVENT_SetCanShowDialogItem;
+            initial[step].data.can_show_npc_dialogue = step == 3;
+            initial[step + 1].opcode = EVENT_EndCanShowDialogItem;
+        }
+        who(initial, 5, CHOOSE_PARTY);
+        var(initial, 6, EVENT_Compare, VAR_PlayerItemInHands, 627, 12);
+        var(initial, 7, EVENT_Compare, VAR_PlayerItemInHands, 612, 10);
+        text(initial, 8, 602); // Neither.
+        text(initial, 10, 604); // Second612 only.
+        var(initial, 12, EVENT_Compare, VAR_PlayerItemInHands, 612, 15);
+        text(initial, 13, 603); // First627 only.
+        text(initial, 15, 605);
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 16 + 10 * slot;
+            who(initial, start, targets[slot]);
+            var(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_VAMPIRE), start + 5);
+            var(initial, start + 2, EVENT_Add, VAR_Experience, 25000);
+            var(initial, start + 3, EVENT_Add, VAR_Award, 33);
+            jump(initial, start + 4, start + 10);
+            var(initial, start + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_NOSFERATU));
+            var(initial, start + 6, EVENT_Add, VAR_Experience, 35000);
+            var(initial, start + 7, EVENT_Add, VAR_Award, 32);
+            var(initial, start + 8, EVENT_Subtract, VAR_PlayerItemInHands, 627);
+            var(initial, start + 9, EVENT_Subtract, VAR_PlayerItemInHands, 612);
+        }
+        var(initial, 66, EVENT_Subtract, VAR_QBits_QuestsDone, 80);
+        who(initial, 67, CHOOSE_PARTY);
+        var(initial, 68, EVENT_Subtract, VAR_PlayerItemInHands, 627);
+        var(initial, 69, EVENT_Subtract, VAR_PlayerItemInHands, 612);
+        initial[70].opcode = EVENT_SetNPCTopic;
+        initial[70].data.npc_topic_descr = {75, 1, 739};
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 32, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 33, 5);
+        text(followup, 3, 606);
+        text(followup, 5, 607);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 6 + 6 * (slot - 1);
+            who(followup, start, targets[slot]);
+            var(followup, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_VAMPIRE), start + 4);
+            var(followup, start + 2, EVENT_Add, VAR_Award, 33);
+            jump(followup, start + 3, start + 6);
+            var(followup, start + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_NOSFERATU));
+            var(followup, start + 5, EVENT_Add, VAR_Award, 32);
+        }
+    }
+
+    void appendTo(EvtProgram &result) const {
+        for (const auto &ir : bootstrap)
+            result.add(83, ir);
+        for (const auto &ir : initial)
+            result.add(90, ir);
+        for (const auto &ir : followup)
+            result.add(739, ir);
+    }
+
+    EvtProgram program() const {
+        EvtProgram result;
+        appendTo(result);
+        return result;
+    }
+};
+
 mm8::ClassFormNativeContext nativeContext() {
     mm8::ClassFormNativeContext result;
     for (int cls = 0; cls < mm8::kClassCount; ++cls) {
@@ -443,6 +543,17 @@ std::vector<mm8::PromotionQuestBindingDefinition> minotaurBindings() {
     auto result = bindings();
     result[0].scope = minotaurScope(71);
     result[1].scope = minotaurScope(740);
+    return result;
+}
+
+mm8::PromotionQuestScope vampireScope(int eventId = 90) {
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 75, MM8NpcTopicSurface::HOUSE, 360, 360, 6, 1, "out06.odm"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> vampireBindings() {
+    auto result = bindings();
+    result[0].scope = vampireScope(90);
+    result[1].scope = vampireScope(739);
     return result;
 }
 

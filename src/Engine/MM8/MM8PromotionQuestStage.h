@@ -41,7 +41,7 @@ struct PromotionQuestSnapshot {
     bool fixEmptyTargets = true;
     int activeIndex = 0; // Occupied UI member, -1 when none. Item removal is independent of the EVT selector.
     bool quest22 = false; // Knight-only branch input, false for the other families.
-    bool activeQuest = false;
+    bool activeQuest = false; // Same physical bit as visibleQuest when the compiled IDs coincide.
     bool completionQuest = false;
     bool completionQuestHasText = false;
     bool questBookFlashing = false; // Only read for families with an explicit completion quest.
@@ -103,9 +103,9 @@ struct PromotionQuestStage {
 };
 
 /**
- * Pure Knight58/735, Cleric81/737, Troll36/734 or Minotaur71/740 model, not an EVT VM.
+ * Pure Knight58/735, Cleric81/737, Troll36/734, Minotaur71/740 or Vampire90/739 model, not an EVT VM.
  * Requires a reached registered participant policy.
- * Knight/Troll initial visibility rechecks its quest bit. Item-based families use authored ordered gates and missing-item replies.
+ * Quest-bit initial visibility rechecks its quest bit. Item-based families use authored ordered gates and missing-item replies.
  * Ordered missing item/follow-up award returns a reply-only stage after binding/program/source validation.
  * Evolving comparisons include repeated fix-OFF native storage0; every reached registered identity needs a policy.
  * No live writes, UI/audio, callbacks, RNG, default grants, vitals/learning edits or production class activation.

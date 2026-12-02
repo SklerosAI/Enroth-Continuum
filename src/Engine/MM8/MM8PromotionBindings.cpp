@@ -83,11 +83,32 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 3, .bootstrapReplyStep = 0,
     };
+    static constexpr PromotionQuestFamilyProfile vampire{
+        .family = PromotionQuestFamily::VAMPIRE,
+        .initial = {90, 75, 360, 360, 6, 1, "out06.odm", 83},
+        .followup = {739, 75, 360, 360, 6, 1, "out06.odm", 83}, .bootstrapEvent = 83,
+        .nativeSourceClass = 12, .nativeTargetClass = 13,
+        .promotionAward = 32, .honoraryAward = 33,
+        .initialItemPolicy = PromotionQuestInitialItemPolicy::DUAL_PRESENCE, .initialItemPresenceReplySteps = {8, 13, 10, 15},
+        .initialItemGates = {PromotionQuestItemGate{627, 6, -1}, PromotionQuestItemGate{612, 12, -1}}, .initialItemGateCount = 2,
+        .promotionItemRemovals = {PromotionQuestItemRemoval{627, 8}, PromotionQuestItemRemoval{612, 9}}, .promotionItemRemovalCount = 2,
+        .terminalItemRemovals = {PromotionQuestTerminalItemRemoval{627, 68}, PromotionQuestTerminalItemRemoval{612, 69}},
+        .terminalItemRemovalCount = 2,
+        .activeQuest = 80, .visibleQuest = 80,
+        .observedTopics = {PromotionQuestTopicAddress{75, 1}, PromotionQuestTopicAddress{}}, .observedTopicCount = 1,
+        .initialTopicWrites = {PromotionQuestTopicWrite{{75, 1}, 739, 70}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
+        .promotionExperience = 35000, .honoraryExperience = 25000,
+        .initialInstructionCount = 72, .initialBlockStart = 16, .initialBlockStride = 10, .initialQuestSubtractStep = 66,
+        .initialSuccessReplyStep = 15, .initialAlternateReplyStep = -1,
+        .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
+        .bootstrapInstructionCount = 4, .bootstrapReplyStep = 0,
+    };
     switch (family) {
     case PromotionQuestFamily::KNIGHT: return knight;
     case PromotionQuestFamily::CLERIC: return cleric;
     case PromotionQuestFamily::TROLL: return troll;
     case PromotionQuestFamily::MINOTAUR: return minotaur;
+    case PromotionQuestFamily::VAMPIRE: return vampire;
     default: throw Exception("MM8 promotion family is unsupported");
     }
 }
@@ -98,6 +119,7 @@ std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) no
     case 81: case 737: return PromotionQuestFamily::CLERIC;
     case 36: case 734: return PromotionQuestFamily::TROLL;
     case 71: case 740: return PromotionQuestFamily::MINOTAUR;
+    case 90: case 739: return PromotionQuestFamily::VAMPIRE;
     default: return std::nullopt;
     }
 }
@@ -244,7 +266,7 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
             opcode(initial, step + 1, EVENT_EndCanShowDialogItem);
         }
         message(initial, 5);
-    } else {
+    } else if (profile.family == PromotionQuestFamily::MINOTAUR) {
         // Minotaur visibility is732, but execution first tests541, then independently732 with distinct replies.
         variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_PlayerItemInHands, 732, 3);
         for (int step : {1, 3}) {
@@ -260,6 +282,25 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(initial, 10);
         opcode(initial, 11, EVENT_Exit);
         message(initial, 12);
+    } else {
+        // Vampire distinguishes neither item, only627, only612 and both before any reward or removal.
+        variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 80, 3);
+        for (int step : {1, 3}) {
+            opcode(initial, step, EVENT_SetCanShowDialogItem);
+            requireBinding(initial[step].operands[0] == (step == 3), "Vampire visibility policy");
+            opcode(initial, step + 1, EVENT_EndCanShowDialogItem);
+        }
+        selector(initial, 5, CHOOSE_PARTY);
+        variable(initial, 6, EVENT_Compare, VAR_PlayerItemInHands, 627, 12);
+        variable(initial, 7, EVENT_Compare, VAR_PlayerItemInHands, 612, 10);
+        message(initial, 8);
+        opcode(initial, 9, EVENT_Exit);
+        message(initial, 10);
+        opcode(initial, 11, EVENT_Exit);
+        variable(initial, 12, EVENT_Compare, VAR_PlayerItemInHands, 612, 15);
+        message(initial, 13);
+        opcode(initial, 14, EVENT_Exit);
+        message(initial, 15);
     }
     const int sourceClass = std::to_underlying(*engineClass(profile.nativeSourceClass));
     const int targetClass = std::to_underlying(*engineClass(profile.nativeTargetClass));
@@ -282,6 +323,8 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
     if (profile.family == PromotionQuestFamily::MINOTAUR)
         selector(initial, 63, CHOOSE_PARTY);
     variable(initial, profile.initialQuestSubtractStep, EVENT_Subtract, VAR_QBits_QuestsDone, profile.activeQuest);
+    if (profile.family == PromotionQuestFamily::VAMPIRE)
+        selector(initial, 67, CHOOSE_PARTY); // Q80 subtraction is still under the fixed fifth selector.
     if (profile.completionQuest)
         variable(initial, profile.completionQuestAddStep, EVENT_Add, VAR_QBits_QuestsDone, profile.completionQuest);
     for (size_t index = 0; index < profile.terminalItemRemovalCount; ++index) {
@@ -322,6 +365,8 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         requireBinding(result[2][2].operands ==
                        std::array<int, 3>{profile.initial.nativeNpcId, profile.initial.topicSlot, profile.initial.eventId},
                        "native bootstrap continuation");
+        if (profile.family == PromotionQuestFamily::VAMPIRE)
+            opcode(result[2], 3, EVENT_Exit);
     }
     return result;
 }
@@ -361,7 +406,7 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
         _state = std::move(state);
         return;
     }
-    requireBinding(definitions.size() == 2 || definitions.size() == 4 || definitions.size() == 6 || definitions.size() == 8, "complete audited family route pairs");
+    requireBinding(definitions.size() == 2 || definitions.size() == 4 || definitions.size() == 6 || definitions.size() == 8 || definitions.size() == 10, "complete audited family route pairs");
     for (const auto &definition : definitions) {
         const auto family = requireScope(definition.scope);
         if (std::ranges::find(state->signatures, family, &State::FamilySignature::family) == state->signatures.end())

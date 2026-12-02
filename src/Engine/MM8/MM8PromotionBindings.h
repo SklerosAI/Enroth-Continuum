@@ -17,7 +17,7 @@ class EvtProgram;
 
 namespace mm8 {
 
-enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR };
+enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE };
 
 struct PromotionQuestRouteProfile {
     int eventId;
@@ -42,6 +42,10 @@ struct PromotionQuestTopicWrite {
     int instructionStep = 0;
 };
 
+enum class PromotionQuestInitialItemPolicy { ORDERED_GATES, DUAL_PRESENCE };
+/** Four finite presence patterns for the compiled dual-item reply contract. */
+enum class PromotionQuestItemPresence : uint8_t { NEITHER = 0, FIRST_ONLY = 1, SECOND_ONLY = 2, BOTH = 3 };
+
 struct PromotionQuestItemGate {
     int itemId = 0;
     int comparisonStep = 0;
@@ -58,7 +62,7 @@ struct PromotionQuestTerminalItemRemoval {
     int instructionStep = 0;
 };
 
-/** Immutable mechanics of four audited families, never a caller-supplied EVT adapter description. */
+/** Immutable mechanics of five audited families, never a caller-supplied EVT adapter description. */
 struct PromotionQuestFamilyProfile {
     PromotionQuestFamily family;
     PromotionQuestRouteProfile initial;
@@ -68,6 +72,8 @@ struct PromotionQuestFamilyProfile {
     int nativeTargetClass;
     int promotionAward;
     int honoraryAward;
+    PromotionQuestInitialItemPolicy initialItemPolicy = PromotionQuestInitialItemPolicy::ORDERED_GATES;
+    std::array<int, 4> initialItemPresenceReplySteps = {-1, -1, -1, -1};
     int visibilityItem = 0; // Offer predicate only; execution uses ordered initialItemGates.
     std::array<PromotionQuestItemGate, 2> initialItemGates = {};
     size_t initialItemGateCount = 0;
@@ -144,10 +150,10 @@ struct PromotionQuestParticipantBinding {
 };
 
 /**
- * Detached immutable admission for complete Knight, Cleric, Troll and/or Minotaur initial/follow-up route pairs.
+ * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur and/or Vampire initial/follow-up route pairs.
  * Exact selected decoded signatures of both global routes and actual NPC/room/map/column scope are owned by value.
  * No live globals, factory defaults, shadow aliases, quest effects, callbacks, RNG or class-file activation.
- * Each admitted family requires both routes with independent roles. Cleric and Minotaur additionally seal their native bootstraps.
+ * Each admitted family requires both routes with independent roles. Cleric, Minotaur and Vampire additionally seal their native bootstraps.
  */
 class PromotionQuestBindingCatalog {
  public:

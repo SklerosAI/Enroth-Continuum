@@ -77,6 +77,8 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         requireStage(!snapshot.quest22, "Knight-only reply branch input");
     if (!profile.visibleQuest)
         requireStage(!snapshot.visibleQuest, "item-only visibility source domain");
+    if (profile.visibleQuest && profile.activeQuest == profile.visibleQuest)
+        requireStage(snapshot.activeQuest == snapshot.visibleQuest, "aliased active/visible quest source");
     if (!profile.completionQuest)
         requireStage(!snapshot.completionQuest && !snapshot.completionQuestHasText && !snapshot.questBookFlashing,
                      "unused completion quest source domain");
@@ -171,20 +173,38 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     };
 
     if (initial) {
-        for (size_t index = 0; index < profile.initialItemGateCount; ++index) {
-            const auto &gate = profile.initialItemGates[index];
-            const ItemId wanted = static_cast<ItemId>(gate.itemId);
-            const bool hasItem = working.heldItem.itemId == wanted || std::ranges::any_of(working.occupiedRosterIds, [&](size_t roster) {
+        auto hasItem = [&](int itemId) {
+            const ItemId wanted = static_cast<ItemId>(itemId);
+            return working.heldItem.itemId == wanted || std::ranges::any_of(working.occupiedRosterIds, [&](size_t roster) {
                 return !!working.recipients[rowFor(working, roster)].inventory.find(wanted);
             });
-            if (!hasItem) {
+        };
+        int successReplyStep = profile.initialSuccessReplyStep;
+        if (profile.initialItemPolicy == PromotionQuestInitialItemPolicy::DUAL_PRESENCE) {
+            requireStage(profile.initialItemGateCount == 2, "finite dual-item presence domain");
+            const bool first = hasItem(profile.initialItemGates[0].itemId);
+            const bool second = hasItem(profile.initialItemGates[1].itemId);
+            const auto presence = first ? (second ? PromotionQuestItemPresence::BOTH : PromotionQuestItemPresence::FIRST_ONLY) :
+                (second ? PromotionQuestItemPresence::SECOND_ONLY : PromotionQuestItemPresence::NEITHER);
+            const int replyStep = profile.initialItemPresenceReplySteps[std::to_underlying(presence)];
+            if (presence != PromotionQuestItemPresence::BOTH) {
                 result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
-                result.replyTextId = globalProgram.instruction(profile.initial.eventId, gate.missingReplyStep).data.text_id;
+                result.replyTextId = globalProgram.instruction(profile.initial.eventId, replyStep).data.text_id;
                 return result;
+            }
+            requireStage(replyStep == successReplyStep, "compiled dual-item success reference");
+        } else {
+            for (size_t index = 0; index < profile.initialItemGateCount; ++index) {
+                const auto &gate = profile.initialItemGates[index];
+                if (!hasItem(gate.itemId)) {
+                    result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
+                    result.replyTextId = globalProgram.instruction(profile.initial.eventId, gate.missingReplyStep).data.text_id;
+                    return result;
+                }
             }
         }
         result.replyTextId = globalProgram.instruction(profile.initial.eventId,
-            profile.family == PromotionQuestFamily::KNIGHT && working.quest22 ? profile.initialAlternateReplyStep : profile.initialSuccessReplyStep).data.text_id;
+            profile.family == PromotionQuestFamily::KNIGHT && working.quest22 ? profile.initialAlternateReplyStep : successReplyStep).data.text_id;
         bool fifthPromoted = false;
         for (size_t slot = 0; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);

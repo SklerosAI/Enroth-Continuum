@@ -87,6 +87,18 @@ mm8::PromotionQuestSnapshot minotaurSnapshot() {
     return result;
 }
 
+mm8::PromotionQuestSnapshot vampireSnapshot() {
+    mm8::PromotionQuestSnapshot result;
+    result.family = mm8::PromotionQuestFamily::VAMPIRE;
+    result.recipients.push_back(recipient(0, {12, std::nullopt}));
+    result.recipients.push_back(recipient(50, source));
+    result.occupiedRosterIds = {0, 50};
+    result.activeQuest = result.visibleQuest = true; // Both projections represent the same physical Q80.
+    result.npcTopics = {90, 0};
+    result.promotionAwardHasText = result.honoraryAwardHasText = true;
+    return result;
+}
+
 const mm8::PromotionQuestRecipientPatch &patchFor(const mm8::PromotionQuestStage &stage, size_t roster) {
     const auto found = std::ranges::find(stage.recipients, roster, &mm8::PromotionQuestRecipientPatch::rosterIndex);
     if (found == stage.recipients.end())
@@ -1027,4 +1039,238 @@ UNIT_TEST(MM8PromotionQuestStage, MinotaurSecondTerminalResetFailureCannotExpose
     EXPECT_FALSE(input.completionQuest);
     EXPECT_FALSE(input.questBookFlashing);
     EXPECT_EQ(input.npcTopics[0], 71);
+}
+
+UNIT_TEST(MM8PromotionBindings, VampireSealsFiniteRepliesFourStepBootstrapAndAllFiveCompleteFamilyPairs) {
+    const auto &profile = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::VAMPIRE);
+    EXPECT_EQ(profile.initialItemPolicy, mm8::PromotionQuestInitialItemPolicy::DUAL_PRESENCE);
+    EXPECT_EQ(profile.initialItemPresenceReplySteps, (std::array<int, 4>{8, 13, 10, 15}));
+    EXPECT_EQ(profile.initialItemGates[0].itemId, 627);
+    EXPECT_EQ(profile.initialItemGates[1].itemId, 612);
+    EXPECT_EQ(profile.activeQuest, profile.visibleQuest);
+    EXPECT_EQ(profile.bootstrapInstructionCount, 4);
+    EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(83));
+    EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(738)); // Same NPC's adjacent column is NOT this family.
+    const auto classForms = forms();
+    const auto definitions = vampireBindings();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, VampireQuestScripts().program(), definitions);
+    for (int failure = 0; failure < 7; ++failure) {
+        auto script = VampireQuestScripts();
+        switch (failure) {
+        case 0: script.initial[7].target_step = 13; break; // Missing627 must distinguish612 presence via step10.
+        case 1: script.initial[12].data.variable_descr.value = 627; break;
+        case 2: script.initial[66].opcode = EVENT_ForPartyMember; script.initial[66].who = CHOOSE_PARTY; break;
+        case 3: script.initial[67].who = CHOOSE_PLAYER5; break;
+        case 4: script.initial[69].data.variable_descr.value = 627; break;
+        case 5: script.bootstrap[3].opcode = EVENT_EndCanShowDialogItem; break;
+        case 6: script.followup[29].data.variable_descr.value = 33; break;
+        }
+        SCOPED_TRACE(failure);
+        EXPECT_THROW((void)catalog.resolve(vampireScope(), script.program(), source), Exception);
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, script.program(), definitions), Exception);
+    }
+    auto wrongColumn = definitions;
+    wrongColumn[0].scope.topicSlot = 2;
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, VampireQuestScripts().program(), wrongColumn), Exception);
+    auto program = QuestScripts().program();
+    ClericQuestScripts().appendTo(program);
+    TrollQuestScripts().appendTo(program);
+    MinotaurQuestScripts().appendTo(program);
+    VampireQuestScripts().appendTo(program);
+    auto allDefinitions = bindings();
+    for (const auto &family : {clericBindings(), trollBindings(), minotaurBindings(), vampireBindings()})
+        allDefinitions.insert(allDefinitions.end(), family.begin(), family.end());
+    const mm8::PromotionQuestBindingCatalog all(GameTitle::MM8, classForms, program, allDefinitions);
+    EXPECT_TRUE(all.resolve(vampireScope(739), program, source).promotion);
+    auto changed = VampireQuestScripts();
+    changed.bootstrap[0].data.text_id++;
+    auto drift = QuestScripts().program();
+    ClericQuestScripts().appendTo(drift);
+    TrollQuestScripts().appendTo(drift);
+    MinotaurQuestScripts().appendTo(drift);
+    changed.appendTo(drift);
+    EXPECT_THROW((void)all.resolve(minotaurScope(), drift, source), Exception);
+    allDefinitions.pop_back();
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, allDefinitions), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, VampireKeepsFourPresenceRepliesDistinctAndRejectsContradictoryQuestAlias) {
+    const auto program = VampireQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, vampireBindings());
+    for (int presence = 0; presence < 4; ++presence) {
+        auto input = vampireSnapshot();
+        if (presence & 1)
+            addQuestItem(input.recipients[0], 0, static_cast<ItemId>(627));
+        if (presence & 2)
+            addQuestItem(input.recipients[0], 1, static_cast<ItemId>(612));
+        const auto stage = mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input);
+        EXPECT_EQ(stage.replyTextId, (std::array{602, 603, 604, 605})[presence]);
+        if (presence != 3) {
+            EXPECT_EQ(stage.outcome, mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM);
+            EXPECT_TRUE(stage.recipients.empty());
+            EXPECT_TRUE(stage.feedback.empty());
+            EXPECT_FALSE(stage.activeQuest);
+            EXPECT_FALSE(stage.npcTopics);
+        } else {
+            EXPECT_EQ(patchFor(stage, 0).identity, (mm8::ClassFormIdentity{13, std::nullopt}));
+            EXPECT_EQ(patchFor(stage, 50).identity, target);
+            EXPECT_EQ(stage.activeQuest, false); // The live owner projects this one physical Q80 clear to BOTH fields.
+            EXPECT_TRUE(stage.before.activeQuest);
+            EXPECT_TRUE(stage.before.visibleQuest);
+            EXPECT_FALSE(stage.completionQuest);
+            EXPECT_FALSE(stage.questBookFlashing);
+        }
+        EXPECT_EQ(input.recipients[0].experience, 0u);
+        EXPECT_TRUE(input.activeQuest);
+        EXPECT_TRUE(input.visibleQuest);
+    }
+    auto inconsistent = vampireSnapshot();
+    inconsistent.activeQuest = false;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, inconsistent), Exception);
+    inconsistent.activeQuest = true;
+    inconsistent.visibleQuest = false;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, inconsistent), Exception);
+    inconsistent.activeQuest = false;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, inconsistent), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, VampireFivePromotionsConsumeSixPairsButQuestFeedbackRemainsOnFifthBeforePartyCleanup) {
+    const auto program = VampireQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, vampireBindings());
+    auto input = vampireSnapshot();
+    input.recipients.push_back(recipient(2, {12, std::nullopt}));
+    input.recipients.push_back(recipient(3, {12, std::nullopt}));
+    input.recipients.push_back(recipient(4, {12, std::nullopt}));
+    input.occupiedRosterIds = {2, 0, 3, 4, 50};
+    input.recipients[1].experience = UINT64_C(3999999990);
+    for (int pair = 0; pair < 6; ++pair) {
+        addQuestItem(input.recipients[0], pair * 2, static_cast<ItemId>(627));
+        addQuestItem(input.recipients[0], pair * 2 + 1, static_cast<ItemId>(612));
+    }
+    const auto stage = mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input);
+    EXPECT_EQ(stage.replyTextId, 605);
+    for (size_t roster : {0, 2, 3, 4}) {
+        EXPECT_EQ(patchFor(stage, roster).identity, (mm8::ClassFormIdentity{13, std::nullopt}));
+        EXPECT_EQ(patchFor(stage, roster).experience, 35000u);
+        EXPECT_TRUE(patchFor(stage, roster).awards->promotion);
+    }
+    EXPECT_EQ(patchFor(stage, 50).identity, target); // Exact registered4→7 edge, independent from native12→13.
+    EXPECT_EQ(patchFor(stage, 50).experience, UINT64_C(4000000000));
+    EXPECT_EQ(patchFor(stage, 0).inventory->size(), 0);
+    EXPECT_EQ(input.recipients[0].inventory.size(), 12);
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{739, 0}));
+    EXPECT_EQ(stage.feedback.back().kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT);
+    EXPECT_EQ(stage.feedback.back().step, 66);
+    EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-50"); // Even a fifth promotion clears BEFORE Party67.
+    EXPECT_FALSE(stage.completionQuest);
+    EXPECT_FALSE(stage.questBookFlashing);
+    for (const auto &effect : stage.feedback)
+        if (effect.kind == mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_NEW_AWARD)
+            EXPECT_TRUE(effect.nativeAward == 32 || effect.nativeAward == 33);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, VampireAllHonoraryTerminalCleanupKeepsRawHeldOwnerAndLateSecondFailureCannotEscape) {
+    const auto program = VampireQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, vampireBindings());
+    auto input = vampireSnapshot();
+    input.recipients[0].identity = {4, std::nullopt};
+    input.recipients[1].identity = honorary;
+    input.heldItem = ownedQuestItem(23, 81, static_cast<ItemId>(627));
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(612));
+    const auto stage = mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input);
+    for (size_t roster : {0, 50}) {
+        EXPECT_FALSE(patchFor(stage, roster).identity);
+        EXPECT_EQ(patchFor(stage, roster).experience, 25000u);
+        EXPECT_TRUE(patchFor(stage, roster).awards->honorary);
+    }
+    ASSERT_TRUE(stage.heldItem);
+    EXPECT_EQ(stage.heldItem->itemId, ITEM_NULL);
+    EXPECT_EQ(stage.heldItem->maxCharges, 23);
+    EXPECT_EQ(stage.heldItem->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 81);
+    EXPECT_EQ(patchFor(stage, 0).inventory->size(), 0);
+    ASSERT_GE(stage.feedback.size(), 2u);
+    EXPECT_EQ(stage.feedback[stage.feedback.size() - 2].step, 66);
+    EXPECT_EQ(stage.feedback.back().kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR);
+    EXPECT_EQ(stage.feedback.back().step, 68);
+    input.recipients[0].inventory.entry(0)->maxCharges = 256; // Failure at terminal69 AFTER copied held reset68.
+    EXPECT_THROW((void)mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input), Exception);
+    EXPECT_EQ(input.heldItem.itemId, static_cast<ItemId>(627));
+    EXPECT_EQ(input.heldItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 81);
+    EXPECT_EQ(input.recipients[0].inventory.entry(0)->maxCharges, 256);
+    EXPECT_EQ(input.recipients[0].experience, 0u);
+    EXPECT_FALSE(input.recipients[0].awards.honorary);
+    EXPECT_TRUE(input.activeQuest);
+    EXPECT_TRUE(input.visibleQuest);
+    EXPECT_EQ(input.npcTopics[0], 90);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, VampireFollowupAllowsClearedAliasAndCompatibilityUsesEvolvingInactiveZeroNotItsItems) {
+    const auto program = VampireQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, vampireBindings());
+    auto input = vampireSnapshot();
+    input.npcTopics[0] = 739;
+    input.activeQuest = input.visibleQuest = false;
+    input.occupiedRosterIds = {50, 0};
+    input.recipients[1].awards.honorary = true;
+    const auto followup = mm8::stagePromotionQuest(vampireScope(739), catalog, classForms, program, input);
+    EXPECT_EQ(followup.replyTextId, 607);
+    ASSERT_EQ(followup.recipients.size(), 1u);
+    EXPECT_EQ(patchFor(followup, 0).identity, (mm8::ClassFormIdentity{13, std::nullopt}));
+    EXPECT_FALSE(patchFor(followup, 0).experience);
+    EXPECT_FALSE(patchFor(followup, 0).inventory);
+    EXPECT_FALSE(followup.activeQuest);
+    EXPECT_FALSE(followup.npcTopics);
+    EXPECT_EQ(input.recipients[1].identity, source);
+    input.recipients[1].awards = {};
+    EXPECT_EQ(mm8::stagePromotionQuest(vampireScope(739), catalog, classForms, program, input).replyTextId, 606);
+    input = vampireSnapshot();
+    input.occupiedRosterIds = {50};
+    input.recipients[0].identity = source;
+    input.recipients[1].identity = honorary;
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(627));
+    addQuestItem(input.recipients[0], 1, static_cast<ItemId>(612));
+    EXPECT_EQ(mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input).replyTextId, 602);
+    addQuestItem(input.recipients[1], 0, static_cast<ItemId>(627));
+    addQuestItem(input.recipients[1], 1, static_cast<ItemId>(612));
+    EXPECT_EQ(mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input).recipients.size(), 1u);
+    input.fixEmptyTargets = false;
+    const auto legacy = mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input);
+    EXPECT_EQ(patchFor(legacy, 0).identity, target);
+    EXPECT_EQ(patchFor(legacy, 0).experience, 110000u);
+    EXPECT_FALSE(patchFor(legacy, 0).inventory);
+    EXPECT_EQ(patchFor(legacy, 50).inventory->size(), 0);
+    EXPECT_EQ(legacy.feedback.back().step, 66);
+    EXPECT_EQ(legacy.feedback.back().instanceId, "test:instance-0");
+    EXPECT_EQ(input.recipients[0].inventory.size(), 2);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, VampireReplyOnlyThirdBranchStillFencesLateRegisteredPoliciesAndSelectedSignature) {
+    const auto program = VampireQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, vampireBindings());
+    auto input = vampireSnapshot();
+    input.recipients[1].identity = honorary;
+    input.recipients.push_back(recipient(2, {12, std::nullopt}));
+    input.recipients.push_back(recipient(3, {12, std::nullopt}));
+    input.recipients.push_back(recipient(4, source));
+    input.occupiedRosterIds = {0, 2, 3, 50, 4};
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(627)); // Only first: third physical reply site13.
+    EXPECT_EQ(mm8::stagePromotionQuest(vampireScope(), catalog, classForms, program, input).replyTextId, 603);
+    auto definitions = vampireBindings();
+    definitions[0].participants.erase(definitions[0].participants.begin());
+    const mm8::PromotionQuestBindingCatalog unbound(GameTitle::MM8, classForms, program, definitions);
+    EXPECT_THROW((void)mm8::stagePromotionQuest(vampireScope(), unbound, classForms, program, input), Exception);
+    auto changed = VampireQuestScripts();
+    changed.initial[13].data.text_id++;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(vampireScope(), catalog, classForms, changed.program(), input), Exception);
+    EXPECT_NO_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, changed.program(), vampireBindings()));
+    EXPECT_EQ(input.recipients[0].identity, (mm8::ClassFormIdentity{12, std::nullopt}));
+    EXPECT_EQ(input.recipients[0].experience, 0u);
+    EXPECT_EQ(input.recipients[0].inventory.size(), 1);
+    EXPECT_TRUE(input.activeQuest);
+    EXPECT_TRUE(input.visibleQuest);
 }

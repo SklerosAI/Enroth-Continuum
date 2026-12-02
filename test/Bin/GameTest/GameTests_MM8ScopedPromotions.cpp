@@ -622,10 +622,14 @@ GAME_TEST(MM8ScopedPromotions, DISABLED_AuthoredPromotionReplyAndRegisteredSheet
     ASSERT_EQ(rules.hpBase, 1);
     ASSERT_EQ(rules.hpPerLevel, 1);
     ASSERT_EQ(promoted.GetMaxMana(), 0);
-    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_STATS));
+    // OPEN_STATS is a tab action inside the character screen; its world key can instead open the spellbook.
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
     game.tick(2);
     ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
     ASSERT_NE(dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
+    game.pressGuiButton("CharacterWindow_Stats");
+    game.tick();
     ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_STATS);
     test.startTaping();
     writeOffscreenCapture(sheetPath.c_str(), drawOffscreenGameFrame(game, true));

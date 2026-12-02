@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <numbers>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
@@ -71,8 +72,11 @@ inline size_t clickNativeCannonFace(EngineController &game, size_t index = 0) {
     if (!pOutdoor || engine->_currentLoadedMapId != pMapTable->GetMapInfo("out01.odm") || index >= nativeCannons.size())
         throw Exception("Native cannon input requires its selected first-map face");
     const auto &cannon = nativeCannons.at(index);
-    const int packedFace = cannon.model * 64 + 6;
-    const BLVFace face = pOutdoor->face(Pid::face(packedFace));
+    if (std::cmp_greater_equal(cannon.model, pOutdoor->pBModels.size()) || pOutdoor->pBModels[cannon.model].faces.size() <= 6)
+        throw Exception("Selected native cannon model has no authored local face6");
+    // The original wire face is model*64+6. Runtime reconstruction flattens it into this model-owned face index.
+    const int faceIndex = pOutdoor->pBModels[cannon.model].faces[6];
+    const BLVFace face = pOutdoor->face(Pid::face(faceIndex));
     if (face.eventId != cannon.event || !face.Clickable())
         throw Exception("Selected native cannon face does not match its authored event");
     const Vec3f center = face.boundingBox.center();
@@ -90,7 +94,7 @@ inline size_t clickNativeCannonFace(EngineController &game, size_t index = 0) {
                 delta.length()) * 180 / std::numbers::pi), -40, 40);
             game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
             try {
-                game.pointMouseAtFace(packedFace);
+                game.pointMouseAtFace(faceIndex);
             } catch (const Exception &) {
                 continue; // Try the other actual view of this face; no synthetic event dispatch fallback.
             }

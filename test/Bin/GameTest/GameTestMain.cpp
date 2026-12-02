@@ -41,6 +41,13 @@ static constexpr std::array<std::string_view, 7> mm8ClassProfileFilters = {
     "MM8ClassProfile.DISABLED_RefuseMissingProvider", "MM8ClassProfile.DISABLED_RefuseMissingForm",
     "MM8ClassProfile.DISABLED_RefuseVersion", "MM8ClassProfile.DISABLED_RefuseShadow",
 };
+static constexpr std::string_view mm8ScopedPromotionProfileWriteFilter = "MM8ScopedPromotionProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 7> mm8ScopedPromotionProfileFilters = {
+    mm8ScopedPromotionProfileWriteFilter, "MM8ScopedPromotionProfile.DISABLED_ContinueProfile",
+    "MM8ScopedPromotionProfile.DISABLED_VerifyRetainedProfile", "MM8ScopedPromotionProfile.DISABLED_RefuseMissingProvider",
+    "MM8ScopedPromotionProfile.DISABLED_RefuseMissingForm", "MM8ScopedPromotionProfile.DISABLED_RefuseVersion",
+    "MM8ScopedPromotionProfile.DISABLED_RefuseShadow",
+};
 static constexpr std::string_view mm8QuestionProfileWriteFilter = "MM8NativeQuestions.DISABLED_WriteQuestionProfile";
 static constexpr std::array<std::string_view, 3> mm8QuestionProfileFilters = {
     mm8QuestionProfileWriteFilter, "MM8NativeQuestions.DISABLED_ContinueQuestionProfile",
@@ -483,13 +490,16 @@ int platformMain(int argc, char **argv) {
         const bool admissionMm8Profile = filter == mm8AdmissionProfileWriteFilter || filter == mm8AdmissionProfileAdmitFilter ||
             filter == mm8AdmissionProfileReadFilter;
         const bool classMm8Profile = std::ranges::find(mm8ClassProfileFilters, filter) != mm8ClassProfileFilters.end();
+        const bool scopedPromotionMm8Profile =
+            std::ranges::find(mm8ScopedPromotionProfileFilters, filter) != mm8ScopedPromotionProfileFilters.end();
         const bool cannonMm8Profile = std::ranges::find(mm8CannonProfileFilters, filter) != mm8CannonProfileFilters.end();
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
-            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile || classMm8Profile;
+            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile || classMm8Profile || scopedPromotionMm8Profile;
         const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
-            filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter || filter == mm8CannonProfileWriteFilter;
+            filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
+            filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
             customMm8Profile || questionMm8Profile || cannonMm8Profile;

@@ -31,7 +31,7 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
         ->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
     app->add_option(
         "--mm8-disposable-profile", result.mm8DisposableProfile,
-        "Marked owner-only temporary MM8 profile for exact isolated native session and test-only class save/reload gates.")
+        "Marked owner-only temporary MM8 profile for exact isolated native session, test-only class and scoped promotion save/reload gates.")
         ->check(CLI::ExistingDirectory)->option_text("PATH")->group(otherOptions);
     app->add_option(
         "--mm6-chain-profile", result.mm6ChainProfile,

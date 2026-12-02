@@ -161,10 +161,10 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     if ((_page + 1) * 8 < count)
         action("MM8Inn_Next", {107, 350}, {65, 20}, DIALOGUE_MM8_INN_NEXT, ">");
     if (_admissionMode) {
-        action("MM8Inn_ExistingRoster", {200, 340}, {280, 24}, DIALOGUE_MM8_INN_RETAINED, "Existing roster");
+        action("MM8Inn_ExistingRoster", {200, 340}, {120, 24}, DIALOGUE_MM8_INN_RETAINED, "Roster");
         if (!_selectedAdmissions.empty())
-            action("MM8Inn_AddToCampaign", {200, 380}, {280, 25}, DIALOGUE_MM8_INN_ADMIT,
-                fmt::format("Add {} to campaign", _selectedAdmissions.size()));
+            action("MM8Inn_AddToCampaign", {328, 340}, {132, 24}, DIALOGUE_MM8_INN_ADMIT,
+                fmt::format("Add {} recruit{}", _selectedAdmissions.size(), _selectedAdmissions.size() == 1 ? "" : "s"));
     } else if (!_newOffers.empty()) {
         action("MM8Inn_ConfiguredRecruits", {200, 305}, {280, 24}, DIALOGUE_MM8_INN_CONFIGURED, "New configured recruits");
     }

@@ -400,6 +400,17 @@ static void registerTimerTriggers(EvtOpcode triggerType, std::vector<MapTimer> *
 
 static uint64_t mm8ConversationSerial = 0;
 static uint64_t mm8ActiveConversation = 0;
+static uint64_t mm8ExecutionRevision = 0;
+
+uint64_t mm8EventExecutionRevision() noexcept {
+    return mm8ExecutionRevision;
+}
+
+void noteMM8EventExecution() {
+    if (mm8ExecutionRevision == std::numeric_limits<uint64_t>::max())
+        throw Exception("MM8 event execution revision exhausted");
+    ++mm8ExecutionRevision;
+}
 
 uint64_t beginMM8NpcConversation() {
     if (!engine || engine->gameTitle() != GameTitle::MM8)
@@ -413,6 +424,10 @@ uint64_t beginMM8NpcConversation() {
 void endMM8NpcConversation(uint64_t generation) {
     if (generation && mm8ActiveConversation == generation)
         mm8ActiveConversation = 0;
+}
+
+uint64_t currentMM8NpcConversationGeneration() noexcept {
+    return mm8ActiveConversation;
 }
 
 bool isMM8NpcConversationSuperseded(uint64_t generation) {
@@ -597,6 +612,8 @@ bool isMM8ClassEventAdmitted(const EvtContext &context) {
 }
 
 static MM8NpcTopicEventResult executeEvent(EvtContext context, int startStep, EventInvocation invocation) {
+    if (engine && engine->gameTitle() == GameTitle::MM8)
+        noteMM8EventExecution();
     auto scoped = mm8::tryPromotionQuest(context, startStep);
     if (scoped.scopedPromotionHandled)
         return scoped;

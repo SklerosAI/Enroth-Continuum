@@ -32,6 +32,11 @@ void initDecorationEvents();
  */
 void checkDecorationEvents();
 
+/** Process-local MM8 execution revision. A changed value cancels stale feedback; it grants no dispatch/resume authority. */
+uint64_t mm8EventExecutionRevision() noexcept;
+/** Mark actual MM8 execution or a direct native class mutation before effects. Overflow refuses; never reset on session load. */
+void noteMM8EventExecution();
+
 /**
  * @param context                       Event to run, and what it runs for.
  * @param startStep                     Step to start from.
@@ -63,6 +68,8 @@ bool isActiveMM8NpcTopicDispatch(const EvtContext &context);
 /** Concrete NPC window owners begin/end copied epochs. An older owner's close cannot end a newer conversation. */
 uint64_t beginMM8NpcConversation();
 void endMM8NpcConversation(uint64_t generation);
+/** Current concrete MM8 NPC owner epoch, or zero. Read-only identity fence; never event or continuation authority. */
+uint64_t currentMM8NpcConversationGeneration() noexcept;
 /** Read-only teardown check. Only a different nonzero active MM8 epoch supersedes an old concrete owner. */
 bool isMM8NpcConversationSuperseded(uint64_t generation);
 /** Read-only concrete presentation identity, never dispatch or continuation authority. */

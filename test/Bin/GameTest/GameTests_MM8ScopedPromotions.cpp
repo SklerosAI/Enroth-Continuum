@@ -39,8 +39,11 @@
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIDialogue.h"
 
 #include "Io/KeyboardActionMapping.h"
+
+#include "Media/MediaPlayer.h"
 
 #include "Utility/Memory/Blob.h"
 
@@ -484,6 +487,9 @@ GAME_TEST(MM8ScopedPromotions, AuthoredItemCleanupUsesNativeCursorPriorityAndRet
 
 GAME_TEST(MM8ScopedPromotions, FirstFeedbackCanOpenANewRealModalWithoutOldConversationRestorationOrFurtherFeedback) {
     ScopedPromotionFixture fixture(game);
+    const bool oldNoDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(oldNoDamage); });
+    engine->config->debug.NoDamage.setValue(true); // Isolate post-close ownership ticks from unrelated map combat.
     game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
     enterAuthoredPromotionHouse(game);
     const auto before = scopedSubjects();
@@ -507,6 +513,92 @@ GAME_TEST(MM8ScopedPromotions, FirstFeedbackCanOpenANewRealModalWithoutOldConver
     EXPECT_EQ(current_npc_text, "Synthetic observer-owned modal");
     EXPECT_EQ(observer.questSounds, 1); // The committed quest is durable; obsolete feedback delivery must stop.
     releaseBranchlessDialogue();
+    ASSERT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+    ASSERT_EQ(window_SpeakInHouse, nullptr);
+    ASSERT_EQ(pDialogueWindow, nullptr);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    expectScopedInitial(before);
+    game.tick(2); // A surviving HOUSE would dereference the retired dialogue on its next Update.
+    expectScopedInitial(before);
+    EXPECT_EQ(observer.questSounds, 1);
+}
+
+GAME_TEST(MM8ScopedPromotions, StaleGenericModalCannotRetireANewerNativeDialogueOrReplacementModal) {
+    for (bool replacementModal : {false, true}) {
+        SCOPED_TRACE(replacementModal);
+        ScopedPromotionFixture fixture(game);
+        const bool oldNoDamage = engine->config->debug.NoDamage.value();
+        ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(oldNoDamage); });
+        engine->config->debug.NoDamage.setValue(true);
+        game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+        enterAuthoredPromotionHouse(game);
+        const auto original = makeMM8NpcTopicContext(pNPCStats->pNPCData[promotionNpc], 2);
+        ASSERT_TRUE(original);
+        ASSERT_TRUE(original->mm8NpcTopic);
+        const auto oldEpoch = original->mm8NpcTopic->conversationGeneration;
+        const auto before = scopedSubjects();
+        QuestFeedbackObserver observer([&] {
+            expectScopedInitial(before);
+            startBranchlessDialogue(EVENT_Invalid, std::nullopt);
+        });
+        const auto button = promotionChoiceButton();
+        ASSERT_FALSE(button.empty());
+        game.pressGuiButton(button);
+        game.tick(2); // The quest itself always enters by the actual selected native NPC button.
+        ASSERT_NE(pGUIWindow_BranchlessDialogue, nullptr);
+        ASSERT_EQ(observer.questSounds, 1);
+        game.runGameRoutine([&] {
+            // Explicit synthetic owner-race fixture after actual quest input: retire the matching house, then use
+            // the real dialogue owner API for native NPC65. No NPC data, EVT, Party or provider is replaced.
+            pMediaPlayer->Unload();
+            window_SpeakInHouse.reset();
+            DialogueEnding();
+            current_screen_type = SCREEN_GAME;
+            initializeNPCDialogue(relocatedPromotionNpc, 0);
+        });
+        ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+        ASSERT_NE(dynamic_cast<GUIWindow_Dialogue *>(pDialogueWindow.get()), nullptr);
+        GUIWindow *newDialogue = pDialogueWindow.get();
+        const auto newer = makeMM8NpcTopicContext(pNPCStats->pNPCData[relocatedPromotionNpc], 2);
+        ASSERT_TRUE(newer);
+        ASSERT_TRUE(newer->mm8NpcTopic);
+        ASSERT_EQ(newer->mm8NpcTopic->surface, MM8NpcTopicSurface::STREET);
+        ASSERT_NE(newer->mm8NpcTopic->conversationGeneration, oldEpoch);
+        ASSERT_TRUE(isCurrentMM8NpcTopicContext(*newer));
+        if (replacementModal) {
+            game.runGameRoutine([&] {
+                auto stale = std::move(pGUIWindow_BranchlessDialogue);
+                startBranchlessDialogue(EVENT_Invalid, std::nullopt);
+                GUIWindow_BranchlessDialogue *replacement = pGUIWindow_BranchlessDialogue.get();
+                ASSERT_NE(replacement, nullptr);
+                stale.reset(); // Older overlay destruction cannot restore HOUSE over a newer real modal.
+                EXPECT_EQ(pGUIWindow_BranchlessDialogue.get(), replacement);
+                EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+                EXPECT_EQ(pDialogueWindow.get(), newDialogue);
+                EXPECT_TRUE(isCurrentMM8NpcConversation(newer->mm8NpcTopic->conversationGeneration));
+                EXPECT_FALSE(isCurrentMM8NpcConversation(oldEpoch));
+            });
+            releaseBranchlessDialogue(); // Close only the replacement and its still-owned new street conversation.
+            EXPECT_EQ(pDialogueWindow, nullptr);
+            EXPECT_EQ(current_screen_type, SCREEN_GAME);
+        } else {
+            releaseBranchlessDialogue(); // Stale older modal closes while the newer street screen owns the UI.
+            EXPECT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+            EXPECT_EQ(pDialogueWindow.get(), newDialogue);
+            EXPECT_EQ(speakingNpcId, relocatedPromotionNpc);
+            EXPECT_TRUE(isCurrentMM8NpcTopicContext(*newer));
+        }
+        EXPECT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+        EXPECT_EQ(window_SpeakInHouse, nullptr);
+        expectScopedInitial(before);
+        game.tick(2);
+        expectScopedInitial(before);
+        EXPECT_EQ(observer.questSounds, 1);
+        if (!replacementModal) {
+            EXPECT_EQ(pDialogueWindow.get(), newDialogue);
+            EXPECT_TRUE(isCurrentMM8NpcTopicContext(*newer));
+        }
+    }
 }
 
 GAME_TEST(MM8ScopedPromotions, AuthoredMissingItemAndFollowupAwardProduceOnlyTheSelectedNativeReply) {

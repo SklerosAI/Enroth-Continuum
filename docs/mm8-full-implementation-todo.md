@@ -8,15 +8,15 @@ mods, future custom characters and Apple Silicon delivery.
 Checkpoint: December 1, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
-The source transaction integrates native Arcomage progress displays, the session/profile/menu bridge, trainer and
-Arena services, full-word currency and explicit configured-recruit admission on `codex/mm8`. The completed
-class-authoring checkpoint is `98ba23975`: copied class catalogs, strict authoring, explicit promotion graphs,
-class-aware pure trainer evaluation and a detached complete class-binding codec have verified foundations.
+The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word
+currency and configured-recruit admission on `codex/mm8`. The class-ownership checkpoint at `269a0de93` records copied
+catalogs, strict authoring, live form-driven factories/rules/UI, exact promotions and complete class-state persistence.
+Separate processes verify class promotion, inactive bodies, changed defaults and incompatible-provider refusal.
 
-Current work adds value-owned class identity to `Character` at `97affb690`. Its full ABI rebuild and affected
-native/shared-title controls pass. Class-aware recruit factories and live class-query helpers are prepared
-in isolated lanes and await central integration. Checked foundations below do not mean registered classes are
-playable. The [status page](mm8-status.md#registered-class-foundations) owns current executed checks.
+Current work covers empty fixed event targets, real native promotion input with 1–5 members, and NPC provenance
+through ordinary and paused/resumed dialogue. The combined integration checks remain pending. Ordinary class-file
+startup and scoped custom quest bindings remain closed. The
+[status page](mm8-status.md#registered-class-ownership-and-live-consumers) owns current executed checks.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -82,8 +82,8 @@ verification and campaign acceptance remain open. Installed apps and owner profi
    resolved form rules. Prove counterexamples where the registered class and native shadow disagree.
 4. Connect complete required class-state ownership to schema, capture, staged restore and fresh-process continuation.
    Keep the temporary refusal guards until metadata cannot be dropped or inferred from current defaults.
-5. Finish explicit promotion/EVT policy, live teacher offers and stale actions. Activate class manifests only after
-   the whole supported character path is coherent. Keep custom model registration as its own required capability.
+5. Finish native promotion recipients, NPC continuation provenance and scoped custom quest bindings. Activate class
+   manifests only after the whole supported character path is coherent. Keep custom model registration separate.
 6. Continue the remaining vanilla systems/content, required mods, native-save compatibility, campaign chains and
    installed Mac acceptance in the full sections below. Class foundations do not replace those requirements.
 
@@ -251,8 +251,8 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   training.
 - [ ] **CLASS-08** Verify every class/skill mastery ceiling and all trainer attribute, quest, cost and membership
   prerequisites.
-- [ ] **CLASS-09** Exercise every native promotion through its actual prerequisite and reward path, including refusals
-  and repeats.
+- [ ] **CLASS-09** Exercise every native promotion through its actual prerequisite and reward path, including authored
+  followups, NPC relocations, 1–5-member parties, refusals and repeats.
 - [ ] **CLASS-10** Verify promotion changes the correct retained character without resetting inventory, spells, awards
   or identity.
 - [ ] **CLASS-11** Verify racial resistances, immunities, basic attacks, regeneration and ability eligibility for each
@@ -486,6 +486,15 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   unrelated event effects or grant an already-consumed reward.
 - [ ] **EVT-20** Verify each interactive object's consumed/use-count state across exit/re-entry, native reset rules
   and fresh-process save/load.
+- [ ] **EVT-21** Verify empty fixed targets with 1–5 occupied members. Keep corrected no-target behavior distinct
+  from native roster-zero compatibility and execute party-owned state changes once without phantom character rewards.
+- [ ] **EVT-22** Carry exact native NPC/topic, actual street/house surface, map and resource/session/conversation
+  provenance through visibility and execution. Refuse stale or forged contexts before effects.
+- [ ] **EVT-23** Preserve NPC PressAnyKey and entry/exit confirmation continuations through owned single-use receipts.
+  Check cancellation, chained prompts, changed native state, replay and confirmation before placement/map effects.
+- [ ] **EVT-24** Resolve native MM8 InputString question decoding, prompt/answer resources, matching, Enter/Escape
+  branches, input bounds and UI layout from primary evidence. Verify real reachable consumers instead of inheriting
+  MM6 behavior or treating the current unsupported branch as implemented.
 
 Source and existing controls: [interpreter](../src/Engine/Evt/EvtInterpreter.cpp),
 [variables](../src/Engine/Evt/EvtVariables.cpp), [processor](../src/Engine/Evt/Processor.cpp), [date

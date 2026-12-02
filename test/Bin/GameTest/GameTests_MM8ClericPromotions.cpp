@@ -392,13 +392,31 @@ GAME_TEST(MM8ClericPromotions, HeldThenUiActiveInventoryPrecedesFirstOccupiedBag
                     pParty->pCharacters.front().classType = CLASS_MM8_CLERIC;
                 giveItem(order[0]);
                 giveItem(order[3]);
-                if (held)
-                    mm8::setItemIdIntoNull(&pParty->pPickedItem, questItem);
+                for (const auto [slot, maximum, padding] : {std::array{0, 71, 83}, std::array{3, 73, 85}}) {
+                    auto item = pParty->pCharacters[slot].inventory.find(questItem);
+                    ASSERT_TRUE(item);
+                    ASSERT_TRUE(item->mm8RawRecord);
+                    item->maxCharges = maximum;
+                    item->mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, maximum);
+                    item->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, padding);
+                }
             });
             openInitial(game);
             game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4); // Actual UI active member differs from EVT's slot0.
             game.tick();
             ASSERT_EQ(pParty->activeCharacterIndex(), 3);
+            // House navigation and portrait selection stow held items. Seed this owner only AFTER those inputs.
+            game.runGameRoutine([&] {
+                ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                if (held) {
+                    mm8::setItemIdIntoNull(&pParty->pPickedItem, questItem);
+                    pParty->pPickedItem.maxCharges = 79;
+                    pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 79);
+                    pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 89);
+                }
+            });
+            ASSERT_EQ(pParty->pPickedItem.itemId, held ? questItem : ITEM_NULL);
+            ASSERT_EQ(countItems(), held ? 3 : 2);
             const auto before = subjects();
             const auto terminalItems = [&] {
                 EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters[0].inventory, before[order[0]].body.inventory));
@@ -407,6 +425,13 @@ GAME_TEST(MM8ClericPromotions, HeldThenUiActiveInventoryPrecedesFirstOccupiedBag
                 else
                     EXPECT_FALSE(pParty->pCharacters[3].inventory.find(questItem));
                 EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+                if (held) {
+                    EXPECT_EQ(pParty->pPickedItem.maxCharges, 79);
+                    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+                    for (size_t byte = 0; byte < MM8ItemRecord::byteSize; ++byte)
+                        EXPECT_EQ(std::to_integer<int>(pParty->pPickedItem.mm8RawRecord->bytes()[byte]),
+                            byte == 25 ? 79 : byte == 27 ? 89 : 0) << byte;
+                }
             };
             Feedback feedback([&] {
                 if (registered) {

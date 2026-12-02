@@ -44,6 +44,8 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8SessionPersistence.cpp
         GameTests_MM8CustomRecruits.cpp
         GameTests_MM8RegisteredClassRules.cpp
+        GameTests_MM8NativePromotions.cpp
+        GameTests_MM8NpcTopicContext.cpp
         GameTests_MM8ClassProfile.cpp
         GameTests_MM8CustomProfile.cpp
         GameTests_MM8RosterAdmissionProfile.cpp

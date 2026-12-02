@@ -832,8 +832,10 @@ These rows split the required class delivery into concrete steps. Completed deta
   including actual Inn admission/hiring and natural quicksave rotation.
 - [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
   artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
-- [ ] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
+- [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
+  The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified
+  gameplay fixture. It uses native appearances; arbitrary model registration remains open above.
 
 Source and existing controls: [custom-character specification](mm8-mods-and-custom-characters.md),
 [catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [fork state](../src/Engine/Snapshots/MM8ForkState.h), [resource

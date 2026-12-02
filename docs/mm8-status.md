@@ -632,6 +632,7 @@ The current source loads selected-profile `classes.json`, `recruits.json` and op
 one complete preflight before publishing session resources. Classes use their own rules independently of native
 wire shadows and appearance. Configured Inn previews show bounded class names/descriptions and keep admission
 actions above the party HUD. The starting-protagonist picker still offers native classes.
+The [class pack guide](mm8-custom-class-pack-guide.md) contains the complete verified example and compatibility rules.
 
 At `723449ccc`, nine isolated ordinary-file processes pass without provider swaps or registered-form setters.
 They create a native campaign, load it with a class pack, admit two additional characters through the Inn and retain

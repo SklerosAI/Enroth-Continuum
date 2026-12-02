@@ -359,3 +359,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: Ordinary MM8 class/recruit/promotion files pass complete preflight, real Inn/service/promotion input
   and fresh-process continuation with required-provider refusal. Configured previews fit the native panel/HUD.
   Periodic unit/MM8 suites and shared controls pass; other promotion families, custom protagonists and arbitrary models remain open.
+- 2026-12-02: The MM8 class pack guide publishes complete independently authored class/recruit/promotion examples
+  matching the accepted ordinary-file fixture, with profile installation, stable identity and compatibility rules.

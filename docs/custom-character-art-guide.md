@@ -15,12 +15,14 @@ are not required for a recruit who joins through the Adventurer's Inn.
 | Goal | New artwork needed | Current boundary |
 | --- | --- | --- |
 | Extra native-compatible MM8 recruit | None | Uses installed native assets. Durable acceptance is separate. |
-| Dragoon-like class, existing body | Optional emblem and portraits | MM7 reference exists. MM8 class registration remains open. |
+| Dragoon-like class, existing body | Optional emblem and portraits | MM8 class packs can reuse native art; Dragoon content remains planned. |
 | Unique portrait, existing body | Portrait set, optional Inn bust | MM7 static moods exist. They are not MM8 identity bindings. |
 | New body | Portraits, bust, body/hands, gear fits | Needs appearance registration and renderer integration. |
 | World presence or new voice | Actor animations or voice-event set | Separate optional resources, not inherited from the portrait. |
 
-The current MM8 manifest accepts existing native class, portrait and voice IDs and explicit empty starting equipment.
+The MM8 recruit manifest accepts native class shadows, optional exact registered class forms, existing native
+portrait/voice IDs and explicit empty starting equipment. The [class pack guide](mm8-custom-class-pack-guide.md)
+provides a verified ordinary-file example with native appearances; additional artwork is optional for that path.
 It does not accept a new class ID, a PNG path, a paperdoll name, a world model or an arbitrary voice pack. See
 [MM8 custom characters](mm8-mods-and-custom-characters.md) for the actual schema and persistence contract.
 
@@ -222,8 +224,9 @@ does not guarantee installed portrait images; missing portrait art keeps a missi
 substituting another identity. Hidden fitting captures cover the native body, fallback and special skill rows;
 broader input verification remains pending. This does not establish arbitrary custom-model registration.
 
-Full custom-class/model support additionally needs title-owned class/rule registration, stable appearance IDs,
-portrait/bust/body/voice provider registration, validated equipment fits and safe fallback/refusal policies. Assets
+Ordinary class/rule registration, native-appearance recruitment and required class-provider save compatibility are
+implemented. Custom models still need stable appearance IDs, portrait/bust/body/voice provider registration,
+validated equipment fits and safe fallback/refusal policies. Assets
 must be keyed by retained instance/appearance identity across five-member selection, dismissal, rehire and reload.
 Missing required definitions must refuse before publication without deleting characters. New definitions may set
 fresh defaults but must not overwrite saved bodies. Save compatibility and capability declarations need to cover

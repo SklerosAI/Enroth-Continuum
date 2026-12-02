@@ -67,6 +67,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
   Dragoon and enhanced Minotaur Self/Light progression.
 - [Custom character artwork guide](custom-character-art-guide.md): Dragoon mechanics versus appearance, illustrated
   portrait/body/equipment delivery examples and current MM8 renderer/registration limits.
+- [MM8 custom class pack guide](mm8-custom-class-pack-guide.md): verified complete class/recruit/promotion files,
+  selected-profile installation, stable identities, Inn admission and compatibility using native appearances.
 - [MM8 GrayFace patch reference](mm8-grayface-patch-reference.md): every GrayFace Patch 2.5.7 fix for MM8 by class
   and status against our engine, 1.0 hook addresses and the patched scripts, tables and maps against GOG.
 

@@ -208,6 +208,8 @@ publishing session resources. Ordinary-file Inn admission, services, actual prom
 are verified. Additional
 promotion families and arbitrary model registration remain separate acceptance gates.
 Recruit definitions with native appearances can now select registered class forms through ordinary profile files.
+The [class pack guide](mm8-custom-class-pack-guide.md) supplies the complete verified files, installation steps and
+identity/version compatibility rules. The [artwork guide](custom-character-art-guide.md) covers optional new visuals.
 
 ### Ordinary class-pack admission
 

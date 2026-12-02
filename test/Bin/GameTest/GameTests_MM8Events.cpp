@@ -633,13 +633,13 @@ GAME_TEST(MM8Events, EmptyFixedTargetPolicyPreservesInvalidSelectorAndEmptyRando
             EvtInterpreter interpreter;
             for (int invalid : {-1, 8, 255}) {
                 selectClassEventTarget(&interpreter, static_cast<EvtTargetCharacter>(invalid));
-                EXPECT_THROW(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)), Exception);
-                EXPECT_THROW(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)), Exception);
+                EXPECT_THROW(static_cast<void>(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10))), Exception);
+                EXPECT_THROW(static_cast<void>(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4))), Exception);
             }
             for (EvtTargetCharacter selection : {CHOOSE_ACTIVE, CHOOSE_RANDOM}) {
                 selectClassEventTarget(&interpreter, selection);
-                EXPECT_THROW(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)), Exception);
-                EXPECT_THROW(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)), Exception);
+                EXPECT_THROW(static_cast<void>(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10))), Exception);
+                EXPECT_THROW(static_cast<void>(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4))), Exception);
             }
             selectClassEventTarget(&interpreter, CHOOSE_PARTY);
             EXPECT_EQ(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)).type, EVT_FLOW_NEXT);

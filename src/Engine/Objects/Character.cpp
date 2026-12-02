@@ -4232,7 +4232,8 @@ void Character::giveAward(AwardId award) {
 
 void Character::giveAutonote(int autonote) {
     if (!pParty->hasAutonote(autonote) && !pAutonoteTxt[autonote].pText.empty()) {
-        spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, characterIndex());
+        if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; }))
+            spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, characterIndex());
         playReaction(SPEECH_AWARD_GOT);
         bFlashAutonotesBook = true;
         autonoteBookDisplayType = pAutonoteTxt[autonote].eType;
@@ -4267,8 +4268,10 @@ void Character::PlayAwardSound_Anim_Face(SpeechId speech) {
 
 //----- (new function) --------------------------------------------------------
 void Character::SetSkillReaction() {
-    int playerIndex = characterIndex();
-    spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, playerIndex);
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+        int playerIndex = characterIndex();
+        spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, playerIndex);
+    }
     PlayAwardSound();
 }
 

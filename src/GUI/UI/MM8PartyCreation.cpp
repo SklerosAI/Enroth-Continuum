@@ -135,6 +135,7 @@ GUIWindow_MM8PartyCreation::~GUIWindow_MM8PartyCreation() {
 }
 
 void GUIWindow_MM8PartyCreation::Update() {
+    render->FillRect(frameRect, colorTable.Black); // Transparent room pixels must not retain the previous model/frame.
     render->DrawQuad2D(_background, {0, 0});
     if (!resourcesCurrent()) {
         Recti popup(115, 180, 410, 100);

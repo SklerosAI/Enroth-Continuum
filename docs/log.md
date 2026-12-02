@@ -380,3 +380,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   bindings across eight families and 25 explicit sites while preserving original-pair pack authority.
 - 2026-12-02: MM8 registered starting forms pass actual creation, first-map grants and separate-process save/promotion
   continuation, closing CUSTOM-42 with native appearances and preserving native creation controls.
+- 2026-12-02: MM8 detached appearance/model providers gain copied decoded-asset ownership and exact pose/equipment
+  validation, with required-content refusal and explicit image fallbacks. A fresh displayed capture also verifies
+  the creation panel color key and full-frame repaint. Live and durable custom appearance admission remain open.

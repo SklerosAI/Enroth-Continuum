@@ -975,8 +975,33 @@ Seven CLI refusals and six malformed-pack startup controls pass at the same comm
 registered creation and service gate with native appearances. Arbitrary model providers, native imports, full
 campaign acceptance and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Detached appearance-provider validation
+
+The source adds an immutable appearance/model catalog with separate versioned identity domains, explicit native
+shadows, complete portrait/surface bindings and selected pose/equipment requirements. Decoded pixels are copied and
+bounded before publication. Missing required content refuses, while optional image fallbacks must be declared and
+validated. Catalog copies retain their data independently of caller buffers.
+
+Twelve new appearance controls and 22 existing class/form parser controls pass without skips. They cover all 56
+portrait slots, exact model and fit dependencies, transparent/clipped art, thumbnail bounds, input lifetime,
+duplicate/version conflicts, fallback behavior, decoded pixel budgets and aggregate recipe bounds. A two-job build
+succeeds. The focused round also passes 14 MM8 creation/paperdoll cases, four MM7 controls and four MM6 controls,
+without skips. The prior full unit/MM8 checkpoint belongs to the registered-protagonist change above and is not
+repeated for this detached module.
+
+A follow-up creation capture exposes the native panel's separate cyan placeholder beneath the room artwork. Its
+localized image now uses the native color key, and the creation window fills its background before drawing each
+frame. The corrected hidden frame passes with deliberately unrelated pixels painted first, is visually inspected
+and is displayed in the development chat. The body and room render over black with readable controls.
+
+Arbitrary appearances are not yet loadable or selectable. Production renderer/eligibility requirements, profile
+asset loading, live rendering and character/save dependencies remain open under CUSTOM-44. Installed apps and live
+profiles remain unchanged.
+
 ## Source
 
+- [Appearance provider catalog](../src/Engine/MM8/MM8AppearanceCatalog.h),
+  [appearance controls](../src/Engine/MM8/Tests/MM8AppearanceCatalog_ut.cpp)
 - [Registered creation input](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp),
   [ordinary-file protagonist continuation](../test/Bin/GameTest/GameTests_MM8StartingClassProfile.cpp)
 - [Relocated Knight input](../test/Bin/GameTest/GameTests_MM8KnightRelocations.cpp),

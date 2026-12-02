@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -11,8 +12,18 @@
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/Resources/ResourceManager.h"
 
 #include "GUI/UI/MM8PartyCreation.h"
+
+GAME_TEST(MM8RegisteredCreation, NativeCreationPanelKeysItsPlaceholderWithoutErasingTheFrame) {
+    const RgbaImage background = engine->resources()->localizedIcon("makeme.pcx");
+    ASSERT_EQ(background.size(), Sizei(640, 480));
+    EXPECT_EQ(background[60][460].a, 0); // Exposed above the native room art, even after the body key is applied.
+    EXPECT_EQ(std::ranges::count(background.pixels(), Color(0, 255, 255)), 0);
+    EXPECT_GT(std::ranges::count(background.pixels(), 0, &Color::a), 0);
+    EXPECT_GT(std::ranges::count(background.pixels(), 255, &Color::a), 640 * 300); // Preserve the authored frame/text.
+}
 
 GAME_TEST(MM8RegisteredCreation, ClassCycleFiltersOptInsAndClearAndFaceKeepTheChosenForm) {
     creation_test::Fixture fixture(game);
@@ -113,11 +124,13 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_StartingFormAndSkillPageCapture) {
         ASSERT_TRUE(pGUIWindow_CurrentMenu);
         render->ClearTarget(Color(0, 0, 0));
         render->BeginScene2D();
+        render->FillRect({0, 0, 640, 480}, Color(255, 0, 255)); // Simulate unrelated previous-frame pixels.
         pGUIWindow_CurrentMenu->Update(); // Same concrete creation window used by the normal UI loop.
         render->flushAndScale();
         frame = render->MakeFullScreenshot();
         for (auto &pixel : frame.pixels())
             pixel.a = 255;
     });
+    ASSERT_EQ(frame[60][460], Color(0, 0, 0)); // Native panel key exposes the window's own cleared background.
     writeOffscreenCapture(path, frame);
 }

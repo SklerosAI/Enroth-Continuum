@@ -126,6 +126,34 @@ must refuse without changing the selected save. Native parity checks cover all s
 acceptance route must additionally cover purchase, mastery, books, casting, level-up, equipment, promotion and
 fresh-process continuation with the registered rules.
 
+### Detached appearance-provider foundations
+
+[AppearanceCatalog](../src/Engine/MM8/MM8AppearanceCatalog.h) defines distinct versioned appearance and model IDs,
+independent of class and recruit identity. A custom appearance declares a native face shadow for wire compatibility
+and an exact model dependency. A native identity explicitly selects the native backend. Missing or incompatible
+custom IDs, versions or shadows refuse instead of selecting that backend.
+
+The detached catalog copies all definitions, selected model requirements and decoded RGBA pixels. Catalog copies
+share immutable owned state. Inputs may be mutated or released afterward. Each appearance binds all 56 native
+portrait frame slots, a 63 by 73 Inn bust and a 172 by 378 creation background. Portrait frames use a 59 by 79 canvas.
+Repeated frame images are explicit bindings, so a static source can reuse one image without inventing native mood
+semantics. Native animation timing remains a separate consumer responsibility.
+
+Models provide named poses with ordered image layers and an independent logical canvas. The caller supplies the
+selected renderer and legal-equipment requirements separately from the author's definition. Validation requires
+every exact pose and item/pose/part fit once. Equipment may use fitted layers or an explicit bounded inventory-icon
+thumbnail rectangle. A thumbnail keeps the original item identity and footprint. Layer positions and alpha must
+leave visible pixels inside the canvas. The same layer metadata preserves alpha versus rectangular hit policy.
+
+A missing image may use only a declared validated image fallback. Present invalid images refuse. Asset IDs are
+stable namespaced keys, separate from filesystem paths. Images are bounded to 512 by 512 and the entire decoded
+catalog to 64 MiB. Contracts and model recipes each have a 65,536-entry aggregate limit, including layers. Duplicate
+IDs, unsupported references and ambiguous or incomplete contracts refuse before a provider is returned.
+
+This detached provider has unit coverage. Profile asset loading, production requirement derivation, renderer and
+selector integration, retained character identities and saved required-provider dependencies remain unfinished.
+CUSTOM-44 stays open, and the ordinary class pack path continues to use native appearances.
+
 ### Detached class-form foundations
 
 `MM8ClassForms` provides a copied immutable catalog with stable form IDs and versions, a checked native storage
@@ -496,6 +524,8 @@ Storage, plus enhanced Minotaurs/custom recruits. A successful mod-off campaign 
 
 ## Source
 
+- [Appearance provider](../src/Engine/MM8/MM8AppearanceCatalog.h),
+  [appearance contract controls](../src/Engine/MM8/Tests/MM8AppearanceCatalog_ut.cpp)
 - [MM8 architecture](mm8-architecture.md), [MM8 data and rules](mm8-data-and-rules.md)
 - [Recruit identity catalog](../src/Engine/MM8/MM8RecruitCatalog.h), [Native offer integration](../src/GUI/UI/NPCTopics.cpp)
 - [Custom definitions and factory](../src/Engine/MM8/MM8CustomRecruits.h),

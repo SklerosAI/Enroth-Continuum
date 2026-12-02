@@ -861,6 +861,9 @@ These rows split the required class delivery into concrete steps. Completed deta
   including actual Inn admission/hiring and natural quicksave rotation.
 - [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
   artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
+  A detached copied catalog now validates explicit appearance/model dependencies, decoded assets, exact selected
+  pose/equipment contracts and declared fallbacks. Production requirement derivation, profile loading, live
+  rendering/selection and retained character/save dependencies remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

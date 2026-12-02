@@ -371,3 +371,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   through actual input, periodic unit/MM8 checks, a hidden sheet and ordinary-file fresh-process continuation.
 - 2026-12-02: Sealed Vampire class-pack promotion with four item-presence replies and shared quest-bit ownership
   verified through actual input, complete feedback, a hidden sheet and ordinary-file fresh-process continuation.
+- 2026-12-02: Sealed all six Dragon promotion sites, native certificate/story continuation and future NPC-news
+  definitions; actual input, hidden renders, shared-title controls and ordinary-file fresh-process continuation pass.

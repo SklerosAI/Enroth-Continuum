@@ -687,6 +687,8 @@ domain, with both totals captured and restored alongside the existing venue ledg
 The detached NPC owner retains all 551 native 76-byte records and 51 unsigned group words. Loading rows 1 through
 550 binds names from copied MM8 canonical data regardless of the saved pointer words. Those words remain intact
 on capture. Explicit native ID catalogs bind portraits, houses, professions, greetings, event topics and news groups.
+Selected nonempty news rows also bind future group values before any group uses them. Those definitions are copied
+at startup; later live group or table edits never enlarge the frozen domain.
 Reputation and the daily-reset ability-use field retain signed 32-bit values. Sex and joining fields require the
 supported boolean encodings. The ability-use field in row zero also participates in the native daily reset.
 The three unowned words at offsets 0x0C, 0x24 and 0x48 remain raw-only, with separate unchanged runtime baselines.

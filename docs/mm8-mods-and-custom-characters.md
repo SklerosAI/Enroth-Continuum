@@ -223,9 +223,10 @@ the candidate; absent class/recruit files retain native/empty defaults. Missing 
 registered quest unavailable without preventing a compatible saved character from loading.
 
 Promotion files use version 1, game `mm8` and a `bindings` array. Contract `native-house-promotions-v1` supports
-complete audited Knight, Cleric, Troll, Minotaur and/or Vampire route pairs. Legacy `native-knight-champion-house-v1` remains Knight-only. Each
-binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
-house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes are required when active.
+complete audited Knight, Cleric, Troll, Minotaur, Vampire and/or Dragon families. Legacy
+`native-knight-champion-house-v1` remains Knight-only. Each binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
+house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes and every compiled site require
+explicit independent bindings when active.
 Registered source identities include native shadow, form ID and version. `promote` requires an exact declared target;
 `honorary` forbids a target. The selected program, map, authored NPC source, frozen topic domains and reply resources
 validate before the candidate is returned. Cleric admission also seals its original offer bootstrap and both future
@@ -236,6 +237,9 @@ are separate compiled rules, preserving the native single initial check even whe
 Vampire admission seals all three missing-item responses and its four-step bootstrap. Its shared active/visibility
 quest bit remains one owner when completion clears it. Adjacent topics for other promotion families are independent.
 Observed topic sites and declared writes remain distinct, and a reply never fabricates another NPC's provenance.
+Dragon requires all three exact room/map variants for both routes, including the initially unplaced promoter.
+Its authored definition house is separate from its current scene. Both story flags are fenced, both topics publish
+together, and its terminal Party selector always carries quest feedback through the first occupied character.
 Live NPC edits do not admit new scope.
 
 Unsupported class-writing event functions refuse before their first instruction when a registered character could

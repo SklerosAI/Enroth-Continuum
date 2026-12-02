@@ -809,9 +809,52 @@ access/item/progression fixtures, so quest-item acquisition and full campaign ac
 promotion families, native imports, enhanced-Minotaur delivery, custom protagonist selection, arbitrary models and
 installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Dragon promotion packs
+
+Ordinary promotion files now support the complete Dragon family alongside Knight, Cleric, Troll, Minotaur and
+Vampire. Each Dragon file supplies six independent bindings: initial and follow-up at all three compiled resident,
+room and map sites. The original definition of the relocated promoter is unplaced; that authored receipt remains
+separate from the current room and never authorizes a street conversation or another location.
+
+The initial reward retains one item-presence gate and per-promotion removals, without extra terminal cleanup.
+The native alliance flags select two success replies with explicit precedence. Both promoter topics change before
+feedback, and quest subtraction always uses the first occupied character after the original Party selector.
+Registered roles and promotion edges remain independent of native shadow. Follow-up excludes occupied slot zero
+and preserves the native repeat-award behavior without additional XP.
+
+MM8's native victory certificate now pauses its triggering script for five seconds and accepts the first subsequent
+key or click. It uses the first occupied character, native global text and MM8's elapsed-time origin, writing
+`MM8_Win.Pcx`. Closing the certificate resumes the original story tail before the separately queued farewell.
+Closing that farewell invokes map-leave events and returns to Ravenshore's native party start. This path does not
+require MM7 alignment or enter its ending flow. Teardown and stale session/resource/map ownership cancel the
+pending continuation.
+
+Selected nonempty NPC-news definitions are frozen at startup alongside greetings, event labels and named houses.
+This permits the original story's new group-news value to survive a save, while current groups and later table
+edits cannot expand the accepted definition domain.
+
+At `4f6b158db`, actual native and registered input covers every Dragon initial/follow-up site, with original
+map-leave/reload relocation and the complete certificate/story sequence. Hidden certificate and promoted-sheet
+captures pass and are visually inspected. The periodic unit/MM8 sweep and MM7/MM6 ending controls pass without
+skips; the later change only extends the isolated retained-profile guard for the generated certificate.
+
+Three ordinary-file processes pass: writer, continuing reader and retained reader, with changed/reordered class
+and recruit defaults. They retain both relocated NPC states, exact class identities, wounds, learning, raw item
+vacancies and the story's separate XP. The primary and exact pre-reward backup remain pinned, the continuing
+reader creates the first natural quicksave, and retained verification changes no saved bytes. CLI refusal controls
+also cover the certificate's exact reader mode, regular-file ownership and size bound.
+
+Quest-item acquisition, ordinary story progression and full dungeon/campaign completion are not established by
+these prerequisite/access/item fixtures. Dark Elf and registered Lich promotion families, relocated Knight scopes,
+original native-save imports, enhanced-Minotaur delivery, custom protagonist/model admission and installed Mac
+acceptance remain open. Installed apps and live profiles remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Dragon input and certificate rendering](../test/Bin/GameTest/GameTests_MM8DragonPromotions.cpp),
+  [ordinary-file Dragon continuation](../test/Bin/GameTest/GameTests_MM8DragonProfile.cpp),
+  [title-specific ending windows](../src/GUI/UI/UIGameOver.cpp)
 - [Vampire promotion input](../test/Bin/GameTest/GameTests_MM8VampirePromotions.cpp),
   [ordinary-file Vampire continuation](../test/Bin/GameTest/GameTests_MM8VampireProfile.cpp)
 - [Minotaur promotion input](../test/Bin/GameTest/GameTests_MM8MinotaurPromotions.cpp),

@@ -32,7 +32,10 @@ ordinary-file continuation. A single-frame room playback repair and hidden recru
 publication. Periodic unit/MM8 coverage, a hidden sheet and ordinary-file fresh-process continuation pass with the
 reference-gate distinction recorded on the status page. The Vampire checkpoint adds four distinct item-presence
 outcomes, shared active/visibility ownership and ordinary-file continuation at `2ef5cb3a9`. The
-[status page](mm8-status.md#vampire-promotion-packs) owns current executed checks and acceptance boundaries.
+[status page](mm8-status.md#dragon-promotion-packs) owns current executed checks and acceptance boundaries.
+The Dragon checkpoint adds all three native resident sites, six explicit bindings, certificate/story continuation
+and ordinary-file persistence of both relocated states. The selected NPC-news owner admits future authored news
+without harvesting current group values.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -829,10 +832,11 @@ These rows split the required class delivery into concrete steps. Completed deta
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
   stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight, Cleric, Troll,
-  Minotaur and Vampire families. Ordinary files admit complete pairs independently or together. Cleric seals its
-  original bootstrap and future topics. Troll seals distinct initial/follow-up residents and a native recruit offer.
+  Minotaur, Vampire and Dragon families. Ordinary files admit complete families independently or together. Cleric
+  seals its original bootstrap and future topics. Troll seals distinct initial/follow-up residents and a native recruit offer.
   Minotaur seals dual-item gates, terminal cleanup and new-only completion feedback. Vampire seals four item-presence
-  outcomes and its shared active/visibility owner through the complete feedback tail. Shared native/staged cleanup
+  outcomes and its shared active/visibility owner through the complete feedback tail. Dragon seals all six exact
+  sites, story-flag precedence and first-occupied terminal quest feedback. Shared native/staged cleanup
   follows held, active and grid/equipment order. Additional families and relocated Knight
   scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
   participate.

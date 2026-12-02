@@ -68,7 +68,6 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     const auto family = promotionQuestFamilyForEvent(scope.eventId);
     requireStage(family.has_value() && snapshot.family == *family, "consistent audited family and reward route");
     const auto &profile = promotionQuestFamilyProfile(*family);
-    const ItemId questItem = static_cast<ItemId>(profile.questItem);
     const PromotionQuestTopicAddress current{scope.nativeNpcId, scope.topicSlot};
     const auto observed = std::ranges::find(profile.observedTopics, current);
     requireStage(observed != profile.observedTopics.end() &&
@@ -78,6 +77,9 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         requireStage(!snapshot.quest22, "Knight-only reply branch input");
     if (!profile.visibleQuest)
         requireStage(!snapshot.visibleQuest, "item-only visibility source domain");
+    if (!profile.completionQuest)
+        requireStage(!snapshot.completionQuest && !snapshot.completionQuestHasText && !snapshot.questBookFlashing,
+                     "unused completion quest source domain");
     for (size_t index = profile.observedTopicCount; index < snapshot.npcTopics.size(); ++index)
         requireStage(snapshot.npcTopics[index] == 0, "unused observed topic sentinel");
     const bool initial = scope.eventId == profile.initial.eventId;
@@ -152,8 +154,8 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     occupiedInventories.reserve(working.occupiedRosterIds.size());
     for (size_t roster : working.occupiedRosterIds)
         occupiedInventories.push_back(&working.recipients[rowFor(working, roster)].inventory);
-    auto removeOne = [&](int step) {
-        const auto selected = selectEventItemRemoval(occupiedInventories, working.heldItem.itemId, questItem, working.activeIndex);
+    auto removeOne = [&](int itemId, int step) {
+        const auto selected = selectEventItemRemoval(occupiedInventories, working.heldItem.itemId, static_cast<ItemId>(itemId), working.activeIndex);
         if (!selected)
             return; // One initial gate, followed by silently exhausted per-promotion cleanup.
         if (selected->kind == EventItemRemovalKind::HELD) {
@@ -169,32 +171,55 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     };
 
     if (initial) {
-        const bool hasItem = !profile.questItem || working.heldItem.itemId == questItem || std::ranges::any_of(working.occupiedRosterIds, [&](size_t roster) {
-            return !!working.recipients[rowFor(working, roster)].inventory.find(questItem);
-        });
-        if (profile.questItem && !hasItem) {
-            result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
-            result.replyTextId = globalProgram.instruction(profile.initial.eventId, profile.initialMissingReplyStep).data.text_id;
-            return result;
+        for (size_t index = 0; index < profile.initialItemGateCount; ++index) {
+            const auto &gate = profile.initialItemGates[index];
+            const ItemId wanted = static_cast<ItemId>(gate.itemId);
+            const bool hasItem = working.heldItem.itemId == wanted || std::ranges::any_of(working.occupiedRosterIds, [&](size_t roster) {
+                return !!working.recipients[rowFor(working, roster)].inventory.find(wanted);
+            });
+            if (!hasItem) {
+                result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
+                result.replyTextId = globalProgram.instruction(profile.initial.eventId, gate.missingReplyStep).data.text_id;
+                return result;
+            }
         }
         result.replyTextId = globalProgram.instruction(profile.initial.eventId,
             profile.family == PromotionQuestFamily::KNIGHT && working.quest22 ? profile.initialAlternateReplyStep : profile.initialSuccessReplyStep).data.text_id;
+        bool fifthPromoted = false;
         for (size_t slot = 0; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
             if (!selected)
                 continue;
             const int start = profile.initialBlockStart + profile.initialBlockStride * slot;
             if (promote(*selected, start + 5)) {
+                fifthPromoted = slot == 4;
                 experience(*selected, profile.promotionExperience, start + 6);
                 award(*selected, true, start + 7);
-                if (profile.questItem)
-                    removeOne(start + 8);
+                for (size_t index = 0; index < profile.promotionItemRemovalCount; ++index) {
+                    const auto &removal = profile.promotionItemRemovals[index];
+                    removeOne(removal.itemId, start + removal.instructionOffset);
+                }
             } else {
                 experience(*selected, profile.honoraryExperience, start + 2);
                 award(*selected, false, start + 3);
             }
         }
         result.activeQuest = false;
+        // Minotaur's fifth promotion reaches Party63; its honorary jump bypasses63 and retains the fixed selector.
+        const size_t first = rowFor(working, working.occupiedRosterIds.front());
+        const size_t carrier = *family == PromotionQuestFamily::MINOTAUR && fifthPromoted ? first : fixedRow(working, 4).value_or(first);
+        feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, profile.initialQuestSubtractStep, carrier);
+        if (profile.completionQuest) {
+            result.completionQuest = true;
+            if (!working.completionQuest && working.completionQuestHasText) {
+                result.questBookFlashing = true;
+                feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD, profile.completionQuestAddStep, carrier);
+            }
+        }
+        for (size_t index = 0; index < profile.terminalItemRemovalCount; ++index) {
+            const auto &removal = profile.terminalItemRemovals[index];
+            removeOne(removal.itemId, removal.instructionStep);
+        }
         result.npcTopics = working.npcTopics;
         for (size_t index = 0; index < profile.initialTopicWriteCount; ++index) {
             const auto &write = profile.initialTopicWrites[index];
@@ -204,9 +229,6 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
                          "observed topic write address");
             (*result.npcTopics)[site - profile.observedTopics.begin()] = write.eventId;
         }
-        // Party-owned subtraction executes once even when fixed slot4 is empty under the default correction.
-        const size_t carrier = fixedRow(working, 4).value_or(rowFor(working, working.occupiedRosterIds.front()));
-        feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, profile.initialQuestSubtractStep, carrier);
     } else {
         const auto &gate = working.recipients[*fixedRow(working, 0)].awards;
         if (!gate.promotion && !gate.honorary) {

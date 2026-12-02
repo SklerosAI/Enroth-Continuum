@@ -73,6 +73,20 @@ mm8::PromotionQuestSnapshot trollSnapshot() {
     return result;
 }
 
+mm8::PromotionQuestSnapshot minotaurSnapshot() {
+    mm8::PromotionQuestSnapshot result;
+    result.family = mm8::PromotionQuestFamily::MINOTAUR;
+    result.recipients.push_back(recipient(0, {8, std::nullopt}));
+    result.recipients.push_back(recipient(50, source));
+    result.occupiedRosterIds = {0, 50};
+    result.activeQuest = true;
+    result.npcTopics = {71, 0};
+    result.promotionAwardHasText = result.honoraryAwardHasText = true;
+    addQuestItem(result.recipients[0], 0, static_cast<ItemId>(541));
+    addQuestItem(result.recipients[0], 1, static_cast<ItemId>(732));
+    return result;
+}
+
 const mm8::PromotionQuestRecipientPatch &patchFor(const mm8::PromotionQuestStage &stage, size_t roster) {
     const auto found = std::ranges::find(stage.recipients, roster, &mm8::PromotionQuestRecipientPatch::rosterIndex);
     if (found == stage.recipients.end())
@@ -755,4 +769,262 @@ UNIT_TEST(MM8PromotionQuestStage, TrollCompatibilityReadsEvolvingNativeZeroAndLa
     EXPECT_EQ(input.npcTopics, (std::array<int, 2>{36, 734}));
     input.quest22 = true;
     EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input), Exception);
+}
+
+UNIT_TEST(MM8PromotionBindings, MinotaurSealsBothGatesCleanupBootstrapAndAsymmetricFifthJumpInCompletePairs) {
+    const auto &profile = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::MINOTAUR);
+    EXPECT_EQ(profile.initial.sourceAuthoredEventId, 69);
+    EXPECT_EQ(profile.visibilityItem, 732);
+    EXPECT_EQ(profile.initialItemGateCount, 2u);
+    EXPECT_EQ(profile.initialItemGates[0].itemId, 541);
+    EXPECT_EQ(profile.initialItemGates[1].missingReplyStep, 10);
+    EXPECT_EQ(profile.terminalItemRemovalCount, 2u);
+    EXPECT_EQ(profile.completionQuest, 87);
+    EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(69));
+    const auto classForms = forms();
+    const auto definitions = minotaurBindings();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, MinotaurQuestScripts().program(), definitions);
+    for (int failure = 0; failure < 8; ++failure) {
+        auto script = MinotaurQuestScripts();
+        switch (failure) {
+        case 0: script.initial[6].data.variable_descr.value = 732; break; //541 gate is FIRST, not the visible732.
+        case 1: script.initial[57].target_step = 63; break; // Native fifth honorary skips Party63.
+        case 2: script.initial[63].who = CHOOSE_PLAYER5; break;
+        case 3: script.initial[65].data.variable_descr.value = 76; break;
+        case 4: script.initial[67].data.variable_descr.value = 541; break;
+        case 5: script.initial[58].data.variable_descr.value = std::to_underlying(CLASS_MM8_PATRIARCH); break;
+        case 6: script.bootstrap[2].data.npc_topic_descr.index = 2; break;
+        case 7: script.followup[29].data.variable_descr.value = 29; break;
+        }
+        SCOPED_TRACE(failure);
+        EXPECT_THROW((void)catalog.resolve(minotaurScope(), script.program(), source), Exception);
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, script.program(), definitions), Exception);
+    }
+    auto program = QuestScripts().program();
+    ClericQuestScripts().appendTo(program);
+    TrollQuestScripts().appendTo(program);
+    MinotaurQuestScripts().appendTo(program);
+    auto allDefinitions = bindings();
+    for (const auto &family : {clericBindings(), trollBindings(), minotaurBindings()})
+        allDefinitions.insert(allDefinitions.end(), family.begin(), family.end());
+    const mm8::PromotionQuestBindingCatalog all(GameTitle::MM8, classForms, program, allDefinitions);
+    EXPECT_TRUE(all.resolve(minotaurScope(740), program, source).promotion);
+    auto changed = MinotaurQuestScripts();
+    changed.bootstrap[0].data.text_id++;
+    auto drift = QuestScripts().program();
+    ClericQuestScripts().appendTo(drift);
+    TrollQuestScripts().appendTo(drift);
+    changed.appendTo(drift);
+    EXPECT_THROW((void)all.resolve(trollScope(), drift, source), Exception);
+    EXPECT_NO_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, drift, allDefinitions));
+    allDefinitions.pop_back();
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, allDefinitions), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, MinotaurChecksOrderedExecutionGatesWithoutRequiringVisibleItemOrActiveQuest) {
+    const auto program = MinotaurQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, minotaurBindings());
+    auto input = minotaurSnapshot();
+    input.recipients[0].inventory.clear();
+    auto missing = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(missing.replyTextId, 502); // Both absent still chooses FIRST541 reply.
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(732));
+    EXPECT_EQ(mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input).replyTextId, 502);
+    input.recipients[0].inventory.clear();
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(541));
+    missing = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(missing.replyTextId, 503); // Late loss of visible732 reaches its authored reply, not a preflight denial.
+    EXPECT_EQ(missing.outcome, mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM);
+    EXPECT_TRUE(missing.recipients.empty());
+    EXPECT_TRUE(missing.feedback.empty());
+    EXPECT_FALSE(missing.completionQuest);
+    EXPECT_FALSE(missing.questBookFlashing);
+    input.heldItem = ownedQuestItem(23, 81, static_cast<ItemId>(732));
+    input.activeQuest = false; // Q76 is cleared, not independently required for success.
+    EXPECT_EQ(mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input).replyTextId, 504);
+    input.heldItem = Item();
+    auto definitions = minotaurBindings();
+    definitions[0].participants.erase(definitions[0].participants.begin());
+    const mm8::PromotionQuestBindingCatalog unbound(GameTitle::MM8, classForms, program, definitions);
+    EXPECT_THROW((void)mm8::stagePromotionQuest(minotaurScope(), unbound, classForms, program, input), Exception);
+    EXPECT_EQ(input.recipients[0].experience, 0u);
+    EXPECT_EQ(input.recipients[0].inventory.size(), 1);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, MinotaurFivePromotionsConsumeSixPairsAndKeepExactNativeAndRegisteredRewards) {
+    const auto program = MinotaurQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, minotaurBindings());
+    auto input = minotaurSnapshot();
+    input.recipients.push_back(recipient(2, {8, std::nullopt}));
+    input.recipients.push_back(recipient(3, {8, std::nullopt}));
+    input.recipients.push_back(recipient(4, {8, std::nullopt}));
+    input.occupiedRosterIds = {2, 0, 3, 4, 50};
+    input.recipients[1].experience = UINT64_C(3999999990);
+    for (int pair = 1; pair < 6; ++pair) {
+        addQuestItem(input.recipients[0], pair * 2, static_cast<ItemId>(541));
+        addQuestItem(input.recipients[0], pair * 2 + 1, static_cast<ItemId>(732));
+    }
+    const auto stage = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(stage.replyTextId, 504);
+    EXPECT_EQ(stage.recipients.size(), 5u);
+    for (size_t roster : {0, 2, 3, 4}) {
+        EXPECT_EQ(patchFor(stage, roster).identity, (mm8::ClassFormIdentity{9, std::nullopt}));
+        EXPECT_EQ(patchFor(stage, roster).experience, 35000u);
+        EXPECT_TRUE(patchFor(stage, roster).awards->promotion);
+    }
+    EXPECT_EQ(patchFor(stage, 50).identity, target); // Exact registered4→7 edge, not native8→9 or a shadow alias.
+    EXPECT_EQ(patchFor(stage, 50).experience, UINT64_C(4000000000));
+    ASSERT_TRUE(patchFor(stage, 0).inventory);
+    EXPECT_EQ(patchFor(stage, 0).inventory->size(), 0); // Five per-promotion pairs AND one extra terminal pair.
+    EXPECT_EQ(input.recipients[0].inventory.size(), 12);
+    EXPECT_EQ(stage.activeQuest, false);
+    EXPECT_EQ(stage.completionQuest, true);
+    EXPECT_FALSE(stage.questBookFlashing); // Selected native completion text is empty in the ordinary route.
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{740, 0}));
+    EXPECT_EQ(stage.feedback.back().step, 64);
+    EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-2"); // Fifth promotion reaches Party63.
+    EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD), 0u);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, MinotaurAllHonoraryStillConsumesTerminalPairAndLaterShortagesNeverRevokePromotion) {
+    const auto program = MinotaurQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, minotaurBindings());
+    auto input = minotaurSnapshot();
+    input.recipients[0].identity = {4, std::nullopt};
+    input.recipients[1].identity = honorary;
+    input.recipients[0].inventory.clear();
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(732));
+    input.heldItem = ownedQuestItem(23, 81, static_cast<ItemId>(541));
+    const auto honoraryStage = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    for (size_t roster : {0, 50}) {
+        EXPECT_FALSE(patchFor(honoraryStage, roster).identity);
+        EXPECT_EQ(patchFor(honoraryStage, roster).experience, 25000u);
+        EXPECT_TRUE(patchFor(honoraryStage, roster).awards->honorary);
+    }
+    ASSERT_TRUE(honoraryStage.heldItem);
+    EXPECT_EQ(honoraryStage.heldItem->itemId, ITEM_NULL);
+    EXPECT_EQ(honoraryStage.heldItem->maxCharges, 23);
+    EXPECT_EQ(honoraryStage.heldItem->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 81);
+    EXPECT_EQ(patchFor(honoraryStage, 0).inventory->size(), 0);
+    const auto cursor = std::ranges::find(honoraryStage.feedback,
+        mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR, &mm8::PromotionQuestFeedback::kind);
+    ASSERT_NE(cursor, honoraryStage.feedback.end());
+    EXPECT_EQ(cursor->step, 66); // No per-promotion cleanup when both recipients are honorary.
+    EXPECT_EQ(honoraryStage.completionQuest, true);
+    input = minotaurSnapshot(); // Only one pair for two promotions plus terminal cleanup; one gate, silent exhaustion.
+    const auto exhausted = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(patchFor(exhausted, 0).identity, (mm8::ClassFormIdentity{9, std::nullopt}));
+    EXPECT_EQ(patchFor(exhausted, 50).identity, target);
+    EXPECT_EQ(patchFor(exhausted, 50).experience, 35000u);
+    EXPECT_EQ(patchFor(exhausted, 0).inventory->size(), 0);
+    EXPECT_EQ(exhausted.completionQuest, true);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, MinotaurCompletionFeedbackUsesNewTextAndExactFifthBranchCarrier) {
+    const auto program = MinotaurQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, minotaurBindings());
+    auto input = minotaurSnapshot();
+    input.recipients.push_back(recipient(2, {4, std::nullopt}));
+    input.recipients.push_back(recipient(3, {4, std::nullopt}));
+    input.recipients.push_back(recipient(4, {4, std::nullopt}));
+    input.occupiedRosterIds = {2, 0, 3, 4, 50};
+    input.completionQuestHasText = true; // Explicit synthetic metadata; selected native87 has no text.
+    for (bool fifthPromotes : {true, false}) {
+        input.recipients[1].identity = fifthPromotes ? source : honorary;
+        const auto stage = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+        EXPECT_EQ(stage.completionQuest, true);
+        EXPECT_EQ(stage.questBookFlashing, true);
+        ASSERT_GE(stage.feedback.size(), 2u);
+        const auto &sub = stage.feedback[stage.feedback.size() - 2];
+        const auto &add = stage.feedback.back();
+        EXPECT_EQ(sub.kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT);
+        EXPECT_EQ(sub.step, 64);
+        EXPECT_EQ(add.kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD);
+        EXPECT_EQ(add.step, 65);
+        EXPECT_EQ(sub.instanceId, fifthPromotes ? "test:instance-2" : "test:instance-50");
+        EXPECT_EQ(add.instanceId, sub.instanceId);
+    }
+    input.completionQuest = true;
+    input.questBookFlashing = true;
+    const auto repeated = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(repeated.completionQuest, true);
+    EXPECT_FALSE(repeated.questBookFlashing);
+    EXPECT_EQ(feedbackCount(repeated, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD), 0u);
+    input.completionQuest = false;
+    input.completionQuestHasText = false;
+    const auto noText = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_FALSE(noText.questBookFlashing); // Preserve an already-flashing book, do not replace it with false.
+    EXPECT_EQ(feedbackCount(noText, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD), 0u);
+    EXPECT_TRUE(noText.before.questBookFlashing);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, MinotaurFollowupKeepsCompletionAndItemsWhileCompatibilityReadsEvolvingInactiveZero) {
+    const auto program = MinotaurQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, minotaurBindings());
+    auto input = minotaurSnapshot();
+    input.npcTopics[0] = 740;
+    input.completionQuest = input.completionQuestHasText = input.questBookFlashing = true;
+    input.occupiedRosterIds = {50, 0};
+    input.recipients[1].awards.honorary = true;
+    const auto followup = mm8::stagePromotionQuest(minotaurScope(740), catalog, classForms, program, input);
+    EXPECT_EQ(followup.replyTextId, 506);
+    ASSERT_EQ(followup.recipients.size(), 1u);
+    EXPECT_EQ(patchFor(followup, 0).identity, (mm8::ClassFormIdentity{9, std::nullopt}));
+    EXPECT_FALSE(patchFor(followup, 0).experience);
+    EXPECT_FALSE(patchFor(followup, 0).inventory);
+    EXPECT_FALSE(followup.completionQuest);
+    EXPECT_FALSE(followup.questBookFlashing);
+    EXPECT_FALSE(followup.activeQuest);
+    EXPECT_FALSE(followup.npcTopics);
+    input.recipients[1].awards = {};
+    EXPECT_EQ(mm8::stagePromotionQuest(minotaurScope(740), catalog, classForms, program, input).replyTextId, 505);
+    input = minotaurSnapshot();
+    input.occupiedRosterIds = {50};
+    input.recipients[0].identity = source;
+    input.recipients[1].identity = honorary;
+    EXPECT_EQ(mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input).replyTextId, 502);
+    addQuestItem(input.recipients[1], 0, static_cast<ItemId>(541));
+    addQuestItem(input.recipients[1], 1, static_cast<ItemId>(732));
+    const auto corrected = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(corrected.recipients.size(), 1u);
+    input.fixEmptyTargets = false;
+    input.completionQuestHasText = true;
+    const auto legacy = mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input);
+    EXPECT_EQ(patchFor(legacy, 0).identity, target);
+    EXPECT_EQ(patchFor(legacy, 0).experience, 110000u);
+    EXPECT_FALSE(patchFor(legacy, 0).inventory); // Inactive inventory never supplies party gates or removals.
+    EXPECT_EQ(patchFor(legacy, 50).inventory->size(), 0);
+    EXPECT_EQ(legacy.feedback.back().kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD);
+    EXPECT_EQ(legacy.feedback.back().instanceId, "test:instance-0"); // Fifth fallback is now honorary; Party63 was skipped.
+    EXPECT_EQ(input.recipients[0].inventory.size(), 2);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, MinotaurSecondTerminalResetFailureCannotExposeEarlierRewardsOrHeldReset) {
+    const auto program = MinotaurQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, minotaurBindings());
+    auto input = minotaurSnapshot();
+    input.recipients[0].identity = {4, std::nullopt};
+    input.recipients[1].identity = honorary;
+    input.recipients[0].inventory.clear();
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(732));
+    input.recipients[0].inventory.entry(0)->maxCharges = 256;
+    input.heldItem = ownedQuestItem(23, 81, static_cast<ItemId>(541));
+    input.completionQuestHasText = true;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(minotaurScope(), catalog, classForms, program, input), Exception);
+    EXPECT_EQ(input.heldItem.itemId, static_cast<ItemId>(541));
+    EXPECT_EQ(input.heldItem.maxCharges, 23);
+    EXPECT_EQ(input.heldItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 81);
+    EXPECT_EQ(input.recipients[0].inventory.entry(0)->maxCharges, 256);
+    EXPECT_EQ(input.recipients[0].experience, 0u);
+    EXPECT_FALSE(input.recipients[0].awards.honorary);
+    EXPECT_TRUE(input.activeQuest);
+    EXPECT_FALSE(input.completionQuest);
+    EXPECT_FALSE(input.questBookFlashing);
+    EXPECT_EQ(input.npcTopics[0], 71);
 }

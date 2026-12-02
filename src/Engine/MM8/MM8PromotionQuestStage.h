@@ -40,9 +40,12 @@ struct PromotionQuestSnapshot {
     Item heldItem;
     bool fixEmptyTargets = true;
     int activeIndex = 0; // Occupied UI member, -1 when none. Item removal is independent of the EVT selector.
-    bool quest22 = false; // Knight-only branch input, false for Cleric/Troll.
+    bool quest22 = false; // Knight-only branch input, false for the other families.
     bool activeQuest = false;
-    bool visibleQuest = false; // Knight/Troll quest-bit visibility, false for Cleric's item visibility.
+    bool completionQuest = false;
+    bool completionQuestHasText = false;
+    bool questBookFlashing = false; // Only read for families with an explicit completion quest.
+    bool visibleQuest = false; // Knight/Troll quest-bit visibility, false for item-based families.
     std::array<int, 2> npcTopics = {}; // Values ordered by profile.observedTopics; unused entries are zero.
     bool promotionAwardHasText = false;
     bool honoraryAwardHasText = false;
@@ -53,6 +56,7 @@ enum class PromotionQuestFeedbackKind {
     PROMOTION_QUEST_FEEDBACK_EXPERIENCE,
     PROMOTION_QUEST_FEEDBACK_NEW_AWARD,
     PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT,
+    PROMOTION_QUEST_FEEDBACK_QUEST_ADD,
     PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR,
 };
 
@@ -92,14 +96,17 @@ struct PromotionQuestStage {
     std::vector<PromotionQuestRecipientPatch> recipients;
     std::optional<Item> heldItem;
     std::optional<bool> activeQuest;
+    std::optional<bool> completionQuest;
+    std::optional<bool> questBookFlashing;
     std::optional<std::array<int, 2>> npcTopics; // Terminal observed values; live publication writes ONLY initialTopicWrites.
     std::vector<PromotionQuestFeedback> feedback;
 };
 
 /**
- * Pure Knight58/735, Cleric81/737 or Troll36/734 model, not an EVT VM. Requires a reached registered participant policy.
- * Knight/Troll initial visibility rechecks its quest bit. Cleric uses its authored item gate and missing-item reply.
- * Missing item/follow-up award returns a reply-only stage after binding/program/source validation.
+ * Pure Knight58/735, Cleric81/737, Troll36/734 or Minotaur71/740 model, not an EVT VM.
+ * Requires a reached registered participant policy.
+ * Knight/Troll initial visibility rechecks its quest bit. Item-based families use authored ordered gates and missing-item replies.
+ * Ordered missing item/follow-up award returns a reply-only stage after binding/program/source validation.
  * Evolving comparisons include repeated fix-OFF native storage0; every reached registered identity needs a policy.
  * No live writes, UI/audio, callbacks, RNG, default grants, vitals/learning edits or production class activation.
  */

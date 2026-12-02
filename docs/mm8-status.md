@@ -477,7 +477,12 @@ The periodic integration checkpoint passes all 1,729 unit cases in one reference
 cases without skips. Earlier focused provider checks also pass 17 MM8 controls and 16 MM7 controls without skips.
 The full helpers build within the disk/memory floors. Progress captures remain in the external rolling pool.
 
-The source still admits native-compatible custom recruits only. Class-file activation, live character form ownership,
+Character now carries optional registered form identity by value. Copies/moves retain it, Zero/native apply clear it
+at their explicit reset boundary, and native/all-fifty/additional capture refuses to discard it before complete class
+ownership is connected. The full ABI rebuild passes, followed by 58 focused units, 19 MM8 controls, the regular MM7
+suite with its 37 expected feature skips, and 67 MM6 house controls. These changes preserve native wire structures.
+
+The source still admits native-compatible custom recruits only. Class-file activation, live rule consumers,
 class-rule consumers, promotion transactions and required class-state session publication remain open. The live
 teacher UI retains its native path until those owners are connected. These foundations do not close arbitrary class
 or model registration, original native-save continuation, installed acceptance or the complete campaign.

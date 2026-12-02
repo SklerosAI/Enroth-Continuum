@@ -13,8 +13,8 @@ Arena services, full-word currency and explicit configured-recruit admission on 
 class-authoring checkpoint is `98ba23975`: copied class catalogs, strict authoring, explicit promotion graphs,
 class-aware pure trainer evaluation and a detached complete class-binding codec have verified foundations.
 
-Current work adds value-owned class identity to `Character` at `97affb690`. Its full ABI rebuild passes. Affected
-save/shared-title verification is pending. Class-aware recruit factories and live class-query helpers are prepared
+Current work adds value-owned class identity to `Character` at `97affb690`. Its full ABI rebuild and affected
+native/shared-title controls pass. Class-aware recruit factories and live class-query helpers are prepared
 in isolated lanes and await central integration. Checked foundations below do not mean registered classes are
 playable. The [status page](mm8-status.md#registered-class-foundations) owns current executed checks.
 
@@ -74,8 +74,8 @@ verification and campaign acceptance remain open. Installed apps and owner profi
 
 ## Immediate execution order
 
-1. Finish the character-layout rebuild. Run the new identity/reset/native-capture guards and shared MM7/MM6 controls
-   against the rebuilt binaries. Do not link or run ABI-changing code with older `Character` objects.
+1. Preserve the verified character-layout and identity/capture guards while connecting the remaining consumers.
+   Rebuild all affected objects after ABI changes and collect shared MM7/MM6 controls at the batch boundary.
 2. Integrate the class-aware recruit factory using the same copied catalog supplied to session resources. Preserve
    existing recruit defaults and validate new instances at the actual campaign year.
 3. Route live HP/SP, skill ceilings/rank caps, resistance, equipment, attack traits, prices and class labels through
@@ -775,8 +775,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   that catalog through empty and populated recruit-loader paths.
 - [x] **CUSTOM-33** Evaluate pure mastery transactions against resolved class caps and explicit promotion identities.
   Reject stale quoted identities and prevent the native API from accepting a custom form through its shadow.
-- [ ] **CUSTOM-34** Verify value-owned form identity through Character copy/move, Zero, native apply and active/inactive
-  capture refusal. Source and the full ABI rebuild pass. Affected runtime/shared-title controls remain in progress.
+- [x] **CUSTOM-34** Verify value-owned form identity through Character copy/move, Zero, native apply and active/inactive
+  capture refusal. The full ABI rebuild, focused native controls and applicable MM7/MM6 controls pass.
 - [ ] **CUSTOM-35** Route live HP/SP, Bodybuilding/Meditation contributions, mastery, effective ranks, resistances,
   incoming damage, equipment/artifact eligibility and primary attacks through the selected form.
 - [ ] **CUSTOM-36** Route displayed class names/descriptions, skill offers, mastery guidance, level-training prices,

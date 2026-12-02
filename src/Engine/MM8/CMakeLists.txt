@@ -31,6 +31,7 @@ add_library(engine_mm8_roster STATIC
     MM8RosterRules.cpp MM8RosterRules.h
     MM8MasteryTraining.cpp MM8MasteryTraining.h
     MM8ClassForms.cpp MM8ClassForms.h
+    MM8ClassFormIdentity.h
     MM8ClassFormManifest.cpp MM8ClassFormManifest.h
     MM8RosterActions.cpp MM8RosterActions.h
     MM8WorldSource.cpp MM8WorldSource.h

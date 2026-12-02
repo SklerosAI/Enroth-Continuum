@@ -1,0 +1,247 @@
+#include <array>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "Testing/Game/GameTest.h"
+
+#include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Sprites.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Monsters.h"
+#include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+
+#include "GUI/GUIWindow.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
+#include "Utility/ScopeGuard.h"
+
+static constexpr int registeredVersion = 9;
+static constexpr const char *registeredId = "test.forms:knight-counterexample";
+
+static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool withCatalog = true) {
+    const auto &native = engine->_mm8SessionResources->view();
+    if (!native.classForms)
+        throw Exception("Class rule fixture requires the selected native MM8 catalog");
+    mm8::ClassFormNativeContext copied;
+    copied.combat = native.classForms->combatRules();
+    copied.effectiveRankCaps = native.classForms->resolve(0).rules.effectiveRankCaps;
+    for (int cls = 0; cls < mm8::kClassCount; ++cls) {
+        const auto &rules = native.classForms->resolve(cls).rules;
+        copied.classes.hpBase[cls] = rules.hpBase;
+        copied.classes.hpPerLevel[cls] = rules.hpPerLevel;
+        copied.classes.spBase[cls] = rules.spBase;
+        copied.classes.spPerLevel[cls] = rules.spPerLevel;
+        copied.classes.manaAttribute[cls] = rules.manaAttribute;
+        copied.classes.startingStats[cls] = rules.startingStats;
+        copied.classes.masteryCaps[cls] = rules.masteryCaps;
+        if (cls % 2 == 0)
+            copied.classes.startingSkills[cls / 2] = rules.startingSkills;
+        copied.names[cls] = rules.name;
+        copied.descriptions[cls] = rules.description;
+    }
+    mm8::ClassFormDefinition custom;
+    custom.identity = {4, mm8::ClassFormRef{registeredId, registeredVersion}};
+    custom.rules = native.classForms->resolve(4).rules;
+    custom.rules.name = "Synthetic registered knight";
+    custom.rules.description = "A copied-provider counterexample, not a production class manifest.";
+    custom.rules.hpBase = 123;
+    custom.rules.hpPerLevel = 7;
+    custom.rules.spBase = 31;
+    custom.rules.spPerLevel = 4;
+    custom.rules.manaAttribute = mm8::ManaAttribute::Intellect;
+    custom.rules.masteryCaps[*mm8::nativeSkill(SKILL_FIRE)] = 4;
+    custom.rules.masteryCaps[*mm8::nativeSkill(SKILL_SWORD)] = 0;
+    custom.rules.effectiveRankCaps[*mm8::nativeSkill(SKILL_FIRE)] = 2;
+    custom.rules.effectiveRankCaps[*mm8::nativeSkill(SKILL_DRAGON_ABILITY)] = 7;
+    custom.rules.resistanceAdditions[0] = 37;
+    custom.rules.resistance65000Mask = 1u << 5; // Getter sentinel is independent of damage-negation policy.
+    custom.rules.highResistance = mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_ORDINARY_ROLLS;
+    const std::array definitions = {custom};
+    const mm8::ClassFormCatalog catalog(GameTitle::MM8, copied, definitions);
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = native.additionalNpcDomains;
+    inputs.forkContext = native.forkContext;
+    inputs.customRecruits = native.customRecruits;
+    inputs.classForms = withCatalog ? &catalog : nullptr;
+    return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+}
+
+static void createRegisteredClassKnight(EngineController &game) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_KNIGHT; ++face) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(2);
+    game.goToGame(); // Close any authored arrival dialogue through the ordinary input helper.
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
+}
+
+static void normalizeClassMathFixture(Character *hero) {
+    // Synthetic arithmetic fixture after ordinary creation: no item, buff, condition, age or temporary-stat terms.
+    hero->inventory.clear();
+    hero->pCharacterBuffs.fill(SpellBuff{});
+    hero->mm8CharacterBuffs.fill(SpellBuff{});
+    pParty->pPartyBuffs.fill(SpellBuff{});
+    hero->conditions.resetAll();
+    hero->_stats.fill(10);
+    hero->_statBonuses.fill(0);
+    hero->uLevel = 10;
+    hero->sLevelModifier = 0;
+    hero->sAgeModifier = 0;
+    hero->uBirthYear = pParty->uCurrentYear - 20;
+    hero->setSkillValue(SKILL_BODYBUILDING, CombinedSkillValue(3, MASTERY_EXPERT));
+    hero->setSkillValue(SKILL_MEDITATION, CombinedSkillValue(2, MASTERY_EXPERT));
+    hero->setSkillValue(SKILL_FIRE, CombinedSkillValue(63, MASTERY_GRANDMASTER));
+    hero->setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(63, MASTERY_GRANDMASTER));
+    hero->sResFireBase = 11;
+    hero->sResFireBonus = 0;
+    hero->sResMindBase = 0;
+    hero->sResMindBonus = 0;
+}
+
+GAME_TEST(MM8RegisteredClassRules, ActualGettersUseRegisteredRulesRatherThanTheKnightWireShadow) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        normalizeClassMathFixture(&hero);
+        const auto &native = engine->_mm8SessionResources->view().classForms->resolve(4).rules;
+        const int nativeHealth = hero.GetMaxHealth();
+        const int nativeMana = hero.GetMaxMana();
+        const auto nativeFire = hero.getActualSkillValue(SKILL_FIRE);
+        const auto nativeDragon = hero.getActualSkillValue(SKILL_DRAGON_ABILITY);
+        const auto nativeSwordCap = hero.maxSkillMastery(SKILL_SWORD);
+        EXPECT_EQ(nativeHealth, native.hpBase + native.hpPerLevel * 16); //10 levels + Expert Bodybuilding3×2.
+        EXPECT_EQ(nativeMana, 0);
+        EXPECT_EQ(hero.maxSkillMastery(SKILL_FIRE), MASTERY_NONE);
+        EXPECT_GT(nativeSwordCap, MASTERY_NONE);
+        EXPECT_EQ(nativeFire.level(), native.effectiveRankCaps[*mm8::nativeSkill(SKILL_FIRE)]);
+        EXPECT_EQ(nativeDragon.level(), native.effectiveRankCaps[*mm8::nativeSkill(SKILL_DRAGON_ABILITY)]);
+        // Explicit class attachment fixture only. Production class-file admission and durable owner remain closed.
+        hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+        ScopeGuard clearForm([&] { hero.mm8ClassForm.reset(); });
+        EXPECT_EQ(hero.GetMaxHealth(), 235); //123+7×(10+3×2), with native stat10 bonus0.
+        EXPECT_EQ(hero.GetMaxMana(), 87); //31+4×(10+2×2), now Intellect-based despite the Knight shadow.
+        EXPECT_NE(hero.GetMaxHealth(), nativeHealth);
+        EXPECT_NE(hero.GetMaxMana(), nativeMana);
+        EXPECT_EQ(hero.maxSkillMastery(SKILL_FIRE), MASTERY_GRANDMASTER);
+        EXPECT_EQ(hero.maxSkillMastery(SKILL_SWORD), MASTERY_NONE);
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue(2, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_DRAGON_ABILITY), CombinedSkillValue(7, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.getSkillValue(SKILL_DRAGON_ABILITY), CombinedSkillValue(63, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.GetBaseResistance(ATTRIBUTE_RESIST_FIRE), 48);
+        EXPECT_EQ(hero.GetActualResistance(ATTRIBUTE_RESIST_FIRE), 48);
+        EXPECT_EQ(hero.GetBaseResistance(ATTRIBUTE_RESIST_MIND), 65000);
+        hero.mm8ClassForm.reset();
+        EXPECT_EQ(hero.GetMaxHealth(), nativeHealth);
+        EXPECT_EQ(hero.GetMaxMana(), nativeMana);
+        EXPECT_EQ(hero.maxSkillMastery(SKILL_SWORD), nativeSwordCap);
+        EXPECT_EQ(hero.maxSkillMastery(SKILL_FIRE), MASTERY_NONE);
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), nativeFire);
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_DRAGON_ABILITY), nativeDragon);
+        EXPECT_EQ(hero.GetBaseResistance(ATTRIBUTE_RESIST_FIRE), 11);
+        EXPECT_EQ(hero.GetBaseResistance(ATTRIBUTE_RESIST_MIND), 0);
+    });
+}
+
+GAME_TEST(MM8RegisteredClassRules, InvalidIdentityOrMissingProviderRefusesWithoutChangingTheCharacter) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto withoutCatalog = registeredClassProvider(false);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        normalizeClassMathFixture(&hero);
+        ScopeGuard validBeforeDrawing([&] { hero.classType = CLASS_MM8_KNIGHT; hero.mm8ClassForm.reset(); });
+        const auto refuses = [&] {
+            const Character before = hero;
+            EXPECT_THROW(hero.GetMaxHealth(), Exception);
+            EXPECT_THROW(hero.GetMaxMana(), Exception);
+            EXPECT_THROW(hero.maxSkillMastery(SKILL_FIRE), Exception);
+            EXPECT_THROW(hero.getActualSkillValue(SKILL_FIRE), Exception);
+            EXPECT_THROW(hero.getActualSkillValue(SKILL_DRAGON_ABILITY), Exception);
+            EXPECT_THROW(hero.GetBaseResistance(ATTRIBUTE_RESIST_FIRE), Exception);
+            EXPECT_EQ(hero.classType, before.classType);
+            EXPECT_EQ(hero.mm8ClassForm, before.mm8ClassForm);
+            EXPECT_EQ(hero.name, before.name);
+            EXPECT_EQ(hero.health, before.health);
+            EXPECT_EQ(hero.mana, before.mana);
+            EXPECT_EQ(hero.experience, before.experience);
+            EXPECT_EQ(hero._stats, before._stats);
+            EXPECT_EQ(hero.inventory.size(), before.inventory.size());
+            EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), before.getSkillValue(SKILL_FIRE));
+            EXPECT_EQ(hero.getSkillValue(SKILL_DRAGON_ABILITY), before.getSkillValue(SKILL_DRAGON_ABILITY));
+        };
+        for (int bad = 0; bad < 3; ++bad) {
+            hero.classType = CLASS_MM8_KNIGHT;
+            hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+            if (bad == 0) hero.mm8ClassForm->id = "test.forms:missing";
+            if (bad == 1) ++hero.mm8ClassForm->version;
+            if (bad == 2) hero.classType = CLASS_MM8_CLERIC;
+            refuses();
+        }
+        hero.classType = CLASS_MM8_KNIGHT;
+        hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+        {
+            std::swap(engine->_mm8SessionResources, withoutCatalog);
+            ScopeGuard restoreProvider([&] { std::swap(engine->_mm8SessionResources, withoutCatalog); });
+            refuses();
+        }
+        EXPECT_EQ(hero.mm8ClassForm, (mm8::ClassFormRef{registeredId, registeredVersion}));
+    });
+}

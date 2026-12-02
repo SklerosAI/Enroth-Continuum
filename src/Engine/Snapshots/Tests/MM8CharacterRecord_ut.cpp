@@ -86,6 +86,42 @@ UNIT_TEST(MM8CharacterRecord, TextBoundsAndShortRewritesPreserveFullBiographyBac
     EXPECT_EQ(recordBytes(record), unterminated);
 }
 
+UNIT_TEST(MM8CharacterRecord, TextTailOwnershipRequiresEqualPrefixesAndPreservesEveryOtherByte) {
+    auto source = readRecord(arbitraryBytes());
+    source.setName(std::string(31, 'n'));
+    source.setBiography(std::string(649, 'b'));
+    source.setName("N");
+    source.setBiography("");
+    MM8CharacterRecord projected;
+    projected.setName("N");
+    std::string expected = recordBytes(projected);
+    const auto original = recordBytes(source);
+    expected.replace(0xAA, 30, original.substr(0xAA, 30));
+    expected.replace(0xC9, 649, original.substr(0xC9, 649));
+    projected.retainTextTails(source);
+    EXPECT_EQ(recordBytes(projected), expected);
+    projected.retainTextTails(projected);
+    EXPECT_EQ(recordBytes(projected), expected);
+
+    auto different = source;
+    different.setName("other");
+    EXPECT_THROW(projected.retainTextTails(different), Exception);
+    EXPECT_EQ(recordBytes(projected), expected);
+    auto malformed = original;
+    malformed.replace(0xC8, 650, std::string(650, 'x'));
+    const auto invalid = readRecord(std::move(malformed));
+    EXPECT_THROW(projected.retainTextTails(invalid), Exception);
+    EXPECT_EQ(recordBytes(projected), expected); // Valid first-field tails must not publish before second-field refusal.
+
+    source.setName(std::string(31, 'n'));
+    source.setBiography(std::string(649, 'b'));
+    projected.setName(source.name());
+    projected.setBiography(source.biography());
+    const auto full = recordBytes(projected);
+    projected.retainTextTails(source);
+    EXPECT_EQ(recordBytes(projected), full); // Maximal prefixes leave no tail to copy.
+}
+
 UNIT_TEST(MM8CharacterRecord, AllNativeClassesAndSkillsUseExplicitMappings) {
     MM8CharacterRecord record = readRecord(arbitraryBytes());
     std::string expected = recordBytes(record);

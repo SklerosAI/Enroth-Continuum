@@ -30,6 +30,9 @@ class MM8CharacterRecord {
     std::string_view biography() const;
     void setBiography(std::string_view biography);
 
+    /** Equal projected text only. Retain bytes after each validated NUL without changing prefixes or other fields. */
+    void retainTextTails(const MM8CharacterRecord &source);
+
     /** Audited scalar backing. Native gameplay/new-game restrictions belong to a later runtime adapter. */
     int64_t experience() const;
     void setExperience(int64_t experience);

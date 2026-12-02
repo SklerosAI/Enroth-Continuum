@@ -65,6 +65,21 @@ void MM8CharacterRecord::setBiography(std::string_view biography) {
     setText(biographyOffset, biographyWidth, biography);
 }
 
+void MM8CharacterRecord::retainTextTails(const MM8CharacterRecord &source) {
+    const auto sourceName = source.name();
+    const auto sourceBiography = source.biography();
+    if (name() != sourceName || biography() != sourceBiography)
+        throw Exception("MM8 text-tail ownership requires equal projected name and biography");
+    MM8CharacterRecord staged = *this;
+    const auto retain = [&](size_t offset, size_t width, size_t length) {
+        const size_t start = offset + length + 1;
+        std::memcpy(staged._bytes.data() + start, source._bytes.data() + start, width - length - 1);
+    };
+    retain(nameOffset, nameWidth, sourceName.size());
+    retain(biographyOffset, biographyWidth, sourceBiography.size());
+    *this = staged;
+}
+
 int64_t MM8CharacterRecord::experience() const {
     return readSignedInteger(experienceOffset, 8);
 }

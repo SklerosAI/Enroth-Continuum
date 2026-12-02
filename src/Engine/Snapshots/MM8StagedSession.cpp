@@ -69,6 +69,13 @@ static void requireCoveredParty(const MM8PartyRecord &record, const MM8PartyFiel
                                                   resources.presentation, resources.beacons, previews, allowEmptyNativeParty, carrier);
     const auto services = makeMM8SessionServicesContext(resources);
     captureMM8PartyServices(projection.party(), covered, services, &covered);
+    // Short native text rewrites preserve old bytes after NUL. The retained packet owns those inert tails,
+    // while the independently projected prefix and every other native byte still require exact coverage.
+    for (int index = 0; index < MM8PartyRecord::rosterSize; ++index) {
+        auto character = covered.character(index);
+        character.retainTextTails(record.character(index));
+        covered.replaceCharacter(index, character);
+    }
     const auto mismatch = std::ranges::mismatch(covered.bytes(), record.bytes());
     if (mismatch.in1 != covered.bytes().end())
         throw Exception("MM8 packet contains native Party state outside the currently implemented schema at byte {}",

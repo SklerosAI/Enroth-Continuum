@@ -251,6 +251,36 @@ struct ExtendedSessionFixture {
 
 static mm8::ClassFormCatalog sessionClasses(bool registered = true, uint32_t version = 7, int shadow = 4);
 
+UNIT_TEST(MM8ExtendedSession, NativeTextShorteningRetainsOpaqueTailsWithoutAdmittingOtherUnownedBytes) {
+    ExtendedSessionFixture fixture(false);
+    const auto resources = fixture.resources();
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    MM8PartyRecord party(packet.read("party.bin"));
+    auto body = party.character(49);
+    body.setName(std::string(31, 'n'));
+    body.setBiography(std::string(649, 'b'));
+    body.setName("short");
+    body.setBiography("");
+    party.replaceCharacter(49, body);
+    Blob bytes;
+    serialize(party, &bytes);
+    packet.upsert("party.bin", std::move(bytes));
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    EXPECT_EQ(loaded.party().pCharacters.rosterAt(49).name, "short");
+    EXPECT_TRUE(loaded.party().pCharacters.rosterAt(49).mm8Biography.empty());
+    EXPECT_EQ(loaded.originalPacket().read("party.bin").str(), packet.read("party.bin").str());
+
+    Blob bodyBytes;
+    serialize(body, &bodyBytes);
+    std::string raw(bodyBytes.str());
+    raw[0x1D26] = static_cast<char>(0xA5); // Unowned native body padding is outside both text fields.
+    deserialize(Blob::fromString(std::move(raw)), &body);
+    party.replaceCharacter(49, body);
+    serialize(party, &bytes);
+    packet.upsert("party.bin", std::move(bytes));
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), resources), Exception);
+}
+
 UNIT_TEST(MM8ExtendedSession, NativeOnlyPacketRemainsByteIdenticalWithAnUnadmittedCustomProvider) {
     ExtendedSessionFixture fixture(false);
     const auto classes = sessionClasses();

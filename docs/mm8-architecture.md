@@ -353,6 +353,8 @@ actor/sprite/chest item owners and checks raw-base shapes, every indoor door seg
 RNG and map cache, plus the selected raw base/delta. It keeps copied resource bindings and encoded PCX ownership.
 Current port-schema coverage checks reject unrepresented nonneutral Party/NPC bytes before returning the stage.
 They compare a temporary reset baseline, retaining the original packet without replacing imported bytes.
+Name and biography rewrites retain native bytes after their terminating NUL. Coverage preserves only those bounded
+text tails after the independently projected prefixes match exactly. Every other unrepresented byte still refuses.
 Full live map construction and fresh-process continuation remain separate gates. These functions read explicit
 resource providers and perform no save-file IO or live publication.
 

@@ -353,3 +353,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: Actual MM8 scoped promotion input publishes complete native/custom quest results before feedback.
   Native reward audio, bounded reply wrapping and safe modal ownership pass input/capture controls and the periodic
   unit/MM8 suites with shared-title controls. Authored quest save continuation and ordinary class-pack startup remain open.
+- 2026-12-02: The audited MM8 custom promotion quest passes initial-save, fresh follow-up and retained-reload
+  processes across all native/additional identities. Required-class refusals preserve the usable older backup and
+  newer save. Ordinary class/quest-pack startup and other promotion families remain open.

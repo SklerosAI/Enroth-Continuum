@@ -18,8 +18,9 @@ members, and NPC provenance through ordinary and owned paused/resumed dialogue. 
 native InputString questions, selected NPC definition ownership and separate-process riddle save continuation.
 The `3532d0c60` checkpoint adds the native event cannonball, actual sprite rendering and fresh-process in-flight saves.
 The `d9f0975ae` checkpoint connects copied scoped promotion bindings and whole-route preflight/publication to actual
-native quest input, feedback and visible custom-form sheets. Ordinary class/quest-pack startup and the authored
-quest's fresh-process journey remain open. The [status page](mm8-status.md#scoped-promotion-quests) owns current
+native quest input, feedback and visible custom-form sheets. `4ca9842b6` adds the authored quest's separate-process
+save/follow-up/reload journey and required-provider refusals. Ordinary class/quest-pack startup remains open.
+The [status page](mm8-status.md#scoped-promotion-quests) owns current
 executed checks and acceptance boundaries.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
@@ -812,15 +813,16 @@ These rows split the required class delivery into concrete steps. Completed deta
   simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
-  stale modal ownership and hidden reply/sheet captures. The authored quest's fresh-process journey remains open.
+  stale modal ownership, hidden reply/sheet captures and the first audited quest family's fresh-process journey.
+  Ordinary pack bindings and acceptance of additional promotion families remain open.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
 - [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
   level training with a registered form that allows something its shadow forbids and refuses something it permits.
 - [x] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
   including promotion, inactive bodies, insertion/reordering, changed recruit defaults and missing-provider refusal.
-  Copied test providers establish this transaction gate. Ordinary class-file startup and the authored quest journey
-  remain open above.
+  Copied test providers establish this transaction gate, including the authored initial/follow-up quest journey and
+  a newly occupied additional recipient after reload. Ordinary class-file startup remains open above.
 - [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
   artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
 - [ ] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility

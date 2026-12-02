@@ -196,8 +196,15 @@ Native EVT Class Set/Add prepare every selected native assignment before identit
 Unbound registered comparisons do not alias native shadows, and writes stop before changing this instruction's
 participants. These instruction guards remain distinct from the audited whole-quest adapter.
 
-Ordinary class manifest/quest-pack startup stays gated on complete live and durable acceptance. The audited quest's
-separate-process save/load continuation remains open.
+The audited initial/follow-up quest now has separate writer, continuing-reader and retained-reader processes.
+Saved forms cover the full native/additional roster, including inactive participants. A newly occupied additional
+character receives the follow-up promotion after loading the earlier quest result. Definition insertion/reordering
+and changed factory defaults preserve saved characters, learning, wounds, rewards, item backing and receipts.
+Missing/incompatible required class providers refuse before older-backup substitution and preserve both files.
+These controls use native-compatible startup manifests and explicitly selected copied test class providers.
+
+Ordinary class manifest/quest-pack startup, additional promotion-family bindings and arbitrary model registration
+remain separate acceptance gates.
 Native-compatible recruits remain the available path.
 
 ### Detached class-file authoring contract

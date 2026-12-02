@@ -599,16 +599,32 @@ house before clearing the dialogue. Newer conversations and replacement modals s
 Hidden captures show the complete reply inside its panel and the promoted custom form's real character sheet,
 with existing appearance, wounds and learned state preserved.
 
-All 1,778 unit tests, 310 regular MM8 tests, six MM7 controls and three regular MM6 monster-spell controls pass with
+At `d9f0975ae`, all 1,778 unit tests, 310 regular MM8 tests, six MM7 controls and three regular MM6 monster-spell controls pass with
 no skips. Nine scoped promotion cases and the two-frame hidden capture also pass independently. The authored quest's
-fresh-process journey, ordinary class/quest-pack startup, arbitrary models, native imports, full campaigns and
-installed Mac acceptance remain open. Installed apps and live profiles are unchanged.
+fresh-process continuation is verified below. Ordinary class/quest-pack startup, arbitrary models, native imports,
+full campaigns and installed Mac acceptance remain open. Installed apps and live profiles are unchanged.
 
 Six additional opt-in MM6 event/projectile controls passed at the foundation checkpoint in independent processes. The two
 earlier health-tape failures also occur in a verified pre-cannon binary. Their timer/vent fixtures now disable
 unrelated native actors while preserving authored scripts, timers, projectiles, the friendly target and all original
 damage assertions. These checks do not establish a complete shared-title combat sweep. The earlier full unit/MM8
 checkpoint remains recorded separately above.
+
+### Authored quest save continuation
+
+The `4ca9842b6` source checkpoint adds seven exact isolated profile phases using copied test providers. One process
+completes the actual initial quest and saves; a fresh reader loads that result, completes the actual follow-up for
+a newly occupied additional character and quicksaves; a third process reloads the retained result. Saved identities
+cover all 52 native/additional records, including inactive forms and native body shadows. Reordered definitions,
+an inserted startup recruit and changed factory defaults leave the saved roster intact. Wounds, historical learning,
+awards, XP, quest state, NPC topics, vacant native item bytes and existing receipts survive.
+
+Four fresh provider-refusal processes independently stage a usable native-class backup, then reject missing class
+providers/forms and incompatible versions/shadows without replacing either save or changing live state/RNG. All
+seven profile phases and 26 affected MM8 controls pass with no skips. Seven CLI admission refusals pass at
+`0d91b1d59`; their Main/options code is unchanged through this checkpoint. Fresh reply/sheet captures pass again.
+The earlier full suites were not repeated for this test-only batch. Selected portrait is live UI state: detached
+staging has no selection, and a fresh load selects the first member who can act. Occupied roster order is persisted.
 
 ## Source
 
@@ -625,6 +641,7 @@ checkpoint remains recorded separately above.
   [quest value staging](../src/Engine/MM8/MM8PromotionQuestStage.h),
   [live publication](../src/Engine/MM8/MM8PromotionQuest.h),
   [actual scoped input and feedback controls](../test/Bin/GameTest/GameTests_MM8ScopedPromotions.cpp),
+  [fresh-process quest continuation](../test/Bin/GameTest/GameTests_MM8ScopedPromotionProfile.cpp),
   [copied resource ownership](../src/Engine/MM8/MM8SessionResources.h)
 - [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
   [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)

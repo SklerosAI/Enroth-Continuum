@@ -124,11 +124,11 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Scoped custom promotion durability.** Actual native Knight quest input now covers whole-route preflight,
+- **Additional scoped custom promotion families.** Actual native Knight quest input now covers whole-route preflight,
   terminal class/reward publication and feedback with copied custom providers, including 1–5 members and the optional
-  original roster-zero fallback. Safe modal close and newer-owner controls pass. The authored quest's fresh-process
-  save/load continuation and ordinary class/quest-pack startup remain open. Other native promotion routes still need
-  content acceptance. See [MM8 status](mm8-status.md#scoped-promotion-quests).
+  original roster-zero fallback. Safe modal close, newer-owner controls and the authored quest's fresh-process
+  save/load continuation pass with required-provider refusal. Ordinary class/quest-pack startup and acceptance of
+  other native promotion families remain open. See [MM8 status](mm8-status.md#scoped-promotion-quests).
 - **Ordinary custom class admission.** Complete class ownership, exact promotions and fresh-process continuation
   have controls using copied test providers. Ordinary class/quest-pack startup and arbitrary model
   providers remain open. See [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).

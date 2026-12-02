@@ -1,5 +1,7 @@
 #include "MM8SessionFile.h"
 
+#include "MM8SessionCompatibility.h"
+
 #include <memory>
 #include <stdexcept>
 #include <typeinfo>
@@ -45,6 +47,9 @@ static std::unique_ptr<MM8StagedSession> stageSessionCandidate(std::span<const u
         }
         // Every other owner, map and cross-owner constraint must validate, even after the cheap RNG preflight.
         return std::make_unique<MM8StagedSession>(view, resources);
+    } catch (const SessionCompatibilityError &) {
+        // A valid selected session needs different content. Never substitute an older, differently configured save.
+        throw;
     } catch (const Exception &) {
         // Detached parsers/projections use the project Exception for malformed or unsupported content/resources.
         // std::bad_alloc, std::length_error and unrelated process exceptions intentionally propagate.

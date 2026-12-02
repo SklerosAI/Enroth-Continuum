@@ -40,6 +40,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 
@@ -251,7 +252,12 @@ GAME_TEST(MM8CustomRecruits, AvailabilityAndFullPartyRefuseBeforeChargingThenReh
     pParty->_questBits.set(static_cast<QuestBit>(500));
     pParty->SetGold(200);
     // Membership-only capacity fixture; the tested hire/dismiss/rehire actions remain ordinary Inn input.
-    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 1, 2, 3, 4});
+    game.runGameRoutine([] {
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 1, 2, 3, 4});
+        // The explicit capacity fixture must initialize the portrait caches normal membership transactions fill.
+        for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+            GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    });
     enterCustomRecruitInn(game);
     selectCustomOffer(game, "Extra Cleric");
     game.pressGuiButton("MM8Inn_Hire");

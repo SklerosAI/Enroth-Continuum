@@ -451,6 +451,13 @@ checkpoint, then reload with reordered definitions and changed defaults. Only se
 the retained bank. Saved progression and occupied order survive, and the first hire fee is charged once. Arbitrary
 custom class and appearance registration remain open.
 
+A follow-up regression proves that missing required recruit content refuses an extended primary even when its
+older native-only backup is fully loadable. Null and empty definition providers preserve both files, the retained
+receipt and the backing generation. Disconnecting the compatibility propagation reproduces silent backup selection.
+The restored implementation passes all three fresh admission-profile processes and focused corruption/recovery
+controls. The custom-recruit capacity fixture also initializes its five occupied portrait caches explicitly, so the
+same refusal/rehire check passes alone without relying on an earlier test's rendering state.
+
 This checkpoint passes all 236 regular MM8 cases without skips, all 1,697 unit cases across the default and enabled
 local-reference runs, 832 regular MM7 cases with 37 expected feature skips, and 72 focused MM6 service/loot/hireling
 controls without skips. The broader MM6 run was interrupted and is not counted as complete. Eighteen exact-profile

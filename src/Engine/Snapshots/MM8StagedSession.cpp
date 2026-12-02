@@ -10,6 +10,7 @@
 
 #include "Engine/Party.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/Timer.h"
@@ -90,10 +91,10 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
     std::optional<MM8ExtendedRoster> extra;
     const MM8ExtendedCharacterContext characterContext = {resources.portraits, resources.inventory, resources.presentation, resources.beacons};
     if (features.requiresExtendedRoster) {
-        if (!resources.customRecruits)
-            throw Exception("MM8 additional session owner requires its copied definition provider");
         extra.emplace();
         decodeMM8ExtendedRoster(staged->packet.read(MM8_EXTENDED_ROSTER_ENTRY), GameTitle::MM8, &*extra);
+        if (!resources.customRecruits)
+            throw mm8::SessionCompatibilityError("MM8 additional session owner requires its copied definition provider");
         validateMM8ExtendedSessionRoster(*extra, *resources.customRecruits, characterContext);
     }
     const auto currentName = ascii::toLower(staged->header.mapName());

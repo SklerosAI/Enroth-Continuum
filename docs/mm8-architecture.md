@@ -509,6 +509,11 @@ the native byte counter and awards only occupied retained characters, including 
 Inactive bodies and native roster identities are preserved. Native prize multiplication and gold addition retain
 unsigned 32-bit wrap without hireling modifiers. Durable saves remain refused inside the Arena.
 
+Required recruit definitions have a distinct session compatibility refusal. A structurally decoded additional-body
+owner whose provider, instance or definition version is unavailable cannot silently fall back to an older native-only
+backup. Malformed wire and cross-owner corruption retain read-only valid-backup recovery. Neither refusal nor
+recovery rewrites the selected files or publishes a partial live session.
+
 `MM8Currency` interprets carried and bank balances as native unsigned 32-bit words while preserving the shared
 signed storage layout. Native setters retain all bits, addition wraps and generic TakeGold saturates to zero.
 EVT Compare instead compares signed word interpretations; EVT Subtract uses unsigned affordability and leaves

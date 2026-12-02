@@ -44,6 +44,7 @@ set(ENGINE_SOURCES
 set(ENGINE_HEADERS
         AtomicSaveFile.h
         MM8/MM8SessionFile.h
+        MM8/MM8SessionCompatibility.h
         MM8/MM8SessionResources.h
         MM8/MM8SessionPersistence.h
         MM8/MM8RosterAdmission.h

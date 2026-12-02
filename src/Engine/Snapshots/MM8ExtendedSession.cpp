@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
 #include "Engine/Snapshots/MM8ForkState.h"
@@ -26,7 +27,7 @@ static void requireDefinition(const MM8ForkCharacterBinding &binding, const mm8:
     if (instance == catalog.instances().end() || instance->definitionId != binding.definitionId ||
         instance->definitionVersion != binding.definitionVersion || !definition ||
         definition->identity.definitionVersion != binding.definitionVersion)
-        throw Exception("MM8 saved instance needs a missing or incompatible custom definition/instance");
+        throw mm8::SessionCompatibilityError("MM8 saved instance needs a missing or incompatible custom definition/instance");
 }
 
 static std::vector<MM8ForkCharacterBinding> savedBindings(const MM8ExtendedRoster &state) {

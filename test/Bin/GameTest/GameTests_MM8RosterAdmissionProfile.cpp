@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/Graphics/Overlays.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -382,6 +384,30 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_AdmitProfile) {
     EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(50));
     EXPECT_FALSE(pParty->pCharacters.mm8FirstHirePaid(51));
     EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.admit:unused"));
+    // The primary now needs custom definitions, but its older backup is still a valid native-only campaign.
+    // Missing content must refuse the selected checkpoint rather than silently loading that older campaign.
+    const auto &resources = engine->_mm8SessionResources->view();
+    const Blob primaryWithRecruits = Blob::copy(ufs->read("saves/save000.mm8"));
+    const Blob nativeBackup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    const auto admissionEpoch = mm8SessionBackingGeneration();
+    Blob admissionReceipt;
+    serialize(*retainMM8SessionPacket(*pParty), &admissionReceipt);
+    mm8::CustomRecruitCatalog absentDefinitions;
+    for (const mm8::CustomRecruitCatalog *provider : std::array<const mm8::CustomRecruitCatalog *, 2>{nullptr, &absentDefinitions}) {
+        auto unavailable = resources; // Detached resource fixture only. The live owning bundle remains unchanged.
+        unavailable.customRecruits = provider;
+        auto older = std::make_unique<MM8StagedSession>(nativeBackup, unavailable);
+        ASSERT_EQ(older->party().pCharacters.rosterSize(), 50u); // Prove there is a genuinely loadable older backup.
+        EXPECT_THROW((void)mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", unavailable),
+                     mm8::SessionCompatibilityError);
+        EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primaryWithRecruits.str());
+        EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), nativeBackup.str());
+        EXPECT_EQ(mm8SessionBackingGeneration(), admissionEpoch);
+        Blob afterCompatibilityRefusal;
+        serialize(*retainMM8SessionPacket(*pParty), &afterCompatibilityRefusal);
+        EXPECT_EQ(afterCompatibilityRefusal.str(), admissionReceipt.str());
+        EXPECT_EQ(pParty->pCharacters.rosterSize(), 52u);
+    }
     loadAdmissionProfile(game, "save000.mm8"); // Immediate ordinary load validates the committed checkpoint.
     enterAdmissionInn(game);
     selectRetainedAdmission(game, "Admission Knight");

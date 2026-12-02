@@ -80,6 +80,29 @@ test rounds.
 Keep the drive connected during development. After a restart, run the wrapper before opening an external worktree
 or sourcing the linked toolchain environment. Quit development processes before unmounting the image or ejecting TB.
 
+## Shared compiler cache and allocation
+
+All owner-local build entry points use `/Volumes/EnrothDev/Enroth-Continuum/cache/ccache`, with the common
+`cache/ccache.conf` beside it. The checked SSD launcher and toolchain environment explicitly select that cache,
+including standalone object builds whose compile database omits the CMake launcher. Older cache paths are aliases
+to this store. Cache data stays local to the SSD and remote storage is disabled.
+
+The compiler cache may use **40 GiB**, within the total **124 GB** development budget. Compression and direct mode
+are enabled. The launcher counts the larger of mounted filesystem usage and the backing image's physical allocation,
+and reserves 4 GB before another command. Build guards check the allocation during work. Deleted APFS files may
+leave the sparse image's physical allocation unchanged, so measure the backing image too before reclaiming space.
+
+```sh
+python3 tools/dev-on-ssd.py --status
+python3 tools/dev-on-ssd.py -- ccache --show-stats
+```
+
+Reuse configured build trees and the shared cache across implementation batches. Keep normal dependency tracking
+for changed headers and source files. Version/build macros are scoped to their sole consumer, `Engine.cpp`, so a
+revision change does not invalidate unrelated engine objects. Cache probes measure compilation reuse separately
+from unit or game-test execution. The [batch policy](testing.md#targets) remains 3–4 implementation steps before a
+routine test round.
+
 ## External game data
 
 Atlas can select an extracted game-data folder on an external drive through its existing title-specific folder

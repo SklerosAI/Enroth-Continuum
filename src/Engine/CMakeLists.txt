@@ -129,7 +129,8 @@ target_link_libraries(engine
         resources
         utility)
 
-target_compile_definitions(engine PRIVATE
+# These values are consumed only by Engine.cpp. A revision change must not invalidate every engine object.
+set_property(SOURCE Engine.cpp APPEND PROPERTY COMPILE_DEFINITIONS
         PROJECT_VERSION="${PROJECT_VERSION}"
         OE_BUILD_COMPILER="${CMAKE_CXX_COMPILER_ID}"
         OE_BUILD_PLATFORM="${OE_BUILD_PLATFORM}"

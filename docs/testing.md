@@ -24,6 +24,9 @@ them at the coherent transaction boundary. This owner-directed cadence applies t
 Record a compact batch of completed steps and the next test boundary so a resumed agent continues implementation
 instead of starting another broad test round.
 
+Use the shared SSD compiler cache for CMake and standalone compilation. Cache probes and build validation do not
+require rerunning unit/game suites when product behavior has not changed. See [build setup](build-and-dev-setup.md#shared-compiler-cache-and-allocation).
+
 All targets are defined under [test/Bin](../test/Bin/CMakeLists.txt). `OE_TESTDATA_PATH` is `test/Data` and is passed
 as `--test-path`.
 

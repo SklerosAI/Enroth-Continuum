@@ -329,3 +329,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   bounded ownership and promotion-graph controls. Live class registration remains open.
 - 2026-12-01: Owner sets a 124 GB total SSD development budget and 3–4 implementation steps before routine test
   rounds. Full suites remain periodic integration checks.
+- 2026-12-01: Compiler caches consolidate on the SSD with a 40 GiB allowance inside the 124 GB total budget.
+  Build-version definitions now affect only Engine.cpp, and standalone object compilation uses the shared cache.

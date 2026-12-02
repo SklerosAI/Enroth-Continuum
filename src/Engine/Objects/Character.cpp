@@ -581,7 +581,9 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
     if (engine->gameTitle() == GameTitle::MM8) {
         if (!pItemTable->items.indices().contains(uItemID) || !mm8::nativeClass(classType))
             return false;
-        return mm8::canWear(uCurrentFace, classType, pItemTable->items[uItemID].type, std::to_underlying(uItemID));
+        const auto &form = mm8::characterClassForm(*this);
+        return mm8::canWearByAppearance(uCurrentFace, pItemTable->items[uItemID].type) &&
+            mm8::classFormAllowsArtifact(form, std::to_underlying(uItemID));
     }
     if (pItemTable->items.indices().contains(uItemID) &&
         !minotaur::equipmentAllowed(engine->gameTitle(), classType, uCurrentFace, pItemTable->items[uItemID].type, uPrevFace))
@@ -3005,6 +3007,8 @@ CombinedSkillValue Character::getActualSkillValue(Skill skill) const {
 
     if (level > 0)
         mastery = std::max(mastery, MASTERY_NOVICE);
+    else if (engine->gameTitle() == GameTitle::MM8)
+        mastery = MASTERY_NONE; // A form may cap a retained learned skill at zero without erasing it.
 
     return arcomage::applySkillEffects(*this, skill, CombinedSkillValue(level, mastery));
 }

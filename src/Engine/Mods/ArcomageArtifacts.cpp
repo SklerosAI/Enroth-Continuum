@@ -87,6 +87,8 @@ CombinedSkillValue applySkillEffects(const Character &character, Skill skill, Co
     // A union, not one bonus per ring. Special skills are the only unlearned skills the artifacts can grant.
     if (category && (character.getSkillValue(skill) || special))
         level = std::max(level, std::min(level + 5, 60));
+    if (title == GameTitle::MM8 && level > 0 && mastery == MASTERY_NONE)
+        mastery = std::max(MASTERY_NOVICE, character.getSkillValue(skill).mastery());
     if (title == GameTitle::MM6)
         mastery = std::min(mastery, MASTERY_MASTER);
     return CombinedSkillValue(level, mastery);

@@ -24,6 +24,7 @@
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/Random/Random.h"
 #include "Engine/SpellFxRenderer.h"
@@ -451,7 +452,7 @@ void darkGraspImpact(int spriteIndex, Pid target) {
 }
 
 bool attacksAsDragon(const Character &character) {
-    return character.classType == CLASS_MM8_DRAGON || character.classType == CLASS_MM8_GREAT_WYRM;
+    return characterClassForm(character).rules.primaryAttack == ClassPrimaryAttackPolicy::CLASS_PRIMARY_ATTACK_NATIVE_DRAGON_RANGED;
 }
 
 void queueDragonRangedAttack() {

@@ -568,7 +568,7 @@ static void setProvisionalMM6Portraits(PartyCharacters &characters) {
 static bool equipMM8RosterItem(Character &character, const Item &item) {
     const ItemType type = pItemTable->items[item.itemId].type;
     const std::optional<ItemSlot> slot = mm8::equipSlot(type);
-    if (!slot || !mm8::canWear(character.uCurrentFace, character.classType, type, std::to_underlying(item.itemId)))
+    if (!slot || !character.CanEquip_RaceAndAlignmentCheck(item.itemId))
         return false;
     if (*slot != ITEM_SLOT_RING1)
         return !!character.inventory.tryEquip(*slot, item);

@@ -10,6 +10,7 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -18,6 +19,7 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Spells/Spells.h"
+#include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Tables/HostilityTable.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -35,7 +37,7 @@
 static constexpr int registeredVersion = 9;
 static constexpr const char *registeredId = "test.forms:knight-counterexample";
 
-static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool withCatalog = true) {
+static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool withCatalog = true, bool zeroRankCaps = false) {
     const auto &native = engine->_mm8SessionResources->view();
     if (!native.classForms)
         throw Exception("Class rule fixture requires the selected native MM8 catalog");
@@ -73,7 +75,17 @@ static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool wi
     custom.rules.resistanceAdditions[0] = 37;
     custom.rules.resistance65000Mask = 1u << 5; // Getter sentinel is independent of damage-negation policy.
     custom.rules.highResistance = mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_ORDINARY_ROLLS;
-    const std::array definitions = {custom};
+    custom.rules.allowedRestrictedArtifacts.fill(false);
+    custom.rules.allowedRestrictedArtifacts[0] = true; // Allow native Minotaur artifact504 despite Knight shadow.
+    custom.rules.primaryAttack = mm8::ClassPrimaryAttackPolicy::CLASS_PRIMARY_ATTACK_NATIVE_DRAGON_RANGED;
+    if (zeroRankCaps)
+        for (Skill skill : {SKILL_FIRE, SKILL_BODYBUILDING, SKILL_MEDITATION, SKILL_DRAGON_ABILITY})
+            custom.rules.effectiveRankCaps[*mm8::nativeSkill(skill)] = 0;
+    mm8::ClassFormDefinition grounded;
+    grounded.identity = {14, mm8::ClassFormRef{"test.forms:grounded-dragon", registeredVersion}};
+    grounded.rules = native.classForms->resolve(14).rules;
+    grounded.rules.primaryAttack = mm8::ClassPrimaryAttackPolicy::CLASS_PRIMARY_ATTACK_EQUIPPED_WEAPON;
+    const std::array definitions = {custom, grounded};
     const mm8::ClassFormCatalog catalog(GameTitle::MM8, copied, definitions);
     const Blob games = dfs->read("data/games.lod");
     MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
@@ -216,6 +228,8 @@ GAME_TEST(MM8RegisteredClassRules, InvalidIdentityOrMissingProviderRefusesWithou
             EXPECT_THROW(hero.getActualSkillValue(SKILL_FIRE), Exception);
             EXPECT_THROW(hero.getActualSkillValue(SKILL_DRAGON_ABILITY), Exception);
             EXPECT_THROW(hero.GetBaseResistance(ATTRIBUTE_RESIST_FIRE), Exception);
+            EXPECT_THROW(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(515)), Exception);
+            EXPECT_THROW(mm8::attacksAsDragon(hero), Exception);
             EXPECT_EQ(hero.classType, before.classType);
             EXPECT_EQ(hero.mm8ClassForm, before.mm8ClassForm);
             EXPECT_EQ(hero.name, before.name);
@@ -243,5 +257,80 @@ GAME_TEST(MM8RegisteredClassRules, InvalidIdentityOrMissingProviderRefusesWithou
             refuses();
         }
         EXPECT_EQ(hero.mm8ClassForm, (mm8::ClassFormRef{registeredId, registeredVersion}));
+    });
+}
+
+GAME_TEST(MM8RegisteredClassRules, ZeroRankCapsPreserveLearnedStateAndPermitTemporaryRingOverrides) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider(true, true);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        normalizeClassMathFixture(&hero);
+        hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+        ScopeGuard clearForm([&] { hero.mm8ClassForm.reset(); });
+        const std::array skills = {SKILL_FIRE, SKILL_BODYBUILDING, SKILL_MEDITATION, SKILL_DRAGON_ABILITY};
+        std::array<CombinedSkillValue, skills.size()> learned;
+        for (size_t i = 0; i < skills.size(); ++i) {
+            learned[i] = hero.getSkillValue(skills[i]);
+            EXPECT_NE(learned[i], CombinedSkillValue::none());
+            EXPECT_EQ(hero.getActualSkillValue(skills[i]), CombinedSkillValue::none());
+        }
+        EXPECT_EQ(hero.GetMaxHealth(), 193); //123+7×10, no effective Bodybuilding.
+        EXPECT_EQ(hero.GetMaxMana(), 71); //31+4×10, no effective Meditation.
+        Item magister(static_cast<ItemId>(797));
+        magister.SetIdentified();
+        ASSERT_TRUE(hero.inventory.equip(ITEM_SLOT_RING1, magister));
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue(5, MASTERY_GRANDMASTER));
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_MEDITATION), CombinedSkillValue(10, MASTERY_MASTER));
+        hero.inventory.clear();
+        for (size_t i = 0; i < skills.size(); ++i) {
+            EXPECT_EQ(hero.getSkillValue(skills[i]), learned[i]);
+            EXPECT_EQ(hero.getActualSkillValue(skills[i]), CombinedSkillValue::none());
+        }
+    });
+}
+
+GAME_TEST(MM8RegisteredClassRules, EquipmentAndPrimaryAttacksSeparateClassRulesFromFaceAndWireShadow) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        const int originalFace = hero.uCurrentFace;
+        ScopeGuard restoreCharacter([&] { hero.mm8ClassForm.reset(); hero.classType = CLASS_MM8_KNIGHT; hero.uCurrentFace = originalFace; });
+        for (int cls = 0; cls < mm8::kClassCount; ++cls) {
+            hero.classType = *mm8::engineClass(cls);
+            EXPECT_EQ(mm8::attacksAsDragon(hero), cls >= 14);
+            for (int face = 0; face < 30; ++face) {
+                hero.uCurrentFace = face;
+                for (int id : mm8::kClassRestrictedArtifacts) {
+                    const auto item = static_cast<ItemId>(id);
+                    EXPECT_EQ(hero.CanEquip_RaceAndAlignmentCheck(item), mm8::canWear(face, hero.classType, pItemTable->items[item].type, id));
+                }
+            }
+        }
+        hero.classType = CLASS_MM8_KNIGHT;
+        hero.uCurrentFace = 0;
+        EXPECT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(515)));
+        EXPECT_FALSE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(504)));
+        hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+        EXPECT_FALSE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(515)));
+        EXPECT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(504)));
+        EXPECT_TRUE(mm8::attacksAsDragon(hero)); // Human face and Knight storage shadow, explicit Dragon attack.
+        hero.uCurrentFace = 24;
+        EXPECT_FALSE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(1))); // Face still forbids swords.
+        hero.classType = CLASS_MM8_DRAGON;
+        hero.mm8ClassForm = mm8::ClassFormRef{"test.forms:grounded-dragon", registeredVersion};
+        EXPECT_FALSE(mm8::attacksAsDragon(hero)); // Dragon face/shadow does not override an equipped-weapon policy.
+        EXPECT_FALSE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(1)));
+        hero.uCurrentFace = 0;
+        EXPECT_TRUE(hero.CanEquip_RaceAndAlignmentCheck(static_cast<ItemId>(1)));
     });
 }

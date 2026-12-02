@@ -26,14 +26,19 @@ std::optional<int> rosterSpellbookSchool(const RosterCharacter &character) {
     return std::nullopt;
 }
 
-bool canWear(int face, Class classType, ItemType type, int nativeItem) {
+bool canWearByAppearance(int face, ItemType type) {
     const bool minotaurFace = face == 20 || face == 21;
     const bool dragonFace = face == 24 || face == 25;
     if (minotaurFace && (type == ITEM_TYPE_HELMET || type == ITEM_TYPE_BOOTS))
         return false;
     if (dragonFace && (type <= ITEM_TYPE_BOOTS || type == ITEM_TYPE_WAND))
         return false;
+    return true;
+}
 
+bool canWear(int face, Class classType, ItemType type, int nativeItem) {
+    if (!canWearByAppearance(face, type))
+        return false;
     const int family = *nativeClass(classType) / 2;
     switch (nativeItem) {
     case 504: return family == 4; // Minotaur.

@@ -144,9 +144,15 @@ The source resource bundle now deep-copies an explicitly selected native class c
 recruit-loader paths preserve that owned catalog. Pure mastery evaluation also accepts exact class-form identities,
 caps and direct promotion targets, with stale quoted-identity refusal and native parity controls.
 
-These helpers do not yet register a playable class or attach class state to live characters. The session schema,
-class manifest loading, calculations, live teacher UI, promotion actions and durable session publication still need
-complete integration before a registered class is admitted. Native-compatible recruits remain the available path.
+Live source consumers resolve HP/SP, skill ceilings/ranks, resistance, artifact eligibility and primary attacks
+through the selected catalog. Face/body equipment restrictions remain independent. A zero effective rank produces
+no effective mastery while preserving learned state. The Three Rings apply their temporary equipment projection
+after natural rank caps, including a class cap of zero. They preserve learned mastery when granting positive ranks.
+These consumer changes await central batch validation.
+
+These helpers do not yet register a playable class. Session publication, class manifest loading, live teacher UI
+and explicit promotion actions still need complete integration before a registered class is admitted.
+Native-compatible recruits remain the available path.
 
 ### Detached class-file authoring contract
 

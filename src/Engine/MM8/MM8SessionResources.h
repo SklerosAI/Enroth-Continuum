@@ -2,12 +2,15 @@
 
 #include <cstdint>
 #include <memory>
+#include <span>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/Snapshots/MM8NpcState.h"
 
 class Blob;
 class FileSystem;
+class EvtProgram;
 struct ItemTable;
 struct MapTable;
 struct PortraitFrameTable;
@@ -20,7 +23,12 @@ struct SpellStats;
 struct HostilityTable;
 struct MM8SessionResources;
 class MM8ForkContext;
-namespace mm8 { struct PortraitRules; struct CustomRecruitRules; class CustomRecruitCatalog; class ClassFormCatalog; }
+namespace mm8 {
+struct PortraitRules;
+struct CustomRecruitRules;
+class CustomRecruitCatalog;
+class ClassFormCatalog;
+}
 
 /** Matching selected MM8 resources, supplied after table initialization and before any session mutations. */
 struct MM8SessionResourceInputs {
@@ -41,6 +49,8 @@ struct MM8SessionResourceInputs {
     const MM8ForkContext *forkContext = nullptr; // Copied explicit live-instance bindings, otherwise native defaults.
     const mm8::CustomRecruitCatalog *customRecruits = nullptr; // Definition provider copied by the owning bundle.
     const mm8::ClassFormCatalog *classForms = nullptr; // Selected rules copied without global lookup or default synthesis.
+    std::span<const mm8::PromotionQuestBindingDefinition> promotionQuestBindings = {}; // Explicit copied opt-in, never inferred from NPC edits.
+    const EvtProgram *promotionQuestProgram = nullptr; // Selected global program; required exactly when bindings are nonempty.
 };
 
 /**
@@ -60,6 +70,10 @@ class MM8SessionResourceBundle {
     /** Borrow only while this immovable bundle lives. The view contains no references to the original inputs. */
     const MM8SessionResources &view() const &;
     const MM8SessionResources &view() const && = delete;
+
+    /** Borrowed immutable live-quest definitions only; null when inactive. Not part of the session persistence view. */
+    const mm8::PromotionQuestBindingCatalog *promotionQuestBindings() const &;
+    const mm8::PromotionQuestBindingCatalog *promotionQuestBindings() const && = delete;
 
     /** Immutable process-local generation, distinct even when an allocator reuses a previous bundle address. */
     uint64_t generation() const noexcept;

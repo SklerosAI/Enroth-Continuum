@@ -10,18 +10,21 @@
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/Snapshots/MM8CharacterResources.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
 #include "Engine/Snapshots/MM8ForkState.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8MapEntityReferences.h"
 #include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/OverlayTable.h"
 
 #include "Library/Lod/LodReader.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
+#include "Utility/String/Ascii.h"
 
 static uint64_t nextMM8ResourceGeneration() {
     static std::atomic<uint64_t> sequence = 0;
@@ -71,6 +74,26 @@ static MM8ForkContext copyMM8RecruitBindings(const MM8SessionResourceInputs &inp
     return MM8ForkContext(GameTitle::MM8, bindings);
 }
 
+static std::unique_ptr<const mm8::PromotionQuestBindingCatalog> copyMM8PromotionQuestBindings(
+    const MM8SessionResourceInputs &inputs, const mm8::ClassFormCatalog *ownedForms) {
+    if (inputs.promotionQuestBindings.empty()) {
+        if (inputs.promotionQuestProgram)
+            throw Exception("MM8 inactive promotion bindings cannot retain a stray selected program");
+        return nullptr;
+    }
+    if (!ownedForms || !inputs.promotionQuestProgram)
+        throw Exception("MM8 promotion bindings require copied class forms and the selected global program");
+    // State's preceding beacon construction proves archive presence; bind the scope to the exact selected map row too.
+    for (const auto &definition : inputs.promotionQuestBindings) {
+        const auto map = static_cast<MapId>(definition.scope.loadedMapId);
+        if (!inputs.maps.pInfos.indices().contains(map) ||
+            ascii::toLower(inputs.maps.pInfos[map].fileName) != definition.scope.mapFilename)
+            throw Exception("MM8 promotion binding map differs from its selected canonical MapStats row");
+    }
+    return std::make_unique<const mm8::PromotionQuestBindingCatalog>(
+        GameTitle::MM8, *ownedForms, *inputs.promotionQuestProgram, inputs.promotionQuestBindings);
+}
+
 struct MM8SessionResourceBundle::State {
     LodReader games;
     mm8::PortraitRules portraits;
@@ -82,6 +105,7 @@ struct MM8SessionResourceBundle::State {
     MM8MapEntityContext entities;
     std::unique_ptr<const mm8::CustomRecruitCatalog> customRecruits;
     std::unique_ptr<const mm8::ClassFormCatalog> classForms;
+    std::unique_ptr<const mm8::PromotionQuestBindingCatalog> promotionQuestBindings;
     MM8ForkContext fork;
     MM8SessionResources resources;
 
@@ -96,6 +120,7 @@ struct MM8SessionResourceBundle::State {
                                          inputs.spriteFrames, inputs.spells, inputs.hostility, MM8NpcBacking::npcCount)),
         customRecruits(inputs.customRecruits ? std::make_unique<mm8::CustomRecruitCatalog>(*inputs.customRecruits) : nullptr),
         classForms(inputs.classForms ? std::make_unique<const mm8::ClassFormCatalog>(*inputs.classForms) : nullptr),
+        promotionQuestBindings(copyMM8PromotionQuestBindings(inputs, classForms.get())),
         fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
                   nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get()} {}
@@ -112,6 +137,10 @@ MM8SessionResourceBundle::~MM8SessionResourceBundle() = default;
 
 const MM8SessionResources &MM8SessionResourceBundle::view() const & {
     return _state->resources;
+}
+
+const mm8::PromotionQuestBindingCatalog *MM8SessionResourceBundle::promotionQuestBindings() const & {
+    return _state->promotionQuestBindings.get();
 }
 
 uint64_t MM8SessionResourceBundle::generation() const noexcept {

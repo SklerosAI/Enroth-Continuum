@@ -479,6 +479,86 @@ GAME_TEST(MM8NativeQuestions, NativeQuestionBodyAndTypedRowRemainSeparateDuringR
     expectNativeQuestionReply(0, 2);
 }
 
+GAME_TEST(MM8NativeQuestions, PendingHouseQuestionIgnoresLiveUnderlayTopicAndHidesItsOldReply) {
+    for (bool confirm : {true, false}) {
+        SCOPED_TRACE(fmt::format("confirm={}", confirm));
+        prepareNativeQuestionJourney(game);
+        NativeQuestionProgress expected;
+        const std::string oldReply = current_npc_text;
+        ASSERT_FALSE(oldReply.empty());
+        openNativeQuestion(game, 0);
+        auto *pending = pGUIWindow_BranchlessDialogue.get();
+        const auto *question = pending->mm8Question();
+        ASSERT_NE(question, nullptr);
+        const std::string prompt = question->question;
+        const std::string answer = nativeAnswer(0, false);
+        ASSERT_GE(answer.size(), 2u);
+        const std::string typed = answer.substr(0, 2);
+        auto &npc = pNPCStats->pNPCData[questionNpc];
+        ASSERT_TRUE(pending->ownsMM8NpcBody(npc));
+        ASSERT_NE(pDialogueWindow, nullptr);
+        ASSERT_NE(window_SpeakInHouse, nullptr);
+        auto *dialogue = pDialogueWindow.get();
+        auto *house = window_SpeakInHouse.get();
+        const auto topics = nativeQuestionTopics();
+        const auto flags = npc.flags;
+        const auto houseDialogue = house->currentDialogue();
+        const int houseNpc = currentHouseNpc;
+        const auto button = std::ranges::find_if(dialogue->vButtons, [](const GUIButton *candidate) {
+            return candidate->msg == UIMSG_SelectHouseNPCDialogueOption &&
+                candidate->msg_param == std::to_underlying(DIALOGUE_SCRIPTED_LINE_2);
+        });
+        ASSERT_NE(button, dialogue->vButtons.end());
+        ASSERT_EQ(topics[1], static_cast<unsigned int>(questionEvents[1]));
+        const std::string buttonId = (*button)->id;
+        // Opening a topic normally clears the old reply. Retain the actual preceding authored reply as a body-state
+        // fixture: modal presentation must hide it without erasing it, and a live underlay click must not replace it.
+        current_npc_text = oldReply;
+        auto drawn = tapes.drawnTexts();
+        test.startTaping();
+        typeNativeQuestionText(game, typed);
+        game.pressGuiButton(buttonId);
+        game.tick(2);
+        test.stopTaping();
+        ASSERT_EQ(pGUIWindow_BranchlessDialogue.get(), pending);
+        EXPECT_EQ(pending->mm8Question(), question);
+        EXPECT_TRUE(pending->ownsMM8NpcBody(npc));
+        EXPECT_EQ(pending->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+        EXPECT_EQ(current_screen_type, SCREEN_BRANCHLESS_NPC_DIALOG);
+        EXPECT_EQ(keyboardInputHandler->GetTextInput(), typed);
+        EXPECT_EQ(current_npc_text, oldReply);
+        EXPECT_EQ(nativeQuestionTopics(), topics);
+        EXPECT_EQ(npc.flags, flags);
+        ASSERT_EQ(pDialogueWindow.get(), dialogue);
+        ASSERT_EQ(window_SpeakInHouse.get(), house);
+        EXPECT_EQ(house->currentDialogue(), houseDialogue);
+        EXPECT_EQ(currentHouseNpc, houseNpc);
+        expectNativeQuestionProgress(expected);
+        const auto withoutWrap = [](std::string value) {
+            std::erase_if(value, [](char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; });
+            return value;
+        };
+        const std::string normalizedPrompt = withoutWrap(prompt);
+        const std::string normalizedReply = withoutWrap(oldReply);
+        ASSERT_FALSE(normalizedReply.empty());
+        ASSERT_NE(normalizedPrompt, normalizedReply);
+        const auto texts = drawn.flatten();
+        EXPECT_TRUE(std::ranges::any_of(texts, [&](const DrawnText &text) {
+            return text.position.x == 12 && withoutWrap(text.text) == normalizedPrompt;
+        }));
+        EXPECT_FALSE(std::ranges::any_of(texts, [&](const DrawnText &text) {
+            return withoutWrap(text.text) == normalizedReply;
+        }));
+        typeNativeQuestionText(game, answer.substr(typed.size()));
+        EXPECT_EQ(keyboardInputHandler->GetTextInput(), answer);
+        submitNativeQuestion(game, confirm);
+        if (confirm)
+            addNativeSolvedProgress(&expected, 0, {});
+        expectNativeQuestionReply(0, confirm ? 7 : 2);
+        expectNativeQuestionProgress(expected);
+    }
+}
+
 static void replaceSelectedNativeQuestionResources() {
     const auto &view = engine->_mm8SessionResources->view();
     const Blob games = dfs->read("data/games.lod");

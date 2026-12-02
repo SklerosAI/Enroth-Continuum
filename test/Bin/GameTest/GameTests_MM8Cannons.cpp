@@ -94,6 +94,7 @@ GAME_TEST(MM8Cannons, OriginalEventLaunchConsumesNoGameplayRngAndKeepsExactPacke
         EXPECT_NEAR(ball.vVelocity.x, 0.0f, 0.1f);
         EXPECT_LT(ball.vVelocity.y, -3999.0f);
         EXPECT_NEAR(ball.vVelocity.z, 0.0f, 0.1f);
+        EXPECT_EQ(static_cast<unsigned char>(ball.field_60_distance_related_prolly_lod), 190); // Native low byte of4542.
     });
 }
 
@@ -156,6 +157,45 @@ GAME_TEST(MM8Cannons, ActualClickedBallMovesUnderGravityBeforeItsWorldLifecycleE
     FAIL() << "Clicked cannonball did not finish its actual world collision/lifetime within the bounded flight";
 }
 
+GAME_TEST(MM8Cannons, ActualClickedBallReachesEligibleImpactWithControlledPartyInterception) {
+    createNativeCannonHero(game);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] { engine->config->debug.NoDamage.setValue(noDamage); });
+    engine->config->debug.NoDamage.setValue(true);
+    pParty->_questBits.set(static_cast<QuestBit>(6));
+    const size_t index = clickNativeCannonFace(game, 1);
+    const auto launched = pSpriteObjects.at(index);
+    ASSERT_EQ(launched.spriteId, static_cast<SpriteId>(560));
+    ASSERT_GT(launched.vVelocity.xy().length(), 0);
+    const Vec2f direction = launched.vVelocity.xy() / launched.vVelocity.xy().length();
+    Vec3f intercept = launched.vPosition + Vec3f(direction.x * 600, direction.y * 600, 0);
+    intercept.z = 544;
+    // Controlled Party placement after genuine face input. The ball, world geometry, descriptor, actors and EVT
+    // remain untouched. This is real physics/contact evidence, not a claim about ordinary walking combat.
+    auto soundTape = tapes.sounds();
+    test.startTaping();
+    game.teleportTo(engine->_currentLoadedMapId, intercept, 90);
+    bool impacted = false;
+    for (int frame = 0; frame < 30; ++frame) {
+        const auto &ball = pSpriteObjects.at(index);
+        if (!ball.uObjectDescID || ball.spriteId != static_cast<SpriteId>(560)) {
+            EXPECT_EQ(ball.uSpellID, SPELL_MM8_CANNONBALL);
+            EXPECT_EQ(ball.spriteId, static_cast<SpriteId>(561)); // Water/lifetime-only removal would retain560.
+            EXPECT_EQ(ball.uObjectDescID, 0);
+            EXPECT_GT((ball.vPosition - launched.vPosition).length(), 64);
+            EXPECT_LT((ball.vPosition - (pParty->pos + Vec3f(0, 0, pParty->height / 2))).length(), 200);
+            impacted = true;
+            break;
+        }
+        game.tick();
+    }
+    test.stopTaping();
+    ASSERT_TRUE(impacted) << "Actual native cannon flight did not reach the controlled Party interception";
+    EXPECT_CONTAINS(soundTape, static_cast<SoundId>(4));
+    EXPECT_TRUE(attackList.empty()); // The normal world frame consumed the deferred damage queue.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
 GAME_TEST(MM8Cannons, ForcedImpactPinsRemovedSourceUntilItsDeferredPartyAndActorDamageCompletes) {
     createNativeCannonHero(game);
     const bool noDamage = engine->config->debug.NoDamage.value();
@@ -209,6 +249,8 @@ GAME_TEST(MM8Cannons, ForcedImpactPinsRemovedSourceUntilItsDeferredPartyAndActor
         EXPECT_EQ(pSpriteObjects[index].uObjectDescID, 0); // Selected native data has no561 impact descriptor.
         EXPECT_EQ(pSpriteObjects[index].vVelocity, Vec3f());
         EXPECT_EQ(pSpriteObjects[index].timeSinceCreated, 0_ticks);
+        EXPECT_FALSE(processSpellImpact(index, Pid::face(pOutdoor->pBModels.at(89).faces.at(6))));
+        EXPECT_EQ(attackList.size(), 1u); // Repeated contact on a removed561 cannot enqueue its explosion twice.
 
         SpriteObject replacement = original;
         replacement.spriteId = SPRITE_SPELL_FIRE_FIRE_BOLT;

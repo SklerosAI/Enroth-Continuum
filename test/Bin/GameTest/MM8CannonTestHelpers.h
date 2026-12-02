@@ -98,10 +98,11 @@ inline size_t clickNativeCannonFace(EngineController &game, size_t index = 0) {
             } catch (const Exception &) {
                 continue; // Try the other actual view of this face; no synthetic event dispatch fallback.
             }
+            const auto previous = liveCannonObjects();
             game.pressAndReleaseButton(BUTTON_LEFT);
             game.tick();
             for (size_t object : liveCannonObjects())
-                if (pSpriteObjects[object].initialPosition == cannon.source)
+                if (std::ranges::find(previous, object) == previous.end() && pSpriteObjects[object].initialPosition == cannon.source)
                     return object;
             throw Exception("Native cannon input did not create its cannonball");
         }

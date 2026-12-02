@@ -23,6 +23,7 @@
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Skills.h"

@@ -1,5 +1,9 @@
 #include <cstdlib>
 #include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8TrollPromotionTestHelpers.h"
@@ -13,11 +17,36 @@
 #include "OffscreenCaptureForTest.h"
 
 namespace {
-using namespace troll_test;
+using troll_test::Subject;
+using troll_test::activeQuest;
+using troll_test::base;
+using troll_test::choose;
+using troll_test::enterHouse;
+using troll_test::expectSubject;
+using troll_test::followupEvent;
+using troll_test::followupNpc;
+using troll_test::honorary;
+using troll_test::initialEvent;
+using troll_test::initialNpc;
+using troll_test::initializeNative;
+using troll_test::order;
+using troll_test::postEvent;
+using troll_test::promoted;
+using troll_test::promotedAward;
+using troll_test::provider;
+using troll_test::recruitQuest;
+using troll_test::scope;
+using troll_test::selectNpc;
+using troll_test::setIdentity;
+using troll_test::subjects;
+using troll_test::topicButton;
+using troll_test::trollHonoraryAward;
+using troll_test::unbound;
+using troll_test::visibleQuest;
 
 class Fixture {
  public:
-    Fixture(EngineController &game, bool registered = false)
+    explicit Fixture(EngineController &game, bool registered = false)
         : _game(game), _fix(engine->config->gameplay.FixMM8EmptyEventTargets.value()),
           _damage(engine->config->debug.NoDamage.value()) {
         createNativePromotionHero(game);
@@ -36,6 +65,7 @@ class Fixture {
         engine->config->gameplay.FixMM8EmptyEventTargets.setValue(_fix);
         engine->config->debug.NoDamage.setValue(_damage);
     }
+
  private:
     EngineController &_game;
     bool _fix;
@@ -167,7 +197,11 @@ GAME_TEST(MM8TrollPromotions, LateVisibilityLossIsNativeExecutionCompatibleButRe
     for (bool registered : {false, true}) {
         Fixture fixture(game, registered);
         game.runGameRoutine([&] {
-            if (registered) initializeMixed(); else initializeNative();
+            if (registered) {
+                initializeMixed();
+            } else {
+                initializeNative();
+            }
             pParty->_questBits.reset(visibleQuest);
         });
         enterHouse(game);

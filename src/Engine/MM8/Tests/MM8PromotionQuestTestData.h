@@ -11,7 +11,7 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM8/MM8PromotionBindings.h"
 
-namespace {
+namespace { // NOLINT(build/namespaces_headers) - Test fixture types stay local to each translation unit.
 
 // Typed synthetic contract fixtures: no native bytecode, resource text, live NPC/provider or game session.
 struct QuestScripts {

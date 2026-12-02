@@ -715,9 +715,44 @@ These controls use explicit quest/access/progression fixtures. They do not estab
 remaining promotion families, original native-save imports, complete campaigns, custom protagonist selection,
 arbitrary model registration or installed acceptance. Installed apps and live profiles remain unchanged.
 
+## Troll promotion packs
+
+Ordinary promotion files now support complete Knight, Cleric and Troll families. Troll admission seals two distinct
+NPC/topic addresses in the same original house and map. The initial reward changes only its own topic to the native
+recruit offer. The follow-up belongs to another resident and keeps its own topic. Observed addresses and declared
+writes are separate, so publication never treats the second resident as an alias for the first.
+
+The Troll reward has no item predicate or consumption. The registered adapter rechecks its visibility prerequisite
+before staging the invocation. The native route retains its original execution semantics. Original initial and
+follow-up dialogue controls cover one through five occupied members, explicit registered promotion roles, honorary
+recipients, reordered members, stale callbacks and preserved wounds, learning, appearance and inventory. Opening the
+later recruit offer is a separate action. Escape closes it without registering or activating its recruit.
+
+At `cfc4f182c`, three ordinary-file processes pass: writer, continuing reader and retained reader. Seven CLI and four
+malformed-startup refusals also pass. The journey uses actual Inn hiring and original initial/follow-up topic input,
+then reloads changed and reordered pack definitions. Primary, exact pre-reward backup and first natural quicksave
+bytes retain their required ownership. It checks the retained recruit-offer topic, while regular input and the hidden
+capture exercise the offer itself.
+
+The capture exposed a shared playback bug in valid single-frame rooms. The decoder read past the requested frame,
+then the room player recursively reloaded the clip. Playback now stops at the requested timestamp and retries at
+most once per update. At `861a9b907`, a hidden capture passes and is visually inspected with the real room background,
+complete offer text and response controls. Focused checks pass 52 units, 74 regular MM8 cases, six MM7 controls and
+three MM6 controls, with no skips. They include first-frame decoding and repeated room updates. The media repair is
+the only behavior change after the ordinary-file checkpoint. Later cleanup adds explicit includes, declarations and
+formatting without changing behavior.
+
+These are focused checks after the preceding periodic unit/MM8 suites. They establish bounded quest and profile
+behavior with explicit access/prerequisite fixtures. Remaining promotion families, prerequisite acquisition, native
+save imports, complete campaigns, custom protagonist selection, arbitrary model registration and installed Mac
+acceptance remain open. Installed apps and live profiles remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Troll promotion input](../test/Bin/GameTest/GameTests_MM8TrollPromotions.cpp),
+  [ordinary-file Troll continuation](../test/Bin/GameTest/GameTests_MM8TrollProfile.cpp),
+  [movie decoding and room playback](../src/Media/MediaPlayer.cpp)
 - [Native Set class staging](../src/Engine/MM8/MM8NativeClassEvent.h),
   [class presentation ownership](../src/Engine/Evt/MM8ClassEventFeedback.h)
 - [Native promotion input](../test/Bin/GameTest/GameTests_MM8NativePromotions.cpp),

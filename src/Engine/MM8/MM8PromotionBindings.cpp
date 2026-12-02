@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <utility>
+#include <vector>
 
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -82,8 +84,7 @@ const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId) {
 }
 
 namespace {
-constexpr std::array<EvtTargetCharacter, 5> fixedTargets = {
-    CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+constexpr std::array<EvtTargetCharacter, 5> fixedTargets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
 
 void requireBinding(bool valid, const char *field) {
     if (!valid)

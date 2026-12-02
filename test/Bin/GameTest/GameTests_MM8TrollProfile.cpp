@@ -10,7 +10,21 @@
 #include "Engine/Snapshots/MM8StagedSession.h"
 
 namespace {
-using namespace troll_test;
+using troll_test::activeQuest;
+using troll_test::base;
+using troll_test::choose;
+using troll_test::enterHouse;
+using troll_test::followupEvent;
+using troll_test::followupNpc;
+using troll_test::initialEvent;
+using troll_test::initialNpc;
+using troll_test::postEvent;
+using troll_test::promoted;
+using troll_test::promotedAward;
+using troll_test::provider;
+using troll_test::recruitQuest;
+using troll_test::trollHonoraryAward;
+using troll_test::visibleQuest;
 
 class Environment {
  public:

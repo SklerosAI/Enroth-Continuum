@@ -365,3 +365,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   verified with exact stored-field fresh-process reload and an unchanged pre-transformation backup.
 - 2026-12-02: Sealed Cleric class-pack promotion, native held/active/grid item priority and bounded custom stats
   headers verified through actual input, full unit/MM8 checks and ordinary-file fresh-process continuation.
+- 2026-12-02: Sealed Troll class-pack promotion with independent resident/topic ownership verified through actual
+  input, ordinary-file fresh-process continuation and a hidden recruit offer. Single-frame room playback is repaired.

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/MM8/MM8EventItemRemoval.h"

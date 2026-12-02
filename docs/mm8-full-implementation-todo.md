@@ -26,8 +26,10 @@ callback/continuation guards and fresh-process native-field durability.
 The Cleric pack checkpoint at `9428789f7` adds a second sealed custom promotion family and native item-removal
 priority. Its fresh-process journey and the corrected custom-title display pass. The final regular MM8 checkpoint
 is `f36ab1a61`.
-The [status page](mm8-status.md#cleric-promotion-packs) owns current
-executed checks and acceptance boundaries.
+The Troll pack checkpoint at `cfc4f182c` adds a third sealed family with distinct initial/follow-up residents and
+ordinary-file continuation. A single-frame room playback repair and hidden recruit-offer capture pass at
+`861a9b907`. The [status page](mm8-status.md#troll-promotion-packs) owns current executed checks and acceptance
+boundaries.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -823,11 +825,12 @@ These rows split the required class delivery into concrete steps. Completed deta
   simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
-  stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight and Cleric
-  families. Ordinary files admit complete pairs independently or together. The Cleric family seals its original
-  bootstrap and future topics. Shared native/staged cleanup follows held, active and grid/equipment order.
-  Acceptance of additional promotion families
-  remains open; unsupported class-writing functions refuse before effects when registered characters could participate.
+  stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight, Cleric and
+  Troll families. Ordinary files admit complete pairs independently or together. The Cleric family seals its original
+  bootstrap and future topics. Troll seals distinct initial/follow-up residents and a separate native recruit offer.
+  Shared native/staged cleanup follows held, active and grid/equipment order. Additional families and relocated Knight
+  scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
+  participate.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
   Required class-file absence, missing form, version and shadow cases pass through ordinary startup and typed file

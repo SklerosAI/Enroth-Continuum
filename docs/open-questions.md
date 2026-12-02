@@ -129,11 +129,12 @@ mandatory headless acceptance gates.
   Set/Add callee inspection shows an occupied-membership guard after the dispatcher's fallback. Decide whether to
   narrow this explicit compatibility extension in a separate reviewed change. Current behavior is unchanged.
 
-- **Additional scoped custom promotion families.** The first Knight route pair and the Cleric route pair now
+- **Additional scoped custom promotion families.** The first Knight route pair and the Cleric and Troll pairs now
   support ordinary class-pack bindings, whole-invocation publication, actual NPC input and fresh-process
-  continuation. Cleric admission seals its original bootstrap and both future topics. Other families and additional
-  relocated Knight scopes remain open. Unsupported class-writing functions refuse before effects when registered
-  characters could participate. See [MM8 status](mm8-status.md#cleric-promotion-packs).
+  continuation. Cleric admission seals its original bootstrap and both future topics. Troll admission seals two
+  distinct resident/topic sites and the separate native recruit offer. Other families and additional relocated Knight
+  scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
+  participate. See [MM8 status](mm8-status.md#troll-promotion-packs).
 - **Custom protagonist and appearance admission.** Ordinary class files now drive Inn admission, services,
   exact promotion and fresh-process continuation with native appearances. The starting-protagonist picker retains
   native classes, and arbitrary model providers remain open. See

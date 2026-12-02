@@ -85,7 +85,7 @@ void assertState(bool continued) {
         EXPECT_FALSE(body.getSkillValue(SKILL_FIRE));
         EXPECT_FALSE(body.knowsSpell(*mm8::engineSpell(2)));
         EXPECT_EQ(body._achievedAwardsBits[promotedAward], roster == 50 || continued);
-        EXPECT_EQ(body._achievedAwardsBits[dragonHonoraryAward], continued && roster == 51);
+        EXPECT_EQ(body._achievedAwardsBits[dragonHonoraryAward], continued);
     }
     const std::array<size_t, 4> native = {0, 7, 11, 3};
     for (size_t index = 0; index < native.size(); ++index) {
@@ -100,7 +100,7 @@ void assertState(bool continued) {
         EXPECT_EQ(body.uSkillPoints, 37 + index);
         EXPECT_EQ(body.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
         EXPECT_EQ(body._achievedAwardsBits[promotedAward], wasDragon);
-        EXPECT_EQ(body._achievedAwardsBits[dragonHonoraryAward], !wasDragon || (continued && native[index] == 0));
+        EXPECT_EQ(body._achievedAwardsBits[dragonHonoraryAward], !wasDragon || continued);
     }
     EXPECT_FALSE(pParty->_questBits[activeQuest]);
     EXPECT_TRUE(pParty->_questBits[visibleQuest]);

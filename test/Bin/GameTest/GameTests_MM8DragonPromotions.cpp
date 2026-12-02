@@ -568,4 +568,3 @@ GAME_TEST(MM8DragonPromotions, DISABLED_VictoryCertificateCapture) {
     EXPECT_FALSE(window->isVisible());
     EXPECT_FALSE(window->grabsMouse());
 }
-

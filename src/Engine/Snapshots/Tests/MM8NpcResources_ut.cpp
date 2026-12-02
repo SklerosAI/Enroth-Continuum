@@ -173,7 +173,7 @@ UNIT_TEST(MM8NpcResources, SelectedStaticDefinitionsUseGreetingAndRawEventLabelI
     topics[170].pTopic = "Authored event label";
     topics[171].pText = "Question/message text alone does not define an event";
     topics.back().pTopic = "Last authored event label";
-    const auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, *houses);
+    const auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, source->pCatchPhrases, *houses);
     EXPECT_EQ(domains.greetings, (std::vector<int>{100, 101, 205}));
     EXPECT_EQ(domains.topics, (std::vector<uint32_t>{170, 999})); // Neither text index171 nor label index minus one.
     EXPECT_EQ(domains.houses, std::vector<int>{200});
@@ -197,7 +197,7 @@ UNIT_TEST(MM8NpcResources, SelectedDefinitionSnapshotDoesNotExpandAfterStaticOrL
     source->pNPCGreetings[100].pGreeting1 = "Authored greeting";
     topics[170].pTopic = "Authored event label";
     topics[171].pText = "Text-only slot";
-    auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, *houses);
+    auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, source->pCatchPhrases, *houses);
     const auto context = makeMM8NpcContext(GameTitle::MM8, *source, domains);
     source->pNPCData[550].greetingIndex = 100;
     source->pNPCData[550].dialogue_6_evt_id = 170;
@@ -237,26 +237,63 @@ UNIT_TEST(MM8NpcResources, SelectedDefinitionSnapshotDoesNotExpandAfterStaticOrL
     EXPECT_EQ(bytes(captured.npcBytes()), original);
 }
 
+UNIT_TEST(MM8NpcResources, FutureGroupNewsUsesOnlyFrozenNonemptySelectedDefinitions) {
+    auto source = provider();
+    source->pOriginalGroups.fill(0);
+    source->pGroups.fill(0);
+    source->pCatchPhrases[0] = "NULL remains separate";
+    source->pCatchPhrases[10] = "Synthetic future story news";
+    source->pCatchPhrases.back() = "Synthetic last storage row";
+    source->pNPCGreetings[100].pGreeting1 = "Authored greeting";
+    std::array<NPCTopic, 1000> topics;
+    topics[170].pTopic = "Authored event label";
+    auto houses = std::make_unique<IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST>>();
+    const auto domains = makeMM8NpcDefinitionDomains(GameTitle::MM8, source->pNPCGreetings, topics, source->pCatchPhrases, *houses);
+    EXPECT_EQ(domains.news, (std::vector<uint16_t>{10, 299}));
+    source->pGroups[50] = 10; // No group used this selected definition at startup.
+    EXPECT_THROW(captureMM8NewSessionNpcs(GameTitle::MM8, *source), Exception);
+    const auto context = makeMM8NpcContext(GameTitle::MM8, *source, domains);
+    auto captured = captureMM8NewSessionNpcs(context, *source);
+    EXPECT_EQ(captured.group(50), 10);
+    MM8NpcState restored;
+    applyMM8NpcState(captured, context, &restored);
+    EXPECT_EQ(restored.groups[50], 10);
+    const auto before = bytes(captured.groupBytes());
+    source->pCatchPhrases[10].clear();
+    source->pCatchPhrases[11] = "Later table edits cannot expand the frozen owner";
+    source->pGroups[50] = 11;
+    EXPECT_THROW(captureMM8NewSessionNpcs(context, *source), Exception);
+    restored.groups[50] = 11;
+    EXPECT_THROW(captureMM8NpcState(restored, &captured), Exception);
+    EXPECT_EQ(bytes(captured.groupBytes()), before);
+    restored.groups[50] = 10;
+    captureMM8NpcState(restored, &captured);
+    EXPECT_EQ(bytes(captured.groupBytes()), before);
+}
+
 UNIT_TEST(MM8NpcResources, UndefinedOrForeignSelectedDefinitionTablesRefuse) {
     std::array<NPCGreeting, 206> greetings;
+    std::array<std::string, 300> news;
     std::array<NPCTopic, 1000> topics;
     auto houses = std::make_unique<IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST>>();
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, news, *houses), Exception);
     greetings[0].pGreeting1 = "NULL does not define a greeting";
     topics[0].pTopic = "NULL does not define an event";
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, news, *houses), Exception);
     topics[170].pText = "Text is not a topic definition";
     greetings[100].pGreeting1 = "Greeting";
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, news, *houses), Exception);
     topics[170].pTopic = "Event label";
     for (GameTitle title : {GameTitle::MM6, GameTitle::MM7})
-        EXPECT_THROW(makeMM8NpcDefinitionDomains(title, greetings, topics, *houses), Exception);
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, {}, topics, *houses), Exception);
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, {}, *houses), Exception);
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, std::span(greetings).first(205), topics, *houses), Exception);
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, std::span(topics).first(999), *houses), Exception);
+        EXPECT_THROW(makeMM8NpcDefinitionDomains(title, greetings, topics, news, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, {}, topics, news, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, {}, news, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, std::span(greetings).first(205), topics, news, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, std::span(topics).first(999), news, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, {}, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, std::span(news).first(299), *houses), Exception);
     greetings = {};
-    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, *houses), Exception);
+    EXPECT_THROW(makeMM8NpcDefinitionDomains(GameTitle::MM8, greetings, topics, news, *houses), Exception);
 }
 
 UNIT_TEST(MM8NpcResources, LateNameUnownedAndSentinelChangesLeavePreviousOutputAndProviderUntouched) {

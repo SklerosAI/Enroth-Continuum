@@ -1113,7 +1113,7 @@ void Engine::SecondaryInitialization() {
         }
         MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
             *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
-            makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, houseTable)};
+            makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, pNPCStats->pCatchPhrases, houseTable)};
         _mm8SessionResources = mm8::loadMM8SessionPack(GameTitle::MM8, inputs, *ufs, classContext,
             engine->_globalEventMap, pNPCTopics);
     }

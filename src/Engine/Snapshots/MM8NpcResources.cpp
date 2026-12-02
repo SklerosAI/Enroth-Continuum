@@ -21,9 +21,9 @@ MM8NpcDomains makeMM8NpcHouseDomains(GameTitle title, const IndexedArray<HouseDa
 }
 
 MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGreeting> greetings,
-    std::span<const NPCTopic> topics, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses) {
-    if (title != GameTitle::MM8 || greetings.size() != 206 || topics.size() != 1000)
-        throw Exception("MM8 NPC definitions require the selected native greeting and topic tables");
+    std::span<const NPCTopic> topics, std::span<const std::string> news, const IndexedArray<HouseData, HOUSE_FIRST, HOUSE_LAST> &houses) {
+    if (title != GameTitle::MM8 || greetings.size() != 206 || topics.size() != 1000 || news.size() != 300)
+        throw Exception("MM8 NPC definitions require the selected native greeting, topic and news tables");
     auto result = makeMM8NpcHouseDomains(title, houses);
     for (size_t id = 1; id < greetings.size(); ++id) // Zero is NULL, supplied separately by makeMM8NpcContext.
         if (!greetings[id].pGreeting1.empty() || !greetings[id].pGreeting2.empty())
@@ -31,6 +31,9 @@ MM8NpcDomains makeMM8NpcDefinitionDomains(GameTitle title, std::span<const NPCGr
     for (size_t id = 1; id < topics.size(); ++id)
         if (!topics[id].pTopic.empty())
             result.topics.push_back(static_cast<uint32_t>(id));
+    for (size_t id = 1; id < news.size(); ++id)
+        if (!news[id].empty())
+            result.news.push_back(static_cast<uint16_t>(id));
     if (result.greetings.empty() || result.topics.empty())
         throw Exception("MM8 selected NPC definitions require populated authored greetings and event labels");
     return result;

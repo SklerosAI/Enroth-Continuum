@@ -535,6 +535,68 @@ GAME_TEST(MM8Events, TransformedNativeLichFieldsSurviveDetachedNativeCaptureAppl
     });
 }
 
+GAME_TEST(MM8Events, NativeItemSubtractionUsesGridOrderBeforeEquipmentRatherThanPhysicalRecordOrder) {
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        auto &hero = pParty->pCharacters[0];
+        const Character original = hero;
+        ScopeGuard restore([&] { hero = original; });
+        hero.classType = CLASS_MM8_KNIGHT;
+        hero.inventory.clear();
+        Item sword;
+        const ItemId id = static_cast<ItemId>(1); // Valid native Sword, not a fabricated equipped quest item.
+        mm8::setItemIdIntoNull(&sword, id);
+        const auto definition = mm8::liveInventoryContext().definition(id);
+        const InventoryItemGeometry geometry{id, definition.footprint};
+        ASSERT_TRUE(hero.inventory.tryRestoreAt(0, Pointi(10, 0), sword, geometry));
+        ASSERT_TRUE(hero.inventory.tryRestoreAt(9, Pointi(0, 0), sword, geometry));
+        ASSERT_TRUE(hero.inventory.tryRestoreAt(2, ITEM_SLOT_MAIN_HAND, sword, geometry));
+        EvtInterpreter interpreter;
+        EvtInstruction removal(EVENT_Subtract);
+        removal.data.variable_descr.type = VAR_PlayerItemInHands;
+        removal.data.variable_descr.value = std::to_underlying(id);
+        EXPECT_EQ(interpreter.executeInstruction(removal).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(hero.inventory.entry(9)); // Row-major first backpack owner has a HIGHER physical index.
+        EXPECT_TRUE(hero.inventory.entry(0));
+        EXPECT_TRUE(hero.inventory.entry(2));
+        EXPECT_EQ(interpreter.executeInstruction(removal).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(hero.inventory.entry(0));
+        EXPECT_TRUE(hero.inventory.entry(2)); // Even low-index equipped owner follows all backpack matches.
+        EXPECT_EQ(interpreter.executeInstruction(removal).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(hero.inventory.entry(2));
+    });
+}
+
+GAME_TEST(MM8Events, NoActiveItemSubtractionSafelyScansOccupiedMembersAsAnExplicitPortPolicy) {
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+        const auto original = pParty->pCharacters;
+        const int active = pParty->activeCharacterIndex();
+        ScopeGuard restore([&] { pParty->pCharacters = original; pParty->setActiveCharacterIndex(active); });
+        const std::array<size_t, 2> order = {7, 0};
+        pParty->pCharacters.setActiveRosterIds(order);
+        pParty->setActiveCharacterIndex(-1);
+        for (size_t roster : order) {
+            auto &inventory = pParty->pCharacters.rosterAt(roster).inventory;
+            inventory.clear();
+            ASSERT_TRUE(mm8::addItemById(&inventory, static_cast<ItemId>(626)));
+        }
+        EvtInterpreter interpreter;
+        EvtInstruction removal(EVENT_Subtract);
+        removal.data.variable_descr.type = VAR_PlayerItemInHands;
+        removal.data.variable_descr.value = 626;
+        EXPECT_EQ(interpreter.executeInstruction(removal).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(pParty->pCharacters.rosterAt(7).inventory.find(static_cast<ItemId>(626)));
+        EXPECT_TRUE(pParty->pCharacters.rosterAt(0).inventory.find(static_cast<ItemId>(626)));
+        EXPECT_FALSE(pParty->hasActiveCharacter());
+        // Deliberate safe occupied-order policy; no native49 tail-word underflow or original-parity claim.
+    });
+}
+
 GAME_TEST(MM8Events, PreparedNativeSetRefusesAFifthScalarChangeBeforeAnyRecipientPublishes) {
     game.goToMainMenu();
     createHero(game);

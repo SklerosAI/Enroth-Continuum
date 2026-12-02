@@ -358,14 +358,13 @@ GAME_TEST(MM8ScopedPromotions, AuthoredItemCleanupUsesNativeCursorPriorityAndRet
         ScopedPromotionFixture fixture(game);
         int itemIndex = -1;
         size_t itemRoster = 0;
-        Item heldBefore;
-        const bool inventoryFirst = supply != 0;
-        const bool spareHeld = supply == 2;
+        const bool hasInventory = supply != 0;
+        const bool spareInventory = supply == 2;
         game.runGameRoutine([&] {
-            initializeScopedSubjects(std::span(promotionRosterOrder).first(spareHeld ? 2 : 3));
-            if (inventoryFirst) {
-                // Supply2 has one promoted member and both sources: the first occupied inventory must win and
-                // leave the held item byte-for-byte intact. Supply1 has two promotions and exhausts both owners.
+            initializeScopedSubjects(std::span(promotionRosterOrder).first(spareInventory ? 2 : 3));
+            if (hasInventory) {
+                // Supply2 has one promoted member and both sources: native MM8 consumes held first and leaves
+                // the inventory owner byte-for-byte intact. Supply1 has two promotions and exhausts both owners.
                 auto item = mm8::addItemById(&pParty->pCharacters.front().inventory, promotionItem);
                 ASSERT_TRUE(item);
                 itemIndex = item.index();
@@ -378,13 +377,12 @@ GAME_TEST(MM8ScopedPromotions, AuthoredItemCleanupUsesNativeCursorPriorityAndRet
             pParty->pPickedItem.maxCharges = 79;
             pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 79);
             pParty->pPickedItem.mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 89);
-            heldBefore = pParty->pPickedItem;
         });
         enterAuthoredPromotionHouse(game);
         const auto before = scopedSubjects();
-        QuestFeedbackObserver observer([&] { expectScopedInitial(before, spareHeld ? 1 : 0); });
+        QuestFeedbackObserver observer([&] { expectScopedInitial(before, spareInventory ? 1 : 0); });
         pressPromotionChoice(game, initialPromotionTopic);
-        expectScopedInitial(before, spareHeld ? 1 : 0);
+        expectScopedInitial(before, spareInventory ? 1 : 0);
         // Inspect the native reset contract independently: only MAX and padding survive, not production Reset().
         auto expectVacantOwner = [](const Item &item, int maximum, int padding) {
             EXPECT_EQ(item.itemId, ITEM_NULL);
@@ -395,11 +393,10 @@ GAME_TEST(MM8ScopedPromotions, AuthoredItemCleanupUsesNativeCursorPriorityAndRet
                 EXPECT_EQ(std::to_integer<int>(item.mm8RawRecord->bytes()[byte]),
                     byte == 25 ? maximum : byte == 27 ? padding : 0) << byte;
         };
-        if (spareHeld)
-            EXPECT_TRUE(mm8::sameQuestItemSource(pParty->pPickedItem, heldBefore));
-        else
-            expectVacantOwner(pParty->pPickedItem, 79, 89);
-        if (inventoryFirst)
+        expectVacantOwner(pParty->pPickedItem, 79, 89);
+        if (spareInventory)
+            EXPECT_TRUE(mm8::sameQuestInventorySource(pParty->pCharacters.rosterAt(itemRoster).inventory, before[itemRoster].inventory));
+        else if (hasInventory)
             expectVacantOwner(pParty->pCharacters.rosterAt(itemRoster).inventory.vacantItem(itemIndex), 71, 83);
         EXPECT_GT(observer.questSounds, 0);
     }

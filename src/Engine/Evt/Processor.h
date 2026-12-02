@@ -71,6 +71,8 @@ class MM8NpcTopicContinuationOwner {
     friend void releaseBranchlessDialogue();
     /** Private value proof for the matching still-live NPC UI. It grants no event/resume authority. */
     std::optional<MM8NpcTopicProvenance> conversationReturn() const;
+    /** Teardown ownership only, independent of event compatibility. It never authorizes a stale continuation. */
+    bool ownsConversationForClose() const;
     enum class Surface { BRANCHLESS, ENTRY_EXIT };
     MM8NpcTopicContinuationOwner(const EvtContinuation &continuation, Surface surface);
     struct State;

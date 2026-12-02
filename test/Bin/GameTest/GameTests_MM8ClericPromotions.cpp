@@ -160,6 +160,7 @@ std::unique_ptr<MM8SessionResourceBundle> headerProvider(std::string_view name) 
 
 GAME_TEST(MM8ClericPromotions, StatsHeaderFitsNameAndResolvedClassBesideSkillPointsWithoutRenderControls) {
     Fixture fixture(game, true);
+    game.runGameRoutine(initializeMixed); // Initialize native subjects once, then retain their registered identities.
     auto text = tapes.drawnTexts();
     for (bool longClass : {false, true}) {
         SCOPED_TRACE(longClass);
@@ -168,7 +169,6 @@ GAME_TEST(MM8ClericPromotions, StatsHeaderFitsNameAndResolvedClassBesideSkillPoi
         auto replacement = headerProvider(className); // Copied display-text fixture, never immutable catalog mutation.
         engine->_mm8SessionResources = std::move(replacement);
         game.runGameRoutine([&] {
-            initializeMixed();
             auto &body = pParty->pCharacters[4];
             body.name = std::string(80, 'W') + "\r000\t999\f00000\n";
             if (longClass)

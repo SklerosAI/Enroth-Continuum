@@ -643,6 +643,108 @@ struct DarkElfQuestScripts {
     }
 };
 
+// Independent typed Lich grammar. Synthetic reply IDs deliberately differ from the selected native resources.
+struct LichQuestScripts {
+    std::array<EvtInstruction, 4> bootstrap;
+    std::array<EvtInstruction, 81> initial;
+    std::array<EvtInstruction, 56> followup;
+
+    LichQuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(bootstrap), std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        const auto var = [](auto &route, int step, EvtOpcode op, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = op;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        const auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        const auto jump = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        const auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        text(bootstrap, 0, 901);
+        var(bootstrap, 1, EVENT_Add, VAR_QBits_QuestsDone, 82);
+        bootstrap[2].opcode = EVENT_SetNPCTopic;
+        bootstrap[2].data.npc_topic_descr = {74, 0, 89};
+        who(initial, 0, CHOOSE_PARTY);
+        var(initial, 1, EVENT_Compare, VAR_PlayerItemInHands, 611, 4);
+        text(initial, 2, 902);
+        for (int slot = 0; slot < 5; ++slot) {
+            const int check = 4 + 5 * slot;
+            who(initial, check, targets[slot]);
+            var(initial, check + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_NECROMANCER), check + 3);
+            jump(initial, check + 2, slot == 4 ? 30 : check + 5);
+            var(initial, check + 3, EVENT_Compare, VAR_PlayerItemInHands, 628, slot == 3 ? 27 : slot == 4 ? 30 : check + 5);
+            if (slot < 4)
+                jump(initial, check + 4, 28);
+            const int reward = 31 + 9 * slot;
+            who(initial, reward, targets[slot]);
+            var(initial, reward + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_NECROMANCER), reward + 5);
+            var(initial, reward + 2, EVENT_Add, VAR_Experience, 25000);
+            var(initial, reward + 3, EVENT_Add, VAR_Award, 35);
+            jump(initial, reward + 4, reward + 9);
+            var(initial, reward + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_LICH));
+            var(initial, reward + 6, EVENT_Add, VAR_Experience, 35000);
+            var(initial, reward + 7, EVENT_Add, VAR_Award, 34);
+            var(initial, reward + 8, EVENT_Subtract, VAR_PlayerItemInHands, 628);
+        }
+        text(initial, 28, 903);
+        text(initial, 30, 904);
+        who(initial, 76, CHOOSE_PARTY);
+        var(initial, 77, EVENT_Subtract, VAR_PlayerItemInHands, 611);
+        var(initial, 78, EVENT_Subtract, VAR_QBits_QuestsDone, 82);
+        initial[79].opcode = EVENT_SetNPCTopic;
+        initial[79].data.npc_topic_descr = {74, 0, 742};
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 34, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 35, 5);
+        text(followup, 3, 905);
+        text(followup, 5, 906);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int check = 6 + 5 * (slot - 1);
+            who(followup, check, targets[slot]);
+            var(followup, check + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_NECROMANCER), check + 3);
+            jump(followup, check + 2, slot == 4 ? 25 : check + 5);
+            var(followup, check + 3, EVENT_Compare, VAR_PlayerItemInHands, 628, slot == 3 ? 24 : slot == 4 ? 27 : check + 5);
+            if (slot < 4)
+                jump(followup, check + 4, 25);
+            const int reward = 27 + 7 * (slot - 1);
+            who(followup, reward, targets[slot]);
+            var(followup, reward + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_NECROMANCER), reward + 4);
+            var(followup, reward + 2, EVENT_Add, VAR_Award, 35);
+            jump(followup, reward + 3, reward + 7);
+            var(followup, reward + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_LICH));
+            var(followup, reward + 5, EVENT_Add, VAR_Award, 34);
+            var(followup, reward + 6, EVENT_Subtract, VAR_PlayerItemInHands, 628);
+        }
+        text(followup, 25, 903);
+    }
+
+    void appendTo(EvtProgram &result) const {
+        for (const auto &[event, route] : {std::pair{86, std::span<const EvtInstruction>(bootstrap)},
+                                        {89, std::span<const EvtInstruction>(initial)}, {738, std::span<const EvtInstruction>(followup)}})
+            for (const auto &ir : route)
+                result.add(event, ir);
+    }
+    EvtProgram program() const {
+        EvtProgram result;
+        appendTo(result);
+        return result;
+    }
+};
+
 mm8::ClassFormNativeContext nativeContext() {
     mm8::ClassFormNativeContext result;
     for (int cls = 0; cls < mm8::kClassCount; ++cls) {
@@ -757,6 +859,19 @@ std::vector<mm8::PromotionQuestBindingDefinition> darkElfBindings() {
     auto result = bindings();
     result[0].scope = darkElfScope(25);
     result[1].scope = darkElfScope(733);
+    return result;
+}
+
+mm8::PromotionQuestScope lichScope(int event = 89) {
+    const bool followup = event == 738;
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, event, followup ? 75 : 74, MM8NpcTopicSurface::HOUSE,
+        followup ? 360 : 355, followup ? 360 : 355, 6, followup ? 2 : 0, "out06.odm"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> lichBindings() {
+    auto result = bindings();
+    result[0].scope = lichScope(89);
+    result[1].scope = lichScope(738);
     return result;
 }
 

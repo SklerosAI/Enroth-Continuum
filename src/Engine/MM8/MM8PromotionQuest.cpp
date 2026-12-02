@@ -293,7 +293,7 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
     static_assert(std::is_nothrow_swappable_v<std::string>);
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
-    static_assert(std::to_underlying(AWARD_FIRST) <= 19 && std::to_underlying(AWARD_LAST) >= 33);
+    static_assert(std::to_underlying(AWARD_FIRST) <= 19 && std::to_underlying(AWARD_LAST) >= 35);
     static_assert(std::to_underlying(QBIT_FIRST) <= 39 && std::to_underlying(QBIT_LAST) >= 430);
     for (auto &identity : identities) {
         auto &character = pParty->pCharacters.roster()[identity.roster];
@@ -386,6 +386,17 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
                 requireQuest(native.has_value(), "prepared target shadow");
                 identities.push_back({patch.rosterIndex, *native, patch.identity->form});
             }
+        std::vector<CharacterClassTransitionRequest> nativeLichRequests;
+        for (const auto &patch : stage.recipients) {
+            const auto before = std::ranges::find(stage.before.recipients, patch.rosterIndex, &PromotionQuestRecipient::rosterIndex);
+            if (patch.identity && !before->identity.form && patch.identity->nativeShadow == 1) {
+                requireQuest(family == PromotionQuestFamily::LICH && !patch.identity->form, "native Lich route target");
+                nativeLichRequests.push_back({patch.instanceId, before->identity, *patch.identity});
+            }
+        }
+        std::optional<CharacterClassTransaction> nativeLich;
+        if (!nativeLichRequests.empty())
+            nativeLich.emplace(prepareNativeCharacterClassSetAssignments(nativeLichRequests));
         int postEvent = context.eventId;
         for (const auto &write : topicWrites)
             if (write.address == PromotionQuestTopicAddress{provided.nativeNpcId, provided.topicSlot})
@@ -420,13 +431,18 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         requireQuest(sealed && sameOwner() && isActiveMM8NpcTopicDispatch(context) && sameQuestSource(stage.before) &&
                      current_npc_text == originalReply && branchless_dialogue_str == originalBranchless &&
                      pNPCTopics[replyIndex].pText == selectedReply, "unchanged complete quest source");
+        // Native Set owns every Lich scalar. Its complete batch can refuse before any quest field changes.
+        // On success the immediately following publication is callback-free, allocation-free and cannot fail.
+        if (nativeLich && !nativeLich->commit())
+            return refuseQuest();
         publishQuest(stage, profile, identities, topicWrites, reply, emptyBranchless);
+        const auto sameNativeLich = [&] { return !nativeLich || nativeLich->committedStillCurrent(); };
 
         // Gameplay is complete. Existing compound helpers support observational/non-destructive observers only.
         // Window/epoch replacement stops the next entry; no saved Character pointer survives a callback.
         for (const auto &effect : stage.feedback) {
             try {
-                if (!sameOwner() || !isCurrentMM8NpcTopicContext(post) || !sameQuestSource(terminal) ||
+                if (!sameOwner() || !isCurrentMM8NpcTopicContext(post) || !sameQuestSource(terminal) || !sameNativeLich() ||
                     current_npc_text != selectedReply || !branchless_dialogue_str.empty())
                     break;
                 if (effect.kind == PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR) {
@@ -442,7 +458,15 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
                 auto &character = pParty->pCharacters.rosterAt(*roster);
                 switch (effect.kind) {
                 case PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLASS_SET:
-                    character.PlayAwardSound_Anim();
+                    if (std::ranges::find(nativeLichRequests, effect.instanceId, &CharacterClassTransitionRequest::instanceId) != nativeLichRequests.end()) {
+                        if (const auto slot = pParty->pCharacters.activeIndexForRoster(*roster)) {
+                            GameUI_ReloadPlayerPortraits(*slot, character.uCurrentFace);
+                            if (!sameOwner() || !isCurrentMM8NpcTopicContext(post) || !sameQuestSource(terminal) || !sameNativeLich() ||
+                                current_npc_text != selectedReply || !branchless_dialogue_str.empty())
+                                break;
+                        }
+                    }
+                    pParty->pCharacters.rosterAt(*roster).PlayAwardSound_Anim();
                     break;
                 case PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_EXPERIENCE:
                     character.PlayAwardSound_Anim97();
@@ -463,7 +487,7 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
                 break; // Feedback failure cannot retry or partially apply already committed gameplay rewards.
             }
         }
-        if (!sameOwner() || !isCurrentMM8NpcTopicContext(post) || !sameQuestSource(terminal) ||
+        if (!sameOwner() || !isCurrentMM8NpcTopicContext(post) || !sameQuestSource(terminal) || !sameNativeLich() ||
             current_npc_text != selectedReply || !branchless_dialogue_str.empty())
             result.postContext.reset(); // A handled quest must not refresh an obsolete UI tail after its last effect.
         return result;

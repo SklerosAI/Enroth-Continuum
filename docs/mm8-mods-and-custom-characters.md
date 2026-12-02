@@ -171,7 +171,7 @@ Live transaction and fresh-process controls cover these class-only promotions. W
 the separate binding owner below.
 
 The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies complete audited Knight, Cleric, Troll, Minotaur, Vampire,
-Dragon and Dark Elf initial/follow-up quest pairs, exact NPC/surface/map/topic scopes and versioned participant forms. Promotion requires a
+Dragon, Dark Elf and Lich initial/follow-up quest pairs, exact NPC/surface/map/topic scopes and versioned participant forms. Promotion requires a
 declared direct edge. Honorary participation must be explicit, and unknown forms or changed programs refuse.
 The [quest value stage](../src/Engine/MM8/MM8PromotionQuestStage.h) prepares terminal identities, rewards, item
 cleanup, topic changes and ordered feedback without live writes. Repeated legacy storage-zero selections read the
@@ -209,8 +209,7 @@ These controls use native-compatible startup manifests and explicitly selected c
 
 Ordinary class/quest-pack startup constructs one checked candidate from the selected profile files before
 publishing session resources. Ordinary-file Inn admission, services, actual promotion and fresh-process continuation
-are verified. Additional
-promotion families and arbitrary model registration remain separate acceptance gates.
+are verified. Additional promotion scopes and arbitrary model registration remain separate acceptance gates.
 Recruit definitions with native appearances can now select registered class forms through ordinary profile files.
 The [class pack guide](mm8-custom-class-pack-guide.md) supplies the complete verified files, installation steps and
 identity/version compatibility rules. The [artwork guide](custom-character-art-guide.md) covers optional new visuals.
@@ -223,7 +222,7 @@ the candidate; absent class/recruit files retain native/empty defaults. Missing 
 registered quest unavailable without preventing a compatible saved character from loading.
 
 Promotion files use version 1, game `mm8` and a `bindings` array. Contract `native-house-promotions-v1` supports
-complete audited Knight, Cleric, Troll, Minotaur, Vampire, Dragon and/or Dark Elf families. Legacy
+complete audited Knight, Cleric, Troll, Minotaur, Vampire, Dragon, Dark Elf and/or Lich families. Legacy
 `native-knight-champion-house-v1` remains Knight-only. Each binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
 house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes and every compiled site require
 explicit independent bindings when active.
@@ -247,11 +246,18 @@ completion flags and replaces only the street topic with its ordinary reply. Ref
 reply, window and conversation epoch. Follow-up clears the active quest under the first-member award gate before
 promoting later members, with no extra XP. The stable contract name also admits this exact compiled street scope,
 with zero house IDs. It grants no generic street authority.
+Lich admission seals its native offer bootstrap, party quest-item gate, selected-body/held jar predicates and distinct
+initial/follow-up residents. Jar preflight retains the original fourth-member success branch that skips the fifth
+selector. The initial honorary-fifth jump succeeds, while follow-up's corresponding jump reaches the missing-jar
+reply. One shared held jar can satisfy several prechecks before later removals exhaust supplies. No reservation is
+invented. Terminal quest-item cleanup precedes quest subtraction. Native recipients use the separately checked
+native Set transformation, including stored resistances and appearance history. Registered promotion edges preserve
+appearance even when their target uses native shadow1. Every native transformation scalar is fenced through feedback.
 
 Unsupported class-writing event functions refuse before their first instruction when a registered character could
 participate. The conservative domain includes occupied members, optional legacy storage zero and native recruits
 the function could add. Owned continuations recheck before confirmation effects. Native-only potential recipients
-and compare-only functions keep their existing behavior. Other promotion families still require their own adapters.
+and compare-only functions keep their existing behavior. Other promotion scopes still require their own adapters.
 
 Inn factories support registered classes with native appearances. The starting-protagonist picker retains native
 choices. Configured Inn previews show the resolved class name/description within bounded text areas before admission.

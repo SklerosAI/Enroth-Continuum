@@ -397,8 +397,10 @@ target and participant roles:
 | `loadedMapId` / `mapFilename` | 7 / `out07.odm` | 7 / `out07.odm` |
 | `topicSlot` | 2 | 2 |
 
-Both retain `source: "global"` and `surface: "house"`. This shared contract can include complete pairs for any of the three
-supported families in one file. The legacy Knight contract cannot admit Cleric scopes. The loader checks the
+Both retain `source: "global"` and `surface: "house"`. This shared contract admits complete Knight, Cleric, Troll, Minotaur, Vampire, Dragon, Dark Elf and Lich
+families independently or together. Every compiled site requires its own explicit binding. See the
+[promotion contract](mm8-mods-and-custom-characters.md#ordinary-class-pack-admission) for family-specific surfaces
+and behavior. The legacy Knight contract cannot admit Cleric scopes. The loader checks the
 original offer bootstrap and selected topic/reply resources before publishing either family.
 
 The Cleric offer bootstrap remains a separate native invocation. The initial reward route requires the native quest

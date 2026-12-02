@@ -179,6 +179,34 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         }
     };
 
+    const auto canPromote = [&](size_t row) {
+        const auto &identity = working.recipients[row].identity;
+        return identity.form ? bindings.resolve(scope, globalProgram, identity).role == PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE :
+            identity.nativeShadow == profile.nativeSourceClass;
+    };
+    const auto jarPreflight = [&] {
+        requireStage(profile.family == PromotionQuestFamily::LICH && profile.recipientItem == 628, "compiled Lich jar policy");
+        const auto promotes = [&](size_t slot) {
+            const auto row = fixedRow(working, slot);
+            return row && canPromote(*row);
+        };
+        const auto hasJar = [&](size_t slot) {
+            const auto row = fixedRow(working, slot);
+            return row && (working.heldItem.itemId == static_cast<ItemId>(628) ||
+                !!working.recipients[*row].inventory.find(static_cast<ItemId>(628)));
+        };
+        for (size_t slot = initial ? 0 : 1; slot < 3; ++slot)
+            if (promotes(slot) && !hasJar(slot))
+                return false;
+        // Original successful fourth-member jar branches skip the fifth selector and recheck that same fourth.
+        if (promotes(3))
+            return hasJar(3);
+        if (promotes(4))
+            return hasJar(4);
+        // Initial's honorary-fifth jump reaches success. Follow-up's corresponding jump reaches the missing reply.
+        return initial;
+    };
+
     if (initial) {
         auto hasItem = [&](int itemId) {
             const ItemId wanted = static_cast<ItemId>(itemId);
@@ -210,6 +238,11 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
                 }
             }
         }
+        if (profile.recipientItem && !jarPreflight()) {
+            result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
+            result.replyTextId = globalProgram.instruction(profile.initial.eventId, profile.initialRecipientItemMissingReplyStep).data.text_id;
+            return result;
+        }
         const bool alternate = (profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::KNIGHT_Q22 && working.quest22) ||
             (profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21 && working.quest21 && !working.quest22);
         result.replyTextId = globalProgram.instruction(profile.initial.eventId,
@@ -233,6 +266,12 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
                 award(*selected, false, start + 3);
             }
         }
+        // Lich's terminal quest item precedes its quest-subtraction cue. Other families clean up afterward.
+        for (size_t index = 0; index < profile.terminalItemRemovalCount; ++index) {
+            const auto &removal = profile.terminalItemRemovals[index];
+            if (removal.instructionStep < profile.initialQuestSubtractStep)
+                removeOne(removal.itemId, removal.instructionStep);
+        }
         result.activeQuest = false;
         const size_t first = rowFor(working, working.occupiedRosterIds.front());
         const bool partyCarrier = profile.questSubtractRecipient == PromotionQuestTerminalRecipientPolicy::PARTY_ALWAYS ||
@@ -255,7 +294,8 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         }
         for (size_t index = 0; index < profile.terminalItemRemovalCount; ++index) {
             const auto &removal = profile.terminalItemRemovals[index];
-            removeOne(removal.itemId, removal.instructionStep);
+            if (removal.instructionStep > profile.initialQuestSubtractStep)
+                removeOne(removal.itemId, removal.instructionStep);
         }
         result.npcTopics = working.npcTopics;
         for (size_t index = 0; index < profile.initialTopicWriteCount; ++index) {
@@ -273,6 +313,11 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
             result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupMissingReplyStep).data.text_id;
             return result;
         }
+        if (profile.recipientItem && !jarPreflight()) {
+            result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
+            result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupRecipientItemMissingReplyStep).data.text_id;
+            return result;
+        }
         result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupSuccessReplyStep).data.text_id;
         if (profile.followupQuestSubtractStep >= 0) {
             result.activeQuest = false;
@@ -283,9 +328,11 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
             const auto selected = fixedRow(working, slot);
             if (!selected)
                 continue;
-            const int start = profile.followupBlockStart + 6 * (slot - 1);
+            const int start = profile.followupBlockStart + profile.followupBlockStride * (slot - 1);
             const bool promoted = promote(*selected, start + 4);
             award(*selected, promoted, start + (promoted ? 5 : 2));
+            if (promoted && profile.recipientItem)
+                removeOne(profile.recipientItem, start + 6);
         }
     }
 

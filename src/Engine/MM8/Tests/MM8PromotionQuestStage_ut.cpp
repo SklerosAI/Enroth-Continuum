@@ -1063,7 +1063,7 @@ UNIT_TEST(MM8PromotionBindings, VampireSealsFiniteRepliesFourStepBootstrapAndAll
     EXPECT_EQ(profile.activeQuest, profile.visibleQuest);
     EXPECT_EQ(profile.bootstrapInstructionCount, 4);
     EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(83));
-    EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(738)); // Same NPC's adjacent column is NOT this family.
+    EXPECT_EQ(mm8::promotionQuestFamilyForEvent(738), mm8::PromotionQuestFamily::LICH); // Adjacent column is a different sealed family.
     const auto classForms = forms();
     const auto definitions = vampireBindings();
     const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, VampireQuestScripts().program(), definitions);
@@ -1625,4 +1625,145 @@ UNIT_TEST(MM8PromotionQuestStage, DarkElfFollowupRefusalPreservesQuestAndSuccess
     EXPECT_EQ(stage.feedback.front().instanceId, "test:instance-50");
     EXPECT_EQ(stage.feedback.front().kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT);
     EXPECT_TRUE(std::ranges::is_sorted(stage.feedback, {}, &mm8::PromotionQuestFeedback::step));
+}
+
+UNIT_TEST(MM8PromotionQuestStage, LichSealsDistinctSitesBootstrapAndOriginalFourthFifthBranches) {
+    const auto classForms = forms();
+    LichQuestScripts scripts;
+    const auto valid = scripts.program();
+    EXPECT_NO_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, valid, lichBindings()));
+    for (int changed : {0, 1, 2, 3, 4}) {
+        auto mutation = scripts;
+        if (changed == 0)
+            mutation.initial[22].target_step = 24; // A tempting uniform fifth-selector correction is not authored.
+        if (changed == 1)
+            mutation.followup[19].target_step = 21;
+        if (changed == 2)
+            mutation.followup[23].target_step = 27; // Original honorary fifth reaches the missing-jar reply.
+        if (changed == 3)
+            mutation.bootstrap[2].data.npc_topic_descr.index = 1;
+        if (changed == 4)
+            mutation.followup[54].data.variable_descr.value = 611;
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, mutation.program(), lichBindings()), Exception);
+    }
+    auto pair = lichBindings();
+    pair.pop_back();
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, valid, pair), Exception);
+    pair = lichBindings();
+    pair[1].scope.topicSlot = 1; // Adjacent Vampire route is not Lich provenance.
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, valid, pair), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, LichJarChecksUseSelectedBodyOrSharedHeldAndPreserveOriginalBranchBypass) {
+    const auto classForms = forms();
+    const auto program = LichQuestScripts().program();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, lichBindings());
+    for (bool followup : {false, true}) {
+        for (bool fourthPromotes : {false, true}) {
+            for (bool fifthPromotes : {false, true}) {
+                for (bool fourthJar : {false, true}) {
+                    for (bool fifthJar : {false, true}) {
+                        mm8::PromotionQuestSnapshot input;
+                        input.family = mm8::PromotionQuestFamily::LICH;
+                        input.npcTopics = {89, 738};
+                        input.recipients = {recipient(0, honorary), recipient(1, honorary), recipient(2, honorary),
+                            recipient(3, fourthPromotes ? source : honorary), recipient(4, fifthPromotes ? source : honorary)};
+                        input.occupiedRosterIds = {0, 1, 2, 3, 4};
+                        input.recipients[0].awards.honorary = true;
+                        addQuestItem(input.recipients[0], 0, static_cast<ItemId>(611));
+                        if (fourthJar)
+                            addQuestItem(input.recipients[3], 0, static_cast<ItemId>(628));
+                        if (fifthJar)
+                            addQuestItem(input.recipients[4], 0, static_cast<ItemId>(628));
+                        const bool succeeds = fourthPromotes ? fourthJar : fifthPromotes ? fifthJar : !followup;
+                        const auto result = mm8::stagePromotionQuest(lichScope(followup ? 738 : 89), catalog, classForms, program, input);
+                        EXPECT_EQ(result.outcome == mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_COMPLETED, succeeds);
+                        EXPECT_EQ(result.replyTextId, succeeds ? (followup ? 906 : 904) : 903);
+                        if (!succeeds) {
+                            EXPECT_TRUE(result.recipients.empty());
+                            EXPECT_TRUE(result.feedback.empty());
+                            EXPECT_FALSE(result.activeQuest);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+UNIT_TEST(MM8PromotionQuestStage, LichHeldJarAuthorizesEveryPrecheckWithoutReservingSuppliesAndTerminalOrderStaysNative) {
+    const auto classForms = forms();
+    const auto program = LichQuestScripts().program();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, lichBindings());
+    mm8::PromotionQuestSnapshot input;
+    input.family = mm8::PromotionQuestFamily::LICH;
+    input.npcTopics = {89, 738};
+    input.activeQuest = true;
+    input.promotionAwardHasText = input.honoraryAwardHasText = true;
+    for (size_t slot = 0; slot < 5; ++slot) {
+        input.recipients.push_back(recipient(slot, slot % 2 ? mm8::ClassFormIdentity{0, std::nullopt} : source));
+        input.occupiedRosterIds.push_back(slot);
+    }
+    input.heldItem = ownedQuestItem(71, 83, static_cast<ItemId>(628));
+    addQuestItem(input.recipients[0], 0, static_cast<ItemId>(611));
+    const auto stage = mm8::stagePromotionQuest(lichScope(), catalog, classForms, program, input);
+    EXPECT_EQ(stage.outcome, mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_COMPLETED);
+    ASSERT_TRUE(stage.heldItem);
+    EXPECT_EQ(stage.heldItem->itemId, ITEM_NULL);
+    EXPECT_EQ(stage.heldItem->maxCharges, 71);
+    EXPECT_EQ(stage.heldItem->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 83);
+    for (size_t slot = 0; slot < 5; ++slot) {
+        const auto &patch = patchFor(stage, slot);
+        EXPECT_EQ(patch.identity, slot % 2 ? (mm8::ClassFormIdentity{1, std::nullopt}) : target);
+        EXPECT_EQ(patch.experience, 35000u);
+        EXPECT_TRUE(patch.awards->promotion);
+    }
+    EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR), 1u);
+    EXPECT_EQ(stage.feedback.back().step, 78);
+    EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-0");
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{742, 738}));
+    EXPECT_EQ(stage.activeQuest, false);
+    EXPECT_EQ(patchFor(stage, 0).inventory->size(), 0);
+    // With the quest item held and jars in every selected inventory, its cursor cleanup precedes quest feedback.
+    input.heldItem = ownedQuestItem(79, 89, static_cast<ItemId>(611));
+    for (auto &row : input.recipients) {
+        row.inventory.clear();
+        addQuestItem(row, 0, static_cast<ItemId>(628));
+    }
+    const auto heldQuest = mm8::stagePromotionQuest(lichScope(), catalog, classForms, program, input);
+    ASSERT_GE(heldQuest.feedback.size(), 2u);
+    EXPECT_EQ(heldQuest.feedback[heldQuest.feedback.size() - 2].step, 77);
+    EXPECT_EQ(heldQuest.feedback.back().step, 78);
+    EXPECT_EQ(heldQuest.heldItem->maxCharges, 79);
+    input.heldItem = {};
+    const auto missingQuest = mm8::stagePromotionQuest(lichScope(), catalog, classForms, program, input);
+    EXPECT_EQ(missingQuest.replyTextId, 902); // Party quest item is tested before any selected jar prerequisite.
+    EXPECT_TRUE(missingQuest.recipients.empty());
+}
+
+UNIT_TEST(MM8PromotionQuestStage, LichFollowupAwardGatePrecedesJarChecksAndExcludesFirstWithoutExperienceOrQuestWrites) {
+    const auto classForms = forms();
+    const auto program = LichQuestScripts().program();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, lichBindings());
+    mm8::PromotionQuestSnapshot input;
+    input.family = mm8::PromotionQuestFamily::LICH;
+    input.npcTopics = {742, 738};
+    input.recipients = {recipient(0, source), recipient(50, source)};
+    input.occupiedRosterIds = {0, 50};
+    auto result = mm8::stagePromotionQuest(lichScope(738), catalog, classForms, program, input);
+    EXPECT_EQ(result.replyTextId, 905);
+    input.recipients[0].awards.honorary = true;
+    result = mm8::stagePromotionQuest(lichScope(738), catalog, classForms, program, input);
+    EXPECT_EQ(result.replyTextId, 903);
+    input.heldItem = ownedQuestItem(19, 23, static_cast<ItemId>(628));
+    result = mm8::stagePromotionQuest(lichScope(738), catalog, classForms, program, input);
+    EXPECT_EQ(result.replyTextId, 903); // Empty fifth's authored false-class jump still reaches the missing reply.
+    input.fixEmptyTargets = false;
+    result = mm8::stagePromotionQuest(lichScope(738), catalog, classForms, program, input);
+    EXPECT_EQ(result.replyTextId, 906); // Repeated inactive-slot fallback selects zero with a shared held jar.
+    EXPECT_EQ(patchFor(result, 0).identity, target);
+    EXPECT_EQ(patchFor(result, 50).identity, target);
+    EXPECT_FALSE(result.activeQuest);
+    EXPECT_FALSE(result.npcTopics);
+    EXPECT_EQ(feedbackCount(result, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_EXPERIENCE), 0u);
 }

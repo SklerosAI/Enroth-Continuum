@@ -880,8 +880,37 @@ acquisition or complete regional/campaign progression. Registered Lich and reloc
 enhanced-Minotaur delivery, custom protagonist/model admission and installed Mac acceptance remain open.
 Installed apps and live profiles remain unchanged.
 
+## Lich promotion packs
+
+Ordinary promotion files admit the complete Lich family alongside Knight, Cleric, Troll, Minotaur, Vampire, Dragon
+and Dark Elf. Its original offer bootstrap and initial reward belong to one house resident. A different resident
+owns follow-up through a column independent of the adjacent Vampire quest. The initial ordinary reply advances
+only its own later recruit topic and never substitutes for follow-up.
+
+The sealed route preserves the party quest-item gate, selected-body or shared-held jar checks, ordered removals and
+original fourth/fifth-member branches. A successful fourth-member jar check bypasses the fifth selector. Follow-up's
+honorary-fifth jump reaches its missing-jar reply. Shared jars are checked before removals without reserving one per
+recipient. Whole-invocation preflight prevents an unbound final participant from receiving a partial reward.
+
+Native recipients publish the existing native Lich appearance/history and stored-resistance transformation before
+any feedback. Registered edges preserve appearance, wounds and learning, including targets with native shadow1.
+The native transformation source remains fenced through the entire feedback tail. Terminal quest-item cleanup
+precedes quest subtraction. Follow-up excludes the gate holder and grants no XP.
+
+Focused pure/resource and actual native/registered input controls pass, including one through five occupied members,
+late held-item fixtures, original branch behavior, ordinary post-reward replies and stale native-scalar feedback.
+All 90 selected unit, 73 MM8, four MM7 and 21 MM6 controls pass without skips. Hidden reply and promoted-sheet
+captures pass with native house playback enabled and are visually inspected. Ordinary-file fresh-process
+continuation is the next pending gate.
+
+Access, item and progression state remain explicit fixtures. Ordinary item acquisition, relocated Knight scopes,
+complete campaign coverage, original native-save imports, enhanced-Minotaur delivery, custom protagonist/model
+admission and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
+
 ## Source
 
+- [Lich promotion input](../test/Bin/GameTest/GameTests_MM8LichPromotions.cpp),
+  [ordinary-file Lich continuation](../test/Bin/GameTest/GameTests_MM8LichProfile.cpp)
 - [Dark Elf rescue and promotion input](../test/Bin/GameTest/GameTests_MM8DarkElfPromotions.cpp),
   [ordinary-file Dark Elf continuation](../test/Bin/GameTest/GameTests_MM8DarkElfProfile.cpp)
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)

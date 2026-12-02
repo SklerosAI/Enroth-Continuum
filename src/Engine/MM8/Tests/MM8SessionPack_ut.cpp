@@ -29,11 +29,11 @@ Json formJson(const mm8::ClassFormIdentity &identity) {
     return result;
 }
 
-Json promotionJson(bool cleric = false, bool troll = false, bool minotaur = false, bool vampire = false, bool dragon = false, bool darkElf = false) {
+Json promotionJson(bool cleric = false, bool troll = false, bool minotaur = false, bool vampire = false, bool dragon = false, bool darkElf = false, bool lich = false) {
     Json result = {{"version", 1}, {"game", "mm8"},
-                   {"contract", (cleric || troll || minotaur || vampire || dragon || darkElf) ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
+                   {"contract", (cleric || troll || minotaur || vampire || dragon || darkElf || lich) ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
                    {"bindings", Json::array()}};
-    const auto definitions = darkElf ? darkElfBindings() : dragon ? dragonBindings() : vampire ? vampireBindings() :
+    const auto definitions = lich ? lichBindings() : darkElf ? darkElfBindings() : dragon ? dragonBindings() : vampire ? vampireBindings() :
         minotaur ? minotaurBindings() : troll ? trollBindings() : cleric ? clericBindings() : bindings();
     for (const auto &definition : definitions) {
         const auto &s = definition.scope;
@@ -101,15 +101,17 @@ struct PackFixture {
     bool vampire;
     bool dragon;
     bool darkElf;
+    bool lich;
     MemoryFileSystem files{"synthetic selected-profile pack"};
     mm8::ClassFormNativeContext native = packNativeClasses();
     QuestScripts scripts;
     EvtProgram program = scripts.program();
     std::array<NPCTopic, 1000> topics;
 
-    explicit PackFixture(bool withCleric = false, bool withTroll = false, bool withMinotaur = false, bool withVampire = false, bool withDragon = false, bool withDarkElf = false) :
-        resources(std::make_unique<SessionResourceFixture>(true, withCleric, withTroll, withMinotaur, withVampire, withDragon, withDarkElf)),
-        cleric(withCleric), troll(withTroll), minotaur(withMinotaur), vampire(withVampire), dragon(withDragon), darkElf(withDarkElf) {
+    explicit PackFixture(bool withCleric = false, bool withTroll = false, bool withMinotaur = false, bool withVampire = false,
+        bool withDragon = false, bool withDarkElf = false, bool withLich = false) :
+        resources(std::make_unique<SessionResourceFixture>(true, withCleric, withTroll, withMinotaur, withVampire || withLich, withDragon, withDarkElf)),
+        cleric(withCleric), troll(withTroll), minotaur(withMinotaur), vampire(withVampire), dragon(withDragon), darkElf(withDarkElf), lich(withLich) {
         resources->npcs.pOriginalNPCData[19].name = "Authored promoter";
         resources->npcs.pOriginalNPCData[19].house = static_cast<HouseId>(179);
         resources->npcs.pOriginalNPCData[19].dialogue_3_evt_id = 58;
@@ -186,12 +188,25 @@ struct PackFixture {
                 topics[text - 1].pText = "Synthetic Dark Elf response";
         }
         resources->npcs.pNPCData = resources->npcs.pOriginalNPCData;
+        if (lich) {
+            resources->npcs.pOriginalNPCData[74].name = "Authored initial Lich promoter";
+            resources->npcs.pOriginalNPCData[74].house = static_cast<HouseId>(355);
+            resources->npcs.pOriginalNPCData[74].dialogue_1_evt_id = 86;
+            resources->npcs.pOriginalNPCData[75].name = "Authored later Lich promoter";
+            resources->npcs.pOriginalNPCData[75].house = static_cast<HouseId>(360);
+            resources->npcs.pOriginalNPCData[75].dialogue_3_evt_id = 738;
+            LichQuestScripts().appendTo(program);
+            for (int event : {86, 89, 738, 742})
+                topics[event].pTopic = "Synthetic Lich topic label";
+            for (int text : {901, 902, 903, 904, 905, 906})
+                topics[text - 1].pText = "Synthetic Lich response";
+        }
         topics[58].pTopic = "Synthetic initial label";
         topics[735].pTopic = "Synthetic follow-up label";
         for (int id : {101, 102, 103, 201, 202})
             topics[id - 1].pText = "Independent synthetic response";
         files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
-        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric, troll, minotaur, vampire, dragon, darkElf).dump()));
+        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric, troll, minotaur, vampire, dragon, darkElf, lich).dump()));
         files.write(mm8::customRecruitManifestPath, Blob::fromString(recruitsJson().dump()));
     }
 
@@ -208,6 +223,8 @@ struct PackFixture {
             domains.topics.push_back(736);
         if (darkElf)
             domains.topics.push_back(38);
+        if (lich)
+            domains.topics.insert(domains.topics.end(), {89, 742});
         return resources->inputs(std::move(domains));
     }
 
@@ -745,4 +762,38 @@ UNIT_TEST(MM8SessionPack, AllSevenCompleteFamiliesCoexistWithEighteenIndependent
         EXPECT_EQ(selected->promotionQuestBindings()->resolve(darkElfScope(event), fixture->program, source).promotion->target, target);
     EXPECT_EQ(selected->promotionQuestBindings()->resolve(dragonScope(), fixture->program, source).promotion->target, target);
     EXPECT_EQ(selected->promotionQuestBindings()->resolve(scope(), fixture->program, source).promotion->target, target);
+}
+
+UNIT_TEST(MM8SessionPack, LichRequiresOriginalBootstrapBothJarRepliesAndIndependentNpcColumns) {
+    auto fixture = std::make_unique<PackFixture>(false, false, false, false, false, false, true);
+    ASSERT_TRUE(fixture->load());
+    for (int text : {901, 902, 903, 904, 905, 906}) {
+        const auto reply = std::exchange(fixture->topics[text - 1].pText, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[text - 1].pText = reply;
+    }
+    for (int event : {86, 89, 738, 742}) {
+        const auto label = std::exchange(fixture->topics[event].pTopic, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[event].pTopic = label;
+    }
+    fixture->resources->npcs.pOriginalNPCData[75].dialogue_3_evt_id = 739;
+    EXPECT_THROW(fixture->load(), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, AllEightCompleteFamiliesCoexistWithTwentyIndependentSites) {
+    auto fixture = std::make_unique<PackFixture>(true, true, true, true, true, true, true);
+    auto manifest = promotionJson(false, false, false, false, false, false, true);
+    for (const auto &family : {promotionJson(), promotionJson(true), promotionJson(false, true),
+        promotionJson(false, false, true), promotionJson(false, false, false, true),
+        promotionJson(false, false, false, false, true), promotionJson(false, false, false, false, false, true)})
+        for (const auto &row : family["bindings"])
+            manifest["bindings"].push_back(row);
+    ASSERT_EQ(manifest["bindings"].size(), 20u);
+    fixture->files.write(mm8::promotionManifestPath, Blob::fromString(manifest.dump()));
+    const auto selected = fixture->load();
+    for (int event : {89, 738})
+        EXPECT_EQ(selected->promotionQuestBindings()->resolve(lichScope(event), fixture->program, source).promotion->target, target);
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(vampireScope(), fixture->program, source).promotion->target, target);
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(darkElfScope(), fixture->program, source).promotion->target, target);
 }

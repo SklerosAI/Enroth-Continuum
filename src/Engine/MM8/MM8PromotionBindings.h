@@ -17,7 +17,7 @@ class EvtProgram;
 
 namespace mm8 {
 
-enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE, DRAGON, DARK_ELF };
+enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE, DRAGON, DARK_ELF, LICH };
 
 struct PromotionQuestRouteSite {
     int nativeNpcId;
@@ -71,7 +71,7 @@ struct PromotionQuestTerminalItemRemoval {
     int instructionStep = 0;
 };
 
-/** Immutable mechanics of seven audited families, never a caller-supplied EVT adapter description. */
+/** Immutable mechanics of eight audited families, never a caller-supplied EVT adapter description. */
 struct PromotionQuestFamilyProfile {
     PromotionQuestFamily family;
     PromotionQuestRouteProfile initial;
@@ -92,6 +92,9 @@ struct PromotionQuestFamilyProfile {
     size_t promotionItemRemovalCount = 0;
     std::array<PromotionQuestTerminalItemRemoval, 2> terminalItemRemovals = {};
     size_t terminalItemRemovalCount = 0;
+    int recipientItem = 0; // Lich selected-body/held jar prechecks use the sealed original branch shape.
+    int initialRecipientItemMissingReplyStep = -1;
+    int followupRecipientItemMissingReplyStep = -1;
     int activeQuest;
     int visibleQuest; //0 without an independent quest-bit visibility condition.
     int completionQuest = 0;
@@ -115,6 +118,7 @@ struct PromotionQuestFamilyProfile {
     int followupMissingReplyStep;
     int followupSuccessReplyStep;
     int followupBlockStart = 6;
+    int followupBlockStride = 6;
     int followupQuestSubtractStep = -1; // Dark Elf clears its active quest before the later-member reward blocks.
     int bootstrapInstructionCount;
     int bootstrapReplyStep; //-1 without a bootstrap.
@@ -169,10 +173,10 @@ struct PromotionQuestParticipantBinding {
 };
 
 /**
- * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur, Vampire, Dragon and/or Dark Elf families.
+ * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur, Vampire, Dragon, Dark Elf and/or Lich families.
  * Exact selected decoded signatures of both global routes and actual NPC/room/map/column scope are owned by value.
  * No live globals, factory defaults, shadow aliases, quest effects, callbacks, RNG or class-file activation.
- * Each admitted family requires every compiled site of both routes, with independent explicit roles. Cleric, Minotaur and Vampire additionally seal their native bootstraps.
+ * Each admitted family requires every compiled site of both routes, with independent explicit roles. Cleric, Minotaur, Vampire and Lich additionally seal their native bootstraps.
  */
 class PromotionQuestBindingCatalog {
  public:

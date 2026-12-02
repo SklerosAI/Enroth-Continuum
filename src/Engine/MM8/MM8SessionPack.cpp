@@ -82,6 +82,10 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
             for (size_t gate = 0; gate < profile.initialItemGateCount; ++gate)
                 responses.push_back({profile.initial.eventId, profile.initialItemGates[gate].missingReplyStep});
         }
+        if (profile.recipientItem) {
+            responses.push_back({profile.initial.eventId, profile.initialRecipientItemMissingReplyStep});
+            responses.push_back({profile.followup.eventId, profile.followupRecipientItemMissingReplyStep});
+        }
         if (profile.initialAlternateReplyStep >= 0)
             responses.push_back({profile.initial.eventId, profile.initialAlternateReplyStep});
         if (profile.bootstrapEvent)

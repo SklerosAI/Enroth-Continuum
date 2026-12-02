@@ -38,6 +38,8 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         PromotionQuestRouteSite{66, MM8NpcTopicSurface::HOUSE, 178, 178, 28, 2, "d17.blv", 0, 62}};
     static constexpr std::array darkElfInitialSites = {PromotionQuestRouteSite{55, MM8NpcTopicSurface::STREET, 0, 0, 7, 1, "out07.odm", 0, 25}};
     static constexpr std::array darkElfFollowupSites = {PromotionQuestRouteSite{52, MM8NpcTopicSurface::HOUSE, 304, 304, 3, 2, "out03.odm", 304, 733}};
+    static constexpr std::array lichInitialSites = {PromotionQuestRouteSite{74, MM8NpcTopicSurface::HOUSE, 355, 355, 6, 0, "out06.odm", 355, 86}};
+    static constexpr std::array lichFollowupSites = {PromotionQuestRouteSite{75, MM8NpcTopicSurface::HOUSE, 360, 360, 6, 2, "out06.odm", 360, 738}};
     static constexpr PromotionQuestFamilyProfile knight{
         .family = PromotionQuestFamily::KNIGHT,
         .initial = {58, knightSites},
@@ -165,6 +167,26 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
         .followupBlockStart = 7, .followupQuestSubtractStep = 6,
         .bootstrapInstructionCount = 0, .bootstrapReplyStep = -1,
     };
+    static constexpr PromotionQuestFamilyProfile lich{
+        .family = PromotionQuestFamily::LICH,
+        .initial = {89, lichInitialSites}, .followup = {738, lichFollowupSites}, .bootstrapEvent = 86,
+        .nativeSourceClass = 0, .nativeTargetClass = 1, .promotionAward = 34, .honoraryAward = 35,
+        .questSubtractRecipient = PromotionQuestTerminalRecipientPolicy::PARTY_ALWAYS,
+        .initialItemGates = {PromotionQuestItemGate{611, 1, 2}, PromotionQuestItemGate{}}, .initialItemGateCount = 1,
+        .promotionItemRemovals = {PromotionQuestItemRemoval{628, 8}, PromotionQuestItemRemoval{}}, .promotionItemRemovalCount = 1,
+        .terminalItemRemovals = {PromotionQuestTerminalItemRemoval{611, 77}, PromotionQuestTerminalItemRemoval{}}, .terminalItemRemovalCount = 1,
+        .recipientItem = 628, .initialRecipientItemMissingReplyStep = 28, .followupRecipientItemMissingReplyStep = 25,
+        .activeQuest = 82, .visibleQuest = 0,
+        .observedTopics = {PromotionQuestTopicAddress{74, 0}, PromotionQuestTopicAddress{75, 2}}, .observedTopicCount = 2,
+        .initialTopicWrites = {PromotionQuestTopicWrite{{74, 0}, 742, 79}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
+        .promotionExperience = 35000, .honoraryExperience = 25000,
+        .initialInstructionCount = 81, .initialBlockStart = 31, .initialBlockStride = 9,
+        .initialLastHonoraryJumpTarget = 76, .initialQuestSubtractStep = 78,
+        .initialSuccessReplyStep = 30, .initialAlternateReplyStep = -1,
+        .followupInstructionCount = 56, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
+        .followupBlockStart = 27, .followupBlockStride = 7,
+        .bootstrapInstructionCount = 4, .bootstrapReplyStep = 0,
+    };
     switch (family) {
     case PromotionQuestFamily::KNIGHT: return knight;
     case PromotionQuestFamily::CLERIC: return cleric;
@@ -173,6 +195,7 @@ const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFam
     case PromotionQuestFamily::VAMPIRE: return vampire;
     case PromotionQuestFamily::DRAGON: return dragon;
     case PromotionQuestFamily::DARK_ELF: return darkElf;
+    case PromotionQuestFamily::LICH: return lich;
     default: throw Exception("MM8 promotion family is unsupported");
     }
 }
@@ -186,6 +209,7 @@ std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) no
     case 90: case 739: return PromotionQuestFamily::VAMPIRE;
     case 62: case 736: return PromotionQuestFamily::DRAGON;
     case 25: case 733: return PromotionQuestFamily::DARK_ELF;
+    case 89: case 738: return PromotionQuestFamily::LICH;
     default: return std::nullopt;
     }
 }
@@ -375,6 +399,23 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(initial, 13);
         opcode(initial, 14, EVENT_Exit);
         message(initial, 15);
+    } else if (profile.family == PromotionQuestFamily::LICH) {
+        selector(initial, 0, CHOOSE_PARTY);
+        variable(initial, 1, EVENT_Compare, VAR_PlayerItemInHands, 611, 4);
+        message(initial, 2);
+        opcode(initial, 3, EVENT_Exit);
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 4 + 5 * slot;
+            selector(initial, start, fixedTargets[slot]);
+            variable(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_NECROMANCER), start + 3);
+            jump(initial, start + 2, slot == 4 ? 30 : start + 5);
+            variable(initial, start + 3, EVENT_Compare, VAR_PlayerItemInHands, 628, slot == 3 ? 27 : slot == 4 ? 30 : start + 5);
+            if (slot < 4)
+                jump(initial, start + 4, 28);
+        }
+        message(initial, 28);
+        opcode(initial, 29, EVENT_Exit);
+        message(initial, 30);
     } else if (profile.family == PromotionQuestFamily::DARK_ELF) {
         message(initial, 0); // The rescue owns reachability; the reward has no additional visibility/item gate.
     } else {
@@ -417,6 +458,8 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         selector(initial, 63, CHOOSE_PARTY);
     if (profile.family == PromotionQuestFamily::DRAGON)
         selector(initial, 60, CHOOSE_PARTY);
+    if (profile.family == PromotionQuestFamily::LICH)
+        selector(initial, 76, CHOOSE_PARTY);
     variable(initial, profile.initialQuestSubtractStep, EVENT_Subtract, VAR_QBits_QuestsDone, profile.activeQuest);
     if (profile.family == PromotionQuestFamily::VAMPIRE)
         selector(initial, 67, CHOOSE_PARTY); // Q80 subtraction is still under the fixed fifth selector.
@@ -446,14 +489,29 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
     message(followup, 5);
     if (profile.followupQuestSubtractStep >= 0)
         variable(followup, profile.followupQuestSubtractStep, EVENT_Subtract, VAR_QBits_QuestsDone, profile.activeQuest);
+    if (profile.family == PromotionQuestFamily::LICH) {
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 6 + 5 * (slot - 1);
+            selector(followup, start, fixedTargets[slot]);
+            variable(followup, start + 1, EVENT_Compare, VAR_Class, sourceClass, start + 3);
+            jump(followup, start + 2, slot == 4 ? 25 : start + 5);
+            variable(followup, start + 3, EVENT_Compare, VAR_PlayerItemInHands, 628, slot == 3 ? 24 : slot == 4 ? 27 : start + 5);
+            if (slot < 4)
+                jump(followup, start + 4, 25);
+        }
+        message(followup, 25);
+        opcode(followup, 26, EVENT_Exit);
+    }
     for (int slot = 1; slot < 5; ++slot) {
-        const int start = profile.followupBlockStart + 6 * (slot - 1);
+        const int start = profile.followupBlockStart + profile.followupBlockStride * (slot - 1);
         selector(followup, start, fixedTargets[slot]);
         variable(followup, start + 1, EVENT_Compare, VAR_Class, sourceClass, start + 4);
         variable(followup, start + 2, EVENT_Add, VAR_Award, profile.honoraryAward);
-        jump(followup, start + 3, start + 6);
+        jump(followup, start + 3, start + profile.followupBlockStride);
         variable(followup, start + 4, EVENT_Set, VAR_Class, targetClass);
         variable(followup, start + 5, EVENT_Add, VAR_Award, profile.promotionAward);
+        if (profile.recipientItem)
+            variable(followup, start + 6, EVENT_Subtract, VAR_PlayerItemInHands, profile.recipientItem);
     }
     opcode(followup, profile.followupInstructionCount - 1, EVENT_Exit);
     if (profile.bootstrapEvent) {
@@ -466,7 +524,7 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         requireBinding(result[2][2].operands ==
                        std::array<int, 3>{site.nativeNpcId, site.topicSlot, profile.initial.eventId},
                        "native bootstrap continuation");
-        if (profile.family == PromotionQuestFamily::VAMPIRE)
+        if (profile.family == PromotionQuestFamily::VAMPIRE || profile.family == PromotionQuestFamily::LICH)
             opcode(result[2], 3, EVENT_Exit);
     }
     return result;
@@ -505,7 +563,7 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
     size_t maximumDefinitions = 0;
     for (auto family : {PromotionQuestFamily::KNIGHT, PromotionQuestFamily::CLERIC, PromotionQuestFamily::TROLL,
                        PromotionQuestFamily::MINOTAUR, PromotionQuestFamily::VAMPIRE, PromotionQuestFamily::DRAGON,
-                       PromotionQuestFamily::DARK_ELF}) {
+                       PromotionQuestFamily::DARK_ELF, PromotionQuestFamily::LICH}) {
         const auto &profile = promotionQuestFamilyProfile(family);
         maximumDefinitions += profile.initial.sites.size() + profile.followup.sites.size();
     }

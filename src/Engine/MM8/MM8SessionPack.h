@@ -19,7 +19,7 @@ namespace mm8 {
  * native-appearance recruits into a detached candidate. No references to caller inputs escape; caller publishes
  * only the returned bundle. Supplied class/recruit/fork/binding owners are forbidden on this path.
  * Active bindings additionally require the authored first-family NPC/topic/map/program and selected reply text.
- * Missing bindings remain inactive, not a persisted required capability. No globals, callbacks, RNG or Party writes.
+ * Missing bindings remain inactive, not a persisted required capability. No live-engine access, callbacks, RNG or Party writes.
  */
 std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, const MM8SessionResourceInputs &base,
     const FileSystem &files, const ClassFormNativeContext &nativeClasses, const EvtProgram &globalProgram,

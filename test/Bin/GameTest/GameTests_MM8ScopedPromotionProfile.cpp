@@ -243,7 +243,6 @@ void assertQuestProfileState(const Party &party, bool followed) {
     const auto &order = followed ? followupOrder : initialOrder;
     for (size_t slot = 0; slot < order.size(); ++slot)
         EXPECT_EQ(party.pCharacters.rosterIdAt(slot), order[slot]);
-    EXPECT_EQ(party.activeCharacterIndex(), followed ? 1u : 0u);
     EXPECT_FALSE(party.pCharacters.activeIndexForRoster(49));
     EXPECT_FALSE(party.pCharacters.activeIndexForRoster(followed ? 11 : 51));
     EXPECT_TRUE(party.pCharacters.mm8FirstHirePaid(50));
@@ -289,8 +288,10 @@ void assertQuestProfileState(const Party &party, bool followed) {
     expectVacantQuestItem(party.pPickedItem, 79, 89);
 }
 
-void assertQuestLiveRules(bool followed) {
+void assertQuestLiveRules(bool followed, size_t expectedActive) {
     assertQuestProfileState(*pParty, followed);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    EXPECT_EQ(pParty->activeCharacterIndex(), expectedActive);
     const auto &hero = pParty->pCharacters.rosterAt(0);
     EXPECT_EQ(hero.getActualSkillValue(SKILL_ALCHEMY), CombinedSkillValue(15, MASTERY_GRANDMASTER));
     for (size_t roster : {size_t{49}, size_t{50}, size_t{51}}) {
@@ -389,7 +390,7 @@ GAME_TEST(MM8ScopedPromotionProfile, DISABLED_WriteProfile) {
     game.runGameRoutine(initializeQuestProfile);
     enterAuthoredPromotionHouse(game);
     pressPromotionChoice(game, initialPromotionTopic);
-    assertQuestLiveRules(false);
+    assertQuestLiveRules(false, 0);
     closeQuestHouse(game);
     saveClassProfile(game, false);
     assertQuestPacket("save000.mm8", false);
@@ -404,12 +405,12 @@ GAME_TEST(MM8ScopedPromotionProfile, DISABLED_ContinueProfile) {
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
     loadClassProfile(game, "save000.mm8");
-    assertQuestLiveRules(false);
+    assertQuestLiveRules(false, 0);
     EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
     game.runGameRoutine([&] { setQuestProfileOrder(followupOrder, 1); });
     enterAuthoredPromotionHouse(game);
     pressPromotionChoice(game, recurringPromotionTopic);
-    assertQuestLiveRules(true);
+    assertQuestLiveRules(true, 1);
     closeQuestHouse(game);
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick(5);
@@ -427,7 +428,7 @@ GAME_TEST(MM8ScopedPromotionProfile, DISABLED_VerifyRetainedProfile) {
     const auto backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
     loadClassProfile(game, "quicksave0.mm8");
-    assertQuestLiveRules(true);
+    assertQuestLiveRules(true, 0); // Reload selects the first member who can act; selection is live UI state.
     EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
     const auto retained = retainMM8SessionPacket(*pParty);
     ASSERT_TRUE(retained);

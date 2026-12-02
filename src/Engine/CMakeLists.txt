@@ -26,6 +26,7 @@ set(ENGINE_SOURCES
         MM8/MM8CharacterClass.cpp
         MM8/MM8PromotionBindings.cpp
         MM8/MM8PromotionQuestStage.cpp
+        MM8/MM8PromotionQuest.cpp
         MM8/MM8QuestMutationSource.cpp
         MM8/MM8SpecialJump.cpp
         Mods/ArcomageArtifacts.cpp
@@ -61,6 +62,7 @@ set(ENGINE_HEADERS
         MM8/MM8CharacterClass.h
         MM8/MM8PromotionBindings.h
         MM8/MM8PromotionQuestStage.h
+        MM8/MM8PromotionQuest.h
         MM8/MM8QuestMutationSource.h
         MM8/MM8SpecialJump.h
         ArenaEnumFunctions.h

@@ -17,6 +17,9 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   - Chest trap damage is much too high. One failed chest disarm nearly kills the party in the first dungeon.
     The dungeon, party defenses and trap parameters are not yet recorded. Check native trap scaling separately from
     falling. See [items](mm6-characters-items-spells.md).
+  - Signs, torches and hanging decorations have oversized movement-collision areas that snag the party.
+    This is reported as getting stuck while moving, rather than an oversized mouse-picking target. Reproduce the
+    obstruction and check native collision bounds. See [travel and maps](mm6-travel-and-maps.md).
   - A picked-up item cannot be placed back into a chest. See [items](mm6-characters-items-spells.md).
   - Clicking an inventory item while holding another item does not swap the two items. See
     [items](mm6-characters-items-spells.md).

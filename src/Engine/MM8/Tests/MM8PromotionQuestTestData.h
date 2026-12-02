@@ -1,0 +1,141 @@
+#pragma once
+
+#include <array>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Engine/Evt/EvtInstruction.h"
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/MM8/MM8PromotionBindings.h"
+
+namespace {
+
+// Typed synthetic contract fixtures: no native bytecode, resource text, live NPC/provider or game session.
+struct QuestScripts {
+    std::array<EvtInstruction, 62> initial;
+    std::array<EvtInstruction, 31> followup;
+
+    QuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        auto var = [](auto &route, int step, EvtOpcode opcode, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = opcode;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        auto jmp = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        var(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 73, 3);
+        for (int step : {1, 3}) {
+            initial[step].opcode = EVENT_SetCanShowDialogItem;
+            initial[step].data.can_show_npc_dialogue = step == 3;
+            initial[step + 1].opcode = EVENT_EndCanShowDialogItem;
+        }
+        who(initial, 5, CHOOSE_PARTY);
+        var(initial, 6, EVENT_Compare, VAR_PlayerItemInHands, 539, 9);
+        text(initial, 7, 101);
+        var(initial, 9, EVENT_Compare, VAR_QBits_QuestsDone, 22, 12);
+        text(initial, 10, 102);
+        jmp(initial, 11, 13);
+        text(initial, 12, 103);
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 13 + 9 * slot;
+            who(initial, start, targets[slot]);
+            var(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_KNIGHT), start + 5);
+            var(initial, start + 2, EVENT_Add, VAR_Experience, 35000);
+            var(initial, start + 3, EVENT_Add, VAR_Award, 24);
+            jmp(initial, start + 4, start + 9);
+            var(initial, start + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_CHAMPION));
+            var(initial, start + 6, EVENT_Add, VAR_Experience, 50000);
+            var(initial, start + 7, EVENT_Add, VAR_Award, 23);
+            var(initial, start + 8, EVENT_Subtract, VAR_PlayerItemInHands, 539);
+        }
+        var(initial, 58, EVENT_Subtract, VAR_QBits_QuestsDone, 70);
+        for (int step : {59, 60}) {
+            initial[step].opcode = EVENT_SetNPCTopic;
+            initial[step].data.npc_topic_descr = {step == 59 ? 19 : 65, 2, 735};
+        }
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 23, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 24, 5);
+        text(followup, 3, 201);
+        text(followup, 5, 202);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 6 + 6 * (slot - 1);
+            who(followup, start, targets[slot]);
+            var(followup, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_KNIGHT), start + 4);
+            var(followup, start + 2, EVENT_Add, VAR_Award, 24);
+            jmp(followup, start + 3, start + 6);
+            var(followup, start + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_CHAMPION));
+            var(followup, start + 5, EVENT_Add, VAR_Award, 23);
+        }
+    }
+
+    EvtProgram program() const {
+        EvtProgram result;
+        for (const auto &ir : initial)
+            result.add(58, ir);
+        for (const auto &ir : followup)
+            result.add(735, ir);
+        return result;
+    }
+};
+
+mm8::ClassFormNativeContext nativeContext() {
+    mm8::ClassFormNativeContext result;
+    for (int cls = 0; cls < mm8::kClassCount; ++cls) {
+        result.names[cls] = "Synthetic native";
+        result.classes.manaAttribute[cls] = mm8::ManaAttribute::None;
+        for (auto &stat : result.classes.startingStats[cls])
+            stat = {13, 25, 1, 1};
+    }
+    return result;
+}
+
+const mm8::ClassFormIdentity source{4, mm8::ClassFormRef{"example:dragoon", 1}};
+const mm8::ClassFormIdentity target{7, mm8::ClassFormRef{"example:promoted", 2}};
+const mm8::ClassFormIdentity honorary{4, mm8::ClassFormRef{"example:scholar", 3}};
+
+mm8::ClassFormCatalog forms(bool edges = true) {
+    const auto context = nativeContext();
+    const mm8::ClassFormCatalog native(GameTitle::MM8, context, {});
+    std::vector<mm8::ClassFormDefinition> definitions;
+    for (const auto &identity : {source, target, honorary})
+        definitions.push_back({identity, native.resolve(identity.nativeShadow).rules, {}});
+    definitions[0].promotions = {{target}, {{5, std::nullopt}}};
+    if (!edges)
+        definitions[0].promotions.clear();
+    return mm8::ClassFormCatalog(GameTitle::MM8, context, definitions);
+}
+
+mm8::PromotionQuestScope scope(int eventId = 58) {
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 19, MM8NpcTopicSurface::HOUSE, 179, 179, 27, 2, "d16.blv"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> bindings() {
+    using enum mm8::PromotionQuestRole;
+    return {{scope(), {{source, PROMOTION_QUEST_ROLE_PROMOTE, target}, {honorary, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
+                      {target, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt}}},
+        {scope(735), {{target, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt}, {source, PROMOTION_QUEST_ROLE_PROMOTE, target},
+                      {honorary, PROMOTION_QUEST_ROLE_HONORARY, std::nullopt}}}};
+}
+
+} // namespace

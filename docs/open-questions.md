@@ -14,6 +14,9 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
   - Shop and house exits are missing their exit sounds and voice lines. See [houses and services](mm6-houses-and-services.md).
   - Fall damage is much too high. Reproduce the height, party state and landing rules before changing balance.
     See [combat and monsters](mm6-combat-and-monsters.md).
+  - Chest trap damage is much too high. One failed chest disarm nearly kills the party in the first dungeon.
+    The dungeon, party defenses and trap parameters are not yet recorded. Check native trap scaling separately from
+    falling. See [items](mm6-characters-items-spells.md).
   - A picked-up item cannot be placed back into a chest. See [items](mm6-characters-items-spells.md).
   - Clicking an inventory item while holding another item does not swap the two items. See
     [items](mm6-characters-items-spells.md).

@@ -4251,8 +4251,11 @@ void Character::PlayAwardSound() {
 
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_Anim() {
-    int playerIndex = characterIndex();
-    spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, playerIndex);
+    // Native MM8 events can target retained roster0 while it is inactive and has no occupied portrait.
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+        int playerIndex = characterIndex();
+        spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, playerIndex);
+    }
     PlayAwardSound();
 }
 
@@ -4271,8 +4274,10 @@ void Character::SetSkillReaction() {
 
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_Anim97() {
-    int playerIndex = characterIndex();
-    spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, playerIndex);
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+        int playerIndex = characterIndex();
+        spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, playerIndex);
+    }
     PlayAwardSound();
 }
 
@@ -4294,8 +4299,10 @@ void Character::AddSkillByEvent(Skill skill, int level, Mastery mastery) {
 
 //----- (new function) --------------------------------------------------------
 void Character::PlayAwardSound_AnimSubtract() {
-    int playerIndex = characterIndex();
-    spell_fx_renderer->SetPlayerBuffAnim(SPELL_STAT_DECREASE, playerIndex);
+    if (engine->gameTitle() != GameTitle::MM8 || std::ranges::any_of(pParty->pCharacters, [this](const Character &character) { return &character == this; })) {
+        int playerIndex = characterIndex();
+        spell_fx_renderer->SetPlayerBuffAnim(SPELL_STAT_DECREASE, playerIndex);
+    }
     PlayAwardSound();
 }
 

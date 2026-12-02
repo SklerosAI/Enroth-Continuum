@@ -755,8 +755,12 @@ void Game::processQueuedMessages() {
                 assert(pDialogueWindow && pDialogueWindow->eWindowType == WINDOW_INDOOR_ENTRY_EXIT);
                 GUIWindow_IndoorEntryExit *window = static_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get());
                 EvtContinuation continuation = window->continuation();
-                auto npcOwner = window->takeNpcContinuationOwner();
                 const bool npcContinuation = continuation.context.mm8NpcTopic.has_value();
+                if (!npcContinuation && !isMM8ClassEventAdmitted(continuation.context)) {
+                    engine->_statusBar->setEvent("This event is unavailable for the current party.");
+                    continue;
+                }
+                auto npcOwner = window->takeNpcContinuationOwner();
                 if (npcContinuation && (!npcOwner || !npcOwner->consume(continuation))) {
                     engine->_statusBar->setEvent("This conversation is no longer available.");
                     continue;

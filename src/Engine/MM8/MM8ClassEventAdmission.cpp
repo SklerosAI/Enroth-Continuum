@@ -16,7 +16,10 @@ bool writesNativeClass(std::span<const EvtInstruction> function) {
 
 bool admitsNativeClassEvent(std::span<const EvtInstruction> function, std::span<const uint8_t> registeredForms,
                            std::span<const size_t> occupied, bool fixEmptyTargets) {
-    if (!writesNativeClass(function) || std::ranges::none_of(registeredForms, [](uint8_t value) { return value != 0; }))
+    if (!writesNativeClass(function))
+        return true;
+    const bool hasRegistered = std::ranges::any_of(registeredForms, [](uint8_t value) { return value != 0; });
+    if (!hasRegistered)
         return true;
     for (size_t roster : occupied)
         if (roster >= registeredForms.size() || registeredForms[roster])

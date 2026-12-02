@@ -203,14 +203,37 @@ and changed factory defaults preserve saved characters, learning, wounds, reward
 Missing/incompatible required class providers refuse before older-backup substitution and preserve both files.
 These controls use native-compatible startup manifests and explicitly selected copied test class providers.
 
-Ordinary class manifest/quest-pack startup, additional promotion-family bindings and arbitrary model registration
-remain separate acceptance gates.
+Ordinary class/quest-pack startup now constructs one checked candidate from the selected profile files before
+publishing session resources. Its ordinary-file gameplay and durability acceptance is in progress. Additional
+promotion families and arbitrary model registration remain separate acceptance gates.
 Native-compatible recruits remain the available path.
 
-### Detached class-file authoring contract
+### Ordinary class-pack admission
 
-The strict parser recognizes `mods/mm8/classes.json` in an explicitly supplied filesystem. Runtime activation remains
-pending. A missing file creates a native-only catalog. A present malformed, oversized or unsupported file refuses.
+Startup reads `mods/mm8/classes.json`, `recruits.json` and optional `promotions.json` into one detached resource
+candidate. The same loaded class catalog supplies recruit factories and live rules. Present malformed files refuse
+the candidate; absent class/recruit files retain native/empty defaults. Missing promotion bindings leave the audited
+registered quest unavailable without preventing a compatible saved character from loading.
+
+Promotion files use version 1, game `mm8`, contract `native-knight-champion-house-v1` and a `bindings` array. Each
+binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
+house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes are required when active.
+Registered source identities include native shadow, form ID and version. `promote` requires an exact declared target;
+`honorary` forbids a target. The selected program, map, authored NPC source, frozen topic domains and reply resources
+validate before the candidate is returned. Live NPC edits do not admit new scope.
+
+Unsupported class-writing event functions refuse before their first instruction when a registered character could
+participate. The conservative domain includes occupied members, optional legacy storage zero and native recruits
+the function could add. Owned continuations recheck before confirmation effects. Native-only potential recipients
+and compare-only functions keep their existing behavior. Other promotion families still require their own adapters.
+
+Inn factories support registered classes with native appearances. The starting-protagonist picker retains native
+choices. Configured Inn previews show the resolved class name/description within bounded text areas before admission.
+
+### Class-file authoring contract
+
+The strict parser recognizes `mods/mm8/classes.json` in the selected profile filesystem. A missing file creates a
+native-only catalog. A present malformed, oversized or unsupported file refuses.
 The parser accepts at most 1 MiB and depth 32, rejects duplicate and unknown JSON properties and checks numeric types
 before narrowing them.
 

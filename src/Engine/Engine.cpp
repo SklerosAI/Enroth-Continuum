@@ -18,6 +18,7 @@
 #include "Engine/MM8/MM8HazardRules.h"
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionPack.h"
 #include "Engine/Snapshots/MM8NpcResources.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
@@ -1110,14 +1111,11 @@ void Engine::SecondaryInitialization() {
             classContext.names[native] = localization->className(cls);
             classContext.descriptions[native] = localization->classDescription(cls);
         }
-        const mm8::ClassFormCatalog classForms(GameTitle::MM8, classContext, {});
-        mm8::CustomRecruitRules recruitRules;
-        recruitRules.classForms = classForms;
         MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
             *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
             makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, houseTable)};
-        inputs.classForms = &*recruitRules.classForms;
-        _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8, inputs, *ufs, recruitRules);
+        _mm8SessionResources = mm8::loadMM8SessionPack(GameTitle::MM8, inputs, *ufs, classContext,
+            engine->_globalEventMap, pNPCTopics);
     }
 }
 

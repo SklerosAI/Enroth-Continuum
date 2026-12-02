@@ -7,8 +7,9 @@
 #include <utility>
 #include <vector>
 
-#include "Testing/Game/GameTest.h"
+#include "Testing/Extensions/ThrowingAssertions.h"
 
+#include "Engine/Components/Control/EngineController.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Outdoor.h"

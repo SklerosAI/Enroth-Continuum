@@ -193,7 +193,7 @@ GAME_TEST(MM8Cannons, ActualClickedBallReachesEligibleImpactWithControlledPartyI
     }
     test.stopTaping();
     ASSERT_TRUE(impacted) << "Actual native cannon flight did not reach the controlled Party interception";
-    EXPECT_CONTAINS(soundTape, static_cast<SoundId>(4));
+    EXPECT_CONTAINS(soundTape.flatten(), static_cast<SoundId>(4));
     EXPECT_TRUE(attackList.empty()); // The normal world frame consumed the deferred damage queue.
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
 }

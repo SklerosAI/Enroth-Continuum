@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -11,8 +12,10 @@
 
 #include "MM8PromotionTestHelpers.h"
 
+#include "Engine/AssetsManager.h"
 #include "Engine/Data/SoundEnums.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
@@ -32,6 +35,7 @@
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 
+#include "GUI/GUIFont.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UICharacter.h"
@@ -606,6 +610,36 @@ GAME_TEST(MM8ScopedPromotions, DISABLED_AuthoredPromotionReplyAndRegisteredSheet
         EXPECT_TRUE(std::ranges::any_of(houseQuads, [slot](const DrawnQuad &quad) {
             return quad.position == mm8HudPortraitPosition(slot) && quad.texture.starts_with("pc");
         })) << slot;
+    // Check the actual submitted wrapped reply, not a second call to the production wrapping function.
+    ASSERT_NE(ui_leather_mm7, nullptr);
+    const auto leather = std::ranges::find(houseQuads, ui_leather_mm7->name(), &DrawnQuad::texture);
+    ASSERT_NE(leather, houseQuads.end());
+    GUIFont *replyFont = assets->pFontArrus.get();
+    ASSERT_NE(replyFont, nullptr);
+    // This selected native reply fits the normal Arrus body font; no small-font fallback obscures its metrics.
+    ASSERT_LE(replyFont->CalcTextHeight(reply, ui_leather_mm7->width(), 12) + 7, 344);
+    const auto withoutWhitespace = [](std::string value) {
+        std::erase_if(value, [](char c) { return c == ' ' || c == '\n' || c == '\r' || c == '\t'; });
+        return value;
+    };
+    const auto houseText = text.flatten();
+    const auto drawnReply = std::ranges::find_if(houseText, [&](const DrawnText &line) {
+        return line.position.x == 12 && line.position.y < 352 &&
+            withoutWhitespace(line.text) == withoutWhitespace(reply);
+    });
+    ASSERT_NE(drawnReply, houseText.end()); // Complete native content survives wrapping, without truncation.
+    EXPECT_NE(drawnReply->text.find('\n'), std::string::npos);
+    const int panelRight = leather->position.x + ui_leather_mm7->width();
+    std::string_view remaining(drawnReply->text);
+    while (!remaining.empty()) {
+        const size_t end = remaining.find_first_of("\r\n");
+        const auto line = remaining.substr(0, end);
+        ASSERT_EQ(line.find('\t'), std::string_view::npos); // This prose fixture has no separate table columns.
+        EXPECT_LE(drawnReply->position.x + replyFont->GetLineWidth(line), panelRight);
+        if (end == std::string_view::npos)
+            break;
+        remaining.remove_prefix(end + 1);
+    }
     EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
     EXPECT_EQ(current_npc_text, reply);
     EXPECT_FALSE(window->isVisible());

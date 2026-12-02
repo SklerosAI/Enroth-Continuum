@@ -24,6 +24,8 @@ set(ENGINE_SOURCES
         MM8/MM8Arena.cpp
         MM8/MM8Currency.cpp
         MM8/MM8CharacterClass.cpp
+        MM8/MM8PromotionBindings.cpp
+        MM8/MM8PromotionQuestStage.cpp
         MM8/MM8SpecialJump.cpp
         Mods/ArcomageArtifacts.cpp
         Mods/MinotaurItemArt.cpp
@@ -56,6 +58,8 @@ set(ENGINE_HEADERS
         MM8/MM8Arena.h
         MM8/MM8Currency.h
         MM8/MM8CharacterClass.h
+        MM8/MM8PromotionBindings.h
+        MM8/MM8PromotionQuestStage.h
         MM8/MM8SpecialJump.h
         ArenaEnumFunctions.h
         ArenaEnums.h
@@ -165,6 +169,12 @@ if(OE_BUILD_TESTS)
     target_link_libraries(test_engine_atomic_save PUBLIC testing_unit engine)
     target_check_style(test_engine_atomic_save)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_atomic_save)
+
+    add_library(test_engine_mm8_promotion_quests OBJECT
+        MM8/Tests/MM8PromotionBindings_ut.cpp MM8/Tests/MM8PromotionQuestStage_ut.cpp)
+    target_link_libraries(test_engine_mm8_promotion_quests PUBLIC testing_unit engine)
+    target_check_style(test_engine_mm8_promotion_quests)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_promotion_quests)
 
     set(TEST_ENGINE_SOURCES
             Tests/Mm7TextRu_ut.cpp

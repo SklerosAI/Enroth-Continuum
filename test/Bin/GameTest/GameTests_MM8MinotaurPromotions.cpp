@@ -128,13 +128,13 @@ class Feedback : public EngineCallObserver {
             ++newQuestReactions;
             _awaitingQuestAnimation = true;
             // Presentation-only probe: isolate which occupied portrait receives the following new-quest animation.
-            for (auto &animation : spell_fx_renderer->pCharacterBuffs)
+            for (auto &animation : engine->spell_fx_renedrer->pCharacterBuffs)
                 animation.bRender = false;
         }
         if (call == CALL_PLAY_SOUND && type == typeid(SoundId) && *static_cast<const SoundId *>(data) == mm8::kEventRewardSound) {
             if (_awaitingQuestAnimation) {
-                for (size_t slot = 0; slot < spell_fx_renderer->pCharacterBuffs.size(); ++slot)
-                    if (spell_fx_renderer->pCharacterBuffs[slot].bRender) {
+                for (size_t slot = 0; slot < engine->spell_fx_renedrer->pCharacterBuffs.size(); ++slot)
+                    if (engine->spell_fx_renedrer->pCharacterBuffs[slot].bRender) {
                         EXPECT_EQ(questCarrier, -1);
                         questCarrier = static_cast<int>(slot);
                     }

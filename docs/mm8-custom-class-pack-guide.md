@@ -1,0 +1,421 @@
+# MM8 custom class pack guide
+
+Create a local MM8 class and recruit pack using native appearances and the supported Knight promotion quest binding.
+
+## Choose the profile and runtime
+
+Use the title-locked MM8 helper from the [current source build](build-and-dev-setup.md) with an explicit persistent
+profile. The separately installed MM8 preview is older and unchanged. Protagonist selection at new game remains native.
+Registered forms enter through configured recruits and the Adventurer's Inn.
+
+From the repository root, create a separate MM8 profile folder:
+
+```sh
+mkdir -p "$HOME/Library/Application Support/Enroth Continuum/Profiles/MM8-Custom/mods/mm8"
+```
+
+Save the three complete examples below at these paths inside that profile:
+
+| File | Purpose |
+|---|---|
+| `mods/mm8/classes.json` | Class rules, identities and available promotion edges. |
+| `mods/mm8/recruits.json` | Initial character definitions and independently retained instances. |
+| `mods/mm8/promotions.json` | Explicit participation in the supported native quest contract. |
+
+Then launch the source-built helper, replacing the data path with your own MM8 game-data folder:
+
+```sh
+build/src/Bin/OpenEnroth/MM8.app/Contents/MacOS/MM8 \
+  --data-path "/absolute/path/to/MM8 game data" \
+  --user-path "$HOME/Library/Application Support/Enroth Continuum/Profiles/MM8-Custom"
+```
+
+The profile and game-data folders must be separate. Use a dedicated MM8 profile, separate from MM6 and MM7. Without
+`--user-path`, this helper uses its RAM-only preview. Close the helper before editing pack files and restart to load
+the new immutable definitions. It creates the MM8 profile marker itself.
+
+## Keep the identities distinct
+
+| Identity | Example | Meaning |
+|---|---|---|
+| Class form | `test.pack:base`, version `11` | A rules definition, separate from the native class byte. |
+| Recruit definition | `test.pack:adept`, version `1` | Defaults for creating a new character body. |
+| Recruit instance | `test.pack:alpha` | One retained person in a campaign. Its `version` names its definition version. |
+| File schema | Top-level `version: 1` | The JSON format, independent of the identities above. |
+
+Use stable lowercase namespaced IDs. The `mm8` namespace is reserved. A form's `nativeShadow` is its existing MM8
+storage class. `nativeTemplate` copies native rule defaults before applying overrides. Neither supplies the form's
+identity or an automatic custom promotion.
+
+Definitions supply defaults only when a new body is created. Loading or rehiring retains the saved character's name,
+level, wounds, learned skills, inventory, class reference and hire receipt. Reordering the JSON or adding another
+instance does not renumber saved characters. The native fifty remain intact, and the occupied party still holds at
+most five members.
+
+Keep every ID and version required by an existing campaign available. Treat a form ID/version as a compatibility
+promise. For a breaking variant, create a new ID and keep the old definition installed for old saves. Each catalog
+admits one version per ID, so adding two versions of the same ID is not a migration. There is no automatic migration
+of retained characters to new rules or replacement instances.
+
+## Complete example pack
+
+These are independently authored, mechanically explicit examples used by the ordinary-file controls. Their generous
+stats, skill points and class growth are fixtures for exercising the systems, not a balanced Dragoon design.
+[MM7 Dragoon](mm7-dragoon.md) supplies a mechanics reference for designing your own class.
+
+The base form allows Fire through Grandmaster with an effective rank ceiling of 60, disables Sword and permits Axe
+through Grandmaster. Its promotion changes growth while preserving current HP/SP and learned skills. Only item 504
+is enabled from the restricted-artifact allowlist. Other rule defaults come from the declared native templates.
+Both recruits begin wounded, with Axe at Novice rank 1, no known spells and empty equipment.
+
+### classes.json
+
+```json
+{
+  "version": 1,
+  "game": "mm8",
+  "forms": [
+    {
+      "id": "test.pack:base",
+      "version": 11,
+      "nativeShadow": 4,
+      "nativeTemplate": 4,
+      "name": "Pack arcanist",
+      "description": "An independently authored ordinary class-pack form.",
+      "rules": {
+        "hpBase": 123,
+        "hpPerLevel": 7,
+        "spBase": 31,
+        "spPerLevel": 4,
+        "manaAttribute": "intellect",
+        "trainingFactor": 7,
+        "allowedRestrictedArtifacts": [
+          504
+        ],
+        "skills": [
+          {
+            "skill": 12,
+            "starting": 0,
+            "masteryCap": 4,
+            "effectiveRankCap": 60
+          },
+          {
+            "skill": 1,
+            "starting": 0,
+            "masteryCap": 0
+          },
+          {
+            "skill": 3,
+            "starting": 0,
+            "masteryCap": 4
+          }
+        ]
+      },
+      "promotions": [
+        {
+          "nativeShadow": 5,
+          "id": "test.pack:promoted",
+          "version": 11,
+          "vitals": "preserve-current"
+        }
+      ]
+    },
+    {
+      "id": "test.pack:promoted",
+      "version": 11,
+      "nativeShadow": 5,
+      "nativeTemplate": 5,
+      "name": "Pack archon",
+      "description": "An independently authored ordinary class-pack form.",
+      "rules": {
+        "hpBase": 140,
+        "hpPerLevel": 8,
+        "spBase": 40,
+        "spPerLevel": 5,
+        "manaAttribute": "intellect",
+        "trainingFactor": 7,
+        "allowedRestrictedArtifacts": [
+          504
+        ],
+        "skills": [
+          {
+            "skill": 12,
+            "starting": 0,
+            "masteryCap": 4,
+            "effectiveRankCap": 60
+          },
+          {
+            "skill": 1,
+            "starting": 0,
+            "masteryCap": 0
+          },
+          {
+            "skill": 3,
+            "starting": 0,
+            "masteryCap": 4
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+### recruits.json
+
+The two definitions share the base form but have separate versions and starting progression. Their two instance IDs
+create independent people. `equipment: "none"` is the supported initial-equipment policy. The portrait and voice
+references reuse existing MM8 assets.
+
+```json
+{
+  "version": 1,
+  "game": "mm8",
+  "definitions": [
+    {
+      "id": "test.pack:adept",
+      "version": 1,
+      "name": "Alpha",
+      "nativeClass": 4,
+      "portrait": 0,
+      "voice": 0,
+      "equipment": "none",
+      "level": 3,
+      "birthYear": 1156,
+      "experience": 6000,
+      "skillPoints": 100,
+      "stats": [
+        30,
+        30,
+        30,
+        30,
+        30,
+        30,
+        30
+      ],
+      "skills": [
+        {
+          "skill": 3,
+          "level": 1,
+          "mastery": 1
+        }
+      ],
+      "spells": [],
+      "health": 19,
+      "mana": 20,
+      "hireCost": 50,
+      "classForm": {
+        "id": "test.pack:base",
+        "version": 11
+      }
+    },
+    {
+      "id": "test.pack:companion",
+      "version": 2,
+      "name": "Beta",
+      "nativeClass": 4,
+      "portrait": 0,
+      "voice": 0,
+      "equipment": "none",
+      "level": 4,
+      "birthYear": 1156,
+      "experience": 10000,
+      "skillPoints": 100,
+      "stats": [
+        30,
+        30,
+        30,
+        30,
+        30,
+        30,
+        30
+      ],
+      "skills": [
+        {
+          "skill": 3,
+          "level": 1,
+          "mastery": 1
+        }
+      ],
+      "spells": [],
+      "health": 19,
+      "mana": 20,
+      "hireCost": 50,
+      "classForm": {
+        "id": "test.pack:base",
+        "version": 11
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "test.pack:alpha",
+      "definition": "test.pack:adept",
+      "version": 1
+    },
+    {
+      "id": "test.pack:beta",
+      "definition": "test.pack:companion",
+      "version": 2
+    }
+  ]
+}
+```
+
+### promotions.json
+
+Both routes declare independent participant policies. The base form takes its exact declared promotion edge. An
+already promoted form participates as honorary and keeps its identity.
+
+```json
+{
+  "version": 1,
+  "game": "mm8",
+  "contract": "native-knight-champion-house-v1",
+  "bindings": [
+    {
+      "scope": {
+        "source": "global",
+        "eventId": 58,
+        "nativeNpcId": 19,
+        "surface": "house",
+        "surfaceHouseId": 179,
+        "npcHouseId": 179,
+        "loadedMapId": 27,
+        "topicSlot": 2,
+        "mapFilename": "d16.blv"
+      },
+      "participants": [
+        {
+          "source": {
+            "nativeShadow": 4,
+            "id": "test.pack:base",
+            "version": 11
+          },
+          "role": "promote",
+          "target": {
+            "nativeShadow": 5,
+            "id": "test.pack:promoted",
+            "version": 11
+          }
+        },
+        {
+          "source": {
+            "nativeShadow": 5,
+            "id": "test.pack:promoted",
+            "version": 11
+          },
+          "role": "honorary"
+        }
+      ]
+    },
+    {
+      "scope": {
+        "source": "global",
+        "eventId": 735,
+        "nativeNpcId": 19,
+        "surface": "house",
+        "surfaceHouseId": 179,
+        "npcHouseId": 179,
+        "loadedMapId": 27,
+        "topicSlot": 2,
+        "mapFilename": "d16.blv"
+      },
+      "participants": [
+        {
+          "source": {
+            "nativeShadow": 4,
+            "id": "test.pack:base",
+            "version": 11
+          },
+          "role": "promote",
+          "target": {
+            "nativeShadow": 5,
+            "id": "test.pack:promoted",
+            "version": 11
+          }
+        },
+        {
+          "source": {
+            "nativeShadow": 5,
+            "id": "test.pack:promoted",
+            "version": 11
+          },
+          "role": "honorary"
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Add the recruits to a campaign
+
+For an existing campaign:
+
+1. Load its existing MM8 checkpoint with the pack installed. The saved roster stays authoritative, so loading alone
+   does not append the new instances.
+2. Visit an Adventurer's Inn and choose **New configured recruits**. Select the new instances after inspecting their
+   class previews, then choose **Add to campaign**.
+3. Choose a checkpoint in the ordinary Save menu. Admission creates the selected bodies inactive and unpaid while
+   preserving existing characters. Canceling before that save leaves the campaign unchanged.
+4. Select an admitted recruit from the Inn's retained offers and hire them. This example charges 50 gold on the first
+   hire. Dismissal retains the character, and their first-hire receipt makes later rehire free. Make room first if
+   all five occupied slots are filled.
+
+A new game with this pack creates the configured additional bodies at reset, already inactive in the retained bank.
+Use the Inn's ordinary offers to hire them. The starting protagonist still comes from the native picker.
+
+Changing a name, level or other factory default affects future bodies. It does not reset an existing instance.
+Adding a new instance to a loaded campaign uses the same explicit Inn admission and checkpoint flow.
+
+## Understand the promotion boundary
+
+The supported contract is the audited native Knight-to-Champion route pair: global events 58 and 735, native NPC 19,
+house 179, `d16.blv` and zero-based topic slot 2. Keep those scopes unchanged. Another NPC, street conversation, map or
+promotion family needs its own supported contract. Editing these numbers does not register a new quest family.
+
+The pack supplies participation rules. It does not supply native quest prerequisites or grant quest items and awards.
+Complete the quest through its ordinary dialogue. Every potentially reached registered form needs an explicit role
+on each route. A non-promoting form uses `honorary`. An omitted or incompatible participant refuses the whole adapted
+quest before rewards, item cleanup or class changes. A matching native shadow alone never opts a form in.
+
+The class file's `promotions` array declares available direct edges. The quest file chooses exact edges for this
+specific action. Other native class-changing routes remain unsupported for registered participants.
+
+## Startup and load refusals
+
+The loader validates the complete selected pack before it becomes active. Malformed present files,
+unknown keys, duplicate keys, invalid references, unsupported scopes, missing response resources or incompatible
+recruit definitions refuse startup rather than silently disabling part of the pack.
+
+If `promotions.json` is absent, bindings are inactive. A save with compatible class definitions can still load, but
+the supported quest refuses when registered participants need the missing binding. Quest bindings are not currently
+a separate required save capability.
+
+A saved required class ID, version or native shadow that is missing or incompatible causes a typed compatibility
+refusal (`SessionCompatibilityError`) before entering the saved world. The loader does not silently substitute an older native-only backup. Restore
+the compatible pack for that campaign. Changed factory defaults cannot repair or replace its saved class identity.
+
+## Appearance and future artwork
+
+Class rules and appearance are independent. This path accepts native MM8 portrait, voice and paperdoll resources.
+These examples need no new artwork. Arbitrary new model or appearance registration remains separate work.
+
+For an original look, use the [custom character artwork guide](custom-character-art-guide.md). It describes the
+portrait expressions, layered paperdoll, equipment fitting and optional world sprites needed for a custom appearance.
+A custom class does not require a new 3D model.
+
+## Source
+
+- [Class manifest format](../src/Engine/MM8/MM8ClassFormManifest.h) and
+  [promotion manifest format](../src/Engine/MM8/MM8PromotionManifest.h).
+- [Aggregate pack admission](../src/Engine/MM8/MM8SessionPack.cpp) and
+  [custom recruit definitions and factory](../src/Engine/MM8/MM8CustomRecruits.h).
+- [Explicit campaign admission](../src/Engine/MM8/MM8RosterAdmission.h) and
+  [Adventurer's Inn UI](../src/GUI/UI/Houses/MM8AdventurersInn.cpp).
+- [Scoped quest bindings](../src/Engine/MM8/MM8PromotionBindings.h) and
+  [required-content save-file refusal](../src/Engine/MM8/MM8SessionFile.cpp).
+- [Ordinary class-pack profile controls](../test/Bin/GameTest/GameTests_MM8ClassPackProfile.cpp).
+
+See also: [MM8 mods](mm8-mods-and-custom-characters.md), [artwork guide](custom-character-art-guide.md), [MM8 status](mm8-status.md)

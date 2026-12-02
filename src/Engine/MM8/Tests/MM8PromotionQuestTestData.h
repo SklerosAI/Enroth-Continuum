@@ -565,6 +565,84 @@ struct DragonQuestScripts {
     }
 };
 
+// Dark Elf's rescue dialogue and separate house follow-up have different selectors and terminal flag writes.
+struct DarkElfQuestScripts {
+    std::array<EvtInstruction, 46> initial;
+    std::array<EvtInstruction, 32> followup;
+
+    DarkElfQuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        auto var = [](auto &route, int step, EvtOpcode op, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = op;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        auto jump = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        text(initial, 0, 801);
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 1 + 8 * slot;
+            who(initial, start, targets[slot]);
+            var(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_DARK_ELF), start + 5);
+            var(initial, start + 2, EVENT_Add, VAR_Experience, 25000);
+            var(initial, start + 3, EVENT_Add, VAR_Award, 20);
+            jump(initial, start + 4, start + 8);
+            var(initial, start + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_PATRIARCH));
+            var(initial, start + 6, EVENT_Add, VAR_Experience, 35000);
+            var(initial, start + 7, EVENT_Add, VAR_Award, 19);
+        }
+        var(initial, 41, EVENT_Subtract, VAR_QBits_QuestsDone, 39);
+        var(initial, 42, EVENT_Add, VAR_QBits_QuestsDone, 40);
+        var(initial, 43, EVENT_Add, VAR_QBits_QuestsDone, 430);
+        initial[44].opcode = EVENT_SetNPCTopic;
+        initial[44].data.npc_topic_descr = {55, 1, 38};
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 19, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 20, 5);
+        text(followup, 3, 802);
+        text(followup, 5, 803);
+        var(followup, 6, EVENT_Subtract, VAR_QBits_QuestsDone, 39);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 7 + 6 * (slot - 1);
+            who(followup, start, targets[slot]);
+            var(followup, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_DARK_ELF), start + 4);
+            var(followup, start + 2, EVENT_Add, VAR_Award, 20);
+            jump(followup, start + 3, start + 6);
+            var(followup, start + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_PATRIARCH));
+            var(followup, start + 5, EVENT_Add, VAR_Award, 19);
+        }
+    }
+
+    void appendTo(EvtProgram &result) const {
+        for (const auto &ir : initial)
+            result.add(25, ir);
+        for (const auto &ir : followup)
+            result.add(733, ir);
+    }
+
+    EvtProgram program() const {
+        EvtProgram result;
+        appendTo(result);
+        return result;
+    }
+};
+
 mm8::ClassFormNativeContext nativeContext() {
     mm8::ClassFormNativeContext result;
     for (int cls = 0; cls < mm8::kClassCount; ++cls) {
@@ -666,6 +744,19 @@ std::vector<mm8::PromotionQuestBindingDefinition> dragonBindings() {
         pair[1].scope = dragonScope(736, site);
         result.insert(result.end(), pair.begin(), pair.end());
     }
+    return result;
+}
+
+mm8::PromotionQuestScope darkElfScope(int eventId = 25) {
+    if (eventId == 25)
+        return {GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 55, MM8NpcTopicSurface::STREET, 0, 0, 7, 1, "out07.odm"};
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, 52, MM8NpcTopicSurface::HOUSE, 304, 304, 3, 2, "out03.odm"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> darkElfBindings() {
+    auto result = bindings();
+    result[0].scope = darkElfScope(25);
+    result[1].scope = darkElfScope(733);
     return result;
 }
 

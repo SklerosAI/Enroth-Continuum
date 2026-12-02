@@ -45,6 +45,8 @@ struct PromotionQuestSnapshot {
     bool activeQuest = false; // Same physical bit as visibleQuest when the compiled IDs coincide.
     bool completionQuest = false;
     bool completionQuestHasText = false;
+    bool secondaryCompletionQuest = false;
+    bool secondaryCompletionQuestHasText = false;
     bool questBookFlashing = false; // Only read for families with an explicit completion quest.
     bool visibleQuest = false; // Knight/Troll quest-bit visibility, false for item-based families.
     std::array<int, 2> npcTopics = {}; // Values ordered by profile.observedTopics; unused entries are zero.
@@ -98,13 +100,14 @@ struct PromotionQuestStage {
     std::optional<Item> heldItem;
     std::optional<bool> activeQuest;
     std::optional<bool> completionQuest;
+    std::optional<bool> secondaryCompletionQuest;
     std::optional<bool> questBookFlashing;
     std::optional<std::array<int, 2>> npcTopics; // Terminal observed values; live publication writes ONLY initialTopicWrites.
     std::vector<PromotionQuestFeedback> feedback;
 };
 
 /**
- * Pure Knight58/735, Cleric81/737, Troll36/734, Minotaur71/740, Vampire90/739 or Dragon62/736 model, not an EVT VM.
+ * Pure compiled Knight, Cleric, Troll, Minotaur, Vampire, Dragon and Dark Elf reward model, not an EVT VM.
  * Requires a reached registered participant policy.
  * Quest-bit initial visibility rechecks its quest bit. Item-based families use authored ordered gates and missing-item replies.
  * Ordered missing item/follow-up award returns a reply-only stage after binding/program/source validation.

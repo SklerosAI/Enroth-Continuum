@@ -1508,3 +1508,121 @@ UNIT_TEST(MM8PromotionQuestStage, DragonReplyOnlyLatePolicyCannotInheritFromAnot
     EXPECT_EQ(input.npcTopics, (std::array<int, 2>{62, 62}));
     EXPECT_TRUE(input.activeQuest);
 }
+
+UNIT_TEST(MM8PromotionBindings, DarkElfRequiresTheRescuedStreetSubjectAndDistinctHouseFollowup) {
+    const auto classForms = forms();
+    const auto program = DarkElfQuestScripts().program();
+    const auto definitions = darkElfBindings();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, definitions);
+    for (int event : {25, 733})
+        EXPECT_EQ(catalog.resolve(darkElfScope(event), program, source).promotion->target, target);
+    for (size_t omitted = 0; omitted < 2; ++omitted) {
+        auto partial = definitions;
+        partial.erase(partial.begin() + omitted);
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, partial), Exception);
+    }
+    for (int fault = 0; fault < 6; ++fault) {
+        auto wrong = darkElfScope();
+        switch (fault) {
+        case 0: wrong.surface = MM8NpcTopicSurface::HOUSE; break;
+        case 1: wrong.surfaceHouseId = 390; break;
+        case 2: wrong.npcHouseId = 390; break;
+        case 3: wrong.nativeNpcId = 52; break;
+        case 4: wrong.loadedMapId = 3; wrong.mapFilename = "out03.odm"; break;
+        case 5: wrong.topicSlot = 0; break;
+        }
+        EXPECT_THROW((void)catalog.resolve(wrong, program, source), Exception);
+    }
+}
+
+UNIT_TEST(MM8PromotionBindings, DarkElfSealsBothCompletionWritesAndFollowupQuestClearBeforeLaterRecipients) {
+    const auto classForms = forms();
+    const auto definitions = darkElfBindings();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, DarkElfQuestScripts().program(), definitions);
+    for (int fault = 0; fault < 6; ++fault) {
+        auto script = DarkElfQuestScripts();
+        switch (fault) {
+        case 0: script.initial[42].data.variable_descr.value = 430; break;
+        case 1: script.initial[43].data.variable_descr.value = 40; break;
+        case 2: script.initial[44].data.npc_topic_descr.event_id = 733; break;
+        case 3: script.followup[6].data.variable_descr.value = 40; break;
+        case 4: script.followup[7].who = CHOOSE_PLAYER1; break;
+        case 5: script.followup[28].target_step = 30; break;
+        }
+        EXPECT_THROW((void)catalog.resolve(darkElfScope(), script.program(), source), Exception);
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, script.program(), definitions), Exception);
+    }
+}
+
+UNIT_TEST(MM8PromotionQuestStage, DarkElfPublishesBothFlagsWithNewOnlyFeedbackAndTheActualFifthCarrier) {
+    const auto classForms = forms();
+    const auto program = DarkElfQuestScripts().program();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, darkElfBindings());
+    for (int prior = 0; prior < 4; ++prior) {
+        mm8::PromotionQuestSnapshot input;
+        input.family = mm8::PromotionQuestFamily::DARK_ELF;
+        input.recipients = {recipient(0, {10, std::nullopt}), recipient(50, source), recipient(2, {2, std::nullopt}),
+            recipient(3, honorary), recipient(4, {4, std::nullopt})};
+        input.occupiedRosterIds = {0, 50, 2, 3, 4};
+        input.npcTopics = {25, 733};
+        input.activeQuest = false; // No invented active-quest prerequisite in the native reward.
+        input.completionQuest = prior & 1;
+        input.secondaryCompletionQuest = prior & 2;
+        input.completionQuestHasText = input.secondaryCompletionQuestHasText = true;
+        const auto stage = mm8::stagePromotionQuest(darkElfScope(), catalog, classForms, program, input);
+        EXPECT_EQ(stage.replyTextId, 801);
+        EXPECT_EQ(stage.activeQuest, false);
+        EXPECT_EQ(stage.completionQuest, true);
+        EXPECT_EQ(stage.secondaryCompletionQuest, true);
+        EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{38, 733}));
+        EXPECT_EQ(patchFor(stage, 0).identity, (mm8::ClassFormIdentity{11, std::nullopt}));
+        EXPECT_EQ(patchFor(stage, 50).identity, target);
+        EXPECT_EQ(patchFor(stage, 50).experience, 35000u);
+        EXPECT_EQ(patchFor(stage, 3).experience, 25000u);
+        EXPECT_FALSE(stage.heldItem);
+        std::vector<int> steps;
+        for (const auto &effect : stage.feedback) {
+            if (effect.kind == mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT ||
+                effect.kind == mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD) {
+                steps.push_back(effect.step);
+                EXPECT_EQ(effect.instanceId, "test:instance-4");
+            }
+        }
+        std::vector<int> expected = {41};
+        if (!(prior & 1)) expected.push_back(42);
+        if (!(prior & 2)) expected.push_back(43);
+        EXPECT_EQ(steps, expected);
+        EXPECT_EQ(stage.questBookFlashing.has_value(), prior != 3);
+        EXPECT_EQ(input.npcTopics, (std::array<int, 2>{25, 733})); // Pure staging leaves the source intact.
+    }
+}
+
+UNIT_TEST(MM8PromotionQuestStage, DarkElfFollowupRefusalPreservesQuestAndSuccessClearsItUnderTheGateHolder) {
+    const auto classForms = forms();
+    const auto program = DarkElfQuestScripts().program();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, darkElfBindings());
+    mm8::PromotionQuestSnapshot input;
+    input.family = mm8::PromotionQuestFamily::DARK_ELF;
+    input.recipients = {recipient(0, {10, std::nullopt}), recipient(50, source)};
+    input.occupiedRosterIds = {50, 0};
+    input.npcTopics = {38, 733};
+    input.activeQuest = true;
+    const auto refused = mm8::stagePromotionQuest(darkElfScope(733), catalog, classForms, program, input);
+    EXPECT_EQ(refused.replyTextId, 802);
+    EXPECT_FALSE(refused.activeQuest);
+    EXPECT_TRUE(refused.recipients.empty());
+    input.recipients[1].awards.honorary = true;
+    const auto stage = mm8::stagePromotionQuest(darkElfScope(733), catalog, classForms, program, input);
+    EXPECT_EQ(stage.replyTextId, 803);
+    EXPECT_EQ(stage.activeQuest, false);
+    EXPECT_FALSE(stage.completionQuest);
+    EXPECT_FALSE(stage.secondaryCompletionQuest);
+    EXPECT_FALSE(stage.npcTopics);
+    EXPECT_EQ(patchFor(stage, 0).identity, (mm8::ClassFormIdentity{11, std::nullopt}));
+    EXPECT_FALSE(patchFor(stage, 0).experience);
+    ASSERT_FALSE(stage.feedback.empty());
+    EXPECT_EQ(stage.feedback.front().step, 6);
+    EXPECT_EQ(stage.feedback.front().instanceId, "test:instance-50");
+    EXPECT_EQ(stage.feedback.front().kind, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT);
+    EXPECT_TRUE(std::ranges::is_sorted(stage.feedback, {}, &mm8::PromotionQuestFeedback::step));
+}

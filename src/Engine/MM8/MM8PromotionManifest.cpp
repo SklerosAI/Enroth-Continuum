@@ -67,16 +67,19 @@ ClassFormIdentity identity(const Json &value, bool registered) {
 PromotionQuestScope scope(const Json &value) {
     keys(value, {"source", "eventId", "nativeNpcId", "surface", "surfaceHouseId", "npcHouseId", "loadedMapId",
                  "topicSlot", "mapFilename"}, true);
-    if (text(value.at("source")) != "global" || text(value.at("surface")) != "house")
-        throw Exception("MM8 promotion manifest supports only the audited global house contract");
+    const auto surface = text(value.at("surface"));
+    if (text(value.at("source")) != "global" || (surface != "house" && surface != "street"))
+        throw Exception("MM8 promotion manifest requires an audited global house or street scope");
     PromotionQuestScope result;
+    result.surface = surface == "street" ? MM8NpcTopicSurface::STREET : MM8NpcTopicSurface::HOUSE;
     result.eventId = static_cast<int>(number(value.at("eventId"), 1, INT32_MAX));
     result.nativeNpcId = static_cast<int>(number(value.at("nativeNpcId"), 1, INT32_MAX));
-    result.surfaceHouseId = static_cast<int>(number(value.at("surfaceHouseId"), 1, INT32_MAX));
-    result.npcHouseId = static_cast<int>(number(value.at("npcHouseId"), 1, INT32_MAX));
+    result.surfaceHouseId = static_cast<int>(number(value.at("surfaceHouseId"), result.surface == MM8NpcTopicSurface::STREET ? 0 : 1, INT32_MAX));
+    result.npcHouseId = static_cast<int>(number(value.at("npcHouseId"), 0, INT32_MAX));
     result.loadedMapId = static_cast<int>(number(value.at("loadedMapId"), 1, INT32_MAX));
     result.topicSlot = static_cast<int>(number(value.at("topicSlot"), 0, 5));
     result.mapFilename = text(value.at("mapFilename"));
+    (void)promotionQuestRouteSite(result); // Parsing a street name or zero house never admits a new compiled site.
     return result;
 }
 

@@ -29,14 +29,15 @@
 #include "Utility/Exception.h"
 #include "Utility/Streams/BlobOutputStream.h"
 
-inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false, bool dragonMaps = false) {
+inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false,
+    bool dragonMaps = false, bool darkElfMaps = false) {
     Blob bytes;
     BlobOutputStream output(&bytes);
     LodWriter writer(&output, {LOD_VERSION_MM6_GAME, "synthetic resources", "maps"});
     writer.write("fixture.odm", Blob::fromString("payload is not decoded during resource construction"));
     if (promotionMap)
         writer.write("d16.blv", Blob::fromString("synthetic undecoded bound-map payload"));
-    if (clericMap)
+    if (clericMap || darkElfMaps)
         writer.write("out07.odm", Blob::fromString("synthetic undecoded Cleric map payload"));
     if (trollMap)
         writer.write("out04.odm", Blob::fromString("synthetic undecoded Troll map payload"));
@@ -44,6 +45,8 @@ inline Blob sessionResourceArchive(bool promotionMap = false, bool clericMap = f
         writer.write("d24.blv", Blob::fromString("synthetic undecoded Minotaur map payload"));
     if (vampireMap)
         writer.write("out06.odm", Blob::fromString("synthetic undecoded Vampire map payload"));
+    if (darkElfMaps)
+        writer.write("out03.odm", Blob::fromString("synthetic undecoded Dark Elf follow-up map payload"));
     if (dragonMaps) {
         writer.write("d17.blv", Blob::fromString("synthetic undecoded main Dragon map payload"));
         writer.write("d09.blv", Blob::fromString("synthetic undecoded relocated Dragon map payload"));
@@ -70,8 +73,9 @@ struct SessionResourceFixture {
     SpellStats spells;
     HostilityTable hostility{};
 
-    explicit SessionResourceFixture(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false, bool dragonMaps = false) :
-        original(sessionResourceArchive(promotionMap, clericMap, trollMap, minotaurMap, vampireMap, dragonMaps)) {
+    explicit SessionResourceFixture(bool promotionMap = false, bool clericMap = false, bool trollMap = false, bool minotaurMap = false, bool vampireMap = false,
+        bool dragonMaps = false, bool darkElfMaps = false) :
+        original(sessionResourceArchive(promotionMap, clericMap, trollMap, minotaurMap, vampireMap, dragonMaps, darkElfMaps)) {
         for (ItemId id : items.items.indices()) {
             items.items[id].type = ITEM_TYPE_RING;
             items.itemSizes[id] = Sizei(1, 1);
@@ -80,7 +84,7 @@ struct SessionResourceFixture {
         maps.pInfos[static_cast<MapId>(1)].fileName = "fixture.odm";
         if (promotionMap)
             maps.pInfos[static_cast<MapId>(27)].fileName = "D16.BLV"; // Selected canonicalization is case-insensitive.
-        if (clericMap)
+        if (clericMap || darkElfMaps)
             maps.pInfos[static_cast<MapId>(7)].fileName = "Out07.odm";
         if (trollMap)
             maps.pInfos[static_cast<MapId>(4)].fileName = "Out04.odm";
@@ -88,6 +92,8 @@ struct SessionResourceFixture {
             maps.pInfos[static_cast<MapId>(35)].fileName = "D24.blv";
         if (vampireMap)
             maps.pInfos[static_cast<MapId>(6)].fileName = "Out06.odm";
+        if (darkElfMaps)
+            maps.pInfos[static_cast<MapId>(3)].fileName = "Out03.odm";
         if (dragonMaps) {
             maps.pInfos[static_cast<MapId>(28)].fileName = "D17.blv";
             maps.pInfos[static_cast<MapId>(20)].fileName = "D09.blv";

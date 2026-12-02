@@ -142,15 +142,9 @@ GUIWindow_Dialogue::GUIWindow_Dialogue(DialogWindowType type) : GUIWindow(WINDOW
     _mm8ConversationGeneration = beginMM8NpcConversation();
     prev_screen_type = current_screen_type;
     current_screen_type = SCREEN_NPC_DIALOGUE;
-    if (engine->gameTitle() == GameTitle::MM6) {
-        pBtn_ExitCancel = mm6::createNpcDialogueExitButton(this);
-    } else {
+    if (engine->gameTitle() != GameTitle::MM6)
         _dialogueBackground = dialogueBackground(pParty->alignment);
-        pBtn_ExitCancel = CreateButton("NpcDialogue_Exit", {0x1D7u, 0x1BDu}, {0xA9u, 0x23u}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
-                                       localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
-    }
 
-    int text_line_height = assets->pFontArrus->GetHeight() - 3;
     NPCData *speakingNPC = getNPCData(speakingNpcId);
     std::vector<DialogueId> optionList;
 
@@ -182,17 +176,7 @@ GUIWindow_Dialogue::GUIWindow_Dialogue(DialogWindowType type) : GUIWindow(WINDOW
         }
         optionList.push_back(DIALOGUE_HIRE_FIRE);
     }
-    for (int i = 0; i < optionList.size(); i++) {
-        if (engine->gameTitle() == GameTitle::MM6) {
-            mm6::createNpcDialogueOptionButton(this, i, optionList[i], 130 + i * text_line_height, text_line_height);
-        } else {
-            CreateButton(fmt::format("NpcDialogue_Option{}", i), {480, 130 + i * text_line_height}, {140, text_line_height}, BUTTON_TYPE_NORMAL, 0,
-                         UIMSG_SelectNPCDialogueOption, std::to_underlying(optionList[i]), INPUT_ACTION_INVALID, "");
-        }
-    }
-    setKeyboardControlGroup(optionList.size(), false, 0, 1);
-
-    CreateCharacterButtons();
+    initializeTopicButtons(optionList);
 }
 
 GUIWindow_Dialogue::~GUIWindow_Dialogue() {
@@ -391,6 +375,42 @@ void GUIWindow_Dialogue::Update() {
     render->DrawQuad2D(ui_exit_cancel_button_background, {471, 445});
 }
 
+void GUIWindow_Dialogue::refreshMM8ScriptedTopics(const EvtContext &context) {
+    const auto sameOwner = [&] {
+        return engine->gameTitle() == GameTitle::MM8 && pDialogueWindow.get() == this && context.mm8NpcTopic &&
+            context.mm8NpcTopic->surface == MM8NpcTopicSurface::STREET &&
+            context.mm8NpcTopic->conversationGeneration == _mm8ConversationGeneration && isCurrentMM8NpcTopicContext(context);
+    };
+    if (!sameOwner())
+        return;
+    const auto topics = prepareScriptedNPCDialogueTopics(getNPCData(speakingNpcId));
+    if (sameOwner())
+        initializeTopicButtons(topics); // Keep the current reply, selected line and concrete conversation epoch.
+}
+
+void GUIWindow_Dialogue::initializeTopicButtons(std::span<const DialogueId> optionList) {
+    DeleteButtons();
+    if (engine->gameTitle() == GameTitle::MM6) {
+        pBtn_ExitCancel = mm6::createNpcDialogueExitButton(this);
+    } else {
+        pBtn_ExitCancel = CreateButton("NpcDialogue_Exit", {0x1D7u, 0x1BDu}, {0xA9u, 0x23u}, BUTTON_TYPE_NORMAL, 0, UIMSG_Escape, 0, INPUT_ACTION_INVALID,
+                                       localization->str(LSTR_EXIT_DIALOGUE), {ui_exit_cancel_button_background});
+    }
+
+    int text_line_height = assets->pFontArrus->GetHeight() - 3;
+    for (int i = 0; i < optionList.size(); i++) {
+        if (engine->gameTitle() == GameTitle::MM6) {
+            mm6::createNpcDialogueOptionButton(this, i, optionList[i], 130 + i * text_line_height, text_line_height);
+        } else {
+            CreateButton(fmt::format("NpcDialogue_Option{}", i), {480, 130 + i * text_line_height}, {140, text_line_height}, BUTTON_TYPE_NORMAL, 0,
+                         UIMSG_SelectNPCDialogueOption, std::to_underlying(optionList[i]), INPUT_ACTION_INVALID, "");
+        }
+    }
+    setKeyboardControlGroup(optionList.size(), false, 0, 1);
+
+    CreateCharacterButtons();
+}
+
 void BuildHireableNpcDialogue() {
     pDialogueWindow = std::make_unique<GUIWindow_Dialogue>(DIALOG_WINDOW_HIRE_FIRE_SHORT);
 }
@@ -435,8 +455,11 @@ void selectNPCDialogueOption(DialogueId option) {
     if (option >= DIALOGUE_SCRIPTED_LINE_1 && option <= DIALOGUE_SCRIPTED_LINE_6) {
         MM8NpcTopicEventResult result;
         DialogueId newTopic = handleScriptedNPCTopicSelection(option, speakingNPC, result);
-        if (result.scopedPromotionHandled)
-            return; // This adapter admits a house scope only; a refused street action cannot rebuild an old owner.
+        if (result.scopedPromotionHandled) {
+            if (result.postContext && isCurrentMM8NpcTopicContext(*result.postContext))
+                static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->refreshMM8ScriptedTopics(*result.postContext);
+            return;
+        }
 
         if (newTopic != DIALOGUE_MAIN) {
             std::vector<DialogueId> topics = listNPCDialogueOptions(newTopic);

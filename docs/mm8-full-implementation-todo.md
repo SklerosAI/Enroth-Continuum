@@ -832,11 +832,13 @@ These rows split the required class delivery into concrete steps. Completed deta
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
   stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight, Cleric, Troll,
-  Minotaur, Vampire and Dragon families. Ordinary files admit complete families independently or together. Cleric
+  Minotaur, Vampire, Dragon and Dark Elf families. Ordinary files admit complete families independently or together. Cleric
   seals its original bootstrap and future topics. Troll seals distinct initial/follow-up residents and a native recruit offer.
   Minotaur seals dual-item gates, terminal cleanup and new-only completion feedback. Vampire seals four item-presence
   outcomes and its shared active/visibility owner through the complete feedback tail. Dragon seals all six exact
-  sites, story-flag precedence and first-occupied terminal quest feedback. Shared native/staged cleanup
+  sites, story-flag precedence and first-occupied terminal quest feedback. Dark Elf seals the rescued street reward,
+  both completion flags, ordinary reply topic and distinct house follow-up. Its ordinary-file journey is pending.
+  Shared native/staged cleanup
   follows held, active and grid/equipment order. Additional families and relocated Knight
   scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
   participate.

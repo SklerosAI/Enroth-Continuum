@@ -2,12 +2,14 @@
 
 #include <cstdint>
 #include <string>
+#include <span>
 
 #include "Engine/PartyEnums.h"
 
 #include "GUI/GUIWindow.h"
 
 class Actor;
+struct EvtContext;
 
 enum class DialogWindowType {
     /** This one doesn't seem to be used on MM7, only creates the profession details & hire/fire topics. */
@@ -33,9 +35,15 @@ class GUIWindow_Dialogue : public GUIWindow {
 
     virtual void Update() override;
 
+    /** Refresh only the same validated MM8 street owner, retaining its reward reply and conversation epoch. */
+    void refreshMM8ScriptedTopics(const EvtContext &context);
+
  protected:
     DialogueId _displayedDialogue = DIALOGUE_MAIN;
     GraphicsImage *_dialogueBackground = nullptr;
+
+ private:
+    void initializeTopicButtons(std::span<const DialogueId> optionList);
 
  private:
     uint64_t _mm8ConversationGeneration = 0;

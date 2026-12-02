@@ -131,7 +131,9 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, 
     result.visibleQuest = profile.visibleQuest && pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)];
     result.completionQuest = profile.completionQuest && pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)];
     result.completionQuestHasText = profile.completionQuest && !pQuestTable[static_cast<QuestBit>(profile.completionQuest)].empty();
-    result.questBookFlashing = profile.completionQuest && bFlashQuestBook;
+    result.secondaryCompletionQuest = profile.secondaryCompletionQuest && pParty->_questBits[static_cast<QuestBit>(profile.secondaryCompletionQuest)];
+    result.secondaryCompletionQuestHasText = profile.secondaryCompletionQuest && !pQuestTable[static_cast<QuestBit>(profile.secondaryCompletionQuest)].empty();
+    result.questBookFlashing = (profile.completionQuest || profile.secondaryCompletionQuest) && bFlashQuestBook;
     for (size_t index = 0; index < profile.observedTopicCount; ++index) {
         const auto &address = profile.observedTopics[index];
         const auto topic = promotionTopic(pNPCStats->pNPCData[address.nativeNpcId], address.topicSlot);
@@ -193,6 +195,10 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
             (pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)] == before.completionQuest &&
              (!pQuestTable[static_cast<QuestBit>(profile.completionQuest)].empty()) == before.completionQuestHasText &&
              bFlashQuestBook == before.questBookFlashing)) &&
+        (!profile.secondaryCompletionQuest ||
+            (pParty->_questBits[static_cast<QuestBit>(profile.secondaryCompletionQuest)] == before.secondaryCompletionQuest &&
+             (!pQuestTable[static_cast<QuestBit>(profile.secondaryCompletionQuest)].empty()) == before.secondaryCompletionQuestHasText &&
+             bFlashQuestBook == before.questBookFlashing)) &&
         pNPCStats->pNPCData.size() == MM8NpcBacking::npcCount &&
         (!pAwards[promotionAward].pText.empty()) == before.promotionAwardHasText &&
         (!pAwards[honoraryAward].pText.empty()) == before.honoraryAwardHasText;
@@ -210,6 +216,8 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
             result.visibleQuest = value;
         if (profile.completionQuest == bit)
             result.completionQuest = value;
+        if (profile.secondaryCompletionQuest == bit)
+            result.secondaryCompletionQuest = value;
         if (bit == 21 && profile.initialStoryPolicy == PromotionQuestInitialStoryPolicy::DRAGON_Q22_OVERRIDES_Q21)
             result.quest21 = value;
         if (bit == 22 && profile.initialStoryPolicy != PromotionQuestInitialStoryPolicy::NONE)
@@ -235,6 +243,8 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
         applyQuestBit(profile.activeQuest, *stage.activeQuest);
     if (stage.completionQuest)
         applyQuestBit(profile.completionQuest, *stage.completionQuest);
+    if (stage.secondaryCompletionQuest)
+        applyQuestBit(profile.secondaryCompletionQuest, *stage.secondaryCompletionQuest);
     if (stage.questBookFlashing)
         result.questBookFlashing = *stage.questBookFlashing;
     if (stage.npcTopics)
@@ -283,8 +293,8 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
     static_assert(std::is_nothrow_swappable_v<std::string>);
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
-    static_assert(std::to_underlying(AWARD_FIRST) <= 21 && std::to_underlying(AWARD_LAST) >= 33);
-    static_assert(std::to_underlying(QBIT_FIRST) <= 68 && std::to_underlying(QBIT_LAST) >= 87);
+    static_assert(std::to_underlying(AWARD_FIRST) <= 19 && std::to_underlying(AWARD_LAST) >= 33);
+    static_assert(std::to_underlying(QBIT_FIRST) <= 39 && std::to_underlying(QBIT_LAST) >= 430);
     for (auto &identity : identities) {
         auto &character = pParty->pCharacters.roster()[identity.roster];
         character.mm8ClassForm.swap(identity.form);
@@ -307,6 +317,8 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
         pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] = *stage.activeQuest;
     if (stage.completionQuest)
         pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)] = *stage.completionQuest;
+    if (stage.secondaryCompletionQuest)
+        pParty->_questBits[static_cast<QuestBit>(profile.secondaryCompletionQuest)] = *stage.secondaryCompletionQuest;
     if (stage.questBookFlashing)
         bFlashQuestBook = *stage.questBookFlashing;
     for (const auto &write : topics)

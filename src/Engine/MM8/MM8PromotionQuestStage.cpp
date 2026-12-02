@@ -82,8 +82,13 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     if (profile.visibleQuest && profile.activeQuest == profile.visibleQuest)
         requireStage(snapshot.activeQuest == snapshot.visibleQuest, "aliased active/visible quest source");
     if (!profile.completionQuest)
-        requireStage(!snapshot.completionQuest && !snapshot.completionQuestHasText && !snapshot.questBookFlashing,
+        requireStage(!snapshot.completionQuest && !snapshot.completionQuestHasText,
                      "unused completion quest source domain");
+    if (!profile.secondaryCompletionQuest)
+        requireStage(!snapshot.secondaryCompletionQuest && !snapshot.secondaryCompletionQuestHasText,
+                     "unused secondary completion quest source domain");
+    if (!profile.completionQuest && !profile.secondaryCompletionQuest)
+        requireStage(!snapshot.questBookFlashing, "unused quest book flashing source domain");
     for (size_t index = profile.observedTopicCount; index < snapshot.npcTopics.size(); ++index)
         requireStage(snapshot.npcTopics[index] == 0, "unused observed topic sentinel");
     const bool initial = scope.eventId == profile.initial.eventId;
@@ -241,6 +246,13 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
                 feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD, profile.completionQuestAddStep, carrier);
             }
         }
+        if (profile.secondaryCompletionQuest) {
+            result.secondaryCompletionQuest = true;
+            if (!working.secondaryCompletionQuest && working.secondaryCompletionQuestHasText) {
+                result.questBookFlashing = true;
+                feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD, profile.secondaryCompletionQuestAddStep, carrier);
+            }
+        }
         for (size_t index = 0; index < profile.terminalItemRemovalCount; ++index) {
             const auto &removal = profile.terminalItemRemovals[index];
             removeOne(removal.itemId, removal.instructionStep);
@@ -262,11 +274,16 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
             return result;
         }
         result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupSuccessReplyStep).data.text_id;
+        if (profile.followupQuestSubtractStep >= 0) {
+            result.activeQuest = false;
+            feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, profile.followupQuestSubtractStep,
+                *fixedRow(working, 0));
+        }
         for (size_t slot = 1; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
             if (!selected)
                 continue;
-            const int start = 6 + 6 * (slot - 1);
+            const int start = profile.followupBlockStart + 6 * (slot - 1);
             const bool promoted = promote(*selected, start + 4);
             award(*selected, promoted, start + (promoted ? 5 : 2));
         }

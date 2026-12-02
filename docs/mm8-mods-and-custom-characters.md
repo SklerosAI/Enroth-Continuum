@@ -170,8 +170,8 @@ learned skills, equipment and appearance survive publication. Native class assig
 Live transaction and fresh-process controls cover these class-only promotions. Whole-route quest preparation uses
 the separate binding owner below.
 
-The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies complete audited Knight, Cleric, Troll, Minotaur and Vampire
-initial/follow-up quest pairs, exact NPC/room/map/topic scopes and versioned participant forms. Promotion requires a
+The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies complete audited Knight, Cleric, Troll, Minotaur, Vampire,
+Dragon and Dark Elf initial/follow-up quest pairs, exact NPC/surface/map/topic scopes and versioned participant forms. Promotion requires a
 declared direct edge. Honorary participation must be explicit, and unknown forms or changed programs refuse.
 The [quest value stage](../src/Engine/MM8/MM8PromotionQuestStage.h) prepares terminal identities, rewards, item
 cleanup, topic changes and ordered feedback without live writes. Repeated legacy storage-zero selections read the
@@ -223,7 +223,7 @@ the candidate; absent class/recruit files retain native/empty defaults. Missing 
 registered quest unavailable without preventing a compatible saved character from loading.
 
 Promotion files use version 1, game `mm8` and a `bindings` array. Contract `native-house-promotions-v1` supports
-complete audited Knight, Cleric, Troll, Minotaur, Vampire and/or Dragon families. Legacy
+complete audited Knight, Cleric, Troll, Minotaur, Vampire, Dragon and/or Dark Elf families. Legacy
 `native-knight-champion-house-v1` remains Knight-only. Each binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
 house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes and every compiled site require
 explicit independent bindings when active.
@@ -241,6 +241,12 @@ Dragon requires all three exact room/map variants for both routes, including the
 Its authored definition house is separate from its current scene. Both story flags are fenced, both topics publish
 together, and its terminal Party selector always carries quest feedback through the first occupied character.
 Live NPC edits do not admit new scope.
+Dark Elf uses an original rescued street NPC for the initial reward and a different resident for house follow-up.
+The original rescue consumes its item before the independent reward invocation. The reward publishes both
+completion flags and replaces only the street topic with its ordinary reply. Refreshing that menu preserves the
+reply, window and conversation epoch. Follow-up clears the active quest under the first-member award gate before
+promoting later members, with no extra XP. The stable contract name also admits this exact compiled street scope,
+with zero house IDs. It grants no generic street authority.
 
 Unsupported class-writing event functions refuse before their first instruction when a registered character could
 participate. The conservative domain includes occupied members, optional legacy storage zero and native recruits

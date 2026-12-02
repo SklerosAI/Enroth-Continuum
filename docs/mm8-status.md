@@ -849,8 +849,33 @@ these prerequisite/access/item fixtures. Dark Elf and registered Lich promotion 
 original native-save imports, enhanced-Minotaur delivery, custom protagonist/model admission and installed Mac
 acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Dark Elf promotion packs
+
+Ordinary promotion files support the Dark Elf family alongside the preceding six families. The initial reward
+belongs to the original rescued street NPC, and its follow-up belongs to a different house resident. Actual statue
+input checks and consumes the rescue item before the separate reward invocation. The scoped adapter then publishes
+all reward fields together, including both completion flags and only the initial NPC's topic. The street window
+retains the reward reply and its conversation epoch while refreshing the ordinary post-reward topic.
+
+The later house route keeps its first-member award gate, clears the active quest before later recipients and grants
+no additional XP. Explicit registered roles and promotion edges remain independent of native shadow. Refused scope
+or an unbound final participant publishes no part of that promotion invocation. The already completed rescue is
+outside that invocation and is not rolled back.
+
+Focused pure, resource, native/registered input and stale-feedback controls pass. The periodic sweep passes all
+unit and regular MM8 cases. Relevant MM7 dialogue controls pass, including the separately enabled Fortune control,
+and selected MM6 dialogue, teacher and monster-spell controls pass. Hidden rescue-reply and promoted fifth-character
+sheet captures pass and are visually inspected. Ordinary-file fresh-process continuation is the next pending gate.
+
+These controls use explicit access, item and progression fixtures. They do not establish ordinary rescue-item
+acquisition or complete regional/campaign progression. Registered Lich and relocated Knight scopes, native imports,
+enhanced-Minotaur delivery, custom protagonist/model admission and installed Mac acceptance remain open.
+Installed apps and live profiles remain unchanged.
+
 ## Source
 
+- [Dark Elf rescue and promotion input](../test/Bin/GameTest/GameTests_MM8DarkElfPromotions.cpp),
+  [ordinary-file Dark Elf continuation](../test/Bin/GameTest/GameTests_MM8DarkElfProfile.cpp)
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
 - [Dragon input and certificate rendering](../test/Bin/GameTest/GameTests_MM8DragonPromotions.cpp),
   [ordinary-file Dragon continuation](../test/Bin/GameTest/GameTests_MM8DragonProfile.cpp),

@@ -17,7 +17,7 @@ class EvtProgram;
 
 namespace mm8 {
 
-enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE, DRAGON };
+enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL, MINOTAUR, VAMPIRE, DRAGON, DARK_ELF };
 
 struct PromotionQuestRouteSite {
     int nativeNpcId;
@@ -71,7 +71,7 @@ struct PromotionQuestTerminalItemRemoval {
     int instructionStep = 0;
 };
 
-/** Immutable mechanics of six audited families, never a caller-supplied EVT adapter description. */
+/** Immutable mechanics of seven audited families, never a caller-supplied EVT adapter description. */
 struct PromotionQuestFamilyProfile {
     PromotionQuestFamily family;
     PromotionQuestRouteProfile initial;
@@ -93,9 +93,11 @@ struct PromotionQuestFamilyProfile {
     std::array<PromotionQuestTerminalItemRemoval, 2> terminalItemRemovals = {};
     size_t terminalItemRemovalCount = 0;
     int activeQuest;
-    int visibleQuest; //0 for item-based visibility, not an independent quest-bit condition.
+    int visibleQuest; //0 without an independent quest-bit visibility condition.
     int completionQuest = 0;
     int completionQuestAddStep = -1;
+    int secondaryCompletionQuest = 0;
+    int secondaryCompletionQuestAddStep = -1;
     std::array<PromotionQuestTopicAddress, 2> observedTopics;
     size_t observedTopicCount;
     std::array<PromotionQuestTopicWrite, 2> initialTopicWrites;
@@ -112,6 +114,8 @@ struct PromotionQuestFamilyProfile {
     int followupInstructionCount;
     int followupMissingReplyStep;
     int followupSuccessReplyStep;
+    int followupBlockStart = 6;
+    int followupQuestSubtractStep = -1; // Dark Elf clears its active quest before the later-member reward blocks.
     int bootstrapInstructionCount;
     int bootstrapReplyStep; //-1 without a bootstrap.
 };
@@ -165,7 +169,7 @@ struct PromotionQuestParticipantBinding {
 };
 
 /**
- * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur, Vampire and/or Dragon initial/follow-up route pairs.
+ * Detached immutable admission for complete Knight, Cleric, Troll, Minotaur, Vampire, Dragon and/or Dark Elf families.
  * Exact selected decoded signatures of both global routes and actual NPC/room/map/column scope are owned by value.
  * No live globals, factory defaults, shadow aliases, quest effects, callbacks, RNG or class-file activation.
  * Each admitted family requires every compiled site of both routes, with independent explicit roles. Cleric, Minotaur and Vampire additionally seal their native bootstraps.

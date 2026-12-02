@@ -69,8 +69,10 @@ static void requireCoveredParty(const MM8PartyRecord &record, const MM8PartyFiel
                                                   resources.presentation, resources.beacons, previews, allowEmptyNativeParty, carrier);
     const auto services = makeMM8SessionServicesContext(resources);
     captureMM8PartyServices(projection.party(), covered, services, &covered);
-    if (!std::ranges::equal(covered.bytes(), record.bytes()))
-        throw Exception("MM8 packet contains native Party state outside the currently implemented schema");
+    const auto mismatch = std::ranges::mismatch(covered.bytes(), record.bytes());
+    if (mismatch.in1 != covered.bytes().end())
+        throw Exception("MM8 packet contains native Party state outside the currently implemented schema at byte {}",
+                        mismatch.in1 - covered.bytes().begin());
 }
 
 MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources &resources) {

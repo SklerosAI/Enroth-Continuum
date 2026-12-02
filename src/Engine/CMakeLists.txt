@@ -60,6 +60,7 @@ set(ENGINE_HEADERS
         MM8/MM8Arena.h
         MM8/MM8Currency.h
         MM8/MM8CharacterClass.h
+        MM8/MM8EventFeedback.h
         MM8/MM8PromotionBindings.h
         MM8/MM8PromotionQuestStage.h
         MM8/MM8PromotionQuest.h

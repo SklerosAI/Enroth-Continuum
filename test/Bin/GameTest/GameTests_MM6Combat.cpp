@@ -493,6 +493,8 @@ GAME_TEST(MM6CombatHeadless, DISABLED_Cd1FireballTimerHitsWholeParty) {
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(2400, 9373, -928), 0); // In the path of the timer's fireball.
     for (Character &character : pParty->pCharacters)
         character.health = 200; // A level 10 fireball can kill a new character.
+    for (Actor &actor : pActors)
+        actor.aiState = Disabled; // Isolate the authored timer's AoE from ordinary dungeon monster attacks.
     test.startTaping();
 
     game.tick(202); // The ten-minute timer launches its fireball, and it explodes on the party.
@@ -568,6 +570,8 @@ GAME_TEST(MM6CombatHeadless, DISABLED_D18VentFireballsHurtNobody) {
     enterFirstMapFromNewGame(game);
     enterMapAtShippedEntrance(game, "d18.blv");
     game.teleportTo(engine->_currentLoadedMapId, Vec3f(512, -1152, -2044), 1536); // On a vent that a timer fires.
+    for (Actor &actor : pActors)
+        actor.aiState = Disabled; // Keep native vent events while excluding unrelated attacks on the observer party.
     Actor *dummy = game.spawnMonster(Vec3f(512, -1400, -2044), static_cast<MonsterId>(78), SPAWN_DUMMY | SPAWN_FRIENDLY); // A hostile one casts Fire Bolt at the party.
     auto dummyHpTape = actorTapes.hp(dummy->id);
     test.startTaping();

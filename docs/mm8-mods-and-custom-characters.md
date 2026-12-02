@@ -183,9 +183,14 @@ Exact registered selections now route character-record body/equipment layers and
 provider. Logical canvases project into the native figure viewport, with shared drawn/picked pixels and explicit
 thumbnail targets. Native choices retain the native art path. These consumers currently use copied test providers.
 
-Selected-profile startup activation, selector integration, creation and Inn art, and rendered fitting admission
-against current equipment remain unfinished. CUSTOM-44 stays open, and the ordinary class pack path continues to
-use native appearances. Fresh-process registered-art acceptance follows those live consumers.
+Ordinary equipment input now checks a copied final inventory against both rendered views before moving any item.
+Registered model fits replace native-shadow body restrictions, while class artifact rules and learned skills remain
+separate. Detail ring targets come from projected recipes or the exact displayed ring owner. Declared thumbnails
+remain explicit author choices. Failed fitting preserves the original inventory and held item.
+
+Selected-profile startup activation, selector integration, creation and Inn art, and admission of a different model
+against current equipment remain unfinished. CUSTOM-44 stays open, and the ordinary class pack path continues to use
+native appearances. Fresh-process registered-art acceptance follows those live consumers.
 
 ### Detached class-form foundations
 

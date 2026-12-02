@@ -880,8 +880,18 @@ picking until preparation publishes a matching frame. Registered pixels never en
 The graphics cache keys exact provider generation, appearance/model versions, native shadow, equipment owners and
 detail state. Texture release retains owned CPU pixels for renderer recreation. Shutdown resets the cache before
 renderer teardown. HUD portraits resolve the selected registered frame with native animation timing, while native
-slot caches and death markers keep their existing ownership. Profile activation, appearance selection, creation and
-Inn artwork, and live equipped-model admission remain required before custom art is available in ordinary play.
+slot caches and death markers keep their existing ownership.
+
+Registered equipment eligibility follows the selected model's exact semantic fits rather than the native face
+shadow. Class artifact restrictions and learned-skill requirements remain separate. Ordinary paperdoll equip, swap
+and removal first stage a copied inventory and validate the final body and detail projections. A clipped free-arm
+pose or hidden jewelry fit can refuse the change before any live item moves. The existing hand placement and
+displacement rules remain in force. Registered detail rings use the clicked equipped owner or a proposed ring's
+projected target in an empty slot, rather than the native fixed ring rectangles. Both drawing and admission use the
+same mandatory native-icon callback for explicit thumbnails.
+
+Profile activation, appearance selection, creation and Inn artwork, and admission when selecting or loading a
+different model remain required before custom art is available in ordinary play.
 
 The MM8 skill screen decodes its four ordered groups from the selected native executable. They cover 38 visible
 skills from the 39-skill catalog. The three racial abilities belong to Magic and Regeneration belongs to Miscellaneous.
@@ -893,8 +903,8 @@ hover status and right-click descriptions use the same title-specific boundaries
 six-bit stored ranks through 63. The independent effective-rank boundary is native `0x490C95..0x490CAF`:
 `Character::actualSkillLevel` also caps the four extra skills' effective ranks at 60 for MM8, while their stored
 six-bit ranks through 63 remain unchanged. Fresh custom-character rules use the same native effective cap.
-Ordinary equipment clicks route through MM8's face and class-specific wear rules, including artifact restrictions,
-before reaching the legacy MM7 item-number checks. Focused input tests cover fifth-member selection, native body
+Ordinary equipment clicks route through MM8's selected native body or registered model and class-specific wear
+rules, including artifact restrictions, before reaching the legacy MM7 item-number checks. Focused input tests cover fifth-member selection, native body
 restrictions, all accepted face IDs, hidden jewelry state, complete fallback item hit cells and ordinary rank purchases.
 
 Resource discovery covers creation, HUD, inventory, stats, skills, awards, spellbooks, shops, dialogue, travel, books,

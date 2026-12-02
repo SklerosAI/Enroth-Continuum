@@ -139,7 +139,8 @@ mandatory headless acceptance gates.
   through the creation picker and retain their saved state through fresh-process promotion continuation. Arbitrary
   model providers remain open. Detached scene recipes now preserve pose/fit order and physical item picking, with
   current-pose visibility checks. Live paperdoll projection and registered HUD portraits now consume exact selected
-  providers. Profile activation, appearance selection, creation and Inn art, and live equipment admission remain open. See
+  providers. Ordinary equipment changes preflight copied body/detail projections and use the selected model's fits.
+  Profile activation, appearance selection, creation and Inn art, and model-change admission remain open. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit
   unavailable-body panels for the two extra face-table slots without supplied portrait or body art. Native item/pose/part

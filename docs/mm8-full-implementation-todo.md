@@ -879,8 +879,10 @@ These rows split the required class delivery into concrete steps. Completed deta
   controls cover all 30 native template contracts. Exact registered selections now draw projected body/equipment
   layers and HUD portraits, with shared drawn/picked pixels and stale-cache refusal. Copied providers exercise
   fifth-member equipment removal, detail thumbnails and exact portrait frames without changing native face IDs.
-  Selected-profile activation, appearance selection, creation and Inn art, equipped-model fitting and fresh-process
-  registered-art acceptance remain open.
+  Ordinary equipment changes now validate final body/detail projections on copied inventories before mutation.
+  Selected model fits replace native-shadow body restrictions, while class artifact rules remain separate. Detail
+  ring input uses projected targets and exact physical owners. Selected-profile activation, appearance selection,
+  creation and Inn art, model-change admission and fresh-process registered-art acceptance remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

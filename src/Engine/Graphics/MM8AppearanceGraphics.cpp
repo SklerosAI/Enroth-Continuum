@@ -16,6 +16,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Tables/ItemTable.h"
 
@@ -80,12 +81,23 @@ void syncGeneration(uint64_t generation) {
     state.generation = generation;
 }
 
-FrameKey keyFor(const Character &character, bool jewelry) {
-    FrameKey result{resourceGeneration(), character.uCurrentFace, character.mm8Appearance, jewelry, {}};
+std::vector<mm8::AppearanceEquippedItem> equippedItems(const CharacterInventory &inventory) {
+    std::vector<mm8::AppearanceEquippedItem> result;
     for (ItemSlot slot : allItemSlots())
-        if (auto entry = character.inventory.entry(slot))
-            result.equipment.push_back({slot, std::to_underlying(entry->itemId), entry.index(), entry->type()});
+        if (auto entry = inventory.entry(slot))
+            result.push_back({slot, std::to_underlying(entry->itemId), entry.index(), entry->type()});
     return result;
+}
+
+FrameKey keyFor(const Character &character, bool jewelry) {
+    return {resourceGeneration(), character.uCurrentFace, character.mm8Appearance, jewelry, equippedItems(character.inventory)};
+}
+
+RgbaImageView inventoryIcon(int nativeItem) {
+    const auto id = static_cast<ItemId>(nativeItem);
+    if (!pItemTable->items.indices().contains(id) || pItemTable->items[id].iconName.empty())
+        throw Exception("MM8 appearance thumbnail has no selected inventory icon");
+    return assets->getMM8PaperdollIcon(pItemTable->items[id].iconName, false)->rgba();
 }
 
 const mm8::AppearanceCatalog &selectedCatalog() {
@@ -122,12 +134,7 @@ const MM8AppearanceGraphicsFrame *prepareMM8AppearancePaperdoll(const Character 
     (void)selectedDefinition(character, catalog);
     auto scene = mm8::makeAppearanceScene(catalog, {key.face, key.appearance->appearance},
         key.appearance->model, key.equipment, jewelry);
-    auto raster = mm8::rasterizeAppearanceScene(scene, [](int nativeItem) -> RgbaImageView {
-        const auto id = static_cast<ItemId>(nativeItem);
-        if (!pItemTable->items.indices().contains(id) || pItemTable->items[id].iconName.empty())
-            throw Exception("MM8 appearance thumbnail has no selected inventory icon");
-        return assets->getMM8PaperdollIcon(pItemTable->items[id].iconName, false)->rgba();
-    });
+    auto raster = mm8::rasterizeAppearanceScene(scene, inventoryIcon);
     auto candidate = std::make_unique<BodyFrame>(std::move(scene), std::move(raster), state.revision + 1);
     state.body = std::move(candidate);
     state.revision++;
@@ -162,6 +169,55 @@ GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex)
         found = state.portraits.emplace(key, GraphicsImage::Create(RgbaImage::copy(pixels.pixels().data(), pixels.size()))).first;
     }
     return found->second.get();
+}
+
+void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory) {
+    if (!character.mm8Appearance)
+        return;
+    const auto &catalog = selectedCatalog();
+    (void)selectedDefinition(character, catalog);
+    const auto equipment = equippedItems(inventory);
+    for (bool jewelry : {false, true}) {
+        auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, character.mm8Appearance->appearance},
+            character.mm8Appearance->model, equipment, jewelry);
+        (void)mm8::rasterizeAppearanceScene(scene, inventoryIcon);
+    }
+}
+
+ItemSlot registeredMM8RingSlotAt(const Character &character, const Item &heldRing, Pointi relativePoint) {
+    if (!character.mm8Appearance || heldRing.type() != ITEM_TYPE_RING)
+        return ITEM_SLOT_INVALID;
+    const auto owner = queryMM8AppearancePaperdoll(character, true, relativePoint);
+    if (!owner)
+        return ITEM_SLOT_INVALID;
+    if (auto entry = character.inventory.entry(*owner); entry && entry.slot() >= ITEM_SLOT_RING1)
+        return entry.slot();
+    // A missing/stale displayed frame cannot authorize a new target, even if a proposed recipe would fit there.
+    if (!state.valid || !state.stamp || *state.stamp != keyFor(character, true))
+        return ITEM_SLOT_INVALID;
+    const auto &catalog = selectedCatalog();
+    (void)selectedDefinition(character, catalog);
+    for (ItemSlot slot : allRingSlots()) {
+        if (character.inventory.entry(slot))
+            continue;
+        auto inventory = std::make_unique<CharacterInventory>(character.inventory);
+        auto ring = inventory->tryEquip(slot, heldRing);
+        if (!ring)
+            continue;
+        try {
+            auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, character.mm8Appearance->appearance},
+                character.mm8Appearance->model, equippedItems(*inventory), true);
+            auto raster = mm8::rasterizeAppearanceScene(scene, inventoryIcon);
+            std::vector<RgbaImageView> views;
+            for (const auto &image : raster.images)
+                views.push_back(image);
+            if (mm8::appearanceRasterItemAt(raster.layers, views, relativePoint) == ring.index())
+                return slot;
+        } catch (const Exception &) {
+            // An unavailable empty slot cannot mask another empty slot's declared target.
+        }
+    }
+    return ITEM_SLOT_INVALID;
 }
 
 void releaseMM8AppearanceTextures() {

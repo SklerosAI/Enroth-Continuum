@@ -56,6 +56,7 @@
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/IndexedArray.h"
+#include "Utility/Exception.h"
 #include "Utility/MapAccess.h"
 
 void CharacterUI_LoadPaperdollTextures();
@@ -2317,6 +2318,28 @@ static Item takePaperdollSwapItem(CharacterInventory *inventory, InventoryEntry 
     return result;
 }
 
+static bool admitRegisteredPaperdollChange(ItemSlot target, ItemSlot displaced = ITEM_SLOT_INVALID) {
+    Character &character = pParty->activeCharacter();
+    if (engine->gameTitle() != GameTitle::MM8 || !character.mm8Appearance)
+        return true;
+    try {
+        auto candidate = std::make_unique<CharacterInventory>(character.inventory);
+        for (ItemSlot slot : {target, displaced})
+            if (slot != ITEM_SLOT_INVALID)
+                if (auto entry = candidate->entry(slot))
+                    (void)candidate->take(entry);
+        if (target != ITEM_SLOT_INVALID && !candidate->tryEquip(target, pParty->pPickedItem)) {
+            pAudioPlayer->playUISound(SOUND_error);
+            return false;
+        }
+        validateMM8AppearanceEquipment(character, *candidate);
+        return true;
+    } catch (const Exception &) {
+        character.playReaction(SPEECH_CANT_EQUIP);
+        return false;
+    }
+}
+
 //----- (00468F8A) --------------------------------------------------------
 void OnPaperdollLeftClick() {
     if (engine->gameTitle() == GameTitle::MM8 && !mm8PaperdollViewport.contains(mouse->position()))
@@ -2432,6 +2455,8 @@ void OnPaperdollLeftClick() {
 
                 assert(itemSlotsForItemType(pEquipType).size() == 1);
                 ItemSlot slot = itemSlotsForItemType(pEquipType)[0];
+                if (!admitRegisteredPaperdollChange(slot))
+                    return;
                 if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(slot)) {
                     Item tmpItem = takePaperdollSwapItem(&pParty->activeCharacter().inventory, entry);
                     takingWetsuitsOff = tmpItem.itemId == ITEM_QUEST_WETSUIT;
@@ -2466,6 +2491,8 @@ void OnPaperdollLeftClick() {
                 if (!bRingsShownInCharScreen) {  // rings not displayd
                     for (ItemSlot equippos : allRingSlots()) {
                         if (pParty->activeCharacter().inventory.canEquip(equippos)) {
+                            if (!admitRegisteredPaperdollChange(equippos))
+                                return;
                             pParty->activeCharacter().inventory.equip(equippos, pParty->takeHoldingItem());
                             return;
                         }
@@ -2478,22 +2505,36 @@ void OnPaperdollLeftClick() {
                         return;
                     }
 
+                    if (!admitRegisteredPaperdollChange(ITEM_SLOT_RING6))
+                        return;
                     Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, freeslot);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_RING6, pParty->takeHoldingItem());
                     pParty->setHoldingItem(tmp);
                     return;
 
                 } else {  // rings displayed if in ring area
-                    for (int i = 0; i < 6; ++i) {
-                        if (mousex >= RingsX[i] &&
-                            mousex <= (RingsX[i] + cellSize) &&
-                            mousey >= RingsY[i] &&
-                            mousey <= (RingsY[i] + cellSize)) {  // check against ring slots
-                            pos = ringSlot(i);
+                    if (engine->gameTitle() == GameTitle::MM8 && pParty->activeCharacter().mm8Appearance) {
+                        try {
+                            pos = registeredMM8RingSlotAt(pParty->activeCharacter(), pParty->pPickedItem,
+                                mouse->position() - mm8PaperdollViewport.topLeft());
+                        } catch (const Exception &) {
+                            pParty->activeCharacter().playReaction(SPEECH_CANT_EQUIP);
+                            return;
+                        }
+                    } else {
+                        for (int i = 0; i < 6; ++i) {
+                            if (mousex >= RingsX[i] &&
+                                mousex <= (RingsX[i] + cellSize) &&
+                                mousey >= RingsY[i] &&
+                                mousey <= (RingsY[i] + cellSize)) {  // check against ring slots
+                                pos = ringSlot(i);
+                            }
                         }
                     }
 
                     if (pos != ITEM_SLOT_INVALID) {  // we have a position to aim for
+                        if (!admitRegisteredPaperdollChange(pos))
+                            return;
                         InventoryEntry entry = pParty->activeCharacter().inventory.entry(pos);
                         if (!entry) {  // no item in slot so just drop
                             if (pParty->activeCharacter().inventory.canEquip(pos)) {  // drop ring into free space
@@ -2522,6 +2563,8 @@ void OnPaperdollLeftClick() {
                     pParty->activeCharacter().playReaction(SPEECH_CANT_EQUIP);
                     return;
                 }
+                if (!admitRegisteredPaperdollChange(ITEM_SLOT_OFF_HAND, twohandedequip ? ITEM_SLOT_MAIN_HAND : ITEM_SLOT_INVALID))
+                    return;
                 if (shieldequip) {
                     Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, shieldequip);
                     pParty->activeCharacter().inventory.equip(ITEM_SLOT_OFF_HAND, pParty->takeHoldingItem());
@@ -2558,6 +2601,8 @@ void OnPaperdollLeftClick() {
                     || pSkillType == SKILL_SWORD && (pParty->activeCharacter().getActualSkillValue(SKILL_SWORD).mastery() >= MASTERY_MASTER)) {
                     if (mouse->position().x >= 560) {
                         if (!twohandedequip) {
+                            if (!admitRegisteredPaperdollChange(ITEM_SLOT_OFF_HAND))
+                                return;
                             if (shieldequip) {
                                 Item tmp = takePaperdollSwapItem(&pParty->activeCharacter().inventory, shieldequip);
                                 pParty->activeCharacter().inventory.equip(ITEM_SLOT_OFF_HAND, pParty->takeHoldingItem());
@@ -2577,6 +2622,8 @@ void OnPaperdollLeftClick() {
                         }
                     }
                 }
+                if (!admitRegisteredPaperdollChange(ITEM_SLOT_MAIN_HAND))
+                    return;
                 if (!mainhandequip) {
                     if (!pParty->activeCharacter().inventory.canEquip(ITEM_SLOT_MAIN_HAND)) {
                         pAudioPlayer->playUISound(SOUND_error); // Out of inventory space.
@@ -2602,6 +2649,8 @@ void OnPaperdollLeftClick() {
                     pParty->activeCharacter().playReaction(SPEECH_CANT_EQUIP);
                     return;
                 }
+                if (!admitRegisteredPaperdollChange(ITEM_SLOT_MAIN_HAND, ITEM_SLOT_OFF_HAND))
+                    return;
                 if (mainhandequip) {
                     if (shieldequip) {
                         pAudioPlayer->playUISound(SOUND_error);
@@ -2746,6 +2795,8 @@ void OnPaperdollLeftClick() {
                 AfterEnchClickEventTimeout = Duration::fromRealtimeSeconds(2);
             } else {
                 if (!ptr_50C9A4_ItemToEnchant) {
+                    if (!admitRegisteredPaperdollChange(ITEM_SLOT_INVALID, entry.slot()))
+                        return;
                     pParty->setHoldingItem(pParty->activeCharacter().inventory.take(entry));
                 }
             }

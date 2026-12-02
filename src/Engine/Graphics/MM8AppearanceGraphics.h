@@ -5,9 +5,12 @@
 #include <vector>
 
 #include "Library/Geometry/Point.h"
+#include "Engine/Objects/ItemEnums.h"
 
 class Character;
 class GraphicsImage;
+class CharacterInventory;
+struct Item;
 
 struct MM8AppearanceGraphicsLayer {
     GraphicsImage *image = nullptr;
@@ -29,6 +32,12 @@ std::optional<int> queryMM8AppearancePaperdoll(const Character &character, bool 
 
 /** Exact selected-provider frame, or null for native dispatch. Native death markers remain caller-owned. */
 GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex);
+
+/** Validate both body/detail views of a copied candidate inventory without publishing graphics or changing items. */
+void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory);
+
+/** Registered detail input uses the current ring owner or the proposed ring's projected target in an empty slot. */
+ItemSlot registeredMM8RingSlotAt(const Character &character, const Item &heldRing, Pointi relativePoint);
 
 void releaseMM8AppearanceTextures();
 void resetMM8AppearanceGraphics();

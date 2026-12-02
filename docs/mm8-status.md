@@ -1148,7 +1148,7 @@ captures and are visually inspected. Style and scoped clang-tidy checks pass. Fu
 preceding tab-alignment checkpoint.
 
 The live projection and graphics integration below consume these scenes. Selected-profile activation, appearance
-selection, live equipped-model admission and fresh-process registered-art acceptance remain open under CUSTOM-44.
+selection, model-change admission and fresh-process registered-art acceptance remain open under CUSTOM-44.
 Installed apps and live profiles remain unchanged.
 
 ## Registered paperdoll and HUD rendering
@@ -1159,14 +1159,20 @@ picking share the same owned projected pixels. Explicit thumbnails preserve icon
 targets. Cache identity includes provider generation, exact versions, equipment owners and detail state. Stale
 selection or resource state cannot borrow an earlier item's target.
 
-The current checkpoint passes 1,941 unit tests and 410 regular MM8 tests without skips. Seven MM7 and 29 MM6
-controls pass. Style and scoped clang-tidy checks pass. A hidden native-GL comparison shows a human wire shadow
-displaying a registered Minotaur body and portrait with both arms and held equipment. Five native character-screen
-frames remain byte-identical to the preceding checkpoint and are visually inspected.
+Ordinary registered equipment changes now stage a copied inventory and validate both body and detail projections
+before any live item moves. Model fits replace native-face wear restrictions, while class artifact restrictions
+remain in place. Ring placement uses registered projected targets and exact occupied owners. Refused changes keep
+inventory and cursor bytes, including when a newly free arm or a hidden detail fit would be clipped.
 
-These are copied provider fixtures and preset fitting checks. Selected-profile activation, appearance selection,
-creation and Inn art, live equipment admission and fresh-process registered-art acceptance remain open. The source
-build does not replace installed apps or alter live profiles.
+The current equipment checkpoint passes 49 focused units and 417 regular MM8 tests without skips. Seven MM7 and
+29 MM6 controls pass. Style and scoped clang-tidy checks pass. Hidden native-GL captures exercise a human model
+equipping fitted helmet and boots with a Minotaur wire shadow, plus rings at authored targets. Five native
+character-screen frames remain byte-identical to the preceding renderer checkpoint. Full-unit evidence belongs to
+that preceding checkpoint.
+
+These are copied provider fixtures and ordinary equipment-input checks. Selected-profile activation, appearance
+selection, creation and Inn art, model-change admission and fresh-process registered-art acceptance remain open.
+The source build does not replace installed apps or alter live profiles.
 
 ## Source
 

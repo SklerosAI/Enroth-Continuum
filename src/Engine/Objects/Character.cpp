@@ -53,6 +53,9 @@
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8AppearanceScene.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/MM8/MM8CreationRules.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8RosterRules.h"
@@ -98,6 +101,7 @@
 #include "Library/Logger/Logger.h"
 
 #include "Utility/IndexedArray.h"
+#include "Utility/Exception.h"
 
 static SpellFxRenderer *spell_fx_renderer = EngineIocContainer::ResolveSpellFxRenderer();
 
@@ -585,8 +589,24 @@ bool Character::CanEquip_RaceAndAlignmentCheck(ItemId uItemID) const {
         if (!pItemTable->items.indices().contains(uItemID) || !mm8::nativeClass(classType))
             return false;
         const auto &form = mm8::characterClassForm(*this);
-        return mm8::canWearByAppearance(uCurrentFace, pItemTable->items[uItemID].type) &&
-            mm8::classFormAllowsArtifact(form, std::to_underlying(uItemID));
+        if (!mm8::classFormAllowsArtifact(form, std::to_underlying(uItemID)))
+            return false;
+        const ItemType type = pItemTable->items[uItemID].type;
+        if (!mm8Appearance)
+            return mm8::canWearByAppearance(uCurrentFace, type);
+        const auto slot = mm8::equipSlot(type);
+        if (!slot)
+            return true; // Consumables still reach their ordinary item-use path.
+        if (!engine->_mm8SessionResources || !engine->_mm8SessionResources->view().appearances)
+            return false;
+        try {
+            const std::array equipment = {mm8::AppearanceEquippedItem{*slot, std::to_underlying(uItemID), 0, type}};
+            (void)mm8::makeAppearanceScene(*engine->_mm8SessionResources->view().appearances,
+                {uCurrentFace, mm8Appearance->appearance}, mm8Appearance->model, equipment, true);
+            return true;
+        } catch (const Exception &) {
+            return false;
+        }
     }
     if (pItemTable->items.indices().contains(uItemID) &&
         !minotaur::equipmentAllowed(engine->gameTitle(), classType, uCurrentFace, pItemTable->items[uItemID].type, uPrevFace))

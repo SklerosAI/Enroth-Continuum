@@ -195,6 +195,19 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
 
 PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
     auto result = stage.before;
+    const auto &profile = promotionQuestFamilyProfile(result.family);
+    const auto applyQuestBit = [&](int bit, bool value) {
+        requireQuest(bit > 0, "terminal quest bit identity");
+        // Several projected roles can describe the same Party-owned bit. Keep every alias consistent.
+        if (profile.activeQuest == bit)
+            result.activeQuest = value;
+        if (profile.visibleQuest == bit)
+            result.visibleQuest = value;
+        if (profile.completionQuest == bit)
+            result.completionQuest = value;
+    };
+    requireQuest(!stage.activeQuest || !stage.completionQuest || profile.activeQuest != profile.completionQuest ||
+                 *stage.activeQuest == *stage.completionQuest, "consistent terminal quest bit aliases");
     for (const auto &patch : stage.recipients) {
         auto row = std::ranges::find(result.recipients, patch.rosterIndex, &PromotionQuestRecipient::rosterIndex);
         requireQuest(row != result.recipients.end() && row->instanceId == patch.instanceId, "terminal recipient patch");
@@ -210,9 +223,9 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
     if (stage.heldItem)
         result.heldItem = *stage.heldItem;
     if (stage.activeQuest)
-        result.activeQuest = *stage.activeQuest;
+        applyQuestBit(profile.activeQuest, *stage.activeQuest);
     if (stage.completionQuest)
-        result.completionQuest = *stage.completionQuest;
+        applyQuestBit(profile.completionQuest, *stage.completionQuest);
     if (stage.questBookFlashing)
         result.questBookFlashing = *stage.questBookFlashing;
     if (stage.npcTopics)

@@ -72,8 +72,14 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
         std::vector<std::pair<int, int>> responses = {
             {profile.initial.eventId, profile.initialSuccessReplyStep},
             {profile.followup.eventId, profile.followupMissingReplyStep}, {profile.followup.eventId, profile.followupSuccessReplyStep}};
-        for (size_t gate = 0; gate < profile.initialItemGateCount; ++gate)
-            responses.push_back({profile.initial.eventId, profile.initialItemGates[gate].missingReplyStep});
+        if (profile.initialItemPolicy == PromotionQuestInitialItemPolicy::DUAL_PRESENCE) {
+            for (auto presence : {PromotionQuestItemPresence::NEITHER, PromotionQuestItemPresence::FIRST_ONLY,
+                                 PromotionQuestItemPresence::SECOND_ONLY})
+                responses.push_back({profile.initial.eventId, profile.initialItemPresenceReplySteps[static_cast<size_t>(presence)]});
+        } else {
+            for (size_t gate = 0; gate < profile.initialItemGateCount; ++gate)
+                responses.push_back({profile.initial.eventId, profile.initialItemGates[gate].missingReplyStep});
+        }
         if (profile.initialAlternateReplyStep >= 0)
             responses.push_back({profile.initial.eventId, profile.initialAlternateReplyStep});
         if (profile.bootstrapEvent)

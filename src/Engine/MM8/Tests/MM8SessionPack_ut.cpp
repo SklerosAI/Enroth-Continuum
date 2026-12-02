@@ -29,10 +29,11 @@ Json formJson(const mm8::ClassFormIdentity &identity) {
     return result;
 }
 
-Json promotionJson(bool cleric = false, bool troll = false, bool minotaur = false) {
-    Json result = {{"version", 1}, {"game", "mm8"}, {"contract", (cleric || troll || minotaur) ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
+Json promotionJson(bool cleric = false, bool troll = false, bool minotaur = false, bool vampire = false) {
+    Json result = {{"version", 1}, {"game", "mm8"},
+                   {"contract", (cleric || troll || minotaur || vampire) ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
                    {"bindings", Json::array()}};
-    for (const auto &definition : minotaur ? minotaurBindings() : troll ? trollBindings() : cleric ? clericBindings() : bindings()) {
+    for (const auto &definition : vampire ? vampireBindings() : minotaur ? minotaurBindings() : troll ? trollBindings() : cleric ? clericBindings() : bindings()) {
         const auto &s = definition.scope;
         Json row = {{"scope", {{"source", "global"}, {"eventId", s.eventId}, {"nativeNpcId", s.nativeNpcId},
             {"surface", "house"}, {"surfaceHouseId", s.surfaceHouseId}, {"npcHouseId", s.npcHouseId},
@@ -95,15 +96,16 @@ struct PackFixture {
     bool cleric;
     bool troll;
     bool minotaur;
+    bool vampire;
     MemoryFileSystem files{"synthetic selected-profile pack"};
     mm8::ClassFormNativeContext native = packNativeClasses();
     QuestScripts scripts;
     EvtProgram program = scripts.program();
     std::array<NPCTopic, 1000> topics;
 
-    explicit PackFixture(bool withCleric = false, bool withTroll = false, bool withMinotaur = false) :
-        resources(std::make_unique<SessionResourceFixture>(true, withCleric, withTroll, withMinotaur)),
-        cleric(withCleric), troll(withTroll), minotaur(withMinotaur) {
+    explicit PackFixture(bool withCleric = false, bool withTroll = false, bool withMinotaur = false, bool withVampire = false) :
+        resources(std::make_unique<SessionResourceFixture>(true, withCleric, withTroll, withMinotaur, withVampire)),
+        cleric(withCleric), troll(withTroll), minotaur(withMinotaur), vampire(withVampire) {
         resources->npcs.pOriginalNPCData[19].name = "Authored promoter";
         resources->npcs.pOriginalNPCData[19].house = static_cast<HouseId>(179);
         resources->npcs.pOriginalNPCData[19].dialogue_3_evt_id = 58;
@@ -141,13 +143,25 @@ struct PackFixture {
             for (int text : {501, 502, 503, 504, 505, 506})
                 topics[text - 1].pText = "Synthetic Minotaur response";
         }
+        if (vampire) {
+            resources->npcs.pOriginalNPCData[75].name = "Authored Vampire promoter";
+            resources->npcs.pOriginalNPCData[75].house = static_cast<HouseId>(360);
+            resources->npcs.pOriginalNPCData[75].dialogue_2_evt_id = 83;
+            resources->npcs.pOriginalNPCData[75].dialogue_3_evt_id = 738;
+            VampireQuestScripts().appendTo(program);
+            for (int event : {83, 90, 739})
+                topics[event].pTopic = "Synthetic Vampire topic label";
+            topics[738].pTopic = "Synthetic independent adjacent topic";
+            for (int text : {601, 602, 603, 604, 605, 606, 607})
+                topics[text - 1].pText = "Synthetic Vampire response";
+        }
         resources->npcs.pNPCData = resources->npcs.pOriginalNPCData;
         topics[58].pTopic = "Synthetic initial label";
         topics[735].pTopic = "Synthetic follow-up label";
         for (int id : {101, 102, 103, 201, 202})
             topics[id - 1].pText = "Independent synthetic response";
         files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
-        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric, troll, minotaur).dump()));
+        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric, troll, minotaur, vampire).dump()));
         files.write(mm8::customRecruitManifestPath, Blob::fromString(recruitsJson().dump()));
     }
 
@@ -158,6 +172,8 @@ struct PackFixture {
             domains.topics.insert(domains.topics.end(), {36, 734, 612});
         if (minotaur)
             domains.topics.insert(domains.topics.end(), {71, 740});
+        if (vampire)
+            domains.topics.insert(domains.topics.end(), {90, 739});
         return resources->inputs(std::move(domains));
     }
 
@@ -516,5 +532,64 @@ UNIT_TEST(MM8SessionPack, AllFourCompleteFamiliesCoexistWithoutAnAssumedFamilyAr
     const auto selected = fixture->load();
     for (const auto &route : {scope(), scope(735), clericScope(), clericScope(737), trollScope(), trollScope(734),
         minotaurScope(), minotaurScope(740)})
+        EXPECT_EQ(selected->promotionQuestBindings()->resolve(route, fixture->program, source).promotion->target, target);
+}
+
+UNIT_TEST(MM8PromotionManifest, VampirePairUsesSharedContractWithoutWideningLegacyKnightAdmission) {
+    auto manifest = promotionJson(false, false, false, true);
+    const auto parsed = mm8::parsePromotionQuestBindings(Blob::fromString(manifest.dump()), GameTitle::MM8);
+    ASSERT_EQ(parsed.size(), 2u);
+    EXPECT_EQ(parsed[0].scope, vampireScope());
+    EXPECT_EQ(parsed[1].scope, vampireScope(739));
+    manifest["contract"] = "native-knight-champion-house-v1";
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(manifest.dump()), GameTitle::MM8), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, VampireStartupRequiresAllThreeMissingRepliesAndTheOriginalTopicColumn) {
+    auto fixture = std::make_unique<PackFixture>(false, false, false, true);
+    EXPECT_FALSE(fixture->program.hasEvent(738)); // The adjacent Lich route is not an adapted Vampire dependency.
+    ASSERT_TRUE(fixture->load());
+    fixture->resources->npcs.pOriginalNPCData[75].dialogue_2_evt_id = 90;
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->resources->npcs.pOriginalNPCData[75].dialogue_2_evt_id = 83;
+    for (int event : {83, 90, 739}) {
+        const auto label = std::exchange(fixture->topics[event].pTopic, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[event].pTopic = label;
+    }
+    for (int text : {601, 602, 603, 604, 605, 606, 607}) {
+        const auto reply = std::exchange(fixture->topics[text - 1].pText, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[text - 1].pText = reply;
+    }
+    EXPECT_TRUE(fixture->load());
+    EXPECT_EQ(fixture->resources->npcs.pOriginalNPCData[75].dialogue_3_evt_id, 738u);
+}
+
+UNIT_TEST(MM8SessionPack, VampireRequiresCanonicalOutdoorMapAndCompleteFourStepBootstrap) {
+    auto fixture = std::make_unique<PackFixture>(false, false, false, true);
+    fixture->resources->maps.pInfos[static_cast<MapId>(6)].fileName = "out07.odm";
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->resources->maps.pInfos[static_cast<MapId>(6)].fileName = "Out06.odm";
+    EvtProgram truncated;
+    for (int event : {83, 90, 739})
+        for (const auto &instruction : fixture->program.function(event))
+            if (event != 83 || instruction.step != 3)
+                truncated.add(event, instruction);
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, fixture->inputs(), fixture->files, fixture->native,
+        truncated, fixture->topics), Exception);
+    EXPECT_TRUE(fixture->load());
+}
+
+UNIT_TEST(MM8SessionPack, AllFiveCompleteFamiliesCoexistWithIndependentReplyPolicies) {
+    auto fixture = std::make_unique<PackFixture>(true, true, true, true);
+    auto manifest = promotionJson(false, false, false, true);
+    for (const auto &family : {promotionJson(), promotionJson(true), promotionJson(false, true), promotionJson(false, false, true)})
+        for (const auto &row : family["bindings"])
+            manifest["bindings"].push_back(row);
+    fixture->files.write(mm8::promotionManifestPath, Blob::fromString(manifest.dump()));
+    const auto selected = fixture->load();
+    for (const auto &route : {scope(), scope(735), clericScope(), clericScope(737), trollScope(), trollScope(734),
+        minotaurScope(), minotaurScope(740), vampireScope(), vampireScope(739)})
         EXPECT_EQ(selected->promotionQuestBindings()->resolve(route, fixture->program, source).promotion->target, target);
 }

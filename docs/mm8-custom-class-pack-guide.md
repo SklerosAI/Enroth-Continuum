@@ -457,6 +457,34 @@ members, and gives no further XP, item cleanup or quest/topic changes.
 Exact custom roles and declared edges determine participation independently of native shadow. Preserve current
 wounds, learned state and appearance. This adapter does not grant access to the room or acquire either quest item.
 
+### Use the Vampire promotion family
+
+Use `native-house-promotions-v1` with the same explicit participant policies and these scopes:
+
+| Scope field | Initial | Follow-up |
+| --- | --- | --- |
+| `eventId` | 90 | 739 |
+| `nativeNpcId` | 75 | 75 |
+| `surfaceHouseId` / `npcHouseId` | 360 / 360 | 360 / 360 |
+| `loadedMapId` / `mapFilename` | 6 / `out06.odm` | 6 / `out06.odm` |
+| `topicSlot` | 1 | 1 |
+
+Both use `source: "global"` and `surface: "house"`. The same resident's zero-based column two belongs to a separate
+promotion family. It is not a Vampire binding. Startup seals the original offer topic and its four-step bootstrap.
+
+The reward retains three distinct missing-item replies: neither item, only the first item and only the second item.
+Both items are required once before rewards. Each promoted recipient then removes one of each item if available,
+and successful completion attempts one extra removal of each, including an all-honorary party. Later shortages do
+not block remaining eligible recipients. Preserve held, active-member and occupied-party item selection order.
+
+The offer's visibility and active quest use the same native flag. Successful completion clears it once and retires
+the offer while changing the selected topic to the follow-up. The registered adapter rechecks visibility for stale
+initial input. Native-only execution keeps its original item checks. The follow-up gates on the first occupied
+member's promotion or honorary award, changes only later members and grants no further XP or item cleanup.
+
+Exact registered roles and declared edges remain independent of native shadow. Wounds, learning and appearance
+survive. This adapter does not acquire either quest item or complete the rest of the campaign.
+
 ## Startup and load refusals
 
 The loader validates the complete selected pack before it becomes active. Malformed present files,

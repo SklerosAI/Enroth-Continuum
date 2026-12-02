@@ -228,7 +228,11 @@ UNIT_TEST(MM8SessionPack, OneLoadedClassSourceDrivesFactoriesAndCopiedLiveBindin
     ASSERT_TRUE(definition);
     EXPECT_EQ(definition->classForm, source.form);
     ASSERT_EQ(view.forkContext->bindings().size(), 51u);
-    const auto body = mm8::makeCustomRecruit(*view.customRecruits, view.forkContext->bindings().back(),
+    const auto &bindings = view.forkContext->bindings();
+    const auto selected = std::ranges::find(bindings, "example:instance", &MM8ForkCharacterBinding::instanceId);
+    ASSERT_NE(selected, bindings.end());
+    EXPECT_EQ(selected->rosterIndex, 50u);
+    const auto body = mm8::makeCustomRecruit(*view.customRecruits, *selected,
         {view.portraits, view.inventory, view.presentation, view.beacons});
     EXPECT_EQ(body.character->mm8ClassForm, source.form);
     EXPECT_EQ(body.character->getSkillValue(SKILL_FIRE), CombinedSkillValue(3, MASTERY_NOVICE));

@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -12,7 +13,9 @@
 
 #include "Engine/Data/SoundEnums.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Sprites.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -28,9 +31,15 @@
 #include "Engine/Tables/OverlayTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
 
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UICharacter.h"
+
+#include "Io/KeyboardActionMapping.h"
 
 #include "Utility/Memory/Blob.h"
+
+#include "OffscreenCaptureForTest.h"
 
 namespace {
 
@@ -545,4 +554,95 @@ GAME_TEST(MM8ScopedPromotions, AuthoredMissingItemAndFollowupAwardProduceOnlyThe
     EXPECT_FALSE(pParty->_questBits[activePromotionQuest]);
     EXPECT_EQ(countPromotionItems(), 1);
     EXPECT_EQ(observer.questSounds, 0);
+}
+
+
+GAME_TEST(MM8ScopedPromotions, DISABLED_AuthoredPromotionReplyAndRegisteredSheetCapture) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *replyPath = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(replyPath, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(replyPath));
+    const std::string replyFilename(replyPath);
+    const std::string sheetPath = replyFilename.substr(0, replyFilename.size() - 4) + "-sheet.png";
+    ASSERT_TRUE(isOffscreenCapturePath(sheetPath.c_str()));
+    ASSERT_NE(replyFilename, sheetPath);
+
+    ScopedPromotionFixture fixture(game); // Ordinary creation finishes before enabling actual native room playback.
+    const bool oldNoVideo = engine->config->debug.NoVideo.value();
+    const bool oldNoDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restorePresentation([&] {
+        engine->config->debug.NoVideo.setValue(oldNoVideo);
+        engine->config->debug.NoDamage.setValue(oldNoDamage);
+    });
+    engine->config->debug.NoVideo.setValue(false);
+    engine->config->debug.NoDamage.setValue(true); // Presentation fixture, not acceptance of the late-map combat route.
+    game.runGameRoutine([&] { initializeScopedSubjects(promotionRosterOrder); givePromotionItem(); });
+    enterAuthoredPromotionHouse(game);
+    const auto before = scopedSubjects();
+    const auto reply = initialReply();
+    ASSERT_FALSE(reply.empty());
+    pressPromotionChoice(game, initialPromotionTopic);
+    expectScopedInitial(before);
+    ASSERT_EQ(current_npc_text, reply);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d16.blv"));
+    ASSERT_NE(window_SpeakInHouse, nullptr);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), promotionHouse);
+    ASSERT_EQ(houseNpcs.at(currentHouseNpc).npc, &pNPCStats->pNPCData[promotionNpc]);
+    ASSERT_NE(pMovie_Track, nullptr); // Actual selected house movie, not the harness's black NoVideo surface.
+    ASSERT_EQ(pParty->pCharacters.size(), 5u);
+
+    auto quads = tapes.hudQuads();
+    auto text = tapes.drawnTexts();
+    test.startTaping();
+    writeOffscreenCapture(replyPath, drawOffscreenGameFrame(game, true));
+    game.tick(); // Drain the draw observers at the ordinary test sampling boundary while this house still owns UI.
+    test.stopTaping();
+    const auto houseQuads = quads.flatten();
+    for (int slot = 0; slot < 5; ++slot)
+        EXPECT_TRUE(std::ranges::any_of(houseQuads, [slot](const DrawnQuad &quad) {
+            return quad.position == mm8HudPortraitPosition(slot) && quad.texture.starts_with("pc");
+        })) << slot;
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(current_npc_text, reply);
+    EXPECT_FALSE(window->isVisible());
+    EXPECT_FALSE(window->grabsMouse());
+
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3); // Actual occupied portrait3 is the custom quest participant.
+    game.tick();
+    ASSERT_EQ(pParty->activeCharacterIndex(), 2);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(2), promotionRosterOrder[2]);
+    const auto &promoted = pParty->pCharacters[2];
+    ASSERT_EQ(mm8::characterClassIdentity(promoted), scopedPromoted());
+    const auto &rules = mm8::characterClassForm(promoted).rules;
+    ASSERT_EQ(localization->className(promoted), rules.name);
+    ASSERT_EQ(rules.hpBase, 1);
+    ASSERT_EQ(rules.hpPerLevel, 1);
+    ASSERT_EQ(promoted.GetMaxMana(), 0);
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_STATS));
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    ASSERT_NE(dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_STATS);
+    test.startTaping();
+    writeOffscreenCapture(sheetPath.c_str(), drawOffscreenGameFrame(game, true));
+    game.tick();
+    test.stopTaping();
+    const auto sheetText = text.flatten();
+    EXPECT_TRUE(std::ranges::any_of(sheetText, [&](const DrawnText &line) {
+        return line.position == Pointi(26, 18) && line.text.find(rules.name) != std::string::npos;
+    }));
+    for (const auto [label, maximum] : {std::pair{LSTR_HIT_POINTS, promoted.GetMaxHealth()},
+                                      std::pair{LSTR_SPELL_POINTS, promoted.GetMaxMana()}})
+        EXPECT_TRUE(std::ranges::any_of(sheetText, [&](const DrawnText &line) {
+            return line.position.x == 26 && line.text.starts_with(localization->str(label)) &&
+                line.text.find(fmt::format("\t185{}\n", maximum)) != std::string::npos;
+        })) << std::to_underlying(label);
+    EXPECT_EQ(promoted.health, before[promotionRosterOrder[2]].state.health);
+    EXPECT_EQ(promoted.mana, before[promotionRosterOrder[2]].state.mana);
+    EXPECT_FALSE(window->isVisible());
+    EXPECT_FALSE(window->grabsMouse());
 }

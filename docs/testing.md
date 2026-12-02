@@ -345,6 +345,7 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 | MM7 | `MM7OffscreenFrame.DISABLED_` + `FirstOutdoorCapture`, `MapCapture` |
 | MM6 | `MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue` |
 | MM7 | `MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue` |
+| MM8 | `MM8Currency.DISABLED_OffscreenCapture` |
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,

@@ -3,6 +3,7 @@
 #include <climits>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <numbers>
 #include <string>
 #include <string_view>
@@ -10,11 +11,13 @@
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Components/Random/EngineRandomComponent.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Evt/EvtVariables.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
@@ -36,6 +39,8 @@
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
@@ -44,9 +49,14 @@
 #include "GUI/UI/UISaveLoad.h"
 #include "GUI/UI/UIStatusBar.h"
 
+#include "Io/Mouse.h"
+
 #include "Library/Platform/Application/PlatformApplication.h"
 
 #include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
+
+#include "OffscreenCaptureForTest.h"
 
 static void createHero(EngineController &game, Class classType) {
     // Creates a one-member MM8 party of the given starting class and enters Dagger Wound Island.
@@ -123,29 +133,59 @@ static void authoredFireTeacher(EngineController &game) {
     const int npcId = teacher(336);
     const HouseId house = pNPCStats->pNPCData[npcId].house;
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(0, 0, 1000), 0);
-    game.skipLoadingScreen();
     game.tick();
     game.goToGame();
     int event = -1;
+    // Hint-only entries can contain an unreachable SpeakInHouse after Exit. Use a real interactive entry.
     for (auto trigger : engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse))
-        if (engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id == house)
+        if (engine->_localEventMap.isInteractive(trigger.eventId) &&
+            engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id == house)
             event = trigger.eventId;
     ASSERT_GE(event, 0);
     bool entered = false;
-    for (const BLVFace &face : pOutdoor->faces) {
-        if (face.eventId != event || face.facePlane.normal.xy().length() < 0.5f)
+    const auto correctHouse = [&] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
+    };
+    for (size_t faceId = 0; faceId < pOutdoor->faces.size() && !entered; ++faceId) {
+        const BLVFace face = pOutdoor->faces[faceId];
+        if (face.eventId != event || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f)
             continue;
         const Vec3f center = face.boundingBox.center();
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, face.boundingBox.z1 + 1);
-        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
-        game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
-        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-        game.tick();
-        entered = true;
-        break;
+        for (int side : {1, -1}) {
+            const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, face.boundingBox.z1 + 1);
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aimedPitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) * 180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aimedPitch, 0, -20, 20}) {
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+                try {
+                    game.pointMouseAtFace(faceId);
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                } catch (const Exception &) {
+                    // A face center can be occluded from one side. Try another bounded real-input approach.
+                }
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+            }
+            if (entered)
+                break;
+        }
     }
-    ASSERT_TRUE(entered);
+    ASSERT_TRUE(entered) << "No clickable authored teacher face opened native house " << std::to_underlying(house);
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     ASSERT_NE(window_SpeakInHouse, nullptr);
     ASSERT_EQ(window_SpeakInHouse->houseId(), house);
@@ -210,7 +250,6 @@ static void enterBank(EngineController &game) {
     // The bank is selected from the original EVT and house providers; the actual door receives Space.
     game.goToGame();
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(0, 0, 1000), 0);
-    game.skipLoadingScreen();
     game.tick();
     game.goToGame();
     for (auto trigger : engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse)) {
@@ -255,18 +294,28 @@ static void verifyFundsHover(EngineController &game, uint32_t carried, uint32_t 
     engine->_statusBar->clearAll();
     game.hoverGuiButton("Game_Gold");
     game.tick();
-    EXPECT_EQ(engine->_statusBar->get(), localization->format(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK,
-        mm8::totalCurrency(carried, bank), bank));
+    // Independent English-provider oracle: do not repeat the localized printf argument conversion under test.
+    const std::string expected = fmt::format("You have {} total gold, {} in the Bank", mm8::totalCurrency(carried, bank), bank);
+    ASSERT_EQ(engine->_statusBar->get(), expected); // Only real Game_Gold hover input may populate this cleared status.
 }
 
 GAME_TEST(MM8Currency, NativeWordsAreSpendableAtActualBankAndRenderedWithoutSignedClipping) {
     createHero(game, CLASS_MM8_KNIGHT);
     auto text = tapes.allGUIWindowsText();
+    auto drawn = tapes.drawnTexts();
     test.startTaping();
     verifyFundsHover(game, UINT32_MAX, UINT32_MAX);
     EXPECT_TRUE(std::ranges::any_of(text.back(), [](const std::string &value) {
         return value.find("4294967295") != std::string::npos;
     }));
+    const auto wideGold = std::ranges::find(drawn.back(), std::string("4294967295"), &DrawnText::text);
+    ASSERT_NE(wideGold, drawn.back().end());
+    EXPECT_GE(wideGold->position.x, mm8HudGoldHoverRect.x);
+    EXPECT_LE(wideGold->position.x + assets->pFontSmallnum->GetLineWidth(wideGold->text), mm8HudCompassCover.position.x - 1);
+    verifyFundsHover(game, 123, 0);
+    const auto shortGold = std::ranges::find(drawn.back(), std::string("123"), &DrawnText::text);
+    ASSERT_NE(shortGold, drawn.back().end());
+    EXPECT_EQ(shortGold->position, mm8HudGoldTextPosition);
     enterBank(game);
     pParty->SetGold(0x80000000, true);
     pParty->SetBankGold(0x80000000);
@@ -342,12 +391,16 @@ GAME_TEST(MM8Currency, SyntheticRandomGoldHasOneSelectedDrawAndZeroDrawOnCompare
         random->setType(type);
         random->setTracing(true);
         random->seed(901);
+        EvtInterpreter interpreter;
         for (int operand : {1, 17, -17, INT_MIN}) {
             const auto before = random->captureGameplayState();
             const uint32_t sample = grng->random(32768);
             const auto oneDraw = random->captureGameplayState();
             random->restoreGameplayState(before);
-            setEvtVariable(pParty->activeCharacter(), VAR_RandomGold, operand);
+            EvtInstruction instruction(EVENT_Set);
+            instruction.data.variable_descr.type = VAR_RandomGold;
+            instruction.data.variable_descr.value = operand;
+            EXPECT_EQ(interpreter.executeInstruction(instruction).type, EVT_FLOW_NEXT);
             EXPECT_EQ(pParty->GetGold(), *mm8::randomCurrencyResult(operand, sample, false));
             EXPECT_EQ(random->captureGameplayState(), oneDraw);
         }
@@ -356,13 +409,15 @@ GAME_TEST(MM8Currency, SyntheticRandomGoldHasOneSelectedDrawAndZeroDrawOnCompare
         EXPECT_FALSE(compareEvtVariable(pParty->activeCharacter(), VAR_RandomGold, 0));
         EXPECT_EQ(random->captureGameplayState(), before);
         EXPECT_THROW(setEvtVariable(pParty->activeCharacter(), VAR_RandomGold, 0), Exception);
-        EXPECT_THROW(subtractEvtVariable(pParty->activeCharacter(), VAR_RandomGold, 0), Exception);
+        EXPECT_THROW((void)subtractEvtVariable(pParty->activeCharacter(), VAR_RandomGold, 0), Exception);
         EXPECT_EQ(random->captureGameplayState(), before);
         EvtInstruction invalid(EVENT_Set);
         invalid.data.variable_descr.type = VAR_RandomGold;
         invalid.data.variable_descr.value = 0;
-        EvtInterpreter interpreter;
-        EXPECT_EQ(interpreter.executeInstruction(invalid).type, EVT_FLOW_STOP);
+        const auto goldBefore = pParty->GetGold();
+        // Invalid variable values skip this instruction, rather than stopping the surrounding event.
+        EXPECT_EQ(interpreter.executeInstruction(invalid).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->GetGold(), goldBefore);
         EXPECT_EQ(random->captureGameplayState(), before);
         grng->random(32768);
         const auto oneDraw = random->captureGameplayState();
@@ -388,16 +443,21 @@ GAME_TEST(MM8Currency, SyntheticRandomGoldHasOneSelectedDrawAndZeroDrawOnCompare
 GAME_TEST(MM8Currency, HighBitGoldItemPickupCreditsItsWholeWordExactlyOnce) {
     createHero(game, CLASS_MM8_KNIGHT);
     pParty->SetGold(0x80000000, true);
-    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0);
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    // As in the recruitment ground-gold regression, look down at the nearby pile below eye height.
+    game.teleportTo(engine->_currentLoadedMapId, pParty->pos, 0, -30);
     SpriteObject gold;
     mm8::setItemIdIntoNull(&gold.containing_item, static_cast<ItemId>(187));
     gold.containing_item.goldAmount = mm8::currencyStorage(UINT32_MAX);
     gold.spriteId = pItemTable->items[gold.containing_item.itemId].spriteId;
     gold.uObjectDescID = pObjectTable->ObjectIDByItemID(gold.spriteId);
-    gold.vPosition = pParty->pos + Vec3f(100, 0, 50);
+    gold.vPosition = pParty->pos + Vec3f(120, 0, 24);
     const int sprite = gold.Create(0, 0, 0, 0);
     ASSERT_GE(sprite, 0);
     game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    ASSERT_NE(pSpriteObjects[sprite].uObjectDescID, 0);
     game.pointMouseAtSprite(sprite);
     auto text = tapes.allGUIWindowsText();
     test.startTaping();
@@ -497,8 +557,8 @@ GAME_TEST(MM8Currency, DISABLED_ReloadProfile) {
     const Blob backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
     Blob receipt;
     serialize(*retainMM8SessionPacket(*pParty), &receipt);
-    const auto usage = pParty->activeCharacter().uNumDivineInterventionCasts;
-    pParty->activeCharacter().uNumDivineInterventionCasts = -1; // Explicit late scalar-coverage refusal fixture.
+    const auto usage = pParty->activeCharacter().uNumDivineInterventionCastsThisDay;
+    pParty->activeCharacter().uNumDivineInterventionCastsThisDay = -1; // Explicit late scalar-coverage refusal fixture.
     saveManual(game);
     EXPECT_EQ(current_screen_type, SCREEN_SAVEGAME);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
@@ -506,7 +566,7 @@ GAME_TEST(MM8Currency, DISABLED_ReloadProfile) {
     Blob unchanged;
     serialize(*retainMM8SessionPacket(*pParty), &unchanged);
     EXPECT_EQ(unchanged.str(), receipt.str());
-    pParty->activeCharacter().uNumDivineInterventionCasts = usage;
+    pParty->activeCharacter().uNumDivineInterventionCastsThisDay = usage;
     game.pressGuiButton("SaveMenu_Cancel");
     game.tick(3);
 }
@@ -519,4 +579,43 @@ GAME_TEST(MM8Currency, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(pParty->activeCharacter().getSkillValue(SKILL_FIRE), CombinedSkillValue(4, MASTERY_EXPERT));
     EXPECT_EQ(retainMM8SessionPacket(*pParty)->read("money.bin").str(), "native currency unknown owner");
     EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm8");
+}
+
+GAME_TEST(MM8Currency, DISABLED_OffscreenCapture) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    ASSERT_FALSE(mm8::startupSessionProfile()); // This capture never receives a durable profile.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_CURRENCY_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createHero(game, CLASS_MM8_KNIGHT);
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    // Ten-digit carried, total and bank values exercise the actual top HUD and funds hover surface.
+    verifyFundsHover(game, UINT32_MAX, 0x80000000u);
+    ASSERT_EQ(pParty->GetGold(), int64_t{UINT32_MAX});
+    ASSERT_EQ(pParty->GetBankGold(), int64_t{0x80000000u});
+    // Hover was processed through real input above. Park the centered cursor only while drawing, without
+    // advancing input or simulation; a cursor-safe point does not fit inside the short funds hover strip.
+    const Pointi hoverPosition = mouse->position();
+    const std::string hoverText = engine->_statusBar->get();
+    RgbaImage frame;
+    {
+        auto restoreCursor = ScopeGuard([&] { mouse->setPosition(hoverPosition); });
+        mouse->setPosition({0, 479});
+        frame = drawOffscreenGameFrame(game);
+    }
+    ASSERT_EQ(mouse->position(), hoverPosition);
+    ASSERT_EQ(engine->_statusBar->get(), hoverText);
+    ASSERT_EQ(frame.width(), 640);
+    ASSERT_EQ(frame.height(), 480);
+    writeOffscreenCapture(path, frame);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
 }

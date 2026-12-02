@@ -88,7 +88,7 @@ void GUIWindow_MainMenu::Update() {
     }
 
     if (!_refusal.empty()) {
-        render->FillRectFast(20, 375, 600, 88, colorTable.Black);
+        render->FillRect({20, 375, 600, 88}, colorTable.Black);
         DrawText(assets->pFontArrus.get(), {10, 8}, colorTable.White,
             assets->pFontArrus->WrapText(_refusal, 580, 0), {20, 375, 600, 88}, 463);
     }

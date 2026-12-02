@@ -37,6 +37,13 @@ static constexpr std::string_view mm8CustomProfileReadFilter = "MM8CustomProfile
 static constexpr std::string_view mm8CustomProfileVerifyFilter = "MM8CustomProfile.DISABLED_VerifyRetainedProfile";
 static constexpr std::string_view mm8JumpProfileWriteFilter = "MM8SpecialJump.DISABLED_WriteProfile";
 static constexpr std::string_view mm8JumpProfileReadFilter = "MM8SpecialJump.DISABLED_ReloadProfile";
+static constexpr std::string_view mm8AdmissionProfileWriteFilter = "MM8RosterAdmissionProfile.DISABLED_WriteProfile";
+static constexpr std::string_view mm8AdmissionProfileAdmitFilter = "MM8RosterAdmissionProfile.DISABLED_AdmitProfile";
+static constexpr std::string_view mm8AdmissionProfileReadFilter = "MM8RosterAdmissionProfile.DISABLED_ReloadProfile";
+static constexpr std::string_view mm8ArenaProfileWriteFilter = "MM8Arena.DISABLED_NativeProfileRefusal";
+static constexpr std::string_view mm8CurrencyProfileWriteFilter = "MM8Currency.DISABLED_WriteProfile";
+static constexpr std::string_view mm8CurrencyProfileReadFilter = "MM8Currency.DISABLED_ReloadProfile";
+static constexpr std::string_view mm8CurrencyProfileVerifyFilter = "MM8Currency.DISABLED_VerifyRetainedProfile";
 
 static bool matchesMm8ProfileText(const std::filesystem::path &path, std::string_view expected) {
     if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path)) ||
@@ -189,6 +196,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM6LoadingAnimation.DISABLED_HiddenGlNativeProgressFrames";
     if (title == GameTitle::MM8)
         return filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
+               filter == "MM8Currency.DISABLED_OffscreenCapture" ||
                filter == "MM8Paperdoll.DISABLED_OffscreenCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_InnCapture" || filter == "MM8OffscreenFrame.DISABLED_QuickReferenceCapture" ||
@@ -453,11 +461,15 @@ int platformMain(int argc, char **argv) {
         if (opts.offscreenCapture && (!isOffscreenCaptureFilter(opts.gameTitle, GTEST_FLAG_GET(filter)) || !GTEST_FLAG_GET(also_run_disabled_tests)))
             throw Exception("--offscreen-gl requires one of the title's isolated disabled capture test filters.");
         const std::string filter = GTEST_FLAG_GET(filter);
+        const bool admissionMm8Profile = filter == mm8AdmissionProfileWriteFilter || filter == mm8AdmissionProfileAdmitFilter ||
+            filter == mm8AdmissionProfileReadFilter;
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
-            filter == mm8CustomProfileVerifyFilter;
-        const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter || filter == mm8JumpProfileWriteFilter;
+            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile;
+        const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
+            filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
+            filter == mm8AdmissionProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
-            filter == mm8JumpProfileReadFilter || customMm8Profile;
+            filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter || customMm8Profile;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||

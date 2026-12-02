@@ -1124,8 +1124,9 @@ void GameUI_WritePointedObjectStatusString() {
     };
 
     if (current_screen_type == SCREEN_GAME) {
-        if (pX <= (renDims.w - 1) * 0.73125 &&
-            pY <= (renDims.h - 1) * 0.73125) {
+        const bool overWorld = engine->gameTitle() == GameTitle::MM8 ? pViewport.contains(mousePos) :
+            pX <= (renDims.w - 1) * 0.73125 && pY <= (renDims.h - 1) * 0.73125;
+        if (overWorld) {
             if (!pViewport.contains(Pointi(pX, pY))) {
                 if (uLastPointedObjectID) {
                     engine->_statusBar->clearPermanent();
@@ -2072,8 +2073,9 @@ void GameUI_handleHintMessage(UIMessageType type, int param) {
         case UIMSG_ShowStatus_Funds: {
             if (engine->gameTitle() == GameTitle::MM8) {
                 const uint32_t bank = mm8::currencyBits(pParty->uNumGoldInBank);
-                engine->_statusBar->setPermanent(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK,
-                    mm8::totalCurrency(mm8::currencyBits(pParty->uNumGold), bank), bank);
+                const uint32_t total = mm8::totalCurrency(mm8::currencyBits(pParty->uNumGold), bank);
+                // Typed printf preserves a wide signed argument for %d, while uint32_t is coerced to signed int.
+                engine->_statusBar->setPermanent(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK, int64_t{total}, int64_t{bank});
             } else {
                 const int legacyTotal = mm8::currencyStorage(mm8::currencyWord(pParty->GetGold()) + mm8::currencyBits(pParty->uNumGoldInBank));
                 engine->_statusBar->setPermanent(LSTR_YOU_HAVE_D_TOTAL_GOLD_D_IN_THE_BANK, legacyTotal, pParty->uNumGoldInBank);

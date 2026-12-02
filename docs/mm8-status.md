@@ -427,6 +427,36 @@ legitimate authored relocation after a resumed jump. The frozen context still re
 MM7 and MM6 controls and the native-profile continuation checks pass. These source gates do not establish installed
 or full-campaign acceptance.
 
+
+### Trainer, Arena, currency and existing-campaign recruits
+
+The source integration connects native mastery training, Arena transactions, full-word currency and explicit
+configured-recruit admission to the built runtime and test targets. Authored Fire Expert entry uses the interactive
+door event rather than the building's hint event. Teacher transactions recheck the current member, topic, resources
+and eligibility. Broader trainer-by-trainer acceptance remains open.
+
+Arena controls cover the authored transport, all four tiers, ordinary combat victory, one prize per visit, repeat
+refusal, resource/capacity refusal and native defeat/respawn. Five occupied members receive awards while inactive
+roster bodies do not. An isolated native profile verifies manual, quick and automatic save refusal inside the Arena
+without changing prior files or capture authority. Restored-world controls retain win counts and clear the active
+fight selection before callbacks.
+
+Carried and bank gold retain the complete unsigned native word through bank input, services, ground/corpse loot,
+EVT operations and session ownership. The top HUD fits ten digits before the compass, and the actual funds hover
+renders high-bit balances positively. A fresh three-process native profile chain verifies saving, loading, resaving,
+unknown-entry retention and failed-write preservation. Hidden rendering checks are separate from headless tests.
+
+The existing-campaign admission gate passes three fresh processes: native-only writer, explicit Inn selection and
+checkpoint, then reload with reordered definitions and changed defaults. Only selected stable instances append to
+the retained bank. Saved progression and occupied order survive, and the first hire fee is charged once. Arbitrary
+custom class and appearance registration remain open.
+
+This checkpoint passes all 236 regular MM8 cases without skips, all 1,697 unit cases across the default and enabled
+local-reference runs, 832 regular MM7 cases with 37 expected feature skips, and 72 focused MM6 service/loot/hireling
+controls without skips. The broader MM6 run was interrupted and is not counted as complete. Eighteen exact-profile
+CLI refusal controls also pass. Private receipts and rolling progress captures remain on the external development
+volume. The installed preview, original-save compatibility and full-campaign acceptance remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)

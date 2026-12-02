@@ -117,6 +117,7 @@
 #include "Library/Fsm/Fsm.h"
 #include "Library/Serialization/Serialization.h"
 
+#include "Utility/Exception.h"
 #include "Utility/String/Format.h"
 #include "Utility/String/Split.h"
 #include "Utility/ScopeGuard.h"

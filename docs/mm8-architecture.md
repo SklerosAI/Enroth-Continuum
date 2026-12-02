@@ -514,7 +514,9 @@ signed storage layout. Native setters retain all bits, addition wraps and generi
 EVT Compare instead compares signed word interpretations; EVT Subtract uses unsigned affordability and leaves
 insufficient balances unchanged. Bank decimal input accumulates modulo 2^32, rejects only zero and transfers the
 unsigned minimum with a wrapping destination. Native gold items, funds text, service affordability and detached
-session projection use the same complete word domain. MM8 registration flags do not enable legacy follower fees.
+session projection use the same complete word domain. The gold HUD shifts its text anchor left only when needed
+to fit before the compass. Funds hover uses the native viewport boundary and wide decimal formatting without
+changing localization or legacy title formatting. MM8 registration flags do not enable legacy follower fees.
 MM6 and MM7 retain their signed parameter conversion and clamp policy.
 
 MM8 RandomGold takes one 15-bit sample from the selected portable gameplay random endpoint, then applies the native

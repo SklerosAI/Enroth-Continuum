@@ -29,6 +29,7 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8ItemSnapshot.h"
 #include "Engine/Snapshots/MM8MapEntityReferences.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Snapshots/MM8NewSessionBacking.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
 #include "Engine/Snapshots/MM8PartyFieldProjection.h"
@@ -308,9 +309,9 @@ UNIT_TEST(MM8RosterAdmission, ExtendedBankRetainsOldBodiesRefsPaidAndOrderDespit
     }
     EXPECT_EQ(rows.characters[2].binding.instanceId, "test:aaa-new");
     EXPECT_EQ(rows.occupiedInstanceIds, oldRows.occupiedInstanceIds);
-    EXPECT_EQ(rows.partyBuffs[PARTY_BUFF_FLY].casterInstanceId, "test:alpha");
-    EXPECT_EQ(rows.partyBuffs[PARTY_BUFF_WIZARD_EYE].powerInstanceId, "test:zulu");
-    EXPECT_EQ(rows.partyBuffs[PARTY_BUFF_TORCHLIGHT].overlayInstanceId, "test:alpha");
+    EXPECT_EQ(rows.partyBuffs[std::to_underlying(PARTY_BUFF_FLY)].casterInstanceId, "test:alpha");
+    EXPECT_EQ(rows.partyBuffs[std::to_underlying(PARTY_BUFF_WIZARD_EYE)].powerInstanceId, "test:zulu");
+    EXPECT_EQ(rows.partyBuffs[std::to_underlying(PARTY_BUFF_TORCHLIGHT)].overlayInstanceId, "test:alpha");
     EXPECT_EQ(proposed.read("party.bin").str(), original.read("party.bin").str());
     EXPECT_EQ(fixture.party->pCharacters.rosterAt(51).vBeacons[4]->_partyPos.x, 1.5f);
 #ifndef _WIN32
@@ -353,6 +354,13 @@ UNIT_TEST(MM8RosterAdmission, CalendarCheckedBeforeNarrowingAndActualCurrentYear
     const std::array<std::string, 1> selected = {"test:later"};
     EXPECT_THROW(prepareMM8RosterAdmission(fixture.source(), resources, selected), Exception);
     fixture.party->playing_time = Time::fromYears(94);
+    EXPECT_THROW_MESSAGE(prepareMM8RosterAdmission(fixture.source(), resources, selected), "current map delta is stale");
+    auto base = std::make_unique<IndoorLocation_MM8>();
+    auto delta = std::make_unique<IndoorDelta_MM8>();
+    decodeMM8IndoorBase(fixture.games.read("fixture.blv"), base.get());
+    decodeMM8IndoorDelta(fixture.deltas.at("fixture.dlv"), *base, delta.get());
+    delta->lastVisitTime = fixture.party->playing_time.ticks();
+    serialize(*delta, &fixture.deltas.at("fixture.dlv")); // Refresh this owned map after the controlled calendar advance.
     auto plan = prepareMM8RosterAdmission(fixture.source(), resources, selected);
     EXPECT_EQ(plan.checkpoint().party().pCharacters.rosterAt(50).uBirthYear, 1200);
     EXPECT_GT(plan.checkpoint().party().pCharacters.rosterAt(50).health, 1);

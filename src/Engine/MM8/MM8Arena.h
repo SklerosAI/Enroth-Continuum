@@ -8,7 +8,7 @@
 #include "Engine/MM8/MM8ArenaRules.h"
 
 class Actor;
-class Party;
+struct Party;
 
 namespace mm8 {
 

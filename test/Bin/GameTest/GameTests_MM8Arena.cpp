@@ -129,7 +129,6 @@ static void clickNativeFace(EngineController &game, int event, ScreenType expect
 static void enterArenaByNativeTransport(EngineController &game) {
     game.goToGame();
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(8315, -15562, 277), 0);
-    game.skipLoadingScreen();
     game.tick();
     game.goToGame();
     // Calendar/progression fixture only: Sunday makes the ORIGINAL stable's fourth route available.
@@ -145,7 +144,9 @@ static void enterArenaByNativeTransport(EngineController &game) {
     const int days = pParty->GetPlayingTime().toDays();
     pressTopic(game, DIALOGUE_TRANSPORT_SCHEDULE_4);
     game.tick(25);
-    game.skipLoadingScreen();
+    // The real transport can already have completed during the dialogue ticks. Do not await a second load.
+    if (pGameLoadingUI_ProgressBar->IsActive() || engine->_currentLoadedMapId != pMapTable->GetMapInfo("d42.blv"))
+        game.skipLoadingScreen();
     game.tick(3);
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d42.blv"));
     ASSERT_EQ(pParty->GetPlayingTime().toDays(), days + 5);
@@ -180,7 +181,8 @@ static void exitArena(EngineController &game) {
     if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
         game.pressGuiButton("Transition_Yes");
     }
-    game.skipLoadingScreen();
+    if (pGameLoadingUI_ProgressBar->IsActive() || engine->_currentLoadedMapId != pMapTable->GetMapInfo("out02.odm"))
+        game.skipLoadingScreen();
     game.tick(3);
     EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out02.odm"));
 }
@@ -253,8 +255,26 @@ GAME_TEST(MM8Arena, OneRemainingNativeEnemyDiesThroughOrdinaryAttackBeforePrize)
     target.monsterInfo.level = 1;
     target.monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
     pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue(60, MASTERY_GRANDMASTER));
-    game.teleportTo(engine->_currentLoadedMapId, target.pos - Vec3f(100, 0, 0), 0);
-    game.pointMouseAtActor(target.id);
+    // Geometry fixture only: aim at the generated actor's actual center from a melee-distance approach.
+    // A level camera100 units away can put that center behind the HUD, especially for a short native monster.
+    bool visible = false;
+    for (const Vec3f offset : {Vec3f(-240, 0, 0), Vec3f(0, -240, 0), Vec3f(240, 0, 0), Vec3f(0, 240, 0)}) {
+        const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
+        game.teleportTo(engine->_currentLoadedMapId, target.pos + offset, yaw);
+        const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
+        const Vec3f delta = target.pos + Vec3f(0, 0, target.height / 2.0f) - eye;
+        const int aimedYaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+        const int aimedPitch = std::clamp<int>(std::lround(std::atan2(delta.z, delta.xy().length()) * 180 / std::numbers::pi), -40, 40);
+        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, aimedYaw, aimedPitch);
+        try {
+            game.pointMouseAtActor(target.id);
+            visible = true;
+            break;
+        } catch (const Exception &) {
+            // Native walls/corpses can occlude one approach. The remaining enemy itself is never moved/replaced.
+        }
+    }
+    ASSERT_TRUE(visible) << "Could not aim at actual Arena actor " << target.id << " height " << target.height;
     ASSERT_TRUE(target.CanAct());
     ASSERT_FALSE(mm8::arenaFightComplete(pActors));
     for (int attempt = 0; attempt < 30 && target.CanAct(); ++attempt) {
@@ -306,6 +326,7 @@ GAME_TEST(MM8Arena, StaleTierCapacityAndMissingResourceDoNotChangeFightOrRandomn
     EXPECT_EQ(pActors.size(), actors);
     EXPECT_EQ(pParty->arenaState, ARENA_STATE_INITIAL);
     const auto portrait = pNPCStats->pNPCData[501].portraitId;
+    ScopeGuard restorePortrait([&] { pNPCStats->pNPCData[501].portraitId = portrait; });
     ++pNPCStats->pNPCData[501].portraitId;
     EXPECT_FALSE(completeMM8ArenaSelection(DIALOGUE_ARENA_SELECT_PAGE, &pNPCStats->pNPCData[501]));
     pNPCStats->pNPCData[501].portraitId = portrait;
@@ -330,8 +351,13 @@ GAME_TEST(MM8Arena, FifthAdditionalMemberReceivesAwardWhileInactiveNativeBodyDoe
     pParty->pCharacters = pParty->pCharacters.withMM8AdditionalCharacters(std::span(&extra, 1), bindings, std::array<uint8_t, 1>{0});
     for (size_t i : {2u, 17u, 49u})
         pParty->pCharacters.rosterAt(i) = pParty->pCharacters.rosterAt(0);
-    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 2, 17, 49, 50});
-    pParty->setActiveCharacterIndex(0);
+    game.runGameRoutine([] {
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{0, 2, 17, 49, 50});
+        pParty->setActiveCharacterIndex(0);
+        // This explicit membership fixture must initialize the same portrait cache ordinary recruitment fills.
+        for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+            GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    });
     engine->config->debug.NoDamage.setValue(true);
     enterArenaByNativeTransport(game);
     startTier(game, ARENA_LEVEL_SQUIRE);
@@ -409,10 +435,10 @@ GAME_TEST(MM8Arena, DISABLED_NativeProfileRefusal) {
     createArenaHero(game);
     manualSave(game);
     ASSERT_TRUE(ufs->exists("saves/save000.mm8"));
-    const std::string primary = ufs->read("saves/save000.mm8").str();
+    const std::string primary(ufs->read("saves/save000.mm8").str());
     enterArenaByNativeTransport(game);
     ASSERT_TRUE(isCurrentMapArena());
-    const std::string autosave = ufs->read("saves/autosave.mm8").str();
+    const std::string autosave(ufs->read("saves/autosave.mm8").str());
     const auto receipt = retainMM8SessionPacket(*pParty);
     ASSERT_TRUE(receipt);
     const int rotation = engine->config->gameplay.QuickSavesCount.value();

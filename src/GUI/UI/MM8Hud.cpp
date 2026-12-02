@@ -305,6 +305,10 @@ void drawMM8FoodAndGold() {
     const Recti screen(0, 0, 640, 480);
     GUIWindow::DrawText(assets->pFontSmallnum.get(), mm8HudFoodTextPosition, uGameUIFontMain, fmt::format("{}", pParty->GetFood()), screen, 0,
                         uGameUIFontShadow);
-    GUIWindow::DrawText(assets->pFontSmallnum.get(), mm8HudGoldTextPosition, uGameUIFontMain, fmt::format("{}", pParty->GetGold()), screen, 0,
-                        uGameUIFontShadow);
+    const std::string gold = fmt::format("{}", pParty->GetGold());
+    const int goldWidth = assets->pFontSmallnum->GetLineWidth(gold);
+    Pointi goldPosition = mm8HudGoldTextPosition;
+    // Keep the original anchor for short balances. Leave one pixel for the shadow before the compass cover.
+    goldPosition.x = std::min(goldPosition.x, mm8HudCompassCover.position.x - 1 - goldWidth);
+    GUIWindow::DrawText(assets->pFontSmallnum.get(), goldPosition, uGameUIFontMain, gold, screen, 0, uGameUIFontShadow);
 }

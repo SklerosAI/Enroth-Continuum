@@ -4,6 +4,7 @@ add_library(engine_mm8_executable STATIC
     MM8Executable.cpp MM8Executable.h
     MM8Resistance.cpp MM8Resistance.h
     MM8ClassRules.cpp MM8ClassRules.h MM8CreationRules.h
+    MM8ArenaRules.cpp MM8ArenaRules.h
     MM8SpellRules.cpp MM8SpellRules.h
     MM8HouseMovies.cpp MM8HouseMovies.h
     MM8Portraits.cpp MM8Portraits.h
@@ -28,6 +29,7 @@ endif()
 add_library(engine_mm8_roster STATIC
     MM8Roster.cpp MM8Roster.h
     MM8RosterRules.cpp MM8RosterRules.h
+    MM8MasteryTraining.cpp MM8MasteryTraining.h
     MM8RosterActions.cpp MM8RosterActions.h
     MM8WorldSource.cpp MM8WorldSource.h
     MM8PersonalBuffs.cpp MM8PersonalBuffs.h
@@ -44,13 +46,14 @@ target_link_libraries(engine_mm8_combat_rules PUBLIC engine_mm8_executable)
 target_check_style(engine_mm8_combat_rules)
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_executable OBJECT Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp)
+    add_library(test_engine_mm8_executable OBJECT Tests/MM8Executable_ut.cpp Tests/MM8HouseMovies_ut.cpp Tests/MM8ChestRules_ut.cpp Tests/MM8Resistance_ut.cpp
+        Tests/MM8ArenaRules_ut.cpp)
     target_link_libraries(test_engine_mm8_executable PUBLIC testing_unit engine_mm8_executable)
     target_check_style(test_engine_mm8_executable)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_executable)
 
     add_library(test_engine_mm8_roster OBJECT Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp Tests/MM8WorldSource_ut.cpp
-        Tests/MM8CharacterState_ut.cpp Tests/MM8CustomRecruits_ut.cpp)
+        Tests/MM8CharacterState_ut.cpp Tests/MM8CustomRecruits_ut.cpp Tests/MM8MasteryTraining_ut.cpp)
     target_link_libraries(test_engine_mm8_roster PUBLIC testing_unit engine_mm8_roster)
     target_check_style(test_engine_mm8_roster)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)

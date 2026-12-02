@@ -323,3 +323,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   and occupied-character awards, with focused native-route, combat, refusal and retained-identity controls.
 - 2026-12-01: Added MM8 full-word carried/bank currency through native operations, bank input, services, loot,
   UI and session owners, with separate signed EVT comparisons and checked RandomGold edge handling.
+- 2026-12-01: MM8 trainer, Arena, unsigned-currency and existing-campaign recruit admission integrate with passing
+  regular MM8, periodic unit/MM7, focused MM6 and fresh-profile continuation controls.

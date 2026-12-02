@@ -39,6 +39,7 @@
 #include "GUI/UI/MM6PartyCreationLayout.h"
 #include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/UIPartyCreation.h"
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Io/Mouse.h"
 #include "Io/KeyboardInputHandler.h"

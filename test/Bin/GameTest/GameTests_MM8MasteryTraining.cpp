@@ -105,29 +105,59 @@ static void authoredFireTeacher(EngineController &game) {
     const int npcId = teacher(336);
     const HouseId house = pNPCStats->pNPCData[npcId].house;
     game.teleportTo(pMapTable->GetMapInfo("out02.odm"), Vec3f(0, 0, 1000), 0);
-    game.skipLoadingScreen();
     game.tick();
     game.goToGame();
     int event = -1;
+    // Hint-only entries can contain an unreachable SpeakInHouse after Exit. Use a real interactive entry.
     for (auto trigger : engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse))
-        if (engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id == house)
+        if (engine->_localEventMap.isInteractive(trigger.eventId) &&
+            engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.house_id == house)
             event = trigger.eventId;
     ASSERT_GE(event, 0);
     bool entered = false;
-    for (const BLVFace &face : pOutdoor->faces) {
-        if (face.eventId != event || face.facePlane.normal.xy().length() < 0.5f)
+    const auto correctHouse = [&] {
+        return current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && window_SpeakInHouse->houseId() == house;
+    };
+    for (size_t faceId = 0; faceId < pOutdoor->faces.size() && !entered; ++faceId) {
+        const BLVFace face = pOutdoor->faces[faceId];
+        if (face.eventId != event || !face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f)
             continue;
         const Vec3f center = face.boundingBox.center();
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, face.boundingBox.z1 + 1);
-        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
-        game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
-        game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-        game.tick();
-        entered = true;
-        break;
+        for (int side : {1, -1}) {
+            const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, face.boundingBox.z1 + 1);
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aimedPitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) * 180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aimedPitch, 0, -20, 20}) {
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+                try {
+                    game.pointMouseAtFace(faceId);
+                    game.pressAndReleaseButton(BUTTON_LEFT);
+                    game.tick();
+                } catch (const Exception &) {
+                    // A face center can be occluded from one side. Try another bounded real-input approach.
+                }
+                if (correctHouse()) {
+                    entered = true;
+                    break;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+            }
+            if (entered)
+                break;
+        }
     }
-    ASSERT_TRUE(entered);
+    ASSERT_TRUE(entered) << "No clickable authored teacher face opened native house " << std::to_underlying(house);
     ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
     ASSERT_NE(window_SpeakInHouse, nullptr);
     ASSERT_EQ(window_SpeakInHouse->houseId(), house);

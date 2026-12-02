@@ -8,9 +8,10 @@ mods, future custom characters and Apple Silicon delivery.
 Checkpoint: December 1, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
-The source transaction integrates native Arcomage progress displays with the reviewed session/profile/menu bridge
-on `codex/mm8`. Current source and completed test receipts outrank older planning or status
-statements. Final committed-revision verification is pending. The installed preview remains unchanged.
+The source transaction integrates native Arcomage progress displays, the session/profile/menu bridge, trainer and
+Arena services, full-word currency and explicit configured-recruit admission on `codex/mm8`. Current source and
+completed receipts outrank older planning statements. The status page owns current validation. The installed preview
+remains unchanged.
 
 Keep six verdicts separate: vanilla system coverage, port-produced save durability, original native-save
 compatibility, campaign completion, installed Mac acceptance, and requested mods/custom-character delivery. A parser,
@@ -58,8 +59,8 @@ gate](mm6-playthrough-go-no-go.md) and [MM7 audit](mm7-audit.md).
 
 The resumed working-tree unit and regular MM8 baseline and three native-profile processes pass. Earlier checkpoint
 runs also cover sibling titles, internal MM8 fresh-process controls, focused legacy checks, lint and clang-tidy.
-These receipts are bounded evidence, with current results owned by the status/testing pages. Final committed-build
-verification and required sibling-title reruns remain open. Installed apps and owner profiles are unchanged.
+These receipts are bounded evidence, with current results owned by the status/testing pages. Installed-candidate
+verification and campaign acceptance remain open. Installed apps and owner profiles are unchanged.
 
 ## How to close an item
 
@@ -488,8 +489,8 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
 - [ ] **SERVICE-13** Verify all five native bounty owners and death receipts survive travel/load and never alias
   legacy town-hall storage.
-- [ ] **SERVICE-14** Complete Arena entry, difficulty, fight, victory, reward, refusal and repeat behavior.
-- [ ] **SERVICE-15** Verify Arena saving/loading and reload cancellation follow native policy, including independent
+- [x] **SERVICE-14** Complete Arena entry, difficulty, fight, victory, reward, refusal and repeat behavior.
+- [x] **SERVICE-15** Verify Arena saving/loading and reload cancellation follow native policy, including independent
   RAM parking.
 - [ ] **SERVICE-16** Verify prices, reputation, bans, opening hours, time passage and incapacitated-character rules.
 - [ ] **SERVICE-17** Exercise service changes after quest progression, map refill and fresh-process reload.
@@ -723,7 +724,7 @@ Source and existing controls: [pinned catalog and porting rules](mm8-grayface-pa
   interrupted writes preserve old state.
 - [ ] **CUSTOM-23** Keep native capture's extended-shape refusal until complete extended ownership is implemented.
 - [ ] **CUSTOM-24** Document adding an ordinary recruit without editing engine/event/UI/save code.
-- [ ] **CUSTOM-25** Admit newly registered instances into an existing campaign through an explicit atomic path,
+- [x] **CUSTOM-25** Admit newly registered instances into an existing campaign through an explicit atomic path,
   preserving old bodies, storage indexes and source backing. Validate new defaults against the current calendar
   and retain their fresh provenance without using factory fallback for missing saved bodies.
 - [x] **CUSTOM-26** Provide an illustrated artwork guide using MM7 Dragoon as the class reference, covering portraits,

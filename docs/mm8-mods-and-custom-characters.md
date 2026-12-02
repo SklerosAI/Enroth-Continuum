@@ -155,8 +155,9 @@ The system does not claim rollback or automatically overwrite the potentially ne
 
 `MM8RosterAdmission.*` units cover source-byte preservation, current-year creation, stale state, capacity and durable
 fault boundaries. `MM8RosterAdmissionProfile.DISABLED_*` is a separate disposable three-process, externally supplied
-manifest gate for ordinary Inn selection, cancellation, checkpointing and fresh reload. Source coverage is not a claim
-that this gate has run; the title status page owns current execution evidence.
+manifest gate for ordinary Inn selection, cancellation, checkpointing and fresh reload. The three-process gate
+passes at the source integration checkpoint recorded on the title status page. This does not establish arbitrary
+custom class/model registration or installed acceptance.
 
 ## Minotaur and Minotaur Lord
 

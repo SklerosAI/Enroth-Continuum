@@ -230,7 +230,8 @@ static void expectAdmittedBank() {
 GAME_TEST(MM8RosterAdmissionProfile, DISABLED_WriteProfile) {
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(ufs->exists(mm8::customRecruitManifestPath));
-    ASSERT_TRUE(engine->_mm8SessionResources->view().customRecruits->instances().empty());
+    const auto *configured = engine->_mm8SessionResources->view().customRecruits;
+    ASSERT_TRUE(!configured || (configured->definitions().empty() && configured->instances().empty()));
     createAdmissionProfileHero(game);
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
     ASSERT_EQ(pParty->pCharacters.size(), 1u);
@@ -296,7 +297,11 @@ GAME_TEST(MM8RosterAdmissionProfile, DISABLED_AdmitProfile) {
     const auto pausedClock = gameTimer->time();
     const auto playingTime = pParty->playing_time;
     const auto overlayTail = pActiveOverlayList->mm8OpaqueTail;
-    game.pressGuiButton("GameMenu_NewGame");
+    // The shared MM8 pause menu has this existing hit region, but only MM6 gives it the GameMenu_NewGame ID.
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    const auto startNewGame = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, UIMSG_StartNewGame, &GUIButton::msg);
+    ASSERT_NE(startNewGame, pGUIWindow_CurrentMenu->vButtons.end());
+    game.pressAndReleaseButton(BUTTON_LEFT, (*startNewGame)->rect.center());
     game.tick(3);
     EXPECT_EQ(current_screen_type, SCREEN_MENU);
     EXPECT_NE(engine->_statusBar->get().find("New Game unavailable"), std::string::npos);

@@ -72,7 +72,9 @@ UNIT_TEST(MM8Arena, CompletionUsesNativeActorStatesAndRetainedCharacterSources) 
     }
     actors[0].aiState = Standing;
     for (int retained : {0, 49, 50}) {
-        actors[0].summonerId = Pid::character(retained);
+        // Summoners carry world-source roster IDs, not Pid::character's occupied-target/hireling domain.
+        actors[0].summonerId = Pid(OBJECT_Character, retained);
+        EXPECT_EQ(actors[0].summonerId.id(), retained);
         EXPECT_TRUE(mm8::arenaFightComplete(actors));
     }
     actors[0].summonerId = Pid::actor(0);

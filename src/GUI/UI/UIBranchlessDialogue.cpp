@@ -111,6 +111,16 @@ bool GUIWindow_BranchlessDialogue::isCurrentMM8Question() const {
         std::to_underlying(engine->_currentLoadedMapId) == _mm8MapId;
 }
 
+bool GUIWindow_BranchlessDialogue::ownsMM8NpcBody(const NPCData &npc) const {
+    if (!_mm8Question || engine->gameTitle() != GameTitle::MM8 || current_screen_type != SCREEN_BRANCHLESS_NPC_DIALOG ||
+        !_mm8NpcOwner || !_mm8NpcOwner->ownsConversationForClose())
+        return false;
+    // Ownership, not answer/provider compatibility: a stale question still owns its panel until it closes. Never
+    // hide another NPC's text merely because an unrelated question window exists.
+    const int nativeId = _continuation->context.mm8NpcTopic->nativeNpcId;
+    return &npc == &pNPCStats->pNPCData[nativeId];
+}
+
 std::unique_ptr<MM8NpcTopicContinuationOwner> GUIWindow_BranchlessDialogue::takeNpcContinuationOwner() {
     return std::move(_mm8NpcOwner);
 }

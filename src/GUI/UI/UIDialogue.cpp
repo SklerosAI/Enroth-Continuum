@@ -29,6 +29,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
 
 #include "Io/KeyboardInputHandler.h"
 
@@ -314,8 +315,9 @@ void GUIWindow_Dialogue::Update() {
             break;
     }
 
-    // Message window
-    pDialogueWindow->DrawDialoguePanel(dialogue_string);
+    // The owned MM8 question supplies the body while this actual NPC's portrait and topics remain visible.
+    if (!pGUIWindow_BranchlessDialogue || !pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(*pNPC))
+        pDialogueWindow->DrawDialoguePanel(dialogue_string);
 
     // Right panel
     for (int i = pDialogueWindow->pStartingPosActiveItem; i < pDialogueWindow->pStartingPosActiveItem + pDialogueWindow->pNumPresenceButton; ++i) {
@@ -394,6 +396,9 @@ void BuildHireableNpcDialogue() {
 }
 
 void selectNPCDialogueOption(DialogueId option) {
+    if (pGUIWindow_BranchlessDialogue && speakingNpcId > 0 && std::cmp_less(speakingNpcId, pNPCStats->pNPCData.size()) &&
+        pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(pNPCStats->pNPCData[speakingNpcId]))
+        return; // The retained topics are visible behind the owned question, but cannot replace its dialogue/input.
     if (!pDialogueWindow)
         return;
     if (engine->gameTitle() == GameTitle::MM8 && option >= DIALOGUE_ARENA_SELECT_PAGE && option <= DIALOGUE_ARENA_SELECT_LORD) {

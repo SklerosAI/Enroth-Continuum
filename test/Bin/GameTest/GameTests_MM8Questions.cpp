@@ -543,3 +543,42 @@ GAME_TEST(MM8Questions, SixthNativeTopicRestoresAndDrawsItsOwnIncorrectReply) {
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 11);
     }, 5);
 }
+
+GAME_TEST(MM8Questions, PendingNpcQuestionOwnsBodyWithoutErasingItsUnderlyingReply) {
+    withQuestionNpcFixture(game, 0, [&](NPCData &npc) {
+        ASSERT_TRUE(pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(npc));
+        const NPCData detached = npc;
+        EXPECT_FALSE(pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(detached));
+        current_npc_text = "Underlying NPC reply"; // Explicit body-state fixture on the actual retained NPC window.
+        auto textTape = tapes.drawnTexts();
+        test.startTaping();
+        game.tick(2);
+        test.stopTaping();
+        const auto texts = textTape.flatten().map([](const DrawnText &text) { return text.text; });
+        EXPECT_CONTAINS(texts, "Owned question?");
+        EXPECT_MISSES(texts, "Underlying NPC reply");
+        EXPECT_EQ(current_npc_text, "Underlying NPC reply"); // Presentation must not erase authored dialogue state.
+        typeQuestionText(game, "wro");
+        const auto *pending = pGUIWindow_BranchlessDialogue.get();
+        const auto flags = npc.flags;
+        auto *dialogue = dynamic_cast<GUIWindow_Dialogue *>(pDialogueWindow.get());
+        ASSERT_NE(dialogue, nullptr);
+        const auto topic = dialogue->displayedDialogueType();
+        game.pressGuiButton("NpcDialogue_Option0");
+        game.tick();
+        EXPECT_EQ(pGUIWindow_BranchlessDialogue.get(), pending);
+        EXPECT_EQ(keyboardInputHandler->GetTextInput(), "wro");
+        EXPECT_EQ(current_npc_text, "Underlying NPC reply");
+        EXPECT_EQ(npc.flags, flags);
+        EXPECT_EQ(dialogue->displayedDialogueType(), topic);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0);
+        typeQuestionText(game, "ng");
+        auto replyTape = tapes.drawnTexts();
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick(2);
+        test.stopTaping();
+        EXPECT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+        EXPECT_CONTAINS(replyTape.flatten().map([](const DrawnText &text) { return text.text; }), "Owned continuation reply");
+    });
+}

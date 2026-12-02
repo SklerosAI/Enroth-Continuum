@@ -48,6 +48,8 @@ class GUIWindow_BranchlessDialogue : public GUIWindow {
     void setMM6Question(MM6QuestionDialogue question);
     const MM8QuestionDialogue *mm8Question() const noexcept { return _mm8Question ? &*_mm8Question : nullptr; }
     bool isCurrentMM8Question() const;
+    /** Whether this pending question owns the body of the actual underlying native NPC conversation. */
+    bool ownsMM8NpcBody(const NPCData &npc) const;
     std::unique_ptr<MM8NpcTopicContinuationOwner> takeNpcContinuationOwner();
 
  private:

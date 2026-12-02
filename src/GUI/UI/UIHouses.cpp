@@ -42,6 +42,7 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/NPCTopics.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/Houses/MM8AdventurersInn.h"
 #include "GUI/UI/Houses/MagicGuild.h"
 #include "GUI/UI/Houses/Bank.h"
@@ -514,6 +515,9 @@ static void refreshMM8HouseResidents() {
 }
 
 void selectHouseNPCDialogueOption(DialogueId topic) {
+    if (pGUIWindow_BranchlessDialogue && currentHouseNpc >= 0 && std::cmp_less(currentHouseNpc, houseNpcs.size()) &&
+        houseNpcs[currentHouseNpc].npc && pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(*houseNpcs[currentHouseNpc].npc))
+        return; // Preserve the modal question and its underlying reply before any topic-selection side effects.
     if (engine->gameTitle() == GameTitle::MM8 && topic >= DIALOGUE_ARENA_SELECT_PAGE && topic <= DIALOGUE_ARENA_SELECT_LORD)
         return; // Native Arena confirmation belongs to its map's SpeakNPC window, never an obsolete house index.
     if (engine->gameTitle() == GameTitle::MM8 && topic == DIALOGUE_MASTERY_TEACHER_LEARN) {
@@ -841,9 +845,12 @@ void GUIWindow_House::houseNPCDialogue() {
 
     NPCData *pNPC = houseNpcs[currentHouseNpc].npc;
     drawNpcHouseNameAndTitle(pNPC);
-    drawNpcHouseGreetingMessage(pNPC);
+    const bool questionBody = pGUIWindow_BranchlessDialogue && pGUIWindow_BranchlessDialogue->ownsMM8NpcBody(*pNPC);
+    if (!questionBody)
+        drawNpcHouseGreetingMessage(pNPC);
     drawNpcHouseDialogueOptions(pNPC);
-    drawNpcHouseDialogueResponse();
+    if (!questionBody)
+        drawNpcHouseDialogueResponse();
 }
 
 void GUIWindow_House::drawNpcHouseNameAndTitle(NPCData *npcData) {

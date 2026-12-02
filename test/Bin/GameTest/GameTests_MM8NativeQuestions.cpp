@@ -12,6 +12,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -203,8 +205,10 @@ static void expectRestoredQuestionTopics() {
     EXPECT_EQ(nativeQuestionTopics(), (std::array<unsigned int, 6>{160, 161, 162, 171, 0, 0}));
 }
 
-static void prepareNativeQuestionJourney(EngineController &game) {
+static void prepareNativeQuestionJourney(EngineController &game, bool houseMovies = false) {
     createNativeQuestionHero(game);
+    if (houseMovies)
+        engine->config->debug.NoVideo.setValue(false); // Only hidden presentation checks opt in after new-game startup.
     game.teleportTo(pMapTable->GetMapInfo("d35.blv"), Vec3f(3550, 300, 1), 270);
     game.goToGame();
     // Explicit late-game prerequisites and supply state. The journey itself must perform every NPC topic mutation.
@@ -586,8 +590,9 @@ GAME_TEST(MM8NativeQuestions, DISABLED_NativePromptTypedRowAndReplyCapture) {
     ASSERT_TRUE(isOffscreenCapturePath(promptPath));
     ASSERT_TRUE(isOffscreenCapturePath(replyPath));
     ASSERT_NE(std::string_view(promptPath), std::string_view(replyPath));
-    prepareNativeQuestionJourney(game);
+    prepareNativeQuestionJourney(game, true);
     openNativeQuestion(game, 0);
+    ASSERT_NE(pMovie_Track, nullptr); // Capture the real room movie rather than the test harness's black NoVideo surface.
     const std::string answer = nativeAnswer(0, false);
     typeNativeQuestionText(game, answer.substr(0, std::min<size_t>(2, answer.size())));
     writeOffscreenCapture(promptPath, drawOffscreenGameFrame(game, true));

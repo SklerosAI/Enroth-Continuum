@@ -9,6 +9,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "MM8ProfileTestHelpers.h"
+
 #include "Engine/Engine.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Timer.h"
@@ -62,123 +64,6 @@ static constexpr std::string_view profilePromotedForm = "test.class:elder-dragoo
 static constexpr uint32_t profileFormVersion = 9;
 
 enum class ProfileClassProvider { WRITER, READER, MISSING_PROVIDER, MISSING_FORM, WRONG_VERSION, WRONG_SHADOW };
-
-static void createClassProfileHero(EngineController &game) {
-    game.pressGuiButton("MainMenu_NewGame");
-    game.tick(2);
-    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_KNIGHT; ++face) {
-        game.pressGuiButton("PartyCreation_FaceNext");
-        game.tick();
-    }
-    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_KNIGHT);
-    game.pressGuiButton("PartyCreation_Name");
-    game.tick();
-    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
-        game.pressAndReleaseKey(key);
-        game.tick();
-    }
-    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
-    game.tick();
-    game.pressGuiButton("PartyCreation_Skill0");
-    game.tick();
-    game.pressGuiButton("PartyCreation_Skill1");
-    game.tick();
-    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
-        const int before = CharacterCreation_GetUnspentAttributePointCount();
-        for (Attribute stat : allStatAttributes()) {
-            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
-            game.tick();
-            if (CharacterCreation_GetUnspentAttributePointCount() < before)
-                break;
-        }
-        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
-    }
-    game.pressGuiButton("PartyCreation_OK");
-    game.skipLoadingScreen();
-    game.tick(12);
-    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        game.tick(2);
-    }
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
-}
-
-static void finishClassProfileLoad(EngineController &game) {
-    bool observed = false;
-    for (int frame = 0; frame < 600; ++frame) {
-        observed |= pGameLoadingUI_ProgressBar->IsActive();
-        if (current_screen_type == SCREEN_NPC_DIALOGUE) {
-            observed = true;
-            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        }
-        if (observed && !pGameLoadingUI_ProgressBar->IsActive() && !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT)) {
-            game.tick(2);
-            ASSERT_EQ(current_screen_type, SCREEN_GAME);
-            return;
-        }
-        game.tick();
-    }
-    throw Exception("Registered-class MM8 profile did not reach settled loaded input");
-}
-
-static void loadClassProfile(EngineController &game, std::string_view name) {
-    game.goToMainMenu();
-    game.pressGuiButton("MainMenu_LoadGame");
-    game.tick(3);
-    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
-    const auto &slots = saveLoadMenu()->slots();
-    const auto found = std::ranges::find(slots, name, &SavegameSlot::fileName);
-    ASSERT_NE(found, slots.end());
-    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
-    game.tick(2);
-    game.pressGuiButton("LoadMenu_Load");
-    finishClassProfileLoad(game);
-    EXPECT_EQ(engine->_lastLoadedSaveFileName, name);
-}
-
-static void saveClassProfile(EngineController &game, bool firstSave) {
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick(2);
-    game.pressGuiButton("GameMenu_SaveGame");
-    game.tick(3);
-    ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
-    if (!firstSave)
-        ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
-    game.pressGuiButton("SaveMenu_Save");
-    if (firstSave) {
-        game.tick(3);
-        for (PlatformKey key : {PlatformKey::KEY_C, PlatformKey::KEY_U, PlatformKey::KEY_S, PlatformKey::KEY_T}) {
-            game.pressAndReleaseKey(key);
-            game.tick();
-        }
-        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
-    }
-    game.tick(8);
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    ASSERT_TRUE(ufs->exists("saves/save000.mm8"));
-    EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm8");
-}
-
-static mm8::ClassFormNativeContext copyProfileNativeClasses(const mm8::ClassFormCatalog &catalog) {
-    mm8::ClassFormNativeContext result;
-    result.combat = catalog.combatRules();
-    result.effectiveRankCaps = catalog.resolve(0).rules.effectiveRankCaps;
-    for (int cls = 0; cls < mm8::kClassCount; ++cls) {
-        const auto &rules = catalog.resolve(cls).rules;
-        result.classes.hpBase[cls] = rules.hpBase;
-        result.classes.hpPerLevel[cls] = rules.hpPerLevel;
-        result.classes.spBase[cls] = rules.spBase;
-        result.classes.spPerLevel[cls] = rules.spPerLevel;
-        result.classes.manaAttribute[cls] = rules.manaAttribute;
-        result.classes.startingStats[cls] = rules.startingStats;
-        result.classes.masteryCaps[cls] = rules.masteryCaps;
-        if (cls % 2 == 0)
-            result.classes.startingSkills[cls / 2] = rules.startingSkills;
-        result.names[cls] = rules.name;
-        result.descriptions[cls] = rules.description;
-    }
-    return result;
-}
 
 static std::unique_ptr<MM8SessionResourceBundle> classProfileProvider(ProfileClassProvider mode) {
     const auto &native = engine->_mm8SessionResources->view();

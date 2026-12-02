@@ -10,7 +10,7 @@
 
 #include "Testing/Game/GameTest.h"
 
-#include "MM8PromotionTestHelpers.h"
+#include "MM8ScopedPromotionTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/SoundEnums.h"
@@ -50,86 +50,6 @@
 #include "OffscreenCaptureForTest.h"
 
 namespace {
-
-// Explicit copied-provider fixtures, not production classes or quest acquisition. All positive journeys use the
-// complete selected native global program and actual D16 door/NPC19/house179/topic-button input without rewriting it.
-mm8::ClassFormIdentity scopedBase() { return {4, mm8::ClassFormRef{"test.quest:base", 3}}; }
-mm8::ClassFormIdentity scopedPromoted() { return {5, mm8::ClassFormRef{"test.quest:promoted", 3}}; }
-mm8::ClassFormIdentity scopedHonorary() { return {4, mm8::ClassFormRef{"test.quest:honorary", 3}}; }
-mm8::ClassFormIdentity scopedUnbound() { return {4, mm8::ClassFormRef{"test.quest:unbound", 3}}; }
-
-mm8::PromotionQuestScope nativePromotionScope(int event) {
-    mm8::PromotionQuestScope scope;
-    scope.eventId = event;
-    scope.nativeNpcId = promotionNpc;
-    scope.surfaceHouseId = std::to_underlying(promotionHouse);
-    scope.npcHouseId = scope.surfaceHouseId;
-    scope.loadedMapId = 27;
-    scope.topicSlot = 2;
-    scope.mapFilename = "d16.blv";
-    return scope;
-}
-
-std::unique_ptr<MM8SessionResourceBundle> scopedPromotionProvider(bool bindings = true) {
-    const auto &native = engine->_mm8SessionResources->view();
-    if (!native.classForms)
-        throw Exception("Scoped promotion fixture requires selected native class rules");
-    mm8::ClassFormNativeContext copied;
-    copied.combat = native.classForms->combatRules();
-    copied.effectiveRankCaps = native.classForms->resolve(0).rules.effectiveRankCaps;
-    for (int cls = 0; cls < mm8::kClassCount; ++cls) {
-        const auto &rules = native.classForms->resolve(cls).rules;
-        copied.classes.hpBase[cls] = rules.hpBase;
-        copied.classes.hpPerLevel[cls] = rules.hpPerLevel;
-        copied.classes.spBase[cls] = rules.spBase;
-        copied.classes.spPerLevel[cls] = rules.spPerLevel;
-        copied.classes.manaAttribute[cls] = rules.manaAttribute;
-        copied.classes.startingStats[cls] = rules.startingStats;
-        copied.classes.masteryCaps[cls] = rules.masteryCaps;
-        if (cls % 2 == 0)
-            copied.classes.startingSkills[cls / 2] = rules.startingSkills;
-        copied.names[cls] = rules.name;
-        copied.descriptions[cls] = rules.description;
-    }
-    mm8::ClassFormDefinition base{scopedBase(), native.classForms->resolve(4).rules};
-    base.rules.name = "Synthetic quest source";
-    base.promotions.push_back({scopedPromoted()});
-    mm8::ClassFormDefinition promoted{scopedPromoted(), native.classForms->resolve(5).rules};
-    promoted.rules.name = "Synthetic quest target";
-    // Make an accidental class-change heal/default grant obvious while retaining the original wounded resources.
-    promoted.rules.hpBase = 1;
-    promoted.rules.hpPerLevel = 1;
-    promoted.rules.spBase = 0;
-    promoted.rules.spPerLevel = 0;
-    promoted.rules.manaAttribute = mm8::ManaAttribute::None;
-    mm8::ClassFormDefinition honorary{scopedHonorary(), native.classForms->resolve(4).rules};
-    honorary.rules.name = "Synthetic explicit honorary";
-    mm8::ClassFormDefinition unbound{scopedUnbound(), native.classForms->resolve(4).rules};
-    unbound.rules.name = "Synthetic unbound source";
-    const std::array forms = {base, promoted, honorary, unbound};
-    const mm8::ClassFormCatalog catalog(GameTitle::MM8, copied, forms);
-    std::array<mm8::PromotionQuestBindingDefinition, 2> definitions;
-    for (size_t index = 0; index < definitions.size(); ++index) {
-        definitions[index].scope = nativePromotionScope(index == 0 ? initialPromotionTopic : recurringPromotionTopic);
-        definitions[index].participants = {
-            {scopedBase(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_PROMOTE, scopedPromoted()},
-            {scopedPromoted(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
-            {scopedHonorary(), mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY, std::nullopt},
-        };
-    }
-    const Blob games = dfs->read("data/games.lod");
-    MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
-        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
-    inputs.additionalNpcDomains = native.additionalNpcDomains;
-    inputs.forkContext = native.forkContext;
-    inputs.customRecruits = native.customRecruits;
-    inputs.classForms = &catalog;
-    if (bindings) {
-        inputs.promotionQuestBindings = definitions;
-        inputs.promotionQuestProgram = &engine->_globalEventMap;
-    }
-    return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
-}
 
 class ScopedPromotionFixture {
  public:

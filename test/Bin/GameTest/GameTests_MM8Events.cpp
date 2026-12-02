@@ -474,7 +474,7 @@ GAME_TEST(MM8Events, UnboundRegisteredClassRefusesTheWholeInstructionAndNeverAli
     });
 }
 
-GAME_TEST(MM8Events, RefusedClassInstructionStopsLaterRewardsWithoutClaimingEarlierQuestRollback) {
+GAME_TEST(MM8Events, ClassWritingFunctionsRefuseBeforeEffectsWhileInstructionGuardsRemainLocal) {
     game.goToMainMenu();
     createHero(game);
     game.goToGame();
@@ -491,13 +491,21 @@ GAME_TEST(MM8Events, RefusedClassInstructionStopsLaterRewardsWithoutClaimingEarl
         });
         pParty->pCharacters[0].mm8ClassForm = mm8::ClassFormRef{"test.evt:registered", 1};
         engine->_persistentVariables.mapVars[0] = 0;
-        // This is deliberately an instruction guard, not whole-quest preflight. The earlier write remains and
-        // the later one never executes. Audited promotion routes must preflight before their first side effect.
+        // The regular processor refuses unsupported class-writing functions before even their earlier prefix.
         const std::string source = dateEventRecord(1800, 0, EVENT_Set, {0x7D, 0, 9, 0, 0, 0}) +
             dateEventRecord(1800, 1, EVENT_Set, {2, 0, 5, 0, 0, 0}) +
             dateEventRecord(1800, 2, EVENT_Set, {0x7D, 0, 10, 0, 0, 0}) + dateEventRecord(1800, 3, EVENT_Exit, {0});
         engine->_localEventMap = EvtProgram::load(Blob::fromString(source), GameTitle::MM8);
         runEvent(EvtContext(EVT_SOURCE_MAP, 1800));
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0);
+        EXPECT_EQ(engine->_statusBar->get(), "This class-changing event is unavailable for the current party.");
+        // The lower-level instruction contract stays local: callers executing individual commands do not gain
+        // whole-function admission or rollback of an earlier command. A refused command returns STOP.
+        EvtInterpreter interpreter;
+        interpreter.prepare(EvtContext(EVT_SOURCE_MAP, 1800));
+        EXPECT_EQ(interpreter.executeInstruction(engine->_localEventMap.instruction(1800, 0)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 9);
+        EXPECT_EQ(interpreter.executeInstruction(engine->_localEventMap.instruction(1800, 1)).type, EVT_FLOW_STOP);
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 9);
         EXPECT_EQ(pParty->pCharacters[0].mm8ClassForm, (mm8::ClassFormRef{"test.evt:registered", 1}));
         EXPECT_EQ(engine->_statusBar->get(), "This class change is unavailable for this character.");

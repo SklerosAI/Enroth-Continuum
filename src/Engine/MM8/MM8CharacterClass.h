@@ -53,9 +53,10 @@ struct CharacterClassTransitionRequest {
 };
 
 /**
- * Delayed live identity-only publication. Owns copied refs/bindings and opaque resource/session generations.
+ * Delayed live class publication. Owns copied refs/bindings and opaque resource/session generations.
  * The original Party must remain the selected live Party. No Character, body or catalog pointers are retained.
- * All nonidentity character fields retain their values at commit time, including edits made after preparation.
+ * Promotion and native Add keep nonidentity fields at commit time. Native Set additionally owns its prepared Lich
+ * transformation scalars, rejecting changed sources before publication. Other fields retain their current values.
  * This does not preflight quest rewards, activate EVT bindings or admit production class manifests.
  */
 class CharacterClassTransaction {
@@ -64,15 +65,19 @@ class CharacterClassTransaction {
     CharacterClassTransaction(CharacterClassTransaction &&) noexcept;
     CharacterClassTransaction &operator=(CharacterClassTransaction &&) noexcept;
     bool stillCurrent() const noexcept;
+    /** Successful one-shot commit still matches its terminal class/scalars and all original owner fences. */
+    bool committedStillCurrent() const noexcept;
     /** One attempt only. Rechecks every participant before allocation-free identity swaps, with no callbacks. */
     bool commit() noexcept;
 
  private:
     CharacterClassTransaction();
-    enum class Operation { PROMOTION, NATIVE_ASSIGNMENT };
+    enum class Operation { PROMOTION, NATIVE_ASSIGNMENT, NATIVE_SET };
+    bool matchesState(bool terminal) const noexcept;
     static CharacterClassTransaction prepare(std::span<const CharacterClassTransitionRequest> requests, Operation operation);
     friend CharacterClassTransaction prepareCharacterClassPromotions(std::span<const CharacterClassTransitionRequest>);
     friend CharacterClassTransaction prepareNativeCharacterClassAssignments(std::span<const CharacterClassTransitionRequest>);
+    friend CharacterClassTransaction prepareNativeCharacterClassSetAssignments(std::span<const CharacterClassTransitionRequest>);
     struct State;
     std::unique_ptr<State> _state;
 };
@@ -80,5 +85,7 @@ class CharacterClassTransaction {
 /** Selected live MM8 Party only. Every requested source and target validates before any identity write. */
 CharacterClassTransaction prepareCharacterClassPromotions(std::span<const CharacterClassTransitionRequest> requests);
 CharacterClassTransaction prepareNativeCharacterClassAssignments(std::span<const CharacterClassTransitionRequest> requests);
+/** Native Set only. Destination1 includes its audited stored resistance/appearance transformation. */
+CharacterClassTransaction prepareNativeCharacterClassSetAssignments(std::span<const CharacterClassTransitionRequest> requests);
 
 } // namespace mm8

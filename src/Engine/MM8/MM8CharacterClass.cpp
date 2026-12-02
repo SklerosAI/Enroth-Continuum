@@ -11,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8NativeClassEvent.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
@@ -102,6 +103,8 @@ struct CharacterClassTransaction::State {
         Class targetClass;
         std::optional<ClassFormRef> sourceForm;
         std::optional<ClassFormRef> targetForm;
+        std::optional<ClassFormRef> publishForm;
+        std::optional<NativeClassSetAssignment> nativeSet;
     };
     const Party *party = nullptr; // Identity fence only. Always compare to pParty before dereferencing the live Party.
     uint64_t resources = 0;
@@ -111,6 +114,7 @@ struct CharacterClassTransaction::State {
     int activeIndex = -1;
     std::vector<Change> changes;
     bool attempted = false;
+    bool committed = false;
 };
 
 CharacterClassTransaction::CharacterClassTransaction() = default;
@@ -144,14 +148,25 @@ CharacterClassTransaction CharacterClassTransaction::prepare(std::span<const Cha
             throw Exception("MM8 class transaction source changed before preparation");
         const auto plan = operation == Operation::PROMOTION ? prepareClassFormPromotion(catalog, current, request.exactTarget) :
             prepareNativeClassAssignment(catalog, current, request.exactTarget);
+        std::optional<NativeClassSetAssignment> nativeSet;
+        if (operation == Operation::NATIVE_SET)
+            nativeSet = prepareNativeClassSetAssignment(character, plan.target.nativeShadow, engine->_mm8SessionResources->view().portraits);
         state.changes.push_back({*roster, *engineClass(plan.source.nativeShadow), *engineClass(plan.target.nativeShadow),
-            plan.source.form, plan.target.form});
+            plan.source.form, plan.target.form, plan.target.form, std::move(nativeSet)});
     }
     return result;
 }
 
 bool CharacterClassTransaction::stillCurrent() const noexcept {
-    if (!_state || _state->attempted || !engine || engine->gameTitle() != GameTitle::MM8 || !pParty ||
+    return _state && !_state->attempted && matchesState(false);
+}
+
+bool CharacterClassTransaction::committedStillCurrent() const noexcept {
+    return _state && _state->committed && matchesState(true);
+}
+
+bool CharacterClassTransaction::matchesState(bool terminal) const noexcept {
+    if (!_state || !engine || engine->gameTitle() != GameTitle::MM8 || !pParty ||
         _state->party != pParty || !engine->_mm8SessionResources ||
         _state->resources != engine->_mm8SessionResources->generation() || _state->session != mm8SessionBackingGeneration())
         return false;
@@ -173,7 +188,9 @@ bool CharacterClassTransaction::stillCurrent() const noexcept {
             return false;
     for (const auto &change : state.changes) {
         const auto &character = characters.roster()[change.rosterIndex];
-        if (character.classType != change.sourceClass || character.mm8ClassForm != change.sourceForm)
+        if (character.classType != (terminal ? change.targetClass : change.sourceClass) ||
+            character.mm8ClassForm != (terminal ? change.targetForm : change.sourceForm) ||
+            (change.nativeSet && !(terminal ? change.nativeSet->committedStillCurrent(character) : change.nativeSet->stillCurrent(character))))
             return false;
     }
     return true;
@@ -189,9 +206,14 @@ bool CharacterClassTransaction::commit() noexcept {
     static_assert(std::is_nothrow_swappable_v<std::optional<ClassFormRef>>);
     for (auto &change : _state->changes) {
         auto &character = pParty->pCharacters.roster()[change.rosterIndex];
-        character.mm8ClassForm.swap(change.targetForm);
-        character.classType = change.targetClass;
+        if (change.nativeSet) {
+            change.nativeSet->applyUnchecked(character); // Every source has already passed the complete batch fence.
+        } else {
+            character.mm8ClassForm.swap(change.publishForm);
+            character.classType = change.targetClass;
+        }
     }
+    _state->committed = true;
     return true;
 }
 
@@ -201,6 +223,10 @@ CharacterClassTransaction prepareCharacterClassPromotions(std::span<const Charac
 
 CharacterClassTransaction prepareNativeCharacterClassAssignments(std::span<const CharacterClassTransitionRequest> requests) {
     return CharacterClassTransaction::prepare(requests, CharacterClassTransaction::Operation::NATIVE_ASSIGNMENT);
+}
+
+CharacterClassTransaction prepareNativeCharacterClassSetAssignments(std::span<const CharacterClassTransitionRequest> requests) {
+    return CharacterClassTransaction::prepare(requests, CharacterClassTransaction::Operation::NATIVE_SET);
 }
 
 } // namespace mm8

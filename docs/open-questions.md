@@ -136,8 +136,8 @@ mandatory headless acceptance gates.
   Vampire seals all four item-presence outcomes and keeps its shared active/visibility flag consistent through
   feedback. Dragon covers all three exact resident scenes, native certificate/story continuation and ordinary-file
   saves. Dark Elf preserves its separate street rescue/reward and house follow-up through ordinary-file continuation.
-  Lich preserves original jar branches and native transformations separately from registered edges, with ordinary-file
-  continuation pending. Additional relocated Knight scopes remain open. Unsupported class-writing
+  Lich preserves original jar branches and native transformations separately from registered edges through
+  ordinary-file continuation. Additional relocated Knight scopes remain open. Unsupported class-writing
   functions refuse before effects when registered characters could participate. See
   [MM8 status](mm8-status.md#lich-promotion-packs).
 - **Custom protagonist and appearance admission.** Ordinary class files now drive Inn admission, services,

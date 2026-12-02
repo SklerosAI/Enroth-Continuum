@@ -900,8 +900,16 @@ precedes quest subtraction. Follow-up excludes the gate holder and grants no XP.
 Focused pure/resource and actual native/registered input controls pass, including one through five occupied members,
 late held-item fixtures, original branch behavior, ordinary post-reward replies and stale native-scalar feedback.
 All 90 selected unit, 73 MM8, four MM7 and 21 MM6 controls pass without skips. Hidden reply and promoted-sheet
-captures pass with native house playback enabled and are visually inspected. Ordinary-file fresh-process
-continuation is the next pending gate.
+captures pass with native house playback enabled and are visually inspected.
+
+At `fab32f32f`, the final periodic sweep passes all 1,866 unit tests and 382 regular MM8 cases, plus four MM7 and
+21 MM6 controls without skips. Three ordinary-file processes pass at the same source: writer, continuing reader
+and retained reader, alongside seven CLI and four malformed-startup refusals. Factory-created additional bodies
+use real Inn admission, original offer/reward/follow-up input and a later fifth recipient. Fresh readers preserve
+native transformation history and stored resistances, exact registered forms, independent NPC columns, wounds,
+learning and raw inventory/held vacancies. Changed/reordered defaults do not retrofit saved bodies. The primary
+and exact pre-reward backup stay pinned. The first natural quicksave carries follow-up, and retained verification
+changes no saved bytes.
 
 Access, item and progression state remain explicit fixtures. Ordinary item acquisition, relocated Knight scopes,
 complete campaign coverage, original native-save imports, enhanced-Minotaur delivery, custom protagonist/model

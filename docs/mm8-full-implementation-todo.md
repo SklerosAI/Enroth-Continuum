@@ -38,6 +38,8 @@ and ordinary-file persistence of both relocated states. The selected NPC-news ow
 without harvesting current group values.
 The Dark Elf checkpoint at `53e84ae3a` adds the original rescued street reward, two completion flags, a distinct
 house follow-up and ordinary-file save/relaunch continuation.
+The Lich checkpoint at `fab32f32f` completes the remaining native promotion family adapter with exact jar branches,
+native transformation fencing and ordinary-file fresh-process durability. Relocated Knight scopes remain open.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -841,7 +843,7 @@ These rows split the required class delivery into concrete steps. Completed deta
   sites, story-flag precedence and first-occupied terminal quest feedback. Dark Elf seals the rescued street reward,
   both completion flags, ordinary reply topic and distinct house follow-up. Its ordinary-file journey passes.
   Lich seals native jar branches and combines checked native Set transformations with explicit registered edges.
-  Its ordinary-file journey remains pending. Shared native/staged cleanup
+  Its ordinary-file journey passes. Shared native/staged cleanup
   follows held, active and grid/equipment order. Additional relocated Knight scopes remain open. Unsupported class-writing functions refuse before effects when registered characters could
   participate.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older

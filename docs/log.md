@@ -373,4 +373,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   verified through actual input, complete feedback, a hidden sheet and ordinary-file fresh-process continuation.
 - 2026-12-02: Sealed all six Dragon promotion sites, native certificate/story continuation and future NPC-news
   definitions; actual input, hidden renders, shared-title controls and ordinary-file fresh-process continuation pass.
-- 2026-12-02: MM8 Dark Elf promotion packs preserve the actual street rescue/reward, dual completion flags and distinct house follow-up, with hidden captures and ordinary-file fresh-process continuation.
+- 2026-12-02: MM8 Dark Elf promotion packs preserve the actual street rescue/reward, dual completion flags and distinct house follow-up,
+  with hidden captures and ordinary-file fresh-process continuation.
+- 2026-12-02: MM8 Lich promotion packs preserve original jar branches, native transformations and registered appearance, with full-room captures and ordinary-file fresh-process continuation.

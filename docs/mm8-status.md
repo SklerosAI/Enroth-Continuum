@@ -778,9 +778,42 @@ not establish quest-item acquisition, complete dungeon exploration or campaign c
 families, enhanced-Minotaur mod delivery, native imports, custom protagonist selection, arbitrary model registration
 and installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
 
+## Vampire promotion packs
+
+Ordinary promotion files now support complete Knight, Cleric, Troll, Minotaur and Vampire families. Vampire admission
+seals its four-step offer bootstrap, exact resident/topic scope, all three missing-item replies and the follow-up.
+A finite four-case presence rule distinguishes neither item, first only, second only and both. Successful hand-in
+retains ordered per-promotion removals and one terminal pair cleanup, including an all-honorary party. Later
+shortages do not block remaining eligible recipients.
+
+The active quest and offer visibility are two uses of the same native flag. Completion clears that single owner,
+updates every matching source projection and changes only the selected topic. The adjacent Lich follow-up stays
+unchanged. Strict feedback fences remain active, and the complete reward cue sequence and new follow-up controls
+continue after publication. The registered adapter rechecks stale visibility. Native-only execution retains its
+original item-only execution gates. Registered roles and declared edges remain independent of native shadow.
+
+At `7e869cece`, all 68 focused unit checks pass with no skips. A hidden capture also passes and is visually inspected
+on the promoted fifth character's sheet, including the complete fitted class title and preserved native appearance
+and wounds. At `2ef5cb3a9`, 91 focused MM8 cases, six MM7 controls and three MM6 controls pass with no skips. Only
+three gameplay fixture inventory layouts change after the unit/capture checkpoint, accommodating the selected
+large quest-item footprints without changing product behavior or the reward/cleanup assertions.
+
+Three ordinary-file processes pass at `2ef5cb3a9`: writer, continuing reader and retained reader, alongside seven
+CLI and four malformed-startup refusals. Real Inn-created bodies use original bootstrap/reward/follow-up input,
+retain the shared flag and independent NPC columns, and preserve raw held/item vacancies, wounds and learning.
+Changed/reordered pack defaults do not retrofit saved bodies. The primary and exact pre-reward backup remain pinned,
+the continuing reader creates the first natural quicksave, and retained verification changes no saved bytes.
+
+These are focused checks after the preceding periodic unit/MM8 checkpoint. Native and registered paths use explicit
+access/item/progression fixtures, so quest-item acquisition and full campaign acceptance remain open. Remaining
+promotion families, native imports, enhanced-Minotaur delivery, custom protagonist selection, arbitrary models and
+installed Mac acceptance remain open. Installed apps and live profiles remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Vampire promotion input](../test/Bin/GameTest/GameTests_MM8VampirePromotions.cpp),
+  [ordinary-file Vampire continuation](../test/Bin/GameTest/GameTests_MM8VampireProfile.cpp)
 - [Minotaur promotion input](../test/Bin/GameTest/GameTests_MM8MinotaurPromotions.cpp),
   [ordinary-file Minotaur continuation](../test/Bin/GameTest/GameTests_MM8MinotaurProfile.cpp)
 - [Troll promotion input](../test/Bin/GameTest/GameTests_MM8TrollPromotions.cpp),

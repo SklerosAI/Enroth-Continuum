@@ -129,13 +129,14 @@ mandatory headless acceptance gates.
   Set/Add callee inspection shows an occupied-membership guard after the dispatcher's fallback. Decide whether to
   narrow this explicit compatibility extension in a separate reviewed change. Current behavior is unchanged.
 
-- **Additional scoped custom promotion families.** The first Knight pair and the Cleric, Troll and Minotaur pairs
-  support ordinary class-pack bindings, whole-invocation publication, actual NPC input and fresh-process
-  continuation. Cleric seals its original bootstrap and both future topics. Troll seals distinct resident/topic sites
-  and the separate native recruit offer. Minotaur seals ordered dual-item replies, terminal cleanup and completion
+- **Additional scoped custom promotion families.** The first Knight pair and the Cleric, Troll, Minotaur and Vampire
+  pairs support ordinary class-pack bindings, whole-invocation publication, actual NPC input and fresh-process
+  continuation. Cleric seals its original bootstrap and future topics. Troll seals distinct resident/topic sites and
+  the separate native recruit offer. Minotaur seals dual-item replies, terminal cleanup and completion feedback.
+  Vampire seals all four item-presence outcomes and keeps its shared active/visibility flag consistent through
   feedback. Other families and additional relocated Knight scopes remain open. Unsupported class-writing functions
   refuse before effects when registered characters could participate. See
-  [MM8 status](mm8-status.md#minotaur-promotion-packs).
+  [MM8 status](mm8-status.md#vampire-promotion-packs).
 - **Custom protagonist and appearance admission.** Ordinary class files now drive Inn admission, services,
   exact promotion and fresh-process continuation with native appearances. The starting-protagonist picker retains
   native classes, and arbitrary model providers remain open. See

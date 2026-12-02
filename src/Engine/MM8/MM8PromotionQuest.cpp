@@ -28,9 +28,11 @@
 #include "Engine/Tables/AwardTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Io/Mouse.h"
@@ -125,6 +127,9 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, 
     result.quest22 = family == PromotionQuestFamily::KNIGHT && pParty->_questBits[static_cast<QuestBit>(22)];
     result.activeQuest = pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)];
     result.visibleQuest = profile.visibleQuest && pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)];
+    result.completionQuest = profile.completionQuest && pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)];
+    result.completionQuestHasText = profile.completionQuest && !pQuestTable[static_cast<QuestBit>(profile.completionQuest)].empty();
+    result.questBookFlashing = profile.completionQuest && bFlashQuestBook;
     for (size_t index = 0; index < profile.observedTopicCount; ++index) {
         const auto &address = profile.observedTopics[index];
         const auto topic = promotionTopic(pNPCStats->pNPCData[address.nativeNpcId], address.topicSlot);
@@ -179,6 +184,10 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
         (before.family != PromotionQuestFamily::KNIGHT || pParty->_questBits[static_cast<QuestBit>(22)] == before.quest22) &&
         pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] == before.activeQuest &&
         (!profile.visibleQuest || pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)] == before.visibleQuest) &&
+        (!profile.completionQuest ||
+            (pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)] == before.completionQuest &&
+             (!pQuestTable[static_cast<QuestBit>(profile.completionQuest)].empty()) == before.completionQuestHasText &&
+             bFlashQuestBook == before.questBookFlashing)) &&
         pNPCStats->pNPCData.size() == MM8NpcBacking::npcCount &&
         (!pAwards[promotionAward].pText.empty()) == before.promotionAwardHasText &&
         (!pAwards[honoraryAward].pText.empty()) == before.honoraryAwardHasText;
@@ -202,6 +211,10 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
         result.heldItem = *stage.heldItem;
     if (stage.activeQuest)
         result.activeQuest = *stage.activeQuest;
+    if (stage.completionQuest)
+        result.completionQuest = *stage.completionQuest;
+    if (stage.questBookFlashing)
+        result.questBookFlashing = *stage.questBookFlashing;
     if (stage.npcTopics)
         result.npcTopics = *stage.npcTopics;
     return result;
@@ -249,7 +262,7 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
     const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
     const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
     static_assert(std::to_underlying(AWARD_FIRST) <= 21 && std::to_underlying(AWARD_LAST) >= 31);
-    static_assert(std::to_underlying(QBIT_FIRST) <= 68 && std::to_underlying(QBIT_LAST) >= 78);
+    static_assert(std::to_underlying(QBIT_FIRST) <= 68 && std::to_underlying(QBIT_LAST) >= 87);
     for (auto &identity : identities) {
         auto &character = pParty->pCharacters.roster()[identity.roster];
         character.mm8ClassForm.swap(identity.form);
@@ -270,6 +283,10 @@ void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile 
         std::swap(pParty->pPickedItem, *stage.heldItem);
     if (stage.activeQuest)
         pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] = *stage.activeQuest;
+    if (stage.completionQuest)
+        pParty->_questBits[static_cast<QuestBit>(profile.completionQuest)] = *stage.completionQuest;
+    if (stage.questBookFlashing)
+        bFlashQuestBook = *stage.questBookFlashing;
     for (const auto &write : topics)
         promotionTopic(pNPCStats->pNPCData[write.address.nativeNpcId], write.address.topicSlot) = write.eventId;
     current_npc_text.swap(reply);
@@ -401,6 +418,9 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
                     break;
                 case PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT:
                     character.playReaction(SPEECH_AWARD_GOT);
+                    break;
+                case PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_ADD:
+                    character.PlayAwardSound_Anim97_Face(SPEECH_QUEST_GOT);
                     break;
                 default:
                     break;

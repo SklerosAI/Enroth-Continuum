@@ -431,6 +431,32 @@ its first occupied member's promotion or honorary award, excludes that member fr
 XP. Exact custom roles and edges remain independent of native shadow. A compatible class save can load without
 these quest bindings, but the unavailable registered reward invocation refuses before effects.
 
+### Use the Minotaur promotion family
+
+Use `native-house-promotions-v1` with the same explicit participant policies and these scopes:
+
+| Scope field | Initial | Follow-up |
+| --- | --- | --- |
+| `eventId` | 71 | 740 |
+| `nativeNpcId` | 71 | 71 |
+| `surfaceHouseId` / `npcHouseId` | 418 / 418 | 418 / 418 |
+| `loadedMapId` / `mapFilename` | 35 / `d24.blv` | 35 / `d24.blv` |
+| `topicSlot` | 0 | 0 |
+
+Both use `source: "global"` and `surface: "house"`. Startup seals the original offer topic and its bootstrap.
+Reward visibility depends on the second quest item. Actual execution checks the first item, then the second, and
+retains their distinct missing-item replies. The pair is checked once before rewards. Each promoted recipient then
+removes one of each item if available. Later shortages do not block the remaining eligible recipients.
+
+Completion also attempts one final removal of each item, including an all-honorary party. It clears the active quest,
+sets the native completion flag and changes the topic to the follow-up. All terminal fields publish together before
+feedback. The native completion row has no quest text, so setting that flag adds no quest-book flash or acquisition
+cue. The follow-up uses the first occupied member's promotion or honorary award as its gate, changes only later
+members, and gives no further XP, item cleanup or quest/topic changes.
+
+Exact custom roles and declared edges determine participation independently of native shadow. Preserve current
+wounds, learned state and appearance. This adapter does not grant access to the room or acquire either quest item.
+
 ## Startup and load refusals
 
 The loader validates the complete selected pack before it becomes active. Malformed present files,

@@ -44,15 +44,13 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
                     npc.dialogue_4_evt_id == id || npc.dialogue_5_evt_id == id || npc.dialogue_6_evt_id == id;
             });
     };
-    std::array<bool, 3> admitted = {};
+    std::vector<PromotionQuestFamily> admitted;
     for (const auto &binding : bindings) {
         const auto family = promotionQuestFamilyForEvent(binding.scope.eventId);
         requirePack(family.has_value(), "audited reward family");
-        const size_t index = static_cast<size_t>(*family);
-        requirePack(index < admitted.size(), "compiled promotion family");
-        if (admitted[index])
+        if (std::ranges::find(admitted, *family) != admitted.end())
             continue;
-        admitted[index] = true;
+        admitted.push_back(*family);
         const auto &profile = promotionQuestFamilyProfile(*family);
         // Initial and follow-up may have different NPCs and topic columns. Validate both authored sites.
         for (const auto &route : {profile.initial, profile.followup}) {
@@ -74,8 +72,8 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
         std::vector<std::pair<int, int>> responses = {
             {profile.initial.eventId, profile.initialSuccessReplyStep},
             {profile.followup.eventId, profile.followupMissingReplyStep}, {profile.followup.eventId, profile.followupSuccessReplyStep}};
-        if (profile.initialMissingReplyStep >= 0)
-            responses.push_back({profile.initial.eventId, profile.initialMissingReplyStep});
+        for (size_t gate = 0; gate < profile.initialItemGateCount; ++gate)
+            responses.push_back({profile.initial.eventId, profile.initialItemGates[gate].missingReplyStep});
         if (profile.initialAlternateReplyStep >= 0)
             responses.push_back({profile.initial.eventId, profile.initialAlternateReplyStep});
         if (profile.bootstrapEvent)

@@ -93,4 +93,3 @@ struct SessionResourceFixture {
                 spriteFrames, spells, hostility, std::move(extra)};
     }
 };
-

@@ -769,8 +769,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   preserve-current-vitals policy.
 - [x] **CUSTOM-30** Provide a strict detached `classes.json` parser with checked template materialization, independent
   shadow identity, bounded input/depth, duplicate-key refusal and complete graph validation. Runtime activation is open.
-- [x] **CUSTOM-31** Provide a bounded detached class-binding codec covering every retained native/additional instance,
-  including inactive bodies, with exact version/shadow checks and atomic decoding. Session-schema integration is open.
+- [x] **CUSTOM-31** Provide a bounded class-binding codec covering every retained native/additional instance,
+  including inactive bodies, with exact version/shadow checks and atomic decoding. See the session integration below.
 - [x] **CUSTOM-32** Deep-copy selected native class/combat/cap/text inputs into session resource ownership and preserve
   that catalog through empty and populated recruit-loader paths.
 - [x] **CUSTOM-33** Evaluate pure mastery transactions against resolved class caps and explicit promotion identities.
@@ -784,7 +784,7 @@ These rows split the required class delivery into concrete steps. Completed deta
 - [x] **CUSTOM-37** Integrate optional recruit form references and copied form-driven factories, including native16
   parity, actual-year defaults, wounded overrides and strict missing/version/shadow refusal. Live class-file admission
   remains gated by complete durable ownership and promotion/quest integration below.
-- [ ] **CUSTOM-38** Publish required class-state schema and owner together. Capture all retained identities, attach
+- [x] **CUSTOM-38** Publish required class-state schema and owner together. Capture all retained identities, attach
   saved forms before rule-dependent staged validation and preserve native-only packet compatibility.
 - [ ] **CUSTOM-39** Activate the class-file loader and pack preflight through the ordinary selected-profile startup
   path only after complete live and durable ownership is verified.
@@ -795,8 +795,10 @@ These rows split the required class delivery into concrete steps. Completed deta
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
 - [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
   level training with a registered form that allows something its shadow forbids and refuses something it permits.
-- [ ] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
+- [x] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
   including promotion, inactive bodies, insertion/reordering, changed recruit defaults and missing-provider refusal.
+  Copied test providers establish this transaction gate. Ordinary class-file startup and the authored quest journey
+  remain open above.
 - [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
   artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
 - [ ] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility

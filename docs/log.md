@@ -335,3 +335,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   with an 80 GiB compiler cache, pending clarification of the owner's 256 TB request.
 - 2026-12-01: MM8 copied class factories and live calculation, equipment, attack, UI and trainer consumers integrate
   with focused native/custom counterexamples and shared-title controls. Production class admission remains closed.
+- 2026-12-01: Complete MM8 class ownership and identity-only promotions pass separate-process save continuation and
+  incompatible-provider refusal. Native text-tail ownership, staged creation reset and atomic EVT class instructions
+  pass focused controls. Ordinary class-file and scoped quest admission remain open.

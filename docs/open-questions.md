@@ -124,6 +124,15 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Promotion quests and short parties.** The fixed-member EVT selector can refuse an unoccupied slot after earlier
+  quest effects. The GOG dispatcher redirects unused fixed slots to native roster 0. Corrected empty-slot behavior, its optional
+  native compatibility mode and complete scoped class-quest preflight still need runtime acceptance.
+  Instruction-level class atomicity does not roll back earlier rewards. Resolve these boundaries before claiming
+  complete native or registered-class promotion journeys. See [MM8 status](mm8-status.md) and
+  [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp).
+- **Ordinary custom class admission.** Complete class ownership, exact promotions and fresh-process continuation
+  have controls using copied test providers. Ordinary class-file startup, scoped quest bindings and arbitrary model
+  providers remain open. See [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Native character-screen paperdolls.** The source now integrates a native MM8 resolver, layered equipment path
   and five-member caches. Two accepted portrait identities without supplied body art retain explicit unavailable-body
   states with removable equipment icons. Verify actual screen input, fitting and hidden captures before claiming

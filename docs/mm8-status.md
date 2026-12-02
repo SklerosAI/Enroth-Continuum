@@ -467,33 +467,35 @@ CLI refusal controls also pass. Private receipts and rolling progress captures r
 volume. The installed preview, original-save compatibility and full-campaign acceptance remain unchanged.
 
 
-### Registered class foundations
+### Registered class ownership and live consumers
 
-The central source builds the immutable class-form catalog, complete retained class-binding codec, strict detached
-class-file parser and class-aware pure mastery evaluator. Selected native rules and class text enter the resource
-bundle through explicit copied inputs. Provider lifetime checks retain them after the original bundle is destroyed.
-Forty-one focused unit cases cover native16 parity, appearance/trait separation, shadow counterexamples, copied
-lifetime, promotion graphs, exact identity/version coverage, wire bounds, strict JSON and stale trainer identities.
+The central source owns an immutable copied class catalog, a strict detached class-file parser and complete retained
+class bindings. Native rules and text remain distinct from registered IDs, versions and storage shadows. Live
+factories, calculations, equipment/attack policy, labels, prices and teacher quotes use the same selected rules.
 
-The periodic integration checkpoint passes all 1,729 unit cases in one reference-enabled run and all 236 regular MM8
-cases without skips. Earlier focused provider checks also pass 17 MM8 controls and 16 MM7 controls without skips.
-The full helpers build within the disk/memory floors. Progress captures remain in the external rolling pool.
+The class-save transaction checkpoint passes all 1,743 unit cases, all 246 regular MM8 cases, 14 MM7 controls and six
+MM6 controls without skips. The follow-up text-tail, native creation-reset and EVT instruction batch passes 49 focused
+units, 39 MM8 cases, 14 MM7 controls and five MM6 controls without skips. Native text shortening retains only bounded
+post-NUL tails after matching projected prefixes. Unrelated unowned body bytes still refuse.
 
-Character now carries optional registered form identity by value. Copies/moves retain it, Zero/native apply clear it
-at their explicit reset boundary, and native/all-fifty/additional capture refuses to discard it before complete class
-ownership is connected. The full ABI rebuild passes, followed by 58 focused units, 19 MM8 controls, the regular MM7
-suite with its 37 expected feature skips, and 67 MM6 house controls. These changes preserve native wire structures.
+Required class state covers every retained native/additional character, including inactive bodies. It attaches
+before semantic staging, survives explicit promotion and stays required after native conversion. Capture takes
+provenance from the original Party rather than its native serialization copy. Exact promotion transactions preserve
+current wounds, learned state, equipment and appearance, and reject stale or replayed publication.
 
-The live-consumer batch connects copied form-driven recruit factories, HP/SP and skill calculations, resistances,
-artifact eligibility, primary attacks, labels, training prices and teacher quotes. Appearance restrictions stay
-separate from class rules. Zero effective ranks preserve learned state, including temporary ring overrides.
-Focused checks pass 77 units, 31 MM8 cases, 15 MM7 controls and six MM6 controls. One MM6 artwork-dependent case
-initially skips without its configured reference and passes when that reference is enabled. A deliberately restored
-native-shadow HP lookup fails the registered-rule counterexample. The outdoor capture matches the prior baseline.
+Seven separate processes pass writer, reload/promotion, retained reload and missing-provider/form/version/shadow
+refusals. Changed recruit defaults, provider insertion/reordering, temporary ring effects and active/inactive class
+identities survive continuation. Refusals preserve the primary and independently validated native-only backup.
+Seven CLI controls also reject unintended profile admission without changing the disposable profiles.
 
-The source still admits native-compatible custom recruits only. Class-file activation, explicit promotion/quest
-bindings and required class-state session publication remain open integration gates. These foundations do not close
-arbitrary class or model registration, original native-save continuation, installed acceptance or the complete campaign.
+Native creation reset is separate from promotion and publishes only after success. Native EVT Class Set/Add publish
+all selected identities before feedback, and unbound registered forms neither compare nor write through their native
+shadow. These instruction guards do not undo earlier quest rewards. Scoped quest preflight and original behavior
+for unoccupied fixed members remain open acceptance work.
+
+These class controls use explicitly selected copied test providers. The source still admits native-compatible
+custom recruits through ordinary startup. Class-file activation, scoped promotion/quest bindings and arbitrary model
+providers remain open. Original native-save imports, installed Mac acceptance and the complete campaign are also open.
 
 ## Source
 

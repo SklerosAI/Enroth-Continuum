@@ -145,7 +145,8 @@ original party's identities before making a native serialization copy and retain
 party. Staging checks saved-body coverage before provider compatibility and attaches saved forms before semantic
 validation. Retained saves keep the owner even after every form converts explicitly to native identity. Missing
 class content and future required schemas refuse compatibility rather than selecting an older native-only backup.
-This source integration awaits the coordinated transaction and fresh-process checks.
+Periodic unit/MM8 checks and separate writer, reader/resaver and retained-reader processes cover this ownership.
+Missing provider/form, version and shadow controls preserve the primary and its independently valid native backup.
 
 The source resource bundle now deep-copies an explicitly selected native class catalog before gameplay. Both
 recruit-loader paths preserve that owned catalog. Pure mastery evaluation also accepts exact class-form identities,
@@ -166,7 +167,8 @@ activate production class-file admission.
 Exact promotion preparation resolves a declared direct edge. Its queued identity transaction validates all selected
 instances, provider/session generations and roster occupancy before changing any class identity. Current wounds,
 learned skills, equipment and appearance survive publication. Native class assignments have a separate path.
-These transactions await central validation and do not implement quest reward preflight or scoped EVT aliases.
+Live transaction and fresh-process controls cover these promotions. They do not implement quest reward preflight or
+scoped EVT aliases.
 
 The native creation reset stages the complete character, clears its form at that explicit reset boundary and
 publishes only after all native defaults and vitals validate. It remains separate from promotion.

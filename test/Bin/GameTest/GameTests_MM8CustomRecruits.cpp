@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
 #include <memory>
 #include <span>
@@ -12,12 +13,14 @@
 #include "Testing/Game/GameTest.h"
 
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ClassForms.h"
@@ -322,7 +325,8 @@ GAME_TEST(MM8CustomRecruits, LoaderOwnsDefinitionsAndRejectsMalformedBatchBefore
     EXPECT_EQ(engine->_mm8SessionResources.get(), original);
 }
 
-GAME_TEST(MM8CustomRecruits, ConfiguredPreviewResolvesFormAndBoundsLongProseBeforeAdmission) {
+static void checkConfiguredPreview(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                   const char *capturePath) {
     game.goToMainMenu();
     createClassProfileHero(game); // Ordinary native creation; the authored arrival finishes before Inn input.
     ASSERT_EQ(pParty->pCharacters.rosterSize(), 50u);
@@ -405,6 +409,10 @@ GAME_TEST(MM8CustomRecruits, ConfiguredPreviewResolvesFormAndBoundsLongProseBefo
         if (line.position.y >= 168 && line.position.y < 204)
             EXPECT_NE(line.text, nativeName);
     }
+    if (capturePath) {
+        ASSERT_TRUE(isOffscreenCapturePath(capturePath));
+        writeOffscreenCapture(capturePath, drawOffscreenGameFrame(game, true));
+    }
     test.startTaping();
     selectConfigured("test.preview:beta");
     test.stopTaping();
@@ -416,4 +424,18 @@ GAME_TEST(MM8CustomRecruits, ConfiguredPreviewResolvesFormAndBoundsLongProseBefo
     EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.preview:alpha"));
     EXPECT_FALSE(pParty->pCharacters.mm8RosterForInstance("test.preview:beta"));
     EXPECT_EQ(pParty->GetGold(), gold);
+}
+
+GAME_TEST(MM8CustomRecruits, ConfiguredPreviewResolvesFormAndBoundsLongProseBeforeAdmission) {
+    checkConfiguredPreview(game, test, tapes, nullptr);
+}
+
+GAME_TEST(MM8CustomRecruits, DISABLED_ConfiguredClassPreviewCapture) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM8);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_OFFSCREEN_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    checkConfiguredPreview(game, test, tapes, path);
 }

@@ -296,12 +296,12 @@ UNIT_TEST(MM8SessionPack, RefusesStrayExternalOwnersAndForeignTitleInsteadOfMixi
     const auto external = forms();
     input.classForms = &external;
     EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
-    input = fixture->inputs();
-    input.promotionQuestProgram = &fixture->program;
-    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
-    input = fixture->inputs();
+    auto withProgram = fixture->inputs();
+    withProgram.promotionQuestProgram = &fixture->program;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, withProgram, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+    auto withFork = fixture->inputs();
     const auto fork = makeMM8NativeForkContext();
-    input.forkContext = &fork;
-    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+    withFork.forkContext = &fork;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, withFork, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
     EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM7, fixture->inputs(), fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
 }

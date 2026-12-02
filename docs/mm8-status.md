@@ -577,7 +577,7 @@ MM6 monster-spell controls, with no skips. The expanded MM6 controls are updated
 Mac acceptance, complete campaigns and scoped custom class quests remain open. Installed apps and live profiles
 are unchanged.
 
-## Scoped promotion foundations
+## Scoped promotion quests
 
 The source checkpoint `06e2a5328` integrates an immutable binding catalog for the first audited initial/follow-up
 promotion quest family, detached ordered quest staging and explicitly opted-in session-resource ownership. Exact
@@ -586,11 +586,25 @@ identity or incomplete resource inputs refuse. Default resource inputs keep the 
 
 The stage simulates each reached comparison against evolving copied identities, including repeated legacy storage
 zero. It prepares XP, awards, inventory/held cleanup, quest-bit and NPC-topic changes plus ordered feedback as values.
-Native reset failures occur on copies before a stage is returned. No live quest, UI/audio callback or ordinary
-class-file activation is provided by these foundations.
+Native reset failures occur on copies before a stage is returned.
 
-Focused checks pass 20 binding/stage/resource units, 30 MM8 native promotion/class/event controls and the three
-required MM7 controls. Six additional opt-in MM6 event/projectile controls pass in independent processes. The two
+The `d9f0975ae` source checkpoint connects this owner to actual native NPC input for the audited quest pair. It
+validates the whole route, identities, inventory backing and terminal values before publishing class forms, XP,
+awards, item cleanup, quest state, topics and reply together. Feedback follows publication and stops when a callback
+changes the conversation or modal. Copied test providers exercise mixed native/custom parties, one through five
+members, inactive legacy fallback, honorary participation and late refusal without earlier partial rewards.
+
+MM8 reward feedback uses its native event sound. A new catchphrase modal over the quest's house retires its matching
+house before clearing the dialogue. Newer conversations and replacement modals survive stale closure/destruction.
+Hidden captures show the complete reply inside its panel and the promoted custom form's real character sheet,
+with existing appearance, wounds and learned state preserved.
+
+All 1,778 unit tests, 310 regular MM8 tests, six MM7 controls and three regular MM6 monster-spell controls pass with
+no skips. Nine scoped promotion cases and the two-frame hidden capture also pass independently. The authored quest's
+fresh-process journey, ordinary class/quest-pack startup, arbitrary models, native imports, full campaigns and
+installed Mac acceptance remain open. Installed apps and live profiles are unchanged.
+
+Six additional opt-in MM6 event/projectile controls passed at the foundation checkpoint in independent processes. The two
 earlier health-tape failures also occur in a verified pre-cannon binary. Their timer/vent fixtures now disable
 unrelated native actors while preserving authored scripts, timers, projectiles, the friendly target and all original
 damage assertions. These checks do not establish a complete shared-title combat sweep. The earlier full unit/MM8
@@ -609,6 +623,8 @@ checkpoint remains recorded separately above.
   [fresh-process cannon journey](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
 - [Promotion bindings](../src/Engine/MM8/MM8PromotionBindings.h),
   [quest value staging](../src/Engine/MM8/MM8PromotionQuestStage.h),
+  [live publication](../src/Engine/MM8/MM8PromotionQuest.h),
+  [actual scoped input and feedback controls](../test/Bin/GameTest/GameTests_MM8ScopedPromotions.cpp),
   [copied resource ownership](../src/Engine/MM8/MM8SessionResources.h)
 - [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
   [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)

@@ -124,13 +124,13 @@ mandatory headless acceptance gates.
 
 ## MM8
 
-- **Scoped custom promotion quests.** Native Knight input controls now cover corrected empty fixed slots and the
-  optional original roster-zero fallback with 1–5 members. Whole scoped custom quest preflight and the callback/identity
-  publication path remain open. Copied scoped bindings and ordered detached value staging have focused controls.
-  Instruction-level class atomicity does not roll back earlier rewards. Other native promotion routes still need their content
-  acceptance. See [MM8 status](mm8-status.md) and [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp).
+- **Scoped custom promotion durability.** Actual native Knight quest input now covers whole-route preflight,
+  terminal class/reward publication and feedback with copied custom providers, including 1–5 members and the optional
+  original roster-zero fallback. Safe modal close and newer-owner controls pass. The authored quest's fresh-process
+  save/load continuation and ordinary class/quest-pack startup remain open. Other native promotion routes still need
+  content acceptance. See [MM8 status](mm8-status.md#scoped-promotion-quests).
 - **Ordinary custom class admission.** Complete class ownership, exact promotions and fresh-process continuation
-  have controls using copied test providers. Ordinary class-file startup, scoped quest bindings and arbitrary model
+  have controls using copied test providers. Ordinary class/quest-pack startup and arbitrary model
   providers remain open. See [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Native character-screen paperdolls.** The source now integrates a native MM8 resolver, layered equipment path
   and five-member caches. Two accepted portrait identities without supplied body art retain explicit unavailable-body

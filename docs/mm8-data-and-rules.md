@@ -330,6 +330,11 @@ never substitutes the first occupied identity. Party-owned operations retain one
 fixed slot is empty. Character rewards, class changes and experience do not gain phantom recipients. Inactive
 compatibility recipients skip portrait animation while retaining the operation's sound and state effects.
 
+MM8's class/award/experience event reward cue is native sound ID 205, verified against the selected executable and
+sound provider. [MM8EventFeedback.h](../src/Engine/MM8/MM8EventFeedback.h) owns this title-specific identity.
+MM6/MM7 retain their existing reward ID.
+Spell presentation and other direct UI sound callers have separate policies.
+
 Native NPC topic dispatch carries copied NPC/topic identity, the actual house or street surface, map and
 resource/session/conversation generations. Visibility and selection validate that provenance. A pending PressAnyKey
 or indoor entry/exit window owns a private single-use continuation receipt. It records the live state at yield

@@ -350,3 +350,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   in-flight saves pass the periodic unit/MM8 checkpoint. Two expanded opt-in MM6 health-tape controls remain unresolved.
 - 2026-12-02: Copied MM8 scoped promotion bindings, ordered detached quest staging and explicit resource
   ownership pass focused checks. Expanded MM6 event controls pass after isolating unrelated native actor attacks.
+- 2026-12-02: Actual MM8 scoped promotion input publishes complete native/custom quest results before feedback.
+  Native reward audio, bounded reply wrapping and safe modal ownership pass input/capture controls and the periodic
+  unit/MM8 suites with shared-title controls. Authored quest save continuation and ordinary class-pack startup remain open.

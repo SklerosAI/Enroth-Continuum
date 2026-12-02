@@ -17,9 +17,10 @@ The combined checkpoint at `f1398f30c` verifies empty fixed event targets, real 
 members, and NPC provenance through ordinary and owned paused/resumed dialogue. The `9b218de00` checkpoint adds
 native InputString questions, selected NPC definition ownership and separate-process riddle save continuation.
 The `3532d0c60` checkpoint adds the native event cannonball, actual sprite rendering and fresh-process in-flight saves.
-The `06e2a5328` checkpoint adds copied scoped promotion bindings, detached quest staging and explicit resource ownership.
-Ordinary class-file startup and scoped custom quest bindings remain closed. The
-[status page](mm8-status.md#native-event-cannonballs) owns current executed checks and the outstanding shared controls.
+The `d9f0975ae` checkpoint connects copied scoped promotion bindings and whole-route preflight/publication to actual
+native quest input, feedback and visible custom-form sheets. Ordinary class/quest-pack startup and the authored
+quest's fresh-process journey remain open. The [status page](mm8-status.md#scoped-promotion-quests) owns current
+executed checks and acceptance boundaries.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -810,7 +811,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   aliasing or native pair arithmetic for custom forms. Preflight the whole scoped route before its first effect,
   simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
-  controls. Live publication, feedback, actual adapted quest input and its fresh-process journey remain open.
+  controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
+  stale modal ownership and hidden reply/sheet captures. The authored quest's fresh-process journey remains open.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
 - [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and

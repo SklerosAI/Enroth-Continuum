@@ -167,8 +167,8 @@ activate production class-file admission.
 Exact promotion preparation resolves a declared direct edge. Its queued identity transaction validates all selected
 instances, provider/session generations and roster occupancy before changing any class identity. Current wounds,
 learned skills, equipment and appearance survive publication. Native class assignments have a separate path.
-Live transaction and fresh-process controls cover these promotions. They do not implement quest reward preflight or
-scoped EVT aliases.
+Live transaction and fresh-process controls cover these class-only promotions. Whole-route quest preparation uses
+the separate binding owner below.
 
 The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies the first audited native
 initial/follow-up quest pair, exact NPC/room/map/topic scope and versioned participant forms. Promotion requires a
@@ -180,16 +180,24 @@ copies before any result is returned.
 
 Session resources can explicitly own those bindings, rebuilt against their copied class catalog and selected map
 definitions. Caller buffers and program/form lifetimes are not borrowed. Default inputs leave this owner inactive.
-These detached controls do not publish a live quest, deliver feedback or enable ordinary class-file startup.
+An explicit NPC adapter now prepares the whole audited route before publishing terminal forms, XP, awards,
+inventory/held cleanup, quest state, topics and reply together. Strict item-source fences include vacant physical
+records and native backing. Presentation callbacks run afterward; changed conversation/modal ownership stops
+remaining feedback. Actual native input controls cover mixed parties, all occupied counts, explicit honorary
+participants, legacy repeated storage-zero selection and refusals before any quest reward is published.
+
+Closing a new catchphrase modal over this house retires only its still-matching house/dialogue owner. Newer native
+conversations and replacement modals remain intact. The reply wraps to the visible leather panel; the character
+sheet resolves the promoted form while retaining appearance, wounds and learning.
 
 The native creation reset stages the complete character, clears its form at that explicit reset boundary and
 publishes only after all native defaults and vitals validate. It remains separate from promotion.
 Native EVT Class Set/Add prepare every selected native assignment before identity publication and feedback.
 Unbound registered comparisons do not alias native shadows, and writes stop before changing this instruction's
-participants. These guards do not undo earlier quest side effects. Audited scoped quest preflight remains required.
+participants. These instruction guards remain distinct from the audited whole-quest adapter.
 
-These helpers do not yet register a playable class. Class manifest loading and explicit promotion/quest integration
-still need complete acceptance before a registered class is admitted through ordinary startup.
+Ordinary class manifest/quest-pack startup stays gated on complete live and durable acceptance. The audited quest's
+separate-process save/load continuation remains open.
 Native-compatible recruits remain the available path.
 
 ### Detached class-file authoring contract

@@ -19,6 +19,7 @@
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -231,7 +232,7 @@ class QuestFeedbackObserver : public EngineCallObserver {
     int questSounds = 0;
  private:
     void notify(EngineCall call, const std::type_info &type, const void *data) override {
-        if (call != CALL_PLAY_SOUND || type != typeid(SoundId) || *static_cast<const SoundId *>(data) != SOUND_quest)
+        if (call != CALL_PLAY_SOUND || type != typeid(SoundId) || *static_cast<const SoundId *>(data) != mm8::kEventRewardSound)
             return;
         if (++questSounds == 1 && _first)
             _first();

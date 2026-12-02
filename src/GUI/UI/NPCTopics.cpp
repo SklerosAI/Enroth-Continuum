@@ -914,6 +914,12 @@ std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData) {
 }
 
 DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
+    MM8NpcTopicEventResult result;
+    return handleScriptedNPCTopicSelection(topic, npcData, result);
+}
+
+DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, MM8NpcTopicEventResult &result) {
+    result = {};
     cancelMM8RecruitmentOffer();
     int eventId;
 
@@ -941,6 +947,16 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
             return DIALOGUE_MAIN;
         }
     }
+
+    auto executeScript = [&] {
+        if (npcContext) {
+            // The gateway chooses the scoped adapter before clearing the native reply or applying any reward.
+            result = runEventWithResult(*npcContext);
+        } else {
+            current_npc_text.clear();
+            runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId));
+        }
+    };
 
     if (engine->gameTitle() == GameTitle::MM8 && eventId == 704)
         return mm8ArenaMainDialogue(npcData);
@@ -978,8 +994,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
     mm6::NpcTopicRoute mm6Route = mm6::npcTopicRoute(
         engine->gameTitle(), eventId, engine->_globalEventMap.hasEvent(eventId));
     if (mm6Route == mm6::NpcTopicRoute::GlobalEvent) {
-        current_npc_text.clear();
-        runEvent(npcContext ? *npcContext : EvtContext(EVT_SOURCE_GLOBAL, eventId));
+        executeScript();
         return DIALOGUE_MAIN;
     }
     if (mm6Route == mm6::NpcTopicRoute::Guarded) {
@@ -1008,8 +1023,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         topicEventId = eventId;
         return DIALOGUE_MASTERY_TEACHER_OFFER;
     } else {
-        current_npc_text.clear();
-        runEvent(npcContext ? *npcContext : EvtContext(EVT_SOURCE_GLOBAL, eventId));
+        executeScript();
     }
 
     return DIALOGUE_MAIN;

@@ -6,11 +6,15 @@
 #include "Engine/Tables/NPCTable.h"
 #include "GUI/GUIDialogues.h"
 
+struct MM8NpcTopicEventResult;
+
 std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData);
 
 std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData);
 
 DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData);
+/** Live callers consume scoped outcomes before refreshing the conversation that invoked the action. */
+DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, MM8NpcTopicEventResult &result);
 std::vector<DialogueId> listNPCDialogueOptions(DialogueId topic);
 
 void selectSpecialNPCTopicSelection(DialogueId topic, NPCData* npcData);

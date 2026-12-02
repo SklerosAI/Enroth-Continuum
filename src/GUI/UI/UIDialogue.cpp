@@ -433,7 +433,10 @@ void selectNPCDialogueOption(DialogueId option) {
     }
 
     if (option >= DIALOGUE_SCRIPTED_LINE_1 && option <= DIALOGUE_SCRIPTED_LINE_6) {
-        DialogueId newTopic = handleScriptedNPCTopicSelection(option, speakingNPC);
+        MM8NpcTopicEventResult result;
+        DialogueId newTopic = handleScriptedNPCTopicSelection(option, speakingNPC, result);
+        if (result.scopedPromotionHandled)
+            return; // This adapter admits a house scope only; a refused street action cannot rebuild an old owner.
 
         if (newTopic != DIALOGUE_MAIN) {
             std::vector<DialogueId> topics = listNPCDialogueOptions(newTopic);

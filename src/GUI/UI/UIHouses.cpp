@@ -547,7 +547,18 @@ void selectHouseNPCDialogueOption(DialogueId topic) {
     }
 
     if (topic >= DIALOGUE_SCRIPTED_LINE_1 && topic <= DIALOGUE_SCRIPTED_LINE_6) {
-        DialogueId newTopic = handleScriptedNPCTopicSelection(topic, pCurrentNPCInfo);
+        MM8NpcTopicEventResult result;
+        DialogueId newTopic = handleScriptedNPCTopicSelection(topic, pCurrentNPCInfo, result);
+
+        if (result.scopedPromotionHandled) {
+            if (result.postContext && isCurrentMM8NpcTopicContext(*result.postContext)) {
+                // Feedback may replace the NPC/window. Only the validated post-quest owner can rebuild its menu.
+                window_SpeakInHouse->setCurrentDialogue(DIALOGUE_MAIN);
+                window_SpeakInHouse->reinitDialogueWindow();
+                window_SpeakInHouse->initializeNPCDialogueButtons(prepareScriptedNPCDialogueTopics(houseNpcs[currentHouseNpc].npc));
+            }
+            return;
+        }
 
         if (newTopic != DIALOGUE_MAIN) {
             window_SpeakInHouse->setCurrentDialogue(DIALOGUE_OTHER);

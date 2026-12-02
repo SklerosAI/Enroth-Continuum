@@ -107,6 +107,7 @@ class QuestProfileFixture {
             engine->config->debug.NoDamage.setValue(_noDamage);
         });
     }
+
  private:
     EngineController &_game;
     bool _fix;

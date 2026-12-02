@@ -108,11 +108,12 @@ static std::unique_ptr<MM8SessionResourceBundle> classProfileProvider(ProfileCla
     }
     const mm8::ClassFormCatalog classes(GameTitle::MM8, copied, forms);
     auto definitions = native.customRecruits->definitions();
-    if (mode == ProfileClassProvider::READER)
+    if (mode == ProfileClassProvider::READER) {
         for (auto &definition : definitions) {
             definition.classType = CLASS_MM8_KNIGHT;
             definition.classForm = mm8::ClassFormRef{std::string(profileForm), profileFormVersion};
         }
+    }
     mm8::CustomRecruitRules recruitRules;
     recruitRules.classForms = classes;
     const MM8ExtendedCharacterContext context{native.portraits, native.inventory, native.presentation, native.beacons};

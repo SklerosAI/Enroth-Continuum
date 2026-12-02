@@ -49,6 +49,7 @@
 #include "GUI/UI/ItemGrid.h"
 
 #include "Io/Mouse.h"
+#include "Io/KeyboardInputHandler.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -163,6 +164,7 @@ bool openMm6Chest(int chestId, Pid objectPid) {
     if (!chestWindow)
         return false;
     pGUIWindow_CurrentChest = std::move(chestWindow);
+    keyboardInputHandler->consumeInteractionKeyPress();
     pAudioPlayer->playUISound(SOUND_openchest0101);
     if (staged->trap && staged->trap->disarmed)
         pParty->activeCharacter().playReaction(SPEECH_TRAP_DISARMED);
@@ -185,6 +187,17 @@ bool takeMm6ChestItem(int chestId, Pointi mousePos, std::optional<int> requested
         return false;
     const Pointi gridPoint = inGrid / 32;
     const int page = requestedPage.value_or(pGUIWindow_CurrentChest->page());
+    const InventoryEntry source = mm6::chestPageEntry(vChests[chestId], page, gridPoint);
+    Pointi anchor = gridPoint;
+    if (source) {
+        if (page == 0) {
+            anchor = source.geometry().topLeft();
+        } else {
+            for (const mm6::ChestPageItem &item : vChests[chestId].mm6Pages)
+                if (item.page == page && item.slot == source.index())
+                    anchor = {item.cell % 9, item.cell / 9};
+        }
+    }
     std::optional<FoundGold> found;
     if (InventoryEntry entry = mm6::chestPageEntry(vChests[chestId], page, gridPoint); entry && entry->isGold())
         found = pParty->foundGold(entry->goldAmount, GOLD_RECEIVE_SHARE);
@@ -203,7 +216,7 @@ bool takeMm6ChestItem(int chestId, Pointi mousePos, std::optional<int> requested
         return true;
     }
 
-    Pointi offset = inGrid - gridPoint * 32;
+    Pointi offset = inGrid - anchor * 32;
     GraphicsImage *icon = assets->getIcon(staged->heldItem.GetIconName());
     offset -= Pointi(itemOffset(icon->width()), itemOffset(icon->height()));
     pParty->setHoldingItem(staged->heldItem, -offset);
@@ -572,7 +585,31 @@ void Chest::OnChestLeftClick() {
         return;
     }
     if (engine->gameTitle() == GameTitle::MM6) {
-        takeMm6ChestItem(pGUIWindow_CurrentChest->chestId(), mouse->position());
+        const int chestId = pGUIWindow_CurrentChest->chestId();
+        if (pParty->pPickedItem.itemId == ITEM_NULL) {
+            takeMm6ChestItem(chestId, mouse->position());
+        } else {
+            mm6::ChestLiveBinding binding;
+            MM6IndoorSnapshot indoorBase;
+            if (!bindMm6Chests(&binding, &indoorBase))
+                return;
+            const Blob dchest = engine->resources()->eventsData("dchest.bin");
+            const auto rawTypes = std::span(static_cast<const std::uint8_t *>(dchest.data()), dchest.size());
+            const Pointi cell = mapToInventoryGrid(mouse->position() + mouse->pickedItemOffset,
+                chestTable[vChests[chestId].chestTypeId].inventoryOffset, &pParty->pPickedItem);
+            auto staged = mm6::stageChestOpenOwner(binding, chestId, rawTypes, mm6ChestIconSize,
+                mm6::ChestInteractionAction::PlaceHeldGridItem, cell, std::nullopt, pGUIWindow_CurrentChest->page(),
+                pParty->GetGold(), std::nullopt, std::nullopt, pParty->pPickedItem);
+            if (!staged) {
+                pAudioPlayer->playUISound(SOUND_error);
+                return;
+            }
+            binding.chests->swap(staged->chests);
+            binding.deltaBytes->swap(staged->deltaBytes);
+            mm6::chestRerollLayouts().erase({pMapTable->pInfos[engine->_currentLoadedMapId].fileName, chestId});
+            pParty->takeHoldingItem();
+            claimChestReroll(vChests[chestId]);
+        }
         return;
     }
     int uChestID = pGUIWindow_CurrentChest->chestId();

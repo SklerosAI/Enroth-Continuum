@@ -458,6 +458,57 @@ GAME_TEST(MM6Dungeons, RestNearAndFarFromMonsters) {
     EXPECT_GE(timeTape.back() - timeTape.front(), Duration::fromHours(8));
 }
 
+GAME_TEST(MM6Dungeons, AbandonedTemplePartlyLootedChestReopensWithoutTakingAnotherItem) {
+    for (const auto &[eventId, chestId] : {std::pair(12, 1), std::pair(26, 2), std::pair(27, 3), std::pair(28, 5), std::pair(29, 6)}) {
+        SCOPED_TRACE(eventId);
+        test.prepareForNextTest();
+        engine->config->debug.NoActors.setValue(true);
+        startNewGameThroughInput(game);
+        pParty->activeCharacter().setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(10, MASTERY_MASTER));
+        enterD02(game);
+        clickIndoorEventFace(game, eventId);
+        ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+        const ItemId taken = firstNonGoldItem(chestId);
+        ASSERT_NE(taken, ITEM_NULL);
+        const int originalCount = vChests[chestId].inventory.size();
+        takeChestItem(game, chestId, taken);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_EQ(vChests[chestId].inventory.size(), originalCount - 1);
+        ASSERT_GT(vChests[chestId].inventory.size(), 0);
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto contents = tapes.custom([] {
+            std::vector<int> result;
+            for (const Chest &chest : vChests)
+                result.push_back(chest.inventory.size());
+            return result;
+        });
+        test.startTaping();
+        for (int reopen = 0; reopen < 3; ++reopen) {
+            if (reopen == 0) {
+                clickIndoorEventFace(game, eventId);
+            } else {
+                // Establish the normal Space interaction position, close it, then hold the reopening press long
+                // enough for keyrepeat. A slow frame while opening must not turn that same press into a loot action.
+                useMM6CampaignChainIndoorEventFace(game, eventId);
+                ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+                game.pressGuiButton("Chest_Exit");
+                game.tick();
+                game.pressKey(PlatformKey::KEY_SPACE);
+                game.tick(40);
+                game.releaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+            }
+            ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+            EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+            game.pressGuiButton("Chest_Exit");
+            game.tick();
+            ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        }
+        EXPECT_EQ(held, tape(ITEM_NULL));
+        EXPECT_EQ(contents.size(), 1); // Includes event 26's native switch from chest 2 to chest 4.
+    }
+}
+
 GAME_TEST(MM6Dungeons, AbandonedTemple) {
     // The New Sorpigal side quests of the Abandoned Temple play through: Potbello's candelabra, Buford's spider queen
     // heart and Violet's daughter Angela, every chest and door of the temple on the way, and the rewards back in town.

@@ -31,6 +31,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6GeneratedNpcSaveFields.h"
@@ -1662,6 +1663,72 @@ GAME_TEST(MM6InGameSave, MixedPotionAndReturnedBottleKeepNativeRecords) {
     EXPECT_EQ(pParty->pCharacters[0].inventory.entry(target)->itemId, static_cast<ItemId>(169));
     EXPECT_EQ((*pParty->pCharacters[0].inventory.entry(target)->mm6RawRecord)[26], 0x5a);
     EXPECT_EQ(std::ranges::distance(pParty->pCharacters[0].inventory.entries(static_cast<ItemId>(163))), 1);
+}
+
+GAME_TEST(MM6InGameSave, DISABLED_CopiedOwnerSlotRoundTrip) {
+    const std::filesystem::path profile = ownerOnlyProfile();
+    ASSERT_FALSE(profile.empty());
+    ASSERT_TRUE(std::filesystem::is_regular_file(profile / "saves/autosave.ec6"));
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    MM_AT_SCOPE_EXIT(game.runGameRoutine([] {
+        mm6::disarmFirstMapManualSave();
+        mm6::testing::setNativeProfileRootForTest({});
+    }));
+    ASSERT_NO_THROW(game.runGameRoutine([] { (void) mm6::readFirstMapManualSlot("autosave.ec6"); }));
+    auto inventory = [] {
+        std::vector<std::string> result;
+        for (const Character &character : pParty->pCharacters) {
+            result.push_back(fmt::format("{} {} {}", std::to_underlying(character.classType), character.uCurrentFace,
+                character.inventory.size()));
+            for (InventoryConstEntry entry : character.inventory.entries()) {
+                std::string item = fmt::format("{} {} {} {}", entry.index(), std::to_underlying(entry.zone()),
+                    std::to_underlying(entry->itemId), static_cast<std::uint32_t>(entry->flags));
+                if (entry->mm6RawRecord)
+                    for (std::uint8_t byte : *entry->mm6RawRecord)
+                        item += fmt::format(" {:02x}", byte);
+                result.push_back(std::move(item));
+            }
+        }
+        return result;
+    };
+    std::set<std::filesystem::path> existing;
+    for (const auto &file : std::filesystem::directory_iterator(profile / "saves"))
+        existing.insert(file.path());
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(4);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    ASSERT_NE(dynamic_cast<GUIWindow_SaveLoad *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto autosave = std::ranges::find(slots, "autosave.ec6", [](const auto &entry) { return entry.fileName; });
+    ASSERT_NE(autosave, slots.end());
+    loadFromMenu(game, autosave - slots.begin());
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(uCurrentlyLoadedLevelType == LEVEL_INDOOR || uCurrentlyLoadedLevelType == LEVEL_OUTDOOR);
+    const auto before = inventory();
+    const MapId map = engine->_currentLoadedMapId;
+    saveFromMenu(game);
+    game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    std::filesystem::path created;
+    for (const auto &file : std::filesystem::directory_iterator(profile / "saves"))
+        if (!existing.contains(file.path()) && file.path().extension() == ".ec6") {
+            ASSERT_TRUE(created.empty());
+            created = file.path();
+        }
+    ASSERT_FALSE(created.empty());
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_LoadGame");
+    game.tick(4);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    ASSERT_NE(dynamic_cast<GUIWindow_SaveLoad *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    const auto &savedSlots = saveLoadMenu()->slots();
+    const auto saved = std::ranges::find(savedSlots, created.filename().string(), [](const auto &entry) { return entry.fileName; });
+    ASSERT_NE(saved, savedSlots.end());
+    loadFromMenu(game, saved - savedSlots.begin());
+    EXPECT_EQ(engine->_currentLoadedMapId, map);
+    EXPECT_EQ(inventory(), before);
 }
 
 GAME_TEST(MM6InGameSave, DISABLED_CopiedAutosaveEquipmentContinuation) {

@@ -43,6 +43,9 @@ class KeyboardInputHandler {
 
     void GenerateInputActions();
 
+    /** Prevents an interaction that opens a new screen from repeating into that screen before key release. */
+    void consumeInteractionKeyPress();
+
     inline PlatformKey LastPressedKey() const {
         return lastKeyPressed;
     }

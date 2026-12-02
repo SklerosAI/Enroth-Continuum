@@ -364,6 +364,11 @@ void Io::KeyboardInputHandler::ProcessGameplayAction(InputAction action) {
     }
 }
 
+void Io::KeyboardInputHandler::consumeInteractionKeyPress() {
+    controller->consumeKeyUntilRelease(actionMapping->keyFor(INPUT_ACTION_INTERACT));
+    controller->consumeKeyUntilRelease(actionMapping->gamepadKeyFor(INPUT_ACTION_INTERACT));
+}
+
 //----- (0042FC4E) --------------------------------------------------------
 void Io::KeyboardInputHandler::GenerateInputActions() {
     if (!engine->config->settings.AlwaysRun.value()) {

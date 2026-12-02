@@ -29,6 +29,7 @@ class GUIWindow_MM6House : public GUIWindow_House {
     GUIWindow_MM6House(HouseId houseId, const mm6::HousePresentationState &presentation);
 
     virtual void Update() override;
+    virtual void playHouseGoodbyeSpeech() override;
 
     /**
      * @param index                     Index of the person in the house to talk to.

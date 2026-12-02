@@ -592,6 +592,9 @@ uses the shared cancel path, which is not traced against MM6.exe.
 
 - Fly, Water Walk and Feather Fall last 5 minutes per skill point at Normal, 10 at Expert, an hour at Master
   (`travelBuffDuration`).
+- A Fly scroll supplies flight without requiring the reader to have Air magic or spell points. It consumes one
+  scroll and does not drain the reader's mana; learned Fly retains its ordinary mana requirement and drain. Fly Up
+  and Fly Down use the [remappable controls](build-and-dev-setup.md#remapping-look-and-flight-keys).
 - Bless, Heroism, Shield and Stone Skin last 64 minutes plus 5 minutes per point, 15 at Master
   (`blessAndHeroismDuration`). Heroism's and Stone Skin's power is skill + 5.
 - Healing Touch heals 2d3 plus 1, 3 or 5 by mastery. First Aid heals 5, 7 or 10.

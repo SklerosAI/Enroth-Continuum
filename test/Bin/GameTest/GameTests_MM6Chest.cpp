@@ -29,6 +29,7 @@
 #include "Engine/Localization.h"
 #include "Engine/MM6/MM6ArtifactCollection.h"
 #include "Engine/MM6/MM6ChestMapLoadRoute.h"
+#include "Engine/MM6/MM6ChestRuntimeProjection.h"
 #include "Engine/MM6/MM6FirstMapManualSave.h"
 #include "Engine/MM6/MM6ChestTitleState.h"
 #include "Engine/Objects/Actor.h"
@@ -983,6 +984,99 @@ GAME_TEST(MM6ChestReroll, RerollRollsTheRandomLootAgain) {
         EXPECT_EQ(fixedTape, tape(true));
         EXPECT_NE(opened, quadsTape.back());
     }
+}
+
+GAME_TEST(MM6Chest, ReturnedItemSurvivesClosingReopeningAndSaving) {
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT({
+        game.runGameRoutine([] {
+            mm6::disarmFirstMapManualSave();
+            mm6::testing::setNativeProfileRootForTest({});
+        });
+        std::filesystem::remove_all(profile);
+    });
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    startNewGameThroughInput(game);
+    standAtShadowGuildHideoutChest1(game);
+    openShadowGuildHideoutChest1(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    InventoryEntry first;
+    for (InventoryEntry entry : vChests[1].inventory.entries())
+        if (!first && entry.zone() == INVENTORY_ZONE_GRID && !entry->isGold())
+            first = entry;
+    ASSERT_TRUE(first);
+    const ItemId item = first->itemId;
+    const auto raw = first->mm6RawRecord;
+    const Pointi cell = first.geometry().topLeft();
+    const Pointi click = chestTable[vChests[1].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16);
+    const std::string contents = chestPagesText(1);
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item);
+    ASSERT_EQ(pParty->pPickedItem.mm6RawRecord, raw);
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    EXPECT_EQ(chestPagesText(1), contents);
+
+    game.pressGuiButton("Chest_Exit");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    openShadowGuildHideoutChest1(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL); // Opening must not also take the item under the opening click.
+    EXPECT_EQ(chestPagesText(1), contents);
+    game.pressGuiButton("Chest_Exit");
+    game.tick();
+    saveAndLoad(game);
+    openShadowGuildHideoutChest1(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    EXPECT_EQ(chestPagesText(1), contents);
+    EXPECT_EQ(vChests[1].inventory.entry(cell)->mm6RawRecord, raw);
+}
+
+GAME_TEST(MM6Chest, OverflowItemReturnsToItsOriginalCellAfterGrabbingItsBottomCorner) {
+    const std::filesystem::path profile = createTempProfile();
+    MM_AT_SCOPE_EXIT({
+        game.runGameRoutine([] {
+            mm6::disarmFirstMapManualSave();
+            mm6::testing::setNativeProfileRootForTest({});
+        });
+        std::filesystem::remove_all(profile);
+    });
+    game.runGameRoutine([&] { mm6::testing::setNativeProfileRootForTest(profile); });
+    enterAbandonedTempleWithChestRoll(game, secondPageRoll);
+    useMM6CampaignChainIndoorEventFace(game, 12);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    ASSERT_EQ(vChests[1].mm6Pages.size(), 2u);
+    game.pressGuiButton("Chest_NextPage");
+    game.tick();
+    const mm6::ChestPageItem placement = vChests[1].mm6Pages.front();
+    const Item item = *vChests[1].inventory.entry(placement.slot);
+    ASSERT_FALSE(item.isGold());
+    ASSERT_TRUE(item.inventorySize().h > 1 || item.inventorySize().w > 1);
+    const Pointi anchor(placement.cell % 9, placement.cell / 9);
+    const Pointi corner = anchor + Pointi(item.inventorySize().w - 1, item.inventorySize().h - 1);
+    const Pointi click = chestTable[vChests[1].chestTypeId].inventoryOffset + corner * 32 + Pointi(16, 16);
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, item.itemId);
+    EXPECT_EQ(pParty->pPickedItem.mm6RawRecord, item.mm6RawRecord);
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(mm6::chestPageEntry(vChests[1], 1, anchor));
+    EXPECT_EQ(mm6::chestPageEntry(vChests[1], 1, anchor)->mm6RawRecord, item.mm6RawRecord);
+    game.pressGuiButton("Chest_Exit");
+    game.tick();
+    saveAndLoad(game);
+    useMM6CampaignChainIndoorEventFace(game, 12);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    ASSERT_EQ(vChests[1].mm6Pages.size(), 2u);
+    EXPECT_EQ(mm6::chestPageEntry(vChests[1], 1, anchor)->itemId, item.itemId);
+    EXPECT_EQ(mm6::chestPageEntry(vChests[1], 1, anchor)->mm6RawRecord, item.mm6RawRecord);
 }
 
 GAME_TEST(MM6ChestReroll, InspectingAnItemDoesNotBlockMousePickup) {

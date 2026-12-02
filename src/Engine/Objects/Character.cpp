@@ -4613,15 +4613,18 @@ void Character::OnInventoryLeftClick() {
     Pointi mouseOffset = mouse->pickedItemOffset;
 
     Pointi inventoryPos = mapToInventoryGrid(mousePos + mouseOffset, Pointi(14, 17), &(pParty->pPickedItem));
-    // If a held item is overlapping outside the grid
-    if (pParty->pPickedItem.itemId != ITEM_NULL && !inventory.gridRect().contains(Recti(inventoryPos, pParty->pPickedItem.inventorySize()))) {
+    // A swap targets the cell under the pointer. The held icon's grab offset only controls empty-cell placement.
+    const Pointi clickedPos = mapToInventoryGrid(mousePos, Pointi(14, 17));
+    const bool clickedItem = inventory.gridRect().contains(clickedPos) && bool(inventory.entry(clickedPos));
+    if (pParty->pPickedItem.itemId != ITEM_NULL && !clickedItem &&
+        !inventory.gridRect().contains(Recti(inventoryPos, pParty->pPickedItem.inventorySize()))) {
         pAudioPlayer->playUISound(SOUND_error);
         return;
     }
 
-    if (inventory.gridRect().contains(inventoryPos)) {
+    if (inventory.gridRect().contains(clickedPos)) {
         if (IsEnchantingInProgress) {
-            InventoryEntry enchantedItemPos = inventory.entry(inventoryPos);
+            InventoryEntry enchantedItemPos = inventory.entry(clickedPos);
 
             if (enchantedItemPos) {
                 CastSpellInfo* pSpellInfo;
@@ -4646,16 +4649,16 @@ void Character::OnInventoryLeftClick() {
         if (ptr_50C9A4_ItemToEnchant)
             return;
 
-        InventoryEntry entry = inventory.entry(inventoryPos);
+        InventoryEntry entry = inventory.entry(clickedPos);
         if (!entry && pParty->pPickedItem.itemId == ITEM_NULL) {
             return; // nothing to do
         }
 
         // calc offsets of where on the item was clicked
         // first need index of top left corner of the item
-        Pointi corner = inventory.entry(inventoryPos).geometry().topLeft();
-        int itemXOffset = mousePos.x + mouseOffset.x - 14 - (corner.x * 32);
-        int itemYOffset = mousePos.y + mouseOffset.y - 17 - (corner.y * 32);
+        Pointi corner = entry ? entry.geometry().topLeft() : Pointi();
+        int itemXOffset = mousePos.x - 14 - (corner.x * 32);
+        int itemYOffset = mousePos.y - 17 - (corner.y * 32);
 
         if (entry) {
             auto tex = assets->getIcon(entry->GetIconName());

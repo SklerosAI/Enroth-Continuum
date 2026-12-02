@@ -387,6 +387,7 @@ void GUIWindow_MM6Shop::buy(int slot) {
         return;
     }
     source = staged;
+    _transactionPerformed = true;
     pParty->TakeGold(price);
     if (!guild)
         buyer.playReaction(SPEECH_ITEM_BUY);
@@ -414,6 +415,7 @@ void GUIWindow_MM6Shop::sell() {
     const int payment = mm6::itemSalePayment(value, multiplier(), mm6::merchantPercent(seller),
                                              entry->IsBroken(), _house.type == HOUSE_TYPE_GENERAL_STORE);
     seller.inventory.take(entry);
+    _transactionPerformed = true;
     pParty->SetGold(pParty->GetGold() + payment);
     seller.playReaction(SPEECH_ITEM_SOLD);
 }
@@ -439,6 +441,7 @@ void GUIWindow_MM6Shop::identify() {
     }
     pParty->TakeGold(price);
     entry->flags |= ITEM_IDENTIFIED;
+    _transactionPerformed = true;
     character.playReaction(SPEECH_SHOP_IDENTIFY);
     engine->_statusBar->setEvent(LSTR_MM6_DONE);
 }
@@ -467,6 +470,7 @@ void GUIWindow_MM6Shop::repair() {
     }
     pParty->TakeGold(price);
     entry->flags = ITEM_IDENTIFIED; // MM6 overwrites the whole condition word.
+    _transactionPerformed = true;
     character.playReaction(SPEECH_SHOP_REPAIR);
     engine->_statusBar->setEvent(LSTR_MM6_GOOD_AS_NEW);
 }

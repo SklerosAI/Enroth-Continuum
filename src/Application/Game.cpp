@@ -626,6 +626,8 @@ void Game::processQueuedMessages() {
                                     if (isMM6HousePresentationScreen(engine->gameTitle(), current_screen_type)) {
                                         if (uGameState != GAME_STATE_CHANGE_LOCATION && mm6HouseWindow()->goBack())
                                             continue;
+                                        window_SpeakInHouse->playHouseGoodbyeSpeech();
+                                        pAudioPlayer->playHouseSound(SOUND_WoodDoorClosing, false);
                                         pMediaPlayer->Unload();
                                         onEscape();
                                         continue;

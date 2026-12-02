@@ -708,6 +708,33 @@ NPCData *GUIWindow_MM6House::selectedNpc() const {
     return _selected == -1 ? nullptr : _residents[_selected].npc;
 }
 
+void GUIWindow_MM6House::playHouseGoodbyeSpeech() {
+    // MM6.exe 0x496310: shops distinguish a purchase from browsing; bank and magic-shop farewells need a transaction.
+    switch (_house.type) {
+    case HOUSE_TYPE_WEAPON_SHOP:
+    case HOUSE_TYPE_ARMOR_SHOP:
+    case HOUSE_TYPE_GENERAL_STORE:
+        if (pParty->GetGold() > 10000 || _transactionPerformed)
+            mm6PlayHouseSound(houseId(), _transactionPerformed ? HOUSE_SOUND_SHOP_GOODBYE_POLITE : HOUSE_SOUND_SHOP_GOODBYE_RUDE);
+        if (pParty->GetGold() > 10000 && !_transactionPerformed && !pParty->_delayedReactionTimer) {
+            const int character = pParty->getRandomActiveCharacterId(vrng);
+            if (character != -1)
+                pParty->setDelayedReaction(SPEECH_SHOP_RUDE, character);
+        }
+        break;
+    case HOUSE_TYPE_MAGIC_SHOP:
+    case HOUSE_TYPE_BANK:
+        if (_transactionPerformed)
+            mm6PlayHouseSound(houseId(), HOUSE_SOUND_BANK_GOODBYE);
+        break;
+    case HOUSE_TYPE_TEMPLE:
+        mm6PlayHouseSound(houseId(), HOUSE_SOUND_TEMPLE_GOODBYE);
+        break;
+    default:
+        break;
+    }
+}
+
 bool GUIWindow_MM6House::goBack() {
     current_npc_text.clear();
     if (_arcomageMenu) {
@@ -893,11 +920,13 @@ void GUIWindow_MM6House::updateBankTransfer() {
             amount = available;
         }
         if (amount > 0 && deposit) {
+            _transactionPerformed = true;
             pParty->TakeGold(amount);
             pParty->AddBankGold(amount);
             if (pParty->hasActiveCharacter())
                 pParty->activeCharacter().playReaction(SPEECH_BANK_DEPOSIT);
         } else if (amount > 0) {
+            _transactionPerformed = true;
             pParty->TakeBankGold(amount);
             pParty->AddGold(amount);
         }

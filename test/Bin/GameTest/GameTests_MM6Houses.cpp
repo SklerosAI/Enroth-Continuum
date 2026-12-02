@@ -387,6 +387,7 @@ GAME_TEST(MM6Houses, EnterAndExit) {
     auto screenTape = tapes.screen();
     auto houseTape = tapes.house();
     auto mapTape = tapes.map();
+    auto soundsTape = tapes.sounds();
     startMM6NewGame(game);
     test.startTaping();
     enterThroughDoor(game, kTempleDoor, 90);
@@ -395,6 +396,21 @@ GAME_TEST(MM6Houses, EnterAndExit) {
     EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_HOUSE, SCREEN_GAME));
     EXPECT_EQ(houseTape, tape(HOUSE_INVALID, static_cast<HouseId>(69), HOUSE_INVALID));
     EXPECT_EQ(mapTape, tape(pMapTable->GetMapInfo("oute3.odm")));
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(31703)); // Native temple farewell.
+    EXPECT_CONTAINS(soundsTape.flatten(), SOUND_WoodDoorClosing);
+}
+
+GAME_TEST(MM6Houses, ShopFarewellAfterBrowsingWithGold) {
+    startMM6NewGame(game);
+    pParty->SetGold(10001);
+    auto soundsTape = tapes.sounds();
+    test.startTaping();
+    enterThroughDoor(game, kWeaponShopDoor, 0);
+    game.pressGuiButton("House_Exit");
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(33303));
+    EXPECT_CONTAINS(soundsTape.flatten(), SOUND_WoodDoorClosing);
 }
 
 GAME_TEST(MM6Houses, TempleHeal) {

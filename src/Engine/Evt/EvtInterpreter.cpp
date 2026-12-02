@@ -2382,7 +2382,7 @@ EvtFlow EvtInterpreter::executeMM8ClassAssignment(const EvtInstruction &ir) {
     std::vector<size_t> selected;
     // Materialize the existing selector once, including its one native random choice when applicable.
     for (Character &character : iterateCharacters(_who, VAR_Class, grng))
-        selected.push_back(pParty->pCharacters.rosterIdAt(pParty->pCharacters.activeIndexOf(&character)));
+        selected.push_back(static_cast<size_t>(&character - pParty->pCharacters.roster().data()));
     if (selected.empty())
         return {EVT_FLOW_NEXT};
     const auto refuse = [] {
@@ -2471,17 +2471,26 @@ EvtTargetCharacter EvtInterpreter::activeStandIn() {
 }
 
 tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter who, RandomEngine *rng) {
+    if (engine->gameTitle() == GameTitle::MM8 && (who < CHOOSE_PLAYER1 || who > CHOOSE_PLAYER5))
+        throw Exception("Evt script contains an invalid MM8 character selector");
     if (who == CHOOSE_ACTIVE && !pParty->hasActiveCharacter() && _pickActiveStandIn)
         who = activeStandIn();
 
-    if (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) {
-        if (std::to_underlying(who) >= pParty->pCharacters.size())
-            throw Exception("Evt script addresses an unoccupied party slot");
-        co_yield pParty->pCharacters[std::to_underlying(who)];
-    } else if (who == CHOOSE_PLAYER5) {
-        if (pParty->pCharacters.size() < 5)
-            throw Exception("Evt script addresses an unoccupied fifth party slot");
-        co_yield pParty->pCharacters[4];
+    if ((who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) || who == CHOOSE_PLAYER5) {
+        const size_t slot = who == CHOOSE_PLAYER5 ? 4 : std::to_underlying(who);
+        if (slot >= pParty->pCharacters.size()) {
+            if (engine->gameTitle() != GameTitle::MM8) {
+                if (who == CHOOSE_PLAYER5)
+                    throw Exception("Evt script addresses an unoccupied fifth party slot");
+                throw Exception("Evt script addresses an unoccupied party slot");
+            }
+            // GOG's unused fixed slots fall back to native storage record0. The default bug fix deliberately
+            // skips them, preventing a later empty slot from applying another reward to that retained character.
+            if (!engine->config->gameplay.FixMM8EmptyEventTargets.value())
+                co_yield pParty->pCharacters.rosterAt(0);
+            co_return;
+        }
+        co_yield pParty->pCharacters[slot];
     } else if (who == CHOOSE_ACTIVE) {
         if (pParty->hasActiveCharacter()) {
             co_yield pParty->activeCharacter();
@@ -2502,6 +2511,15 @@ tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter 
 }
 
 tl::generator<Character &> EvtInterpreter::iterateCharacters(EvtTargetCharacter who, EvtVariable variable, RandomEngine *rng) {
+    const bool fixed = (who >= CHOOSE_PLAYER1 && who <= CHOOSE_PLAYER4) || who == CHOOSE_PLAYER5;
+    const size_t slot = who == CHOOSE_PLAYER5 ? 4 : std::to_underlying(who);
+    if (engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8EmptyEventTargets.value() &&
+        fixed && slot >= pParty->pCharacters.size() && isPartyVariable(variable)) {
+        // These variables already belong to the Party. An empty portrait target must not discard its cleanup.
+        // A real occupied member carries feedback only; no character XP, class or award is redirected here.
+        co_yield pParty->pCharacters.empty() ? pParty->pCharacters.rosterAt(0) : pParty->pCharacters.front();
+        co_return;
+    }
     for (Character &character : iterateCharacters(who, rng)) {
         co_yield character;
         if (isPartyVariable(variable))

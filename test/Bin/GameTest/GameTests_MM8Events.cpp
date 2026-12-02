@@ -2,6 +2,8 @@
 #include <array>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
+#include <span>
 #include <string>
 #include <utility>
 
@@ -29,6 +31,7 @@
 #include "GUI/UI/Books/AutonotesBook.h"
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Library/Platform/Application/PlatformApplication.h"
 
@@ -498,5 +501,305 @@ GAME_TEST(MM8Events, RefusedClassInstructionStopsLaterRewardsWithoutClaimingEarl
         EXPECT_EQ(engine->_persistentVariables.mapVars[0], 9);
         EXPECT_EQ(pParty->pCharacters[0].mm8ClassForm, (mm8::ClassFormRef{"test.evt:registered", 1}));
         EXPECT_EQ(engine->_statusBar->get(), "This class change is unavailable for this character.");
+    });
+}
+
+static EvtInstruction experienceEventInstruction(EvtOpcode opcode, int value) {
+    EvtInstruction instruction(opcode);
+    instruction.data.variable_descr.type = VAR_Experience;
+    instruction.data.variable_descr.value = value;
+    instruction.target_step = 17;
+    return instruction;
+}
+
+static EvtTargetCharacter fixedEventSlot(size_t slot) {
+    return slot == 4 ? CHOOSE_PLAYER5 : static_cast<EvtTargetCharacter>(slot);
+}
+
+GAME_TEST(MM8Events, EmptyFixedSlotsSkipByDefaultAndCompatibilityTargetsNativeStorageZero) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        const bool originalFix = engine->config->gameplay.FixMM8EmptyEventTargets.value();
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(originalFix);
+        });
+        EXPECT_TRUE(originalFix);
+        const std::array<size_t, 5> order = {4, 1, 49, 2, 0}; // Native0 is inactive in every underfilled party.
+        auto *random = application->component<EngineRandomComponent>();
+        for (bool fixed : {true, false}) {
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(fixed);
+            for (size_t count = 0; count <= order.size(); ++count) {
+                for (size_t slot = 0; slot < order.size(); ++slot) {
+                    SCOPED_TRACE(fmt::format("fixed={} occupied={} slot={}", fixed, count, slot));
+                    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+                        auto &character = pParty->pCharacters.rosterAt(roster);
+                        character.classType = CLASS_MM8_KNIGHT;
+                        character.mm8ClassForm.reset();
+                        character.experience = 1000 + roster;
+                    }
+                    pParty->pCharacters.setActiveRosterIds(std::span(order).first(count));
+                    pParty->setActiveCharacterIndex(count ? 0 : -1);
+                    std::optional<size_t> target;
+                    if (slot < count) {
+                        target = order[slot];
+                    } else if (!fixed) {
+                        target = 0;
+                    }
+                    const auto beforeRng = random->captureGameplayState();
+                    EvtInterpreter interpreter;
+                    selectClassEventTarget(&interpreter, fixedEventSlot(slot));
+                    EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)).type,
+                        target ? EVT_FLOW_JUMP : EVT_FLOW_NEXT);
+                    EXPECT_EQ(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 100)).type, EVT_FLOW_NEXT);
+                    EXPECT_EQ(interpreter.executeInstruction(experienceEventInstruction(EVENT_Subtract, 25)).type, EVT_FLOW_NEXT);
+                    EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 5)).type, EVT_FLOW_NEXT);
+                    EXPECT_EQ(random->captureGameplayState(), beforeRng);
+                    for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+                        EXPECT_EQ(pParty->pCharacters.rosterAt(roster).experience, 1000u + roster + (target == roster ? 75 : 0));
+                        EXPECT_EQ(pParty->pCharacters.rosterAt(roster).classType, target == roster ? CLASS_MM8_CHAMPION : CLASS_MM8_KNIGHT);
+                    }
+                    EXPECT_EQ(pParty->pCharacters.size(), count);
+                    for (size_t occupied = 0; occupied < count; ++occupied)
+                        EXPECT_EQ(pParty->pCharacters.rosterIdAt(occupied), order[occupied]);
+                }
+            }
+        }
+    });
+}
+
+GAME_TEST(MM8Events, FiveFixedRewardBlocksDoNotDuplicateExperienceOrMutateAnInactiveBodyWithTheFix) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        const bool originalFix = engine->config->gameplay.FixMM8EmptyEventTargets.value();
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(originalFix);
+        });
+        const std::array<size_t, 5> order = {4, 1, 49, 2, 0};
+        for (bool fixed : {true, false}) {
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(fixed);
+            for (size_t count = 1; count <= order.size(); ++count) {
+                SCOPED_TRACE(fmt::format("fixed={} occupied={}", fixed, count));
+                for (auto &character : pParty->pCharacters.roster())
+                    character.experience = 1000;
+                pParty->pCharacters.setActiveRosterIds(std::span(order).first(count));
+                pParty->setActiveCharacterIndex(0);
+                EvtInterpreter interpreter;
+                for (size_t slot = 0; slot < order.size(); ++slot) {
+                    selectClassEventTarget(&interpreter, fixedEventSlot(slot));
+                    EXPECT_EQ(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)).type, EVT_FLOW_NEXT);
+                }
+                for (size_t roster = 0; roster < pParty->pCharacters.rosterSize(); ++roster) {
+                    const bool occupied = std::ranges::find(std::span(order).first(count), roster) != std::span(order).first(count).end();
+                    const int legacyExtra = !fixed && roster == 0 ? static_cast<int>(order.size() - count) * 10 : 0;
+                    EXPECT_EQ(pParty->pCharacters.rosterAt(roster).experience, 1000u + (occupied ? 10 : 0) + legacyExtra);
+                }
+            }
+        }
+    });
+}
+
+GAME_TEST(MM8Events, EmptyFixedTargetPolicyPreservesInvalidSelectorAndEmptyRandomRefusals) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        const bool originalFix = engine->config->gameplay.FixMM8EmptyEventTargets.value();
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(originalFix);
+        });
+        auto *random = application->component<EngineRandomComponent>();
+        for (bool fixed : {true, false}) {
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(fixed);
+            pParty->pCharacters.setActiveRosterIds({});
+            pParty->setActiveCharacterIndex(-1);
+            const auto before = random->captureGameplayState();
+            const auto experience = pParty->pCharacters.rosterAt(0).experience;
+            EvtInterpreter interpreter;
+            for (int invalid : {-1, 8, 255}) {
+                selectClassEventTarget(&interpreter, static_cast<EvtTargetCharacter>(invalid));
+                EXPECT_THROW(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)), Exception);
+                EXPECT_THROW(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)), Exception);
+            }
+            for (EvtTargetCharacter selection : {CHOOSE_ACTIVE, CHOOSE_RANDOM}) {
+                selectClassEventTarget(&interpreter, selection);
+                EXPECT_THROW(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)), Exception);
+                EXPECT_THROW(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)), Exception);
+            }
+            selectClassEventTarget(&interpreter, CHOOSE_PARTY);
+            EXPECT_EQ(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 10)).type, EVT_FLOW_NEXT);
+            EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Compare, 4)).type, EVT_FLOW_NEXT);
+            EXPECT_EQ(pParty->pCharacters.rosterAt(0).experience, experience);
+            EXPECT_EQ(random->captureGameplayState(), before);
+        }
+    });
+}
+
+static EvtInstruction partyVariableInstruction(EvtOpcode opcode, EvtVariable variable, int value) {
+    EvtInstruction instruction(opcode);
+    instruction.data.variable_descr.type = variable;
+    instruction.data.variable_descr.value = value;
+    instruction.target_step = 17;
+    return instruction;
+}
+
+GAME_TEST(MM8Events, EmptyFixedSlotsStillExecutePartyOwnedQuestAndCurrencyOperationsExactlyOnce) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        const bool originalFix = engine->config->gameplay.FixMM8EmptyEventTargets.value();
+        const auto gold = pParty->uNumGold;
+        const auto quests = pParty->_questBits;
+        const int mapValue = engine->_persistentVariables.mapVars[0];
+        const bool flash = bFlashQuestBook;
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(originalFix);
+            pParty->uNumGold = gold;
+            pParty->_questBits = quests;
+            engine->_persistentVariables.mapVars[0] = mapValue;
+            bFlashQuestBook = flash;
+        });
+        engine->config->gameplay.FixMM8EmptyEventTargets.setValue(true);
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 1>{4});
+        pParty->setActiveCharacterIndex(0);
+        const auto zeroExperience = pParty->pCharacters.rosterAt(0).experience;
+        const auto activeExperience = pParty->pCharacters[0].experience;
+        const auto zeroClass = pParty->pCharacters.rosterAt(0).classType;
+        const auto activeClass = pParty->pCharacters[0].classType;
+        const auto zeroAwards = pParty->pCharacters.rosterAt(0)._achievedAwardsBits;
+        const auto activeAwards = pParty->pCharacters[0]._achievedAwardsBits;
+        auto *random = application->component<EngineRandomComponent>();
+        const auto rng = random->captureGameplayState();
+        EvtInterpreter interpreter;
+        selectClassEventTarget(&interpreter, CHOOSE_PLAYER5);
+        constexpr int quest = 1;
+        pParty->_questBits.reset(static_cast<QuestBit>(quest));
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Set, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_NEXT);
+        EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(quest)]);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Compare, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_JUMP);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Subtract, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_NEXT);
+        EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(quest)]);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Add, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_NEXT);
+        EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(quest)]);
+        pParty->uNumGold = 100;
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Add, VAR_FixedGold, 7)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->uNumGold, 107);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Subtract, VAR_FixedGold, 3)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->uNumGold, 104);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Set, VAR_FixedGold, 81)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->uNumGold, 81);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Compare, VAR_FixedGold, 81)).type, EVT_FLOW_JUMP);
+        engine->_persistentVariables.mapVars[0] = 0;
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Add, VAR_MapPersistentVariable_0, 1)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 1);
+        EXPECT_EQ(interpreter.executeInstruction(experienceEventInstruction(EVENT_Add, 100)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(interpreter.executeInstruction(classEventInstruction(EVENT_Set, 5)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Add, VAR_Award, 1)).type, EVT_FLOW_NEXT);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).experience, zeroExperience);
+        EXPECT_EQ(pParty->pCharacters[0].experience, activeExperience);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).classType, zeroClass);
+        EXPECT_EQ(pParty->pCharacters[0].classType, activeClass);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0)._achievedAwardsBits, zeroAwards);
+        EXPECT_EQ(pParty->pCharacters[0]._achievedAwardsBits, activeAwards);
+        EXPECT_EQ(pParty->pCharacters.size(), 1u);
+        EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 4u);
+        EXPECT_EQ(random->captureGameplayState(), rng);
+        const auto beforeRandom = random->captureGameplayState();
+        (void)grng->random(1);
+        const auto afterOneRandomChoice = random->captureGameplayState();
+        random->restoreGameplayState(beforeRandom);
+        selectClassEventTarget(&interpreter, CHOOSE_RANDOM);
+        EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Compare, VAR_FixedGold, 81)).type, EVT_FLOW_JUMP);
+        EXPECT_EQ(random->captureGameplayState(), afterOneRandomChoice);
+    });
+}
+
+GAME_TEST(MM8Events, NativeZeroFallbackHasNoPortraitButRetainsQuestAutonoteAndSkillEventEffects) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        const bool originalFix = engine->config->gameplay.FixMM8EmptyEventTargets.value();
+        const auto quests = pParty->_questBits;
+        const auto notes = pParty->mm8AutonoteBits;
+        const bool questFlash = bFlashQuestBook;
+        const bool noteFlash = bFlashAutonotesBook;
+        const auto notePage = autonoteBookDisplayType;
+        ScopeGuard restore([&] {
+            pParty->pCharacters = original;
+            pParty->setActiveCharacterIndex(active);
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(originalFix);
+            pParty->_questBits = quests;
+            pParty->mm8AutonoteBits = notes;
+            bFlashQuestBook = questFlash;
+            bFlashAutonotesBook = noteFlash;
+            autonoteBookDisplayType = notePage;
+        });
+        ASSERT_FALSE(pAutonoteTxt[295].pText.empty());
+        auto *random = application->component<EngineRandomComponent>();
+        // Zero occupancy is a defensive dispatcher case, not an accepted empty-party campaign/save state.
+        for (bool fixed : {true, false}) {
+            engine->config->gameplay.FixMM8EmptyEventTargets.setValue(fixed);
+            for (size_t count : {size_t{0}, size_t{1}}) {
+                SCOPED_TRACE(fmt::format("fixed={} occupied={}", fixed, count));
+                pParty->pCharacters = original;
+                const std::array<size_t, 1> members = {4};
+                pParty->pCharacters.setActiveRosterIds(std::span(members).first(count));
+                pParty->setActiveCharacterIndex(count ? 0 : -1);
+                EXPECT_FALSE(pParty->pCharacters.activeIndexForRoster(0));
+                const auto beforeZeroSkill = pParty->pCharacters.rosterAt(0).getSkillValue(SKILL_FIRE);
+                const auto beforeOtherSkill = pParty->pCharacters.rosterAt(4).getSkillValue(SKILL_FIRE);
+                const auto beforeRng = random->captureGameplayState();
+                EvtInterpreter interpreter;
+                selectClassEventTarget(&interpreter, CHOOSE_PLAYER5);
+                constexpr int quest = 1;
+                pParty->_questBits.reset(static_cast<QuestBit>(quest));
+                EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Set, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_NEXT);
+                EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(quest)]);
+                EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Subtract, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_NEXT);
+                EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(quest)]);
+                EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Add, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_NEXT);
+                EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(quest)]);
+                EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Compare, VAR_QBits_QuestsDone, quest)).type, EVT_FLOW_JUMP);
+                for (EvtOpcode opcode : {EVENT_Set, EVENT_Add}) {
+                    pParty->setAutonote(295, false);
+                    EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(opcode, VAR_AutoNotes, 295)).type, EVT_FLOW_NEXT);
+                    EXPECT_TRUE(pParty->hasAutonote(295));
+                    EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Compare, VAR_AutoNotes, 295)).type, EVT_FLOW_JUMP);
+                    EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Subtract, VAR_AutoNotes, 295)).type, EVT_FLOW_NEXT);
+                    EXPECT_FALSE(pParty->hasAutonote(295));
+                }
+                const CombinedSkillValue learned(3, MASTERY_EXPERT);
+                EXPECT_EQ(interpreter.executeInstruction(partyVariableInstruction(EVENT_Set, VAR_FireSkill, learned.joined())).type, EVT_FLOW_NEXT);
+                EXPECT_EQ(pParty->pCharacters.rosterAt(0).getSkillValue(SKILL_FIRE), fixed ? beforeZeroSkill : learned);
+                EXPECT_EQ(pParty->pCharacters.rosterAt(4).getSkillValue(SKILL_FIRE), beforeOtherSkill);
+                EXPECT_EQ(pParty->pCharacters.size(), count);
+                if (count)
+                    EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 4u);
+                EXPECT_EQ(random->captureGameplayState(), beforeRng);
+            }
+        }
     });
 }

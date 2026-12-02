@@ -709,8 +709,7 @@ void setEvtVariable(Character &character, EvtVariable var_type, int var_value, b
         case VAR_QBits_QuestsDone:
             if (!pParty->_questBits[static_cast<QuestBit>(var_value)] && !pQuestTable[static_cast<QuestBit>(var_value)].empty()) {
                 bFlashQuestBook = true;
-                spell_fx_renderer->SetPlayerBuffAnim(BECOME_MAGIC_GUILD_MEMBER, character.characterIndex());
-                character.PlayAwardSound();
+                character.PlayAwardSound_Anim();
                 character.playReaction(SPEECH_QUEST_GOT);
             }
             pParty->_questBits.set(static_cast<QuestBit>(var_value));
@@ -1558,7 +1557,9 @@ void addEvtVariable(Character &character, EvtVariable var_type, signed int val) 
                 character.playReaction(SPEECH_AWARD_GOT);
                 bFlashAutonotesBook = true;
                 autonoteBookDisplayType = pAutonoteTxt[val].eType;
-                spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, character.characterIndex());
+                if (engine->gameTitle() != GameTitle::MM8 ||
+                    std::ranges::any_of(pParty->pCharacters, [&character](const Character &member) { return &member == &character; }))
+                    spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, character.characterIndex());
             }
             pParty->setAutonote(val);
             character.PlayAwardSound();

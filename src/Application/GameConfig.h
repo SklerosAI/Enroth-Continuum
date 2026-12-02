@@ -274,6 +274,10 @@ class GameConfig : public Config {
             "In vanilla, every command of the event picked its own random member, so a check could read one member and "
             "a reward land on another, and a fountain could be drunk more than once."};
 
+        Bool FixMM8EmptyEventTargets = {this, "fix_mm8_empty_event_targets", true,
+            "MM8 only. Fixed event targets for unoccupied party slots have no character to compare or change. "
+            "Without this fix, an empty fixed slot targets native roster record 0, even when that character is inactive."};
+
         Bool FixWastedBlackPotion = {this, "fix_wasted_black_potion", true,
             "MM6 only. An Essence the drinker already drank stays in the hand with an error sound, as the GrayFace patch does. "
             "In vanilla it was used up and did nothing."};

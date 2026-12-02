@@ -16,8 +16,9 @@ Separate processes verify class promotion, inactive bodies, changed defaults and
 The combined checkpoint at `f1398f30c` verifies empty fixed event targets, real native promotion input with 1–5
 members, and NPC provenance through ordinary and owned paused/resumed dialogue. The `9b218de00` checkpoint adds
 native InputString questions, selected NPC definition ownership and separate-process riddle save continuation.
+The `3532d0c60` checkpoint adds the native event cannonball, actual sprite rendering and fresh-process in-flight saves.
 Ordinary class-file startup and scoped custom quest bindings remain closed. The
-[status page](mm8-status.md#native-questions-and-npc-definitions) owns current executed checks.
+[status page](mm8-status.md#native-event-cannonballs) owns current executed checks and the outstanding shared controls.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -405,8 +406,9 @@ sources](../src/Engine/MM8/MM8WorldSource.h), [game loop](../src/Application/Gam
 - [ ] **MAGIC-21** Verify summons and pet limits, ownership, hostility and persistence after membership changes.
 - [ ] **MAGIC-22** Verify healing, cures, resurrection, instant-death effects, control spells and protected targets.
 - [ ] **MAGIC-23** Verify travel magic, beacons, environmental restrictions and native failure/refund behavior.
-- [ ] **MAGIC-24** Implement the native event cannonball with owned launch, area impact, damage, sound and session
-  semantics. Resolve its original out-of-range lookup policy explicitly. The player-bow damage path is separate.
+- [x] **MAGIC-24** Native event cannonballs have owned launch, area impact, damage, sound and session semantics.
+  The explicit selected-GOG policy replaces out-of-range lookups. Actual face input, rendering, controlled collision
+  and three-process in-flight continuation pass. The player-bow damage path remains separate.
 - [ ] **MAGIC-25** Run an ordinary-source spell catalog sweep and retain independent refusal/cancellation regressions.
 
 Source and existing controls: [spell dispatch](../src/Engine/Spells/CastSpellInfo.cpp), [MM8
@@ -461,7 +463,8 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [ ] **EVT-05** Verify quest bits, awards, autonotes, item counts, money, skill/class changes and repeat/refusal
   semantics. Resolve class-subtraction behavior against its reachable native consumers independently.
 - [ ] **EVT-06** Verify question/answer, strings, NPC topics, map messages and delayed/reentrant event continuations.
-- [ ] **EVT-07** Resolve skipped native event spell execution without substituting an unrelated shared spell.
+- [x] **EVT-07** Resolve the skipped native cannon event with its dedicated identity. The selected script census has
+  no remaining unmapped CastSpell numbers. Full spell-effect and campaign sweeps remain separate requirements.
 - [x] **EVT-08** Implement SpecialJump's authored launch, carried movement, collision/release and complete save/load
   ownership. The native script census contains seven instructions across three scripts. Authored-timer, explicitly
   synthetic Space-face, collision/input-release and fresh-profile continuation controls pass; campaign acceptance remains open.

@@ -299,7 +299,8 @@ mastery, caster ability and first selected 560/561 descriptor. A live 560 also r
 Descriptor-zero dormant payloads keep their existing lossless retention rules and do not authorize a live effect.
 The ordinary session boundary refuses pending attacks before changing save files or backing receipts. A validated
 in-flight packet can use the existing retained sprite codec. A pending area-damage queue cannot be serialized.
-The runtime, rendering and fresh-process continuation controls are source-present with acceptance still pending.
+Actual face input, hidden native-sprite rendering and three-process in-flight continuation pass the
+[bounded cannon checkpoint](mm8-status.md#native-event-cannonballs). Original imports and campaign acceptance remain open.
 
 ## World and event adaptation
 

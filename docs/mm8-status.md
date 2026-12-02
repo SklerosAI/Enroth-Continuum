@@ -548,8 +548,36 @@ Startup now freezes nonempty selected greeting and event-label definitions with 
 This admits authored quest changes absent from the initial NPC table. Empty/default tables and text-only topic rows
 refuse. Later live/static/caller edits do not enlarge the copied domains. Canonical names and unowned field guards
 remain in force. Open dialogues add no save owner. Original imports, installed acceptance, ordinary class-file
-activation and scoped custom quest admission remain open. The native event cannonball is the next audited event gap.
+activation and scoped custom quest admission remain open.
 
+## Native event cannonballs
+
+The source checkpoint `3532d0c60` implements native event 136 with a dedicated identity and explicit selected-GOG
+Fire/cast-sound/impact-sound policy. Seven original casts resolve through the new owner. The selected script census
+has no remaining unmapped CastSpell numbers. This does not establish every spell effect or every event route.
+
+Seven regular controls cover all five actual clickable cannon faces, separate muzzle effects, the original crew
+timer gates, launch RNG/packet values, gravity and bounded world lifecycle. Controlled Party interception reaches
+actual physics contact. Forced-impact fixtures independently verify Actor pass-through, the deferred area radius,
+Fire resistance, dice draws and source-slot retention until queue consumption. These fixtures do not prove an
+ordinary walking combat encounter. Water/lifetime removal remains distinct from eligible impact.
+
+A hidden OpenGL capture proves the actual cannonball reaches the sprite render list and shows its native metal
+sprite beside the separate muzzle fireball. The shared unknown-projectile fallback no longer replaces this MM8
+identity with generic particles. Camera positioning and combat protection are explicit capture fixtures.
+
+Three fresh isolated processes write a genuinely clicked in-flight cannonball, reload and advance its physics to
+quicksave, then reload that quicksave and advance again. Native wire identity, packet state and writer primary/backup
+bytes survive. The last reader changes no save bytes. A separate controlled pending-attack boundary refuses saves
+without changing files, selection or backing receipts. It does not serialize a pending damage queue. Nine earlier
+exact-filter/profile refusal checks pass with unchanged CLI admission owners through this checkpoint.
+
+The periodic checkpoint passes all 1,758 unit tests, all 301 regular MM8 tests, six MM7 controls and three regular
+MM6 monster-spell controls, with no skips. Four additional opt-in MM6 event/projectile controls pass independently.
+Two other opt-in MM6 controls, `Cd1FireballTimerHitsWholeParty` and `D18VentFireballsHurtNobody`, fail their exact
+health-tape counts even in isolated processes. Their cause remains unresolved. This is not a complete shared-title
+combat acceptance claim. Original imports, installed Mac acceptance, complete campaigns and scoped custom class
+quests remain open. Installed apps and live profiles are unchanged.
 
 ## Source
 
@@ -559,6 +587,9 @@ activation and scoped custom quest admission remain open. The native event canno
   [Question ownership](../test/Bin/GameTest/GameTests_MM8Questions.cpp),
   [Native question/save journeys](../test/Bin/GameTest/GameTests_MM8NativeQuestions.cpp)
 - [NPC definition binding](../src/Engine/Snapshots/MM8NpcResources.h)
+- [Cannon rules](../src/Engine/MM8/MM8CannonRules.h), [runtime](../src/Engine/Spells/MM8Cannon.h),
+  [actual input/physics/render controls](../test/Bin/GameTest/GameTests_MM8Cannons.cpp),
+  [fresh-process cannon journey](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
 - [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
   [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
 - [Session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)

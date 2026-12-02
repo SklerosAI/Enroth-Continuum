@@ -551,8 +551,9 @@ square-root precision.
 
 [MM8CannonRules](../src/Engine/MM8/MM8CannonRules.h) owns the pure packet, compatibility and dice contracts.
 [MM8Cannon](../src/Engine/Spells/MM8Cannon.h) supplies the guarded runtime producer and impact path. Source controls
-separate actual face input and ballistic flight from controlled target placement and forced impact. Runtime,
-rendered and fresh-process profile acceptance of this cannon implementation remains pending.
+separate actual face input and ballistic flight from controlled target placement and forced impact. The
+[cannon checkpoint](mm8-status.md#native-event-cannonballs) records executed runtime, rendered and fresh-process
+controls. Their fixtures do not establish a full campaign or original-save import.
 
 ## Native party defeat
 

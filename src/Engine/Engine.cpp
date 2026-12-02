@@ -22,6 +22,7 @@
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8CombatRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Interaction.h"
@@ -1104,11 +1105,21 @@ void Engine::SecondaryInitialization() {
         recruitRules.classes = mm8::classRules();
         recruitRules.combat = mm8::decodeCombatRules(mm8::executable());
         recruitRules.effectiveSkillCaps.fill(mm8::kSkillLevelCap);
-        _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8,
-            MM8SessionResourceInputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
-                *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
-                makeMM8NpcHouseDomains(GameTitle::MM8, houseTable)},
-                *ufs, recruitRules);
+        mm8::ClassFormNativeContext classContext;
+        classContext.classes = recruitRules.classes;
+        classContext.combat = recruitRules.combat;
+        classContext.effectiveRankCaps = recruitRules.effectiveSkillCaps;
+        for (int native = 0; native < mm8::kClassCount; ++native) {
+            const Class cls = *mm8::engineClass(native);
+            classContext.names[native] = localization->className(cls);
+            classContext.descriptions[native] = localization->classDescription(cls);
+        }
+        const mm8::ClassFormCatalog classForms(GameTitle::MM8, classContext, {});
+        MM8SessionResourceInputs inputs{games, mm8::portraitRules(), *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+            *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
+            makeMM8NpcHouseDomains(GameTitle::MM8, houseTable)};
+        inputs.classForms = &classForms;
+        _mm8SessionResources = loadMM8SessionResourceBundle(GameTitle::MM8, inputs, *ufs, recruitRules);
     }
 }
 

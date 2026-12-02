@@ -140,9 +140,13 @@ Complete copied contexts validate identity, storage shadow and exact catalog ver
 Missing optional state produces no inferred assignments. Bounded decoding, required-owner pairing and all-or-nothing
 validation have pure controls.
 
+The source resource bundle now deep-copies an explicitly selected native class catalog before gameplay. Both
+recruit-loader paths preserve that owned catalog. Pure mastery evaluation also accepts exact class-form identities,
+caps and direct promotion targets, with stale quoted-identity refusal and native parity controls.
+
 These helpers do not yet register a playable class or attach class state to live characters. The session schema,
-resource loader, calculations, teachers, promotion actions and durable session publication still need their complete
-integration before any class manifest is admitted. Native-compatible recruits remain the currently available path.
+class manifest loading, calculations, live teacher UI, promotion actions and durable session publication still need
+complete integration before a registered class is admitted. Native-compatible recruits remain the available path.
 
 ### Explicit admission into an existing campaign
 

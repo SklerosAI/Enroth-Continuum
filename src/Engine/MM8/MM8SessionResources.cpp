@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/Snapshots/MM8CharacterResources.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"
@@ -68,6 +69,7 @@ struct MM8SessionResourceBundle::State {
     MM8OverlayContext overlays;
     MM8MapEntityContext entities;
     std::unique_ptr<const mm8::CustomRecruitCatalog> customRecruits;
+    std::unique_ptr<const mm8::ClassFormCatalog> classForms;
     MM8ForkContext fork;
     MM8SessionResources resources;
 
@@ -81,9 +83,10 @@ struct MM8SessionResourceBundle::State {
         entities(makeMM8MapEntityContext(GameTitle::MM8, inputs.monsterStats, inputs.monsters, inputs.objects,
                                          inputs.spriteFrames, inputs.spells, inputs.hostility, MM8NpcBacking::npcCount)),
         customRecruits(inputs.customRecruits ? std::make_unique<mm8::CustomRecruitCatalog>(*inputs.customRecruits) : nullptr),
+        classForms(inputs.classForms ? std::make_unique<const mm8::ClassFormCatalog>(*inputs.classForms) : nullptr),
         fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
-                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get()} {}
+                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get()} {}
 };
 
 MM8SessionResourceBundle::MM8SessionResourceBundle(GameTitle title, const MM8SessionResourceInputs &inputs) {

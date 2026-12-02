@@ -474,6 +474,12 @@ All 1,714 unit cases pass in one run with local references enabled and no skips.
 focused units and 12 regular MM8 guild/trainer/recruit controls. The full helpers build within the disk/memory floors,
 and progress captures continue in the external rolling pool.
 
+Selected native class catalogs now enter the source resource bundle through explicit copied inputs. Provider
+lifetime checks retain names and rules after the original bundle is destroyed. The class-aware pure teacher overload
+uses registered caps and explicit promotion identities, while its native overload refuses custom-form fallback.
+The central build and 31 focused units, 17 MM8 provider/service/recruit controls and 16 MM7 controls pass without
+skips. The live teacher UI still uses its native path until character form ownership is integrated.
+
 The source still admits native-compatible custom recruits only. Class manifests, live class-rule consumers, promotion
 transactions and required class-state session publication remain open. These foundations do not close arbitrary class
 or model registration, original native-save continuation, installed acceptance or the complete campaign.

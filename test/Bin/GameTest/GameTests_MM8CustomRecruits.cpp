@@ -16,6 +16,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassForms.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -112,6 +113,7 @@ static std::unique_ptr<MM8SessionResourceBundle> customRecruitProvider(bool read
     const Blob games = dfs->read("data/games.lod");
     MM8SessionResourceInputs inputs{games, native.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
         *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.classForms = native.classForms;
     if (readManifest)
         return loadMM8SessionResourceBundle(GameTitle::MM8, inputs, files, rules);
     const auto catalog = mm8::loadCustomRecruitCatalog(files, context, rules);
@@ -300,8 +302,18 @@ GAME_TEST(MM8CustomRecruits, LoaderOwnsDefinitionsAndRejectsMalformedBatchBefore
         *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
     inputs.forkContext = &natives;
     inputs.customRecruits = view.customRecruits;
+    ASSERT_NE(view.classForms, nullptr);
+    inputs.classForms = view.classForms;
+    const auto *originalClassCatalog = view.classForms;
+    const auto nativeName = originalClassCatalog->resolve(4).rules.name;
+    const int nativeGrowth = originalClassCatalog->resolve(4).rules.hpPerLevel;
     auto preserved = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+    ASSERT_NE(preserved->view().classForms, nullptr);
+    EXPECT_NE(preserved->view().classForms, originalClassCatalog);
     loaded.reset();
+    EXPECT_EQ(preserved->view().classForms->resolve(4).rules.name, nativeName);
+    EXPECT_EQ(preserved->view().classForms->resolve(4).rules.hpPerLevel, nativeGrowth);
+    EXPECT_FALSE(preserved->view().classForms->resolve(4).identity.form);
     EXPECT_EQ(preserved->view().forkContext->bindings().size(), 50u);
     ASSERT_NE(preserved->view().customRecruits, nullptr);
     EXPECT_EQ(preserved->view().customRecruits->instances().size(), 2u);

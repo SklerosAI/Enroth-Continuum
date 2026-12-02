@@ -126,12 +126,9 @@ mandatory headless acceptance gates.
 
 - **Scoped custom promotion quests.** Native Knight input controls now cover corrected empty fixed slots and the
   optional original roster-zero fallback with 1–5 members. Whole scoped custom quest preflight and the callback/identity
-  publication contract remain open. Instruction-level class atomicity does not roll back earlier rewards. Repeated
-  legacy recipients need ordered class-comparison simulation. Other native promotion routes still need their content
+  publication path remain open. Copied scoped bindings and ordered detached value staging have focused controls.
+  Instruction-level class atomicity does not roll back earlier rewards. Other native promotion routes still need their content
   acceptance. See [MM8 status](mm8-status.md) and [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp).
-- **Shared MM6 combat controls.** The cannon checkpoint passes unit/MM8 suites and its MM7 controls. Two additional
-  opt-in MM6 event-combat checks fail their health-tape counts, including in separate processes. Their cause remains
-  under investigation. See [checkpoint limits](mm8-status.md#native-event-cannonballs).
 - **Ordinary custom class admission.** Complete class ownership, exact promotions and fresh-process continuation
   have controls using copied test providers. Ordinary class-file startup, scoped quest bindings and arbitrary model
   providers remain open. See [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).

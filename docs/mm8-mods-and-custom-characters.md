@@ -170,6 +170,18 @@ learned skills, equipment and appearance survive publication. Native class assig
 Live transaction and fresh-process controls cover these promotions. They do not implement quest reward preflight or
 scoped EVT aliases.
 
+The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies the first audited native
+initial/follow-up quest pair, exact NPC/room/map/topic scope and versioned participant forms. Promotion requires a
+declared direct edge. Honorary participation must be explicit, and unknown forms or changed programs refuse.
+The [quest value stage](../src/Engine/MM8/MM8PromotionQuestStage.h) prepares terminal identities, rewards, item
+cleanup, topic changes and ordered feedback without live writes. Repeated legacy storage-zero selections read the
+evolving staged identity. Missing prerequisites produce a reply-only stage. Native item cleanup is prepared on
+copies before any result is returned.
+
+Session resources can explicitly own those bindings, rebuilt against their copied class catalog and selected map
+definitions. Caller buffers and program/form lifetimes are not borrowed. Default inputs leave this owner inactive.
+These detached controls do not publish a live quest, deliver feedback or enable ordinary class-file startup.
+
 The native creation reset stages the complete character, clears its form at that explicit reset boundary and
 publishes only after all native defaults and vitals validate. It remains separate from promotion.
 Native EVT Class Set/Add prepare every selected native assignment before identity publication and feedback.

@@ -573,11 +573,28 @@ without changing files, selection or backing receipts. It does not serialize a p
 exact-filter/profile refusal checks pass with unchanged CLI admission owners through this checkpoint.
 
 The periodic checkpoint passes all 1,758 unit tests, all 301 regular MM8 tests, six MM7 controls and three regular
-MM6 monster-spell controls, with no skips. Four additional opt-in MM6 event/projectile controls pass independently.
-Two other opt-in MM6 controls, `Cd1FireballTimerHitsWholeParty` and `D18VentFireballsHurtNobody`, fail their exact
-health-tape counts even in isolated processes. Their cause remains unresolved. This is not a complete shared-title
-combat acceptance claim. Original imports, installed Mac acceptance, complete campaigns and scoped custom class
-quests remain open. Installed apps and live profiles are unchanged.
+MM6 monster-spell controls, with no skips. The expanded MM6 controls are updated below. Original imports, installed
+Mac acceptance, complete campaigns and scoped custom class quests remain open. Installed apps and live profiles
+are unchanged.
+
+## Scoped promotion foundations
+
+The source checkpoint `06e2a5328` integrates an immutable binding catalog for the first audited initial/follow-up
+promotion quest family, detached ordered quest staging and explicitly opted-in session-resource ownership. Exact
+versioned forms require a declared promotion edge or an explicit honorary policy. Changed scope, program, source
+identity or incomplete resource inputs refuse. Default resource inputs keep the quest-binding owner inactive.
+
+The stage simulates each reached comparison against evolving copied identities, including repeated legacy storage
+zero. It prepares XP, awards, inventory/held cleanup, quest-bit and NPC-topic changes plus ordered feedback as values.
+Native reset failures occur on copies before a stage is returned. No live quest, UI/audio callback or ordinary
+class-file activation is provided by these foundations.
+
+Focused checks pass 20 binding/stage/resource units, 30 MM8 native promotion/class/event controls and the three
+required MM7 controls. Six additional opt-in MM6 event/projectile controls pass in independent processes. The two
+earlier health-tape failures also occur in a verified pre-cannon binary. Their timer/vent fixtures now disable
+unrelated native actors while preserving authored scripts, timers, projectiles, the friendly target and all original
+damage assertions. These checks do not establish a complete shared-title combat sweep. The earlier full unit/MM8
+checkpoint remains recorded separately above.
 
 ## Source
 
@@ -590,6 +607,9 @@ quests remain open. Installed apps and live profiles are unchanged.
 - [Cannon rules](../src/Engine/MM8/MM8CannonRules.h), [runtime](../src/Engine/Spells/MM8Cannon.h),
   [actual input/physics/render controls](../test/Bin/GameTest/GameTests_MM8Cannons.cpp),
   [fresh-process cannon journey](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
+- [Promotion bindings](../src/Engine/MM8/MM8PromotionBindings.h),
+  [quest value staging](../src/Engine/MM8/MM8PromotionQuestStage.h),
+  [copied resource ownership](../src/Engine/MM8/MM8SessionResources.h)
 - [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
   [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
 - [Session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp), [resistance controls](../test/Bin/GameTest/GameTests_MM8Resistance.cpp)

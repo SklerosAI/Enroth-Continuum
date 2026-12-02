@@ -348,3 +348,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   free-space checks; six-worktree, agent and build ceilings remain subject to RAM and disk floors.
 - 2026-12-02: Native MM8 cannon input, ballistic/area damage, selected sprite rendering and three-process
   in-flight saves pass the periodic unit/MM8 checkpoint. Two expanded opt-in MM6 health-tape controls remain unresolved.
+- 2026-12-02: Copied MM8 scoped promotion bindings, ordered detached quest staging and explicit resource
+  ownership pass focused checks. Expanded MM6 event controls pass after isolating unrelated native actor attacks.

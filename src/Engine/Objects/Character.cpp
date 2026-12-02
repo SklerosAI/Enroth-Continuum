@@ -16,6 +16,7 @@
 #include "Engine/Mods/MinotaurEquipment.h"
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
@@ -4248,7 +4249,7 @@ void Character::PlayAwardSound() {
     //int playerIndex = characterIndex();
     //int v25 = Pid(OBJECT_Character, playerIndex + 48);
     //pAudioPlayer->playSound(SOUND_quest, v25);
-    pAudioPlayer->playUISound(SOUND_quest);
+    pAudioPlayer->playUISound(engine->gameTitle() == GameTitle::MM8 ? mm8::kEventRewardSound : SOUND_quest);
 }
 
 //----- (new function) --------------------------------------------------------

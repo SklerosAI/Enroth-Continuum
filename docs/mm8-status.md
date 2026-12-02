@@ -97,7 +97,8 @@ source. Full inactive-character inspection, complete five-slot presentation and 
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. Event targets use occupied slots, including the fifth when
-present. Empty slots, unknown variables and unported MM8 instruction meanings refuse. C5 map metadata, transitions and autonote
+present. Empty fixed slots now use the explicit corrected/native-compatibility policy described below. Unknown
+variables and unported MM8 instruction meanings refuse. C5 map metadata, transitions and autonote
 texts are integrated. Monster, hostility, house and spell text readers also accept their native MM8 layouts.
 Spell numbers translate into shared or MM8-specific semantic IDs. Separate learned-spell and learned-skill storage
 holds MM8-only values without changing legacy arrays or save segments. MM8-only spell effects remain open.
@@ -490,12 +491,32 @@ Seven CLI controls also reject unintended profile admission without changing the
 
 Native creation reset is separate from promotion and publishes only after success. Native EVT Class Set/Add publish
 all selected identities before feedback, and unbound registered forms neither compare nor write through their native
-shadow. These instruction guards do not undo earlier quest rewards. Scoped quest preflight and original behavior
-for unoccupied fixed members remain open acceptance work.
+shadow. These instruction guards do not undo earlier quest rewards. Scoped custom quest preflight remains open.
+The native fixed-slot policy and original promotion input now have the separate controls below.
 
 These class controls use explicitly selected copied test providers. The source still admits native-compatible
 custom recruits through ordinary startup. Class-file activation, scoped promotion/quest bindings and arbitrary model
 providers remain open. Original native-save imports, installed Mac acceptance and the complete campaign are also open.
+
+## Native promotion and NPC continuation checkpoint
+
+The combined source transaction at `f1398f30c` passes 59 focused MM8 cases, seven MM7 controls and eleven MM6 controls,
+with no skips. This includes the actual native Knight promotion door, NPC and both authored promotion topics through
+input. One through five occupied members, reordered and inactive identities, ordinary/honorary rewards, repeat and
+late refusal, topic cleanup and the authored follow-up's first-slot exclusion are covered. Quest prerequisites and
+late-map access are explicit fixtures. This does not establish their campaign acquisition or a custom quest binding.
+
+Empty fixed event slots default to no character target. Disabling `gameplay.fix_mm8_empty_event_targets` reproduces
+the original executable's native-storage-zero fallback in the port, including inactive zero. It does not choose the
+first occupied character. Party-owned cleanup still executes once. The compatibility control is execution of the
+port against independently inspected native behavior, not execution of the original game.
+
+Native NPC topic visibility and execution now carry actual selected NPC/topic, street/house, map and copied
+resource/session/conversation provenance. Owned single-use continuations cover PressAnyKey and indoor entry/exit
+confirmation, including authored changes before yield, chained prompts, stale or copied receipts, cancellation and
+map/placement effects. MM6 question/house/street and MM7 dialogue/transition controls pass. A fresh hidden progress
+capture matches the earlier first-map baseline. InputString questions remain the next separate core event gate.
+
 
 ## Source
 

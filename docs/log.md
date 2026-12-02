@@ -338,3 +338,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-01: Complete MM8 class ownership and identity-only promotions pass separate-process save continuation and
   incompatible-provider refusal. Native text-tail ownership, staged creation reset and atomic EVT class instructions
   pass focused controls. Ordinary class-file and scoped quest admission remain open.
+- 2026-12-01: Native MM8 Knight promotion input with 1–5 members, corrected/native empty fixed targets and copied NPC
+  topic provenance with owned PressAnyKey and entry/exit continuations pass combined MM8/MM7/MM6 controls. Native
+  InputString questions and scoped custom quest admission remain separate work.

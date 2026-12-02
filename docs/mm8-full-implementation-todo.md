@@ -13,9 +13,9 @@ currency and configured-recruit admission on `codex/mm8`. The class-ownership ch
 catalogs, strict authoring, live form-driven factories/rules/UI, exact promotions and complete class-state persistence.
 Separate processes verify class promotion, inactive bodies, changed defaults and incompatible-provider refusal.
 
-Current work covers empty fixed event targets, real native promotion input with 1–5 members, and NPC provenance
-through ordinary and paused/resumed dialogue. The combined integration checks remain pending. Ordinary class-file
-startup and scoped custom quest bindings remain closed. The
+The combined checkpoint at `f1398f30c` verifies empty fixed event targets, real native promotion input with 1–5
+members, and NPC provenance through ordinary and owned paused/resumed dialogue. Native InputString questions are the
+next core event gate. Ordinary class-file startup and scoped custom quest bindings remain closed. The
 [status page](mm8-status.md#registered-class-ownership-and-live-consumers) owns current executed checks.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
@@ -486,12 +486,13 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
   unrelated event effects or grant an already-consumed reward.
 - [ ] **EVT-20** Verify each interactive object's consumed/use-count state across exit/re-entry, native reset rules
   and fresh-process save/load.
-- [ ] **EVT-21** Verify empty fixed targets with 1–5 occupied members. Keep corrected no-target behavior distinct
+- [x] **EVT-21** Verify empty fixed targets with 1–5 occupied members. Keep corrected no-target behavior distinct
   from native roster-zero compatibility and execute party-owned state changes once without phantom character rewards.
-- [ ] **EVT-22** Carry exact native NPC/topic, actual street/house surface, map and resource/session/conversation
+- [x] **EVT-22** Carry exact native NPC/topic, actual street/house surface, map and resource/session/conversation
   provenance through visibility and execution. Refuse stale or forged contexts before effects.
-- [ ] **EVT-23** Preserve NPC PressAnyKey and entry/exit confirmation continuations through owned single-use receipts.
-  Check cancellation, chained prompts, changed native state, replay and confirmation before placement/map effects.
+- [x] **EVT-23** Preserve NPC PressAnyKey and entry/exit confirmation continuations through owned single-use receipts.
+  Cancellation, chained prompts, changed native state, replay and confirmation before placement/map effects pass
+  focused controls. These owners do not persist open dialogue windows.
 - [ ] **EVT-24** Resolve native MM8 InputString question decoding, prompt/answer resources, matching, Enter/Escape
   branches, input bounds and UI layout from primary evidence. Verify real reachable consumers instead of inheriting
   MM6 behavior or treating the current unsupported branch as implemented.

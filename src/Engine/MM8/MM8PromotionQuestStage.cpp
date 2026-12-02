@@ -68,11 +68,18 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     requireStage(family.has_value() && snapshot.family == *family, "consistent audited family and reward route");
     const auto &profile = promotionQuestFamilyProfile(*family);
     const ItemId questItem = static_cast<ItemId>(profile.questItem);
-    requireStage(snapshot.npcTopics[0] == scope.eventId, "current promoter topic");
-    if (*family == PromotionQuestFamily::CLERIC)
-        requireStage(!snapshot.quest22 && !snapshot.visibleQuest && snapshot.npcTopics[1] == 0,
-                     "Cleric-only source domain and unused topic sentinel");
-    const bool initial = scope.eventId == profile.initialEvent;
+    const PromotionQuestTopicAddress current{scope.nativeNpcId, scope.topicSlot};
+    const auto observed = std::ranges::find(profile.observedTopics, current);
+    requireStage(observed != profile.observedTopics.end() &&
+                 static_cast<size_t>(observed - profile.observedTopics.begin()) < profile.observedTopicCount &&
+                 snapshot.npcTopics[observed - profile.observedTopics.begin()] == scope.eventId, "current exact promoter topic address");
+    if (*family != PromotionQuestFamily::KNIGHT)
+        requireStage(!snapshot.quest22, "Knight-only reply branch input");
+    if (!profile.visibleQuest)
+        requireStage(!snapshot.visibleQuest, "item-only visibility source domain");
+    for (size_t index = profile.observedTopicCount; index < snapshot.npcTopics.size(); ++index)
+        requireStage(snapshot.npcTopics[index] == 0, "unused observed topic sentinel");
+    const bool initial = scope.eventId == profile.initial.eventId;
     if (initial && profile.visibleQuest)
         requireStage(snapshot.visibleQuest, "current initial visibility prerequisite");
 
@@ -161,32 +168,41 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
     };
 
     if (initial) {
-        const bool hasItem = working.heldItem.itemId == questItem || std::ranges::any_of(working.occupiedRosterIds, [&](size_t roster) {
+        const bool hasItem = !profile.questItem || working.heldItem.itemId == questItem || std::ranges::any_of(working.occupiedRosterIds, [&](size_t roster) {
             return !!working.recipients[rowFor(working, roster)].inventory.find(questItem);
         });
-        if (!hasItem) {
+        if (profile.questItem && !hasItem) {
             result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_ITEM;
-            result.replyTextId = globalProgram.instruction(profile.initialEvent, profile.initialMissingReplyStep).data.text_id;
+            result.replyTextId = globalProgram.instruction(profile.initial.eventId, profile.initialMissingReplyStep).data.text_id;
             return result;
         }
-        result.replyTextId = globalProgram.instruction(profile.initialEvent,
+        result.replyTextId = globalProgram.instruction(profile.initial.eventId,
             profile.family == PromotionQuestFamily::KNIGHT && working.quest22 ? profile.initialAlternateReplyStep : profile.initialSuccessReplyStep).data.text_id;
         for (size_t slot = 0; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
             if (!selected)
                 continue;
-            const int start = profile.initialBlockStart + 9 * slot;
+            const int start = profile.initialBlockStart + profile.initialBlockStride * slot;
             if (promote(*selected, start + 5)) {
                 experience(*selected, profile.promotionExperience, start + 6);
                 award(*selected, true, start + 7);
-                removeOne(start + 8);
+                if (profile.questItem)
+                    removeOne(start + 8);
             } else {
                 experience(*selected, profile.honoraryExperience, start + 2);
                 award(*selected, false, start + 3);
             }
         }
         result.activeQuest = false;
-        result.npcTopics = std::array<int, 2>{profile.followupEvent, profile.topicCount == 2 ? profile.followupEvent : 0};
+        result.npcTopics = working.npcTopics;
+        for (size_t index = 0; index < profile.initialTopicWriteCount; ++index) {
+            const auto &write = profile.initialTopicWrites[index];
+            const auto site = std::ranges::find(profile.observedTopics, write.address);
+            requireStage(site != profile.observedTopics.end() &&
+                         static_cast<size_t>(site - profile.observedTopics.begin()) < profile.observedTopicCount,
+                         "observed topic write address");
+            (*result.npcTopics)[site - profile.observedTopics.begin()] = write.eventId;
+        }
         // Party-owned subtraction executes once even when fixed slot4 is empty under the default correction.
         const size_t carrier = fixedRow(working, 4).value_or(rowFor(working, working.occupiedRosterIds.front()));
         feedback(PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_QUEST_SUBTRACT, profile.initialQuestSubtractStep, carrier);
@@ -194,10 +210,10 @@ PromotionQuestStage stagePromotionQuest(const PromotionQuestScope &scope, const 
         const auto &gate = working.recipients[*fixedRow(working, 0)].awards;
         if (!gate.promotion && !gate.honorary) {
             result.outcome = PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_AWARD;
-            result.replyTextId = globalProgram.instruction(profile.followupEvent, profile.followupMissingReplyStep).data.text_id;
+            result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupMissingReplyStep).data.text_id;
             return result;
         }
-        result.replyTextId = globalProgram.instruction(profile.followupEvent, profile.followupSuccessReplyStep).data.text_id;
+        result.replyTextId = globalProgram.instruction(profile.followup.eventId, profile.followupSuccessReplyStep).data.text_id;
         for (size_t slot = 1; slot < 5; ++slot) {
             const auto selected = fixedRow(working, slot);
             if (!selected)

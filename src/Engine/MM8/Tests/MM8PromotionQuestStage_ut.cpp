@@ -61,6 +61,18 @@ mm8::PromotionQuestSnapshot clericSnapshot() {
     return result;
 }
 
+mm8::PromotionQuestSnapshot trollSnapshot() {
+    mm8::PromotionQuestSnapshot result;
+    result.family = mm8::PromotionQuestFamily::TROLL;
+    result.recipients.push_back(recipient(0, {6, std::nullopt}));
+    result.recipients.push_back(recipient(50, source));
+    result.occupiedRosterIds = {0, 50};
+    result.activeQuest = result.visibleQuest = true;
+    result.npcTopics = {36, 734};
+    result.promotionAwardHasText = result.honoraryAwardHasText = true;
+    return result;
+}
+
 const mm8::PromotionQuestRecipientPatch &patchFor(const mm8::PromotionQuestStage &stage, size_t roster) {
     const auto found = std::ranges::find(stage.recipients, roster, &mm8::PromotionQuestRecipientPatch::rosterIndex);
     if (found == stage.recipients.end())
@@ -315,11 +327,11 @@ UNIT_TEST(MM8PromotionQuestStage, FeedbackDecisionsUsePreAwardBitsAndSelectedTex
 UNIT_TEST(MM8PromotionBindings, ExplicitFamiliesOwnCompleteIndependentPairsAndRejectCrossFamilyProgramDrift) {
     const auto &knight = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::KNIGHT);
     const auto &cleric = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::CLERIC);
-    EXPECT_EQ(knight.initialEvent, 58);
-    EXPECT_EQ(cleric.initialEvent, 81);
+    EXPECT_EQ(knight.initial.eventId, 58);
+    EXPECT_EQ(cleric.initial.eventId, 81);
     EXPECT_EQ(cleric.bootstrapEvent, 78);
-    EXPECT_EQ(cleric.topicNpcIds, (std::array<int, 2>{72, 0}));
-    EXPECT_EQ(cleric.topicCount, 1u);
+    EXPECT_EQ(cleric.observedTopics[0], (mm8::PromotionQuestTopicAddress{72, 2}));
+    EXPECT_EQ(cleric.observedTopicCount, 1u);
     EXPECT_EQ(cleric.visibleQuest, 0);
     EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(78)); // Native bootstrap never acquires reward-adapter authority.
     EXPECT_EQ(mm8::promotionQuestFamilyForEvent(737), mm8::PromotionQuestFamily::CLERIC);
@@ -530,4 +542,217 @@ UNIT_TEST(MM8PromotionQuestStage, ClericFixedEmptyCompatibilityReadsEvolvingInac
     ASSERT_TRUE(patchFor(legacy, 50).inventory);
     EXPECT_EQ(patchFor(legacy, 50).inventory->size(), 0);
     EXPECT_EQ(input.recipients[0].inventory.size(), 1);
+}
+
+UNIT_TEST(MM8PromotionBindings, TrollRoutesHaveIndependentScopesAndTopicWritesWhileAllThreePairsAreFrozen) {
+    const auto &profile = mm8::promotionQuestFamilyProfile(mm8::PromotionQuestFamily::TROLL);
+    EXPECT_EQ(profile.initial.eventId, 36);
+    EXPECT_EQ(profile.initial.nativeNpcId, 56);
+    EXPECT_EQ(profile.initial.topicSlot, 1);
+    EXPECT_EQ(profile.initial.sourceAuthoredEventId, 36);
+    EXPECT_EQ(profile.followup.eventId, 734);
+    EXPECT_EQ(profile.followup.nativeNpcId, 80);
+    EXPECT_EQ(profile.followup.topicSlot, 0);
+    EXPECT_EQ(profile.followup.sourceAuthoredEventId, 734);
+    EXPECT_EQ(profile.bootstrapEvent, 0);
+    EXPECT_EQ(profile.observedTopicCount, 2u);
+    EXPECT_EQ(profile.initialTopicWriteCount, 1u);
+    EXPECT_EQ(profile.observedTopics[1], (mm8::PromotionQuestTopicAddress{80, 0}));
+    EXPECT_EQ(profile.initialTopicWrites[0].address, (mm8::PromotionQuestTopicAddress{56, 1}));
+    EXPECT_EQ(profile.initialTopicWrites[0].eventId, 612);
+    EXPECT_EQ(profile.initialTopicWrites[0].instructionStep, 47);
+    EXPECT_EQ(&mm8::promotionQuestRouteProfile(734), &profile.followup);
+    EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(35));
+    EXPECT_FALSE(mm8::promotionQuestFamilyForEvent(612));
+    EXPECT_THROW((void)mm8::promotionQuestRouteProfile(612), Exception);
+
+    const auto classForms = forms();
+    auto program = QuestScripts().program();
+    ClericQuestScripts().appendTo(program);
+    TrollQuestScripts().appendTo(program);
+    auto definitions = bindings();
+    const auto clericDefinitions = clericBindings();
+    const auto trollDefinitions = trollBindings();
+    definitions.insert(definitions.end(), clericDefinitions.begin(), clericDefinitions.end());
+    definitions.insert(definitions.end(), trollDefinitions.begin(), trollDefinitions.end());
+    const mm8::PromotionQuestBindingCatalog all(GameTitle::MM8, classForms, program, definitions);
+    for (const auto &address : {scope(), clericScope(), trollScope(), trollScope(734)})
+        EXPECT_TRUE(all.resolve(address, program, source).promotion);
+    auto changed = TrollQuestScripts();
+    changed.initial[5].data.text_id++;
+    auto drift = QuestScripts().program();
+    ClericQuestScripts().appendTo(drift);
+    changed.appendTo(drift);
+    EXPECT_THROW((void)all.resolve(scope(), drift, source), Exception); // All admitted families are sealed together.
+    EXPECT_NO_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, drift, definitions));
+    const mm8::PromotionQuestBindingCatalog knightOnly(GameTitle::MM8, classForms, program, bindings());
+    EXPECT_NO_THROW((void)knightOnly.resolve(scope(), drift, source));
+    const mm8::PromotionQuestBindingCatalog trollOnly(GameTitle::MM8, classForms, TrollQuestScripts().program(), trollDefinitions);
+    EXPECT_NO_THROW((void)trollOnly.resolve(trollScope(734), TrollQuestScripts().program(), source)); // No bootstrap35/612 dependency.
+    definitions.pop_back();
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, definitions), Exception);
+    const std::array partial = {bindings()[0], clericBindings()[1], trollDefinitions[0], trollDefinitions[1]};
+    EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, partial), Exception);
+}
+
+UNIT_TEST(MM8PromotionBindings, TrollEightStepShapeRejectsItemBlocksLateChangesAndNpcOrColumnAliases) {
+    const auto classForms = forms();
+    const auto definitions = trollBindings();
+    const auto program = TrollQuestScripts().program();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, definitions);
+    for (int failure = 0; failure < 7; ++failure) {
+        auto script = TrollQuestScripts();
+        switch (failure) {
+        case 0: script.initial[0].data.variable_descr.value = 68; break; // Active quest is not the visibility bit.
+        case 1: script.initial[10].target_step = 15; break; // Eight-step block ends at14, not a nine-step item block.
+        case 2:
+            script.initial[13].opcode = EVENT_Subtract;
+            script.initial[13].data.variable_descr = {VAR_PlayerItemInHands, 539};
+            break;
+        case 3: script.initial[44].data.variable_descr.value = 50000; break; // Last promoted XP remains35000.
+        case 4: script.initial[47].data.npc_topic_descr.event_id = 734; break; // Source posttopic is recruit612.
+        case 5: script.followup[6].who = CHOOSE_PLAYER1; break;
+        case 6: script.followup[29].data.variable_descr.value = 22; break;
+        }
+        SCOPED_TRACE(failure);
+        EXPECT_THROW((void)catalog.resolve(trollScope(), script.program(), source), Exception);
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, script.program(), definitions), Exception);
+    }
+    for (int failure = 0; failure < 4; ++failure) {
+        auto bad = definitions;
+        switch (failure) {
+        case 0: bad[0].scope.nativeNpcId = 80; break;
+        case 1: bad[1].scope.nativeNpcId = 56; break;
+        case 2: bad[1].scope.topicSlot = 1; break;
+        case 3: bad[0].scope.eventId = 612; break;
+        }
+        EXPECT_THROW((void)mm8::PromotionQuestBindingCatalog(GameTitle::MM8, classForms, program, bad), Exception);
+        EXPECT_THROW((void)catalog.resolve(bad[failure == 1 || failure == 2 ? 1 : 0].scope, program, source), Exception);
+    }
+}
+
+UNIT_TEST(MM8PromotionQuestStage, TrollFiveMembersKeepItemsAndIndependentFollowupTopicWhileRewardingExactRoles) {
+    const auto program = TrollQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, trollBindings());
+    auto input = trollSnapshot();
+    input.recipients.push_back(recipient(2, {4, std::nullopt}));
+    input.recipients.push_back(recipient(3, honorary));
+    input.recipients.push_back(recipient(4, {6, std::nullopt}));
+    input.occupiedRosterIds = {2, 0, 3, 4, 50};
+    input.recipients[1].experience = UINT64_C(3999999990);
+    input.heldItem = ownedQuestItem(23, 81);
+    addQuestItem(input.recipients[0]);
+    const auto stage = mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input);
+    EXPECT_EQ(stage.outcome, mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_COMPLETED);
+    EXPECT_EQ(stage.replyTextId, 401);
+    EXPECT_EQ(patchFor(stage, 0).identity, (mm8::ClassFormIdentity{7, std::nullopt}));
+    EXPECT_EQ(patchFor(stage, 4).identity, (mm8::ClassFormIdentity{7, std::nullopt}));
+    EXPECT_EQ(patchFor(stage, 50).identity, target); // Registered shadow4 uses its exact edge, not native Troll6 aliasing.
+    EXPECT_EQ(patchFor(stage, 0).experience, 35000u);
+    EXPECT_EQ(patchFor(stage, 4).experience, 35000u);
+    EXPECT_EQ(patchFor(stage, 50).experience, UINT64_C(4000000000));
+    for (size_t roster : {2, 3}) {
+        EXPECT_FALSE(patchFor(stage, roster).identity);
+        EXPECT_EQ(patchFor(stage, roster).experience, 25000u);
+        EXPECT_TRUE(patchFor(stage, roster).awards->honorary);
+    }
+    for (const auto &patch : stage.recipients)
+        EXPECT_FALSE(patch.inventory);
+    EXPECT_FALSE(stage.heldItem);
+    EXPECT_EQ(feedbackCount(stage, mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_CLEAR_HELD_CURSOR), 0u);
+    EXPECT_EQ(stage.activeQuest, false);
+    EXPECT_EQ(stage.npcTopics, (std::array<int, 2>{612, 734}));
+    EXPECT_EQ(stage.feedback.back().step, 46);
+    EXPECT_EQ(stage.feedback.back().instanceId, "test:instance-50");
+    for (const auto &effect : stage.feedback)
+        if (effect.kind == mm8::PromotionQuestFeedbackKind::PROMOTION_QUEST_FEEDBACK_NEW_AWARD)
+            EXPECT_TRUE(effect.nativeAward == 21 || effect.nativeAward == 22);
+    EXPECT_EQ(input.heldItem.itemId, static_cast<ItemId>(539));
+    EXPECT_EQ(input.heldItem.maxCharges, 23);
+    EXPECT_EQ(input.heldItem.mm8RawRecord->rawByte(MM8ItemByte::PADDING), 81);
+    EXPECT_EQ(input.recipients[0].inventory.size(), 1);
+    EXPECT_EQ(input.npcTopics, (std::array<int, 2>{36, 734}));
+    EXPECT_TRUE(input.visibleQuest);
+    input.activeQuest = false; // Q68 is cleared, never invented as a completion prerequisite.
+    EXPECT_EQ(mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input).replyTextId, 401);
+    input.visibleQuest = false;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, TrollFollowupReadsNpc80ColumnZeroAndReorderedGateWithoutXpItemOrTopicWrites) {
+    const auto program = TrollQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, trollBindings());
+    auto input = trollSnapshot();
+    input.npcTopics = {612, 734};
+    input.visibleQuest = false; // Follow-up has no Q69 check.
+    input.occupiedRosterIds = {50, 0};
+    input.recipients[1].awards.honorary = true; // Award22 alone gates; eligible first body remains excluded.
+    input.heldItem = ownedQuestItem();
+    addQuestItem(input.recipients[0]);
+    const auto stage = mm8::stagePromotionQuest(trollScope(734), catalog, classForms, program, input);
+    EXPECT_EQ(stage.replyTextId, 403);
+    ASSERT_EQ(stage.recipients.size(), 1u);
+    EXPECT_EQ(patchFor(stage, 0).identity, (mm8::ClassFormIdentity{7, std::nullopt}));
+    EXPECT_TRUE(patchFor(stage, 0).awards->promotion);
+    EXPECT_FALSE(patchFor(stage, 0).experience);
+    EXPECT_FALSE(patchFor(stage, 0).inventory);
+    EXPECT_FALSE(stage.heldItem);
+    EXPECT_FALSE(stage.activeQuest);
+    EXPECT_FALSE(stage.npcTopics);
+    EXPECT_EQ(input.recipients[1].identity, source);
+    input.recipients[1].awards = {};
+    const auto missing = mm8::stagePromotionQuest(trollScope(734), catalog, classForms, program, input);
+    EXPECT_EQ(missing.replyTextId, 402);
+    EXPECT_EQ(missing.outcome, mm8::PromotionQuestOutcome::PROMOTION_QUEST_OUTCOME_MISSING_AWARD);
+    EXPECT_TRUE(missing.recipients.empty());
+    EXPECT_TRUE(missing.feedback.empty());
+    input.npcTopics = {734, 612}; // The first observed entry cannot stand in for the actual NPC80 column0.
+    EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(734), catalog, classForms, program, input), Exception);
+    input.npcTopics = {612, 734};
+    auto definitions = trollBindings();
+    definitions[1].participants.erase(definitions[1].participants.begin() + 1); // Even a reply-only gate preflights source.
+    const mm8::PromotionQuestBindingCatalog unbound(GameTitle::MM8, classForms, program, definitions);
+    EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(734), unbound, classForms, program, input), Exception);
+}
+
+UNIT_TEST(MM8PromotionQuestStage, TrollCompatibilityReadsEvolvingNativeZeroAndLateUnboundFifthExposesNoPlan) {
+    const auto program = TrollQuestScripts().program();
+    const auto classForms = forms();
+    const mm8::PromotionQuestBindingCatalog catalog(GameTitle::MM8, classForms, program, trollBindings());
+    auto input = trollSnapshot();
+    input.occupiedRosterIds = {50};
+    input.recipients[0].identity = source;
+    input.recipients[1].identity = honorary;
+    const auto corrected = mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input);
+    ASSERT_EQ(corrected.recipients.size(), 1u);
+    EXPECT_EQ(patchFor(corrected, 50).experience, 25000u);
+    input.fixEmptyTargets = false;
+    const auto legacy = mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input);
+    EXPECT_EQ(patchFor(legacy, 0).identity, target);
+    EXPECT_EQ(patchFor(legacy, 0).experience, 110000u); //35k then three evolving honorary25k blocks.
+    EXPECT_TRUE(patchFor(legacy, 0).awards->promotion);
+    EXPECT_TRUE(patchFor(legacy, 0).awards->honorary);
+    EXPECT_FALSE(patchFor(legacy, 0).inventory);
+    EXPECT_FALSE(legacy.heldItem);
+    EXPECT_EQ(legacy.npcTopics, (std::array<int, 2>{612, 734}));
+    EXPECT_EQ(input.recipients[0].identity, source);
+    EXPECT_EQ(input.recipients[0].experience, 0u);
+    input = trollSnapshot();
+    input.recipients[1].identity = honorary;
+    input.recipients.push_back(recipient(2, {6, std::nullopt}));
+    input.recipients.push_back(recipient(3, {6, std::nullopt}));
+    input.recipients.push_back(recipient(4, source));
+    input.occupiedRosterIds = {0, 2, 3, 50, 4};
+    auto definitions = trollBindings();
+    definitions[0].participants.erase(definitions[0].participants.begin()); // Only fifth registered source is unbound.
+    const mm8::PromotionQuestBindingCatalog unbound(GameTitle::MM8, classForms, program, definitions);
+    EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(), unbound, classForms, program, input), Exception);
+    EXPECT_EQ(input.recipients[0].identity, (mm8::ClassFormIdentity{6, std::nullopt}));
+    EXPECT_EQ(input.recipients[0].experience, 0u);
+    EXPECT_TRUE(input.activeQuest);
+    EXPECT_EQ(input.npcTopics, (std::array<int, 2>{36, 734}));
+    input.quest22 = true;
+    EXPECT_THROW((void)mm8::stagePromotionQuest(trollScope(), catalog, classForms, program, input), Exception);
 }

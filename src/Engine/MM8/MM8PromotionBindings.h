@@ -17,20 +17,37 @@ class EvtProgram;
 
 namespace mm8 {
 
-enum class PromotionQuestFamily { KNIGHT, CLERIC };
+enum class PromotionQuestFamily { KNIGHT, CLERIC, TROLL };
 
-/** Immutable mechanics of the two audited families, never a caller-supplied EVT adapter description. */
-struct PromotionQuestFamilyProfile {
-    PromotionQuestFamily family;
-    int initialEvent;
-    int followupEvent;
-    int bootstrapEvent; //0 when no separate bootstrap is sealed.
+struct PromotionQuestRouteProfile {
+    int eventId;
     int nativeNpcId;
     int surfaceHouseId;
     int npcHouseId;
     int loadedMapId;
     int topicSlot;
     std::string_view mapFilename;
+    int sourceAuthoredEventId; // Original selected NPC table value, not necessarily this reward event.
+};
+
+struct PromotionQuestTopicAddress {
+    int nativeNpcId = 0;
+    int topicSlot = -1;
+    bool operator==(const PromotionQuestTopicAddress &) const = default;
+};
+
+struct PromotionQuestTopicWrite {
+    PromotionQuestTopicAddress address;
+    int eventId = 0;
+    int instructionStep = 0;
+};
+
+/** Immutable mechanics of three audited families, never a caller-supplied EVT adapter description. */
+struct PromotionQuestFamilyProfile {
+    PromotionQuestFamily family;
+    PromotionQuestRouteProfile initial;
+    PromotionQuestRouteProfile followup;
+    int bootstrapEvent; //0 when no separate bootstrap is sealed.
     int nativeSourceClass;
     int nativeTargetClass;
     int promotionAward;
@@ -38,24 +55,29 @@ struct PromotionQuestFamilyProfile {
     int questItem;
     int activeQuest;
     int visibleQuest; //0 for the Cleric's item-based visibility, not a quest-bit condition.
-    std::array<int, 2> topicNpcIds;
-    size_t topicCount;
+    std::array<PromotionQuestTopicAddress, 2> observedTopics;
+    size_t observedTopicCount;
+    std::array<PromotionQuestTopicWrite, 2> initialTopicWrites;
+    size_t initialTopicWriteCount;
     uint64_t promotionExperience;
     uint64_t honoraryExperience;
     int initialInstructionCount;
     int initialBlockStart;
+    int initialBlockStride;
     int initialQuestSubtractStep;
-    int initialMissingReplyStep;
+    int initialMissingReplyStep; //-1 for Troll, which has no item gate/missing-item response.
     int initialSuccessReplyStep;
     int initialAlternateReplyStep; //-1 outside the Knight's quest22 branch.
     int followupInstructionCount;
     int followupMissingReplyStep;
     int followupSuccessReplyStep;
     int bootstrapInstructionCount;
-    int bootstrapReplyStep; //-1 for Knight.
+    int bootstrapReplyStep; //-1 without a bootstrap.
 };
 
 const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family);
+/** Exact immutable scope for an adapted reward event; throws for unknown events including recruit offer612. */
+const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId);
 /** Adapted reward routes only. Bootstrap78 remains native and is sealed through its Cleric family profile. */
 std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) noexcept;
 
@@ -99,7 +121,7 @@ struct PromotionQuestParticipantBinding {
 };
 
 /**
- * Detached immutable admission for complete Knight and/or Cleric initial/follow-up route pairs.
+ * Detached immutable admission for complete Knight, Cleric and/or Troll initial/follow-up route pairs.
  * Exact selected decoded signatures of both global routes and actual NPC/room/map/column scope are owned by value.
  * No live globals, factory defaults, shadow aliases, quest effects, callbacks, RNG or class-file activation.
  * Each admitted family requires both routes with independent roles. Cleric additionally seals its native bootstrap.

@@ -15,35 +15,51 @@ namespace mm8 {
 const PromotionQuestFamilyProfile &promotionQuestFamilyProfile(PromotionQuestFamily family) {
     static constexpr PromotionQuestFamilyProfile knight{
         .family = PromotionQuestFamily::KNIGHT,
-        .initialEvent = 58, .followupEvent = 735, .bootstrapEvent = 0,
-        .nativeNpcId = 19, .surfaceHouseId = 179, .npcHouseId = 179, .loadedMapId = 27,
-        .topicSlot = 2, .mapFilename = "d16.blv",
+        .initial = {58, 19, 179, 179, 27, 2, "d16.blv", 58},
+        .followup = {735, 19, 179, 179, 27, 2, "d16.blv", 58}, .bootstrapEvent = 0,
         .nativeSourceClass = 4, .nativeTargetClass = 5,
         .promotionAward = 23, .honoraryAward = 24, .questItem = 539, .activeQuest = 70, .visibleQuest = 73,
-        .topicNpcIds = {19, 65}, .topicCount = 2,
+        .observedTopics = {PromotionQuestTopicAddress{19, 2}, PromotionQuestTopicAddress{65, 2}}, .observedTopicCount = 2,
+        .initialTopicWrites = {PromotionQuestTopicWrite{{19, 2}, 735, 59}, PromotionQuestTopicWrite{{65, 2}, 735, 60}},
+        .initialTopicWriteCount = 2,
         .promotionExperience = 50000, .honoraryExperience = 35000,
-        .initialInstructionCount = 62, .initialBlockStart = 13, .initialQuestSubtractStep = 58,
+        .initialInstructionCount = 62, .initialBlockStart = 13, .initialBlockStride = 9, .initialQuestSubtractStep = 58,
         .initialMissingReplyStep = 7, .initialSuccessReplyStep = 10, .initialAlternateReplyStep = 12,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 0, .bootstrapReplyStep = -1,
     };
     static constexpr PromotionQuestFamilyProfile cleric{
         .family = PromotionQuestFamily::CLERIC,
-        .initialEvent = 81, .followupEvent = 737, .bootstrapEvent = 78,
-        .nativeNpcId = 72, .surfaceHouseId = 390, .npcHouseId = 390, .loadedMapId = 7,
-        .topicSlot = 2, .mapFilename = "out07.odm",
+        .initial = {81, 72, 390, 390, 7, 2, "out07.odm", 78},
+        .followup = {737, 72, 390, 390, 7, 2, "out07.odm", 78}, .bootstrapEvent = 78,
         .nativeSourceClass = 2, .nativeTargetClass = 3,
         .promotionAward = 30, .honoraryAward = 31, .questItem = 626, .activeQuest = 78, .visibleQuest = 0,
-        .topicNpcIds = {72, 0}, .topicCount = 1,
+        .observedTopics = {PromotionQuestTopicAddress{72, 2}, PromotionQuestTopicAddress{}}, .observedTopicCount = 1,
+        .initialTopicWrites = {PromotionQuestTopicWrite{{72, 2}, 737, 55}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
         .promotionExperience = 35000, .honoraryExperience = 25000,
-        .initialInstructionCount = 57, .initialBlockStart = 9, .initialQuestSubtractStep = 54,
+        .initialInstructionCount = 57, .initialBlockStart = 9, .initialBlockStride = 9, .initialQuestSubtractStep = 54,
         .initialMissingReplyStep = 6, .initialSuccessReplyStep = 8, .initialAlternateReplyStep = -1,
         .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
         .bootstrapInstructionCount = 3, .bootstrapReplyStep = 0,
     };
+    static constexpr PromotionQuestFamilyProfile troll{
+        .family = PromotionQuestFamily::TROLL,
+        .initial = {36, 56, 339, 339, 4, 1, "out04.odm", 36},
+        .followup = {734, 80, 339, 339, 4, 0, "out04.odm", 734}, .bootstrapEvent = 0,
+        .nativeSourceClass = 6, .nativeTargetClass = 7,
+        .promotionAward = 21, .honoraryAward = 22, .questItem = 0, .activeQuest = 68, .visibleQuest = 69,
+        .observedTopics = {PromotionQuestTopicAddress{56, 1}, PromotionQuestTopicAddress{80, 0}}, .observedTopicCount = 2,
+        .initialTopicWrites = {PromotionQuestTopicWrite{{56, 1}, 612, 47}, PromotionQuestTopicWrite{}}, .initialTopicWriteCount = 1,
+        .promotionExperience = 35000, .honoraryExperience = 25000,
+        .initialInstructionCount = 49, .initialBlockStart = 6, .initialBlockStride = 8, .initialQuestSubtractStep = 46,
+        .initialMissingReplyStep = -1, .initialSuccessReplyStep = 5, .initialAlternateReplyStep = -1,
+        .followupInstructionCount = 31, .followupMissingReplyStep = 3, .followupSuccessReplyStep = 5,
+        .bootstrapInstructionCount = 0, .bootstrapReplyStep = -1,
+    };
     switch (family) {
     case PromotionQuestFamily::KNIGHT: return knight;
     case PromotionQuestFamily::CLERIC: return cleric;
+    case PromotionQuestFamily::TROLL: return troll;
     default: throw Exception("MM8 promotion family is unsupported");
     }
 }
@@ -52,8 +68,17 @@ std::optional<PromotionQuestFamily> promotionQuestFamilyForEvent(int eventId) no
     switch (eventId) {
     case 58: case 735: return PromotionQuestFamily::KNIGHT;
     case 81: case 737: return PromotionQuestFamily::CLERIC;
+    case 36: case 734: return PromotionQuestFamily::TROLL;
     default: return std::nullopt;
     }
+}
+
+const PromotionQuestRouteProfile &promotionQuestRouteProfile(int eventId) {
+    const auto family = promotionQuestFamilyForEvent(eventId);
+    if (!family)
+        throw Exception("MM8 promotion route is unsupported");
+    const auto &profile = promotionQuestFamilyProfile(*family);
+    return profile.initial.eventId == eventId ? profile.initial : profile.followup;
 }
 
 namespace {
@@ -150,8 +175,8 @@ void message(const RouteSignature &route, int step) {
 }
 
 ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQuestFamilyProfile &profile) {
-    ProgramSignature result = {copySignature(program, profile.initialEvent, profile.initialInstructionCount),
-        copySignature(program, profile.followupEvent, profile.followupInstructionCount), {}};
+    ProgramSignature result = {copySignature(program, profile.initial.eventId, profile.initialInstructionCount),
+        copySignature(program, profile.followup.eventId, profile.followupInstructionCount), {}};
     const auto &initial = result[0];
     if (profile.family == PromotionQuestFamily::KNIGHT) {
         variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 73, 3);
@@ -168,7 +193,7 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(initial, 10);
         jump(initial, 11, 13);
         message(initial, 12);
-    } else {
+    } else if (profile.family == PromotionQuestFamily::CLERIC) {
         // The Cleric's success visibility falls directly into selector4. It has no success EndCanShow opcode,
         // no quest22 reply branch, and a distinct execution-time item gate for a stale offered action.
         variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_PlayerItemInHands, 626, 3);
@@ -182,27 +207,38 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
         message(initial, 6);
         opcode(initial, 7, EVENT_Exit);
         message(initial, 8);
+    } else {
+        // Troll has a quest-bit visibility prelude and a single success reply, without any item gate or cleanup.
+        variable(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 69, 3);
+        for (int step : {1, 3}) {
+            opcode(initial, step, EVENT_SetCanShowDialogItem);
+            requireBinding(initial[step].operands[0] == (step == 3), "Troll visibility policy");
+            opcode(initial, step + 1, EVENT_EndCanShowDialogItem);
+        }
+        message(initial, 5);
     }
     const int sourceClass = std::to_underlying(*engineClass(profile.nativeSourceClass));
     const int targetClass = std::to_underlying(*engineClass(profile.nativeTargetClass));
     for (int slot = 0; slot < 5; ++slot) {
-        const int start = profile.initialBlockStart + 9 * slot;
+        const int start = profile.initialBlockStart + profile.initialBlockStride * slot;
         selector(initial, start, fixedTargets[slot]);
         variable(initial, start + 1, EVENT_Compare, VAR_Class, sourceClass, start + 5);
         variable(initial, start + 2, EVENT_Add, VAR_Experience, static_cast<int>(profile.honoraryExperience));
         variable(initial, start + 3, EVENT_Add, VAR_Award, profile.honoraryAward);
-        jump(initial, start + 4, start + 9);
+        jump(initial, start + 4, start + profile.initialBlockStride);
         variable(initial, start + 5, EVENT_Set, VAR_Class, targetClass);
         variable(initial, start + 6, EVENT_Add, VAR_Experience, static_cast<int>(profile.promotionExperience));
         variable(initial, start + 7, EVENT_Add, VAR_Award, profile.promotionAward);
-        variable(initial, start + 8, EVENT_Subtract, VAR_PlayerItemInHands, profile.questItem);
+        if (profile.family != PromotionQuestFamily::TROLL)
+            variable(initial, start + 8, EVENT_Subtract, VAR_PlayerItemInHands, profile.questItem);
     }
     variable(initial, profile.initialQuestSubtractStep, EVENT_Subtract, VAR_QBits_QuestsDone, profile.activeQuest);
-    for (size_t index = 0; index < profile.topicCount; ++index) {
-        const int step = profile.initialQuestSubtractStep + 1 + static_cast<int>(index);
-        opcode(initial, step, EVENT_SetNPCTopic);
-        requireBinding(initial[step].operands == std::array<int, 3>{profile.topicNpcIds[index], profile.topicSlot, profile.followupEvent},
-                       "initial continuation topic");
+    for (size_t index = 0; index < profile.initialTopicWriteCount; ++index) {
+        const auto &write = profile.initialTopicWrites[index];
+        opcode(initial, write.instructionStep, EVENT_SetNPCTopic);
+        requireBinding(initial[write.instructionStep].operands ==
+                       std::array<int, 3>{write.address.nativeNpcId, write.address.topicSlot, write.eventId},
+                       "initial continuation topic address and value");
     }
     opcode(initial, profile.initialInstructionCount - 1, EVENT_Exit);
 
@@ -236,12 +272,12 @@ ProgramSignature copyCheckedProgram(const EvtProgram &program, const PromotionQu
 PromotionQuestFamily requireScope(const PromotionQuestScope &scope) {
     const auto family = promotionQuestFamilyForEvent(scope.eventId);
     requireBinding(family.has_value(), "audited reward route");
-    const auto &profile = promotionQuestFamilyProfile(*family);
+    const auto &route = promotionQuestRouteProfile(scope.eventId);
     requireBinding(scope.title == GameTitle::MM8 && scope.source == EVT_SOURCE_GLOBAL &&
-                   scope.nativeNpcId == profile.nativeNpcId && scope.surface == MM8NpcTopicSurface::HOUSE &&
-                   scope.surfaceHouseId == profile.surfaceHouseId && scope.npcHouseId == profile.npcHouseId &&
-                   scope.loadedMapId == profile.loadedMapId && scope.topicSlot == profile.topicSlot &&
-                   scope.mapFilename == profile.mapFilename, "audited NPC/room/map/topic scope");
+                   scope.nativeNpcId == route.nativeNpcId && scope.surface == MM8NpcTopicSurface::HOUSE &&
+                   scope.surfaceHouseId == route.surfaceHouseId && scope.npcHouseId == route.npcHouseId &&
+                   scope.loadedMapId == route.loadedMapId && scope.topicSlot == route.topicSlot &&
+                   scope.mapFilename == route.mapFilename, "audited NPC/room/map/topic scope");
     return *family;
 }
 
@@ -268,7 +304,7 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
         _state = std::move(state);
         return;
     }
-    requireBinding(definitions.size() == 2 || definitions.size() == 4, "complete audited family route pairs");
+    requireBinding(definitions.size() == 2 || definitions.size() == 4 || definitions.size() == 6, "complete audited family route pairs");
     for (const auto &definition : definitions) {
         const auto family = requireScope(definition.scope);
         if (std::ranges::find(state->signatures, family, &State::FamilySignature::family) == state->signatures.end())
@@ -300,7 +336,7 @@ PromotionQuestBindingCatalog::PromotionQuestBindingCatalog(GameTitle title, cons
     }
     for (const auto &signature : state->signatures) {
         const auto &profile = promotionQuestFamilyProfile(signature.family);
-        for (int event : {profile.initialEvent, profile.followupEvent})
+        for (int event : {profile.initial.eventId, profile.followup.eventId})
             requireBinding(std::ranges::any_of(state->routes, [=](const auto &route) { return route.scope.eventId == event; }),
                            "complete initial/follow-up pair for every admitted family");
     }

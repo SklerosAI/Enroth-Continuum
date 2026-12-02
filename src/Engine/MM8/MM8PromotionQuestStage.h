@@ -40,10 +40,10 @@ struct PromotionQuestSnapshot {
     Item heldItem;
     bool fixEmptyTargets = true;
     int activeIndex = 0; // Occupied UI member, -1 when none. Item removal is independent of the EVT selector.
-    bool quest22 = false; // Knight-only branch input, false for Cleric.
+    bool quest22 = false; // Knight-only branch input, false for Cleric/Troll.
     bool activeQuest = false;
-    bool visibleQuest = false; // Knight quest-bit visibility only, false for Cleric's item visibility.
-    std::array<int, 2> npcTopics = {}; // Profile topicNpcIds, with a zero second sentinel for Cleric.
+    bool visibleQuest = false; // Knight/Troll quest-bit visibility, false for Cleric's item visibility.
+    std::array<int, 2> npcTopics = {}; // Values ordered by profile.observedTopics; unused entries are zero.
     bool promotionAwardHasText = false;
     bool honoraryAwardHasText = false;
 };
@@ -92,13 +92,13 @@ struct PromotionQuestStage {
     std::vector<PromotionQuestRecipientPatch> recipients;
     std::optional<Item> heldItem;
     std::optional<bool> activeQuest;
-    std::optional<std::array<int, 2>> npcTopics;
+    std::optional<std::array<int, 2>> npcTopics; // Terminal observed values; live publication writes ONLY initialTopicWrites.
     std::vector<PromotionQuestFeedback> feedback;
 };
 
 /**
- * Pure Knight58/735 or Cleric81/737 model, not an EVT VM. Requires a reached registered participant policy.
- * Knight initial visibility rechecks its quest bit. Cleric uses its authored item gate and missing-item reply.
+ * Pure Knight58/735, Cleric81/737 or Troll36/734 model, not an EVT VM. Requires a reached registered participant policy.
+ * Knight/Troll initial visibility rechecks its quest bit. Cleric uses its authored item gate and missing-item reply.
  * Missing item/follow-up award returns a reply-only stage after binding/program/source validation.
  * Evolving comparisons include repeated fix-OFF native storage0; every reached registered identity needs a policy.
  * No live writes, UI/audio, callbacks, RNG, default grants, vitals/learning edits or production class activation.

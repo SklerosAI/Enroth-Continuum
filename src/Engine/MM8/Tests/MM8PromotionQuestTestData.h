@@ -192,6 +192,87 @@ struct ClericQuestScripts {
     }
 };
 
+// Independently assembled Troll contract: no item gate/removal and distinct initial/follow-up NPC topic addresses.
+struct TrollQuestScripts {
+    std::array<EvtInstruction, 49> initial;
+    std::array<EvtInstruction, 31> followup;
+
+    TrollQuestScripts() {
+        for (auto route : {std::span<EvtInstruction>(initial), std::span<EvtInstruction>(followup)})
+            for (size_t step = 0; step < route.size(); ++step) {
+                route[step] = EvtInstruction(EVENT_Exit);
+                route[step].gameTitle = GameTitle::MM8;
+                route[step].step = step;
+            }
+        auto var = [](auto &route, int step, EvtOpcode op, EvtVariable type, int value, int target = 0) {
+            route[step].opcode = op;
+            route[step].data.variable_descr = {type, value};
+            route[step].target_step = target;
+        };
+        auto who = [](auto &route, int step, EvtTargetCharacter target) {
+            route[step].opcode = EVENT_ForPartyMember;
+            route[step].who = target;
+        };
+        auto jump = [](auto &route, int step, int target) {
+            route[step].opcode = EVENT_Jmp;
+            route[step].target_step = target;
+        };
+        auto text = [](auto &route, int step, int id) {
+            route[step].opcode = EVENT_ShowMessage;
+            route[step].data.text_id = id;
+        };
+        var(initial, 0, EVENT_OnCanShowDialogItemCmp, VAR_QBits_QuestsDone, 69, 3);
+        for (int step : {1, 3}) {
+            initial[step].opcode = EVENT_SetCanShowDialogItem;
+            initial[step].data.can_show_npc_dialogue = step == 3;
+            initial[step + 1].opcode = EVENT_EndCanShowDialogItem;
+        }
+        text(initial, 5, 401);
+        const std::array targets = {CHOOSE_PLAYER1, CHOOSE_PLAYER2, CHOOSE_PLAYER3, CHOOSE_PLAYER4, CHOOSE_PLAYER5};
+        for (int slot = 0; slot < 5; ++slot) {
+            const int start = 6 + 8 * slot;
+            who(initial, start, targets[slot]);
+            var(initial, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_TROLL), start + 5);
+            var(initial, start + 2, EVENT_Add, VAR_Experience, 25000);
+            var(initial, start + 3, EVENT_Add, VAR_Award, 22);
+            jump(initial, start + 4, start + 8);
+            var(initial, start + 5, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_WAR_TROLL));
+            var(initial, start + 6, EVENT_Add, VAR_Experience, 35000);
+            var(initial, start + 7, EVENT_Add, VAR_Award, 21);
+        }
+        var(initial, 46, EVENT_Subtract, VAR_QBits_QuestsDone, 68);
+        initial[47].opcode = EVENT_SetNPCTopic;
+        initial[47].data.npc_topic_descr = {56, 1, 612}; // A recruit offer, not the separate NPC80 follow-up734.
+        who(followup, 0, CHOOSE_PLAYER1);
+        var(followup, 1, EVENT_Compare, VAR_Award, 21, 5);
+        var(followup, 2, EVENT_Compare, VAR_Award, 22, 5);
+        text(followup, 3, 402);
+        text(followup, 5, 403);
+        for (int slot = 1; slot < 5; ++slot) {
+            const int start = 6 + 6 * (slot - 1);
+            who(followup, start, targets[slot]);
+            var(followup, start + 1, EVENT_Compare, VAR_Class, std::to_underlying(CLASS_MM8_TROLL), start + 4);
+            var(followup, start + 2, EVENT_Add, VAR_Award, 22);
+            jump(followup, start + 3, start + 6);
+            var(followup, start + 4, EVENT_Set, VAR_Class, std::to_underlying(CLASS_MM8_WAR_TROLL));
+            var(followup, start + 5, EVENT_Add, VAR_Award, 21);
+        }
+    }
+
+    void appendTo(EvtProgram &result) const {
+        for (const auto &ir : initial)
+            result.add(36, ir);
+        for (const auto &ir : followup)
+            result.add(734, ir);
+    }
+
+    EvtProgram program() const {
+        EvtProgram result;
+        appendTo(result);
+        return result;
+    }
+};
+
 mm8::ClassFormNativeContext nativeContext() {
     mm8::ClassFormNativeContext result;
     for (int cls = 0; cls < mm8::kClassCount; ++cls) {
@@ -239,6 +320,19 @@ std::vector<mm8::PromotionQuestBindingDefinition> clericBindings() {
     auto result = bindings();
     result[0].scope = clericScope(81);
     result[1].scope = clericScope(737);
+    return result;
+}
+
+mm8::PromotionQuestScope trollScope(int eventId = 36) {
+    const bool followup = eventId == 734;
+    return {GameTitle::MM8, EVT_SOURCE_GLOBAL, eventId, followup ? 80 : 56, MM8NpcTopicSurface::HOUSE,
+        339, 339, 4, followup ? 0 : 1, "out04.odm"};
+}
+
+std::vector<mm8::PromotionQuestBindingDefinition> trollBindings() {
+    auto result = bindings();
+    result[0].scope = trollScope(36);
+    result[1].scope = trollScope(734);
     return result;
 }
 

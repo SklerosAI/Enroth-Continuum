@@ -179,7 +179,11 @@ refuse before an older native backup can be substituted. Save/admission receipts
 face shadows through commit. Native Set-to-Lich retains the exact custom source as its previous appearance and
 selects the native transformed current body. Explicit custom class promotions keep their separate appearance policy.
 
-Selected-profile startup activation, registered-model rendering, selector integration and rendered fitting checks
+Exact registered selections now route character-record body/equipment layers and HUD portraits through the selected
+provider. Logical canvases project into the native figure viewport, with shared drawn/picked pixels and explicit
+thumbnail targets. Native choices retain the native art path. These consumers currently use copied test providers.
+
+Selected-profile startup activation, selector integration, creation and Inn art, and rendered fitting admission
 against current equipment remain unfinished. CUSTOM-44 stays open, and the ordinary class pack path continues to
 use native appearances. Fresh-process registered-art acceptance follows those live consumers.
 

@@ -850,8 +850,8 @@ The native archives supply body layers for 28 of the 30 accepted face IDs. The r
 and inventory, show an explicit unavailable-paperdoll label, and expose equipped items as bounded thumbnails in
 32-pixel clickable cells on a neutral panel. Decorative room weapons cannot be mistaken for those owned items.
 They do not borrow an earlier face; missing portrait images retain an explicit missing-art indicator. The MM8
-magnifier uses palette-index-zero transparency. The missing-art indicator uses its cyan color key. The live
-paperdoll path still draws native artwork. Registered-provider GPU integration remains open.
+magnifier uses palette-index-zero transparency. The missing-art indicator uses its cyan color key. Native choices
+retain this backend. Exact registered choices use their selected model's projected layers.
 
 Layer roles and fitting coordinates are independently implemented against GrayFace's pinned public
 [MM8 PaperDol table](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Misc/Paper%20Doll/mm8/PaperDol.txt)
@@ -869,8 +869,19 @@ detail view.
 Scene picking uses logical canvas coordinates and the same decoded images and declared fallbacks as its recipe.
 It clips to that canvas, selects topmost equipped alpha above zero, and honors explicit rectangular or thumbnail
 targets. Decorative body layers acquire no item ownership. Scene validation governs renderability. Class and
-artifact eligibility remain gameplay-owned. GPU textures, profile activation, appearance selection and live
-equipped-model admission remain required before custom art is available in ordinary play.
+artifact eligibility remain gameplay-owned.
+
+Registered scenes project uniformly into the native figure canvas, with rounded pixel bounds and nearest pixel-center
+sampling. Projection clips before allocation and retains visible required poses and equipped owners inside the figure
+viewport. Explicit inventory thumbnails preserve proportions and their declared rectangular targets. Live drawing
+and picking borrow the same owned projected pixels. Stale selections, equipment or provider generations refuse
+picking until preparation publishes a matching frame. Registered pixels never enter the global native equipment hit map.
+
+The graphics cache keys exact provider generation, appearance/model versions, native shadow, equipment owners and
+detail state. Texture release retains owned CPU pixels for renderer recreation. Shutdown resets the cache before
+renderer teardown. HUD portraits resolve the selected registered frame with native animation timing, while native
+slot caches and death markers keep their existing ownership. Profile activation, appearance selection, creation and
+Inn artwork, and live equipped-model admission remain required before custom art is available in ordinary play.
 
 The MM8 skill screen decodes its four ordered groups from the selected native executable. They cover 38 visible
 skills from the 39-skill catalog. The three racial abilities belong to Magic and Regeneration belongs to Miscellaneous.
@@ -906,6 +917,9 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 
 ## Source
 
+- [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),
+  [projected pixels and picking](../src/Engine/MM8/MM8AppearanceRaster.h),
+  [projection controls](../src/Engine/MM8/Tests/MM8AppearanceRaster_ut.cpp)
 - [Registered-model scenes](../src/Engine/MM8/MM8AppearanceScene.h),
   [scene controls](../src/Engine/MM8/Tests/MM8AppearanceScene_ut.cpp)
 - [MM8Paperdoll.h](../src/GUI/UI/MM8Paperdoll.h), [MM8 paperdoll input tests](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp)

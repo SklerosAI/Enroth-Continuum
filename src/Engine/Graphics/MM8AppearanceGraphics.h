@@ -1,0 +1,34 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "Library/Geometry/Point.h"
+
+class Character;
+class GraphicsImage;
+
+struct MM8AppearanceGraphicsLayer {
+    GraphicsImage *image = nullptr;
+    Pointi position; // Relative to the native figure viewport's top-left.
+    int inventoryIndex = -1;
+};
+
+struct MM8AppearanceGraphicsFrame {
+    std::vector<MM8AppearanceGraphicsLayer> layers;
+    bool supportsJewelry = false;
+    uint64_t revision = 0;
+};
+
+/** Borrow until the next preparation or reset. Null explicitly dispatches a native character. */
+const MM8AppearanceGraphicsFrame *prepareMM8AppearancePaperdoll(const Character &character, bool jewelry);
+
+/** Null means the matching native hit map may be used. A stale/absent frame returns -1 without borrowing old pixels. */
+std::optional<int> queryMM8AppearancePaperdoll(const Character &character, bool jewelry, Pointi relativePoint);
+
+/** Exact selected-provider frame, or null for native dispatch. Native death markers remain caller-owned. */
+GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex);
+
+void releaseMM8AppearanceTextures();
+void resetMM8AppearanceGraphics();

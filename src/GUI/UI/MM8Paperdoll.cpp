@@ -8,6 +8,9 @@
 #include <vector>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
+#include "Engine/Party.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8AppearanceScene.h"
 #include "Engine/MM8/MM8Portraits.h"
@@ -536,5 +539,10 @@ void drawMM8CharacterScreenButtons() {
 }
 
 int mm8PaperdollItemAt(Pointi position) {
-    return mm8PaperdollViewport.contains(position) ? equipmentHitMap.query(position, -1) : -1;
+    if (!mm8PaperdollViewport.contains(position) || !pParty->hasActiveCharacter())
+        return -1;
+    if (const auto registered = queryMM8AppearancePaperdoll(pParty->activeCharacter(), ringscreenactive(),
+            position - mm8PaperdollViewport.topLeft()))
+        return *registered;
+    return equipmentHitMap.query(position, -1);
 }

@@ -12,6 +12,7 @@ set(ENGINE_GRAPHICS_SOURCES
         FrameLimiter.cpp
         Image.cpp
         ImageLoader.cpp
+        MM8AppearanceGraphics.cpp
         Indoor.cpp
         Lighting.cpp
         LightsStack.cpp
@@ -39,6 +40,7 @@ set(ENGINE_GRAPHICS_HEADERS
         FrameLimiter.h
         Image.h
         ImageLoader.h
+        MM8AppearanceGraphics.h
         Indoor.h
         Lighting.h
         LightsStack.h
@@ -68,6 +70,7 @@ target_link_libraries(engine_graphics
         PUBLIC
         engine
         engine_graphics_renderer
+        engine_mm8_appearances
         utility
         library_serialization
         library_color

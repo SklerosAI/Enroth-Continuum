@@ -876,9 +876,11 @@ These rows split the required class delivery into concrete steps. Completed deta
   retained capture/staging and ordinary-file resave, with provider refusal before native-backup substitution.
   Detached model scenes now select native semantic poses and fits independently of the wire shadow, with physical
   item ownership, logical-canvas picking and refusal when the current item has no active layer. Selected-data
-  controls cover all 30 native template contracts. The live renderer still uses native artwork.
-  Selected-profile activation, rendering/selection, equipped-model fitting and fresh-process registered-art
-  acceptance remain open.
+  controls cover all 30 native template contracts. Exact registered selections now draw projected body/equipment
+  layers and HUD portraits, with shared drawn/picked pixels and stale-cache refusal. Copied providers exercise
+  fifth-member equipment removal, detail thumbnails and exact portrait frames without changing native face IDs.
+  Selected-profile activation, appearance selection, creation and Inn art, equipped-model fitting and fresh-process
+  registered-art acceptance remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

@@ -19,6 +19,7 @@
 #include "Engine/Mods/MinotaurItemArt.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Objects/Character.h"
@@ -1340,9 +1341,31 @@ static void drawMinotaurPaperdoll(Character *player) {
 //----- (0043CC7C) --------------------------------------------------------
 void CharacterUI_DrawPaperdoll(Character *player) {
     if (engine->gameTitle() == GameTitle::MM8) {
+        equipmentHitMap.clear();
+        if (const auto *registered = prepareMM8AppearancePaperdoll(*player, bRingsShownInCharScreen)) {
+            if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))
+                for (GUIButton *button : record->vButtons)
+                    if (button->msg == UIMSG_ChangeDetaliz)
+                        button->rect = registered->supportsJewelry ? Recti(600, 300, 30, 30) : Recti();
+            render->SetUIClipRect(mm8PaperdollViewport);
+            render->FillRect(mm8PaperdollViewport, Color(24, 29, 27));
+            for (const auto &layer : registered->layers) {
+                const Pointi position = mm8PaperdollViewport.topLeft() + layer.position;
+                if (layer.inventoryIndex >= 0) {
+                    auto entry = player->inventory.entry(layer.inventoryIndex);
+                    // Registered picking borrows the cache's exact projected pixels, never global hit-map pointers.
+                    CharacterUI_DrawItem(position.x, position.y, entry.get(), entry.index(), layer.image, false);
+                } else {
+                    render->DrawQuad2D(layer.image, position);
+                }
+            }
+            if (registered->supportsJewelry)
+                render->DrawQuad2D(assets->getIcon("magnif-b"), {603, 299});
+            render->ResetUIClipRect();
+            return;
+        }
         const bool unavailable = !mm8PaperdollFaces().at(player->uCurrentFace).suppliedBody;
         const auto layers = makeMM8PaperdollLayers(*player, bRingsShownInCharScreen);
-        equipmentHitMap.clear();
         render->SetUIClipRect(mm8PaperdollViewport);
         // Inventory casting can outlive the last character record and its global button pointer.
         if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))

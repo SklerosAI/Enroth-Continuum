@@ -23,6 +23,7 @@
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Graphics/Renderer/RendererFactory.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Components/Trace/EngineTracePlayer.h"
 #include "Engine/Components/Trace/EngineTraceRecorder.h"
 #include "Engine/Components/Trace/EngineTraceSimplePlayer.h"
@@ -340,6 +341,7 @@ GameStarter::~GameStarter() {
 
     mm8::setStartupSessionProfile(GameTitle::MM8, true, {});
     _game.reset();
+    resetMM8AppearanceGraphics();
     _engine.reset();
     _overlaySystem.reset();
     _scriptingSystem.reset();

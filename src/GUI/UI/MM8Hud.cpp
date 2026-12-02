@@ -10,6 +10,7 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Localization.h"
@@ -200,6 +201,8 @@ static GraphicsImage *portraitImage(int index) {
     const int frame = character.portrait == PORTRAIT_TALK ? character.talkAnimation.currentFrameIndex() :
         pPortraitFrameTable->animationFrameIndex(pPortraitFrameTable->animationId(character.portrait), character.portraitTimePassed);
     character.portraitImageIndex = frame - 1;
+    if (auto *registered = registeredMM8Portrait(character, character.portraitImageIndex))
+        return registered;
     return game_ui_player_faces[index][character.portraitImageIndex];
 }
 

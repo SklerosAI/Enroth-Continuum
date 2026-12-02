@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -19,28 +20,42 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8AppearanceManifest.h"
 #include "Engine/MM8/MM8AppearanceScene.h"
+#include "Engine/MM8/MM8AppearanceRaster.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Tables/AwardTable.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+#include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UICharacter.h"
@@ -146,6 +161,289 @@ static void openPaperdollInventory(EngineController &game) {
     ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
     ASSERT_NE(dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()), nullptr);
     ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
+}
+
+static mm8::AppearanceCatalog registeredPaperdollCatalog(const Character &character, bool ringThumbnail = false) {
+    const mm8::AppearanceModelRef modelRef{"test:render-model", 3};
+    const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, modelRef, 20, *pItemTable);
+    std::vector<RgbaImage> pixels;
+    std::vector<mm8::AppearanceAssetInput> assetInputs;
+    pixels.reserve(64);
+    const auto add = [&](RgbaImage image) {
+        const std::string id = "test:render-image-" + std::to_string(pixels.size());
+        pixels.push_back(std::move(image));
+        assetInputs.push_back({id, pixels.back()});
+        return mm8::AppearanceImageBinding{id, std::nullopt};
+    };
+    std::map<std::string, mm8::AppearanceImageBinding> loaded;
+    std::map<std::string, std::vector<mm8::AppearanceImageLayer>> poses;
+    std::map<std::tuple<int, std::string, std::string>, std::vector<mm8::AppearanceImageLayer>> fits;
+    const auto collect = [&](const Character &native) {
+        for (const auto &layer : makeMM8PaperdollLayers(native, true)) {
+            if (layer.appearancePose.empty() && !layer.appearanceFit)
+                continue;
+            auto *image = assets->getMM8PaperdollIcon(layer.image, layer.rotateOffhand);
+            const std::string key = layer.image + (layer.rotateOffhand ? ":rotated" : "");
+            auto found = loaded.find(key);
+            if (found == loaded.end())
+                found = loaded.emplace(key, add(RgbaImage::copy(image->rgba()))).first;
+            Pointi position = layer.position - mm8PaperdollViewport.topLeft();
+            if (layer.rotateOffhand)
+                position.y -= image->height();
+            if (layer.centered)
+                position -= Pointi(image->width() / 2, image->height() / 2);
+            const mm8::AppearanceImageLayer selected{found->second, position, layer.rectangularHit};
+            if (!layer.appearancePose.empty())
+                poses.try_emplace(layer.appearancePose, std::vector{selected});
+            if (layer.appearanceFit) {
+                const auto &fit = *layer.appearanceFit;
+                fits.try_emplace(std::tuple(fit.nativeItem, fit.pose, fit.part), std::vector{selected});
+            }
+        }
+    };
+    Character native = character;
+    native.uCurrentFace = 20;
+    collect(native);
+    if (auto entry = native.inventory.entry(ITEM_SLOT_MAIN_HAND))
+        (void)native.inventory.take(entry);
+    if (auto entry = native.inventory.entry(ITEM_SLOT_OFF_HAND))
+        (void)native.inventory.take(entry);
+    collect(native);
+    if (!equipPaperdollItem(&native, ITEM_SLOT_MAIN_HAND, paperdollItemType(ITEM_TYPE_TWO_HANDED)))
+        throw Exception("Registered render fixture cannot build the native two-handed pose");
+    collect(native);
+    mm8::AppearanceModelDefinition model{modelRef, {173, 378}, {}, {}};
+    for (const auto &pose : contract.poses)
+        model.poses.push_back({pose, poses.at(pose)});
+    for (const auto &key : contract.equipment) {
+        const auto found = fits.find({key.nativeItem, key.pose, key.part});
+        if (ringThumbnail && key.part.starts_with("ring-")) {
+            model.equipment.push_back({key, {}, Recti(90, 200, 32, 32)});
+        } else if (found != fits.end()) {
+            model.equipment.push_back({key, found->second});
+        } else if (std::ranges::find(contract.mayHide, key) != contract.mayHide.end()) {
+            model.equipment.push_back({key, {}, std::nullopt, true});
+        } else {
+            model.equipment.push_back({key, {}, Recti(12, 40, 24, 24)});
+        }
+    }
+    mm8::AppearanceDefinition definition;
+    definition.identity = {character.uCurrentFace, mm8::AppearanceRef{"test:render-face", 2}};
+    definition.name = "Registered Minotaur renderer fixture";
+    definition.model = modelRef;
+    const std::string portrait = mm8::portraitRules().stems[20] + "01";
+    definition.portraits.fill(add(RgbaImage::copy(assets->getIcon(portrait)->rgba())));
+    definition.innBust = add(RgbaImage::solid(Color(40, 50, 60), 63, 73));
+    definition.creationBackground = add(RgbaImage::solid(Color(20, 30, 40), 172, 378));
+    return {GameTitle::MM8, std::array{definition}, std::array{model}, std::array{contract}, assetInputs};
+}
+
+static std::unique_ptr<MM8SessionResourceBundle> registeredPaperdollBundle(const mm8::AppearanceCatalog &catalog) {
+    if (engine->_mm8SessionResources->promotionQuestBindings())
+        throw Exception("Registered render fixture requires the unmodified native startup provider");
+    const auto &base = engine->_mm8SessionResources->view();
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs input{games, base.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    input.additionalNpcDomains = base.additionalNpcDomains;
+    input.forkContext = base.forkContext;
+    input.customRecruits = base.customRecruits;
+    input.classForms = base.classForms;
+    input.appearances = &catalog;
+    return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, input);
+}
+
+class RegisteredPaperdollFixture {
+ public:
+    explicit RegisteredPaperdollFixture(EngineController &game, bool ringThumbnail = false) : _game(game) {
+        createPaperdollHero(game);
+        fillPaperdollParty();
+        Character &hero = pParty->pCharacters[4];
+        hero.inventory.clear();
+        hero.uCurrentFace = 0;
+        hero.classType = *mm8::engineClass(0);
+        hero.mm8ClassForm.reset();
+        hero.name = "Registered model fixture";
+        GameUI_ReloadPlayerPortraits(4, 0);
+        if (!equipPaperdollItem(&hero, ITEM_SLOT_ARMOUR, paperdollItem("item084")) ||
+            !equipPaperdollItem(&hero, ITEM_SLOT_MAIN_HAND, paperdollItemType(ITEM_TYPE_SINGLE_HANDED)) ||
+            !equipPaperdollItem(&hero, ITEM_SLOT_OFF_HAND, paperdollItemType(ITEM_TYPE_SHIELD)))
+            throw Exception("Registered render fixture cannot equip its native baseline");
+        if (ringThumbnail && !equipPaperdollItem(&hero, ITEM_SLOT_RING1, paperdollItemType(ITEM_TYPE_RING)))
+            throw Exception("Registered render fixture cannot equip its thumbnail ring");
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+        game.tick();
+        openPaperdollInventory(game);
+        game.runGameRoutine([&] {
+            auto catalog = registeredPaperdollCatalog(hero, ringThumbnail);
+            auto candidate = registeredPaperdollBundle(catalog);
+            _previous = std::move(engine->_mm8SessionResources);
+            engine->_mm8SessionResources = std::move(candidate);
+        });
+    }
+
+    ~RegisteredPaperdollFixture() {
+        _game.runGameRoutine([&] {
+            for (auto &character : pParty->pCharacters) {
+                character.mm8Appearance.reset();
+                character.mm8PreviousAppearance.reset();
+            }
+            resetMM8AppearanceGraphics();
+            if (_previous)
+                engine->_mm8SessionResources = std::move(_previous);
+        });
+    }
+
+    void select() {
+        pParty->pCharacters[4].mm8Appearance = choice();
+        _game.tick();
+    }
+
+    static mm8::AppearanceSelection choice() { return {{"test:render-face", 2}, {"test:render-model", 3}}; }
+
+ private:
+    EngineController &_game;
+    std::unique_ptr<MM8SessionResourceBundle> _previous;
+};
+
+static Pointi registeredPaperdollHit(int owner) {
+    for (int y = 0; y < mm8PaperdollViewport.h; ++y)
+        for (int x = 0; x < mm8PaperdollViewport.w; ++x) {
+            const Pointi point = mm8PaperdollViewport.topLeft() + Pointi(x, y);
+            if (mm8PaperdollItemAt(point) == owner)
+                return point;
+        }
+    throw Exception("Registered equipped owner {} has no projected hit pixel", owner);
+}
+
+GAME_TEST(MM8AppearanceRendering, RegisteredFifthMemberUsesProjectedPixelsAndRetainsThePickedRawItem) {
+    RegisteredPaperdollFixture fixture(game);
+    auto &hero = pParty->pCharacters[4];
+    auto main = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    ASSERT_TRUE(main);
+    ASSERT_TRUE(main->mm8RawRecord);
+    main->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0x6d);
+    const ItemId id = main->itemId;
+    const int owner = main.index();
+    const auto original = *main->mm8RawRecord;
+    const int count = hero.inventory.size();
+    fixture.select();
+    EXPECT_EQ(hero.uCurrentFace, 0);
+    EXPECT_TRUE(std::ranges::equal(hero.inventory.entry(owner)->mm8RawRecord->bytes(), original.bytes()));
+    const Pointi hit = registeredPaperdollHit(owner);
+    EXPECT_EQ(equipmentHitMap.query(hit, -1), -1);
+    game.pressAndReleaseButton(BUTTON_LEFT, hit);
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, id);
+    EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    EXPECT_EQ(hero.inventory.size(), count - 1);
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+    for (size_t offset = 0; offset < MM8ItemRecord::byteSize; ++offset)
+        if (offset != std::to_underlying(MM8ItemByte::BODY_SLOT))
+            EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->bytes()[offset], original.bytes()[offset]) << offset;
+    EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    for (int y = 367; y < 480; ++y)
+        EXPECT_EQ(mm8PaperdollItemAt({550, y}), -1);
+}
+
+GAME_TEST(MM8AppearanceRendering, CacheReusesUnchangedFramesAndRefusesStaleSelectionsAndProviderGenerations) {
+    RegisteredPaperdollFixture fixture(game);
+    fixture.select();
+    auto &hero = pParty->pCharacters[4];
+    const int owner = hero.inventory.entry(ITEM_SLOT_MAIN_HAND).index();
+    const Pointi hit = registeredPaperdollHit(owner);
+    game.runGameRoutine([&] {
+        const auto *first = prepareMM8AppearancePaperdoll(hero, ringscreenactive());
+        ASSERT_NE(first, nullptr);
+        const auto revision = first->revision;
+        EXPECT_EQ(prepareMM8AppearancePaperdoll(hero, ringscreenactive())->revision, revision);
+        releaseMM8AppearanceTextures();
+        EXPECT_EQ(prepareMM8AppearancePaperdoll(hero, ringscreenactive())->revision, revision);
+        EXPECT_EQ(mm8PaperdollItemAt(hit), owner);
+        hero.mm8Appearance->model.version++;
+        EXPECT_EQ(mm8PaperdollItemAt(hit), -1);
+        EXPECT_THROW((void)prepareMM8AppearancePaperdoll(hero, ringscreenactive()), Exception);
+        hero.mm8Appearance = RegisteredPaperdollFixture::choice();
+        const auto restored = prepareMM8AppearancePaperdoll(hero, ringscreenactive())->revision;
+        EXPECT_GT(restored, revision);
+        auto catalog = registeredPaperdollCatalog(hero);
+        auto replacement = registeredPaperdollBundle(catalog);
+        engine->_mm8SessionResources = std::move(replacement);
+        EXPECT_EQ(mm8PaperdollItemAt(hit), -1);
+        EXPECT_GT(prepareMM8AppearancePaperdoll(hero, ringscreenactive())->revision, restored);
+        EXPECT_EQ(mm8PaperdollItemAt(hit), owner);
+        hero.mm8Appearance.reset();
+        EXPECT_EQ(mm8PaperdollItemAt(hit), -1);
+        EXPECT_EQ(prepareMM8AppearancePaperdoll(hero, ringscreenactive()), nullptr);
+    });
+    game.tick();
+}
+
+GAME_TEST(MM8AppearanceRendering, ExplicitThumbnailRectangleRemovesTheExactRingThroughOrdinaryDetailInput) {
+    RegisteredPaperdollFixture fixture(game, true);
+    fixture.select();
+    auto &hero = pParty->pCharacters[4];
+    auto ring = hero.inventory.entry(ITEM_SLOT_RING1);
+    ASSERT_TRUE(ring);
+    const int owner = ring.index();
+    const ItemId id = ring->itemId;
+    game.pressAndReleaseButton(BUTTON_LEFT, {610, 310});
+    game.tick();
+    ASSERT_TRUE(ringscreenactive());
+    const Pointi point = mm8PaperdollViewport.topLeft() + Pointi(90, 200);
+    EXPECT_EQ(mm8PaperdollItemAt(point), owner);
+    game.pressAndReleaseButton(BUTTON_LEFT, point);
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, id);
+    EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_RING1));
+    EXPECT_EQ(hero.uCurrentFace, 0);
+}
+
+GAME_TEST(MM8AppearanceRendering, HudUsesExactRegisteredPortraitFramesWithoutMutatingNativeSlotCaches) {
+    RegisteredPaperdollFixture fixture(game);
+    auto &hero = pParty->pCharacters[4];
+    auto *native = game_ui_player_faces[4][0];
+    auto quads = tapes.hudQuads();
+    fixture.select();
+    test.startTaping();
+    game.tick();
+    EXPECT_TRUE(quads.back().contains(DrawnQuad{"", mm8HudPortraitPosition(4)}));
+    game.runGameRoutine([&] {
+        auto *first = registeredMM8Portrait(hero, 0);
+        ASSERT_NE(first, nullptr);
+        EXPECT_NE(first, native);
+        EXPECT_EQ(first->size(), Sizei(59, 79));
+        EXPECT_EQ(registeredMM8Portrait(hero, 55), first);
+        EXPECT_EQ(game_ui_player_faces[4][0], native);
+        EXPECT_THROW((void)registeredMM8Portrait(hero, -1), Exception);
+        EXPECT_THROW((void)registeredMM8Portrait(hero, 56), Exception);
+        hero.mm8Appearance->model.version++;
+        EXPECT_THROW((void)registeredMM8Portrait(hero, 0), Exception);
+        hero.mm8Appearance = RegisteredPaperdollFixture::choice();
+        EXPECT_EQ(registeredMM8Portrait(hero, 0), first);
+    });
+}
+
+GAME_TEST(MM8Paperdoll, DISABLED_RegisteredAppearanceCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_REGISTERED_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    const std::string before = std::string(stem) + "-native.png";
+    const std::string after = std::string(stem) + "-registered.png";
+    ASSERT_TRUE(isOffscreenCapturePath(before.c_str()));
+    ASSERT_TRUE(isOffscreenCapturePath(after.c_str()));
+    RegisteredPaperdollFixture fixture(game);
+    const int count = pParty->pCharacters[4].inventory.size();
+    writeOffscreenCapture(before.c_str(), drawOffscreenGameFrame(game, true));
+    fixture.select();
+    writeOffscreenCapture(after.c_str(), drawOffscreenGameFrame(game, true));
+    EXPECT_EQ(pParty->pCharacters[4].uCurrentFace, 0);
+    EXPECT_EQ(pParty->pCharacters[4].inventory.size(), count);
+    EXPECT_EQ(pParty->pCharacters[4].mm8Appearance, RegisteredPaperdollFixture::choice());
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
 }
 
 GAME_TEST(MM8Paperdoll, FifthCharacterAndAllThirtyFacesUseOrdinaryInventoryInput) {

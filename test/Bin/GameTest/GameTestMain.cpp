@@ -313,6 +313,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8DragonPromotions.DISABLED_VictoryCertificateCapture" ||
                filter == "MM8Paperdoll.DISABLED_OffscreenCapture" ||
                filter == "MM8Paperdoll.DISABLED_AppearanceContractCapture" ||
+               filter == "MM8Paperdoll.DISABLED_RegisteredAppearanceCapture" ||
                filter == "MM8Paperdoll.DISABLED_InventorySpellCapture" ||
                filter == "MM8Paperdoll.DISABLED_AllBodiesAndArmPosesAudit" ||
                filter == "MM8RegisteredCreation.DISABLED_AllCreationBodiesAudit" ||

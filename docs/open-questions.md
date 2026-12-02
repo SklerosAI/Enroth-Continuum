@@ -138,7 +138,8 @@ mandatory headless acceptance gates.
   fresh-process continuation with native appearances. Explicit starting-form opt-ins also reach the first map
   through the creation picker and retain their saved state through fresh-process promotion continuation. Arbitrary
   model providers remain open. Detached scene recipes now preserve pose/fit order and physical item picking, with
-  current-pose visibility checks. Live GPU integration, profile activation and appearance selection remain open. See
+  current-pose visibility checks. Live paperdoll projection and registered HUD portraits now consume exact selected
+  providers. Profile activation, appearance selection, creation and Inn art, and live equipment admission remain open. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit
   unavailable-body panels for the two extra face-table slots without supplied portrait or body art. Native item/pose/part
@@ -149,7 +150,7 @@ mandatory headless acceptance gates.
   with exploration controls hidden and drawing/picking aligned. Character-record dismissal retains native and
   configured recruit bodies, and the inventory spell-target frame shares the native bounds. Stats, Skills and Awards
   have native panel alignment, matching hover/click regions and inspected hidden captures. Complete per-item visual
-  fitting, platform scales, other inspection surfaces and registered-model rendering still need acceptance. See
+  fitting, platform scales, other inspection surfaces and fresh-process registered-model rendering still need acceptance. See
   [UICharacter.cpp](../src/GUI/UI/UICharacter.cpp) and [MM8 status](mm8-status.md).
 - **Vanilla runtime foundation.** The installed title-locked MM8 helper admits a RAM-only session preview. It has
   creation, movement, combat and ordinary services, with source work now covering dialogue recruitment. Full

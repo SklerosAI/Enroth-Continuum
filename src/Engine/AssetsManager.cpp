@@ -11,6 +11,7 @@
 #include "Engine/MM6/MM6SpriteArt.h"
 #include "Engine/Graphics/ImageLoader.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Graphics/Sprites.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -62,6 +63,7 @@ void AssetsManager::releaseAllTextures() {
         mm6ParticleDot->releaseRenderId();
     if (customPortraits)
         customPortraits->releaseRenderIds();
+    releaseMM8AppearanceTextures();
 
     ReloadFonts();
 }

@@ -1147,11 +1147,32 @@ shadows and exact equipped owners. Five fresh hidden native frames are byte-iden
 captures and are visually inspected. Style and scoped clang-tidy checks pass. Full-suite evidence belongs to the
 preceding tab-alignment checkpoint.
 
-GPU integration, selected-profile activation, appearance selection, live equipped-model admission and fresh-process
-registered-art acceptance remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+The live projection and graphics integration below consume these scenes. Selected-profile activation, appearance
+selection, live equipped-model admission and fresh-process registered-art acceptance remain open under CUSTOM-44.
+Installed apps and live profiles remain unchanged.
+
+## Registered paperdoll and HUD rendering
+
+Exact registered selections now draw projected model layers inside the native figure viewport and resolve their
+selected HUD portrait frames without changing native face IDs or native slot portrait caches. Drawing and item
+picking share the same owned projected pixels. Explicit thumbnails preserve icon proportions and full declared
+targets. Cache identity includes provider generation, exact versions, equipment owners and detail state. Stale
+selection or resource state cannot borrow an earlier item's target.
+
+The current checkpoint passes 1,941 unit tests and 410 regular MM8 tests without skips. Seven MM7 and 29 MM6
+controls pass. Style and scoped clang-tidy checks pass. A hidden native-GL comparison shows a human wire shadow
+displaying a registered Minotaur body and portrait with both arms and held equipment. Five native character-screen
+frames remain byte-identical to the preceding checkpoint and are visually inspected.
+
+These are copied provider fixtures and preset fitting checks. Selected-profile activation, appearance selection,
+creation and Inn art, live equipment admission and fresh-process registered-art acceptance remain open. The source
+build does not replace installed apps or alter live profiles.
 
 ## Source
 
+- [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),
+  [projected pixels and picking](../src/Engine/MM8/MM8AppearanceRaster.h),
+  [projection controls](../src/Engine/MM8/Tests/MM8AppearanceRaster_ut.cpp)
 - [Registered-model scene recipe and picking](../src/Engine/MM8/MM8AppearanceScene.h),
   [scene controls](../src/Engine/MM8/Tests/MM8AppearanceScene_ut.cpp)
 - [Character panel layout](../src/GUI/UI/MM8CharacterLayout.h),

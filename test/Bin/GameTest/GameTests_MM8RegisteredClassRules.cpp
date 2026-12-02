@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -725,6 +726,140 @@ GAME_TEST(MM8RegisteredClassRules, PromotionQueueRefusesResourceSessionBindingAn
             EXPECT_FALSE(queued.stillCurrent());
             EXPECT_FALSE(queued.commit());
             EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), registeredBaseIdentity());
+        }
+    });
+}
+
+GAME_TEST(MM8RegisteredClassRules, ExplicitNativeCreationResetClearsTheStagedFormAndRetainsNativeChoiceSemantics) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        const Character original = hero;
+        ScopeGuard restoreCharacter([&] { hero = original; });
+        const auto time = pParty->GetPlayingTime();
+        const auto gold = pParty->uNumGold;
+        for (bool registeredSource : {false, true}) {
+            for (int native = 0; native <= 12; native += 2) {
+                SCOPED_TRACE(fmt::format("sourceRegistered={} targetNative={}", registeredSource, native));
+                hero = original;
+                if (registeredSource)
+                    hero.mm8ClassForm = registeredBaseIdentity().form;
+                hero.uLevel = 7;
+                hero.experience = 4567;
+                hero.uSkillPoints = 23;
+                hero.uBirthYear = 1101;
+                hero.health = 1;
+                hero.mana = 2;
+                hero._stats.fill(37);
+                hero.setSkillValue(SKILL_FIRE, CombinedSkillValue(19, MASTERY_GRANDMASTER));
+                hero.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(11, MASTERY_MASTER));
+                hero.setSpellKnown(SPELL_FIRE_FIRE_BOLT, true);
+                const Character before = hero;
+                const Class target = *mm8::engineClass(native);
+                EXPECT_NO_THROW(hero.ChangeClass(target));
+                EXPECT_EQ(hero.classType, target);
+                EXPECT_FALSE(hero.mm8ClassForm);
+                EXPECT_EQ(hero.uBirthYear, 1152);
+                const auto &rules = mm8::classRules();
+                for (Attribute stat : allStatAttributes())
+                    EXPECT_EQ(hero._stats[stat], rules.startingStats[native][std::to_underlying(stat)].base);
+                for (int source = 0; source < mm8::kSkillCount; ++source) {
+                    const auto expected = rules.startingSkills[native / 2][source] == 2 ? CombinedSkillValue::novice() : CombinedSkillValue::none();
+                    EXPECT_EQ(hero.getSkillValue(*mm8::engineSkill(source)), expected);
+                }
+                EXPECT_EQ(hero.health, hero.GetMaxHealth());
+                EXPECT_EQ(hero.mana, hero.GetMaxMana());
+                EXPECT_EQ(hero.uLevel, before.uLevel);
+                EXPECT_EQ(hero.experience, before.experience);
+                EXPECT_EQ(hero.uSkillPoints, before.uSkillPoints);
+                EXPECT_EQ(hero.uCurrentFace, before.uCurrentFace);
+                EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
+                EXPECT_EQ(hero.bHaveSpell, before.bHaveSpell);
+                EXPECT_EQ(hero.mm8KnownSpells, before.mm8KnownSpells);
+                EXPECT_EQ(hero.inventory.size(), before.inventory.size());
+                EXPECT_EQ(hero._statBonuses, before._statBonuses);
+                EXPECT_EQ(pParty->GetPlayingTime(), time);
+                EXPECT_EQ(pParty->uNumGold, gold);
+            }
+        }
+    });
+}
+
+static void expectCreationResetUnchanged(const Character &actual, const Character &before) {
+    EXPECT_EQ(actual.classType, before.classType);
+    EXPECT_EQ(actual.mm8ClassForm, before.mm8ClassForm);
+    EXPECT_EQ(actual.uBirthYear, before.uBirthYear);
+    EXPECT_EQ(actual._stats, before._stats);
+    EXPECT_EQ(actual._statBonuses, before._statBonuses);
+    EXPECT_EQ(actual.pActiveSkills, before.pActiveSkills);
+    EXPECT_EQ(actual.mm8ActiveSkills, before.mm8ActiveSkills);
+    EXPECT_EQ(actual.health, before.health);
+    EXPECT_EQ(actual.mana, before.mana);
+    EXPECT_EQ(actual.uLevel, before.uLevel);
+    EXPECT_EQ(actual.experience, before.experience);
+    EXPECT_EQ(actual.uSkillPoints, before.uSkillPoints);
+    EXPECT_EQ(actual.name, before.name);
+    EXPECT_EQ(actual.mm8Biography, before.mm8Biography);
+    EXPECT_EQ(actual.mm8RosterReceiptBit, before.mm8RosterReceiptBit);
+    EXPECT_EQ(actual.uCurrentFace, before.uCurrentFace);
+    EXPECT_EQ(actual.uVoiceID, before.uVoiceID);
+    EXPECT_EQ(actual.uSex, before.uSex);
+    EXPECT_EQ(actual.bHaveSpell, before.bHaveSpell);
+    EXPECT_EQ(actual.mm8KnownSpells, before.mm8KnownSpells);
+    EXPECT_EQ(actual.inventory.size(), before.inventory.size());
+    EXPECT_EQ(actual.timeToRecovery, before.timeToRecovery);
+    for (int condition = std::to_underlying(CONDITION_FIRST); condition <= std::to_underlying(CONDITION_LAST); ++condition)
+        EXPECT_EQ(actual.conditions.get(static_cast<Condition>(condition)), before.conditions.get(static_cast<Condition>(condition)));
+    for (auto entry : before.inventory.entries()) {
+        const auto retained = actual.inventory.entry(entry.index());
+        ASSERT_TRUE(retained);
+        EXPECT_EQ(retained->itemId, entry->itemId);
+        EXPECT_EQ(retained.zone(), entry.zone());
+        EXPECT_EQ(retained.slot(), entry.slot());
+        EXPECT_EQ(retained.geometry(), entry.geometry());
+    }
+}
+
+GAME_TEST(MM8RegisteredClassRules, InvalidNativeCreationResetOrMissingProviderLeavesTheRegisteredSourceUntouched) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto withoutCatalog = registeredClassProvider(false);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    game.runGameRoutine([&] {
+        auto &hero = pParty->pCharacters[0];
+        const Character original = hero;
+        ScopeGuard restoreCharacter([&] { hero = original; });
+        hero.mm8ClassForm = registeredBaseIdentity().form;
+        hero.uBirthYear = 1101;
+        hero.health = 17;
+        hero.mana = 8;
+        hero._stats.fill(37);
+        hero.setSkillValue(SKILL_FIRE, CombinedSkillValue(19, MASTERY_GRANDMASTER));
+        const Character before = hero;
+        for (Class target : {CLASS_KNIGHT, CLASS_MM8_LICH, CLASS_MM8_CHAMPION, CLASS_MM8_DRAGON, CLASS_MM8_GREAT_WYRM}) {
+            SCOPED_TRACE(std::to_underlying(target));
+            EXPECT_THROW(hero.ChangeClass(target), std::runtime_error);
+            expectCreationResetUnchanged(hero, before);
+        }
+        {
+            std::swap(engine->_mm8SessionResources, withoutCatalog);
+            ScopeGuard restoreProvider([&] { std::swap(engine->_mm8SessionResources, withoutCatalog); });
+            EXPECT_THROW(hero.ChangeClass(CLASS_MM8_NECROMANCER), Exception);
+            expectCreationResetUnchanged(hero, before);
+        }
+        {
+            auto selected = std::move(engine->_mm8SessionResources);
+            ScopeGuard restoreProvider([&] { engine->_mm8SessionResources = std::move(selected); });
+            EXPECT_THROW(hero.ChangeClass(CLASS_MM8_NECROMANCER), Exception);
+            expectCreationResetUnchanged(hero, before);
         }
     });
 }

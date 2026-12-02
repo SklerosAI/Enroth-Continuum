@@ -7,6 +7,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -3391,14 +3392,19 @@ void Character::ChangeClass(Class cls) {
         const int native = requireMM8Class(cls);
         if (!mm8::isStartingClass(native))
             throw std::runtime_error("Invalid MM8 starting class choice");
-        classType = cls;
-        uBirthYear = 1152; // ResetStartingPlayer, MM8-Rel.exe 0x4921C1.
+        // Explicit native creation reset, separate from promotion. Resolve/refill only after clearing the staged form.
+        auto staged = std::make_unique<Character>(*this);
+        staged->classType = cls;
+        staged->mm8ClassForm.reset();
+        staged->uBirthYear = 1152; // ResetStartingPlayer, MM8-Rel.exe 0x4921C1.
         const auto &codes = mm8::classRules().startingSkills[native / 2];
         for (int source = 0; source < mm8::kSkillCount; ++source)
-            setSkillValue(*mm8::engineSkill(source), codes[source] == 2 ? CombinedSkillValue::novice() : CombinedSkillValue::none());
-        SetInitialStats();
-        health = GetMaxHealth();
-        mana = GetMaxMana();
+            staged->setSkillValue(*mm8::engineSkill(source), codes[source] == 2 ? CombinedSkillValue::novice() : CombinedSkillValue::none());
+        staged->SetInitialStats();
+        staged->health = staged->GetMaxHealth();
+        staged->mana = staged->GetMaxMana();
+        static_assert(std::is_nothrow_move_assignable_v<Character>);
+        *this = std::move(*staged);
         return;
     }
     if (engine->gameTitle() == GameTitle::MM6) {

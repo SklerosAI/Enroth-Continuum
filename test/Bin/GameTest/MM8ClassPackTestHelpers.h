@@ -18,6 +18,7 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/MM8/MM8SessionResources.h"
 
 namespace pack_test {
 

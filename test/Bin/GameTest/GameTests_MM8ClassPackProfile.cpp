@@ -19,6 +19,7 @@
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8SessionCompatibility.h"
 #include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Snapshots/MM8ClassFormState.h"
 #include "Engine/Snapshots/MM8ExtendedRoster.h"

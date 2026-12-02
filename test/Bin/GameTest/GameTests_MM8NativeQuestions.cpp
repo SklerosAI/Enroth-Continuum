@@ -27,6 +27,7 @@
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/HostilityTable.h"

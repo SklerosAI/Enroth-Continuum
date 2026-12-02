@@ -413,6 +413,11 @@ void endMM8NpcConversation(uint64_t generation) {
         mm8ActiveConversation = 0;
 }
 
+bool isMM8NpcConversationSuperseded(uint64_t generation) {
+    return engine && engine->gameTitle() == GameTitle::MM8 && generation && mm8ActiveConversation &&
+        generation != mm8ActiveConversation;
+}
+
 static int mm8NpcTopicEvent(const NPCData &npc, int topicSlot) {
     const std::array<unsigned int, 6> events = {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
         npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};

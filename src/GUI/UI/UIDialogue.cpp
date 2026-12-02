@@ -94,6 +94,8 @@ void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor) {
     desc.icon = assets->getIcon(fmt::format("npc{:0{}}", pNPCInfo->portraitId, engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
     desc.npc = pNPCInfo;
 
+    if (engine->gameTitle() == GameTitle::MM8)
+        houseNpcs.clear(); // Publish exactly the new street subject before an older window's destructor can run.
     houseNpcs.push_back(desc);
 
     // TODO(Nik-RE-dev): this looks like checks for NPC that only talk if party has enough fame
@@ -193,7 +195,10 @@ GUIWindow_Dialogue::GUIWindow_Dialogue(DialogWindowType type) : GUIWindow(WINDOW
 }
 
 GUIWindow_Dialogue::~GUIWindow_Dialogue() {
+    const bool superseded = isMM8NpcConversationSuperseded(_mm8ConversationGeneration);
     endMM8NpcConversation(_mm8ConversationGeneration);
+    if (superseded)
+        return; // A newer concrete MM8 owner already published its speaker, portraits, screen and selection.
     cancelMM8RecruitmentOffer();
     houseNpcs.clear();
 

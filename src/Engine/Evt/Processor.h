@@ -52,6 +52,8 @@ bool isCurrentMM8NpcTopicContext(const EvtContext &context);
 /** Concrete NPC window owners begin/end copied epochs. An older owner's close cannot end a newer conversation. */
 uint64_t beginMM8NpcConversation();
 void endMM8NpcConversation(uint64_t generation);
+/** Read-only teardown check. Only a different nonzero active MM8 epoch supersedes an old concrete owner. */
+bool isMM8NpcConversationSuperseded(uint64_t generation);
 /** Captures an NPC resume receipt only while the actual validated event dispatch is active. */
 EvtContinuation makeEvtContinuation(EvtContext context, int step);
 

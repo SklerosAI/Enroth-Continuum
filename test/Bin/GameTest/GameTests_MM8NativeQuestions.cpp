@@ -16,22 +16,28 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIDialogues.h"
+#include "GUI/GUIProgressBar.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/NPCTopics.h"
 #include "GUI/UI/UIBranchlessDialogue.h"
 #include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UISaveLoad.h"
 
 #include "Io/KeyboardInputHandler.h"
 
@@ -529,6 +535,7 @@ GAME_TEST(MM8NativeQuestions, DISABLED_NativePromptTypedRowAndReplyCapture) {
     ASSERT_NE(replyPath, nullptr);
     ASSERT_TRUE(isOffscreenCapturePath(promptPath));
     ASSERT_TRUE(isOffscreenCapturePath(replyPath));
+    ASSERT_NE(std::string_view(promptPath), std::string_view(replyPath));
     prepareNativeQuestionJourney(game);
     openNativeQuestion(game, 0);
     const std::string answer = nativeAnswer(0, false);
@@ -541,4 +548,157 @@ GAME_TEST(MM8NativeQuestions, DISABLED_NativePromptTypedRowAndReplyCapture) {
     writeOffscreenCapture(replyPath, drawOffscreenGameFrame(game, true));
     EXPECT_FALSE(window->isVisible());
     EXPECT_FALSE(window->grabsMouse());
+}
+
+static void finishNativeQuestionProfileLoad(EngineController &game) {
+    bool observed = false;
+    for (int frame = 0; frame < 600; ++frame) {
+        observed |= pGameLoadingUI_ProgressBar->IsActive();
+        if (observed && !pGameLoadingUI_ProgressBar->IsActive() && !(engineFlags & ENGINE_SKIP_NEXT_USER_INPUT)) {
+            game.tick(2);
+            ASSERT_EQ(current_screen_type, SCREEN_GAME);
+            return;
+        }
+        game.tick();
+    }
+    throw Exception("Native question profile did not settle at ordinary loaded input");
+}
+
+static void loadNativeQuestionProfile(EngineController &game, std::string_view name) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, name, &SavegameSlot::fileName);
+    ASSERT_NE(found, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    finishNativeQuestionProfileLoad(game);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, name);
+    const auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), name,
+        engine->_mm8SessionResources->view());
+    ASSERT_TRUE(candidate);
+    EXPECT_FALSE(candidate->fromBackup); // Never silently accept a missing/invalid primary through the old backup.
+}
+
+static void saveNativeQuestionProfile(EngineController &game, bool firstSave) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    ASSERT_EQ(pGUIWindow_BranchlessDialogue, nullptr); // Persist completed replies, never transient input/lease state.
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
+    if (!firstSave)
+        ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, "save000.mm8");
+    game.pressGuiButton("SaveMenu_Save");
+    if (firstSave) {
+        game.tick(3);
+        game.pressAndReleaseKey(PlatformKey::KEY_Q);
+        game.tick();
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    }
+    game.tick(8);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(ufs->exists("saves/save000.mm8"));
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, "save000.mm8");
+}
+
+static void expectNativeQuestionProfileCheckpoint(bool complete) {
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d35.blv"));
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    EXPECT_EQ(pParty->pCharacters.rosterSize(), 50u);
+    EXPECT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
+    EXPECT_FALSE(pParty->pCharacters[0].mm8ClassForm);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(94)]);
+    EXPECT_EQ(pParty->_questBits[static_cast<QuestBit>(95)], complete);
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(96)]); // The last native answer takes the direct completion path.
+    for (int bit : {47, 48, 50, 52, 54, 97, 220})
+        EXPECT_EQ(pParty->_questBits[static_cast<QuestBit>(bit)], complete);
+    EXPECT_EQ(pParty->_questBits[static_cast<QuestBit>(46)], !complete);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(98)]);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(235)]);
+    for (int note = 10; note <= 16; ++note)
+        EXPECT_EQ(pParty->hasAutonote(note), complete ? note == 13 : note == 10);
+    EXPECT_EQ(pParty->PartyTimes.HistoryEventTimes[15].isValid(), complete);
+    EXPECT_EQ(currentLocationInfo().reputation, 37);
+    expectRestoredQuestionTopics();
+    EXPECT_EQ(countNativeQuestionRewards(), complete ? 1 : 0);
+    if (complete) {
+        bool backed = false;
+        const auto inspect = [&](const Item &item) {
+            if (item.itemId == questionReward) {
+                EXPECT_TRUE(item.mm8RawRecord);
+                if (item.mm8RawRecord)
+                    EXPECT_EQ(item.mm8RawRecord->rawDword(MM8ItemDword::NUMBER), std::to_underlying(questionReward));
+                backed |= item.mm8RawRecord.has_value();
+            }
+        };
+        inspect(pParty->pPickedItem);
+        for (const auto &character : pParty->pCharacters.roster())
+            for (const auto item : character.inventory.entries())
+                inspect(*item);
+        EXPECT_TRUE(backed);
+    }
+}
+
+GAME_TEST(MM8NativeQuestions, DISABLED_WriteQuestionProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    prepareNativeQuestionJourney(game);
+    saveNativeQuestionProfile(game, true); // Earlier native checkpoint becomes the independently retained .bak.
+    openNativeQuestion(game, 0);
+    typeNativeQuestionText(game, nativeAnswer(0, false));
+    submitNativeQuestion(game);
+    expectNativeQuestionProfileCheckpoint(false);
+    saveNativeQuestionProfile(game, false);
+    EXPECT_TRUE(ufs->exists("saves/save000.mm8.bak"));
+    expectNativeQuestionProfileCheckpoint(false);
+}
+
+GAME_TEST(MM8NativeQuestions, DISABLED_ContinueQuestionProfile) {
+    loadNativeQuestionProfile(game, "save000.mm8");
+    expectNativeQuestionProfileCheckpoint(false);
+    NativeQuestionProgress expected;
+    std::array<bool, 3> solved = {true, false, false};
+    for (size_t question : {size_t{1}, size_t{2}}) {
+        openNativeQuestion(game, question);
+        typeNativeQuestionText(game, nativeAnswer(question, true));
+        submitNativeQuestion(game);
+        addNativeSolvedProgress(&expected, question, solved);
+        expectNativeQuestionProgress(expected);
+        solved[question] = true;
+    }
+    expectNativeQuestionProfileCheckpoint(true);
+    game.goToGame();
+    ASSERT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(8);
+    ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
+    const auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "quicksave0.mm8",
+        engine->_mm8SessionResources->view());
+    ASSERT_TRUE(candidate);
+    EXPECT_FALSE(candidate->fromBackup);
+    expectNativeQuestionProfileCheckpoint(true);
+}
+
+GAME_TEST(MM8NativeQuestions, DISABLED_VerifyQuestionProfile) {
+    loadNativeQuestionProfile(game, "quicksave0.mm8");
+    expectNativeQuestionProfileCheckpoint(true);
+    const auto history = pParty->PartyTimes.HistoryEventTimes[15];
+    enterAuthoredQuestionHouse(game);
+    const NativeQuestionProgress expected;
+    for (int repeat = 0; repeat < 2; ++repeat) {
+        chooseNativeQuestionTopic(game, 171);
+        EXPECT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+        const auto &reply = engine->_globalEventMap.instruction(171, 7);
+        EXPECT_EQ(current_npc_text, pNPCTopics.at(reply.data.text_id - 1).pText);
+        expectNativeQuestionProgress(expected);
+        expectNativeQuestionProfileCheckpoint(true);
+        EXPECT_EQ(pParty->PartyTimes.HistoryEventTimes[15], history);
+    }
+    // Deliberately no save: the private driver verifies both writer primary/backup and this quicksave byte-for-byte.
 }

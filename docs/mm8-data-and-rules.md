@@ -286,25 +286,26 @@ provisional until a native MM8 save is inspected.
 | Item | MM8 | Parsing | Execution |
 | --- | --- | --- | --- |
 | MoveToMap | House ID is 16-bit | Read | Shared handler |
-| IsActorKilled and its topic form | One more byte before the jump target, counting invisible actors as dead | Read into `invisible_as_dead` | Refused for MM8 |
+| IsActorKilled and its topic form | One more byte before the jump target, counting invisible actors as dead | Read into `invisible_as_dead` | MM8 actor predicate |
 | InputString | The question layout MM6 already has | Read into `question_descr` | Refused for MM8 |
-| SummonItem | First operand is an item ID, including random-item codes | Read into `item` | Refused for MM8 |
-| StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Layouts from MMExtension | Read, refused in other titles | Refused for MM8 |
-| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Racial skills, Regeneration and "Players" (`Add` recruits) refused for MM8 |
-| Character selector | 0 to 4 are the five members, then all, random and current | Translated by `mm8EvtTarget` | A fifth member is refused until the party has one |
-| ChangeEvent | Piecewise decoration-to-event mapping, see the note in [EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp) | Read | Refused for MM8 |
-| ToggleIndoorLight | Light group | Read | Refused for MM8 |
+| SummonItem | First operand is an item ID, including random-item codes | Read into `item` | MM8 item generation and native item binding |
+| StopAnimation, CheckItemsCount, RemoveItems, SpecialJump, IsTotalBountyHuntingAwardInRange, IsNPCInParty | Title-owned layouts | Read, refused in other titles | Explicit MM8 handlers |
+| Variable IDs | Skills in MM8's numbering, then MM7's numbers plus two | Translated by `mm8EvtVariable` | Skill storage and explicit roster membership/recruit/dismiss dispatch |
+| Character selector | 0 to 4 are the five slots, then all, random and current | Translated by `mm8EvtTarget` | Occupied targets, with an explicit empty fixed-slot policy below |
+| ChangeEvent | Piecewise decoration-to-event mapping | Read | Native decoration-state mapping |
+| ToggleIndoorLight | Light group | Read | Group-wide MM8 dispatch |
 
 [MM8EvtDialect.h](../src/Engine/Evt/MM8EvtDialect.h) holds the translations. Skill numbers go through
 `mm8::engineSkill` in [MM8Skills.h](../src/Engine/MM8/MM8Skills.h). Unsupported execution throws if reached.
-Parsing alone never certifies the MM8 handlers. General MM8 startup remains refused. A restricted headless GameTest
-path exercises the first-map creation/walk/house session with native data and RAM-only user data.
+Parsing alone never certifies the MM8 handlers. The [status page](mm8-status.md) owns executed coverage. General MM8
+admission remains closed. The title-locked source helper supports an explicitly selected isolated native profile,
+while the installed preview remains RAM-only.
 
 MM8 keeps MM7's split of the hundred map-block variables into 75 map variables and 25 decoration variables. Its
 Compare path maps variables 125 to 224 to map-variable byte `v - 125`, and decoration state starts at byte 75
 (`0x44F66C`). So the plus-two shift translates every map-block variable, decoration ones included.
 
-[MM8EvtRules.h](../src/Engine/Evt/MM8EvtRules.h) holds MM8's rules for the refused opcodes, read from MM8-Rel.exe's
+[MM8EvtRules.h](../src/Engine/Evt/MM8EvtRules.h) holds MM8's special opcode rules, read from MM8-Rel.exe's
 event interpreter (jump table at `0x446744`). A decoration's event byte is piecewise: events 268 to 289 are states 0
 to 21 and events 531 to 570 are states 23 to 62 (`0x44F5B2`, `0x44F614`). SummonItem rolls a random item of kind
 `code % 1000` at level `code / 1000` when the code is above 1000, and marks the item identified. InputString answers
@@ -315,7 +316,21 @@ when its extra byte is set. CheckItemsCount counts an equipped item only when it
 RemoveItems takes the held item, then each member's backpack and equipment in order. The bounty range compares
 unsigned. IsNPCInParty checks whether a roster character can act, not whether it is in the party. The "Players"
 variable compares party membership, `Add` recruits into the first free slot and sets quest bit `400 + index`, and
-`Subtract` takes a party slot. SpecialJump launches the party as sprite object 570 and stays refused.
+`Subtract` takes a party slot. SpecialJump launches the party as sprite object 570. Its runtime and session owners
+retain carried motion until collision or native input release.
+
+Empty fixed slots default to no character recipient under `gameplay.fix_mm8_empty_event_targets`. Disabling the fix
+selects native storage record zero, including an inactive record, matching the original executable's fallback. It
+never substitutes the first occupied identity. Party-owned operations retain one dispatch even when a corrected
+fixed slot is empty. Character rewards, class changes and experience do not gain phantom recipients. Inactive
+compatibility recipients skip portrait animation while retaining the operation's sound and state effects.
+
+Native NPC topic dispatch carries copied NPC/topic identity, the actual house or street surface, map and
+resource/session/conversation generations. Visibility and selection validate that provenance. A pending PressAnyKey
+or indoor entry/exit window owns a private single-use continuation receipt. It records the live state at yield
+without rewriting the selected topic's origin. Cancellation retires the receipt, and confirmation validates and
+consumes it before event or placement effects. The [architecture](mm8-architecture.md#event-and-dialogue-ownership)
+describes this boundary. InputString remains separate work.
 
 ## Identity spaces
 

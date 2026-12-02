@@ -286,17 +286,26 @@ An MM8 event dialect owns framing, operands, player selectors, variables and opc
 instruction model only after interpreting that dialect. Add MM8 operations to explicit dispatch, with original-game
 behavior and tests. Do not feed unsupported operations into the MM7 default case or silently skip a loaded quest.
 
-The existing `ChangeEvent` comment describes MM8's piecewise decoration mapping from another platform and explicitly
-does not prove PC parity. Verify it against the owned executable and actual event uses. Persist the matching
-decoration state with maps. Similar scrutiny applies to NPC-party queries, item-count/removal commands, input strings,
-special jumps, date timers and animation operations.
+The MM8 handler uses the native piecewise decoration-state mapping. NPC-party queries, item-count/removal commands,
+special jumps, date timers and animation operations also use explicit title-owned handlers. Their source presence
+and executed controls are distinct from complete authored-content coverage. InputString remains a separate gate.
 
-Variable translation also owns storage identity. The current engine separates 75 map bytes and 125 decoration
-bytes. MM8's reported event-variable range includes 100 map variables. Verify the native backing-state partition,
-then test the boundary around map variables 74, 75 and 99 alongside decoration changes and save/return. Renumbering
-an enum alone must not alias two different owners inside the same 200-byte wire block.
-If the native engine intentionally shares a byte between script and decoration access, preserve and test that
-alias explicitly instead of imposing a new partition.
+Variable translation owns storage identity. MM8's hundred event-variable IDs address a block of 75 map bytes and
+25 decoration bytes. Its final 25 IDs intentionally share decoration storage. The runtime keeps that alias instead
+of adding a competing map-variable owner.
+
+### Event and dialogue ownership
+
+MM8 native NPC selection builds a copied event context from the actual NPC, selected topic and current street or
+house window. Map, topic slot/event, NPC house and resource/session/conversation generations form the execution
+boundary. A detached NPC copy, stale window or arbitrary later step cannot enter the ordinary dispatch path.
+
+Only an active validated dispatch can mint a native NPC continuation receipt. The selected provenance remains
+immutable, while the receipt independently records the live state at the yield. Authored topic or house changes
+before a prompt therefore remain valid. The concrete branchless-dialogue and indoor entry/exit windows claim their
+own private receipts. A claim can be consumed once and is retired on cancellation. Confirmation validates the
+receipt before any continuation, destination, placement or map effects. Chained prompts create fresh receipts.
+This mechanism does not persist an open dialogue or admit custom quest bindings.
 
 World persistence owns active and parked map deltas. Map departure, return, respawn, autosave and fresh load must all
 use the same captured state. Include faces, decorations, doors, chests, actors, ground items, generated NPC links,

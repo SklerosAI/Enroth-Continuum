@@ -21,6 +21,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8SessionBacking.cpp
         MM8SessionSchema.cpp
         MM8ForkState.cpp
+        MM8ClassFormState.cpp
         MM8ExtendedRoster.cpp
         MM8ExtendedSession.cpp
         MM8FreshPartyCapture.cpp
@@ -75,6 +76,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8SessionBacking.h
         MM8SessionSchema.h
         MM8ForkState.h
+        MM8ClassFormState.h
         MM8ExtendedRoster.h
         MM8ExtendedSession.h
         MM8FreshPartyCapture.h
@@ -122,7 +124,7 @@ if(OE_BUILD_TESTS)
         Tests/MM8PartyServices_ut.cpp
         Tests/MM8SessionSchema_ut.cpp
         Tests/MM8SessionResources_ut.cpp
-        Tests/MM8ForkState_ut.cpp
+        Tests/MM8ForkState_ut.cpp Tests/MM8ClassFormState_ut.cpp
         Tests/MM8ExtendedRoster_ut.cpp
         Tests/MM8ExtendedSession_ut.cpp
         Tests/MM8MapPreflight_ut.cpp

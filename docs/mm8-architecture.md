@@ -514,6 +514,16 @@ owner whose provider, instance or definition version is unavailable cannot silen
 backup. Malformed wire and cross-owner corruption retain read-only valid-backup recovery. Neither refusal nor
 recovery rewrites the selected files or publishes a partial live session.
 
+The detached class-form catalog owns selected native rules and registered definitions independently of character
+storage. Native shadow bytes remain exact native class IDs, while registered identity is a separate namespaced value.
+Class artifact eligibility, appearance shape, resistance getter sentinels, incoming high-resistance behavior and primary
+attack mode are distinct policies. Native getter sentinel65000 does not universally imply damage immunity.
+
+`MM8ClassFormState` supplies an independent bounded class-binding codec with complete retained-instance coverage
+when present. The native/custom identity distinction and exact form version survive manifest order changes. Its pure
+pairing validator does not enable a required session feature. Live class attachment, producer-schema integration and
+rule-dependent staged publication remain open.
+
 `MM8Currency` interprets carried and bank balances as native unsigned 32-bit words while preserving the shared
 signed storage layout. Native setters retain all bits, addition wraps and generic TakeGold saturates to zero.
 EVT Compare instead compares signed word interpretations; EVT Subtract uses unsigned affordability and leaves

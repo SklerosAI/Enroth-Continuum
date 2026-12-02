@@ -126,6 +126,24 @@ must refuse without changing the selected save. Native parity checks cover all s
 acceptance route must additionally cover purchase, mastery, books, casting, level-up, equipment, promotion and
 fresh-process continuation with the registered rules.
 
+### Detached class-form foundations
+
+`MM8ClassForms` provides a copied immutable catalog with stable form IDs and versions, a checked native storage
+shadow and complete resolved rules. Native forms remain the sixteen original identities. Registered forms carry
+explicit growth, skill ceilings, training factor, artifact policy, resistance getter/damage policies and attack mode.
+Appearance restrictions remain separate. Promotion edges name exact native or registered targets and preserve current
+vitals. Unknown policies, invalid references and cyclic promotion graphs refuse the whole catalog.
+
+The detached `ec8forms.bin` codec distinguishes explicit native identity from a registered form sharing its storage
+shadow. When required, its rows cover every retained instance, including inactive native and additional bodies.
+Complete copied contexts validate identity, storage shadow and exact catalog version before replacing an output.
+Missing optional state produces no inferred assignments. Bounded decoding, required-owner pairing and all-or-nothing
+validation have pure controls.
+
+These helpers do not yet register a playable class or attach class state to live characters. The session schema,
+resource loader, calculations, teachers, promotion actions and durable session publication still need their complete
+integration before any class manifest is admitted. Native-compatible recruits remain the currently available path.
+
 ### Explicit admission into an existing campaign
 
 Loading a larger manifest does not append its new instances. At an Adventurer's Inn, **New configured recruits**

@@ -325,3 +325,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   UI and session owners, with separate signed EVT comparisons and checked RandomGold edge handling.
 - 2026-12-01: MM8 trainer, Arena, unsigned-currency and existing-campaign recruit admission integrate with passing
   regular MM8, periodic unit/MM7, focused MM6 and fresh-profile continuation controls.
+- 2026-12-01: Detached MM8 class-form rules and complete retained class bindings integrate with native parity,
+  bounded ownership and promotion-graph controls. Live class registration remains open.

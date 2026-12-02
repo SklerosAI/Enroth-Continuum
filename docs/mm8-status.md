@@ -464,6 +464,20 @@ controls without skips. The broader MM6 run was interrupted and is not counted a
 CLI refusal controls also pass. Private receipts and rolling progress captures remain on the external development
 volume. The installed preview, original-save compatibility and full-campaign acceptance remain unchanged.
 
+
+### Registered class foundations
+
+The central source builds the detached immutable class-form catalog and complete retained class-binding codec.
+Seventeen new pure cases cover native16 rules, appearance/trait separation, shadow counterexamples, copied lifetime,
+promotion graph validation, exact identity/version coverage, wire bounds, alias safety and required-owner pairing.
+All 1,714 unit cases pass in one run with local references enabled and no skips. The integration also passes 36
+focused units and 12 regular MM8 guild/trainer/recruit controls. The full helpers build within the disk/memory floors,
+and progress captures continue in the external rolling pool.
+
+The source still admits native-compatible custom recruits only. Class manifests, live class-rule consumers, promotion
+transactions and required class-state session publication remain open. These foundations do not close arbitrary class
+or model registration, original native-save continuation, installed acceptance or the complete campaign.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)

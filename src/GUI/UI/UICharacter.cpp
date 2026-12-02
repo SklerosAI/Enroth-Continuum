@@ -1827,13 +1827,67 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
     _focusedSkill = firstRow < buttons.size() ? static_cast<Skill>(buttons[firstRow]->msg_param) : SKILL_INVALID;
 }
 
+static std::string plainMM8StatsHeader(std::string text) {
+    for (char &c : text)
+        if (static_cast<unsigned char>(c) < 32 || c == 127)
+            c = ' ';
+    return text;
+}
+
+static std::string fittedMM8StatsTitle(const Character &player, GUIFont *font, int width) {
+    if (width <= 0)
+        return {};
+    std::string name = plainMM8StatsHeader(player.name);
+    std::string title = plainMM8StatsHeader(localization->className(player));
+    const auto combined = [&](std::string_view fittedName, std::string_view fittedTitle) {
+        return plainMM8StatsHeader(NameAndTitle(fittedName, fittedTitle));
+    };
+    const auto fits = [&](const std::string &text) {
+        return font->GetLineWidth(fmt::format("{::}{}\f00000", ui_character_header_text_color.tag(), text)) <= width;
+    };
+    std::string result = combined(name, title);
+    if (fits(result))
+        return result;
+
+    // Keep the complete resolved class label when shortening only the character name can make room.
+    do {
+        if (!name.empty())
+            name.pop_back();
+        result = combined(name + "...", title);
+        if (fits(result))
+            return result;
+    } while (!name.empty());
+    if (fits(title))
+        return title; // A narrow localization may leave room for the class but no name/connector.
+    while (!title.empty()) {
+        title.pop_back();
+        result = title + "..."; // Preserve class glyphs rather than spending space on an empty name/connector.
+        if (fits(result))
+            return result;
+    }
+    result = "...";
+    while (!result.empty() && !fits(result))
+        result.pop_back();
+    return result;
+}
+
 void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
     render->DrawQuad2D(ui_character_stats_background, {8, 8});
 
+    std::string title = NameAndTitle(*player);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto points = fmt::format("{}: {}", localization->str(LSTR_SKILL_POINTS), player->uSkillPoints);
+        // The shared font measures right-justified text from the last digit of its margin and subtracts one pixel.
+        const auto suffix = fmt::format("0{}: {::}{}\f00000\n", localization->str(LSTR_SKILL_POINTS),
+            player->uSkillPoints ? ui_character_bonus_text_color.tag() : ui_character_default_text_color.tag(), player->uSkillPoints);
+        const int pointsWidth = std::max(assets->pFontArrus->GetLineWidth(points), assets->pFontArrus->GetLineWidth(suffix) + 1);
+        const int width = pGUIWindow_CurrentMenu->frameRect.w - 180 - pointsWidth - 8 - 26;
+        title = fittedMM8StatsTitle(*player, assets->pFontArrus.get(), width);
+    }
     auto str1 =
         fmt::format("{::}{}\f00000\r180{}: {::}{}\f00000\n\n\n",
                     ui_character_header_text_color.tag(),
-                    NameAndTitle(*player),
+                    title,
                     localization->str(LSTR_SKILL_POINTS),
                     player->uSkillPoints ? ui_character_bonus_text_color.tag() : ui_character_default_text_color.tag(),
                     player->uSkillPoints);

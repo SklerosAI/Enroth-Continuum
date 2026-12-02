@@ -6,11 +6,13 @@
 #include "MM8ClericPromotionTestHelpers.h"
 
 #include "Engine/EngineCallObserver.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8EventFeedback.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "GUI/MM8HudLayout.h"
+#include "GUI/GUIFont.h"
 #include "GUI/UI/UICharacter.h"
 #include "Io/KeyboardActionMapping.h"
 #include "OffscreenCaptureForTest.h"
@@ -99,7 +101,96 @@ void expectUnchanged(const std::vector<Subject> &before) {
     }
 }
 
+std::string withoutHeaderColors(std::string_view text) {
+    std::string result;
+    for (size_t index = 0; index < text.size(); ++index) {
+        if (text[index] == '\f') {
+            EXPECT_LE(index + 6, text.size());
+            index += 5;
+        } else {
+            result += text[index];
+        }
+    }
+    return result;
+}
+
+std::string expectHeaderBounds(const std::vector<DrawnText> &drawn, bool fullClass) {
+    const auto line = std::find_if(drawn.rbegin(), drawn.rend(), [](const DrawnText &text) {
+        return text.position == Pointi(26, 18) && text.text.find("\r180") != std::string::npos;
+    });
+    EXPECT_NE(line, drawn.rend());
+    if (line == drawn.rend())
+        return {};
+    const auto marker = line->text.find("\r180");
+    const auto title = withoutHeaderColors(std::string_view(line->text).substr(0, marker));
+    const auto points = withoutHeaderColors(std::string_view(line->text).substr(marker + 4,
+        line->text.find('\n', marker) - marker - 4));
+    const auto &body = pParty->activeCharacter();
+    EXPECT_EQ(points, fmt::format("{}: {}", localization->str(LSTR_SKILL_POINTS), body.uSkillPoints));
+    for (char c : title)
+        EXPECT_TRUE(static_cast<unsigned char>(c) >= 32 && c != 127);
+    auto *font = assets->pFontArrus.get();
+    const auto frame = pGUIWindow_CurrentMenu->frameRect;
+    // Match actual DrawText coordinates, including its last margin digit and color-suffixed glyph spacing.
+    const int pointsLeft = frame.x + frame.w - 1 - 180 - font->GetLineWidth(std::string_view(line->text).substr(marker + 3));
+    EXPECT_LE(line->position.x + font->GetLineWidth(std::string_view(line->text).substr(0, marker)) + 8, pointsLeft);
+    if (fullClass)
+        EXPECT_NE(title.find(localization->className(body)), std::string::npos);
+    return title;
+}
+
+std::unique_ptr<MM8SessionResourceBundle> headerProvider(std::string_view name) {
+    const auto &resources = engine->_mm8SessionResources->view();
+    std::vector<mm8::ClassFormDefinition> definitions;
+    for (const auto &identity : {base(), promoted(), honorary(), unbound()})
+        definitions.push_back(resources.classForms->resolve(identity.nativeShadow, identity.form));
+    definitions.front().rules.name = name;
+    const mm8::ClassFormCatalog forms(GameTitle::MM8, copyProfileNativeClasses(*resources.classForms), definitions);
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, resources.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = resources.additionalNpcDomains;
+    inputs.forkContext = resources.forkContext;
+    inputs.customRecruits = resources.customRecruits;
+    inputs.classForms = &forms;
+    return std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+}
+
 } // namespace
+
+GAME_TEST(MM8ClericPromotions, StatsHeaderFitsNameAndResolvedClassBesideSkillPointsWithoutRenderControls) {
+    Fixture fixture(game, true);
+    auto text = tapes.drawnTexts();
+    for (bool longClass : {false, true}) {
+        SCOPED_TRACE(longClass);
+        game.goToGame();
+        const std::string className = longClass ? std::string(100, 'W') + "\r180\t999\f00000\n" : "Cleric-route source";
+        auto replacement = headerProvider(className); // Copied display-text fixture, never immutable catalog mutation.
+        engine->_mm8SessionResources = std::move(replacement);
+        game.runGameRoutine([&] {
+            initializeMixed();
+            auto &body = pParty->pCharacters[4];
+            body.name = std::string(80, 'W') + "\r000\t999\f00000\n";
+            if (longClass)
+                body.uSkillPoints = 1234567890;
+        });
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+        game.tick();
+        ASSERT_EQ(pParty->activeCharacterIndex(), 4);
+        game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
+        game.tick(2);
+        game.pressGuiButton("CharacterWindow_Stats");
+        game.tick();
+        ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_STATS);
+        test.startTaping();
+        game.tick();
+        test.stopTaping();
+        const auto title = expectHeaderBounds(text.flatten(), !longClass);
+        EXPECT_NE(title.find("..."), std::string::npos);
+        if (longClass)
+            EXPECT_EQ(title.find(std::string(100, 'W')), std::string::npos);
+    }
+}
 
 GAME_TEST(MM8ClericPromotions, OriginalInitialQuestHandlesOneThroughFiveNativeRecipientsAndExhaustedHandIn) {
     for (size_t count = 1; count <= 5; ++count) {
@@ -397,6 +488,8 @@ GAME_TEST(MM8ClericPromotions, DISABLED_ClericPromotionCapture) {
     game.tick();
     test.stopTaping();
     const auto drawn = text.flatten();
+    const auto title = expectHeaderBounds(drawn, true);
+    EXPECT_NE(title.find("..."), std::string::npos); // Shorten the native character name, retaining this full class.
     EXPECT_TRUE(std::ranges::any_of(drawn, [](const DrawnText &line) {
         return line.position == Pointi(26, 18) && line.text.find("Cleric-route promoted") != std::string::npos;
     }));

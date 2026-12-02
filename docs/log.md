@@ -356,3 +356,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: The audited MM8 custom promotion quest passes initial-save, fresh follow-up and retained-reload
   processes across all native/additional identities. Required-class refusals preserve the usable older backup and
   newer save. Ordinary class/quest-pack startup and other promotion families remain open.
+- 2026-12-02: Ordinary MM8 class/recruit/promotion files pass complete preflight, real Inn/service/promotion input
+  and fresh-process continuation with required-provider refusal. Configured previews fit the native panel/HUD.
+  Periodic unit/MM8 suites and shared controls pass; other promotion families, custom protagonists and arbitrary models remain open.

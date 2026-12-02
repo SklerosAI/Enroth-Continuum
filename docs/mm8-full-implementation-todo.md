@@ -19,7 +19,8 @@ native InputString questions, selected NPC definition ownership and separate-pro
 The `3532d0c60` checkpoint adds the native event cannonball, actual sprite rendering and fresh-process in-flight saves.
 The `d9f0975ae` checkpoint connects copied scoped promotion bindings and whole-route preflight/publication to actual
 native quest input, feedback and visible custom-form sheets. `4ca9842b6` adds the authored quest's separate-process
-save/follow-up/reload journey and required-provider refusals. Ordinary class/quest-pack startup remains open.
+save/follow-up/reload journey and required-provider refusals. The `723449ccc` checkpoint verifies ordinary class-pack
+startup, Inn admission/services and fresh-process quest continuation; `181450d15` closes its regular MM8 test round.
 The [status page](mm8-status.md#scoped-promotion-quests) owns current
 executed checks and acceptance boundaries.
 
@@ -801,11 +802,11 @@ These rows split the required class delivery into concrete steps. Completed deta
 - [x] **CUSTOM-36** Route displayed class names/descriptions, skill offers, mastery guidance, level-training prices,
   popup caps and all duplicate UI lookups through the same resolved identity/rules.
 - [x] **CUSTOM-37** Integrate optional recruit form references and copied form-driven factories, including native16
-  parity, actual-year defaults, wounded overrides and strict missing/version/shadow refusal. Live class-file admission
-  remains gated by complete durable ownership and promotion/quest integration below.
+  parity, actual-year defaults, wounded overrides and strict missing/version/shadow refusal. Ordinary class-file
+  admission now uses the checked pack path below.
 - [x] **CUSTOM-38** Publish required class-state schema and owner together. Capture all retained identities, attach
   saved forms before rule-dependent staged validation and preserve native-only packet compatibility.
-- [ ] **CUSTOM-39** Activate the class-file loader and pack preflight through the ordinary selected-profile startup
+- [x] **CUSTOM-39** Activate the class-file loader and pack preflight through the ordinary selected-profile startup
   path only after complete live and durable ownership is verified.
 - [ ] **CUSTOM-40** Implement checked promotion transactions and explicit scoped quest/action bindings. Preserve
   current vitals and learned state, retire stale offers, and define native EVT Compare/Set/Add policy without shadow
@@ -814,15 +815,21 @@ These rows split the required class delivery into concrete steps. Completed deta
   Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
   controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
   stale modal ownership, hidden reply/sheet captures and the first audited quest family's fresh-process journey.
-  Ordinary pack bindings and acceptance of additional promotion families remain open.
+  Ordinary pack bindings for that family now load from explicit files. Acceptance of additional promotion families
+  remains open; unsupported class-writing functions refuse before effects when registered characters could participate.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
+  Required class-file absence, missing form, version and shadow cases pass through ordinary startup and typed file
+  refusal with a usable native backup. Arbitrary appearance-provider dependencies remain open with CUSTOM-44.
 - [ ] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
   level training with a registered form that allows something its shadow forbids and refuses something it permits.
+  Ordinary-file Inn recruitment and all listed service/equipment paths pass. The custom starting-protagonist picker
+  remains open; native creation is retained.
 - [x] **CUSTOM-43** Verify registered classes through separate writer, reader/resaver and retained-reader processes,
   including promotion, inactive bodies, insertion/reordering, changed recruit defaults and missing-provider refusal.
   Copied test providers establish this transaction gate, including the authored initial/follow-up quest journey and
-  a newly occupied additional recipient after reload. Ordinary class-file startup remains open above.
+  a newly occupied additional recipient after reload. Ordinary class files now establish the same progression,
+  including actual Inn admission/hiring and natural quicksave rotation.
 - [ ] **CUSTOM-44** Register arbitrary appearance/model providers independently of class identity. Validate required
   artwork, equipment fitting, fallbacks, saved provider versions and mixed class/body combinations.
 - [ ] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility

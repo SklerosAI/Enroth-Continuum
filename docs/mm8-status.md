@@ -626,6 +626,39 @@ seven profile phases and 26 affected MM8 controls pass with no skips. Seven CLI 
 The earlier full suites were not repeated for this test-only batch. Selected portrait is live UI state: detached
 staging has no selection, and a fresh load selects the first member who can act. Occupied roster order is persisted.
 
+## Ordinary class packs
+
+The current source loads selected-profile `classes.json`, `recruits.json` and optional `promotions.json` through
+one complete preflight before publishing session resources. Classes use their own rules independently of native
+wire shadows and appearance. Configured Inn previews show bounded class names/descriptions and keep admission
+actions above the party HUD. The starting-protagonist picker still offers native classes.
+
+At `723449ccc`, nine isolated ordinary-file processes pass without provider swaps or registered-form setters.
+They create a native campaign, load it with a class pack, admit two additional characters through the Inn and retain
+the native backup. Actual fifth-slot hiring, dismissal/free rehire, sheets, Fire learning/rank purchases, an Expert
+teacher, book reading/casting, artifact equipment and level training use the loaded form. Real initial promotion
+progress saves to the first quicksave; a fresh process hires the second character, completes the follow-up and
+rotates to the next quicksave. A final reader preserves saved identities, learning, wounds, receipts and all 52
+bodies despite changed/reordered defaults and an inserted definition.
+
+A compatible class save loads without quest bindings, then refuses the unavailable registered quest before effects.
+Missing/incompatible required classes refuse both read and write without selecting the valid older native backup
+or changing saved bytes/live state/RNG. Seven CLI admission refusals and four malformed-pack startup controls pass
+at `ca54a3bba`; their admission/product code is unchanged through the profile checkpoint. Earlier recruits-only
+profile guards retain their original file restrictions.
+
+The periodic unit run passes all 1,792 cases at `723449ccc`. The final regular MM8 run passes all 315 cases at
+`181450d15`, after updating an older test to distinguish whole-function refusal from local instruction guards.
+Product source is unchanged between these checkpoints. The focused activation batch also passes 22 units, 66 MM8
+controls, six MM7 controls and three regular MM6 monster-spell controls, with no skips. Hidden configured-preview
+capture and rendered text bounds pass. Installed apps and live profiles remain unchanged.
+
+Other promotion families still need explicit adapters. Unsupported class-writing functions with possible registered
+participants refuse before their first instruction, including later/unreached class writes and possible native
+recruitment. Continuation confirmation rechecks before sound or placement. This conservative guard does not establish
+those quests' completion. Arbitrary model registration, custom protagonist selection, native imports, full campaigns
+and installed Mac acceptance remain open.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
@@ -638,10 +671,14 @@ staging has no selection, and a fresh load selects the first member who can act.
   [actual input/physics/render controls](../test/Bin/GameTest/GameTests_MM8Cannons.cpp),
   [fresh-process cannon journey](../test/Bin/GameTest/GameTests_MM8CannonProfile.cpp)
 - [Promotion bindings](../src/Engine/MM8/MM8PromotionBindings.h),
+  [promotion manifest](../src/Engine/MM8/MM8PromotionManifest.h),
+  [ordinary pack preflight](../src/Engine/MM8/MM8SessionPack.h),
+  [class-event admission](../src/Engine/MM8/MM8ClassEventAdmission.h),
   [quest value staging](../src/Engine/MM8/MM8PromotionQuestStage.h),
   [live publication](../src/Engine/MM8/MM8PromotionQuest.h),
   [actual scoped input and feedback controls](../test/Bin/GameTest/GameTests_MM8ScopedPromotions.cpp),
   [fresh-process quest continuation](../test/Bin/GameTest/GameTests_MM8ScopedPromotionProfile.cpp),
+  [ordinary pack gameplay and persistence](../test/Bin/GameTest/GameTests_MM8ClassPackProfile.cpp),
   [copied resource ownership](../src/Engine/MM8/MM8SessionResources.h)
 - [Session persistence](../src/Engine/MM8/MM8SessionPersistence.h), [profile isolation](../src/Engine/MM8/MM8SessionProfile.h),
   [owned resources](../src/Engine/MM8/MM8SessionResources.h), [native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)

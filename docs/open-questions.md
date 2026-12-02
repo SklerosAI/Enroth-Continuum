@@ -127,11 +127,13 @@ mandatory headless acceptance gates.
 - **Additional scoped custom promotion families.** Actual native Knight quest input now covers whole-route preflight,
   terminal class/reward publication and feedback with copied custom providers, including 1–5 members and the optional
   original roster-zero fallback. Safe modal close, newer-owner controls and the authored quest's fresh-process
-  save/load continuation pass with required-provider refusal. Ordinary class/quest-pack startup and acceptance of
-  other native promotion families remain open. See [MM8 status](mm8-status.md#scoped-promotion-quests).
-- **Ordinary custom class admission.** Complete class ownership, exact promotions and fresh-process continuation
-  have controls using copied test providers. Ordinary class/quest-pack startup and arbitrary model
-  providers remain open. See [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
+  save/load continuation pass with required-provider refusal. Ordinary class/quest-pack startup is verified for that
+  family. Other native promotion families remain open; unsupported class-writing functions refuse before effects
+  when registered characters could participate. See [MM8 status](mm8-status.md#ordinary-class-packs).
+- **Custom protagonist and appearance admission.** Ordinary class files now drive Inn admission, services,
+  exact promotion and fresh-process continuation with native appearances. The starting-protagonist picker retains
+  native classes, and arbitrary model providers remain open. See
+  [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Native character-screen paperdolls.** The source now integrates a native MM8 resolver, layered equipment path
   and five-member caches. Two accepted portrait identities without supplied body art retain explicit unavailable-body
   states with removable equipment icons. Verify actual screen input, fitting and hidden captures before claiming

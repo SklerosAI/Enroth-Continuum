@@ -161,8 +161,8 @@ Focused central checks cover native parity, registered counterexamples, zero ran
 The source UI adapters resolve a character's exact form for labels, descriptions, training factors and mastery
 colors. Promotion guidance follows explicit catalog edges. Teacher quotes retain the form identity and immutable
 resource generation, and refuse a purchase after either changes, including replacement at the same bundle address.
-Input checks cover registered prices, mastery purchases and stale identity/provider refusal. These consumers do not
-activate production class-file admission.
+Input checks cover registered prices, mastery purchases and stale identity/provider refusal. Ordinary class-pack
+admission is provided by the startup loader below.
 
 Exact promotion preparation resolves a declared direct edge. Its queued identity transaction validates all selected
 instances, provider/session generations and roster occupancy before changing any class identity. Current wounds,
@@ -203,10 +203,11 @@ and changed factory defaults preserve saved characters, learning, wounds, reward
 Missing/incompatible required class providers refuse before older-backup substitution and preserve both files.
 These controls use native-compatible startup manifests and explicitly selected copied test class providers.
 
-Ordinary class/quest-pack startup now constructs one checked candidate from the selected profile files before
-publishing session resources. Its ordinary-file gameplay and durability acceptance is in progress. Additional
+Ordinary class/quest-pack startup constructs one checked candidate from the selected profile files before
+publishing session resources. Ordinary-file Inn admission, services, actual promotion and fresh-process continuation
+are verified. Additional
 promotion families and arbitrary model registration remain separate acceptance gates.
-Native-compatible recruits remain the available path.
+Recruit definitions with native appearances can now select registered class forms through ordinary profile files.
 
 ### Ordinary class-pack admission
 

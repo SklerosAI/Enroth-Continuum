@@ -32,14 +32,16 @@ ordinary-file continuation. A single-frame room playback repair and hidden recru
 publication. Periodic unit/MM8 coverage, a hidden sheet and ordinary-file fresh-process continuation pass with the
 reference-gate distinction recorded on the status page. The Vampire checkpoint adds four distinct item-presence
 outcomes, shared active/visibility ownership and ordinary-file continuation at `2ef5cb3a9`. The
-[status page](mm8-status.md#dark-elf-promotion-packs) owns current executed checks and acceptance boundaries.
+[status page](mm8-status.md#relocated-knight-promotion-packs) owns current executed checks and acceptance boundaries.
 The Dragon checkpoint adds all three native resident sites, six explicit bindings, certificate/story continuation
 and ordinary-file persistence of both relocated states. The selected NPC-news owner admits future authored news
 without harvesting current group values.
 The Dark Elf checkpoint at `53e84ae3a` adds the original rescued street reward, two completion flags, a distinct
 house follow-up and ordinary-file save/relaunch continuation.
 The Lich checkpoint at `fab32f32f` completes the remaining native promotion family adapter with exact jar branches,
-native transformation fencing and ordinary-file fresh-process durability. Relocated Knight scopes remain open.
+native transformation fencing and ordinary-file fresh-process durability. The Knight checkpoint at `c46a77d98`
+adds all relocated scenes and the independent substitute's follow-up, with seven explicit bindings, ordinary-file
+continuation and preserved authority for existing original-pair packs. CUSTOM-40's binding gate is complete.
 
 Required recruit content now has a distinct compatibility refusal, so a missing provider cannot silently select an
 older native-only backup. Periodic unit/MM8 checks and fresh-process recruit-admission controls cover the completed
@@ -829,24 +831,19 @@ These rows split the required class delivery into concrete steps. Completed deta
   saved forms before rule-dependent staged validation and preserve native-only packet compatibility.
 - [x] **CUSTOM-39** Activate the class-file loader and pack preflight through the ordinary selected-profile startup
   path only after complete live and durable ownership is verified.
-- [ ] **CUSTOM-40** Implement checked promotion transactions and explicit scoped quest/action bindings. Preserve
+- [x] **CUSTOM-40** Implement checked promotion transactions and explicit scoped quest/action bindings. Preserve
   current vitals and learned state, retire stale offers, and define native EVT Compare/Set/Add policy without shadow
   aliasing or native pair arithmetic for custom forms. Preflight the whole scoped route before its first effect,
   simulate repeated recipient/class comparisons in order and settle callback/publication semantics before activation.
-  Copied binding admission, detached ordered value staging and explicit session-resource ownership have focused
-  controls. Live publication, feedback and actual adapted quest input now pass with copied test providers, including
-  stale modal ownership, hidden reply/sheet captures and fresh-process journeys for the first Knight, Cleric, Troll,
-  Minotaur, Vampire, Dragon, Dark Elf and Lich families. Ordinary files admit complete families independently or together. Cleric
-  seals its original bootstrap and future topics. Troll seals distinct initial/follow-up residents and a native recruit offer.
-  Minotaur seals dual-item gates, terminal cleanup and new-only completion feedback. Vampire seals four item-presence
-  outcomes and its shared active/visibility owner through the complete feedback tail. Dragon seals all six exact
-  sites, story-flag precedence and first-occupied terminal quest feedback. Dark Elf seals the rescued street reward,
-  both completion flags, ordinary reply topic and distinct house follow-up. Its ordinary-file journey passes.
-  Lich seals native jar branches and combines checked native Set transformations with explicit registered edges.
-  Its ordinary-file journey passes. Shared native/staged cleanup
-  follows held, active and grid/equipment order. The relocated Knight extension now has seven explicit bindings, independent substitute-topic ownership and native
-  input checks. Its ordinary-file continuation is pending. Unsupported class-writing functions refuse before effects when registered characters could
-  participate.
+  Copied binding admission, detached ordered staging, session ownership and live publication pass for Knight,
+  Cleric, Troll, Minotaur, Vampire, Dragon, Dark Elf and Lich. Ordinary files admit complete families independently
+  or together, including all 25 compiled sites. Each family preserves its native bootstrap, item and quest rules,
+  recipient selectors and independent NPC columns. Lich combines checked native Set transformations with explicit
+  registered edges. Knight relocation requires seven independent bindings and observes its separate substitute
+  without rewriting that topic. Original-pair packs gain no relocation authority. Actual input, stale feedback,
+  hidden captures and fresh-process ordinary-file continuation pass. Shared cleanup follows held, active and
+  grid/equipment order. Unsupported class-writing functions refuse before effects when registered characters
+  could participate. Ordinary acquisition and campaign acceptance remain separate CLASS/CAMPAIGN gates.
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
   Required class-file absence, missing form, version and shadow cases pass through ordinary startup and typed file

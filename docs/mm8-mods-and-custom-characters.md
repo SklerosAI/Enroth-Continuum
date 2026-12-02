@@ -259,7 +259,7 @@ appearance even when their target uses native shadow1. Every native transformati
 Unsupported class-writing event functions refuse before their first instruction when a registered character could
 participate. The conservative domain includes occupied members, optional legacy storage zero and native recruits
 the function could add. Owned continuations recheck before confirmation effects. Native-only potential recipients
-and compare-only functions keep their existing behavior. Other promotion scopes still require their own adapters.
+and compare-only functions keep their existing behavior. New mod-authored promotion scopes require their own checked adapters.
 
 Inn factories support registered classes with native appearances. The starting-protagonist picker retains native
 choices. Configured Inn previews show the resolved class name/description within bounded text areas before admission.

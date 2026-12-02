@@ -931,8 +931,19 @@ Actual native and registered input passes across all relocation scenes, includin
 sequence. The original-pair refusal at the council, independent substitute input and third-topic callback control
 pass. All 116 focused unit, 87 MM8 promotion/context, four MM7 and 21 MM6 controls pass without skips. An
 all-family pack validates all 25 explicit sites together. Hidden substitute-reply and promoted fifth-character
-sheet captures pass with native room playback and are visually inspected. Ordinary-file fresh-process
-continuation is the next pending gate.
+sheet captures pass with native room playback and are visually inspected.
+
+At `c46a77d98`, the final sweep passes all 1,871 unit tests and 386 regular MM8 cases, plus four MM7 and 21 MM6
+controls without skips. Three ordinary-file processes pass at the same source, alongside ten CLI and four
+malformed-startup refusals. The writer rewards the party at the council. Fresh continuation hires a new fifth
+character, promotes it through the substitute, runs the original return story and uses the returned promoter's
+follow-up. Exact forms, raw inventory/held vacancies, NPC placements and columns, wounds and learning survive.
+The primary and exact pre-reward backup remain pinned. A first natural quicksave carries continuation, and the
+retained reader changes no saved bytes. Only its exact retained mode admits the bounded native certificate.
+
+A selected-data census confirms the authored promotion NPCs and their native placement writes match the compiled
+scopes. This closes CUSTOM-40's checked native-quest binding gate across all eight families and 25 sites. It does
+not establish ordinary quest acquisition or campaign completion.
 
 Access, alliance, item and progression state remain explicit fixtures. Ordinary quest acquisition, complete
 campaign coverage, native imports, enhanced-Minotaur delivery, custom protagonist/model admission and installed

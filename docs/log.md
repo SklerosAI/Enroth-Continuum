@@ -376,3 +376,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 Dark Elf promotion packs preserve the actual street rescue/reward, dual completion flags and distinct house follow-up,
   with hidden captures and ordinary-file fresh-process continuation.
 - 2026-12-02: MM8 Lich promotion packs preserve original jar branches, native transformations and registered appearance, with full-room captures and ordinary-file fresh-process continuation.
+- 2026-12-02: MM8 Knight relocation and substitute follow-up pass ordinary-file continuation, closing checked promotion
+  bindings across eight families and 25 explicit sites while preserving original-pair pack authority.

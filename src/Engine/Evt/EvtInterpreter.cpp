@@ -2375,7 +2375,7 @@ int EvtInterpreter::checkTopicStep(int step) {
 EvtContinuation EvtInterpreter::continuation(int step) const {
     EvtContext context = _context;
     context.duringMapLoad = false; // The loading screen is gone by the time the dialogue closes.
-    return EvtContinuation(context, step);
+    return makeEvtContinuation(context, step);
 }
 
 EvtFlow EvtInterpreter::executeMM8ClassAssignment(const EvtInstruction &ir) {

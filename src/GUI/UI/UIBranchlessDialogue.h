@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -7,6 +8,8 @@
 #include "Engine/Evt/EvtEnums.h"
 
 #include "GUI/GUIWindow.h"
+
+class MM8NpcTopicContinuationOwner;
 
 struct MM6QuestionDialogue {
     std::string question;
@@ -32,11 +35,13 @@ class GUIWindow_BranchlessDialogue : public GUIWindow {
     }
 
     void setMM6Question(MM6QuestionDialogue question);
+    std::unique_ptr<MM8NpcTopicContinuationOwner> takeNpcContinuationOwner();
 
  private:
     EvtOpcode _opcode = EVENT_Invalid;
     std::optional<EvtContinuation> _continuation;
     std::optional<MM6QuestionDialogue> _mm6Question;
+    std::unique_ptr<MM8NpcTopicContinuationOwner> _mm8NpcOwner;
 };
 
 /**

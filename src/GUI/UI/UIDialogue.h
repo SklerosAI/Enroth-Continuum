@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #include "Engine/PartyEnums.h"
@@ -35,6 +36,9 @@ class GUIWindow_Dialogue : public GUIWindow {
  protected:
     DialogueId _displayedDialogue = DIALOGUE_MAIN;
     GraphicsImage *_dialogueBackground = nullptr;
+
+ private:
+    uint64_t _mm8ConversationGeneration = 0;
 };
 
 void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor = nullptr);

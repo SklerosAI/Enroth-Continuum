@@ -13,6 +13,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnumFunctions.h"
 #include "Engine/Graphics/Camera.h"
@@ -1088,6 +1089,7 @@ void GUIWindow_House::initializeNPCDialogue(int npc) {
         return;
     }
 
+    _mm8ConversationGeneration = beginMM8NpcConversation();
     initializeNPCDialogueButtons(prepareScriptedNPCDialogueTopics(houseNpcs[npc].npc));
 }
 
@@ -1215,6 +1217,7 @@ void GUIWindow_House::Update() {
 }
 
 GUIWindow_House::~GUIWindow_House() {
+    endMM8NpcConversation(_mm8ConversationGeneration);
     cancelMM8RecruitmentOffer();
     keyboardInputHandler->EndTextInput(this); // Banks and town halls ask for a gold amount.
 

@@ -868,6 +868,13 @@ std::string npcDialogueOptionString(DialogueId topic, NPCData *npcData) {
     }
 }
 
+static bool canShowNpcTopic(NPCData *npc, int topicSlot, int eventId) {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return canShowTopic(eventId);
+    const auto context = makeMM8NpcTopicContext(*npc, topicSlot);
+    return context && canShowTopic(*context);
+}
+
 std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData) {
     std::vector<DialogueId> optionList;
 
@@ -885,20 +892,20 @@ std::vector<DialogueId> prepareScriptedNPCDialogueTopics(NPCData *npcData) {
         optionList.push_back(DIALOGUE_NEWS);
 
     // TODO(Nik-RE-dev): place NPC events in array
-#define ADD_NPC_SCRIPTED_DIALOGUE(EVENT_ID, MSG_PARAM) \
+#define ADD_NPC_SCRIPTED_DIALOGUE(EVENT_ID, MSG_PARAM, SLOT) \
     if (EVENT_ID) { \
-        if (optionList.size() < (mm6 ? 6 : 4) && canShowTopic(EVENT_ID)) { \
+        if (optionList.size() < (mm6 ? 6 : 4) && canShowNpcTopic(npcData, SLOT, EVENT_ID)) { \
             optionList.push_back(MSG_PARAM); \
         } \
     }
 
-    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_1_evt_id, DIALOGUE_SCRIPTED_LINE_1);
-    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_2_evt_id, DIALOGUE_SCRIPTED_LINE_2);
-    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_3_evt_id, DIALOGUE_SCRIPTED_LINE_3);
+    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_1_evt_id, DIALOGUE_SCRIPTED_LINE_1, 0);
+    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_2_evt_id, DIALOGUE_SCRIPTED_LINE_2, 1);
+    ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_3_evt_id, DIALOGUE_SCRIPTED_LINE_3, 2);
     if (!mm6) {
-        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_4_evt_id, DIALOGUE_SCRIPTED_LINE_4);
-        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_5_evt_id, DIALOGUE_SCRIPTED_LINE_5);
-        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_6_evt_id, DIALOGUE_SCRIPTED_LINE_6);
+        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_4_evt_id, DIALOGUE_SCRIPTED_LINE_4, 3);
+        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_5_evt_id, DIALOGUE_SCRIPTED_LINE_5, 4);
+        ADD_NPC_SCRIPTED_DIALOGUE(npcData->dialogue_6_evt_id, DIALOGUE_SCRIPTED_LINE_6, 5);
     }
 
 #undef ADD_NPC_SCRIPTED_DIALOGUE
@@ -923,6 +930,16 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
     } else {
         assert(topic == DIALOGUE_SCRIPTED_LINE_6);
         eventId = npcData->dialogue_6_evt_id;
+    }
+
+    std::optional<EvtContext> npcContext;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int slot = std::to_underlying(topic) - std::to_underlying(DIALOGUE_SCRIPTED_LINE_1);
+        npcContext = makeMM8NpcTopicContext(*npcData, slot);
+        if (!npcContext) {
+            engine->_statusBar->setEvent("This conversation is no longer available.");
+            return DIALOGUE_MAIN;
+        }
     }
 
     if (engine->gameTitle() == GameTitle::MM8 && eventId == 704)
@@ -962,7 +979,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         engine->gameTitle(), eventId, engine->_globalEventMap.hasEvent(eventId));
     if (mm6Route == mm6::NpcTopicRoute::GlobalEvent) {
         current_npc_text.clear();
-        runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId));
+        runEvent(npcContext ? *npcContext : EvtContext(EVT_SOURCE_GLOBAL, eventId));
         return DIALOGUE_MAIN;
     }
     if (mm6Route == mm6::NpcTopicRoute::Guarded) {
@@ -992,7 +1009,7 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData) {
         return DIALOGUE_MASTERY_TEACHER_OFFER;
     } else {
         current_npc_text.clear();
-        runEvent(EvtContext(EVT_SOURCE_GLOBAL, eventId));
+        runEvent(npcContext ? *npcContext : EvtContext(EVT_SOURCE_GLOBAL, eventId));
     }
 
     return DIALOGUE_MAIN;

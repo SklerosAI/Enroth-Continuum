@@ -754,8 +754,14 @@ void Game::processQueuedMessages() {
             case UIMSG_OnIndoorEntryExit: {
                 assert(pDialogueWindow && pDialogueWindow->eWindowType == WINDOW_INDOOR_ENTRY_EXIT);
                 GUIWindow_IndoorEntryExit *window = static_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get());
-                MapDestination destination = window->destination();
                 EvtContinuation continuation = window->continuation();
+                auto npcOwner = window->takeNpcContinuationOwner();
+                const bool npcContinuation = continuation.context.mm8NpcTopic.has_value();
+                if (npcContinuation && (!npcOwner || !npcOwner->consume(continuation))) {
+                    engine->_statusBar->setEvent("This conversation is no longer available.");
+                    continue;
+                }
+                MapDestination destination = window->destination();
 
                 engine->_messageQueue->clear();
                 playButtonSoundOnEscape = false;
@@ -788,8 +794,13 @@ void Game::processQueuedMessages() {
                 DialogueEnding();
                 back_to_game();
                 onEscape();
-                if (stayingPut)
-                    runEvent(continuation.context, continuation.step); // Can open another dialogue, so nothing may run after it.
+                if (stayingPut) {
+                    if (npcContinuation) {
+                        npcOwner->resume();
+                    } else {
+                        runEvent(continuation.context, continuation.step);
+                    }
+                } // Either path can open another dialogue, so nothing may run after it.
                 continue;
             }
             case UIMSG_CancelIndoorEntryExit:

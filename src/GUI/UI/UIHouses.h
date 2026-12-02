@@ -162,6 +162,9 @@ class GUIWindow_House : public GUIWindow {
     GraphicsImage *_shopBackground = nullptr; // Only shops and guilds have one.
     int _savedButtonsNum = 0;
     bool _transactionPerformed = false;
+
+ private:
+    uint64_t _mm8ConversationGeneration = 0;
 };
 
 // Originally was a packed struct.

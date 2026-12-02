@@ -24,8 +24,15 @@
 
 #include "Io/KeyboardInputHandler.h"
 
+#include "Utility/Exception.h"
+
 GUIWindow_BranchlessDialogue::GUIWindow_BranchlessDialogue(EvtOpcode opcode, std::optional<EvtContinuation> continuation)
     : GUIWindow(WINDOW_GREETING_NPC, {0, 0}, render->GetRenderDimensions()), _opcode(opcode), _continuation(continuation) {
+    if (_continuation && _continuation->context.mm8NpcTopic) {
+        _mm8NpcOwner.reset(new MM8NpcTopicContinuationOwner(*_continuation, MM8NpcTopicContinuationOwner::Surface::BRANCHLESS));
+        if (!_mm8NpcOwner->valid())
+            throw Exception("MM8 NPC prompt has no current pending continuation owner");
+    }
     prev_screen_type = current_screen_type;
     keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 15, this);
     current_screen_type = SCREEN_BRANCHLESS_NPC_DIALOG;
@@ -36,6 +43,10 @@ GUIWindow_BranchlessDialogue::GUIWindow_BranchlessDialogue(EvtOpcode opcode, std
 GUIWindow_BranchlessDialogue::~GUIWindow_BranchlessDialogue() {
     current_screen_type = prev_screen_type;
     keyboardInputHandler->EndTextInput(this);
+}
+
+std::unique_ptr<MM8NpcTopicContinuationOwner> GUIWindow_BranchlessDialogue::takeNpcContinuationOwner() {
+    return std::move(_mm8NpcOwner);
 }
 
 void GUIWindow_BranchlessDialogue::setMM6Question(MM6QuestionDialogue question) {
@@ -105,9 +116,16 @@ void GUIWindow_BranchlessDialogue::Update() {
 
 void startBranchlessDialogue(EvtOpcode opcode, std::optional<EvtContinuation> continuation) {
     if (!pGUIWindow_BranchlessDialogue) {
-        animTimer->setPaused(true);
-        gameTimer->setPaused(true);
-        pGUIWindow_BranchlessDialogue = std::make_unique<GUIWindow_BranchlessDialogue>(opcode, continuation);
+        if (continuation && continuation->context.mm8NpcTopic) {
+            auto window = std::make_unique<GUIWindow_BranchlessDialogue>(opcode, continuation);
+            animTimer->setPaused(true);
+            gameTimer->setPaused(true);
+            pGUIWindow_BranchlessDialogue = std::move(window);
+        } else {
+            animTimer->setPaused(true);
+            gameTimer->setPaused(true);
+            pGUIWindow_BranchlessDialogue = std::make_unique<GUIWindow_BranchlessDialogue>(opcode, continuation);
+        }
     }
 }
 
@@ -121,10 +139,18 @@ void startMM6QuestionDialogue(MM6QuestionDialogue question) {
 void releaseBranchlessDialogue() {
     assert(pGUIWindow_BranchlessDialogue);
     std::optional<EvtContinuation> continuation = pGUIWindow_BranchlessDialogue->continuation();
+    auto owner = pGUIWindow_BranchlessDialogue->takeNpcContinuationOwner();
+    const bool npc = continuation && continuation->context.mm8NpcTopic.has_value();
+    const bool authorized = !npc || (owner && owner->consume(*continuation));
     pGUIWindow_BranchlessDialogue.reset();
     DialogueEnding();
     current_screen_type = SCREEN_GAME;
-    if (continuation)
-        runEvent(continuation->context, continuation->step); // Can open another dialogue, so nothing may run after it.
+    if (continuation && authorized) {
+        if (npc) {
+            owner->resume();
+        } else {
+            runEvent(continuation->context, continuation->step);
+        }
+    } // Either path can open another dialogue, so nothing may run after it.
 }
 

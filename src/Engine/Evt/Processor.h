@@ -1,11 +1,17 @@
 #pragma once
 
+#include <memory>
+#include <optional>
 #include <string>
 #include <cstdint>
 
 #include "Engine/Evt/EvtContext.h"
 
 struct MM8DateSchedule;
+struct NPCData;
+struct EvtContinuation;
+class GUIWindow_BranchlessDialogue;
+class GUIWindow_IndoorEntryExit;
 
 /** Copied live native date bank; separate from periodic map timer vectors and their lifetime. */
 MM8DateSchedule snapshotMM8DateSchedule();
@@ -37,6 +43,37 @@ void runEvent(EvtContext context, int startStep = 0);
  * @return                              Whether the topic is listed in the NPC's dialogue.
  */
 bool canShowTopic(int eventId);
+/** Uses the same event gateway with optional explicit NPC provenance. Stale supplied provenance hides the topic. */
+bool canShowTopic(EvtContext context);
+/** Actual selected street/room NPC only. A failed builder never authorizes an unscoped NPC event fallback. */
+std::optional<EvtContext> makeMM8NpcTopicContext(const NPCData &npc, int topicSlot);
+/** Checks supplied native identity/topic/surface/map/resource values against the current selected conversation. */
+bool isCurrentMM8NpcTopicContext(const EvtContext &context);
+/** Concrete NPC window owners begin/end copied epochs. An older owner's close cannot end a newer conversation. */
+uint64_t beginMM8NpcConversation();
+void endMM8NpcConversation(uint64_t generation);
+/** Captures an NPC resume receipt only while the actual validated event dispatch is active. */
+EvtContinuation makeEvtContinuation(EvtContext context, int step);
+
+/** One pending UI owner, never constructible from an arbitrary context or a public resume flag. */
+class MM8NpcTopicContinuationOwner {
+ public:
+    ~MM8NpcTopicContinuationOwner();
+    bool valid() const;
+    /** Consume once before modal close, placement, sound or event effects. Tampering/staleness consumes the attempt. */
+    bool consume(const EvtContinuation &continuation);
+    /** After a confirmed modal close, revalidate and resume the immutable captured event once. */
+    bool resume();
+
+ private:
+    friend class GUIWindow_BranchlessDialogue;
+    friend class GUIWindow_IndoorEntryExit;
+    enum class Surface { BRANCHLESS, ENTRY_EXIT };
+    MM8NpcTopicContinuationOwner(const EvtContinuation &continuation, Surface surface);
+    struct State;
+    std::unique_ptr<State> _state;
+};
+
 bool hasEventHint(int eventId);
 std::string getEventHintString(int eventId);
 

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <limits>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
@@ -18,6 +20,8 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM6/MM6MapVisit.h"
 #include "Engine/MM8/MM8DateRuntime.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Tables/NPCTable.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Objects/Decoration.h"
@@ -26,11 +30,21 @@
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Evt/EvtContinuation.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Party.h"
 
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIDialogue.h"
+#include "GUI/UI/UIBranchlessDialogue.h"
+#include "GUI/UI/UITransition.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 
 #include "Library/Logger/Logger.h"
+
+#include "Utility/Exception.h"
+#include "Utility/ScopeGuard.h"
 
 struct MapTimer {
     Duration interval;
@@ -382,29 +396,250 @@ static void registerTimerTriggers(EvtOpcode triggerType, std::vector<MapTimer> *
     }
 }
 
-void runEvent(EvtContext context, int startStep) {
+static uint64_t mm8ConversationSerial = 0;
+static uint64_t mm8ActiveConversation = 0;
+
+uint64_t beginMM8NpcConversation() {
+    if (!engine || engine->gameTitle() != GameTitle::MM8)
+        return 0;
+    if (mm8ConversationSerial == std::numeric_limits<uint64_t>::max())
+        throw Exception("MM8 NPC conversation generation exhausted");
+    mm8ActiveConversation = ++mm8ConversationSerial;
+    return mm8ActiveConversation;
+}
+
+void endMM8NpcConversation(uint64_t generation) {
+    if (generation && mm8ActiveConversation == generation)
+        mm8ActiveConversation = 0;
+}
+
+static int mm8NpcTopicEvent(const NPCData &npc, int topicSlot) {
+    const std::array<unsigned int, 6> events = {npc.dialogue_1_evt_id, npc.dialogue_2_evt_id, npc.dialogue_3_evt_id,
+        npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
+    return topicSlot >= 0 && topicSlot < 6 ? events[topicSlot] : 0;
+}
+
+static bool currentMM8NpcSurface(const NPCData &npc, int nativeNpcId, MM8NpcTopicSurface *surface, int *houseId) {
+    if (current_screen_type == SCREEN_NPC_DIALOGUE && speakingNpcId == nativeNpcId) {
+        *surface = MM8NpcTopicSurface::STREET;
+        *houseId = 0;
+        return true; // Initial street topic construction precedes publication of pDialogueWindow.
+    }
+    if (current_screen_type == SCREEN_HOUSE && window_SpeakInHouse && currentHouseNpc >= 0 &&
+        std::cmp_less(currentHouseNpc, houseNpcs.size()) && houseNpcs[currentHouseNpc].npc == &npc) {
+        *surface = MM8NpcTopicSurface::HOUSE;
+        *houseId = std::to_underlying(window_SpeakInHouse->houseId());
+        return *houseId > 0;
+    }
+    return false;
+}
+
+std::optional<EvtContext> makeMM8NpcTopicContext(const NPCData &npc, int topicSlot) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !pNPCStats ||
+        engine->_currentLoadedMapId == MAP_INVALID || !mm8ActiveConversation)
+        return std::nullopt;
+    int nativeNpcId = -1;
+    for (size_t index = 0; index < pNPCStats->pNPCData.size(); ++index)
+        if (&pNPCStats->pNPCData[index] == &npc) {
+            nativeNpcId = index;
+            break;
+        }
+    MM8NpcTopicSurface surface;
+    int houseId = 0;
+    const int eventId = mm8NpcTopicEvent(npc, topicSlot);
+    if (nativeNpcId < 0 || eventId <= 0 || !currentMM8NpcSurface(npc, nativeNpcId, &surface, &houseId))
+        return std::nullopt;
+    EvtContext result(EVT_SOURCE_GLOBAL, eventId);
+    result.mm8NpcTopic = MM8NpcTopicProvenance{nativeNpcId, surface, houseId, std::to_underlying(npc.house),
+        static_cast<int>(std::to_underlying(engine->_currentLoadedMapId)), topicSlot, eventId,
+        engine->_mm8SessionResources->generation(), mm8SessionBackingGeneration(), mm8ActiveConversation};
+    return result;
+}
+
+static bool currentMM8NpcTopicValues(const MM8NpcTopicProvenance &provided) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !pNPCStats ||
+        provided.nativeNpcId < 0 || std::cmp_greater_equal(provided.nativeNpcId, pNPCStats->pNPCData.size()) ||
+        provided.expectedEventId < 0 || provided.loadedMapId <= 0 ||
+        provided.loadedMapId != std::to_underlying(engine->_currentLoadedMapId) ||
+        provided.resourceGeneration != engine->_mm8SessionResources->generation() ||
+        provided.sessionGeneration != mm8SessionBackingGeneration())
+        return false;
+    const auto &npc = pNPCStats->pNPCData[provided.nativeNpcId];
+    return provided.topicSlot >= 0 && provided.topicSlot < 6 &&
+        provided.expectedEventId == mm8NpcTopicEvent(npc, provided.topicSlot) &&
+        provided.npcHouseId == std::to_underlying(npc.house);
+}
+
+bool isCurrentMM8NpcTopicContext(const EvtContext &context) {
+    if (!context.mm8NpcTopic || context.source != EVT_SOURCE_GLOBAL || context.duringMapLoad || context.objectPid != Pid() ||
+        context.actingCharacterIndex != -1 || !currentMM8NpcTopicValues(*context.mm8NpcTopic))
+        return false;
+    const auto &provided = *context.mm8NpcTopic;
+    if (provided.expectedEventId <= 0 || provided.expectedEventId != context.eventId ||
+        !provided.conversationGeneration || provided.conversationGeneration != mm8ActiveConversation)
+        return false;
+    const auto &npc = pNPCStats->pNPCData[provided.nativeNpcId];
+    MM8NpcTopicSurface surface;
+    int houseId = 0;
+    return currentMM8NpcSurface(npc, provided.nativeNpcId, &surface, &houseId) &&
+        provided.surface == surface && provided.surfaceHouseId == houseId;
+}
+
+static bool sameMM8NpcEventContext(const EvtContext &left, const EvtContext &right) {
+    return left.source == right.source && left.eventId == right.eventId && left.objectPid == right.objectPid &&
+        left.duringMapLoad == right.duringMapLoad && left.actingCharacterIndex == right.actingCharacterIndex &&
+        left.mm8NpcTopic == right.mm8NpcTopic;
+}
+
+struct MM8NpcEventDispatchAuthority {
+    EvtContext context;
+    bool active = true;
+};
+
+struct MM8NpcTopicContinuationReceipt {
+    EvtContext context; // Immutable actual NPC event origin.
+    MM8NpcTopicProvenance yielded; // Independent live NPC/topic/house/map fences captured at this yield.
+    int step;
+    uint64_t conversationSerial;
+    bool claimed = false;
+    bool consumed = false;
+};
+
+struct MM8NpcTopicContinuationOwner::State {
+    std::shared_ptr<MM8NpcTopicContinuationReceipt> receipt;
+    Surface surface;
+    bool readyToResume = false;
+};
+
+EvtContinuation makeEvtContinuation(EvtContext context, int step) {
+    auto authority = context._mm8NpcDispatch;
+    context._mm8NpcDispatch.reset();
+    EvtContinuation result(context, step);
+    if (!context.mm8NpcTopic)
+        return result;
+    if (!authority || !authority->active || !sameMM8NpcEventContext(context, authority->context) || step < 0 ||
+        !engine || !engine->_mm8SessionResources || !pNPCStats)
+        return result; // An arbitrary saved context cannot mint a pending resume authority.
+    auto provided = *result.context.mm8NpcTopic;
+    if (provided.nativeNpcId < 0 || std::cmp_greater_equal(provided.nativeNpcId, pNPCStats->pNPCData.size()) ||
+        provided.resourceGeneration != engine->_mm8SessionResources->generation() ||
+        provided.sessionGeneration != mm8SessionBackingGeneration() || provided.conversationGeneration != mm8ConversationSerial)
+        return result;
+    const auto &npc = pNPCStats->pNPCData[provided.nativeNpcId];
+    // Earlier instructions can legitimately move the NPC or replace its topic before yielding.
+    provided.expectedEventId = mm8NpcTopicEvent(npc, provided.topicSlot);
+    provided.npcHouseId = std::to_underlying(npc.house);
+    provided.loadedMapId = std::to_underlying(engine->_currentLoadedMapId);
+    if (!currentMM8NpcTopicValues(provided))
+        return result;
+    result._mm8NpcReceipt = std::make_shared<MM8NpcTopicContinuationReceipt>(
+        MM8NpcTopicContinuationReceipt{result.context, provided, step, mm8ConversationSerial});
+    return result;
+}
+
+MM8NpcTopicContinuationOwner::MM8NpcTopicContinuationOwner(const EvtContinuation &continuation, Surface surface) {
+    const auto &receipt = continuation._mm8NpcReceipt;
+    if (!receipt || receipt->claimed || receipt->consumed || continuation.step != receipt->step ||
+        !sameMM8NpcEventContext(continuation.context, receipt->context) ||
+        receipt->conversationSerial != mm8ConversationSerial || !currentMM8NpcTopicValues(receipt->yielded))
+        return;
+    _state = std::make_unique<State>(receipt, surface);
+    receipt->claimed = true;
+}
+
+MM8NpcTopicContinuationOwner::~MM8NpcTopicContinuationOwner() {
+    if (_state)
+        _state->receipt->consumed = true;
+}
+
+static void executeEvent(EvtContext context, int startStep) {
     if (!context.eventId) {
         engine->_statusBar->nothingHere();
         return;
     }
-
     EvtInterpreter interpreter;
     MM_TRACE("Executing event starting from step {}", startStep);
     interpreter.prepare(context);
-
     if (!interpreter.isValid()) {
         MM_WARNING("Face has invalid event ID");
         engine->_statusBar->nothingHere();
         return;
     }
-
     if (interpreter.execute(startStep) == EVT_TRANSITION_STARTED)
         onMapLeave();
 }
 
+void runEvent(EvtContext context, int startStep) {
+    if (context.mm8NpcTopic && (startStep != 0 || !isCurrentMM8NpcTopicContext(context))) {
+        engine->_statusBar->setEvent("This conversation is no longer available.");
+        return;
+    }
+    context._mm8NpcDispatch.reset();
+    if (!context.mm8NpcTopic) {
+        executeEvent(context, startStep);
+        return;
+    }
+    auto authority = std::make_shared<MM8NpcEventDispatchAuthority>(context);
+    context._mm8NpcDispatch = authority;
+    ScopeGuard finish([&] { authority->active = false; });
+    executeEvent(context, startStep);
+}
+
+bool MM8NpcTopicContinuationOwner::valid() const {
+    return _state && !_state->receipt->consumed;
+}
+
+bool MM8NpcTopicContinuationOwner::consume(const EvtContinuation &continuation) {
+    if (!valid())
+        return false;
+    auto &receipt = *_state->receipt;
+    receipt.consumed = true; // Copied/replayed/tampered pending leases cannot retry after this attempt.
+    bool pendingOwner = false;
+    if (_state->surface == Surface::BRANCHLESS && pGUIWindow_BranchlessDialogue) {
+        const auto current = pGUIWindow_BranchlessDialogue->continuation();
+        pendingOwner = current && current->_mm8NpcReceipt == _state->receipt;
+    } else if (_state->surface == Surface::ENTRY_EXIT && pDialogueWindow && pDialogueWindow->eWindowType == WINDOW_INDOOR_ENTRY_EXIT) {
+        const auto current = static_cast<GUIWindow_IndoorEntryExit *>(pDialogueWindow.get())->continuation();
+        pendingOwner = current._mm8NpcReceipt == _state->receipt;
+    }
+    if (!pendingOwner || continuation._mm8NpcReceipt != _state->receipt || continuation.step != receipt.step ||
+        !sameMM8NpcEventContext(continuation.context, receipt.context) || receipt.conversationSerial != mm8ConversationSerial ||
+        !currentMM8NpcTopicValues(receipt.yielded)) {
+        engine->_statusBar->setEvent("This conversation is no longer available.");
+        return false;
+    }
+    _state->readyToResume = true;
+    return true;
+}
+
+bool MM8NpcTopicContinuationOwner::resume() {
+    if (!_state || !_state->readyToResume)
+        return false;
+    _state->readyToResume = false;
+    const auto &receipt = *_state->receipt;
+    if (receipt.conversationSerial != mm8ConversationSerial || current_screen_type != SCREEN_GAME ||
+        !currentMM8NpcTopicValues(receipt.yielded)) {
+        engine->_statusBar->setEvent("This conversation is no longer available.");
+        return false;
+    }
+    EvtContext context = receipt.context;
+    context._mm8NpcDispatch.reset();
+    auto authority = std::make_shared<MM8NpcEventDispatchAuthority>(context);
+    context._mm8NpcDispatch = authority;
+    ScopeGuard finish([&] { authority->active = false; });
+    executeEvent(context, receipt.step);
+    return true;
+}
+
 bool canShowTopic(int eventId) {
+    return canShowTopic(EvtContext(EVT_SOURCE_GLOBAL, eventId));
+}
+
+bool canShowTopic(EvtContext context) {
+    if (context.mm8NpcTopic && !isCurrentMM8NpcTopicContext(context))
+        return false;
     EvtInterpreter interpreter;
-    interpreter.prepare(EvtContext(EVT_SOURCE_GLOBAL, eventId));
+    interpreter.prepare(context);
     return interpreter.canShowTopic();
 }
 

@@ -18,6 +18,7 @@
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Viewport.h"
 #include "Engine/Evt/MM6ReputationEvent.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIFont.h"
@@ -135,6 +136,7 @@ void initializeNPCDialogue(int npcId, int bPlayerSaysHello, Actor *actor) {
 }
 
 GUIWindow_Dialogue::GUIWindow_Dialogue(DialogWindowType type) : GUIWindow(WINDOW_DIALOGUE, {0, 0}, render->GetRenderDimensions()) {
+    _mm8ConversationGeneration = beginMM8NpcConversation();
     prev_screen_type = current_screen_type;
     current_screen_type = SCREEN_NPC_DIALOGUE;
     if (engine->gameTitle() == GameTitle::MM6) {
@@ -191,6 +193,7 @@ GUIWindow_Dialogue::GUIWindow_Dialogue(DialogWindowType type) : GUIWindow(WINDOW
 }
 
 GUIWindow_Dialogue::~GUIWindow_Dialogue() {
+    endMM8NpcConversation(_mm8ConversationGeneration);
     cancelMM8RecruitmentOffer();
     houseNpcs.clear();
 

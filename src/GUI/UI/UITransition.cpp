@@ -1,9 +1,14 @@
 #include "UITransition.h"
 
+#include "Utility/Exception.h"
+
 #include <cstdlib>
+#include <memory>
+#include <utility>
 #include <string>
 
 #include "Engine/Engine.h"
+#include "Engine/Evt/Processor.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -137,7 +142,21 @@ void GUIWindow_Travel::Update() {
 //----- (00444839) --------------------------------------------------------
 GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, unsigned exit_pic_id, const MapDestination &destination, std::string_view locationName,
                                                      EvtContinuation continuation)
-    : GUIWindow_Transition(WINDOW_INDOOR_ENTRY_EXIT, SCREEN_INPUT_BLV), _destination(destination), _continuation(continuation) {
+    : GUIWindow_IndoorEntryExit(transitionHouse, exit_pic_id, destination, locationName, continuation, claimNpcContinuation(continuation)) {}
+
+std::unique_ptr<MM8NpcTopicContinuationOwner> GUIWindow_IndoorEntryExit::claimNpcContinuation(const EvtContinuation &continuation) {
+    if (!continuation.context.mm8NpcTopic)
+        return nullptr;
+    auto owner = std::unique_ptr<MM8NpcTopicContinuationOwner>(
+        new MM8NpcTopicContinuationOwner(continuation, MM8NpcTopicContinuationOwner::Surface::ENTRY_EXIT));
+    if (!owner->valid())
+        throw Exception("MM8 NPC transition has no current pending continuation owner");
+    return owner;
+}
+
+GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, uint32_t exit_pic_id, const MapDestination &destination,
+    std::string_view locationName, EvtContinuation continuation, std::unique_ptr<MM8NpcTopicContinuationOwner> owner)
+    : GUIWindow_Transition(WINDOW_INDOOR_ENTRY_EXIT, SCREEN_INPUT_BLV), _destination(destination), _continuation(continuation), _mm8NpcOwner(std::move(owner)) {
     std::string hint;
 
     _transitionStringId = std::to_underlying(transitionHouse); // TODO(Nik-RE-dev): is this correct?
@@ -183,6 +202,12 @@ GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, un
     }
 
     createButtons(hint, localization->str(LSTR_CANCEL), UIMSG_OnIndoorEntryExit, UIMSG_CancelIndoorEntryExit);
+}
+
+GUIWindow_IndoorEntryExit::~GUIWindow_IndoorEntryExit() = default;
+
+std::unique_ptr<MM8NpcTopicContinuationOwner> GUIWindow_IndoorEntryExit::takeNpcContinuationOwner() {
+    return std::move(_mm8NpcOwner);
 }
 
 void GUIWindow_IndoorEntryExit::Update() {

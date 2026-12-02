@@ -467,21 +467,19 @@ volume. The installed preview, original-save compatibility and full-campaign acc
 
 ### Registered class foundations
 
-The central source builds the detached immutable class-form catalog and complete retained class-binding codec.
-Seventeen new pure cases cover native16 rules, appearance/trait separation, shadow counterexamples, copied lifetime,
-promotion graph validation, exact identity/version coverage, wire bounds, alias safety and required-owner pairing.
-All 1,714 unit cases pass in one run with local references enabled and no skips. The integration also passes 36
-focused units and 12 regular MM8 guild/trainer/recruit controls. The full helpers build within the disk/memory floors,
-and progress captures continue in the external rolling pool.
+The central source builds the immutable class-form catalog, complete retained class-binding codec, strict detached
+class-file parser and class-aware pure mastery evaluator. Selected native rules and class text enter the resource
+bundle through explicit copied inputs. Provider lifetime checks retain them after the original bundle is destroyed.
+Forty-one focused unit cases cover native16 parity, appearance/trait separation, shadow counterexamples, copied
+lifetime, promotion graphs, exact identity/version coverage, wire bounds, strict JSON and stale trainer identities.
 
-Selected native class catalogs now enter the source resource bundle through explicit copied inputs. Provider
-lifetime checks retain names and rules after the original bundle is destroyed. The class-aware pure teacher overload
-uses registered caps and explicit promotion identities, while its native overload refuses custom-form fallback.
-The central build and 31 focused units, 17 MM8 provider/service/recruit controls and 16 MM7 controls pass without
-skips. The live teacher UI still uses its native path until character form ownership is integrated.
+The periodic integration checkpoint passes all 1,729 unit cases in one reference-enabled run and all 236 regular MM8
+cases without skips. Earlier focused provider checks also pass 17 MM8 controls and 16 MM7 controls without skips.
+The full helpers build within the disk/memory floors. Progress captures remain in the external rolling pool.
 
-The source still admits native-compatible custom recruits only. Class manifests, live class-rule consumers, promotion
-transactions and required class-state session publication remain open. These foundations do not close arbitrary class
+The source still admits native-compatible custom recruits only. Class-file activation, live character form ownership,
+class-rule consumers, promotion transactions and required class-state session publication remain open. The live
+teacher UI retains its native path until those owners are connected. These foundations do not close arbitrary class
 or model registration, original native-save continuation, installed acceptance or the complete campaign.
 
 ## Source

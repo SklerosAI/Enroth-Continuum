@@ -31,6 +31,7 @@ add_library(engine_mm8_roster STATIC
     MM8RosterRules.cpp MM8RosterRules.h
     MM8MasteryTraining.cpp MM8MasteryTraining.h
     MM8ClassForms.cpp MM8ClassForms.h
+    MM8ClassFormManifest.cpp MM8ClassFormManifest.h
     MM8RosterActions.cpp MM8RosterActions.h
     MM8WorldSource.cpp MM8WorldSource.h
     MM8PersonalBuffs.cpp MM8PersonalBuffs.h
@@ -54,7 +55,7 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_executable)
 
     add_library(test_engine_mm8_roster OBJECT Tests/MM8Roster_ut.cpp Tests/MM8RosterRules_ut.cpp Tests/MM8PcNames_ut.cpp Tests/MM8RecruitCatalog_ut.cpp Tests/MM8WorldSource_ut.cpp
-        Tests/MM8CharacterState_ut.cpp Tests/MM8CustomRecruits_ut.cpp Tests/MM8MasteryTraining_ut.cpp Tests/MM8ClassForms_ut.cpp)
+        Tests/MM8CharacterState_ut.cpp Tests/MM8CustomRecruits_ut.cpp Tests/MM8MasteryTraining_ut.cpp Tests/MM8ClassForms_ut.cpp Tests/MM8ClassFormManifest_ut.cpp)
     target_link_libraries(test_engine_mm8_roster PUBLIC testing_unit engine_mm8_roster)
     target_check_style(test_engine_mm8_roster)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_roster)

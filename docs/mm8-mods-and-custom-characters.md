@@ -148,6 +148,51 @@ These helpers do not yet register a playable class or attach class state to live
 class manifest loading, calculations, live teacher UI, promotion actions and durable session publication still need
 complete integration before a registered class is admitted. Native-compatible recruits remain the available path.
 
+### Detached class-file authoring contract
+
+The strict parser recognizes `mods/mm8/classes.json` in an explicitly supplied filesystem. Runtime activation remains
+pending. A missing file creates a native-only catalog. A present malformed, oversized or unsupported file refuses.
+The parser accepts at most 1 MiB and depth 32, rejects duplicate and unknown JSON properties and checks numeric types
+before narrowing them.
+
+The root has `version: 1`, `game: "mm8"` and a `forms` array. Each form supplies a namespaced `id`, positive `version`,
+`nativeShadow` in the native class range and a nonempty `name`. `description` is optional. `nativeTemplate` is an
+optional explicit native rule template. Its rules materialize into the new definition once. The shadow supplies no
+mechanical defaults, and a template supplies no identity or promotion edges.
+
+With a template, `rules` contains checked sparse overrides. Without one, all rule groups are required. These cover
+HP/SP bases and growth, mana attribute, seven starting-stat exchanges, all 39 native skill starting/mastery/rank
+policies, training factor, restricted-artifact eligibility, seven resistance additions/getter sentinels, incoming
+high-resistance behavior, primary attack mode and native learned-state spell access. Artifact/sentinel lists replace
+their template lists. Unsupported new mechanics refuse rather than becoming ignored settings.
+
+This independently authored format example keeps the native storage shadow separate from its rule template:
+
+```json
+{
+  "version": 1,
+  "game": "mm8",
+  "forms": [{
+    "id": "example:dragoon",
+    "version": 1,
+    "nativeShadow": 4,
+    "nativeTemplate": 0,
+    "name": "Example Dragoon",
+    "rules": {
+      "hpPerLevel": 9,
+      "skills": [{"skill": 12, "masteryCap": 4}],
+      "primaryAttack": "equipped-weapon"
+    }
+  }]
+}
+```
+
+This demonstrates the parser, not a completed Dragoon balance or live class. Optional `promotions` defaults to empty.
+Each explicit target supplies `nativeShadow` and `vitals: "preserve-current"`. Registered targets additionally supply
+`id` and `version`. Exact references, duplicate targets and cycles validate across the complete catalog. Quest/action
+bindings and promotion UI remain separate implementation work. See the source parser and its synthetic cases for the
+complete field vocabulary.
+
 ### Explicit admission into an existing campaign
 
 Loading a larger manifest does not append its new instances. At an Adventurer's Inn, **New configured recruits**

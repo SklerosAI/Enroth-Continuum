@@ -1,6 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
+#include <numbers>
+#include <span>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
@@ -12,8 +15,10 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/Processor.h"
+#include "Engine/Graphics/Camera.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
@@ -336,11 +341,45 @@ GAME_TEST(MM8Cannons, DISABLED_ActualNativeCannonInFlightCapture) {
     engine->config->debug.NoDamage.setValue(true); // Capture the actual flight without a death-menu interruption.
     pParty->_questBits.set(static_cast<QuestBit>(6));
     const size_t index = clickNativeCannonFace(game, 1);
-    game.tick(2);
+    game.tick(); // One additional actual flight frame; subsequent capture-only positioning advances no physics.
     ASSERT_LT(index, pSpriteObjects.size());
     ASSERT_NE(pSpriteObjects[index].uObjectDescID, 0);
     ASSERT_EQ(pSpriteObjects[index].uSpellID, SPELL_MM8_CANNONBALL);
-    writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+    const SpriteObject flight = pSpriteObjects[index];
+    ASSERT_GT(flight.vVelocity.xy().length(), 0);
+    const Vec2f direction = flight.vVelocity.xy() / flight.vVelocity.xy().length();
+    const Vec3f target = (flight.initialPosition + flight.vPosition) / 2.0f + Vec3f(0, 0, 8);
+    const Vec3f eye = target + Vec3f(-direction.y * 800, direction.x * 800, 200);
+    const Vec3f previousPosition = pParty->pos;
+    const int previousYaw = pParty->_viewYaw, previousPitch = pParty->_viewPitch;
+    ScopeGuard restoreView([&] {
+        pParty->pos = previousPosition;
+        pParty->_viewYaw = previousYaw;
+        pParty->_viewPitch = previousPitch;
+    });
+    // Camera fixture only: an elevated side view keeps the real ball and its barrel in view, away from the crew
+    // standing at the breech. No world tick, ball movement, actor/geometry/script edit or synthetic projectile.
+    pParty->pos = eye - Vec3f(0, 0, pParty->eyeLevel);
+    const Vec3f aim = target - eye;
+    pParty->_viewYaw = std::lround(std::atan2(aim.y, aim.x) * 1024 / std::numbers::pi);
+    pParty->_viewPitch = std::lround(std::atan2(aim.z, aim.xy().length()) * 1024 / std::numbers::pi);
+    const auto frame = drawOffscreenGameFrame(game, true); // This actual render establishes the camera matrices.
+    const Vec3f ballCenter = flight.vPosition + Vec3f(0, 0, pObjectTable->pObjects[flight.uObjectDescID].uHeight / 2);
+    Vec3f view;
+    ASSERT_TRUE(pCamera3D->ViewClip(ballCenter, &view));
+    const Vec2f projected = pCamera3D->Project(view);
+    EXPECT_GT(projected.x, pViewport.x + 24);
+    EXPECT_LT(projected.x, pViewport.x + pViewport.w - 24);
+    EXPECT_GT(projected.y, pViewport.y + 24);
+    EXPECT_LT(projected.y, pViewport.y + pViewport.h - 24);
+    const auto billboards = std::span(pBillboardRenderList).first(uNumBillboardsToDraw);
+    const auto emitted = std::ranges::find(billboards, Pid::sprite(index), &RenderBillboard::object_pid);
+    ASSERT_NE(emitted, billboards.end()); // The real ball reached the render list, not merely a mathematically valid view.
+    EXPECT_NE(emitted->sprite, nullptr);
+    EXPECT_EQ(pSpriteObjects[index].vPosition, flight.vPosition);
+    EXPECT_EQ(pSpriteObjects[index].vVelocity, flight.vVelocity);
+    EXPECT_EQ(pSpriteObjects[index].timeSinceCreated, flight.timeSinceCreated);
+    writeOffscreenCapture(path, frame);
     EXPECT_FALSE(window->isVisible());
     EXPECT_FALSE(window->grabsMouse());
 }

@@ -51,6 +51,13 @@ bool canShowTopic(EvtContext context);
 std::optional<EvtContext> makeMM8NpcTopicContext(const NPCData &npc, int topicSlot);
 /** Checks supplied native identity/topic/surface/map/resource values against the current selected conversation. */
 bool isCurrentMM8NpcTopicContext(const EvtContext &context);
+/**
+ * Deny-only structural class-write policy for the current selected MM8 function and possible recipients.
+ * Call before continuation UI effects as well as execution. True grants no dispatch or continuation authority.
+ * Unsupported native class-writing functions with possible registered participants refuse as a whole invocation;
+ * compare-only functions and other titles are unchanged. This does not roll back earlier invocations/yields.
+ */
+bool isMM8ClassEventAdmitted(const EvtContext &context);
 /** Read-only internal authority proof: public/copied provenance alone cannot mint an active dispatch lease. */
 bool isActiveMM8NpcTopicDispatch(const EvtContext &context);
 /** Concrete NPC window owners begin/end copied epochs. An older owner's close cannot end a newer conversation. */

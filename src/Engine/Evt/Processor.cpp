@@ -20,6 +20,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM6/MM6MapVisit.h"
 #include "Engine/MM8/MM8DateRuntime.h"
+#include "Engine/MM8/MM8ClassEventAdmission.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8PromotionQuest.h"
 #include "Engine/Tables/NPCTable.h"
@@ -573,10 +574,38 @@ namespace {
 enum class EventInvocation { FRESH, OWNED_CONTINUATION };
 } // namespace
 
+bool isMM8ClassEventAdmitted(const EvtContext &context) {
+    if (!engine || engine->gameTitle() != GameTitle::MM8 || !context.eventId)
+        return true;
+    const auto &program = context.source == EVT_SOURCE_GLOBAL ? engine->_globalEventMap : engine->_localEventMap;
+    if (!program.hasEvent(context.eventId))
+        return true;
+    const auto &function = program.function(context.eventId);
+    if (!mm8::writesNativeClass(function))
+        return true;
+    if (!pParty || pParty->pCharacters.gameTitle() != GameTitle::MM8)
+        return false;
+    std::vector<uint8_t> registered;
+    registered.reserve(pParty->pCharacters.rosterSize());
+    for (const auto &character : pParty->pCharacters.roster())
+        registered.push_back(character.mm8ClassForm.has_value());
+    std::vector<size_t> occupied;
+    occupied.reserve(pParty->pCharacters.size());
+    for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+        occupied.push_back(pParty->pCharacters.rosterIdAt(slot));
+    return mm8::admitsNativeClassEvent(function, registered, occupied, engine->config->gameplay.FixMM8EmptyEventTargets.value());
+}
+
 static MM8NpcTopicEventResult executeEvent(EvtContext context, int startStep, EventInvocation invocation) {
     auto scoped = mm8::tryPromotionQuest(context, startStep);
     if (scoped.scopedPromotionHandled)
         return scoped;
+    if (!isMM8ClassEventAdmitted(context)) {
+        engine->_statusBar->setEvent("This class-changing event is unavailable for the current party.");
+        // The existing handled flag also stops the ordinary NPC UI tail on structural refusal. No post-context
+        // or new dispatch authority is issued. The audited adapter above remains the only registered quest writer.
+        return {true, std::nullopt};
+    }
     if (invocation == EventInvocation::FRESH && context.mm8NpcTopic && startStep == 0)
         current_npc_text.clear(); // An owned continuation can also target step0; it must retain the current reply.
     if (!context.eventId) {
@@ -640,6 +669,10 @@ bool MM8NpcTopicContinuationOwner::consume(const EvtContinuation &continuation) 
         engine->_statusBar->setEvent("This conversation is no longer available.");
         return false;
     }
+    if (!isMM8ClassEventAdmitted(receipt.context)) {
+        engine->_statusBar->setEvent("This class-changing event is unavailable for the current party.");
+        return false; // One-shot attempt consumed before a transition can copy destinations or play its sounds.
+    }
     _state->readyToResume = true;
     return true;
 }
@@ -654,12 +687,18 @@ bool MM8NpcTopicContinuationOwner::resume() {
         engine->_statusBar->setEvent("This conversation is no longer available.");
         return false;
     }
+    if (!isMM8ClassEventAdmitted(receipt.context)) {
+        engine->_statusBar->setEvent("This class-changing event is unavailable for the current party.");
+        return false;
+    }
     EvtContext context = receipt.context;
     context._mm8NpcDispatch.reset();
     auto authority = std::make_shared<MM8NpcEventDispatchAuthority>(context);
     context._mm8NpcDispatch = authority;
     ScopeGuard finish([&] { authority->active = false; });
-    executeEvent(context, receipt.step, EventInvocation::OWNED_CONTINUATION);
+    const auto result = executeEvent(context, receipt.step, EventInvocation::OWNED_CONTINUATION);
+    if (result.scopedPromotionHandled && !result.postContext)
+        return false; // A refused invocation must not gain the successful-resume restoration privilege.
     _state->resumedSuccessfully = true;
     return true;
 }

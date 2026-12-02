@@ -1,0 +1,307 @@
+#include <algorithm>
+#include <array>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "Testing/Unit/UnitTest.h"
+#include "Engine/MM8/MM8ClassFormManifest.h"
+#include "Engine/MM8/MM8CustomRecruits.h"
+#include "Engine/MM8/MM8PromotionManifest.h"
+#include "Engine/MM8/MM8SessionPack.h"
+#include "Engine/Objects/Character.h"
+#include "Engine/Snapshots/MM8ExtendedRoster.h"
+#include "Engine/Snapshots/Tests/MM8SessionResourceTestData.h"
+#include "Engine/MM8/Tests/MM8PromotionQuestTestData.h"
+#include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/Json/Json.h"
+#include "Utility/Exception.h"
+
+namespace {
+
+Json formJson(const mm8::ClassFormIdentity &identity) {
+    Json result = {{"nativeShadow", identity.nativeShadow}};
+    if (identity.form) {
+        result["id"] = identity.form->id;
+        result["version"] = identity.form->version;
+    }
+    return result;
+}
+
+Json promotionJson() {
+    Json result = {{"version", 1}, {"game", "mm8"}, {"contract", "native-knight-champion-house-v1"},
+                   {"bindings", Json::array()}};
+    for (const auto &definition : bindings()) {
+        const auto &s = definition.scope;
+        Json row = {{"scope", {{"source", "global"}, {"eventId", s.eventId}, {"nativeNpcId", s.nativeNpcId},
+            {"surface", "house"}, {"surfaceHouseId", s.surfaceHouseId}, {"npcHouseId", s.npcHouseId},
+            {"loadedMapId", s.loadedMapId}, {"topicSlot", s.topicSlot}, {"mapFilename", s.mapFilename}}},
+            {"participants", Json::array()}};
+        for (const auto &participant : definition.participants) {
+            Json policy = {{"source", formJson(participant.source)},
+                {"role", participant.target ? "promote" : "honorary"}};
+            if (participant.target)
+                policy["target"] = formJson(*participant.target);
+            row["participants"].push_back(std::move(policy));
+        }
+        result["bindings"].push_back(std::move(row));
+    }
+    return result;
+}
+
+Json classesJson() {
+    Json result = {{"version", 1}, {"game", "mm8"}, {"forms", Json::array()}};
+    for (const auto &identity : {source, target, honorary}) {
+        auto form = formJson(identity);
+        form["name"] = "Independent pack form";
+        form["nativeTemplate"] = identity.nativeShadow;
+        form["rules"] = {{"hpBase", 123}, {"hpPerLevel", 7},
+            {"skills", Json::array({{{"skill", 12}, {"masteryCap", 4}, {"effectiveRankCap", 63}}})}};
+        if (identity == source) {
+            auto edge = formJson(target);
+            edge["vitals"] = "preserve-current";
+            form["promotions"] = Json::array({edge});
+        }
+        result["forms"].push_back(std::move(form));
+    }
+    return result;
+}
+
+Json recruitsJson() {
+    return {{"version", 1}, {"game", "mm8"}, {"definitions", Json::array({{
+        {"id", "example:body"}, {"version", 1}, {"name", "Native appearance pack recruit"}, {"nativeClass", 4},
+        {"classForm", {{"id", source.form->id}, {"version", source.form->version}}}, {"portrait", 0}, {"voice", 0},
+        {"level", 3}, {"equipment", "none"}, {"stats", {13, 13, 13, 13, 13, 13, 13}},
+        {"skills", Json::array({{{"skill", 12}, {"level", 3}, {"mastery", 1}}})}}})},
+        {"instances", Json::array({{{"id", "example:instance"}, {"definition", "example:body"}, {"version", 1}}})}};
+}
+
+mm8::ClassFormNativeContext packNativeClasses() {
+    auto result = nativeContext();
+    result.effectiveRankCaps.fill(63);
+    result.classes.hpBase.fill(20);
+    result.classes.hpPerLevel.fill(3);
+    result.combat.ageThresholds = {50, 100, 150, 65535};
+    for (auto &row : result.combat.ageStatPercent)
+        row.fill(100);
+    for (auto &row : result.combat.conditionStatPercent)
+        row.fill(100);
+    return result; // Native mastery ceilings remain zero; only the loaded registered form permits the recruit skill.
+}
+
+struct PackFixture {
+    std::unique_ptr<SessionResourceFixture> resources = std::make_unique<SessionResourceFixture>(true);
+    MemoryFileSystem files{"synthetic selected-profile pack"};
+    mm8::ClassFormNativeContext native = packNativeClasses();
+    QuestScripts scripts;
+    EvtProgram program = scripts.program();
+    std::array<NPCTopic, 1000> topics;
+
+    PackFixture() {
+        resources->npcs.pOriginalNPCData[19].name = "Authored promoter";
+        resources->npcs.pOriginalNPCData[19].house = static_cast<HouseId>(179);
+        resources->npcs.pOriginalNPCData[19].dialogue_3_evt_id = 58;
+        resources->npcs.pOriginalNPCData[65].name = "Authored continuation recipient";
+        resources->npcs.pNPCData = resources->npcs.pOriginalNPCData;
+        topics[58].pTopic = "Synthetic initial label";
+        topics[735].pTopic = "Synthetic follow-up label";
+        for (int id : {101, 102, 103, 201, 202})
+            topics[id - 1].pText = "Independent synthetic response";
+        files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
+        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson().dump()));
+        files.write(mm8::customRecruitManifestPath, Blob::fromString(recruitsJson().dump()));
+    }
+
+    MM8SessionResourceInputs inputs() const {
+        MM8NpcDomains domains;
+        domains.topics = {735};
+        return resources->inputs(std::move(domains));
+    }
+
+    std::unique_ptr<MM8SessionResourceBundle> load() const {
+        return mm8::loadMM8SessionPack(GameTitle::MM8, inputs(), files, native, program, topics);
+    }
+};
+
+} // namespace
+
+UNIT_TEST(MM8PromotionManifest, CopiesExactIndependentRoutePoliciesAndNativeOrRegisteredTargets) {
+    auto manifest = promotionJson();
+    manifest["bindings"][1]["participants"][1]["target"] = {{"nativeShadow", 5}};
+    auto bytes = Blob::fromString(manifest.dump());
+    const auto parsed = mm8::parsePromotionQuestBindings(bytes, GameTitle::MM8);
+    bytes = Blob::fromString("discarded caller input");
+    manifest.clear();
+    ASSERT_EQ(parsed.size(), 2u);
+    EXPECT_EQ(parsed[0].scope, scope(58));
+    EXPECT_EQ(parsed[1].scope, scope(735));
+    EXPECT_EQ(parsed[0].participants[0].source, source);
+    EXPECT_EQ(parsed[0].participants[0].target, target);
+    EXPECT_EQ(parsed[1].participants[0].role, mm8::PromotionQuestRole::PROMOTION_QUEST_ROLE_HONORARY);
+    EXPECT_EQ(parsed[1].participants[1].target, (mm8::ClassFormIdentity{5, std::nullopt}));
+}
+
+UNIT_TEST(MM8PromotionManifest, RejectsImplicitOrUnknownPolicyAndDuplicateKeysAtEveryDepth) {
+    const auto parse = [](const Json &value) { return mm8::parsePromotionQuestBindings(Blob::fromString(value.dump()), GameTitle::MM8); };
+    auto value = promotionJson();
+    value["bindings"][0]["participants"][0]["role"] = "native-shadow-alias";
+    EXPECT_THROW(parse(value), Exception);
+    value = promotionJson();
+    value["bindings"][0]["participants"][0].erase("target");
+    EXPECT_THROW(parse(value), Exception);
+    value = promotionJson();
+    value["bindings"][0]["participants"][1]["target"] = formJson(target);
+    EXPECT_THROW(parse(value), Exception);
+    value = promotionJson();
+    value["bindings"][0]["participants"][0]["source"] = {{"nativeShadow", 4}};
+    EXPECT_THROW(parse(value), Exception);
+    value = promotionJson();
+    value["bindings"][0]["scope"]["reward"] = 50000;
+    EXPECT_THROW(parse(value), Exception);
+    std::string duplicate = promotionJson().dump();
+    const auto position = duplicate.find("\"nativeShadow\":4");
+    ASSERT_NE(position, std::string::npos);
+    duplicate.replace(position, 16, "\"nativeShadow\":4,\"nativeShadow\":4");
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(duplicate), GameTitle::MM8), Exception);
+    value = promotionJson();
+    value["contract"] = "future-unproved-family";
+    EXPECT_THROW(parse(value), Exception);
+}
+
+UNIT_TEST(MM8PromotionManifest, BoundsNumbersDepthBytesTitleAndPresentFileWithoutSilentFallback) {
+    auto value = promotionJson();
+    value["bindings"][0]["participants"][0]["source"]["version"] = uint64_t{1} << 63;
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(value.dump()), GameTitle::MM8), Exception);
+    value = promotionJson();
+    value["bindings"][0]["scope"]["topicSlot"] = 2.0;
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(value.dump()), GameTitle::MM8), Exception);
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(promotionJson().dump()), GameTitle::MM7), Exception);
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(std::string(1024 * 1024 + 1, ' ')), GameTitle::MM8), Exception);
+    const std::string deep = std::string(40, '[') + "0" + std::string(40, ']');
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(deep), GameTitle::MM8), Exception);
+    MemoryFileSystem files("synthetic missing or malformed promotion file");
+    EXPECT_TRUE(mm8::loadPromotionQuestBindings(files, GameTitle::MM8).empty());
+    files.write(mm8::promotionManifestPath, Blob::fromString("broken"));
+    EXPECT_THROW(mm8::loadPromotionQuestBindings(files, GameTitle::MM8), Exception);
+    files.clear();
+    files.write("mods/mm8/promotions.json/child", Blob::fromString("not an ordinary file"));
+    EXPECT_THROW(mm8::loadPromotionQuestBindings(files, GameTitle::MM8), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, MissingFilesRemainNativeOnlyAndMissingBindingsRemainExplicitlyInactive) {
+    auto fixture = std::make_unique<PackFixture>();
+    fixture->files.clear();
+    const auto native = fixture->load();
+    ASSERT_TRUE(native->view().classForms);
+    EXPECT_TRUE(native->view().classForms->registeredForms().empty());
+    EXPECT_EQ(native->view().classForms->nativeForms().size(), 16u);
+    EXPECT_EQ(native->promotionQuestBindings(), nullptr);
+    EXPECT_EQ(native->view().customRecruits, nullptr);
+    fixture->files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
+    fixture->files.write(mm8::customRecruitManifestPath, Blob::fromString(recruitsJson().dump()));
+    fixture->topics.fill({}); // Inactive quest bindings need no selected reply/label table.
+    const auto classesOnly = fixture->load();
+    EXPECT_EQ(classesOnly->view().classForms->registeredForms().size(), 3u);
+    ASSERT_TRUE(classesOnly->view().customRecruits);
+    EXPECT_EQ(classesOnly->promotionQuestBindings(), nullptr);
+}
+
+UNIT_TEST(MM8SessionPack, OneLoadedClassSourceDrivesFactoriesAndCopiedLiveBindingsBeyondCallerLifetimes) {
+    std::unique_ptr<MM8SessionResourceBundle> bundle;
+    {
+        auto fixture = std::make_unique<PackFixture>();
+        bundle = fixture->load();
+        EXPECT_EQ(fixture->files.read(mm8::classFormManifestPath).str(), classesJson().dump());
+        fixture->files.clear();
+        fixture->native.classes.hpBase.fill(1);
+        fixture->program.clear();
+        fixture->topics.fill({});
+        fixture->resources->npcs.pOriginalNPCData[19].house = HOUSE_INVALID;
+    }
+    const auto &view = bundle->view();
+    ASSERT_TRUE(view.classForms);
+    EXPECT_EQ(view.classForms->resolve(4, source.form).rules.hpBase, 123);
+    EXPECT_EQ(view.classForms->resolve(4).rules.hpBase, 20);
+    ASSERT_TRUE(view.customRecruits);
+    const auto definition = view.customRecruits->findDefinition("example:body");
+    ASSERT_TRUE(definition);
+    EXPECT_EQ(definition->classForm, source.form);
+    ASSERT_EQ(view.forkContext->bindings().size(), 51u);
+    const auto body = mm8::makeCustomRecruit(*view.customRecruits, view.forkContext->bindings().back(),
+        {view.portraits, view.inventory, view.presentation, view.beacons});
+    EXPECT_EQ(body.character->mm8ClassForm, source.form);
+    EXPECT_EQ(body.character->getSkillValue(SKILL_FIRE), CombinedSkillValue(3, MASTERY_NOVICE));
+    ASSERT_TRUE(bundle->promotionQuestBindings());
+    EXPECT_EQ(bundle->promotionQuestBindings()->resolve(scope(), QuestScripts().program(), source).promotion->target, target);
+}
+
+UNIT_TEST(MM8SessionPack, RejectsLateMalformedRecruitWithoutReplacingOrMutatingSelectedCandidate) {
+    auto fixture = std::make_unique<PackFixture>();
+    auto selected = fixture->load();
+    const auto *identity = selected.get();
+    const auto generation = selected->generation();
+    const auto originalClasses = fixture->files.read(mm8::classFormManifestPath).str();
+    auto recruit = recruitsJson();
+    recruit["definitions"][0]["classForm"]["version"] = 99;
+    fixture->files.write(mm8::customRecruitManifestPath, Blob::fromString(recruit.dump()));
+    EXPECT_THROW(selected = fixture->load(), Exception);
+    EXPECT_EQ(selected.get(), identity);
+    EXPECT_EQ(selected->generation(), generation);
+    EXPECT_EQ(selected->view().classForms->resolve(4, source.form).rules.hpBase, 123);
+    EXPECT_EQ(fixture->files.read(mm8::classFormManifestPath).str(), originalClasses);
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(scope(), fixture->program, source).promotion->target, target);
+}
+
+UNIT_TEST(MM8SessionPack, RejectsChangedScopeGraphOrProgramAndMissingSelectedReplyBeforeReturningCandidate) {
+    auto fixture = std::make_unique<PackFixture>();
+    auto manifest = promotionJson();
+    manifest["bindings"][1]["scope"]["nativeNpcId"] = 65;
+    fixture->files.write(mm8::promotionManifestPath, Blob::fromString(manifest.dump()));
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson().dump()));
+    auto classes = classesJson();
+    classes["forms"][0].erase("promotions");
+    fixture->files.write(mm8::classFormManifestPath, Blob::fromString(classes.dump()));
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
+    fixture->scripts.initial[53].target_step = 61;
+    fixture->program = fixture->scripts.program();
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->scripts = QuestScripts();
+    fixture->scripts.followup[5].data.text_id = 1001;
+    fixture->program = fixture->scripts.program();
+    EXPECT_THROW(fixture->load(), Exception);
+    fixture->scripts = QuestScripts();
+    fixture->program = fixture->scripts.program();
+    fixture->topics[201].pText.clear(); // Last follow-up reply, so an earlier successful response cannot hide the failure.
+    EXPECT_THROW(fixture->load(), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, UsesAuthoredNpcAndFrozenDomainsNeverLiveNpcEditsToAdmitBindings) {
+    auto fixture = std::make_unique<PackFixture>();
+    fixture->resources->npcs.pOriginalNPCData[19].house = HOUSE_INVALID;
+    EXPECT_THROW(fixture->load(), Exception); // Mutable row19 still says179; it cannot repair the authored scope.
+    fixture->resources->npcs.pOriginalNPCData[19].house = static_cast<HouseId>(179);
+    const auto input = fixture->resources->inputs(); // No independently validated continuation topic domain.
+    fixture->resources->npcs.pNPCData[65].dialogue_3_evt_id = 735;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+    fixture->resources->maps.pInfos[static_cast<MapId>(27)].fileName = "fixture.odm";
+    EXPECT_THROW(fixture->load(), Exception); // Present elsewhere in the archive is not the bound native map row.
+}
+
+UNIT_TEST(MM8SessionPack, RefusesStrayExternalOwnersAndForeignTitleInsteadOfMixingDefinitionSources) {
+    auto fixture = std::make_unique<PackFixture>();
+    auto input = fixture->inputs();
+    const auto external = forms();
+    input.classForms = &external;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+    input = fixture->inputs();
+    input.promotionQuestProgram = &fixture->program;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+    input = fixture->inputs();
+    const auto fork = makeMM8NativeForkContext();
+    input.forkContext = &fork;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM7, fixture->inputs(), fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+}

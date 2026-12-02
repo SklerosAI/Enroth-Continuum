@@ -309,6 +309,8 @@ void validateMM8MapEntityReferences(std::span<const Actor_MM7> actors, std::span
             requireEntityReference(sprite.spell_level >= 0 && sprite.spell_level <= 255 &&
                 sprite.spell_skill >= std::to_underlying(MASTERY_NOVICE) &&
                 sprite.spell_skill <= std::to_underlying(MASTERY_GRANDMASTER), "cannon native level and mastery");
+            requireEntityReference(sprite.spellCasterAbility >= std::to_underlying(ABILITY_ATTACK1) &&
+                sprite.spellCasterAbility <= std::to_underlying(ABILITY_SPECIAL), "cannon caster ability");
             requireEntityReference(sprite.spriteId == mm8::kCannonLaunchObject || sprite.spriteId == mm8::kCannonImpactObject,
                 "cannon object identity");
             const auto first = std::ranges::find(bindings.objects, sprite.spriteId, &MM8MapObjectBinding::spriteId);

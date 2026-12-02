@@ -352,6 +352,11 @@ UNIT_TEST(MM8MapEntityReferences, ActiveCannonRequiresItsOwnedEventPacketAndFirs
     cannon.spriteId = 561;
     cannon.objectDescId = 3;
     EXPECT_NO_THROW(check(cannon)); // A defined impact visual can remain after its queue has been consumed.
+    for (int ability : {-1, 5}) {
+        auto invalidImpact = cannon;
+        invalidImpact.spellCasterAbility = ability;
+        EXPECT_THROW(check(invalidImpact), Exception); // Active visuals must match the runtime cannon packet contract.
+    }
     bindings.spells.pop_back();
     const MM8MapEntityContext missingSpell(GameTitle::MM8, bindings);
     const std::array unbound = {cannon};

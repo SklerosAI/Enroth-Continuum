@@ -5,6 +5,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/AttackList.h"
 #include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Engine.h"

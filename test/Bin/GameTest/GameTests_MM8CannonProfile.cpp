@@ -8,6 +8,8 @@
 
 #include "Testing/Game/GameTest.h"
 
+#include "Application/GameConfig.h"
+
 #include "Engine/AttackList.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"

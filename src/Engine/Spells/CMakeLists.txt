@@ -13,6 +13,7 @@ set(ENGINE_SPELLS_SOURCES
         MM8RacialSpells.cpp
         MM8SpellCasts.cpp
         MM8SpellData.cpp
+        MM8Cannon.cpp
         Spells.cpp)
 
 set(ENGINE_SPELLS_HEADERS
@@ -28,6 +29,7 @@ set(ENGINE_SPELLS_HEADERS
         MM8RacialSpells.h
         MM8SpellCasts.h
         MM8SpellData.h
+        MM8Cannon.h
         SpellBuff.h
         SpellEnums.h
         SpellEnumFunctions.h

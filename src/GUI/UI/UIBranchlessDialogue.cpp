@@ -22,6 +22,7 @@
 #include "Engine/mm7_data.h"
 #include "Engine/Graphics/Viewport.h"
 
+#include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/MM6HudLayout.h"

@@ -101,8 +101,10 @@ std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const B
         };
         const Json root = Json::parse(manifest.str(), callback);
         keys(root, {"version", "game", "contract", "bindings"}, true);
+        const auto contract = text(root.at("contract"));
+        const bool legacyKnight = contract == "native-knight-champion-house-v1";
         if (number(root.at("version"), 1, 1) != 1 || text(root.at("game")) != "mm8" ||
-            text(root.at("contract")) != "native-knight-champion-house-v1")
+            (!legacyKnight && contract != "native-house-promotions-v1"))
             throw Exception("Unsupported MM8 promotion manifest version, game or contract");
         if (!root.at("bindings").is_array())
             throw Exception("MM8 promotion manifest bindings must be an array");
@@ -111,6 +113,9 @@ std::vector<PromotionQuestBindingDefinition> parsePromotionQuestBindings(const B
             keys(row, {"scope", "participants"}, true);
             PromotionQuestBindingDefinition definition;
             definition.scope = scope(row.at("scope"));
+            const auto family = promotionQuestFamilyForEvent(definition.scope.eventId);
+            if (!family || (legacyKnight && *family != PromotionQuestFamily::KNIGHT))
+                throw Exception("MM8 promotion manifest contract does not admit this promotion family");
             if (!row.at("participants").is_array())
                 throw Exception("MM8 promotion manifest participants must be an array");
             for (const auto &participant : row.at("participants")) {

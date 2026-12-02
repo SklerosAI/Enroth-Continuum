@@ -371,9 +371,9 @@ Adding a new instance to a loaded campaign uses the same explicit Inn admission 
 
 ## Understand the promotion boundary
 
-The supported contract is the audited native Knight-to-Champion route pair: global events 58 and 735, native NPC 19,
+The complete example above uses the audited native Knight-to-Champion route pair: global events 58 and 735, native NPC 19,
 house 179, `d16.blv` and zero-based topic slot 2. Keep those scopes unchanged. Another NPC, street conversation, map or
-promotion family needs its own supported contract. Editing these numbers does not register a new quest family.
+promotion family needs its own supported contract. Editing these numbers does not register an unaudited quest family.
 
 The pack supplies participation rules. It does not supply native quest prerequisites or grant quest items and awards.
 Complete the quest through its ordinary dialogue. Every potentially reached registered form needs an explicit role
@@ -382,6 +382,31 @@ quest before rewards, item cleanup or class changes. A matching native shadow al
 
 The class file's `promotions` array declares available direct edges. The quest file chooses exact edges for this
 specific action. Other native class-changing routes remain unsupported for registered participants.
+
+### Use the Cleric promotion family
+
+The same class and recruit files can opt into the audited Cleric-to-Priest route using contract
+`native-house-promotions-v1`. Replace the example promotion file's two scopes as follows and keep its exact source,
+target and participant roles:
+
+| Scope field | Initial | Follow-up |
+| --- | --- | --- |
+| `eventId` | 81 | 737 |
+| `nativeNpcId` | 72 | 72 |
+| `surfaceHouseId` / `npcHouseId` | 390 / 390 | 390 / 390 |
+| `loadedMapId` / `mapFilename` | 7 / `out07.odm` | 7 / `out07.odm` |
+| `topicSlot` | 2 | 2 |
+
+Both retain `source: "global"` and `surface: "house"`. This shared contract can include complete pairs for both
+supported families in one file. The legacy Knight contract cannot admit Cleric scopes. The loader checks the
+original offer bootstrap and selected topic/reply resources before publishing either family.
+
+The Cleric offer bootstrap remains a separate native invocation. The initial reward route requires the native quest
+item, consumes one per promoted recipient while supply lasts, clears its quest bit and advances its topic. A lost
+item yields the native refusal reply. The follow-up gates on the first occupied member's promotion or honorary
+award, promotes only slots two through five, and gives no further XP or item cleanup. Registered forms participate
+through their explicit roles and edges regardless of their numeric native shadow. Quest rewards never reset wounds,
+learning or appearance. Preflight atomicity covers the selected reward invocation, not earlier offer/acquisition steps.
 
 ## Startup and load refusals
 

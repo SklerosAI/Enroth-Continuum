@@ -27,6 +27,7 @@
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8EventItemRemoval.h"
 #include "Engine/Evt/MM6DayOfYear.h"
 #include "Engine/Evt/MM6MonthOfYear.h"
 #include "Engine/Evt/MM6PartyFlying.h"
@@ -1664,6 +1665,23 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
             if (!validateVariableValue(ir))
                 break;
+            if (engine->gameTitle() == GameTitle::MM8 && ir.data.variable_descr.type == VAR_PlayerItemInHands) {
+                std::array<const CharacterInventory *, 5> inventories = {};
+                for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+                    inventories[slot] = &pParty->pCharacters[slot].inventory;
+                const auto removal = mm8::selectEventItemRemoval(std::span(inventories).first(pParty->pCharacters.size()),
+                    pParty->pPickedItem.itemId, static_cast<ItemId>(ir.data.variable_descr.value),
+                    pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1);
+                if (removal) {
+                    if (removal->kind == mm8::EventItemRemovalKind::HELD)
+                        pParty->takeHoldingItem();
+                    else {
+                        auto &inventory = pParty->pCharacters[removal->occupiedSlot].inventory;
+                        (void)inventory.take(inventory.entry(removal->recordIndex));
+                    }
+                }
+                break;
+            }
             bool isShort = false; // The party had less than the script asked for, e.g. gold.
             // We had a couple issues with quest items not being removed from inventory, and the reason was that the
             // character target wasn't properly set in the script. Thus, we don't even check `_who` here and just try

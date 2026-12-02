@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -25,14 +26,9 @@ void requirePack(bool valid, const char *field) {
 }
 
 void preflightPromotionResources(const MM8SessionResourceInputs &base, const EvtProgram &program,
-                                std::span<const NPCTopic> topics) {
+                                std::span<const NPCTopic> topics, std::span<const PromotionQuestBindingDefinition> bindings) {
     const auto &authored = base.npcs.pOriginalNPCData;
     requirePack(authored.size() == MM8NpcBacking::npcCount && topics.size() == 1000, "authored NPC/topic table shape");
-    // Only the selected authored NPC table and independently validated additional domains can admit these writes.
-    // Live NPC edits are deliberately not consulted and cannot expand the frozen resource domains.
-    requirePack(!authored[19].name.empty() && std::to_underlying(authored[19].house) == 179 &&
-                authored[19].dialogue_3_evt_id == 58 && !authored[65].name.empty(), "audited initial NPC/house/topic source");
-    requirePack(!topics[58].pTopic.empty() && !topics[735].pTopic.empty(), "authored initial/follow-up topic labels");
     const auto permitsTopic = [&](uint32_t id) {
         return std::ranges::find(base.additionalNpcDomains.topics, id) != base.additionalNpcDomains.topics.end() ||
             std::ranges::any_of(authored, [=](const NPCData &npc) {
@@ -40,13 +36,37 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
                     npc.dialogue_4_evt_id == id || npc.dialogue_5_evt_id == id || npc.dialogue_6_evt_id == id;
             });
     };
-    requirePack(permitsTopic(735), "frozen continuation topic domain");
-    const std::array responses = {std::pair{58, 7}, std::pair{58, 10}, std::pair{58, 12}, std::pair{735, 3}, std::pair{735, 5}};
-    for (const auto &[event, step] : responses) {
-        const auto &ir = program.instruction(event, step);
-        requirePack(ir.opcode == EVENT_ShowMessage && ir.data.text_id > 0 && std::cmp_less_equal(ir.data.text_id, topics.size()),
-                    "selected promotion response reference");
-        requirePack(!topics[ir.data.text_id - 1].pText.empty(), "selected promotion response text");
+    std::array<bool, 2> admitted = {};
+    for (const auto &binding : bindings) {
+        const auto family = promotionQuestFamilyForEvent(binding.scope.eventId);
+        requirePack(family.has_value(), "audited reward family");
+        const size_t index = *family == PromotionQuestFamily::KNIGHT ? 0 : 1;
+        if (admitted[index])
+            continue;
+        admitted[index] = true;
+        const auto &profile = promotionQuestFamilyProfile(*family);
+        const auto &npc = authored[profile.nativeNpcId];
+        const int startTopic = profile.bootstrapEvent ? profile.bootstrapEvent : profile.initialEvent;
+        requirePack(!npc.name.empty() && std::to_underlying(npc.house) == profile.npcHouseId &&
+                    npc.dialogue_3_evt_id == static_cast<uint32_t>(startTopic), "audited authored NPC/house/bootstrap topic");
+        for (size_t recipient = 0; recipient < profile.topicCount; ++recipient)
+            requirePack(!authored[profile.topicNpcIds[recipient]].name.empty(), "authored topic recipient identity");
+        for (int event : {profile.initialEvent, profile.followupEvent, startTopic})
+            requirePack(event > 0 && std::cmp_less(event, topics.size()) && !topics[event].pTopic.empty() &&
+                        permitsTopic(event), "frozen authored promotion topic definition");
+        std::vector<std::pair<int, int>> responses = {
+            {profile.initialEvent, profile.initialMissingReplyStep}, {profile.initialEvent, profile.initialSuccessReplyStep},
+            {profile.followupEvent, profile.followupMissingReplyStep}, {profile.followupEvent, profile.followupSuccessReplyStep}};
+        if (profile.initialAlternateReplyStep >= 0)
+            responses.push_back({profile.initialEvent, profile.initialAlternateReplyStep});
+        if (profile.bootstrapEvent)
+            responses.push_back({profile.bootstrapEvent, profile.bootstrapReplyStep});
+        for (const auto &[event, step] : responses) {
+            const auto &ir = program.instruction(event, step);
+            requirePack(ir.opcode == EVENT_ShowMessage && ir.data.text_id > 0 && std::cmp_less_equal(ir.data.text_id, topics.size()),
+                        "selected promotion response reference");
+            requirePack(!topics[ir.data.text_id - 1].pText.empty(), "selected promotion response text");
+        }
     }
 }
 
@@ -64,7 +84,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
         // Validate the entire typed route/graph before resource indexing. The candidate constructs its own catalog
         // again against its own copied forms; this temporary preflight is never borrowed or published.
         const PromotionQuestBindingCatalog checked(title, classes, globalProgram, bindings);
-        preflightPromotionResources(base, globalProgram, authoredTopics);
+        preflightPromotionResources(base, globalProgram, authoredTopics, bindings);
     }
     MM8SessionResourceInputs inputs = base;
     inputs.classForms = &classes;

@@ -14,7 +14,8 @@ namespace mm8 {
 inline constexpr std::string_view promotionManifestPath = "mods/mm8/promotions.json";
 
 /**
- * Strict version1/game:mm8/native-knight-champion-house-v1 authoring definitions, bounded to1MiB/depth32.
+ * Strict version1/game:mm8 authoring, bounded to1MiB/depth32. native-house-promotions-v1 admits the audited
+ * Knight/Cleric families. Legacy native-knight-champion-house-v1 remains restricted to Knight.
  * Scopes and registered participant roles are explicit; no EVT, reward overrides, shadow aliases or live authority.
  * Complete selected program/form/map/NPC/resource admission belongs to loadMM8SessionPack and the copied catalog.
  */

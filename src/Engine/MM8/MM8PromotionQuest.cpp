@@ -42,11 +42,6 @@
 namespace mm8 {
 namespace {
 
-constexpr AwardId promotionAward = static_cast<AwardId>(23);
-constexpr AwardId honoraryAward = static_cast<AwardId>(24);
-constexpr QuestBit completedBranch = static_cast<QuestBit>(22);
-constexpr QuestBit activeQuest = static_cast<QuestBit>(70);
-constexpr QuestBit visibleQuest = static_cast<QuestBit>(73);
 bool promotionInProgress = false; // Private synchronous guard; no queued/reusable publication ticket exists.
 
 void requireQuest(bool valid, const char *field) {
@@ -56,7 +51,7 @@ void requireQuest(bool valid, const char *field) {
 
 bool knownRoute(const EvtContext &context) {
     return engine && engine->gameTitle() == GameTitle::MM8 && context.source == EVT_SOURCE_GLOBAL &&
-        (context.eventId == 58 || context.eventId == 735);
+        promotionQuestFamilyForEvent(context.eventId).has_value();
 }
 
 bool reachedRegisteredBody() {
@@ -92,11 +87,16 @@ void validateHeldItem(const Item &item, const MM8InventoryContext &definitions) 
         (void)captureMM8DefaultNullItem(item);
 }
 
-PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources) {
+PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources, PromotionQuestFamily family) {
     requireQuest(pParty && pParty->pCharacters.gameTitle() == GameTitle::MM8 && !pParty->pCharacters.empty() &&
                  pParty->pCharacters.size() <= 5 && pParty->pCharacters.rosterSize() >= 50 && pNPCStats &&
                  pNPCStats->pNPCData.size() == MM8NpcBacking::npcCount, "live party/native NPC owners");
     PromotionQuestSnapshot result;
+    result.family = family;
+    result.activeIndex = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+    const auto &profile = promotionQuestFamilyProfile(family);
+    const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
+    const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
     for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
         result.occupiedRosterIds.push_back(pParty->pCharacters.rosterIdAt(slot));
     auto roster = result.occupiedRosterIds;
@@ -112,15 +112,16 @@ PromotionQuestSnapshot captureQuestSource(const MM8SessionResources &resources) 
     validateHeldItem(pParty->pPickedItem, resources.inventory);
     result.heldItem = pParty->pPickedItem;
     result.fixEmptyTargets = engine->config->gameplay.FixMM8EmptyEventTargets.value();
-    result.quest22 = pParty->_questBits[completedBranch];
-    result.quest70 = pParty->_questBits[activeQuest];
-    result.quest73 = pParty->_questBits[visibleQuest];
-    requireQuest(pNPCStats->pNPCData[19].dialogue_3_evt_id <= INT_MAX &&
-                 pNPCStats->pNPCData[65].dialogue_3_evt_id <= INT_MAX, "native promoter topic words");
-    result.npcTopics = {static_cast<int>(pNPCStats->pNPCData[19].dialogue_3_evt_id),
-        static_cast<int>(pNPCStats->pNPCData[65].dialogue_3_evt_id)};
-    result.award23HasText = !pAwards[promotionAward].pText.empty();
-    result.award24HasText = !pAwards[honoraryAward].pText.empty();
+    result.quest22 = family == PromotionQuestFamily::KNIGHT && pParty->_questBits[static_cast<QuestBit>(22)];
+    result.activeQuest = pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)];
+    result.visibleQuest = profile.visibleQuest && pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)];
+    for (size_t index = 0; index < profile.topicCount; ++index) {
+        const auto topic = pNPCStats->pNPCData[profile.topicNpcIds[index]].dialogue_3_evt_id;
+        requireQuest(topic <= INT_MAX, "native promoter topic word");
+        result.npcTopics[index] = static_cast<int>(topic);
+    }
+    result.promotionAwardHasText = !pAwards[promotionAward].pText.empty();
+    result.honoraryAwardHasText = !pAwards[honoraryAward].pText.empty();
     return result;
 }
 
@@ -136,8 +137,13 @@ bool sameBindings(const std::vector<MM8ForkCharacterBinding> &before) {
 }
 
 bool sameQuestSource(const PromotionQuestSnapshot &before) {
+    if (!pNPCStats || pNPCStats->pNPCData.size() != MM8NpcBacking::npcCount)
+        return false;
+    const auto &profile = promotionQuestFamilyProfile(before.family);
+    const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
+    const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
     const auto &characters = pParty->pCharacters;
-    if (characters.size() != before.occupiedRosterIds.size())
+    if (before.activeIndex != (pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1) || characters.size() != before.occupiedRosterIds.size())
         return false;
     for (size_t slot = 0; slot < characters.size(); ++slot)
         if (characters.rosterIdAt(slot) != before.occupiedRosterIds[slot])
@@ -152,14 +158,17 @@ bool sameQuestSource(const PromotionQuestSnapshot &before) {
             live._achievedAwardsBits[honoraryAward] != row.awards.honorary || !sameQuestInventorySource(live.inventory, row.inventory))
             return false;
     }
+    for (size_t index = 0; index < profile.topicCount; ++index)
+        if (pNPCStats->pNPCData[profile.topicNpcIds[index]].dialogue_3_evt_id != before.npcTopics[index])
+            return false;
     return sameQuestItemSource(pParty->pPickedItem, before.heldItem) &&
         engine->config->gameplay.FixMM8EmptyEventTargets.value() == before.fixEmptyTargets &&
-        pParty->_questBits[completedBranch] == before.quest22 && pParty->_questBits[activeQuest] == before.quest70 &&
-        pParty->_questBits[visibleQuest] == before.quest73 && pNPCStats->pNPCData.size() == MM8NpcBacking::npcCount &&
-        pNPCStats->pNPCData[19].dialogue_3_evt_id == before.npcTopics[0] &&
-        pNPCStats->pNPCData[65].dialogue_3_evt_id == before.npcTopics[1] &&
-        (!pAwards[promotionAward].pText.empty()) == before.award23HasText &&
-        (!pAwards[honoraryAward].pText.empty()) == before.award24HasText;
+        (before.family != PromotionQuestFamily::KNIGHT || pParty->_questBits[static_cast<QuestBit>(22)] == before.quest22) &&
+        pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] == before.activeQuest &&
+        (!profile.visibleQuest || pParty->_questBits[static_cast<QuestBit>(profile.visibleQuest)] == before.visibleQuest) &&
+        pNPCStats->pNPCData.size() == MM8NpcBacking::npcCount &&
+        (!pAwards[promotionAward].pText.empty()) == before.promotionAwardHasText &&
+        (!pAwards[honoraryAward].pText.empty()) == before.honoraryAwardHasText;
 }
 
 PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
@@ -178,8 +187,8 @@ PromotionQuestSnapshot terminalSource(const PromotionQuestStage &stage) {
     }
     if (stage.heldItem)
         result.heldItem = *stage.heldItem;
-    if (stage.quest70)
-        result.quest70 = *stage.quest70;
+    if (stage.activeQuest)
+        result.activeQuest = *stage.activeQuest;
     if (stage.npcTopics)
         result.npcTopics = *stage.npcTopics;
     return result;
@@ -192,14 +201,16 @@ struct PreparedIdentity {
 };
 
 // Every throwing lookup, reset, allocation and source check is outside this write-only region.
-void publishQuest(PromotionQuestStage &stage, std::vector<PreparedIdentity> &identities,
+void publishQuest(PromotionQuestStage &stage, const PromotionQuestFamilyProfile &profile, std::vector<PreparedIdentity> &identities,
                   std::string &reply, std::string &emptyBranchless) noexcept {
     static_assert(std::is_nothrow_swappable_v<std::optional<ClassFormRef>>);
     static_assert(std::is_nothrow_swappable_v<CharacterInventory>);
     static_assert(std::is_nothrow_swappable_v<Item>);
     static_assert(std::is_nothrow_swappable_v<std::string>);
-    static_assert(std::to_underlying(AWARD_FIRST) <= 23 && std::to_underlying(AWARD_LAST) >= 24);
-    static_assert(std::to_underlying(QBIT_FIRST) <= 70 && std::to_underlying(QBIT_LAST) >= 70);
+    const auto promotionAward = static_cast<AwardId>(profile.promotionAward);
+    const auto honoraryAward = static_cast<AwardId>(profile.honoraryAward);
+    static_assert(std::to_underlying(AWARD_FIRST) <= 23 && std::to_underlying(AWARD_LAST) >= 31);
+    static_assert(std::to_underlying(QBIT_FIRST) <= 70 && std::to_underlying(QBIT_LAST) >= 78);
     for (auto &identity : identities) {
         auto &character = pParty->pCharacters.roster()[identity.roster];
         character.mm8ClassForm.swap(identity.form);
@@ -218,12 +229,11 @@ void publishQuest(PromotionQuestStage &stage, std::vector<PreparedIdentity> &ide
     }
     if (stage.heldItem)
         std::swap(pParty->pPickedItem, *stage.heldItem);
-    if (stage.quest70)
-        pParty->_questBits[activeQuest] = *stage.quest70;
-    if (stage.npcTopics) {
-        pNPCStats->pNPCData[19].dialogue_3_evt_id = (*stage.npcTopics)[0];
-        pNPCStats->pNPCData[65].dialogue_3_evt_id = (*stage.npcTopics)[1];
-    }
+    if (stage.activeQuest)
+        pParty->_questBits[static_cast<QuestBit>(profile.activeQuest)] = *stage.activeQuest;
+    if (stage.npcTopics)
+        for (size_t index = 0; index < profile.topicCount; ++index)
+            pNPCStats->pNPCData[profile.topicNpcIds[index]].dialogue_3_evt_id = (*stage.npcTopics)[index];
     current_npc_text.swap(reply);
     branchless_dialogue_str.swap(emptyBranchless);
 }
@@ -262,7 +272,10 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         const std::string rawMapName = pMapTable->pInfos[map].fileName;
         PromotionQuestScope scope{GameTitle::MM8, context.source, context.eventId, provided.nativeNpcId, provided.surface,
             provided.surfaceHouseId, provided.npcHouseId, provided.loadedMapId, provided.topicSlot, ascii::toLower(rawMapName)};
-        const auto source = captureQuestSource(view);
+        const auto family = *promotionQuestFamilyForEvent(context.eventId);
+        const auto &profile = promotionQuestFamilyProfile(family);
+        const auto execution = mm8EventExecutionRevision();
+        const auto source = captureQuestSource(view, family);
         auto stage = stagePromotionQuest(scope, *catalog, *view.classForms, engine->_globalEventMap, source);
         const auto terminal = terminalSource(stage);
         for (const auto &row : terminal.recipients)
@@ -289,7 +302,7 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         MM8NpcTopicEventResult result{true, post}; // Value proof only: no private dispatch/continuation receipt is copied.
 
         auto sameOwner = [&] {
-            return engine == selectedEngine && engine && engine->gameTitle() == GameTitle::MM8 && pParty == party && pParty &&
+            return mm8EventExecutionRevision() == execution && engine == selectedEngine && engine && engine->gameTitle() == GameTitle::MM8 && pParty == party && pParty &&
                 pNPCStats == selectedNpcs && pNPCStats && engine->_mm8SessionResources.get() == bundle &&
                 engine->_mm8SessionResources->generation() == resources && mm8SessionBackingGeneration() == session &&
                 engine->_currentLoadedMapId == map && pMapTable && pMapTable->pInfos[map].fileName == rawMapName &&
@@ -313,7 +326,7 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
         requireQuest(sealed && sameOwner() && isActiveMM8NpcTopicDispatch(context) && sameQuestSource(stage.before) &&
                      current_npc_text == originalReply && branchless_dialogue_str == originalBranchless &&
                      pNPCTopics[replyIndex].pText == selectedReply, "unchanged complete quest source");
-        publishQuest(stage, identities, reply, emptyBranchless);
+        publishQuest(stage, profile, identities, reply, emptyBranchless);
 
         // Gameplay is complete. Existing compound helpers support observational/non-destructive observers only.
         // Window/epoch replacement stops the next entry; no saved Character pointer survives a callback.
@@ -353,6 +366,9 @@ MM8NpcTopicEventResult tryPromotionQuest(const EvtContext &context, int startSte
                 break; // Feedback failure cannot retry or partially apply already committed gameplay rewards.
             }
         }
+        if (!sameOwner() || !isCurrentMM8NpcTopicContext(post) || !sameQuestSource(terminal) ||
+            current_npc_text != selectedReply || !branchless_dialogue_str.empty())
+            result.postContext.reset(); // A handled quest must not refresh an obsolete UI tail after its last effect.
         return result;
     } catch (const std::exception &error) {
         MM_WARNING("MM8 scoped promotion refused before publication: {}", error.what());

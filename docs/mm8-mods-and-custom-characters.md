@@ -170,13 +170,15 @@ learned skills, equipment and appearance survive publication. Native class assig
 Live transaction and fresh-process controls cover these class-only promotions. Whole-route quest preparation uses
 the separate binding owner below.
 
-The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies the first audited native
-initial/follow-up quest pair, exact NPC/room/map/topic scope and versioned participant forms. Promotion requires a
+The separate [promotion binding catalog](../src/Engine/MM8/MM8PromotionBindings.h) copies complete audited Knight and Cleric
+initial/follow-up quest pairs, exact NPC/room/map/topic scopes and versioned participant forms. Promotion requires a
 declared direct edge. Honorary participation must be explicit, and unknown forms or changed programs refuse.
 The [quest value stage](../src/Engine/MM8/MM8PromotionQuestStage.h) prepares terminal identities, rewards, item
 cleanup, topic changes and ordered feedback without live writes. Repeated legacy storage-zero selections read the
 evolving staged identity. Missing prerequisites produce a reply-only stage. Native item cleanup is prepared on
-copies before any result is returned.
+copies before any result is returned. It takes a matching held item first, then searches the active member and
+occupied party using owned backpack grid anchors and native equipment order. With no active member it uses a safe
+occupied-party scan. It never interprets adjacent native memory as an inventory or party recipient.
 
 Session resources can explicitly own those bindings, rebuilt against their copied class catalog and selected map
 definitions. Caller buffers and program/form lifetimes are not borrowed. Default inputs leave this owner inactive.
@@ -220,12 +222,14 @@ candidate. The same loaded class catalog supplies recruit factories and live rul
 the candidate; absent class/recruit files retain native/empty defaults. Missing promotion bindings leave the audited
 registered quest unavailable without preventing a compatible saved character from loading.
 
-Promotion files use version 1, game `mm8`, contract `native-knight-champion-house-v1` and a `bindings` array. Each
+Promotion files use version 1, game `mm8` and a `bindings` array. Contract `native-house-promotions-v1` supports
+complete audited Knight and/or Cleric route pairs. Legacy `native-knight-champion-house-v1` remains Knight-only. Each
 binding has a complete `scope` and explicit `participants`. Scope specifies source, event ID, native NPC, surface,
 house IDs, loaded map ID/name and topic slot. Both audited initial/follow-up routes are required when active.
 Registered source identities include native shadow, form ID and version. `promote` requires an exact declared target;
 `honorary` forbids a target. The selected program, map, authored NPC source, frozen topic domains and reply resources
-validate before the candidate is returned. Live NPC edits do not admit new scope.
+validate before the candidate is returned. Cleric admission also seals its original offer bootstrap and both future
+topics. Live NPC edits do not admit new scope.
 
 Unsupported class-writing event functions refuse before their first instruction when a registered character could
 participate. The conservative domain includes occupied members, optional legacy storage zero and native recruits

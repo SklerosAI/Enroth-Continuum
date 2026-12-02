@@ -29,10 +29,10 @@ Json formJson(const mm8::ClassFormIdentity &identity) {
     return result;
 }
 
-Json promotionJson() {
-    Json result = {{"version", 1}, {"game", "mm8"}, {"contract", "native-knight-champion-house-v1"},
+Json promotionJson(bool cleric = false) {
+    Json result = {{"version", 1}, {"game", "mm8"}, {"contract", cleric ? "native-house-promotions-v1" : "native-knight-champion-house-v1"},
                    {"bindings", Json::array()}};
-    for (const auto &definition : bindings()) {
+    for (const auto &definition : cleric ? clericBindings() : bindings()) {
         const auto &s = definition.scope;
         Json row = {{"scope", {{"source", "global"}, {"eventId", s.eventId}, {"nativeNpcId", s.nativeNpcId},
             {"surface", "house"}, {"surfaceHouseId", s.surfaceHouseId}, {"npcHouseId", s.npcHouseId},
@@ -91,31 +91,42 @@ mm8::ClassFormNativeContext packNativeClasses() {
 }
 
 struct PackFixture {
-    std::unique_ptr<SessionResourceFixture> resources = std::make_unique<SessionResourceFixture>(true);
+    std::unique_ptr<SessionResourceFixture> resources;
+    bool cleric;
     MemoryFileSystem files{"synthetic selected-profile pack"};
     mm8::ClassFormNativeContext native = packNativeClasses();
     QuestScripts scripts;
     EvtProgram program = scripts.program();
     std::array<NPCTopic, 1000> topics;
 
-    PackFixture() {
+    explicit PackFixture(bool withCleric = false) : resources(std::make_unique<SessionResourceFixture>(true, withCleric)), cleric(withCleric) {
         resources->npcs.pOriginalNPCData[19].name = "Authored promoter";
         resources->npcs.pOriginalNPCData[19].house = static_cast<HouseId>(179);
         resources->npcs.pOriginalNPCData[19].dialogue_3_evt_id = 58;
         resources->npcs.pOriginalNPCData[65].name = "Authored continuation recipient";
+        if (cleric) {
+            resources->npcs.pOriginalNPCData[72].name = "Authored Cleric promoter";
+            resources->npcs.pOriginalNPCData[72].house = static_cast<HouseId>(390);
+            resources->npcs.pOriginalNPCData[72].dialogue_3_evt_id = 78;
+            ClericQuestScripts().appendTo(program);
+            for (int id : {78, 81, 737})
+                topics[id].pTopic = "Synthetic Cleric topic label";
+            for (int id : {301, 302, 303, 304, 305})
+                topics[id - 1].pText = "Synthetic Cleric response";
+        }
         resources->npcs.pNPCData = resources->npcs.pOriginalNPCData;
         topics[58].pTopic = "Synthetic initial label";
         topics[735].pTopic = "Synthetic follow-up label";
         for (int id : {101, 102, 103, 201, 202})
             topics[id - 1].pText = "Independent synthetic response";
         files.write(mm8::classFormManifestPath, Blob::fromString(classesJson().dump()));
-        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson().dump()));
+        files.write(mm8::promotionManifestPath, Blob::fromString(promotionJson(cleric).dump()));
         files.write(mm8::customRecruitManifestPath, Blob::fromString(recruitsJson().dump()));
     }
 
     MM8SessionResourceInputs inputs() const {
         MM8NpcDomains domains;
-        domains.topics = {735};
+        domains.topics = cleric ? std::vector<uint32_t>{735, 81, 737} : std::vector<uint32_t>{735};
         return resources->inputs(std::move(domains));
     }
 
@@ -308,4 +319,53 @@ UNIT_TEST(MM8SessionPack, RefusesStrayExternalOwnersAndForeignTitleInsteadOfMixi
     withFork.forkContext = &fork;
     EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, withFork, fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
     EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM7, fixture->inputs(), fixture->files, fixture->native, fixture->program, fixture->topics), Exception);
+}
+
+UNIT_TEST(MM8PromotionManifest, SharedHouseContractAdmitsClericWhileLegacyKnightContractCannotWiden) {
+    auto value = promotionJson(true);
+    const auto parsed = mm8::parsePromotionQuestBindings(Blob::fromString(value.dump()), GameTitle::MM8);
+    ASSERT_EQ(parsed.size(), 2u);
+    EXPECT_EQ(parsed[0].scope, clericScope());
+    EXPECT_EQ(parsed[1].scope, clericScope(737));
+    value["contract"] = "native-knight-champion-house-v1";
+    EXPECT_THROW(mm8::parsePromotionQuestBindings(Blob::fromString(value.dump()), GameTitle::MM8), Exception);
+}
+
+UNIT_TEST(MM8SessionPack, ClericOnlyAndCombinedPacksUseIndependentCompleteSelectedFamilies) {
+    auto fixture = std::make_unique<PackFixture>(true);
+    auto selected = fixture->load();
+    ASSERT_TRUE(selected->promotionQuestBindings());
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(clericScope(), fixture->program, source).promotion->target, target);
+    EXPECT_THROW(selected->promotionQuestBindings()->resolve(scope(), fixture->program, source), Exception);
+    auto both = promotionJson(true);
+    const auto knight = promotionJson();
+    for (const auto &row : knight["bindings"])
+        both["bindings"].push_back(row);
+    fixture->files.write(mm8::promotionManifestPath, Blob::fromString(both.dump()));
+    selected = fixture->load();
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(scope(), fixture->program, source).promotion->target, target);
+    EXPECT_EQ(selected->promotionQuestBindings()->resolve(clericScope(737), fixture->program, source).promotion->target, target);
+}
+
+UNIT_TEST(MM8SessionPack, ClericStartupRequiresAuthoredBootstrapAndEveryFrozenTopicAndReplyDefinition) {
+    auto fixture = std::make_unique<PackFixture>(true);
+    fixture->resources->npcs.pOriginalNPCData[72].dialogue_3_evt_id = 81;
+    EXPECT_THROW(fixture->load(), Exception); // A live-equivalent reward topic cannot replace authored bootstrap78.
+    fixture->resources->npcs.pOriginalNPCData[72].dialogue_3_evt_id = 78;
+    for (int event : {78, 81, 737}) {
+        const auto label = std::exchange(fixture->topics[event].pTopic, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[event].pTopic = label;
+    }
+    for (int text : {301, 302, 303, 304, 305}) {
+        const auto reply = std::exchange(fixture->topics[text - 1].pText, {});
+        EXPECT_THROW(fixture->load(), Exception);
+        fixture->topics[text - 1].pText = reply;
+    }
+    const auto original = fixture->inputs();
+    auto missingFutureDomain = original;
+    missingFutureDomain.additionalNpcDomains.topics = {735};
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, missingFutureDomain, fixture->files,
+        fixture->native, fixture->program, fixture->topics), Exception);
+    EXPECT_TRUE(fixture->load());
 }

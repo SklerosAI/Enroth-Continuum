@@ -343,6 +343,12 @@ reward feedback follow publication. Changed session, conversation, UI, map or ne
 instruction and its remaining script. A valid owned prompt continuation can still resume its native class change
 after returning to the game screen. These guards provide instruction atomicity, not rollback of earlier quest steps.
 
+MM8 item-variable Subtract takes a matching held item before selecting a character. Otherwise it searches the active
+member's backpack grid and equipment, then the occupied party. Backpack order follows owned grid anchors in row-major
+order, followed by native equipment slots. This differs from physical item-record order. With no active member the
+port safely scans occupied inventories. It does not reproduce the original adjacent-memory reads from an active
+index of zero or nonpositive raw grid links. Native-only events and scoped promotion staging share this selector.
+
 MM8's class/award/experience event reward cue is native sound ID 205, verified against the selected executable and
 sound provider. [MM8EventFeedback.h](../src/Engine/MM8/MM8EventFeedback.h) owns this title-specific identity.
 MM6/MM7 retain their existing reward ID.

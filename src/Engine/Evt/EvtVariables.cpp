@@ -10,6 +10,7 @@
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8EventItemRemoval.h"
 #include "Engine/Evt/MM8ClassEventFeedback.h"
 #include "Engine/Evt/Processor.h"
 
@@ -1836,6 +1837,18 @@ bool subtractEvtVariable(Character &character, EvtVariable VarNum, signed int pV
             character.playReaction(SPEECH_AWARD_GOT);
             return true;
         case VAR_PlayerItemInHands:
+            if (engine->gameTitle() == GameTitle::MM8) {
+                const std::array<const CharacterInventory *, 1> inventories = {&character.inventory};
+                const auto removal = mm8::selectEventItemRemoval(inventories, pParty->pPickedItem.itemId,
+                    static_cast<ItemId>(pValue), 0);
+                if (removal) {
+                    if (removal->kind == mm8::EventItemRemovalKind::HELD)
+                        pParty->takeHoldingItem();
+                    else
+                        (void)character.inventory.take(character.inventory.entry(removal->recordIndex));
+                }
+                return true;
+            }
             for (InventoryEntry entry : character.inventory.entries()) {
                 if (entry->itemId == static_cast<ItemId>(pValue)) {
                     character.inventory.take(entry);

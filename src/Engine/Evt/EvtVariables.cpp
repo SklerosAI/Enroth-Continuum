@@ -1,6 +1,7 @@
 #include "Engine/Evt/EvtVariables.h"
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <string_view>
 
@@ -8,6 +9,9 @@
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/Evt/MM8ClassEventFeedback.h"
+#include "Engine/Evt/Processor.h"
 
 #include "Engine/Mods/MinotaurCleric.h"
 
@@ -585,12 +589,31 @@ static void requireNativeMM8EventClass(const Character &character, int destinati
         throw Exception("MM8 native event class assignment requires native identities, not registered form aliases");
 }
 
+static void assignNativeMM8EventClass(Character &character, int destination, bool set) {
+    noteMM8EventExecution();
+    requireNativeMM8EventClass(character, destination);
+    const auto &roster = pParty->pCharacters.roster();
+    const auto found = std::ranges::find_if(roster, [&](const Character &entry) { return &entry == &character; });
+    if (found == roster.end())
+        throw Exception("MM8 native event class assignment requires a retained live character");
+    const size_t index = static_cast<size_t>(found - roster.begin());
+    const int target = *mm8::nativeClass(static_cast<Class>(destination));
+    const std::array<mm8::CharacterClassTransitionRequest, 1> requests = {{
+        {pParty->pCharacters.mm8BindingForRoster(index).instanceId, mm8::characterClassIdentity(character), {target, std::nullopt}}
+    }};
+    MM8ClassEventFeedback feedback;
+    auto assignment = set ? mm8::prepareNativeCharacterClassSetAssignments(requests) :
+        mm8::prepareNativeCharacterClassAssignments(requests);
+    if (!assignment.commit())
+        throw Exception("MM8 native event class assignment lost its selected source");
+    // The interpreter uses its whole-selection path. Direct entry points share the same native scalar contract.
+    feedback.deliver(assignment, std::array<size_t, 1>{index}, set, set && target == 1);
+}
+
 //----- (0044A5CB) --------------------------------------------------------
 void setEvtVariable(Character &character, EvtVariable var_type, int var_value, bool knightPromotion, bool clericPromotion) {
     if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_Class) {
-        requireNativeMM8EventClass(character, var_value);
-        character.classType = static_cast<Class>(var_value);
-        character.PlayAwardSound_Anim();
+        assignNativeMM8EventClass(character, var_value, true);
         return;
     }
     if (mutateMM8ResistanceEvent(character, EVENT_Set, var_type, var_value))
@@ -1190,9 +1213,7 @@ static void addJoinedSkillValue(Character &character, Skill skill, int joinedVal
 //----- (0044AFFB) --------------------------------------------------------
 void addEvtVariable(Character &character, EvtVariable var_type, signed int val) {
     if (engine->gameTitle() == GameTitle::MM8 && var_type == VAR_Class) {
-        requireNativeMM8EventClass(character, val);
-        character.classType = static_cast<Class>(val);
-        character.PlayAwardSound_Anim97();
+        assignNativeMM8EventClass(character, val, false);
         return;
     }
     if (mutateMM8ResistanceEvent(character, EVENT_Add, var_type, val))

@@ -124,6 +124,11 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Inactive-zero compatibility policy.** The default empty-fixed-slot correction skips absent recipients.
+  With the correction disabled, the port permits inactive retained zero to receive mutations. Independent original
+  Set/Add callee inspection shows an occupied-membership guard after the dispatcher's fallback. Decide whether to
+  narrow this explicit compatibility extension in a separate reviewed change. Current behavior is unchanged.
+
 - **Additional scoped custom promotion families.** Actual native Knight quest input now covers whole-route preflight,
   terminal class/reward publication and feedback with copied custom providers, including 1–5 members and the optional
   original roster-zero fallback. Safe modal close, newer-owner controls and the authored quest's fresh-process

@@ -193,6 +193,8 @@ sheet resolves the promoted form while retaining appearance, wounds and learning
 The native creation reset stages the complete character, clears its form at that explicit reset boundary and
 publishes only after all native defaults and vitals validate. It remains separate from promotion.
 Native EVT Class Set/Add prepare every selected native assignment before identity publication and feedback.
+Native Set to Lich also prepares its stored resistance and appearance transformation. Add remains identity-only.
+An explicit custom promotion edge preserves current appearance and does not inherit a transformation from its shadow.
 Unbound registered comparisons do not alias native shadows, and writes stop before changing this instruction's
 participants. These instruction guards remain distinct from the audited whole-quest adapter.
 

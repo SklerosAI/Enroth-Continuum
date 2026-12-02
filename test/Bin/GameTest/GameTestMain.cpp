@@ -67,6 +67,8 @@ static constexpr std::array<std::string_view, 3> mm8CannonProfileFilters = {
 };
 static constexpr std::string_view mm8JumpProfileWriteFilter = "MM8SpecialJump.DISABLED_WriteProfile";
 static constexpr std::string_view mm8JumpProfileReadFilter = "MM8SpecialJump.DISABLED_ReloadProfile";
+static constexpr std::string_view mm8LichProfileWriteFilter = "MM8NativePromotions.DISABLED_WriteLichProfile";
+static constexpr std::string_view mm8LichProfileReadFilter = "MM8NativePromotions.DISABLED_ReadLichProfile";
 static constexpr std::string_view mm8AdmissionProfileWriteFilter = "MM8RosterAdmissionProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8AdmissionProfileAdmitFilter = "MM8RosterAdmissionProfile.DISABLED_AdmitProfile";
 static constexpr std::string_view mm8AdmissionProfileReadFilter = "MM8RosterAdmissionProfile.DISABLED_ReloadProfile";
@@ -259,6 +261,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Cannons.DISABLED_ActualNativeCannonInFlightCapture" ||
                filter == "MM8ScopedPromotions.DISABLED_AuthoredPromotionReplyAndRegisteredSheetCapture" ||
                filter == "MM8CustomRecruits.DISABLED_ConfiguredClassPreviewCapture" ||
+               filter == "MM8NativePromotions.DISABLED_NativeLichPromotionCapture" ||
                filter == "MM8Paperdoll.DISABLED_OffscreenCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_FirstOutdoorCapture" || filter == "MM8OffscreenFrame.DISABLED_MapCapture" ||
                filter == "MM8OffscreenFrame.DISABLED_InnCapture" || filter == "MM8OffscreenFrame.DISABLED_QuickReferenceCapture" ||
@@ -536,10 +539,11 @@ int platformMain(int argc, char **argv) {
         const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
-            filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter;
+            filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
+            filter == mm8LichProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
-            customMm8Profile || questionMm8Profile || cannonMm8Profile;
+            customMm8Profile || questionMm8Profile || cannonMm8Profile || filter == mm8LichProfileReadFilter;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||

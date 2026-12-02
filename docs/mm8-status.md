@@ -508,9 +508,10 @@ late refusal, topic cleanup and the authored follow-up's first-slot exclusion ar
 late-map access are explicit fixtures. This does not establish their campaign acquisition or a custom quest binding.
 
 Empty fixed event slots default to no character target. Disabling `gameplay.fix_mm8_empty_event_targets` reproduces
-the original executable's native-storage-zero fallback in the port, including inactive zero. It does not choose the
-first occupied character. Party-owned cleanup still executes once. The compatibility control is execution of the
-port against independently inspected native behavior, not execution of the original game.
+the original dispatcher's native-storage-zero fallback. The port also allows inactive zero in this mode. A later
+independent callee audit establishes that the original Set/Add require occupied membership before mutation, so the
+inactive extension is not native parity. Existing port compatibility behavior remains unchanged. Party-owned cleanup
+still executes once. These controls execute the port, not the original game.
 
 Native NPC topic visibility and execution now carry actual selected NPC/topic, street/house, map and copied
 resource/session/conversation provenance. Owned single-use continuations cover PressAnyKey and indoor entry/exit
@@ -660,9 +661,27 @@ recruitment. Continuation confirmation rechecks before sound or placement. This 
 those quests' completion. Arbitrary model registration, custom protagonist selection, native imports, full campaigns
 and installed Mac acceptance remain open.
 
+## Native Lich class changes
+
+Native EVT Set Class to Lich now prepares stored unsigned elemental floors, Mind/Body words, current face/voice,
+previous appearance and derived sex together with identity. The choice uses current face, including when voice has
+opposite sex. Repeated Set overwrites previous appearance again. Add remains identity-only. Current wounds,
+learning, conditions and inventory remain unchanged by the class instruction. Explicit custom promotion edges
+preserve appearance independently of their native shadow.
+
+Every selected recipient publishes before portrait/reward presentation. Feedback checks the committed characters,
+resource/session owners, occupied order, map, UI, conversation epoch and executing event revision. A nested event
+or replaced owner stops the remaining old instruction/script. Legitimate opaque prompt continuations can still
+resume native class changes after returning to the game screen.
+
+Actual quest controls use original initial and follow-up NPC input with explicit late-map/prerequisite fixtures.
+They establish bounded promotion behavior, not campaign acquisition. Installed apps and live profiles remain unchanged.
+
 ## Source
 
 - [GameTests_MM8.cpp](../test/Bin/GameTest/GameTests_MM8.cpp)
+- [Native Set class staging](../src/Engine/MM8/MM8NativeClassEvent.h),
+  [class presentation ownership](../src/Engine/Evt/MM8ClassEventFeedback.h)
 - [Native promotion input](../test/Bin/GameTest/GameTests_MM8NativePromotions.cpp),
   [NPC context](../test/Bin/GameTest/GameTests_MM8NpcTopicContext.cpp),
   [Question ownership](../test/Bin/GameTest/GameTests_MM8Questions.cpp),

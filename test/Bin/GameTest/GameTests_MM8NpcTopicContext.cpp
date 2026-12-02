@@ -372,6 +372,36 @@ GAME_TEST(MM8NpcTopicContext, OrdinaryContextExpiresOnCloseReopenAndSessionRepla
     });
 }
 
+GAME_TEST(MM8NpcTopicContext, OwnedPromptResumeCanTransformANativeClassAndContinueAtTheGameScreen) {
+    // Synthetic event on a real selected street NPC. The opaque prompt receipt, close and resume use actual input.
+    withNpcContextFixture(game, [](int) {
+        return contextEventRecord(500, 0, EVENT_PressAnyKey, {0}) +
+            contextEventRecord(500, 1, EVENT_ForPartyMember, {0}) +
+            contextEventRecord(500, 2, EVENT_Set, {2, 0, 1, 0, 0, 0}) +
+            contextEventRecord(500, 3, EVENT_Set, {0x7D, 0, 71, 0, 0, 0}) +
+            contextEventRecord(500, 4, EVENT_Exit, {0});
+    }, [&](NPCData &, const EvtContext &context, Actor *) {
+        const int originalFace = pParty->pCharacters[0].uCurrentFace;
+        const int originalVoice = pParty->pCharacters[0].uVoiceID;
+        chooseContextTopic(game);
+        ASSERT_NE(pGUIWindow_BranchlessDialogue, nullptr);
+        const auto receipt = pGUIWindow_BranchlessDialogue->continuation();
+        ASSERT_TRUE(receipt);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 0);
+        game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+        game.tick(2);
+        EXPECT_EQ(pGUIWindow_BranchlessDialogue, nullptr);
+        EXPECT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_FALSE(isCurrentMM8NpcTopicContext(context));
+        EXPECT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_LICH);
+        EXPECT_EQ(pParty->pCharacters[0].uPrevFace, originalFace);
+        EXPECT_EQ(pParty->pCharacters[0].uPrevVoiceID, originalVoice);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 71); // A settled owned resume must run its suffix.
+        runEvent(receipt->context, receipt->step);
+        EXPECT_EQ(engine->_persistentVariables.mapVars[0], 71); // Copied origin still cannot replay the receipt.
+    });
+}
+
 GAME_TEST(MM8NpcTopicContext, ChainedPressAnyKeyKeepsImmutableOriginAndSnapshotsAuthoredUpdatesAtEachYield) {
     withNpcContextFixture(game, [](int npc) {
         return contextEventRecord(500, 0, EVENT_SetNPCTopic, {npc & 255, npc >> 8, 0, 0, 0, 245, 1, 0, 0}) +

@@ -23,6 +23,7 @@
 #include "Engine/Evt/MM6MapByteState.h"
 #include "Engine/Evt/MM6QuestBitState.h"
 #include "Engine/Evt/MM8EvtRules.h"
+#include "Engine/Evt/MM8ClassEventFeedback.h"
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Classes.h"
@@ -2402,6 +2403,7 @@ EvtContinuation EvtInterpreter::continuation(int step) const {
 }
 
 EvtFlow EvtInterpreter::executeMM8ClassAssignment(const EvtInstruction &ir) {
+    noteMM8EventExecution();
     std::vector<size_t> selected;
     // Materialize the existing selector once, including its one native random choice when applicable.
     for (Character &character : iterateCharacters(_who, VAR_Class, grng))
@@ -2423,20 +2425,16 @@ EvtFlow EvtInterpreter::executeMM8ClassAssignment(const EvtInstruction &ir) {
         requests.push_back({pParty->pCharacters.mm8BindingForRoster(roster).instanceId,
             mm8::characterClassIdentity(character), {target, std::nullopt}});
     }
-    auto assignment = mm8::prepareNativeCharacterClassAssignments(requests);
+    const bool set = ir.opcode == EVENT_Set;
+    MM8ClassEventFeedback feedback(&_context);
+    auto assignment = set ? mm8::prepareNativeCharacterClassSetAssignments(requests) :
+        mm8::prepareNativeCharacterClassAssignments(requests);
     if (!assignment.commit())
         return refuse();
     // Instruction atomicity only: this does not roll back side effects from earlier quest instructions.
-    // Every selected identity is already published before any feedback can observe the changed party.
-    for (size_t roster : selected) {
-        auto &character = pParty->pCharacters.rosterAt(roster);
-        if (ir.opcode == EVENT_Set) {
-            character.PlayAwardSound_Anim();
-        } else {
-            character.PlayAwardSound_Anim97();
-        }
-    }
-    return {EVT_FLOW_NEXT};
+    // Identities and native Set-Lich fields are published for every recipient before presentation.
+    // A replaced owner or nested invocation must also stop the remaining old quest instructions.
+    return {feedback.deliver(assignment, selected, set, set && target == 1) ? EVT_FLOW_NEXT : EVT_FLOW_STOP};
 }
 
 bool EvtInterpreter::validateVariableValue(const EvtInstruction &ir) const {

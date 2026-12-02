@@ -325,10 +325,23 @@ variable compares party membership, `Add` recruits into the first free slot and 
 retain carried motion until collision or native input release.
 
 Empty fixed slots default to no character recipient under `gameplay.fix_mm8_empty_event_targets`. Disabling the fix
-selects native storage record zero, including an inactive record, matching the original executable's fallback. It
-never substitutes the first occupied identity. Party-owned operations retain one dispatch even when a corrected
+selects native storage record zero and never substitutes the first occupied identity. The port also permits an
+inactive zero recipient in this compatibility mode. That is broader than the selected original Set/Add callees,
+which check occupied membership after the dispatcher's fallback. Party-owned operations retain one dispatch even when a corrected
 fixed slot is empty. Character rewards, class changes and experience do not gain phantom recipients. Inactive
 compatibility recipients skip portrait animation while retaining the operation's sound and state effects.
+
+Native EVT Set Class to Lich transforms stored state independently of the previous native class. It floors the four
+unsigned elemental base resistance words at 20, writes Mind/Body base words as 65000, saves current appearance as
+previous appearance, and chooses Lich face/voice from current face sex. Repeating Set repeats the transformation and
+overwrites appearance history. Add Class changes identity only. Neither operation heals, resets learning, converts
+jars or clears Zombie. Explicit custom promotion edges keep their declared preserve-current behavior, including
+appearance, regardless of native wire shadow.
+
+Native class instructions prepare all selected identities and Set-specific fields before publication. Portrait and
+reward feedback follow publication. Changed session, conversation, UI, map or nested event execution stops the old
+instruction and its remaining script. A valid owned prompt continuation can still resume its native class change
+after returning to the game screen. These guards provide instruction atomicity, not rollback of earlier quest steps.
 
 MM8's class/award/experience event reward cue is native sound ID 205, verified against the selected executable and
 sound provider. [MM8EventFeedback.h](../src/Engine/MM8/MM8EventFeedback.h) owns this title-specific identity.

@@ -271,6 +271,9 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 - [ ] **CLASS-15** Exercise creation-to-training-to-promotion-to-fresh-reload for each native family.
 - [ ] **CLASS-16** Keep class metadata, eligibility queries, spellbooks, tooltips, UI and saved progression
   consistent.
+- [ ] **CLASS-17** Preserve native Set-to-Lich stored resistance, face/voice and appearance history without healing
+  or resetting learning. Keep Add and custom promotion semantics separate, stop stale callback tails, and verify
+  actual initial/follow-up input plus exact native fields after fresh-process reload.
 
 Source and existing controls: [class rules](../src/Engine/MM8/MM8ClassRules.h), [creation
 items](../src/Engine/MM8/MM8CreationItems.cpp), [characters](../src/Engine/Objects/Character.cpp), [creation
@@ -495,7 +498,8 @@ restore](../src/Engine/MM8/MM8SessionRestore.cpp), `MM8Saves.*`, `MM8Presentatio
 - [ ] **EVT-20** Verify each interactive object's consumed/use-count state across exit/re-entry, native reset rules
   and fresh-process save/load.
 - [x] **EVT-21** Verify empty fixed targets with 1–5 occupied members. Keep corrected no-target behavior distinct
-  from native roster-zero compatibility and execute party-owned state changes once without phantom character rewards.
+  from roster-zero compatibility and execute party-owned state changes once without phantom character rewards.
+  The compatibility option's inactive-zero mutation is a port extension beyond the original occupied Set/Add guard.
 - [x] **EVT-22** Carry exact native NPC/topic, actual street/house surface, map and resource/session/conversation
   provenance through visibility and execution. Refuse stale or forged contexts before effects.
 - [x] **EVT-23** Preserve NPC PressAnyKey and entry/exit confirmation continuations through owned single-use receipts.

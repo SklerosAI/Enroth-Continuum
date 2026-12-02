@@ -5,6 +5,7 @@ set(ENGINE_EVENTS_SOURCES
         EvtInstruction.cpp
         EvtProgram.cpp
         EvtVariables.cpp
+        MM8ClassEventFeedback.cpp
         MM8EvtDialect.cpp
         MM8EvtRules.cpp
         MM6ConditionVariables.cpp
@@ -36,6 +37,7 @@ set(ENGINE_EVENTS_HEADERS
         EvtInstruction.h
         EvtProgram.h
         EvtVariables.h
+        MM8ClassEventFeedback.h
         MM8EvtDialect.h
         MM8EvtRules.h
         EvtInterpreter.h

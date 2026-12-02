@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -17,6 +18,7 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM8/MM8ClassFormIdentity.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8Portraits.h"
@@ -530,6 +532,56 @@ GAME_TEST(MM8Events, TransformedNativeLichFieldsSurviveDetachedNativeCaptureAppl
         captureMM8CharacterConditions(restored, recaptured, &recaptured);
         EXPECT_TRUE(std::ranges::equal(captured.bytes(), recaptured.bytes()));
         // Detached native-field roundtrip only; actual profile/fresh-process persistence remains a separate gate.
+    });
+}
+
+GAME_TEST(MM8Events, PreparedNativeSetRefusesAFifthScalarChangeBeforeAnyRecipientPublishes) {
+    game.goToMainMenu();
+    createHero(game);
+    game.goToGame();
+    game.runGameRoutine([&] {
+        const auto original = pParty->pCharacters;
+        const int active = pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1;
+        ScopeGuard restore([&] { pParty->pCharacters = original; pParty->setActiveCharacterIndex(active); });
+        const std::array<size_t, 5> members = {0, 2, 5, 7, 49};
+        std::vector<mm8::CharacterClassTransitionRequest> requests;
+        pParty->pCharacters.setActiveRosterIds(members);
+        pParty->setActiveCharacterIndex(0);
+        for (size_t roster : members) {
+            auto &body = pParty->pCharacters.rosterAt(roster);
+            body.mm8ClassForm.reset();
+            body.classType = CLASS_MM8_NECROMANCER;
+            body.uCurrentFace = 0;
+            body.uVoiceID = 1;
+            body.uPrevVoiceID = 5;
+            body.sResFireBase = 3;
+            requests.push_back({pParty->pCharacters.mm8BindingForRoster(roster).instanceId,
+                mm8::characterClassIdentity(body), {1, std::nullopt}});
+        }
+        for (bool changeHistory : {false, true}) {
+            auto queued = mm8::prepareNativeCharacterClassSetAssignments(requests);
+            auto &fifth = pParty->pCharacters.rosterAt(49);
+            if (changeHistory)
+                fifth.uPrevVoiceID = 6;
+            else
+                fifth.sResFireBase = 4;
+            EXPECT_FALSE(queued.stillCurrent());
+            EXPECT_FALSE(queued.commit());
+            EXPECT_FALSE(queued.committedStillCurrent());
+            for (size_t roster : members) {
+                EXPECT_EQ(pParty->pCharacters.rosterAt(roster).classType, CLASS_MM8_NECROMANCER);
+                EXPECT_EQ(pParty->pCharacters.rosterAt(roster).uCurrentFace, 0);
+                EXPECT_EQ(pParty->pCharacters.rosterAt(roster).uVoiceID, 1);
+            }
+            fifth.uPrevVoiceID = 5;
+            fifth.sResFireBase = 3;
+        }
+        auto valid = mm8::prepareNativeCharacterClassSetAssignments(requests);
+        EXPECT_TRUE(valid.commit());
+        EXPECT_TRUE(valid.committedStillCurrent());
+        EXPECT_FALSE(valid.commit());
+        pParty->pCharacters.rosterAt(49).uPrevVoiceID = 6;
+        EXPECT_FALSE(valid.committedStillCurrent());
     });
 }
 

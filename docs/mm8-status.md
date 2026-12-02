@@ -38,7 +38,9 @@ ordinary Mac acceptance gates.
 
 ### Installed November 30 preview
 
-The later common Release `b6c2c3044` retains this preview with unchanged MM8 functionality. Its installed startup
+The 2026-12-02 [MM6 replacement](mm6-campaign-status.md#final-installed-candidate) preserves the MM8 helper and
+its build record byte-for-byte. The earlier common Release `b6c2c3044` retains this preview with unchanged MM8
+functionality. Its installed startup
 and RAM-only/title/profile refusal checks pass headlessly after the MM6/MM7 Fortune control update. The broader
 MM8 evidence below belongs to `3cf2dd2b4`.
 

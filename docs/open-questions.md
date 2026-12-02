@@ -8,9 +8,9 @@ summarised in [MM6 campaign status](mm6-campaign-status.md), so it is not repeat
 
 ## MM6: high priority
 
-- **Owner replacement retest.** Replacement `b6c2c3044` is installed with native enemy-AI corrections across all
-  173 variants and the earlier chest/media repairs. Broad campaign evidence belongs to the historical builds;
-  the latest compact Fortune control replacement passed focused headless and save/startup checks.
+- **Owner replacement retest.** Replacement `e824e1bae` is installed with chest transfers and reopening, inventory
+  swaps, house-exit audio, hanging-decoration collision and remappable scroll flight repaired. Broad campaign
+  evidence belongs to historical builds. The replacement passes focused interaction, equipment, save and startup checks.
   Ordinary owner retesting remains open, alongside heard media and extended play.
   See [playthrough go/no-go](mm6-playthrough-go-no-go.md).
 
@@ -46,6 +46,11 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
   relies on `planEventItemRemoval`.
 
 ## MM6: media and UI
+
+- **Interaction latency.** The owner notes a pause when opening chests, doors and dungeons during concurrent
+  development work. No independent performance defect is isolated. Recheck normal play without active builds before
+  changing interaction or save policy. See [chest interaction](../src/Engine/Objects/Chest.cpp) and
+  [game actions](../src/Application/Game.cpp).
 
 - **Luck-well portrait sparkle.** The owner reports the New Sorpigal +2 Luck drink succeeds without the portrait
   sparkle on 2026-11-30. The stat gain is correct. Native event-write feedback includes a sparkle, but the current

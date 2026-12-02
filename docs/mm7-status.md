@@ -6,7 +6,7 @@ harnesses that prove it, the runtime paths and what remains.
 ## Summary
 
 MM7 is playable, released as `ECv0.1.0` and patched as `ECv0.1.1`. Its working gate closed on 2026-11-11.
-The installed common runtime is `b6c2c3044`, with verified copied-save compatibility and protected originals unchanged.
+The installed MM7 runtime is `b6c2c3044`, with verified copied-save compatibility and protected originals unchanged.
 The November 24–25 audit closes the finite automated, component-build and installed-helper gates. Ordinary Mac
 interaction, heard media, owner recording and long graphical play remain open. See [MM7 audit](mm7-audit.md)
 and [playthrough go/no-go](mm7-playthrough-go-no-go.md) for the acceptance boundary.
@@ -105,6 +105,9 @@ Later shared source `ddba49b22` adds MM6-only v7 NPC/RNG replay at the native ma
 controls and panel cases pass with the repair. The final common gates below include this source and the session panel.
 
 ## Final installed candidate
+
+The 2026-12-02 MM6 replacement retains the MM7 helper and its build record byte-for-byte. See the current
+[MM6 installation record](mm6-campaign-status.md#final-installed-candidate) for that transaction.
 
 Common Release `b6c2c3044`, compiled as `ECv0.1.1-889-gb6c2c3044`, is installed on 2026-11-30. MM6 and MM7
 use the approved compact bottom-left Fortune's Turn grid: skull and X on the upper row for monster loot, chest and

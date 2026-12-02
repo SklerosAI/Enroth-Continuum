@@ -509,6 +509,7 @@ struct MM8NpcTopicContinuationOwner::State {
     std::shared_ptr<MM8NpcTopicContinuationReceipt> receipt;
     Surface surface;
     bool readyToResume = false;
+    bool resumedSuccessfully = false;
 };
 
 EvtContinuation makeEvtContinuation(EvtContext context, int step) {
@@ -628,7 +629,51 @@ bool MM8NpcTopicContinuationOwner::resume() {
     context._mm8NpcDispatch = authority;
     ScopeGuard finish([&] { authority->active = false; });
     executeEvent(context, receipt.step);
+    _state->resumedSuccessfully = true;
     return true;
+}
+
+std::optional<MM8NpcTopicProvenance> MM8NpcTopicContinuationOwner::conversationReturn() const {
+    if (!_state || !_state->receipt->claimed || !_state->receipt->consumed ||
+        (!_state->readyToResume && !_state->resumedSuccessfully) || !engine || engine->gameTitle() != GameTitle::MM8 ||
+        engine->_pendingTransition || !engine->_mm8SessionResources || !pNPCStats || !pDialogueWindow ||
+        pDialogueWindow->eWindowType != WINDOW_DIALOGUE)
+        return std::nullopt;
+    const auto &receipt = *_state->receipt;
+    const auto &origin = *receipt.context.mm8NpcTopic;
+    const auto &yielded = receipt.yielded;
+    if (!origin.conversationGeneration || origin.conversationGeneration != mm8ActiveConversation ||
+        receipt.conversationSerial != mm8ConversationSerial || origin.loadedMapId != yielded.loadedMapId ||
+        yielded.loadedMapId != std::to_underlying(engine->_currentLoadedMapId) ||
+        yielded.resourceGeneration != engine->_mm8SessionResources->generation() ||
+        yielded.sessionGeneration != mm8SessionBackingGeneration() || origin.nativeNpcId < 0 ||
+        std::cmp_greater_equal(origin.nativeNpcId, pNPCStats->pNPCData.size()))
+        return std::nullopt;
+    if (pGUIWindow_BranchlessDialogue) {
+        const auto pending = pGUIWindow_BranchlessDialogue->continuation();
+        if (current_screen_type != SCREEN_BRANCHLESS_NPC_DIALOG || !pending || pending->_mm8NpcReceipt != _state->receipt)
+            return std::nullopt;
+    } else if (current_screen_type != SCREEN_GAME) {
+        return std::nullopt;
+    }
+    const auto &npc = pNPCStats->pNPCData[origin.nativeNpcId];
+    if (yielded.npcHouseId != std::to_underlying(npc.house) ||
+        (!_state->resumedSuccessfully && yielded.expectedEventId != mm8NpcTopicEvent(npc, yielded.topicSlot)))
+        return std::nullopt;
+    if (origin.surface == MM8NpcTopicSurface::STREET) {
+        if (speakingNpcId != origin.nativeNpcId || origin.surfaceHouseId != 0)
+            return std::nullopt;
+    } else if (origin.surface == MM8NpcTopicSurface::HOUSE) {
+        if (!window_SpeakInHouse || origin.surfaceHouseId != std::to_underlying(window_SpeakInHouse->houseId()) ||
+            currentHouseNpc < 0 || std::cmp_greater_equal(currentHouseNpc, houseNpcs.size()) || houseNpcs[currentHouseNpc].npc != &npc)
+            return std::nullopt;
+    } else {
+        return std::nullopt;
+    }
+    auto result = origin;
+    result.npcHouseId = std::to_underlying(npc.house);
+    result.expectedEventId = mm8NpcTopicEvent(npc, origin.topicSlot);
+    return result;
 }
 
 bool canShowTopic(int eventId) {

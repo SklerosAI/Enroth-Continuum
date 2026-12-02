@@ -288,10 +288,10 @@ void GUIWindow_Shop::sellDialogue() {
         engine->_statusBar->drawForced(localization->str(LSTR_SELECT_THE_ITEM_TO_SELL), colorTable.White);
 
         Pointi pt = mouse->position();
-        if (pt.x <= 13 || pt.x >= 462)
+        if (!characterInventoryGridRect(engine->gameTitle()).contains(pt))
             return;
 
-        Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+        Pointi gridPos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
 
         if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos)) {
             MerchantPhrase phrases_id = pParty->activeCharacter().SelectPhrasesTransaction(entry.get(), buildingType(), houseId(), SHOP_SCREEN_SELL);
@@ -314,10 +314,10 @@ void GUIWindow_Shop::identifyDialogue() {
         engine->_statusBar->drawForced(localization->str(LSTR_SELECT_THE_ITEM_TO_IDENTIFY), colorTable.White);
 
         Pointi pt = EngineIocContainer::ResolveMouse()->position();
-        if (pt.x <= 13 || pt.x >= 462)
+        if (!characterInventoryGridRect(engine->gameTitle()).contains(pt))
             return;
 
-        Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+        Pointi gridPos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
 
         if (InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos)) {
             Item *item = entry.get();
@@ -349,10 +349,10 @@ void GUIWindow_Shop::repairDialogue() {
         engine->_statusBar->drawForced(localization->str(LSTR_SELECT_THE_ITEM_TO_REPAIR), colorTable.White);
 
         Pointi pt = mouse->position();
-        if (pt.x <= 13 || pt.x >= 462)
+        if (!characterInventoryGridRect(engine->gameTitle()).contains(pt))
             return;
 
-        Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+        Pointi gridPos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
 
         InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
         if (!entry)
@@ -990,11 +990,11 @@ void GUIWindow_Shop::houseScreenClick() {
         }
 
         case DIALOGUE_SHOP_SELL: {
-            if (pt.x <= 13 || pt.x >= 462) {
+            if (!characterInventoryGridRect(engine->gameTitle()).contains(pt)) {
                 return;
             }
 
-            Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi gridPos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
 
             InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
             if (!entry) {
@@ -1014,11 +1014,11 @@ void GUIWindow_Shop::houseScreenClick() {
         }
 
         case DIALOGUE_SHOP_IDENTIFY: {
-            if (pt.x <= 13 || pt.x >= 462) {
+            if (!characterInventoryGridRect(engine->gameTitle()).contains(pt)) {
                 return;
             }
 
-            Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi gridPos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
 
             InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
             if (!entry) {
@@ -1055,11 +1055,11 @@ void GUIWindow_Shop::houseScreenClick() {
         }
 
         case DIALOGUE_SHOP_REPAIR: {
-            if (pt.x <= 13 || pt.x >= 462) {
+            if (!characterInventoryGridRect(engine->gameTitle()).contains(pt)) {
                 return;
             }
 
-            Pointi gridPos = mapToInventoryGrid(pt, Pointi(14, 17));
+            Pointi gridPos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
 
             InventoryEntry entry = pParty->activeCharacter().inventory.entry(gridPos);
             if (!entry) {

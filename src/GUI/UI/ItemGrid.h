@@ -1,7 +1,18 @@
 #pragma once
 
 #include "Library/Geometry/Point.h"
+#include "Library/Geometry/Rect.h"
+#include "Engine/GameTitle.h"
 #include "Engine/Objects/Item.h"
+
+/** Native MM8 draw loop 0x41AA44..0x41AA54 uses x=6+32*column, y=32+32*row. */
+constexpr Pointi characterInventoryGridOrigin(GameTitle title) {
+    return title == GameTitle::MM8 ? Pointi(6, 32) : Pointi(14, 17);
+}
+
+constexpr Recti characterInventoryGridRect(GameTitle title) {
+    return Recti(characterInventoryGridOrigin(title), Sizei(32 * 14, 32 * 9));
+}
 
 /**
  * @brief Calculate offsets for placing items in inventory grid.

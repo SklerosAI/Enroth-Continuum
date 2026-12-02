@@ -27,6 +27,7 @@
 #include "GUI/HudPortraitAlertResources.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIPopup.h"
@@ -276,27 +277,27 @@ static void drawPartyPanel() {
 }
 
 void drawMM8Hud() {
+    const bool characterScreen = current_screen_type == SCREEN_CHARACTERS ||
+        dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get());
     drawImage(mm8HudTopBar);
     drawImage(mm8HudBaseBar);
-    if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION)
-        GameUI_DrawMinimap(mm8HudMinimapRect, viewparams->uMinimapZoom);
-
-    render->SetUIClipRect(mm8HudCompassClipRect);
-    render->DrawQuad2D(game_ui_minimap_compass, mm8HudCompassPosition(pParty->_viewYaw & TrigLUT.uDoublePiMask));
-    render->ResetUIClipRect();
-    drawImage(mm8HudCompassCover);
-    render->DrawQuad2D(game_ui_minimap_frame, mm8HudMinimapFrame.position);
-
+    if (!characterScreen) {
+        if (!pMovie_Track && uGameState != GAME_STATE_CHANGE_LOCATION)
+            GameUI_DrawMinimap(mm8HudMinimapRect, viewparams->uMinimapZoom);
+        render->SetUIClipRect(mm8HudCompassClipRect);
+        render->DrawQuad2D(game_ui_minimap_compass, mm8HudCompassPosition(pParty->_viewYaw & TrigLUT.uDoublePiMask));
+        render->ResetUIClipRect();
+        drawImage(mm8HudCompassCover);
+        render->DrawQuad2D(game_ui_minimap_frame, mm8HudMinimapFrame.position);
+        drawBuffPanel(mm8HudLeftBuffPanel);
+        drawBuffPanel(mm8HudRightBuffPanel);
+        drawMovementIcons();
+        for (const MM8HudButton &button : mm8HudTopBarButtons)
+            render->DrawQuad2D(assets->getIcon(button.normal), button.position);
+        render->DrawQuad2D(game_ui_btn_zoomin, mm8HudMapPlusButton.position);
+        render->DrawQuad2D(game_ui_btn_zoomout, mm8HudMapMinusButton.position);
+    }
     engine->_statusBar->draw();
-    drawBuffPanel(mm8HudLeftBuffPanel);
-    drawBuffPanel(mm8HudRightBuffPanel);
-    drawMovementIcons();
-
-    for (const MM8HudButton &button : mm8HudTopBarButtons)
-        render->DrawQuad2D(assets->getIcon(button.normal), button.position);
-    render->DrawQuad2D(game_ui_btn_zoomin, mm8HudMapPlusButton.position);
-    render->DrawQuad2D(game_ui_btn_zoomout, mm8HudMapMinusButton.position);
-
     drawPartyPanel();
 }
 

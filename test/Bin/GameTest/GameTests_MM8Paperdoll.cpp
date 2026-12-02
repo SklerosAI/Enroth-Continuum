@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -825,6 +826,12 @@ GAME_TEST(MM8Paperdoll, DISABLED_AppearanceContractCapture) {
     ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_ARMOUR, paperdollItem("item084")));
     ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_MAIN_HAND, paperdollItemType(ITEM_TYPE_SINGLE_HANDED)));
     ASSERT_TRUE(equipPaperdollItem(&fifth, ITEM_SLOT_OFF_HAND, paperdollItemType(ITEM_TYPE_SHIELD)));
+    for (const auto &[position, type] : std::array{std::pair{Pointi(0, 0), ITEM_TYPE_RING},
+        std::pair{Pointi(13, 8), ITEM_TYPE_RING}, std::pair{Pointi(4, 2), ITEM_TYPE_TWO_HANDED}}) {
+        Item item;
+        mm8::setItemIdIntoNull(&item, paperdollItemType(type), std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_TRUE(fifth.inventory.tryAdd(position, item));
+    }
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
     game.tick();
     openPaperdollInventory(game);
@@ -929,4 +936,57 @@ GAME_TEST(MM8Paperdoll, AppearanceFileLoaderUsesSelectedNativeContractsRatherTha
     files.write(mm8::appearanceManifestPath, Blob::fromString(manifest.dump()));
     EXPECT_THROW(mm8::loadAppearanceCatalog(files, GameTitle::MM8, requirements), Exception);
     EXPECT_EQ(catalog.registeredAppearances().size(), 4u);
+}
+
+GAME_TEST(MM8Paperdoll, NativeInventoryBoundaryClicksMatchTheDisplayedFirstAndLastCells) {
+    createPaperdollHero(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    Item ring;
+    mm8::setItemIdIntoNull(&ring, paperdollItemType(ITEM_TYPE_RING), std::to_underlying(ITEM_IDENTIFIED));
+    ASSERT_TRUE(hero.inventory.tryAdd({0, 0}, ring));
+    ASSERT_TRUE(hero.inventory.tryAdd({13, 8}, ring));
+    openPaperdollInventory(game);
+    game.pressAndReleaseButton(BUTTON_LEFT, {6, 32}); // First cell edge: outside the inherited MM7 grid.
+    game.tick();
+    EXPECT_FALSE(hero.inventory.entry(Pointi(0, 0)));
+    EXPECT_TRUE(hero.inventory.entry(Pointi(13, 8)));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ring.itemId);
+    pParty->takeHoldingItem();
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, {453, 319}); // Last cell edge: below the inherited MM7 grid.
+    game.tick();
+    EXPECT_FALSE(hero.inventory.entry(Pointi(13, 8)));
+    EXPECT_EQ(pParty->pPickedItem.itemId, ring.itemId);
+}
+
+GAME_TEST(MM8Paperdoll, NativeBodyClickRegionIncludesEquippedBootsBelowTheLegacyPanelBottom) {
+    createPaperdollHero(game);
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear();
+    hero.uCurrentFace = 0;
+    const auto boots = equipPaperdollItem(&hero, ITEM_SLOT_BOOTS, paperdollItemType(ITEM_TYPE_BOOTS));
+    ASSERT_TRUE(boots);
+    const int index = boots.index();
+    const ItemId item = boots->itemId;
+    openPaperdollInventory(game);
+    // The detail toggle recreates the figure button; returning must preserve the native lower click area.
+    for (int i = 0; i < 2; ++i) {
+        game.pressAndReleaseButton(BUTTON_LEFT, {615, 315});
+        game.tick();
+    }
+    EXPECT_FALSE(ringscreenactive());
+    for (int y = 367; y < 401; ++y)
+        for (int x = 467; x < 640; ++x)
+            EXPECT_EQ(mm8PaperdollItemAt({x, y}), -1); // Clipped equipment must not remain hoverable.
+    std::optional<Pointi> foot;
+    for (int y = 346; y < 367 && !foot; ++y)
+        for (int x = 467; x < 640 && !foot; ++x)
+            if (equipmentHitMap.query({x, y}, -1) == index)
+                foot = Pointi(x, y);
+    ASSERT_TRUE(foot) << "Expected native boot art below MM7's inherited 345px click region";
+    game.pressAndReleaseButton(BUTTON_LEFT, *foot);
+    game.tick();
+    EXPECT_FALSE(hero.inventory.entry(ITEM_SLOT_BOOTS));
+    EXPECT_EQ(pParty->pPickedItem.itemId, item);
 }

@@ -1091,6 +1091,24 @@ This establishes saved identity/provider transactions with copied test providers
 loading, registered-model rendering/selection, current-equipment fitting admission and fresh-process registered-art
 acceptance remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
 
+
+## Native inventory frame
+
+The source character record uses MM8's inventory background at (0, 23), its 14 by 9 grid at (6, 32), and
+its localized tab row. Drawing, picked-item previews, clicks, hover/alchemy and shop item actions share the grid
+origin. The figure is clipped to (467, 23, 173, 344), ending at the native lower frame. Equipment picking uses
+the same viewport, including after changing the equipment detail view.
+
+Character records hide exploration-only map, compass, buff and movement controls. Food, gold, party portraits and
+the opaque lower-right stone panel remain. The native layout was compared with the owner's reference and the
+[original inventory screenshot](https://www.play-asia.com/en/might-and-magic-viii-day-of-the-destroyer/13/70dx33).
+A fresh private offscreen capture was inspected and displayed. Input checks cover the first/last inventory cells
+and boots below the inherited MM7 figure-button edge. Focused inventory/paperdoll controls and MM6/MM7 controls pass.
+
+This corrects the main inventory frame rather than completing every character-screen feature. Native dismissal
+from the character record, the inventory spell-target window layout, remaining tab layouts, platform scaling and
+complete equipment fitting still need acceptance. The installed preview and live profiles remain unchanged.
+
 ## Source
 
 - [Required appearance state](../src/Engine/Snapshots/MM8AppearanceState.h),

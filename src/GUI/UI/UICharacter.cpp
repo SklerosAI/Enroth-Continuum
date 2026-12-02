@@ -592,10 +592,14 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
                                                 localization->str(LSTR_EXIT_DIALOGUE),
                                                 {{paperdoll_dbrds[2], paperdoll_dbrds[1]}});
     }
-    CreateButton({0, 0}, {476, 345}, BUTTON_TYPE_NORMAL, 122, UIMSG_InventoryLeftClick, 0);
+    CreateButton({0, 0}, engine->gameTitle() == GameTitle::MM8 ? Sizei(466, 339) : Sizei(476, 345),
+        BUTTON_TYPE_NORMAL, 122, UIMSG_InventoryLeftClick, 0);
     pCharacterScreen_DetalizBtn = CreateButton({600, 300}, {30, 30}, BUTTON_TYPE_NORMAL, 0,
         UIMSG_ChangeDetaliz, 0, INPUT_ACTION_INVALID, localization->str(LSTR_DETAIL_TOGGLE));
-    pCharacterScreen_DollBtn = CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
+    pCharacterScreen_DollBtn = engine->gameTitle() == GameTitle::MM8 ?
+        CreateButton(mm8PaperdollViewport.topLeft(), {mm8PaperdollViewport.w - 1, mm8PaperdollViewport.h - 1},
+            BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0) :
+        CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
 
     CreateCharacterButtons();
 
@@ -779,7 +783,10 @@ void GUIWindow_CharacterRecord::ToggleRingsOverlay() {
     }
     pCharacterScreen_DetalizBtn = pGUIWindow_CurrentMenu->CreateButton({x, y}, {w, h}, BUTTON_TYPE_NORMAL, 0,
         UIMSG_ChangeDetaliz, 0, INPUT_ACTION_INVALID, localization->str(LSTR_DETAIL_TOGGLE));
-    pCharacterScreen_DollBtn = pGUIWindow_CurrentMenu->CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
+    pCharacterScreen_DollBtn = engine->gameTitle() == GameTitle::MM8 ?
+        pGUIWindow_CurrentMenu->CreateButton(mm8PaperdollViewport.topLeft(), {mm8PaperdollViewport.w - 1, mm8PaperdollViewport.h - 1},
+            BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0) :
+        pGUIWindow_CurrentMenu->CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
 }
 
 std::unique_ptr<TargetedSpellUI> CastSpellInfo::GetCastSpellInInventoryWindow() {
@@ -1186,7 +1193,7 @@ void CharacterUI_DrawPaperdoll(Character *player) {
         const bool unavailable = !mm8PaperdollFaces().at(player->uCurrentFace).suppliedBody;
         const auto layers = makeMM8PaperdollLayers(*player, bRingsShownInCharScreen);
         equipmentHitMap.clear();
-        render->ResetUIClipRect();
+        render->SetUIClipRect(mm8PaperdollViewport);
         if (pCharacterScreen_DetalizBtn)
             pCharacterScreen_DetalizBtn->rect = unavailable ? Recti() : Recti(600, 300, 30, 30);
         if (unavailable) {
@@ -1221,6 +1228,7 @@ void CharacterUI_DrawPaperdoll(Character *player) {
             GUIWindow::DrawText(assets->pFontSmallnum.get(), {480, 310}, colorTable.White,
                 "Click equipped items\nto remove them.", {0, 0, 640, 480});
         }
+        render->ResetUIClipRect();
         return;
     }
     int index;
@@ -1556,22 +1564,23 @@ void CharacterUI_DrawPaperdoll(Character *player) {
 //----- (0041A2D1) --------------------------------------------------------
 void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
     render->DrawQuad2D(ui_character_inventory_background,
-                       engine->gameTitle() == GameTitle::MM6 ? MM6_INVENTORY_BACKGROUND_POSITION : Pointi(8, 8));
+                       engine->gameTitle() == GameTitle::MM6 ? MM6_INVENTORY_BACKGROUND_POSITION :
+                       engine->gameTitle() == GameTitle::MM8 ? Pointi(0, 23) : Pointi(8, 8));
 
     if (Cover_Strip && engine->gameTitle() == GameTitle::MM7) { // MM6 and MM8 do not have MM7's fr_strip.
         ui_character_inventory_background_strip = assets->getIcon("fr_strip");
         render->DrawQuad2D(ui_character_inventory_background_strip, {8, 305});
     }
 
-    render->SetUIClipRect({ 14, 17, 32 * 14, 32 * 9 });
-    CharacterUI_DrawPickedItemUnderlay({ 14, 17 });
+    render->SetUIClipRect(characterInventoryGridRect(engine->gameTitle()));
+    CharacterUI_DrawPickedItemUnderlay(characterInventoryGridOrigin(engine->gameTitle()));
     render->ResetUIClipRect();
 
     for (InventoryEntry entry : player->inventory.entries()) {
         if (entry.zone() != INVENTORY_ZONE_GRID)
             continue;
 
-        Pointi cellPos = mapFromInventoryGrid(entry.geometry().topLeft(), Pointi(14, 17));
+        Pointi cellPos = mapFromInventoryGrid(entry.geometry().topLeft(), characterInventoryGridOrigin(engine->gameTitle()));
 
         GraphicsImage *pTexture = assets->getIcon(entry->GetIconName());
 
@@ -2127,6 +2136,8 @@ static Item takePaperdollSwapItem(CharacterInventory *inventory, InventoryEntry 
 
 //----- (00468F8A) --------------------------------------------------------
 void OnPaperdollLeftClick() {
+    if (engine->gameTitle() == GameTitle::MM8 && !mm8PaperdollViewport.contains(mouse->position()))
+        return;
     int mousex = mouse->position().x;
     int mousey = mouse->position().y;
 
@@ -2524,7 +2535,7 @@ void OnPaperdollLeftClick() {
         // player->pEquipment.uGlove);
 
     } else {  // z picking as before
-        int v34 = equipmentHitMap.query(mouse->position(), -1);
+        int v34 = engine->gameTitle() == GameTitle::MM8 ? mm8PaperdollItemAt(mouse->position()) : equipmentHitMap.query(mouse->position(), -1);
         InventoryEntry entry = pParty->activeCharacter().inventory.entry(v34);
 
         if (entry) {

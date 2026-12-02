@@ -19,6 +19,7 @@
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UICharacter.h"
 
 #include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
@@ -567,4 +568,8 @@ void drawMM8CharacterScreenButtons() {
     for (int i = 0; i < 5; ++i)
         render->DrawQuad2D(assets->getLocalizedIcon(fmt::format("but{}{}", 20 + i,
             i < 4 && current_character_screen_window == tabs[i] ? "D" : "U")), {11 + 90 * i, 340});
+}
+
+int mm8PaperdollItemAt(Pointi position) {
+    return mm8PaperdollViewport.contains(position) ? equipmentHitMap.query(position, -1) : -1;
 }

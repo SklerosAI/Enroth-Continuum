@@ -63,6 +63,7 @@
 #include "GUI/UI/MM6MonsterPopup.h"
 
 #include "ItemGrid.h"
+#include "MM8Paperdoll.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIChest.h"
@@ -1648,8 +1649,8 @@ void ShowPopupShopItem() {
         }
 
         if (dialogue >= DIALOGUE_SHOP_SELL && dialogue <= DIALOGUE_SHOP_REPAIR || dialogue == DIALOGUE_SHOP_DISPLAY_EQUIPMENT) {
-            Pointi pos = mapToInventoryGrid(pt, Pointi(14, 17));
-            if (pt.x <= 13 || pt.x >= 462 || !pParty->activeCharacter().inventory.entry(pos))
+            Pointi pos = mapToInventoryGrid(pt, characterInventoryGridOrigin(engine->gameTitle()));
+            if (!characterInventoryGridRect(engine->gameTitle()).contains(pt) || !pParty->activeCharacter().inventory.entry(pos))
                 return;
 
             GameUI_DrawItemInfo(pParty->activeCharacter().inventory.entry(pos).get());
@@ -2188,9 +2189,9 @@ void Inventory_ItemPopupAndAlchemy() {
     int pX = mousePos.x;
     int pY = mousePos.y;
 
-    Pointi gridPos = mapToInventoryGrid(mousePos, Pointi(14, 17));
+    Pointi gridPos = mapToInventoryGrid(mousePos, characterInventoryGridOrigin(engine->gameTitle()));
 
-    if (pX <= 13 || pX >= 462) {   // items on the player ragdoll
+    if (!characterInventoryGridRect(engine->gameTitle()).contains(mousePos)) { // Items on the paperdoll.
         static const int glovex = 586;
         static const int glovey = 88;
 
@@ -2200,7 +2201,7 @@ void Inventory_ItemPopupAndAlchemy() {
         static const int slotSize = 32;
 
         if (!ringscreenactive()) { // rings not displayed
-            int item_pid = equipmentHitMap.query({pX, pY}, -1);
+            int item_pid = engine->gameTitle() == GameTitle::MM8 ? mm8PaperdollItemAt({pX, pY}) : equipmentHitMap.query({pX, pY}, -1);
             entry = pParty->activeCharacter().inventory.entry(item_pid);
         } else {  // rings displayed
             ItemSlot pos = ITEM_SLOT_INVALID;

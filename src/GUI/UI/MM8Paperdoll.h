@@ -8,10 +8,15 @@
 #include "Engine/MM8/MM8AppearanceCatalog.h"
 
 #include "Library/Geometry/Point.h"
+#include "Library/Geometry/Rect.h"
 
 class Character;
 struct ItemTable;
 namespace mm8 { class Executable; }
+
+/** Character-screen figure drawing and picking stop at the native lower frame. */
+inline constexpr Recti mm8PaperdollViewport(467, 23, 173, 344);
+int mm8PaperdollItemAt(Pointi position);
 
 /** Owned native appearance data, independent of active-party slots and retained-character identities. */
 struct MM8PaperdollFace {

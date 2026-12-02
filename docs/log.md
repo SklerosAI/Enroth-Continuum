@@ -391,3 +391,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   with strict JSON, bounded streaming and explicit fallback/refusal. Live and saved provider activation remain open.
 - 2026-12-02: MM8 current/previous appearance and model versions gain complete required session ownership, with
   inactive/class coexistence, ordinary-file resave and missing-provider refusal before native-backup substitution.
+- 2026-12-02: MM8's main inventory frame adopts native grid and figure bounds, aligns item input, and hides
+  exploration controls over the character record, with a displayed capture and focused cross-title controls.

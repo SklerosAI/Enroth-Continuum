@@ -998,7 +998,7 @@ model](mm6-playthrough-go-no-go.md).
 
 ## Execution constraints
 
-Use bounded lane ownership, the live local mailbox and at most three MM8 worktrees for this goal. Leave active MM6
+Use bounded lane ownership, the live local mailbox and at most six development worktrees/parallel agents/builds while the SSD is available. Leave active MM6
 work alone. Serialize heavy builds/game suites, reuse dependencies and watch actual resource readings. Maintain at
 least 10 GiB free system disk and 25 percent system-wide free memory, with normal memory pressure. Preserve staged
 changes, local-only commits and ignored private files before worktree retirement.
@@ -1018,9 +1018,11 @@ Shared Character changes require rebuilt objects and the applicable MM7/MM6 cont
 consistency issue may need an earlier focused check. See [testing](testing.md#targets) and
 [the agent workflow](agent-workflow.md#implementation-and-test-cadence) for the owner-directed policy.
 
-The total Enroth development allocation on the SSD is capped at **124 GB (124,000,000,000 bytes)**, including all
+The provisional Enroth development allocation on the SSD is capped at **256 GB (256,000,000,000 bytes)**, including all
 compiler caches, build trees, development tools, auxiliary worktrees, captures, logs and temporary/private artifacts.
 Cache budgets share this limit. Preserve live saves and evidence, and reclaim reproducible cache/build output first.
+The owner's requested 256 TB exceeds the attached 1 TB drive. See [storage policy](build-and-dev-setup.md#external-development-storage)
+for the pending capacity clarification.
 
 ## Separately deferred work
 

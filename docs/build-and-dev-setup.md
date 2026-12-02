@@ -71,8 +71,9 @@ Private local runners belong there too. New disposable profile tests must inheri
 Python and the game process; profile admission still requires the canonical temporary directory and its existing
 ownership and marker checks. Do not recreate linked directories internally when the SSD is absent.
 
-The owner's total SSD development budget is **124 GB (124,000,000,000 bytes)** across tools, caches, builds,
-auxiliary worktrees and private artifacts. The sparse image's virtual capacity is not permission to exceed that
+The provisional total SSD development budget is **256 GB (256,000,000,000 bytes)** across tools, caches, builds,
+auxiliary worktrees and private artifacts. The owner requested 256 TB, which exceeds the attached 1 TB drive.
+The 256 GB interpretation awaits clarification. The sparse image's virtual capacity is not permission to exceed that
 budget. Compiler-cache allocations count toward it. Preserve saves/evidence and prefer evicting reproducible cache
 entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation steps before routine
 test rounds.
@@ -87,7 +88,7 @@ All owner-local build entry points use `/Volumes/EnrothDev/Enroth-Continuum/cach
 including standalone object builds whose compile database omits the CMake launcher. Older cache paths are aliases
 to this store. Cache data stays local to the SSD and remote storage is disabled.
 
-The compiler cache may use **40 GiB**, within the total **124 GB** development budget. Compression and direct mode
+The compiler cache may use **80 GiB**, within the total **256 GB** development budget. Compression and direct mode
 are enabled. The launcher counts the larger of mounted filesystem usage and the backing image's physical allocation,
 and reserves 4 GB before another command. Build guards check the allocation during work. Deleted APFS files may
 leave the sparse image's physical allocation unchanged, so measure the backing image too before reclaiming space.

@@ -55,15 +55,19 @@ Since 2026-11-20 temporary lane worktrees may exceed the old five-per-title cap 
 each title keeps one branch and one worktree, `claude/mm6` for MM6, `codex/mm7` for MM7 and `codex/mm8` for MM8. Temporary branches and
 worktrees are retired once their work is merged or judged equivalent.
 [tools/check_worktree_budget.py](../tools/check_worktree_budget.py) assigns each worktree by its `claude/` or `codex/`
-branch prefix and prints both counts and any worktree without a prefix. Its exit code still enforces the old cap of
-five, so read its counts rather than its status:
+branch prefix and prints both counts and any worktree without a prefix. With the development SSD mounted, it
+refuses another checkout at six total, including integration and detached checkouts. Without the SSD it retains
+the legacy five-per-agent check:
 
 ```bash
 python3 tools/check_worktree_budget.py --agent claude
 ```
 
-The current MM8 goal uses at most three worktrees total, including its integration tree and temporary lanes.
-Reuse available trees before creating another. This round limit does not change other titles' ownership.
+While the SSD development volume is available, the owner sets a standing ceiling of **six development worktrees,
+six parallel agents and six concurrent builds** for this work. Count integration checkouts and temporary lanes, reuse
+available trees, and preserve the other title owners' work. These are ceilings, not targets. Use a lower actual
+agent-tool limit when the session provides one, and schedule builds within the shared RAM/disk floors. SSD capacity
+does not increase physical RAM. Return to a smaller local footprint when working without the SSD.
 
 Keep at least 10 GiB free on the system disk and at least 25% free memory. Check both before starting a build,
 test process, capture batch or another lane. Stop adding heavy work when either floor is reached and wait for

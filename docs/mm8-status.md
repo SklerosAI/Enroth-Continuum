@@ -118,7 +118,9 @@ storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. The internal MM8 Pa
 
 ## Implementation resumed on 2026-11-30
 
-The owner resumes full MM8 implementation with subagents and at most three task worktrees. Source work continues
+The owner resumes full MM8 implementation with subagents. While the development SSD is available, the current
+[workflow ceiling](agent-workflow.md#budget) is six worktrees, agents and builds, subject to resource floors.
+Source work continues
 on `codex/mm8` from the consolidated common build. The installed RAM-only preview remains the installed acceptance
 boundary. Current source additionally supports an explicitly selected, isolated native MM8 profile as described
 below. It does not change the installed preview.

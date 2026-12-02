@@ -331,3 +331,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   rounds. Full suites remain periodic integration checks.
 - 2026-12-01: Compiler caches consolidate on the SSD with a 40 GiB allowance inside the 124 GB total budget.
   Build-version definitions now affect only Engine.cpp, and standalone object compilation uses the shared cache.
+- 2026-12-01: SSD development adopts a six-worktree/agent/build ceiling and provisionally expands to 256 GB total
+  with an 80 GiB compiler cache, pending clarification of the owner's 256 TB request.

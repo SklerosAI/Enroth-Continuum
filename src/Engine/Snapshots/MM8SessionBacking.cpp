@@ -53,8 +53,20 @@ static bool matchesRetainedClass(const Character &character, const mm8::ClassFor
     return mm8::nativeClass(character.classType) == identity.nativeShadow && character.mm8ClassForm == identity.form;
 }
 
-static bool sameRetainedClass(const Character &a, const Character &b) noexcept {
-    return a.classType == b.classType && a.mm8ClassForm == b.mm8ClassForm;
+static std::array<MM8AppearanceSlot, 2> retainedAppearanceIdentity(const Character &character) {
+    return {MM8AppearanceSlot{character.uCurrentFace, character.mm8Appearance},
+        MM8AppearanceSlot{character.uPrevFace, character.mm8PreviousAppearance}};
+}
+
+static bool matchesRetainedAppearance(const Character &character, const std::array<MM8AppearanceSlot, 2> &looks) noexcept {
+    return character.uCurrentFace == looks[0].nativeShadow && character.mm8Appearance == looks[0].selection &&
+        character.uPrevFace == looks[1].nativeShadow && character.mm8PreviousAppearance == looks[1].selection;
+}
+
+static bool sameRetainedCharacterIdentity(const Character &a, const Character &b) noexcept {
+    return a.classType == b.classType && a.mm8ClassForm == b.mm8ClassForm &&
+        a.uCurrentFace == b.uCurrentFace && a.uPrevFace == b.uPrevFace &&
+        a.mm8Appearance == b.mm8Appearance && a.mm8PreviousAppearance == b.mm8PreviousAppearance;
 }
 
 static void requireStagedRoster(const Party &party, const MM8StagedSession &session) {
@@ -68,8 +80,8 @@ static void requireStagedRoster(const Party &party, const MM8StagedSession &sess
         if (actual.instanceId != saved.instanceId || actual.definitionId != saved.definitionId ||
             actual.definitionVersion != saved.definitionVersion || actual.rosterIndex != saved.rosterIndex)
             throw Exception("MM8 staged session backing differs from the live character identity");
-        if (!sameRetainedClass(party.pCharacters.rosterAt(index), expected.rosterAt(index)))
-            throw Exception("MM8 staged session backing differs from the live class identity or native shadow");
+        if (!sameRetainedCharacterIdentity(party.pCharacters.rosterAt(index), expected.rosterAt(index)))
+            throw Exception("MM8 staged session backing differs from the live class/appearance identity or native shadow");
     }
 }
 
@@ -157,8 +169,10 @@ MM8SessionBackingCommit::MM8SessionBackingCommit(const Party &party, const MM8St
     // Require existing provenance even for a first successful disk save; a live Party cannot mint it here.
     (void)retainMM8SessionPacket(party);
     requireStagedRoster(party, session);
-    for (const auto &character : party.pCharacters.roster())
+    for (const auto &character : party.pCharacters.roster()) {
         _classes.push_back(retainedClassIdentity(character));
+        _appearances.push_back(retainedAppearanceIdentity(character));
+    }
     Blob bytes;
     serialize(session.originalPacket(), &bytes);
     _next = std::make_unique<MM8SessionBackingOwner>(&party, true,
@@ -172,7 +186,8 @@ bool MM8SessionBackingCommit::commit() noexcept {
         _next->source->pCharacters.rosterSize() != _classes.size())
         return false;
     for (size_t index = 0; index < _classes.size(); ++index)
-        if (!matchesRetainedClass(_next->source->pCharacters.rosterAt(index), _classes[index]))
+        if (!matchesRetainedClass(_next->source->pCharacters.rosterAt(index), _classes[index]) ||
+            !matchesRetainedAppearance(_next->source->pCharacters.rosterAt(index), _appearances[index]))
             return false;
     sessionBacking.swap(_next);
     ++sessionGeneration;
@@ -191,6 +206,7 @@ struct MM8RosterAdmissionBackingCommit::State {
     std::vector<MM8ForkCharacterBinding> oldBindings;
     std::vector<uint8_t> oldPaid;
     std::vector<mm8::ClassFormIdentity> oldClasses;
+    std::vector<std::array<MM8AppearanceSlot, 2>> oldAppearances;
     std::vector<size_t> oldOccupied;
     int oldSelected;
     PartyCharacters expanded;
@@ -214,15 +230,16 @@ MM8RosterAdmissionBackingCommit::MM8RosterAdmissionBackingCommit(const Party &pa
     for (size_t index = 0; index < expanded.rosterSize(); ++index) {
         if (!equalAdmissionBinding(expanded.mm8BindingForRoster(index), saved.mm8BindingForRoster(index)) ||
             expanded.mm8FirstHirePaid(index) != saved.mm8FirstHirePaid(index) ||
-            !sameRetainedClass(expanded.rosterAt(index), saved.rosterAt(index)))
+            !sameRetainedCharacterIdentity(expanded.rosterAt(index), saved.rosterAt(index)))
             throw Exception("MM8 admission candidate differs from its validated body/receipt bindings");
         if (index < old.rosterSize()) {
             if (!equalAdmissionBinding(old.mm8BindingForRoster(index), expanded.mm8BindingForRoster(index)) ||
                 old.mm8FirstHirePaid(index) != expanded.mm8FirstHirePaid(index) ||
-                !sameRetainedClass(old.rosterAt(index), expanded.rosterAt(index)))
+                !sameRetainedCharacterIdentity(old.rosterAt(index), expanded.rosterAt(index)))
                 throw Exception("MM8 admission cannot rewrite an existing identity or hire receipt");
             state->oldPaid.push_back(old.mm8FirstHirePaid(index));
             state->oldClasses.push_back(retainedClassIdentity(old.rosterAt(index)));
+            state->oldAppearances.push_back(retainedAppearanceIdentity(old.rosterAt(index)));
         } else if (expanded.mm8FirstHirePaid(index) || expanded.activeIndexForRoster(index)) {
             throw Exception("New MM8 campaign admissions must begin inactive and unpaid");
         }
@@ -254,7 +271,8 @@ bool MM8RosterAdmissionBackingCommit::stillCurrent() const noexcept {
     for (size_t index = 0; index < live.rosterSize(); ++index)
         if (!equalAdmissionBinding(live.mm8BindingForRoster(index), _state->oldBindings[index]) ||
             live.mm8FirstHirePaid(index) != (_state->oldPaid[index] != 0) ||
-            !matchesRetainedClass(live.rosterAt(index), _state->oldClasses[index]))
+            !matchesRetainedClass(live.rosterAt(index), _state->oldClasses[index]) ||
+            !matchesRetainedAppearance(live.rosterAt(index), _state->oldAppearances[index]))
             return false;
     for (size_t slot = 0; slot < live.size(); ++slot)
         if (live.rosterIdAt(slot) != _state->oldOccupied[slot])

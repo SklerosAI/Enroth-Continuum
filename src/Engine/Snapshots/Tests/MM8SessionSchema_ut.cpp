@@ -17,7 +17,7 @@ UNIT_TEST(MM8SessionSchema, RequiredForkOwnerDeclarationHasExplicitVersionTitleA
     EXPECT_THROW(requireMM8SessionSchema(bytes, GameTitle::MM6), Exception);
     for (size_t offset : {size_t(0), size_t(4), size_t(8), size_t(12), size_t(15)}) {
         std::string invalid(bytes.str());
-        invalid[offset] ^= offset == 12 ? 16 : 2;
+        invalid[offset] ^= offset == 12 ? 32 : 2;
         EXPECT_THROW(requireMM8SessionSchema(Blob::view(invalid), GameTitle::MM8), Exception);
     }
     EXPECT_THROW(requireMM8SessionSchema(Blob::view(bytes.str().substr(0, 15)), GameTitle::MM8), Exception);
@@ -103,4 +103,20 @@ UNIT_TEST(MM8SessionSchema, ClassFormsRequireTheirCompleteOwnerWithoutChangingNa
     EXPECT_EQ(static_cast<unsigned char>(packet.read("ec8session.bin").str()[12]), 9);
     packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8));
     EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+}
+
+UNIT_TEST(MM8SessionSchema, AppearanceStateAndItsRequiredCapabilityMustAppearTogether) {
+    auto packet = schemaPacket();
+    packet.upsert("ec8fork.bin", Blob::fromString("separately validated fork owner"));
+    packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8));
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresAppearances);
+    packet.upsert("ec8looks.bin", Blob::fromString("separately validated appearance owner"));
+    EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+    packet.upsert("ec8session.bin", makeMM8SessionSchema(GameTitle::MM8, false, false, false, true));
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresAppearances);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresClassForms);
+    packet.removeOwnedOptional("ec8looks.bin");
+    EXPECT_THROW(readMM8SessionOwnerFeatures(packet), Exception);
+    const auto all = readMM8SessionSchema(makeMM8SessionSchema(GameTitle::MM8, true, true, true, true), GameTitle::MM8);
+    EXPECT_TRUE(all.requiresAppearances && all.requiresClassForms && all.requiresExtendedRoster && all.requiresSpriteCarrier);
 }

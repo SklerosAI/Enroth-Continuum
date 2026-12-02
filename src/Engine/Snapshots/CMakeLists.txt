@@ -22,6 +22,7 @@ set(ENGINE_SERIALIZATION_SOURCES
         MM8SessionSchema.cpp
         MM8ForkState.cpp
         MM8ClassFormState.cpp
+        MM8AppearanceState.cpp
         MM8ExtendedRoster.cpp
         MM8ExtendedSession.cpp
         MM8FreshPartyCapture.cpp
@@ -77,6 +78,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         MM8SessionSchema.h
         MM8ForkState.h
         MM8ClassFormState.h
+        MM8AppearanceState.h
         MM8ExtendedRoster.h
         MM8ExtendedSession.h
         MM8FreshPartyCapture.h
@@ -111,7 +113,7 @@ set(ENGINE_SERIALIZATION_HEADERS
         TableSerialization.h)
 
 add_library(engine_serialization STATIC ${ENGINE_SERIALIZATION_SOURCES} ${ENGINE_SERIALIZATION_HEADERS})
-target_link_libraries(engine_serialization PUBLIC engine engine_mm6_save_container engine_mm6_outdoor_wire library_binary library_snapshots)
+target_link_libraries(engine_serialization PUBLIC engine engine_mm8_appearances engine_mm6_save_container engine_mm6_outdoor_wire library_binary library_snapshots)
 target_check_style(engine_serialization)
 
 if(OE_BUILD_TESTS)
@@ -124,7 +126,7 @@ if(OE_BUILD_TESTS)
         Tests/MM8PartyServices_ut.cpp
         Tests/MM8SessionSchema_ut.cpp
         Tests/MM8SessionResources_ut.cpp
-        Tests/MM8ForkState_ut.cpp Tests/MM8ClassFormState_ut.cpp
+        Tests/MM8ForkState_ut.cpp Tests/MM8ClassFormState_ut.cpp Tests/MM8AppearanceState_ut.cpp
         Tests/MM8ExtendedRoster_ut.cpp
         Tests/MM8ExtendedSession_ut.cpp
         Tests/MM8MapPreflight_ut.cpp

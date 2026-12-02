@@ -29,6 +29,7 @@
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/Snapshots/MM8ClassFormState.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -494,7 +495,7 @@ UNIT_TEST(MM8ExtendedSession, CompleteClassOwnerRestoresInactiveFormsAndPreserve
         resources.presentation, resources.beacons), Exception);
     EXPECT_THROW(captureMM8FreshAdditionalCharacters(*fixture.party, fixture.definitions, fixture.context), Exception);
     auto wrongSource = std::make_unique<Party>(*fixture.party);
-    auto view = prepareMM8ClassCapture(*fixture.party, classes);
+    auto view = prepareMM8CharacterCapture(*fixture.party, &classes, nullptr);
     EXPECT_THROW(view->requireSource(*wrongSource), Exception);
     fixture.party->pCharacters.rosterAt(51).mm8ClassForm->version = 8;
     EXPECT_THROW(view->requireSource(*fixture.party), Exception);
@@ -648,7 +649,7 @@ UNIT_TEST(MM8ExtendedSession, MissingClassOrFutureRequiredCapabilitiesNeverSubst
         } else {
             std::string schema(future.read(MM8_SESSION_SCHEMA_ENTRY).str());
             if (futureLayout == 0) {
-                schema[12] |= 16;
+                schema[12] |= 32;
             } else {
                 schema[4] = 2;
                 schema.resize(futureLayout == 2 ? 12 : 4096, 'x');
@@ -714,3 +715,198 @@ UNIT_TEST(MM8ExtendedSession, AdmissionAppendsSelectedClassDefaultsAndPreservesE
         EXPECT_EQ(packetBytes(*retainMM8SessionPacket(*fixture.party)), packetBytes(packet));
     }
 }
+
+static void assignSessionAppearances(ExtendedSessionFixture *fixture) {
+    auto &first = fixture->party->pCharacters.rosterAt(0);
+    first.uCurrentFace = 8;
+    first.uPrevFace = 4;
+    first.mm8Appearance = mm8test::appearanceChoice(true);
+    first.mm8PreviousAppearance = mm8test::appearanceChoice();
+    auto &inactive = fixture->party->pCharacters.rosterAt(51);
+    inactive.uCurrentFace = 4;
+    inactive.uPrevFace = 8;
+    inactive.mm8Appearance = mm8test::appearanceChoice();
+    inactive.mm8PreviousAppearance = mm8test::appearanceChoice(true);
+}
+
+UNIT_TEST(MM8ExtendedSession, CompleteAppearanceOwnerRestoresActiveInactiveAndPreviousChoicesAlongsideClasses) {
+    ExtendedSessionFixture fixture;
+    const auto classes = sessionClasses();
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.classForms = &classes;
+    resources.appearances = &appearances;
+    const auto baseline = captureMM8FreshSession(fixture.source(), resources);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(baseline).requiresAppearances);
+    assignSessionForms(&fixture);
+    assignSessionAppearances(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresAppearances);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(packet).requiresClassForms);
+    MM8AppearanceState state;
+    decodeMM8AppearanceState(packet.read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &state);
+    EXPECT_EQ(state.characters.size(), 52u);
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    for (int index : {0, 51}) {
+        const auto &saved = loaded.party().pCharacters.rosterAt(index);
+        const auto &original = fixture.party->pCharacters.rosterAt(index);
+        EXPECT_EQ(saved.mm8Appearance, original.mm8Appearance);
+        EXPECT_EQ(saved.mm8PreviousAppearance, original.mm8PreviousAppearance);
+        EXPECT_EQ(saved.mm8ClassForm, original.mm8ClassForm);
+        EXPECT_EQ(saved.uCurrentFace, original.uCurrentFace);
+        EXPECT_EQ(saved.uPrevFace, original.uPrevFace);
+    }
+    EXPECT_NO_THROW(retainMM8NewSessionBacking(*fixture.party)); // Detached capture/load did not mint live provenance.
+}
+
+UNIT_TEST(MM8ExtendedSession, AppearanceOnlyOwnerRetainsOpaqueOwnersAndAnExplicitLaterNativeChoice) {
+    ExtendedSessionFixture fixture;
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.appearances = &appearances;
+    assignSessionAppearances(&fixture);
+    auto packet = captureMM8FreshSession(fixture.source(), resources);
+    EXPECT_FALSE(readMM8SessionOwnerFeatures(packet).requiresClassForms);
+    packet.upsert("unknown.bin", Blob::fromString("independent opaque owner"));
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    beginMM8ImportedSessionBacking(*fixture.party, loaded);
+    fixture.party->pCharacters.rosterAt(0).health = 321;
+    const auto resaved = captureMM8RetainedSession(fixture.source(), resources, packet);
+    const MM8StagedSession next(Blob::fromString(packetBytes(resaved)), resources);
+    EXPECT_EQ(next.party().pCharacters.rosterAt(0).health, 321);
+    EXPECT_EQ(next.party().pCharacters.rosterAt(51).mm8PreviousAppearance, mm8test::appearanceChoice(true));
+    EXPECT_EQ(resaved.read("unknown.bin").str(), "independent opaque owner");
+    for (auto &character : fixture.party->pCharacters.roster()) {
+        character.mm8Appearance.reset();
+        character.mm8PreviousAppearance.reset();
+    }
+    const auto converted = captureMM8RetainedSession(fixture.source(), resources, packet);
+    EXPECT_TRUE(readMM8SessionOwnerFeatures(converted).requiresAppearances);
+    auto nativeResources = resources;
+    nativeResources.appearances = nullptr;
+    const MM8StagedSession nativeAgain(Blob::fromString(packetBytes(converted)), nativeResources);
+    EXPECT_FALSE(nativeAgain.party().pCharacters.rosterAt(0).mm8Appearance);
+    EXPECT_FALSE(nativeAgain.party().pCharacters.rosterAt(51).mm8PreviousAppearance);
+}
+
+UNIT_TEST(MM8ExtendedSession, MissingOrChangedAppearanceAndModelProvidersRefuseBeforeReceiptPublication) {
+    ExtendedSessionFixture fixture;
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.appearances = &appearances;
+    assignSessionAppearances(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    auto missing = resources;
+    missing.appearances = nullptr;
+    EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), missing), mm8::SessionCompatibilityError);
+    EXPECT_THROW(captureMM8FreshSession(fixture.source(), missing), mm8::SessionCompatibilityError);
+    for (const auto &provider : std::array{mm8test::appearances(3, 3), mm8test::appearances(2, 4),
+        mm8::AppearanceCatalog(GameTitle::MM8, {}, {}, {}, {})}) {
+        auto selected = resources;
+        selected.appearances = &provider;
+        EXPECT_THROW(MM8StagedSession(Blob::fromString(packetBytes(packet)), selected), mm8::SessionCompatibilityError);
+    }
+    const MM8StagedSession loaded(Blob::fromString(packetBytes(packet)), resources);
+    auto wrong = std::make_unique<Party>(loaded.party());
+    wrong->pCharacters.rosterAt(51).mm8PreviousAppearance.reset();
+    EXPECT_THROW(beginMM8ImportedSessionBacking(*wrong, loaded), Exception);
+    MM8SessionBackingCommit proposal(*fixture.party, loaded);
+    fixture.party->pCharacters.rosterAt(51).mm8PreviousAppearance->model.version = 4;
+    EXPECT_FALSE(proposal.commit());
+    EXPECT_NO_THROW(retainMM8NewSessionBacking(*fixture.party));
+}
+
+UNIT_TEST(MM8ExtendedSession, MalformedSavedAppearanceBodiesRefuseBeforeMissingProviderCompatibility) {
+    ExtendedSessionFixture fixture;
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.appearances = &appearances;
+    assignSessionAppearances(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    for (int defect = 0; defect < 3; ++defect) {
+        MM8SaveEnvelope malformed;
+        deserialize(Blob::fromString(packetBytes(packet)), &malformed);
+        MM8AppearanceState state;
+        decodeMM8AppearanceState(malformed.read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &state);
+        if (defect == 0) state.characters.pop_back();
+        if (defect == 1) state.characters[0].current.nativeShadow ^= 1;
+        if (defect == 2) state.characters[0].previous.nativeShadow ^= 1;
+        Blob bytes;
+        encodeMM8AppearanceState(state, GameTitle::MM8, &bytes);
+        malformed.upsert(std::string(MM8_APPEARANCE_STATE_ENTRY), std::move(bytes));
+        auto missing = resources;
+        missing.appearances = nullptr;
+        try {
+            MM8StagedSession rejected(Blob::fromString(packetBytes(malformed)), missing);
+            FAIL() << "Malformed appearance/body agreement was admitted";
+        } catch (const mm8::SessionCompatibilityError &) {
+            FAIL() << "Malformed saved data was misclassified as a missing provider";
+        } catch (const Exception &) {
+            SUCCEED();
+        }
+        EXPECT_NO_THROW(retainMM8NewSessionBacking(*fixture.party));
+    }
+}
+
+UNIT_TEST(MM8ExtendedSession, PreparedCharacterCaptureRefusesChangedPreviousOrCurrentModelIdentity) {
+    ExtendedSessionFixture fixture;
+    const auto appearances = mm8test::appearances();
+    assignSessionAppearances(&fixture);
+    for (bool previous : {false, true}) {
+        auto view = prepareMM8CharacterCapture(*fixture.party, nullptr, &appearances);
+        auto &character = fixture.party->pCharacters.rosterAt(51);
+        auto &choice = previous ? character.mm8PreviousAppearance : character.mm8Appearance;
+        ++choice->model.version;
+        EXPECT_THROW(view->requireSource(*fixture.party), Exception);
+        --choice->model.version;
+        EXPECT_NO_THROW(view->requireSource(*fixture.party));
+    }
+}
+
+#ifndef _WIN32
+UNIT_TEST(MM8ExtendedSession, OrdinaryAppearanceFilesRetainBothChoicesAndNeverDowngradeToTheNativeBackup) {
+    ExtendedSessionFixture fixture;
+    const auto appearances = mm8test::appearances();
+    auto resources = fixture.resources();
+    resources.appearances = &appearances;
+    const auto nativePacket = captureMM8FreshSession(fixture.source(), resources);
+    const auto nativeBytes = packetBytes(nativePacket);
+    ClassSessionTestProfile profile;
+    const auto write = [&](const std::string &bytes, const MM8SessionResources &selected) {
+        mm8::writeSessionFile(GameTitle::MM8, profile.root, "save000.mm8",
+            std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size()), selected);
+    };
+    write(nativeBytes, resources);
+    assignSessionAppearances(&fixture);
+    const auto packet = captureMM8FreshSession(fixture.source(), resources);
+    const auto requiredBytes = packetBytes(packet);
+    write(requiredBytes, resources);
+    const auto primary = profile.root / "saves/save000.mm8";
+    const auto backup = profile.root / "saves/save000.mm8.bak";
+    EXPECT_EQ(classSessionFileBytes(backup), nativeBytes);
+    const auto changedModel = mm8test::appearances(2, 4);
+    for (const auto *provider : std::array<const mm8::AppearanceCatalog *, 2>{nullptr, &changedModel}) {
+        auto incompatible = resources;
+        incompatible.appearances = provider;
+        EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", incompatible), mm8::SessionCompatibilityError);
+        EXPECT_THROW(write(requiredBytes, incompatible), mm8::SessionCompatibilityError);
+        EXPECT_EQ(classSessionFileBytes(primary), requiredBytes);
+        EXPECT_EQ(classSessionFileBytes(backup), nativeBytes);
+    }
+    auto loaded = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources);
+    ASSERT_TRUE(loaded);
+    EXPECT_FALSE(loaded->fromBackup);
+    EXPECT_EQ(loaded->session->party().pCharacters.rosterAt(51).mm8PreviousAppearance, mm8test::appearanceChoice(true));
+    beginMM8ImportedSessionBacking(*fixture.party, *loaded->session);
+    fixture.party->pCharacters.rosterAt(0).health = 321;
+    const auto resaved = captureMM8RetainedSession(fixture.source(), resources, loaded->session->originalPacket());
+    write(packetBytes(resaved), resources);
+    auto retained = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources);
+    ASSERT_TRUE(retained);
+    EXPECT_FALSE(retained->fromBackup);
+    EXPECT_EQ(retained->session->party().pCharacters.rosterAt(0).health, 321);
+    EXPECT_EQ(retained->session->party().pCharacters.rosterAt(0).mm8Appearance, mm8test::appearanceChoice(true));
+    EXPECT_EQ(retained->session->party().pCharacters.rosterAt(51).mm8PreviousAppearance, mm8test::appearanceChoice(true));
+    EXPECT_EQ(classSessionFileBytes(backup), requiredBytes);
+}
+#endif

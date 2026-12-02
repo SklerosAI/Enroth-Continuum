@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "Engine/MM8/MM8Portraits.h"
+#include "Engine/MM8/MM8AppearanceIdentity.h"
 
 class Character;
 
@@ -13,7 +14,7 @@ namespace mm8 {
 class CharacterClassTransaction;
 
 /**
- * Prepared native Set Class value, with no roster, resource, session or event-dispatch authority. Registered sources
+ * Prepared native Set Class value, with no roster, resource, session or event-dispatch authority. Registered class sources
  * refuse. Only native destination1 transforms stored resistance/appearance fields. Add and custom promotion owners
  * must not use this operation. All scalar targets validate before publication, with no callbacks or allocation.
  */
@@ -46,6 +47,9 @@ class NativeClassSetAssignment {
     Class _targetClass = CLASS_MM8_NECROMANCER;
     std::optional<Scalars> _source;
     std::optional<Scalars> _target;
+    std::optional<AppearanceSelection> _sourceAppearance;
+    std::optional<AppearanceSelection> _sourcePreviousAppearance;
+    std::optional<AppearanceSelection> _targetPreviousAppearance;
     bool _attempted = false;
     bool _committed = false;
 };

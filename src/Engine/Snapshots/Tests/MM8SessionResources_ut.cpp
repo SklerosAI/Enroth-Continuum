@@ -30,6 +30,7 @@
 #include "Utility/Streams/BlobOutputStream.h"
 
 #include "Engine/MM8/Tests/MM8PromotionQuestTestData.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 
 #include "MM8SessionResourceTestData.h"
 
@@ -234,4 +235,21 @@ UNIT_TEST(MM8SessionResources, ExistingNativeAndClassOnlyInputsKeepQuestBindings
     ASSERT_NE(classOnly.view().classForms, nullptr);
     EXPECT_EQ(classOnly.view().forkContext->bindings().size(), native.view().forkContext->bindings().size());
     EXPECT_EQ(classOnly.view().originalGames.directoryEntryCount(), native.view().originalGames.directoryEntryCount());
+}
+
+UNIT_TEST(MM8SessionResources, OwnsAppearanceDefinitionsModelsAndPixelsAfterProviderDestruction) {
+    std::unique_ptr<MM8SessionResourceBundle> bundle;
+    {
+        auto fixture = std::make_unique<SessionResourceFixture>();
+        const auto appearances = mm8test::appearances();
+        auto inputs = fixture->inputs();
+        inputs.appearances = &appearances;
+        bundle = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+    }
+    ASSERT_NE(bundle->view().appearances, nullptr);
+    const auto &provider = *bundle->view().appearances;
+    const auto *definition = provider.resolve({4, mm8test::appearanceChoice().appearance});
+    ASSERT_NE(definition, nullptr);
+    EXPECT_EQ(definition->model, mm8test::appearanceChoice().model);
+    EXPECT_EQ(provider.image(definition->portraits[55])[0][0], Color(20, 40, 60));
 }

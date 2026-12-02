@@ -16,7 +16,7 @@ target_link_libraries(engine_mm8_executable PUBLIC engine_resources library_pe u
 target_check_style(engine_mm8_executable)
 
 add_library(engine_mm8_appearances STATIC MM8AppearanceCatalog.cpp MM8AppearanceCatalog.h
-    MM8AppearanceManifest.cpp MM8AppearanceManifest.h)
+    MM8AppearanceManifest.cpp MM8AppearanceManifest.h MM8AppearanceIdentity.h)
 target_link_libraries(engine_mm8_appearances PUBLIC library_image library_filesystem_interface library_json utility)
 target_check_style(engine_mm8_appearances)
 

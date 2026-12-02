@@ -17,7 +17,7 @@ class EvtProgram;
 class LodReader;
 class Timer;
 struct ActiveOverlayList;
-namespace mm8 { class CustomRecruitCatalog; class ClassFormCatalog; }
+namespace mm8 { class CustomRecruitCatalog; class ClassFormCatalog; class AppearanceCatalog; }
 
 /** Explicit matching MM8 providers. No lookup through global resource registries during packet construction. */
 struct MM8SessionResources {
@@ -34,6 +34,7 @@ struct MM8SessionResources {
     const MM8ForkContext *forkContext = nullptr; // Resource metadata only; session bodies use their saved/live instance bindings.
     const mm8::CustomRecruitCatalog *customRecruits = nullptr; // Copied definitions owned by the resource bundle.
     const mm8::ClassFormCatalog *classForms = nullptr; // Immutable copied class rules owned by the resource bundle.
+    const mm8::AppearanceCatalog *appearances = nullptr; // Exact copied appearance/model providers, independently versioned.
 };
 
 /** Derives the explicit native bounty target domain from matching copied map-entity definitions. No globals. */

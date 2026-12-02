@@ -851,7 +851,8 @@ These rows split the required class delivery into concrete steps. Completed deta
 - [ ] **CUSTOM-41** Refuse missing/incompatible required class and appearance providers before publication or older
   backup substitution. Distinguish unsupported required content from malformed cross-owner data.
   Required class-file absence, missing form, version and shadow cases pass through ordinary startup and typed file
-  refusal with a usable native backup. Arbitrary appearance-provider dependencies remain open with CUSTOM-44.
+  refusal with a usable native backup. Copied current/previous appearance/model providers now pass whole-session
+  staging and ordinary-file refusal with a native backup. Selected-profile appearance activation remains open.
 - [x] **CUSTOM-42** Exercise ordinary creation/recruitment, sheets, learning, teachers, books/casting, equipment and
   level training with a registered form that allows something its shadow forbids and refuses something it permits.
   Ordinary-file Inn recruitment and all listed service/equipment paths pass. Explicit custom starting forms reach
@@ -868,8 +869,10 @@ These rows split the required class delivery into concrete steps. Completed deta
   pose/equipment contracts and declared fallbacks. Native template requirements now come from the selected item
   table, body policy and the live recipe's semantic roles, including explicit permitted sublayer omissions.
   A strict detached appearance-file loader now materializes PNG assets with bounded streaming, complete selected
-  contracts and explicit fallback/refusal. Selected-profile startup activation, rendering/selection from registered
-  models and retained character/save dependencies remain open.
+  contracts and explicit fallback/refusal. Required current/previous appearance/model identities now survive complete
+  retained capture/staging and ordinary-file resave, with provider refusal before native-backup substitution.
+  Selected-profile activation, rendering/selection, equipped-model fitting and fresh-process registered-art
+  acceptance remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

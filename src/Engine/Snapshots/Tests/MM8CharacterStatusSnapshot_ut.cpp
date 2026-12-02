@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "Testing/Unit/UnitTest.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Objects/Character.h"
@@ -111,7 +112,11 @@ UNIT_TEST(MM8CharacterStatusSnapshot, AppearanceUsesExplicitNativeFaceSexAndReta
     character.name = "unowned identity";
     character.health = 345;
     character.portraitTimePassed = 99_ticks;
+    character.mm8Appearance = mm8test::appearanceChoice();
+    character.mm8PreviousAppearance = mm8test::appearanceChoice(true);
     applyMM8CharacterAppearance(native, rules, &character);
+    EXPECT_FALSE(character.mm8Appearance);
+    EXPECT_FALSE(character.mm8PreviousAppearance);
     EXPECT_EQ(character.uCurrentFace, 1);
     EXPECT_EQ(character.uVoiceID, 0);
     EXPECT_EQ(character.uPrevFace, 29);
@@ -232,4 +237,18 @@ UNIT_TEST(MM8CharacterStatusSnapshot, RawStatusAccessorsPreserveUnsupportedBitsA
     EXPECT_THROW(native.setPreviousVoice(static_cast<int64_t>(INT32_MAX) + 1), Exception);
     EXPECT_THROW(native.setPreviousFace(static_cast<int64_t>(INT32_MAX) + 1), Exception);
     EXPECT_EQ(recordBytes(native), prior);
+}
+
+UNIT_TEST(MM8CharacterStatusSnapshot, NativeAppearanceCaptureCannotSilentlyDropEitherCustomChoice) {
+    const auto native = opaqueFixture();
+    const auto rules = syntheticPortraitRules();
+    for (bool previous : {false, true}) {
+        Character character;
+        applyMM8CharacterAppearance(native, rules, &character);
+        auto &selection = previous ? character.mm8PreviousAppearance : character.mm8Appearance;
+        selection = mm8test::appearanceChoice();
+        auto output = native;
+        EXPECT_THROW(captureMM8CharacterAppearance(character, native, rules, &output), Exception);
+        EXPECT_EQ(recordBytes(output), recordBytes(native));
+    }
 }

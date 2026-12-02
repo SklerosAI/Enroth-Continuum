@@ -28,6 +28,7 @@ struct PortraitRules;
 struct CustomRecruitRules;
 class CustomRecruitCatalog;
 class ClassFormCatalog;
+class AppearanceCatalog;
 }
 
 /** Matching selected MM8 resources, supplied after table initialization and before any session mutations. */
@@ -51,6 +52,7 @@ struct MM8SessionResourceInputs {
     const mm8::ClassFormCatalog *classForms = nullptr; // Selected rules copied without global lookup or default synthesis.
     std::span<const mm8::PromotionQuestBindingDefinition> promotionQuestBindings = {}; // Explicit copied opt-in, never inferred from NPC edits.
     const EvtProgram *promotionQuestProgram = nullptr; // Selected global program; required exactly when bindings are nonempty.
+    const mm8::AppearanceCatalog *appearances = nullptr; // Immutable copied appearance/model definitions and pixels.
 };
 
 /**

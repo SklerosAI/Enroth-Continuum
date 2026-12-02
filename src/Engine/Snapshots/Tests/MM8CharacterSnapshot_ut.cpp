@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8Spells.h"
@@ -71,8 +72,12 @@ UNIT_TEST(MM8CharacterSnapshot, NativeProgressionAppliesToDetachedCharacterAndCa
     character.setSkillValue(SKILL_DIPLOMACY, CombinedSkillValue::novice(2));
     character.setSpellKnown(SPELL_LIGHT_SUMMON_ELEMENTAL);
     character.mm8ClassForm = mm8::ClassFormRef{"test:stale-destination-form", 2};
+    character.mm8Appearance = mm8test::appearanceChoice();
+    character.mm8PreviousAppearance = mm8test::appearanceChoice(true);
     applyMM8CharacterProgression(native, &character);
     EXPECT_FALSE(character.mm8ClassForm);
+    EXPECT_FALSE(character.mm8Appearance);
+    EXPECT_FALSE(character.mm8PreviousAppearance);
     EXPECT_EQ(character.name, native.name());
     EXPECT_EQ(character.mm8Biography, native.biography());
     EXPECT_EQ(character.mm8RosterReceiptBit, 449);
@@ -162,7 +167,7 @@ UNIT_TEST(MM8CharacterSnapshot, RuntimeValuesWithoutNativeRepresentationLeaveOut
     const MM8CharacterRecord backing = progressionFixture();
     const std::string original = recordBytes(backing);
     using Mutation = std::function<void(Character *)>;
-    const std::array<Mutation, 15> mutations = {
+    const std::array<Mutation, 17> mutations = {
         [](auto *c) { c->experience = std::numeric_limits<uint64_t>::max(); },
         [](auto *c) { c->uLevel = 32768; },
         [](auto *c) { c->uSkillPoints = -1; },
@@ -178,6 +183,8 @@ UNIT_TEST(MM8CharacterSnapshot, RuntimeValuesWithoutNativeRepresentationLeaveOut
         [](auto *c) { c->uQuickSpell = SPELL_MM8_CANNONBALL; },
         [](auto *c) { c->mm8SpellbookPage = 12; },
         [](auto *c) { c->mm8ClassForm = mm8::ClassFormRef{"test:uncaptured-form", 9}; },
+        [](auto *c) { c->mm8Appearance = mm8test::appearanceChoice(); },
+        [](auto *c) { c->mm8PreviousAppearance = mm8test::appearanceChoice(true); },
     };
     for (size_t i = 0; i < mutations.size(); ++i) {
         SCOPED_TRACE(i);

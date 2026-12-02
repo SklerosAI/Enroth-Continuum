@@ -1067,8 +1067,35 @@ This closes detached file materialization only. Selected-profile startup, regist
 retained character identities and required saved appearance/model providers remain open under CUSTOM-44. There is
 no new visual surface in this batch. Installed apps and live profiles remain unchanged.
 
+## Required saved appearance identities
+
+The whole-session path now owns current and previous appearance choices independently of class and recruit IDs.
+Every retained native/additional character has explicit native face shadows and optional exact appearance/model
+versions. The bounded owner and required producer feature validate together. Actual saved bodies and complete
+instance coverage validate before provider compatibility, and choices attach before fork/map semantics.
+Native leaf capture refuses custom choices. A checked copied view validates both class and appearance owners
+before serializing native body shadows. The live characters and their original provenance remain intact.
+
+Active and inactive choices survive capture, load and retained resave alongside registered classes. Ordinary-file
+checks retain the newer appearance primary and older native backup on missing or mismatched providers, and verify
+both choices after resave. Explicit later native choices stay native rather than taking new manifest defaults.
+Stale current/previous model changes refuse prepared save and capture receipts. Native Set-to-Lich retains the
+exact source custom appearance as the previous choice and uses the native transformed current body.
+
+All 101 focused unit cases, five MM7 and 25 MM6 controls pass without skips. The complete checkpoint passes 1,919
+units and 396 regular MM8 cases. The two-job shared rebuild and affected-file style checks pass. A fresh hidden
+fifth-member Minotaur inventory capture is visually reviewed and displayed, and its PNG is byte-identical to the
+previous cursor-fixed frame.
+
+This establishes saved identity/provider transactions with copied test providers. Selected-profile appearance
+loading, registered-model rendering/selection, current-equipment fitting admission and fresh-process registered-art
+acceptance remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+
 ## Source
 
+- [Required appearance state](../src/Engine/Snapshots/MM8AppearanceState.h),
+  [state controls](../src/Engine/Snapshots/Tests/MM8AppearanceState_ut.cpp),
+  [whole-session controls](../src/Engine/Snapshots/Tests/MM8ExtendedSession_ut.cpp)
 - [Appearance file loader](../src/Engine/MM8/MM8AppearanceManifest.h),
   [loader controls](../src/Engine/MM8/Tests/MM8AppearanceManifest_ut.cpp)
 - [Full native body and arm audit](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp),

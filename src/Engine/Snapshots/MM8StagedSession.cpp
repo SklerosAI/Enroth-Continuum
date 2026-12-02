@@ -7,6 +7,7 @@
 #include <type_traits>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "Engine/Party.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
@@ -128,8 +129,32 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
         classState.emplace();
         decodeMM8ClassFormState(staged->packet.read(MM8_CLASS_FORM_STATE_ENTRY), GameTitle::MM8, &*classState);
         validateMM8ClassFormBodyBindings(*classState, domain, bodies);
-        requireMM8ClassFormResources(*classState, resources.classForms);
     }
+    std::optional<MM8AppearanceState> appearanceState;
+    if (features.requiresAppearances) {
+        auto bindings = makeMM8NativeForkContext().bindings();
+        std::vector<MM8AppearanceBodyBinding> bodies;
+        const auto appendBody = [&](const std::string &id, const MM8CharacterRecord &body) {
+            bodies.push_back({id, body.face(), body.previousFace()});
+        };
+        for (int index = 0; index < MM8PartyRecord::rosterSize; ++index)
+            appendBody("mm8:roster-" + std::to_string(index), party.character(index));
+        if (extra) {
+            for (const auto &row : extra->characters) {
+                bindings.push_back(row.binding);
+                appendBody(row.binding.instanceId, row.body);
+            }
+            validateMM8ExtendedRosterBindings(*extra, bindings);
+        }
+        const MM8ForkContext domain(GameTitle::MM8, bindings);
+        appearanceState.emplace();
+        decodeMM8AppearanceState(staged->packet.read(MM8_APPEARANCE_STATE_ENTRY), GameTitle::MM8, &*appearanceState);
+        validateMM8AppearanceBodyBindings(*appearanceState, domain, bodies);
+    }
+    if (classState)
+        requireMM8ClassFormResources(*classState, resources.classForms);
+    if (appearanceState)
+        requireMM8AppearanceResources(*appearanceState, resources.appearances);
     if (extra) {
         if (!resources.customRecruits)
             throw mm8::SessionCompatibilityError("MM8 additional session owner requires its copied definition provider");
@@ -156,6 +181,19 @@ MM8StagedSession::MM8StagedSession(const Blob &bytes, const MM8SessionResources 
             if (!index || mm8::nativeClass(characters.rosterAt(*index).classType) != row.nativeShadow)
                 throw Exception("MM8 staged class attachment differs from its validated saved bodies");
             characters.rosterAt(*index).mm8ClassForm = row.form;
+        }
+    }
+    if (appearanceState) {
+        auto &characters = staged->projection->party().pCharacters;
+        for (const auto &row : appearanceState->characters) {
+            const auto index = characters.mm8RosterForInstance(row.instanceId);
+            if (!index)
+                throw Exception("MM8 staged appearance has no retained instance");
+            auto &character = characters.rosterAt(*index);
+            if (character.uCurrentFace != row.current.nativeShadow || character.uPrevFace != row.previous.nativeShadow)
+                throw Exception("MM8 staged appearance differs from its validated saved body shadows");
+            character.mm8Appearance = row.current.selection;
+            character.mm8PreviousAppearance = row.previous.selection;
         }
     }
     const MM8ForkContext forkContext(GameTitle::MM8, staged->projection->party().pCharacters.mm8Bindings());

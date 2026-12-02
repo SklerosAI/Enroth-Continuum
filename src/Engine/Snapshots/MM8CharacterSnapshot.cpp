@@ -50,7 +50,9 @@ void applyMM8CharacterProgression(const MM8CharacterRecord &src, Character *dst)
     staged.mm8Biography = src.biography();
     staged.mm8RosterReceiptBit = src.rosterReceiptBit();
     staged.classType = src.classType();
-    staged.mm8ClassForm.reset(); // The native body owns only its numeric class; a complete forms owner attaches later.
+    staged.mm8ClassForm.reset(); // Required identity owners attach after native body projection.
+    staged.mm8Appearance.reset();
+    staged.mm8PreviousAppearance.reset();
     staged.experience = static_cast<uint64_t>(src.experience());
     staged.health = src.health();
     staged.mana = src.mana();
@@ -76,7 +78,7 @@ void applyMM8CharacterProgression(const MM8CharacterRecord &src, Character *dst)
 }
 
 void captureMM8CharacterProgression(const Character &src, const MM8CharacterRecord &backing, MM8CharacterRecord *dst) {
-    if (src.mm8ClassForm)
+    if (src.mm8ClassForm || src.mm8Appearance || src.mm8PreviousAppearance)
         throw Exception("Native MM8 character capture requires a complete class-form owner before preserving registered identity");
     requireRuntimeRepresentation(backing);
     requireNativeLearnedState(src);
@@ -189,6 +191,8 @@ static Sex nativeAppearanceSex(const MM8CharacterRecord &record, const mm8::Port
 void applyMM8CharacterAppearance(const MM8CharacterRecord &src, const mm8::PortraitRules &rules, Character *dst) {
     const Sex sex = nativeAppearanceSex(src, rules);
     Character staged = *dst;
+    staged.mm8Appearance.reset();
+    staged.mm8PreviousAppearance.reset();
     staged.uCurrentFace = static_cast<uint8_t>(src.face());
     staged.uVoiceID = src.voice();
     staged.uPrevVoiceID = src.previousVoice();
@@ -199,6 +203,8 @@ void applyMM8CharacterAppearance(const MM8CharacterRecord &src, const mm8::Portr
 
 void captureMM8CharacterAppearance(const Character &src, const MM8CharacterRecord &backing,
                                   const mm8::PortraitRules &rules, MM8CharacterRecord *dst) {
+    if (src.mm8Appearance || src.mm8PreviousAppearance)
+        throw Exception("Native MM8 appearance capture requires its complete versioned appearance owner");
     nativeAppearanceSex(backing, rules);
     MM8CharacterRecord staged = backing;
     staged.setFace(src.uCurrentFace);

@@ -102,13 +102,15 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
     const bool classOwner = std::ranges::any_of(source.party.pCharacters.roster(), [](const Character &character) {
         return character.mm8ClassForm.has_value();
     });
-    std::unique_ptr<MM8ClassCaptureView> classView;
-    if (classOwner) {
-        if (!resources.classForms)
-            throw mm8::SessionCompatibilityError("MM8 class capture requires its copied class provider");
-        classView = prepareMM8ClassCapture(source.party, *resources.classForms);
-    }
-    const Party &bodySource = classView ? classView->shadow() : source.party;
+    const bool appearanceOwner = std::ranges::any_of(source.party.pCharacters.roster(), [](const Character &character) {
+        return character.mm8Appearance.has_value() || character.mm8PreviousAppearance.has_value();
+    });
+    if (classOwner && !resources.classForms)
+        throw mm8::SessionCompatibilityError("MM8 class capture requires its copied class provider");
+    std::unique_ptr<MM8CharacterCaptureView> characterView;
+    if (classOwner || appearanceOwner)
+        characterView = prepareMM8CharacterCapture(source.party, classOwner ? resources.classForms : nullptr, resources.appearances);
+    const Party &bodySource = characterView ? characterView->shadow() : source.party;
     std::optional<MM8ExtendedRoster> extra;
     if (extended) {
         if (!resources.customRecruits)
@@ -119,7 +121,7 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
             {resources.portraits, resources.inventory, resources.presentation, resources.beacons});
     }
     const MM8ForkContext forkContext(GameTitle::MM8, source.party.pCharacters.mm8Bindings());
-    auto party = classView ? captureMM8ClassFreshParty(source.party, *classView, resources.portraits, resources.inventory,
+    auto party = characterView ? captureMM8CharacterFreshParty(source.party, *characterView, resources.portraits, resources.inventory,
         resources.presentation, resources.beacons, forkContext, services, extended, carrier) :
         captureMM8FreshParty(source.party, resources.portraits, resources.inventory,
             resources.presentation, resources.beacons, &forkContext, &services, extended, &carrier);
@@ -147,12 +149,17 @@ MM8SaveEnvelope captureMM8FreshSession(const MM8FreshSessionSource &source, cons
         encodeMM8ExtendedRoster(*extra, GameTitle::MM8, &bytes);
         files.push_back({std::string(MM8_EXTENDED_ROSTER_ENTRY), std::move(bytes)});
     }
-    if (classView) {
+    if (classOwner) {
         Blob forms;
-        encodeMM8ClassFormState(classView->forms(), GameTitle::MM8, &forms);
+        encodeMM8ClassFormState(characterView->forms(), GameTitle::MM8, &forms);
         files.push_back({std::string(MM8_CLASS_FORM_STATE_ENTRY), std::move(forms)});
     }
-    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner)});
+    if (appearanceOwner) {
+        Blob appearances;
+        encodeMM8AppearanceState(characterView->appearances(), GameTitle::MM8, &appearances);
+        files.push_back({std::string(MM8_APPEARANCE_STATE_ENTRY), std::move(appearances)});
+    }
+    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner)});
     for (const auto &[name, bytes] : source.mapDeltas) {
         if (!name.ends_with(".ddm") && !name.ends_with(".dlv"))
             throw Exception("MM8 parked map owner contains a non-delta resource");
@@ -179,13 +186,15 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     const bool classOwner = features.requiresClassForms || std::ranges::any_of(source.party.pCharacters.roster(), [](const Character &character) {
         return character.mm8ClassForm.has_value();
     });
-    std::unique_ptr<MM8ClassCaptureView> classView;
-    if (classOwner) {
-        if (!resources.classForms)
-            throw mm8::SessionCompatibilityError("MM8 class capture requires its copied class provider");
-        classView = prepareMM8ClassCapture(source.party, *resources.classForms);
-    }
-    const Party &bodySource = classView ? classView->shadow() : source.party;
+    const bool appearanceOwner = features.requiresAppearances || std::ranges::any_of(source.party.pCharacters.roster(), [](const Character &character) {
+        return character.mm8Appearance.has_value() || character.mm8PreviousAppearance.has_value();
+    });
+    if (classOwner && !resources.classForms)
+        throw mm8::SessionCompatibilityError("MM8 class capture requires its copied class provider");
+    std::unique_ptr<MM8CharacterCaptureView> characterView;
+    if (classOwner || appearanceOwner)
+        characterView = prepareMM8CharacterCapture(source.party, classOwner ? resources.classForms : nullptr, resources.appearances);
+    const Party &bodySource = characterView ? characterView->shadow() : source.party;
     if (features.requiresExtendedRoster != extended)
         throw Exception("MM8 retained capture cannot add or remove a required additional-body owner");
     std::optional<MM8ExtendedRoster> extra;
@@ -209,7 +218,7 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
     if (!std::ranges::equal(retained.bytes(), originalParty.bytes()))
         throw Exception("MM8 original envelope differs from the installed imported-session receipt");
     const auto services = makeMM8SessionServicesContext(resources);
-    auto party = classView ? captureMM8ClassRetainedParty(source.party, *classView, resources.portraits, resources.inventory,
+    auto party = characterView ? captureMM8CharacterRetainedParty(source.party, *characterView, resources.portraits, resources.inventory,
         resources.presentation, resources.beacons, forkContext, services, extended, carrier) :
         captureMM8RetainedParty(source.party, resources.portraits, resources.inventory,
             resources.presentation, resources.beacons, &forkContext, &services, extended, &carrier);
@@ -254,12 +263,17 @@ MM8SaveEnvelope captureMM8RetainedSession(const MM8FreshSessionSource &source, c
         encodeMM8ExtendedRoster(*extra, GameTitle::MM8, &bytes);
         files.push_back({std::string(MM8_EXTENDED_ROSTER_ENTRY), std::move(bytes)});
     }
-    if (classView) {
+    if (classOwner) {
         Blob forms;
-        encodeMM8ClassFormState(classView->forms(), GameTitle::MM8, &forms);
+        encodeMM8ClassFormState(characterView->forms(), GameTitle::MM8, &forms);
         files.push_back({std::string(MM8_CLASS_FORM_STATE_ENTRY), std::move(forms)});
     }
-    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner)});
+    if (appearanceOwner) {
+        Blob appearances;
+        encodeMM8AppearanceState(characterView->appearances(), GameTitle::MM8, &appearances);
+        files.push_back({std::string(MM8_APPEARANCE_STATE_ENTRY), std::move(appearances)});
+    }
+    files.push_back({std::string(MM8_SESSION_SCHEMA_ENTRY), makeMM8SessionSchema(GameTitle::MM8, extended, activeCarrier, classOwner, appearanceOwner)});
     for (const auto &entry : original.entries())
         if ((entry.name.ends_with(".ddm") || entry.name.ends_with(".dlv")) && !source.mapDeltas.contains(ascii::toLower(entry.name)))
             throw Exception("MM8 retained capture cannot silently omit a parked map owner");

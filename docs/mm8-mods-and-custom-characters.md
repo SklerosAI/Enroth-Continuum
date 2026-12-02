@@ -167,9 +167,21 @@ referenced files need explicit optional declarations and usable declared fallbac
 Bounded streaming also rejects files that grow beyond their limits after the initial stat. Manifest size/depth,
 encoded-image totals and decoded pixel totals are checked before their corresponding allocations.
 
-Selected-profile startup activation, rendering from registered model definitions, selector integration, retained
-character identities and saved required-provider dependencies remain unfinished. CUSTOM-44 stays open, and the ordinary class
-pack path continues to use native appearances.
+The required `ec8looks.bin` owner retains current and previous appearance choices for every native/additional
+instance, including inactive bodies. A custom choice pins both the appearance and model ID/version alongside its
+native face shadow. Complete body/domain validation precedes selected-provider compatibility. Validated choices
+attach after native body projection and before fork/map semantics. Raw native leaf capture refuses these choices.
+Only a fully checked serialization view clears copied references, keeping the live character intact.
+
+Whole-session capture and resave publish the appearance owner with its producer capability. Retained native choices
+remain explicit, including after a deliberate conversion from registered art. Missing or changed required models
+refuse before an older native backup can be substituted. Save/admission receipts fence both appearance choices and
+face shadows through commit. Native Set-to-Lich retains the exact custom source as its previous appearance and
+selects the native transformed current body. Explicit custom class promotions keep their separate appearance policy.
+
+Selected-profile startup activation, registered-model rendering, selector integration and rendered fitting checks
+against current equipment remain unfinished. CUSTOM-44 stays open, and the ordinary class pack path continues to
+use native appearances. Fresh-process registered-art acceptance follows those live consumers.
 
 ### Detached class-form foundations
 

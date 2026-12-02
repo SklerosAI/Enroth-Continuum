@@ -9,6 +9,7 @@
 #include "Testing/Unit/UnitTest.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8NativeClassEvent.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Spells/SpellBuff.h"
 #include "Utility/Exception.h"
@@ -272,4 +273,25 @@ UNIT_TEST(MM8NativeClassEvent, RefusesForeignAndRegisteredIdentityOrInvalidSelec
     const Character registered(character);
     EXPECT_THROW(mm8::prepareNativeClassSetAssignment(character, 1, nativePortraitFixture()), Exception);
     expectOwnedFields(character, registered);
+}
+
+UNIT_TEST(MM8NativeClassEvent, LichSetRetainsExactPreviousCustomChoiceAndRefusesAStaleModel) {
+    auto character = nativeSubject();
+    character.mm8Appearance = mm8test::appearanceChoice();
+    character.mm8PreviousAppearance = mm8test::appearanceChoice(true);
+    const auto original = character.mm8Appearance;
+    auto stale = mm8::prepareNativeClassSetAssignment(character, 1, nativePortraitFixture());
+    ++character.mm8Appearance->model.version;
+    EXPECT_FALSE(stale.commit(character));
+    EXPECT_EQ(character.classType, CLASS_MM8_KNIGHT);
+    --character.mm8Appearance->model.version;
+    auto assignment = mm8::prepareNativeClassSetAssignment(character, 1, nativePortraitFixture());
+    ASSERT_TRUE(assignment.commit(character));
+    EXPECT_FALSE(character.mm8Appearance);
+    EXPECT_EQ(character.mm8PreviousAppearance, original);
+    EXPECT_EQ(character.uPrevFace, 5);
+    EXPECT_EQ(character.uCurrentFace, 27);
+    EXPECT_TRUE(assignment.committedStillCurrent(character));
+    ++character.mm8PreviousAppearance->model.version;
+    EXPECT_FALSE(assignment.committedStillCurrent(character));
 }

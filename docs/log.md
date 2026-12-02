@@ -389,3 +389,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   preview fitting and cursor transparency are corrected, with the two empty native face-table slots distinguished from supplied appearances.
 - 2026-12-02: Detached MM8 appearance files materialize copied PNG catalogs against selected renderer contracts,
   with strict JSON, bounded streaming and explicit fallback/refusal. Live and saved provider activation remain open.
+- 2026-12-02: MM8 current/previous appearance and model versions gain complete required session ownership, with
+  inactive/class coexistence, ordinary-file resave and missing-provider refusal before native-backup substitution.

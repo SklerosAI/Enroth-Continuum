@@ -226,7 +226,7 @@ A useful commission brief for a “Storm Lancer” would therefore contain:
 
 The [appearance file loader](../src/Engine/MM8/MM8AppearanceManifest.h) accepts `mods/mm8/appearances.json` and PNG
 paths below `mods/mm8/appearances/`. This is a validated authoring API. Selected-profile startup, live rendering,
-character selection and saved provider dependencies still need integration before an authored pack is playable.
+character selection and fresh-process registered-art acceptance still need integration before a pack is playable.
 
 The root has exactly `version: 1`, `game: "mm8"`, `assets`, `models` and `appearances` arrays.
 
@@ -262,12 +262,12 @@ substituting another identity. Hidden fitting captures cover the native body, fa
 broader input verification remains pending. This does not establish arbitrary custom-model registration.
 
 Ordinary class/rule registration, native-appearance recruitment and required class-provider save compatibility are
-implemented. Custom models still need stable appearance IDs, portrait/bust/body/voice provider registration,
-validated equipment fits and safe fallback/refusal policies. Assets
-must be keyed by retained instance/appearance identity across five-member selection, dismissal, rehire and reload.
-Missing required definitions must refuse before publication without deleting characters. New definitions may set
-fresh defaults but must not overwrite saved bodies. Save compatibility and capability declarations need to cover
-the custom class and appearance as well as the existing additional-character body owner.
+implemented. Custom appearances now have copied definitions, file validation and required saved current/previous
+appearance/model identities. Missing exact saved providers refuse before publication or native-backup substitution.
+Live portrait/bust/body consumers, voice policies, selectors and equipment fitting still need integration. Assets
+must stay keyed by retained instance/appearance identity across five-member selection, dismissal, rehire and reload.
+New definition defaults must not overwrite saved bodies. Registered-art acceptance must exercise the complete
+selected-profile and rendering path alongside these saved-provider checks.
 
 Acceptance includes ordinary creation/recruitment, portrait reactions/talking, fifth member and empty slots,
 all legal grip/equipment combinations, click removal, detail view, special forms where applicable, inactive state,

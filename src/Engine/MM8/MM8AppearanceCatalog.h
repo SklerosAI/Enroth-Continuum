@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Engine/GameTitle.h"
+#include "Engine/MM8/MM8AppearanceIdentity.h"
 
 #include "Library/Geometry/Point.h"
 #include "Library/Geometry/Rect.h"
@@ -18,23 +19,6 @@
 #include "Library/Image/Image.h"
 
 namespace mm8 {
-
-/** Distinct identity domains. Neither ID is a class, recruit, native face number or filesystem path. */
-struct AppearanceRef {
-    std::string id;
-    uint32_t version = 1;
-    bool operator==(const AppearanceRef &) const = default;
-};
-struct AppearanceModelRef {
-    std::string id;
-    uint32_t version = 1;
-    bool operator==(const AppearanceModelRef &) const = default;
-};
-struct AppearanceIdentity {
-    int nativeShadow = 0;
-    std::optional<AppearanceRef> appearance; // Null explicitly selects the native backend, never a custom fallback.
-    bool operator==(const AppearanceIdentity &) const = default;
-};
 
 bool isValidAppearanceRef(const AppearanceRef &ref) noexcept;
 bool isValidAppearanceModelRef(const AppearanceModelRef &ref) noexcept;

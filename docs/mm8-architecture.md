@@ -454,6 +454,12 @@ Required flag `0x8` pairs the complete `ec8forms.bin` class owner with every ret
 Body coverage precedes class-provider compatibility, and saved refs attach before semantic validation. Retained
 capture keeps this owner even after explicit conversion to native forms. Future producer schemas and missing class
 content refuse compatibility before an older native-only backup can replace the selected candidate.
+Required flag `0x10` pairs `ec8looks.bin` with the complete retained appearance domain. Each current and previous
+choice has an exact native face shadow and either explicit native selection or separate versioned appearance/model
+references. Both saved body shadows and every retained instance validate before selected art providers are consulted.
+The owner attaches after native projection and before semantic owners. Missing or changed required art refuses
+compatibility without older-backup substitution. Retained native conversion keeps the owner explicit. Prepared
+save/admission receipts also fence these choices and shadows before publication.
 `ec8fork.bin` stores the three ring claims and per-character legacy Architect trait. Its records bind separate
 namespaced instance and definition identities plus a definition version. Copied bindings require every retained
 character and reject missing, duplicate or incompatible identities before mutation. Native bindings retain all fifty
@@ -569,9 +575,10 @@ Class artifact eligibility, appearance shape, resistance getter sentinels, incom
 attack mode are distinct policies. Native getter sentinel65000 does not universally imply damage immunity.
 
 `MM8ClassFormState` supplies an independent bounded class-binding codec with complete retained-instance coverage
-when present. The native/custom identity distinction and exact form version survive manifest order changes. Its pure
-pairing validator does not enable a required session feature. Live class attachment, producer-schema integration and
-rule-dependent staged publication remain open.
+when present. The native/custom identity distinction and exact form version survive manifest order changes.
+Whole-session capture/staging pairs its required producer feature with complete class attachment before semantic
+publication. The shared checked character serialization view validates both class and appearance owners before
+clearing their copied references for native leaf capture.
 
 `MM8Currency` interprets carried and bank balances as native unsigned 32-bit words while preserving the shared
 signed storage layout. Native setters retain all bits, addition wraps and generic TakeGold saturates to zero.

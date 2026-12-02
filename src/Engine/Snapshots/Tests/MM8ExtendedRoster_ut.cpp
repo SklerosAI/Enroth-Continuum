@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "Testing/Unit/UnitTest.h"
+#include "Engine/MM8/Tests/MM8AppearanceTestData.h"
 
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -326,6 +327,8 @@ UNIT_TEST(MM8ExtendedRoster, LateRuntimeRefusalsKeepWholeBodyAndPixelsUnchanged)
         [](auto *c) { c->_ranged_dmg_bonus = 1; },
         [](auto *c) { c->mm8RosterReceiptBit = 400; },
         [](auto *c) { c->mm8ClassForm = mm8::ClassFormRef{"test:requires-complete-owner", 3}; },
+        [](auto *c) { c->mm8Appearance = mm8test::appearanceChoice(); },
+        [](auto *c) { c->mm8PreviousAppearance = mm8test::appearanceChoice(true); },
     };
     for (const auto &mutation : mutations) {
         auto bad = runtime;

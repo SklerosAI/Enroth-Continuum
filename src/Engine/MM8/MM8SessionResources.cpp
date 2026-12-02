@@ -9,6 +9,7 @@
 
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8ClassForms.h"
+#include "Engine/MM8/MM8AppearanceCatalog.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8PromotionBindings.h"
 #include "Engine/Snapshots/MM8CharacterResources.h"
@@ -105,6 +106,7 @@ struct MM8SessionResourceBundle::State {
     MM8MapEntityContext entities;
     std::unique_ptr<const mm8::CustomRecruitCatalog> customRecruits;
     std::unique_ptr<const mm8::ClassFormCatalog> classForms;
+    std::unique_ptr<const mm8::AppearanceCatalog> appearances;
     std::unique_ptr<const mm8::PromotionQuestBindingCatalog> promotionQuestBindings;
     MM8ForkContext fork;
     MM8SessionResources resources;
@@ -120,10 +122,11 @@ struct MM8SessionResourceBundle::State {
                                          inputs.spriteFrames, inputs.spells, inputs.hostility, MM8NpcBacking::npcCount)),
         customRecruits(inputs.customRecruits ? std::make_unique<mm8::CustomRecruitCatalog>(*inputs.customRecruits) : nullptr),
         classForms(inputs.classForms ? std::make_unique<const mm8::ClassFormCatalog>(*inputs.classForms) : nullptr),
+        appearances(inputs.appearances ? std::make_unique<const mm8::AppearanceCatalog>(*inputs.appearances) : nullptr),
         promotionQuestBindings(copyMM8PromotionQuestBindings(inputs, classForms.get())),
         fork(copyMM8RecruitBindings(inputs)),
         resources{portraits, inventory, presentation, beacons, npcs, overlays, games, inputs.additionalNpcDomains,
-                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get()} {}
+                  nativeMM8SessionChestSizes(), &entities, &fork, customRecruits.get(), classForms.get(), appearances.get()} {}
 };
 
 MM8SessionResourceBundle::MM8SessionResourceBundle(GameTitle title, const MM8SessionResourceInputs &inputs) {

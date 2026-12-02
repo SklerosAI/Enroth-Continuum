@@ -8,6 +8,7 @@
 #include "MM8InventorySnapshot.h"
 #include "MM8ForkState.h"
 #include "MM8ClassFormState.h"
+#include "MM8AppearanceState.h"
 #include "MM8PartyRecord.h"
 #include "MM8SaveEnvelope.h"
 
@@ -29,26 +30,29 @@ void requireMM8SupportedPartyState(const Party &party);
 std::unique_ptr<Party> makeMM8NativePartyCoreView(const Party &source, bool allowEmptyNativeParty = false);
 
 /**
- * Validated complete form owner plus a native serialization view. Only this preparation may clear copied refs.
+ * Validated complete class/appearance owners plus a native serialization view. Only this preparation may clear copied refs.
  * Transaction-local snapshot: consume synchronously before changing any source body, occupancy or other owner.
  */
-class MM8ClassCaptureView {
+class MM8CharacterCaptureView {
  public:
-    ~MM8ClassCaptureView();
+    ~MM8CharacterCaptureView();
     const Party &shadow() const { return *_shadow; }
     const MM8ClassFormState &forms() const { return _forms; }
+    const MM8AppearanceState &appearances() const { return _appearances; }
     void requireSource(const Party &source) const;
 
  private:
-    friend std::unique_ptr<MM8ClassCaptureView> prepareMM8ClassCapture(const Party &, const mm8::ClassFormCatalog &);
-    MM8ClassCaptureView(const Party &source, MM8ClassFormState forms, std::unique_ptr<Party> shadow);
+    friend std::unique_ptr<MM8CharacterCaptureView> prepareMM8CharacterCapture(const Party &, const mm8::ClassFormCatalog *, const mm8::AppearanceCatalog *);
+    MM8CharacterCaptureView(const Party &source, MM8ClassFormState forms, MM8AppearanceState appearances, std::unique_ptr<Party> shadow);
     const Party *_source;
     MM8ClassFormState _forms;
+    MM8AppearanceState _appearances;
     std::unique_ptr<Party> _shadow;
 };
 
 /** Validate original complete identities/provider first, then clear only copied refs. No provenance is minted. */
-std::unique_ptr<MM8ClassCaptureView> prepareMM8ClassCapture(const Party &source, const mm8::ClassFormCatalog &catalog);
+std::unique_ptr<MM8CharacterCaptureView> prepareMM8CharacterCapture(const Party &source, const mm8::ClassFormCatalog *classes,
+    const mm8::AppearanceCatalog *appearances);
 
 struct MM8PartyCapture {
     MM8PartyRecord party;
@@ -79,12 +83,12 @@ MM8PartyCapture captureMM8RetainedParty(const Party &source, const mm8::Portrait
     const MM8BeaconContext &beacons, const MM8ForkContext *forkContext = nullptr, const MM8PartyServicesContext *services = nullptr,
     bool allowEmptyNativeParty = false, const MM8SpriteCarrierContext *carrier = nullptr);
 
-/** Class-aware whole-party capture retains provenance from original, never from its detached shadow view. */
-MM8PartyCapture captureMM8ClassFreshParty(const Party &original, const MM8ClassCaptureView &view,
+/** Class/appearance-aware whole-party capture retains provenance from original, never from its detached shadow view. */
+MM8PartyCapture captureMM8CharacterFreshParty(const Party &original, const MM8CharacterCaptureView &view,
     const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
     const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
     const MM8ForkContext &fork, const MM8PartyServicesContext &services, bool extended, const MM8SpriteCarrierContext &carrier);
-MM8PartyCapture captureMM8ClassRetainedParty(const Party &original, const MM8ClassCaptureView &view,
+MM8PartyCapture captureMM8CharacterRetainedParty(const Party &original, const MM8CharacterCaptureView &view,
     const mm8::PortraitRules &portraits, const MM8InventoryContext &inventory,
     const MM8CharacterPresentationContext &presentation, const MM8BeaconContext &beacons,
     const MM8ForkContext &fork, const MM8PartyServicesContext &services, bool extended, const MM8SpriteCarrierContext &carrier);

@@ -5324,6 +5324,8 @@ void Character::Zero() {
     mm8Biography.clear();
     mm8RosterReceiptBit = 0;
     mm8ClassForm.reset();
+    mm8Appearance.reset();
+    mm8PreviousAppearance.reset();
     uSex = SEX_MALE;
     classType = CLASS_KNIGHT;
     uCurrentFace = uPrevFace = 0;

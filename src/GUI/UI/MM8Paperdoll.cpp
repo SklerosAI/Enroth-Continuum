@@ -9,6 +9,7 @@
 
 #include "Engine/AssetsManager.h"
 #include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8AppearanceScene.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/Objects/Character.h"
@@ -340,26 +341,6 @@ namespace {
 constexpr std::array<Pointi, 4> rightFree = {{{29, 110}, {25, 132}, {14, 168}, {8, 159}}};
 constexpr std::array<Pointi, 4> leftFree = {{{132, 150}, {129, 148}, {122, 162}, {131, 159}}};
 
-struct WearablePart {
-    ItemSlot slot;
-    std::string_view nativePiece;
-    std::string_view pose;
-    std::string_view part;
-};
-
-// The renderer and contract collector share these roles, including intentionally absent native sublayers.
-constexpr WearablePart wearableParts[] = {
-    {ITEM_SLOT_CLOAK, "", "body", "cloak-back"},
-    {ITEM_SLOT_ARMOUR, "", "body", "armor"},
-    {ITEM_SLOT_BOOTS, "", "body", "boots"},
-    {ITEM_SLOT_ARMOUR, "arm1", "right-holding", "sleeve"},
-    {ITEM_SLOT_ARMOUR, "arm1f", "right-free", "sleeve"},
-    {ITEM_SLOT_BELT, "", "body", "belt"},
-    {ITEM_SLOT_CLOAK, "scarf", "body", "cloak-front"},
-    {ITEM_SLOT_HELMET, "", "body", "helmet"},
-    {ITEM_SLOT_CLOAK, "scarf2", "body", "cloak-collar"},
-};
-
 const MM8PaperdollFit *nativeFit(int model, std::string_view picture, std::string_view piece) {
     const MM8PaperdollFit *result = nullptr;
     for (const auto &candidate : fits)
@@ -369,23 +350,7 @@ const MM8PaperdollFit *nativeFit(int model, std::string_view picture, std::strin
 }
 
 mm8::AppearanceFitKey appearanceFit(ItemId id, ItemSlot slot, std::string_view piece = "", bool unavailable = false) {
-    const int nativeItem = std::to_underlying(id);
-    if (unavailable)
-        return {nativeItem, "background", fmt::format("slot-{}", std::to_underlying(slot))};
-    if (slot >= ITEM_SLOT_RING1 && slot <= ITEM_SLOT_RING6)
-        return {nativeItem, "jewelry-background", fmt::format("ring-{}", std::to_underlying(slot) - std::to_underlying(ITEM_SLOT_RING1) + 1)};
-    switch (slot) {
-    case ITEM_SLOT_MAIN_HAND: return {nativeItem, "right-holding", "main-hand"};
-    case ITEM_SLOT_OFF_HAND: return {nativeItem, "left-closed", "off-hand"};
-    case ITEM_SLOT_BOW: return {nativeItem, "body", "stored-bow"};
-    case ITEM_SLOT_AMULET: return {nativeItem, "jewelry-background", "amulet"};
-    case ITEM_SLOT_GAUNTLETS: return {nativeItem, "jewelry-background", "gauntlets"};
-    default: break;
-    }
-    for (const auto &part : wearableParts)
-        if (part.slot == slot && part.nativePiece == piece)
-            return {nativeItem, std::string(part.pose), std::string(part.part)};
-    throw Exception("MM8 paperdoll layer has no selected appearance fit role");
+    return mm8::appearanceEquipmentFitKey(std::to_underlying(id), slot, piece, unavailable);
 }
 
 } // namespace
@@ -437,7 +402,7 @@ mm8::AppearanceModelRequirements makeMM8NativeAppearanceRequirements(GameTitle t
                    *slot == ITEM_SLOT_AMULET || *slot == ITEM_SLOT_GAUNTLETS) {
             add(*slot);
         } else {
-            for (const auto &part : wearableParts) {
+            for (const auto &part : mm8::appearanceWearableRoles()) {
                 if (part.slot != *slot)
                     continue;
                 add(*slot, part.nativePiece);

@@ -1122,15 +1122,38 @@ original layout. Skills use separate fitted name/mastery labels and rank fields,
 Awards use MM8's party-counter IDs, visible arrow controls and a scroll track whose exposed ends reach the first
 and last rows. Long custom names, class labels and large skill-point totals retain the header bounds.
 
-Hidden full-frame captures of all four tabs are inspected and displayed. The complete regular MM8 suite, unit checks
-with their local-reference gates enabled, and shared MM6/MM7 controls pass. The grid-edge swap control retains the
-native MM8 origin after the shared MM6 interaction changes.
+Hidden full-frame captures of all four tabs are inspected and displayed. At the tab-alignment checkpoint, the complete
+regular MM8 suite, unit checks with their local-reference gates enabled, and shared MM6/MM7 controls pass. The
+grid-edge swap control retains the native MM8 origin after the shared MM6 interaction changes.
 
 Platform scaling, complete equipment fitting and the other inspection surfaces still need acceptance. The installed
 preview and live profiles remain unchanged.
 
+## Detached registered-model scenes
+
+The source materializes owned model scenes from exact appearance/model identities and selected native semantic
+contracts. Equipment roles share one table with native drawing and contract collection. Scenes select arm poses and
+equipment order independently of the native wire shadow, and retain physical item owners across fitted images,
+declared thumbnails and optional hidden sublayers.
+
+Logical-canvas picking uses the selected decoded pixels, including faint alpha, explicit rectangular targets and
+declared image fallbacks. Every displayed item needs an active owned layer. A fit visible only in another slot or
+pose cannot authorize hiding the current item. Unsupported roles and malformed equipment refuse before a scene
+is returned.
+
+The focused round passes 38 unit cases, 33 MM8 cases, seven MM7 and 29 MM6 controls without skips. Synthetic recipes
+consume all 30 selected native template contracts, including the unavailable-body templates, with independent wire
+shadows and exact equipped owners. Five fresh hidden native frames are byte-identical to the preceding tab-alignment
+captures and are visually inspected. Style and scoped clang-tidy checks pass. Full-suite evidence belongs to the
+preceding tab-alignment checkpoint.
+
+GPU integration, selected-profile activation, appearance selection, live equipped-model admission and fresh-process
+registered-art acceptance remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+
 ## Source
 
+- [Registered-model scene recipe and picking](../src/Engine/MM8/MM8AppearanceScene.h),
+  [scene controls](../src/Engine/MM8/Tests/MM8AppearanceScene_ut.cpp)
 - [Character panel layout](../src/GUI/UI/MM8CharacterLayout.h),
   [drawing and input](../src/GUI/UI/UICharacter.cpp), [hover regions](../src/GUI/UI/UIPopup.cpp)
 - [Required appearance state](../src/Engine/Snapshots/MM8AppearanceState.h),

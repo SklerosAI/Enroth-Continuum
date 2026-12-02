@@ -850,13 +850,27 @@ The native archives supply body layers for 28 of the 30 accepted face IDs. The r
 and inventory, show an explicit unavailable-paperdoll label, and expose equipped items as bounded thumbnails in
 32-pixel clickable cells on a neutral panel. Decorative room weapons cannot be mistaken for those owned items.
 They do not borrow an earlier face; missing portrait images retain an explicit missing-art indicator. The MM8
-magnifier uses palette-index-zero transparency; the missing-art indicator uses its cyan color key. This native renderer does not yet define
-an arbitrary custom appearance provider or fitted art for a new body family.
+magnifier uses palette-index-zero transparency. The missing-art indicator uses its cyan color key. The live
+paperdoll path still draws native artwork. Registered-provider GPU integration remains open.
 
 Layer roles and fitting coordinates are independently implemented against GrayFace's pinned public
 [MM8 PaperDol table](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Misc/Paper%20Doll/mm8/PaperDol.txt)
 and [PaperDoll module reference](https://github.com/GrayFace/MMExtension/blob/9d73c0ff0482bd231ea522f752f4fe9b26640925/Scripts/Modules/PaperDoll.lua).
 No original images or private asset inventory are included in source.
+
+Registered-model scenes share semantic equipment roles with the native renderer and contract producer. A scene
+resolves exact appearance/model versions against a copied immutable catalog, independently of the native wire face
+shadow. It selects arm poses, preserves draw order and retains the physical inventory owner on every fitted image
+or explicitly declared thumbnail. Missing fits, unsupported roles, duplicate owners and impossible hands refuse.
+Every displayed equipped owner needs an active layer in the selected pose. A visible fit in another pose cannot
+authorize hiding the current item. Jewelry fits validate in the body view and acquire their displayed layers in the
+detail view.
+
+Scene picking uses logical canvas coordinates and the same decoded images and declared fallbacks as its recipe.
+It clips to that canvas, selects topmost equipped alpha above zero, and honors explicit rectangular or thumbnail
+targets. Decorative body layers acquire no item ownership. Scene validation governs renderability. Class and
+artifact eligibility remain gameplay-owned. GPU textures, profile activation, appearance selection and live
+equipped-model admission remain required before custom art is available in ordinary play.
 
 The MM8 skill screen decodes its four ordered groups from the selected native executable. They cover 38 visible
 skills from the 39-skill catalog. The three racial abilities belong to Magic and Regeneration belongs to Miscellaneous.
@@ -892,6 +906,8 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 
 ## Source
 
+- [Registered-model scenes](../src/Engine/MM8/MM8AppearanceScene.h),
+  [scene controls](../src/Engine/MM8/Tests/MM8AppearanceScene_ut.cpp)
 - [MM8Paperdoll.h](../src/GUI/UI/MM8Paperdoll.h), [MM8 paperdoll input tests](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp)
 - [MM8SkillScreen.h](../src/GUI/UI/MM8SkillScreen.h), [Skill purchase and hover tests](../test/Bin/GameTest/GameTests_MM8Paperdoll.cpp)
 

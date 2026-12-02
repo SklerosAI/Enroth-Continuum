@@ -22,6 +22,7 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8AppearanceManifest.h"
+#include "Engine/MM8/MM8AppearanceScene.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -698,6 +699,73 @@ static Json inspectNativeBodyParts(int face) {
     }
     row["status"] = row["ok"].get<bool>() ? "native-art-present" : "unexpected-missing-or-opaque-art";
     return row;
+}
+
+GAME_TEST(MM8Paperdoll, RegisteredSceneConsumesEverySelectedNativeBodyContractWithIndependentWireShadows) {
+    createPaperdollHero(game);
+    const auto portrait = RgbaImage::solid(Color(20, 40, 60), 59, 79);
+    const auto bust = RgbaImage::solid(Color(70, 80, 90), 63, 73);
+    const auto room = RgbaImage::solid(Color(10, 20, 30), 172, 378);
+    const auto body = RgbaImage::solid(Color(200, 100, 50), 4, 6);
+    const std::array<mm8::AppearanceAssetInput, 4> assets = {{{"art:portrait", portrait}, {"art:bust", bust},
+        {"art:room", room}, {"art:body", body}}};
+    const mm8::AppearanceImageLayer layer{{"art:body", std::nullopt}, {2, 3}};
+    const std::array<ItemType, 16> types = {ITEM_TYPE_SHIELD, ITEM_TYPE_SINGLE_HANDED, ITEM_TYPE_BOW, ITEM_TYPE_ARMOUR,
+        ITEM_TYPE_HELMET, ITEM_TYPE_BELT, ITEM_TYPE_CLOAK, ITEM_TYPE_GAUNTLETS, ITEM_TYPE_BOOTS, ITEM_TYPE_AMULET,
+        ITEM_TYPE_RING, ITEM_TYPE_RING, ITEM_TYPE_RING, ITEM_TYPE_RING, ITEM_TYPE_RING, ITEM_TYPE_RING};
+    for (int face = 0; face < 30; ++face) {
+        SCOPED_TRACE(face);
+        const mm8::AppearanceModelRef ref{"test:scene-rig", 3};
+        const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, ref, face, *pItemTable);
+        mm8::AppearanceModelDefinition model{ref, {173, 378}, {}, {}};
+        for (const auto &pose : contract.poses)
+            model.poses.push_back({pose, {layer}});
+        for (const auto &key : contract.equipment)
+            model.equipment.push_back({key, {layer}}); // Even native omitted sublayers can have explicit registered art.
+        mm8::AppearanceDefinition definition;
+        definition.identity = {(face + 3) % 30, mm8::AppearanceRef{"test:scene-face", 2}};
+        definition.name = "Selected model with an independent wire shadow";
+        definition.model = ref;
+        definition.portraits.fill({"art:portrait", std::nullopt});
+        definition.innBust = {"art:bust", std::nullopt};
+        definition.creationBackground = {"art:room", std::nullopt};
+        const mm8::AppearanceCatalog catalog(GameTitle::MM8, std::array{definition}, std::array{model}, std::array{contract}, assets);
+        std::vector<mm8::AppearanceEquippedItem> equipment;
+        for (int slot = 1; slot <= 16; ++slot) {
+            const auto type = types[slot - 1];
+            if (!mm8::canWearByAppearance(face, type))
+                continue;
+            const ItemId id = paperdollItemType(type);
+            ASSERT_NE(id, ITEM_NULL);
+            equipment.push_back({static_cast<ItemSlot>(slot), std::to_underlying(id), slot + 40, type});
+        }
+        for (bool jewelry : {false, true}) {
+            const auto scene = mm8::makeAppearanceScene(catalog, definition.identity, ref, equipment, jewelry);
+            EXPECT_EQ(scene.selection, (mm8::AppearanceSelection{*definition.identity.appearance, ref}));
+            for (const auto &layer : scene.layers) {
+                if (!layer.equipment)
+                    continue;
+                const auto owner = std::ranges::find(equipment, layer.equipment->inventoryIndex, &mm8::AppearanceEquippedItem::inventoryIndex);
+                ASSERT_NE(owner, equipment.end());
+                EXPECT_EQ(*layer.equipment, *owner);
+                EXPECT_NE(std::ranges::find(contract.equipment,
+                    mm8::AppearanceFitKey{owner->nativeItem, layer.pose, layer.part}), contract.equipment.end());
+            }
+            if (jewelry)
+                for (const auto &item : equipment)
+                    EXPECT_TRUE(std::ranges::any_of(scene.layers, [&](const auto &layer) { return layer.equipment == item; }));
+        }
+        if (mm8::canWearByAppearance(face, ITEM_TYPE_TWO_HANDED)) {
+            std::erase_if(equipment, [](const auto &item) { return item.slot == ITEM_SLOT_OFF_HAND; });
+            auto main = std::ranges::find(equipment, ITEM_SLOT_MAIN_HAND, &mm8::AppearanceEquippedItem::slot);
+            ASSERT_NE(main, equipment.end());
+            main->nativeItem = std::to_underlying(paperdollItemType(ITEM_TYPE_TWO_HANDED));
+            main->type = ITEM_TYPE_TWO_HANDED;
+            const auto scene = mm8::makeAppearanceScene(catalog, definition.identity, ref, equipment, false);
+            if (std::ranges::find(contract.poses, "body") != contract.poses.end())
+                EXPECT_TRUE(std::ranges::any_of(scene.layers, [](const auto &layer) { return layer.pose == "left-two-handed"; }));
+        }
+    }
 }
 
 GAME_TEST(MM8Paperdoll, NativeCursorMasksClearBackgroundsAndPreserveVisibleOutlines) {

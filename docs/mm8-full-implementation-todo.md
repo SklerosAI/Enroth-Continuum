@@ -874,6 +874,9 @@ These rows split the required class delivery into concrete steps. Completed deta
   A strict detached appearance-file loader now materializes PNG assets with bounded streaming, complete selected
   contracts and explicit fallback/refusal. Required current/previous appearance/model identities now survive complete
   retained capture/staging and ordinary-file resave, with provider refusal before native-backup substitution.
+  Detached model scenes now select native semantic poses and fits independently of the wire shadow, with physical
+  item ownership, logical-canvas picking and refusal when the current item has no active layer. Selected-data
+  controls cover all 30 native template contracts. The live renderer still uses native artwork.
   Selected-profile activation, rendering/selection, equipped-model fitting and fresh-process registered-art
   acceptance remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility

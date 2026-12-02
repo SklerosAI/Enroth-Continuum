@@ -205,9 +205,10 @@ GAME_TEST(MM8VampirePromotions, RegisteredFirstAndFifthPublishBothItemsAndAliasC
     Fixture fixture(game, true);
     game.runGameRoutine([] {
         initializeMixed();
-        for (int pair = 0; pair < 5; ++pair) {
-            giveItem(order[0]);
-            giveItem(order[0], secondQuestItem);
+        // The second native item fills14x4 slots. Distribute five pairs across actual party bags.
+        for (size_t roster : order) {
+            giveItem(roster);
+            giveItem(roster, secondQuestItem);
         }
     });
     openInitial(game);
@@ -219,7 +220,7 @@ GAME_TEST(MM8VampirePromotions, RegisteredFirstAndFifthPublishBothItemsAndAliasC
     expectInitial(before, 1);
     ASSERT_FALSE(pAwards[promotedAward].pText.empty());
     ASSERT_FALSE(pAwards[vampireHonoraryAward].pText.empty());
-    EXPECT_EQ(feedback.sounds, 13); // Three class+XP+award and two XP+award paths; alias staleness would stop after one.
+    EXPECT_EQ(feedback.sounds, 13); // Three class+XP+award and two XP+award paths; aliased terminal metadata must not retire feedback.
     EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[3]), honorary()); // Same shadow4, distinct explicit role.
     EXPECT_EQ(mm8::characterClassIdentity(pParty->pCharacters[4]), promoted());
     const auto post = makeMM8NpcTopicContext(pNPCStats->pNPCData[npcId], 1);
@@ -309,10 +310,12 @@ GAME_TEST(MM8VampirePromotions, HeldThenUiActiveBagsOwnPerPromotionAndUnconditio
             else pParty->pCharacters.front().classType = CLASS_MM8_VAMPIRE;
             giveItem(order[0]);
             giveItem(order[0], secondQuestItem);
-            for (int item = 0; item < 3; ++item)
+            // Place the two full-width items first, leaving the final row for both smaller items.
+            for (int item = 0; item < 2; ++item)
                 giveItem(order[3], secondQuestItem);
             for (int item = 0; item < 2; ++item)
                 giveItem(order[3]);
+            giveItem(order[4], secondQuestItem); // A third14x4 item needs another character's bag.
         });
         openInitial(game);
         game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_4);
@@ -339,7 +342,7 @@ GAME_TEST(MM8VampirePromotions, HeldThenUiActiveBagsOwnPerPromotionAndUnconditio
                 second += item->itemId == secondQuestItem;
             }
             EXPECT_EQ(first, 1); // Held627 for promotion, then active627 for terminal cleanup.
-            EXPECT_EQ(second, 1); // Active612 for each of the two distinct removals.
+            EXPECT_EQ(second, 0); // Both active612 items serve the two distinct removals.
         };
         Feedback feedback([&] {
             if (registered) {
@@ -364,9 +367,9 @@ GAME_TEST(MM8VampirePromotions, AllHonoraryRecipientsStillPerformExactlyOneTermi
                 setIdentity(order[0], honorary());
                 setIdentity(order[4], honorary());
             }
-            for (int pair = 0; pair < 3; ++pair) {
-                giveItem(order[0]);
-                giveItem(order[0], secondQuestItem);
+            for (size_t roster : std::span(order).first(3)) {
+                giveItem(roster);
+                giveItem(roster, secondQuestItem);
             }
         });
         openInitial(game);

@@ -357,15 +357,28 @@ void MonsterStats::Initialize(const Blob &monsters, GameTitle gameTitle, Monster
         throw Exception("Expected 'Y' or 'N', got '{}'", s);
     };
 
+    // MM8.exe 0x45439D keeps MM8's own bits: one per class with its promotion, then male and female. Character's
+    // matchesAttackPreference reads them back under MM8.
+    auto mm8AttackPreference = [](char letter) {
+        static const std::map<char, uint16_t> bits = {
+            {'n', 0x001}, {'c', 0x002}, {'k', 0x004}, {'t', 0x008}, {'m', 0x010},
+            {'e', 0x020}, {'v', 0x040}, {'d', 0x080}, {'x', 0x100}, {'o', 0x200},
+        };
+        auto it = bits.find(letter);
+        return static_cast<MonsterAttackPreferences>(it == bits.end() ? uint16_t{0} : it->second);
+    };
+
     // Parse a string of single-char flags. Letters set ATTACK_PREFERENCE_* class flags, digits 2-4 set
     // numCharactersAttackedPerSpecialAbility.
-    auto parseAttackPrefs = [gameTitle](std::string_view cell, MonsterInfo &info) {
+    auto parseAttackPrefs = [gameTitle, mm8AttackPreference](std::string_view cell, MonsterInfo &info) {
         info.attackPreferences = 0;
         info.numCharactersAttackedPerSpecialAbility = 0;
         for (char c : cell) {
             char lc = ascii::toLower(c);
             if (lc >= '2' && lc <= '4')
                 info.numCharactersAttackedPerSpecialAbility = lc - '0';
+            else if (gameTitle == GameTitle::MM8)
+                info.attackPreferences |= mm8AttackPreference(lc);
             else if (lc == 'm')
                 info.attackPreferences |= mm6::mAttackPreference(gameTitle);
             else if (auto it = attackPrefMap.find(lc); it != attackPrefMap.end())

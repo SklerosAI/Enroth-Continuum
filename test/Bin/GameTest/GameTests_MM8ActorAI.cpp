@@ -1,3 +1,4 @@
+#include <array>
 #include <cstdlib>
 #include <utility>
 
@@ -21,6 +22,7 @@
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Utility/Math/TrigLut.h"
 #include "Utility/String/Format.h"
@@ -32,6 +34,7 @@ static constexpr MonsterId MM8_MONSTER_REGNAN_BANDIT = static_cast<MonsterId>(10
 static constexpr MonsterId MM8_MONSTER_DARK_ELF_PEASANT_MAN = static_cast<MonsterId>(21);
 static constexpr MonsterId MM8_MONSTER_DARK_ELF_PEASANT_WOMAN = static_cast<MonsterId>(24);
 static constexpr MonsterId MM8_MONSTER_DARK_ELVEN_WARRIOR = static_cast<MonsterId>(25);
+static constexpr MonsterId MM8_MONSTER_DRAGON_HUNTER = static_cast<MonsterId>(43); // Prefers dragons.
 static constexpr MonsterId MM8_MONSTER_DIRE_WOLF_YEARLING = static_cast<MonsterId>(85);
 static constexpr MonsterId MM8_MONSTER_CYCLOPS = static_cast<MonsterId>(91);
 static constexpr MonsterId MM8_MONSTER_DANCING_LIGHT = static_cast<MonsterId>(97); // The Wisp an Expert caster summons.
@@ -448,4 +451,31 @@ GAME_TEST(MM8ActorAI, HurtBoulderHoldsItsGround) {
     EXPECT_MISSES(boulderStateTape, Fleeing);
     EXPECT_MISSES(boulderStateTape, Pursuing);
     EXPECT_EQ(boulderDistanceTape.delta(), 0);
+}
+
+GAME_TEST(MM8ActorAI, DragonHunterGoesForTheDragon) {
+    // MM8's monster target preferences were read with MM7's letters and classes, so a Dragon Hunter struck at random.
+    // It strikes the party's Dragon every time and leaves the Vampire alone.
+    enterEmptyPlane(game);
+    game.runGameRoutine([] { // Ithilgore, a Dragon from MM8's roster, joins the party.
+        pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{0, 8});
+        for (size_t slot = 0; slot < pParty->pCharacters.size(); ++slot)
+            GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
+    });
+    ASSERT_EQ(pParty->pCharacters.size(), 2);
+    ASSERT_EQ(pParty->pCharacters[1].classType, CLASS_MM8_DRAGON);
+    engine->config->debug.NoDamage.setValue(false);
+    for (Character &character : pParty->pCharacters)
+        character.health = 1000; // Both outlast the hunter's blows.
+    game.spawnMonster(ahead(400), MM8_MONSTER_DRAGON_HUNTER);
+    auto vampireHpTape = charTapes.hp(0);
+    auto dragonHpTape = charTapes.hp(1);
+    test.startTaping();
+
+    game.tick();
+    for (int frame = 0; frame < 400 && vampireHpTape.size() + dragonHpTape.size() < 10; frame++)
+        game.tick(); // The hunter walks up and lands eight blows.
+
+    EXPECT_EQ(vampireHpTape, tape(1000));
+    EXPECT_EQ(dragonHpTape.size(), 9);
 }

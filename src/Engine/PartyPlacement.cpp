@@ -26,19 +26,21 @@ static std::optional<PartyPlacement> placementForStartPoint(MapStartPoint point)
 
         result.emplace();
         result->pos = decoration.vPosition;
-        if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+        if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR && engine->gameTitle() != GameTitle::MM8) {
             // Spawn point in Harmondale from Barrow Downs is up in the sky, vanilla worked it around by
             // always placing the party on the ground.
             // TODO(pskelton): fix this with a data mod moving the spawn point onto the ground instead.
             bool onWater = false;
             int bmodelPid = 0;
             result->pos.z = ODM_GetFloorLevel(result->pos, &onWater, &bmodelPid);
-        } else {
+        } else if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
             int face = -1;
             result->pos.z = BLV_GetFloorLevel(result->pos, pIndoor->GetSector(result->pos), &face);
         }
         result->yaw = decoration._yawAngle;
         result->pitch = 0;
+        if (engine->gameTitle() == GameTitle::MM8)
+            break; // MM8-Rel.exe 0x448101..0x448164 uses the first matching marker and its authored height.
     }
 
     return result;
@@ -49,7 +51,10 @@ std::optional<PartyPlacement> MapDestination::resolvePlacement() const {
         return *placement;
     if (const MapStartPoint *startPoint = std::get_if<MapStartPoint>(&_arrival)) {
         assert(_map == engine->_currentLoadedMapId); // The decoration we're looking for lives in the target map.
-        return placementForStartPoint(*startPoint);
+        auto placement = placementForStartPoint(*startPoint);
+        if (!placement && engine->gameTitle() == GameTitle::MM8 && uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
+            return PartyPlacement(Vec3f(0, 0, 0), 0, 0, 0); // Native 0x45FE18..0x45FE42 clears outdoor arrival before marker lookup.
+        return placement;
     }
     return std::nullopt;
 }

@@ -1353,6 +1353,32 @@ All 465 regular MM8 tests, 1,956 unit tests, 29 MM7 controls and 20 MM6 controls
 changed-line clang-tidy pass. Installed apps and live profiles are unchanged. The reported character-creation
 alignment still needs owner/platform comparison.
 
+## Native outdoor border travel
+
+MM8 foot borders now read their own destination, time and arrival tables instead of MM7's map graph. All 28
+original mainland connections pass actual walking, pixel-position cancel/confirm input, elapsed days, exact food
+consumption and native arrival checks. Undefined borders decline travel. Outdoor placement preserves the first
+matching marker and its authored height. Missing markers use the original cleared origin, avoiding an immediate
+second border offer caused by retaining the departure coordinates.
+
+The original healing and food-shortage order is preserved. Zero, short and sufficient food branches retain the
+native HP/SP, Weakness and consumption results. The departure autosave clears horizontal motion before writing,
+retains food, gold, wounds and personal buffs, and reoffers the border after a fresh-process menu load. Cancel then
+returns to the departure map without consuming resources. Reader checks leave all primary and backup save bytes
+unchanged.
+
+Travel and indoor-entry dialogs use MM8's original stacked localized confirmation controls. Five inspected hidden
+frames show the border offer, both hover states, cancellation and arrival without missing-button placeholders.
+The border sweep clicks native screen positions independently of registered button rectangles. Dry edge and map
+placement, food, wounds, personal buffs, NPC-registration metadata and damage protection are explicit fixtures.
+These checks do not establish natural acquisition, every dungeon transition or complete campaign acceptance.
+
+All 472 regular MM8 tests, 1,958 units, 32 MM7 controls and 24 MM6 controls pass without skips. The 136 disabled
+MM8 cases remain outside the regular suite. The new capture and two ordinary-file profile phases pass when
+explicitly enabled. Style and changed-line clang-tidy pass. An include-order cleanup rebuild produces the same
+test binaries. Installed apps and live profiles remain unchanged. The owner's creation alignment report still
+needs comparison against the observed build and display.
+
 ## Native transport payments and departure saves
 
 MM8 cross-map transport now autosaves after taking the fare and waiting for departure, before advancing time or
@@ -1505,6 +1531,10 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Outdoor border dispatch](../src/Engine/Graphics/Outdoor.cpp),
+  [native border tables](../src/Engine/MM8/MM8TravelRules.h),
+  [arrival markers](../src/Engine/PartyPlacement.cpp), [transition controls](../src/GUI/UI/UITransition.cpp),
+  [border input, capture and fresh-process controls](../test/Bin/GameTest/GameTests_MM8BorderTravel.cpp)
 - [Transport departure](../src/GUI/UI/Houses/Transport.cpp),
   [native route and fare rules](../src/Engine/MM8/MM8TravelRules.h),
   [route input and fresh-process departure controls](../test/Bin/GameTest/GameTests_MM8Transport.cpp)

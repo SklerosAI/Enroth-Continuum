@@ -1,7 +1,5 @@
 #include "UITransition.h"
 
-#include "Utility/Exception.h"
-
 #include <cstdlib>
 #include <memory>
 #include <utility>
@@ -31,8 +29,11 @@
 #include "Media/Audio/AudioPlayer.h"
 #include "Media/MediaPlayer.h"
 
+#include "Io/Mouse.h"
+
 #include "Library/Logger/Logger.h"
 
+#include "Utility/Exception.h"
 #include "Utility/String/Ascii.h"
 
 GraphicsImage *transition_ui_icon = nullptr;
@@ -72,8 +73,22 @@ GUIWindow_Transition::GUIWindow_Transition(WindowType windowType, ScreenType scr
 void GUIWindow_Transition::createButtons(const std::string &okHint, const std::string &cancelHint, UIMessageType confirmMsg, UIMessageType cancelMsg) {
     this->sHint = okHint;
 
-    pBtn_ExitCancel = CreateButton("Transition_No", {556, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, cancelMsg, 0, INPUT_ACTION_TRANSITION_NO, cancelHint, {ui_buttdesc2});
-    pBtn_YES = CreateButton("Transition_Yes", {476, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 0, INPUT_ACTION_TRANSITION_YES, okHint, {ui_buttyes2});
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native transition widgets: MM8-Rel.exe 0x4D366D..0x4D38CE (indoor and border dialogs).
+        const auto button = [&](const char *id, Pointi position, UIMessageType message, InputAction action,
+            const std::string &hint, const char *normal, const char *pressed, const char *hover) {
+            auto *up = assets->getLocalizedIcon(normal);
+            return CreateButton(id, position, {up->width() - 1, up->height() - 1}, BUTTON_TYPE_NORMAL, 0,
+                message, 0, action, hint, {assets->getLocalizedIcon(pressed), up, assets->getLocalizedIcon(hover)});
+        };
+        pBtn_YES = button("Transition_Yes", {516, 391}, confirmMsg, INPUT_ACTION_TRANSITION_YES,
+            okHint, "c_ok_up", "c_ok_dn", "c_ok_ht");
+        pBtn_ExitCancel = button("Transition_No", {516, 431}, cancelMsg, INPUT_ACTION_TRANSITION_NO,
+            cancelHint, "c_close_up", "c_close_dn", "c_close_ht");
+    } else {
+        pBtn_ExitCancel = CreateButton("Transition_No", {556, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, cancelMsg, 0, INPUT_ACTION_TRANSITION_NO, cancelHint, {ui_buttdesc2});
+        pBtn_YES = CreateButton("Transition_Yes", {476, 445}, {75, 33}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 0, INPUT_ACTION_TRANSITION_YES, okHint, {ui_buttyes2});
+    }
     CreateButton({pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]}, {63, 73}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 1, INPUT_ACTION_INTERACT, okHint);
     CreateButton({8, 8}, {460, 344}, BUTTON_TYPE_NORMAL, 0, confirmMsg, 1, INPUT_ACTION_INVALID, okHint);
 }
@@ -104,6 +119,16 @@ GUIWindow_Travel::GUIWindow_Travel() : GUIWindow_Transition(WINDOW_TRAVEL, SCREE
     createButtons(hint, localization->str(LSTR_STAY_IN_THIS_AREA), UIMSG_OnTravelByFoot, UIMSG_CancelTravelByFoot);
 }
 
+static void drawTransitionButtons() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        for (GUIButton *button : {pBtn_YES, pBtn_ExitCancel})
+            render->DrawQuad2D(button->vTextures[button->Contains(mouse->position()) ? 2 : 1], button->rect.topLeft());
+    } else {
+        render->DrawQuad2D(dialogue_ui_x_x_u, {556, 451});
+        render->DrawQuad2D(dialogue_ui_x_ok_u, {476, 451});
+    }
+}
+
 void GUIWindow_Travel::Update() {
     if (engine->gameTitle() == GameTitle::MM6) {
         updateMM6();
@@ -116,8 +141,7 @@ void GUIWindow_Travel::Update() {
     if (game_ui_right_panel_frame)
         render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
     render->DrawQuad2D(transition_ui_icon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});
-    render->DrawQuad2D(dialogue_ui_x_x_u, {556, 451});
-    render->DrawQuad2D(dialogue_ui_x_ok_u, {476, 451});
+    drawTransitionButtons();
     if (destinationMap != MAP_INVALID) {
         Recti travel_window = pPrimaryWindow->frameRect;
         travel_window.x = 493;
@@ -221,8 +245,7 @@ void GUIWindow_IndoorEntryExit::Update() {
     render->DrawQuad2D(transition_ui_icon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});
     if (game_ui_right_panel_frame)
         render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
-    render->DrawQuad2D(dialogue_ui_x_x_u, {556, 451});
-    render->DrawQuad2D(dialogue_ui_x_ok_u, {476, 451});
+    drawTransitionButtons();
 
     MapId map_id = engine->_currentLoadedMapId;
     if (pMovie_Track || getSpecialTransferMessageIndex(_mapName)) {

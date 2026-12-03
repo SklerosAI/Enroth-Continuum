@@ -458,6 +458,9 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-07** Verify moving doors, lifts, switches, timed movement, traps and secret interactions.
 - [ ] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
 - [ ] **WORLD-09** Verify foot borders, dungeon transitions, boats, stables, portals, Town Portal and Lloyd's Beacon.
+  All 28 declared native foot connections pass actual edge walking, pixel-position cancel/confirm input, native
+  day/food accounting and arrival fields. First-marker height and cleared-origin fallback have focused controls.
+  Placed dry edges and damage protection leave natural travel chains and other mechanisms open.
 - [ ] **WORLD-10** Verify transport schedules, payment, elapsed time and return destinations.
   Actual door/dialogue input covers all 22 scheduled original route records, insufficient-gold refusal, exact
   payment, elapsed days and native arrival fields. The two unscheduled referenced records stay unavailable.
@@ -646,7 +649,9 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 - [ ] **SAVE-11** Verify autosaves at new-game, every travel mechanism and any other native save boundary.
   Boat departure now saves the paid fare before travel healing. Ordinary-file write and fresh-process load retain
   departure gold, wounds and buffs without queuing another ride, and leave saved bytes unchanged on read.
-  This does not close the other travel mechanisms or failed-save boundaries.
+  Foot departure also retains food, wounds and buffs while clearing horizontal motion. Fresh-process menu load
+  reoffers the native border and cancel preserves resources, with unchanged primary/backup bytes on read.
+  Other travel mechanisms and failed-save boundaries remain open.
 - [ ] **SAVE-12** Derive native policy for Arena, combat, turn mode, rest, targeted spells, queued actions and modal
   windows.
 - [ ] **SAVE-13** Implement every legitimate supported save state instead of treating permanent protective refusals as
@@ -723,6 +728,8 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 - [ ] **UI-06** Verify left/right click, keyboard selection, drag/drop, double click, tooltips and popups on each
   surface.
 - [ ] **UI-07** Verify native rectangles, pressed/hover states, scrollbars, row counts, focus and text-entry limits.
+  MM8 border and indoor-entry dialogs select native stacked localized controls. Border pixel input and inspected
+  normal/hover frames pass. Other surfaces and complete pressed/focus behavior remain open.
 - [ ] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
 - [ ] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
 - [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.

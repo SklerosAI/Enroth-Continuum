@@ -138,6 +138,24 @@ arrival position, yaw, pitch and fall-start height. Calendar, route permissions,
 protection are explicit fixtures. Permission flags precede map entry so native reload scripts reveal gated ships.
 These checks do not establish walked acquisition, every house-choice instance or complete travel acceptance.
 
+The foot-border routine at `0x48A53C` uses three 13-by-4 byte tables: destination at `0x4FE960`, days at
+`0x4FE994` and arrival marker at `0x4FE9C8`. Columns are north, south, east and west. Outdoor filename numbers
+select rows and targets, independently of shared map IDs. Zero means no connection. Strict coordinates beyond
+22528 select an edge, with west/east preceding south/north at corners. The time getter at `0x442BE0` clamps to at
+least one day and has no MM7 hireling reduction. Outdoor files without a declared connection decline foot travel.
+
+The native marker routine at `0x44808D` uses the first matching decoration. MM8 outdoor arrivals retain its
+original height instead of applying MM7's forced-ground workaround. The outdoor loader clears arrival coordinates,
+yaw and pitch at `0x45FE18..0x45FE42` before marker lookup, so an absent marker leaves the cleared origin rather
+than the previous map's position. Confirmation clears horizontal velocity at `0x43108F..0x431095` before its
+departure autosave and subsequent time, healing and food handling. Reloading the saved departure coordinates can
+therefore offer the same border again without consuming food or healing the party during load.
+
+Native indoor and border confirmation widgets at `0x4D366D..0x4D38CE` use localized normal, pressed and hover art.
+Their positions are stacked at `(516, 391)` and `(516, 431)`. The shared transition screen selects these controls
+only for MM8, preserving MM6's separate dialog and MM7's side-by-side controls. See
+[border and arrival controls](../test/Bin/GameTest/GameTests_MM8BorderTravel.cpp).
+
 `mm8::decodeSpellPresentation` in [MM8SpellRules.h](../src/Engine/MM8/MM8SpellRules.h) reads spell sounds and sprite
 objects by MM8 spell number, as the monster spell routine (`0x404E2F`) and the cast queue (`0x42685F`) index them, so a
 consumer looks them up by MM8 number, not through `mm8::engineSpell`. By number they equal MM7's for spells 1 to 99.

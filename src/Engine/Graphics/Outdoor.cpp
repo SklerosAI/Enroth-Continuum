@@ -14,6 +14,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8SpecialJump.h"
 #include "Engine/MM8/MM8WorldSource.h"
+#include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/MM6/MM6CombatRules.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/MM6/MM6ChestRecordTransaction.h"
@@ -308,6 +309,13 @@ bool OutdoorLocation::Initialize(std::string_view filename, int days_played,
 MapDestination OutdoorLocation::getTravelDestination(int partyX, int partyY) {
     if (engine->gameTitle() == GameTitle::MM6)
         return mm6::borderTravelDestination(partyX, partyY);
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const auto *route = mm8::borderRoute(mm8::travelRules(), pMapTable->pInfos[engine->_currentLoadedMapId].fileName, partyX, partyY);
+        if (!route)
+            return {};
+        uDefaultTravelTime_ByFoot = route->travelDays;
+        return MapDestination(pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route->map)), static_cast<MapStartPoint>(route->arrival));
+    }
 
     int direction;
     MapId currentMap = engine->_currentLoadedMapId;

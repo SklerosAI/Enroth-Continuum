@@ -448,6 +448,7 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 | MM7 | `MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue` |
 | MM8 | `MM8Currency.DISABLED_OffscreenCapture` |
 | MM8 | `MM8CreationScaling.DISABLED_PresentedWindowCapture` |
+| MM8 | `MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` |
 
 Ordinary `MakeFullScreenshot` captures read the internal render canvas, not the final scaled window.
 `MM8CreationScaling.DISABLED_PresentedWindowCapture` separately reads the final OpenGL backbuffer before swap.
@@ -457,6 +458,14 @@ either equidistant source pixel at an exact boundary. Linear sampling permits tw
 `MM8_CREATION_WINDOW_CAPTURE_STEM` selects the normalized output prefix, with `native`, `double`, `wide`, `tall`
 and `linear` PNG suffixes. This checks window scaling of a native 640×480 canvas. It does not establish fullscreen,
 Retina, higher internal render resolutions, physical input or installed acceptance.
+
+`MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` writes five native-canvas frames selected by
+`MM8_BORDER_CAPTURE_STEM`: `offer`, `confirm-hover`, `cancel-hover`, `cancelled` and `arrived`. Reserve the complete
+batch before running it. Its ordinary-file counterparts are the exact headless filters
+`MM8BorderTravel.DISABLED_WriteBorderDepartureProfile` and
+`MM8BorderTravel.DISABLED_ReadBorderDepartureProfile`, through the existing marked disposable-profile guard.
+The writer creates a departure autosave and an ordinary arrival checkpoint. The fresh reader menu-loads the
+autosave, observes the reoffered border and cancels without consuming resources or changing saved bytes.
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,

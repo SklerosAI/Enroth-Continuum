@@ -6,6 +6,7 @@
 #include "Engine/MM8/MM8Executable.h"
 
 #include "Utility/Exception.h"
+#include "Utility/String/Ascii.h"
 
 namespace mm8 {
 
@@ -16,6 +17,9 @@ static constexpr std::uint32_t townPortalTableAddress = 0x4FEA98;
 static constexpr std::uint32_t townPortalRowSize = 20;
 static constexpr std::uint32_t townPortalIconXAddress = 0x503B48;
 static constexpr std::uint32_t townPortalIconYAddress = 0x503B54;
+static constexpr std::uint32_t borderDestinationAddress = 0x4FE960;
+static constexpr std::uint32_t borderDaysAddress = 0x4FE994;
+static constexpr std::uint32_t borderArrivalAddress = 0x4FE9C8;
 
 /**
  * Addresses of the `mov dx, imm16` instructions with which the Town Portal click handler loads each town's quest bit.
@@ -72,6 +76,16 @@ static int signedImmediate(const Executable &exe, std::uint32_t address) {
 TravelRules decodeTravelRules(const Executable &exe) {
     TravelRules result;
 
+    for (int map = 0; map < kBorderMapCount; ++map) {
+        for (int direction = 0; direction < kBorderDirectionCount; ++direction) {
+            const int offset = map * kBorderDirectionCount + direction;
+            auto &border = result.borders[map][direction];
+            border.map = checkedValue(exe, exe.u8(borderDestinationAddress + offset), borderDestinationAddress + offset, 0, kBorderMapCount);
+            border.travelDays = exe.u8(borderDaysAddress + offset);
+            border.arrival = checkedValue(exe, exe.u8(borderArrivalAddress + offset), borderArrivalAddress + offset, 0, 4);
+        }
+    }
+
     for (int i = 0; i < kTransportRouteCount; i++) {
         const std::uint32_t row = routeTableAddress + i * routeRowSize;
         TransportRoute &route = result.routes[i];
@@ -121,6 +135,28 @@ TravelRules decodeTravelRules(const Executable &exe) {
 const TravelRules &travelRules() {
     static const TravelRules rules = decodeTravelRules(executable());
     return rules;
+}
+
+const BorderRoute *borderRoute(const TravelRules &rules, std::string_view map, int partyX, int partyY) {
+    if (map.size() != 9 || !ascii::noCaseEquals(map.substr(0, 3), "out") || !ascii::noCaseEquals(map.substr(5), ".odm") ||
+        map[3] < '0' || map[3] > '9' || map[4] < '0' || map[4] > '9')
+        return nullptr;
+    const int index = 10 * (map[3] - '0') + map[4] - '0' - 1;
+    if (index < 0 || index >= kBorderMapCount)
+        return nullptr;
+    int direction;
+    if (partyX < -kBorderAxisLimit)
+        direction = 3;
+    else if (partyX > kBorderAxisLimit)
+        direction = 2;
+    else if (partyY < -kBorderAxisLimit)
+        direction = 1;
+    else if (partyY > kBorderAxisLimit)
+        direction = 0;
+    else
+        return nullptr;
+    const auto &route = rules.borders[index][direction];
+    return route.map ? &route : nullptr;
 }
 
 } // namespace mm8

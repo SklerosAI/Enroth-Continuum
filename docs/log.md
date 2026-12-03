@@ -438,3 +438,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   Installed apps and live profiles remain unchanged.
 - 2026-12-03: MM8 paid-departure autosaves and scheduled transport route input pass native ordering, fresh-process save/load and shared-title controls.
 - 2026-12-03: MM8 creation passes final-backbuffer scaling and window-coordinate input in five hidden window modes, with the installed helper unchanged.
+- 2026-12-03: MM8 native foot borders, arrival markers, departure motion and stacked transition controls pass all declared edges, fresh-process autosave checks and shared-title controls.

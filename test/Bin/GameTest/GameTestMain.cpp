@@ -119,6 +119,8 @@ static constexpr std::string_view mm8ArenaProfileWriteFilter = "MM8Arena.DISABLE
 static constexpr std::string_view mm8CurrencyProfileWriteFilter = "MM8Currency.DISABLED_WriteProfile";
 static constexpr std::string_view mm8CurrencyProfileReadFilter = "MM8Currency.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8CurrencyProfileVerifyFilter = "MM8Currency.DISABLED_VerifyRetainedProfile";
+static constexpr std::string_view mm8BorderProfileWriteFilter = "MM8BorderTravel.DISABLED_WriteBorderDepartureProfile";
+static constexpr std::string_view mm8BorderProfileReadFilter = "MM8BorderTravel.DISABLED_ReadBorderDepartureProfile";
 static constexpr std::string_view mm8TransportProfileWriteFilter = "MM8Transport.DISABLED_WritePaidDepartureProfile";
 static constexpr std::string_view mm8TransportProfileReadFilter = "MM8Transport.DISABLED_ReadPaidDepartureProfile";
 static constexpr std::string_view mm8BountyProfileWriteFilter = "MM8BountyProfile.DISABLED_WriteProfile";
@@ -356,6 +358,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Taverns.DISABLED_NativeRoomClockCapture" ||
                filter == "MM8Taverns.DISABLED_FoodPurchaseCapture" ||
                filter == "MM8Transport.DISABLED_PaidDepartureCapture" ||
+               filter == "MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture" ||
                filter == "MM8Rest.DISABLED_OrdinaryRestCapture" ||
                filter == "MM8Rest.DISABLED_EncounterCapture" ||
                filter == "MM8Rest.DISABLED_TerrainFoodCapture" ||
@@ -676,14 +679,16 @@ int platformMain(int argc, char **argv) {
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
-        const bool mm8ProfileWriter = filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
+        const bool mm8ProfileWriter = filter == mm8BorderProfileWriteFilter ||
+            filter == mm8TransportProfileWriteFilter || filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
             filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
             filter == mm8LichProfileWriteFilter || filter == mm8ClericProfileWriteFilter || filter == mm8TrollProfileWriteFilter ||
             filter == mm8MinotaurProfileWriteFilter || filter == mm8VampireProfileWriteFilter || filter == mm8DragonProfileWriteFilter || filter == mm8KnightRelocationProfileWriteFilter ||
             filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter || filter == mm8AppearanceProfileWriteFilter;
-        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8TransportProfileReadFilter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
+        const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8BorderProfileReadFilter ||
+            filter == mm8TransportProfileReadFilter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
             customMm8Profile || questionMm8Profile || cannonMm8Profile || bountyMm8Profile || filter == mm8LichProfileReadFilter;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();

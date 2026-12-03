@@ -100,6 +100,37 @@ UNIT_TEST(MM8TravelRules, DecodesFields) {
     EXPECT_EQ(rules.boatFare, 50);
 }
 
+UNIT_TEST(MM8TravelRules, DecodesBorderColumnsAndRejectsInvalidDestinationsOrArrivalPoints) {
+    TravelImage image;
+    image.at(0x4FE960 + 4 * 3 + 2) = 7;
+    image.at(0x4FE994 + 4 * 3 + 2) = 9;
+    image.at(0x4FE9C8 + 4 * 3 + 2) = 2;
+    const auto route = image.decode().borders[3][2];
+    EXPECT_EQ(route.map, 7);
+    EXPECT_EQ(route.travelDays, 9);
+    EXPECT_EQ(route.arrival, 2);
+    image.at(0x4FE960 + 4 * 3 + 2) = 14;
+    EXPECT_THROW((void)image.decode(), Exception);
+    image.at(0x4FE960 + 4 * 3 + 2) = 7;
+    image.at(0x4FE9C8 + 4 * 3 + 2) = 5;
+    EXPECT_THROW((void)image.decode(), Exception);
+}
+
+UNIT_TEST(MM8TravelRules, BorderSelectionUsesNativeFilenamesStrictBoundsAndCornerPrecedence) {
+    mm8::TravelRules rules;
+    for (int direction = 0; direction < 4; ++direction)
+        rules.borders[1][direction] = {direction + 1, 5, direction + 1};
+    constexpr int edge = mm8::kBorderAxisLimit;
+    EXPECT_EQ(borderRoute(rules, "out02.odm", 0, edge + 1), &rules.borders[1][0]);
+    EXPECT_EQ(borderRoute(rules, "OUT02.ODM", 0, -edge - 1), &rules.borders[1][1]);
+    EXPECT_EQ(borderRoute(rules, "out02.odm", edge + 1, edge + 1), &rules.borders[1][2]);
+    EXPECT_EQ(borderRoute(rules, "out02.odm", -edge - 1, -edge - 1), &rules.borders[1][3]);
+    EXPECT_EQ(borderRoute(rules, "out02.odm", edge, -edge), nullptr);
+    EXPECT_EQ(borderRoute(rules, "out01.odm", edge + 1, 0), nullptr);
+    for (auto file : {"out00.odm", "out14.odm", "d02.blv", "out02.blv", "out2.odm", "outaa.odm", "abc02.odm"})
+        EXPECT_EQ(borderRoute(rules, file, edge + 1, 0), nullptr);
+}
+
 UNIT_TEST(MM8TravelRules, DecodesFares) {
     // MM8 takes the fare from immediates in its departure code, so a changed immediate changes the fare.
     TravelImage image;

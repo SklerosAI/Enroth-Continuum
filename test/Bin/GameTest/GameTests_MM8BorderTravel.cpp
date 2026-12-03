@@ -1,0 +1,359 @@
+#include <array>
+#include <algorithm>
+#include <cstdlib>
+#include <cmath>
+#include <string>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8BountyTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
+
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8TravelRules.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/Snapshots/MM8SessionHeader.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Tables/DecorationTable.h"
+#include "Engine/Objects/Decoration.h"
+#include "Engine/mm7_data.h"
+#include "GUI/GUIButton.h"
+#include "Utility/ScopeGuard.h"
+
+static constexpr std::array<Pointi, 4> outsideBorders = {{{0, 22529}, {0, -22529}, {22529, 0}, {-22529, 0}}};
+
+static void createBorderParty(EngineController &game) {
+    createClassProfileHero(game);
+    bounty_test::recruitDeliveryCleric(game);
+    engine->config->debug.NoDamage.setValue(true); // Explicit protection during border/arrival placement.
+}
+
+/** Dry, nearly level edge placement is a fixture. The party then crosses with ordinary forward input. */
+static void openBorder(EngineController &game, MapId map, int direction) {
+    game.goToGame();
+    game.teleportTo(map, Vec3f(0, 0, 1000), 0);
+    constexpr std::array<int, 4> yaw = {90, 270, 0, 180};
+    for (int tangent = -22016; tangent <= 22016; tangent += 512) {
+        Vec3f point;
+        if (direction < 2)
+            point = Vec3f(tangent, direction == 0 ? 22450 : -22450, 0);
+        else
+            point = Vec3f(direction == 2 ? 22450 : -22450, tangent, 0);
+        bool water = false;
+        int face = -1;
+        point.z = ODM_GetFloorLevel(point, &water, &face);
+        if (water || face != -1)
+            continue;
+        Vec3f outside = point;
+        if (direction < 2)
+            outside.y = direction == 0 ? 22560 : -22560;
+        else
+            outside.x = direction == 2 ? 22560 : -22560;
+        const float height = ODM_GetFloorLevel(outside, &water, &face);
+        if (water || face != -1 || std::abs(height - point.z) > 32)
+            continue;
+        game.teleportTo(map, point, yaw[direction]);
+        game.tick(2);
+        game.pressKey(PlatformKey::KEY_UP);
+        for (int frame = 0; frame < 16 && current_screen_type == SCREEN_GAME; ++frame)
+            game.tick();
+        game.releaseKey(PlatformKey::KEY_UP);
+        game.tick();
+        if (current_screen_type == SCREEN_CHANGE_LOCATION)
+            return;
+        game.goToGame();
+    }
+    throw Exception("No dry native edge accepted walking input on {} direction {}", pMapTable->pInfos[map].fileName, direction);
+}
+
+static void finishBorder(EngineController &game, MapId destination, int arrival) {
+    for (int frame = 0; frame < 100; ++frame) {
+        if (current_screen_type == SCREEN_GAME && engine->_currentLoadedMapId == destination && !pParty->isAirborne())
+            return;
+        game.tick();
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+    }
+    throw Exception("Border travel did not settle at {}: current {}, screen {}, start {}", pMapTable->pInfos[destination].fileName,
+        pMapTable->pInfos[engine->_currentLoadedMapId].fileName, int(current_screen_type), arrival);
+}
+
+static void expectNativeBorderArrival(const mm8::BorderRoute &route) {
+    const auto type = pDecorationTable->decorationId(toString(static_cast<MapStartPoint>(route.arrival)));
+    const auto point = std::ranges::find(pLevelDecorations, type, &LevelDecoration::uDecorationDescID);
+    const Vec3f position = point == pLevelDecorations.end() ? Vec3f(0, 0, 0) : point->vPosition;
+    EXPECT_EQ(pParty->pos.xy(), position.xy());
+    bool water = false;
+    int face = -1;
+    const float height = ODM_GetFloorLevel(position, &water, &face);
+    const float expectedZ = std::max(position.z, float(int(height) + 1));
+    EXPECT_EQ(pParty->pos.z, expectedZ);
+    EXPECT_EQ(pParty->uFallStartZ, expectedZ);
+    EXPECT_EQ(pParty->_viewYaw, point == pLevelDecorations.end() ? 0 : point->_yawAngle);
+    EXPECT_EQ(pParty->_viewPitch, 0);
+}
+
+GAME_TEST(MM8BorderTravel, EveryNativeBorderUsesItsOwnDestinationAndDays) {
+    createBorderParty(game);
+    int connected = 0;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const auto file = pMapTable->pInfos[map].fileName;
+        if (!file.ends_with(".odm"))
+            continue;
+        game.teleportTo(map, Vec3f(0, 0, 1000), 0);
+        game.goToGame();
+        for (int direction = 0; direction < 4; ++direction) {
+            SCOPED_TRACE(fmt::format("{} direction {}", file, direction));
+            const auto position = outsideBorders[direction];
+            const auto *route = mm8::borderRoute(mm8::travelRules(), file, position.x, position.y);
+            const auto destination = pOutdoor->getTravelDestination(position.x, position.y);
+            if (!route) {
+                EXPECT_EQ(destination.map(), MAP_INVALID);
+                continue;
+            }
+            ++connected;
+            EXPECT_EQ(destination.map(), pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route->map)));
+            EXPECT_EQ(uDefaultTravelTime_ByFoot, route->travelDays);
+        }
+    }
+    EXPECT_EQ(connected, 28);
+}
+
+GAME_TEST(MM8BorderTravel, NativeTimeClampsWithoutMm7HirelingBranches) {
+    const auto &exe = mm8::executable();
+    EXPECT_EQ(exe.u8(0x442BE0), 0xA1);
+    EXPECT_EQ(exe.u8(0x442BED), 0xC3);
+    EXPECT_EQ(exe.u8(0x48A5C7), 0x0F);
+    EXPECT_EQ(exe.u32(0x48A5CA) + 5, 0x4FE960u);
+    EXPECT_EQ(exe.u32(0x48A5DB) + 5, 0x4FE994u);
+    EXPECT_EQ(exe.u32(0x48A5F6) + 5, 0x4FE9C8u);
+    EXPECT_EQ(exe.i16(0x43108F), 0x1D89);
+    EXPECT_EQ(exe.u32(0x431091), 0xB21484u);
+    EXPECT_EQ(exe.i16(0x431095), 0x1D89);
+    EXPECT_EQ(exe.u32(0x431097), 0xB21480u);
+    createBorderParty(game);
+    pNPCStats->pNPCData[0].flags |= NPC_HIRED;
+    pNPCStats->pNPCData[0].profession = NPC_PROFESSION_PATHFINDER; // Registration fixture must not alter MM8 time.
+    uDefaultTravelTime_ByFoot = 5;
+    EXPECT_EQ(getTravelTime(), 5);
+    uDefaultTravelTime_ByFoot = 0;
+    EXPECT_EQ(getTravelTime(), 1);
+}
+
+GAME_TEST(MM8BorderTravel, NativeMarkerUsesFirstMatchAuthoredHeightAndClearedMissingOutdoorStart) {
+    createBorderParty(game);
+    const auto map = pMapTable->GetMapInfo("out04.odm");
+    game.teleportTo(map, Vec3f(0, 0, 1000), 0);
+    {
+        const auto type = pDecorationTable->decorationId(toString(MAP_START_POINT_SOUTH));
+        const auto found = std::ranges::find(pLevelDecorations, type, &LevelDecoration::uDecorationDescID);
+        ASSERT_NE(found, pLevelDecorations.end());
+        const auto first = *found;
+        auto duplicate = first; // Explicit duplicate-marker fixture isolates the native first-match rule.
+        duplicate.vPosition = Vec3f(123, 456, 789);
+        duplicate._yawAngle = 123;
+        pLevelDecorations.push_back(duplicate);
+        MM_AT_SCOPE_EXIT(pLevelDecorations.pop_back());
+        const auto placement = MapDestination(map, MAP_START_POINT_SOUTH).resolvePlacement();
+        ASSERT_TRUE(placement);
+        EXPECT_EQ(placement->pos, first.vPosition);
+        EXPECT_EQ(placement->yaw, first._yawAngle);
+    }
+    game.teleportTo(pMapTable->GetMapInfo("out03.odm"), Vec3f(0, 0, 1000), 0);
+    const auto missing = pDecorationTable->decorationId(toString(MAP_START_POINT_NORTH));
+    ASSERT_EQ(std::ranges::count(pLevelDecorations, missing, &LevelDecoration::uDecorationDescID), 0);
+    const auto fallback = MapDestination(engine->_currentLoadedMapId, MAP_START_POINT_NORTH).resolvePlacement();
+    ASSERT_TRUE(fallback);
+    EXPECT_EQ(fallback->pos, Vec3f(0, 0, 0));
+    EXPECT_EQ(fallback->yaw, 0);
+    EXPECT_EQ(fallback->pitch, 0);
+}
+
+GAME_TEST(MM8BorderTravel, WalkAllDefinedBordersCancelThenConfirmAndArriveAtNativeStartPoint) {
+    createBorderParty(game);
+    int completed = 0;
+    for (int map = 1; map <= mm8::kBorderMapCount; ++map) {
+        for (int direction = 0; direction < 4; ++direction) {
+            const auto &route = mm8::travelRules().borders[map - 1][direction];
+            if (!route.map)
+                continue;
+            SCOPED_TRACE(fmt::format("out{:02}.odm direction {}", map, direction));
+            const auto source = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", map));
+            openBorder(game, source, direction);
+            pParty->SetFood(route.travelDays);
+            const auto before = pParty->GetPlayingTime();
+            const int gold = pParty->GetGold();
+            EXPECT_EQ(pBtn_YES->rect.topLeft(), Pointi(516, 391));
+            EXPECT_EQ(pBtn_ExitCancel->rect.topLeft(), Pointi(516, 431));
+            EXPECT_EQ(pBtn_YES->vTextures.size(), 3);
+            EXPECT_EQ(pBtn_ExitCancel->vTextures.size(), 3);
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 445}); // Native art, independent of the registered rectangle.
+            game.tick();
+            EXPECT_EQ(current_screen_type, SCREEN_GAME);
+            EXPECT_EQ(engine->_currentLoadedMapId, source);
+            EXPECT_EQ(pParty->GetPlayingTime(), before);
+            EXPECT_EQ(pParty->GetFood(), route.travelDays);
+            openBorder(game, source, direction);
+            for (auto &member : pParty->pCharacters) {
+                member.health = 1;
+                member.mana = 0;
+            }
+            const auto departure = pParty->GetPlayingTime();
+            game.pressAndReleaseButton(BUTTON_LEFT, {550, 405}); // Native confirmation art.
+            const auto destination = pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map));
+            finishBorder(game, destination, route.arrival);
+            EXPECT_EQ(pParty->GetFood(), 0);
+            EXPECT_EQ(pParty->GetGold(), gold);
+            EXPECT_GE(pParty->GetPlayingTime() - departure, Duration::fromDays(route.travelDays));
+            EXPECT_LT(pParty->GetPlayingTime() - departure, Duration::fromDays(route.travelDays) + Duration::fromMinutes(1));
+            for (const auto &member : pParty->pCharacters) {
+                EXPECT_EQ(member.health, member.GetMaxHealth());
+                EXPECT_EQ(member.mana, member.GetMaxMana());
+                EXPECT_FALSE(member.conditions.has(CONDITION_WEAK));
+            }
+            expectNativeBorderArrival(route);
+            ++completed;
+        }
+    }
+    EXPECT_EQ(completed, 28);
+}
+
+GAME_TEST(MM8BorderTravel, DISABLED_BorderOfferAndArrivalCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_BORDER_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    createBorderParty(game);
+    const auto &route = mm8::travelRules().borders[1][2];
+    const auto capture = [&](const char *suffix) {
+        const auto path = fmt::format("{}-{}.png", stem, suffix);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    openBorder(game, pMapTable->GetMapInfo("out02.odm"), 2);
+    pParty->SetFood(route.travelDays);
+    game.moveMouse({400, 300});
+    game.tick();
+    capture("offer");
+    game.moveMouse({550, 405});
+    game.tick();
+    capture("confirm-hover");
+    game.moveMouse({550, 445});
+    game.tick();
+    capture("cancel-hover");
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    capture("cancelled");
+    openBorder(game, pMapTable->GetMapInfo("out02.odm"), 2);
+    game.pressAndReleaseButton(BUTTON_LEFT, {550, 405});
+    finishBorder(game, pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map)), route.arrival);
+    expectNativeBorderArrival(route);
+    capture("arrived");
+}
+
+GAME_TEST(MM8BorderTravel, NoFoodAndShortFoodKeepNativeHealingWeaknessAndConsumption) {
+    createBorderParty(game);
+    const auto &route = mm8::travelRules().borders[1][2];
+    ASSERT_EQ(route.travelDays, 5);
+    for (int rations : {0, 4, 5}) {
+        SCOPED_TRACE(rations);
+        openBorder(game, pMapTable->GetMapInfo("out02.odm"), 2);
+        restAndHeal(0_ticks); // Explicit clean-condition fixture before each food branch.
+        pParty->SetFood(rations);
+        pParty->SetGold(200);
+        pParty->days_played_without_rest = 0;
+        std::array<int, 2> health, mana;
+        for (size_t i = 0; i < 2; ++i) {
+            auto &member = pParty->pCharacters[i];
+            health[i] = member.GetMaxHealth();
+            mana[i] = member.GetMaxMana();
+            member.health = 1;
+            member.mana = 0;
+        }
+        game.pressGuiButton("Transition_Yes");
+        finishBorder(game, pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map)), route.arrival);
+        EXPECT_EQ(pParty->GetFood(), std::max(0, rations - route.travelDays));
+        EXPECT_EQ(pParty->GetGold(), 200);
+        EXPECT_EQ(pParty->days_played_without_rest, rations < route.travelDays ? 1 : 0);
+        for (size_t i = 0; i < 2; ++i) {
+            const auto &member = pParty->pCharacters[i];
+            EXPECT_EQ(member.health, health[i]); // Original rest/heal precedes the shortage's Weak condition.
+            EXPECT_EQ(member.mana, mana[i]);
+            EXPECT_EQ(member.conditions.has(CONDITION_WEAK), rations < route.travelDays);
+        }
+    }
+}
+
+GAME_TEST(MM8BorderTravel, DISABLED_WriteBorderDepartureProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    createBorderParty(game);
+    const auto &route = mm8::travelRules().borders[1][2];
+    openBorder(game, pMapTable->GetMapInfo("out02.odm"), 2);
+    pParty->SetFood(route.travelDays);
+    pParty->SetGold(200);
+    pParty->velocity.x = 17; // Explicit native continuation fixture: confirmation clears horizontal motion before saving.
+    pParty->velocity.y = -9;
+    for (auto &member : pParty->pCharacters) {
+        member.health = 1;
+        member.mana = 0;
+        ASSERT_TRUE(mm8::applyPersonalBuff(&member.mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM],
+            pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 7));
+    }
+    game.pressGuiButton("Transition_Yes");
+    finishBorder(game, pMapTable->GetMapInfo(fmt::format("out{:02}.odm", route.map)), route.arrival);
+    EXPECT_EQ(pParty->GetFood(), 0);
+    EXPECT_EQ(pParty->GetGold(), 200);
+    const auto saved = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "autosave.mm8",
+        engine->_mm8SessionResources->view());
+    ASSERT_TRUE(saved);
+    EXPECT_FALSE(saved->fromBackup);
+    EXPECT_EQ(saved->session->header().mapName(), "out02.odm");
+    const auto &departure = saved->session->party();
+    EXPECT_EQ(departure.GetFood(), route.travelDays);
+    EXPECT_EQ(departure.GetGold(), 200);
+    EXPECT_EQ(departure.pCharacters.size(), 2);
+    EXPECT_EQ(departure.pCharacters[0].health, 1);
+    EXPECT_TRUE(departure.pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
+    EXPECT_GT(departure.pos.x, mm8::kBorderAxisLimit);
+    EXPECT_EQ(departure.velocity.xy(), Vec2f(0, 0));
+    saveClassProfile(game, true); // Ordinary arrival checkpoint satisfies the existing exact-profile reader guard.
+}
+
+GAME_TEST(MM8BorderTravel, DISABLED_ReadBorderDepartureProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_LOADGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, std::string("autosave.mm8"), &SavegameSlot::fileName);
+    ASSERT_NE(found, slots.end());
+    game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+    game.tick(2);
+    game.pressGuiButton("LoadMenu_Load");
+    const auto origin = pMapTable->GetMapInfo("out02.odm");
+    for (int frame = 0; frame < 120; ++frame) {
+        game.tick();
+        if (pGameLoadingUI_ProgressBar->IsActive())
+            game.skipLoadingScreen();
+        if (engine->_currentLoadedMapId == origin && current_screen_type == SCREEN_CHANGE_LOCATION)
+            break;
+    }
+    ASSERT_EQ(engine->_currentLoadedMapId, origin);
+    ASSERT_EQ(current_screen_type, SCREEN_CHANGE_LOCATION); // Native departure coordinates offer the border again.
+    EXPECT_EQ(pParty->GetFood(), 5);
+    EXPECT_EQ(pParty->GetGold(), 200);
+    EXPECT_EQ(pParty->pCharacters.size(), 2);
+    EXPECT_EQ(pParty->pCharacters[0].health, 1);
+    EXPECT_TRUE(pParty->pCharacters[0].mm8CharacterBuffs[CHARACTER_BUFF_MM8_MISTFORM].Active());
+    EXPECT_EQ(pParty->velocity.xy(), Vec2f(0, 0));
+    game.pressGuiButton("Transition_No");
+    game.tick(30);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_currentLoadedMapId, origin);
+    EXPECT_EQ(pParty->GetFood(), 5);
+    EXPECT_EQ(pParty->GetGold(), 200);
+    EXPECT_EQ(pParty->pCharacters[0].health, 1);
+}

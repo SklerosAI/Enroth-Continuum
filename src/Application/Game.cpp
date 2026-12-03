@@ -854,6 +854,11 @@ void Game::processQueuedMessages() {
                     DialogueEnding();
                     current_screen_type = SCREEN_GAME;
                 } else {
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        // Native 0x43108F..0x431095 stops horizontal motion before the departure autosave.
+                        pParty->velocity.x = 0;
+                        pParty->velocity.y = 0;
+                    }
                     DialogueEnding();
                     pAudioPlayer->stopSounds();
                     gameTimer->setPaused(true);

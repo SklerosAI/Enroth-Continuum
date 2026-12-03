@@ -45,7 +45,8 @@ class MapDestination {
      * that map is loaded. A `PartyPlacement` arrival is already in absolute coordinates and has no such requirement.
      *
      * @return                          Where the party ends up, or empty if it shouldn't be moved at all. A map
-     *                                  that has no such start point decoration leaves the party where it is.
+     *                                  that has no such start point decoration leaves the party where it is, except an
+     *                                  MM8 outdoor arrival which uses the native cleared origin instead.
      */
     [[nodiscard]] std::optional<PartyPlacement> resolvePlacement() const;
 

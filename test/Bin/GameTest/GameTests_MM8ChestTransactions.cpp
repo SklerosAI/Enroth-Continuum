@@ -90,6 +90,39 @@ static std::vector<int> removed(const std::vector<int> &before, const std::vecto
     return result;
 }
 
+static std::pair<int, int> gridCellOf(int chestId, ItemId id) {
+    // The item's top-left grid cell, or -1, -1 while it is unplaced or gone.
+    InventoryEntry entry = vChests[chestId].inventory.find(id);
+    if (!entry || entry.zone() != INVENTORY_ZONE_GRID)
+        return {-1, -1};
+    return {entry.geometry().x, entry.geometry().y};
+}
+
+static std::vector<Pointi> fittingCells(int chestId, Sizei size) {
+    // Every cell, in row-major order, where an item of this size fits with its top-left corner.
+    std::vector<Pointi> result;
+    const Sizei grid = vChests[chestId].inventory.gridSize();
+    for (int y = 0; y < grid.h; y++)
+        for (int x = 0; x < grid.w; x++)
+            if (vChests[chestId].inventory.canAdd(Pointi(x, y), size))
+                result.push_back(Pointi(x, y));
+    return result;
+}
+
+static void fillChestAroundHeldItem(int chestId) {
+    // Leaves no cell for the held item but empty records among the first width x height: the chest holds one copy of
+    // the hero's largest item and copies of the held item everywhere else.
+    ChestInventory &inventory = vChests[chestId].inventory;
+    inventory.clear();
+    Item largest;
+    for (auto entry : pParty->pCharacters[0].inventory.entries())
+        if (entry->inventorySize().w * entry->inventorySize().h > largest.inventorySize().w * largest.inventorySize().h)
+            largest = *entry;
+    ASSERT_GE(largest.inventorySize().w * largest.inventorySize().h, 2);
+    inventory.add(largest);
+    while (inventory.tryAdd(pParty->pPickedItem)) {}
+}
+
 GAME_TEST(MM8ChestTransactions, AuthoredItemMovesIntoThePackOnce) {
     // The Power Stone is authored in the first Dagger Wound chest. A click lifts it onto the cursor and the hero's key
     // drops it into the pack, and on every frame it is in exactly one of the three places.
@@ -217,6 +250,49 @@ GAME_TEST(MM8ChestTransactions, HeldItemGoesBackWhenAnotherChestItemIsClicked) {
     EXPECT_EQ(chestTape, tape(1, 0, 1));
     EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL));
     EXPECT_EQ(othersTape.size(), 2); // Laid out when the chest opens, then left alone.
+}
+
+GAME_TEST(MM8ChestTransactions, HeldItemDropsIntoTheFirstCellItFits) {
+    // A held item dropped into an MM8 chest landed under the cursor. MM8 puts it into the first cell it fits in
+    // row-major order, wherever the click was.
+    createClassProfileHero(game);
+    auto stoneTape = tapes.custom([] { return gridCellOf(0, kPowerStone); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto speechTape = tapes.speeches();
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    clickChestCell(game, 0, vChests[0].inventory.find(kPowerStone).geometry().topLeft());
+    const std::vector<Pointi> fits = fittingCells(0, pParty->pPickedItem.inventorySize());
+    ASSERT_GE(fits.size(), 2);
+    clickChestCell(game, 0, fits.back());
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL));
+    EXPECT_EQ(stoneTape.back(), std::pair(fits.front().x, fits.front().y));
+    EXPECT_MISSES(speechTape.flatten(), SPEECH_NO_ROOM);
+}
+
+GAME_TEST(MM8ChestTransactions, FullChestRefusesTheHeldItemAloud) {
+    // A full MM8 chest refused a held item without a word. MM8 keeps the item on the cursor and the hero says there is
+    // no room.
+    createClassProfileHero(game);
+    auto stoneTape = tapes.custom([] { return chestCount(0, kPowerStone); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto speechTape = tapes.speeches();
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    clickChestCell(game, 0, vChests[0].inventory.find(kPowerStone).geometry().topLeft());
+    fillChestAroundHeldItem(0);
+    game.tick();
+    clickChestCell(game, 0, Pointi(0, 0));
+
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone));
+    ASSERT_EQ(stoneTape.size(), 3); // In the chest, on the cursor, then the copies that fill the chest.
+    EXPECT_EQ(stoneTape.front(), 1);
+    EXPECT_CONTAINS(speechTape.flatten(), SPEECH_NO_ROOM);
 }
 
 GAME_TEST(MM8ChestTransactions, FailedDisarmSetsOffTheTrap) {

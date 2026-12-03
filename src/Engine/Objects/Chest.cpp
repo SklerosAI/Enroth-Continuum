@@ -571,6 +571,35 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     chest.SetInitialized(true);
 }
 
+/**
+ * Puts the held item into an MM8 chest the way MM8-Rel.exe 0x41FB8B does when called with position -1. The cell
+ * under the cursor plays no part.
+ *
+ * @param chest                         Open chest.
+ * @return                              Whether the held item moved into the chest.
+ */
+static bool putHeldItemIntoMM8Chest(Chest *chest) {
+    const Sizei size = chest->inventory.gridSize();
+    const int cells = size.w * size.h;
+    int record = 0;
+    while (record < cells && chest->inventory.entry(record))
+        record++;
+    if (record == cells)
+        return false; // 0x41FB4D looks for an empty record among the first width x height only, and says nothing.
+
+    const Sizei footprint = pParty->pPickedItem.inventorySize();
+    for (int cell = 0; cell < cells; cell++) { // 0x41FA59 is tried on every cell in row-major order.
+        const Pointi position(cell % size.w, cell / size.w);
+        if (chest->inventory.canAdd(position, footprint)) {
+            chest->inventory.add(position, pParty->takeHoldingItem()); // Takes the lowest empty record, the one found above.
+            return true;
+        }
+    }
+    if (pParty->hasActiveCharacter())
+        pParty->activeCharacter().playReaction(SPEECH_NO_ROOM); // Native reaction 15 at 0x41FC22.
+    return false;
+}
+
 void Chest::toggleFlag(int uChestID, ChestFlag uFlag, bool bValue) {
     if (uChestID >= 0 && uChestID <= 19) {
         if (bValue) {
@@ -620,7 +649,10 @@ void Chest::OnChestLeftClick() {
     Pointi mousePos = mouse->position();
     Pointi inventoryPos = mapToInventoryGrid(mousePos + mouse->pickedItemOffset, chestTable[chest->chestTypeId].inventoryOffset, &pParty->pPickedItem);
 
-    if (pParty->pPickedItem.itemId != ITEM_NULL) {  // item held
+    if (pParty->pPickedItem.itemId != ITEM_NULL && engine->gameTitle() == GameTitle::MM8) {
+        if (putHeldItemIntoMM8Chest(chest))
+            claimChestReroll(*chest);
+    } else if (pParty->pPickedItem.itemId != ITEM_NULL) {  // item held
         std::optional<Pointi> pos;
         if (chest->inventory.canAdd(inventoryPos, pParty->pPickedItem)) {
             pos = inventoryPos;

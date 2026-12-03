@@ -333,9 +333,15 @@ All thirty accepted numeric face IDs remain distinct. The last two table slots l
 and use an explicit unavailable-body state with removable equipment icons when forced by a diagnostic.
 Native jewelry uses rectangular hit targets, while fitted layers share their transformed alpha masks with hit testing.
 Focused runtime tests and hidden fitting captures now pass.
-Native defeat continuation is also integrated in source: quest93 selects island or Ravenshore placement, only
-occupied bodies revive, and penalties preserve inactive records and independent item/NPC owners. Its unit and
-combat-driven integration checks are pending. Neither repair establishes arbitrary custom-model support.
+Native defeat continuation uses quest93 to select island or Ravenshore placement, revives only occupied bodies,
+and preserves inactive records and independent item/NPC owners. Three real-combat controls, sixteen focused native
+rule/presentation units and the three MM7 baseline controls pass without skips. Each route also passes separate
+ordinary-file writer, continuing reader and retained-reader processes. A pre-defeat primary becomes the exact backup,
+revival changes no autosave, and a first natural quicksave retains the one-week penalty and full occupied HP/SP.
+Food, bank gold and retained slot bytes remain intact. Two hidden frames after reloading those quicksaves are inspected.
+A separate last-lethal-frame F5 probe saves the all-incapacitated party before defeat processing and reloads into exactly
+one native revival. This exposed and fixed missing native dead/eradicated portrait bindings in the save context.
+These bounded controls do not establish full campaign acquisition, long-lived save acceptance or arbitrary custom models.
 
 ## Internal session persistence
 

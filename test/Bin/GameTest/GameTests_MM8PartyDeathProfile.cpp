@@ -5,8 +5,11 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8PartyDeathTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8SessionProfile.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Resources/LOD.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
@@ -196,6 +199,38 @@ GAME_TEST(MM8PartyDeathProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }
 
+GAME_TEST(MM8PartyDeathProfile, DISABLED_CaptureRetainedProfile) {
+    // Draw the ordinary quicksaved revival without changing the retained timeline or any save slot.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_PARTY_DEATH_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const DefeatRoute route = defeatRoute();
+    DefeatProfileEnvironment environment(game);
+    const auto source = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    const auto autosave = Blob::copy(ufs->read("saves/autosave.mm8"));
+    const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    loadClassProfile(game, "quicksave0.mm8");
+    const Time preDeath = savedPlayingTime("save000.mm8.bak");
+    auto deaths = tapes.deaths();
+    test.startTaping();
+    game.tick();
+    EXPECT_EQ(deaths, tape(1));
+    expectLiveDefeat(route, preDeath, false);
+    expectSavedDefeat("quicksave0.mm8", route, preDeath);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), source.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+    EXPECT_EQ(ufs->read("saves/autosave.mm8").str(), autosave.str());
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
+    EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
 GAME_TEST(MM8PartyDeathProfile, DISABLED_LethalFrameQuicksave) {
     // A quicksave pressed after the last member falls, before the frame that processes the defeat, reloads into one defeat.
     DefeatProfileEnvironment environment(game);
@@ -215,6 +250,11 @@ GAME_TEST(MM8PartyDeathProfile, DISABLED_LethalFrameQuicksave) {
     ASSERT_EQ(pParty->uNumDeaths, 0);
     ASSERT_EQ(uGameState, GAME_STATE_PLAYING);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const Character &fallen = pParty->pCharacters[0];
+    SCOPED_TRACE(fmt::format("Lethal portrait={} elapsed={} duration={} texture={} talkElapsed={}",
+                            std::to_underlying(fallen.portrait), fallen.portraitTimePassed.ticks(),
+                            fallen.portraitTimeLength.ticks(), fallen.portraitImageIndex,
+                            fallen.talkAnimation.captureState().elapsed.ticks()));
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick(); // Queued messages run before the defeat check, so this frame saves first and then revives.
     ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
@@ -223,5 +263,5 @@ GAME_TEST(MM8PartyDeathProfile, DISABLED_LethalFrameQuicksave) {
     EXPECT_EQ(staged.party().canActCount(), 0);
     loadClassProfile(game, "quicksave0.mm8");
     EXPECT_EQ(deaths, tape(0, 1, 0, 1));
-    expectLiveDefeat(DEFEAT_ROUTE_ISLAND, Time::fromTicks(staged.header().playingTimeTicks()), true);
+    expectLiveDefeat(ISLAND, Time::fromTicks(staged.header().playingTimeTicks()), true);
 }

@@ -147,10 +147,10 @@ inline void deathStateFixture() {
     pParty->SetFood(17);
     pParty->uNumGoldInBank = 456;
     pParty->SetGold(123);
-    pParty->pPartyBuffs[PARTY_BUFF_HEROISM].expireTime = pParty->playing_time + Duration::fromDays(30);
+    ASSERT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_HEROISM].Apply(pParty->playing_time + Duration::fromDays(30), MASTERY_MASTER, 8, 0, 0));
     for (Character &member : pParty->pCharacters) {
         member._achievedAwardsBits.reset(static_cast<AwardId>(43));
         member._achievedAwardsBits.reset(AWARD_DEATHS);
-        member.pCharacterBuffs[CHARACTER_BUFF_BLESS].expireTime = pParty->playing_time + Duration::fromDays(30);
+        ASSERT_TRUE(member.pCharacterBuffs[CHARACTER_BUFF_BLESS].Apply(pParty->playing_time + Duration::fromDays(30), MASTERY_MASTER, 7, 0, 0));
     }
 }

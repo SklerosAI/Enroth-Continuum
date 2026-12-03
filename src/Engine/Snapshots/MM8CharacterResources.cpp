@@ -58,6 +58,11 @@ MM8CharacterPresentationContext makeMM8CharacterPresentationContext(GameTitle ti
             throw Exception("MM8 portrait table has ambiguous expression heads");
         expressions.push_back({expression, frame.portrait});
     }
+    // Native condition updates write these expressions directly. The HUD uses dedicated images, so neither
+    // expression needs an animation head in the portrait table.
+    for (const MM8PresentationExpression special : {MM8PresentationExpression{98, PORTRAIT_DEAD}, {99, PORTRAIT_ERADICATED}})
+        if (seen.insert(special.nativeExpression).second)
+            expressions.push_back(special);
     const std::array<PortraitId, 4> portraits = {PORTRAIT_TALK, PORTRAIT_MOUTH_OPEN_WIDE, PORTRAIT_MOUTH_OPEN_A, PORTRAIT_MOUTH_OPEN_O};
     std::array<MM8PresentationTalkFrame, 4> talkFrames;
     for (size_t index = 0; index < talkFrames.size(); ++index) {

@@ -5,6 +5,8 @@
 
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/Objects/Character.h"
+#include "Engine/Snapshots/MM8CharacterPresentation.h"
 #include "Engine/Snapshots/MM8CharacterResources.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/PortraitFrameTable.h"
@@ -105,4 +107,26 @@ UNIT_TEST(MM8CharacterResources, PortraitProviderChecksActualTexturesHeadsAndDur
     frames = portraitFrames();
     frames.pFrames[24].animationLength = 0_ticks;
     EXPECT_THROW(makeMM8CharacterPresentationContext(GameTitle::MM8, frames), Exception);
+}
+
+UNIT_TEST(MM8CharacterResources, SpecialDeadAndEradicatedPortraitsDoNotRequireAnimationHeads) {
+    const auto context = makeMM8CharacterPresentationContext(GameTitle::MM8, portraitFrames());
+    for (PortraitId portrait : {PORTRAIT_DEAD, PORTRAIT_ERADICATED}) {
+        Character source;
+        source.portrait = portrait;
+        source.portraitTimePassed = 0_ticks;
+        source.portraitTimeLength = 0_ticks;
+        source.portraitImageIndex = 0;
+        const auto fields = captureMM8CharacterPresentation(source, context);
+        EXPECT_EQ(fields.expression, portrait == PORTRAIT_DEAD ? 98 : 99);
+        Character restored;
+        applyMM8CharacterPresentation(fields, context, &restored);
+        EXPECT_EQ(restored.portrait, portrait);
+        EXPECT_EQ(restored.portraitTimePassed, 0_ticks);
+        EXPECT_EQ(restored.portraitTimeLength, 0_ticks);
+        EXPECT_EQ(captureMM8CharacterPresentation(restored, context).expression, fields.expression);
+    }
+    Character unknown;
+    unknown.portrait = static_cast<PortraitId>(97);
+    EXPECT_THROW(captureMM8CharacterPresentation(unknown, context), Exception);
 }

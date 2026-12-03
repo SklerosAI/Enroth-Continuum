@@ -474,7 +474,20 @@ disabled `MM8Paperdoll.DISABLED_OffscreenCapture` accepts `MM8_PAPERDOLL_CAPTURE
 with suffixes `-native.png`, `-unavailable.png` and `-skills.png`. The last uses an explicitly synthetic learned-skill
 fixture to show all four extra MM8 skill rows. Review these hidden frames before broader UI verification.
 
-`MM8PartyDeath.*` includes detached penalties and combat-driven defeat controls. `MM8SpecialJump.*` includes
+`MM8PartyDeath.*` includes detached penalties and combat-driven defeat controls. `MM8CharacterResources.*` and
+`MM8CharacterPresentation.*` cover native expression binding, including dedicated dead/eradicated images and invalid
+field refusal. The exact disabled `MM8PartyDeathProfile.DISABLED_WriteProfile`,
+`MM8PartyDeathProfile.DISABLED_ContinueProfile` and `MM8PartyDeathProfile.DISABLED_VerifyRetainedProfile` use an ordinary
+native disposable profile and run in three separate processes per route. The private runner pins
+`MM8_PARTY_DEATH_PROFILE_ROUTE` to `island` or `dungeon`. The writer saves before actual combat defeat, overwrites after
+revival and checks the exact backup. The continuing reader moves and quicksaves. The retained reader preserves all slots.
+`MM8PartyDeathProfile.DISABLED_LethalFrameQuicksave` is a separate exact-filter disposable-profile writer probe. It
+presses F5 after real lethal damage but before defeat processing, then reloads the saved party into one revival.
+`MM8PartyDeathProfile.DISABLED_CaptureRetainedProfile` uses the existing hidden OpenGL profile-capture admission and
+`MM8_PARTY_DEATH_CAPTURE_PATH` to draw the reloaded quicksave without altering any saved bytes. It is not a regular-suite
+case or a writer. These native profile gates do not load custom definitions. Results belong in [MM8 status](mm8-status.md).
+
+`MM8SpecialJump.*` includes
 current-sprite ownership, authentic scheduled-event execution, an explicitly synthetic face binding for Space
 dispatch and malformed midflight-packet refusal. Its exact disabled `MM8SpecialJump.DISABLED_WriteProfile` and
 `MM8SpecialJump.DISABLED_ReloadProfile` run in separate processes through the same native disposable-profile guards.

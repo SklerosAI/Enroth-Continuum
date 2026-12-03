@@ -729,7 +729,13 @@ used solely to prove ordinary Space dispatch. Runtime/profile acceptance remains
 The title-specific [death wrapper](../src/Engine/MM8/MM8PartyDeath.cpp),
 [continuation owner](../src/Engine/Snapshots/MM8PartyContinuation.cpp) and
 [combat-driven controls](../test/Bin/GameTest/GameTests_MM8PartyDeath.cpp) keep these contracts separate from MM7.
-Their source coverage does not establish full campaign or fresh-process post-defeat save acceptance.
+The native condition handler writes dead expression 98 and eradicated expression 99 with zero elapsed/duration.
+These expressions use dedicated HUD images rather than portrait animation heads. The
+[presentation context](../src/Engine/Snapshots/MM8CharacterResources.cpp) binds them explicitly, allowing native saves
+at the last-lethal-frame boundary without admitting unknown expressions or relaxing field bounds.
+The [ordinary-profile controls](../test/Bin/GameTest/GameTests_MM8PartyDeathProfile.cpp) distinguish post-revival
+continuation from that earlier combat boundary. Current verification results belong in [MM8 status](mm8-status.md).
+Full campaign and long-lived save acceptance remain separate gates.
 
 ## Open data questions
 

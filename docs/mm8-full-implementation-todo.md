@@ -391,7 +391,8 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
 - [ ] **COMBAT-09** Verify every relevant condition, stacking/priority, immunity, duration, cure and temple
   interaction.
 - [ ] **COMBAT-10** Verify unconsciousness, death, eradication, revival and party-defeat decisions.
-- [ ] **COMBAT-11** Replace or justify the remaining legacy MM7 death/respawn route with MM8's native contract.
+- [x] **COMBAT-11** Replace the legacy MM7 death/respawn route with MM8's native contract. Native destination,
+  occupied-body revival and independent-owner controls pass, including both ordinary-file continuation routes.
 - [ ] **COMBAT-12** Implement and verify MM8 respawn HP/SP, destination, elapsed time, economy, quest and hire/recruit
   effects.
 - [ ] **COMBAT-13** Verify XP, awards, corpse ownership, loot receipts and repeated kills.
@@ -399,6 +400,12 @@ bridge](../src/Engine/Snapshots/MM8InventorySnapshot.h), [live item owners](../s
   sources.
 - [ ] **COMBAT-15** Verify save/load at every supported combat boundary and explicit native refusal for unsupported
   boundaries.
+
+Native party-defeat controls now exercise actual lethal combat, island and Ravenshore revival, native week/gold/vital
+penalties, inactive-owner preservation and fresh-process ordinary-save continuation. A separate last-lethal-frame F5
+probe saves before defeat processing and reloads into one revival. Native dead/eradicated presentation values retain
+their wire identities. This closes the legacy respawn-route replacement, while the broader condition, mixed-combat,
+all-boundary and long-session requirements remain open.
 
 Source and existing controls: [actors](../src/Engine/Objects/Actor.cpp),
 [characters](../src/Engine/Objects/Character.cpp), [turn engine](../src/Engine/TurnEngine/TurnEngine.cpp), [world

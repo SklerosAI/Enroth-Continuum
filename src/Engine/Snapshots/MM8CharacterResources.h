@@ -10,5 +10,5 @@ struct PortraitFrameTable;
 /** Binds native beacon map indexes using the original archive directory order and copied MM8 MapStats names. */
 MM8BeaconContext makeMM8BeaconContext(GameTitle title, const LodReader &originalGames, const MapTable &maps);
 
-/** Binds expressions and the four native talk heads to a checked, already decoded MM8 portrait frame table. */
+/** Binds animated expressions, native dead/eradicated states and four talk heads from a checked MM8 portrait table. */
 MM8CharacterPresentationContext makeMM8CharacterPresentationContext(GameTitle title, const PortraitFrameTable &frames);

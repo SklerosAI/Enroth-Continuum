@@ -18,7 +18,7 @@ BASELINE = ('Prs.Pr2354', 'Prs.Pr2956', 'Issues.Issue840')
 TITLES = {'mm6', 'mm7', 'mm8'}
 FULL_FILTERS = {'mm6': 'MM6*.*', 'mm7': '*-MM6*.*:MM8*.*', 'mm8': 'MM8*.*'}
 RECEIPT_FORMAT = 2
-SETTING = re.compile(r'(?:ENROTH_(?:MM[678]|MINOTAUR)|MM[678]|EC_MM[678])_[A-Z0-9_]+')  # Variables the engine and tests read as toggles.
+SETTING = re.compile(r'(?:ENROTH_(?:MM[678]|MINOTAUR|CONTROLS)|ARCOMAGE|MM[678]|EC_MM[678])_[A-Z0-9_]+')  # Variables the engine and tests read.
 DATA_VARIABLE = re.compile(r'OPENENROTH_MM[678]_PATH|ENROTH_CONTINUUM_MM7_PATH')
 EXACT_TEST = re.compile(r'[A-Za-z_][A-Za-z_0-9/]*\.[A-Za-z_0-9/]+')
 IDENTITY_EXCLUDED = ('docs/', 'tools/test_policy.py', 'tools/tests/test_test_policy.py')
@@ -121,7 +121,9 @@ def settings_errors(check, label):
     env = check.get('env', {})
     if not isinstance(env, dict) or any(not isinstance(k, str) or not SETTING.fullmatch(k) or not isinstance(v, str) for k, v in env.items()):
         errors.append(f'{label}: env may only set string test settings named ENROTH_MM6_*, ENROTH_MM7_*, ENROTH_MM8_*, '
-                      'ENROTH_MINOTAUR_*, MM6_*, MM7_*, MM8_* or EC_MM*_*. Data paths use --mm*-data')
+                      'ENROTH_MINOTAUR_*, ENROTH_CONTROLS_*, ARCOMAGE_*, MM6_*, MM7_*, MM8_* or EC_MM*_*. Data paths use --mm*-data')
+    elif any(not os.path.isabs(v) and (v.startswith(('.', '~')) or '/' in v) for v in env.values()):
+        errors.append(f'{label}: path-valued settings must be absolute, so their contents can be tracked')
     skips = check.get('expected_skips', [])
     if not isinstance(skips, list) or not all(isinstance(s, dict) and isinstance(s.get('test'), str) and EXACT_TEST.fullmatch(s['test'])
                                                and text_field(s, 'reason') and text_field(s, 'trigger') for s in skips):
@@ -228,22 +230,30 @@ def validate(plan, paths):
     return errors, affected, shared
 
 
-def repo_path(root, raw):
-    """Map a source path recorded by a binary, possibly built in another checkout, to a repository path."""
+def repo_path(root, raw, known):
+    """
+    Map a source path recorded by a binary, possibly built in another checkout, to a repository path.
+
+    @param root                         Repository root.
+    @param raw                          Path as the binary recorded it, absolute or relative.
+    @param known                        Tracked and changed repository paths.
+    @return                             The longest suffix of `raw` that is a known repository path, or None.
+    """
     try:
         return Path(raw).relative_to(root).as_posix()
     except ValueError:
-        match = re.search(r'/((?:src|test)/.*)$', raw)
-        return match[1] if match else None
+        parts = Path(raw).as_posix().split('/')
+        return next((c for c in ('/'.join(parts[k:]) for k in range(len(parts))) if c in known), None)
 
 
-def xml_result(path, expected=(), root=Path('/')):
+def xml_result(path, expected=(), root=Path('/'), known=frozenset()):
     """
     Judge a Google Test XML report.
 
     @param path                         XML report.
     @param expected                     Exact names of the cases the selection declares as conditional skips.
     @param root                         Repository root, for the repository paths of skipped cases.
+    @param known                        Tracked and changed repository paths.
     @return                             Passed and skipped case names, and the source files behind each skip.
     """
     report = ET.parse(path).getroot()
@@ -261,7 +271,9 @@ def xml_result(path, expected=(), root=Path('/')):
             skipped.append(name)
             message = (skip.get('message') or skip.text or '') if skip is not None else ''
             raw = [case.get('file') or '', re.sub(r':[0-9]+$', '', message.split('\n', 1)[0])]
-            locations[name] = sorted({p for p in (repo_path(root, r) for r in raw if r) if p})
+            locations[name] = sorted({p for p in (repo_path(root, r, known) for r in raw if r) if p})
+            if not locations[name]:
+                raise ValueError(f'{name} skipped in a source file this repository does not have')
     counts = {k: sum(int(s.get(k, '0')) for s in suites) for k in ('failures', 'errors', 'skipped')}
     for count, tag in [('failures', 'failure'), ('errors', 'error')]:
         counts[count] = max(counts[count], len(list(report.iter(tag))))
@@ -284,10 +296,15 @@ def file_hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def effective_filter(check):
+    if check.get('full') is not True:
+        return check['filter']
+    return FULL_FILTERS[check['title']] if check['kind'] == 'game' else '*'
+
+
 def command_for(root, check, binary, data, xml):
-    filters = FULL_FILTERS[check['title']] if check['kind'] == 'game' else '*'
     command = [str(binary), '--gtest_output=xml:' + str(xml), '--gtest_repeat=1',
-               '--gtest_also_run_disabled_tests=0', '--gtest_filter=' + (filters if check.get('full') is True else check['filter'])]
+               '--gtest_also_run_disabled_tests=0', '--gtest_filter=' + effective_filter(check)]
     if check['kind'] == 'game':
         if not data or not Path(data).is_dir():
             raise ValueError(f'provide --{check["title"]}-data or the title data environment variable')
@@ -335,7 +352,7 @@ def load_donors(paths):
     return donors
 
 
-def reuse(donors, check, binary_digest, identity, data, root):
+def reuse(donors, check, binary_digest, identity, data, root, known=frozenset()):
     """
     Find earlier evidence for a selection that still applies and still passes under the current rules.
 
@@ -345,6 +362,7 @@ def reuse(donors, check, binary_digest, identity, data, root):
     @param identity                     Current runtime identity of the source tree.
     @param data                         Current data metadata digests of the selection.
     @param root                         Repository root.
+    @param known                        Tracked and changed repository paths.
     @return                             Entry fields to reuse or None, and why each candidate was refused.
     """
     refusals = []
@@ -352,12 +370,13 @@ def reuse(donors, check, binary_digest, identity, data, root):
         for j, old in enumerate(receipt['checks']):
             if not isinstance(old, dict) or not isinstance(old.get('selection'), dict):
                 continue
+            label = f'{source.name} check {j + 1}'
             try:
                 if selection_key(old['selection']) != selection_key(check):
                     continue
-            except KeyError:
+            except (KeyError, TypeError, AttributeError):
+                refusals.append(f'{label} has a malformed selection')
                 continue
-            label = f'{source.name} check {j + 1}'
             if old.get('passed') is not True:
                 refusals.append(f'{label} did not pass')
             elif receipt.get('runtime_identity') != identity:
@@ -366,16 +385,19 @@ def reuse(donors, check, binary_digest, identity, data, root):
                 refusals.append(f'{label} tested a different binary')
             elif old.get('data_metadata') != data:
                 refusals.append(f'{label} used different data or settings')
+            elif old.get('gtest_filter') != effective_filter(check):
+                refusals.append(f'{label} ran a different Google Test filter')
             else:
                 try:
                     if file_hash(Path(old['xml'])) != old['xml_sha256'] or file_hash(Path(old['log'])) != old['log_sha256']:
                         raise ValueError('its XML or log changed after the run')
-                    counts = xml_result(Path(old['xml']), skip_names(check), root)
+                    counts = xml_result(Path(old['xml']), skip_names(check), root, known)
                     require_named(check, counts['executed'])
                 except (KeyError, TypeError, OSError, ValueError, ET.ParseError) as error:
                     refusals.append(f'{label} evidence is invalid: {error}')
                     continue
                 return {'reused_from': {'receipt': str(source), 'receipt_sha256': digest, 'check': j + 1}, 'xml': old['xml'],
+                        'gtest_filter': old['gtest_filter'],
                         'log': old['log'], 'xml_sha256': old['xml_sha256'], 'log_sha256': old['log_sha256'], 'counts': counts}, refusals
     return None, refusals
 
@@ -403,6 +425,7 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
             if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
                 raise ValueError(f'provide --{check["title"]}-data or the title data environment variable')
         metadata = [data_metadata(check, args) for check in plan['checks']]
+        known = frozenset(os.fsdecode(p) for p in git(root, 'ls-files', '-z').split(b'\0') if p) | set(paths)
 
         def fence():
             if (fingerprint(root, plan['base']) != before or any(file_hash(path) != digest for path, digest in hashes.items())
@@ -414,9 +437,9 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
             binary = (args.game_binary if check['kind'] == 'game' else args.unit_binary).resolve()
             digest = hashes[binary]
             data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
-            entry = {'selection': check, 'binary_sha256': digest, 'data_metadata': metadata[i], 'passed': False}
+            entry = {'selection': check, 'binary_sha256': digest, 'data_metadata': metadata[i], 'gtest_filter': effective_filter(check), 'passed': False}
             report['checks'].append(entry)
-            reused, refusals = reuse(donors, check, digest, report['runtime_identity'], entry['data_metadata'], root)
+            reused, refusals = reuse(donors, check, digest, report['runtime_identity'], entry['data_metadata'], root, known)
             for refusal in refusals:
                 print(f'check {i + 1}: not reused, {refusal}')
             if reused:
@@ -435,7 +458,7 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
             entry['returncode'] = result.returncode
             if result.returncode:
                 raise ValueError(f'check {i + 1} failed. See {log}')
-            entry['counts'] = xml_result(xml, skip_names(check), root)
+            entry['counts'] = xml_result(xml, skip_names(check), root, known)
             entry.update(xml_sha256=file_hash(xml), log_sha256=file_hash(log))
             require_named(check, entry['counts']['executed'])
             fence()

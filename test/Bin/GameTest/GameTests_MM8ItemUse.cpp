@@ -33,6 +33,10 @@ static constexpr ItemId kOgreEar = static_cast<ItemId>(653);
 static constexpr ItemId kGreenApple = static_cast<ItemId>(655);
 static constexpr ItemId kHorseshoe = static_cast<ItemId>(656);
 static constexpr ItemId kEnchantedAmulet = static_cast<ItemId>(657);
+static constexpr ItemId kWidowsweepBerries = static_cast<ItemId>(200);
+static constexpr ItemId kPhimaRoot = static_cast<ItemId>(205);
+static constexpr ItemId kPoppyPod = static_cast<ItemId>(210);
+static constexpr ItemId kMushroom = static_cast<ItemId>(215);
 
 static constexpr SoundId kMM8Heal = static_cast<SoundId>(135); // MM8's "heal".
 static constexpr SoundId kMM8Eat = static_cast<SoundId>(144); // MM8's "eat".
@@ -501,4 +505,126 @@ GAME_TEST(MM8ItemUse, MM7UseIdsNoLongerConsumeMM8QuestItems) {
     EXPECT_EQ(itemUseSounds(sounds), tape(SOUND_error, SOUND_error, SOUND_error, SOUND_error, SOUND_error, SOUND_error));
     for (SoundId legacySound : {SOUND_luteguitar, SOUND_panflute, SOUND_chimes, SOUND_gong})
         EXPECT_MISSES(sounds.flatten(), legacySound);
+}
+
+GAME_TEST(MM8ItemUse, WidowsweepBerriesHealTheClickedMember) {
+    // Eating MM8's Widowsweep Berries was refused. The berries and the wounds are fixtures.
+    createHero(game, CLASS_MM8_KNIGHT);
+    fillFiveSlots(game);
+    packFixture(kWidowsweepBerries);
+    for (Character &member : pParty->pCharacters)
+        member.health = 1;
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto count = tapes.totalItemCount(kWidowsweepBerries);
+    auto health = charTapes.hps();
+    auto conditions = charTapes.conditions();
+    auto sounds = tapes.sounds();
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    liftFromInventory(game, kWidowsweepBerries);
+    useOnPortrait(game, 4);
+    EXPECT_EQ(held, tape(ITEM_NULL, kWidowsweepBerries, ITEM_NULL));
+    EXPECT_EQ(count, tape(1, 0));
+    EXPECT_EQ(health, tape({1, 1, 1, 1, 1}, {1, 1, 1, 1, 3}));
+    EXPECT_EQ(conditions.size(), 1);
+    EXPECT_EQ(speeches.flatten(), tape(SPEECH_DRINK_POTION));
+    EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Eat));
+}
+
+GAME_TEST(MM8ItemUse, PhimaRootRestoresTwoSpellPoints) {
+    // Eating MM8's Phima Root was refused. The root and the spent spell points are fixtures.
+    createHero(game, CLASS_MM8_NECROMANCER);
+    packFixture(kPhimaRoot);
+    ASSERT_GE(pParty->pCharacters[0].GetMaxMana(), 2);
+    pParty->pCharacters[0].mana = 0;
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto count = tapes.totalItemCount(kPhimaRoot);
+    auto mana = charTapes.mp(0);
+    auto sounds = tapes.sounds();
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    liftFromInventory(game, kPhimaRoot);
+    useOnPortrait(game, 0);
+    EXPECT_EQ(held, tape(ITEM_NULL, kPhimaRoot, ITEM_NULL));
+    EXPECT_EQ(count, tape(1, 0));
+    EXPECT_EQ(mana, tape(0, 2));
+    EXPECT_EQ(speeches.flatten(), tape(SPEECH_DRINK_POTION));
+    EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Eat));
+}
+
+GAME_TEST(MM8ItemUse, PhimaRootStopsAtMaximumSpellPoints) {
+    // Eating MM8's Phima Root was refused, it restores no more than the member's maximum. The root and the spent
+    // spell point are fixtures.
+    createHero(game, CLASS_MM8_NECROMANCER);
+    packFixture(kPhimaRoot);
+    const int maxMana = pParty->pCharacters[0].GetMaxMana();
+    ASSERT_GE(maxMana, 1);
+    pParty->pCharacters[0].mana = maxMana - 1;
+    auto count = tapes.totalItemCount(kPhimaRoot);
+    auto mana = charTapes.mp(0);
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    liftFromInventory(game, kPhimaRoot);
+    useOnPortrait(game, 0);
+    EXPECT_EQ(count, tape(1, 0));
+    EXPECT_EQ(mana, tape(maxMana - 1, maxMana));
+    EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Eat));
+}
+
+GAME_TEST(MM8ItemUse, PoppyPodPoisonsTheClickedMember) {
+    // Eating MM8's Poppy Pod was refused. The pod is a granted pack fixture.
+    createHero(game, CLASS_MM8_KNIGHT);
+    fillFiveSlots(game);
+    packFixture(kPoppyPod);
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto count = tapes.totalItemCount(kPoppyPod);
+    auto conditions = charTapes.conditions();
+    auto health = charTapes.hps();
+    auto sounds = tapes.sounds();
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    liftFromInventory(game, kPoppyPod);
+    useOnPortrait(game, 1);
+    EXPECT_EQ(held, tape(ITEM_NULL, kPoppyPod, ITEM_NULL));
+    EXPECT_EQ(count, tape(1, 0));
+    EXPECT_EQ(conditions.slice(1), tape(CONDITION_GOOD, CONDITION_POISON_WEAK));
+    for (int slot : {0, 2, 3, 4})
+        EXPECT_EQ(conditions.slice(slot), tape(CONDITION_GOOD));
+    EXPECT_EQ(health.size(), 1);
+    EXPECT_EQ(speeches.flatten(), tape(SPEECH_POISONED)); // The poisoning itself, the pod has no reaction of its own.
+    EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Eat));
+}
+
+GAME_TEST(MM8ItemUse, OtherReagentsAreRefusedAndKept) {
+    // MM8 eats only three reagents and refuses the rest. The mushroom is a granted pack fixture.
+    createHero(game, CLASS_MM8_NECROMANCER);
+    packFixture(kMushroom);
+    pParty->pCharacters[0].health = 1;
+    pParty->pCharacters[0].mana = 0;
+    auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto count = tapes.totalItemCount(kMushroom);
+    auto food = tapes.food();
+    auto health = charTapes.hp(0);
+    auto mana = charTapes.mp(0);
+    auto conditions = charTapes.conditions();
+    auto sounds = tapes.sounds();
+    auto speeches = tapes.speeches();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.tick();
+    liftFromInventory(game, kMushroom);
+    useOnPortrait(game, 0);
+    EXPECT_EQ(held, tape(ITEM_NULL, kMushroom));
+    EXPECT_EQ(count, tape(1));
+    EXPECT_EQ(food.size(), 1);
+    EXPECT_EQ(health, tape(1));
+    EXPECT_EQ(mana, tape(0));
+    EXPECT_EQ(conditions.size(), 1);
+    EXPECT_TRUE(speeches.flatten().empty());
+    EXPECT_CONTAINS(status, localization->format(LSTR_S_CAN_NOT_BE_USED_THAT_WAY, pParty->pPickedItem.GetDisplayName()));
+    EXPECT_EQ(itemUseSounds(sounds), tape(SOUND_error));
 }

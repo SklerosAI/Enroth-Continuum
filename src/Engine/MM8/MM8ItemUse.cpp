@@ -21,6 +21,15 @@ MiscItemUse miscItemUse(ItemId item) {
     }
 }
 
+ReagentUse reagentUse(ItemId item) {
+    switch (std::to_underlying(item)) {
+    case 200: return REAGENT_USE_HEAL;
+    case 205: return REAGENT_USE_MANA;
+    case 210: return REAGENT_USE_POISON;
+    default: return REAGENT_USE_NONE;
+    }
+}
+
 SoundId fluteSound(bool fixed) {
     return static_cast<SoundId>(fixed ? 149 : 135);
 }

@@ -25,6 +25,15 @@ enum class MiscItemUse {
 };
 using enum MiscItemUse;
 
+/** What MM8-Rel.exe does with a held reagent when it's eaten by a member. */
+enum class ReagentUse {
+    REAGENT_USE_NONE, // "Can not be used that way".
+    REAGENT_USE_HEAL, // Two hit points.
+    REAGENT_USE_MANA, // Two spell points, up to the maximum.
+    REAGENT_USE_POISON, // Weak poison.
+};
+using enum ReagentUse;
+
 /** Kind of reward the Enchanted Amulet gives. */
 enum class AmuletReward {
     AMULET_REWARD_ATTRIBUTE, // Permanent, to the base attribute.
@@ -49,6 +58,7 @@ struct AmuletResistance {
     int16_t Character::*base;
 };
 
+inline constexpr SpeechId kReagentReaction = SPEECH_DRINK_POTION; // MM8 reaction 36, with MM7's portrait.
 inline constexpr SpeechId kGreenAppleReaction = SPEECH_SKILL_INCREASE; // MM8 reaction 14, with MM7's portraits.
 inline constexpr LstrId kOgreEarStatus = static_cast<LstrId>(31); // MM8's global.txt line for the Ogre Ear.
 inline constexpr SoundId kAmuletSound = static_cast<SoundId>(152); // MM8's "chimes".
@@ -59,6 +69,12 @@ inline constexpr SoundId kAmuletCurseSound = static_cast<SoundId>(148); // MM8's
  * @return                              Its use action, `MISC_ITEM_USE_NONE` for an item MM8 refuses.
  */
 MiscItemUse miscItemUse(ItemId item);
+
+/**
+ * @param item                          Held reagent.
+ * @return                              What eating it does, `REAGENT_USE_NONE` for a reagent MM8 refuses.
+ */
+ReagentUse reagentUse(ItemId item);
 
 /**
  * @param fixed                         Whether the GrayFace flute sound correction is on.

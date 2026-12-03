@@ -3760,6 +3760,33 @@ static void useMM8MiscItem(Character *target, int targetIndex) {
     }
 }
 
+/**
+ * Feeds the held reagent to a member as MM8 does, or refuses it.
+ *
+ * @param target                        Member who eats the reagent.
+ * @return                              Whether it was eaten. A refused reagent stays on the cursor.
+ */
+static bool useMM8Reagent(Character *target) {
+    switch (mm8::reagentUse(pParty->pPickedItem.itemId)) {
+    case mm8::REAGENT_USE_HEAL:
+        target->Heal(2);
+        target->playReaction(mm8::kReagentReaction);
+        return true;
+    case mm8::REAGENT_USE_MANA:
+        target->mana = std::min(target->mana + 2, target->GetMaxMana());
+        target->playReaction(mm8::kReagentReaction);
+        return true;
+    case mm8::REAGENT_USE_POISON:
+        target->SetCondition(CONDITION_POISON_WEAK, 1);
+        return true;
+    case mm8::REAGENT_USE_NONE:
+        break;
+    }
+    engine->_statusBar->setEvent(LSTR_S_CAN_NOT_BE_USED_THAT_WAY, pParty->pPickedItem.GetDisplayName());
+    pAudioPlayer->playUISound(SOUND_error);
+    return false;
+}
+
 void Character::useItem(int targetCharacter, bool isPortraitClick) {
     Character *playerAffected = &pParty->pCharacters[targetCharacter];
     if (pParty->bTurnBasedModeOn && (pTurnEngine->turn_stage == TE_WAIT || pTurnEngine->turn_stage == TE_MOVEMENT)) {
@@ -3793,7 +3820,10 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
     if (pParty->pPickedItem.isReagent()) {
         // TODO(Nik-RE-dev): this looks like some artifact from MM6 (where you can eat reagents)
         // In MM7 these item IDs are invalid (plus index 161 used twice which is wrong)
-        if (pParty->pPickedItem.itemId == ITEM_161) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            if (!useMM8Reagent(playerAffected))
+                return;
+        } else if (pParty->pPickedItem.itemId == ITEM_161) {
             playerAffected->SetCondition(CONDITION_POISON_WEAK, 1);
         } else if (pParty->pPickedItem.itemId == ITEM_161) {
             playerAffected->mana += 2;

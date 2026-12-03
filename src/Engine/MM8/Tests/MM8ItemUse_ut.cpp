@@ -27,6 +27,20 @@ UNIT_TEST(MM8ItemUse, OnlyFiveMiscItemsHaveAnAction) {
         EXPECT_EQ(mm8::miscItemUse(legacy), mm8::MISC_ITEM_USE_NONE) << std::to_underlying(legacy);
 }
 
+UNIT_TEST(MM8ItemUse, OnlyThreeReagentsAreEdible) {
+    // MM8 eats Widowsweep Berries, Phima Root and Poppy Pod, and refuses every other reagent.
+    for (ItemId id : Segment(ITEM_FIRST_REAGENT, ITEM_LAST_REAGENT)) {
+        mm8::ReagentUse expected = mm8::REAGENT_USE_NONE;
+        switch (std::to_underlying(id)) {
+        case 200: expected = mm8::REAGENT_USE_HEAL; break;
+        case 205: expected = mm8::REAGENT_USE_MANA; break;
+        case 210: expected = mm8::REAGENT_USE_POISON; break;
+        default: break;
+        }
+        EXPECT_EQ(mm8::reagentUse(id), expected) << std::to_underlying(id);
+    }
+}
+
 UNIT_TEST(MM8ItemUse, FluteSoundFollowsTheCorrection) {
     // Vanilla MM8 plays the Heal sample for the Flute, the GrayFace correction plays the Flute's own.
     EXPECT_EQ(mm8::fluteSound(false), static_cast<SoundId>(135));

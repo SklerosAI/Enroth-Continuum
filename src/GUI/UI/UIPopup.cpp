@@ -1164,6 +1164,10 @@ void CharacterUI_StatsTab_ShowHint() {
         }
     }
 
+    if (engine->gameTitle() == GameTitle::MM8 && pStringNum == stat_string_coord.size() &&
+        !mm8StatsClassHintRect.contains(mouse->position()))
+        return;
+
     switch (pStringNum) {
         case 0:  // Attributes
         case 1:

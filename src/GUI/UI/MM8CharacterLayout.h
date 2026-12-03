@@ -6,6 +6,7 @@
 /** Selected native character panels share the top-bar offset, independently of their content columns. */
 inline constexpr Pointi mm8CharacterPanelPosition(0, 23);
 inline constexpr Pointi mm8StatsHeaderPosition(16, 33);
+inline constexpr Recti mm8StatsClassHintRect(24, 33, 241, 19);
 inline constexpr Pointi mm8SkillsHeaderPosition(16, 34);
 inline constexpr Recti mm8SkillsHeaderHintRect(16, 34, 440, 19);
 inline constexpr Pointi mm8AwardsHeaderPosition(16, 34);

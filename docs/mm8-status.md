@@ -1245,6 +1245,17 @@ inspected. A rendered pixel comparison protects the uncovered stat labels. The c
 clang-tidy pass. These checks do not establish owner review, platform scaling or installed acceptance. Installed apps
 and live profiles remain unchanged.
 
+## Character-sheet help targets
+
+Stats class help is restricted to its header. Right-clicking surrounding blank space no longer opens a class
+description. Header edges, adjacent empty points and the separate skill-points target have input coverage on the
+fifth member. The 26 stat-row translations and the header data match the owned executable.
+
+Four inspected hidden captures cover stat, class and skill help and the clear Stats panel after a blank-space right
+click. Pixel comparisons check opaque popup contents and unchanged uncovered text. All 431 regular MM8 tests,
+seven MM7 controls and 29 MM6 controls pass without skips. Style and scoped clang-tidy pass. Inactive-character
+inspection, platform scaling and installed acceptance remain open. Installed apps and live profiles are unchanged.
+
 ## Source
 
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),

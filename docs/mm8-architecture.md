@@ -956,6 +956,10 @@ Resource discovery covers creation, HUD, inventory, stats, skills, awards, spell
 menus, load/save, death and ending screens. Test clipping, target highlights and input areas against the same layout.
 Retina/scaling, focus, keyboard shortcuts and held-item behavior remain part of Mac acceptance.
 
+Stats help keeps the 26 translated native stat rows and a separate class-header rectangle. The extra native table
+record at `MM8-Rel.exe` `0x4F58F0` supplies that header's bounds. Blank space outside those targets does not open a
+class description. The fifth selected character supplies the descriptions in the same way as other occupied slots.
+
 Reuse media decoders through title-aware source lookup and trigger routing. Check dialogue pauses, room movies,
 music selection, voices, combat sounds and movie skip/return behavior. Successful decoding in a hidden run cannot
 establish heard playback or owner-visible correctness.

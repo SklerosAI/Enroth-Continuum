@@ -80,6 +80,7 @@
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/ItemGrid.h"
 #include "GUI/UI/UIGame.h"
+#include "GUI/UI/UIPopup.h"
 
 #include "Io/KeyboardActionMapping.h"
 #include "Io/Mouse.h"
@@ -1928,6 +1929,114 @@ GAME_TEST(MM8Paperdoll, DISABLED_OffscreenCapture) {
     writeOffscreenCapture(awards.c_str(), drawOffscreenGameFrame(game, true));
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
+}
+
+GAME_TEST(MM8CharacterTabs, DISABLED_HelpLayeringCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_CHARACTER_HELP_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    createPaperdollHero(game);
+    fillPaperdollParty();
+    auto &hero = pParty->pCharacters[4];
+    hero.name = "Popup layering fixture";
+    for (Skill skill : {SKILL_SWORD, SKILL_AXE, SKILL_BOW, SKILL_FIRE, SKILL_WATER, SKILL_SPIRIT, SKILL_BODY})
+        hero.setSkillValue(skill, CombinedSkillValue::novice(2));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    openPaperdollInventory(game);
+    struct Case {
+        const char *name;
+        const char *button;
+        Pointi position;
+        std::string description;
+    };
+    for (const auto &entry : std::array{
+            Case{"stats", "CharacterWindow_Stats", {30, 86}, localization->attributeDescription(ATTRIBUTE_MIGHT)},
+            Case{"class", "CharacterWindow_Stats", {30, 40}, localization->classDescription(hero)},
+            Case{"skills", "CharacterWindow_Skills", {30, 40}, localization->skillPointsDescription()},
+            Case{"blank", "CharacterWindow_Stats", {250, 205}, ""}}) {
+        SCOPED_TRACE(entry.name);
+        const auto path = fmt::format("{}-{}.png", stem, entry.name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        game.pressGuiButton(entry.button);
+        game.tick();
+        game.moveMouse(entry.position);
+        game.tick();
+        const auto baseline = drawOffscreenGameFrame(game, true);
+        game.pressButton(BUTTON_RIGHT, entry.position);
+        game.tick();
+        const auto frame = drawOffscreenGameFrame(game, true);
+        writeOffscreenCapture(path.c_str(), frame);
+        if (entry.description.empty()) {
+            int changedPanelPixels = 0;
+            for (int row = 24; row < 334; ++row)
+                for (int x = 0; x < 466; ++x)
+                    changedPanelPixels += frame[row][x] != baseline[row][x];
+            EXPECT_EQ(changedPanelPixels, 0);
+            game.releaseButton(BUTTON_RIGHT, entry.position);
+            game.tick();
+            continue;
+        }
+        RgbaImage popupOnly;
+        game.runGameRoutine([&] {
+            render->ClearTarget(Color(0, 0, 0));
+            render->BeginScene2D();
+            UI_OnMouseRightClick(entry.position);
+            render->flushAndScale();
+            popupOnly = render->MakeFullScreenshot();
+            for (auto &pixel : popupOnly.pixels())
+                pixel.a = 255;
+        });
+        const int height = assets->pFontSmallnum->CalcTextHeight(entry.description, 384, 24) + 2 * assets->pFontLucida->GetHeight() + 24;
+        ASSERT_LT(height, 480);
+        int y = entry.position.y + 30;
+        if (y + height > 480)
+            y = std::max(0, entry.position.y - height - 30);
+        int changedPopupPixels = 0, changedUncoveredPixels = 0;
+        for (int row = y + 12; row < y + height - 12; ++row)
+            for (int x = 140; x < 500; ++x)
+                changedPopupPixels += frame[row][x] != popupOnly[row][x];
+        for (int row = 60; row < 320; ++row)
+            for (int x = 0; x < 128; ++x)
+                changedUncoveredPixels += frame[row][x] != baseline[row][x];
+        EXPECT_EQ(changedPopupPixels, 0); // Opaque help must match its own rendering without labels showing through.
+        EXPECT_EQ(changedUncoveredPixels, 0);
+        game.releaseButton(BUTTON_RIGHT, entry.position);
+        game.tick();
+    }
+}
+
+GAME_TEST(MM8CharacterTabs, StatsHelpUsesTheClassHeaderAndRejectsBlankSpace) {
+    createPaperdollHero(game);
+    fillPaperdollParty();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);
+    game.tick();
+    openPaperdollInventory(game);
+    game.pressGuiButton("CharacterWindow_Stats");
+    game.tick();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    const auto checkHint = [&](Pointi point, std::string_view title) {
+        game.pressButton(BUTTON_RIGHT, point);
+        game.tick();
+        if (title.empty()) {
+            EXPECT_TRUE(titles.back().empty()) << point.x << "," << point.y;
+        } else {
+            EXPECT_TRUE(std::ranges::any_of(titles.back(), [&](const DrawnLine &line) {
+                return line.text.find(title) != std::string::npos;
+            })) << point.x << "," << point.y;
+        }
+        game.releaseButton(BUTTON_RIGHT, point);
+        game.tick();
+    };
+    const auto className = localization->expand(localization->className(pParty->activeCharacter()));
+    checkHint({24, 33}, className);
+    checkHint({264, 51}, className);
+    checkHint({318, 33}, localization->str(LSTR_SKILL_POINTS));
+    for (Pointi point : {Pointi(23, 33), Pointi(24, 32), Pointi(265, 33), Pointi(24, 52), Pointi(10, 60), Pointi(250, 205)})
+        checkHint(point, "");
 }
 
 GAME_TEST(MM8CharacterTabs, StatsAndSkillRowsFollowTheNativePanelAndHoverRegions) {

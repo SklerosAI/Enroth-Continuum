@@ -245,6 +245,12 @@ pages, empty cells, read-only character state and stale resources. The exact
 `MM8_CREATION_HELP_CAPTURE_STEM` to write stat, class and second-page skill frames. It compares uncovered stat-label
 pixels with the screen before help opens, detecting text-batch clipping that headless observers cannot see.
 
+`MM8CharacterTabs.StatsHelpUsesTheClassHeaderAndRejectsBlankSpace` checks the class header's inclusive edges, nearby
+blank space and the separate skill-points target. The exact hidden-GL filter
+`MM8CharacterTabs.DISABLED_HelpLayeringCapture` uses `MM8_CHARACTER_HELP_CAPTURE_STEM` to write stat, class, skill and
+blank-space frames on the fifth member. Popup interiors must match an isolated render, uncovered labels must match
+the prior frame, and a blank-space right click must leave the complete Stats panel unchanged.
+
 The exact `MM8AppearanceProfile` disabled modes exercise ordinary appearance files across processes. `WriteProfile`,
 `ContinueProfile`, `VerifyRetainedProfile`, `RefuseRequiredProvider` and `RefuseRenderedFit` use the protected headless
 profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that marked profile and writes the retained

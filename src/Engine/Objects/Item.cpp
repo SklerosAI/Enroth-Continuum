@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8ShopRules.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Localization.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -779,6 +780,12 @@ std::string GetItemTextureFilename(ItemId item_id, int index, int shoulder) {
 
 //----- (004BDAAF) --------------------------------------------------------
 bool Item::canSellRepairIdentifyAt(HouseId houseId) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        if (itemId <= ITEM_NULL)
+            return false;
+        const mm8::ShopItemView item{std::to_underlying(itemId), type(), skill(), pItemTable->items[itemId].baseValue, IsStolen()};
+        return mm8::shopAcceptsItem(item, houseTable[houseId].uType, engine->config->gameplay.FixMM8ArtifactShopServices.value());
+    }
     if (this->IsStolen())
         return false;
 

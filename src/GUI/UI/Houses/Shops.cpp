@@ -1001,7 +1001,9 @@ void GUIWindow_Shop::houseScreenClick() {
                 return;
             }
 
-            if (entry->canSellRepairIdentifyAt(houseId())) {
+            const bool noValueSale = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMM8ArtifactShopServices.value() &&
+                pItemTable->items[entry->itemId].baseValue == 0;
+            if (!noValueSale && entry->canSellRepairIdentifyAt(houseId())) {
                 _transactionPerformed = true;
                 pParty->activeCharacter().SalesProcess(entry, houseId());
                 pParty->activeCharacter().playReaction(SPEECH_ITEM_SOLD);

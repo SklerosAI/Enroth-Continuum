@@ -1583,6 +1583,28 @@ checkpoint passed eight MM7 controls, 32 MM6 controls, the four profile phases a
 Creation's focused input checks and native captures pass, while the owner's reported alignment still needs
 comparison against the observed build and display. Installed apps and live profiles are unchanged.
 
+## Native shop transactions
+
+Native weapon, armor, magic and alchemy shelf input covers insufficient payment, exact-price purchase, stock and
+inventory conservation, and one sell-back without a duplicate payout. Artifact controls cover the native cutoff
+and default-on GrayFace correction through identification, repair and sale input, including insufficient funds,
+zero-value repair and refused zero-value sales. Wrong-shop, stolen-item and recipe quote/action refusals preserve
+items and gold. Pricing controls verify native integer truncation and the one-gold buying floor. The correction is
+MM8-only and can be disabled to retain the native artifact cutoff.
+
+Three isolated ordinary-file processes repair explicit artifact fixtures, save through the normal Save menu, load
+the primary file and sell once, then load the natural quicksave in a retained reader. Repaired flags, remaining
+inventory and balances survive. Retained verification preserves every save and backup byte hash. Hidden shop frames
+pass and are visually inspected. Focused checks pass without failures or skips. The full unit and regular MM8
+selections pass, including enabled local MM6 reference units. The shared integration checkpoint is pending explicit
+MM7 conditional-gate accounting and the full MM6 selection.
+
+Placement, item availability, broken state, skill/reputation and payment balances are explicit fixtures. These checks
+cover representative transactions and port-produced session continuation. Theft, all shop venues, stock/refill RNG,
+full-inventory conflicts, quest-driven service changes, natural acquisition and complete campaign acceptance remain
+open. Original-native imports and installed Mac acceptance remain open. Installed apps and live profiles are unchanged.
+See [shop controls](../test/Bin/GameTest/GameTests_MM8Shops.cpp).
+
 ## Source
 
 - [Native transition rules](../src/Engine/MM8/MM8TransitionRules.h),

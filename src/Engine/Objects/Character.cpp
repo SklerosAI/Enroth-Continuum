@@ -74,6 +74,7 @@
 #include "Engine/Objects/SpriteEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
+#include "Engine/MM8/MM8ShopRules.h"
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/AttackList.h"
 #include "Engine/Tables/AwardTable.h"
@@ -5273,37 +5274,46 @@ MerchantPhrase Character::SelectPhrasesTransaction(Item *pItem, HouseType buildi
     equipType = pItem->type();
     itemValue = pItem->GetValue();
 
-    switch (building_type) {
-        case HOUSE_TYPE_WEAPON_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (!isWeapon(equipType))
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        case HOUSE_TYPE_ARMOR_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (!isArmor(equipType))
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        case HOUSE_TYPE_MAGIC_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (pItem->skill() != SKILL_MISC)
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        case HOUSE_TYPE_ALCHEMY_SHOP:
-            if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS && !isRecipe(idemId))
-                return MERCHANT_PHRASE_INVALID_ACTION;
-            if (equipType != ITEM_TYPE_REAGENT && equipType != ITEM_TYPE_POTION && equipType != ITEM_TYPE_MESSAGE_SCROLL)
-                return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
-            break;
-        default:
-            assert(false);
-            break;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const mm8::ShopItemView item{std::to_underlying(idemId), equipType, pItem->skill(),
+            pItemTable->items[idemId].baseValue, pItem->IsStolen()};
+        const auto refusal = mm8::shopItemRefusal(item, building_type, engine->config->gameplay.FixMM8ArtifactShopServices.value(),
+            ShopMenuType == SHOP_SCREEN_SELL);
+        if (refusal)
+            return *refusal;
+    } else {
+        switch (building_type) {
+            case HOUSE_TYPE_WEAPON_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (!isWeapon(equipType))
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            case HOUSE_TYPE_ARMOR_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (!isArmor(equipType))
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            case HOUSE_TYPE_MAGIC_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS)
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (pItem->skill() != SKILL_MISC)
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            case HOUSE_TYPE_ALCHEMY_SHOP:
+                if (idemId >= ITEM_ARTIFACT_HERMES_SANDALS && !isRecipe(idemId))
+                    return MERCHANT_PHRASE_INVALID_ACTION;
+                if (equipType != ITEM_TYPE_REAGENT && equipType != ITEM_TYPE_POTION && equipType != ITEM_TYPE_MESSAGE_SCROLL)
+                    return MERCHANT_PHRASE_INCOMPATIBLE_ITEM;
+                break;
+            default:
+                assert(false);
+                break;
+        }
+        if (pItem->IsStolen())
+            return MERCAHNT_PHRASE_STOLEN_ITEM;
     }
-    if (pItem->IsStolen())
-        return MERCAHNT_PHRASE_STOLEN_ITEM;
 
     multiplier = houseTable[houseId].fPriceMultiplier;
     switch (ShopMenuType) {

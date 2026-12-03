@@ -442,3 +442,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 dungeon dialogs use native text/still-image rules and preserve script placement, with visible-door input, rendered picture and fresh-profile continuation controls.
 - 2026-12-03: Local regression policy gains a guarded batch/checkpoint runner, required shared-title controls and data-free CI enforcement checks.
 - 2026-12-03: MM8 level training preserves the native minute clock and passes finite hall/refusal, shared-week and level-ten input checks, three hidden frames and focused sibling controls. Source only.
+
+- 2026-12-03: MM8 native shop transactions and the switchable default-on artifact-service correction pass focused checks
+  and ordinary-file continuation. The shared integration checkpoint, full service, campaign, import and installed acceptance remain open.

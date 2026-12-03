@@ -287,6 +287,10 @@ class GameConfig : public Config {
             "and a scroll used on a portrait asks for its target, as the GrayFace patch does. "
             "In vanilla a scroll whose spell asked for a target went back into the backpack."};
 
+        Bool FixMM8ArtifactShopServices = {this, "fix_mm8_artifact_shop_services", true,
+            "MM8 only. Let shops identify, repair and trade special artifacts, as the GrayFace patch does. "
+            "Shops still refuse zero-value sales. Disable to restore MM8's original special-artifact cutoff."};
+
         Bool FixShopsBuyingBlasters = {this, "fix_shops_buying_blasters", true,
             "MM6 only. Shops refuse to buy an item with no value, a blaster, as the GrayFace patch does. "
             "In vanilla a weapon shop or the general store bought a blaster for 1 gold."};

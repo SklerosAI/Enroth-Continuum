@@ -179,7 +179,7 @@ Ours says where our engine stands today and what MM8 needs:
 | M39 | Monsters summoned by monsters got the wrong ally | engine | unchecked | |
 | M40 | Asynchronous mouse broke mouse look | interface | n/a | |
 | M41 | `items.txt` special items ignored standard English "of ..." names in localized data | data | unchecked | |
-| M42 | Shops couldn't repair or sell some artifacts | engine | unchecked | |
+| M42 | Shops couldn't repair or sell some artifacts | engine | shared | MM8-only `fix_mm8_artifact_shop_services`, default on. `MM8ShopRules.h`, native/corrected input controls |
 | M43 | Lava hurt a party in the air | engine | unchecked | lava damage, `Engine.cpp:1414` |
 | M44 | Memory leak in mipmap generation | crash | n/a | |
 
@@ -356,13 +356,13 @@ the files of E6 and M31 and aren't counted twice.
 
 | Class | shared | gated | open | mm8 | differs | port | n/a | unchecked | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| engine | 16 | 9 | 8 | 9 | 2 | 0 | 0 | 32 | 76 |
+| engine | 17 | 9 | 8 | 9 | 2 | 0 | 0 | 31 | 76 |
 | interface | 0 | 2 | 1 | 2 | 0 | 0 | 19 | 16 | 40 |
 | data | 4 | 0 | 1 | 1 | 0 | 7 | 2 | 1 | 16 |
 | script | 0 | 0 | 1 | 1 | 0 | 13 | 0 | 2 | 17 |
 | crash | 0 | 0 | 0 | 1 | 0 | 0 | 11 | 11 | 23 |
 | feature | 3 | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 17 |
-| Total | 23 | 16 | 11 | 14 | 2 | 20 | 32 | 71 | 189 |
+| Total | 24 | 16 | 11 | 14 | 2 | 20 | 32 | 70 | 189 |
 
 Every gated, open, mm8, differs and port item is work for MM8. Gated items need a title check widened and a test,
 open and differs items a shared-code change gated to MM8, mm8 items land with the MM8 feature they belong to, and port

@@ -561,6 +561,10 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   shapes.
 - [ ] **SERVICE-05** Verify dialogue entry, greetings, inspection, exit, house animation and re-entry behavior.
 - [ ] **SERVICE-06** Exercise weapon, armor, magic and alchemy buy/sell/identify/repair/steal services.
+  Representative weapon/armor/magic/alchemy buy and sell-back input, artifact identification/repair/sale, native
+  cutoff and corrected-default controls pass. Wrong-shop, stolen-item, recipe-action and insufficient-payment
+  refusals conserve items and gold. Port-produced ordinary-file continuation preserves repaired artifacts, one sale
+  and natural quicksave state. Theft, all-venue coverage and complete service combinations remain open.
 - [ ] **SERVICE-07** Verify stock banks, physical slot groups, item generation, refill deadlines and RNG consumption
   for every service family.
 - [ ] **SERVICE-08** Exercise every guild's membership, books, skill purchases and eligible school inventories.
@@ -1292,7 +1296,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-M39** Close [M39](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M40** Close [M40](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M41** Close [M41](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
-- [ ] **GF-M42** Close [M42](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
+- [x] **GF-M42** Special-artifact identification, repair and sale use the default-on MM8 correction, with native
+  cutoff controls and zero-value sale refusal. See [native shop transactions](mm8-status.md#native-shop-transactions).
 - [ ] **GF-M43** Close [M43](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 - [ ] **GF-M44** Close [M44](mm8-grayface-patch-reference.md#shared-by-mm7-and-mm8) with a current MM8 disposition and evidence.
 

@@ -13,6 +13,7 @@
 #include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/MM8/MM8ShopRules.h"
 #include "Engine/Snapshots/TableSerialization.h"
 #include "Engine/Tables/TileTable.h"
 
@@ -230,4 +231,61 @@ UNIT_TEST(MM8ServiceRules, NativeRestFoodKeepsMM7TerrainNormalizationSeparate) {
     EXPECT_EQ(foodRequiredForTile(GameTitle::MM8, tile), 4);
     EXPECT_EQ(foodRequiredForTile(GameTitle::MM6, tile), 4);
     EXPECT_EQ(foodRequiredForTile(GameTitle::MM7, tile), 2);
+}
+
+UNIT_TEST(MM8ShopRules, NativeArtifactBoundaryAndCorrectedNoValueSalesRemainSeparate) {
+    // Native artifacts above MM7's cutoff remain tradable, and GrayFace removes MM8's later special-artifact limit.
+    mm8::ShopItemView item{529, ITEM_TYPE_SINGLE_HANDED, SKILL_DAGGER, 30000, false};
+    for (int number : {529, 537}) {
+        item.number = number;
+        EXPECT_FALSE(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, false, true));
+        EXPECT_TRUE(mm8::shopAcceptsItem(item, HOUSE_TYPE_WEAPON_SHOP, false));
+    }
+    item.number = 538;
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, false, true), MERCHANT_PHRASE_INVALID_ACTION);
+    EXPECT_FALSE(mm8::shopAcceptsItem(item, HOUSE_TYPE_WEAPON_SHOP, false));
+    EXPECT_FALSE(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, true));
+    EXPECT_TRUE(mm8::shopAcceptsItem(item, HOUSE_TYPE_WEAPON_SHOP, true));
+    item.number = 539;
+    item.baseValue = 0;
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, true), MERCHANT_PHRASE_INVALID_ACTION);
+    EXPECT_FALSE(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, false));
+    EXPECT_TRUE(mm8::shopAcceptsItem(item, HOUSE_TYPE_WEAPON_SHOP, true));
+    item.number = 600;
+    EXPECT_FALSE(mm8::shopAcceptsItem(item, HOUSE_TYPE_WEAPON_SHOP, true));
+}
+
+UNIT_TEST(MM8ShopRules, NativeRecipeQuotesDoNotWidenTheSeparateActionGate) {
+    // MM8's recipe offer and original GOG transaction use different number ranges. The artifact correction does not change them.
+    mm8::ShopItemView item{700, ITEM_TYPE_MESSAGE_SCROLL, SKILL_MISC, 1000, false};
+    for (bool corrected : {false, true}) {
+        for (int number : {700, 731}) {
+            item.number = number;
+            EXPECT_FALSE(mm8::shopItemRefusal(item, HOUSE_TYPE_ALCHEMY_SHOP, corrected, true));
+            EXPECT_FALSE(mm8::shopAcceptsItem(item, HOUSE_TYPE_ALCHEMY_SHOP, corrected));
+            EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_MAGIC_SHOP, corrected, true), MERCHANT_PHRASE_INVALID_ACTION);
+        }
+        for (int number : {699, 732, 740, 771}) {
+            item.number = number;
+            EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_ALCHEMY_SHOP, corrected, true), MERCHANT_PHRASE_INVALID_ACTION);
+        }
+    }
+}
+
+UNIT_TEST(MM8ShopRules, CategoryAndStolenRefusalsKeepNativePrecedence) {
+    // Number refusal precedes item-category refusal, which precedes stolen-item feedback.
+    mm8::ShopItemView item{529, ITEM_TYPE_SINGLE_HANDED, SKILL_DAGGER, 30000, true};
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_ARMOR_SHOP, false, true), MERCHANT_PHRASE_INCOMPATIBLE_ITEM);
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, false, true), MERCAHNT_PHRASE_STOLEN_ITEM);
+    item.number = 600;
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_ARMOR_SHOP, false, true), MERCHANT_PHRASE_INVALID_ACTION);
+    EXPECT_FALSE(mm8::shopAcceptsItem(item, HOUSE_TYPE_WEAPON_SHOP, true));
+}
+
+UNIT_TEST(MM8ShopRules, CorrectedNoValueRefusalFollowsCategoryButPrecedesStolenFeedback) {
+    // GrayFace inserts its zero-value sale check after type validation and before the native stolen check.
+    const mm8::ShopItemView item{529, ITEM_TYPE_SINGLE_HANDED, SKILL_DAGGER, 0, true};
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_ARMOR_SHOP, true, true), MERCHANT_PHRASE_INCOMPATIBLE_ITEM);
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, true), MERCHANT_PHRASE_INVALID_ACTION);
+    EXPECT_EQ(mm8::shopItemRefusal(item, HOUSE_TYPE_WEAPON_SHOP, true, false), MERCAHNT_PHRASE_STOLEN_ITEM);
 }

@@ -513,6 +513,20 @@ such as Glamour once. The shared MM7 calculation over-multiplied Glamour at Expe
 separates the learned contribution from the effective bonus while retaining registered effective-rank caps and
 stored learned state. MM6/MM7 retain their existing calculation.
 
+MM8 shop buying truncates the venue-scaled base before applying Merchant and charges at least one gold. Selling
+truncates the venue base and Merchant contribution separately. MM6/MM7 keep their existing pricing.
+
+[Shop rules](../src/Engine/MM8/MM8ShopRules.h) separate merchant feedback from transaction acceptance. Native MM8
+accepts ordinary artifacts beyond MM7's cutoff but refuses the later special-artifact range. The default-on
+`gameplay.fix_mm8_artifact_shop_services` removes that later cutoff for identification, repair and trade. As the
+GrayFace patch does, it refuses zero-value sales while allowing eligible identification and repair. Disabling the
+option restores the native cutoff. Category refusal precedes stolen-item feedback. The corrected zero-value sale
+refusal follows category validation and precedes stolen-item feedback.
+
+The original alchemy recipe quote and action gates disagree. A native recipe can receive a sale quote while the
+transaction handler refuses it. This quirk remains separate from the artifact correction. The original alchemist
+stock-level table overlap described above is also preserved.
+
 Native tavern food prices use the venue multiplier cubed, its original floating-point scale and the Merchant
 modifier with the native lower price bound. Purchase replaces food with the venue capacity. Full packs are refused
 before payment is checked, and insufficient payment changes neither food nor gold. Input covers all eleven authored
@@ -730,6 +744,10 @@ are distinct from the crosshair's black foreground outline. The resource provide
 erasing that outline. This applies to the native arrow and the rendered targeting cursor.
 
 ## Source
+
+- [Shop acceptance and feedback](../src/Engine/MM8/MM8ShopRules.h),
+  [shop input and ordinary-file continuation](../test/Bin/GameTest/GameTests_MM8Shops.cpp),
+  [service rule controls](../src/Engine/MM8/Tests/MM8ServiceRules_ut.cpp)
 
 - [Merchant pricing](../src/Engine/PriceCalculator.cpp), [tavern input and native probes](../test/Bin/GameTest/GameTests_MM8Taverns.cpp)
 - [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h), [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp)

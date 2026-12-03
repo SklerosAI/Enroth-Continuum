@@ -72,6 +72,10 @@ int PriceCalculator::itemIdentificationPriceForPlayer(const Character *player, f
 }
 
 int PriceCalculator::itemBuyingPriceForPlayer(const Character *player, int realValue, float priceMultiplier) {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int base = static_cast<int>(static_cast<double>(realValue) * priceMultiplier);
+        return std::max({1, realValue, applyMerchantDiscount(player, base)});
+    }
     int price = applyMerchantDiscount(player, realValue * priceMultiplier);
 
     if (price < realValue) {  // price should always be at least item value
@@ -83,7 +87,13 @@ int PriceCalculator::itemBuyingPriceForPlayer(const Character *player, int realV
 
 int PriceCalculator::itemSellingPriceForPlayer(const Character *player, const Item &item, float priceMultiplier) {
     int realValue = item.GetValue();
-    int result = static_cast<int>((realValue / (priceMultiplier + 2.0)) + realValue * playerMerchant(player) / 100.0);
+    int result;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int base = static_cast<int>(realValue / (priceMultiplier + 2.0));
+        result = base + realValue * playerMerchant(player) / 100;
+    } else {
+        result = static_cast<int>((realValue / (priceMultiplier + 2.0)) + realValue * playerMerchant(player) / 100.0);
+    }
 
     if (realValue) {
         // can't get less than 1 gold or more than item is actually worth

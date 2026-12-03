@@ -100,9 +100,14 @@ void GUIWindow_Training::trainDialogue() {
                 _charactersTrainedLevels[pParty->activeCharacterIndex()]++;
                 int maxLevelStepsAfter = *std::max_element(_charactersTrainedLevels.begin(), _charactersTrainedLevels.end());
                 if (maxLevelStepsAfter > maxLevelStepsBefore) {
-                    Duration trainingTime = timeUntilDawn() + Duration::fromHours(4);
-                    if (engine->gameTitle() != GameTitle::MM8 && (houseId() == HOUSE_TRAINING_HALL_PIT || houseId() == HOUSE_TRAINING_HALL_MOUNT_NIGHON)) {
-                        trainingTime += Duration::fromHours(12);
+                    Duration trainingTime;
+                    if (engine->gameTitle() == GameTitle::MM8) {
+                        const CivilTime now = pParty->GetPlayingTime().toCivilTime();
+                        trainingTime = Duration::fromMinutes(mm8::restMinutesUntilDawn(now.hour, now.minute)) + Duration::fromHours(4);
+                    } else {
+                        trainingTime = timeUntilDawn() + Duration::fromHours(4);
+                        if (houseId() == HOUSE_TRAINING_HALL_PIT || houseId() == HOUSE_TRAINING_HALL_MOUNT_NIGHON)
+                            trainingTime += Duration::fromHours(12);
                     }
                     restAndHeal(trainingTime + Duration::fromDays(7));
                     if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {

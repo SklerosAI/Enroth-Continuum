@@ -605,6 +605,10 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 - [x] **SERVICE-15** Verify Arena saving/loading and reload cancellation follow native policy, including independent
   RAM parking.
 - [ ] **SERVICE-16** Verify prices, reputation, bans, opening hours, time passage and incapacitated-character rules.
+  Level-training input now covers every original outdoor hall's quote, exact/insufficient payment, experience and
+  native cap refusal. Two-member shared weeks, per-visit reset, level-ten points and preserved sub-minute clock pass
+  focused source checks. Class combinations, wider pricing/service policy and fresh-process training continuation
+  remain open.
 - [ ] **SERVICE-17** Exercise service changes after quest progression, map refill and fresh-process reload.
 
 Source and existing controls: [houses](../src/GUI/UI/UIHouses.cpp), [NPC topics](../src/GUI/UI/NPCTopics.cpp), [house

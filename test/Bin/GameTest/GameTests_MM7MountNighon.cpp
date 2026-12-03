@@ -194,3 +194,29 @@ GAME_TEST(MM7MountNighon, WarlockGroupsRemainFriendlyToTheWarlocks) {
         EXPECT_EQ(warlock->GetActorsRelation(&actor), HOSTILITY_FRIENDLY);
     }
 }
+
+GAME_TEST(MM7MountNighon, TrainingKeepsLegacyClockAndVenueShift) {
+    // MM7 training keeps the exact 5 am clock and Mount Nighon's additional twelve-hour shift.
+    engine->config->debug.NoActors.setValue(true);
+    game.startNewGame();
+    pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) +
+        Duration::fromHours(houseTable[HOUSE_TRAINING_HALL_MOUNT_NIGHON].uOpenTime + 1);
+    enterMountNighon(game);
+    openDoorHalf(game, doorHalves[1]);
+    auto &hero = pParty->activeCharacter();
+    hero.uLevel = 1;
+    hero.experience = 1000;
+    pParty->SetGold(10000);
+    // Clock, experience and funds are explicit fixtures inside the already opened training hall.
+    pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) +
+        Duration::fromHours(12) + Duration::fromMinutes(37) + 17_ticks;
+    const auto points = hero.uSkillPoints;
+    const Time before = pParty->GetPlayingTime();
+    const Time expected = Time::fromDays(before.toDays() + 8) + Duration::fromHours(21);
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick(2);
+    EXPECT_EQ(hero.uLevel, 2);
+    EXPECT_EQ(hero.uSkillPoints, points + 5);
+    EXPECT_EQ(pParty->GetPlayingTime(), expected);
+    EXPECT_LT(pParty->GetGold(), 10000);
+}

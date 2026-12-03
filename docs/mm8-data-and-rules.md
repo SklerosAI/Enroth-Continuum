@@ -206,6 +206,14 @@ column, so a Spell Shop gets type 14, the Elemental Guild's. Spell Shop rows hav
 code divides by. No enter-house record in the 62 MM8 event scripts names a Spell Shop house, read with MM7's record
 layout for that opcode.
 
+MM8 level training at `0x4B5A92` advances whole minutes: the native wait to 5 am, another four hours and seven
+training days. Its helper at `0x4948F7` chooses the following dawn from 5 am onward and subtracts the current minute.
+Sub-minute clock ticks remain intact. The per-visit maximum of occupied members' trained-level counts decides when
+another week is charged. Other members catching up within that visit consume gold without advancing the clock.
+[Training.cpp](../src/GUI/UI/Houses/Training.cpp) uses the title-owned minute rule for MM8 and retains MM7's exact
+clock and venue shifts. Entry, quotes, refusal and week ownership have focused input coverage in
+[the training tests](../test/Bin/GameTest/GameTests_MM8Houses.cpp).
+
 Both titles read their executable through [PeImage](../src/Library/Pe/PeImage.h), a reader by virtual address.
 `mm8::decodeClassRules` in [MM8ClassRules.h](../src/Engine/MM8/MM8ClassRules.h) reads the class tables above, HP
 and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of-range starting-skill and mastery

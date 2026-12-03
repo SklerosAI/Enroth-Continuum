@@ -355,6 +355,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Bounties.DISABLED_MonthRolloverCapture" ||
                filter == "MM8NativeHunt.DISABLED_DeliveryPartyCapture" ||
                filter == "MM8Temple.DISABLED_SelectedHealingCapture" ||
+               filter == "MM8Training.DISABLED_TrainingCapture" ||
                filter == "MM8Taverns.DISABLED_NativeRoomClockCapture" ||
                filter == "MM8Taverns.DISABLED_FoodPurchaseCapture" ||
                filter == "MM8Transport.DISABLED_PaidDepartureCapture" ||

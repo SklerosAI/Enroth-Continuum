@@ -1314,6 +1314,22 @@ refusals, style and scoped clang-tidy pass without skips. Runtime behavior outsi
 Full native-family, registered-custom, imported-save and platform acceptance remain open. Installed apps and live
 profiles are unchanged.
 
+## Native level-training transactions
+
+MM8 level training now preserves its original whole-minute duration and sub-minute clock remainder. The five
+original outdoor training halls pass authored door input, displayed-price payment, exact-gold acceptance and
+insufficient experience, insufficient gold and level-cap refusal. Two occupied members train through two shared
+weeks in one visit. Leaving and re-entering starts another week, and crossing level ten grants six skill points.
+The original delivery quest supplies the companion. Door placement, experience, levels, funds, wounds, protection
+and the clocks remain explicit fixtures. Full class/service combinations and walked campaign acquisition remain open.
+
+The three new MM8 training checks and existing training case pass through the regular-suite guard, alongside the
+three MM7 baseline controls, an exact-clock/Mount Nighon venue control, one MM6 training control and ten service-rule
+units, without failures or skips. The training capture passes when explicitly enabled. Three hidden frames are
+inspected. Style and changed-line clang-tidy pass. Full suites and training-specific fresh-process continuation
+remain for their integration/acceptance boundaries. This source batch changes no persistence layout or owner.
+Installed helpers and live profiles remain unchanged.
+
 ## Native inn clock and rest screen
 
 MM8 paid rooms now use the original minute-based clock and 5 am cutoff, waking at 6 am without MM7's

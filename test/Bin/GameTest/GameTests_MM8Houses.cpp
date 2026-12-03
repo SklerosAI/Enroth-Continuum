@@ -1,12 +1,21 @@
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <cstdlib>
+#include <functional>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8BountyTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/Resources/ResourceManager.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -188,4 +197,220 @@ GAME_TEST(MM8Houses, TavernRoom) {
     EXPECT_EQ(goldTape, tape(200, 190, 188));
     EXPECT_EQ(dayTape, tape(0, 1));
     EXPECT_EQ(reputationTape, tape(0, -1));
+}
+
+static void openTrainingHall(EngineController &game, std::string_view map, HouseId house) {
+    pack_test::enterOutdoorHouse(game, map, house);
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+}
+
+static std::string trainingOffer() {
+    const auto button = std::ranges::find(pDialogueWindow->vButtons, "HouseDialogue_Option0", &GUIButton::id);
+    if (button == pDialogueWindow->vButtons.end())
+        throw Exception("No training offer");
+    return (*button)->label;
+}
+
+static int trainingQuotedPrice() {
+    const std::string offer = trainingOffer();
+    const auto lastDigit = offer.find_last_of("0123456789");
+    if (lastDigit == std::string::npos)
+        throw Exception("Training offer has no price");
+    const auto firstDigit = offer.find_last_not_of("0123456789", lastDigit);
+    if (firstDigit == std::string::npos)
+        throw Exception("Training offer has no price delimiter");
+    int price = 0;
+    const auto parsed = std::from_chars(offer.data() + firstDigit + 1, offer.data() + lastDigit + 1, price);
+    if (parsed.ec != std::errc() || price <= 0)
+        throw Exception("Training offer has an invalid price");
+    return price;
+}
+
+static void trainSelectedMember(EngineController &game) {
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+static void checkParallelTraining(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                   const std::function<void(const char *)> &capture = {}) {
+    // Original training uses whole minutes and shares each training week across the occupied party for this visit.
+    createHero(game, CLASS_MM8_TROLL);
+    bounty_test::recruitDeliveryCleric(game);
+    if (capture)
+        engine->config->debug.NoVideo.setValue(false);
+    openTrainingHall(game, "out01.odm", static_cast<HouseId>(89));
+    auto &hero = pParty->pCharacters[0];
+    auto &cleric = pParty->pCharacters[1];
+    // Explicit progression, wounds, clock and balance fixtures isolate the native training transaction.
+    for (auto &member : pParty->pCharacters) {
+        member.uLevel = 1;
+        member.experience = 3000;
+        member.health = 1;
+        member.mana = 0;
+    }
+    pParty->SetGold(100);
+    pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) +
+        Duration::fromHours(11) + Duration::fromMinutes(37) + 17_ticks;
+    const Time before = pParty->GetPlayingTime();
+    const auto points = std::array{hero.uSkillPoints, cleric.uSkillPoints};
+    const auto food = pParty->GetFood();
+    auto levels = tapes.custom([] {
+        std::vector<int> result;
+        for (const auto &member : pParty->pCharacters)
+            result.push_back(member.uLevel);
+        return result;
+    });
+    auto times = tapes.custom([] { return pParty->GetPlayingTime(); });
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    EXPECT_EQ(trainingOffer(), localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, 10));
+    if (capture)
+        capture("offer");
+    trainSelectedMember(game);
+    const Time firstWeek = before + Duration::fromMinutes(11363);
+    EXPECT_EQ(pParty->GetPlayingTime(), firstWeek);
+    EXPECT_EQ(pParty->GetPlayingTime().toCivilTime().hour, 9);
+    EXPECT_EQ(pParty->GetPlayingTime().toDurationSinceSilence().ticks() % Duration::fromMinutes(1).ticks(), 17);
+    EXPECT_EQ(hero.uSkillPoints, points[0] + 5);
+    EXPECT_EQ(hero.health, hero.GetMaxHealth());
+    EXPECT_EQ(cleric.health, cleric.GetMaxHealth());
+    if (capture)
+        capture("trained");
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    const int companionFirstPrice = trainingQuotedPrice();
+    trainSelectedMember(game);
+    EXPECT_EQ(pParty->GetPlayingTime(), firstWeek);
+    EXPECT_EQ(cleric.uSkillPoints, points[1] + 5);
+    EXPECT_EQ(pParty->GetGold(), 90 - companionFirstPrice);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    const int heroSecondPrice = trainingQuotedPrice();
+    trainSelectedMember(game);
+    const Time secondWeek = firstWeek + Duration::fromDays(8);
+    EXPECT_EQ(pParty->GetPlayingTime(), secondWeek);
+    EXPECT_EQ(hero.uSkillPoints, points[0] + 10);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    const int companionSecondPrice = trainingQuotedPrice();
+    trainSelectedMember(game);
+    EXPECT_EQ(pParty->GetPlayingTime(), secondWeek);
+    EXPECT_EQ(pParty->GetGold(), 90 - companionFirstPrice - heroSecondPrice - companionSecondPrice);
+    EXPECT_EQ(pParty->GetFood(), food);
+    EXPECT_EQ(levels, tape({1, 1}, {2, 1}, {2, 2}, {3, 2}, {3, 3}));
+    EXPECT_EQ(times, tape(before, firstWeek, secondWeek));
+    if (capture)
+        capture("party");
+}
+
+GAME_TEST(MM8Training, NativeMinuteClockAndParallelMemberWeeks) {
+    checkParallelTraining(game, test, tapes);
+}
+
+GAME_TEST(MM8Training, AuthoredHallQuotesChargeExactlyAndRefuseExperienceGoldAndCap) {
+    // Every original outdoor training hall accepts its displayed price and rejects incomplete prerequisites atomically.
+    createHero(game, CLASS_MM8_TROLL);
+    engine->config->debug.NoDamage.setValue(true); // Protection and door placement are fixtures, not walked acquisition.
+    std::map<HouseId, std::string> halls;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        const auto &file = pMapTable->pInfos[map].fileName;
+        if (!file.ends_with(".odm"))
+            continue;
+        auto events = EvtProgram::load(engine->resources()->eventsData(file.substr(0, file.size() - 4) + ".evt"), GameTitle::MM8);
+        for (auto trigger : events.enumerateTriggers(EVENT_SpeakInHouse)) {
+            const HouseId house = events.instruction(trigger.eventId, trigger.eventStep).data.house_id;
+            if (houseTable[house].uType == HOUSE_TYPE_TRAINING_GROUND)
+                halls.emplace(house, file);
+        }
+    }
+    ASSERT_EQ(halls.size(), 5);
+    for (const auto &[house, map] : halls) {
+        SCOPED_TRACE(std::to_underlying(house));
+        openTrainingHall(game, map, house);
+        auto &hero = pParty->pCharacters[0];
+        hero.uLevel = 1;
+        hero.experience = 999;
+        pParty->SetGold(10000);
+        game.tick();
+        const Time before = pParty->GetPlayingTime();
+        const auto points = hero.uSkillPoints;
+        trainSelectedMember(game);
+        EXPECT_EQ(hero.uLevel, 1);
+        EXPECT_EQ(hero.uSkillPoints, points);
+        EXPECT_EQ(pParty->GetGold(), 10000);
+        EXPECT_EQ(pParty->GetPlayingTime(), before);
+        hero.experience = 1000;
+        game.tick();
+        const std::string offer = trainingOffer();
+        const int price = trainingQuotedPrice();
+        EXPECT_EQ(offer, localization->format(LSTR_TRAIN_TO_LEVEL_D_FOR_D_GOLD, 2, price));
+        pParty->SetGold(price - 1);
+        trainSelectedMember(game);
+        EXPECT_EQ(hero.uLevel, 1);
+        EXPECT_EQ(pParty->GetGold(), price - 1);
+        EXPECT_EQ(pParty->GetPlayingTime(), before);
+        pParty->SetGold(price);
+        trainSelectedMember(game);
+        EXPECT_EQ(hero.uLevel, 2);
+        EXPECT_EQ(hero.uSkillPoints, points + 5);
+        EXPECT_EQ(pParty->GetGold(), 0);
+        EXPECT_GT(pParty->GetPlayingTime(), before);
+        const Time after = pParty->GetPlayingTime();
+        hero.uLevel = mm8::serviceRules().trainingMaxLevels.at(std::to_underlying(house));
+        hero.experience = 1000000000;
+        pParty->SetGold(10000);
+        trainSelectedMember(game);
+        EXPECT_EQ(hero.uLevel, mm8::serviceRules().trainingMaxLevels.at(std::to_underlying(house)));
+        EXPECT_EQ(pParty->GetGold(), 10000);
+        EXPECT_EQ(pParty->GetPlayingTime(), after);
+    }
+}
+
+GAME_TEST(MM8Training, ReentryResetsWeeksAndTenthLevelGrantsSixSkillPoints) {
+    // Leaving a training hall starts a new paid week, and native level ten grants six skill points.
+    createHero(game, CLASS_MM8_TROLL);
+    openTrainingHall(game, "out02.odm", static_cast<HouseId>(90));
+    auto &hero = pParty->pCharacters[0];
+    hero.uLevel = 9;
+    hero.experience = 45000;
+    pParty->SetGold(10000);
+    pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) +
+        Duration::fromHours(4) + Duration::fromMinutes(30) + 17_ticks;
+    const auto points = hero.uSkillPoints;
+    const Time before = pParty->GetPlayingTime();
+    trainSelectedMember(game);
+    EXPECT_EQ(hero.uLevel, 10);
+    EXPECT_EQ(hero.uSkillPoints, points + 6);
+    const Time after = before + Duration::fromMinutes(10350);
+    EXPECT_EQ(pParty->GetPlayingTime(), after);
+    openTrainingHall(game, "out02.odm", static_cast<HouseId>(90));
+    hero.experience = 55000;
+    const Time reentered = pParty->GetPlayingTime();
+    EXPECT_EQ(reentered.toCivilTime().hour, 9);
+    EXPECT_EQ(reentered.toCivilTime().minute, 0);
+    trainSelectedMember(game);
+    EXPECT_EQ(hero.uLevel, 11);
+    EXPECT_EQ(hero.uSkillPoints, points + 12);
+    EXPECT_EQ(pParty->GetPlayingTime(), reentered + Duration::fromDays(8));
+}
+
+GAME_TEST(MM8Training, DISABLED_TrainingCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_TRAINING_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    checkParallelTraining(game, test, tapes, [&](const char *name) {
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    });
 }

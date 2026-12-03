@@ -35,6 +35,7 @@ static constexpr std::string_view mm8ProfileVerifyFilter = "MM8SessionPersistenc
 static constexpr std::string_view mm8CustomProfileWriteFilter = "MM8CustomProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8CustomProfileReadFilter = "MM8CustomProfile.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8CustomProfileVerifyFilter = "MM8CustomProfile.DISABLED_VerifyRetainedProfile";
+static constexpr std::string_view mm8CustomProfileCaptureFilter = "MM8CustomProfile.DISABLED_CaptureRetainedInspection";
 static constexpr std::string_view mm8ClassProfileWriteFilter = "MM8ClassProfile.DISABLED_WriteProfile";
 static constexpr std::array<std::string_view, 7> mm8ClassProfileFilters = {
     mm8ClassProfileWriteFilter, "MM8ClassProfile.DISABLED_ReloadProfile", "MM8ClassProfile.DISABLED_VerifyRetainedProfile",
@@ -345,6 +346,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Cannons.DISABLED_ActualNativeCannonInFlightCapture" ||
                filter == "MM8ScopedPromotions.DISABLED_AuthoredPromotionReplyAndRegisteredSheetCapture" ||
                filter == "MM8CustomRecruits.DISABLED_ConfiguredClassPreviewCapture" ||
+               filter == mm8CustomProfileCaptureFilter ||
                filter == "MM8NativePromotions.DISABLED_NativeLichPromotionCapture" ||
                filter == "MM8ClericPromotions.DISABLED_ClericPromotionCapture" ||
                filter == "MM8TrollPromotions.DISABLED_TrollPromotionCapture" ||
@@ -650,9 +652,10 @@ int platformMain(int argc, char **argv) {
         const bool cannonMm8Profile = std::ranges::find(mm8CannonProfileFilters, filter) != mm8CannonProfileFilters.end();
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
-        const bool appearanceCapture = filter == mm8AppearanceProfileCaptureFilter;
+        const bool profileCapture = filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter;
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
-            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile || classMm8Profile || scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
+            filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
+            scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
         const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
@@ -666,7 +669,7 @@ int platformMain(int argc, char **argv) {
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 ||
-                (appearanceCapture ? !opts.offscreenCapture || opts.headless : !opts.headless || opts.offscreenCapture) || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
+                (profileCapture ? !opts.offscreenCapture || opts.headless : !opts.headless || opts.offscreenCapture) || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
                 throw Exception("MM8 disposable profile requires its exact isolated disabled native save/reload filter.");
             opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter, customMm8Profile,
                 classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back(),

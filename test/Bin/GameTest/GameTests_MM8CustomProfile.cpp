@@ -1,14 +1,18 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -23,7 +27,10 @@
 #include "Engine/Snapshots/MM8SessionBacking.h"
 
 #include "GUI/GUIProgressBar.h"
+#include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UISaveLoad.h"
 
@@ -172,6 +179,7 @@ static void assertCustomProfileState(const Party &party, bool customOnly) {
     EXPECT_EQ(first.mana, 0);
     EXPECT_EQ(first.experience, 24000);
     EXPECT_EQ(first.uSkillPoints, 37u);
+    EXPECT_EQ(first.mm8Biography, "Retained Alpha history survives changed defaults.");
     EXPECT_EQ(static_cast<uint16_t>(first.sResFireBase), 0xC123u);
     EXPECT_EQ(static_cast<uint16_t>(first.sResFireBonus), 0xA123u);
     EXPECT_EQ(first.mm8RosterReceiptBit, 0);
@@ -244,6 +252,7 @@ GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
     alpha.mana = 0;
     alpha.experience = 24000;
     alpha.uSkillPoints = 37;
+    alpha.mm8Biography = "Retained Alpha history survives changed defaults.";
     alpha.sResFireBase = static_cast<int16_t>(0xC123);
     alpha.sResFireBonus = static_cast<int16_t>(0xA123);
     auto item = mm8::addItemById(&alpha.inventory, static_cast<ItemId>(1));
@@ -277,11 +286,100 @@ GAME_TEST(MM8CustomProfile, DISABLED_WriteProfile) {
     EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
 }
 
+static void inspectRetainedCustomProfile(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                        const char *captureStem = nullptr) {
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    assertCustomProfileState(*pParty, false);
+    const auto *inn = window_SpeakInHouse.get();
+    const int selected = pParty->activeCharacterIndex();
+    const auto offer = std::ranges::find_if(window_SpeakInHouse->vButtons, [](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_Offer") && button->label == "Retained Alpha";
+    });
+    ASSERT_NE(offer, window_SpeakInHouse->vButtons.end());
+    const auto id = (*offer)->id;
+    game.pressGuiButton(id);
+    game.tick();
+    game.pressGuiButton("MM8Inn_Inspect");
+    game.tick();
+    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(record, nullptr);
+    ASSERT_NE(record->displayedCharacter(), nullptr);
+    EXPECT_NE(record->displayedCharacter(), &pParty->pCharacters.rosterAt(50));
+    EXPECT_EQ(record->displayedCharacter()->name, "Retained Alpha");
+    EXPECT_EQ(record->displayedCharacter()->uLevel, 6);
+    EXPECT_EQ(record->displayedCharacter()->health, 17);
+    EXPECT_EQ(record->displayedCharacter()->uSkillPoints, 37u);
+    EXPECT_EQ(record->displayedCharacter()->mm8Biography, "Retained Alpha history survives changed defaults.");
+    EXPECT_EQ(record->displayedCharacterId(), 50);
+    const auto capture = [&](const char *name) {
+        if (!captureStem)
+            return;
+        const auto path = fmt::format("{}-{}.png", captureStem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    capture("stats");
+    game.pressGuiButton("CharacterWindow_Skills");
+    game.tick();
+    game.pressGuiButton("CharacterWindow_Inventory");
+    game.tick();
+    const auto item = record->displayedCharacter()->inventory.entry(2);
+    ASSERT_TRUE(item);
+    ASSERT_TRUE(item->mm8RawRecord);
+    EXPECT_EQ(item->maxCharges, 17);
+    EXPECT_EQ(item->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0xA5);
+    game.pressAndReleaseButton(BUTTON_LEFT, {16, 40});
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    capture("inventory");
+    game.pressGuiButton("CharacterWindow_Awards");
+    game.tick();
+    auto texts = tapes.drawnTexts();
+    test.startTaping();
+    game.pressGuiButton("MM8Inspect_Biography");
+    game.tick();
+    std::string biography;
+    for (const auto &line : texts.back())
+        if (line.position.x == 16 && line.position.y >= 64 && line.position.y < 326) {
+            if (!biography.empty())
+                biography += ' ';
+            biography += line.text;
+        }
+    EXPECT_EQ(biography, "Retained Alpha history survives changed defaults.");
+    capture("biography");
+    game.pressGuiButton("MM8Inspect_Spells");
+    game.tick();
+    capture("spells");
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(window_SpeakInHouse.get(), inn);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    assertCustomProfileState(*pParty, false);
+    game.goToGame();
+}
+
+GAME_TEST(MM8CustomProfile, DISABLED_CaptureRetainedInspection) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_RELOADED_INSPECTION_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    assertCustomProfileProvider(true);
+    loadCustomProfile(game, "save000.mm8");
+    inspectRetainedCustomProfile(game, test, tapes, stem);
+    assertCustomProfilePacket("save000.mm8", false);
+}
+
 GAME_TEST(MM8CustomProfile, DISABLED_ReloadProfile) {
     assertCustomProfileProvider(true);
     loadCustomProfile(game, "save000.mm8");
     assertCustomProfileState(*pParty, false);
     EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
+    inspectRetainedCustomProfile(game, test, tapes);
     // Explicit custom-only occupied-order fixture, preserving the same two retained bodies and all native records.
     game.runGameRoutine([&] {
         pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{51, 50});

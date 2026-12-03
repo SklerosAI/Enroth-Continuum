@@ -1283,6 +1283,19 @@ skips. The exact capture, ten-phase appearance-file gate, style and scoped clang
 family, custom, imported-save, persistent inspection and platform acceptance remain open. Item transfers during
 inspection remain separate work. Installed apps and live profiles are unchanged.
 
+The retained-custom follow-up checks ordinary dismissal, inspection and rehire without another fee or lost state.
+A separate four-process native-profile fixture writes the retained body, changes the external recruit defaults
+and instance ordering, loads and inspects the inactive record, then resaves and verifies a custom-only party order.
+The viewed name, level, wounds, skill points, biography and opaque inventory backing come from the saved body.
+Inspection preserves occupied selection and the original records, and its capture process leaves saved bytes
+unchanged. The fixture uses native classes and art with explicit retained-state setup and authored Inn door input.
+It does not establish campaign acquisition or original-native import acceptance.
+
+Four fresh loaded-record captures pass visual review. All 439 regular MM8 tests, four profile phases, eight CLI
+refusals, style and scoped clang-tidy pass without skips. Runtime behavior outside the test harness is unchanged.
+Full native-family, registered-custom, imported-save and platform acceptance remain open. Installed apps and live
+profiles are unchanged.
+
 ## Source
 
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),

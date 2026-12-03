@@ -270,6 +270,19 @@ scroll position, Fire, Dragon Ability and its spell hint. Capture reservation mu
 `MM8Spellbook.RacialSpellHelpUsesTheDisplayedSchoolInsteadOfTheLegacyMagicPage` checks ordinary active-character
 racial help, unchanged mana and the native 460-pixel spell-popup width.
 
+`MM8CustomRecruits.ExternalDefinitionsHireDismissAndRehireOneRetainedBody` also inspects the dismissed custom
+record before rehiring it. The ordinary `MM8CustomProfile` writer, reader and retained-resave processes preserve
+a retained biography and opaque item backing. The reader inspects the inactive custom body after a fresh load,
+with changed definition defaults and an inserted instance, before saving the separate custom-only occupied order.
+
+The exact `MM8CustomProfile.DISABLED_CaptureRetainedInspection` filter admits hidden GL with its marked disposable
+profile and ordinary startup recruit manifest. `MM8_RELOADED_INSPECTION_CAPTURE_STEM` writes Stats, Inventory,
+Biography and spellbook frames. It uses the loaded retained record and does not replace resources or character
+state for the capture. This filter requires `--offscreen-gl`, `--mm8-disposable-profile`, explicit data and
+`--gtest_also_run_disabled_tests`. Wildcards, combined filters, headless capture, absent/unmarked profiles and
+another title refuse before test execution. Native imports, registered custom forms and full family acceptance
+remain separate.
+
 The exact `MM8AppearanceProfile` disabled modes exercise ordinary appearance files across processes. `WriteProfile`,
 `ContinueProfile`, `VerifyRetainedProfile`, `RefuseRequiredProvider` and `RefuseRenderedFit` use the protected headless
 profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that marked profile and writes the retained

@@ -311,8 +311,10 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 - [ ] **INN-05** Exercise every active position and empty position with parties of one through five members.
 - [ ] **INN-06** Complete full inactive-character inspection across stats, skills, spells, inventory, biography,
   awards and conditions.
-  Retained native offers have a read-only copied record with all these views and stale-owner controls. Full native
-  family, custom, imported-save, reload and platform acceptance remain open. Item transfers remain separate work.
+  Retained native and custom offers have a read-only copied record with all these views and stale-owner controls.
+  A custom native-profile fixture checks inspection after fresh load with changed definitions, and ordinary custom
+  dismissal/inspection/rehire retains the same body. Full native-family, registered-custom, imported-save and
+  platform acceptance remain open. Item transfers remain separate work.
 - [ ] **INN-07** Verify native Inn offer pages, selection, scrolling, hire, dismiss and rehire behavior.
 - [ ] **INN-08** Verify fees, eligibility and ownership change once, with no charge or lost character on refusal.
 - [ ] **INN-09** Keep selection, recovery, turn queues and delayed casts valid when membership or order changes.

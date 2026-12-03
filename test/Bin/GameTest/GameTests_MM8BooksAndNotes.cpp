@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <ranges>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/AutonoteTable.h"
+#include "Engine/Tables/HistoryTable.h"
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -52,6 +54,11 @@ static void expectTurnsThereAndBack(const std::vector<int> &turns) {
     const std::vector<int> outbound(turns.begin(), turns.begin() + (turns.size() + 1) / 2);
     EXPECT_TRUE(std::ranges::is_sorted(outbound));
     EXPECT_TRUE(std::ranges::equal(turns, turns | std::views::reverse));
+}
+
+static AccessibleVector<SoundId> bookSounds(const TestMultiTape<SoundId> &sounds) {
+    // A tape keeps one entry for a run of frames that play the same sounds, so a run of page turns reads as one turn.
+    return sounds.flatten().filter([](SoundId id) { return id == kMM8OpenBook || id == kMM8CloseBook; });
 }
 
 static WindowType openBook() {
@@ -144,8 +151,7 @@ GAME_TEST(MM8BooksAndNotes, QuestPagesStopAtTheFirstAndLastPage) {
     EXPECT_TRUE(std::ranges::is_sorted(outbound));
     EXPECT_TRUE(std::ranges::equal(turns, turns | std::views::reverse));
     EXPECT_TRUE(text.flatten().contains(entries.back()));
-    EXPECT_EQ(sounds.flatten().count(kMM8OpenBook), turns.size()); // Opening the book, then every turn there and back.
-    EXPECT_EQ(sounds.flatten().count(kMM8CloseBook), 1u);
+    EXPECT_EQ(bookSounds(sounds), tape(kMM8OpenBook, kMM8OpenBook, kMM8OpenBook, kMM8CloseBook)); // Opening, the turns there and the turns back.
     EXPECT_TRUE(textures.contains([](const AccessibleVector<std::string> &frame) {
         return frame.containsAll("irbgrnd", "irt01b", "irt02r");
     }));
@@ -229,6 +235,7 @@ GAME_TEST(MM8BooksAndNotes, NotePagesStopAtTheFirstAndLastPageOfEveryCategory) {
         for (AutonoteType type : kNoteCategories)
             grantNotesOfCategory(type, pAutonoteTxt.size()); // Every note, so that the categories have several pages.
     });
+    game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_N);
     game.tick();
     game.pressGuiButton(kNoteTabs.front());
@@ -258,7 +265,7 @@ GAME_TEST(MM8BooksAndNotes, NotePagesStopAtTheFirstAndLastPageOfEveryCategory) {
         return first < 0 ? -1 : static_cast<int>(std::ranges::upper_bound(firsts, first) - firsts.begin()) - 1;
     };
     EXPECT_EQ(pages.map(categoryOf).unique(), tape(0, 1, 2, 3, 4, 5, -1));
-    size_t turnCount = 0;
+    AccessibleVector<SoundId> turnSounds;
     for (int category = 0; category < static_cast<int>(kNoteCategories.size()); ++category) {
         SCOPED_TRACE(kNoteTabs[category]);
         const auto turns = pages.filter([&](int first) { return categoryOf(first) == category; });
@@ -266,8 +273,88 @@ GAME_TEST(MM8BooksAndNotes, NotePagesStopAtTheFirstAndLastPageOfEveryCategory) {
         EXPECT_EQ(turns.front(), firsts[category]);
         expectTurnsThereAndBack(std::vector<int>(turns.begin(), turns.end()));
         EXPECT_TRUE(text.flatten().contains(entries[firsts[category + 1] - 1]));
-        turnCount += turns.size() - 1;
+        if (turns.size() > 1) {
+            turnSounds.push_back(kMM8OpenBook); // The turns there.
+            turnSounds.push_back(kMM8OpenBook); // The turns back.
+        }
     }
-    EXPECT_EQ(sounds.flatten().count(kMM8OpenBook), turnCount); // Every turn there and back, the book was opened before taping.
-    EXPECT_EQ(sounds.flatten().count(kMM8CloseBook), 1u);
+    turnSounds.push_back(kMM8CloseBook);
+    EXPECT_EQ(bookSounds(sounds), turnSounds); // The book was opened before taping.
+}
+
+GAME_TEST(MM8BooksAndNotes, HistoryPagesStopAtTheFirstAndLastPage) {
+    // The history book turns to its last page and back to its first, and its page tabs do nothing past either end.
+    createClassProfileHero(game);
+    std::vector<std::string> titles;
+    for (size_t i = 0; i + 1 < pHistoryTable->historyLines.size(); ++i) {
+        const HistoryData &line = pHistoryTable->historyLines[i + 1]; // Event time i dates history line i + 1.
+        if (!line.pText.empty()) {
+            ASSERT_FALSE(line.pPageTitle.empty()) << i;
+            titles.push_back(line.pPageTitle);
+        }
+    }
+    ASSERT_GT(titles.size(), 1u);
+    game.runGameRoutine([] {
+        for (size_t i = 0; i + 1 < pHistoryTable->historyLines.size(); ++i)
+            if (!pHistoryTable->historyLines[i + 1].pText.empty())
+                pParty->PartyTimes.HistoryEventTimes[i] = pParty->GetPlayingTime(); // Every entry, so that the book has several pages.
+    });
+
+    auto book = tapes.custom(openBook);
+    auto drawn = tapes.drawnTexts();
+    auto titleLines = tapes.titleLines();
+    auto textures = tapes.hudTextures();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_T);
+    game.tick();
+    game.pressGuiButton("HistoryBook_PreviousPage");
+    game.tick();
+    size_t outbound = 0;
+    while (true) {
+        const size_t frames = drawn.size();
+        game.pressGuiButton("HistoryBook_NextPage");
+        game.tick();
+        if (drawn.size() == frames)
+            break; // Nothing new was drawn, the book stayed on its last page.
+        ASSERT_LT(++outbound, 100u);
+    }
+    for (size_t press = 0; press <= outbound; ++press) {
+        game.pressGuiButton("HistoryBook_PreviousPage");
+        game.tick();
+    }
+    game.pressGuiButton("HistoryBook_Close");
+    game.tick();
+
+    EXPECT_EQ(book, tape(WINDOW_NULL, WINDOW_JOURNAL_BOOK, WINDOW_NULL));
+    const auto pages = drawn.map([](const AccessibleVector<DrawnText> &frame) {
+        for (const DrawnText &text : frame)
+            if (text.position == Pointi(1, 0)) // MM8 draws the page one pixel into its frame, 0x4CFD4C.
+                return text.text;
+        return std::string();
+    }).unique();
+    ASSERT_EQ(pages.size(), 2 * outbound + 3);
+    EXPECT_EQ(pages.front(), "");
+    EXPECT_EQ(pages.back(), "");
+    const std::vector<std::string> turns(pages.begin() + 1, pages.end() - 1);
+    const std::set<std::string> distinct(turns.begin(), turns.begin() + outbound + 1);
+    EXPECT_EQ(distinct.size(), outbound + 1);
+    EXPECT_FALSE(distinct.contains(""));
+    EXPECT_TRUE(std::ranges::equal(turns, turns | std::views::reverse));
+
+    const auto historyTitles = titleLines.flatten().filter([&](const DrawnLine &line) { return std::ranges::find(titles, line.text) != titles.end(); });
+    std::vector<std::string> expectedTitles = titles;
+    expectedTitles.insert(expectedTitles.end(), titles.rbegin() + 1, titles.rend());
+    const auto shownTitles = historyTitles.map([](const DrawnLine &line) { return line.text; }).unique();
+    EXPECT_EQ(std::vector<std::string>(shownTitles.begin(), shownTitles.end()), expectedTitles);
+    EXPECT_FALSE(historyTitles.contains([](const DrawnLine &line) { return line.position.y != 55 || line.color != colorTable.Black; }));
+
+    EXPECT_EQ(bookSounds(sounds), tape(kMM8OpenBook, kMM8OpenBook, kMM8OpenBook, kMM8CloseBook)); // Opening, the turns there and the turns back.
+    EXPECT_TRUE(textures.contains([](const AccessibleVector<std::string> &frame) {
+        return frame.containsAll("irbgrnd", "irb-3", "irt01r", "irt02r");
+    }));
+    const auto drawnTextures = textures.flatten();
+    EXPECT_TRUE(drawnTextures.containsAll("irt01b", "irt02b"));
+    EXPECT_FALSE(drawnTextures.containsAny("sbplayrnot", "tab-an-6a", "tab-an-6b", "tab-an-7a", "tab-an-7b"));
 }

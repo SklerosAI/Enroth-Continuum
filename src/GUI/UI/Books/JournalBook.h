@@ -13,4 +13,5 @@ struct GUIWindow_JournalBook : public GUIWindow_Book {
     int _currentIdx = 0;
     std::vector<int> _journalIdx;
     std::vector<int> _journalEntryPage;
+    GraphicsImage *_mm8Header = nullptr;
 };

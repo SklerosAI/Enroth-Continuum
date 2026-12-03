@@ -95,6 +95,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_KeyBindings.cpp
         GameTests_MM8Saves.cpp
         GameTests_MM8ItemWire.cpp
+        GameTests_MM8ChestTransactions.cpp
         GameTests_MM8ItemLifecycle.cpp
         GameTests_MM8ItemProducers.cpp
         GameTests_MM8ItemUse.cpp

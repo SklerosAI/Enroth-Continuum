@@ -1,0 +1,341 @@
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <numbers>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "Testing/Game/GameTest.h"
+#include "MM8ProfileTestHelpers.h"
+
+#include "Engine/Engine.h"
+#include "Engine/Graphics/Indoor.h"
+#include "Engine/Graphics/Outdoor.h"
+#include "Engine/Objects/Chest.h"
+#include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Objects/SpriteObject.h"
+#include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Tables/ChestTable.h"
+#include "Engine/Tables/MapTable.h"
+
+#include "GUI/GUIWindow.h"
+#include "GUI/UI/UIChest.h"
+
+#include "Utility/Exception.h"
+
+static constexpr ItemId kPowerStone = static_cast<ItemId>(618); // MM8's Power Stone, authored in Dagger Wound chest 0.
+static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
+static constexpr int kTempleChest = 4; // Trapped, and the temple's lock is 1.
+
+static void openDaggerWoundChest(EngineController &game) {
+    // Clicks the chest next to the hero's starting point, which opens chest 0.
+    game.teleportTo(engine->_currentLoadedMapId, Vec3f(-19512 + 300, 4872, 640), 180);
+    game.pointMouseAtFace(3391);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+}
+
+static void clickChestCell(EngineController &game, int chestId, Pointi cell) {
+    game.pressAndReleaseButton(BUTTON_LEFT, chestTable[vChests[chestId].chestTypeId].inventoryOffset + cell * 32 + Pointi(16, 16));
+    game.tick();
+}
+
+static Pointi firstGridCell(int chestId, bool gold) {
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && entry->isGold() == gold)
+            return entry.geometry().topLeft();
+    throw Exception("Chest {} shows no {} on its grid", chestId, gold ? "gold" : "item");
+}
+
+static Pointi otherGridCell(int chestId, ItemId skip) {
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (entry.zone() == INVENTORY_ZONE_GRID && entry->itemId != skip)
+            return entry.geometry().topLeft();
+    throw Exception("Chest {} shows nothing else on its grid", chestId);
+}
+
+static int chestCount(int chestId, ItemId id) {
+    return std::ranges::distance(vChests[chestId].inventory.entries(id));
+}
+
+static int packCount(ItemId id) {
+    return std::ranges::distance(pParty->pCharacters[0].inventory.entries(id));
+}
+
+static int chestGold(int chestId) {
+    int result = 0;
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        if (entry->isGold())
+            result += entry->goldAmount;
+    return result;
+}
+
+static int chestWindow() {
+    return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->chestId() : -1;
+}
+
+static std::vector<int> chestContents(int chestId) {
+    // The chest's flags, then every item with its grid cell.
+    std::vector<int> result = {std::to_underlying(vChests[chestId].flags)};
+    for (InventoryEntry entry : vChests[chestId].inventory.entries())
+        result.insert(result.end(), {std::to_underlying(entry->itemId), entry.geometry().x, entry.geometry().y});
+    return result;
+}
+
+static std::vector<int> contentIds(const std::vector<int> &contents) {
+    std::vector<int> result;
+    for (size_t i = 1; i < contents.size(); i += 3)
+        result.push_back(contents[i]);
+    std::ranges::sort(result);
+    return result;
+}
+
+static std::vector<int> packIds() {
+    std::vector<int> result;
+    for (InventoryEntry entry : pParty->pCharacters[0].inventory.entries())
+        result.push_back(std::to_underlying(entry->itemId));
+    std::ranges::sort(result);
+    return result;
+}
+
+static std::vector<int> removed(const std::vector<int> &before, const std::vector<int> &after) {
+    std::vector<int> result;
+    std::ranges::set_difference(before, after, std::back_inserter(result));
+    return result;
+}
+
+static int trapSprites() {
+    return std::ranges::count_if(pSpriteObjects, [](const SpriteObject &object) {
+        return object.uObjectDescID && object.spriteId >= SPRITE_TRAP_FIRE && object.spriteId <= SPRITE_TRAP_BODY;
+    });
+}
+
+static void standAtEventFace(EngineController &game, int eventId) {
+    // Stands the party in front of a side face that runs the event, facing it.
+    const bool indoor = uCurrentlyLoadedLevelType == LEVEL_INDOOR;
+    const std::vector<BLVFace> &faces = indoor ? pIndoor->faces : pOutdoor->faces;
+    for (const BLVFace &face : faces) {
+        if (face.eventId != eventId || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, face.boundingBox.z1 + 1);
+        if (indoor && pIndoor->GetSector(stand) == 0)
+            continue; // The chest stands against a wall on this side.
+        const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
+        game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
+        return;
+    }
+    throw Exception("No face to stand in front of runs event {}", eventId);
+}
+
+static void pressSpace(EngineController &game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+    game.tick();
+}
+
+static void travel(EngineController &game, int eventId) {
+    // Uses the map exit that runs the event and confirms the trip.
+    standAtEventFace(game, eventId);
+    pressSpace(game);
+    if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+        game.pressGuiButton("Transition_Yes");
+        game.tick();
+    }
+    game.skipLoadingScreen();
+    game.tick();
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) { // The Abandoned Temple's priest greets the party.
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+    }
+}
+
+static void enterAbandonedTemple(EngineController &game) {
+    createClassProfileHero(game);
+    travel(game, 501); // The temple entrance on Dagger Wound Island.
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("d05.blv"));
+    standAtEventFace(game, 85); // Chest 4's event.
+}
+
+GAME_TEST(MM8ChestTransactions, AuthoredItemMovesIntoThePackOnce) {
+    // The Power Stone is authored in the first Dagger Wound chest. A click lifts it onto the cursor and the hero's key
+    // drops it into the pack, and on every frame it is in exactly one of the three places.
+    createClassProfileHero(game);
+    auto chestTape = tapes.custom([] { return chestCount(0, kPowerStone); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto packTape = tapes.custom([] { return packCount(kPowerStone); });
+    auto totalTape = tapes.custom([] {
+        return chestCount(0, kPowerStone) + (pParty->pPickedItem.itemId == kPowerStone) + packCount(kPowerStone);
+    });
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    clickChestCell(game, 0, vChests[0].inventory.find(kPowerStone).geometry().topLeft());
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+
+    EXPECT_EQ(chestTape, tape(1, 0));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL));
+    EXPECT_EQ(packTape, tape(0, 1));
+    EXPECT_EQ(totalTape, tape(1));
+}
+
+GAME_TEST(MM8ChestTransactions, GoldPileGoesToTheParty) {
+    // A click on a gold pile in the first Dagger Wound chest moves its whole amount to the party and puts nothing on
+    // the cursor. The pile is rolled loot from the chest's random markers.
+    createClassProfileHero(game);
+    auto goldTape = tapes.gold();
+    auto chestGoldTape = tapes.custom([] { return chestGold(0); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    clickChestCell(game, 0, firstGridCell(0, true));
+
+    ASSERT_EQ(chestGoldTape.size(), 2);
+    EXPECT_LT(chestGoldTape.delta(), 0);
+    EXPECT_EQ(goldTape.size(), 2);
+    EXPECT_EQ(goldTape.delta(), -chestGoldTape.delta());
+    EXPECT_EQ(heldTape, tape(ITEM_NULL));
+}
+
+GAME_TEST(MM8ChestTransactions, FullPackRefusesTheChestItem) {
+    // A full pack refuses the Power Stone. It stays on the cursor until a click puts it back into the chest, so it is
+    // never lost or doubled. The pack is filled with amber as an explicit fixture, the stone is authored chest content.
+    createClassProfileHero(game);
+    while (mm8::addItemById(&pParty->pCharacters[0].inventory, kAmber)) {}
+    auto chestTape = tapes.custom([] { return chestCount(0, kPowerStone); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto packTape = tapes.custom([] { return packIds(); });
+    auto speechTape = tapes.speeches();
+    auto screenTape = tapes.screen();
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    const Pointi stoneCell = vChests[0].inventory.find(kPowerStone).geometry().topLeft();
+    clickChestCell(game, 0, stoneCell);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1); // Refused, and the hero's pack opens beside the chest.
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    clickChestCell(game, 0, stoneCell);
+
+    EXPECT_EQ(screenTape, tape(SCREEN_GAME, SCREEN_CHEST, SCREEN_CHEST_INVENTORY, SCREEN_CHEST));
+    EXPECT_EQ(chestTape, tape(1, 0, 1));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL));
+    EXPECT_EQ(packTape.size(), 1);
+    EXPECT_CONTAINS(speechTape.flatten(), SPEECH_NO_ROOM);
+}
+
+GAME_TEST(MM8ChestTransactions, HeldItemGoesBackWhenAnotherChestItemIsClicked) {
+    // With an item on the cursor, a click on another chest item puts the held item back into the chest and leaves the
+    // clicked item where it lies.
+    createClassProfileHero(game);
+    auto chestTape = tapes.custom([] { return chestCount(0, kPowerStone); });
+    auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+    auto othersTape = tapes.custom([] {
+        std::vector<int> contents = chestContents(0);
+        std::vector<int> others;
+        for (size_t i = 1; i < contents.size(); i += 3)
+            if (contents[i] != std::to_underlying(kPowerStone))
+                others.insert(others.end(), {contents[i], contents[i + 1], contents[i + 2]});
+        return others;
+    });
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    clickChestCell(game, 0, vChests[0].inventory.find(kPowerStone).geometry().topLeft());
+    clickChestCell(game, 0, otherGridCell(0, kPowerStone));
+
+    EXPECT_EQ(chestTape, tape(1, 0, 1));
+    EXPECT_EQ(heldTape, tape(ITEM_NULL, kPowerStone, ITEM_NULL));
+    EXPECT_EQ(othersTape.size(), 2); // Laid out when the chest opens, then left alone.
+}
+
+GAME_TEST(MM8ChestTransactions, FailedDisarmSetsOffTheTrap) {
+    // A disarm score below twice the map's lock sets the trap off and keeps the chest shut. The trap is then gone and
+    // the next try opens the chest.
+    enterAbandonedTemple(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(1, MASTERY_NOVICE)); // A score of 1.
+    auto stateTape = tapes.custom([] { return std::pair(vChests[kTempleChest].Trapped(), chestWindow()); });
+    auto hpTape = charTapes.hp(0);
+    auto trapTape = tapes.custom([] { return trapSprites(); });
+    auto speechTape = tapes.speeches();
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    pressSpace(game);
+
+    EXPECT_EQ(stateTape, tape(std::pair(true, -1), std::pair(false, -1), std::pair(false, kTempleChest)));
+    EXPECT_EQ(hpTape.size(), 2);
+    EXPECT_LT(hpTape.delta(), 0);
+    EXPECT_EQ(trapTape.front(), 0);
+    EXPECT_EQ(trapTape.max(), 1);
+    EXPECT_MISSES(speechTape.flatten(), SPEECH_TRAP_DISARMED);
+}
+
+GAME_TEST(MM8ChestTransactions, DisarmOpensTheTrappedChest) {
+    // A disarm score of twice the map's lock removes the trap and opens the chest with the first try, without harm.
+    enterAbandonedTemple(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(2, MASTERY_NOVICE)); // A score of 2.
+    auto stateTape = tapes.custom([] { return std::pair(vChests[kTempleChest].Trapped(), chestWindow()); });
+    auto hpTape = charTapes.hp(0);
+    auto trapTape = tapes.custom([] { return trapSprites(); });
+    auto speechTape = tapes.speeches();
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+
+    EXPECT_EQ(stateTape, tape(std::pair(true, -1), std::pair(false, kTempleChest)));
+    EXPECT_EQ(hpTape.size(), 1);
+    EXPECT_EQ(trapTape, tape(0));
+    EXPECT_CONTAINS(speechTape.flatten(), SPEECH_TRAP_DISARMED);
+}
+
+GAME_TEST(MM8ChestTransactions, SprungTrapAndTakenItemStayAfterReturn) {
+    // The hero sets off the temple chest's trap, opens the chest and takes an item into the pack. After leaving the
+    // temple and coming back, the chest opens with the first try, still without that item, and the pack holds it once.
+    enterAbandonedTemple(game);
+    const MapId temple = engine->_currentLoadedMapId;
+    auto chestTape = tapes.custom([=] {
+        return engine->_currentLoadedMapId == temple ? std::optional(chestContents(kTempleChest)) : std::nullopt;
+    });
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    auto packTape = tapes.custom([] { return packIds(); });
+    auto hpTape = charTapes.hp(0);
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game); // The trap goes off.
+    pressSpace(game);
+    clickChestCell(game, kTempleChest, firstGridCell(kTempleChest, false));
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    travel(game, 501); // The temple's exit to the island.
+    travel(game, 501);
+    standAtEventFace(game, 85);
+    pressSpace(game);
+
+    EXPECT_LT(hpTape.min(), hpTape.front());
+    EXPECT_EQ(windowTape, tape(-1, kTempleChest, -1, kTempleChest));
+    ASSERT_EQ(chestTape.size(), 5); // Trapped, sprung and laid out, one item lighter, away on the island, back.
+    EXPECT_EQ(chestTape[0]->front(), std::to_underlying(CHEST_TRAPPED));
+    EXPECT_EQ(chestTape[1]->front(), std::to_underlying(CHEST_ITEMS_PLACED));
+    EXPECT_EQ(chestTape[2]->front(), std::to_underlying(CHEST_ITEMS_PLACED));
+    EXPECT_EQ(chestTape[3], std::nullopt);
+    EXPECT_EQ(chestTape[4], chestTape[2]);
+    ASSERT_EQ(packTape.size(), 2);
+    const std::vector<int> taken = removed(contentIds(*chestTape[1]), contentIds(*chestTape[2]));
+    EXPECT_EQ(taken.size(), 1);
+    EXPECT_EQ(removed(packTape[1], packTape[0]), taken);
+}

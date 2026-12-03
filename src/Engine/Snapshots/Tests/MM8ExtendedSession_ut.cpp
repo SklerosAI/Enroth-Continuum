@@ -597,6 +597,43 @@ static std::string classSessionFileBytes(const std::filesystem::path &file) {
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
 
+UNIT_TEST(MM8ExtendedSession, AdditionalAdmissionRunsAfterStagingAndItsRefusalCannotSelectAnOlderBackup) {
+    ExtendedSessionFixture fixture;
+    auto resources = fixture.resources();
+    const auto native = packetBytes(captureMM8FreshSession(fixture.source(), resources));
+    ClassSessionTestProfile profile;
+    for (int i = 0; i < 2; ++i)
+        mm8::writeSessionFile(GameTitle::MM8, profile.root, "save000.mm8",
+            std::span(reinterpret_cast<const uint8_t *>(native.data()), native.size()), resources);
+    int calls = 0;
+    const auto accept = [&](const MM8StagedSession &staged) {
+        ++calls;
+        EXPECT_EQ(staged.party().pCharacters.rosterSize(), 52);
+    };
+    const auto selected = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources, accept);
+    ASSERT_TRUE(selected);
+    EXPECT_FALSE(selected->fromBackup);
+    EXPECT_EQ(calls, 1);
+    const auto refuse = [&](const MM8StagedSession &) {
+        ++calls;
+        throw mm8::SessionCompatibilityError("Selected provider cannot render this retained body");
+    };
+    EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources, refuse), mm8::SessionCompatibilityError);
+    EXPECT_EQ(calls, 2); // Refused primary only. The equally valid backup is not consulted.
+    EXPECT_EQ(classSessionFileBytes(profile.root / "saves/save000.mm8"), native);
+    EXPECT_EQ(classSessionFileBytes(profile.root / "saves/save000.mm8.bak"), native);
+    {
+        std::ofstream output(profile.root / "saves/save000.mm8", std::ios::binary | std::ios::trunc);
+        output << "broken";
+    }
+    const auto recovered = mm8::readSessionFile(GameTitle::MM8, profile.root, "save000.mm8", resources, accept);
+    ASSERT_TRUE(recovered);
+    EXPECT_TRUE(recovered->fromBackup);
+    EXPECT_EQ(calls, 3); // A malformed primary never reaches the additional admission callback.
+    EXPECT_EQ(classSessionFileBytes(profile.root / "saves/save000.mm8"), "broken");
+    EXPECT_EQ(classSessionFileBytes(profile.root / "saves/save000.mm8.bak"), native);
+}
+
 UNIT_TEST(MM8ExtendedSession, MissingClassOrFutureRequiredCapabilitiesNeverSubstituteTheOlderNativeBackup) {
     ExtendedSessionFixture fixture;
     const auto classes = sessionClasses();

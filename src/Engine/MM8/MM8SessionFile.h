@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -20,6 +21,9 @@ struct SessionFileCandidate {
     bool fromBackup = false;
 };
 
+/** Additional read-only admission after complete detached staging. Required-content refusals must propagate. */
+using SessionCandidateAdmission = std::function<void(const MM8StagedSession &)>;
+
 /**
  * Read-only primary/valid-backup selection for an explicit native .mm8 slot. Returns no candidate when neither
  * file exists; refuses when no existing candidate validates as a complete detached session. Does not repair the
@@ -27,7 +31,7 @@ struct SessionFileCandidate {
  * Matching copied resources remain the caller's responsibility. No startup profile or live load admission.
  */
 std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
-    std::string_view slotName, const MM8SessionResources &resources);
+    std::string_view slotName, const MM8SessionResources &resources, const SessionCandidateAdmission &admit = {});
 
 /**
  * Validates the entire proposed/old/readback session through the shared durable atomic transaction. Explicit MM8

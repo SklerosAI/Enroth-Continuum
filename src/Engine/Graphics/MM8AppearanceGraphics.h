@@ -11,6 +11,8 @@ class Character;
 class GraphicsImage;
 class CharacterInventory;
 struct Item;
+struct Party;
+struct MM8SessionResources;
 
 struct MM8AppearanceGraphicsLayer {
     GraphicsImage *image = nullptr;
@@ -38,6 +40,9 @@ GraphicsImage *registeredMM8InnBust(const Character &character);
 
 /** Validate both body/detail views of a copied candidate inventory without publishing graphics or changing items. */
 void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory);
+
+/** Every retained current registered body, including inactive/additional owners. No frame or world publication. */
+void validateMM8AppearanceParty(const Party &party, const MM8SessionResources &resources);
 
 /** Registered detail input uses the current ring owner or the proposed ring's projected target in an empty slot. */
 ItemSlot registeredMM8RingSlotAt(const Character &character, const Item &heldRing, Pointi relativePoint);

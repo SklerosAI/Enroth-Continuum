@@ -91,6 +91,12 @@ static constexpr std::array<std::string_view, 9> mm8ClassPackProfileFilters = {
     "MM8ClassPackProfile.DISABLED_RefuseMissingProvider", "MM8ClassPackProfile.DISABLED_RefuseMissingForm",
     "MM8ClassPackProfile.DISABLED_RefuseVersion", "MM8ClassPackProfile.DISABLED_RefuseShadow",
 };
+static constexpr std::string_view mm8AppearanceProfileWriteFilter = "MM8AppearanceProfile.DISABLED_WriteProfile";
+static constexpr std::string_view mm8AppearanceProfileCaptureFilter = "MM8AppearanceProfile.DISABLED_CaptureLoadedProfile";
+static constexpr std::array<std::string_view, 6> mm8AppearanceProfileFilters = {
+    mm8AppearanceProfileWriteFilter, "MM8AppearanceProfile.DISABLED_ContinueProfile", "MM8AppearanceProfile.DISABLED_VerifyRetainedProfile",
+    "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider", "MM8AppearanceProfile.DISABLED_RefuseRenderedFit", mm8AppearanceProfileCaptureFilter,
+};
 static constexpr std::string_view mm8QuestionProfileWriteFilter = "MM8NativeQuestions.DISABLED_WriteQuestionProfile";
 static constexpr std::array<std::string_view, 3> mm8QuestionProfileFilters = {
     mm8QuestionProfileWriteFilter, "MM8NativeQuestions.DISABLED_ContinueQuestionProfile",
@@ -194,7 +200,44 @@ static void validateMm8ClassPackProfileManifest(const std::filesystem::path &roo
         throw Exception("MM8 class-pack gate requires its recruits manifest.");
 }
 
-static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom, bool classPack, bool retainedCertificate) {
+static void validateMm8AppearanceProfileManifest(const std::filesystem::path &root) {
+    namespace fs = std::filesystem;
+    const fs::path mods = root / "mods";
+    const fs::path definitions = mods / "mm8";
+    if (!fs::is_directory(fs::symlink_status(mods)) || !fs::is_directory(fs::symlink_status(definitions)))
+        throw Exception("MM8 appearance gate needs ordinary manifest directories");
+    for (const auto &entry : fs::directory_iterator(mods))
+        if (entry.path().filename() != "mm8")
+            throw Exception("MM8 appearance gate has an unexpected mod directory");
+    bool manifest = false, images = false;
+    for (const auto &entry : fs::directory_iterator(definitions)) {
+        const auto name = entry.path().filename().string();
+        if (name == "appearances.json") {
+            if (!fs::is_regular_file(entry.symlink_status()) || fs::file_size(entry.path()) == 0 || fs::file_size(entry.path()) > 1024 * 1024)
+                throw Exception("MM8 appearance gate needs a bounded ordinary manifest");
+            manifest = true;
+        } else if (name == "appearances" && fs::is_directory(entry.symlink_status())) {
+            size_t bytes = 0, count = 0;
+            for (const auto &image : fs::directory_iterator(entry.path())) {
+                const auto path = image.path();
+                if (!fs::is_regular_file(image.symlink_status()) || path.extension() != ".png" ||
+                    fs::file_size(path) == 0 || fs::file_size(path) > 4 * 1024 * 1024)
+                    throw Exception("MM8 appearance gate needs ordinary bounded PNG inputs");
+                bytes += fs::file_size(path);
+                if (++count > 4096 || bytes > 64 * 1024 * 1024)
+                    throw Exception("MM8 appearance gate exceeds its file budget");
+            }
+            images = true;
+        } else {
+            throw Exception("MM8 appearance gate has an unexpected manifest-tree entry");
+        }
+    }
+    if (!manifest || !images)
+        throw Exception("MM8 appearance gate requires its complete appearance pack");
+}
+
+static std::filesystem::path validateMm8DisposableProfile(const std::filesystem::path &supplied, bool writer, bool custom,
+    bool classPack, bool retainedCertificate, bool appearancePack, bool missingAppearance) {
     namespace fs = std::filesystem;
     constexpr std::string_view prefix = "mm8-session-profile-";
     if (!supplied.is_absolute() || !fs::is_directory(fs::symlink_status(supplied)))
@@ -218,7 +261,9 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
             if (!matchesMm8ProfileText(entry.path(), "Enroth Continuum MM8 profile v1\n"))
                 throw Exception("MM8 session gate has an incompatible native profile marker.");
         } else if (custom && name == "mods") {
-            if (classPack)
+            if (appearancePack)
+                validateMm8AppearanceProfileManifest(root);
+            else if (classPack)
                 validateMm8ClassPackProfileManifest(root);
             else
                 validateMm8CustomProfileManifest(root);
@@ -251,7 +296,7 @@ static std::filesystem::path validateMm8DisposableProfile(const std::filesystem:
             throw Exception("MM8 session gate profile contains an unexpected entry.");
         }
     }
-    if (custom && !customManifestFound)
+    if (custom && !customManifestFound && !missingAppearance)
         throw Exception("MM8 custom session gate requires its exact mods/mm8/recruits.json manifest.");
     if (!writer && !primaryFound)
         throw Exception("MM8 session reload gate requires a regular primary save000.mm8.");
@@ -316,6 +361,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Paperdoll.DISABLED_RegisteredAppearanceCapture" ||
                filter == "MM8Paperdoll.DISABLED_RegisteredEquipmentCapture" ||
                filter == "MM8Paperdoll.DISABLED_RegisteredCreationAndInnCapture" ||
+               filter == mm8AppearanceProfileCaptureFilter ||
                filter == "MM8Paperdoll.DISABLED_InventorySpellCapture" ||
                filter == "MM8Paperdoll.DISABLED_AllBodiesAndArmPosesAudit" ||
                filter == "MM8RegisteredCreation.DISABLED_AllCreationBodiesAudit" ||
@@ -599,25 +645,28 @@ int platformMain(int argc, char **argv) {
             std::ranges::find(mm8DarkElfProfileFilters, filter) != mm8DarkElfProfileFilters.end();
         const bool cannonMm8Profile = std::ranges::find(mm8CannonProfileFilters, filter) != mm8CannonProfileFilters.end();
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
+        const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
+        const bool appearanceCapture = filter == mm8AppearanceProfileCaptureFilter;
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
-            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile || classMm8Profile || scopedPromotionMm8Profile || classPackMm8Profile;
+            filter == mm8CustomProfileVerifyFilter || admissionMm8Profile || classMm8Profile || scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
         const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
             filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
             filter == mm8LichProfileWriteFilter || filter == mm8ClericProfileWriteFilter || filter == mm8TrollProfileWriteFilter ||
             filter == mm8MinotaurProfileWriteFilter || filter == mm8VampireProfileWriteFilter || filter == mm8DragonProfileWriteFilter || filter == mm8KnightRelocationProfileWriteFilter ||
-            filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter;
+            filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter || filter == mm8AppearanceProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
             customMm8Profile || questionMm8Profile || cannonMm8Profile || filter == mm8LichProfileReadFilter;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
-            if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 || !opts.headless ||
-                opts.offscreenCapture || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
+            if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 ||
+                (appearanceCapture ? !opts.offscreenCapture || opts.headless : !opts.headless || opts.offscreenCapture) || opts.dataPath.isEmpty() || !GTEST_FLAG_GET(also_run_disabled_tests))
                 throw Exception("MM8 disposable profile requires its exact isolated disabled native save/reload filter.");
             opts.userPath = Path(validateMm8DisposableProfile(opts.mm8DisposableProfile.str(), mm8ProfileWriter, customMm8Profile,
-                classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back()).string());
+                classPackMm8Profile, filter == mm8DragonProfileFilters.back() || filter == mm8KnightRelocationProfileFilters.back(),
+                appearanceMm8Profile, filter == "MM8AppearanceProfile.DISABLED_RefuseRequiredProvider").string());
         }
         auto gate = std::ranges::find_if(mm7ProfileGates, [&filter](const Mm7ProfileGate &entry) {
             return filter == entry.filter;

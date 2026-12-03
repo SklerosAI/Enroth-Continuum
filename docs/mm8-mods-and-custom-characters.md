@@ -198,9 +198,13 @@ Creation stages both equipment views and owned preview art before publishing a c
 art on the empty native face shadows without inventing voice rows. Clear and class changes retain the appearance
 while resetting creation defaults. Inn cards and selected previews resolve the retained registered bust.
 
-Existing-character model changes, rendered-fit admission while loading saved worlds, and full selected-profile
-fresh-process registered-art acceptance remain unfinished. CUSTOM-44 stays open. The ordinary class pack example
-continues to use native appearances.
+Saving and saved-world admission validate body and detail projections for every retained registered model, including
+inactive bodies. A required fit refusal stops before publication or file writes and cannot substitute an older
+native-only backup. Ordinary appearance files pass creation, save, reload, item pickup/re-equip, quicksave and
+retained reload in separate processes, with a hidden capture of the loaded inventory.
+
+Existing-character model changes, custom-recruit model selection and complete per-item visual acceptance remain
+unfinished. CUSTOM-44 stays open. The ordinary class pack example continues to use native appearances.
 
 ### Detached class-form foundations
 

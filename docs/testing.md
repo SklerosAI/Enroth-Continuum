@@ -234,6 +234,14 @@ when corrupt autosave refuses. The second process checks GUI load, loaded-sessio
 failed-write menu/receipt preservation and read-only backup recovery. The third process loads the retained resave
 through Main Menu and checks the preserved unknown entry. See [MM8 status](mm8-status.md) for verified gate results.
 
+The exact `MM8AppearanceProfile` disabled modes exercise ordinary appearance files across processes. `WriteProfile`,
+`ContinueProfile`, `VerifyRetainedProfile`, `RefuseRequiredProvider` and `RefuseRenderedFit` use the protected headless
+profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that marked profile and writes the retained
+inventory to `MM8_APPEARANCE_PROFILE_CAPTURE_PATH`. Broad, combined and wildcard filters remain refused. These
+profiles permit only the bounded `mods/mm8/appearances.json` and flat ordinary PNG directory. Only the provider
+refusal mode permits an absent pack. `ExportPack` stays RAM-only and exports a native-derived test pack into a new,
+empty marked temporary directory given by `MM8_APPEARANCE_EXPORT_ROOT`. These assets and saves stay private.
+
 The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling
 behavior. Capture tests are explicitly enabled one at a time and are not part of regular headless coverage.

@@ -74,9 +74,9 @@ GameTestOptions GameTestOptions::parse(int argc, char **argv) {
         throw Exception("--mm6-chain-profile requires MM6, --headless and explicit --data-path.");
 
     if (!result.mm8DisposableProfile.isEmpty()) {
-        if (game != "mm8" || !result.headless || result.offscreenCapture || result.dataPath.isEmpty() ||
+        if (game != "mm8" || result.headless == result.offscreenCapture || result.dataPath.isEmpty() ||
             !result.userPath.isEmpty() || !result.mm6ChainProfile.isEmpty())
-            throw Exception("--mm8-disposable-profile requires MM8, --headless, explicit --data-path and no other profile option.");
+            throw Exception("--mm8-disposable-profile requires MM8, one isolated execution mode, explicit --data-path and no other profile option.");
         result.userPath = result.mm8DisposableProfile;
         result.ramFsUserData = false;
         result.mm8SessionPreview = true;

@@ -550,8 +550,10 @@ and need no new artwork. The source now loads a separate `mods/mm8/appearances.j
 With registered art present, creation's face arrows include registered appearances after the native faces, and the
 Class arrows include explicit native starting classes alongside registered starting forms. A registered appearance
 keeps the chosen class, stats, skills and native voice. Its body, creation background, portrait and Inn bust come
-from the selected provider. These consumers have copied-provider coverage. Existing-character appearance changes,
-saved-world rendered fitting and full selected-profile fresh-process registered-art acceptance remain open.
+from the selected provider. Ordinary appearance files also pass separate-process creation, save, reload, equipment
+input and resave. Saving and loading validate rendered body/detail fits for every retained registered model before
+publication. Missing versions or unusable required fits refuse without falling back to an older native-only save.
+Existing-character appearance changes, custom-recruit model selection and full per-item visual acceptance remain open.
 
 For an original look, use the [custom character artwork guide](custom-character-art-guide.md). It describes the
 portrait expressions, layered paperdoll, equipment fitting and optional world sprites needed for a custom appearance.

@@ -908,8 +908,17 @@ picking retains the shorter native viewport. Inn cards and selected previews use
 Native Inn resource names are one-based even though stored face IDs are zero-based, matching the original face
 increment at `MM8-Rel.exe` `0x4CAC8B..0x4CAC99`.
 
-Changing existing characters' models, validating rendered fits during saved-world admission, and complete
-fresh-process registered-art acceptance remain open.
+Saved-world admission validates both rendered equipment views for every retained registered body, including inactive
+roster members. The selected live catalog and native item meanings must match. Save checks run before capture or
+file writes. Read admission runs after structural staging and outside corruption recovery, so an unusable required
+model raises a compatibility refusal instead of selecting an older native-only backup. Direct restore repeats the
+check before publishing any live world state.
+
+Ordinary appearance files now pass separate-process creation, manual save, reload, equipment pickup/re-equip,
+quicksave and retained reload. Exact identities, wounds and opaque item bytes survive. Missing or changed providers,
+a clipped holding arm and an offscreen detail-ring fit refuse without changing saves or publishing the candidate.
+A hidden OpenGL process captures the retained inventory without replacing its loaded model. Existing-character
+model changes, custom-recruit model selection and complete per-item visual acceptance remain open.
 
 The MM8 skill screen decodes its four ordered groups from the selected native executable. They cover 38 visible
 skills from the 39-skill catalog. The three racial abilities belong to Magic and Regeneration belongs to Miscellaneous.

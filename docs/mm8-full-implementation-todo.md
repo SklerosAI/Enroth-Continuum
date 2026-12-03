@@ -884,8 +884,12 @@ These rows split the required class delivery into concrete steps. Completed deta
   ring input uses projected targets and exact physical owners. Profile startup now loads appearance files against
   selected renderer contracts into the same owned class/recruit bundle. Creation selects registered art with
   independent explicit starting classes, staged fitting/previews and preserved native voice. Inn cards/previews
-  use registered busts across dismissal and rehire. Existing-character model changes, saved-world rendered fitting
-  and full selected-profile fresh-process registered-art acceptance remain open.
+  use registered busts across dismissal and rehire. Save/read/direct-restore admission now validates both rendered
+  views for every retained registered model, including inactive bodies, before publication or backup selection.
+  Ordinary appearance files pass separate-process creation, manual save, reload, equipment input, quicksave and
+  retained reload with a hidden loaded-inventory capture. Missing/changed providers and clipped arm/detail fits
+  refuse without mutating saves. Existing-character model changes, custom-recruit model selection and complete
+  per-item visual acceptance remain open. Creation-screen alignment needs correction following owner review.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

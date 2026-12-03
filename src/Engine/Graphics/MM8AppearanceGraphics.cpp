@@ -14,6 +14,8 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8AppearanceRaster.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/Party.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -81,11 +83,13 @@ void syncGeneration(uint64_t generation) {
     state.generation = generation;
 }
 
-std::vector<mm8::AppearanceEquippedItem> equippedItems(const CharacterInventory &inventory) {
+std::vector<mm8::AppearanceEquippedItem> equippedItems(const CharacterInventory &inventory,
+    const MM8InventoryContext *definitions = nullptr) {
     std::vector<mm8::AppearanceEquippedItem> result;
     for (ItemSlot slot : allItemSlots())
         if (auto entry = inventory.entry(slot))
-            result.push_back({slot, std::to_underlying(entry->itemId), entry.index(), entry->type()});
+            result.push_back({slot, std::to_underlying(entry->itemId), entry.index(),
+                definitions ? definitions->definition(entry->itemId).fields.type : entry->type()});
     return result;
 }
 
@@ -112,6 +116,23 @@ const mm8::AppearanceDefinition &selectedDefinition(const Character &character, 
     if (!definition || definition->model != character.mm8Appearance->model)
         throw Exception("Required MM8 appearance graphics model version is incompatible");
     return *definition;
+}
+
+void validateEquipment(const Character &character, const CharacterInventory &inventory, const MM8SessionResources &resources) {
+    if (!resources.appearances)
+        throw Exception("Required MM8 appearance equipment provider is unavailable");
+    const auto &catalog = *resources.appearances;
+    (void)selectedDefinition(character, catalog);
+    const auto equipment = equippedItems(inventory, &resources.inventory);
+    for (const auto &item : equipment)
+        if (!pItemTable->items.indices().contains(static_cast<ItemId>(item.nativeItem)) ||
+            pItemTable->items[static_cast<ItemId>(item.nativeItem)].type != item.type)
+            throw Exception("MM8 appearance equipment differs from the selected native item meanings");
+    for (bool jewelry : {false, true}) {
+        auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, character.mm8Appearance->appearance},
+            character.mm8Appearance->model, equipment, jewelry);
+        (void)mm8::rasterizeAppearanceScene(scene, inventoryIcon);
+    }
 }
 
 GraphicsImage *selectedImage(const mm8::AppearanceCatalog &catalog, const mm8::AppearanceImageBinding &binding) {
@@ -186,13 +207,23 @@ GraphicsImage *registeredMM8InnBust(const Character &character) {
 void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory) {
     if (!character.mm8Appearance)
         return;
-    const auto &catalog = selectedCatalog();
-    (void)selectedDefinition(character, catalog);
-    const auto equipment = equippedItems(inventory);
-    for (bool jewelry : {false, true}) {
-        auto scene = mm8::makeAppearanceScene(catalog, {character.uCurrentFace, character.mm8Appearance->appearance},
-            character.mm8Appearance->model, equipment, jewelry);
-        (void)mm8::rasterizeAppearanceScene(scene, inventoryIcon);
+    (void)selectedCatalog();
+    validateEquipment(character, inventory, engine->_mm8SessionResources->view());
+}
+
+void validateMM8AppearanceParty(const Party &party, const MM8SessionResources &resources) {
+    for (const auto &character : party.pCharacters.roster()) {
+        if (!character.mm8Appearance)
+            continue;
+        try {
+            if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !pItemTable ||
+                party.pCharacters.gameTitle() != GameTitle::MM8 ||
+                resources.appearances != engine->_mm8SessionResources->view().appearances)
+                throw Exception("MM8 appearance admission requires the selected live resource provider");
+            validateEquipment(character, character.inventory, resources);
+        } catch (const Exception &error) {
+            throw mm8::SessionCompatibilityError("MM8 retained appearance cannot be rendered: {}", error.what());
+        }
     }
 }
 

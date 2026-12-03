@@ -18,6 +18,7 @@
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Overlays.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/Graphics/MM8OutdoorGeometry.h"
 #include "Engine/MM8/MM8WorldSource.h"
@@ -76,6 +77,7 @@ mm8::SessionRestore::SessionRestore(const Blob &bytes, const MM8SessionResources
         engine->config->debug.NoActors.value() || engine->config->debug.NoDecorations.value())
         throw Exception("MM8 restore requires matching live resources without destructive debug filters");
     auto staged = std::make_unique<State>(bytes, resources, slotName);
+    validateMM8AppearanceParty(staged->session.party(), resources);
     if (application->component<EngineRandomComponent>()->type() != staged->session.rng().type)
         throw Exception("MM8 restored gameplay RNG differs from the selected engine");
     if (staged->map == MAP_INVALID || isMapIndoor(GameTitle::MM8, staged->map) != staged->session.indoors())

@@ -66,12 +66,15 @@ static std::unique_ptr<MM8StagedSession> stageSessionCandidate(std::span<const u
 }
 
 std::optional<SessionFileCandidate> readSessionFile(GameTitle title, const std::filesystem::path &profileRoot,
-    std::string_view slotName, const MM8SessionResources &resources) {
+    std::string_view slotName, const MM8SessionResources &resources, const SessionCandidateAdmission &admit) {
     requireSessionFileTitle(title);
     std::unique_ptr<MM8StagedSession> staged;
     const auto candidate = atomic_save::preflightSaveSlot(profileRoot, slotName, sessionSlotPolicy,
         [&](std::span<const uint8_t> bytes) {
             staged = stageSessionCandidate(bytes, resources);
+            // Admission is outside the corruption catch. A required model refusal cannot select an older backup.
+            if (staged && admit)
+                admit(*staged);
             return static_cast<bool>(staged);
         });
     if (!candidate)

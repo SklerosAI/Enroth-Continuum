@@ -1177,10 +1177,28 @@ face slots and all 24 creation previews. Native creation frames retain their pre
 character-screen frames remain byte-identical to the preceding equipment checkpoint. Registered creation and Inn
 captures are visually inspected.
 
-Creation and Inn checks use copied native-derived providers. Pack checks load synthetic appearance files into the
-same owned class/recruit bundle. Existing-character model changes, rendered fitting during saved-world admission
-and full selected-profile fresh-process registered-art acceptance remain open. Installed apps and live profiles
-remain unchanged.
+Creation and Inn checks use copied native-derived providers. The later admission checkpoint below verifies ordinary
+appearance files across fresh processes. The owner reports that the latest creation-screen alignment is still far
+off. That layout needs correction before visual acceptance. Installed apps and live profiles remain unchanged.
+
+## Saved-model admission and appearance profile continuation
+
+Saving, file-read admission and direct restore validate both rendered views for every retained registered body,
+including inactive roster members. A required fit refusal cannot select an older native-only backup. It leaves
+the live world, selected save and session receipt unchanged.
+
+Ordinary appearance files now pass separate-process creation, manual save, reload, physical equipment pickup and
+re-equip, quicksave and retained reload. Exact model versions, wounds and opaque item bytes survive. Missing
+providers, changed appearance/model versions, a clipped holding arm and a clipped detail-ring fit refuse without
+changing saved bytes or publishing a candidate world. A separate hidden OpenGL process captures the retained
+inventory through its loaded files without replacing character state. Eight CLI isolation controls refuse before
+any test starts and preserve the profiles.
+
+This checkpoint passes 1,946 unit tests, 424 regular MM8 tests, seven MM7 controls and 29 MM6 controls without skips.
+Style and scoped clang-tidy pass. Five native character-screen captures are byte-identical to the preceding
+checkpoint. The complete native body audit from that checkpoint remains the body/arm reference. Existing-character
+model changes, custom-recruit model selection, full per-item fitting and creation-screen alignment remain open.
+Installed apps and live profiles remain unchanged.
 
 ## Source
 

@@ -16,6 +16,7 @@
 #include "Engine/Evt/Processor.h"
 #include "Engine/Localization.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
@@ -149,6 +150,7 @@ bool mm8::saveSession(std::string_view slot, std::string_view title, SessionSave
             throw Exception("MM8 saving requires an isolated native session profile");
         requireSessionBoundary(boundary);
         const auto &resources = engine->_mm8SessionResources->view();
+        validateMM8AppearanceParty(*pParty, resources);
         const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
         const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
         const auto &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
@@ -209,7 +211,9 @@ bool mm8::loadSession(std::string_view slot) {
         if (!engine || engine->gameTitle() != GameTitle::MM8 || !engine->_mm8SessionResources || !profile)
             throw Exception("MM8 loading requires an isolated native session profile and matching resources");
         const auto &resources = engine->_mm8SessionResources->view();
-        const auto candidate = readSessionFile(GameTitle::MM8, *profile, slot, resources);
+        const auto candidate = readSessionFile(GameTitle::MM8, *profile, slot, resources, [&](const MM8StagedSession &staged) {
+            validateMM8AppearanceParty(staged.party(), resources);
+        });
         if (!candidate)
             throw Exception("MM8 save slot does not exist");
         Blob bytes;

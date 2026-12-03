@@ -2,6 +2,9 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -16,6 +19,7 @@
 #include "MM8ClassPackTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Components/Random/EngineRandomComponent.h"
 #include "Engine/Data/AwardEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -29,10 +33,16 @@
 #include "Engine/MM8/MM8AppearanceScene.h"
 #include "Engine/MM8/MM8AppearanceRaster.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8SessionCompatibility.h"
+#include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8CreationItems.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionPersistence.h"
+#include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8RosterRules.h"
@@ -43,6 +53,8 @@
 #include "Engine/Resources/ResourceManager.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Snapshots/MM8StagedSession.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/ItemTable.h"
@@ -73,6 +85,9 @@
 #include "Io/Mouse.h"
 
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
+#include "Library/FileSystem/Native/NativeFileSystem.h"
+#include "Library/Json/Json.h"
+#include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Image/Png.h"
 #include "Library/LodFormats/LodImage.h"
 
@@ -176,6 +191,7 @@ struct RegisteredPaperdollOptions {
     bool clippedFreeArm = false;
     bool distinctRingTargets = false;
     bool clippedSixthRing = false;
+    bool creationEquipment = false;
 };
 
 static RgbaImage nativeAppearanceCanvas(RgbaImageView source, Sizei target) {
@@ -244,6 +260,21 @@ static mm8::AppearanceCatalog registeredPaperdollCatalog(const Character &charac
             throw Exception("Registered render fixture cannot collect the native head/feet fits");
     }
     collect(native);
+    if (options.creationEquipment) {
+        native.inventory.clear();
+        for (Skill skill : {SKILL_SWORD, SKILL_LEATHER, SKILL_SHIELD}) {
+            const int id = mm8::creationItems()[*mm8::nativeSkill(skill)].item;
+            if (!id)
+                throw Exception("Appearance profile fixture needs a native starting equipment grant");
+            const auto slot = mm8::equipSlot(pItemTable->items[static_cast<ItemId>(id)].type);
+            if (!slot || !equipPaperdollItem(&native, *slot, static_cast<ItemId>(id)))
+                throw Exception("Appearance profile fixture cannot collect its native starting fit");
+        }
+        collect(native);
+        (void)native.inventory.take(native.inventory.entry(ITEM_SLOT_MAIN_HAND));
+        (void)native.inventory.take(native.inventory.entry(ITEM_SLOT_OFF_HAND));
+        collect(native);
+    }
     mm8::AppearanceModelDefinition model{modelRef, {173, 378}, {}, {}};
     for (const auto &pose : contract.poses) {
         auto layers = poses.at(pose);
@@ -640,6 +671,57 @@ GAME_TEST(MM8AppearanceEquipment, AFullInventoryCanReplaceItsExactArmorOwnerWith
     for (size_t offset = 0; offset < MM8ItemRecord::byteSize; ++offset)
         if (offset != std::to_underlying(MM8ItemByte::BODY_SLOT))
             EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->bytes()[offset], previous.bytes()[offset]) << offset;
+}
+
+GAME_TEST(MM8AppearanceAdmission, InactiveClippedBodiesRefuseBeforeAnyLiveWorldOrReceiptPublication) {
+    RegisteredPaperdollFixture fixture(game);
+    fixture.select();
+    game.goToGame();
+    game.runGameRoutine([&] {
+        auto &inactive = pParty->pCharacters.rosterAt(7);
+        inactive.inventory.clear();
+        inactive.uCurrentFace = 0;
+        inactive.mm8Appearance = RegisteredPaperdollFixture::choice();
+        const auto &resources = engine->_mm8SessionResources->view();
+        inactive.uSex = resources.portraits.sexes[0];
+        pParty->pCharacters[4].uSex = resources.portraits.sexes[0];
+        EXPECT_NO_THROW(validateMM8AppearanceParty(*pParty, resources));
+        const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+        const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+        const auto dates = snapshotMM8DateSchedule();
+        const auto &name = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+        const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+            engine->_globalEventMap, engine->_localEventMap, name, "Appearance check", dates};
+        const auto packet = captureMM8FreshSession(source, resources);
+        Blob bytes;
+        serialize(packet, &bytes);
+        auto bad = registeredPaperdollCatalog(pParty->pCharacters[4], {.clippedFreeArm = true});
+        auto replacement = registeredPaperdollBundle(bad);
+        engine->_mm8SessionResources = std::move(replacement);
+        const auto &selected = engine->_mm8SessionResources->view();
+        const MM8StagedSession staged(bytes, selected); // Exact identities and logical layers still validate.
+        EXPECT_FALSE(staged.party().pCharacters.activeIndexForRoster(7));
+        EXPECT_TRUE(staged.party().pCharacters.rosterAt(7).mm8Appearance);
+        const auto before = std::make_unique<Party>(*pParty);
+        const auto generation = mm8SessionBackingGeneration();
+        const auto slot = engine->_lastLoadedSaveFileName;
+        EXPECT_THROW(validateMM8AppearanceParty(staged.party(), selected), mm8::SessionCompatibilityError);
+        EXPECT_THROW(mm8::beginSessionRestore(bytes, selected), mm8::SessionCompatibilityError);
+        EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
+        EXPECT_EQ(mm8SessionBackingGeneration(), generation);
+        EXPECT_EQ(engine->_lastLoadedSaveFileName, slot);
+        EXPECT_EQ(pParty->playing_time, before->playing_time);
+        EXPECT_EQ(pParty->pos, before->pos);
+        EXPECT_EQ(pParty->GetGold(), before->GetGold());
+        for (size_t index = 0; index < pParty->pCharacters.rosterSize(); ++index) {
+            const auto &old = before->pCharacters.rosterAt(index);
+            const auto &current = pParty->pCharacters.rosterAt(index);
+            EXPECT_EQ(current.mm8Appearance, old.mm8Appearance);
+            EXPECT_EQ(current.health, old.health);
+            EXPECT_EQ(current.mana, old.mana);
+            EXPECT_TRUE(mm8::sameQuestInventorySource(current.inventory, old.inventory));
+        }
+    });
 }
 
 static void openRegisteredCreation(EngineController &game) {
@@ -2170,4 +2252,352 @@ GAME_TEST(MM8Paperdoll, DISABLED_InventorySpellCapture) {
     game.tick(2);
     ASSERT_NE(dynamic_cast<GUIWindow_Inventory_CastSpell *>(pGUIWindow_CastTargetedSpell.get()), nullptr);
     writeOffscreenCapture(path, drawOffscreenGameFrame(game, true));
+}
+
+namespace appearance_profile {
+
+static constexpr std::string_view primaryName = "save000.mm8";
+
+class Environment {
+ public:
+    explicit Environment(EngineController &game) : _game(game), _damage(engine->config->debug.NoDamage.value()) {
+        game.goToMainMenu();
+        ASSERT_TRUE(mm8::startupSessionProfile());
+        ASSERT_FALSE(mm8::testing::hasLoadGameOverride());
+        engine->config->debug.NoDamage.setValue(true); // Storage/input isolation, not combat acceptance.
+    }
+    ~Environment() {
+        _game.goToMainMenu();
+        engine->config->debug.NoDamage.setValue(_damage);
+    }
+ private:
+    EngineController &_game;
+    bool _damage;
+};
+
+static void writePack(FileSystem &files, const mm8::AppearanceCatalog &catalog) {
+    Json manifest = {{"version", 1}, {"game", "mm8"}, {"assets", Json::array()},
+        {"models", Json::array()}, {"appearances", Json::array()}};
+    std::set<std::string> images;
+    const auto binding = [&](const mm8::AppearanceImageBinding &art) {
+        if (art.fallback)
+            throw Exception("Appearance profile fixture expects present primary art");
+        images.insert(art.image);
+        return Json{{"image", art.image}};
+    };
+    const auto layers = [&](const std::vector<mm8::AppearanceImageLayer> &source) {
+        Json result = Json::array();
+        for (const auto &layer : source)
+            result.push_back({{"art", binding(layer.art)}, {"position", {layer.position.x, layer.position.y}},
+                {"rectangularHit", layer.rectangularHit}});
+        return result;
+    };
+    std::set<std::string> models;
+    for (const auto &identity : catalog.registeredAppearances()) {
+        const auto &definition = *catalog.resolve(identity);
+        Json portraits = Json::array();
+        for (const auto &image : definition.portraits)
+            portraits.push_back(binding(image));
+        manifest["appearances"].push_back({{"id", identity.appearance->id}, {"version", identity.appearance->version},
+            {"nativeShadow", identity.nativeShadow}, {"name", definition.name},
+            {"model", {{"id", definition.model.id}, {"version", definition.model.version}}}, {"portraits", portraits},
+            {"innBust", binding(definition.innBust)}, {"creationBackground", binding(definition.creationBackground)}});
+        if (!models.insert(definition.model.id).second)
+            continue;
+        const auto &source = catalog.model(definition.model);
+        Json model = {{"id", source.identity.id}, {"version", source.identity.version}, {"nativeTemplate", 20},
+            {"canvas", {source.canvas.w, source.canvas.h}}, {"poses", Json::array()}, {"equipment", Json::array()}};
+        for (const auto &pose : source.poses)
+            model["poses"].push_back({{"key", pose.key}, {"layers", layers(pose.layers)}});
+        for (const auto &fit : source.equipment) {
+            Json row = {{"item", fit.key.nativeItem}, {"pose", fit.key.pose}, {"part", fit.key.part}};
+            if (fit.hidden) {
+                row["hidden"] = true;
+            } else if (fit.inventoryThumbnail) {
+                const auto &rect = *fit.inventoryThumbnail;
+                row["inventoryThumbnail"] = {rect.x, rect.y, rect.w, rect.h};
+            } else {
+                row["layers"] = layers(fit.layers);
+            }
+            model["equipment"].push_back(std::move(row));
+        }
+        manifest["models"].push_back(std::move(model));
+    }
+    int index = 0;
+    for (const auto &id : images) {
+        const std::string path = fmt::format("image-{:03}.png", index++);
+        manifest["assets"].push_back({{"id", id}, {"path", path}});
+        files.write("mods/mm8/appearances/" + path, png::encode(catalog.image({id, std::nullopt})));
+    }
+    files.write(mm8::appearanceManifestPath, Blob::fromString(manifest.dump()));
+}
+
+static void chooseAndCreate(EngineController &game) {
+    openRegisteredCreation(game);
+    game.pressGuiButton("PartyCreation_FacePrev");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).mm8Appearance, RegisteredPaperdollFixture::choice());
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).classType, CLASS_MM8_KNIGHT);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    for (Skill skill : {SKILL_SHIELD, SKILL_BOW}) {
+        int option = -1;
+        for (int index = 0; index < 9; ++index)
+            if (hero.GetSkillIdxByOrder(index + 4) == skill)
+                option = index;
+        ASSERT_GE(option, 0);
+        game.pressGuiButton(fmt::format("PartyCreation_Skill{}", option));
+        game.tick();
+    }
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void equipStartingItem(EngineController &game, ItemType type, ItemSlot slot) {
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    auto entries = hero.inventory.entries();
+    const auto found = std::ranges::find_if(entries, [type](auto entry) {
+        return entry.zone() == INVENTORY_ZONE_GRID && entry->type() == type;
+    });
+    ASSERT_NE(found, entries.end());
+    const auto entry = *found;
+    const ItemId id = entry->itemId;
+    const auto cell = entry.geometry().topLeft();
+    game.pressAndReleaseButton(BUTTON_LEFT, {6 + cell.x * 32 + 16, 32 + cell.y * 32 + 16});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, id);
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_TRUE(hero.inventory.entry(slot));
+    EXPECT_EQ(hero.inventory.entry(slot)->itemId, id);
+}
+
+static void assertState() {
+    ASSERT_EQ(pParty->pCharacters.size(), 1);
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    EXPECT_EQ(hero.name, "a");
+    EXPECT_EQ(hero.classType, CLASS_MM8_KNIGHT);
+    EXPECT_EQ(hero.uCurrentFace, 0);
+    EXPECT_EQ(hero.uVoiceID, 0);
+    EXPECT_EQ(hero.health, 19);
+    EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    for (ItemSlot slot : {ITEM_SLOT_MAIN_HAND, ITEM_SLOT_ARMOUR, ITEM_SLOT_OFF_HAND, ITEM_SLOT_RING1})
+        ASSERT_TRUE(hero.inventory.entry(slot));
+    const auto main = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    ASSERT_TRUE(main->mm8RawRecord);
+    EXPECT_EQ(main->maxCharges, 71);
+    EXPECT_EQ(main->mm8RawRecord->rawByte(MM8ItemByte::PADDING), 0x6d);
+    EXPECT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+}
+
+static void refuse(EngineController &game, bool listed) {
+    const Blob primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const Blob backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    game.pressGuiButton("MainMenu_LoadGame");
+    game.tick(3);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto found = std::ranges::find(slots, primaryName, &SavegameSlot::fileName);
+    if (listed) {
+        ASSERT_NE(found, slots.end());
+        game.pressGuiButton(fmt::format("LoadMenu_Slot{}", found - slots.begin()));
+        game.tick(2);
+    } else {
+        EXPECT_EQ(found, slots.end()); // Incompatible identities are already excluded by the load menu.
+    }
+    const auto generation = mm8SessionBackingGeneration();
+    const auto selection = engine->_lastLoadedSaveFileName;
+    const auto before = std::make_unique<Party>(*pParty);
+    const MM8StagedSession native(backup, engine->_mm8SessionResources->view());
+    EXPECT_FALSE(native.party().pCharacters.rosterAt(0).mm8Appearance);
+    if (listed) {
+        game.pressGuiButton("LoadMenu_Load");
+        game.tick(8);
+    } else {
+        game.runGameRoutine([&] { EXPECT_FALSE(mm8::loadSession(primaryName)); });
+    }
+    EXPECT_EQ(engine->_mm8SessionRestore, nullptr);
+    EXPECT_EQ(mm8SessionBackingGeneration(), generation);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, selection);
+    if (listed)
+        EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+    else
+        EXPECT_EQ(current_screen_type, SCREEN_LOADGAME);
+    EXPECT_EQ(pParty->pos, before->pos);
+    EXPECT_EQ(pParty->playing_time, before->playing_time);
+    EXPECT_EQ(pParty->GetGold(), before->GetGold());
+    ASSERT_EQ(pParty->pCharacters.rosterSize(), before->pCharacters.rosterSize());
+    for (size_t index = 0; index < before->pCharacters.rosterSize(); ++index) {
+        const auto &old = before->pCharacters.rosterAt(index);
+        const auto &current = pParty->pCharacters.rosterAt(index);
+        EXPECT_EQ(current.mm8Appearance, old.mm8Appearance);
+        EXPECT_EQ(current.health, old.health);
+        EXPECT_EQ(current.mana, old.mana);
+        EXPECT_TRUE(mm8::sameQuestInventorySource(current.inventory, old.inventory));
+    }
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+}
+
+} // namespace appearance_profile
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_ExportPack) {
+    ASSERT_FALSE(mm8::startupSessionProfile());
+    namespace fs = std::filesystem;
+    const char *path = std::getenv("MM8_APPEARANCE_EXPORT_ROOT");
+    ASSERT_NE(path, nullptr);
+    const fs::path root(path);
+    ASSERT_EQ(root, fs::canonical(root));
+    ASSERT_EQ(root.parent_path(), fs::canonical(fs::temp_directory_path()));
+    ASSERT_TRUE(root.filename().string().starts_with("mm8-session-profile-"));
+    ASSERT_EQ(fs::status(root).permissions() & (fs::perms::group_all | fs::perms::others_all), fs::perms::none);
+    int entries = 0;
+    for (const auto &entry : fs::directory_iterator(root)) {
+        ASSERT_EQ(entry.path().filename(), ".codex-mm8-disposable-profile");
+        ASSERT_TRUE(fs::is_regular_file(entry.symlink_status()));
+        std::ifstream marker(entry.path(), std::ios::binary);
+        const std::string text{std::istreambuf_iterator<char>(marker), std::istreambuf_iterator<char>()};
+        ASSERT_EQ(text, "disposable-mm8-session-profile-v1\n");
+        ++entries;
+    }
+    ASSERT_EQ(entries, 1);
+    RegisteredPaperdollFixture fixture(game, {.creationEquipment = true});
+    NativeFileSystem files(Path(root.string()));
+    appearance_profile::writePack(files, *engine->_mm8SessionResources->view().appearances);
+}
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_WriteProfile) {
+    appearance_profile::Environment environment(game);
+    ASSERT_NE(engine->_mm8SessionResources->view().appearances, nullptr);
+    ASSERT_EQ(engine->_mm8SessionResources->view().appearances->registeredAppearances().size(), 1);
+    createClassProfileHero(game);
+    saveClassProfile(game, true); // An older native-only backup must never replace the later registered character.
+    const Blob baseline = Blob::copy(ufs->read("saves/save000.mm8"));
+    game.goToMainMenu();
+    appearance_profile::chooseAndCreate(game);
+    openPaperdollInventory(game);
+    for (const auto &[type, slot] : std::array{std::pair{ITEM_TYPE_SINGLE_HANDED, ITEM_SLOT_MAIN_HAND},
+            std::pair{ITEM_TYPE_ARMOUR, ITEM_SLOT_ARMOUR}, std::pair{ITEM_TYPE_SHIELD, ITEM_SLOT_OFF_HAND},
+            std::pair{ITEM_TYPE_RING, ITEM_SLOT_RING1}})
+        appearance_profile::equipStartingItem(game, type, slot);
+    game.goToGame();
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    hero.health = 19; // Explicit wound and opaque-item fixture, not a combat or acquisition claim.
+    auto main = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    main->maxCharges = 71;
+    main->mm8RawRecord->setRawByte(MM8ItemByte::MAX_CHARGES, 71);
+    main->mm8RawRecord->setRawByte(MM8ItemByte::PADDING, 0x6d);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick(2);
+    game.pressGuiButton("GameMenu_SaveGame");
+    game.tick(3);
+    ASSERT_EQ(current_screen_type, SCREEN_SAVEGAME);
+    const auto &slots = saveLoadMenu()->slots();
+    const auto row = std::ranges::find(slots, appearance_profile::primaryName, &SavegameSlot::fileName);
+    ASSERT_NE(row, slots.end());
+    game.pressGuiButton(fmt::format("SaveMenu_Slot{}", row - slots.begin()));
+    game.tick(2);
+    ASSERT_EQ(saveLoadMenu()->selectedSlot().fileName, appearance_profile::primaryName);
+    game.pressGuiButton("SaveMenu_Save");
+    game.tick(8);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(engine->_lastLoadedSaveFileName, appearance_profile::primaryName);
+    appearance_profile::assertState();
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), baseline.str());
+    const MM8StagedSession native(baseline, engine->_mm8SessionResources->view());
+    EXPECT_FALSE(native.party().pCharacters.rosterAt(0).mm8Appearance);
+}
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_ContinueProfile) {
+    appearance_profile::Environment environment(game);
+    const Blob primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const Blob backup = Blob::copy(ufs->read("saves/save000.mm8.bak"));
+    loadClassProfile(game, "save000.mm8");
+    appearance_profile::assertState();
+    openPaperdollInventory(game);
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    const int owner = hero.inventory.entry(ITEM_SLOT_MAIN_HAND).index();
+    const auto original = *hero.inventory.entry(owner)->mm8RawRecord;
+    game.pressAndReleaseButton(BUTTON_LEFT, registeredPaperdollHit(owner));
+    game.tick();
+    ASSERT_TRUE(pParty->pPickedItem.mm8RawRecord);
+    for (size_t offset = 0; offset < MM8ItemRecord::byteSize; ++offset)
+        if (offset != std::to_underlying(MM8ItemByte::BODY_SLOT))
+            EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->bytes()[offset], original.bytes()[offset]) << offset;
+    game.pressAndReleaseButton(BUTTON_LEFT, {540, 180});
+    game.tick();
+    ASSERT_TRUE(hero.inventory.entry(ITEM_SLOT_MAIN_HAND));
+    EXPECT_TRUE(std::ranges::equal(hero.inventory.entry(ITEM_SLOT_MAIN_HAND)->mm8RawRecord->bytes(), original.bytes()));
+    game.goToGame();
+    game.pressAndReleaseKey(PlatformKey::KEY_F5);
+    game.tick(5);
+    appearance_profile::assertState();
+    const MM8StagedSession retained(ufs->read("saves/quicksave0.mm8"), engine->_mm8SessionResources->view());
+    EXPECT_EQ(retained.party().pCharacters.rosterAt(0).mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
+    EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), backup.str());
+}
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_VerifyRetainedProfile) {
+    appearance_profile::Environment environment(game);
+    const Blob quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    loadClassProfile(game, "quicksave0.mm8");
+    appearance_profile::assertState();
+    EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
+}
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_RefuseRequiredProvider) {
+    appearance_profile::Environment environment(game);
+    EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), appearance_profile::primaryName,
+        engine->_mm8SessionResources->view()), mm8::SessionCompatibilityError);
+    appearance_profile::refuse(game, false);
+}
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_RefuseRenderedFit) {
+    appearance_profile::Environment environment(game);
+    const auto &resources = engine->_mm8SessionResources->view();
+    const auto structural = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources);
+    ASSERT_TRUE(structural);
+    EXPECT_FALSE(structural->fromBackup);
+    EXPECT_TRUE(structural->session->party().pCharacters.rosterAt(0).mm8Appearance);
+    EXPECT_THROW(mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), "save000.mm8", resources,
+        [&](const MM8StagedSession &candidate) { validateMM8AppearanceParty(candidate.party(), resources); }), mm8::SessionCompatibilityError);
+    appearance_profile::refuse(game, true);
+}
+
+GAME_TEST(MM8AppearanceProfile, DISABLED_CaptureLoadedProfile) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    appearance_profile::Environment environment(game);
+    const char *capture = std::getenv("MM8_APPEARANCE_PROFILE_CAPTURE_PATH");
+    ASSERT_NE(capture, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(capture));
+    loadClassProfile(game, "quicksave0.mm8");
+    appearance_profile::assertState();
+    openPaperdollInventory(game);
+    writeOffscreenCapture(capture, drawOffscreenGameFrame(game, true));
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
 }

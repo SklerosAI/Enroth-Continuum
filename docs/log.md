@@ -245,3 +245,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-02: Installed the MM6 interaction repairs and remappable scroll-flight controls, preserving protected saves and the MM7/MM8 helpers.
 - 2026-12-03: Local regression policy gains a guarded batch/checkpoint runner, required shared-title controls and data-free CI enforcement checks.
+
+- 2026-12-03: Owner sets a shared 128 GB SSD budget with no independent development-artifact count caps.
+  Codex leads MM8 planning and coordinates Claude lanes, physical resource floors and end-of-round reconciliation.

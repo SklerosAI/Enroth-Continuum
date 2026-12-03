@@ -302,10 +302,10 @@ are rejected by the shared helper.
 For older binaries whose checks accept only temporary paths, `/private/tmp/enroth-captures/` is a compatibility
 link to the external capture directory. Case-specific MM6 prefix guards still apply; point their required prefix at
 external storage before running them. Reserve the full batch with the shared private budget manager at
-`$ENROTH_ARTIFACT_ROOT/maintain-progress-budget.py --reserve N --prune`; it counts resolved external paths so
-compatibility links do not duplicate or hide images.
-Use a rolling limit of 250 images across titles. Capture a fresh image after each development update; reserve
-space first so the oldest frames are replaced before the next image is written. The private single-frame runner is
+`$ENROTH_ARTIFACT_ROOT/maintain-progress-budget.py --reserve N`; it counts resolved external paths and checks the
+shared byte budget. Legacy count-limit/prune arguments do not authorize deletion under the current policy.
+Progress images share the total 128 GB SSD development budget and have no independent count cap. Capture a fresh
+image after each development update. Reserve space for the full batch and preserve useful comparison evidence. The private single-frame runner is
 `/Volumes/EnrothDev/Enroth-Continuum/artifacts/runners/capture-update.py`, launched through `tools/dev-on-ssd.py`.
 It serializes the budget and game-test locks, records a receipt and verifies the image is physically on the SSD.
 

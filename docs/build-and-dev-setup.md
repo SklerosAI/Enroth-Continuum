@@ -71,12 +71,14 @@ Private local runners belong there too. New disposable profile tests must inheri
 Python and the game process; profile admission still requires the canonical temporary directory and its existing
 ownership and marker checks. Do not recreate linked directories internally when the SSD is absent.
 
-The provisional total SSD development budget is **256 GB (256,000,000,000 bytes)** across tools, caches, builds,
-auxiliary worktrees and private artifacts. The owner requested 256 TB, which exceeds the attached 1 TB drive.
-The 256 GB interpretation awaits clarification. The sparse image's virtual capacity is not permission to exceed that
-budget. Compiler-cache allocations count toward it. Preserve saves/evidence and prefer evicting reproducible cache
-entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation steps before routine
-test rounds.
+The owner's total SSD development budget is **128 GB (128,000,000,000 bytes)** across tools, caches, builds,
+auxiliary worktrees and private artifacts. Within this budget there is no independent count cap on caches,
+worktrees, captures or other development artifacts. Use resources that accelerate development and reconcile
+transient work at round end. Preserve uncommitted changes, private files and useful evidence before retiring work.
+The launcher requires 10 GiB free in both the development image and backing SSD, plus a 4 GB reserve before
+starting work. It does not resize the image. All compiler-cache allocations count toward the total. Prefer evicting
+reproducible cache entries when space is needed. The [test cadence](testing.md#targets) batches 3–4 implementation
+steps before routine test rounds.
 
 Keep the drive connected during development. After a restart, run the wrapper before opening an external worktree
 or sourcing the linked toolchain environment. Quit development processes before unmounting the image or ejecting TB.
@@ -88,10 +90,11 @@ All owner-local build entry points use `/Volumes/EnrothDev/Enroth-Continuum/cach
 including standalone object builds whose compile database omits the CMake launcher. Older cache paths are aliases
 to this store. Cache data stays local to the SSD and remote storage is disabled.
 
-The compiler cache may use **80 GiB**, within the total **256 GB** development budget. Compression and direct mode
-are enabled. The launcher counts the larger of mounted filesystem usage and the backing image's physical allocation,
-and reserves 4 GB before another command. Build guards check the allocation during work. Deleted APFS files may
-leave the sparse image's physical allocation unchanged, so measure the backing image too before reclaiming space.
+The compiler cache has no separate size ceiling within the shared **128 GB** development budget. Compression and
+direct mode are enabled. The launcher counts the larger of mounted filesystem usage and the backing image's
+physical allocation, and reserves 4 GB before another command. Build guards check the allocation during work.
+Deleted APFS files may leave the sparse image's physical allocation unchanged, so measure the backing image too
+before reclaiming space.
 
 ```sh
 python3 tools/dev-on-ssd.py --status

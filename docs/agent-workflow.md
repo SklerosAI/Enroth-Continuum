@@ -56,20 +56,19 @@ earlier check, deferred checks and their next trigger. Do not bypass the guard w
 Since 2026-11-20 temporary lane worktrees may exceed the old five-per-title cap during a round. At the end of a round
 each title keeps one branch and one worktree, `claude/mm6` for MM6, `codex/mm7` for MM7 and `codex/mm8` for MM8. Temporary branches and
 worktrees are retired once their work is merged or judged equivalent.
-[tools/check_worktree_budget.py](../tools/check_worktree_budget.py) assigns each worktree by its `claude/` or `codex/`
-branch prefix and prints both counts and any worktree without a prefix. With the development SSD mounted, it
-refuses another checkout at six total, including integration and detached checkouts. Without the SSD it retains
-the legacy five-per-agent check:
+[tools/check_worktree_budget.py](../tools/check_worktree_budget.py) reports ownership and unassigned checkouts.
+With the SSD mounted, counts are informational. Without the SSD it retains the legacy five-per-agent limit:
 
 ```bash
 python3 tools/check_worktree_budget.py --agent claude
 ```
 
-While the SSD development volume is available, the owner sets a standing ceiling of **six development worktrees,
-six parallel agents and six concurrent builds** for this work. Count integration checkouts and temporary lanes, reuse
-available trees, and preserve the other title owners' work. These are ceilings, not targets. Use a lower actual
-agent-tool limit when the session provides one, and schedule builds within the shared RAM/disk floors. SSD capacity
-does not increase physical RAM. Return to a smaller local footprint when working without the SSD.
+The owner permits worktrees, caches, captures and other development artifacts without arbitrary count caps inside
+the shared **128 GB** SSD budget. Use parallel lanes and reusable output when they accelerate development.
+Reconcile temporary work at round end, preserving uncommitted changes, local commits, private files and evidence.
+Actual agent-tool concurrency limits and the physical RAM/disk floors still apply. Codex leads MM8 planning,
+assigns bounded Claude and subagent lanes and accepts their verified changes into `codex/mm8`. Claude retains MM6
+ownership. The integrator coordinates heavy builds and game suites using actual resource readings.
 
 Keep at least 10 GiB free on the system disk and at least 25% free memory. Check both before starting a build,
 test process, capture batch or another lane. Stop adding heavy work when either floor is reached and wait for
@@ -198,8 +197,8 @@ broad checks merely to finish another small commit.
 
 ## Captures
 
-Keep a rolling pool of at most 250 retained progress images across all titles, agents and worktrees, all on the SSD.
-Capture the current game surface after each development update and replace the oldest images as the pool fills.
+Retain progress images on the SSD within the shared 128 GB development budget, with no independent image-count cap.
+Capture the current game surface after each development update and retain useful comparison evidence.
 On this Mac, write new development evidence and captures directly under
 `/Volumes/EnrothDev/Enroth-Continuum/artifacts`; the local compatibility paths also resolve there.
 Use [the SSD launcher](build-and-dev-setup.md#external-development-storage) before starting runners so temporary

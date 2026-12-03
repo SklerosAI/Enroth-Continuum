@@ -23,6 +23,7 @@
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4);
 static constexpr ItemId MM8_ITEM_SCROLL_MIND_BLAST = static_cast<ItemId>(358);
 static constexpr ItemId MM8_ITEM_SCROLL_SUMMON_WISP = static_cast<ItemId>(381);
+static constexpr ItemId MM8_ITEM_BOOK_SUMMON_WISP = static_cast<ItemId>(481);
 static constexpr SoundId MM8_SOUND_SUMMON_WISP = static_cast<SoundId>(17040);
 
 static void createHero(EngineController &game) {
@@ -255,6 +256,38 @@ GAME_TEST(MM8SpellSources, MindBlastScrollAsksForItsTarget) {
             EXPECT_EQ(cast.count(SPELL_MIND_MIND_BLAST), cast.size());
             EXPECT_LT(hpTape.delta(), 0);
             EXPECT_EQ(recoveringTape.frontBack(), tape(false, true));
+        }
+    }
+}
+
+GAME_TEST(MM8SpellSources, SummonWispBookNeedsExpertLight) {
+    // An MM8 Summon Wisp book taught MM7's Summon Elemental, which MM8 has no spell number for. It teaches Summon Wisp
+    // to a reader with Expert Light, and a Novice keeps the book and learns nothing.
+    for (Mastery mastery : {MASTERY_EXPERT, MASTERY_NOVICE}) {
+        SCOPED_TRACE(std::to_underlying(mastery));
+        test.prepareForNextTest();
+        createHero(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_LIGHT, CombinedSkillValue(1, mastery));
+        holdItem(game, MM8_ITEM_BOOK_SUMMON_WISP);
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto knowsTape = charTapes.custom(0, [](const Character &character) {
+            return std::pair(character.knowsSpell(SPELL_LIGHT_SUMMON_WISP), character.knowsSpell(SPELL_LIGHT_SUMMON_ELEMENTAL));
+        });
+        auto recoveringTape = charTapes.isRecovering(0);
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+        game.tick();
+
+        useHeldItemOnPortrait(game, 0);
+
+        if (mastery == MASTERY_EXPERT) {
+            EXPECT_EQ(heldTape, tape(MM8_ITEM_BOOK_SUMMON_WISP, ITEM_NULL));
+            EXPECT_EQ(knowsTape, tape(std::pair(false, false), std::pair(true, false)));
+        } else {
+            EXPECT_EQ(heldTape, tape(MM8_ITEM_BOOK_SUMMON_WISP));
+            EXPECT_EQ(knowsTape, tape(std::pair(false, false)));
+            EXPECT_EQ(recoveringTape, tape(false));
+            EXPECT_CONTAINS(statusTape, localization->format(LSTR_YOU_DONT_HAVE_THE_SKILL_TO_LEARN_S, pParty->pPickedItem.GetDisplayName()));
         }
     }
 }

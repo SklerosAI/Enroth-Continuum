@@ -4162,8 +4162,10 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             }
             return;
         }
-        SpellId bookSpellId = spellForSpellbook(pParty->pPickedItem.itemId);
-        if (playerAffected->bHaveSpell[bookSpellId]) {
+        const ItemId bookId = pParty->pPickedItem.itemId;
+        const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+        SpellId bookSpellId = isMM8 ? mm8::spellForSpellbook(bookId) : spellForSpellbook(bookId);
+        if (playerAffected->knowsSpell(bookSpellId)) {
             engine->_statusBar->setEvent(LSTR_YOU_ALREADY_KNOW_THE_S_SPELL, pParty->pPickedItem.GetDisplayName());
             pAudioPlayer->playUISound(SOUND_error);
             return;
@@ -4174,7 +4176,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             return;
         }
 
-        Mastery requiredMastery = pSpellDatas[bookSpellId].skillMastery;
+        Mastery requiredMastery = isMM8 ? mm8::spellbookMastery(bookId) : pSpellDatas[bookSpellId].skillMastery;
         Skill skill = skillForSpell(bookSpellId);
         CombinedSkillValue val = playerAffected->getSkillValue(skill);
 
@@ -4183,7 +4185,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             playerAffected->playReaction(SPEECH_CANT_LEARN_SPELL);
             return;
         }
-        playerAffected->bHaveSpell[bookSpellId] = true;
+        playerAffected->setSpellKnown(bookSpellId);
         playerAffected->playReaction(SPEECH_LEARN_SPELL);
 
         // if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL) {

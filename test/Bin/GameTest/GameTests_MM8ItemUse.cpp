@@ -151,7 +151,8 @@ static TestMultiTape<int> buffAnimationTape(CommonTapeRecorder &tapes) {
 }
 
 static void setCalendarFixture(EngineController &game, int month, int dayOfMonth) {
-    // A declared clock fixture, for amulet dates a short test can't reach by waiting.
+    // A declared clock fixture, for amulet dates a short test can't reach by waiting. Its tick also tapes any fixture
+    // placed just before the call.
     pParty->GetPlayingTime() = Time(0, 0, 9, dayOfMonth % 7, dayOfMonth / 7, month);
     game.tick();
     ASSERT_EQ(pParty->uCurrentMonth, month);
@@ -366,8 +367,8 @@ GAME_TEST(MM8ItemUse, EnchantedAmuletRewardFollowsTheMonthAndWeek) {
     const std::array<std::pair<int, int>, 8> dates = {{{1, 8}, {4, 1}, {5, 1}, {7, 15}, {8, 22}, {9, 8}, {10, 1}, {11, 1}}};
     for (auto [month, day] : dates) {
         SCOPED_TRACE(month);
-        setCalendarFixture(game, month, day);
         packFixture(kEnchantedAmulet);
+        setCalendarFixture(game, month, day);
         liftFromInventory(game, kEnchantedAmulet);
         useOnPortrait(game, 4);
         closeInventory(game);
@@ -404,8 +405,8 @@ GAME_TEST(MM8ItemUse, EnchantedAmuletCurseFollowsTheDay) {
     game.tick();
     for (auto [day, slot] : {std::pair{4, 1}, std::pair{6, 2}, std::pair{12, 3}}) {
         SCOPED_TRACE(day);
-        setCalendarFixture(game, 0, day);
         packFixture(kEnchantedAmulet);
+        setCalendarFixture(game, 0, day);
         liftFromInventory(game, kEnchantedAmulet);
         useOnPortrait(game, slot);
         closeInventory(game);

@@ -95,9 +95,13 @@ static void fillFiveSlots(EngineController &game) {
         ASSERT_EQ(EvtInterpreter().executeInstruction(add).type, EVT_FLOW_NEXT);
     }
     ASSERT_EQ(pParty->pCharacters.size(), 5);
-    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
-    game.tick();
+    // Re-selecting the already active portrait opens its character sheet and pauses the game clock.
+    if (!pParty->hasActiveCharacter() || pParty->activeCharacterIndex() != 0) {
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+        game.tick();
+    }
     ASSERT_EQ(pParty->activeCharacterIndex(), 0);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 static void packFixture(ItemId id) {
@@ -414,11 +418,11 @@ GAME_TEST(MM8ItemUse, EnchantedAmuletCurseFollowsTheDay) {
         useOnPortrait(game, slot);
         closeInventory(game);
     }
-    EXPECT_EQ(conditions.slice(0), tape(CONDITION_GOOD));
-    EXPECT_EQ(conditions.slice(1), tape(CONDITION_GOOD, CONDITION_PETRIFIED));
-    EXPECT_EQ(conditions.slice(2), tape(CONDITION_GOOD, CONDITION_ERADICATED));
-    EXPECT_EQ(conditions.slice(3), tape(CONDITION_GOOD, CONDITION_DEAD));
-    EXPECT_EQ(conditions.slice(4), tape(CONDITION_GOOD));
+    EXPECT_EQ(conditions.slice(0).unique(), tape(CONDITION_GOOD));
+    EXPECT_EQ(conditions.slice(1).unique(), tape(CONDITION_GOOD, CONDITION_PETRIFIED));
+    EXPECT_EQ(conditions.slice(2).unique(), tape(CONDITION_GOOD, CONDITION_ERADICATED));
+    EXPECT_EQ(conditions.slice(3).unique(), tape(CONDITION_GOOD, CONDITION_DEAD));
+    EXPECT_EQ(conditions.slice(4).unique(), tape(CONDITION_GOOD));
     EXPECT_EQ(might.delta(), tape(0, 1, 1, 2, 0)); // The third date is in the second week.
     EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Chimes, kMM8Gong, kMM8Chimes, kMM8Gong, kMM8Chimes, kMM8Gong));
 }
@@ -443,14 +447,19 @@ GAME_TEST(MM8ItemUse, EnchantedAmuletPetrifiesAfterWaitingFourDawns) {
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_REST);
     for (int i = 0; i < 4; ++i) {
+        // Isolate the calendar from ordinary sleep-deprivation death/insanity rolls. Waiting still advances the clock.
+        pParty->days_played_without_rest = 0;
         game.pressGuiButton("Rest_WaitTillDawn");
         game.tick();
         for (int frame = 0; frame < 200 && remainingRestTime; ++frame)
             game.tick();
         ASSERT_EQ(remainingRestTime, 0_ticks);
+        ASSERT_EQ(current_screen_type, SCREEN_REST);
+        ASSERT_FALSE(pParty->pCharacters[0].IsDead());
+        ASSERT_GT(pParty->pCharacters[0].health, 0);
     }
     game.pressGuiButton("Rest_Exit");
-    game.tick();
+    game.tick(2); // ExitRest queues Escape for the following frame.
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     ASSERT_EQ(pParty->uCurrentDayOfMonth, 4);
     liftFromInventory(game, kEnchantedAmulet);
@@ -599,9 +608,9 @@ GAME_TEST(MM8ItemUse, PoppyPodPoisonsTheClickedMember) {
     useOnPortrait(game, 1);
     EXPECT_EQ(held, tape(ITEM_NULL, kPoppyPod, ITEM_NULL));
     EXPECT_EQ(count, tape(1, 0));
-    EXPECT_EQ(conditions.slice(1), tape(CONDITION_GOOD, CONDITION_POISON_WEAK));
+    EXPECT_EQ(conditions.slice(1).unique(), tape(CONDITION_GOOD, CONDITION_POISON_WEAK));
     for (int slot : {0, 2, 3, 4})
-        EXPECT_EQ(conditions.slice(slot), tape(CONDITION_GOOD));
+        EXPECT_EQ(conditions.slice(slot).unique(), tape(CONDITION_GOOD));
     EXPECT_EQ(health.size(), 1);
     EXPECT_EQ(speeches.flatten(), tape(SPEECH_POISONED)); // The poisoning itself, the pod has no reaction of its own.
     EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Eat));

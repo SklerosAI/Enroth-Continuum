@@ -30,6 +30,7 @@
 #include "Engine/Timer.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Random/Random.h"
+#include "Engine/SaveLoad.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM6SpellRules.h"
 #include "Engine/Spells/MM6FirstAidRules.h"
@@ -678,7 +679,7 @@ void CastSpellInfoHelpers::castSpell() {
                 pCastSpell->flags |= ON_CAST_NoRecoverySpell;
             }
         } else if (pCastSpell->uSpellID == SPELL_WATER_LLOYDS_BEACON) {
-            if (engine->_currentLoadedMapId == MAP_ARENA) {
+            if (isCurrentMapArena()) { // MM8-Rel.exe 0x42A0C0 compares the map file with d42.blv.
                 spellFailed(pCastSpell, LSTR_SPELL_FAILED);
             } else {
                 int param2 = std::to_underlying(pCastSpell->flags & ON_CAST_CastViaScroll);

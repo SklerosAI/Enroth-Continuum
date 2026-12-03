@@ -196,7 +196,10 @@ Creation cycles registered appearances after the native starting faces and offer
 when registered art is present. Registered choices preserve class, chosen stats/skills and the existing native voice.
 Creation stages both equipment views and owned preview art before publishing a choice. This supports registered
 art on the empty native face shadows without inventing voice rows. Clear and class changes retain the appearance
-while resetting creation defaults. Inn cards and selected previews resolve the retained registered bust.
+while resetting creation defaults. The cached native sex follows the face shadow, while a registered appearance can
+retain its independent voice. Voice arrows match the face sex, and Default restores the retained voice without
+changing the body cache. Ordinary-file persistence covers both a female human model with an earlier male voice
+and the Minotaur model. Inn cards and selected previews resolve the retained registered bust.
 
 Saving and saved-world admission validate body and detail projections for every retained registered model, including
 inactive bodies. A required fit refusal stops before publication or file writes and cannot substitute an older

@@ -245,7 +245,10 @@ profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that m
 inventory to `MM8_APPEARANCE_PROFILE_CAPTURE_PATH`. Broad, combined and wildcard filters remain refused. These
 profiles permit only the bounded `mods/mm8/appearances.json` and flat ordinary PNG directory. Only the provider
 refusal mode permits an absent pack. `ExportPack` stays RAM-only and exports a native-derived test pack into a new,
-empty marked temporary directory given by `MM8_APPEARANCE_EXPORT_ROOT`. These assets and saves stay private.
+empty marked temporary directory given by `MM8_APPEARANCE_EXPORT_ROOT`. `MM8_APPEARANCE_PROFILE_FACE` selects its
+explicit fixture variant: absent or `0` uses the Minotaur model, and `1` uses the female human model with a retained
+male voice. Other values refuse. Export writes the matching native template, and each reader checks the requested
+face, native sex and independent voice. These assets and saves stay private.
 
 The same isolated command with `MM8OffscreenFrame.DISABLED_QuickReferenceCapture` captures the native five-column
 quick reference. Focused input controls use `MM8CharacterUI.*`. `MM7CharacterKeys.*` checks legacy fifth-digit hireling

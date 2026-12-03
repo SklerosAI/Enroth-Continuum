@@ -1205,7 +1205,7 @@ profiles remain unchanged.
 The creation screen now uses its native font, full-size left portrait, separate portrait and voice rows, stat-button
 artwork, centered values, two-column skill slots and grouped Clear/Cancel/OK buttons. The independent class selector
 stays inside its field. Drawing and hit regions share the native positions. Voice arrows wrap through the 24
-starting voices of the selected sex and Default restores the retained choice. Voice selection preserves class,
+starting voices of the selected face sex and Default restores the retained choice. Voice selection preserves class,
 body and attributes.
 
 Hidden captures of a native female body with a registered class and a registered Minotaur model are inspected. Both
@@ -1217,6 +1217,21 @@ The checkpoint passes 1,946 unit tests, 426 regular MM8 tests, seven MM7 control
 The ordinary appearance-file continuation/refusal gate also passes against this layout in fresh processes. Style
 and scoped clang-tidy pass. These are source and hidden-capture checks. Owner review, platform scaling and installed
 acceptance remain separate. Installed apps and live profiles remain unchanged.
+
+## Registered body and independent voice persistence
+
+Creation derives the cached native sex from the face shadow while preserving a registered body's existing voice.
+Voice arrows compare with that face sex, and Default restores the retained voice without overwriting the body cache.
+The native save consistency check remains unchanged.
+
+A registered female body with a retained male voice passes creation, first-map capture and complete staging. Two
+ordinary appearance-file variants also pass separate-process creation, manual save, reload, equipment input,
+quicksave and retained reload. They cover both a Minotaur model and a female human model, preserving face, voice,
+class, wounds and opaque item bytes. Missing/versioned providers and clipped arm/detail fits continue to refuse
+without substituting the older native-only backup. The female loaded-inventory capture is visually inspected.
+
+The checkpoint passes 1,946 unit tests, 427 regular MM8 tests, seven MM7 controls and 29 MM6 controls without skips.
+Both ten-phase file gates, style and scoped clang-tidy pass. Installed apps and live profiles remain unchanged.
 
 ## Source
 

@@ -557,6 +557,8 @@ Existing-character appearance changes, custom-recruit model selection and full p
 
 The native creation layout keeps the full-size portrait on the left and the complete body in its right panel.
 Portrait arrows select the appearance. The separate Voice arrows and Default control retain class and stat choices.
+The native face shadow supplies the stored sex independently of the retained voice. Voice arrows select from the
+matching native voices, and Default can restore an earlier voice without changing that stored sex.
 Selected and available skills use two-column slots, with a centered final available slot and a separate page control
 when a registered class has more options. Clear, Cancel and OK share the bottom button row.
 

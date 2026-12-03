@@ -427,7 +427,11 @@ void GUIWindow_MM8PartyCreation::changeFace(int direction) {
         }
         if (!identity.appearance)
             staged->uVoiceID = staged->uCurrentFace;
-        staged->SetSexByVoice(); // A registered wire face does not invent or require a native voice entry.
+        // The native body cache follows the face, independently of a retained registered body's voice.
+        const auto &portraits = engine->_mm8SessionResources->view().portraits;
+        staged->uSex = staged->uCurrentFace < mm8::kClassFaceCount ? portraits.sexes[staged->uCurrentFace] : SEX_MALE;
+        if (staged->uSex != SEX_MALE && staged->uSex != SEX_FEMALE)
+            throw Exception("MM8 creation requires a defined native face sex");
         if (nextClass < 0)
             mm8::resetCharacterCreation(*staged, selectedClass(staged->uCurrentFace));
         validateCreationAppearance(*staged);
@@ -448,7 +452,7 @@ void GUIWindow_MM8PartyCreation::changeVoice(int direction) {
     auto &hero = pParty->pCharacters.rosterAt(0);
     const auto &sexes = mm8::portraitRules().sexes;
     constexpr int count = mm8::kStartingFaceCount; // Original voice arrows wrap at 23, 0x4341BA..0x434233.
-    const Sex sex = sexes.at(hero.uVoiceID);
+    const Sex sex = hero.uSex; // Native arrows compare each voice with the selected face, 0x4341AE..0x434233.
     if (!direction) {
         hero.uVoiceID = _defaultVoice;
     } else {

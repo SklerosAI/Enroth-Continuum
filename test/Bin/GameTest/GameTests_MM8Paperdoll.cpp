@@ -851,6 +851,61 @@ GAME_TEST(MM8AppearanceSelection, EmptyNativeFaceShadowsKeepAValidVoiceAndExplic
     }
 }
 
+GAME_TEST(MM8AppearanceSelection, RegisteredBodyKeepsItsFaceSexAndIndependentVoiceThroughCreationAndSaveStaging) {
+    RegisteredPaperdollFixture fixture(game, {.wireFace = 1, .templateFace = 1});
+    openRegisteredCreation(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto voice = hero.uVoiceID;
+    const auto identity = mm8::characterClassIdentity(hero);
+    const auto stats = hero._stats;
+    ASSERT_EQ(hero.GetSexByVoice(), SEX_MALE);
+    game.pressGuiButton("PartyCreation_FacePrev");
+    game.tick();
+    ASSERT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(hero.uCurrentFace, 1);
+    EXPECT_EQ(hero.uSex, SEX_FEMALE);
+    EXPECT_EQ(hero.uVoiceID, voice);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), identity);
+    EXPECT_EQ(hero._stats, stats);
+    for (const auto &button : {"PartyCreation_VoiceNext", "PartyCreation_VoicePrev"}) {
+        game.pressGuiButton(button);
+        game.tick();
+        EXPECT_EQ(hero.GetSexByVoice(), SEX_FEMALE);
+        EXPECT_EQ(hero.uSex, SEX_FEMALE);
+        EXPECT_LT(hero.uVoiceID, mm8::kStartingFaceCount);
+        game.pressGuiButton("PartyCreation_VoiceDefault");
+        game.tick();
+        EXPECT_EQ(hero.uVoiceID, voice);
+        EXPECT_EQ(hero.uSex, SEX_FEMALE);
+        EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    }
+    finishRegisteredCreation(game);
+    EXPECT_EQ(hero.uSex, SEX_FEMALE);
+    EXPECT_EQ(hero.uVoiceID, voice);
+    game.runGameRoutine([&] {
+        const auto &resources = engine->_mm8SessionResources->view();
+        const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
+        const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
+        const auto dates = snapshotMM8DateSchedule();
+        const auto &map = pMapTable->pInfos[engine->_currentLoadedMapId].fileName;
+        const MM8FreshSessionSource source{*pParty, *gameTimer, *pActiveOverlayList, *pNPCStats, rng, maps,
+            engine->_globalEventMap, engine->_localEventMap, map, "Body and voice", dates};
+        EXPECT_NO_THROW({
+            const auto packet = captureMM8FreshSession(source, resources);
+            Blob bytes;
+            serialize(packet, &bytes);
+            const MM8StagedSession staged(bytes, resources);
+            const auto &retained = staged.party().pCharacters.rosterAt(0);
+            EXPECT_EQ(retained.uCurrentFace, 1);
+            EXPECT_EQ(retained.uSex, SEX_FEMALE);
+            EXPECT_EQ(retained.uVoiceID, voice);
+            EXPECT_EQ(retained.mm8Appearance, RegisteredPaperdollFixture::choice());
+            EXPECT_EQ(mm8::characterClassIdentity(retained), identity);
+            EXPECT_EQ(retained._stats, hero._stats);
+        });
+    });
+}
+
 GAME_TEST(MM8AppearanceSelection, AClippedCandidateKeepsTheOriginalCharacterPreviewAndCyclePosition) {
     RegisteredPaperdollFixture fixture(game, {.clippedFreeArm = true});
     openRegisteredCreation(game);
@@ -2258,6 +2313,15 @@ namespace appearance_profile {
 
 static constexpr std::string_view primaryName = "save000.mm8";
 
+static int face() {
+    const char *value = std::getenv("MM8_APPEARANCE_PROFILE_FACE");
+    if (!value || std::string_view(value) == "0")
+        return 0;
+    if (std::string_view(value) == "1")
+        return 1;
+    throw Exception("Appearance profile fixture supports only its two explicit face variants");
+}
+
 class Environment {
  public:
     explicit Environment(EngineController &game) : _game(game), _damage(engine->config->debug.NoDamage.value()) {
@@ -2275,7 +2339,7 @@ class Environment {
     bool _damage;
 };
 
-static void writePack(FileSystem &files, const mm8::AppearanceCatalog &catalog) {
+static void writePack(FileSystem &files, const mm8::AppearanceCatalog &catalog, int nativeTemplate) {
     Json manifest = {{"version", 1}, {"game", "mm8"}, {"assets", Json::array()},
         {"models", Json::array()}, {"appearances", Json::array()}};
     std::set<std::string> images;
@@ -2305,7 +2369,7 @@ static void writePack(FileSystem &files, const mm8::AppearanceCatalog &catalog) 
         if (!models.insert(definition.model.id).second)
             continue;
         const auto &source = catalog.model(definition.model);
-        Json model = {{"id", source.identity.id}, {"version", source.identity.version}, {"nativeTemplate", 20},
+        Json model = {{"id", source.identity.id}, {"version", source.identity.version}, {"nativeTemplate", nativeTemplate},
             {"canvas", {source.canvas.w, source.canvas.h}}, {"poses", Json::array()}, {"equipment", Json::array()}};
         for (const auto &pose : source.poses)
             model["poses"].push_back({{"key", pose.key}, {"layers", layers(pose.layers)}});
@@ -2338,6 +2402,16 @@ static void chooseAndCreate(EngineController &game) {
     game.tick();
     ASSERT_EQ(pParty->pCharacters.rosterAt(0).mm8Appearance, RegisteredPaperdollFixture::choice());
     ASSERT_EQ(pParty->pCharacters.rosterAt(0).classType, CLASS_MM8_KNIGHT);
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face());
+    if (face() == 1) {
+        game.pressGuiButton("PartyCreation_VoiceNext");
+        game.tick();
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).GetSexByVoice(), SEX_FEMALE);
+        game.pressGuiButton("PartyCreation_VoiceDefault");
+        game.tick();
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).uVoiceID, 0);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).uSex, SEX_FEMALE);
+    }
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     game.pressAndReleaseKey(PlatformKey::KEY_A);
@@ -2399,8 +2473,9 @@ static void assertState() {
     const auto &hero = pParty->pCharacters.rosterAt(0);
     EXPECT_EQ(hero.name, "a");
     EXPECT_EQ(hero.classType, CLASS_MM8_KNIGHT);
-    EXPECT_EQ(hero.uCurrentFace, 0);
+    EXPECT_EQ(hero.uCurrentFace, face());
     EXPECT_EQ(hero.uVoiceID, 0);
+    EXPECT_EQ(hero.uSex, mm8::portraitRules().sexes[face()]);
     EXPECT_EQ(hero.health, 19);
     EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
     for (ItemSlot slot : {ITEM_SLOT_MAIN_HAND, ITEM_SLOT_ARMOUR, ITEM_SLOT_OFF_HAND, ITEM_SLOT_RING1})
@@ -2482,9 +2557,11 @@ GAME_TEST(MM8AppearanceProfile, DISABLED_ExportPack) {
         ++entries;
     }
     ASSERT_EQ(entries, 1);
-    RegisteredPaperdollFixture fixture(game, {.creationEquipment = true});
+    const int face = appearance_profile::face();
+    const int nativeTemplate = face == 1 ? 1 : 20;
+    RegisteredPaperdollFixture fixture(game, {.wireFace = face, .templateFace = nativeTemplate, .creationEquipment = true});
     NativeFileSystem files(Path(root.string()));
-    appearance_profile::writePack(files, *engine->_mm8SessionResources->view().appearances);
+    appearance_profile::writePack(files, *engine->_mm8SessionResources->view().appearances, nativeTemplate);
 }
 
 GAME_TEST(MM8AppearanceProfile, DISABLED_WriteProfile) {

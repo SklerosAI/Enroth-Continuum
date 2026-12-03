@@ -906,9 +906,14 @@ Creation uses the native creation font, full-size left portrait slot, separate p
 slots and grouped Clear/Cancel/OK buttons. Stat values and bonus points center in their native fields, beside
 matching clickable image buttons. The independent class selector stays inside the class field. Native constructor
 rectangles come from `MM8-Rel.exe` `0x4C7A10..0x4C9095`, corroborated by the original
-[reference card](https://mocagh.org/nwc/mm8-refcard.pdf#page=2). Voice arrows cycle the 24 starting voices while
-retaining the selected voice sex. Default restores the voice retained when that appearance was selected. Voice
-input previews the native selection reaction without changing the class, body, attributes or learned skills.
+[reference card](https://mocagh.org/nwc/mm8-refcard.pdf#page=2). Voice arrows cycle the 24 starting voices matching
+the selected face sex. Default restores the voice retained when that appearance was selected. Voice input previews
+the native selection reaction without changing the class, body, attributes or learned skills.
+
+The cached native sex follows the selected face shadow, independently of a registered appearance's retained voice.
+The two empty native shadows use the native male fallback without indexing a missing voice row. This agrees with
+native save admission and staged reload. A registered female face can retain an earlier male voice, choose a
+female voice through either arrow and restore the earlier voice through Default without changing its body cache.
 
 Creation fits the registered bare pose and free arms into its full-height body panel, using the declared creation
 background and first portrait frame. Its drawing clip extends through the complete figure canvas, while inventory

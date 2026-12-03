@@ -1,5 +1,6 @@
 #include <array>
 #include <cstdlib>
+#include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"

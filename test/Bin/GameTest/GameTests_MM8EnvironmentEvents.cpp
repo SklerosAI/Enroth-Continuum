@@ -243,9 +243,10 @@ GAME_TEST(MM8EnvironmentEvents, CauldronRaisesOneResistanceOnceThenStaysEmpty) {
     EXPECT_EQ(statusTape.back(), statusTexts(EVT_SOURCE_GLOBAL, emptyCauldron).at(0));
 }
 
-GAME_TEST(MM8EnvironmentEvents, BarrelStaysEmptyAfterTheMapIsLeftAndEnteredAgain) {
-    // An emptied barrel stays empty when the party walks into the Abandoned Temple and back out to Dagger Wound Island,
-    // so the second click shows the empty barrel and raises nothing.
+GAME_TEST(MM8EnvironmentEvents, EmptiedBarrelIsGoneAfterTheMapIsLeftAndEnteredAgain) {
+    // An emptied barrel stays on the map and refuses a second drink until the party walks into the Abandoned Temple
+    // and back out to Dagger Wound Island. MM8 stores an empty barrel as the zero byte that also marks a removed
+    // decoration, so the map load hides it and there is nothing left to click.
     createHero(game);
     const MapId island = pMapTable->GetMapInfo("out01.odm");
     const MapId temple = pMapTable->GetMapInfo("d05.blv");
@@ -264,17 +265,23 @@ GAME_TEST(MM8EnvironmentEvents, BarrelStaysEmptyAfterTheMapIsLeftAndEnteredAgain
     for (Attribute stat : barrelStats)
         statTapes.push_back(charTapes.custom(0, [=](const Character &character) { return character._stats[stat]; }));
     auto mapTape = tapes.map();
+    auto hiddenTape = tapes.custom([=] {
+        return engine->_currentLoadedMapId == island && barrel < std::ssize(pLevelDecorations) &&
+            (pLevelDecorations[barrel].uFlags & LEVEL_DECORATION_INVISIBLE);
+    });
     auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
     test.startTaping();
     game.tick();
     clickDecoration(game, barrel);
+    clickDecoration(game, barrel);
     travel(game, 501); // The temple entrance on the island.
     travel(game, 501); // The temple's exit back to the island.
-    clickDecoration(game, barrel);
+    EXPECT_THROW(clickDecoration(game, barrel), Exception);
     test.stopTaping();
 
     EXPECT_EQ(mapTape, tape(island, temple, island));
+    EXPECT_EQ(hiddenTape, tape(false, true));
     for (int i = 0; i < std::ssize(statTapes); i++) {
         if (269 + i == fullBarrel) {
             EXPECT_EQ(statTapes[i].size(), 2);
@@ -285,7 +292,7 @@ GAME_TEST(MM8EnvironmentEvents, BarrelStaysEmptyAfterTheMapIsLeftAndEnteredAgain
     }
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, fullBarrel).at(0));
-    EXPECT_EQ(statusTape.back(), statusTexts(EVT_SOURCE_GLOBAL, emptyBarrel).at(0));
+    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, emptyBarrel).at(0));
     EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
 }
 

@@ -348,8 +348,7 @@ These bounded controls do not establish full campaign acquisition, long-lived sa
 Twelve typed interface cues select MM8's native coin, turn-based, chest, drink/eat, book, page, fizzle and quest samples.
 Arcomage separately maps its thirteen cues. Native raw IDs retain their own meaning, including reward 205. The typed
 cue header is isolated from the global sound enum. These are routing and playback-attempt results, not heard-audio
-acceptance. Other cues and the complete media catalog remain open. The flute correction switch is declared but its
-item-use wiring and acceptance remain pending.
+acceptance. Other cues and the complete media catalog remain open. The default-on flute correction now selects native Flute instead of Heal, with both settings verified through item-use input.
 
 All seven authored outdoor guild doors pass school-menu and shelf-domain checks. Book and skill purchases at one
 guild pass one-gold-short refusal and exact payment. A three-process ordinary-file gate buys once, reloads and buys a
@@ -363,9 +362,12 @@ now replaces prior HUD status text before drawing a shop/guild prompt. The pixel
 pixels to zero. The guild frame and five affected shop frames are inspected, with retained save bytes unchanged.
 
 Nine new teacher-input cases verify rank/mastery, class/promotion, isolated stat thresholds and exact/insufficient
-payments. Open-offer member switching remains a separate pending correction. Outdoor banks and all six outdoor temples
+payments. Open teacher offers now re-quote the selected member and refuse stale identity/context before payment. Outdoor banks and all six outdoor temples
 pass currency, price, donation/refusal and per-visit weekday checks. Donation queues Hour of Power after payment rather
-than publishing its buff in the same observed frame. Fresh-file donation/reputation continuation remains separate.
+than publishing its buff in the same observed frame. A separate three-process ordinary-file gate now preserves bank/purse,
+local reputation and Hour of Power/Bless metadata, pins the starting backup and verifies a reset per-visit donation counter.
+That gate covers one bank, one temple and one occupied member, rather than every service combination. Native Hour of Power
+power/caster parity remains open.
 
 An actual authored Paralyze caster passes both fix settings. The default-on shared filter avoids its unimplemented
 spell. Disabled mode completes the native lost turn without Paralyze or MM7 Dispel effects. The control observes the
@@ -374,6 +376,26 @@ completed cast, not just its animation start. Other monster spells and turn-base
 The continuing service/interface checkpoint passes 16 focused units, 58 MM8 cases, eleven MM7 controls and five MM6
 controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
 are part of this checkpoint.
+
+## Native consumables and teacher continuation
+
+The accepted item/teacher batch at `1eaa3229b` routes MM8's native flute, ogre ear, apple, horseshoe, enchanted amulet
+and three edible reagents through their original identities. Legacy MM7 aliases refuse without consuming MM8 quest
+items. Input controls cover recipient isolation, fifth/dead members, exact consumption, recovery ownership, native
+reactions, month/week rewards and day curses. Four actual dawn waits verify calendar movement independently of the
+declared distant-date fixtures. Registered classes use their explicit native shadow for reactions.
+
+Open teacher offers refresh for the selected member. Stale character, roster order, session, map, provider or topic
+context refuses without charging gold or changing skills, and a fresh displayed quote permits an eligible retry.
+The bank/temple writer, fresh continuing reader and retained reader preserve ordinary-file financial, reputation and
+buff state while leaving pinned backup bytes unchanged. The writer's observed cast time is copied before further
+recording, so the file-derived cast-time comparison does not use an invalidated tape iterator.
+
+Twenty focused units, 65 MM8 cases and twelve MM7 controls, including enabled configured-class teachers, pass with
+no skips. All three bank/temple processes and scoped style/static analysis pass. MM6's early native item dispatch is
+unchanged and cannot reach the new MM8 branches. Complete consumable acquisition, exact opaque cursor records,
+every service configuration, native imports and campaign/installed acceptance remain open. Installed apps and live
+profiles are unchanged.
 
 ## Internal session persistence
 

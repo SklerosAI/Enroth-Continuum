@@ -584,7 +584,8 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   guilds/shelves, indoor quest gates, quest-dependent refusals and expired-deadline continuation remain open.
 - [ ] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
   and refusal. Nine native teacher-input controls now cover independent fees, rank/mastery, class/promotion and stat
-  boundaries. Open-offer member switching and the complete venue/configuration domain remain open.
+  boundaries. Open offers now re-quote member switches and refuse stale identity/context before payment. The complete
+  venue/configuration domain remains open.
 - [ ] **SERVICE-10** Verify temple cure/heal/revival/donation, bank deposit/withdrawal and tavern services.
   First-map temple input covers every represented condition, selected-member restoration, incapacitated selection,
   aged costs, insufficient/exact payment and stale healthy-member refusal. Four outdoor banks and all six outdoor
@@ -1341,7 +1342,8 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-E16** Close [E16](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E17** Close [E17](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E18** Close [E18](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E19** Close [E19](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E19** Native Flute routing is default-on and independently switchable. Unit and actual item-use controls
+  verify Flute when enabled and the original Heal sample when disabled at `1eaa3229b`. Heard playback remains separate.
 - [ ] **GF-E20** Close [E20](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [x] **GF-E21** Shared default-on unimplemented-spell filtering excludes MM8 Paralyze. Actual-caster controls cover
   corrected selection and native completed lost turns without Dispel. Turn-based variant acceptance remains under

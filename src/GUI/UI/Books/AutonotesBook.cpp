@@ -1,6 +1,9 @@
 #include <array>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/InterfaceSound.h"
@@ -53,6 +56,39 @@ static std::optional<AutonoteType> mm6AutonoteCategory(int note) {
     return std::nullopt;
 }
 
+/**
+ * A tab of MM8-Rel.exe's notes section. It shows `up` at rest and `down` while it is pressed.
+ */
+struct MM8NoteTab {
+    std::string_view id;
+    std::string_view up;
+    std::string_view down;
+    Pointi position;
+    BookButtonAction action;
+    InputAction inputAction;
+    LstrId label;
+    std::optional<AutonoteType> category;
+};
+
+static constexpr std::array<MM8NoteTab, 8> mm8NoteTabs = {{
+    {"NotesBook_PreviousPage", "irt01r", "irt01b", {483, 39}, BOOK_PREV_PAGE, INPUT_ACTION_DIALOG_LEFT, LSTR_SCROLL_UP, std::nullopt}, // 0x4CF2C7
+    {"NotesBook_NextPage", "irt02r", "irt02b", {483, 91}, BOOK_NEXT_PAGE, INPUT_ACTION_DIALOG_RIGHT, LSTR_SCROLL_DOWN, std::nullopt}, // 0x4CF32F
+    {"NotesBook_Potion", "irt03r", "irt03b", {483, 143}, BOOK_NOTES_POTION, INPUT_ACTION_INVALID, LSTR_POTION_NOTES, AUTONOTE_POTION_RECIPE}, // 0x4CF394
+    {"NotesBook_Fountain", "irt04r", "irt04b", {483, 192}, BOOK_NOTES_FOUNTAIN, INPUT_ACTION_INVALID, LSTR_FOUNTAIN_NOTES, AUTONOTE_STAT_HINT}, // 0x4CF3F9
+    {"NotesBook_Obelisk", "irt05r", "irt05b", {484, 241}, BOOK_NOTES_OBELISK, INPUT_ACTION_INVALID, LSTR_OBELISK_NOTES, AUTONOTE_OBELISK}, // 0x4CF45E
+    {"NotesBook_Seer", "irt06r", "irt06b", {484, 291}, BOOK_NOTES_SEER, INPUT_ACTION_INVALID, LSTR_SEER_NOTES, AUTONOTE_SEER}, // 0x4CF4C3
+    {"NotesBook_Misc", "irt07r", "irt07b", {483, 343}, BOOK_NOTES_MISC, INPUT_ACTION_INVALID, LSTR_MISCELLANEOUS_NOTES, AUTONOTE_MISC}, // 0x4CF528
+    {"NotesBook_Instructors", "irt08r", "irt08b", {482, 391}, BOOK_NOTES_INSTRUCTORS, INPUT_ACTION_INVALID, LSTR_INSTRUCTORS, AUTONOTE_TEACHER}, // 0x4CF58A
+}};
+
+/**
+ * @param type                          Notes category.
+ * @return                              MM8's own name for the category, which titles its page.
+ */
+static LstrId mm8NotesTitle(AutonoteType type) {
+    return static_cast<LstrId>(741 + std::to_underlying(type)); // MM8's global.txt lists the six names in AutonoteType order, 0x4CF6DD.
+}
+
 void GUIWindow_AutonotesBook::recalculateCurrentNotesTypePages() {
     _startingNotesIdx = 0;
     _currentPage = 0;
@@ -98,6 +134,17 @@ GUIWindow_AutonotesBook::GUIWindow_AutonotesBook() : GUIWindow_Book() {
         pBtn_Book_5 = createMM6Tab(mm6::books::kObeliskTabY, BOOK_NOTES_OBELISK, INPUT_ACTION_INVALID, localization->str(LSTR_OBELISK_NOTES), ui_book_button5_on);
         pBtn_Book_6 = createMM6Tab(mm6::books::kSeerTabY, BOOK_NOTES_SEER, INPUT_ACTION_INVALID, localization->str(LSTR_SEER_NOTES), ui_book_button6_on);
         pBtn_Autonotes_Misc = createMM6Tab(mm6::books::kMiscTabY, BOOK_NOTES_MISC, INPUT_ACTION_INVALID, localization->str(LSTR_MISCELLANEOUS_NOTES), ui_book_button7_on);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        ui_book_autonotes_background = assets->getIcon("irbgrnd");
+        ui_book_quest_div_bar = assets->getIcon("divbar");
+        _mm8Header = assets->getIcon("irb-4"); // 0x4CF257
+        for (const MM8NoteTab &tab : mm8NoteTabs) {
+            GraphicsImage *up = assets->getIcon(tab.up);
+            CreateButton(std::string(tab.id), tab.position, up->size(), BUTTON_TYPE_NORMAL, 0, UIMSG_ClickBooksBtn, std::to_underlying(tab.action),
+                         tab.inputAction, localization->str(tab.label), {up});
+        }
+        vButtons.front()->id = "NotesBook_Close";
+        vButtons.front()->rect = Recti(Pointi(555, 445), assets->getLocalizedIcon("c_close_up")->size()); // 0x4CE85B
     } else {
         ui_book_autonotes_background = assets->getIcon("sbautnot");
         ui_book_quest_div_bar = assets->getIcon("divbar");
@@ -141,7 +188,9 @@ GUIWindow_AutonotesBook::GUIWindow_AutonotesBook() : GUIWindow_Book() {
 }
 
 void GUIWindow_AutonotesBook::Update() {
-    drawExitButton();
+    const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    if (!isMM8)
+        drawExitButton();
 
     int pTextHeight;
     bool noteTypeChanged = false;
@@ -168,6 +217,17 @@ void GUIWindow_AutonotesBook::Update() {
             }
             drawMM6Tab(tab.y, tab.onArt, tab.offArt, autonoteBookDisplayType == tab.type);
         }
+    } else if (isMM8) {
+        render->DrawQuad2D(ui_book_autonotes_background, {0, 0});
+        render->DrawQuad2D(_mm8Header, {0, 0}); // 0x4CE4C6
+        for (const MM8NoteTab &tab : mm8NoteTabs) {
+            render->DrawQuad2D(assets->getIcon(isButtonPressed(tab.action) ? tab.down : tab.up), tab.position);
+            if (tab.category && _bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == tab.action) {
+                autonoteBookDisplayType = *tab.category;
+                noteTypeChanged = true; // MM8-Rel.exe goes back to the first page even when the category is already shown, 0x432F39.
+            }
+        }
+        render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
     } else {
         render->DrawQuad2D(ui_book_autonotes_background, pViewport.topLeft());
         if ((_bookButtonClicked && _bookButtonAction == BOOK_PREV_PAGE) || !_startingNotesIdx) {
@@ -286,10 +346,16 @@ void GUIWindow_AutonotesBook::Update() {
     }
 
     // for title
-    DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_autonotes_title_color, localization->str(LSTR_AUTO_NOTES), 3, isMM6 ? mm6::books::kTitleFrame : pViewport);
+    if (isMM8) {
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 55, colorTable.Black, localization->str(mm8NotesTitle(autonoteBookDisplayType)), 3,
+                      Recti(80, 0, 400, 480)); // 0x4CF6F0
+    } else {
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 22, ui_book_autonotes_title_color, localization->str(LSTR_AUTO_NOTES), 3, isMM6 ? mm6::books::kTitleFrame : pViewport);
+    }
 
     // for other text
-    Recti autonotes_frameRect(48, 70, 360, 264);
+    Recti autonotes_frameRect = isMM8 ? Recti(90, 90, 360, 300) : Recti(48, 70, 360, 264); // MM8's is at 0x4CF72D.
+    const int divBarX = isMM8 ? 150 : 100; // MM8's is at 0x4CF89F.
 
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES) {
         if (_bookButtonAction >= BOOK_NOTES_POTION && _bookButtonAction <= BOOK_NOTES_INSTRUCTORS) {
@@ -325,7 +391,7 @@ void GUIWindow_AutonotesBook::Update() {
             break;
         }
 
-        render->DrawQuad2D(ui_book_quest_div_bar, {100, autonotes_frameRect.y + pTextHeight + 12});
+        render->DrawQuad2D(ui_book_quest_div_bar, {divBarX, autonotes_frameRect.y + pTextHeight + 12});
         autonotes_frameRect.y = (autonotes_frameRect.y + pTextHeight) + 24;
     }
 }

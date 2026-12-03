@@ -22,6 +22,7 @@ struct GUIWindow_AutonotesBook : public GUIWindow_Book {
     int _currentPageNotes = 0;
     std::vector<int> _activeNotesIdx;
     std::unordered_map<int, int> _notesPerPage;
+    GraphicsImage *_mm8Header = nullptr;
 };
 
 extern AutonoteType autonoteBookDisplayType;

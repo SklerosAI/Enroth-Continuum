@@ -98,6 +98,13 @@ class AudioPlayer {
     }
 
     /**
+     * Play an interface cue as a generic UI sound, using the current title's sound id for it.
+     *
+     * @param sound                     Interface cue.
+     */
+    void playUISound(InterfaceSound sound);
+
+    /**
      * Play sound in exclusive mode.
      * It means that if sound with the same ID has not finished playing it's playing be stopped
      * and then restarted from beginning.

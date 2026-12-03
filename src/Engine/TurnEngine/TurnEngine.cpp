@@ -116,7 +116,7 @@ void stru262_TurnBased::Start() {
 
     pTurnEngine->flags &= ~TE_HAVE_PENDING_ACTIONS;
     gameTimer->setTurnBased(true);
-    pAudioPlayer->playUISound(SOUND_StartTurnBasedMode);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_START_TURN_BASED);
 
     this->turn_initiative = 100;
     this->turns_count = 0;
@@ -234,7 +234,7 @@ void stru262_TurnBased::End(bool bPlaySound) {
             pActors[objID].monsterInfo.recoveryTime = Duration::fromTicks((double)pQueue[i].actor_initiative * flt_debugrecmod3);
     }
     if (bPlaySound != 0)
-        pAudioPlayer->playUISound(SOUND_EndTurnBasedMode);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_END_TURN_BASED);
     pTurnEngine->flags &= ~TE_HAVE_PENDING_ACTIONS;
     gameTimer->setTurnBased(false);
     this->pQueue.clear();

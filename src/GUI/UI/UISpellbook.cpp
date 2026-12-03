@@ -279,7 +279,7 @@ void GUIWindow_Spellbook::drawCurrentSchoolBackground() {
 }
 
 void GUIWindow_Spellbook::initializeTextures() {
-    pAudioPlayer->playUISound(SOUND_openbook);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
 
     if (engine->gameTitle() == GameTitle::MM6) {
         if (!assets->pFontBookLloyds)
@@ -302,7 +302,7 @@ void GUIWindow_Spellbook::initializeTextures() {
 }
 
 void GUIWindow_Spellbook::onCloseSpellBook() {
-    pAudioPlayer->playUISound(SOUND_closebook);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_CLOSE_BOOK);
 }
 
 void GUIWindow_Spellbook::onCloseSpellBookPage() {

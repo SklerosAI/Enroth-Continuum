@@ -133,14 +133,14 @@ void GUIWindow_QuestBook::Update() {
     Recti questbook_window(48, 70, 360, 264);
 
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_NEXT_PAGE && (_startingQuestIdx + _currentPageQuests) < _activeQuests.size()) {
-        pAudioPlayer->playUISound(SOUND_openbook);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
         _startingQuestIdx += _currentPageQuests;
         _questsPerPage[_currentPage] = _currentPageQuests;
         _currentPage++;
     }
 
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_PREV_PAGE && _startingQuestIdx) {
-        pAudioPlayer->playUISound(SOUND_openbook);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
         _currentPage--;
         _startingQuestIdx -= _questsPerPage[_currentPage];
     }

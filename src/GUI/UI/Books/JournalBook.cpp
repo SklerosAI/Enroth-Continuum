@@ -83,11 +83,11 @@ void GUIWindow_JournalBook::Update() {
     Recti journal_window(48, 70, 360, 264);
 
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_NEXT_PAGE && (_currentIdx + 1) < _journalIdx.size()) {
-        pAudioPlayer->playUISound(SOUND_openbook);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
         _currentIdx++;
     }
     if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && _bookButtonAction == BOOK_PREV_PAGE && _currentIdx) {
-        pAudioPlayer->playUISound(SOUND_openbook);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
         _currentIdx--;
     }
 

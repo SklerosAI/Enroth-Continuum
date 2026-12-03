@@ -19,6 +19,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/MM8/MM8Sounds.h"
 
 #include "GUI/GUIWindow.h"
 
@@ -216,6 +217,10 @@ void AudioPlayer::playArcomageSound(SoundId id) {
     PAudioSample sample = CreateAudioSample();
     sample->SetVolume(uMasterVolume);
     _regularSoundPool.playNew(sample, info->dataSource);
+}
+
+void AudioPlayer::playUISound(InterfaceSound sound) {
+    playUISound(engine->gameTitle() == GameTitle::MM8 ? mm8::nativeInterfaceSound(sound) : vanillaInterfaceSound(sound));
 }
 
 void AudioPlayer::playSound(SoundId eSoundID, SoundPlaybackMode mode, Pid pid) {

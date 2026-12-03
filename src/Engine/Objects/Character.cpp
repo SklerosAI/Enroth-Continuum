@@ -3685,7 +3685,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             return;
         }
         mm6::sparklePotionPortrait(pParty->pPickedItem.itemId, targetCharacter);
-        pAudioPlayer->playUISound(pParty->pPickedItem.type() == ITEM_TYPE_REAGENT ? SOUND_eat : SOUND_drink);
+        pAudioPlayer->playUISound(pParty->pPickedItem.type() == ITEM_TYPE_REAGENT ? INTERFACE_SOUND_EAT : INTERFACE_SOUND_DRINK);
         if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL)
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
         if (pParty->bTurnBasedModeOn) {
@@ -3717,7 +3717,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             pAudioPlayer->playUISound(SOUND_error);
             return;
         }
-        pAudioPlayer->playUISound(SOUND_eat);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_EAT);
 
         if (pGUIWindow_CurrentMenu &&
             pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL) {
@@ -3949,7 +3949,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
         if (pParty->pPickedItem.itemId != ITEM_POTION_CATALYST) {
             playerAffected->playReaction(SPEECH_DRINK_POTION);
         }
-        pAudioPlayer->playUISound(SOUND_drink);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_DRINK);
         if (pGUIWindow_CurrentMenu && pGUIWindow_CurrentMenu->eWindowType != WINDOW_NULL) {
             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
         }
@@ -4199,7 +4199,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             }
         } else if (pParty->pPickedItem.itemId == ITEM_RED_APPLE) {
             pParty->GiveFood(1);
-            pAudioPlayer->playUISound(SOUND_eat);
+            pAudioPlayer->playUISound(INTERFACE_SOUND_EAT);
         } else if (pParty->pPickedItem.itemId == ITEM_QUEST_LUTE) {
             pAudioPlayer->playUISound(SOUND_luteguitar);
             return;

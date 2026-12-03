@@ -18,7 +18,7 @@
 #include "Media/Audio/AudioPlayer.h"
 
 GUIWindow_Book::~GUIWindow_Book() {
-    pAudioPlayer->playUISound(SOUND_closebook);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_CLOSE_BOOK);
 
     pChildBooksOverlay = nullptr;
 }
@@ -63,7 +63,7 @@ bool GUIWindow_Book::isButtonPressed(BookButtonAction action) const {
 }
 
 void GUIWindow_Book::initializeFonts() {
-    pAudioPlayer->playUISound(SOUND_openbook);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
 
     ui_book_map_frame = assets->getIcon("mapbordr");
 

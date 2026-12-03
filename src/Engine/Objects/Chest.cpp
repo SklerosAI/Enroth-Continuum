@@ -166,7 +166,7 @@ bool openMm6Chest(int chestId, Pid objectPid) {
         return false;
     pGUIWindow_CurrentChest = std::move(chestWindow);
     keyboardInputHandler->consumeInteractionKeyPress();
-    pAudioPlayer->playUISound(SOUND_openchest0101);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_CHEST);
     if (staged->trap && staged->trap->disarmed)
         pParty->activeCharacter().playReaction(SPEECH_TRAP_DISARMED);
     OpenedTelekinesis = false;
@@ -483,7 +483,7 @@ bool Chest::open(int uChestID, Pid objectPid) {
         chest->flags &= ~CHEST_TRAPPED;
         flag_shout = true;
     }
-    pAudioPlayer->playUISound(SOUND_openchest0101);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_CHEST);
     if (flag_shout == true) {
         if (!OpenedTelekinesis) {
             pParty->activeCharacter().playReaction(SPEECH_TRAP_DISARMED);

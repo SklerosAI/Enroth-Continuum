@@ -67,6 +67,7 @@ set(ENGINE_HEADERS
         MM8/MM8CharacterClass.h
         MM8/MM8ClassEventAdmission.h
         MM8/MM8EventFeedback.h
+        MM8/MM8Sounds.h
         MM8/MM8PromotionBindings.h
         MM8/MM8PromotionManifest.h
         MM8/MM8SessionPack.h

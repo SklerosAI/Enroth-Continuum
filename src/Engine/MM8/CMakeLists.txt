@@ -106,6 +106,13 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_service_rules)
 endif()
 
+if(OE_BUILD_TESTS)
+    add_library(test_engine_mm8_sounds OBJECT Tests/MM8Sounds_ut.cpp)
+    target_link_libraries(test_engine_mm8_sounds PUBLIC testing_unit engine_serialization)
+    target_check_style(test_engine_mm8_sounds)
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_sounds)
+endif()
+
 add_library(engine_mm8_date_runtime STATIC MM8DateRuntime.cpp MM8DateRuntime.h)
 target_link_libraries(engine_mm8_date_runtime PUBLIC engine_serialization utility)
 target_check_style(engine_mm8_date_runtime)

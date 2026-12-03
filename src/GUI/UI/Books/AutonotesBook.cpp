@@ -297,13 +297,13 @@ void GUIWindow_AutonotesBook::Update() {
             }
         } else {
             if (_bookButtonAction == BOOK_NEXT_PAGE && (_startingNotesIdx + _currentPageNotes) < _activeNotesIdx.size()) {
-                pAudioPlayer->playUISound(SOUND_openbook);
+                pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
                 _startingNotesIdx += _currentPageNotes;
                 _notesPerPage[_currentPage] = _currentPageNotes;
                 _currentPage++;
             }
             if (_bookButtonAction == BOOK_PREV_PAGE && _startingNotesIdx) {
-                pAudioPlayer->playUISound(SOUND_openbook);
+                pAudioPlayer->playUISound(INTERFACE_SOUND_OPEN_BOOK);
                 _currentPage--;
                 _startingNotesIdx -= _notesPerPage[_currentPage];
             }

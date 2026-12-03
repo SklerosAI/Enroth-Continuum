@@ -297,7 +297,7 @@ bool completeMM8MasteryTraining(NPCData *npc) {
     pParty->activeCharacter() = std::move(*staged);
     pParty->uNumGold = mm8::currencyStorage(mm8::currencyWord(gold));
     cancelMM8MasteryTrainingOffer();
-    pAudioPlayer->playUISound(SOUND_gold01);
+    pAudioPlayer->playUISound(INTERFACE_SOUND_GOLD);
     pParty->activeCharacter().playReaction(SPEECH_SKILL_MASTERY_INC);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
     return true;

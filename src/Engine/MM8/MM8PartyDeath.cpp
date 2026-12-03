@@ -128,7 +128,7 @@ void respawnDeadParty() {
                     SpriteObject::Remove(index);
             }
             engine->particle_engine->ResetParticles();
-            pAudioPlayer->playUISound(SOUND_gold01);
+            pAudioPlayer->playUISound(INTERFACE_SOUND_GOLD);
             pActiveOverlayList->Reset();
             if (pParty->bTurnBasedModeOn) {
                 pTurnEngine->End(true);

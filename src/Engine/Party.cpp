@@ -475,7 +475,7 @@ void Party::SetGold(int64_t amount, bool silent) {
     const int32_t word = mm8::currencyStorage(mm8::currencyWord(amount));
     uNumGold = pCharacters.gameTitle() == GameTitle::MM8 ? word : std::max(0, word);
     if (!silent)
-        pAudioPlayer->playUISound(SOUND_gold01);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_GOLD);
 }
 
 void Party::AddGold(int64_t amount) {
@@ -1329,7 +1329,7 @@ bool Party::addItemToParty(Item *pItem, bool isSilent) {
                 recordArtifactAcquisition(*pItem);
                 pItem->Reset();
                 if (!isSilent) {
-                    pAudioPlayer->playUISound(SOUND_gold01);
+                    pAudioPlayer->playUISound(INTERFACE_SOUND_GOLD);
                     pCharacters[playerId].playReaction(SPEECH_FOUND_ITEM);
                 }
 

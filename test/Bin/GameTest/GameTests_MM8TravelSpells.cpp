@@ -182,3 +182,42 @@ GAME_TEST(MM8TravelSpells, TownPortalPlacesThePartyAtTheTownOnItsOwnMap) {
     EXPECT_EQ(yawTape.back(), daggerWound.yaw);
     EXPECT_EQ(mpTape, tape(100, 80));
 }
+
+GAME_TEST(MM8TravelSpells, LloydsBeaconBookAnswersAtItsNativeTabsAndSlots) {
+    // MM8's Lloyd's Beacon book kept MM7's tab and slot hit boxes, so clicks on the native book's tabs and slots missed.
+    createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON);
+    const Pointi setTab = {493, 49}; // Inside the native Set Beacon tab at (483, 39).
+    const Pointi recallTab = {493, 101}; // Inside the native Recall Beacon tab at (483, 91).
+    const Pointi centerSlot = {266, 239}; // Middle of native slot 2 at (220, 205).
+    auto windows = windowTape(tapes);
+    auto beaconTape = charTapes.hasBeacon(0, 2);
+    auto beaconsTape = beaconCountTape(tapes);
+    auto mpTape = charTapes.mp(0);
+    auto titlesTape = tapes.titleLines();
+    auto quadsTape = tapes.hudQuads();
+    test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
+
+    game.castSpell(0, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(); // The cast takes effect.
+    game.tick(); // The book opens on the next frame.
+    game.pressAndReleaseButton(BUTTON_LEFT, recallTab);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, centerSlot); // An empty slot recalls nothing.
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, setTab);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, centerSlot);
+    game.tick();
+    game.tick(); // The book closes on the frame after the beacon is set.
+
+    EXPECT_EQ(windows, tape(WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL, WINDOW_LLOYDS_BEACON, WINDOW_NULL));
+    EXPECT_EQ(beaconTape, tape(false, true));
+    EXPECT_EQ(beaconsTape, tape(0, 1));
+    EXPECT_EQ(mpTape, tape(100, 70));
+    const auto titles = titlesTape.flatten();
+    for (LstrId title : {LSTR_SET_BEACON, LSTR_RECALL_BEACON})
+        EXPECT_TRUE(std::ranges::any_of(titles, [&](const DrawnLine &line) { return line.text == localization->str(title); })) << localization->str(title);
+    const auto quads = quadsTape.flatten();
+    EXPECT_TRUE(std::ranges::any_of(quads, [](const DrawnQuad &quad) { return quad.texture == "irbgrnd" && quad.position == Pointi(0, 0); }));
+}

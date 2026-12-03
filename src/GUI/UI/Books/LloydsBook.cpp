@@ -32,6 +32,18 @@ std::array<int, 5> lloydsBeaconsPreviewYs = {{84, 84, 228, 228, 155}};
 std::array<int, 5> lloydsBeacons_SomeXs = {{59, 279, 59, 279, 169}};
 std::array<int, 5> lloydsBeacons_SomeYs = {{82, 82, 226, 226, 153}};
 
+static constexpr std::array<Pointi, 5> mm8BeaconSlotPositions = {{{110, 100}, {330, 100}, {220, 205}, {110, 330}, {330, 330}}}; // MM8-Rel.exe 0x503B60.
+static constexpr Sizei beaconPreviewSize = {92, 68};
+static constexpr Pointi mm8SetBeaconTabPosition = {483, 39}; // MM8-Rel.exe 0x4D41C2.
+static constexpr Pointi mm8RecallBeaconTabPosition = {483, 91};
+static constexpr Pointi mm8LloydsBookClosePosition = {555, 445}; // MM8-Rel.exe 0x4D4422.
+
+static Pointi beaconSlotPosition(int beaconId) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8BeaconSlotPositions[beaconId];
+    return {lloydsBeaconsPreviewXs[beaconId], lloydsBeaconsPreviewYs[beaconId]};
+}
+
 GraphicsImage *ui_book_lloyds_border = nullptr;
 std::array<GraphicsImage *, 2> ui_book_lloyds_backgrounds;
 
@@ -53,13 +65,28 @@ GUIWindow_LloydsBook::GUIWindow_LloydsBook(Pid casterPid, SpellCastFlags castFla
         ui_book_lloyds_border = assets->getIcon("lb_bordr");
     }
 
-    ui_book_lloyds_backgrounds[0] = assets->getIcon("sbmap");
-    ui_book_lloyds_backgrounds[1] = assets->getIcon("sbmap");
-    ui_book_button1_on = assets->getIcon("tab-an-6b");
-    ui_book_button1_off = assets->getIcon("tab-an-6a");
+    if (engine->gameTitle() == GameTitle::MM8) {
+        ui_book_lloyds_backgrounds[0] = assets->getIcon("irbgrnd");
+        ui_book_lloyds_backgrounds[1] = ui_book_lloyds_backgrounds[0];
+        ui_book_button1_on = assets->getIcon("irt01r");
+        ui_book_button1_off = assets->getIcon("irt01b");
+        ui_book_button2_on = assets->getIcon("irt02r");
+        ui_book_button2_off = assets->getIcon("irt02b");
+        pBtn_Book_1 = CreateButton("LloydsBook_SetTab", mm8SetBeaconTabPosition, ui_book_button1_on->size(), BUTTON_TYPE_NORMAL, 0,
+                                   UIMSG_LloydBookFlipButton, 0, INPUT_ACTION_INVALID, localization->str(LSTR_SET_BEACON));
+        pBtn_Book_2 = CreateButton("LloydsBook_RecallTab", mm8RecallBeaconTabPosition, ui_book_button2_on->size(), BUTTON_TYPE_NORMAL, 0,
+                                   UIMSG_LloydBookFlipButton, 1, INPUT_ACTION_INVALID, localization->str(LSTR_RECALL_BEACON));
+        vButtons.front()->id = "LloydsBook_Close";
+        vButtons.front()->rect = Recti(mm8LloydsBookClosePosition, assets->getLocalizedIcon("c_close_up")->size());
+    } else {
+        ui_book_lloyds_backgrounds[0] = assets->getIcon("sbmap");
+        ui_book_lloyds_backgrounds[1] = assets->getIcon("sbmap");
+        ui_book_button1_on = assets->getIcon("tab-an-6b");
+        ui_book_button1_off = assets->getIcon("tab-an-6a");
 
-    pBtn_Book_1 = CreateButton({415, 13}, {39, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_LloydBookFlipButton, 0, INPUT_ACTION_INVALID, localization->str(LSTR_SET_BEACON));
-    pBtn_Book_2 = CreateButton({415, 48}, {39, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_LloydBookFlipButton, 1, INPUT_ACTION_INVALID, localization->str(LSTR_RECALL_BEACON));
+        pBtn_Book_1 = CreateButton({415, 13}, {39, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_LloydBookFlipButton, 0, INPUT_ACTION_INVALID, localization->str(LSTR_SET_BEACON));
+        pBtn_Book_2 = CreateButton({415, 48}, {39, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_LloydBookFlipButton, 1, INPUT_ACTION_INVALID, localization->str(LSTR_RECALL_BEACON));
+    }
 
     int casterId = casterPid.id();
     assert(casterId < pParty->pCharacters.size());
@@ -76,7 +103,7 @@ GUIWindow_LloydsBook::GUIWindow_LloydsBook(Pid casterPid, SpellCastFlags castFla
     }
 
     for (int i = 0; i < _maxBeacons; ++i) {
-        CreateButton(fmt::format("LloydsBook_Slot{}", i), {lloydsBeaconsPreviewXs[i], lloydsBeaconsPreviewYs[i]}, {92, 68}, BUTTON_TYPE_NORMAL, UIMSG_HintBeaconSlot, UIMSG_InstallOrRecallBeacon, i);
+        CreateButton(fmt::format("LloydsBook_Slot{}", i), beaconSlotPosition(i), beaconPreviewSize, BUTTON_TYPE_NORMAL, UIMSG_HintBeaconSlot, UIMSG_InstallOrRecallBeacon, i);
     }
 
     // purges expired beacons
@@ -84,10 +111,12 @@ GUIWindow_LloydsBook::GUIWindow_LloydsBook(Pid casterPid, SpellCastFlags castFla
 }
 
 void GUIWindow_LloydsBook::Update() {
-    drawExitButton();
+    const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    if (!isMM8)
+        drawExitButton();
 
     Character *pPlayer = &pParty->pCharacters[_casterPid.id()];
-    render->DrawQuad2D(ui_book_lloyds_backgrounds[_recallingBeacon ? 1 : 0], {8, 8});
+    render->DrawQuad2D(ui_book_lloyds_backgrounds[_recallingBeacon ? 1 : 0], isMM8 ? Pointi(0, 0) : Pointi(8, 8));
     std::string pText = localization->str(LSTR_RECALL_BEACON);
 
     if (!_recallingBeacon) {
@@ -95,13 +124,20 @@ void GUIWindow_LloydsBook::Update() {
     }
 
     Recti pWindow(pViewport.x, pViewport.y, 428, pViewport.h);
-    DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.White, pText, 3, pWindow);
-    if (_recallingBeacon) {
-        render->DrawQuad2D(ui_book_button1_on, pBtn_Book_1->rect.topLeft());
-        render->DrawQuad2D(ui_book_button1_off, pBtn_Book_2->rect.topLeft());
+    if (isMM8) {
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 0, colorTable.Black, pText, 3, Recti(90, 40, 390, 40)); // MM8-Rel.exe 0x4D44D4.
+        render->DrawQuad2D(_recallingBeacon ? ui_book_button1_on : ui_book_button1_off, mm8SetBeaconTabPosition);
+        render->DrawQuad2D(_recallingBeacon ? ui_book_button2_off : ui_book_button2_on, mm8RecallBeaconTabPosition);
+        render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), mm8LloydsBookClosePosition);
     } else {
-        render->DrawQuad2D(ui_book_button1_off, pBtn_Book_1->rect.topLeft());
-        render->DrawQuad2D(ui_book_button1_on, pBtn_Book_2->rect.topLeft());
+        DrawTitleText(assets->pFontBookTitle.get(), 0, 22, colorTable.White, pText, 3, pWindow);
+        if (_recallingBeacon) {
+            render->DrawQuad2D(ui_book_button1_on, pBtn_Book_1->rect.topLeft());
+            render->DrawQuad2D(ui_book_button1_off, pBtn_Book_2->rect.topLeft());
+        } else {
+            render->DrawQuad2D(ui_book_button1_off, pBtn_Book_1->rect.topLeft());
+            render->DrawQuad2D(ui_book_button1_on, pBtn_Book_2->rect.topLeft());
+        }
     }
 
     for (size_t beaconId = 0; beaconId < _maxBeacons; beaconId++) {
@@ -109,19 +145,25 @@ void GUIWindow_LloydsBook::Update() {
             continue;
         }
 
-        pWindow = Recti(lloydsBeaconsPreviewXs[beaconId], lloydsBeaconsPreviewYs[beaconId], 92, 68);
+        const Pointi slotPos = beaconSlotPosition(static_cast<int>(beaconId));
+        pWindow = Recti(slotPos, beaconPreviewSize);
 
-        render->DrawQuad2D(ui_book_lloyds_border, {lloydsBeacons_SomeXs[beaconId], lloydsBeacons_SomeYs[beaconId]});
+        if (!isMM8) // MM8 has no lb_bordr art.
+            render->DrawQuad2D(ui_book_lloyds_border, {lloydsBeacons_SomeXs[beaconId], lloydsBeacons_SomeYs[beaconId]});
 
         if (pPlayer->vBeacons[beaconId]) {
             LloydBeacon &beacon = pPlayer->vBeacons[beaconId].value();
-            render->DrawQuad2D(beacon.image.get(), {lloydsBeaconsPreviewXs[beaconId], lloydsBeaconsPreviewYs[beaconId]});
+            render->DrawQuad2D(beacon.image.get(), slotPos);
             std::string Str = pMapTable->pInfos[beacon.mapId].name;
-            int pTextHeight = assets->pFontBookLloyds->CalcTextHeight(Str, pWindow.w, 0);
-            pWindow.y -= 6 + pTextHeight;
-            DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, colorTable.Black, Str, 3, pWindow);
+            if (isMM8) {
+                DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, colorTable.Black, Str, 3, Recti(slotPos.x - 25, slotPos.y - 20, 142, 20)); // MM8-Rel.exe 0x4D459C.
+            } else {
+                int pTextHeight = assets->pFontBookLloyds->CalcTextHeight(Str, pWindow.w, 0);
+                pWindow.y -= 6 + pTextHeight;
+                DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, colorTable.Black, Str, 3, pWindow);
+            }
 
-            pWindow.y = lloydsBeaconsPreviewYs[beaconId];
+            pWindow.y = slotPos.y;
             Duration remainingTime = beacon.uBeaconTime - pParty->GetPlayingTime();
             CivilDuration d = remainingTime.toCivilDuration();
             std::string str;
@@ -132,8 +174,12 @@ void GUIWindow_LloydsBook::Update() {
             } else {
                 str = fmt::format("{} {}", d.minutes, localization->str(d.minutes == 1 ? LSTR_MINUTE : LSTR_MINUTES));
             }
-            pWindow.y = pWindow.y + pWindow.h + 4;
-            DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, colorTable.Black, str, 3, pWindow);
+            if (isMM8) {
+                DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, colorTable.Black, str, 3, Recti(slotPos.x - 25, slotPos.y + 68, 142, 20)); // MM8-Rel.exe 0x4D46D8.
+            } else {
+                pWindow.y = pWindow.y + pWindow.h + 4;
+                DrawTitleText(assets->pFontBookLloyds.get(), 0, 0, colorTable.Black, str, 3, pWindow);
+            }
         } else {
             int pTextHeight = assets->pFontBookLloyds->CalcTextHeight(localization->str(LSTR_AVAILABLE), pWindow.w, 0);
             DrawTitleText(assets->pFontBookLloyds.get(), 0, (int)pWindow.h / 2 - pTextHeight / 2, colorTable.Black, localization->str(LSTR_AVAILABLE), 3, pWindow);

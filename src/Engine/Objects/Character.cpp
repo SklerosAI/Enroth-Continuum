@@ -17,6 +17,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8EventFeedback.h"
+#include "Engine/MM8/MM8ItemUse.h"
 #include "Engine/MM8/MM8Resistance.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/EngineCallObserver.h"
@@ -3669,6 +3670,96 @@ bool Character::DiscardConditionIfLastsLongerThan(Condition uCondition,
     }
 }
 
+/**
+ * Uses the held Enchanted Amulet on a member, giving the month's reward and the day's curse.
+ *
+ * @param target                        Member the amulet is used on.
+ * @param targetIndex                   Party slot of `target`.
+ */
+static void useMM8EnchantedAmulet(Character *target, int targetIndex) {
+    const mm8::AmuletMonth month = mm8::amuletMonth(pParty->uCurrentMonth);
+    const int amount = month.amountPerWeek * (pParty->uCurrentMonthWeek + 1);
+    std::string status;
+    switch (month.reward) {
+    case mm8::AMULET_REWARD_ATTRIBUTE:
+        target->_stats[month.attribute] += amount;
+        status = fmt::format("+{} {} {}", amount, localization->attributeName(month.attribute), localization->str(LSTR_PERMANENT));
+        break;
+    case mm8::AMULET_REWARD_GOLD:
+        pParty->partyFindsGold(amount, GOLD_RECEIVE_SHARE);
+        status = fmt::format("+{} {}", amount, localization->str(LSTR_GOLD));
+        break;
+    case mm8::AMULET_REWARD_FOOD:
+        pParty->GiveFood(amount);
+        status = fmt::format("+{} {}", amount, localization->str(LSTR_FOOD));
+        break;
+    case mm8::AMULET_REWARD_SKILL_POINTS:
+        target->uSkillPoints += amount;
+        status = fmt::format("+{} {}", amount, localization->str(LSTR_SKILL_POINTS));
+        break;
+    case mm8::AMULET_REWARD_EXPERIENCE:
+        target->experience += amount;
+        status = fmt::format("+{} {}", amount, localization->str(LSTR_EXPERIENCE));
+        break;
+    case mm8::AMULET_REWARD_RESISTANCE: {
+        const mm8::AmuletResistance resistance = grng->randomSample(mm8::amuletResistances());
+        target->*resistance.base += amount;
+        status = fmt::format("+{} {} {}", amount, localization->spellSchoolName(resistance.school), localization->str(LSTR_PERMANENT));
+        break;
+    }
+    }
+    engine->_statusBar->setEvent(status);
+    pParty->takeHoldingItem();
+    spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, targetIndex);
+    target->playReaction(SPEECH_QUEST_GOT);
+    pAudioPlayer->playUISound(mm8::kAmuletSound);
+    if (std::optional<Condition> curse = mm8::amuletCurse(pParty->uCurrentDayOfMonth)) {
+        target->SetCondition(*curse, 0);
+        pAudioPlayer->playUISound(mm8::kAmuletCurseSound);
+    }
+}
+
+/**
+ * Uses the held item on a member as MM8 does for an item that isn't a reagent, potion, scroll or book.
+ *
+ * @param target                        Member the item is used on.
+ * @param targetIndex                   Party slot of `target`.
+ */
+static void useMM8MiscItem(Character *target, int targetIndex) {
+    switch (mm8::miscItemUse(pParty->pPickedItem.itemId)) {
+    case mm8::MISC_ITEM_USE_FLUTE:
+        pAudioPlayer->playUISound(mm8::fluteSound(engine->config->gameplay.FixMM8FluteSound.value()));
+        return;
+    case mm8::MISC_ITEM_USE_OGRE_EAR:
+        pParty->GiveFood(1);
+        if (std::optional<SpeechId> reaction = mm8::ogreEarReaction(target->classType))
+            target->playReaction(*reaction);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_EAT);
+        pParty->takeHoldingItem();
+        engine->_statusBar->setEvent(mm8::kOgreEarStatus);
+        return;
+    case mm8::MISC_ITEM_USE_GREEN_APPLE:
+        pParty->GiveFood(1);
+        target->playReaction(mm8::kGreenAppleReaction);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_EAT);
+        pParty->takeHoldingItem();
+        return;
+    case mm8::MISC_ITEM_USE_HORSESHOE:
+        spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, targetIndex);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
+        target->uSkillPoints += 2; // MM8 shows no status text for it.
+        pParty->takeHoldingItem();
+        return;
+    case mm8::MISC_ITEM_USE_ENCHANTED_AMULET:
+        useMM8EnchantedAmulet(target, targetIndex);
+        return;
+    case mm8::MISC_ITEM_USE_NONE:
+        engine->_statusBar->setEvent(LSTR_S_CAN_NOT_BE_USED_THAT_WAY, pParty->pPickedItem.GetDisplayName());
+        pAudioPlayer->playUISound(SOUND_error);
+        return;
+    }
+}
+
 void Character::useItem(int targetCharacter, bool isPortraitClick) {
     Character *playerAffected = &pParty->pCharacters[targetCharacter];
     if (pParty->bTurnBasedModeOn && (pTurnEngine->turn_stage == TE_WAIT || pTurnEngine->turn_stage == TE_MOVEMENT)) {
@@ -4092,6 +4183,10 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
 
     // Everything else
     {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            useMM8MiscItem(playerAffected, targetCharacter);
+            return;
+        }
         if (pParty->pPickedItem.itemId == ITEM_GENIE_LAMP) {
             int value = pParty->uCurrentMonthWeek + 1;
 

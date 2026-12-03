@@ -96,6 +96,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ItemLifecycle.cpp
         GameTests_MM8ItemProducers.cpp
+        GameTests_MM8ItemUse.cpp
         GameTests_MM8PartyStores.cpp
         GameTests_MM8Overlays.cpp
         GameTests_MM8MonsterSpells.cpp

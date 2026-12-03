@@ -453,12 +453,15 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 
 Ordinary `MakeFullScreenshot` captures read the internal render canvas, not the final scaled window.
 `MM8CreationScaling.DISABLED_PresentedWindowCapture` separately reads the final OpenGL backbuffer before swap.
-It programmatically resizes the hidden window through five modes, compares the scaled native canvas and black
-borders, and posts mouse events directly in independently specified window coordinates. Nearest sampling accepts
-either equidistant source pixel at an exact boundary. Linear sampling permits two color levels of rounding.
-`MM8_CREATION_WINDOW_CAPTURE_STEM` selects the normalized output prefix, with `native`, `double`, `wide`, `tall`
-and `linear` PNG suffixes. This checks window scaling of a native 640×480 canvas. It does not establish fullscreen,
-Retina, higher internal render resolutions, physical input or installed acceptance.
+It programmatically resizes the hidden window through eight modes, compares the scaled native canvas and black
+borders, and posts mouse events directly in independently specified window coordinates. The additional modes set
+larger internal render resolutions or disable filtering while creation retains its native canvas. Nearest sampling
+accepts either equidistant source pixel at an exact boundary. Linear sampling permits two color levels of rounding.
+`MM8_CREATION_WINDOW_CAPTURE_STEM` selects the normalized output prefix, with `native`, `double`, `wide`, `tall`,
+`linear`, `high-resolution`, `wide-render` and `unfiltered` PNG suffixes. Reserve the complete eight-frame batch.
+Regular controls verify cancellation, reentry and first-map completion restore the configured gameplay resolution
+without editing video settings. These checks do not establish fullscreen, Retina, higher-resolution gameplay
+rendering, physical input or installed acceptance.
 
 `MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` writes five native-canvas frames selected by
 `MM8_BORDER_CAPTURE_STEM`: `offer`, `confirm-hover`, `cancel-hover`, `cancelled` and `arrived`. Reserve the complete

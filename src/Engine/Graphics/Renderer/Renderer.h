@@ -2,6 +2,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "Library/Image/Image.h"
@@ -150,6 +151,9 @@ class Renderer {
 
     virtual Sizei GetRenderDimensions() = 0;
     virtual Sizei GetPresentDimensions() = 0;
+
+    /** Temporarily selects a fixed render canvas without editing video settings. Returns the previous override. */
+    virtual std::optional<Sizei> setRenderDimensionsOverride(std::optional<Sizei> size) = 0;
     virtual Pointi MapToRender(Pointi position) = 0;
     virtual Pointi MapToPresent(Pointi position) = 0;
 

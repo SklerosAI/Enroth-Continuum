@@ -1228,16 +1228,22 @@ Unit and shared-title checks belong to the preceding checkpoint. This MM8-only d
 apps and profiles unchanged. Platform scaling and owner acceptance remain open.
 
 The window-scaling audit reads the final OpenGL backbuffer before swap, rather than the internal canvas used by
-ordinary screenshots. The native 640×480 creation canvas remains byte-identical through native, double-size,
-wide, tall and linear-filtered windows. All final pixels match the expected scaled image and black borders, allowing
-only exact nearest-sample ties and two color levels of linear-filter rounding. Window-coordinate clicks exercise
-Might plus/minus, a right-column skill, wrapped-label removal, voice/default and ignored border areas without using
-the renderer's forward coordinate mapper.
+ordinary screenshots. Eight modes cover native, double-size, wide, tall and linear-filtered windows, plus larger
+configured internal resolutions and disabled filtering. A reproduced bug left creation in the upper-left quarter
+at a larger internal resolution. Creation now selects a scoped native 640×480 render canvas, so its artwork, text
+and mouse targets scale together. Cancel, reopen and completion into the first map restore the configured gameplay
+resolution without editing video settings.
 
-Five hidden captures pass visual review. All 467 regular MM8 tests, five MM7 menu/input controls and four MM6
-creation/input controls pass without skips, alongside style and scoped clang-tidy. This is a test-only audit.
-Higher internal render resolutions, fullscreen, Retina, physical Mac input and owner acceptance remain open.
-The installed MM8 helper remains unchanged, and its recorded source predates the creation-layout corrections.
+All final pixels match the expected scaled native image and black borders, allowing only exact nearest-sample ties
+and two color levels of linear-filter rounding. Direct window-coordinate clicks exercise Might plus/minus, a
+right-column skill, wrapped-label removal, voice/default and ignored border areas without using the renderer's
+forward coordinate mapper. The preceding five captures remain byte-identical.
+
+Eight hidden captures pass. All 477 regular MM8 tests, eight MM7 controls and four MM6 creation/input
+controls pass without skips, alongside style and scoped clang-tidy. The 137 disabled MM8 cases remain outside the
+regular run. The exact window capture passes separately when enabled. Fullscreen, Retina, physical Mac input,
+higher-resolution gameplay rendering and owner acceptance remain open. The installed MM8 helper remains unchanged,
+and its recorded source predates the creation-layout corrections.
 
 ## Registered body and independent voice persistence
 

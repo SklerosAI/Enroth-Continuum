@@ -941,6 +941,11 @@ rectangles come from `MM8-Rel.exe` `0x4C7A10..0x4C9095`, corroborated by the ori
 the selected face sex. Default restores the voice retained when that appearance was selected. Voice input previews
 the native selection reaction without changing the class, body, attributes or learned skills.
 
+Creation temporarily selects a native 640×480 render canvas. Artwork, text, clipping and mouse conversion use that
+same canvas, independently of configured internal resolution or disabled filtering. The renderer scales it into
+the window with its aspect ratio preserved. A scope guard restores the previous render override on cancellation,
+completion or unwinding, without changing video settings. This applies to MM8 creation rather than gameplay.
+
 Creation owns its right-click help. Stat labels and values resolve attributes on the single protagonist, the class
 field describes the selected native or registered form, and skill descriptions follow the current page and selected
 slots. Empty skill slots and stale window resources produce no help. Popup drawing flushes the creation text before

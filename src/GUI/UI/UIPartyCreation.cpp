@@ -48,6 +48,8 @@
 
 #include "Library/Logger/Logger.h"
 
+#include "Utility/ScopeGuard.h"
+
 
 static int selectableFaceCount() {
     if (engine->gameTitle() != GameTitle::MM6)
@@ -353,7 +355,14 @@ bool PartyCreationUI_Loop() {
     if (engine->gameTitle() == GameTitle::MM6)
         pNPCStats->pAdditionalNPC.fill(NPCData()); // Street NPC generation keeps each slot's news topic, as MM6's 0x469210 does.
 
-    if (engine->gameTitle() == GameTitle::MM8)
+    // Native MM8 creation artwork and controls share one canvas, including with unfiltered/high-resolution video.
+    const bool nativeCanvas = engine->gameTitle() == GameTitle::MM8;
+    const auto previousCanvas = nativeCanvas ? render->setRenderDimensionsOverride(Sizei(640, 480)) : std::nullopt;
+    ScopeGuard restoreCanvas([&] {
+        if (nativeCanvas)
+            render->setRenderDimensionsOverride(previousCanvas);
+    });
+    if (nativeCanvas)
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_MM8PartyCreation>();
     else
         pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_PartyCreation>();

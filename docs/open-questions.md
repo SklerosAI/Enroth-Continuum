@@ -147,8 +147,9 @@ mandatory headless acceptance gates.
   publication or backup substitution. Existing-character model changes, custom-recruit model selection and full
   per-item visual acceptance remain open. Creation layout is corrected in source and reviewed hidden captures.
   The owner reports creation-screen misalignment. Fresh source captures and focused input checks pass. A final
-  backbuffer audit also passes five hidden window modes and direct window-coordinate input with the native canvas.
-  Comparison with the owner's observed build/display, fullscreen, Retina and higher internal resolutions remains
+  backbuffer audit passes eight hidden modes and direct window-coordinate input. A reproduced upper-left scaling bug
+  with larger internal resolutions is fixed by scoping creation to its native canvas, including disabled filtering.
+  Comparison with the owner's observed build/display, fullscreen, Retina and higher-resolution gameplay remains
   open. The installed helper's recorded source predates the layout corrections and is unchanged. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit

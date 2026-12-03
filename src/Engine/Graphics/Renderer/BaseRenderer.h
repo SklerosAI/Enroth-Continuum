@@ -38,6 +38,7 @@ class BaseRenderer : public Renderer {
 
     virtual Sizei GetRenderDimensions() override;
     virtual Sizei GetPresentDimensions() override;
+    virtual std::optional<Sizei> setRenderDimensionsOverride(std::optional<Sizei> size) override;
     virtual Pointi MapToRender(Pointi position) override;
     virtual Pointi MapToPresent(Pointi position) override;
 
@@ -52,4 +53,6 @@ class BaseRenderer : public Renderer {
 
  private:
     void updateRenderDimensions();
+
+    std::optional<Sizei> _renderDimensionsOverride;
 };

@@ -560,10 +560,25 @@ Sizei BaseRenderer::GetPresentDimensions() {
     return outputPresent;
 }
 
+std::optional<Sizei> BaseRenderer::setRenderDimensionsOverride(std::optional<Sizei> size) {
+    assert(!size || (size->w > 0 && size->h > 0));
+    const auto previous = _renderDimensionsOverride;
+    if (previous != size) {
+        _renderDimensionsOverride = size;
+        const Sizei before = outputRender;
+        updateRenderDimensions();
+        if (outputRender != before)
+            Reinitialize(false);
+    }
+    return previous;
+}
+
 void BaseRenderer::updateRenderDimensions() {
     outputPresent = window->size();
 
-    if (config->graphics.RenderFilter.value() != 0) {
+    if (_renderDimensionsOverride) {
+        outputRender = *_renderDimensionsOverride;
+    } else if (config->graphics.RenderFilter.value() != 0) {
         outputRender = {config->graphics.RenderWidth.value(), config->graphics.RenderHeight.value()};
     } else {
         outputRender = outputPresent;

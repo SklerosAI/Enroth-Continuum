@@ -10,6 +10,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "OffscreenCaptureForTest.h"
+#include "MM8ProfileTestHelpers.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -25,15 +26,19 @@ struct CreationWindowMode {
     Sizei size;
     Recti canvas;
     int filter;
+    Sizei renderSize = {640, 480};
 };
 
 // Expected native-canvas bounds in window coordinates, independent of the renderer's coordinate conversion.
-static constexpr std::array<CreationWindowMode, 5> creationWindowModes = {{
+static constexpr std::array<CreationWindowMode, 8> creationWindowModes = {{
     {"native", {640, 480}, {0, 0, 640, 480}, 2},
     {"double", {1280, 960}, {0, 0, 1280, 960}, 2},
     {"wide", {1280, 720}, {160, 0, 960, 720}, 2},
     {"tall", {800, 1000}, {0, 200, 800, 600}, 2},
-    {"linear", {960, 720}, {0, 0, 960, 720}, 1}
+    {"linear", {960, 720}, {0, 0, 960, 720}, 1},
+    {"high-resolution", {1280, 960}, {0, 0, 1280, 960}, 2, {1280, 960}},
+    {"wide-render", {1280, 720}, {160, 0, 960, 720}, 1, {1280, 720}},
+    {"unfiltered", {1280, 720}, {160, 0, 960, 720}, 0}
 }};
 
 /** Reads the actual final backbuffer, rather than MakeFullScreenshot's internal render canvas. */
@@ -64,7 +69,7 @@ static bool matchesCreationPixel(Color actual, RgbaImageView source, Pointi poin
         return actual == Color(0, 0, 0);
     const float x = (point.x - mode.canvas.x + 0.5f) * 640 / mode.canvas.w;
     const float y = (point.y - mode.canvas.y + 0.5f) * 480 / mode.canvas.h;
-    if (mode.filter == 2) {
+    if (mode.filter != 1) {
         // At an exact source-pixel boundary, either equidistant nearest sample is valid. Use rational bounds.
         const int nx = (2 * (point.x - mode.canvas.x) + 1) * 640;
         const int ny = (2 * (point.y - mode.canvas.y) + 1) * 480;
@@ -130,13 +135,14 @@ GAME_TEST(MM8CreationScaling, DISABLED_PresentedWindowCapture) {
     for (const auto &mode : creationWindowModes) {
         SCOPED_TRACE(mode.name);
         engine->config->graphics.RenderFilter.setValue(mode.filter);
+        engine->config->graphics.RenderWidth.setValue(mode.renderSize.w);
+        engine->config->graphics.RenderHeight.setValue(mode.renderSize.h);
         game.resizeWindow(mode.size.w, mode.size.h);
         game.tick(2);
         ASSERT_FALSE(window->isVisible());
         ASSERT_FALSE(window->grabsMouse());
         ASSERT_EQ(window->size(), mode.size);
         ASSERT_EQ(render->GetPresentDimensions(), mode.size);
-        ASSERT_EQ(render->GetRenderDimensions(), Sizei(640, 480));
         game.moveMouse({630, 475});
         game.tick();
         RgbaImage native;
@@ -144,6 +150,7 @@ GAME_TEST(MM8CreationScaling, DISABLED_PresentedWindowCapture) {
         const auto path = fmt::format("{}-{}.png", stem, mode.name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         writeOffscreenCapture(path.c_str(), frame);
+        ASSERT_EQ(render->GetRenderDimensions(), Sizei(640, 480));
         if (!first)
             first = RgbaImage::copy(native);
         EXPECT_TRUE(std::ranges::equal(native.pixels(), first.pixels())); // Resizing must not move native controls, text or body parts within the canvas.
@@ -199,6 +206,69 @@ GAME_TEST(MM8CreationScaling, DISABLED_PresentedWindowCapture) {
             expectIgnored({175, mode.size.h - mode.canvas.y / 2});
         }
     }
+    engine->config->graphics.RenderWidth.setValue(640);
+    engine->config->graphics.RenderHeight.setValue(480);
+    engine->config->graphics.RenderFilter.setValue(2);
+    game.resizeWindow(640, 480);
+    game.tick(2);
+}
+
+
+GAME_TEST(MM8CreationScaling, ConfiguredResolutionReturnsAfterCancelAndReentry) {
+    for (const int filter : {2, 0}) {
+        SCOPED_TRACE(filter);
+        engine->config->graphics.RenderWidth.setValue(1280);
+        engine->config->graphics.RenderHeight.setValue(960);
+        engine->config->graphics.RenderFilter.setValue(filter);
+        game.resizeWindow(1280, 720);
+        game.tick(2);
+        const Sizei configured = filter ? Sizei(1280, 960) : Sizei(1280, 720);
+        ASSERT_EQ(render->GetRenderDimensions(), configured);
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            game.pressGuiButton("MainMenu_NewGame");
+            game.tick(2);
+            ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+            EXPECT_EQ(render->GetRenderDimensions(), Sizei(640, 480));
+            EXPECT_EQ(pGUIWindow_CurrentMenu->frameRect, Recti(0, 0, 640, 480));
+            EXPECT_EQ(engine->config->graphics.RenderWidth.value(), 1280);
+            EXPECT_EQ(engine->config->graphics.RenderHeight.value(), 960);
+            EXPECT_EQ(engine->config->graphics.RenderFilter.value(), filter);
+            auto &hero = pParty->pCharacters.rosterAt(0);
+            const int might = hero._stats[ATTRIBUTE_MIGHT];
+            clickCreationWindow(game, {422, 457}); // Native plus center (175,305), in a 960x720 canvas with 160px side bars.
+            EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], might + 1);
+            game.pressGuiButton("PartyCreation_Cancel");
+            game.tick(2);
+            EXPECT_EQ(GetCurrentMenuID(), MENU_MAIN);
+            EXPECT_EQ(render->GetRenderDimensions(), configured);
+        }
+    }
+    engine->config->graphics.RenderWidth.setValue(640);
+    engine->config->graphics.RenderHeight.setValue(480);
+    engine->config->graphics.RenderFilter.setValue(2);
+    game.resizeWindow(640, 480);
+    game.tick(2);
+}
+
+GAME_TEST(MM8CreationScaling, GameplayResolutionReturnsAfterCompletingCreation) {
+    for (const int filter : {2, 0}) {
+        SCOPED_TRACE(filter);
+        engine->config->graphics.RenderWidth.setValue(1280);
+        engine->config->graphics.RenderHeight.setValue(960);
+        engine->config->graphics.RenderFilter.setValue(filter);
+        game.resizeWindow(1280, 720);
+        game.tick(2);
+        createClassProfileHero(game);
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        EXPECT_EQ(render->GetRenderDimensions(), filter ? Sizei(1280, 960) : Sizei(1280, 720));
+        EXPECT_EQ(engine->config->graphics.RenderWidth.value(), 1280);
+        EXPECT_EQ(engine->config->graphics.RenderHeight.value(), 960);
+        EXPECT_EQ(engine->config->graphics.RenderFilter.value(), filter);
+        game.goToMainMenu();
+    }
+    engine->config->graphics.RenderWidth.setValue(640);
+    engine->config->graphics.RenderHeight.setValue(480);
+    engine->config->graphics.RenderFilter.setValue(2);
     game.resizeWindow(640, 480);
     game.tick(2);
 }

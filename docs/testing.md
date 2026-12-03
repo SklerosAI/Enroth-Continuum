@@ -497,9 +497,17 @@ manifest. Source registration is separate from successful runtime verification; 
 [MM8 status](mm8-status.md).
 
 `MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
-chest and book input, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the vanilla turn-mode cues.
+chest/book/page input, fizzle and quit confirmation, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the
+vanilla turn-mode and quit cues.
 Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
-guild doors and exact/insufficient book and skill payments. `MM8MonsterSpells.*` checks the actual Paralyze-caster path
+guild doors and exact/insufficient book and skill payments. The exact disabled `MM8MagicGuildsProfile.DISABLED_WriteProfile`,
+`MM8MagicGuildsProfile.DISABLED_ContinueProfile` and `MM8MagicGuildsProfile.DISABLED_VerifyRetainedProfile` use three separate
+ordinary native disposable-profile processes. They verify independent purchased-item/gold expectations and all 144 stock
+records plus one deadline for one guild. They do not cover every guild or raw opaque pack bytes/placement.
+`MM8MagicGuildsProfile.DISABLED_CaptureRetainedProfile` uses the hidden native-profile capture admission with
+`MM8_MAGIC_GUILD_CAPTURE_PATH`. Its pixel check requires the forced shelf prompt to replace an earlier status message,
+and it preserves every retained save endpoint. `MM8BankTemple.*` and `MM8MasteryTeachers.*` cover native service input
+and prerequisite/payment boundaries. `MM8MonsterSpells.*` checks the actual Paralyze-caster path
 with the shared fix enabled and disabled, waiting for a native cast to finish before checking its effects.
 
 ### Look and flight bindings

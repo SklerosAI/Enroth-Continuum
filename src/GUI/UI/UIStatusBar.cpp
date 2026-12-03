@@ -49,8 +49,13 @@ void StatusBar::draw() {
 }
 
 void StatusBar::drawForced(std::string_view str, Color color) {
-    if (game_ui_statusbar)
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8's status background belongs to Basebar. Restore only its strip above the portraits before replacing
+        // the HUD status text with a shop or guild prompt. The MM7 status texture is intentionally absent in MM8.
+        render->DrawQuad2D(assets->getIcon(mm8HudBaseBar.name), Recti(0, 0, 482, 20), mm8HudBaseBar.position);
+    } else if (game_ui_statusbar) {
         render->DrawQuad2D(game_ui_statusbar, {0, 352});
+    }
     const int y = engine->gameTitle() == GameTitle::MM6 ? mm6HudStatusTextY : engine->gameTitle() == GameTitle::MM8 ? mm8HudStatusTextPosition.y : 357;
     GUIWindow::DrawText(assets->pFontLucida.get(), { assets->pFontLucida->AlignText_Center(450, str) + 11, y}, color, str, pPrimaryWindow->frameRect);
 }

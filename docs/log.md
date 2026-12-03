@@ -457,3 +457,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-03: Typed MM8 interface cues, authored outdoor guild/payment controls and completed-cast Paralyze controls
   pass focused three-title checks. Raw native sound IDs and MM6/MM7 cue meanings remain intact.
+
+- 2026-12-03: MM8 native teacher/bank/temple checks and three-process guild purchase continuation pass. Forced native
+  status backgrounds fix a captured overlap, with pixel regression and six inspected frames. Ninety focused checks pass.

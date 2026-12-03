@@ -131,6 +131,7 @@ GAME_TEST(MM8BankTemple, EveryOutdoorBankMovesTypedGoldThroughOneAccount) {
     auto speeches = tapes.speeches();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before input.
     for (const auto &[house, map] : banks) {
         SCOPED_TRACE(std::to_underlying(house));
         enterVenue(game, map, house);
@@ -163,6 +164,7 @@ GAME_TEST(MM8BankTemple, OverdrawnTransfersMoveWhatIsThereAndEmptyOrZeroOnesMove
     auto speeches = tapes.speeches();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before input.
     transfer(game, DIALOGUE_BANK_GET_GOLD, "100"); // The account is empty.
     EXPECT_EQ(std::ranges::count(sounds.flatten(), notEnoughGoldSound(daggerWoundBank)), 1);
     transfer(game, DIALOGUE_BANK_PUT_GOLD, "0");
@@ -188,10 +190,12 @@ GAME_TEST(MM8BankTemple, EveryOutdoorTempleHealsAWoundForItsOwnPrice) {
     auto health = charTapes.hp(0);
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before input.
     for (const auto &[house, map] : temples) {
         SCOPED_TRACE(std::to_underlying(house));
         enterVenue(game, map, house);
         hero.health = hero.GetMaxHealth() - 5; // Wound fixture, applied while the house pauses world updates.
+        game.tick(); // Draw the updated healing offer before clicking it.
         heal(game);
         game.goToGame();
     }
@@ -214,12 +218,13 @@ GAME_TEST(MM8BankTemple, DonationsCastHourOfPowerOnTheWeekdaysTurnCountedPerVisi
     auto donations = tapes.custom([] { return Donation(pParty->GetGold(), hasted()); });
     auto reputation = tapes.reputation();
     test.startTaping();
+    game.tick(); // Record the initial state before input.
     donate(game);
     game.goToGame();
     enterVenue(game, map, sanctum);
     donate(game);
     donate(game);
-    EXPECT_EQ(donations, tape(Donation(75, false), Donation(50, false), Donation(25, false), Donation(0, true)));
+    EXPECT_EQ(donations, tape(Donation(75, false), Donation(50, false), Donation(25, false), Donation(0, false), Donation(0, true)));
     EXPECT_EQ(reputation.adjacentDeltas(), tape(-1, -1, -1));
 }
 
@@ -239,6 +244,7 @@ GAME_TEST(MM8BankTemple, RefusedDonationKeepsPurseReputationBuffAndClock) {
     auto speeches = tapes.speeches();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before input.
     donate(game);
     EXPECT_EQ(std::ranges::count(sounds.flatten(), notEnoughGoldSound(sanctum)), 1);
     EXPECT_EQ(gold, tape(24));
@@ -247,6 +253,7 @@ GAME_TEST(MM8BankTemple, RefusedDonationKeepsPurseReputationBuffAndClock) {
     EXPECT_EQ(status.back(), localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
     EXPECT_MISSES(speeches.flatten(), SPEECH_TEMPLE_DONATE);
     pParty->SetGold(25);
+    game.tick(); // Record the exact-payment retry before it is spent.
     donate(game);
     EXPECT_EQ(gold, tape(24, 25, 0));
     EXPECT_EQ(reputation.adjacentDeltas(), tape(-1));

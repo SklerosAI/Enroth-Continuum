@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <string>
@@ -11,9 +12,11 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8MagicGuildTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/MM8/MM8SessionResources.h"
@@ -27,6 +30,8 @@
 #include "Engine/Snapshots/MM8PartyRecord.h"
 #include "Engine/Snapshots/MM8SaveEnvelope.h"
 #include "Engine/Snapshots/MM8StagedSession.h"
+
+#include "GUI/UI/UIStatusBar.h"
 
 #include "Utility/Exception.h"
 
@@ -206,6 +211,7 @@ GAME_TEST(MM8MagicGuildsProfile, DISABLED_WriteProfile) {
     const std::vector<std::string> expectedPack = withBought(packSignatures(*pParty), book);
     auto goldTape = tapes.gold();
     test.startTaping();
+    game.tick(); // Record the loaded or initial purse before the purchase input.
     clickFirstBook(game, book);
     game.goToGame();
 
@@ -252,6 +258,7 @@ GAME_TEST(MM8MagicGuildsProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(itemSignature(fireShelf()[1]), itemSignature(second));
     auto goldTape = tapes.gold();
     test.startTaping();
+    game.tick(); // Record the loaded or initial purse before the purchase input.
     clickSecondBook(game, second);
     game.goToGame();
 
@@ -267,11 +274,13 @@ GAME_TEST(MM8MagicGuildsProfile, DISABLED_ContinueProfile) {
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
 }
 
-GAME_TEST(MM8MagicGuildsProfile, DISABLED_VerifyRetainedProfile) {
-    // Another fresh process reloads both purchases from the quicksave and rewrites no save.
-    ASSERT_TRUE(mm8::startupSessionProfile());
-    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
-    const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+struct RetainedGuildExpectation {
+    int64_t gold;
+    std::vector<std::string> pack;
+    GuildStockReceipt stock;
+};
+
+static RetainedGuildExpectation expectRetainedGuildFiles() {
     const auto first = savedSession("save000.mm8");
     const auto retained = savedSession("quicksave0.mm8");
     const Item second = savedFireBook(*first, 1);
@@ -281,16 +290,79 @@ GAME_TEST(MM8MagicGuildsProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_EQ(packSignatures(retained->party()), expectedPack);
     const GuildStockReceipt retainedStock = savedGuildReceipt("quicksave0.mm8");
     expectOnlyFireSlotEmptied(savedGuildReceipt("save000.mm8"), retainedStock, 1);
-    loadClassProfile(game, "quicksave0.mm8");
-    EXPECT_EQ(pParty->GetGold(), expectedGold);
-    EXPECT_EQ(packSignatures(*pParty), expectedPack);
-    EXPECT_EQ(liveGuildReceipt(), retainedStock);
+    return {expectedGold, expectedPack, retainedStock};
+}
+
+static void expectLoadedGuild(const RetainedGuildExpectation &expected) {
+    EXPECT_EQ(pParty->GetGold(), expected.gold);
+    EXPECT_EQ(packSignatures(*pParty), expected.pack);
+    EXPECT_EQ(liveGuildReceipt(), expected.stock);
     EXPECT_EQ(fireShelf()[0].itemId, ITEM_NULL);
     EXPECT_EQ(fireShelf()[1].itemId, ITEM_NULL);
     for (int slot = 2; slot < 12; ++slot)
         EXPECT_NE(fireShelf()[slot].itemId, ITEM_NULL) << slot;
     EXPECT_GT(pParty->mm8GuildNextRefreshTime[vexationsHexes], pParty->GetPlayingTime());
+}
+
+static std::vector<std::pair<std::string, std::string>> retainedGuildSaveBytes() {
+    std::vector<std::pair<std::string, std::string>> result;
+    for (std::string_view name : {"save000.mm8", "save000.mm8.bak", "autosave.mm8", "autosave.mm8.bak",
+                                 "quicksave0.mm8", "quicksave0.mm8.bak", "quicksave1.mm8", "quicksave1.mm8.bak"}) {
+        const std::string path = fmt::format("saves/{}", name);
+        if (ufs->exists(path))
+            result.emplace_back(path, std::string(ufs->read(path).str()));
+    }
+    return result;
+}
+
+GAME_TEST(MM8MagicGuildsProfile, DISABLED_VerifyRetainedProfile) {
+    // Another fresh process reloads both purchases from the quicksave and rewrites no save.
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
+    const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const auto expected = expectRetainedGuildFiles();
+    loadClassProfile(game, "quicksave0.mm8");
+    expectLoadedGuild(expected);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
+    EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+GAME_TEST(MM8MagicGuildsProfile, DISABLED_CaptureRetainedProfile) {
+    // The retained ordinary session shows both purchased holes and its native gold without writing a save.
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const char *path = std::getenv("MM8_MAGIC_GUILD_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    const auto saves = retainedGuildSaveBytes();
+    const auto expected = expectRetainedGuildFiles();
+    loadClassProfile(game, "quicksave0.mm8");
+    expectLoadedGuild(expected);
+    enterGuild(game, "out02.odm", vexationsHexes);
+    pressGuildOption(game, DIALOGUE_GUILD_BUY_FIRE_BOOKS);
+    expectLoadedGuild(expected);
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+    ASSERT_TRUE(window_SpeakInHouse);
+    EXPECT_EQ(window_SpeakInHouse->houseId(), vexationsHexes);
+    EXPECT_EQ(window_SpeakInHouse->currentDialogue(), DIALOGUE_GUILD_BUY_FIRE_BOOKS);
+    game.moveMouse({620, 460});
+    game.tick();
+    engine->_statusBar->setEvent("A prior status message must not overlap the guild prompt"); // Explicit render fixture.
+    const RgbaImage withPriorStatus = drawOffscreenGameFrame(game, true);
+    engine->_statusBar->clearAll();
+    const RgbaImage withoutPriorStatus = drawOffscreenGameFrame(game, true);
+    int differingStatusPixels = 0;
+    for (int y = 367; y < 387; ++y)
+        for (int x = 0; x < 482; ++x)
+            differingStatusPixels += withPriorStatus[y][x] != withoutPriorStatus[y][x];
+    EXPECT_EQ(differingStatusPixels, 0); // A forced shelf prompt replaces, rather than paints over, the earlier status.
+    writeOffscreenCapture(path, withoutPriorStatus);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    expectLoadedGuild(expected);
+    EXPECT_EQ(retainedGuildSaveBytes(), saves);
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }

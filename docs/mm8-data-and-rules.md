@@ -416,9 +416,14 @@ keep their existing identities. Spell presentation and other direct UI sound cal
 
 Semantic interface cues use the typed `InterfaceSound` overload, with MM8 identities owned by
 [MM8Sounds.h](../src/Engine/MM8/MM8Sounds.h). Coin, turn-based start/end, chest, drink, eat and book open/close cues
-select their native samples. Raw `SoundId` playback remains a native-ID API, including native 200 rather than the
-MM7 coin meaning of 200. MM6/MM7 semantic cues keep their existing IDs. Routing tests observe playback requests and
-attempts, not heard audio.
+select their native samples. Page turns, fizzle and quest confirmation use the same typed boundary, while Arcomage
+maps its thirteen legacy event cues separately. Raw `SoundId` playback remains a native-ID API, including native 200
+rather than the MM7 coin meaning of 200. Native reward 205 stays raw. MM6/MM7 semantic cues keep their existing IDs.
+Routing tests observe playback requests and attempts, not heard audio.
+
+MM8 has no separate MM7 status-background texture. Its forced shop/guild prompts restore the native Basebar status
+strip before drawing, so an earlier HUD status message cannot remain beneath the new text. MM6/MM7 retain their
+existing backgrounds.
 
 The shared unimplemented-monster-spell filter excludes MM8 Paralyze while its default-on fix is enabled. With the
 fix off, the native cast completes without Paralyze or MM7 Dispel effects. The actual-caster control waits for cast

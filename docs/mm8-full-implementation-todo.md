@@ -580,13 +580,17 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   and RNG parity across the complete service domain remain open.
 - [ ] **SERVICE-08** Exercise every guild's membership, books, skill purchases and eligible school inventories.
   Seven authored outdoor doors pass native school/shelf checks. One guild covers exact/insufficient book and skill
-  payments. Indoor quest gates, quest-dependent refusals and durable purchase continuation remain open.
+  payments plus three-process purchase, represented-pack, gold, 144-record stock and deadline continuation. Other
+  guilds/shelves, indoor quest gates, quest-dependent refusals and expired-deadline continuation remain open.
 - [ ] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
-  and refusal.
+  and refusal. Nine native teacher-input controls now cover independent fees, rank/mastery, class/promotion and stat
+  boundaries. Open-offer member switching and the complete venue/configuration domain remain open.
 - [ ] **SERVICE-10** Verify temple cure/heal/revival/donation, bank deposit/withdrawal and tavern services.
   First-map temple input covers every represented condition, selected-member restoration, incapacitated selection,
-  aged costs, insufficient/exact payment and stale healthy-member refusal. Its native healing cue is corrected. Wounds, onset
-  and funds remain explicit fixtures; broader venue/donation/tavern acceptance remains open.
+  aged costs, insufficient/exact payment and stale healthy-member refusal. Four outdoor banks and all six outdoor
+  temples also cover shared balances, each healing price and per-visit donation thresholds. MM8 bank/donation refusal
+  cues match native. Wounds, onset and funds remain explicit fixtures. Indoor venues, complete service combinations
+  and fresh-file donation/reputation continuation remain open.
 - [ ] **SERVICE-11** Verify resting, rooms, food/drink, transport, council, jail and authored special service
   behavior. Three paid starting-map tavern stays advance three days through input before the temple age checks.
   All eleven authored inn doors now charge their displayed quote, restore HP/SP and use the native room clock,
@@ -775,8 +779,8 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
 
 - [ ] **MEDIA-01** Complete the native sound/music/movie catalog and every required trigger/provider mapping.
 - [ ] **MEDIA-02** Verify UI, combat, spell, monster, portrait/voice and environmental audio events.
-  Eight typed interface cues pass native sample/routing checks while raw IDs and MM6/MM7 meanings remain intact.
-  Broader trigger/provider coverage and actual heard playback remain open.
+  Twelve typed interface cues and thirteen Arcomage cues pass native sample/routing checks while raw IDs and MM6/MM7
+  meanings remain intact. Broader trigger/provider coverage and actual heard playback remain open.
 - [ ] **MEDIA-03** Verify ambient and map music selection, loops, transitions and day/region changes where applicable.
 - [ ] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
 - [ ] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.

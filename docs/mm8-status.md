@@ -345,21 +345,35 @@ These bounded controls do not establish full campaign acquisition, long-lived sa
 
 ## Native guild, monster and interface acceptance
 
-Eight semantic interface cues now select MM8's native coin, turn-based, chest, drink/eat and book samples. Native raw
-IDs retain their own meaning. A sound-table unit, five MM8 input/API cases and an MM7 turn-mode case verify the new
-boundary. These are routing and playback-attempt results, not heard-audio acceptance. Page turns, other cues and the
-complete media catalog remain open.
+Twelve typed interface cues select MM8's native coin, turn-based, chest, drink/eat, book, page, fizzle and quest samples.
+Arcomage separately maps its thirteen cues. Native raw IDs retain their own meaning, including reward 205. The typed
+cue header is isolated from the global sound enum. These are routing and playback-attempt results, not heard-audio
+acceptance. Other cues and the complete media catalog remain open. The flute correction switch is declared but its
+item-use wiring and acceptance remain pending.
 
 All seven authored outdoor guild doors pass school-menu and shelf-domain checks. Book and skill purchases at one
-guild pass one-gold-short refusal and exact payment. The indoor gated guild, quest-dependent refusals and ordinary-file
-purchase continuation remain separate gates. Existing stock/refill controls pass alongside these checks.
+guild pass one-gold-short refusal and exact payment. A three-process ordinary-file gate buys once, reloads and buys a
+second slot, then reloads the retained quicksave. Independent expectations verify exact balances and represented
+inventory fields as a multiset. All 144 full native stock records and one signed deadline remain exact for that guild.
+This does not verify the other 33 guild rows, every shelf, raw opaque inventory bytes or inventory placement. The indoor
+gated guild, quest-dependent refusals and expired-deadline continuation remain separate gates.
+
+A retained-load hidden frame exposes and verifies repair of overlapping forced status text. MM8's native Basebar strip
+now replaces prior HUD status text before drawing a shop/guild prompt. The pixel regression changes from 1,295 differing
+pixels to zero. The guild frame and five affected shop frames are inspected, with retained save bytes unchanged.
+
+Nine new teacher-input cases verify rank/mastery, class/promotion, isolated stat thresholds and exact/insufficient
+payments. Open-offer member switching remains a separate pending correction. Outdoor banks and all six outdoor temples
+pass currency, price, donation/refusal and per-visit weekday checks. Donation queues Hour of Power after payment rather
+than publishing its buff in the same observed frame. Fresh-file donation/reputation continuation remains separate.
 
 An actual authored Paralyze caster passes both fix settings. The default-on shared filter avoids its unimplemented
 spell. Disabled mode completes the native lost turn without Paralyze or MM7 Dispel effects. The control observes the
 completed cast, not just its animation start. Other monster spells and turn-based variants remain open.
 
-The combined batch passes one sound unit, 21 MM8 cases, seven MM7 controls and six MM6 controls without skips.
-Scoped style and changed-line static analysis pass. No installed app or live profile changes are part of this checkpoint.
+The continuing service/interface checkpoint passes 16 focused units, 58 MM8 cases, eleven MM7 controls and five MM6
+controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
+are part of this checkpoint.
 
 ## Internal session persistence
 

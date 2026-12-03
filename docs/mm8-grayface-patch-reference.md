@@ -205,7 +205,7 @@ Ours says where our engine stands today and what MM8 needs:
 | E16 | Monsters, items and effects outdoors weren't visible at the sides of the view | interface | n/a | |
 | E17 | Party not centered on the minimap | interface | unchecked | |
 | E18 | Sky bitmap reset on every load, sky names limited to 12 bytes (`FixSkyBitmap`) | engine | mm8 | |
-| E19 | The Flute made the Heal sound | interface | mm8 | |
+| E19 | The Flute made the Heal sound | interface | mm8 | `fix_mm8_flute_sound` declared. Item-use wiring and acceptance pending |
 | E20 | Quick Spell set to -1 from the spellbook crashed the character screen (`FixQuickSpell`) | crash | unchecked | |
 | E21 | Monster Paralyze did nothing and wasted the turn | engine | shared | `fix_unimplemented_monster_spells`, off loses the turn without Dispel. `Actor.cpp:275`, `MM8MonsterSpells` |
 | E22 | Unicorn King appeared before all obelisks were visited, and respawned (`FixObelisks`) | engine | mm8 | |

@@ -78,5 +78,7 @@ UNIT_TEST(MM8Sounds, ArcomageSoundsKeepTheirSamples) {
         ASSERT_NE(native, nullptr) << name;
         EXPECT_EQ(native->name, name);
     }
-    EXPECT_EQ(sounds.soundInfo(SOUND_title)->name, "victory");
+    const SoundInfo *victory = sounds.soundInfo(SOUND_title);
+    ASSERT_NE(victory, nullptr);
+    EXPECT_EQ(victory->name, "victory");
 }

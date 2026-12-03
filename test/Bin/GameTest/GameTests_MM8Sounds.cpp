@@ -98,7 +98,7 @@ static void askToQuit(EngineController &game) {
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     game.pressGuiButton("GameMenu_Quit");
-    game.tick();
+    game.tick(2); // The menu handles the queued click after its first presented frame.
 }
 
 static AccessibleVector<SoundId> pageTurns(const TestMultiTape<SoundId> &sounds) {
@@ -191,6 +191,7 @@ GAME_TEST(MM8Sounds, SpellbookTabTurnsThePage) {
     auto page = charTapes.custom(0, [](const Character &character) { return character.mm8SpellbookPage; });
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     game.pressGuiButton("Game_CastSpell");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
@@ -208,6 +209,7 @@ GAME_TEST(MM8Sounds, ClearingTheQuickSpellPlaysTheFizzle) {
     auto quickSpell = charTapes.custom(0, [](const Character &character) { return character.uQuickSpell; });
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     game.pressGuiButton("Game_CastSpell");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
@@ -223,6 +225,7 @@ GAME_TEST(MM8Sounds, QuitConfirmationPlaysTheQuestChime) {
     auto screen = tapes.screen();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     askToQuit(game);
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
     EXPECT_EQ(questChimes(sounds), tape(kMM8Quest));
@@ -246,6 +249,7 @@ GAME_TEST(MM7InterfaceSounds, QuitConfirmationPlaysTheVanillaChime) {
     auto screen = tapes.screen();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     askToQuit(game);
     EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
     EXPECT_EQ(questChimes(sounds), tape(SOUND_quest));

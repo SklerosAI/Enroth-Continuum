@@ -218,12 +218,27 @@ fork state, but reject a lone owner, unknown schema or incompatible character id
 character serialization and native-import campaign acceptance remain separate.
 
 `MM8Bounties.*` exercises actual authored NPC offer/claim input, independent board mechanics, strict expiry,
-occupied-member awards, unsigned reward counters and repeated claims. Its death receipt is an explicit
-`Actor::Die` fixture, not ordinary combat acquisition. `MM8BountyRules.*`, `MM8PartyServices.*` and
+occupied-member awards, unsigned reward counters and repeated claims. The initial death control calls
+`Actor::Die` directly. `OriginalHostileActorDiesThroughAttackBeforeOneNativeClaim` instead uses a controlled
+native offer, an existing hostile map actor and attack-key input. It softens that actor, strengthens/protects the
+hero and explicitly prepares the five matching boards. This is bounded transaction evidence, not unmodified
+campaign hunting. `MM8BountyRules.*`, `MM8PartyServices.*` and
 `MM8PartyGlobals.*` cover native operands, progress storage and full-width counters.
 `MM8Bounties.DISABLED_AuthoredBountyCapture` requires the exact hidden capture filter and
 `MM8_BOUNTY_CAPTURE_STEM`. It writes offer, reward and already-claimed frames through the original rooms.
-The capture sets a killed receipt to isolate presentation. Fresh-process bounty travel/load acceptance remains open.
+The capture sets a killed receipt to isolate presentation. `MM8Bounties.DISABLED_AttackHuntCapture` uses the same
+stem for offer, post-combat world and reward frames, with the attack fixture described above.
+
+The exact headless bounty profile filters are `MM8BountyProfile.DISABLED_WriteProfile`,
+`MM8BountyProfile.DISABLED_VerifyPendingAutosave`, `MM8BountyProfile.DISABLED_ReloadProfile` and
+`MM8BountyProfile.DISABLED_VerifyRetainedProfile`. They require the existing marked disposable MM8 profile.
+The writer uses an original dungeon entrance and confirmation to exercise the travel autosave, then manually
+saves indoors. Provider approaches use explicit map/position fixtures. Separate processes load the pre-transition
+autosave, load the manual file and claim/resave, and
+verify the retained claimed state through ordinary Main Menu input. All five progress words and receipts,
+independent deadlines, unsigned bounty totals, occupied awards and repeated-claim refusal are checked.
+Read-only processes preserve saved bytes. The original pending manual save becomes the overwrite backup, and
+the prior autosave and its backup remain unchanged. These fixtures do not establish native-import continuation.
 
 The native-profile gates are `MM8SessionPersistence.DISABLED_WriteNativeProfile`,
 `MM8SessionPersistence.DISABLED_ReloadNativeProfile` and

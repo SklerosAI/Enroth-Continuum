@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <numbers>
 #include <string>
 
 #include "Testing/Game/GameTest.h"
@@ -11,6 +13,7 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8Bounty.h"
 #include "Engine/MM8/MM8Currency.h"
+#include "Engine/MM8/MM8SessionProfile.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
@@ -18,6 +21,173 @@
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "GUI/UI/NPCTopics.h"
 #include "Library/Platform/Application/PlatformApplication.h"
+#include "Utility/ScopeGuard.h"
+
+static constexpr std::array<uint16_t, 5> huntProgress = {0, 1, 10, 32768, UINT16_MAX};
+
+static int beginAttackHunt(EngineController &game, bool roomMovie = false) {
+    createClassProfileHero(game);
+    engine->config->debug.NoDamage.setValue(true); // Explicit combat fixture protects the isolated test hero.
+    if (roomMovie)
+        engine->config->debug.NoVideo.setValue(false);
+    bounty_test::enterProvider(game);
+    const auto source = std::ranges::find_if(pActors, [](Actor &actor) {
+        const int id = std::to_underlying(actor.monsterInfo.id);
+        return actor.CanAct() && id > mm8::bountyRules().npcExcludedLast && id <= mm8::bountyRules().npcMonsterCount &&
+            actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY;
+    });
+    if (source == pActors.end())
+        throw Exception("No original hostile Ravenshore actor fits the native bounty draw");
+    const int actorId = source->id;
+    const auto target = source->monsterInfo.id;
+    auto *random = application->component<EngineRandomComponent>();
+    const auto original = random->captureGameplayState();
+    {
+        MM_AT_SCOPE_EXIT(random->setType(original.type); random->restoreGameplayState(original));
+        // Controlled draw only: the real NPC generates the offer for an existing original map actor.
+        random->setType(RANDOM_ENGINE_SEQUENTIAL);
+        random->restoreGameplayState({RANDOM_ENGINE_SEQUENTIAL, {}, uint32_t(std::to_underlying(target) - 2)});
+        bounty_test::request(game);
+        ASSERT_EQ(pParty->mm8BountyBoards[0].target, target);
+    }
+    const auto first = pParty->mm8BountyBoards[0];
+    // Board fixture isolates all five native owners, their full-width progress and matching death fanout.
+    for (size_t row = 0; row < huntProgress.size(); ++row)
+        pParty->mm8BountyBoards[row] = {first.nextGeneration + Duration::fromDays(row), target, false, huntProgress[row]};
+    return actorId;
+}
+
+static void defeatHuntTarget(EngineController &game, int actorId) {
+    game.goToGame();
+    ASSERT_GE(actorId, 0);
+    ASSERT_LT(actorId, pActors.size());
+    Actor &target = pActors[actorId];
+    ASSERT_EQ(target.monsterInfo.id, pParty->mm8BountyBoards[0].target);
+    ASSERT_TRUE(target.CanAct());
+    // Soften the original enemy and strengthen the hero. The receipt must still come from physical attack input.
+    target.hp = 1;
+    target.monsterInfo.hp = 1;
+    target.monsterInfo.ac = 0;
+    target.monsterInfo.level = 1;
+    target.monsterInfo.movementType = MONSTER_MOVEMENT_TYPE_STATIONARY;
+    pParty->pCharacters[0].setSkillValue(SKILL_SWORD, CombinedSkillValue(60, MASTERY_GRANDMASTER));
+    bool visible = false;
+    for (const Vec3f offset : {Vec3f(-240, 0, 0), Vec3f(0, -240, 0), Vec3f(240, 0, 0), Vec3f(0, 240, 0)}) {
+        const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
+        game.teleportTo(engine->_currentLoadedMapId, target.pos + offset, yaw);
+        const Vec3f eye = pParty->pos + Vec3f(0, 0, pParty->eyeLevel);
+        const Vec3f delta = target.pos + Vec3f(0, 0, target.height / 2.0f) - eye;
+        const int aimedYaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+        const int pitch = std::clamp<int>(std::lround(std::atan2(delta.z, delta.xy().length()) * 180 / std::numbers::pi), -40, 40);
+        game.teleportTo(engine->_currentLoadedMapId, pParty->pos, aimedYaw, pitch);
+        try {
+            game.pointMouseAtActor(actorId);
+            visible = true;
+            break;
+        } catch (const Exception &) {
+            // Try another side of the unchanged actor when original geometry blocks the aim.
+        }
+    }
+    ASSERT_TRUE(visible);
+    for (int attempt = 0; attempt < 30 && target.CanAct(); ++attempt) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(32);
+    }
+    for (int frame = 0; frame < 300 && target.aiState == Dying; ++frame)
+        game.tick();
+    ASSERT_LE(target.hp, 0);
+    ASSERT_EQ(target.aiState, Dead);
+    for (size_t row = 0; row < huntProgress.size(); ++row) {
+        EXPECT_TRUE(pParty->mm8BountyBoards[row].killed);
+        EXPECT_EQ(pParty->mm8BountyBoards[row].progress, huntProgress[row]);
+    }
+}
+
+static uint32_t checkRetainedHunt(bool claimed) {
+    const auto &boards = pParty->mm8BountyBoards;
+    const auto target = boards[1].target;
+    ASSERT_GT(std::to_underlying(target), 0);
+    ASSERT_LE(std::to_underlying(target), mm8::bountyRules().npcMonsterCount);
+    EXPECT_EQ(boards[0].nextGeneration, mm8::nextBountyMonth(pParty->GetPlayingTime()));
+    for (size_t row = 0; row < huntProgress.size(); ++row) {
+        EXPECT_EQ(boards[row].target, row == 0 && claimed ? MONSTER_INVALID : target);
+        EXPECT_EQ(boards[row].killed, row != 0 || !claimed);
+        EXPECT_EQ(boards[row].progress, huntProgress[row]);
+        EXPECT_EQ(boards[row].nextGeneration, boards[0].nextGeneration + Duration::fromDays(row));
+    }
+    const uint32_t reward = mm8::bountyRules().rewardMultiplier * pMonsterStats->infos[target].level;
+    EXPECT_EQ(mm8::currencyBits(pParty->uNumGold), claimed ? reward - 8 : UINT32_MAX - 7);
+    EXPECT_EQ(mm8::currencyBits(pParty->uNumBountiesCollected), claimed ? reward - 4 : UINT32_MAX - 3);
+    const auto award = static_cast<AwardId>(mm8::bountyRules().nativeAward);
+    EXPECT_EQ(pParty->pCharacters[0]._achievedAwardsBits[award], claimed);
+    EXPECT_FALSE(pParty->pCharacters.rosterAt(1)._achievedAwardsBits[award]);
+    EXPECT_TRUE(std::ranges::all_of(pParty->monster_id_for_hunting, [](MonsterId id) { return id == MONSTER_INVALID; }));
+    return reward;
+}
+
+static void enterAuthoredBountyDungeon(EngineController &game) {
+    game.goToGame();
+    const auto source = engine->_currentLoadedMapId;
+    ASSERT_EQ(source, pMapTable->GetMapInfo("out02.odm"));
+    for (size_t index = 0; index < pOutdoor->faces.size(); ++index) {
+        const BLVFace face = pOutdoor->faces[index];
+        if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || face.facePlane.normal.xy().length() < 0.5f ||
+            !engine->_localEventMap.isInteractive(face.eventId))
+            continue;
+        if (!std::ranges::any_of(engine->_localEventMap.function(face.eventId), [](const EvtInstruction &instruction) {
+            return instruction.opcode == EVENT_MoveToMap && instruction.str.ends_with(".blv");
+        }))
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        for (int side : {1, -1}) {
+            const Vec3f stand(center.x + side * normal.x * 180, center.y + side * normal.y * 180, face.boundingBox.z1 + 1);
+            const Vec2f delta = center.xy() - stand.xy();
+            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+            const int aim = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                180 / std::numbers::pi), -40, 40);
+            for (int pitch : {aim, 0, -20, 20}) {
+                game.teleportTo(source, stand, yaw, pitch); // Placement fixture. The original door drives the transition.
+                game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
+                game.tick();
+                if (current_screen_type == SCREEN_INPUT_BLV || current_screen_type == SCREEN_CHANGE_LOCATION) {
+                    game.pressGuiButton("Transition_Yes");
+                    game.tick();
+                }
+                if (pGameLoadingUI_ProgressBar->IsActive())
+                    game.skipLoadingScreen();
+                game.tick(2);
+                if (engine->_currentLoadedMapId != source) {
+                    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_INDOOR);
+                    game.goToGame();
+                    return;
+                }
+                if (current_screen_type != SCREEN_GAME)
+                    game.goToGame();
+            }
+        }
+    }
+    throw Exception("No original Ravenshore dungeon entrance accepted bounty continuation input");
+}
+
+GAME_TEST(MM8Bounties, OriginalHostileActorDiesThroughAttackBeforeOneNativeClaim) {
+    const int actorId = beginAttackHunt(game);
+    defeatHuntTarget(game, actorId);
+    const auto pending = pParty->mm8BountyBoards;
+    const auto gold = pParty->GetGold();
+    const uint32_t reward = mm8::bountyRules().rewardMultiplier * pMonsterStats->infos[pending[0].target].level;
+    bounty_test::enterProvider(game);
+    bounty_test::request(game);
+    EXPECT_EQ(pParty->GetGold(), gold + reward);
+    EXPECT_FALSE(pParty->mm8BountyBoards[0].killed);
+    EXPECT_EQ(pParty->mm8BountyBoards[0].target, MONSTER_INVALID);
+    for (size_t row = 1; row < pending.size(); ++row)
+        EXPECT_EQ(pParty->mm8BountyBoards[row], pending[row]);
+    bounty_test::enterProvider(game, 298);
+    bounty_test::request(game);
+    EXPECT_EQ(pParty->GetGold(), gold + reward);
+    EXPECT_EQ(current_npc_text, pNPCTopics[134].pText);
+}
 
 GAME_TEST(MM8Bounties, AuthoredProvidersShareOneOfferWithoutRegenerationOrLegacyStorage) {
     createClassProfileHero(game);
@@ -145,4 +315,84 @@ GAME_TEST(MM8Bounties, DISABLED_AuthoredBountyCapture) {
     bounty_test::enterProvider(game, 298);
     bounty_test::request(game);
     capture("claimed");
+}
+
+GAME_TEST(MM8BountyProfile, DISABLED_WriteProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const int actorId = beginAttackHunt(game);
+    defeatHuntTarget(game, actorId);
+    pParty->uNumGold = mm8::currencyStorage(UINT32_MAX - 7);
+    pParty->uNumBountiesCollected = mm8::currencyStorage(UINT32_MAX - 3);
+    const auto award = static_cast<AwardId>(mm8::bountyRules().nativeAward);
+    pParty->pCharacters[0]._achievedAwardsBits.reset(award);
+    pParty->pCharacters.rosterAt(1)._achievedAwardsBits.reset(award);
+    checkRetainedHunt(false);
+    // The actual leave/save/load path writes a pending-hunt autosave and parks the defeated source actor.
+    enterAuthoredBountyDungeon(game);
+    saveClassProfile(game, true);
+    ASSERT_TRUE(retainMM8SessionPacket(*pParty));
+    checkRetainedHunt(false);
+}
+
+GAME_TEST(MM8BountyProfile, DISABLED_VerifyPendingAutosave) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    engine->config->debug.NoDamage.setValue(true);
+    loadClassProfile(game, "autosave.mm8");
+    checkRetainedHunt(false);
+    EXPECT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out02.odm"));
+    EXPECT_TRUE(std::ranges::any_of(pActors, [](const Actor &actor) {
+        return actor.monsterInfo.id == pParty->mm8BountyBoards[0].target && actor.aiState == Dead;
+    }));
+}
+
+GAME_TEST(MM8BountyProfile, DISABLED_ReloadProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    loadClassProfile(game, "save000.mm8");
+    checkRetainedHunt(false);
+    bounty_test::enterProvider(game, 298);
+    bounty_test::request(game);
+    checkRetainedHunt(true);
+    game.goToGame();
+    saveClassProfile(game, false);
+    ASSERT_TRUE(ufs->exists("saves/save000.mm8.bak"));
+    checkRetainedHunt(true);
+}
+
+GAME_TEST(MM8BountyProfile, DISABLED_VerifyRetainedProfile) {
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    loadClassProfile(game, "save000.mm8");
+    checkRetainedHunt(true);
+    bounty_test::enterProvider(game, 298);
+    bounty_test::request(game);
+    EXPECT_EQ(current_npc_text, pNPCTopics[134].pText);
+    checkRetainedHunt(true);
+}
+
+GAME_TEST(MM8Bounties, DISABLED_AttackHuntCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_BOUNTY_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    const auto capture = [&](const char *name) {
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    const int actorId = beginAttackHunt(game, true);
+    ASSERT_NE(pMovie_Track, nullptr);
+    capture("offer");
+    defeatHuntTarget(game, actorId);
+    // Step back from melee range so the world frame includes the defeated actor and surrounding terrain.
+    const Vec3f corpse = pActors[actorId].pos;
+    const Vec3f view = corpse + Vec3f(-800, -500, 100);
+    const Vec3f aim = corpse - view - Vec3f(0, 0, pParty->eyeLevel);
+    const int yaw = std::lround(std::atan2(aim.y, aim.x) * 180 / std::numbers::pi);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(aim.z, aim.xy().length()) * 180 / std::numbers::pi), -40, 40);
+    game.teleportTo(engine->_currentLoadedMapId, view, yaw, pitch);
+    capture("defeated");
+    bounty_test::enterProvider(game);
+    bounty_test::request(game);
+    capture("reward");
+    EXPECT_FALSE(pParty->mm8BountyBoards[0].killed);
 }

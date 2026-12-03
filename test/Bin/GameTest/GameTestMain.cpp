@@ -119,6 +119,10 @@ static constexpr std::string_view mm8ArenaProfileWriteFilter = "MM8Arena.DISABLE
 static constexpr std::string_view mm8CurrencyProfileWriteFilter = "MM8Currency.DISABLED_WriteProfile";
 static constexpr std::string_view mm8CurrencyProfileReadFilter = "MM8Currency.DISABLED_ReloadProfile";
 static constexpr std::string_view mm8CurrencyProfileVerifyFilter = "MM8Currency.DISABLED_VerifyRetainedProfile";
+static constexpr std::string_view mm8BountyProfileWriteFilter = "MM8BountyProfile.DISABLED_WriteProfile";
+static constexpr std::string_view mm8BountyProfileReadFilter = "MM8BountyProfile.DISABLED_ReloadProfile";
+static constexpr std::string_view mm8BountyAutosaveReadFilter = "MM8BountyProfile.DISABLED_VerifyPendingAutosave";
+static constexpr std::string_view mm8BountyProfileVerifyFilter = "MM8BountyProfile.DISABLED_VerifyRetainedProfile";
 
 static bool matchesMm8ProfileText(const std::filesystem::path &path, std::string_view expected) {
     if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path)) ||
@@ -343,6 +347,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
         return filter == "MM8KeyBindings.DISABLED_OffscreenCapture" ||
                filter == "MM8Currency.DISABLED_OffscreenCapture" ||
                filter == "MM8Bounties.DISABLED_AuthoredBountyCapture" ||
+               filter == "MM8Bounties.DISABLED_AttackHuntCapture" ||
                filter == "MM8NativeQuestions.DISABLED_NativePromptTypedRowAndReplyCapture" ||
                filter == "MM8Cannons.DISABLED_ActualNativeCannonInFlightCapture" ||
                filter == "MM8ScopedPromotions.DISABLED_AuthoredPromotionReplyAndRegisteredSheetCapture" ||
@@ -651,13 +656,15 @@ int platformMain(int argc, char **argv) {
             std::ranges::find(mm8StartingClassProfileFilters, filter) != mm8StartingClassProfileFilters.end() ||
             std::ranges::find(mm8DarkElfProfileFilters, filter) != mm8DarkElfProfileFilters.end();
         const bool cannonMm8Profile = std::ranges::find(mm8CannonProfileFilters, filter) != mm8CannonProfileFilters.end();
+        const bool bountyMm8Profile = filter == mm8BountyProfileWriteFilter || filter == mm8BountyProfileReadFilter ||
+            filter == mm8BountyAutosaveReadFilter || filter == mm8BountyProfileVerifyFilter;
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
         const bool profileCapture = filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter;
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;
-        const bool mm8ProfileWriter = filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
+        const bool mm8ProfileWriter = filter == mm8BountyProfileWriteFilter || filter == mm8ProfileWriteFilter || filter == mm8CustomProfileWriteFilter ||
             filter == mm8JumpProfileWriteFilter || filter == mm8ArenaProfileWriteFilter || filter == mm8CurrencyProfileWriteFilter ||
             filter == mm8AdmissionProfileWriteFilter || filter == mm8ClassProfileWriteFilter || filter == mm8QuestionProfileWriteFilter ||
             filter == mm8CannonProfileWriteFilter || filter == mm8ScopedPromotionProfileWriteFilter || filter == mm8ClassPackBaselineFilter ||
@@ -666,7 +673,7 @@ int platformMain(int argc, char **argv) {
             filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter || filter == mm8AppearanceProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || filter == mm8ProfileReadFilter || filter == mm8ProfileVerifyFilter ||
             filter == mm8JumpProfileReadFilter || filter == mm8CurrencyProfileReadFilter || filter == mm8CurrencyProfileVerifyFilter ||
-            customMm8Profile || questionMm8Profile || cannonMm8Profile || filter == mm8LichProfileReadFilter;
+            customMm8Profile || questionMm8Profile || cannonMm8Profile || bountyMm8Profile || filter == mm8LichProfileReadFilter;
         const bool usesMm8Profile = !opts.mm8DisposableProfile.isEmpty();
         if (usesMm8Profile || hasMm8ProfileGate) {
             if (!usesMm8Profile || !hasMm8ProfileGate || opts.gameTitle != GameTitle::MM8 ||

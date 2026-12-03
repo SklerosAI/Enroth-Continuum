@@ -1302,14 +1302,25 @@ The authored bounty NPC topic now generates and displays offers, inspects existi
 once. Both providers share the first board. Town-hall services address five independent owners and use their
 separate native target/progress rules. Rewards update native award recipients and preserve the full unsigned32
 gold and bounty-total range. Strict expiry, progress preservation, occupied-member awards, repeated claims and
-legacy-storage isolation pass focused checks. The death test calls `Actor::Die` directly, and the hidden reward
-capture sets a receipt explicitly. Ordinary combat acquisition, actual town-hall presentation and fresh-process
-bounty travel/load acceptance remain open under SERVICE-12/13.
+legacy-storage isolation pass focused checks. The initial death control calls `Actor::Die` directly, and the
+initial hidden reward capture sets a receipt explicitly. A further control now generates a controlled native offer
+for an existing hostile actor and defeats it through attack input before claiming once. The actor is softened,
+the hero is strengthened/protected and the five matching boards are explicit fixtures. Three inspected hidden
+frames show that offer, the post-combat world and the native reward.
 
-This source checkpoint passes 1,950 unit tests, 443 regular MM8 tests, eight MM7 controls and 34 MM6 controls
-without skips. Style and changed-line clang-tidy pass. Six inspected hidden frames cover native creation in both
-sexes, selected skill labels and the bounty offer/reward/already-claimed states. Creation's focused input checks
-pass, while the owner's reported alignment still needs comparison against the observed build and display.
+Four separate ordinary-file processes verify an authored dungeon entrance and travel autosave, autosave load,
+manual load/claim/resave and a retained read with repeated-claim refusal. All five boards retain their complete
+unsigned16 progress, deadlines and killed receipts. Native reward totals and gold wrap correctly, occupied awards
+remain separate from inactive bodies, and unrelated boards remain intact after the first-board claim. Saved bytes
+stay unchanged during read-only phases. The original pending manual file is the overwrite backup, and the travel
+autosave and its earlier backup remain unchanged. SERVICE-13 is verified for these port-produced sessions.
+Actual town-hall presentation, unmodified campaign hunting, native imports and full campaign acceptance remain open.
+
+This test-only follow-up passes 444 regular MM8 tests, eight MM7 controls, 32 MM6 controls, the four profile phases
+and eight CLI refusal checks without skips. Style and changed-line clang-tidy pass. Unit and broader runtime
+checks belong to the preceding production checkpoint, which passed 1,950 units and 34 MM6 controls. Creation's
+focused input checks and native captures pass, while the owner's reported alignment still needs comparison
+against the observed build and display.
 Installed apps and live profiles are unchanged.
 
 ## Source

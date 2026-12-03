@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <numbers>
 #include <string>
 
@@ -168,6 +169,90 @@ static void enterAuthoredBountyDungeon(EngineController &game) {
         }
     }
     throw Exception("No original Ravenshore dungeon entrance accepted bounty continuation input");
+}
+
+static void setBountyCalendar(EngineController &game, Time time) {
+    game.runGameRoutine([&] {
+        pParty->playing_time = time; // Calendar boundary fixture while the actual NPC conversation is paused.
+        restAndHeal(0_ticks);
+    });
+}
+
+static void checkNpcBountyCalendar(EngineController &game, const std::function<void(const char *)> &capture = {}) {
+    createClassProfileHero(game);
+    if (capture)
+        engine->config->debug.NoVideo.setValue(false);
+    bounty_test::enterProvider(game);
+    bounty_test::request(game);
+    const auto initial = pParty->mm8BountyBoards;
+    const auto first = initial[0];
+    const auto gold = pParty->GetGold();
+    const uint32_t reward = mm8::bountyRules().rewardMultiplier * pMonsterStats->infos[first.target].level;
+    if (capture)
+        capture("offer");
+    bounty_test::enterProvider(game);
+    pParty->mm8BountyBoards[0].killed = true; // Receipt fixture isolates native strict deadline handling.
+    setBountyCalendar(game, first.nextGeneration);
+    const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
+    bounty_test::request(game);
+    EXPECT_EQ(pParty->GetPlayingTime(), first.nextGeneration);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), random);
+    EXPECT_EQ(pParty->GetGold(), gold + reward);
+    EXPECT_EQ(pParty->uNumBountiesCollected, reward);
+    EXPECT_EQ(pParty->mm8BountyBoards[0].nextGeneration, first.nextGeneration);
+    EXPECT_EQ(pParty->mm8BountyBoards[0].target, MONSTER_INVALID);
+    EXPECT_FALSE(pParty->mm8BountyBoards[0].killed);
+    if (capture)
+        capture("deadline-reward");
+    bounty_test::enterProvider(game, 298);
+    setBountyCalendar(game, first.nextGeneration + 1_ticks);
+    const auto beforeRoll = application->component<EngineRandomComponent>()->captureGameplayState();
+    bounty_test::request(game);
+    const auto renewed = pParty->mm8BountyBoards;
+    EXPECT_FALSE(application->component<EngineRandomComponent>()->captureGameplayState() == beforeRoll);
+    EXPECT_EQ(renewed[0].nextGeneration, mm8::nextBountyMonth(pParty->GetPlayingTime()));
+    EXPECT_GT(renewed[0].nextGeneration, first.nextGeneration);
+    EXPECT_GE(std::to_underlying(renewed[0].target), 4);
+    EXPECT_LE(std::to_underlying(renewed[0].target), mm8::bountyRules().npcMonsterCount);
+    EXPECT_FALSE(renewed[0].killed);
+    EXPECT_EQ(pParty->GetGold(), gold + reward);
+    EXPECT_EQ(pParty->uNumBountiesCollected, reward);
+    for (size_t row = 1; row < initial.size(); ++row)
+        EXPECT_EQ(renewed[row], initial[row]);
+    if (capture)
+        capture("next-month");
+    bounty_test::enterProvider(game);
+    const auto beforeInspect = application->component<EngineRandomComponent>()->captureGameplayState();
+    bounty_test::request(game);
+    EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), beforeInspect);
+    EXPECT_EQ(pParty->mm8BountyBoards, renewed);
+    EXPECT_EQ(pParty->GetGold(), gold + reward);
+}
+
+GAME_TEST(MM8Bounties, AuthoredNpcClaimAtExactDeadlineAndNextMonthGenerateOnlyOnce) {
+    checkNpcBountyCalendar(game);
+}
+
+GAME_TEST(MM8Bounties, AuthoredNpcExpiredDeathReceiptCannotClaimThePreviousMonth) {
+    createClassProfileHero(game);
+    bounty_test::enterProvider(game);
+    bounty_test::request(game);
+    const auto first = pParty->mm8BountyBoards;
+    bounty_test::enterProvider(game);
+    pParty->mm8BountyBoards[0].killed = true; // A missed receipt is replaced before the native claim branch.
+    setBountyCalendar(game, first[0].nextGeneration + 1_ticks);
+    const auto gold = pParty->GetGold();
+    const auto random = application->component<EngineRandomComponent>()->captureGameplayState();
+    bounty_test::request(game);
+    EXPECT_FALSE(application->component<EngineRandomComponent>()->captureGameplayState() == random);
+    EXPECT_EQ(pParty->GetGold(), gold);
+    EXPECT_EQ(pParty->uNumBountiesCollected, 0);
+    EXPECT_FALSE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(mm8::bountyRules().nativeAward)]);
+    EXPECT_EQ(pParty->mm8BountyBoards[0].nextGeneration, mm8::nextBountyMonth(pParty->GetPlayingTime()));
+    EXPECT_FALSE(pParty->mm8BountyBoards[0].killed);
+    EXPECT_NE(pParty->mm8BountyBoards[0].target, MONSTER_INVALID);
+    for (size_t row = 1; row < first.size(); ++row)
+        EXPECT_EQ(pParty->mm8BountyBoards[row], first[row]);
 }
 
 GAME_TEST(MM8Bounties, OriginalHostileActorDiesThroughAttackBeforeOneNativeClaim) {
@@ -395,4 +480,18 @@ GAME_TEST(MM8Bounties, DISABLED_AttackHuntCapture) {
     bounty_test::request(game);
     capture("reward");
     EXPECT_FALSE(pParty->mm8BountyBoards[0].killed);
+}
+
+GAME_TEST(MM8Bounties, DISABLED_MonthRolloverCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_BOUNTY_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    checkNpcBountyCalendar(game, [&](const char *name) {
+        ASSERT_NE(pMovie_Track, nullptr);
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    });
 }

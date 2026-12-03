@@ -3,12 +3,18 @@
 #include <initializer_list>
 #include <memory>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <utility>
 
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/Evt/EvtProgram.h"
+#include "Engine/MM8/MM8BountyRules.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/Snapshots/MM8MapDecode.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Snapshots/TableSerialization.h"
@@ -224,4 +230,90 @@ UNIT_TEST(MM8Maps, OwnedDeltasLoad) {
         actorCount += delta.actors.size();
     }
     EXPECT_GT(actorCount, 0);
+}
+
+UNIT_TEST(MM8Maps, OwnedTownHallCommandsHaveNoDirectBaseMapBindingsOrLocalRetargets) {
+    auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    const auto rules = mm8::decodeBountyRules(mm8::Executable(data->read("mm8-rel.exe")));
+    const auto townHall = [&](HouseId house) {
+        const int id = std::to_underlying(house);
+        return id >= rules.firstTownHall && id < rules.firstTownHall + 5;
+    };
+    struct References {
+        std::unordered_set<int> halls;
+        std::unordered_set<int> otherHouses;
+    };
+    std::unordered_map<std::string, References> references;
+    int hallCommands = 0, globalHallCommands = 0, hallMoves = 0, localRetargets = 0, automaticHallEntries = 0;
+    for (const auto &name : data->textNames(".evt")) {
+        const auto program = EvtProgram::load(data->textData(name), GameTitle::MM8);
+        auto &refs = references[name.substr(0, name.size() - 4)];
+        for (const auto trigger : program.enumerateTriggersInSourceOrder({EVENT_SpeakInHouse})) {
+            if (townHall(program.instruction(trigger.eventId, trigger.eventStep).data.house_id)) {
+                refs.halls.insert(trigger.eventId);
+                ++hallCommands;
+                globalHallCommands += name == "global.evt";
+            } else {
+                refs.otherHouses.insert(trigger.eventId);
+            }
+        }
+        for (const auto trigger : program.enumerateTriggersInSourceOrder({EVENT_MoveNPC}))
+            hallMoves += townHall(program.instruction(trigger.eventId, trigger.eventStep).data.npc_move_descr.location_id);
+        for (const auto trigger : program.enumerateTriggersInSourceOrder({EVENT_ChangeEvent}))
+            localRetargets += refs.halls.contains(program.instruction(trigger.eventId, trigger.eventStep).data.event_id);
+        for (const int event : refs.halls) {
+            for (const auto &instruction : program.function(event)) {
+                switch (instruction.opcode) {
+                case EVENT_OnTimer:
+                case EVENT_OnMapReload:
+                case EVENT_OnLongTimer:
+                case EVENT_OnMapLeave:
+                case EVENT_OnDateTimer:
+                    ++automaticHallEntries;
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+    }
+    int hallBindings = 0, otherBindings = 0;
+    for (const std::string extension : {".odm", ".blv"}) {
+        for (const auto &name : data->mapNames(extension)) {
+            const auto found = references.find(name.substr(0, name.size() - 4));
+            if (found == references.end())
+                continue;
+            const auto count = [&](int event) {
+                hallBindings += found->second.halls.contains(event);
+                otherBindings += found->second.otherHouses.contains(event);
+            };
+            if (extension == ".odm") {
+                auto map = std::make_unique<OutdoorLocation_MM8>();
+                decodeMM8OutdoorBase(data->gamesData(name), map.get());
+                for (const auto &model : map->modelExtras)
+                    for (const auto &face : model.faces)
+                        count(face.eventId);
+                for (const auto &decoration : map->decorations)
+                    count(decoration.uEventID);
+            } else {
+                auto map = std::make_unique<IndoorLocation_MM8>();
+                decodeMM8IndoorBase(data->gamesData(name), map.get());
+                for (const auto &face : map->faces) {
+                    ASSERT_LT(face.faceExtraId, map->faceExtras.size());
+                    count(map->faceExtras[face.faceExtraId].uEventID);
+                }
+                for (const auto &decoration : map->decorations)
+                    count(decoration.uEventID);
+            }
+        }
+    }
+    EXPECT_GT(hallCommands, 0); // A script command alone must not be mistaken for a supplied physical entrance.
+    EXPECT_GT(otherBindings, 0); // Positive control for the same original script/geometry readers.
+    EXPECT_EQ(globalHallCommands, 0); // NPC topic IDs resolve in the separate global bank.
+    EXPECT_EQ(hallMoves, 0);
+    EXPECT_EQ(localRetargets, 0);
+    EXPECT_EQ(automaticHallEntries, 0);
+    EXPECT_EQ(hallBindings, 0); // Includes non-clickable base faces as well as direct decoration bindings.
 }

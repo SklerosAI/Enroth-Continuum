@@ -1314,11 +1314,21 @@ unsigned16 progress, deadlines and killed receipts. Native reward totals and gol
 remain separate from inactive bodies, and unrelated boards remain intact after the first-board claim. Saved bytes
 stay unchanged during read-only phases. The original pending manual file is the overwrite backup, and the travel
 autosave and its earlier backup remain unchanged. SERVICE-13 is verified for these port-produced sessions.
-Actual town-hall presentation, unmodified campaign hunting, native imports and full campaign acceptance remain open.
+Unmodified campaign hunting, native imports and full campaign acceptance remain open.
 
-This test-only follow-up passes 444 regular MM8 tests, eight MM7 controls, 32 MM6 controls, the four profile phases
-and eight CLI refusal checks without skips. Style and changed-line clang-tidy pass. Unit and broader runtime
-checks belong to the preceding production checkpoint, which passed 1,950 units and 34 MM6 controls. Creation's
+Actual provider input now checks claims at the exact deadline, replacement of expired receipts without payout,
+one next-month generation and stable inspection through the other provider. Calendar and receipt fixtures
+isolate these boundaries. Three inspected hidden frames show the offer, deadline reward and next-month offer.
+An original script/base-map audit finds no direct face or decoration bindings for the supplied town-hall commands,
+no callback headers in their functions, no local retargets to those functions and no NPC relocations to those
+houses. Scripted NPC topics use the separate global bank. The compatibility board owners remain preserved.
+
+An exploratory solo-start hunt with ordinary starting equipment reached death/rescue. It does not establish
+unmodified hunting acceptance, and its private probe is preserved. No combat balance was changed.
+
+The current test-only calendar/route checkpoint passes 1,951 units and 446 regular MM8 tests without skips, plus
+the hidden calendar capture, style and changed-line clang-tidy. The preceding hunt/persistence checkpoint
+passed eight MM7 controls, 32 MM6 controls, the four profile phases and eight CLI refusal checks. Creation's
 focused input checks and native captures pass, while the owner's reported alignment still needs comparison
 against the observed build and display.
 Installed apps and live profiles are unchanged.

@@ -565,17 +565,23 @@ consumes a potion nor performs the native active-party daily reset.
 `MM8PartyServices` owns five native bounty boards with signed deadlines, catalog-bound targets, killed receipts
 and unsigned16 progress words, the arena selection and four victory counters, and the Armageddon timer/skill.
 Actor death updates all five matching boards. Native reload clears arena selection and the active Armageddon timer
-before callbacks, retaining victory
-counts and skill. The fork impulse budget is derived and resets to zero. These reload effects do not discard the
+before callbacks, retaining victory counts and skill. The fork impulse budget is derived and resets to zero.
+These reload effects do not discard the
 retained original packet.
 
 `MM8BountyRules` decodes the original NPC topic, target exclusions, reward, award and town-hall operands.
 The NPC topic shares the first board. The five town-hall services address their own physical rows and draw from
 the populated selected monster table. Town-hall generation draws progress before its target. NPC generation
-preserves progress. Matching deaths set killed receipts without
-decrementing that word. Expiry is strict, so a claim at the exact deadline remains valid. Replacement deadlines
+preserves progress. Matching deaths set killed receipts without decrementing that word.
+Expiry is strict, so a claim at the exact deadline remains valid. Replacement deadlines
 use the next native month. Claims clear the target and killed receipt once, preserve progress, award occupied
 characters and retain unsigned32 wrap for both gold and the party's bounty reward total.
+
+The supplied town-hall house commands have no direct face or decoration bindings in the original base maps.
+Their functions contain no timer/map callback headers. There are no local `ChangeEvent` instructions targeting
+those functions or NPC relocations to those houses. Scripted NPC topics use the separate global bank, which contains no
+town-hall house command. These are base-content binding facts. The five board owners and compatibility service
+code remain independent of those bindings.
 
 The MM8 Arena uses its authored transport and Arena Master topic, independently of MM7's NPC topic numbers and
 monster catalog. `MM8ArenaRules` reads native candidate exclusions, placement and tier operands from the selected

@@ -422,3 +422,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 retained Inn recruits gain read-only character, biography and spellbook inspection. Input checks and hidden captures pass. Installed apps unchanged.
 - 2026-12-02: MM8 bounty dialogue gains native board, progress and reward ownership. Focused transactions and hidden offer/reward captures pass. Combat and fresh-process bounty acceptance remain open.
 - 2026-12-02: MM8 bounty attack input and four-process travel-autosave/manual continuation pass with explicit combat and board fixtures. Native town-hall and full campaign acceptance remain open.
+- 2026-12-03: MM8 bounty dialogue passes deadline, missed-receipt and monthly-renewal checks. Original town-hall commands have no direct base-map bindings. Unmodified hunting remains open.

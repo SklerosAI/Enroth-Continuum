@@ -229,6 +229,15 @@ campaign hunting. `MM8BountyRules.*`, `MM8PartyServices.*` and
 The capture sets a killed receipt to isolate presentation. `MM8Bounties.DISABLED_AttackHuntCapture` uses the same
 stem for offer, post-combat world and reward frames, with the attack fixture described above.
 
+`AuthoredNpcClaimAtExactDeadlineAndNextMonthGenerateOnlyOnce` and
+`AuthoredNpcExpiredDeathReceiptCannotClaimThePreviousMonth` exercise calendar boundaries through the actual
+provider dialogue. Calendar and killed-receipt fixtures isolate strict expiry, a single renewal draw and payout
+refusal after a missed deadline. `MM8Bounties.DISABLED_MonthRolloverCapture` uses the same stem for offer,
+deadline-reward and next-month frames. It is a hidden RAM-only capture, separate from the profile filters.
+`MM8Maps.OwnedTownHallCommandsHaveNoDirectBaseMapBindingsOrLocalRetargets` checks original scripts and base
+geometry, with other house bindings as a positive control. It checks direct face/decoration references, callback
+headers, local retargets and NPC relocations. It does not execute a campaign or inspect imported/modded maps.
+
 The exact headless bounty profile filters are `MM8BountyProfile.DISABLED_WriteProfile`,
 `MM8BountyProfile.DISABLED_VerifyPendingAutosave`, `MM8BountyProfile.DISABLED_ReloadProfile` and
 `MM8BountyProfile.DISABLED_VerifyRetainedProfile`. They require the existing marked disposable MM8 profile.

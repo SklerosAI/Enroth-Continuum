@@ -561,8 +561,9 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   behavior.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
-  original hostile actor now reach a native claim through attack input. Expiry and repeated-claim controls pass.
-  Actual town-hall presentation, unmodified campaign hunting and complete service acceptance remain open.
+  original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact
+  deadline claims, expired receipts, next-month generation, inspection and repeated claims. Supplied town-hall
+  commands have no direct base-map bindings. Unmodified campaign hunting and complete service acceptance remain open.
 - [x] **SERVICE-13** Verify all five native bounty owners and death receipts survive travel/load and never alias
   legacy town-hall storage.
   Five-board fixtures pass an authored dungeon transition, travel-autosave load, manual reload/claim/resave and a

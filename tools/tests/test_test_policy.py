@@ -328,6 +328,44 @@ class EvidenceTests(unittest.TestCase):
                 policy.run_checks(self.root, plan(), args, before)
         self.assertFalse(json.loads(args.receipt.read_text())['passed'])
 
+    def test_mutation_during_fresh_or_reused_selection_is_refused(self):
+        mutations = {'source': lambda: self.source.write_text('changed during tests\n'),
+                     'binary': lambda: (Path(self.temp.name) / 'fake-binary').write_text('rebuilt during tests'),
+                     'data': lambda: (self.data / 'games.lod').write_text('replaced during tests\n')}
+        for name, mutate in mutations.items():
+            for reused in [False, True]:
+                with self.subTest(mutation=name, reused=reused):
+                    donor = self.donor() if reused else None
+                    original = policy.reuse
+                    real_run = subprocess.run
+                    launches = []
+
+                    def reuse_then_mutate(*a):
+                        result = original(*a)
+                        mutate()
+                        return result
+
+                    def run_then_mutate(command, **kwargs):
+                        if command[0] == 'git':
+                            return real_run(command, **kwargs)
+                        launches.append(command)
+                        path = next(arg.split('xml:', 1)[1] for arg in command if arg.startswith('--gtest_output='))
+                        Path(path).write_text(self.xml_text())
+                        mutate()
+                        return subprocess.CompletedProcess(command, 0)
+
+                    args = self.args()
+                    args.receipt = Path(self.temp.name) / f'mutated-{name}-{reused}.json'
+                    with patch.object(policy, 'reuse', side_effect=reuse_then_mutate if reused else original), \
+                            patch.object(policy.subprocess, 'run', side_effect=run_then_mutate):
+                        with self.assertRaisesRegex(ValueError, 'changed during'):
+                            policy.run_checks(self.root, plan(), args, policy.fingerprint(self.root, 'HEAD'), (), [donor] if reused else [])
+                    self.assertFalse(json.loads(args.receipt.read_text())['passed'])
+                    self.assertEqual(len(launches), 0 if reused else 1)
+                    subprocess.run(['git', '-C', str(self.root), 'checkout', '-q', '--', 'source.cpp'], check=True)
+                    (Path(self.temp.name) / 'fake-binary').write_text('fixture binary')
+                    (self.data / 'games.lod').unlink(missing_ok=True)
+
     def test_successful_execution_records_the_plan_and_clears_sharding(self):
         args = self.args()
         before = policy.fingerprint(self.root, 'HEAD')
@@ -401,7 +439,11 @@ class EvidenceTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, 'gated and changed'):
                         policy.run_checks(self.root, self.gated_plan(), args, policy.fingerprint(self.root, 'HEAD'), changed)
-            self.assertEqual(json.loads(args.receipt.read_text())['passed'], bool(extra))
+            receipt = json.loads(args.receipt.read_text())
+            self.assertEqual(receipt['passed'], bool(extra))
+            if extra:
+                self.assertEqual((receipt['verdict'], receipt['deferred']), ('all-enabled-passed', []))
+                self.assertEqual(receipt['declared_skips'][0]['enabled_verified_in'], 2)
 
     def test_ambient_settings_do_not_leak_into_a_configuration(self):
         args = self.args()

@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 3, 2026 chest checkpoint `0ed811186`, verified requirement closure is 46 of 444 active delivery rows
-(10.4 percent). Adding the detailed GrayFace ledger gives 49 of 633 rows (7.7 percent). These denominators exclude
+At the December 3, 2026 books checkpoint `870a79b07`, verified requirement closure is 48 of 444 active delivery rows
+(10.8 percent). Adding the detailed GrayFace ledger gives 51 of 633 rows (8.1 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 61 of 459 rows (13.3 percent). Keep these conventions separate.
+convention includes foundations and gives 63 of 459 rows (13.7 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -389,6 +389,26 @@ completed cast, not just its animation start. Other monster spells and turn-base
 The continuing service/interface checkpoint passes 16 focused units, 58 MM8 cases, eleven MM7 controls and five MM6
 controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
 are part of this checkpoint.
+
+## Native books and spell sources
+
+The `870a79b07` source checkpoint binds quest, autonote, history and outdoor map books to MM8's native art and
+input routes. Six autonote categories, note IDs through 300, page boundaries, category selection and empty/removed
+entries pass ordinary-input checks. Completed and empty quest journals reopen without stale entries. The physical
+history tail cannot index a nonexistent table row. The owned history table is initialized for MM8 and its name and
+pronoun substitutions use the first member and native current-face sex, including one-member and nonadjacent rosters.
+World status text no longer paints over the book parchment. Full map notes/exploration and the remaining book views
+are not closed by these controls.
+
+Native wand, scroll and learned-book identities reach cast admission. MM8 guild shelves expose the correct five
+reordered spell descriptions through their actual right-hold hit boxes. Mind Blast's native projectile shares the
+legacy Telepathy sprite number; title-owned impact dispatch now applies damage and advances to native impact 6031.
+Actual wand, scroll and learned-spell casts verify damage, resources and recovery. The original impact-sound row is
+unused, so audible impact playback is not claimed or synthesized.
+
+Twenty-nine MM8, twenty-two MM7 and twenty MM6 focused controls pass without skips. Seventeen inspected hidden
+frames cover all six note categories, history continuation, map zoom/compass and five guild descriptions. Scoped
+style and changed-line static analysis pass. Native imports, full campaign and installed acceptance remain open.
 
 ## Native environmental continuation
 

@@ -643,8 +643,11 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
 
 - [ ] **BOOK-01** Complete quest journal, awards, history, biography, calendar and autonote views through ordinary
   input.
-- [ ] **BOOK-02** Verify all native autonote categories and the title-owned range through the highest supported note.
-- [ ] **BOOK-03** Verify pagination, scrolling, selected categories and empty/completed/removed entries.
+- [x] **BOOK-02** Verify all native autonote categories and the title-owned range through the highest supported note.
+- [x] **BOOK-03** Verify pagination, scrolling, selected categories and empty/completed/removed entries.
+  Ordinary input covers quest/history and all six autonote categories, first/last paging, map zoom and compass,
+  category retention after last-note removal, completed/empty quest reopen and an unused physical history slot.
+  Seventeen hidden book/guild views support the bounded source checkpoint; broader BOOK-01/04 remain open.
 - [ ] **BOOK-04** Complete global/local map drawing, exploration state, map notes and editing persistence.
 - [ ] **BOOK-05** Verify spellbook pages, racial schools, shortcuts, selection and invalid-school handling.
 - [ ] **BOOK-06** Verify beacon previews, expiration, native map identity and all retained character/slot bindings.

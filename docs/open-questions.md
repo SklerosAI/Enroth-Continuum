@@ -129,6 +129,11 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Unknown numeric dialogue tokens.** Native MM8 retains the digits of unhandled numeric substitutions, while
+  `BuildDialogueString` reads after the consumed token in its generic fallback. Owned history uses only the verified
+  name/pronoun tokens 31–34, so this does not block its book gate. Audit other authored consumers before claiming
+  complete formatter fidelity.
+
 - **Inactive-zero compatibility policy.** The default empty-fixed-slot correction skips absent recipients.
   With the correction disabled, the port permits inactive retained zero to receive mutations. Independent original
   Set/Add callee inspection shows an occupied-membership guard after the dispatcher's fallback. Decide whether to

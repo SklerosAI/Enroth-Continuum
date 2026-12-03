@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 #include <string>
@@ -71,15 +72,6 @@ static std::vector<std::string> statusTexts(EvtSource source, int eventId) {
             result.push_back(source == EVT_SOURCE_GLOBAL ? pNPCTopics[instruction.data.text_id - 1].pText
                                                          : engine->_levelStrings.at(instruction.data.text_id));
     return result;
-}
-
-static int eventOperand(EvtSource source, int eventId, EvtOpcode opcode, EvtVariable variable) {
-    // Value of the event's first step that applies the opcode to the variable.
-    const EvtProgram &program = source == EVT_SOURCE_GLOBAL ? engine->_globalEventMap : engine->_localEventMap;
-    for (const EvtInstruction &instruction : program.function(eventId))
-        if (instruction.opcode == opcode && instruction.data.variable_descr.type == variable)
-            return instruction.data.variable_descr.value;
-    throw Exception("Event {} has no opcode {} on variable {}", eventId, std::to_underlying(opcode), std::to_underlying(variable));
 }
 
 static int decorationAt(Vec3f position) {
@@ -221,14 +213,13 @@ GAME_TEST(MM8EnvironmentEvents, CauldronRaisesOneResistanceOnceThenStaysEmpty) {
     }
     ASSERT_NE(cauldron, -1);
     const int fullCauldron = decorationEvent(cauldron);
-    ASSERT_GE(fullCauldron, 277); // 277 to 280 each add 2 to one of fire, water, air and earth resistance.
+    ASSERT_GE(fullCauldron, 277);
     ASSERT_LE(fullCauldron, 280);
-    const int autonote = eventOperand(EVT_SOURCE_GLOBAL, fullCauldron, EVENT_Set, VAR_AutoNotes);
 
-    auto resistancesTape = charTapes.custom(0, [](const Character &character) {
-        return character.GetActualResistance(ATTRIBUTE_RESIST_FIRE) + character.GetActualResistance(ATTRIBUTE_RESIST_AIR) +
-            character.GetActualResistance(ATTRIBUTE_RESIST_WATER) + character.GetActualResistance(ATTRIBUTE_RESIST_EARTH);
-    });
+    // Events 277 to 280 raise fire, water, air and earth resistance, in this order, and set autonotes 40 to 43.
+    const int autonote = 40 + (fullCauldron - 277);
+    const std::array resistanceTapes = {charTapes.resistance(0, ATTRIBUTE_RESIST_FIRE), charTapes.resistance(0, ATTRIBUTE_RESIST_WATER),
+                                        charTapes.resistance(0, ATTRIBUTE_RESIST_AIR), charTapes.resistance(0, ATTRIBUTE_RESIST_EARTH)};
     auto cauldronTape = tapes.custom([=] { return decorationEvent(cauldron); });
     auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
@@ -238,12 +229,18 @@ GAME_TEST(MM8EnvironmentEvents, CauldronRaisesOneResistanceOnceThenStaysEmpty) {
     clickDecoration(game, cauldron);
     test.stopTaping();
 
-    EXPECT_EQ(resistancesTape.size(), 2);
-    EXPECT_EQ(resistancesTape.delta(), 2);
+    for (int i = 0; i < std::ssize(resistanceTapes); i++) {
+        if (277 + i == fullCauldron) {
+            EXPECT_EQ(resistanceTapes[i].size(), 2);
+            EXPECT_EQ(resistanceTapes[i].delta(), 2);
+        } else {
+            EXPECT_EQ(resistanceTapes[i].size(), 1);
+        }
+    }
     EXPECT_EQ(cauldronTape, tape(fullCauldron, emptyCauldron));
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, fullCauldron).at(0));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, emptyCauldron).at(0));
+    EXPECT_EQ(statusTape.back(), statusTexts(EVT_SOURCE_GLOBAL, emptyCauldron).at(0));
 }
 
 GAME_TEST(MM8EnvironmentEvents, BarrelStaysEmptyAfterTheMapIsLeftAndEnteredAgain) {
@@ -255,16 +252,19 @@ GAME_TEST(MM8EnvironmentEvents, BarrelStaysEmptyAfterTheMapIsLeftAndEnteredAgain
     constexpr int emptyBarrel = 268;
     const int barrel = decorationAt(Vec3f(3744, 14632, 544));
     const int fullBarrel = decorationEvent(barrel);
-    ASSERT_GE(fullBarrel, 269); // 269 to 275 each raise one base stat by 2.
+    ASSERT_GE(fullBarrel, 269);
     ASSERT_LE(fullBarrel, 275);
 
+    // Events 269 to 275 raise these base stats and set these autonotes, in this order.
+    constexpr std::array barrelStats = {ATTRIBUTE_MIGHT, ATTRIBUTE_ACCURACY, ATTRIBUTE_PERSONALITY, ATTRIBUTE_INTELLIGENCE,
+                                        ATTRIBUTE_ENDURANCE, ATTRIBUTE_SPEED, ATTRIBUTE_LUCK};
+    constexpr std::array barrelAutonotes = {33, 37, 35, 34, 36, 38, 39};
+    const int autonote = barrelAutonotes[fullBarrel - 269];
+    std::vector<TestTape<int>> statTapes;
+    for (Attribute stat : barrelStats)
+        statTapes.push_back(charTapes.custom(0, [=](const Character &character) { return character._stats[stat]; }));
     auto mapTape = tapes.map();
-    auto statsTape = charTapes.custom(0, [](const Character &character) {
-        int total = 0;
-        for (Attribute stat : allStatAttributes())
-            total += character._stats[stat];
-        return total;
-    });
+    auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
     test.startTaping();
     game.tick();
@@ -275,8 +275,15 @@ GAME_TEST(MM8EnvironmentEvents, BarrelStaysEmptyAfterTheMapIsLeftAndEnteredAgain
     test.stopTaping();
 
     EXPECT_EQ(mapTape, tape(island, temple, island));
-    EXPECT_EQ(statsTape.size(), 2);
-    EXPECT_EQ(statsTape.delta(), 2);
+    for (int i = 0; i < std::ssize(statTapes); i++) {
+        if (269 + i == fullBarrel) {
+            EXPECT_EQ(statTapes[i].size(), 2);
+            EXPECT_EQ(statTapes[i].delta(), 2);
+        } else {
+            EXPECT_EQ(statTapes[i].size(), 1);
+        }
+    }
+    EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, fullBarrel).at(0));
     EXPECT_EQ(statusTape.back(), statusTexts(EVT_SOURCE_GLOBAL, emptyBarrel).at(0));
     EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
@@ -286,7 +293,7 @@ GAME_TEST(MM8EnvironmentEvents, LuckWellAddsTwoUntilBaseLuckReachesSixteen) {
     // The Dagger Wound well that adds 2 base luck works while the drinker's base luck is below 16, then only refreshes.
     createHero(game);
     constexpr int luckWell = 102;
-    const int autonote = eventOperand(EVT_SOURCE_MAP, luckWell, EVENT_Add, VAR_AutoNotes);
+    constexpr int autonote = 246;
     pParty->pCharacters[0]._stats[ATTRIBUTE_LUCK] = 14;
 
     auto luckTape = charTapes.custom(0, [](const Character &character) { return character._stats[ATTRIBUTE_LUCK]; });
@@ -311,7 +318,7 @@ GAME_TEST(MM8EnvironmentEvents, IntellectWellGivesFifteenTemporaryIntellectOnce)
     // while that bonus is 15 or more.
     createHero(game);
     constexpr int intellectWell = 101;
-    const int autonote = eventOperand(EVT_SOURCE_MAP, intellectWell, EVENT_Add, VAR_AutoNotes);
+    constexpr int autonote = 245;
 
     auto bonusTape = charTapes.custom(0, [](const Character &character) { return character._statBonuses[ATTRIBUTE_INTELLIGENCE]; });
     auto baseTape = charTapes.custom(0, [](const Character &character) { return character._stats[ATTRIBUTE_INTELLIGENCE]; });
@@ -336,11 +343,13 @@ GAME_TEST(MM8EnvironmentEvents, FountainHealsTwentyFiveUntilHealthIsFull) {
     // The Dagger Wound fountain heals the wounded drinker by 25 and only refreshes once health is full.
     createHero(game);
     constexpr int fountain = 104;
+    constexpr int autonote = 248;
     Character &hero = pParty->pCharacters[0];
     const int fullHealth = hero.GetMaxHealth();
     hero.health = fullHealth - 25;
 
     auto hpTape = charTapes.hp(0);
+    auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
     test.startTaping();
     game.tick();
@@ -351,6 +360,7 @@ GAME_TEST(MM8EnvironmentEvents, FountainHealsTwentyFiveUntilHealthIsFull) {
     const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, fountain);
     ASSERT_EQ(texts.size(), 2); // The healing, then the refusal.
     EXPECT_EQ(hpTape, tape(fullHealth - 25, fullHealth));
+    EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_CONTAINS(statusTape, texts[0]);
     EXPECT_EQ(statusTape.back(), texts[1]);
 }
@@ -363,7 +373,7 @@ GAME_TEST(MM8EnvironmentEvents, BeaconContestRefusesBelowTwentyFiveAndPaysOnce) 
     const int contest = decorationEvent(beacon);
     ASSERT_GE(contest, 543); // 543 to 549 test one of the seven stats against 25 each.
     ASSERT_LE(contest, 549);
-    const int wonBit = eventOperand(EVT_SOURCE_GLOBAL, contest, EVENT_Compare, VAR_PlayerBits);
+    const int wonBit = 31 + (contest - 543); // The contests keep their wins in character bits 31 to 37.
     Character &hero = pParty->pCharacters[0];
     setActualStats(hero, 24);
 
@@ -420,19 +430,22 @@ GAME_TEST(MM8EnvironmentEvents, ObeliskGivesItsClueOnce) {
     // Later clicks do nothing.
     createHero(game);
     constexpr int obelisk = 150;
-    const int autonote = eventOperand(EVT_SOURCE_MAP, obelisk, EVENT_Add, VAR_AutoNotes);
-    const int bit = eventOperand(EVT_SOURCE_MAP, obelisk, EVENT_Add, VAR_QBits_QuestsDone);
+    constexpr int autonote = 25;
+    constexpr QuestBit bit = static_cast<QuestBit>(186);
 
-    auto bitTape = tapes.questBit(static_cast<QuestBit>(bit));
+    auto bitTape = tapes.questBit(bit);
     auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
     test.startTaping();
     game.tick();
     clickEventFace(game, obelisk);
+    engine->_statusBar->clearEvent();
+    game.tick();
     clickEventFace(game, obelisk);
     test.stopTaping();
 
+    const std::string clue = statusTexts(EVT_SOURCE_MAP, obelisk).at(0);
     EXPECT_EQ(bitTape, tape(false, true));
     EXPECT_EQ(autonoteTape, tape(false, true));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_MAP, obelisk).at(0));
+    EXPECT_EQ(std::ranges::count(statusTape, clue), 1);
 }

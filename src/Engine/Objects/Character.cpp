@@ -889,6 +889,15 @@ int Character::GetPerception() const {
 
 //----- (004912B0) --------------------------------------------------------
 int Character::GetDisarmTrap() const {
+    if (engine->gameTitle() == GameTitle::MM8) { // MM8-Rel.exe 0x491FED.
+        const CombinedSkillValue actual = getActualSkillValue(SKILL_TRAP_DISARM);
+        if (actual.mastery() == MASTERY_GRANDMASTER) // 0x456F57 reads the mastery of the actual skill.
+            return 10000;
+        const CombinedSkillValue learned = getSkillValue(SKILL_TRAP_DISARM);
+        static constexpr std::array<int, 5> multipliers = {1, 1, 2, 3, 5}; // 0x491E52, by the learned skill's mastery.
+        const int level = wearsEnchantedItem(ITEM_ENCHANTMENT_OF_THIEVERY) ? 2 * actual.level() : actual.level(); // 0x48EB4B(35).
+        return level + (multipliers[std::to_underlying(learned.mastery())] - 1) * learned.level();
+    }
     CombinedSkillValue val = getActualSkillValue(SKILL_TRAP_DISARM);
     int multiplier =
         GetMultiplierForSkillLevel(SKILL_TRAP_DISARM, 1, 2, 3, 5);

@@ -330,6 +330,41 @@ GAME_TEST(MM8ChestTransactions, LayingOutTheChestClearsItsIdentifyFlag) {
     EXPECT_EQ(layoutTape.size(), 2); // Shipped, then laid out once.
 }
 
+GAME_TEST(MM8ChestTransactions, DisarmSkillBonusCountsOnce) {
+    // An MM8 disarm skill bonus was multiplied by the mastery multiplier. MM8 adds it once, so an Expert with a +1 item
+    // falls one point short of a Ravage Roaming trap and sets it off, while an Expert one rank higher without the
+    // item disarms the neighbouring chest.
+    createClassProfileHero(game);
+    game.teleportTo(pMapTable->GetMapInfo("out08.odm"), Vec3f(-3832, -17998, 993), 90);
+    Character &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(4, MASTERY_EXPERT)); // Twice the map's lock of 4.
+    standAtEventFace(game, 94); // Chest 13.
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    auto hpTape = charTapes.hp(0);
+    auto trapTape = tapes.custom([] { return trapSprites(); });
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    hero.setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(3, MASTERY_EXPERT));
+    InventoryEntry equipped;
+    for (InventoryEntry entry : hero.inventory.entries())
+        if (!equipped && entry.zone() == INVENTORY_ZONE_EQUIPMENT)
+            equipped = entry;
+    ASSERT_TRUE(static_cast<bool>(equipped));
+    equipped->standardEnchantment = ATTRIBUTE_SKILL_TRAP_DISARM; // A +1 disarm item, as a fixture.
+    equipped->standardEnchantmentStrength = 1;
+    standAtEventFace(game, 95); // Chest 14.
+    pressSpace(game);
+
+    EXPECT_EQ(windowTape, tape(-1, 13, -1));
+    EXPECT_EQ(trapTape.front(), 0);
+    EXPECT_EQ(trapTape.max(), 1);
+    EXPECT_LT(hpTape.min(), hpTape.front());
+}
+
 GAME_TEST(MM8ChestTransactions, FailedDisarmSetsOffTheTrap) {
     // A disarm score below twice the map's lock sets the trap off and keeps the chest shut. The trap is then gone and
     // the next try opens the chest.

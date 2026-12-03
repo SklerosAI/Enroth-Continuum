@@ -1319,6 +1319,28 @@ All 452 regular MM8 tests, 1,953 unit tests, 11 MM7 controls and 15 MM6 controls
 and changed-line clang-tidy. These are source and hidden-rendering checks. Installed apps and live profiles are
 unchanged; owner/platform acceptance remains separate.
 
+## Tavern food transactions and Glamour pricing
+
+MM8 Merchant pricing now multiplies only the learned-rank contribution by mastery. Glamour and other effective-rank
+bonuses add once. The old shared calculation multiplied Glamour again at Expert and Master, making quotes and
+charges too cheap. Registered effective-rank caps still bound the learned contribution, and stored skill state is
+unchanged. Zero and lower registered-cap controls pass alongside native mastery and buff-removal checks.
+
+Original-executable probes pin the Merchant arithmetic, food-price scale, capacity replacement and native speech
+selectors. Input enters all eleven authored inns, selects the proprietor and compares the quote and charge with
+an independent native-price calculation under Glamour. Insufficient gold preserves food and gold. Exact payment
+refills to the venue's capacity. Full and overfilled packs are refused before the insufficient-gold branch. Active
+HP/SP/experience, companion health and the paused clock stay unchanged.
+
+Learned ranks, buffs, reputation, resource balances, door placement and attack protection are explicit fixtures.
+Three inspected hidden frames cover the offer, refusal and completed refill. House speech requests are observed,
+not audible hardware output. The unfixed controls reproduce the Expert/Master modifier and sensitive quote/payment
+failures. Natural progression, wider campaign acquisition and complete service acceptance remain open.
+
+All 465 regular MM8 tests, 1,956 unit tests, 29 MM7 controls and 20 MM6 controls pass without skips. Style and
+changed-line clang-tidy pass. Installed apps and live profiles are unchanged. The reported character-creation
+alignment still needs owner/platform comparison.
+
 ## Native rest food costs
 
 MM8 rest food pricing now reads the original terrain identity, preserving prices lost by normalized shared tilesets.
@@ -1448,6 +1470,7 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Merchant pricing](../src/Engine/PriceCalculator.cpp), [tavern transactions](../src/GUI/UI/Houses/Tavern.cpp)
 - [Terrain food rules](../src/Engine/Data/TileEnumFunctions.cpp),
   [native service probes and terrain-provider controls](../src/Engine/MM8/Tests/MM8ServiceRules_ut.cpp)
 - [Ordinary rest and wait input controls](../test/Bin/GameTest/GameTests_MM8Rest.cpp),

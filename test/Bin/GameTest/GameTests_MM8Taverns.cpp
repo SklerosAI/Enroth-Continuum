@@ -1,10 +1,15 @@
 #include <algorithm>
+#include <array>
+#include <bit>
+#include <cstdint>
 #include <charconv>
 #include <cstdlib>
 #include <ranges>
 #include <functional>
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
@@ -12,8 +17,13 @@
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
+#include "Engine/PriceCalculator.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Resources/ResourceManager.h"
 #include "GUI/UI/UIRest.h"
+#include "Utility/ScopeGuard.h"
 
 static std::map<HouseId, std::string> authoredTaverns() {
     std::map<HouseId, std::string> result;
@@ -148,6 +158,181 @@ GAME_TEST(MM8Taverns, DISABLED_NativeRoomClockCapture) {
     const char *stem = std::getenv("MM8_TAVERN_CAPTURE_STEM");
     ASSERT_NE(stem, nullptr);
     checkTavernRest(game, test, tapes, [&](const char *name) {
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    });
+}
+
+static std::vector<int> quoteNumbers(std::string_view text) {
+    std::vector<int> result;
+    for (const char *next = text.data(), *end = next + text.size(); next != end;) {
+        if (*next < '0' || *next > '9') {
+            ++next;
+            continue;
+        }
+        int value = 0;
+        const auto parsed = std::from_chars(next, end, value);
+        ASSERT_EQ(parsed.ec, std::errc());
+        result.push_back(value);
+        next = parsed.ptr;
+    }
+    return result;
+}
+
+static void selectTavernProprietor(EngineController &game) {
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+}
+
+static int originalFoodPrice(const HouseData &house, int merchant) {
+    const auto &exe = mm8::executable();
+    const float percent = std::bit_cast<float>(static_cast<uint32_t>(exe.i32(0x4EA9EC)));
+    const float square = house.fPriceMultiplier * house.fPriceMultiplier; // Native spills the square to float.
+    const int base = static_cast<int>(static_cast<long double>(square) * house.fPriceMultiplier * percent);
+    return std::max(1, std::max(base * (100 - merchant) / 100, base / 3));
+}
+
+GAME_TEST(MM8Taverns, NativeFoodReferenceUsesOriginalMerchantRefillAndVoiceDispatch) {
+    const auto &exe = mm8::executable();
+    ASSERT_EQ(exe.u8(0x491F98), 0x8B); // Raw mastery multiplies the learned rank before actual rank and seven are added.
+    EXPECT_EQ(exe.u8(0x491F9F), 0x48);
+    EXPECT_EQ(exe.u8(0x491FA3), 0x0F);
+    EXPECT_EQ(exe.u8(0x491FA4), 0xAF);
+    EXPECT_EQ(exe.u8(0x491FA8), 0x8D);
+    EXPECT_EQ(exe.u8(0x491FAB), 7);
+    EXPECT_EQ(exe.i32(0x4B8D97), 0x4EA9EC); // Original food-price scale.
+    EXPECT_EQ(exe.u8(0x4B90BD), 0xA3);
+    EXPECT_EQ(exe.i32(0x4B90BE), 0xB214C8); // Successful purchase replaces food with the venue capacity.
+    EXPECT_EQ(exe.u8(0x4B90BC), 3); // Successful food-purchase house speech.
+    EXPECT_EQ(exe.u8(0x4B915A), 4); // Insufficient-gold house speech.
+    EXPECT_EQ(exe.u8(0x4B9081), 67); // Packs-full character reaction.
+}
+
+GAME_TEST(MM8Taverns, GlamourAddsMerchantBonusOnceAtEachMasteryAndClearsWithoutChangingLearnedRank) {
+    createClassProfileHero(game);
+    auto &hero = pParty->pCharacters[0];
+    const int reputation = currentLocationInfo().reputation;
+    ScopeGuard restore([&] { currentLocationInfo().reputation = reputation; });
+    currentLocationInfo().reputation = 0;
+    // Learned ranks and long-lived Glamour are explicit fixtures, not trainer/spell acquisition claims.
+    for (const auto &[skill, expected] : std::array{
+            std::pair{CombinedSkillValue(), 13}, std::pair{CombinedSkillValue(8, MASTERY_NOVICE), 21},
+            std::pair{CombinedSkillValue(8, MASTERY_EXPERT), 29}, std::pair{CombinedSkillValue(8, MASTERY_MASTER), 37},
+            std::pair{CombinedSkillValue(8, MASTERY_GRANDMASTER), 100}}) {
+        SCOPED_TRACE(expected);
+        hero.setSkillValue(SKILL_MERCHANT, skill);
+        auto &glamour = hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR];
+        ASSERT_TRUE(mm8::applyPersonalBuff(&glamour, pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_EXPERT, 6));
+        EXPECT_EQ(PriceCalculator::playerMerchant(&hero), expected);
+        EXPECT_EQ(hero.getSkillValue(SKILL_MERCHANT), skill);
+        glamour.Reset();
+        const int without = !skill ? 0 : skill.mastery() == MASTERY_GRANDMASTER ? 100 : skill.level() * std::to_underlying(skill.mastery()) + 7;
+        EXPECT_EQ(PriceCalculator::playerMerchant(&hero), without);
+        EXPECT_EQ(hero.getSkillValue(SKILL_MERCHANT), skill);
+    }
+}
+
+static void checkTavernFood(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                            const std::function<void(const char *)> &capture = {}) {
+    createClassProfileHero(game);
+    bounty_test::recruitDeliveryCleric(game);
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    const bool noVideo = engine->config->debug.NoVideo.value();
+    ScopeGuard restore([&] {
+        engine->config->debug.NoDamage.setValue(noDamage);
+        engine->config->debug.NoVideo.setValue(noVideo);
+    });
+    engine->config->debug.NoDamage.setValue(true);
+    if (capture)
+        engine->config->debug.NoVideo.setValue(false);
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue(8, MASTERY_EXPERT));
+    ASSERT_TRUE(mm8::applyPersonalBuff(&hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR],
+        pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_EXPERT, 6));
+    const auto routes = authoredTaverns();
+    ASSERT_EQ(routes.size(), 11);
+    auto sounds = tapes.sounds();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    int sensitiveQuotes = 0;
+    for (const auto &[house, map] : routes) {
+        SCOPED_TRACE(std::to_underlying(house));
+        pack_test::enterOutdoorHouse(game, map, house);
+        selectTavernProprietor(game);
+        ASSERT_EQ(&pParty->activeCharacter(), &hero);
+        currentLocationInfo().reputation = 0; // Explicit per-map reputation fixture for the native price oracle.
+        game.tick();
+        const int capacity = houseTable[house].fPriceMultiplier;
+        const int price = originalFoodPrice(houseTable[house], 29);
+        sensitiveQuotes += price != originalFoodPrice(houseTable[house], 35); // The old multiplied Glamour changes this quote.
+        const auto fill = std::ranges::find(pDialogueWindow->vButtons, "HouseDialogue_Option1", &GUIButton::id);
+        ASSERT_NE(fill, pDialogueWindow->vButtons.end());
+        EXPECT_EQ(quoteNumbers((*fill)->label), (std::vector<int>{capacity, price}));
+        const auto time = pParty->GetPlayingTime();
+        const auto health = hero.health;
+        const auto mana = hero.mana;
+        const auto exp = hero.experience;
+        const auto clericHealth = pParty->pCharacters[1].health;
+        const bool show = capture && std::to_underlying(house) == 111;
+        pParty->SetFood(0);
+        pParty->SetGold(price - 1);
+        if (show)
+            capture("offer");
+        game.pressGuiButton("HouseDialogue_Option1");
+        game.tick(2);
+        EXPECT_EQ(pParty->GetGold(), price - 1);
+        EXPECT_EQ(pParty->GetFood(), 0);
+        EXPECT_EQ(status.back(), localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
+        EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+        if (show)
+            capture("refused");
+        pParty->SetGold(price);
+        game.pressGuiButton("HouseDialogue_Option1");
+        game.tick(2);
+        EXPECT_EQ(pParty->GetGold(), 0);
+        EXPECT_EQ(pParty->GetFood(), capacity);
+        const int room = houseAnimation(houseTable[house].uAnimationID).uRoomSoundId;
+        EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(30000 + room * 100 + 3));
+        EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(30000 + room * 100 + 4));
+        if (show) {
+            game.tick(160); // Let the prior two-second refusal message expire naturally before the filled capture.
+            capture("filled");
+        }
+        for (int food : {capacity, capacity + 2}) {
+            pParty->SetFood(food);
+            game.pressGuiButton("HouseDialogue_Option1");
+            game.tick(2);
+            EXPECT_EQ(pParty->GetFood(), food);
+            EXPECT_EQ(pParty->GetGold(), 0);
+            EXPECT_EQ(status.back(), localization->str(LSTR_YOUR_PACKS_ARE_ALREADY_FULL));
+        }
+        EXPECT_EQ(pParty->GetPlayingTime(), time);
+        EXPECT_EQ(hero.health, health);
+        EXPECT_EQ(hero.mana, mana);
+        EXPECT_EQ(hero.experience, exp);
+        EXPECT_EQ(pParty->pCharacters[1].health, clericHealth);
+        game.goToGame();
+    }
+    EXPECT_GT(sensitiveQuotes, 0);
+}
+
+GAME_TEST(MM8Taverns, FoodRefillAtEveryAuthoredInnUsesNativeGlamourQuoteAndRefusesFullPacksOrInsufficientGold) {
+    checkTavernFood(game, test, tapes);
+}
+
+GAME_TEST(MM8Taverns, DISABLED_FoodPurchaseCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_TAVERN_FOOD_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    checkTavernFood(game, test, tapes, [&](const char *name) {
         const auto path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));

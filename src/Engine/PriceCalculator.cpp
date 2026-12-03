@@ -143,6 +143,11 @@ int PriceCalculator::playerMerchant(const Character *player) {
 
     int rep = pParty->GetPartyReputation();
     int bonus = multiplier * merchantSkill.level();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // Native mastery multiplies only learned ranks. Glamour and other effective-rank bonuses add once.
+        const int learned = std::min(player->getSkillValue(SKILL_MERCHANT).level(), merchantSkill.level());
+        bonus = multiplier * learned + merchantSkill.level() - learned;
+    }
 
     if (bonus == 0) {  // no skill so trading on rep alone
         return -rep;

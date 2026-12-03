@@ -573,7 +573,10 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   racial-rest policy, food/drink, transport, council and jail acceptance remain open. Food pricing now preserves
   native terrain IDs across all three providers and ignores MM7 follower/castle modifiers. Actual terrain input
   refuses three food and consumes exactly four. All eleven paid rooms display zero food. Placement, actor removal,
-  protection, food and registration metadata remain fixtures.
+  protection, food and registration metadata remain fixtures. All eleven inns now pass food-quote/payment,
+  insufficient-gold and full/overfilled-pack input under Glamour. Merchant mastery multiplies learned ranks while
+  effective bonuses add once, with registered rank caps preserved. Skills, buffs, reputation and balances remain
+  fixtures. Natural acquisition and complete service acceptance remain open.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact

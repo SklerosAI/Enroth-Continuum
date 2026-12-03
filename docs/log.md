@@ -433,3 +433,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 rest food preserves native terrain prices, ignores MM7 follower/castle modifiers and displays zero
   food for paid rooms. Terrain input, three native tile providers, eleven inns, four hidden frames and shared-title
   controls pass with declared fixtures. Installed apps remain unchanged.
+- 2026-12-03: MM8 Merchant pricing adds Glamour once and retains registered rank caps. All eleven inn food
+  transactions, refusal/retry controls, three hidden frames and shared-title checks pass with declared fixtures.
+  Installed apps and live profiles remain unchanged.

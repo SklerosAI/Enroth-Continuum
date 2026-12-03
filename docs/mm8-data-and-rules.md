@@ -455,6 +455,19 @@ The prototype new-game path stages MM8 archive deltas in memory and selects `out
 The headless input test exercises creation, first-map entry, walking, turning and house entry/exit. Broader gameplay,
 rendered presentation, recruitment and persistence remain unverified.
 
+## Merchant pricing
+
+MM8's native Merchant calculation at `0x491F98` multiplies learned ranks by mastery and adds effective-rank bonuses
+such as Glamour once. The shared MM7 calculation over-multiplied Glamour at Expert and Master. MM8 pricing now
+separates the learned contribution from the effective bonus while retaining registered effective-rank caps and
+stored learned state. MM6/MM7 retain their existing calculation.
+
+Native tavern food prices use the venue multiplier cubed, its original floating-point scale and the Merchant
+modifier with the native lower price bound. Purchase replaces food with the venue capacity. Full packs are refused
+before payment is checked, and insufficient payment changes neither food nor gold. Input covers all eleven authored
+inns with explicit skill, buff, reputation, resource, placement and protection fixtures. Native speech selectors are
+checked through requests. Audible hardware output and natural campaign acquisition remain separate acceptance.
+
 ## Interface art and media names
 
 Fewer than a third of the interface image names that shared GUI code requests by literal exist in MM8's archives.
@@ -667,6 +680,7 @@ erasing that outline. This applies to the native arrow and the rendered targetin
 
 ## Source
 
+- [Merchant pricing](../src/Engine/PriceCalculator.cpp), [tavern input and native probes](../test/Bin/GameTest/GameTests_MM8Taverns.cpp)
 - [LodSnapshots.h](../src/Library/Lod/LodSnapshots.h), [LodFormats.cpp](../src/Library/LodFormats/LodFormats.cpp)
 - [ResourceManager.cpp](../src/Engine/Resources/ResourceManager.cpp), [AudioPlayer.cpp](../src/Media/Audio/AudioPlayer.cpp)
 - [TableSerialization.cpp](../src/Engine/Snapshots/TableSerialization.cpp), [Engine.cpp](../src/Engine/Engine.cpp)

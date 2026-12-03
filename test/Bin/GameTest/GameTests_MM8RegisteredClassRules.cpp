@@ -33,6 +33,9 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
+#include "Engine/PriceCalculator.h"
+#include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -55,7 +58,7 @@
 static constexpr int registeredVersion = 9;
 static constexpr const char *registeredId = "test.forms:knight-counterexample";
 
-static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool withCatalog = true, bool zeroRankCaps = false) {
+static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool withCatalog = true, bool zeroRankCaps = false, int merchantCap = -1) {
     const auto &native = engine->_mm8SessionResources->view();
     if (!native.classForms)
         throw Exception("Class rule fixture requires the selected native MM8 catalog");
@@ -91,6 +94,8 @@ static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool wi
     custom.rules.masteryCaps[*mm8::nativeSkill(SKILL_SWORD)] = 0;
     custom.rules.effectiveRankCaps[*mm8::nativeSkill(SKILL_FIRE)] = 2;
     custom.rules.effectiveRankCaps[*mm8::nativeSkill(SKILL_DRAGON_ABILITY)] = 7;
+    if (merchantCap >= 0)
+        custom.rules.effectiveRankCaps[*mm8::nativeSkill(SKILL_MERCHANT)] = merchantCap;
     custom.rules.resistanceAdditions[0] = 37;
     custom.rules.resistance65000Mask = 1u << 5; // Getter sentinel is independent of damage-negation policy.
     custom.rules.highResistance = mm8::ClassHighResistancePolicy::CLASS_HIGH_RESISTANCE_ORDINARY_ROLLS;
@@ -862,4 +867,26 @@ GAME_TEST(MM8RegisteredClassRules, InvalidNativeCreationResetOrMissingProviderLe
             expectCreationResetUnchanged(hero, before);
         }
     });
+}
+
+GAME_TEST(MM8RegisteredClassRules, MerchantPriceHonorsEffectiveRankCapsAndRetainsLearnedSkillUnderGlamour) {
+    for (int cap : {0, 5}) {
+        SCOPED_TRACE(cap);
+        game.goToMainMenu();
+        auto replacement = registeredClassProvider(true, false, cap);
+        auto previous = std::move(engine->_mm8SessionResources);
+        engine->_mm8SessionResources = std::move(replacement);
+        ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+        createRegisteredClassKnight(game);
+        auto &hero = pParty->pCharacters[0];
+        hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+        const CombinedSkillValue learned(8, MASTERY_EXPERT);
+        hero.setSkillValue(SKILL_MERCHANT, learned);
+        currentLocationInfo().reputation = 0;
+        ASSERT_TRUE(mm8::applyPersonalBuff(&hero.mm8CharacterBuffs[CHARACTER_BUFF_MM8_GLAMOUR],
+            pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_EXPERT, 6));
+        EXPECT_EQ(hero.getActualSkillValue(SKILL_MERCHANT).level(), cap);
+        EXPECT_EQ(PriceCalculator::playerMerchant(&hero), cap == 0 ? 0 : 17);
+        EXPECT_EQ(hero.getSkillValue(SKILL_MERCHANT), learned);
+    }
 }

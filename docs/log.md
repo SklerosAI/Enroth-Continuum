@@ -413,3 +413,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 packs load registered art. Creation stages independent class/model choices and preserves native voices. Inn artwork resolves registered busts and corrects native face indexing.
 
 - 2026-12-02: MM8 saved-model fit admission and fresh-process appearance-file continuation pass, with atomic refusals and a hidden loaded-inventory capture. No app replacement.
+
+- 2026-12-02: MM8 creation uses native portrait, font, skill/stat controls and bottom buttons. Independent voice input and inspected hidden captures pass. Installed app unchanged.

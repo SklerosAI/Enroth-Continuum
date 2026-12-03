@@ -57,6 +57,78 @@ GAME_TEST(MM8RegisteredCreation, EveryCreationFaceHasItsNativeBodyAndBothRelaxed
     EXPECT_THROW(makeMM8BarePaperdollLayers(29), Exception);
 }
 
+GAME_TEST(MM8RegisteredCreation, NativeStatAndSkillPixelsChangeOnlyTheirDisplayedOwners) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto before = hero._stats;
+    game.pressAndReleaseButton(BUTTON_LEFT, {172, 304}); // Native Might plus, beside the centered number.
+    game.tick();
+    EXPECT_EQ(hero._stats[ATTRIBUTE_MIGHT], before[ATTRIBUTE_MIGHT] + 1);
+    for (Attribute stat : allStatAttributes())
+        if (stat != ATTRIBUTE_MIGHT)
+            EXPECT_EQ(hero._stats[stat], before[stat]);
+    game.pressAndReleaseButton(BUTTON_LEFT, {110, 304});
+    game.tick();
+    EXPECT_EQ(hero._stats, before);
+    const Skill left = hero.GetSkillIdxByOrder(4), right = hero.GetSkillIdxByOrder(5);
+    ASSERT_NE(left, SKILL_INVALID);
+    ASSERT_NE(right, SKILL_INVALID);
+    game.pressAndReleaseButton(BUTTON_LEFT, {350, 245}); // First available row, right column.
+    game.tick();
+    EXPECT_TRUE(hero.getSkillValue(right));
+    EXPECT_FALSE(hero.getSkillValue(left));
+    game.pressAndReleaseButton(BUTTON_LEFT, {245, 150}); // First selected optional skill, left column.
+    game.tick();
+    EXPECT_FALSE(hero.getSkillValue(right));
+    EXPECT_EQ(hero.GetSkillIdxByOrder(2), SKILL_INVALID);
+}
+
+GAME_TEST(MM8RegisteredCreation, VoiceControlsKeepTheSelectedFaceClassAndAttributes) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto before = hero;
+    game.pressAndReleaseButton(BUTTON_LEFT, {175, 195});
+    game.tick();
+    EXPECT_NE(hero.uVoiceID, before.uVoiceID);
+    EXPECT_EQ(hero.GetSexByVoice(), before.GetSexByVoice());
+    EXPECT_EQ(hero.uCurrentFace, before.uCurrentFace);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), mm8::characterClassIdentity(before));
+    EXPECT_EQ(hero._stats, before._stats);
+    game.pressAndReleaseButton(BUTTON_LEFT, {110, 225});
+    game.tick();
+    EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
+    game.pressAndReleaseButton(BUTTON_LEFT, {75, 195});
+    game.tick();
+    EXPECT_NE(hero.uVoiceID, before.uVoiceID);
+    game.pressAndReleaseButton(BUTTON_LEFT, {175, 195});
+    game.tick();
+    EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
+    for (int face : {static_cast<int>(hero.uCurrentFace), 0}) {
+        if (hero.uCurrentFace != face) {
+            game.pressGuiButton("PartyCreation_FacePrev");
+            game.tick();
+        }
+        ASSERT_EQ(hero.uCurrentFace, face);
+        const auto voice = hero.uVoiceID;
+        const auto sex = hero.GetSexByVoice();
+        int count = 0;
+        for (int candidate = 0; candidate < mm8::kStartingFaceCount; ++candidate)
+            count += mm8::portraitRules().sexes[candidate] == sex;
+        for (int step = 0; step < count; ++step) {
+            game.pressGuiButton("PartyCreation_VoiceNext");
+            game.tick();
+            EXPECT_LT(hero.uVoiceID, mm8::kStartingFaceCount);
+            EXPECT_EQ(hero.GetSexByVoice(), sex);
+            EXPECT_EQ(hero.uCurrentFace, face);
+            EXPECT_EQ(mm8::characterClassIdentity(hero), mm8::characterClassIdentity(before));
+            EXPECT_EQ(hero._stats, before._stats);
+        }
+        EXPECT_EQ(hero.uVoiceID, voice);
+    }
+}
+
 GAME_TEST(MM8RegisteredCreation, ClassCycleFiltersOptInsAndClearAndFaceKeepTheChosenForm) {
     creation_test::Fixture fixture(game);
     auto &hero = pParty->pCharacters.rosterAt(0);

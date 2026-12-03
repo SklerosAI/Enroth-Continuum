@@ -32,6 +32,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     mm8::ClassFormIdentity selectedClass(int face) const;
     void changeClass(int direction);
     void changeFace(int direction);
+    void changeVoice(int direction);
     void loadPortrait(const Character &hero);
     void resetChoices();
 
@@ -45,6 +46,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     std::vector<BodyLayer> _bodyLayers;
     std::unique_ptr<GraphicsImage> _bodyBackground;
     int _loadedFace = -1;
+    int _defaultVoice = 0;
     std::optional<mm8::AppearanceSelection> _loadedSelection;
     Attribute _selectedStat = ATTRIBUTE_MIGHT;
     bool _showIncomplete = false;

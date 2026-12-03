@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 #include <type_traits>
@@ -41,8 +42,19 @@
 #include "GUI/UI/MM8Paperdoll.h"
 
 #include "Io/KeyboardInputHandler.h"
+#include "Io/Mouse.h"
+
+#include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Exception.h"
+
+static Pointi selectedCreationSkillPosition(int order) {
+    return {226 + order % 2 * 104, 106 + order / 2 * 36};
+}
+
+static Pointi availableCreationSkillPosition(int index) {
+    return index == 8 ? Pointi(274, 370) : Pointi(228 + index % 2 * 100, 234 + index / 2 * 34);
+}
 
 static const std::string &mm8CreationBodyBackground(int face) {
     static const auto names = [] {
@@ -132,30 +144,46 @@ GUIWindow_MM8PartyCreation::GUIWindow_MM8PartyCreation() :
     _appearanceIndex = found - _appearances.begin();
     engine->_messageQueue->clear();
     current_screen_type = SCREEN_PARTY_CREATION;
-    _font = GUIFont::LoadFont("arrus.fnt");
+    _font = GUIFont::LoadFont("create.fnt");
     _background = assets->getLocalizedIcon("makeme.pcx");
-    CreateButton("PartyCreation_Name", {67, 74}, {128, 24}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationChangeName, 0);
-    CreateButton("PartyCreation_FacePrev", {72, 205}, {28, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreation_FacePrev, 0);
-    CreateButton("PartyCreation_FaceNext", {165, 205}, {28, 36}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreation_FaceNext, 0);
+    _defaultVoice = hero.uVoiceID;
+    // Native creation controls and text rectangles: MM8-Rel.exe 0x4C7A10..0x4C9095.
+    const auto imageButton = [&](std::string id, Pointi position, UIMessageType message, int param,
+        std::string_view normal, std::string_view pressed, std::string_view hover,
+        InputAction action = INPUT_ACTION_INVALID, bool localized = false) {
+        const auto image = [&](std::string_view name) { return localized ? assets->getLocalizedIcon(name) : assets->getIcon(name); };
+        auto *up = image(normal);
+        return CreateButton(std::move(id), position, {up->width() - 1, up->height() - 1}, BUTTON_TYPE_NORMAL, 0, message, param,
+            action, "", {image(pressed), up, image(hover)});
+    };
+    CreateButton("PartyCreation_Name", {70, 77}, {120, _font->GetHeight()}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationChangeName, 0);
+    imageButton("PartyCreation_FacePrev", {69, 165}, UIMSG_PlayerCreation_FacePrev, 0, "cc_up_l", "cc_dn_l", "cc_ht_l");
+    imageButton("PartyCreation_FaceNext", {161, 165}, UIMSG_PlayerCreation_FaceNext, 0, "cc_up_r", "cc_dn_r", "cc_ht_r");
+    imageButton("PartyCreation_VoicePrev", {69, 189}, UIMSG_PlayerCreation_VoicePrev, 0, "cc_up_l", "cc_dn_l", "cc_ht_l");
+    imageButton("PartyCreation_VoiceNext", {161, 189}, UIMSG_PlayerCreation_VoiceNext, 0, "cc_up_r", "cc_dn_r", "cc_ht_r");
+    imageButton("PartyCreation_VoiceDefault", {93, 214}, UIMSG_MM8CreationVoiceDefault, 0,
+        "c_dft_up", "c_dft_dn", "c_dft_ht", INPUT_ACTION_INVALID, true);
     for (int i = 0; i < 7; ++i) {
-        const int y = 296 + i * 19;
-        CreateButton(fmt::format("PartyCreation_Stat{}", i), {6, y}, {143, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreation_SelectAttribute, i);
-        CreateButton(fmt::format("PartyCreation_Minus{}", i), {151, y}, {18, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationClickMinus, i);
-        CreateButton(fmt::format("PartyCreation_Plus{}", i), {175, y}, {18, 18}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationClickPlus, i);
+        const int y = 296 + i * _font->GetHeight();
+        CreateButton(fmt::format("PartyCreation_Stat{}", i), {4, y}, {90, _font->GetHeight() - 1},
+            BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreation_SelectAttribute, i);
+        imageButton(fmt::format("PartyCreation_Minus{}", i), {105, y + 2}, UIMSG_PlayerCreationClickMinus, i, "cminup", "cmindn", "cminht");
+        imageButton(fmt::format("PartyCreation_Plus{}", i), {167, y + 2}, UIMSG_PlayerCreationClickPlus, i, "cplusup", "cplusdn", "cplusht");
     }
     for (int i = 0; i < 9; ++i)
-        CreateButton(fmt::format("PartyCreation_Skill{}", i), {224, 223 + i * 21}, {207, 20}, BUTTON_TYPE_NORMAL, 0,
+        CreateButton(fmt::format("PartyCreation_Skill{}", i), availableCreationSkillPosition(i), {99, 27}, BUTTON_TYPE_NORMAL, 0,
                      UIMSG_PlayerCreationSelectActiveSkill, i);
-    CreateButton("PartyCreation_RemoveSkill3_0", {224, 139}, {207, 22}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationRemoveUpSkill, 0);
-    CreateButton("PartyCreation_RemoveSkill4_0", {224, 162}, {207, 22}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationRemoveDownSkill, 0);
-    CreateButton("PartyCreation_Clear", {18, 445}, {110, 28}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationClickReset, 0,
-                 INPUT_ACTION_PARTY_CREATION_CLEAR);
-    CreateButton("PartyCreation_OK", {514, 445}, {110, 28}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationClickOK, 0,
-                 INPUT_ACTION_PARTY_CREATION_DONE);
+    CreateButton("PartyCreation_RemoveSkill3_0", selectedCreationSkillPosition(2), {99, 27}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationRemoveUpSkill, 0);
+    CreateButton("PartyCreation_RemoveSkill4_0", selectedCreationSkillPosition(3), {99, 27}, BUTTON_TYPE_NORMAL, 0, UIMSG_PlayerCreationRemoveDownSkill, 0);
+    imageButton("PartyCreation_Clear", {373, 440}, UIMSG_PlayerCreationClickReset, 0,
+        "c_clr_up", "c_clr_dn", "c_clr_ht", INPUT_ACTION_PARTY_CREATION_CLEAR, true);
+    imageButton("PartyCreation_Cancel", {459, 440}, UIMSG_Escape, 0, "c_cncl_up", "c_cncl_dn", "c_cncl_ht", INPUT_ACTION_INVALID, true);
+    imageButton("PartyCreation_OK", {546, 440}, UIMSG_PlayerCreationClickOK, 0,
+        "c_ok_up", "c_ok_dn", "c_ok_ht", INPUT_ACTION_PARTY_CREATION_DONE, true);
     if (!_classes.empty()) {
-        CreateButton("PartyCreation_ClassPrev", {56, 117}, {15, 26}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationClass, -1,
+        CreateButton("PartyCreation_ClassPrev", {68, 119}, {13, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationClass, -1,
                      INPUT_ACTION_INVALID, "Previous class");
-        CreateButton("PartyCreation_ClassNext", {197, 117}, {18, 26}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationClass, 1,
+        CreateButton("PartyCreation_ClassNext", {182, 119}, {11, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationClass, 1,
                      INPUT_ACTION_INVALID, "Next class");
         CreateButton("PartyCreation_SkillsPrev", {225, 416}, {28, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationSkillPage, -1);
         CreateButton("PartyCreation_SkillsNext", {404, 416}, {28, 20}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8CreationSkillPage, 1);
@@ -177,9 +205,8 @@ void GUIWindow_MM8PartyCreation::Update() {
         return;
     }
     Character &hero = pParty->pCharacters.rosterAt(0);
-    render->DrawQuad2D(_portrait.get(), Recti(Pointi(), _portrait->size()),
-                       {132 - 22 * _portrait->width() / _portrait->height(), 205,
-                        44 * _portrait->width() / _portrait->height(), 44});
+    render->DrawQuad2D(_portrait.get(), {4, 160});
+    render->DrawQuad2D(assets->getIcon("selring"), {1, 156});
     render->DrawQuad2D(_bodyBackground.get(), Recti(Pointi(), _bodyBackground->size()), {454, 55, 172, 378});
     for (const auto &layer : _bodyLayers)
         render->DrawQuad2D(layer.image.get(), Recti(Pointi(), layer.image->size()), layer.rectangle);
@@ -190,45 +217,50 @@ void GUIWindow_MM8PartyCreation::Update() {
         keyboard_input_status = WINDOW_INPUT_NONE;
     }
     const std::string name = keyboard_input_status == WINDOW_INPUT_IN_PROGRESS ? keyboardInputHandler->GetTextInput() : hero.name;
-    DrawTextInRect(_font.get(), {72, 78}, colorTable.White, name, 120, 0);
+    DrawTextInRect(_font.get(), {70, 77}, colorTable.White, name, 120, 0);
     if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS)
-        DrawFlashingInputCursor(72 + _font->GetLineWidth(name), 78, _font.get(), frameRect);
-    DrawTextInRect(_font.get(), {72, 123}, colorTable.White,
-                   localization->className(hero), 122, 1);
+        DrawFlashingInputCursor(70 + std::min(120 - _font->GetLineWidth("_"), _font->GetLineWidth(name)), 77, _font.get(), frameRect);
+    DrawTextInRect(_font.get(), {_classes.empty() ? 70 : 84, 121}, colorTable.White,
+                   localization->className(hero), _classes.empty() ? 120 : 96, 0);
     if (!_classes.empty()) {
-        DrawText(_font.get(), {58, 123}, colorTable.White, "<", frameRect);
-        DrawText(_font.get(), {199, 123}, colorTable.White, ">", frameRect);
+        DrawText(_font.get(), {71, 121}, colorTable.White, "<", frameRect);
+        DrawText(_font.get(), {184, 121}, colorTable.White, ">", frameRect);
     }
-    DrawText(_font.get(), {78, 216}, colorTable.White, "<", frameRect);
-    DrawText(_font.get(), {176, 216}, colorTable.White, ">", frameRect);
-    DrawText(_font.get(), {154, 264}, colorTable.White, std::to_string(CharacterCreation_GetUnspentAttributePointCount()), frameRect);
+    const auto bonus = std::to_string(CharacterCreation_GetUnspentAttributePointCount());
+    DrawText(_font.get(), {152 + _font->AlignText_Center(40, bonus), 261}, colorTable.White, bonus, frameRect);
     for (Attribute stat : allStatAttributes()) {
-        const int y = 297 + std::to_underlying(stat) * 19;
-        DrawText(_font.get(), {7, y}, stat == _selectedStat ? colorTable.PaleCanary : colorTable.White,
+        const int y = 296 + std::to_underlying(stat) * _font->GetHeight();
+        DrawText(_font.get(), {4, y}, stat == _selectedStat ? colorTable.PaleCanary : colorTable.White,
                  localization->attributeName(stat), frameRect);
-        DrawText(_font.get(), {110, y}, hero.GetStatColor(stat), std::to_string(hero._stats[stat]), frameRect);
-        DrawText(_font.get(), {156, y}, colorTable.White, "-", frameRect);
-        DrawText(_font.get(), {180, y}, colorTable.White, "+", frameRect);
+        const auto number = std::to_string(hero._stats[stat]);
+        DrawText(_font.get(), {128 + _font->AlignText_Center(35, number), y}, hero.GetStatColor(stat), number, frameRect);
     }
     for (int order = 0; order < 4; ++order) {
         const Skill skill = hero.GetSkillIdxByOrder(order);
-        if (skill != SKILL_INVALID)
-            DrawText(_font.get(), {229, 94 + order * 23}, colorTable.White, localization->skillName(skill), frameRect);
+        if (skill != SKILL_INVALID) {
+            const auto &label = localization->skillName(skill);
+            DrawTextInRect(_font.get(), selectedCreationSkillPosition(order) + Pointi(_font->AlignText_Center(100, label), 0),
+                colorTable.White, label, 100, 0);
+        }
     }
     for (int i = 0; i < 9; ++i) {
         const Skill skill = hero.GetSkillIdxByOrder(9 * _skillPage + i + 4);
-        if (skill != SKILL_INVALID)
-            DrawText(_font.get(), {229, 224 + i * 21}, hero.getSkillValue(skill) ? colorTable.PaleCanary : colorTable.White,
-                     localization->skillName(skill), frameRect);
+        if (skill != SKILL_INVALID) {
+            const auto &label = localization->skillName(skill);
+            DrawTextInRect(_font.get(), availableCreationSkillPosition(i) + Pointi(_font->AlignText_Center(100, label), 0),
+                hero.getSkillValue(skill) ? colorTable.PaleCanary : colorTable.White, label, 100, 0);
+        }
     }
     const int pages = (std::ranges::count(mm8::characterClassForm(hero).rules.startingSkills, 1) + 8) / 9;
     if (pages > 1) {
         DrawText(_font.get(), {232, 417}, colorTable.White, "<", frameRect);
-        DrawTextInRect(_font.get(), {260, 417}, colorTable.White, fmt::format("{} / {}", _skillPage + 1, pages), 138, 1);
+        const auto page = fmt::format("{} / {}", _skillPage + 1, pages);
+        DrawText(_font.get(), {260 + _font->AlignText_Center(138, page), 417}, colorTable.White, page, frameRect);
         DrawText(_font.get(), {412, 417}, colorTable.White, ">", frameRect);
     }
-    DrawText(_font.get(), {23, 450}, colorTable.White, "Clear", frameRect);
-    DrawText(_font.get(), {537, 450}, colorTable.White, "Create", frameRect);
+    for (auto *button : vButtons)
+        if (button->vTextures.size() == 3)
+            render->DrawQuad2D(button->vTextures[button->Contains(mouse->position()) ? 2 : 1], button->rect.topLeft());
     if (_showIncompatible) {
         Recti popup(203, 188, 245, 94);
         DrawMessageBox(popup, "That choice cannot display or use your current equipment.");
@@ -250,6 +282,11 @@ void GUIWindow_MM8PartyCreation::processMessages() {
             continue; // An old numeric choice cannot act on replacement definitions.
         }
         Character &hero = pParty->pCharacters.rosterAt(0);
+        for (auto *button : vButtons)
+            if (button->msg == message && button->msg_param == static_cast<unsigned>(param) && !button->vTextures.empty()) {
+                new OnButtonClick(button->rect.topLeft(), {0, 0}, button, {}, false);
+                break;
+            }
         _showIncomplete = false;
         _showIncompatible = false;
         switch (message) {
@@ -269,6 +306,9 @@ void GUIWindow_MM8PartyCreation::processMessages() {
             break;
         case UIMSG_PlayerCreation_FacePrev: changeFace(-1); break;
         case UIMSG_PlayerCreation_FaceNext: changeFace(1); break;
+        case UIMSG_PlayerCreation_VoicePrev: changeVoice(-1); break;
+        case UIMSG_PlayerCreation_VoiceNext: changeVoice(1); break;
+        case UIMSG_MM8CreationVoiceDefault: changeVoice(0); break;
         case UIMSG_PlayerCreation_SelectAttribute: _selectedStat = static_cast<Attribute>(param); break;
         case UIMSG_PlayerCreationClickMinus: hero.DecreaseAttribute(static_cast<Attribute>(param)); break;
         case UIMSG_PlayerCreationClickPlus: hero.IncreaseAttribute(static_cast<Attribute>(param)); break;
@@ -397,10 +437,28 @@ void GUIWindow_MM8PartyCreation::changeFace(int direction) {
         return;
     }
     hero = std::move(*staged);
+    _defaultVoice = hero.uVoiceID;
     _appearanceIndex = next;
     _classIndex = nextClass;
     _skillPage = 0;
     _showIncomplete = false;
+}
+
+void GUIWindow_MM8PartyCreation::changeVoice(int direction) {
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto &sexes = mm8::portraitRules().sexes;
+    constexpr int count = mm8::kStartingFaceCount; // Original voice arrows wrap at 23, 0x4341BA..0x434233.
+    const Sex sex = sexes.at(hero.uVoiceID);
+    if (!direction) {
+        hero.uVoiceID = _defaultVoice;
+    } else {
+        do {
+            hero.uVoiceID = (hero.uVoiceID + direction + count) % count;
+        } while (sexes.at(hero.uVoiceID) != sex);
+    }
+    pAudioPlayer->playUISound(SOUND_SelectingANewCharacter);
+    pAudioPlayer->stopVoiceSounds();
+    hero.playReaction(SPEECH_PICK_ME);
 }
 
 void GUIWindow_MM8PartyCreation::loadPortrait(const Character &hero) {

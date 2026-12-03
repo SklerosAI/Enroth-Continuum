@@ -889,7 +889,8 @@ These rows split the required class delivery into concrete steps. Completed deta
   Ordinary appearance files pass separate-process creation, manual save, reload, equipment input, quicksave and
   retained reload with a hidden loaded-inventory capture. Missing/changed providers and clipped arm/detail fits
   refuse without mutating saves. Existing-character model changes, custom-recruit model selection and complete
-  per-item visual acceptance remain open. Creation-screen alignment needs correction following owner review.
+  per-item visual acceptance remain open. Creation now uses the native panel/control layout, with the independent
+  class selector inside its field. Installed and owner visual acceptance remain separate.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

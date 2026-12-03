@@ -555,6 +555,11 @@ input and resave. Saving and loading validate rendered body/detail fits for ever
 publication. Missing versions or unusable required fits refuse without falling back to an older native-only save.
 Existing-character appearance changes, custom-recruit model selection and full per-item visual acceptance remain open.
 
+The native creation layout keeps the full-size portrait on the left and the complete body in its right panel.
+Portrait arrows select the appearance. The separate Voice arrows and Default control retain class and stat choices.
+Selected and available skills use two-column slots, with a centered final available slot and a separate page control
+when a registered class has more options. Clear, Cancel and OK share the bottom button row.
+
 For an original look, use the [custom character artwork guide](custom-character-art-guide.md). It describes the
 portrait expressions, layered paperdoll, equipment fitting and optional world sprites needed for a custom appearance.
 A custom class does not require a new 3D model.

@@ -1178,8 +1178,8 @@ character-screen frames remain byte-identical to the preceding equipment checkpo
 captures are visually inspected.
 
 Creation and Inn checks use copied native-derived providers. The later admission checkpoint below verifies ordinary
-appearance files across fresh processes. The owner reports that the latest creation-screen alignment is still far
-off. That layout needs correction before visual acceptance. Installed apps and live profiles remain unchanged.
+appearance files across fresh processes. Creation layout is corrected in the later native-layout checkpoint.
+Installed apps and live profiles remain unchanged.
 
 ## Saved-model admission and appearance profile continuation
 
@@ -1197,8 +1197,26 @@ any test starts and preserve the profiles.
 This checkpoint passes 1,946 unit tests, 424 regular MM8 tests, seven MM7 controls and 29 MM6 controls without skips.
 Style and scoped clang-tidy pass. Five native character-screen captures are byte-identical to the preceding
 checkpoint. The complete native body audit from that checkpoint remains the body/arm reference. Existing-character
-model changes, custom-recruit model selection, full per-item fitting and creation-screen alignment remain open.
-Installed apps and live profiles remain unchanged.
+model changes, custom-recruit model selection and full per-item fitting remain open. Installed apps and live
+profiles remain unchanged.
+
+## Native character-creation layout
+
+The creation screen now uses its native font, full-size left portrait, separate portrait and voice rows, stat-button
+artwork, centered values, two-column skill slots and grouped Clear/Cancel/OK buttons. The independent class selector
+stays inside its field. Drawing and hit regions share the native positions. Voice arrows wrap through the 24
+starting voices of the selected sex and Default restores the retained choice. Voice selection preserves class,
+body and attributes.
+
+Hidden captures of a native female body with a registered class and a registered Minotaur model are inspected. Both
+retain complete body parts and the native right-panel border. The registered Inn capture remains visually sound.
+Actual pixel clicks verify the stat owners, right-column skill choice and left-column removal. Voice checks cycle
+both native sexes through their complete supported sets.
+
+The checkpoint passes 1,946 unit tests, 426 regular MM8 tests, seven MM7 controls and 29 MM6 controls without skips.
+The ordinary appearance-file continuation/refusal gate also passes against this layout in fresh processes. Style
+and scoped clang-tidy pass. These are source and hidden-capture checks. Owner review, platform scaling and installed
+acceptance remain separate. Installed apps and live profiles remain unchanged.
 
 ## Source
 

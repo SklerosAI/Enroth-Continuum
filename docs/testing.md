@@ -234,6 +234,11 @@ when corrupt autosave refuses. The second process checks GUI load, loaded-sessio
 failed-write menu/receipt preservation and read-only backup recovery. The third process loads the retained resave
 through Main Menu and checks the preserved unknown entry. See [MM8 status](mm8-status.md) for verified gate results.
 
+`MM8RegisteredCreation.NativeStatAndSkillPixelsChangeOnlyTheirDisplayedOwners` clicks the native stat and skill
+slots by screen coordinates. `VoiceControlsKeepTheSelectedFaceClassAndAttributes` checks independent voice input,
+Default and complete bounded voice cycles for both native sexes. The existing exact creation capture filters
+show the native font, portrait, image buttons and two-column skills before broader regression checks.
+
 The exact `MM8AppearanceProfile` disabled modes exercise ordinary appearance files across processes. `WriteProfile`,
 `ContinueProfile`, `VerifyRetainedProfile`, `RefuseRequiredProvider` and `RefuseRenderedFit` use the protected headless
 profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that marked profile and writes the retained

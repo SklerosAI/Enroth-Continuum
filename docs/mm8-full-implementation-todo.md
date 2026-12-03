@@ -881,8 +881,11 @@ These rows split the required class delivery into concrete steps. Completed deta
   fifth-member equipment removal, detail thumbnails and exact portrait frames without changing native face IDs.
   Ordinary equipment changes now validate final body/detail projections on copied inventories before mutation.
   Selected model fits replace native-shadow body restrictions, while class artifact rules remain separate. Detail
-  ring input uses projected targets and exact physical owners. Selected-profile activation, appearance selection,
-  creation and Inn art, model-change admission and fresh-process registered-art acceptance remain open.
+  ring input uses projected targets and exact physical owners. Profile startup now loads appearance files against
+  selected renderer contracts into the same owned class/recruit bundle. Creation selects registered art with
+  independent explicit starting classes, staged fitting/previews and preserved native voice. Inn cards/previews
+  use registered busts across dismissal and rehire. Existing-character model changes, saved-world rendered fitting
+  and full selected-profile fresh-process registered-art acceptance remain open.
 - [x] **CUSTOM-45** Deliver a verified class-plus-recruit authoring example and complete installation/compatibility
   guide. Keep the existing illustrated artwork guide current with accepted asset contracts.
   The [ordinary class pack guide](mm8-custom-class-pack-guide.md) includes three complete files matching the verified

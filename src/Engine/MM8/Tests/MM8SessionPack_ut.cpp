@@ -16,6 +16,7 @@
 #include "Engine/MM8/Tests/MM8PromotionQuestTestData.h"
 #include "Library/FileSystem/Memory/MemoryFileSystem.h"
 #include "Library/Json/Json.h"
+#include "Library/Image/Png.h"
 #include "Utility/Exception.h"
 
 namespace {
@@ -237,6 +238,30 @@ struct PackFixture {
     }
 };
 
+void writeAppearancePack(MemoryFileSystem &files) {
+    const Json layer = {{"art", {{"image", "test.art:body"}}}, {"position", {4, 5}}};
+    const Json model = {{"id", "test.art:rig"}, {"version", 3}, {"nativeTemplate", 20}, {"canvas", {173, 378}},
+        {"poses", Json::array({{{"key", "body"}, {"layers", {layer}}}})}, {"equipment", Json::array()}};
+    const Json appearance = {{"id", "test.art:hero"}, {"version", 2}, {"nativeShadow", 4}, {"name", "Independent profile artwork"},
+        {"model", {{"id", "test.art:rig"}, {"version", 3}}},
+        {"portraits", std::vector<Json>(56, {{"image", "test.art:portrait"}})},
+        {"innBust", {{"image", "test.art:bust"}}}, {"creationBackground", {{"image", "test.art:background"}}}};
+    Json source = {{"version", 1}, {"game", "mm8"}, {"assets", Json::array()},
+        {"models", Json::array({model})}, {"appearances", Json::array({appearance})}};
+    const std::array<std::pair<std::string, Sizei>, 4> assets = {{{"portrait", {59, 79}}, {"bust", {63, 73}},
+        {"background", {172, 378}}, {"body", {4, 6}}}};
+    for (const auto &[name, size] : assets) {
+        source["assets"].push_back({{"id", "test.art:" + name}, {"path", name + ".png"}});
+        files.write("mods/mm8/appearances/" + name + ".png", png::encode(RgbaImage::solid(Color(20, 40, 60), size)));
+    }
+    files.write(mm8::appearanceManifestPath, Blob::fromString(source.dump()));
+}
+
+mm8::AppearanceModelRequirements appearanceRequirements(const mm8::AppearanceModelRef &model, int nativeTemplate) {
+    if (nativeTemplate != 20 || model != mm8::AppearanceModelRef{"test.art:rig", 3})
+        throw Exception("Test appearance must use the selected template independently of its native shadow");
+    return {model, {"body"}, {}};
+}
 } // namespace
 
 UNIT_TEST(MM8PromotionManifest, CopiesExactIndependentRoutePoliciesAndNativeOrRegisteredTargets) {
@@ -845,4 +870,47 @@ UNIT_TEST(MM8SessionPack, AllEightFamiliesWithCompleteKnightRelocationUseTwentyF
         EXPECT_EQ(selected->promotionQuestBindings()->resolve(definition.scope, fixture->program, source).promotion->target, target);
     EXPECT_EQ(selected->promotionQuestBindings()->resolve(dragonScope(736, 1), fixture->program, source).promotion->target, target);
     EXPECT_EQ(selected->promotionQuestBindings()->resolve(lichScope(738), fixture->program, source).promotion->target, target);
+}
+
+UNIT_TEST(MM8SessionPack, SelectedAppearanceFilesShareTheOwnedClassAndRecruitBundleAfterInputsDisappear) {
+    std::unique_ptr<MM8SessionResourceBundle> retained;
+    {
+        auto fixture = std::make_unique<PackFixture>();
+        writeAppearancePack(fixture->files);
+        retained = mm8::loadMM8SessionPack(GameTitle::MM8, fixture->inputs(), fixture->files, fixture->native,
+            fixture->program, fixture->topics, appearanceRequirements);
+        fixture->files.clear();
+    }
+    const auto &view = retained->view();
+    ASSERT_NE(view.appearances, nullptr);
+    const auto *definition = view.appearances->resolve({4, mm8::AppearanceRef{"test.art:hero", 2}});
+    ASSERT_NE(definition, nullptr);
+    EXPECT_EQ(definition->model, (mm8::AppearanceModelRef{"test.art:rig", 3}));
+    EXPECT_EQ(view.appearances->image(definition->portraits[55])[0][0], Color(20, 40, 60));
+    EXPECT_EQ(view.appearances->image(definition->innBust).size(), Sizei(63, 73));
+    EXPECT_EQ(view.appearances->requirements(definition->model).poses, std::vector<std::string>({"body"}));
+    EXPECT_NE(view.classForms, nullptr);
+    ASSERT_NE(view.customRecruits, nullptr);
+    EXPECT_FALSE(view.customRecruits->instances().empty());
+}
+
+UNIT_TEST(MM8SessionPack, MissingAppearanceFilesStayNativeAndBadOrDuplicateProvidersCannotReplaceAnAcceptedBundle) {
+    auto fixture = std::make_unique<PackFixture>();
+    auto accepted = fixture->load();
+    const auto generation = accepted->generation();
+    ASSERT_NE(accepted->view().appearances, nullptr);
+    EXPECT_TRUE(accepted->view().appearances->registeredAppearances().empty());
+    fixture->files.write(mm8::appearanceManifestPath, Blob::fromString("broken"));
+    EXPECT_THROW(fixture->load(), Exception);
+    writeAppearancePack(fixture->files);
+    EXPECT_THROW(fixture->load(), Exception); // Present models require the selected renderer's contract callback.
+    auto input = fixture->inputs();
+    input.appearances = accepted->view().appearances;
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, input, fixture->files, fixture->native,
+        fixture->program, fixture->topics, appearanceRequirements), Exception);
+    fixture->files.write("mods/mm8/appearances/bust.png", png::encode(RgbaImage::solid(Color(20, 40, 60), 1, 1)));
+    EXPECT_THROW(mm8::loadMM8SessionPack(GameTitle::MM8, fixture->inputs(), fixture->files, fixture->native,
+        fixture->program, fixture->topics, appearanceRequirements), Exception);
+    EXPECT_EQ(accepted->generation(), generation);
+    EXPECT_TRUE(accepted->view().appearances->registeredAppearances().empty());
 }

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8ClassPackTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/AwardEnumFunctions.h"
@@ -30,6 +31,8 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8QuestMutationSource.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8RosterRules.h"
@@ -58,6 +61,8 @@
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8Paperdoll.h"
+#include "GUI/UI/MM8PartyCreation.h"
+#include "GUI/UI/Houses/MM8AdventurersInn.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIInventory.h"
@@ -173,6 +178,15 @@ struct RegisteredPaperdollOptions {
     bool clippedSixthRing = false;
 };
 
+static RgbaImage nativeAppearanceCanvas(RgbaImageView source, Sizei target) {
+    // Native Inn/creation controls stretch their source rectangles into these fixed presentation canvases.
+    auto result = RgbaImage::uninitialized(target);
+    for (int y = 0; y < target.h; ++y)
+        for (int x = 0; x < target.w; ++x)
+            result[y][x] = source[(2 * y + 1) * source.height() / (2 * target.h)][(2 * x + 1) * source.width() / (2 * target.w)];
+    return result;
+}
+
 static mm8::AppearanceCatalog registeredPaperdollCatalog(const Character &character, RegisteredPaperdollOptions options = {}) {
     const mm8::AppearanceModelRef modelRef{"test:render-model", 3};
     const auto contract = makeMM8NativeAppearanceRequirements(GameTitle::MM8, modelRef, options.templateFace, *pItemTable);
@@ -259,8 +273,11 @@ static mm8::AppearanceCatalog registeredPaperdollCatalog(const Character &charac
     definition.model = modelRef;
     const std::string portrait = mm8::portraitRules().stems[options.templateFace] + "01";
     definition.portraits.fill(add(RgbaImage::copy(assets->getIcon(portrait)->rgba())));
-    definition.innBust = add(RgbaImage::solid(Color(40, 50, 60), 63, 73));
-    definition.creationBackground = add(RgbaImage::solid(Color(20, 30, 40), 172, 378));
+    definition.innBust = add(nativeAppearanceCanvas(assets->getMM8PaperdollIcon(mm8NativeInnBustName(options.templateFace), false)->rgba(), {63, 73}));
+    const auto room = mm8::executable().string(mm8::executable().u32(0x4FEB10 + options.templateFace * 4));
+    if (!room || room->empty())
+        throw Exception("Registered render fixture has no selected native creation room");
+    definition.creationBackground = add(nativeAppearanceCanvas(assets->getMM8PaperdollIcon(*room, false)->rgba(), {172, 378}));
     return {GameTitle::MM8, std::array{definition}, std::array{model}, std::array{contract}, assetInputs};
 }
 
@@ -623,6 +640,263 @@ GAME_TEST(MM8AppearanceEquipment, AFullInventoryCanReplaceItsExactArmorOwnerWith
     for (size_t offset = 0; offset < MM8ItemRecord::byteSize; ++offset)
         if (offset != std::to_underlying(MM8ItemByte::BODY_SLOT))
             EXPECT_EQ(pParty->pPickedItem.mm8RawRecord->bytes()[offset], previous.bytes()[offset]) << offset;
+}
+
+static void openRegisteredCreation(EngineController &game) {
+    game.goToMainMenu();
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    ASSERT_NE(dynamic_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    for (int attempt = 0; attempt < mm8::kStartingFaceCount && pParty->pCharacters.rosterAt(0).uCurrentFace != 0; ++attempt) {
+        game.pressGuiButton("PartyCreation_FacePrev");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, 0);
+}
+
+static void finishRegisteredCreation(EngineController &game) {
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_A);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    for (int attempt = 0; attempt < 40 && CharacterCreation_GetUnspentAttributePointCount(); ++attempt) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++i)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8AppearanceSelection, CreationCyclesRegisteredArtIndependentlyOfExplicitNativeClassesAndRetainsItOnTheFirstMap) {
+    RegisteredPaperdollFixture fixture(game);
+    openRegisteredCreation(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto initialClass = mm8::characterClassIdentity(hero);
+    const int initialFace = hero.uCurrentFace;
+    game.pressGuiButton("PartyCreation_FacePrev");
+    game.tick();
+    ASSERT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(hero.uCurrentFace, 0);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), initialClass);
+    game.pressGuiButton("PartyCreation_ClassNext");
+    game.tick();
+    const auto chosenClass = mm8::characterClassIdentity(hero);
+    EXPECT_EQ(chosenClass.nativeShadow, initialClass.nativeShadow + 2);
+    EXPECT_FALSE(chosenClass.form);
+    EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    game.pressGuiButton("PartyCreation_Plus0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    const auto stats = hero._stats;
+    const Skill skill = hero.GetSkillIdxByOrder(2);
+    ASSERT_NE(skill, SKILL_INVALID);
+    game.pressGuiButton("PartyCreation_FaceNext");
+    game.tick();
+    EXPECT_EQ(hero.uCurrentFace, initialFace);
+    EXPECT_FALSE(hero.mm8Appearance);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), chosenClass);
+    EXPECT_EQ(hero._stats, stats);
+    EXPECT_TRUE(hero.getSkillValue(skill));
+    game.pressGuiButton("PartyCreation_FacePrev");
+    game.tick();
+    EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(mm8::characterClassIdentity(hero), chosenClass);
+    EXPECT_EQ(hero._stats, stats);
+    game.pressGuiButton("PartyCreation_Clear");
+    game.tick();
+    EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(mm8::characterClassIdentity(hero), chosenClass);
+    finishRegisteredCreation(game);
+    const auto &created = pParty->pCharacters.rosterAt(0);
+    EXPECT_EQ(created.mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(mm8::characterClassIdentity(created), chosenClass);
+    EXPECT_EQ(created.uCurrentFace, 0);
+    EXPECT_GT(created.inventory.size(), 0);
+    game.goToMainMenu();
+}
+
+GAME_TEST(MM8AppearanceSelection, EmptyNativeFaceShadowsKeepAValidVoiceAndExplicitClassThroughCreation) {
+    for (int shadow : {28, 29}) {
+        SCOPED_TRACE(shadow);
+        RegisteredPaperdollFixture fixture(game, {.wireFace = shadow});
+        openRegisteredCreation(game);
+        const auto &hero = pParty->pCharacters.rosterAt(0);
+        const auto voice = hero.uVoiceID;
+        const auto sex = hero.uSex;
+        const auto initialClass = mm8::characterClassIdentity(hero);
+        game.pressGuiButton("PartyCreation_FacePrev");
+        game.tick();
+        ASSERT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+        EXPECT_EQ(hero.uCurrentFace, shadow);
+        EXPECT_EQ(hero.uVoiceID, voice);
+        EXPECT_EQ(hero.uSex, sex);
+        EXPECT_EQ(mm8::characterClassIdentity(hero), initialClass);
+        for (int count = 0; count < 7; ++count) {
+            game.pressGuiButton("PartyCreation_ClassNext");
+            game.tick();
+            EXPECT_EQ(hero.uCurrentFace, shadow);
+            EXPECT_EQ(hero.uVoiceID, voice);
+            EXPECT_EQ(hero.mm8Appearance, RegisteredPaperdollFixture::choice());
+        }
+        EXPECT_EQ(mm8::characterClassIdentity(hero), initialClass); // Seven explicit native starting classes, no linked shadow lookup.
+        finishRegisteredCreation(game);
+        const auto &created = pParty->pCharacters.rosterAt(0);
+        EXPECT_EQ(created.mm8Appearance, RegisteredPaperdollFixture::choice());
+        EXPECT_EQ(created.uCurrentFace, shadow);
+        EXPECT_EQ(created.uVoiceID, voice);
+        EXPECT_EQ(created.GetSexByVoice(), sex);
+        game.goToMainMenu();
+    }
+}
+
+GAME_TEST(MM8AppearanceSelection, AClippedCandidateKeepsTheOriginalCharacterPreviewAndCyclePosition) {
+    RegisteredPaperdollFixture fixture(game, {.clippedFreeArm = true});
+    openRegisteredCreation(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto before = std::make_unique<Character>(hero);
+    game.pressGuiButton("PartyCreation_FacePrev");
+    game.tick();
+    EXPECT_FALSE(hero.mm8Appearance);
+    EXPECT_EQ(hero.uCurrentFace, before->uCurrentFace);
+    EXPECT_EQ(hero.classType, before->classType);
+    EXPECT_EQ(hero._stats, before->_stats);
+    EXPECT_EQ(hero.health, before->health);
+    EXPECT_EQ(hero.mana, before->mana);
+    EXPECT_TRUE(mm8::sameQuestInventorySource(hero.inventory, before->inventory));
+    game.pressGuiButton("PartyCreation_FaceNext");
+    game.tick();
+    EXPECT_EQ(hero.uCurrentFace, 1);
+    EXPECT_FALSE(hero.mm8Appearance);
+    game.goToMainMenu();
+}
+
+GAME_TEST(MM8AppearanceSelection, ReplacementProviderCannotApplyQueuedAppearanceChoicesOrFinishTheOldWindow) {
+    RegisteredPaperdollFixture fixture(game);
+    openRegisteredCreation(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto before = std::make_unique<Character>(hero);
+    auto replacement = registeredPaperdollBundle(*engine->_mm8SessionResources->view().appearances);
+    engine->_mm8SessionResources = std::move(replacement);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_PlayerCreation_FacePrev, 0, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8CreationClass, 1, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_PlayerCreationClickOK, 0, 0);
+    game.tick();
+    EXPECT_FALSE(hero.mm8Appearance);
+    EXPECT_EQ(hero.uCurrentFace, before->uCurrentFace);
+    EXPECT_EQ(hero.classType, before->classType);
+    EXPECT_EQ(hero._stats, before->_stats);
+    EXPECT_FALSE(static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->completeCreation());
+    game.goToMainMenu();
+}
+
+static Pointi selectRegisteredInnMember(EngineController &game) {
+    pack_test::enterOutdoorHouse(game, "out01.odm", static_cast<HouseId>(185));
+    EXPECT_NE(dynamic_cast<GUIWindow_MM8AdventurersInn *>(window_SpeakInHouse.get()), nullptr);
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    game.pressGuiButton("MM8Inn_Dismiss");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 4);
+    const auto row = std::ranges::find_if(window_SpeakInHouse->vButtons, [](const GUIButton *button) {
+        return button->id.starts_with("MM8Inn_Offer") && button->label == "Registered model fixture";
+    });
+    if (row == window_SpeakInHouse->vButtons.end())
+        throw Exception("Registered retained Inn member has no ordinary offer");
+    const Pointi position = (*row)->rect.topLeft();
+    const std::string id = (*row)->id;
+    game.pressGuiButton(id);
+    game.tick();
+    return position;
+}
+
+GAME_TEST(MM8AppearanceSelection, NativeInnUsesTheOriginalOneBasedBustBindingForEverySuppliedFace) {
+    const auto &exe = mm8::executable();
+    EXPECT_EQ(exe.u8(0x4CAC92), 0x40); // incl eax after loading the stored native face.
+    EXPECT_EQ(exe.string(exe.u32(0x4CAC95)), std::optional<std::string>("npc29%02d"));
+    EXPECT_EQ(mm8NativeInnBustName(0), "npc2901");
+    EXPECT_EQ(mm8NativeInnBustName(20), "npc2921");
+    for (int face = 0; face < mm8::kClassFaceCount; ++face) {
+        auto *image = assets->getMM8PaperdollIcon(mm8NativeInnBustName(face), false);
+        EXPECT_TRUE(image->rgba());
+        EXPECT_GT(image->width(), 0);
+        EXPECT_GT(image->height(), 0);
+    }
+    EXPECT_THROW((void)mm8NativeInnBustName(-1), Exception);
+    EXPECT_THROW((void)mm8NativeInnBustName(mm8::kPortraitCount), Exception);
+}
+
+GAME_TEST(MM8AppearanceSelection, RetainedInnCardsAndSelectedPreviewUseTheRegisteredBustAcrossDismissAndRehire) {
+    RegisteredPaperdollFixture fixture(game);
+    fixture.select();
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    const Pointi card = selectRegisteredInnMember(game);
+    EXPECT_TRUE(quads.back().contains(DrawnQuad{"", card}));
+    EXPECT_TRUE(quads.back().contains(DrawnQuad{"", {486, 56}}));
+    const auto &retained = pParty->pCharacters.rosterAt(49);
+    EXPECT_EQ(retained.mm8Appearance, RegisteredPaperdollFixture::choice());
+    auto *bust = registeredMM8InnBust(retained);
+    ASSERT_NE(bust, nullptr);
+    EXPECT_EQ(bust->size(), Sizei(63, 73));
+    game.pressGuiButton("MM8Inn_Hire");
+    game.tick();
+    EXPECT_EQ(pParty->pCharacters.size(), 5);
+    EXPECT_EQ(pParty->pCharacters[4].mm8Appearance, RegisteredPaperdollFixture::choice());
+    EXPECT_EQ(registeredMM8InnBust(pParty->pCharacters[4]), bust);
+    EXPECT_EQ(pParty->pCharacters[4].uCurrentFace, 0);
+    game.pressGuiButton("MM8Inn_Exit");
+    game.tick(2);
+}
+
+GAME_TEST(MM8Paperdoll, DISABLED_RegisteredCreationAndInnCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_APPEARANCE_SURFACES_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    const std::string creation = std::string(stem) + "-creation.png";
+    const std::string inn = std::string(stem) + "-inn.png";
+    ASSERT_TRUE(isOffscreenCapturePath(creation.c_str()));
+    ASSERT_TRUE(isOffscreenCapturePath(inn.c_str()));
+    {
+        RegisteredPaperdollFixture fixture(game);
+        openRegisteredCreation(game);
+        game.pressGuiButton("PartyCreation_FacePrev");
+        game.tick();
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).mm8Appearance, RegisteredPaperdollFixture::choice());
+        writeOffscreenCapture(creation.c_str(), drawOffscreenGameFrame(game, true));
+        game.goToMainMenu();
+    }
+    {
+        RegisteredPaperdollFixture fixture(game);
+        fixture.select();
+        (void)selectRegisteredInnMember(game);
+        writeOffscreenCapture(inn.c_str(), drawOffscreenGameFrame(game, true));
+        game.pressGuiButton("MM8Inn_Exit");
+        game.tick(2);
+    }
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
 }
 
 GAME_TEST(MM8Paperdoll, DISABLED_RegisteredEquipmentCapture) {

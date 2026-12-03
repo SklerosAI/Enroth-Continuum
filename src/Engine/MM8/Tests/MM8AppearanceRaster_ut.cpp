@@ -233,3 +233,20 @@ UNIT_TEST(MM8AppearanceRaster, OwnedProjectedPixelsSurviveTheLogicalProviderAndC
     retained.reset();
     EXPECT_EQ(mm8::appearanceRasterItemAt(layers, borrowed, {5, 6}), 29);
 }
+
+UNIT_TEST(MM8AppearanceRaster, CreationCanRetainFeetBelowTheInventoryClipWithoutChangingInventoryPicking) {
+    Fixture source;
+    const auto scene = source.scene({173, 378}, {4, 350});
+    EXPECT_THROW((void)mm8::rasterizeAppearanceScene(scene, {}), Exception);
+    const auto raster = mm8::rasterizeAppearanceScene(scene, {}, Recti(Pointi(), mm8::appearancePaperdollCanvas));
+    ASSERT_EQ(raster.layers.size(), 2);
+    EXPECT_EQ(raster.layers[0].position, Pointi(4, 350));
+    EXPECT_EQ(raster.images[0].size(), Sizei(2, 2));
+    EXPECT_EQ(itemAt(raster, {4, 350}), -1); // Equipment input remains clipped to the inventory figure viewport.
+}
+
+UNIT_TEST(MM8AppearanceRaster, AlternateDrawingClipsMustStayNonemptyAndInsideTheNativeCanvas) {
+    Fixture source;
+    for (Recti clip : {Recti(), Recti(-1, 0, 173, 344), Recti(0, 0, 174, 378), Recti(0, 0, 173, 379)})
+        EXPECT_THROW((void)mm8::rasterizeAppearanceScene(source.scene(), {}, clip), Exception);
+}

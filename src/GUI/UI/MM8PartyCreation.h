@@ -1,10 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
 #include "Engine/MM8/MM8ClassFormIdentity.h"
+#include "Engine/MM8/MM8AppearanceIdentity.h"
 
 #include "Engine/Objects/CharacterEnums.h"
 
@@ -13,6 +16,7 @@
 struct Party;
 class GUIFont;
 class GraphicsImage;
+class Character;
 
 /** MM8 creates one protagonist; the other occupied slots are filled through recruitment. */
 class GUIWindow_MM8PartyCreation : public GUIWindow {
@@ -28,25 +32,29 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     mm8::ClassFormIdentity selectedClass(int face) const;
     void changeClass(int direction);
     void changeFace(int direction);
-    void loadPortrait();
+    void loadPortrait(const Character &hero);
     void resetChoices();
 
     std::unique_ptr<GUIFont> _font;
     GraphicsImage *_background = nullptr;
-    GraphicsImage *_portrait = nullptr;
+    std::unique_ptr<GraphicsImage> _portrait;
     struct BodyLayer {
         Recti rectangle;
         std::unique_ptr<GraphicsImage> image;
     };
     std::vector<BodyLayer> _bodyLayers;
-    GraphicsImage *_bodyBackground = nullptr;
+    std::unique_ptr<GraphicsImage> _bodyBackground;
     int _loadedFace = -1;
+    std::optional<mm8::AppearanceSelection> _loadedSelection;
     Attribute _selectedStat = ATTRIBUTE_MIGHT;
     bool _showIncomplete = false;
+    bool _showIncompatible = false;
     uint64_t _resources = 0;
     uint64_t _session = 0;
     const Party *_party = nullptr;
     std::vector<mm8::ClassFormIdentity> _classes;
     int _classIndex = -1; // Native appearance-linked choice, followed by explicit registered choices.
     int _skillPage = 0;
+    std::vector<mm8::AppearanceIdentity> _appearances;
+    size_t _appearanceIndex = 0;
 };

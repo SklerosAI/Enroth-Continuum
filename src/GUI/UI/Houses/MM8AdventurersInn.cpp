@@ -11,11 +11,13 @@
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Image.h"
+#include "Engine/Graphics/MM8AppearanceGraphics.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8RosterActions.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionPersistence.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
@@ -31,6 +33,13 @@
 #include "GUI/UI/MM8Hud.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
+
+std::string mm8NativeInnBustName(int face) {
+    if (face < 0 || face >= mm8::kPortraitCount)
+        throw Exception("MM8 Inn bust requires a valid native face");
+    // MM8-Rel.exe 0x4CAC8B..0x4CAC99 increments the stored face before formatting npc29%02d.
+    return fmt::format("npc29{:02}", face + 1);
+}
 
 static const mm8::CustomRecruitCatalog *customRecruits() {
     return engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
@@ -305,12 +314,13 @@ void GUIWindow_MM8AdventurersInn::Update() {
         if (_admissionMode) {
             const auto &instance = _newOffers[_page * 8 + row];
             const auto definition = customRecruits()->findDefinition(instance.definitionId);
-            render->DrawQuad2D(assets->getIcon(fmt::format("npc29{:02}", definition->portrait)), offerPosition(row));
+            render->DrawQuad2D(assets->getIcon(mm8NativeInnBustName(definition->portrait)), offerPosition(row));
             DrawText(assets->pFontSmallnum.get(), offerPosition(row) + Pointi(50, 50), colorTable.White,
                 _selectedAdmissions.contains(instance.instanceId) ? "[x]" : "[ ]", frameRect);
         } else {
             const Character &member = pParty->pCharacters.rosterAt(_offers[_page * 8 + row].binding.rosterIndex);
-            render->DrawQuad2D(assets->getIcon(fmt::format("npc29{:02}", member.uCurrentFace)), offerPosition(row));
+            auto *bust = registeredMM8InnBust(member);
+            render->DrawQuad2D(bust ? bust : assets->getIcon(mm8NativeInnBustName(member.uCurrentFace)), offerPosition(row));
         }
     }
     if (_admissionMode) {
@@ -326,7 +336,9 @@ void GUIWindow_MM8AdventurersInn::Update() {
         }
     } else if (_selected) {
         const Character &member = pParty->pCharacters.rosterAt(_selected->binding.rosterIndex);
-        GraphicsImage *portrait = assets->getIcon(fmt::format("npc29{:02}", member.uCurrentFace));
+        GraphicsImage *portrait = registeredMM8InnBust(member);
+        if (!portrait)
+            portrait = assets->getIcon(mm8NativeInnBustName(member.uCurrentFace));
         render->DrawQuad2D(portrait, {0, 0, portrait->width(), portrait->height()}, {486, 56, 126, 146});
         DrawText(assets->pFontArrus.get(), {200, 50}, colorTable.White, member.name, frameRect);
         DrawText(assets->pFontArrus.get(), {200, 80}, colorTable.White,

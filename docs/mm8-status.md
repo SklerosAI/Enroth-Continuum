@@ -997,9 +997,9 @@ localized image now uses the native color key, and the creation window fills its
 frame. The corrected hidden frame passes with deliberately unrelated pixels painted first, is visually inspected
 and is displayed in the development chat. The body and room render over black with readable controls.
 
-Arbitrary appearances are not yet selectable in the live runtime. The native-template requirement producer below
-covers its selected renderer and body policy. The detached file loader described below now materializes assets,
-while selected-profile activation, rendering and character/save dependencies remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+The native-template producer and file loader below build on these owned foundations. Current profile, creation,
+rendering and saved-identity integration is described in the later registered-rendering section. Complete
+registered-art acceptance remains open under CUSTOM-44. Installed apps and live profiles remain unchanged.
 
 ## Native model contracts and complete creation bodies
 
@@ -1065,9 +1065,9 @@ without changing the previous catalog. Focused controls pass 28 units, 18 MM8 ca
 The integration checkpoint passes all 1,902 units and 396 regular MM8 cases without skips. The two-job build and
 affected-file style checks pass.
 
-This closes detached file materialization only. Selected-profile startup, registered-model rendering and selection,
-retained character identities and required saved appearance/model providers remain open under CUSTOM-44. There is
-no new visual surface in this batch. Installed apps and live profiles remain unchanged.
+This section records detached file materialization. Saved identities and live profile/UI consumers below build on
+that loader. Complete registered-art acceptance remains open under CUSTOM-44. Installed apps and live profiles
+remain unchanged.
 
 ## Required saved appearance identities
 
@@ -1089,9 +1089,9 @@ units and 396 regular MM8 cases. The two-job shared rebuild and affected-file st
 fifth-member Minotaur inventory capture is visually reviewed and displayed, and its PNG is byte-identical to the
 previous cursor-fixed frame.
 
-This establishes saved identity/provider transactions with copied test providers. Selected-profile appearance
-loading, registered-model rendering/selection, current-equipment fitting admission and fresh-process registered-art
-acceptance remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
+This establishes saved identity/provider transactions with copied test providers. Profile and UI consumers below
+build on those identities. Saved-world rendered-fit admission and complete fresh-process registered-art acceptance
+remain open under CUSTOM-44. Installed apps and live profiles remain unchanged.
 
 
 ## Native inventory frame
@@ -1147,8 +1147,8 @@ shadows and exact equipped owners. Five fresh hidden native frames are byte-iden
 captures and are visually inspected. Style and scoped clang-tidy checks pass. Full-suite evidence belongs to the
 preceding tab-alignment checkpoint.
 
-The live projection and graphics integration below consume these scenes. Selected-profile activation, appearance
-selection, model-change admission and fresh-process registered-art acceptance remain open under CUSTOM-44.
+The live projection and graphics integration below consume these scenes. Existing-character model changes,
+saved-world rendered-fit admission and fresh-process registered-art acceptance remain open under CUSTOM-44.
 Installed apps and live profiles remain unchanged.
 
 ## Registered paperdoll and HUD rendering
@@ -1164,15 +1164,23 @@ before any live item moves. Model fits replace native-face wear restrictions, wh
 remain in place. Ring placement uses registered projected targets and exact occupied owners. Refused changes keep
 inventory and cursor bytes, including when a newly free arm or a hidden detail fit would be clipped.
 
-The current equipment checkpoint passes 49 focused units and 417 regular MM8 tests without skips. Seven MM7 and
-29 MM6 controls pass. Style and scoped clang-tidy checks pass. Hidden native-GL captures exercise a human model
-equipping fitted helmet and boots with a Minotaur wire shadow, plus rings at authored targets. Five native
-character-screen frames remain byte-identical to the preceding renderer checkpoint. Full-unit evidence belongs to
-that preceding checkpoint.
+The selected-profile pack loader now includes appearance files against selected renderer contracts. Creation's face
+arrows offer registered art, with independent explicit native starting classes and retained registered class choices.
+Appearance changes preserve chosen class, stats, skills and native voice. Candidate equipment and owned preview
+images stage before publication. Both empty native face shadows pass creation into the first map without invalid
+voice lookups. Inn cards and previews use the registered bust across dismissal and rehire. Native Inn bust lookup
+also corrects its original one-based resource index.
 
-These are copied provider fixtures and ordinary equipment-input checks. Selected-profile activation, appearance
-selection, creation and Inn art, model-change admission and fresh-process registered-art acceptance remain open.
-The source build does not replace installed apps or alter live profiles.
+The current checkpoint passes 1,945 unit tests and 423 regular MM8 tests without skips. Seven MM7 and 29 MM6 controls
+pass. Style and scoped clang-tidy checks pass. The complete native audit covers 240 inventory views across all 30
+face slots and all 24 creation previews. Native creation frames retain their preceding audited pixels, and five
+character-screen frames remain byte-identical to the preceding equipment checkpoint. Registered creation and Inn
+captures are visually inspected.
+
+Creation and Inn checks use copied native-derived providers. Pack checks load synthetic appearance files into the
+same owned class/recruit bundle. Existing-character model changes, rendered fitting during saved-world admission
+and full selected-profile fresh-process registered-art acceptance remain open. Installed apps and live profiles
+remain unchanged.
 
 ## Source
 

@@ -181,16 +181,26 @@ selects the native transformed current body. Explicit custom class promotions ke
 
 Exact registered selections now route character-record body/equipment layers and HUD portraits through the selected
 provider. Logical canvases project into the native figure viewport, with shared drawn/picked pixels and explicit
-thumbnail targets. Native choices retain the native art path. These consumers currently use copied test providers.
+thumbnail targets. Native choices retain the native art path. Input/rendering controls use copied test providers.
 
 Ordinary equipment input now checks a copied final inventory against both rendered views before moving any item.
 Registered model fits replace native-shadow body restrictions, while class artifact rules and learned skills remain
 separate. Detail ring targets come from projected recipes or the exact displayed ring owner. Declared thumbnails
 remain explicit author choices. Failed fitting preserves the original inventory and held item.
 
-Selected-profile startup activation, selector integration, creation and Inn art, and admission of a different model
-against current equipment remain unfinished. CUSTOM-44 stays open, and the ordinary class pack path continues to use
-native appearances. Fresh-process registered-art acceptance follows those live consumers.
+The selected-profile pack loader now reads appearance files with the same class/recruit resource candidate. The
+production contract callback uses selected native paperdoll requirements. Missing files keep native-only behavior.
+Invalid present files refuse before a bundle is returned.
+
+Creation cycles registered appearances after the native starting faces and offers explicit native starting classes
+when registered art is present. Registered choices preserve class, chosen stats/skills and the existing native voice.
+Creation stages both equipment views and owned preview art before publishing a choice. This supports registered
+art on the empty native face shadows without inventing voice rows. Clear and class changes retain the appearance
+while resetting creation defaults. Inn cards and selected previews resolve the retained registered bust.
+
+Existing-character model changes, rendered-fit admission while loading saved worlds, and full selected-profile
+fresh-process registered-art acceptance remain unfinished. CUSTOM-44 stays open. The ordinary class pack example
+continues to use native appearances.
 
 ### Detached class-form foundations
 

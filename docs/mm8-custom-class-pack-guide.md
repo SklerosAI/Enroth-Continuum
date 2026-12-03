@@ -385,8 +385,8 @@ player spend exactly the native 15 bonus points, including any allowed below-bas
 choices refuse at startup, before a creation screen can offer an unfinishable character. Names must contain no
 control characters.
 
-In New Game, use the arrows beside Class to choose the form. Portrait changes retain that registered form, while
-switching back to the native choice restores appearance-linked native classes. Class changes and Clear reset
+In New Game, use the arrows beside Class to choose the form. Portrait changes retain that registered form and its
+chosen stats/skills. Switching back to the native choice restores appearance-linked native classes. Class changes and Clear reset
 stats, skills and vitals. Choose two optional skills, using the page arrows for longer lists, enter a name and spend
 all bonus points. Create enters the first map with the resolved rules and skill-based starting equipment/spells.
 
@@ -543,8 +543,15 @@ the compatible pack for that campaign. Changed factory defaults cannot repair or
 
 ## Appearance and future artwork
 
-Class rules and appearance are independent. This path accepts native MM8 portrait, voice and paperdoll resources.
-These examples need no new artwork. Arbitrary new model or appearance registration remains separate work.
+Class rules and appearance are independent. These examples use native MM8 portrait, voice and paperdoll resources
+and need no new artwork. The source now loads a separate `mods/mm8/appearances.json` and PNG files under
+`mods/mm8/appearances/` from the selected profile. See the [appearance contracts](mm8-mods-and-custom-characters.md#detached-appearance-provider-foundations).
+
+With registered art present, creation's face arrows include registered appearances after the native faces, and the
+Class arrows include explicit native starting classes alongside registered starting forms. A registered appearance
+keeps the chosen class, stats, skills and native voice. Its body, creation background, portrait and Inn bust come
+from the selected provider. These consumers have copied-provider coverage. Existing-character appearance changes,
+saved-world rendered fitting and full selected-profile fresh-process registered-art acceptance remain open.
 
 For an original look, use the [custom character artwork guide](custom-character-art-guide.md). It describes the
 portrait expressions, layered paperdoll, equipment fitting and optional world sprites needed for a custom appearance.

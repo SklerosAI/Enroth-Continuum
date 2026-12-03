@@ -33,6 +33,9 @@ std::optional<int> queryMM8AppearancePaperdoll(const Character &character, bool 
 /** Exact selected-provider frame, or null for native dispatch. Native death markers remain caller-owned. */
 GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex);
 
+/** Exact retained character's registered Inn card/preview, or null for native dispatch. */
+GraphicsImage *registeredMM8InnBust(const Character &character);
+
 /** Validate both body/detail views of a copied candidate inventory without publishing graphics or changing items. */
 void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory);
 

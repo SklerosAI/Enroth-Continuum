@@ -32,7 +32,7 @@ struct Projection {
     int sourceX(int x) const { return ((x - target.x) * 2 + 1) * source.w / (2 * target.w); }
     int sourceY(int y) const { return ((y - target.y) * 2 + 1) * source.h / (2 * target.h); }
 
-    Recti rect(Recti logical, bool clipped) const {
+    Recti rect(Recti logical) const {
         logical &= Recti(Pointi(), source);
         if (logical.w <= 0 || logical.h <= 0)
             return {};
@@ -45,7 +45,7 @@ struct Projection {
         while (top < bottom && sourceY(top) < logical.y) ++top;
         while (top < bottom && sourceY(bottom - 1) >= logical.y + logical.h) --bottom;
         const Recti result(left, top, right - left, bottom - top);
-        return clipped ? result & appearancePaperdollClip : result;
+        return result;
     }
 };
 
@@ -59,9 +59,11 @@ Recti thumbnailRect(Sizei pixels, Recti target) {
 
 } // namespace
 
-AppearanceRaster rasterizeAppearanceScene(const AppearanceScene &scene, const AppearanceInventoryIcon &icons) {
+AppearanceRaster rasterizeAppearanceScene(const AppearanceScene &scene, const AppearanceInventoryIcon &icons, Recti clip) {
     if (scene.layers.empty() || scene.layers.size() > 1024)
         throw Exception("MM8 appearance raster exceeds the selected renderer's layer bound");
+    if (clip.w < 1 || clip.h < 1 || (clip & Recti(Pointi(), appearancePaperdollCanvas)) != clip)
+        throw Exception("MM8 appearance raster requires a nonempty clip within the native canvas");
     const Projection projection(scene.canvas);
     AppearanceRaster result;
     std::set<int> owners;
@@ -86,7 +88,7 @@ AppearanceRaster rasterizeAppearanceScene(const AppearanceScene &scene, const Ap
             imagePosition = image->position;
             if (imagePosition.x < -512 || imagePosition.y < -512 || imagePosition.x > 511 || imagePosition.y > 511)
                 throw Exception("MM8 appearance raster has an unbounded image position");
-            bounds = projection.rect(Recti(imagePosition, source.size()), true);
+            bounds = projection.rect(Recti(imagePosition, source.size())) & clip;
             if (image->rectangularHit)
                 hitRect = bounds;
         } else {
@@ -96,12 +98,12 @@ AppearanceRaster rasterizeAppearanceScene(const AppearanceScene &scene, const Ap
             if (!source || source.width() < 1 || source.height() < 1 || source.width() > 512 || source.height() > 512 ||
                 std::ranges::none_of(source.pixels(), [](Color pixel) { return pixel.a != 0; }))
                 throw Exception("MM8 appearance thumbnail requires a bounded visible native inventory icon");
-            const Recti target = projection.rect(std::get<Recti>(layer.content), false);
+            const Recti target = projection.rect(std::get<Recti>(layer.content));
             if (target.w <= 0 || target.h <= 0)
                 continue;
             iconTarget = thumbnailRect(source.size(), target);
-            bounds = iconTarget & appearancePaperdollClip;
-            hitRect = target & appearancePaperdollClip;
+            bounds = iconTarget & clip;
+            hitRect = target & clip;
             thumbnail = true;
         }
         if (bounds.w <= 0 || bounds.h <= 0)

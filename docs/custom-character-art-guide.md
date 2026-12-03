@@ -62,7 +62,7 @@ slots deliberately do not claim to reproduce the game's frame-to-expression mapp
 | Native animated HUD set | MM7/MM8 cache 56 textures per face, numbered 01–56 | Table-driven expressions and timing. Not 56 emotions. |
 | Native portrait dimensions | Inspected matching references are 59×79 | Match the actual provider canvas, not the hit rectangle. |
 | MM7 static override | One `normal.png`, up to 19 other moods | Optional static fallbacks, separate from native animation. |
-| MM8 Inn bust | Reference 63×73, selected preview 126×146 | A new identity-keyed arbitrary bust binding remains required. |
+| MM8 Inn bust | Reference 63×73, selected preview 126×146 | Registered appearances bind the bust independently of the native wire face. |
 | Creation appearance | Normal portrait, bare body and UI background | MM8 reuses frame 01 and a separate 172×378 background region. |
 
 The current MM7 private PNG loader accepts each dimension from 32 through 512 and files up to 4 MiB. Its static
@@ -264,10 +264,13 @@ broader input verification remains pending. This does not establish arbitrary cu
 Ordinary class/rule registration, native-appearance recruitment and required class-provider save compatibility are
 implemented. Custom appearances now have copied definitions, file validation and required saved current/previous
 appearance/model identities. Missing exact saved providers refuse before publication or native-backup substitution.
-Live portrait/bust/body consumers, voice policies, selectors and equipment fitting still need integration. Assets
-must stay keyed by retained instance/appearance identity across five-member selection, dismissal, rehire and reload.
-New definition defaults must not overwrite saved bodies. Registered-art acceptance must exercise the complete
-selected-profile and rendering path alongside these saved-provider checks.
+The selected-profile loader now includes appearance files with renderer-selected contracts. Registered HUD,
+paperdoll, creation and Inn consumers resolve the selected provider. Creation preserves the chosen class, stats,
+skills and existing native voice, and stages fitting and owned preview images before publishing an appearance.
+Ordinary equipment changes preflight both displayed views. Copied providers cover five-member input, creation,
+dismissal and rehire. Existing-character model changes, rendered-fit admission while loading saved worlds and
+full selected-profile fresh-process registered-art acceptance remain open. New definition defaults must not
+overwrite saved bodies. New voice/audio providers remain separate work.
 
 Acceptance includes ordinary creation/recruitment, portrait reactions/talking, fifth member and empty slots,
 all legal grip/equipment combinations, click removal, detail view, special forms where applicable, inactive state,

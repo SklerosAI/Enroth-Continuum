@@ -9,6 +9,9 @@
 #include "Engine/MM8/MM8CustomRecruits.h"
 #include "GUI/UI/UIHouses.h"
 
+/** Native stored faces are zero-based, while Inn bust resources start at one. */
+std::string mm8NativeInnBustName(int face);
+
 /** Native Inn view; queued actions resolve copied stable identities again before changing membership. */
 class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
  public:

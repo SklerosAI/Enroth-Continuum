@@ -410,3 +410,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: Detached MM8 registered-model scenes share native equipment roles and preserve physical item picking, with all native template contracts covered. Live custom-art integration remains open.
 - 2026-12-02: MM8 registered paperdolls and HUD portraits gain projected rendering and owned pixel picking. Source checks pass, with profile activation and full registered-art acceptance open.
 - 2026-12-02: MM8 registered equipment input validates copied body/detail fits before item movement, preserves class artifact rules and uses projected ring targets. Source checks and captures pass.
+- 2026-12-02: MM8 packs load registered art. Creation stages independent class/model choices and preserves native voices. Inn artwork resolves registered busts and corrects native face indexing.

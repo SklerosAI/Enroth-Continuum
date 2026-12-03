@@ -103,11 +103,12 @@ void preflightPromotionResources(const MM8SessionResourceInputs &base, const Evt
 
 std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, const MM8SessionResourceInputs &base,
     const FileSystem &files, const ClassFormNativeContext &nativeClasses, const EvtProgram &globalProgram,
-    std::span<const NPCTopic> authoredTopics) {
+    std::span<const NPCTopic> authoredTopics, const AppearanceRequirementsProvider &appearanceRequirements) {
     requirePack(title == GameTitle::MM8, "title");
     requirePack(!base.classForms && !base.customRecruits && !base.forkContext && base.promotionQuestBindings.empty() &&
-                !base.promotionQuestProgram, "single startup definition source");
+                !base.promotionQuestProgram && !base.appearances, "single startup definition source");
     const auto classes = loadClassFormCatalog(files, title, nativeClasses);
+    const auto appearances = loadAppearanceCatalog(files, title, appearanceRequirements);
     const auto bindings = loadPromotionQuestBindings(files, title);
     if (!bindings.empty()) {
         // Validate the entire typed route/graph before resource indexing. The candidate constructs its own catalog
@@ -117,6 +118,7 @@ std::unique_ptr<MM8SessionResourceBundle> loadMM8SessionPack(GameTitle title, co
     }
     MM8SessionResourceInputs inputs = base;
     inputs.classForms = &classes;
+    inputs.appearances = &appearances;
     inputs.promotionQuestBindings = bindings;
     inputs.promotionQuestProgram = bindings.empty() ? nullptr : &globalProgram;
     CustomRecruitRules rules;

@@ -19,6 +19,7 @@
 #include "Engine/MM8/MM8SessionRestore.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8SessionPack.h"
+#include "GUI/UI/MM8Paperdoll.h"
 #include "Engine/Snapshots/MM8NpcResources.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8CustomRecruits.h"
@@ -1118,7 +1119,9 @@ void Engine::SecondaryInitialization() {
             *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable,
             makeMM8NpcDefinitionDomains(GameTitle::MM8, pNPCStats->pNPCGreetings, pNPCTopics, pNPCStats->pCatchPhrases, houseTable)};
         _mm8SessionResources = mm8::loadMM8SessionPack(GameTitle::MM8, inputs, *ufs, classContext,
-            engine->_globalEventMap, pNPCTopics);
+            engine->_globalEventMap, pNPCTopics, [&](const mm8::AppearanceModelRef &model, int nativeTemplate) {
+                return makeMM8NativeAppearanceRequirements(GameTitle::MM8, model, nativeTemplate, *pItemTable);
+            });
     }
 }
 

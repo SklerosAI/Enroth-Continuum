@@ -890,8 +890,26 @@ displacement rules remain in force. Registered detail rings use the clicked equi
 projected target in an empty slot, rather than the native fixed ring rectangles. Both drawing and admission use the
 same mandatory native-icon callback for explicit thumbnails.
 
-Profile activation, appearance selection, creation and Inn artwork, and admission when selecting or loading a
-different model remain required before custom art is available in ordinary play.
+The selected-profile pack loader reads appearance files alongside classes, promotions and recruits. It requests
+contracts from the selected native renderer and returns one fully owned candidate before live publication. Missing
+appearance files keep native-only behavior. Invalid present files or competing supplied providers refuse the pack.
+
+Creation's face arrows cycle native starting faces followed by registered appearances in stable identity order.
+Profiles with registered art also offer explicit native starting classes alongside opted-in registered forms.
+Registered art pins an explicit class, preserves chosen stats/skills when the appearance changes, and retains the
+existing native voice. This permits the two empty native face shadows without looking up nonexistent voice rows.
+The linked native class choice remains available for native appearances. Class changes and Clear reset creation
+defaults. A candidate character, both equipment views and owned portrait/background/body images stage before a
+creation appearance is published. Window, resource and session fences reject stale queued choices.
+
+Creation fits the registered bare pose and free arms into its full-height body panel, using the declared creation
+background and first portrait frame. Its drawing clip extends through the complete figure canvas, while inventory
+picking retains the shorter native viewport. Inn cards and selected previews use the retained registered bust.
+Native Inn resource names are one-based even though stored face IDs are zero-based, matching the original face
+increment at `MM8-Rel.exe` `0x4CAC8B..0x4CAC99`.
+
+Changing existing characters' models, validating rendered fits during saved-world admission, and complete
+fresh-process registered-art acceptance remain open.
 
 The MM8 skill screen decodes its four ordered groups from the selected native executable. They cover 38 visible
 skills from the 39-skill catalog. The three racial abilities belong to Magic and Regeneration belongs to Miscellaneous.

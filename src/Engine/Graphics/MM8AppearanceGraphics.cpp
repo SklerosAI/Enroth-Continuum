@@ -60,8 +60,8 @@ struct GraphicsState {
     std::optional<FrameKey> stamp;
     bool valid = false;
     std::unique_ptr<BodyFrame> body;
-    std::optional<mm8::AppearanceCatalog> portraitProvider;
-    std::map<const Color *, std::unique_ptr<GraphicsImage>, std::less<>> portraits;
+    std::optional<mm8::AppearanceCatalog> imageProvider;
+    std::map<const Color *, std::unique_ptr<GraphicsImage>, std::less<>> appearanceImages;
 };
 
 GraphicsState state;
@@ -76,8 +76,8 @@ void syncGeneration(uint64_t generation) {
     state.valid = false;
     state.stamp.reset();
     state.body.reset();
-    state.portraits.clear();
-    state.portraitProvider.reset();
+    state.appearanceImages.clear();
+    state.imageProvider.reset();
     state.generation = generation;
 }
 
@@ -112,6 +112,17 @@ const mm8::AppearanceDefinition &selectedDefinition(const Character &character, 
     if (!definition || definition->model != character.mm8Appearance->model)
         throw Exception("Required MM8 appearance graphics model version is incompatible");
     return *definition;
+}
+
+GraphicsImage *selectedImage(const mm8::AppearanceCatalog &catalog, const mm8::AppearanceImageBinding &binding) {
+    const auto &pixels = catalog.image(binding);
+    const auto key = pixels.pixels().data();
+    auto found = state.appearanceImages.find(key);
+    if (found == state.appearanceImages.end()) {
+        state.imageProvider = catalog;
+        found = state.appearanceImages.emplace(key, GraphicsImage::Create(RgbaImage::copy(pixels.pixels().data(), pixels.size()))).first;
+    }
+    return found->second.get();
 }
 
 } // namespace
@@ -161,14 +172,15 @@ GraphicsImage *registeredMM8Portrait(const Character &character, int frameIndex)
         throw Exception("MM8 appearance portrait requires a native frame slot");
     const auto &catalog = selectedCatalog();
     const auto &definition = selectedDefinition(character, catalog);
-    const auto &pixels = catalog.image(definition.portraits[frameIndex]);
-    const auto key = pixels.pixels().data();
-    auto found = state.portraits.find(key);
-    if (found == state.portraits.end()) {
-        state.portraitProvider = catalog;
-        found = state.portraits.emplace(key, GraphicsImage::Create(RgbaImage::copy(pixels.pixels().data(), pixels.size()))).first;
-    }
-    return found->second.get();
+    return selectedImage(catalog, definition.portraits[frameIndex]);
+}
+
+GraphicsImage *registeredMM8InnBust(const Character &character) {
+    syncGeneration(resourceGeneration());
+    if (!character.mm8Appearance)
+        return nullptr;
+    const auto &catalog = selectedCatalog();
+    return selectedImage(catalog, selectedDefinition(character, catalog).innBust);
 }
 
 void validateMM8AppearanceEquipment(const Character &character, const CharacterInventory &inventory) {
@@ -224,7 +236,7 @@ void releaseMM8AppearanceTextures() {
     if (state.body)
         for (const auto &image : state.body->images)
             image->releaseRenderId();
-    for (const auto &[pixels, image] : state.portraits)
+    for (const auto &[pixels, image] : state.appearanceImages)
         image->releaseRenderId();
 }
 
@@ -232,7 +244,7 @@ void resetMM8AppearanceGraphics() {
     state.valid = false;
     state.stamp.reset();
     state.body.reset();
-    state.portraits.clear();
-    state.portraitProvider.reset();
+    state.appearanceImages.clear();
+    state.imageProvider.reset();
     state.generation = 0;
 }

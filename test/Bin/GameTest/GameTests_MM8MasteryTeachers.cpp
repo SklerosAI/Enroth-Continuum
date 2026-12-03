@@ -431,6 +431,9 @@ GAME_TEST(MM8MasteryTeachers, LearnPastAReplacedMemberTeachesNobodyUntilTheOffer
         askTeacher(game, "out01.odm", 375);
         pack_test::setOrder(order, 0); // Lands between the drawn quote and a Learn already queued for this frame.
         pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        EXPECT_EQ(pParty->GetGold(), 10000); // The stale action must refuse before a newly drawn quote can be used.
+        for (size_t roster : {0, 2, 3})
+            EXPECT_EQ(merchant(roster), CombinedSkillValue::novice(4));
         pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
         game.goToGame();
     }

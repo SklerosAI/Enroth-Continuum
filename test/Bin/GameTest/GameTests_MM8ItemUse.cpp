@@ -178,12 +178,14 @@ GAME_TEST(MM8ItemUse, HorseshoeGivesTheClickedMemberTwoSkillPoints) {
     auto sounds = tapes.sounds();
     auto speeches = tapes.speeches();
     auto status = tapes.statusBar();
+    auto recovery = charTapes.areRecovering();
     test.startTaping();
     game.tick();
     liftFromInventory(game, kHorseshoe);
     useOnPortrait(game, 4);
     EXPECT_EQ(held, tape(ITEM_NULL, kHorseshoe, ITEM_NULL));
     EXPECT_EQ(count, tape(1, 0));
+    EXPECT_EQ(recovery, tape({false, false, false, false, false}));
     EXPECT_EQ(points.size(), 2);
     EXPECT_EQ(points.delta(), tape(0, 0, 0, 0, 2));
     const int boost = pIconsFrameTable->animationId("spboost2");
@@ -291,6 +293,7 @@ GAME_TEST(MM8ItemUse, FlutePlaysWithoutBeingUsedUp) {
     createHero(game, CLASS_MM8_KNIGHT);
     packFixture(kFlute);
     const bool oldFix = engine->config->gameplay.FixMM8FluteSound.value();
+    EXPECT_TRUE(oldFix); // The GrayFace correction is on in an unconfigured session.
     ScopeGuard restore([&] { engine->config->gameplay.FixMM8FluteSound.setValue(oldFix); });
     auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
     auto count = tapes.totalItemCount(kFlute);
@@ -519,16 +522,20 @@ GAME_TEST(MM8ItemUse, WidowsweepBerriesHealTheClickedMember) {
     auto count = tapes.totalItemCount(kWidowsweepBerries);
     auto health = charTapes.hps();
     auto conditions = charTapes.conditions();
+    auto recovery = charTapes.areRecovering();
     auto sounds = tapes.sounds();
     auto speeches = tapes.speeches();
     test.startTaping();
     game.tick();
     liftFromInventory(game, kWidowsweepBerries);
     useOnPortrait(game, 4);
+    game.tick(); // Process the inventory Escape queued by the edible-reagent tail.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
     EXPECT_EQ(held, tape(ITEM_NULL, kWidowsweepBerries, ITEM_NULL));
     EXPECT_EQ(count, tape(1, 0));
     EXPECT_EQ(health, tape({1, 1, 1, 1, 1}, {1, 1, 1, 1, 3}));
     EXPECT_EQ(conditions.size(), 1);
+    EXPECT_EQ(recovery, tape({false, false, false, false, false}, {true, false, false, false, false}));
     EXPECT_EQ(speeches.flatten(), tape(SPEECH_DRINK_POTION));
     EXPECT_EQ(itemUseSounds(sounds), tape(kMM8Eat));
 }

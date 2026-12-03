@@ -26,7 +26,10 @@
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_PEASANT = static_cast<MonsterId>(1); // Wimp.
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4); // Normal, of the lizardman warriors' family.
 static constexpr MonsterId MM8_MONSTER_REGNAN_BANDIT = static_cast<MonsterId>(10);
+static constexpr MonsterId MM8_MONSTER_DARK_ELVEN_WARRIOR = static_cast<MonsterId>(25);
+static constexpr MonsterId MM8_MONSTER_DIRE_WOLF_YEARLING = static_cast<MonsterId>(85);
 static constexpr MonsterId MM8_MONSTER_CYCLOPS = static_cast<MonsterId>(91);
+static constexpr MonsterId MM8_MONSTER_DANCING_LIGHT = static_cast<MonsterId>(97); // The Wisp an Expert caster summons.
 static constexpr MonsterId MM8_MONSTER_PIRATE = static_cast<MonsterId>(181); // Dagger Wound's pirates, a family apart from the Regnans.
 
 static void enterEmptyPlane(EngineController &game) {
@@ -160,15 +163,15 @@ GAME_TEST(MM8ActorAI, StruckVillagerRalliesItsFamily) {
 }
 
 GAME_TEST(MM8ActorAI, IslandPiratesHuntLizardmen) {
-    // MM8's hostility table sets Dagger Wound's pirates on the lizardman villagers, and the villager turns hostile
-    // when the pirate comes for it. A Regnan bandit leaves the villager next to it alone and goes for the party.
+    // MM8's hostility table sets Dagger Wound's pirates and the lizardman villagers on each other. A Regnan bandit
+    // leaves the villager next to it alone and goes for the party.
     for (MonsterId raiderId : {MM8_MONSTER_PIRATE, MM8_MONSTER_REGNAN_BANDIT}) {
         SCOPED_TRACE(std::to_underlying(raiderId));
         const bool hunts = raiderId == MM8_MONSTER_PIRATE;
         test.prepareForNextTest();
         enterEmptyPlane(game);
-        const int raider = game.spawnMonster(ahead(800), raiderId)->id;
         const int villager = spawnVillager(game, aside(800, 250), MM8_MONSTER_LIZARDMAN_PEASANT);
+        const int raider = game.spawnMonster(ahead(800), raiderId)->id;
         auto raiderStateTape = actorTapes.aiState(raider);
         auto raiderTargetTape = tapes.custom([raider] { return ai_near_actors_targets_pid[raider]; });
         auto villagerHpTape = actorTapes.hp(villager);
@@ -188,24 +191,122 @@ GAME_TEST(MM8ActorAI, IslandPiratesHuntLizardmen) {
 }
 
 GAME_TEST(MM8ActorAI, BerserkCyclopsTurnsOnItsKind) {
-    // Two hostile cyclopes go for the party together until one is driven berserk. Then it strikes the other one,
-    // which stands closer than the party.
+    // A berserk monster spared the monsters its map placed in its group. Two hostile cyclopes go for the party
+    // together, in one group or not, until one is driven berserk. Then it strikes the other one, which stands closer
+    // than the party.
+    for (int group : {0, 1}) {
+        SCOPED_TRACE(group);
+        test.prepareForNextTest();
+        enterEmptyPlane(game);
+        pParty->pCharacters[0].setSkillValue(SKILL_MIND, CombinedSkillValue(3, MASTERY_GRANDMASTER));
+        pParty->pCharacters[0].mana = 200;
+        const int berserker = game.spawnMonster(ahead(800), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+        const int neighbour = game.spawnMonster(aside(800, 200), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+        pActors[berserker].group = group;
+        pActors[neighbour].group = group;
+        auto berserkTape = actorTapes.hasBuff(berserker, ACTOR_BUFF_BERSERK);
+        auto targetTape = tapes.custom([berserker] { return ai_near_actors_targets_pid[berserker]; });
+        auto neighbourHpTape = actorTapes.hp(neighbour);
+        test.startTaping();
+
+        castAtActor(game, SPELL_MIND_BERSERK, berserker);
+        for (int frame = 0; frame < 300 && neighbourHpTape.delta() == 0; frame++)
+            game.tick(); // The berserk cyclops swings until a blow lands.
+
+        EXPECT_EQ(berserkTape, tape(false, true));
+        EXPECT_CONTAINS(targetTape, Pid::character(0));
+        EXPECT_EQ(targetTape.back(), Pid::actor(neighbour));
+        EXPECT_LT(neighbourHpTape.delta(), 0);
+    }
+}
+
+GAME_TEST(MM8ActorAI, BittenWarriorTurnsOnTheWolf) {
+    // A monster struck by another monster fought back only when the attacker was the map's first actor. A dark elven
+    // warrior a dire wolf bites turns on the wolf, and a warrior the wolf leaves alone pays it no mind.
     enterEmptyPlane(game);
-    pParty->pCharacters[0].setSkillValue(SKILL_MIND, CombinedSkillValue(3, MASTERY_GRANDMASTER));
+    const int bystander = spawnVillager(game, aside(800, -1200), MM8_MONSTER_DARK_ELVEN_WARRIOR); // The first actor.
+    const int bitten = spawnVillager(game, aside(800, 300), MM8_MONSTER_DARK_ELVEN_WARRIOR);
+    const int wolf = game.spawnMonster(ahead(800), MM8_MONSTER_DIRE_WOLF_YEARLING)->id;
+    auto wolfTargetTape = tapes.custom([wolf] { return ai_near_actors_targets_pid[wolf]; });
+    auto bittenTargetTape = tapes.custom([bitten] { return ai_near_actors_targets_pid[bitten]; });
+    auto bystanderTargetTape = tapes.custom([bystander] { return ai_near_actors_targets_pid[bystander]; });
+    test.startTaping();
+
+    game.tick();
+    for (int frame = 0; frame < 300 && !bittenTargetTape.contains(Pid::actor(wolf)); frame++)
+        game.tick(); // The wolf runs up and bites.
+
+    EXPECT_CONTAINS(wolfTargetTape, Pid::actor(bitten));
+    EXPECT_CONTAINS(bittenTargetTape, Pid::actor(wolf));
+    EXPECT_MISSES(bystanderTargetTape, Pid::actor(wolf));
+}
+
+GAME_TEST(MM8ActorAI, CyclopsForgivesItsBerserkKin) {
+    // A monster struck by a berserk monster of its own family kept fighting it after the Berserk wore off. Once it
+    // wears off, both cyclopes go back to the party.
+    enterEmptyPlane(game);
+    pParty->pCharacters[0].setSkillValue(SKILL_MIND, CombinedSkillValue(2, MASTERY_EXPERT));
     pParty->pCharacters[0].mana = 200;
-    const int berserker = game.spawnMonster(ahead(800), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    const int berserker = game.spawnMonster(ahead(800), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id; // The first actor.
     const int neighbour = game.spawnMonster(aside(800, 200), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    for (int cyclops : {berserker, neighbour})
+        pActors[cyclops].hp = 10000; // Both have to outlast ten game minutes of each other's blows.
     auto berserkTape = actorTapes.hasBuff(berserker, ACTOR_BUFF_BERSERK);
-    auto targetTape = tapes.custom([berserker] { return ai_near_actors_targets_pid[berserker]; });
+    auto berserkerTargetTape = tapes.custom([berserker] { return ai_near_actors_targets_pid[berserker]; });
+    auto neighbourTargetTape = tapes.custom([neighbour] { return ai_near_actors_targets_pid[neighbour]; });
     auto neighbourHpTape = actorTapes.hp(neighbour);
     test.startTaping();
 
     castAtActor(game, SPELL_MIND_BERSERK, berserker);
-    for (int frame = 0; frame < 300 && neighbourHpTape.delta() == 0; frame++)
-        game.tick(); // The berserk cyclops swings until a blow lands.
+    const auto done = [&] {
+        return berserkTape.contains(true) && !berserkTape.back() && neighbourTargetTape.back() == Pid::character(0) &&
+               berserkerTargetTape.back() == Pid::character(0);
+    };
+    for (int frame = 0; frame < 400 && !done(); frame++)
+        game.tick(); // The cyclopes trade blows until the Berserk wears off.
 
-    EXPECT_EQ(berserkTape, tape(false, true));
-    EXPECT_CONTAINS(targetTape, Pid::character(0));
-    EXPECT_EQ(targetTape.back(), Pid::actor(neighbour));
+    EXPECT_EQ(berserkTape, tape(false, true, false));
     EXPECT_LT(neighbourHpTape.delta(), 0);
+    EXPECT_CONTAINS(neighbourTargetTape, Pid::actor(berserker));
+    EXPECT_EQ(neighbourTargetTape.back(), Pid::character(0));
+    EXPECT_EQ(berserkerTargetTape.back(), Pid::character(0));
+}
+
+GAME_TEST(MM8ActorAI, WispFightsOnlyThePartysEnemies) {
+    // A summoned Wisp went for every monster around it, villagers included, but left a Regnan bandit unharmed. It
+    // leaves a lizardman villager alone and turns on the bandit.
+    for (MonsterId otherId : {MM8_MONSTER_LIZARDMAN_PEASANT, MM8_MONSTER_REGNAN_BANDIT}) {
+        SCOPED_TRACE(std::to_underlying(otherId));
+        const bool enemy = otherId == MM8_MONSTER_REGNAN_BANDIT;
+        test.prepareForNextTest();
+        enterEmptyPlane(game);
+        Character &hero = pParty->pCharacters[0];
+        hero.setSkillValue(SKILL_LIGHT, CombinedSkillValue(3, MASTERY_EXPERT));
+        hero.setSpellKnown(SPELL_LIGHT_SUMMON_WISP);
+        hero.mana = 200;
+        engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(SPELL_LIGHT_SUMMON_WISP), 0);
+        game.tick();
+        ASSERT_EQ(pActors.size(), 1);
+        ASSERT_EQ(pActors[0].monsterInfo.id, MM8_MONSTER_DANCING_LIGHT);
+        const int wisp = pActors[0].id;
+        const int other = enemy ? game.spawnMonster(ahead(600), otherId, SPAWN_DUMMY)->id : spawnVillager(game, ahead(600), otherId);
+        auto wispStateTape = actorTapes.aiState(wisp);
+        auto wispTargetTape = tapes.custom([wisp] { return ai_near_actors_targets_pid[wisp]; });
+        auto wispHostilityTape = actorTapes.custom(wisp, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+        auto otherHpTape = actorTapes.hp(other);
+        test.startTaping();
+
+        game.tick();
+        const auto done = [&] {
+            const bool looked = wispStateTape.back() != Summoned && wispTargetTape.back() != Pid::character(0);
+            return looked && (!enemy || otherHpTape.delta() < 0);
+        };
+        for (int frame = 0; frame < 300 && !done(); frame++)
+            game.tick(); // The Wisp finishes appearing, picks a target and strikes it.
+
+        EXPECT_CONTAINS(wispStateTape, Summoned);
+        EXPECT_EQ(wispTargetTape.contains(Pid::actor(other)), enemy);
+        EXPECT_EQ(wispHostilityTape, enemy ? tape(HOSTILITY_FRIENDLY, HOSTILITY_LONG) : tape(HOSTILITY_FRIENDLY));
+        EXPECT_EQ(otherHpTape.delta() < 0, enemy);
+    }
 }

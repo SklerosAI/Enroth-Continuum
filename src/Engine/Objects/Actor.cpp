@@ -2311,13 +2311,13 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
             actor->aiState == Disabled || uActorID == i)
             continue;
 
-        // MM7 retaliation follows the actor being considered, including actor zero.
+        // MM7 and MM8 retaliation follows the actor being considered, including actor zero.
         // Keep MM6's inherited behavior pending its separate combat audit.
-        unsigned retaliationActorId = engine->gameTitle() == GameTitle::MM7 ? i : 0;
+        unsigned retaliationActorId = engine->gameTitle() != GameTitle::MM6 ? i : 0;
         if (!thisActor->lastCharacterIdToHit || Pid(OBJECT_Actor, retaliationActorId) != thisActor->lastCharacterIdToHit) {
             v10 = thisActor->GetActorsRelation(actor);
             if (v10 == HOSTILITY_FRIENDLY) continue;
-        } else if ((engine->gameTitle() == GameTitle::MM7 ? actor : thisActor)->IsNotAlive()) {
+        } else if ((engine->gameTitle() != GameTitle::MM6 ? actor : thisActor)->IsNotAlive()) {
             thisActor->lastCharacterIdToHit = Pid();
             v10 = thisActor->GetActorsRelation(actor);
             if (v10 == HOSTILITY_FRIENDLY) continue;
@@ -2325,7 +2325,13 @@ void Actor::_SelectTarget(unsigned int uActorID, Pid *OutTargetPID,
             if ((actor->group != 0 || thisActor->group != 0) &&
                 actor->group == thisActor->group)
                 continue;
-            v10 = HOSTILITY_LONG;
+            if (engine->gameTitle() == GameTitle::MM8 && ArePeasantsOfSameFaction(thisActor, actor)) {
+                thisActor->lastCharacterIdToHit = Pid(); // MM8.exe 0x4012FF..0x401317 forgives a blow from kin.
+                v10 = thisActor->GetActorsRelation(actor);
+                if (v10 == HOSTILITY_FRIENDLY) continue;
+            } else {
+                v10 = HOSTILITY_LONG;
+            }
         }
         if (thisActor->monsterInfo.hostilityType != HOSTILITY_FRIENDLY)
             v10 = pMonsterStats->infos[thisActor->monsterInfo.id]
@@ -2378,8 +2384,8 @@ MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
     MonsterType thisGroup;
     MonsterType otherGroup;
 
-    // MM7-Rel.exe 0x401058..0x40109C applies Berserk before the shared-group exemption.
-    if (engine->gameTitle() == GameTitle::MM7 &&
+    // MM7-Rel.exe 0x401058..0x40109C and MM8.exe 0x40105D..0x40109B apply Berserk before the shared-group exemption.
+    if (engine->gameTitle() != GameTitle::MM6 &&
         (buffs[ACTOR_BUFF_BERSERK].Active() || otherActPtr && otherActPtr->buffs[ACTOR_BUFF_BERSERK].Active()))
         return HOSTILITY_LONG;
 
@@ -2415,10 +2421,19 @@ MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
     if (!this->buffs[ACTOR_BUFF_ENSLAVED].Active() && this->ActorEnemy() && otherGroup == MONSTER_TYPE_INVALID)
         return HOSTILITY_LONG;
     if (thisGroup == MONSTER_TYPE_INVALID) {
-        // MM7-Rel.exe 0x4011ED tests the other actor's Enslave buff OR its non-aggressor state.
-        const bool partyAlly = !otherActPtr || (engine->gameTitle() == GameTitle::MM7
-            ? otherActPtr->buffs[ACTOR_BUFF_ENSLAVED].Active() || otherActPtr->ActorFriend()
-            : this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->ActorFriend());
+        bool partyAlly;
+        if (!otherActPtr) {
+            partyAlly = true;
+        } else if (engine->gameTitle() == GameTitle::MM7) {
+            // MM7-Rel.exe 0x4011ED tests the other actor's Enslave buff OR its non-aggressor state.
+            partyAlly = otherActPtr->buffs[ACTOR_BUFF_ENSLAVED].Active() || otherActPtr->ActorFriend();
+        } else if (engine->gameTitle() == GameTitle::MM8) {
+            // MM8.exe 0x4011C2..0x401205 makes an aggressor the party's enemy unless both sides are enslaved.
+            partyAlly = otherActPtr->ActorFriend() ||
+                        this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->buffs[ACTOR_BUFF_ENSLAVED].Active();
+        } else {
+            partyAlly = this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->ActorFriend();
+        }
         if (partyAlly &&
             pHostilityTable->relations[otherGroup][MONSTER_TYPE_INVALID] == HOSTILITY_FRIENDLY)
             return pHostilityTable->relations[MONSTER_TYPE_INVALID][otherGroup];
@@ -2939,8 +2954,14 @@ void Actor::UpdateActorAI() {
                 pActor->monsterInfo.hostilityType = mm6::hostilityNearParty(pActor->monsterInfo.hostilityType, moraleDistance);
         } else if (pActor->monsterInfo.hostilityType == HOSTILITY_FRIENDLY) {
             if (target_pid_type == OBJECT_Actor) {
+                Actor *target = &pActors[target_pid.id()];
                 relationToTarget = pHostilityTable->relations[monsterTypeForMonsterId(pActor->monsterInfo.id)]
-                                                           [monsterTypeForMonsterId(pActors[target_pid.id()].monsterInfo.id)];
+                                                           [monsterTypeForMonsterId(target->monsterInfo.id)];
+                // MM8.exe 0x40228C..0x4022CB: a party ally turns on any target outside the party, and on an aggressor in it.
+                if (engine->gameTitle() == GameTitle::MM8 && pActor->hostilityGroup == MONSTER_TYPE_INVALID &&
+                    (!Actor::ArePeasantsOfSameFaction(pActor, target) ||
+                     target->hostilityGroup == MONSTER_TYPE_INVALID && target->ActorEnemy()))
+                    relationToTarget = HOSTILITY_LONG;
             } else {
                 relationToTarget = HOSTILITY_LONG;
             }

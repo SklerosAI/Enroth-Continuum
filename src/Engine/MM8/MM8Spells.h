@@ -1,8 +1,11 @@
 #pragma once
 
+#include <array>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
+#include "Engine/Objects/ItemEnums.h"
 #include "Engine/Spells/SpellEnums.h"
 
 namespace mm8 {
@@ -42,6 +45,21 @@ inline std::optional<int> nativeSpellNumber(SpellId spell) {
         if (engineSpell(native) == spell)
             return native;
     return std::nullopt;
+}
+
+/**
+ * @param wand                          MM8 wand, items 152 to 176.
+ * @return                              The engine spell the wand casts.
+ */
+inline SpellId spellForWand(ItemId wand) {
+    static constexpr int kFirstWand = 152;
+    static constexpr std::array<int, 25> kNativeSpells = { // MM8-Rel.exe 0x4F72C4, indexed by item number less 152.
+        2, 15, 24, 34, 70, 78, 26, 52, 59, 37, 6, 29, 18, 39, 62, 32, 76, 41, 81, 90, 20, 44, 93, 92, 11
+    };
+    const int index = std::to_underlying(wand) - kFirstWand;
+    if (index < 0 || index >= std::ssize(kNativeSpells))
+        throw std::out_of_range("Not an MM8 wand");
+    return engineSpell(kNativeSpells[index]).value();
 }
 
 } // namespace mm8

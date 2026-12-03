@@ -62,6 +62,7 @@
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8RosterRules.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8WorldSource.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
@@ -1983,7 +1984,8 @@ Duration Character::GetAttackRecoveryTime(bool attackUsesBow) const {
         weapon = inventory.functionalEntry(ITEM_SLOT_MAIN_HAND);
         if (weapon) {
             if (weapon->isWand() && engine->gameTitle() != GameTitle::MM6) {
-                weapon_recovery = pSpellDatas[spellForWand(weapon->itemId)].recovery_per_skill[MASTERY_NOVICE];
+                const SpellId wandSpell = engine->gameTitle() == GameTitle::MM8 ? mm8::spellForWand(weapon->itemId) : spellForWand(weapon->itemId);
+                weapon_recovery = pSpellDatas[wandSpell].recovery_per_skill[MASTERY_NOVICE];
             } else {
                 weapon_recovery = base_recovery_times_per_weapon_type[weapon->skill()]; // An MM6 wand is a Misc item, MM6.exe 0x481B45 reads no recovery for it.
             }
@@ -5108,7 +5110,14 @@ void Character::_42ECB5_CharacterAttacksActor() {
     } else if (wand_item_id != ITEM_NULL) {
         shooting_wand = true;
 
-        const SpellId wandSpell = engine->gameTitle() == GameTitle::MM6 ? mm6::wandSpell(wand_item_id) : spellForWand(wand_item_id);
+        SpellId wandSpell;
+        if (engine->gameTitle() == GameTitle::MM6) {
+            wandSpell = mm6::wandSpell(wand_item_id);
+        } else if (engine->gameTitle() == GameTitle::MM8) {
+            wandSpell = mm8::spellForWand(wand_item_id);
+        } else {
+            wandSpell = spellForWand(wand_item_id);
+        }
         const bool admitted = pushSpellOrRangedAttack(wandSpell, pParty->activeCharacterIndex(), WANDS_SKILL_VALUE, ON_CAST_CastViaWand);
         if (!admitted && engine->gameTitle() == GameTitle::MM7)
             return;

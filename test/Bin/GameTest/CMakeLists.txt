@@ -42,6 +42,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Presentation.cpp
         GameTests_MM8Sounds.cpp
         GameTests_MM8Spellbook.cpp
+        GameTests_MM8SpellSources.cpp
         GameTests_MM8TurnBased.cpp
         GameTests_MM8Recruitment.cpp
         GameTests_MM8Inn.cpp

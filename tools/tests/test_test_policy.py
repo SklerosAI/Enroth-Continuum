@@ -383,6 +383,7 @@ class EvidenceTests(unittest.TestCase):
             policy.run_checks(self.root, self.gated_plan(), args, policy.fingerprint(self.root, 'HEAD'))
         receipt = json.loads(args.receipt.read_text())
         self.assertEqual((receipt['passed'], receipt['verdict']), (True, 'passed-with-declared-conditional-skips'))
+        self.assertEqual([s['trigger'] for s in receipt['deferred']], ['Gated option code changes'])
         self.assertEqual(receipt['receipt_format'], policy.RECEIPT_FORMAT)
 
     def test_changed_gated_test_must_pass_in_an_enabled_selection(self):

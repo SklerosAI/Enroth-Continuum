@@ -237,12 +237,13 @@ GAME_TEST(MM8BankTempleProfile, DISABLED_WriteProfile) {
     EXPECT_EQ(reputation.adjacentDeltas(), tape(-1, -1, -1));
     const auto cast = std::ranges::find(clock, true, &Clock::second); // The clock stands still inside the Sanctum.
     ASSERT_NE(cast, clock.end());
-    const ServiceReceipt expected = writerContract(start, cast->first);
+    const Time observedCastTime = cast->first; // Saving records more frames and can invalidate tape iterators.
+    const ServiceReceipt expected = writerContract(start, observedCastTime);
     expectServices(liveReceipt(), expected);
     saveClassProfile(game, false);
     const ServiceReceipt written = savedReceipt("save000.mm8");
     expectServices(written, expected);
-    EXPECT_EQ(castTime(start, written), cast->first);
+    EXPECT_EQ(castTime(start, written), observedCastTime);
     EXPECT_EQ(ufs->read("saves/save000.mm8.bak").str(), before.str());
     EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
 }

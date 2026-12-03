@@ -6,6 +6,7 @@
 #include <string>
 
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8TransitionRules.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Tables/HouseTable.h"
@@ -55,6 +56,8 @@ std::array<std::string, 11> specialTransferMessageLocationNames = {
  * @return Index of special transfer message, 0 otherwise
  */
 int getSpecialTransferMessageIndex(std::string_view locationName) {
+    if (engine->gameTitle() == GameTitle::MM8)
+        return mm8::specialTransitionString(mm8::transitionRules(), locationName);
     for (unsigned i = 0; i < specialTransferMessageLocationNames.size(); ++i)
         if (ascii::noCaseEquals(locationName, specialTransferMessageLocationNames[i]))
             return i + 1;
@@ -163,6 +166,11 @@ void GUIWindow_Travel::Update() {
     }
 }
 
+static bool isMM8StillTransition(HouseId house) {
+    return engine->gameTitle() == GameTitle::MM8 && house != HOUSE_INVALID &&
+        houseTable[house].uAnimationID == mm8::transitionRules().stillAnimation;
+}
+
 //----- (00444839) --------------------------------------------------------
 GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, unsigned exit_pic_id, const MapDestination &destination, std::string_view locationName,
                                                      EvtContinuation continuation)
@@ -197,7 +205,7 @@ GUIWindow_IndoorEntryExit::GUIWindow_IndoorEntryExit(HouseId transitionHouse, ui
     // animation or special transfer message
     if (transitionHouse != HOUSE_INVALID || getSpecialTransferMessageIndex(locationName)) {
         // TODO(Nik-RE-dev): if message is special then no video when entering indoor?
-        if (!getSpecialTransferMessageIndex(locationName))
+        if (!getSpecialTransferMessageIndex(locationName) && !isMM8StillTransition(transitionHouse))
             pMediaPlayer->OpenHouseMovie(houseAnimation(houseTable[transitionHouse].uAnimationID).video_name, 1);
 
         std::string destMap = std::string(locationName);
@@ -242,13 +250,17 @@ void GUIWindow_IndoorEntryExit::Update() {
 
     render->DrawQuad2D(_dialogueBackground, {477, 0});
     render->DrawQuad2D(game_ui_evtnpc, {pNPCPortraits_x[0][0] - 4, pNPCPortraits_y[0][0] - 4});
-    render->DrawQuad2D(transition_ui_icon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});
+    if (engine->gameTitle() != GameTitle::MM8)
+        render->DrawQuad2D(transition_ui_icon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});
     if (game_ui_right_panel_frame)
         render->DrawQuad2D(game_ui_right_panel_frame, {468, 0});
+    if (engine->gameTitle() == GameTitle::MM8) // Native 0x4429D5 draws the icon after the full panel frame.
+        render->DrawQuad2D(transition_ui_icon, {pNPCPortraits_x[0][0], pNPCPortraits_y[0][0]});
     drawTransitionButtons();
 
     MapId map_id = engine->_currentLoadedMapId;
-    if (pMovie_Track || getSpecialTransferMessageIndex(_mapName)) {
+    if ((pMovie_Track || getSpecialTransferMessageIndex(_mapName) || isMM8StillTransition(static_cast<HouseId>(_transitionStringId))) &&
+        (engine->gameTitle() != GameTitle::MM8 || !_mapName.starts_with('0'))) {
         map_id = pMapTable->GetMapInfo(_mapName);
     }
 

@@ -359,6 +359,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Taverns.DISABLED_FoodPurchaseCapture" ||
                filter == "MM8Transport.DISABLED_PaidDepartureCapture" ||
                filter == "MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture" ||
+               filter == "MM8DungeonTravel.DISABLED_EntranceAndReturnCapture" ||
                filter == "MM8Rest.DISABLED_OrdinaryRestCapture" ||
                filter == "MM8Rest.DISABLED_EncounterCapture" ||
                filter == "MM8Rest.DISABLED_TerrainFoodCapture" ||

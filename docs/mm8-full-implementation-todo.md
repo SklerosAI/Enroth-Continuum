@@ -479,6 +479,9 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-17** Verify fresh-process load on both indoor/outdoor maps and after substantial multi-map progression.
 - [ ] **WORLD-18** Exercise actual dungeon entrance and exit interactions, confirmation/cancel paths, locked or
   quest-gated entrances, and return to the correct outdoor location and facing.
+  Visible unconditional vertical dialogs now pass original face input, pixel cancel/confirm, scripted destination
+  fields and loaded XY/facing checks. A prepared drained-lair entrance and return follow the original reload
+  script and still-image policy. Other conditional doors, changed-world states and walked acquisition remain open.
 - [ ] **WORLD-19** Exercise dungeon-to-dungeon passages, alternate entrances/exits and repeated entry/exit without
   resetting cleared rooms, rewards, doors or quest state outside native refill rules.
 - [ ] **WORLD-20** Verify travel time, rest/recovery, buffs, pursuers and autosave ordering at indoor/outdoor
@@ -730,6 +733,8 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 - [ ] **UI-07** Verify native rectangles, pressed/hover states, scrollbars, row counts, focus and text-entry limits.
   MM8 border and indoor-entry dialogs select native stacked localized controls. Border pixel input and inspected
   normal/hover frames pass. Other surfaces and complete pressed/focus behavior remain open.
+  Dungeon dialogs now select original special descriptions and still images. Their small picture draws after
+  the MM8 panel, with repeated native-pixel interior checks. Long-heading overlap and broader surfaces remain open.
 - [ ] **UI-08** Verify native save/load panels, slot headers, date/map text and any supported preview image.
 - [ ] **UI-09** Verify character keys, rebinding, hotkeys, text input, Escape/cancel and menu-to-world transitions.
 - [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.

@@ -449,6 +449,7 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 | MM8 | `MM8Currency.DISABLED_OffscreenCapture` |
 | MM8 | `MM8CreationScaling.DISABLED_PresentedWindowCapture` |
 | MM8 | `MM8BorderTravel.DISABLED_BorderOfferAndArrivalCapture` |
+| MM8 | `MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` |
 
 Ordinary `MakeFullScreenshot` captures read the internal render canvas, not the final scaled window.
 `MM8CreationScaling.DISABLED_PresentedWindowCapture` separately reads the final OpenGL backbuffer before swap.
@@ -466,6 +467,13 @@ batch before running it. Its ordinary-file counterparts are the exact headless f
 `MM8BorderTravel.DISABLED_ReadBorderDepartureProfile`, through the existing marked disposable-profile guard.
 The writer creates a departure autosave and an ordinary arrival checkpoint. The fresh reader menu-loads the
 autosave, observes the reoffered border and cancels without consuming resources or changing saved bytes.
+
+`MM8DungeonTravel.DISABLED_EntranceAndReturnCapture` uses `MM8_DUNGEON_CAPTURE_STEM` for five frames:
+`special-entrance`, `still-entrance`, `still-side`, `return-offer` and `returned`. Reserve all five before running.
+Its modal picture check reads eight rendered frames per view against opaque native source pixels at the original
+portrait coordinates. It excludes the upper 16 image rows, which long native headings can overlap. The side
+camera is an explicit fixture for distinguishing a close entrance surface from a missing world. The selected
+profile is RAM-only. Ordinary-file durability uses the existing three-phase `MM8SessionPersistence` profile gate.
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,

@@ -1353,6 +1353,38 @@ All 465 regular MM8 tests, 1,956 unit tests, 29 MM7 controls and 20 MM6 controls
 changed-line clang-tidy pass. Installed apps and live profiles are unchanged. The reported character-creation
 alignment still needs owner/platform comparison.
 
+## Native dungeon confirmations and placement
+
+MM8 dungeon confirmations use their original special-destination table and still-image animation marker. The
+native table preserves its unused row so later descriptions keep their correct indexes. Destination titles follow
+the still-image rule, same-map dialogs retain the current name and the small native picture draws after the MM8
+panel frame. MM7's indoor script corrections no longer rewrite MM8 coordinates or act on a stale indoor filename
+while the party is outdoors. The reproduced high exit placement now retains the original MM8 height.
+
+Actual Space or picked mouse input covers all 100 visible unconditional vertical dungeon dialogs in the prepared
+native quest state. Thirteen are special-description instances. Pixel-position cancel/confirm checks preserve
+food and gold and add no travel days. Window destinations retain authored XYZ, yaw, pitch and vertical speed.
+Loaded arrivals retain XY, yaw and pitch. These controls do not establish every sector, height or fall-start state.
+A separate drained-lair progression fixture runs the original reload script, verifies its still-image dialog and
+completes an entrance/exit round trip through ordinary input.
+
+Door, arrival and camera placement, zeroed motion, the drained-lair progression bit and damage protection are
+explicit fixtures. The native delivery quest recruits the second occupied member. Conditional doors, other
+changed-world states, natural acquisition and walked campaign chains remain open.
+
+Five inspected hidden frames show special and still-image entrances, a side camera, an exit offer and the returned
+outdoor location. Native picture interiors match their source pixels in 32 rendered modal frames. The upper edge
+under long native headings is outside that pixel check. A close entrance surface can fill the viewport, while the
+side-camera fixture verifies the surrounding world. These captures use the native canvas rather than proving
+fullscreen, Retina or physical Mac input.
+
+All 475 regular MM8 tests, 1,960 units, 34 MM7 controls and 24 MM6 controls pass without skips. The 137 disabled
+MM8 cases stay outside the regular suite. The enabled capture and existing three-process ordinary-file native
+profile gate pass. The profile gate covers dungeon/chest continuation, autosave refusal, reload, resave and retained
+verification. Its last phase leaves primary and backup bytes unchanged. Style and changed-line clang-tidy pass.
+The installed MM8 helper is unchanged and live profiles are not used. Complete campaign and installed-display
+acceptance remain open.
+
 ## Native outdoor border travel
 
 MM8 foot borders now read their own destination, time and arrival tables instead of MM7's map graph. All 28
@@ -1531,6 +1563,10 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Native transition rules](../src/Engine/MM8/MM8TransitionRules.h),
+  [transition UI](../src/GUI/UI/UITransition.cpp), [script placement](../src/Engine/Evt/EvtInterpreter.cpp),
+  [dungeon input and pixel controls](../test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp),
+  [native profile continuation](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
 - [Outdoor border dispatch](../src/Engine/Graphics/Outdoor.cpp),
   [native border tables](../src/Engine/MM8/MM8TravelRules.h),
   [arrival markers](../src/Engine/PartyPlacement.cpp), [transition controls](../src/GUI/UI/UITransition.cpp),

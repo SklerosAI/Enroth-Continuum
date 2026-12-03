@@ -1214,7 +1214,8 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
         {
             if (ir.data.move_map_descr.house_id != HOUSE_INVALID || ir.data.move_map_descr.exit_pic_id) {
                 // TODO(pskelton): Fix #1890 this should be a data mod
-                if (engine->_indoor->filename == "d20.blv" && _context.eventId == 501)
+                if (engine->gameTitle() == GameTitle::MM7 && uCurrentlyLoadedLevelType == LEVEL_INDOOR &&
+                    engine->_indoor->filename == "d20.blv" && _context.eventId == 501)
                     ir.data.move_map_descr.z = 3088;
 
                 pDialogueWindow = std::make_unique<GUIWindow_IndoorEntryExit>(ir.data.move_map_descr.house_id, ir.data.move_map_descr.exit_pic_id,
@@ -1223,12 +1224,14 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
             }
 
             // TODO(pskelton): Fix #2117 this should be a data mod
-            if (engine->_indoor->filename == "d25.blv" && _context.eventId == 451 && ir.step == 1)
+            if (engine->gameTitle() == GameTitle::MM7 && uCurrentlyLoadedLevelType == LEVEL_INDOOR &&
+                engine->_indoor->filename == "d25.blv" && _context.eventId == 451 && ir.step == 1)
                 ir.str = "out06.odm";
 
             // TODO(pskelton): Fix #2117 this should be a data mod - the RandomGoTo targets fall through into each
             //                 other, only the first one should run.
-            if (engine->_indoor->filename == "d25.blv" && _context.eventId == 451 && engine->_pendingTransition)
+            if (engine->gameTitle() == GameTitle::MM7 && uCurrentlyLoadedLevelType == LEVEL_INDOOR &&
+                engine->_indoor->filename == "d25.blv" && _context.eventId == 451 && engine->_pendingTransition)
                 break;
 
             MapDestination destination = moveToMapDestination(ir);
@@ -1679,9 +1682,9 @@ EvtFlow EvtInterpreter::executeInstruction(EvtInstruction ir) {
                     pParty->pPickedItem.itemId, static_cast<ItemId>(ir.data.variable_descr.value),
                     pParty->hasActiveCharacter() ? pParty->activeCharacterIndex() : -1);
                 if (removal) {
-                    if (removal->kind == mm8::EventItemRemovalKind::HELD)
+                    if (removal->kind == mm8::EventItemRemovalKind::HELD) {
                         pParty->takeHoldingItem();
-                    else {
+                    } else {
                         auto &inventory = pParty->pCharacters[removal->occupiedSlot].inventory;
                         (void)inventory.take(inventory.entry(removal->recordIndex));
                     }

@@ -156,6 +156,20 @@ Their positions are stacked at `(516, 391)` and `(516, 431)`. The shared transit
 only for MM8, preserving MM6's separate dialog and MM7's side-by-side controls. See
 [border and arrival controls](../test/Bin/GameTest/GameTests_MM8BorderTravel.cpp).
 
+MM8's indoor confirmation lookup at `0x4425C4` scans 14 filename pointers at `0x4F90DC`. The source
+[transition rules](../src/Engine/MM8/MM8TransitionRules.h) retain the placeholder at native index 6. The constructor
+increments a found index for its one-based transition-text row. Unknown filenames use the ordinary house/leave
+policy rather than MM7's unrelated special-map list. The constructor's comparison at `0x442611` supplies the
+house-animation marker for a still image. Such entries and special destinations skip house movies. Same-map
+filename `0` retains the current title. The update at `0x4429D5` draws the small picture after the full panel frame.
+
+MM7's script corrections for its `d20` exit and `d25` random route are scoped to MM7 indoor execution in
+[EvtInterpreter.cpp](../src/Engine/Evt/EvtInterpreter.cpp). An MM8 event keeps its original placement even when
+its filename or event number coincides with MM7's, or a previous indoor filename remains cached outdoors.
+[Dungeon controls](../test/Bin/GameTest/GameTests_MM8DungeonTravel.cpp) exercise authored input and fields with
+explicit map/door/camera and progression fixtures. They do not establish natural acquisition or all changed-world
+connections.
+
 `mm8::decodeSpellPresentation` in [MM8SpellRules.h](../src/Engine/MM8/MM8SpellRules.h) reads spell sounds and sprite
 objects by MM8 spell number, as the monster spell routine (`0x404E2F`) and the cast queue (`0x42685F`) index them, so a
 consumer looks them up by MM8 number, not through `mm8::engineSpell`. By number they equal MM7's for spells 1 to 99.

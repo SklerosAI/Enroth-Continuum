@@ -1,0 +1,14 @@
+name: Test policy
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check regression policy guard and agent entrypoints
+        run: python3 -B tools/tests/test_test_policy.py

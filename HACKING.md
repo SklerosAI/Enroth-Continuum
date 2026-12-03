@@ -151,6 +151,10 @@ Our basic guidelines for code organization are:
 
 ## Testing
 
+For local agent regression scheduling, follow [the required test policy](docs/testing.md#required-regression-cadence)
+and [the regular-suite guard](tools/test_policy.py). The commands below describe framework capabilities, not a
+requirement to run every suite after each change.
+
 We strive for a good test coverage of the project, and while we're not there yet, the current policy is to add tests for all the bugs we fix, as long as the fix is testable. E.g. graphical glitches are generally very hard to test, but we have the infrastructure to test game logic and small isolated classes.
 
 Tests in OpenEnroth fall into two categories:

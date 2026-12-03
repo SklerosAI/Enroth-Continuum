@@ -440,3 +440,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 creation passes final-backbuffer scaling and window-coordinate input in five hidden window modes, with the installed helper unchanged.
 - 2026-12-03: MM8 native foot borders, arrival markers, departure motion and stacked transition controls pass all declared edges, fresh-process autosave checks and shared-title controls.
 - 2026-12-03: MM8 dungeon dialogs use native text/still-image rules and preserve script placement, with visible-door input, rendered picture and fresh-profile continuation controls.
+- 2026-12-03: Local regression policy gains a guarded batch/checkpoint runner, required shared-title controls and data-free CI enforcement checks.

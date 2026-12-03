@@ -8,9 +8,23 @@ This repository is a fork of [OpenEnroth](https://github.com/OpenEnroth/OpenEnro
 
 For parallel work, read `docs/agent-workflow.md` and run `git worktree list` before editing. `master` is neutral integration. `codex/mm7` is the single continuing MM7 branch and `ECv0.1.0` and `ECv0.1.1` are the fixed MM7 release tags. MM6 lanes integrate into `claude/mm6`. Use temporary branches and worktrees for concurrent changes, then consolidate verified work into the title's branch and remove the temporary checkouts and refs at round end. `mm8-isolated-runtime` is reserved, not an implemented MM8 runtime. Coordinate file ownership through lane branch names and the local `agent_comms/live/` mailbox, and leave active Claude MM6 worktrees alone.
 
-For a resumed task, start with the title's status page, `docs/mm7-status.md` or `docs/mm6-campaign-status.md`, and `docs/open-questions.md`. Then open only the source, tests and docs page for the named gate. Docs pages are references, not a required full reread. Run focused checks for local edits and the full chain at transaction milestones. Use the MM7 controls after shared-core changes, see `docs/testing.md`.
+For a resumed task, start with the title's status page, `docs/mm7-status.md` or `docs/mm6-campaign-status.md`, and
+`docs/open-questions.md`. Then open only the source, tests and docs page for the named gate. Docs pages are
+references, not a required full reread. Follow the required regression cadence and guard in `docs/testing.md`. Full
+chains belong to affected transaction/campaign milestones.
 
 Temporary parallel worktrees may exceed the old five-per-title and ten-total caps. Maintain at least 10 GB free disk space. At round end, keep one branch and one worktree per title. Preserve uncommitted changes, local-only commits and ignored private files before retiring temporary checkouts. Keep branch refs until their work is merged or judged equivalent, then retire temporary refs. Never merge an experimental branch merely to free space. Prefer Codex's worktree archive action for managed worktrees when it is available.
+
+## Testing policy
+
+Agents MUST follow `docs/testing.md#required-regression-cadence` and use `tools/test_policy.py` for local regular
+C++ unit/game regression rounds. Batch 3–4 coherent steps, then run focused checks. Isolated MM8 work requires no
+unrelated MM6/MM7 reruns. Shared changes require the three MM7 baseline controls and relevant affected-title tests.
+Full suites belong to meaningful shared-runtime integration or final-candidate checkpoints. Campaign/save gates
+follow the affected transaction boundary. Do not invoke broad `Run_*` targets or regular binaries directly to bypass
+the guard. Existing specialized capture/profile/campaign runners retain their safety checks and the same cadence.
+A short task, failure or ABI/save issue needs a recorded reason for an earlier check. Report deferred checks and
+their next trigger. Documentation, storage inspection and tooling changes do not trigger gameplay suites.
 
 ## App replacement policy
 

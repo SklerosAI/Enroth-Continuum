@@ -3,6 +3,7 @@
 #include <string>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -101,14 +102,14 @@ void GUIWindow_Spellbook::openSpellbookPage(MagicSchool page) {
     onCloseSpellBookPage();
     pParty->activeCharacter().lastOpenedSpellbookPage = page;
     openSpellbook();
-    pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
+    pAudioPlayer->playUISound(vrng->randomBool() ? INTERFACE_SOUND_TURN_PAGE_DOWN : INTERFACE_SOUND_TURN_PAGE_UP);
 }
 
 void GUIWindow_Spellbook::openMM8SpellbookPage(int page) {
     onCloseSpellBookPage();
     pParty->activeCharacter().mm8SpellbookPage = page;
     openSpellbook();
-    pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
+    pAudioPlayer->playUISound(vrng->randomBool() ? INTERFACE_SOUND_TURN_PAGE_DOWN : INTERFACE_SOUND_TURN_PAGE_UP);
 }
 
 void GUIWindow_Spellbook::openSpellbook() {

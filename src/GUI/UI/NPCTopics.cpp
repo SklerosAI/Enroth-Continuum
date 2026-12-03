@@ -41,6 +41,7 @@
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Data/HouseEnumFunctions.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Tables/ItemTable.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Evt/MM6NpcEventState.h"

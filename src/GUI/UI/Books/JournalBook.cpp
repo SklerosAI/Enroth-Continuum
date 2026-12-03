@@ -2,6 +2,7 @@
 #include <string>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"
 

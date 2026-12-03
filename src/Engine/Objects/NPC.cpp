@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/Graphics/Indoor.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -206,7 +207,7 @@ int UseNPCSkill(NpcProfession profession, int id) {
         case NPC_PROFESSION_WIND_MASTER: {
             if (uCurrentlyLoadedLevelType == LEVEL_INDOOR) {
                 engine->_statusBar->setEvent(LSTR_CAN_NOT_CAST_FLY_INDOORS);
-                pAudioPlayer->playUISound(SOUND_fizzle);
+                pAudioPlayer->playUISound(INTERFACE_SOUND_FIZZLE);
             } else {
                 // Spell power was changed to 0 because it does not have meaning for this buff
                 pParty->pPartyBuffs[PARTY_BUFF_FLY]

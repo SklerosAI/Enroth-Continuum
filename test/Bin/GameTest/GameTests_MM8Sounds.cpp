@@ -1,7 +1,9 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
+#include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
@@ -15,12 +17,16 @@
 #include "Utility/Exception.h"
 
 static constexpr SoundId kMM8Gold = static_cast<SoundId>(133); // MM8's "gold01".
+static constexpr SoundId kMM8Fizzle = static_cast<SoundId>(136); // MM8's "fizzle".
+static constexpr SoundId kMM8TurnPageUp = static_cast<SoundId>(137); // MM8's "TurnPageU".
+static constexpr SoundId kMM8TurnPageDown = static_cast<SoundId>(138); // MM8's "TurnPageD".
 static constexpr SoundId kMM8EndTurnBased = static_cast<SoundId>(139); // MM8's "batlleen".
 static constexpr SoundId kMM8StartTurnBased = static_cast<SoundId>(140); // MM8's "batllest".
 static constexpr SoundId kMM8OpenChest = static_cast<SoundId>(141); // MM8's "openchest0101".
 static constexpr SoundId kMM8OpenBook = static_cast<SoundId>(163); // MM8's "openbook".
 static constexpr SoundId kMM8CloseBook = static_cast<SoundId>(164); // MM8's "closebook".
 static constexpr SoundId kMM8AlarmBell = static_cast<SoundId>(200); // MM8's "Alarm Bell 1b", MM7's gold01 number.
+static constexpr SoundId kMM8Quest = static_cast<SoundId>(205); // MM8's "quest", MM7's TurnPageD number.
 
 static HouseId firstMapTemple() {
     for (auto trigger : engine->_localEventMap.enumerateTriggers(EVENT_SpeakInHouse)) {
@@ -46,6 +52,63 @@ static AccessibleVector<SoundId> turnBasedCues(const TestMultiTape<SoundId> &sou
     return sounds.flatten().filter([](SoundId id) {
         return id == kMM8StartTurnBased || id == kMM8EndTurnBased || id == SOUND_StartTurnBasedMode || id == SOUND_EndTurnBasedMode;
     });
+}
+
+static void createVampireHero(EngineController &game) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_VAMPIRE; ++face) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_VAMPIRE);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
+        const int before = CharacterCreation_GetUnspentAttributePointCount();
+        for (Attribute stat : allStatAttributes()) {
+            game.pressGuiButton(fmt::format("PartyCreation_Plus{}", std::to_underlying(stat)));
+            game.tick();
+            if (CharacterCreation_GetUnspentAttributePointCount() < before)
+                break;
+        }
+        ASSERT_LT(CharacterCreation_GetUnspentAttributePointCount(), before);
+    }
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    game.tick(12);
+    if (current_screen_type == SCREEN_NPC_DIALOGUE) { // The first map greets the party.
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static void askToQuit(EngineController &game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("GameMenu_Quit");
+    game.tick();
+}
+
+static AccessibleVector<SoundId> pageTurns(const TestMultiTape<SoundId> &sounds) {
+    return sounds.flatten().filter([](SoundId id) {
+        return id == kMM8TurnPageUp || id == kMM8TurnPageDown || id == SOUND_TurnPage1 || id == SOUND_TurnPage2;
+    });
+}
+
+static AccessibleVector<SoundId> questChimes(const TestMultiTape<SoundId> &sounds) {
+    return sounds.flatten().filter([](SoundId id) { return id == kMM8Quest || id == SOUND_quest; });
 }
 
 GAME_TEST(MM8Sounds, TempleDonationPlaysTheCoinSound) {
@@ -122,6 +185,49 @@ GAME_TEST(MM8Sounds, RawSoundIdApiContractKeepsNativeIds) {
     EXPECT_MISSES(sounds.flatten(), kMM8Gold);
 }
 
+GAME_TEST(MM8Sounds, SpellbookTabTurnsThePage) {
+    // MM8 played its death or quest sample instead of a page turn when a spellbook tab opened a page.
+    createVampireHero(game);
+    auto page = charTapes.custom(0, [](const Character &character) { return character.mm8SpellbookPage; });
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.pressGuiButton("SpellBook_School10"); // The Vampire page.
+    game.tick();
+    EXPECT_EQ(page, tape(0, 10));
+    const AccessibleVector<SoundId> turns = pageTurns(sounds);
+    ASSERT_EQ(turns.size(), 1u);
+    EXPECT_CONTAINS(tape(kMM8TurnPageUp, kMM8TurnPageDown), turns.front()); // The page sound is a coin flip.
+}
+
+GAME_TEST(MM8Sounds, ClearingTheQuickSpellPlaysTheFizzle) {
+    // MM8 played an unrelated sample instead of the fizzle when the quick spell button cleared the quick spell.
+    createVampireHero(game);
+    auto quickSpell = charTapes.custom(0, [](const Character &character) { return character.uQuickSpell; });
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    EXPECT_EQ(quickSpell, tape(SPELL_NONE));
+    EXPECT_EQ(sounds.flatten().filter([](SoundId id) { return id == kMM8Fizzle || id == SOUND_fizzle; }), tape(kMM8Fizzle));
+}
+
+GAME_TEST(MM8Sounds, QuitConfirmationPlaysTheQuestChime) {
+    // MM8 asked the player to confirm quitting in silence, because it has no sample at MM7's quest chime number.
+    createClassProfileHero(game);
+    auto screen = tapes.screen();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    askToQuit(game);
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
+    EXPECT_EQ(questChimes(sounds), tape(kMM8Quest));
+}
+
 GAME_TEST(MM7InterfaceSounds, TurnBasedTogglePlaysTheVanillaCues) {
     // MM7 plays its own turn-based cues, not the ids MM8 moved them to.
     game.startNewGame();
@@ -132,4 +238,15 @@ GAME_TEST(MM7InterfaceSounds, TurnBasedTogglePlaysTheVanillaCues) {
     enterAndLeaveTurnBasedMode(game);
     EXPECT_EQ(turnBased, tape(false, true, false));
     EXPECT_EQ(turnBasedCues(sounds), tape(SOUND_StartTurnBasedMode, SOUND_EndTurnBasedMode));
+}
+
+GAME_TEST(MM7InterfaceSounds, QuitConfirmationPlaysTheVanillaChime) {
+    // MM7 plays its own quest chime when asking to confirm quitting, not the id MM8 moved it to.
+    game.startNewGame();
+    auto screen = tapes.screen();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    askToQuit(game);
+    EXPECT_EQ(screen, tape(SCREEN_GAME, SCREEN_MENU));
+    EXPECT_EQ(questChimes(sounds), tape(SOUND_quest));
 }

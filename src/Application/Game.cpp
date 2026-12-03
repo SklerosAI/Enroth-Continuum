@@ -23,6 +23,7 @@
 #include "Engine/Interaction.h"
 #include "Engine/Data/AwardEnums.h"
 #include "Engine/Data/HouseEnumFunctions.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/DecalBuilder.h"
 #include "Engine/Graphics/ParticleEngine.h"
@@ -1377,7 +1378,7 @@ void Game::processQueuedMessages() {
                 if (spellbookSelectedSpell == SPELL_NONE || spellbookSelectedSpell == character->uQuickSpell) {
                     character->uQuickSpell = SPELL_NONE;
                     spellbookSelectedSpell = SPELL_NONE;
-                    pAudioPlayer->playUISound(SOUND_fizzle);
+                    pAudioPlayer->playUISound(INTERFACE_SOUND_FIZZLE);
                     continue;
                 }
                 pParty->activeCharacter().uQuickSpell = spellbookSelectedSpell;
@@ -1405,7 +1406,7 @@ void Game::processQueuedMessages() {
                     }
                 }
                 if (!skill_count) {
-                    pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
+                    pAudioPlayer->playUISound(vrng->randomBool() ? INTERFACE_SOUND_TURN_PAGE_DOWN : INTERFACE_SOUND_TURN_PAGE_UP);
                 } else {
                     if (keyboardInputHandler->IsSpellBackcycleToggled()) {
                         --uAction;
@@ -1577,7 +1578,7 @@ void Game::processQueuedMessages() {
                     character->setSkillValue(skill, CombinedSkillValue::increaseLevel(skillValue));
                     character->uSkillPoints -= cost;
                     character->playReaction(SPEECH_SKILL_INCREASE);
-                    pAudioPlayer->playUISound(SOUND_quest);
+                    pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
                 } else {
                     engine->_statusBar->setEvent(LSTR_YOU_HAVE_ALREADY_MASTERED_THIS_SKILL);
                 }

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Image.h"
@@ -217,7 +218,7 @@ void pressMM8SpellbookTab() {
     }
 
     if (pages.empty()) {
-        pAudioPlayer->playUISound(vrng->randomBool() ? SOUND_TurnPage2 : SOUND_TurnPage1);
+        pAudioPlayer->playUISound(vrng->randomBool() ? INTERFACE_SOUND_TURN_PAGE_DOWN : INTERFACE_SOUND_TURN_PAGE_UP);
         return;
     }
 

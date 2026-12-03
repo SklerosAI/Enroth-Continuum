@@ -5,6 +5,7 @@
 #include "Engine/Timer.h"
 #include "Engine/Pid.h"
 #include "Engine/Engine.h"
+#include "Engine/Data/InterfaceSound.h"
 
 #include "Engine/Graphics/TurnBasedOverlay.h"
 

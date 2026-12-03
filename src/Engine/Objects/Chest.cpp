@@ -15,6 +15,7 @@
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Tables/DecorationTable.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Graphics/Outdoor.h"

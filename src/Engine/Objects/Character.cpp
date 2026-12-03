@@ -22,6 +22,7 @@
 #include "Engine/EngineCallObserver.h"
 #include "Engine/AssetsManager.h"
 #include "Engine/Data/AwardEnums.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Spells/MM8Cannon.h"
@@ -4213,7 +4214,7 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             spell_fx_renderer->SetPlayerBuffAnim(SPELL_QUEST_COMPLETED, targetCharacter);
             //v5 = Pid(OBJECT_Character, player_num + 49);
             //pAudioPlayer->playSound(SOUND_quest, v5);
-            pAudioPlayer->playUISound(SOUND_quest);
+            pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
             engine->_statusBar->setEvent(LSTR_2_SKILL_POINTS);
             playerAffected->uSkillPoints += 2;
         } else if (pParty->pPickedItem.itemId == ITEM_TEMPLE_IN_A_BOTTLE) {

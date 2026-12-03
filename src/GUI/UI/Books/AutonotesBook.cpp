@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/Localization.h"
 #include "Engine/Party.h"

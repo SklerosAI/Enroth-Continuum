@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/Graphics/Outdoor.h"

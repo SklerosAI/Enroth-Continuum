@@ -147,41 +147,6 @@ enum class SoundId {
 };
 using enum SoundId;
 
-/**
- * Interface cues that MM8 renumbered. Callers name the cue and `AudioPlayer` picks the title's sound id, so a raw
- * `SoundId` passed to playback is always a native id.
- */
-enum class InterfaceSound {
-    INTERFACE_SOUND_GOLD,
-    INTERFACE_SOUND_START_TURN_BASED,
-    INTERFACE_SOUND_END_TURN_BASED,
-    INTERFACE_SOUND_OPEN_CHEST,
-    INTERFACE_SOUND_DRINK,
-    INTERFACE_SOUND_EAT,
-    INTERFACE_SOUND_OPEN_BOOK,
-    INTERFACE_SOUND_CLOSE_BOOK,
-};
-using enum InterfaceSound;
-
-/**
- * @param sound                         Interface cue.
- * @return                              The cue's sound id in MM6 and MM7.
- */
-constexpr SoundId vanillaInterfaceSound(InterfaceSound sound) {
-    switch (sound) {
-    case INTERFACE_SOUND_GOLD: return SOUND_gold01;
-    case INTERFACE_SOUND_START_TURN_BASED: return SOUND_StartTurnBasedMode;
-    case INTERFACE_SOUND_END_TURN_BASED: return SOUND_EndTurnBasedMode;
-    case INTERFACE_SOUND_OPEN_CHEST: return SOUND_openchest0101;
-    case INTERFACE_SOUND_DRINK: return SOUND_drink;
-    case INTERFACE_SOUND_EAT: return SOUND_eat;
-    case INTERFACE_SOUND_OPEN_BOOK: return SOUND_openbook;
-    case INTERFACE_SOUND_CLOSE_BOOK: return SOUND_closebook;
-    }
-    assert(false);
-    return SOUND_Invalid;
-}
-
 inline SoundId doorClosedSound(SoundId doorSound) {
     assert(doorSound == SOUND_wood_door0101 || doorSound == SOUND_wood_door0201 || doorSound == SOUND_wood_door0301 ||
            doorSound == SOUND_wood_door0401 || doorSound == SOUND_wood_door0501 || doorSound == SOUND_stone_door0101 ||

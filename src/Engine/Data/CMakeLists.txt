@@ -25,6 +25,7 @@ set(ENGINE_DATA_HEADERS
         HouseEnumFunctions.h
         HouseEnums.h
         IconFrameData.h
+        InterfaceSound.h
         ItemData.h
         MapData.h
         ObjectData.h

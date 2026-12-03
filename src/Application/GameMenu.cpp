@@ -8,6 +8,7 @@
 #include "Game.h"
 
 #include "Engine/AssetsManager.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8RosterAdmission.h"
 #include "Engine/EngineGlobals.h"
@@ -68,7 +69,7 @@ void Game_StartNewGameWhilePlaying(bool force_start) {
         engine->_statusBar->clearAll();
     } else {
         engine->_statusBar->setEvent(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_START_A_NEW);
-        pAudioPlayer->playUISound(SOUND_quest);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
         confirmationState = CONFIRM_NEW_GAME;
     }
 }
@@ -84,7 +85,7 @@ void Game_QuitGameWhilePlaying(bool force_quit) {
         engine->_statusBar->clearAll();
     } else {
         engine->_statusBar->setEvent(LSTR_ARE_YOU_SURE_CLICK_AGAIN_TO_QUIT);
-        pAudioPlayer->playUISound(SOUND_quest);
+        pAudioPlayer->playUISound(INTERFACE_SOUND_QUEST);
         confirmationState = CONFIRM_QUIT;
     }
 }

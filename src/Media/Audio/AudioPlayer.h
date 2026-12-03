@@ -18,6 +18,8 @@
 #include "SoundList.h"
 #include "Library/Snd/SndReader.h"
 
+enum class InterfaceSound;
+
 class AudioPlayer {
  public:
     AudioPlayer() = default;

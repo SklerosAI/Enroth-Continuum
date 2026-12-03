@@ -4,6 +4,7 @@
 #include <bit>
 #include <cstdint>
 
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Overlays.h"

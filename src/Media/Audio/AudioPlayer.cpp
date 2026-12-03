@@ -19,6 +19,7 @@
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/EngineCallObserver.h"
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/MM8/MM8Sounds.h"
 
 #include "GUI/GUIWindow.h"
@@ -200,7 +201,7 @@ void AudioPlayer::resumeSounds() {
 
 void AudioPlayer::playArcomageSound(SoundId id) {
     if (engine->gameTitle() != GameTitle::MM6) {
-        playUISound(id);
+        playUISound(engine->gameTitle() == GameTitle::MM8 ? mm8::nativeArcomageSound(id) : id);
         return;
     }
     if (!bPlayerReady || !_arcomageSoundArchive.isOpen())

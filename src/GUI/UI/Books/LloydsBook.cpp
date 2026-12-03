@@ -1,5 +1,6 @@
 #include <string>
 
+#include "Engine/Data/InterfaceSound.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/Renderer.h"
@@ -142,7 +143,7 @@ void GUIWindow_LloydsBook::Update() {
 
 void GUIWindow_LloydsBook::flipButtonClicked(bool isRecalling) {
     _recallingBeacon = isRecalling;
-    pAudioPlayer->playUISound(_recallingBeacon ? SOUND_TurnPage2 : SOUND_TurnPage1);
+    pAudioPlayer->playUISound(_recallingBeacon ? INTERFACE_SOUND_TURN_PAGE_DOWN : INTERFACE_SOUND_TURN_PAGE_UP);
 }
 
 void GUIWindow_LloydsBook::hintBeaconSlot(int beaconId) {

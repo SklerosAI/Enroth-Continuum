@@ -5,6 +5,8 @@
 #include "Testing/Unit/MM8TestData.h"
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/Data/InterfaceSound.h"
+#include "Engine/Data/SoundEnums.h"
 #include "Engine/GameTitle.h"
 #include "Engine/MM8/MM8Sounds.h"
 #include "Engine/Snapshots/TableSerialization.h"
@@ -19,6 +21,26 @@ static constexpr std::pair<InterfaceSound, std::string_view> kCueSamples[] = {
     {INTERFACE_SOUND_EAT, "eat"},
     {INTERFACE_SOUND_OPEN_BOOK, "openbook"},
     {INTERFACE_SOUND_CLOSE_BOOK, "closebook"},
+    {INTERFACE_SOUND_TURN_PAGE_UP, "TurnPageU"},
+    {INTERFACE_SOUND_TURN_PAGE_DOWN, "TurnPageD"},
+    {INTERFACE_SOUND_FIZZLE, "fizzle"},
+    {INTERFACE_SOUND_QUEST, "quest"},
+};
+
+static constexpr std::pair<SoundId, std::string_view> kArcomageSamples[] = {
+    {SOUND_bricks_down, "bricks down"},
+    {SOUND_bricks_up, "bricks up"},
+    {SOUND_damage, "damage"},
+    {SOUND_deal, "deal"},
+    {SOUND_defeat, "defeat"},
+    {SOUND_querry_up, "quarry up"},
+    {SOUND_querry_down, "quarry down"},
+    {SOUND_shuffle, "shuffle"},
+    {SOUND_title, "title"},
+    {SOUND_tower_up, "tower up"},
+    {SOUND_typing, "typing"},
+    {SOUND_victory, "victory"},
+    {SOUND_wall_up, "wall up"},
 };
 
 UNIT_TEST(MM8Sounds, InterfaceCuesKeepTheirSamples) {
@@ -41,3 +63,20 @@ UNIT_TEST(MM8Sounds, InterfaceCuesKeepTheirSamples) {
     EXPECT_EQ(alarm->name, "Alarm Bell 1b");
 }
 
+UNIT_TEST(MM8Sounds, ArcomageSoundsKeepTheirSamples) {
+    // MM8 Arcomage played MM7's numbers, so the title fanfare rang MM8's victory sample.
+    const std::unique_ptr<MM8TestData> data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+
+    SoundList sounds;
+    deserialize(data->textData("dsounds.bin"), &sounds, GameTitle::MM8);
+    for (auto [sound, name] : kArcomageSamples) {
+        const SoundInfo *mm7Number = sounds.soundInfo(sound);
+        EXPECT_TRUE(!mm7Number || mm7Number->name != name) << name;
+        const SoundInfo *native = sounds.soundInfo(mm8::nativeArcomageSound(sound));
+        ASSERT_NE(native, nullptr) << name;
+        EXPECT_EQ(native->name, name);
+    }
+    EXPECT_EQ(sounds.soundInfo(SOUND_title)->name, "victory");
+}

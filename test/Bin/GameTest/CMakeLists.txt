@@ -43,6 +43,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8CharacterUI.cpp
         GameTests_MM8Paperdoll.cpp
         GameTests_MM8PartyDeath.cpp
+        GameTests_MM8PartyDeathProfile.cpp
         GameTests_MM8MasteryTraining.cpp
         GameTests_MM8Arena.cpp
         GameTests_MM8Currency.cpp

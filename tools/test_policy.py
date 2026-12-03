@@ -71,7 +71,8 @@ def runtime_excluded(path):
 
 def manifest(value):
     """
-    Digest the names, sizes and modification times under a data or setting path.
+    Digest the names, sizes and modification times under a data or setting path. Contents are not read, so a
+    rewrite that keeps size and modification time goes unnoticed.
 
     @param value                        File or directory path.
     @return                             Hex digest of the tree's metadata.
@@ -298,7 +299,7 @@ def data_paths(args):
     return {t: str(Path(getattr(args, t + '_data')).resolve()) for t in sorted(TITLES) if getattr(args, t + '_data', None)}
 
 
-def data_identity(check, args):
+def data_metadata(check, args):
     """Digest every data folder the child sees and every path-valued setting it is given."""
     values = {t + '_data': p for t, p in data_paths(args).items()}
     values.update({k: v for k, v in check.get('env', {}).items() if os.path.isabs(v)})
@@ -342,7 +343,7 @@ def reuse(donors, check, binary_digest, identity, data, root):
     @param check                        Current selection.
     @param binary_digest                Current hash of the binary the selection runs.
     @param identity                     Current runtime identity of the source tree.
-    @param data                         Current data identity of the selection.
+    @param data                         Current data metadata digests of the selection.
     @param root                         Repository root.
     @return                             Entry fields to reuse or None, and why each candidate was refused.
     """
@@ -363,7 +364,7 @@ def reuse(donors, check, binary_digest, identity, data, root):
                 refusals.append(f'{label} tested different source')
             elif old.get('binary_sha256') != binary_digest:
                 refusals.append(f'{label} tested a different binary')
-            elif old.get('data_identity') != data:
+            elif old.get('data_metadata') != data:
                 refusals.append(f'{label} used different data or settings')
             else:
                 try:
@@ -403,9 +404,9 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
             data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
             if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
                 raise ValueError(f'provide --{check["title"]}-data or the title data environment variable')
-            entry = {'selection': check, 'binary_sha256': digest, 'data_identity': data_identity(check, args), 'passed': False}
+            entry = {'selection': check, 'binary_sha256': digest, 'data_metadata': data_metadata(check, args), 'passed': False}
             report['checks'].append(entry)
-            reused, refusals = reuse(donors, check, digest, report['runtime_identity'], entry['data_identity'], root)
+            reused, refusals = reuse(donors, check, digest, report['runtime_identity'], entry['data_metadata'], root)
             for refusal in refusals:
                 print(f'check {i + 1}: not reused, {refusal}')
             if reused:
@@ -438,6 +439,7 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
                     raise ValueError(f'{name} is gated and changed. Enable its setting and pass it in another selection of this plan')
         skips = [s for entry in report['checks'] for s in entry['selection'].get('expected_skips', [])]
         report['verdict'] = 'passed-with-declared-conditional-skips' if skips else 'all-enabled-passed'
+        report['deferred'] = skips
         report['passed'] = True
         print(f'verdict: {report["verdict"]}')
         for skip in skips:

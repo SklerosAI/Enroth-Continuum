@@ -119,16 +119,18 @@ sharding and the standard headless/RAM-only game admission. Supply title data th
 Receipts and XML/log output stay outside public source or in an ignored private directory.
 
 The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
-skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, the identity of
-every data folder and path-valued setting, and the XML/log hashes, and rejects source/binary changes during
-execution. A passing receipt states its verdict: `all-enabled-passed` when nothing skipped, otherwise
-`passed-with-declared-conditional-skips`, with each skipped case printed as deferred until its trigger. The second
-verdict is not acceptance of the skipped cases.
+skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, a metadata digest
+of every data folder and path-valued setting, and the XML/log hashes, and rejects source/binary changes during
+execution. The metadata digest covers names, sizes and modification times, following symlinks. It notices ordinary
+data changes, not a rewrite that keeps size and time. A passing receipt states its verdict: `all-enabled-passed`
+when nothing skipped, otherwise `passed-with-declared-conditional-skips`. The receipt's `deferred` list and the
+printed `deferred:` lines give each skipped case with its reason and trigger. The second verdict is not acceptance
+of the skipped cases.
 
 `--reuse RECEIPT`, repeatable, lets an identical selection stand on earlier evidence instead of running again. This is
 how a round resumes after a later selection failed. A selection is reused only when an earlier entry has the same
 kind, title, filter or full suite, `env` and expected skips, passed, ran the binary with the current hash against the
-current runtime source identity and data identity, and its XML and log still have their recorded hashes and still
+current runtime source identity and data metadata, and its XML and log still have their recorded hashes and still
 pass under the current rules. The runtime source identity covers tracked and untracked files as Git would commit
 them, except `docs/`, Markdown files and the guard itself, so committing tested content or editing documentation
 keeps evidence. Anything else runs fresh and the reason is printed. Receipts written before this format are refused.

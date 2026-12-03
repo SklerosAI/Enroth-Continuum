@@ -120,12 +120,15 @@ Receipts and XML/log output stay outside public source or in an ignored private 
 
 The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
 skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, a metadata digest
-of every data folder and path-valued setting, and the XML/log hashes, and rejects source/binary changes during
-execution. The metadata digest covers names, sizes and modification times, following symlinks. It notices ordinary
+of every data folder and path-valued setting, and the XML/log hashes. It rechecks the source fingerprint, every
+binary hash and every selection's data metadata before the first selection, after each one, fresh or reused, and
+before accepting the round, and refuses the round if any of them moved. The metadata digest covers names, sizes and modification times, following symlinks. It notices ordinary
 data changes, not a rewrite that keeps size and time. A passing receipt states its verdict: `all-enabled-passed`
-when nothing skipped, otherwise `passed-with-declared-conditional-skips`. The receipt's `deferred` list and the
-printed `deferred:` lines give each skipped case with its reason and trigger. The second verdict is not acceptance
-of the skipped cases.
+when every case passed in at least one selection, otherwise `passed-with-declared-conditional-skips`. The receipt's
+`declared_skips` keeps every declared skip with the selection it skipped in. A skipped case that passed in another
+selection of the plan is marked `enabled_verified_in` and printed as enabled and verified. The rest form the
+receipt's `deferred` list and print as `deferred:` with their trigger. The second verdict is not acceptance of the
+deferred cases.
 
 `--reuse RECEIPT`, repeatable, lets an identical selection stand on earlier evidence instead of running again. This is
 how a round resumes after a later selection failed. A selection is reused only when an earlier entry has the same

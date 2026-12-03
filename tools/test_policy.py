@@ -398,18 +398,29 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
         donors = load_donors(donor_paths)
         binaries = {(args.game_binary if c['kind'] == 'game' else args.unit_binary).resolve() for c in plan['checks']}
         hashes = {binary: file_hash(binary) for binary in binaries}
+        for check in plan['checks']:
+            data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
+            if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
+                raise ValueError(f'provide --{check["title"]}-data or the title data environment variable')
+        metadata = [data_metadata(check, args) for check in plan['checks']]
+
+        def fence():
+            if (fingerprint(root, plan['base']) != before or any(file_hash(path) != digest for path, digest in hashes.items())
+                    or [data_metadata(check, args) for check in plan['checks']] != metadata):
+                raise ValueError('source, test binary or data changed during the run. Evidence is not accepted')
+
+        fence()
         for i, check in enumerate(plan['checks']):
             binary = (args.game_binary if check['kind'] == 'game' else args.unit_binary).resolve()
             digest = hashes[binary]
             data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
-            if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
-                raise ValueError(f'provide --{check["title"]}-data or the title data environment variable')
-            entry = {'selection': check, 'binary_sha256': digest, 'data_metadata': data_metadata(check, args), 'passed': False}
+            entry = {'selection': check, 'binary_sha256': digest, 'data_metadata': metadata[i], 'passed': False}
             report['checks'].append(entry)
             reused, refusals = reuse(donors, check, digest, report['runtime_identity'], entry['data_metadata'], root)
             for refusal in refusals:
                 print(f'check {i + 1}: not reused, {refusal}')
             if reused:
+                fence()
                 entry.update(reused, passed=True)
                 print(f'check {i + 1}: {entry["counts"]["tests"]} passed, reused from {Path(reused["reused_from"]["receipt"]).name}')
                 continue
@@ -427,8 +438,7 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
             entry['counts'] = xml_result(xml, skip_names(check), root)
             entry.update(xml_sha256=file_hash(xml), log_sha256=file_hash(log))
             require_named(check, entry['counts']['executed'])
-            if any(file_hash(path) != digest for path, digest in hashes.items()) or fingerprint(root, plan['base']) != before:
-                raise ValueError('source or test binary changed during the run. Evidence is not accepted')
+            fence()
             entry['passed'] = True
             print(f'check {i + 1}: {entry["counts"]["tests"]} passed, {len(entry["counts"]["skipped"])} declared skips')
         passed = {name for entry in report['checks'] for name in entry['counts']['executed']}
@@ -437,13 +447,23 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
             for name, files in entry['counts']['skip_locations'].items():
                 if changed.intersection(files) and name not in passed:
                     raise ValueError(f'{name} is gated and changed. Enable its setting and pass it in another selection of this plan')
-        skips = [s for entry in report['checks'] for s in entry['selection'].get('expected_skips', [])]
-        report['verdict'] = 'passed-with-declared-conditional-skips' if skips else 'all-enabled-passed'
-        report['deferred'] = skips
+        passed_in = {}
+        for j, entry in enumerate(report['checks']):
+            for name in entry['counts']['executed']:
+                passed_in.setdefault(name, j + 1)
+        skips = [dict(skip, skipped_in=i + 1, **({'enabled_verified_in': passed_in[skip['test']]} if skip['test'] in passed_in else {}))
+                 for i, entry in enumerate(report['checks']) for skip in entry['selection'].get('expected_skips', [])]
+        fence()
+        report['declared_skips'] = skips
+        report['deferred'] = [skip for skip in skips if 'enabled_verified_in' not in skip]
+        report['verdict'] = 'passed-with-declared-conditional-skips' if report['deferred'] else 'all-enabled-passed'
         report['passed'] = True
         print(f'verdict: {report["verdict"]}')
         for skip in skips:
-            print(f'deferred: {skip["test"]} until {skip["trigger"]}')
+            if 'enabled_verified_in' in skip:
+                print(f'enabled and verified: {skip["test"]} skipped in check {skip["skipped_in"]}, passed in check {skip["enabled_verified_in"]}')
+            else:
+                print(f'deferred: {skip["test"]} until {skip["trigger"]}')
     except (ValueError, OSError, ET.ParseError) as error:
         report['error'] = str(error)
         raise

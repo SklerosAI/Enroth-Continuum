@@ -26,6 +26,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8Taverns.cpp
         GameTests_MM8Temple.cpp
         GameTests_MM8Services.cpp
+        GameTests_MM8MagicGuilds.cpp
         GameTests_MM8Bounties.cpp
         GameTests_MM8NativeHunt.cpp
         GameTests_MM8Spells.cpp

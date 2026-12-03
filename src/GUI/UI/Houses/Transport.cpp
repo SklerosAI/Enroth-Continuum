@@ -216,7 +216,7 @@ void GUIWindow_Transport::transportDialogue() {
     const TransportInfo route = transportRoute(routeId);
 
     if (route.pSchedule[pParty->uCurrentDayOfMonth % 7]) {
-        if (engine->_currentLoadedMapId != route.uMapInfoID)
+        if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId != route.uMapInfoID)
             autoSave();
 
         pParty->TakeGold(pPrice);
@@ -246,6 +246,8 @@ void GUIWindow_Transport::transportDialogue() {
 void GUIWindow_Transport::depart() {
     const TransportInfo route = transportRoute(_routeId);
     _departureTime.reset();
+    if (engine->gameTitle() == GameTitle::MM8 && engine->_currentLoadedMapId != route.uMapInfoID)
+        autoSave(); // Native MM8 saves the paid departure before advancing time or healing.
     restAndHeal(Duration::fromDays(getTravelTimeTransportDays(_routeId)));
 
     if (engine->_currentLoadedMapId != route.uMapInfoID) {

@@ -436,3 +436,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 Merchant pricing adds Glamour once and retains registered rank caps. All eleven inn food
   transactions, refusal/retry controls, three hidden frames and shared-title checks pass with declared fixtures.
   Installed apps and live profiles remain unchanged.
+- 2026-12-03: MM8 paid-departure autosaves and scheduled transport route input pass native ordering, fresh-process save/load and shared-title controls.

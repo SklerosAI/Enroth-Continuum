@@ -125,7 +125,18 @@ stables and 63 to 73 boats, and the departure sound follows the same split. The 
 table for an empty choice before checking for 255, so a consumer checks 255 first. Town Portal rows hold the arrival
 position, yaw, pitch and map. Each town's quest bit is an immediate in the click handler at `0x431BA4`, which the
 decoder reads there, and the icon positions are separate X and Y tables at `0x503B48` and `0x503B54`. MM8 has no icon
-size tables. The fare, a base of 25 or 50 by house type times the house's price multiplier, is not decoded yet.
+size tables. The decoder also reads the fare instructions. The base is 25 for stables or 50 for boats, multiplied by
+the house's price multiplier before Merchant discount and the one-third floor.
+
+MM8's departure at `0x4B761B` pays before its platform-time delay. The cross-map autosave call at `0x4B77DF` follows
+payment and precedes the elapsed-time/rest call at `0x4B7850`. Reloading that autosave therefore retains the paid
+fare and the departure's wounds and buffs, without a queued ride. Transport consumes no food. This title uses the
+paid-departure boundary in [Transport.cpp](../src/GUI/UI/Houses/Transport.cpp). MM7 retains its existing pre-fare
+boundary. [Transport controls](../test/Bin/GameTest/GameTests_MM8Transport.cpp) exercise the 22 scheduled route
+records, refuse insufficient gold, retain the two unscheduled referenced entries as unavailable and check native
+arrival position, yaw, pitch and fall-start height. Calendar, route permissions, door/arrival placement and attack
+protection are explicit fixtures. Permission flags precede map entry so native reload scripts reveal gated ships.
+These checks do not establish walked acquisition, every house-choice instance or complete travel acceptance.
 
 `mm8::decodeSpellPresentation` in [MM8SpellRules.h](../src/Engine/MM8/MM8SpellRules.h) reads spell sounds and sprite
 objects by MM8 spell number, as the monster spell routine (`0x404E2F`) and the cast queue (`0x42685F`) index them, so a

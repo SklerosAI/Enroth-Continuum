@@ -1341,6 +1341,29 @@ All 465 regular MM8 tests, 1,956 unit tests, 29 MM7 controls and 20 MM6 controls
 changed-line clang-tidy pass. Installed apps and live profiles are unchanged. The reported character-creation
 alignment still needs owner/platform comparison.
 
+## Native transport payments and departure saves
+
+MM8 cross-map transport now autosaves after taking the fare and waiting for departure, before advancing time or
+healing. The former shared ordering saved the unpaid balance and refunded the fare on reload. Original-executable
+probes pin payment, autosave and rest/heal calls. MM7 retains its pre-fare autosave policy.
+
+Actual door and dialogue input covers all 22 scheduled original route records. Each refuses insufficient gold,
+charges exactly once, preserves food, advances the native number of days and arrives at the original position,
+yaw, pitch and fall-start height. Two referenced records with no operating days remain unavailable. The ordinary
+boat trip also restores both occupied members' HP/SP and clears their personal buffs.
+
+A disposable ordinary-file writer and fresh-process reader reproduce the old refund and pass with the fix. The
+loaded departure retains its paid gold, wounds and personal buff without a queued trip. Reader checks leave all
+primary and backup save bytes unchanged. Calendar, permission flags, gold, wounds, buffs, door/arrival placement
+and attack protection are fixtures. Permissions precede map entry so original reload scripts reveal gated ships.
+Natural acquisition, walked return chains, every house-choice instance and wider travel/save acceptance remain open.
+
+All 467 regular MM8 tests, 1,956 units, 30 MM7 controls and 30 MM6 controls pass without skips. The shared-title
+controls include both titles' existing transport autosave policies. Style and changed-line clang-tidy pass.
+Six inspected hidden frames refresh creation and show the boat offer, paid departure and arrival. Installed apps
+and live profiles are unchanged. The owner's character-creation alignment report remains open for comparison
+against the observed build and display.
+
 ## Native rest food costs
 
 MM8 rest food pricing now reads the original terrain identity, preserving prices lost by normalized shared tilesets.
@@ -1469,6 +1492,10 @@ Creation's focused input checks and native captures pass, while the owner's repo
 comparison against the observed build and display. Installed apps and live profiles are unchanged.
 
 ## Source
+
+- [Transport departure](../src/GUI/UI/Houses/Transport.cpp),
+  [native route and fare rules](../src/Engine/MM8/MM8TravelRules.h),
+  [route input and fresh-process departure controls](../test/Bin/GameTest/GameTests_MM8Transport.cpp)
 
 - [Merchant pricing](../src/Engine/PriceCalculator.cpp), [tavern transactions](../src/GUI/UI/Houses/Tavern.cpp)
 - [Terrain food rules](../src/Engine/Data/TileEnumFunctions.cpp),

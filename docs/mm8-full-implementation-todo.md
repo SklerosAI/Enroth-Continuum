@@ -459,6 +459,10 @@ buffs](../src/Engine/MM8/MM8PersonalBuffs.h), `MM8Spells*.*`, `MM8Spellbook.*`, 
 - [ ] **WORLD-08** Exercise both directions of every reachable connection and every distinct route type.
 - [ ] **WORLD-09** Verify foot borders, dungeon transitions, boats, stables, portals, Town Portal and Lloyd's Beacon.
 - [ ] **WORLD-10** Verify transport schedules, payment, elapsed time and return destinations.
+  Actual door/dialogue input covers all 22 scheduled original route records, insufficient-gold refusal, exact
+  payment, elapsed days and native arrival fields. The two unscheduled referenced records stay unavailable.
+  Calendar, permission and placement fixtures leave walked acquisition, return chains and every house-choice
+  instance open.
 - [ ] **WORLD-11** Verify visits, refill, respawn, reputation, encounter changes and world time across
   departure/return.
 - [ ] **WORLD-12** Preserve current and parked actors, sprites, doors, faces, decorations, chests, notes and
@@ -576,7 +580,8 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   protection, food and registration metadata remain fixtures. All eleven inns now pass food-quote/payment,
   insufficient-gold and full/overfilled-pack input under Glamour. Merchant mastery multiplies learned ranks while
   effective bonuses add once, with registered rank caps preserved. Skills, buffs, reputation and balances remain
-  fixtures. Natural acquisition and complete service acceptance remain open.
+  fixtures. Transport input covers the scheduled original route records, native time/arrival and payment refusal,
+  with a fresh-process paid-departure autosave check. Natural acquisition and complete service acceptance remain open.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact
@@ -639,6 +644,9 @@ Source and existing controls: [books UI](../src/GUI/UI/UIBooks.cpp), [MM8 spellb
 - [ ] **SAVE-10** Verify named saves, rename/overwrite selection, quicksave rotation and F9 from all supported entry
   points.
 - [ ] **SAVE-11** Verify autosaves at new-game, every travel mechanism and any other native save boundary.
+  Boat departure now saves the paid fare before travel healing. Ordinary-file write and fresh-process load retain
+  departure gold, wounds and buffs without queuing another ride, and leave saved bytes unchanged on read.
+  This does not close the other travel mechanisms or failed-save boundaries.
 - [ ] **SAVE-12** Derive native policy for Arena, combat, turn mode, rest, targeted spells, queued actions and modal
   windows.
 - [ ] **SAVE-13** Implement every legitimate supported save state instead of treating permanent protective refusals as

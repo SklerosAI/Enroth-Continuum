@@ -563,7 +563,10 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact
   deadline claims, expired receipts, next-month generation, inspection and repeated claims. Supplied town-hall
-  commands have no direct base-map bindings. Unmodified campaign hunting and complete service acceptance remain open.
+  commands have no direct base-map bindings. A further control recruits the native delivery-quest Cleric, equips
+  granted gear and defeats an unchanged original actor with normal damage, then claims once for both members.
+  Offer RNG and party/door placement remain fixtures. Wider campaign hunting and complete service acceptance
+  remain open.
 - [x] **SERVICE-13** Verify all five native bounty owners and death receipts survive travel/load and never alias
   legacy town-hall storage.
   Five-board fixtures pass an authored dungeon transition, travel-autosave load, manual reload/claim/resave and a

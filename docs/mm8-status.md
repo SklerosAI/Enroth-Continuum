@@ -1314,7 +1314,7 @@ unsigned16 progress, deadlines and killed receipts. Native reward totals and gol
 remain separate from inactive bodies, and unrelated boards remain intact after the first-board claim. Saved bytes
 stay unchanged during read-only phases. The original pending manual file is the overwrite backup, and the travel
 autosave and its earlier backup remain unchanged. SERVICE-13 is verified for these port-produced sessions.
-Unmodified campaign hunting, native imports and full campaign acceptance remain open.
+Broader campaign hunting, native imports and full campaign acceptance remain open.
 
 Actual provider input now checks claims at the exact deadline, replacement of expired receipts without payout,
 one next-month generation and stable inspection through the other provider. Calendar and receipt fixtures
@@ -1323,20 +1323,27 @@ An original script/base-map audit finds no direct face or decoration bindings fo
 no callback headers in their functions, no local retargets to those functions and no NPC relocations to those
 houses. Scripted NPC topics use the separate global bank. The compatibility board owners remain preserved.
 
-An exploratory solo-start hunt with ordinary starting equipment reached death/rescue. It does not establish
-unmodified hunting acceptance, and its private probe is preserved. No combat balance was changed.
+A further input control completes the original starting-map delivery quest, recruits its native Cleric and equips
+the protagonist's granted weapon and armor through Inventory. The prepared party defeats an original hostile
+actor with ordinary attack input, native equipment, unchanged stats and skills, and damage enabled. Both occupied
+members gain experience and receive the bounty award; an inactive roster record does not. The native reward and
+bounty total update once, and a repeat provider visit pays nothing further. No party death occurs. The offer RNG,
+door/party placements and camera views are explicit fixtures; actors are neither moved nor softened. Wider target
+selection, walked acquisition/travel and complete service/campaign acceptance remain open. Earlier exploratory
+solo and crowded-group failures do not establish a combat-balance defect. No combat balance was changed.
 
-The current test-only calendar/route checkpoint passes 1,951 units and 446 regular MM8 tests without skips, plus
-the hidden calendar capture, style and changed-line clang-tidy. The preceding hunt/persistence checkpoint
-passed eight MM7 controls, 32 MM6 controls, the four profile phases and eight CLI refusal checks. Creation's
-focused input checks and native captures pass, while the owner's reported alignment still needs comparison
-against the observed build and display.
-Installed apps and live profiles are unchanged.
+The normal-party follow-up passes 447 regular MM8 tests without skips, three inspected hidden captures, style and
+changed-line clang-tidy. The preceding calendar/route checkpoint passed 1,951 units and 446 regular MM8 tests;
+unit and shared-title checks were not repeated for this test-only follow-up. The earlier hunt/persistence
+checkpoint passed eight MM7 controls, 32 MM6 controls, the four profile phases and eight CLI refusal checks.
+Creation's focused input checks and native captures pass, while the owner's reported alignment still needs
+comparison against the observed build and display. Installed apps and live profiles are unchanged.
 
 ## Source
 
 - [Bounty transactions](../src/Engine/MM8/MM8Bounty.cpp),
-  [input and capture controls](../test/Bin/GameTest/GameTests_MM8Bounties.cpp)
+  [input and capture controls](../test/Bin/GameTest/GameTests_MM8Bounties.cpp),
+  [native party hunt](../test/Bin/GameTest/GameTests_MM8NativeHunt.cpp)
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),
   [projected pixels and picking](../src/Engine/MM8/MM8AppearanceRaster.h),
   [projection controls](../src/Engine/MM8/Tests/MM8AppearanceRaster_ut.cpp)

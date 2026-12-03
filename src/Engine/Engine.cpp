@@ -1095,7 +1095,7 @@ void Engine::SecondaryInitialization() {
         initializeMm6MessageScrolls(engine->resources()->eventsData("scroll.txt"));
     else
         initializeMessageScrolls(engine->resources()->eventsData("scroll.txt"));
-    initializeChests();
+    initializeChests(gameTitle());
 
     if (gameTitle() == GameTitle::MM6)
         MM_INFO("Loading MM6 global events.");

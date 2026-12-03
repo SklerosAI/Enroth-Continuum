@@ -9,13 +9,15 @@ static int chestHeightsByType[8] = {9, 9, 9, 9, 9, 9, 9, 9};
 
 std::array<ChestData, 8> chestTable = {{}};
 
-void initializeChests() {
+void initializeChests(GameTitle title) {
     // MM7 has dchest.bin in events.lod to store the chest table, and it's storing parts of chest data that we need
     // (see ChestData_MM7). However, most of its fields, are unused, and texture ids are always equal chest id + 1.
     // So we just skip loading it, the sizes and offsets were hardcoded into the binary anyway.
+    // MM8-Rel.exe draws the chest fifteen pixels below MM7 and shifts the item grid by the same amount.
+    const int verticalOffset = title == GameTitle::MM8 ? 15 : 0;
     for (size_t i = 0; i < chestTable.size(); i++) {
         chestTable[i].size = Sizei(chestWidthsByType[i], chestHeightsByType[i]);
-        chestTable[i].inventoryOffset = Pointi(chestPixelOffsetX[i], chestPixelOffsetY[i]);
+        chestTable[i].inventoryOffset = Pointi(chestPixelOffsetX[i], chestPixelOffsetY[i] + verticalOffset);
         chestTable[i].textureName = fmt::format("chest{:02}", i + 1);
     }
 }

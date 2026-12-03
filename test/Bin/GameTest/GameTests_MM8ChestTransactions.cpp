@@ -1,4 +1,7 @@
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <numbers>
 #include <iterator>
 #include <optional>
 #include <utility>
@@ -7,13 +10,18 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8ChestTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/AssetsManager.h"
 #include "Engine/Objects/Chest.h"
 #include "Engine/Objects/CombinedSkillValue.h"
 #include "Engine/Party.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Tables/MapTable.h"
+#include "Engine/Tables/ItemTable.h"
 
 #include "Utility/Exception.h"
 
@@ -180,11 +188,48 @@ GAME_TEST(MM8ChestTransactions, GoldPileGoesToTheParty) {
     EXPECT_EQ(heldTape, tape(ITEM_NULL));
 }
 
+static void aimAtOutdoorChest(EngineController &game, int chest) {
+    auto events = engine->_localEventMap.enumerateTriggers(EVENT_OpenChest);
+    for (size_t i = 0; i < pOutdoor->faces.size(); ++i) {
+        const BLVFace face = pOutdoor->faces[i];
+        if (!face.Visible() || !face.Clickable() || face.facePlane.normal.xy().length() < 0.5f)
+            continue;
+        if (!std::ranges::any_of(events, [face, chest](EventTrigger trigger) {
+            return trigger.eventId == face.eventId &&
+                engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).data.chest_id == chest;
+        }))
+            continue;
+        const Vec3f center = face.boundingBox.center();
+        const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, pOutdoor->vertices[vertex].z);
+        for (int side : {1, -1}) {
+            for (int distance : {180, 80, 320}) {
+                const Vec3f stand(center.x + side * normal.x * distance, center.y + side * normal.y * distance, floor + 1);
+                const Vec2f delta = center.xy() - stand.xy();
+                const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+                const int pitch = std::clamp<int>(std::lround(std::atan2(center.z - stand.z - pParty->eyeLevel, delta.length()) *
+                    180 / std::numbers::pi), -40, 40);
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                try {
+                    game.pointMouseAtFace(i); // The picker must verify this exact authored face before any click.
+                    return;
+                } catch (const Exception &) {
+                    // A neighboring chest or the other side of this panel can occlude the chosen face.
+                }
+            }
+        }
+    }
+    throw Exception("No visible authored face for outdoor chest {}", chest);
+}
+
 GAME_TEST(MM8ChestTransactions, AuthoredGoldPileRollsItsAmount) {
     // Gold piles authored with no amount in Ravage Roaming's chests stayed empty and gave the party no gold. Opening
     // the chest rolls the medium pile's amount and identifies it, and a click moves that amount to the party.
     createClassProfileHero(game);
-    game.teleportTo(pMapTable->GetMapInfo("out08.odm"), Vec3f(-3832, -17998, 993), 90); // Facing chest 14.
+    game.teleportTo(pMapTable->GetMapInfo("out08.odm"), Vec3f(0, 0, 0), 0);
+    aimAtOutdoorChest(game, kPileChest); // Placement is a fixture, acquisition still uses an actual picked click.
     pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(8, MASTERY_NOVICE)); // Twice the lock.
     auto pileTape = tapes.custom([] {
         InventoryEntry pile = vChests[kPileChest].inventory.find(kMediumPile);
@@ -195,7 +240,10 @@ GAME_TEST(MM8ChestTransactions, AuthoredGoldPileRollsItsAmount) {
     test.startTaping();
     game.tick();
 
-    pressSpace(game);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(chestWindow(), kPileChest);
+    ASSERT_TRUE(vChests[kPileChest].inventory.find(kMediumPile));
     clickChestCell(game, kPileChest, vChests[kPileChest].inventory.find(kMediumPile).geometry().topLeft());
 
     EXPECT_EQ(windowTape, tape(-1, kPileChest));
@@ -338,26 +386,36 @@ GAME_TEST(MM8ChestTransactions, DisarmSkillBonusCountsOnce) {
     game.teleportTo(pMapTable->GetMapInfo("out08.odm"), Vec3f(-3832, -17998, 993), 90);
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(4, MASTERY_EXPERT)); // Twice the map's lock of 4.
-    standAtEventFace(game, 94); // Chest 13.
+    aimAtOutdoorChest(game, 13);
     auto windowTape = tapes.custom([] { return chestWindow(); });
     auto hpTape = charTapes.hp(0);
     auto trapTape = tapes.custom([] { return trapSprites(); });
     test.startTaping();
     game.tick();
 
-    pressSpace(game);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(chestWindow(), 13);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     hero.setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(3, MASTERY_EXPERT));
-    InventoryEntry equipped;
-    for (InventoryEntry entry : hero.inventory.entries())
-        if (!equipped && entry.zone() == INVENTORY_ZONE_EQUIPMENT)
-            equipped = entry;
-    ASSERT_TRUE(static_cast<bool>(equipped));
-    equipped->standardEnchantment = ATTRIBUTE_SKILL_TRAP_DISARM; // A +1 disarm item, as a fixture.
-    equipped->standardEnchantmentStrength = 1;
-    standAtEventFace(game, 95); // Chest 14.
-    pressSpace(game);
+    ItemId ringId = ITEM_NULL;
+    for (ItemId id : pItemTable->items.indices()) {
+        if (pItemTable->items[id].type == ITEM_TYPE_RING) {
+            ringId = id;
+            break;
+        }
+    }
+    ASSERT_NE(ringId, ITEM_NULL);
+    Item ring;
+    mm8::setItemIdIntoNull(&ring, ringId, std::to_underlying(ITEM_IDENTIFIED));
+    ring.standardEnchantment = ATTRIBUTE_SKILL_TRAP_DISARM; // Granted +1 disarm equipment fixture.
+    ring.standardEnchantmentStrength = 1;
+    ASSERT_TRUE(hero.inventory.tryEquip(ITEM_SLOT_RING1, ring));
+    ASSERT_EQ(hero.GetDisarmTrap(), 7);
+    aimAtOutdoorChest(game, kPileChest);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
 
     EXPECT_EQ(windowTape, tape(-1, 13, -1));
     EXPECT_EQ(trapTape.front(), 0);
@@ -378,7 +436,13 @@ GAME_TEST(MM8ChestTransactions, FailedDisarmSetsOffTheTrap) {
     game.tick();
 
     pressSpace(game);
+    ASSERT_FALSE(vChests[kTempleChest].Trapped());
+    ASSERT_GT(pParty->pCharacters[0].health, 0);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    waitForTrapEffect(game);
+    standAtEventFace(game, 85);
     pressSpace(game);
+    ASSERT_EQ(chestWindow(), kTempleChest);
 
     EXPECT_EQ(stateTape, tape(std::pair(true, -1), std::pair(false, -1), std::pair(false, kTempleChest)));
     EXPECT_EQ(hpTape.size(), 2);
@@ -422,12 +486,23 @@ GAME_TEST(MM8ChestTransactions, SprungTrapAndTakenItemStayAfterReturn) {
     game.tick();
 
     pressSpace(game); // The trap goes off.
+    ASSERT_FALSE(vChests[kTempleChest].Trapped());
+    ASSERT_GT(pParty->pCharacters[0].health, 0);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    waitForTrapEffect(game);
+    standAtEventFace(game, 85);
     pressSpace(game);
+    ASSERT_EQ(chestWindow(), kTempleChest);
     clickChestCell(game, kTempleChest, firstGridCell(kTempleChest, false));
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(chestWindow(), -1);
     travel(game, 501); // The temple's exit to the island.
     travel(game, 501);
     standAtEventFace(game, 85);
@@ -445,4 +520,41 @@ GAME_TEST(MM8ChestTransactions, SprungTrapAndTakenItemStayAfterReturn) {
     const std::vector<int> taken = removed(contentIds(*chestTape[1]), contentIds(*chestTape[2]));
     EXPECT_EQ(taken.size(), 1);
     EXPECT_EQ(removed(packTape[1], packTape[0]), taken);
+}
+
+GAME_TEST(MM8ChestTransactions, DISABLED_CaptureNativeChest) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_CHEST_CAPTURE_PATH");
+    ASSERT_NE(path, nullptr);
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    createClassProfileHero(game);
+    openDaggerWoundChest(game);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
+    ASSERT_EQ(chestWindow(), 0);
+    game.moveMouse({620, 460});
+    game.tick();
+    const RgbaImage frame = drawOffscreenGameFrame(game, true);
+    ASSERT_EQ(frame.size(), Sizei(640, 480));
+    const RgbaImage &background = assets->getIcon("chest01")->rgba();
+    int tested = 0, mismatched = 0;
+    for (int y = 40; y < background.height() - 10; ++y) {
+        for (int x = 0; x < 7; ++x) { // The native frame's outer border is free of item sprites and HUD labels.
+            const Color expected = background[y][x];
+            if (expected.a != 255)
+                continue;
+            const Color actual = frame[y + 23][x + 8]; // Original MM8 canvas coordinates, independent of draw calls.
+            ++tested;
+            mismatched += std::abs(int(expected.r) - actual.r) > 2 || std::abs(int(expected.g) - actual.g) > 2 ||
+                std::abs(int(expected.b) - actual.b) > 2;
+        }
+    }
+    ASSERT_GT(tested, 1000);
+    EXPECT_EQ(mismatched, 0);
+    ::testing::Test::RecordProperty("native_border_pixels", tested);
+    ::testing::Test::RecordProperty("native_border_mismatched_pixels", mismatched);
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    writeOffscreenCapture(path, frame);
 }

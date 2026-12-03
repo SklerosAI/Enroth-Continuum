@@ -48,14 +48,27 @@ inline void standAtEventFace(EngineController &game, int eventId) {
             continue;
         const Vec3f center = face.boundingBox.center();
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, face.boundingBox.z1 + 1);
+        const auto &vertices = indoor ? pIndoor->vertices : pOutdoor->vertices;
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, vertices[vertex].z); // Face bounds include a below-floor margin.
+        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, floor + 1);
         if (indoor && pIndoor->GetSector(stand) == 0)
             continue; // The chest stands against a wall on this side.
         const int yaw = std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi);
+        pParty->velocity = Vec3f();
         game.teleportTo(engine->_currentLoadedMapId, stand, yaw);
+        pParty->velocity = Vec3f();
         return;
     }
     throw Exception("No face to stand in front of runs event {}", eventId);
+}
+
+inline void waitForTrapEffect(EngineController &game) {
+    // A live trap billboard can intercept the keyboard pick. Let its normal effect finish before retrying input.
+    for (int frame = 0; frame < 256 && trapSprites(); ++frame)
+        game.tick();
+    ASSERT_EQ(trapSprites(), 0);
 }
 
 inline void pressSpace(EngineController &game) {

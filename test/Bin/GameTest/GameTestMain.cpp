@@ -382,6 +382,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Temple.DISABLED_SelectedHealingCapture" ||
                filter == "MM8Training.DISABLED_TrainingCapture" ||
                filter == "MM8Shops.DISABLED_ArtifactServiceCapture" ||
+               filter == "MM8ChestTransactions.DISABLED_CaptureNativeChest" ||
                filter == mm8PartyDeathProfileCaptureFilter ||
                filter == mm8MagicGuildProfileCaptureFilter ||
                filter == "MM8Taverns.DISABLED_NativeRoomClockCapture" ||

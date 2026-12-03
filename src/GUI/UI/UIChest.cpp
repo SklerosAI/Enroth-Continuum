@@ -64,7 +64,7 @@ void GUIWindow_Chest::Update() {
         int chestHeghtCells = chestTable[chestDescId].size.h;
 
         GraphicsImage *chest_background = assets->getIcon(chestTable[chestDescId].textureName);
-        render->DrawQuad2D(chest_background, {8, 8});
+        render->DrawQuad2D(chest_background, {8, engine->gameTitle() == GameTitle::MM8 ? 23 : 8});
 
         render->SetUIClipRect({ chest_offs_x, chest_offs_y, 32 * chestWidthCells, 32 * chestHeghtCells });
         CharacterUI_DrawPickedItemUnderlay({ chest_offs_x, chest_offs_y });

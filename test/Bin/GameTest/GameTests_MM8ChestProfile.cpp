@@ -175,8 +175,11 @@ static std::vector<std::string> withTaken(std::vector<std::string> pack, const C
 static void takeIntoPack(EngineController &game, const Chest_MM7 &wire, int index) {
     // Lifts the item with a click, drops it on the hero's portrait key and closes the chest.
     clickChestCell(game, kTempleChest, anchorCell(wire, index));
+    ASSERT_NE(pParty->pPickedItem.itemId, ITEM_NULL);
     game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
     game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, ITEM_NULL);
+    ASSERT_EQ(current_screen_type, SCREEN_CHEST);
     game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
@@ -205,7 +208,14 @@ GAME_TEST(MM8ChestProfile, DISABLED_WriteProfile) {
 
     pressSpace(game); // The trap goes off.
     const Chest_MM7 sprung = liveTempleChest();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_GT(pParty->pCharacters[0].health, 0);
+    ASSERT_TRUE(pParty->hasActiveCharacter());
+    ASSERT_FALSE(vChests[kTempleChest].Trapped());
+    waitForTrapEffect(game);
+    standAtEventFace(game, 85);
     pressSpace(game);
+    ASSERT_EQ(chestWindow(), kTempleChest);
 
     EXPECT_EQ(windowTape, tape(-1, kTempleChest));
     EXPECT_LT(hpTape.min(), hpTape.front());

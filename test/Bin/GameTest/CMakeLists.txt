@@ -63,6 +63,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8LichProfile.cpp
         GameTests_MM8KnightRelocationProfile.cpp
         GameTests_MM8RegisteredCreation.cpp
+        GameTests_MM8CreationScaling.cpp
         GameTests_MM8StartingClassProfile.cpp
         GameTests_MM8KnightRelocations.cpp
         GameTests_MM8LichPromotions.cpp
@@ -298,7 +299,7 @@ target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsMist.cpp)
 target_sources(OpenEnroth_GameTest PRIVATE GameTests_MM6SideQuestsDarkmoor.cpp)
 target_link_libraries(OpenEnroth_GameTest PUBLIC application testing_game library_cli library_platform_main library_stack_trace
         engine_mm6_save_runtime engine_mm6_spawn_actor_section)
-target_link_libraries(OpenEnroth_GameTest PRIVATE sol2::sol2 libluajit)
+target_link_libraries(OpenEnroth_GameTest PRIVATE sol2::sol2 libluajit glad)
 
 target_check_style(OpenEnroth_GameTest)
 

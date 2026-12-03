@@ -728,6 +728,9 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 - [ ] **UI-10** Verify full-frame composition, text legibility, clipping and overlapping controls in hidden captures.
 - [ ] **UI-11** Verify native language/resource roles and test localization-sensitive widths and encoding.
 - [ ] **UI-12** Verify windowed/fullscreen, resize, Retina scales, focus loss/return and mouse coordinate mapping.
+  Creation's native 640×480 canvas now passes five hidden window modes, final-backbuffer comparison and direct
+  window-coordinate input, including ignored borders. Fullscreen, Retina, higher internal render resolutions,
+  other screens and physical focus/input remain open.
 - [ ] **UI-13** Verify physical Mac keyboard/mouse input and platform commands on the installed build.
 - [ ] **UI-14** Verify UI reflects actual eligibility, effective mod capabilities and current saved state.
 

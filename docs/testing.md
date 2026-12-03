@@ -434,7 +434,7 @@ name their fixtures, such as raised stats or teleports, in a comment at the top 
 A capture test renders real frames into a hidden window and writes PNGs, without taking focus or the mouse.
 `--offscreen-gl` sets this up in [GameStarter.cpp](../src/Application/Startup/GameStarter.cpp):
 
-- OpenGL renderer, 640x480 windowed, no mouse grab, not resizable, null audio.
+- OpenGL renderer, initially 640x480 windowed, no mouse grab, not user-resizable, null audio.
 - `SDL_MAC_BACKGROUND_APP=1`, so the process does not become the frontmost app.
 - `OffscreenCaptureGuard` refuses showing or raising the window, cursor and mouse changes and native message boxes.
 
@@ -447,6 +447,16 @@ The runner admits `--offscreen-gl` only with `--gtest_also_run_disabled_tests` a
 | MM6 | `MM6MinotaurEquipment.DISABLED_HiddenGlItemAndPortraitCatalogue` |
 | MM7 | `MM7MinotaurEquipmentAudit.DISABLED_HiddenGlItemAndPortraitCatalogue` |
 | MM8 | `MM8Currency.DISABLED_OffscreenCapture` |
+| MM8 | `MM8CreationScaling.DISABLED_PresentedWindowCapture` |
+
+Ordinary `MakeFullScreenshot` captures read the internal render canvas, not the final scaled window.
+`MM8CreationScaling.DISABLED_PresentedWindowCapture` separately reads the final OpenGL backbuffer before swap.
+It programmatically resizes the hidden window through five modes, compares the scaled native canvas and black
+borders, and posts mouse events directly in independently specified window coordinates. Nearest sampling accepts
+either equidistant source pixel at an exact boundary. Linear sampling permits two color levels of rounding.
+`MM8_CREATION_WINDOW_CAPTURE_STEM` selects the normalized output prefix, with `native`, `double`, `wide`, `tall`
+and `linear` PNG suffixes. This checks window scaling of a native 640×480 canvas. It does not establish fullscreen,
+Retina, higher internal render resolutions, physical input or installed acceptance.
 
 The MM6 names are `FirstOutdoorCapture`, `MapCapture`, `PartyCreationCapture`, `CharacterScreenCapture`,
 `MissileCapture`, `ScreensCapture`, `NpcDialogueCapture`, `SpellbookCapture`, `SpellbookSchoolsCapture`,
@@ -646,7 +656,8 @@ The full option list, file layout and caps are in [tools/MM7_PLAYTEST_CAPTURE.md
 - [test/Bin/CMakeLists.txt](../test/Bin/CMakeLists.txt), [test/Bin/GameTest/CMakeLists.txt](../test/Bin/GameTest/CMakeLists.txt)
 - [test/Bin/UnitTest/CMakeLists.txt](../test/Bin/UnitTest/CMakeLists.txt)
 - [GameTestOptions.cpp](../test/Bin/GameTest/GameTestOptions.cpp), [GameTestMain.cpp](../test/Bin/GameTest/GameTestMain.cpp)
-- [OffscreenCaptureForTest.h](../test/Bin/GameTest/OffscreenCaptureForTest.h)
+- [OffscreenCaptureForTest.h](../test/Bin/GameTest/OffscreenCaptureForTest.h),
+  [final-window creation controls](../test/Bin/GameTest/GameTests_MM8CreationScaling.cpp)
 - [GameTest.h](../test/Testing/Game/GameTest.h), [TestController.cpp](../test/Testing/Game/TestController.cpp), [TestTape.h](../test/Testing/Game/TestTape.h)
 - [MM6TestData.h](../test/Testing/Unit/MM6TestData.h)
 - [MM8 native-profile controls](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp),

@@ -146,8 +146,10 @@ mandatory headless acceptance gates.
   and loading preflight every retained registered body, including inactive members, and refuse unusable fits before
   publication or backup substitution. Existing-character model changes, custom-recruit model selection and full
   per-item visual acceptance remain open. Creation layout is corrected in source and reviewed hidden captures.
-  The owner reports creation-screen misalignment. Fresh source captures and focused input checks pass, while
-  comparison with the owner's observed build and display remains open. Installed acceptance remains separate. See
+  The owner reports creation-screen misalignment. Fresh source captures and focused input checks pass. A final
+  backbuffer audit also passes five hidden window modes and direct window-coordinate input with the native canvas.
+  Comparison with the owner's observed build/display, fullscreen, Retina and higher internal resolutions remains
+  open. The installed helper's recorded source predates the layout corrections and is unchanged. See
   [the class checklist](mm8-full-implementation-todo.md#19-additional-custom-characters-and-class-registration).
 - **Complete paperdoll acceptance.** The source has native MM8 layered equipment, five-member caches and explicit
   unavailable-body panels for the two extra face-table slots without supplied portrait or body art. Native item/pose/part

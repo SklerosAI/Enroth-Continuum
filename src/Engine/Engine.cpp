@@ -1053,7 +1053,7 @@ void Engine::SecondaryInitialization() {
         pHostilityTable->Initialize(engine->resources()->eventsData("hostile.txt"));
 
     pHistoryTable = new HistoryTable();
-    if (gameTitle() == GameTitle::MM7)
+    if (gameTitle() == GameTitle::MM7 || gameTitle() == GameTitle::MM8)
         pHistoryTable->Initialize(engine->resources()->eventsData("history.txt"));
 
     pItemTable = new ItemTable();

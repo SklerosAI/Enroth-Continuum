@@ -42,6 +42,7 @@
 #include "Engine/MM6/MM6SpellItems.h"
 #include "Engine/MM6/MM6ConsumableRules.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM6/MM6PlainItemProjection.h"
 #include "Engine/Evt/MM6AutonoteState.h"
 #include "Engine/Tables/ChestTable.h"
@@ -72,6 +73,7 @@
 #include "GUI/UI/UIChest.h"
 #include "GUI/UI/Houses/MM6House.h"
 #include "GUI/UI/Houses/Shops.h"
+#include "GUI/UI/Houses/MagicGuild.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -1504,7 +1506,13 @@ void showSpellbookInfo(ItemId spellbook) {
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
     if (!isMM6)
         assert(isSpellbook(spellbook));
-    SpellId spell = isMM6 ? mm6::spellForSpellbook(spellbook) : spellForSpellbook(spellbook);
+    SpellId spell;
+    if (isMM6)
+        spell = mm6::spellForSpellbook(spellbook);
+    else if (engine->gameTitle() == GameTitle::MM8)
+        spell = mm8::spellForSpellbook(spellbook); // The shelf description must match the native spell the book teaches.
+    else
+        spell = spellForSpellbook(spellbook);
 
     Pointi cursorPos = EngineIocContainer::ResolveMouse()->position();
     int popupVertPos = 30;
@@ -1582,6 +1590,12 @@ void ShowPopupShopItem() {
     int testpos;
     HouseType houseType = window_SpeakInHouse->buildingType();
     DialogueId dialogue = window_SpeakInHouse->currentDialogue();
+
+    if (engine->gameTitle() == GameTitle::MM8 && isGuildBuyBooksDialogue(dialogue)) {
+        if (auto *guild = dynamic_cast<GUIWindow_MagicGuild *>(window_SpeakInHouse.get()))
+            guild->showMM8SpellbookInfo(EngineIocContainer::ResolveMouse()->position());
+        return; // MM8 school shelves use their own records and the same hit boxes as drawing and buying.
+    }
 
     if (houseType == HOUSE_TYPE_INVALID)
         return;

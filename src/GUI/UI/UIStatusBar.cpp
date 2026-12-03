@@ -28,8 +28,9 @@ void StatusBar::draw() {
     if (game_ui_statusbar)
         render->DrawQuad2D(game_ui_statusbar, {0, 352});
 
-    // The loot preview covers the status strip; background HUD text must not paint over its contents.
-    if (current_screen_type == SCREEN_MONSTER_LOOT)
+    // Full-page books and the loot preview cover the status strip; HUD text must not paint over their contents.
+    if (current_screen_type == SCREEN_MONSTER_LOOT ||
+        (engine->gameTitle() == GameTitle::MM8 && current_screen_type == SCREEN_BOOKS))
         return;
 
     const std::string &status = get();

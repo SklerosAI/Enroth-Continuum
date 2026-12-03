@@ -783,6 +783,12 @@ bool processSpellImpact(unsigned int uLayingItemID, Pid pid) {
         }
     }
 
+    // MM8's Mind Blast object6030 is the legacy Telepathy enum, so it cannot use the legacy impact switch.
+    // Native 0x46C300..0x46C30D routes6030 to the same damage/next-object/stop/sound path at0x46CDDE.
+    if (engine->gameTitle() == GameTitle::MM8 && object->uSpellID == SPELL_MIND_MIND_BLAST &&
+        object->spriteId == spriteForSpell(SPELL_MIND_MIND_BLAST))
+        return mm8::damageBoltImpact(uLayingItemID, pid);
+
     if (engine->gameTitle() == GameTitle::MM8 && object->spriteId == spriteForSpell(SPELL_DARK_ELF_BLIND))
         return mm8::blindImpact(uLayingItemID, pid);
     if (engine->gameTitle() == GameTitle::MM8 && object->spriteId == spriteForSpell(SPELL_DARK_ELF_DARKFIRE_BOLT))

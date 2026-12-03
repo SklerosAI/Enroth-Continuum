@@ -40,7 +40,7 @@ bool blindImpact(int spriteIndex, Pid pid);
 /**
  * @offset 0x46CDDE
  *
- * @param spriteIndex                   Darkfire Bolt or Lifedrain projectile, an index into `pSpriteObjects`.
+ * @param spriteIndex                   Mind Blast, Darkfire Bolt or Lifedrain projectile, an index into `pSpriteObjects`.
  * @param pid                           What it hit.
  * @return                              Result for `processSpellImpact`.
  */

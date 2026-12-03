@@ -1,4 +1,8 @@
 #include <algorithm>
+#include <array>
+#include <cstdlib>
+#include <functional>
+#include <string>
 #include <map>
 #include <string_view>
 #include <utility>
@@ -6,12 +10,16 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8MagicGuildTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
+#include "Engine/Spells/Spells.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIDialogues.h"
@@ -201,4 +209,82 @@ GAME_TEST(MM8MagicGuilds, SkillPaymentRefusesOneGoldShortAndTakesTheExactPrice) 
     EXPECT_CONTAINS(statusTape, localization->str(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD));
     EXPECT_EQ(earthTape, tape(0, 1));
     EXPECT_EQ(airTape.size(), 1);
+}
+
+static void checkNativeSpellbookDescriptions(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                             const std::function<void(int)> &capture = {}) {
+    // These native book numbers differ from MM7. Books in the first shelf slot are declared fixtures; the authored
+    // guild door, displayed school option and held right mouse button exercise the real popup route.
+    struct Case { int book; SpellId spell; std::string_view map; int house; DialogueId shelf; };
+    const std::array cases = {
+        Case{455, SPELL_MIND_TELEPATHY, "out02.odm", 148, DIALOGUE_GUILD_BUY_MIND_BOOKS},
+        Case{456, SPELL_MIND_REMOVE_FEAR, "out02.odm", 148, DIALOGUE_GUILD_BUY_MIND_BOOKS},
+        Case{458, SPELL_MIND_MIND_BLAST, "out02.odm", 148, DIALOGUE_GUILD_BUY_MIND_BOOKS},
+        Case{481, SPELL_LIGHT_SUMMON_WISP, "out07.odm", 142, DIALOGUE_GUILD_BUY_LIGHT_BOOKS},
+        Case{495, SPELL_DARK_DARK_GRASP, "out06.odm", 143, DIALOGUE_GUILD_BUY_DARK_BOOKS},
+    };
+    for (const Case &c : cases) {
+        SCOPED_TRACE(c.book);
+        test.prepareForNextTest();
+        createNecromancer(game);
+        enterGuild(game, c.map, static_cast<HouseId>(c.house));
+        pressGuildOption(game, c.shelf); // Natural stock generation establishes the row and refresh deadline.
+        const int school = std::to_underlying(c.shelf) - std::to_underlying(DIALOGUE_GUILD_BUY_FIRE_BOOKS);
+        auto &shelf = pParty->mm8SpellBooksInGuilds.at(c.house - std::to_underlying(HOUSE_FIRST_MAGIC_GUILD)).at(school);
+        const ItemId bookId = static_cast<ItemId>(c.book);
+        shelf[0].Reset();
+        mm8::setItemIdIntoNull(&shelf[0], bookId, std::to_underlying(ITEM_IDENTIFIED));
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick();
+        pressGuildOption(game, c.shelf); // Refresh the displayed icon from the declared book fixture.
+        GraphicsImage *icon = assets->getIcon(shelf[0].GetIconName());
+        const Pointi point(32 + icon->width() / 2, 206 - icon->height() / 2);
+        auto text = tapes.allGUIWindowsText();
+        auto titles = tapes.titleLines();
+        auto gold = tapes.gold();
+        auto held = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto item = tapes.custom([&shelf] { return shelf[0].itemId; });
+        test.startTaping();
+        game.tick();
+        game.pressButton(BUTTON_RIGHT, point);
+        game.tick();
+        const std::string &description = pSpellStats->pInfos[c.spell].pDescription;
+        ASSERT_FALSE(description.empty());
+        EXPECT_TRUE(titles.back().contains([&](const DrawnLine &line) { return line.text == pSpellStats->pInfos[c.spell].name; }));
+        EXPECT_TRUE(text.back().contains([&](const std::string &drawn) { return drawn.find(description) != std::string::npos; }));
+        if (capture)
+            capture(c.book); // The same title/description oracles have run; the real right mouse button remains held.
+        game.releaseButton(BUTTON_RIGHT, point);
+        game.tick();
+        EXPECT_EQ(gold.size(), 1);
+        EXPECT_EQ(held, tape(ITEM_NULL));
+        EXPECT_EQ(item, tape(bookId));
+    }
+}
+
+GAME_TEST(MM8MagicGuilds, NativeSpellbookDescriptionsFollowTheFiveChangedSpells) {
+    checkNativeSpellbookDescriptions(game, test, tapes);
+}
+
+GAME_TEST(MM8MagicGuilds, DISABLED_NativeGuildTooltipCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_GUILD_TOOLTIP_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    checkNativeSpellbookDescriptions(game, test, tapes, [&](int book) {
+        ASSERT_FALSE(window->isVisible());
+        ASSERT_FALSE(window->grabsMouse());
+        ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+        ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+        const std::string path = fmt::format("{}-book-{}.png", stem, book);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        const RgbaImage frame = drawOffscreenGameFrame(game, true);
+        ASSERT_EQ(frame.size(), Sizei(640, 480));
+        writeOffscreenCapture(path.c_str(), frame);
+        ASSERT_FALSE(window->isVisible());
+        ASSERT_FALSE(window->grabsMouse());
+    });
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
 }

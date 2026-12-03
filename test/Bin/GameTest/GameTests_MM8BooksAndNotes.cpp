@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <ranges>
 #include <set>
 #include <string>
@@ -7,10 +8,13 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "OffscreenCaptureForTest.h"
 #include "MM8ProfileTestHelpers.h"
 
 #include "Arcomage/Arcomage.h"
 #include "Engine/Engine.h"
+#include "Engine/Evt/EvtInterpreter.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Party.h"
@@ -21,8 +25,13 @@
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UIGame.h"
+#include "GUI/UI/Books/AutonotesBook.h"
 
 #include "Media/Audio/AudioPlayer.h"
+
+#include "Utility/String/Transformations.h"
 
 static constexpr SoundId kMM8OpenBook = static_cast<SoundId>(163); // MM8's "openbook", which also turns the pages.
 static constexpr SoundId kMM8CloseBook = static_cast<SoundId>(164); // MM8's "closebook".
@@ -307,6 +316,7 @@ GAME_TEST(MM8BooksAndNotes, HistoryPagesStopAtTheFirstAndLastPage) {
     auto book = tapes.custom(openBook);
     auto drawn = tapes.drawnTexts();
     auto titleLines = tapes.titleLines();
+    auto originalText = tapes.allGUIWindowsText();
     auto textures = tapes.hudTextures();
     auto sounds = tapes.sounds();
     test.startTaping();
@@ -347,12 +357,17 @@ GAME_TEST(MM8BooksAndNotes, HistoryPagesStopAtTheFirstAndLastPage) {
     EXPECT_FALSE(distinct.contains(""));
     EXPECT_TRUE(std::ranges::equal(turns, turns | std::views::reverse));
 
-    const auto historyTitles = titleLines.flatten().filter([&](const DrawnLine &line) { return std::ranges::find(titles, line.text) != titles.end(); });
+    const auto historyTitles = originalText.flatten().filter([&](const std::string &text) {
+        return std::ranges::find(titles, text) != titles.end();
+    }).unique();
     std::vector<std::string> expectedTitles = titles;
     expectedTitles.insert(expectedTitles.end(), titles.rbegin() + 1, titles.rend());
-    const auto shownTitles = historyTitles.map([](const DrawnLine &line) { return line.text; }).unique();
-    EXPECT_EQ(std::vector<std::string>(shownTitles.begin(), shownTitles.end()), expectedTitles);
-    EXPECT_FALSE(historyTitles.contains([](const DrawnLine &line) { return line.position.y != 55 || line.color != colorTable.Black; }));
+    EXPECT_EQ(std::vector<std::string>(historyTitles.begin(), historyTitles.end()), expectedTitles);
+    // A native title may wrap. Its original call retains the full title; its first rendered line stays at y=55.
+    for (const std::string &title : titles)
+        EXPECT_TRUE(titleLines.flatten().contains([&](const DrawnLine &line) {
+            return !line.text.empty() && title.starts_with(line.text) && line.position.y == 55 && line.color == colorTable.Black;
+        })) << title;
 
     EXPECT_EQ(bookSounds(sounds), tape(kMM8OpenBook, kMM8OpenBook, kMM8OpenBook, kMM8CloseBook)); // Opening, the turns there and the turns back.
     EXPECT_TRUE(textures.contains([](const AccessibleVector<std::string> &frame) {
@@ -369,6 +384,7 @@ GAME_TEST(MM8BooksAndNotes, MapZoomStopsAtTheNativeRange) {
     auto zoom = tapes.custom([] { return viewparams->uMapBookMapZoom; });
     auto quads = tapes.hudQuads();
     auto titleLines = tapes.titleLines();
+    auto allText = tapes.allGUIWindowsText();
     auto drawn = tapes.drawnTexts();
     auto sounds = tapes.sounds();
     test.startTaping();
@@ -397,7 +413,10 @@ GAME_TEST(MM8BooksAndNotes, MapZoomStopsAtTheNativeRange) {
         return quad.texture == "sbmap" || quad.texture == "mapbordr" || quad.texture.starts_with("zoom") || quad.texture.starts_with("zoot") || quad.texture.starts_with("tab");
     }));
     const std::string &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
-    EXPECT_TRUE(titleLines.flatten().contains([&](const DrawnLine &line) { return line.text == mapName && line.position.y == 45; }));
+    EXPECT_CONTAINS(allText.flatten(), mapName);
+    EXPECT_TRUE(titleLines.flatten().contains([&](const DrawnLine &line) {
+        return !line.text.empty() && mapName.starts_with(line.text) && line.position.y == 45;
+    })); // Native title width can wrap the map name; the first rendered line still starts at the original Y.
     EXPECT_TRUE(drawn.flatten().contains([](const DrawnText &text) { return text.position == Pointi(220, 460); })); // The party's coordinates.
 }
 
@@ -431,4 +450,248 @@ GAME_TEST(MM8BooksAndNotes, MapCompassScrollsByNativeSteps) {
     EXPECT_TRUE(quads.contains([](const AccessibleVector<DrawnQuad> &frame) {
         return frame.contains(DrawnQuad{"irb-1", {0, 0}}) && !frame.contains([](const DrawnQuad &quad) { return quad.texture.starts_with("irb-1_"); });
     }));
+}
+
+GAME_TEST(MM8BooksAndNotes, RemovedLastNoteReopensItsSelectedCategoryEmpty) {
+    createClassProfileHero(game);
+    constexpr int note = 295;
+    ASSERT_FALSE(pAutonoteTxt[note].pText.empty());
+    const std::string removedText = pAutonoteTxt[note].pText;
+    const AutonoteType category = pAutonoteTxt[note].eType;
+    const auto tab = std::ranges::find(kNoteCategories, category);
+    ASSERT_NE(tab, kNoteCategories.end());
+    const size_t categoryIndex = tab - kNoteCategories.begin();
+    const std::string title = localization->str(static_cast<LstrId>(741 + std::to_underlying(category)));
+    // A declared single-note fixture; award and removal still use the title's actual EVT variable path.
+    for (int index : pParty->autonoteIndices())
+        pParty->setAutonote(index, false);
+    const auto instruction = [](EvtOpcode opcode) {
+        EvtInstruction result(opcode);
+        result.data.variable_descr.type = VAR_AutoNotes;
+        result.data.variable_descr.value = note;
+        return result;
+    };
+    EvtInterpreter interpreter;
+    ASSERT_EQ(interpreter.executeInstruction(instruction(EVENT_Add)).type, EVT_FLOW_NEXT);
+    auto before = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick(2);
+    game.pressGuiButton(kNoteTabs[categoryIndex]);
+    game.tick(2);
+    EXPECT_TRUE(before.back().contains(removedText));
+    game.pressGuiButton("NotesBook_Close");
+    game.tick(2);
+    test.stopTaping();
+    ASSERT_EQ(interpreter.executeInstruction(instruction(EVENT_Subtract)).type, EVT_FLOW_NEXT);
+    ASSERT_FALSE(pParty->hasAutonote(note));
+
+    auto text = before;
+    auto drawn = tapes.drawnTexts();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick(2);
+    const auto expectEmpty = [&] {
+        ASSERT_EQ(openBook(), WINDOW_AUTONOTES_BOOK);
+        EXPECT_EQ(autonoteBookDisplayType, category);
+        EXPECT_TRUE(text.back().contains(title));
+        EXPECT_FALSE(text.back().contains(removedText));
+        EXPECT_FALSE(drawn.back().contains([](const DrawnText &entry) { return entry.position == Pointi(1, 0); }));
+    };
+    expectEmpty();
+    game.pressGuiButton("NotesBook_PreviousPage");
+    game.tick(4);
+    expectEmpty();
+    game.pressGuiButton("NotesBook_NextPage");
+    game.tick(4);
+    expectEmpty();
+    game.pressGuiButton("NotesBook_Close");
+    game.tick(2);
+    EXPECT_EQ(openBook(), WINDOW_NULL);
+    EXPECT_EQ(bookSounds(sounds), tape(kMM8OpenBook, kMM8CloseBook));
+}
+
+GAME_TEST(MM8BooksAndNotes, UnrepresentedHistoryTimeDoesNotCreateAPage) {
+    createClassProfileHero(game);
+    const Time tailTime = pParty->GetPlayingTime();
+    ASSERT_TRUE(tailTime.isValid());
+    ASSERT_EQ(pParty->PartyTimes.HistoryEventTimes.size(), pHistoryTable->historyLines.size());
+    game.runGameRoutine([&] {
+        pParty->PartyTimes.HistoryEventTimes.fill(Time());
+        pParty->PartyTimes.HistoryEventTimes.back() = tailTime;
+    });
+    auto drawn = tapes.drawnTexts();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_T);
+    game.tick(2);
+    for (std::string_view button : {"HistoryBook_PreviousPage", "HistoryBook_NextPage"}) {
+        ASSERT_EQ(openBook(), WINDOW_JOURNAL_BOOK);
+        EXPECT_FALSE(drawn.back().contains([](const DrawnText &entry) { return entry.position == Pointi(1, 0); }));
+        game.pressGuiButton(button);
+        game.tick(4);
+    }
+    EXPECT_FALSE(drawn.back().contains([](const DrawnText &entry) { return entry.position == Pointi(1, 0); }));
+    game.pressGuiButton("HistoryBook_Close");
+    game.tick(2);
+    EXPECT_EQ(openBook(), WINDOW_NULL);
+    EXPECT_EQ(pParty->PartyTimes.HistoryEventTimes.back(), tailTime);
+    EXPECT_EQ(bookSounds(sounds), tape(kMM8OpenBook, kMM8CloseBook));
+}
+
+GAME_TEST(MM8BooksAndNotes, NativeHistoryUsesFirstMemberNameAndFacePronouns) {
+    createClassProfileHero(game);
+    ASSERT_FALSE(pHistoryTable->historyLines[1].pText.empty());
+    const Character starter = pParty->pCharacters.front();
+    struct Fixture {
+        std::vector<size_t> members;
+        uint8_t face;
+        const char *possessive;
+        const char *subject;
+        const char *object;
+    };
+    // Native portrait 0 is male and 1 female. Voice and cached sex intentionally disagree with the current face.
+    const std::array<Fixture, 3> fixtures = {{
+        {{0}, 0, "his", "he", "him"},
+        {{0, 2, 3, 4, 5}, 1, "her", "she", "her"},
+        {{7, 2}, 0, "his", "he", "him"}
+    }};
+    auto text = tapes.allGUIWindowsText();
+    auto drawn = tapes.drawnTexts();
+    for (const Fixture &fixture : fixtures) {
+        SCOPED_TRACE(fixture.members.size());
+        for (size_t roster : fixture.members) {
+            pParty->pCharacters.rosterAt(roster) = starter;
+            pParty->pCharacters.rosterAt(roster).name = fmt::format("HistoryRoster{}", roster);
+        }
+        pParty->pCharacters.setActiveRosterIds(fixture.members);
+        pParty->setActiveCharacterIndex(static_cast<int>(fixture.members.size()) - 1);
+        Character &first = pParty->pCharacters.front();
+        first.uCurrentFace = fixture.face;
+        first.uVoiceID = 1 - fixture.face;
+        first.uSex = fixture.face ? SEX_MALE : SEX_FEMALE;
+        for (size_t slot = 0; slot < fixture.members.size(); ++slot)
+            GameUI_ReloadPlayerPortraits(static_cast<int>(slot), pParty->pCharacters[slot].uCurrentFace);
+        pParty->PartyTimes.HistoryEventTimes.fill(Time());
+        pParty->PartyTimes.HistoryEventTimes[0] = pParty->GetPlayingTime();
+        const std::string title = pHistoryTable->historyLines[1].pPageTitle;
+        std::string expected = pHistoryTable->historyLines[1].pText;
+        expected = replaceAll(expected, "%31", first.name);
+        expected = replaceAll(expected, "%32", fixture.possessive);
+        expected = replaceAll(expected, "%33", fixture.subject);
+        expected = replaceAll(expected, "%34", fixture.object);
+        EXPECT_EQ(BuildDialogueString(pHistoryTable->historyLines[1].pText, static_cast<int>(fixture.members.size()) - 1,
+                                     nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr), expected);
+        EXPECT_EQ(BuildDialogueString("%31|%32|%33|%34", 0, nullptr, nullptr, HOUSE_INVALID, SHOP_SCREEN_INVALID, nullptr),
+                  fmt::format("{}|{}|{}|{}", first.name, fixture.possessive, fixture.subject, fixture.object));
+        test.startTaping();
+        game.pressAndReleaseKey(PlatformKey::KEY_T);
+        game.tick(2);
+        ASSERT_EQ(openBook(), WINDOW_JOURNAL_BOOK);
+        EXPECT_TRUE(text.back().contains(title));
+        EXPECT_TRUE(drawn.back().contains([&](const DrawnText &entry) {
+            return entry.position == Pointi(1, 0) && entry.text.find(first.name) != std::string::npos;
+        }));
+        for (const DrawnText &entry : drawn.back())
+            if (entry.position == Pointi(1, 0))
+                for (std::string_view token : {"%31", "%32", "%33", "%34"})
+                    EXPECT_EQ(entry.text.find(token), std::string::npos);
+        game.pressGuiButton("HistoryBook_Close");
+        game.tick(2);
+        test.stopTaping();
+    }
+}
+
+GAME_TEST(MM8BooksAndNotes, DISABLED_CaptureNativeBooks) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_BOOK_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    const auto capture = [&](std::string_view name) {
+        const std::string path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    createClassProfileHero(game);
+    // Explicit note/history fixtures, matching the regular provider tests. All navigation remains actual input.
+    game.runGameRoutine([] {
+        for (AutonoteType type : kNoteCategories)
+            grantNotesOfCategory(type, 1);
+        for (size_t i = 0; i + 1 < pHistoryTable->historyLines.size(); ++i)
+            if (!pHistoryTable->historyLines[i + 1].pText.empty())
+                pParty->PartyTimes.HistoryEventTimes[i] = pParty->GetPlayingTime();
+    });
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick();
+    constexpr std::array<std::string_view, 6> names = {"notes-potion", "notes-fountain", "notes-obelisk", "notes-seer", "notes-misc", "notes-instructors"};
+    for (size_t i = 0; i < kNoteTabs.size(); ++i) {
+        game.pressGuiButton(kNoteTabs[i]);
+        game.tick();
+        ASSERT_EQ(openBook(), WINDOW_AUTONOTES_BOOK);
+        game.moveMouse({620, 460});
+        game.tick();
+        capture(names[i]);
+    }
+    game.pressGuiButton("NotesBook_Close");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_T);
+    game.tick();
+    ASSERT_EQ(openBook(), WINDOW_JOURNAL_BOOK);
+    capture("history-first");
+    game.pressGuiButton("HistoryBook_NextPage");
+    game.tick();
+    ASSERT_EQ(openBook(), WINDOW_JOURNAL_BOOK);
+    capture("history-next");
+    game.pressGuiButton("HistoryBook_Close");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    ASSERT_EQ(openBook(), WINDOW_MAPS_BOOK);
+    for (int i = 0; i < 3; ++i) {
+        game.pressGuiButton("MapBook_ZoomOut");
+        game.tick();
+    }
+    ASSERT_EQ(viewparams->uMapBookMapZoom, 384u);
+    game.moveMouse({620, 460});
+    game.tick();
+    capture("map-outdoor-wide");
+    for (int i = 0; i < 2; ++i) {
+        game.pressGuiButton("MapBook_ZoomIn");
+        game.tick();
+    }
+    ASSERT_EQ(viewparams->uMapBookMapZoom, 1536u);
+    game.moveMouse({620, 460});
+    game.tick();
+    capture("map-outdoor-zoomed");
+    game.hoverGuiButton("MapBook_North");
+    game.tick();
+    capture("map-north-hover");
+    game.pressButton(BUTTON_LEFT);
+    game.tick();
+    capture("map-north-pressed");
+    game.releaseButton(BUTTON_LEFT);
+    game.tick();
+    game.pressGuiButton("MapBook_Close");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+GAME_TEST(MM8BooksAndNotes, CloseHoverDoesNotPaintTheWorldStatusOverThePage) {
+    createClassProfileHero(game);
+    auto text = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_N);
+    game.tick(2);
+    ASSERT_EQ(openBook(), WINDOW_AUTONOTES_BOOK);
+    game.hoverGuiButton("NotesBook_Close");
+    game.tick(2);
+    const std::string hover = localization->str(LSTR_EXIT_DIALOGUE);
+    EXPECT_EQ(engine->_statusBar->get(), hover);
+    EXPECT_MISSES(text.back(), hover);
+    game.pressGuiButton("NotesBook_Close");
+    game.tick(2);
+    EXPECT_EQ(openBook(), WINDOW_NULL);
 }

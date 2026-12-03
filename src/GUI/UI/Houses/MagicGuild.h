@@ -20,6 +20,9 @@ class GUIWindow_MagicGuild : public GUIWindow_House {
     virtual void updateDialogueOnEscape() override;
     virtual void houseScreenClick() override;
 
+    /** Show the held-right-button description for a book on the current MM8 school shelf. */
+    void showMM8SpellbookInfo(Pointi mousePos);
+
  protected:
     VendorRefreshVisit _vendorRefreshVisit;
     /**

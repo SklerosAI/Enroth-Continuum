@@ -35,6 +35,7 @@
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/MM8/MM8Portraits.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Mods/PrivateMods.h"
@@ -918,7 +919,10 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
     CivilTime time;
     std::string result;
 
-    pPlayer = &pParty->pCharacters[uPlayerID];
+    if (engine->gameTitle() == GameTitle::MM8 && (uPlayerID < 0 || static_cast<size_t>(uPlayerID) >= pParty->pCharacters.size()))
+        pPlayer = &pParty->pCharacters.rosterAt(0); // Native GetPlayer, 0x402741..0x40276A.
+    else
+        pPlayer = &pParty->pCharacters[uPlayerID];
 
     for (int i = 0, dst = 0; i < str.length(); ++i) {
         char c = str[i];  // skip through string till we find insertion point
@@ -1136,7 +1140,21 @@ std::string BuildDialogueString(std::string_view str, int uPlayerID, NPCData *np
             case 32:
             case 33:
             case 34:
-                result += pParty->pCharacters[mask - 31].name;
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    // MM8 0x495ABF..0x495BE3: first member's name, possessive, subject and object pronouns.
+                    // GetPlayer(0) falls back to retained native roster zero when its occupied mapping is absent.
+                    const Character &first = pParty->pCharacters.empty() ? pParty->pCharacters.rosterAt(0) : pParty->pCharacters.front();
+                    const bool female = first.uCurrentFace < mm8::kClassFaceCount &&
+                        mm8::portraitRules().sexes[first.uCurrentFace] == SEX_FEMALE;
+                    switch (mask) {
+                    case 31: result += first.name; break;
+                    case 32: result += localization->str(female ? LSTR_HER : LSTR_HIS); break;
+                    case 33: result += localization->str(static_cast<LstrId>(female ? 735 : 734)); break;
+                    case 34: result += localization->str(female ? LSTR_HER : static_cast<LstrId>(736)); break;
+                    }
+                } else {
+                    result += pParty->pCharacters[mask - 31].name;
+                }
                 break;
             default:
                 if (mask <= 50 || mask > 70) {

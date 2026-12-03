@@ -260,6 +260,43 @@ GAME_TEST(MM8SpellSources, MindBlastScrollAsksForItsTarget) {
     }
 }
 
+GAME_TEST(MM8SpellSources, LearnedMindBlastBookHitsWithItsNativeFlightAndImpact) {
+    createHero(game);
+    clearMonsters(game);
+    Character &hero = pParty->pCharacters[0];
+    // A declared learned-spell fixture; casting still goes through the actual MM8 spellbook buttons and target prompt.
+    hero.setSkillValue(SKILL_MIND, CombinedSkillValue(4, MASTERY_NOVICE));
+    hero.setSpellKnown(SPELL_MIND_MIND_BLAST);
+    hero.mana = 100;
+    const int dummy = spawnDummyAhead(game, 300);
+    auto hp = actorTapes.hp(dummy);
+    auto mp = charTapes.mp(0);
+    auto recovering = charTapes.isRecovering(0);
+    auto sounds = tapes.sounds();
+    auto nativeObjects = tapes.custom([] {
+        AccessibleVector<SpriteId> result;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_MIND_MIND_BLAST)
+                result.push_back(sprite.spriteId);
+        return result;
+    });
+    test.startTaping();
+    game.tick();
+    game.castSpell(0, SPELL_MIND_MIND_BLAST);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pointMouseAtActor(dummy);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(5);
+    EXPECT_LT(hp.delta(), 0);
+    EXPECT_EQ(mp.delta(), -4);
+    EXPECT_EQ(recovering.frontBack(), tape(false, true));
+    EXPECT_CONTAINS(nativeObjects.flatten(), static_cast<SpriteId>(6030));
+    EXPECT_CONTAINS(nativeObjects.flatten(), static_cast<SpriteId>(6031));
+    EXPECT_CONTAINS(sounds.flatten(), static_cast<SoundId>(15030));
+    // Native impact requests 15031, whose owned sounds.txt row is /Unused; sounds() records playable entries only.
+}
+
 GAME_TEST(MM8SpellSources, SummonWispBookNeedsExpertLight) {
     // An MM8 Summon Wisp book taught MM7's Summon Elemental, which MM8 has no spell number for. It teaches Summon Wisp
     // to a reader with Expert Light, and a Novice keeps the book and learns nothing.

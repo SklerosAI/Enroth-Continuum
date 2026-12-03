@@ -10,6 +10,7 @@
 #include "Arcomage/Arcomage.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Localization.h"
 #include "Engine/Evt/Processor.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -21,6 +22,7 @@
 #include "Engine/Tables/HouseTable.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
@@ -412,4 +414,58 @@ GAME_TEST(MM8Arcomage, ProgressUsesNativeElevenVenuesAndBarkeepAndJournalInputs)
     game.tick();
     ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
     EXPECT_TRUE(arcomageChampionshipJournalEntries().empty());
+
+    // Reopen after the actual championship hand-in, keeping the native quest and award state intact.
+    const std::string questTitle = localization->str(LSTR_CURRENT_QUESTS);
+    auto completed = tapes.allGUIWindowsText();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_QUEST_BOOK);
+    EXPECT_TRUE(completed.back().contains(questTitle));
+    for (const std::string &entry : entries)
+        EXPECT_FALSE(completed.back().contains([&](const std::string &text) { return text.find(entry) != std::string::npos; })) << entry;
+    game.pressGuiButton("QuestBook_Close");
+    game.tick(2);
+    test.stopTaping();
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+
+    // Independently declare the native quest view empty; this is not a claim that unrelated campaign quests were completed.
+    // Only text-bearing bits change. The title's completed championship reward bit and awards remain intact.
+    ASSERT_TRUE(pQuestTable[static_cast<QuestBit>(mm8::kArcomageRewardQuest)].empty());
+    for (QuestBit bit : pQuestTable.indices())
+        if (!pQuestTable[bit].empty())
+            pParty->_questBits.reset(bit);
+    auto emptyText = completed;
+    auto emptyDrawn = initial;
+    auto emptySounds = tapes.sounds();
+    test.startTaping();
+    game.pressAndReleaseKey(PlatformKey::KEY_Q);
+    game.tick(2);
+    const auto expectEmpty = [&] {
+        ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+        ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_QUEST_BOOK);
+        EXPECT_TRUE(emptyText.back().contains(questTitle));
+        EXPECT_FALSE(emptyDrawn.back().contains([](const DrawnText &text) { return text.position == Pointi(1, 0); }));
+        for (const std::string &entry : entries)
+            EXPECT_FALSE(emptyText.back().contains([&](const std::string &text) { return text.find(entry) != std::string::npos; })) << entry;
+    };
+    expectEmpty();
+    game.pressGuiButton("QuestBook_PreviousPage");
+    game.tick(4);
+    expectEmpty();
+    game.pressGuiButton("QuestBook_NextPage");
+    game.tick(4);
+    expectEmpty();
+    game.pressGuiButton("QuestBook_Close");
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(mm8::kArcomageRewardQuest)]);
+    EXPECT_TRUE(arcomageChampionshipJournalEntries().empty());
+    const auto bookSoundIds = emptySounds.flatten().filter([](SoundId id) {
+        return id == static_cast<SoundId>(163) || id == static_cast<SoundId>(164);
+    });
+    EXPECT_EQ(bookSoundIds, tape(static_cast<SoundId>(163), static_cast<SoundId>(164)));
 }

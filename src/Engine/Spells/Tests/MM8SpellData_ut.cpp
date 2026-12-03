@@ -76,6 +76,7 @@ UNIT_TEST(MM8SpellData, PresentationByMM8Number) {
     EXPECT_NE(SpellSoundIds[SPELL_MIND_TELEPATHY], 15000);
     EXPECT_EQ(mm8::spriteForSpell(presentation, SPELL_MIND_TELEPATHY), static_cast<SpriteId>(6000));
     EXPECT_EQ(mm8::soundForSpell(presentation, SPELL_MIND_MIND_BLAST), static_cast<SoundId>(15030));
+    EXPECT_EQ(mm8::spriteForSpell(presentation, SPELL_MIND_MIND_BLAST), static_cast<SpriteId>(6030));
     EXPECT_EQ(mm8::spriteForSpell(presentation, SPELL_LIGHT_SUMMON_WISP), static_cast<SpriteId>(8040));
     EXPECT_EQ(mm8::soundForSpell(presentation, SPELL_DARK_DARK_GRASP), static_cast<SoundId>(18070));
     EXPECT_EQ(mm8::soundForSpell(presentation, SPELL_DARK_ELF_GLAMOUR), static_cast<SoundId>(19000));

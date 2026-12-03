@@ -28,6 +28,7 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/UIPopup.h"
 #include "GUI/UI/Houses/Shops.h"
 
 #include "Media/Audio/AudioPlayer.h"
@@ -229,6 +230,21 @@ void GUIWindow_MagicGuild::mm8BuyBooksDialogue() {
     const bool soldOut = std::ranges::all_of(shelf, [](const Item &item) { return item.itemId == ITEM_NULL; });
     if (soldOut)
         DrawShops_next_generation_time_string(pParty->mm8GuildNextRefreshTime[houseId()] - pParty->GetPlayingTime(), working_window);
+}
+
+void GUIWindow_MagicGuild::showMM8SpellbookInfo(Pointi mousePos) {
+    if (engine->gameTitle() != GameTitle::MM8 || !isGuildBuyBooksDialogue(_currentDialogue))
+        return;
+    const std::array<Item, 12> &shelf = mm8Shelf();
+    for (int slot = 0; slot < shelf.size(); ++slot) {
+        if (shelf[slot].itemId == ITEM_NULL)
+            continue;
+        GraphicsImage *icon = shop_ui_items_in_store[slot];
+        if (icon && Recti(mm8ShelfPosition(slot, icon), icon->size()).contains(mousePos)) {
+            showSpellbookInfo(shelf[slot].itemId);
+            return;
+        }
+    }
 }
 
 void GUIWindow_MagicGuild::mm8BuyBook() {

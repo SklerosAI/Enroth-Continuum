@@ -72,7 +72,8 @@ GUIWindow_JournalBook::GUIWindow_JournalBook() {
     if (isMM8)
         journal_window = mm8HistoryFrame();
 
-    for (int i = 0; i < pParty->PartyTimes.HistoryEventTimes.size(); i++) {
+    // The physical time bank has an unrepresented tail; preserve it without inventing a catalog row.
+    for (size_t i = 0; i < pParty->PartyTimes.HistoryEventTimes.size() && i + 1 < pHistoryTable->historyLines.size(); ++i) {
         if (pParty->PartyTimes.HistoryEventTimes[i].isValid()) {
             if (!pHistoryTable->historyLines[i + 1].pText.empty()) {
                 NPCData dummyNpc;

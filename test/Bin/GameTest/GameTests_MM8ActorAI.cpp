@@ -5,8 +5,10 @@
 
 #include "Application/GameConfig.h"
 
+#include "Engine/Data/AwardEnums.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/LocationFunctions.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -24,12 +26,16 @@
 #include "Utility/String/Format.h"
 
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_PEASANT = static_cast<MonsterId>(1); // Wimp.
+static constexpr MonsterId MM8_MONSTER_LIZARDMAN_VILLAGER = static_cast<MonsterId>(3); // The sturdiest lizardman peasant.
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4); // Normal, of the lizardman warriors' family.
 static constexpr MonsterId MM8_MONSTER_REGNAN_BANDIT = static_cast<MonsterId>(10);
+static constexpr MonsterId MM8_MONSTER_DARK_ELF_PEASANT_MAN = static_cast<MonsterId>(21);
+static constexpr MonsterId MM8_MONSTER_DARK_ELF_PEASANT_WOMAN = static_cast<MonsterId>(24);
 static constexpr MonsterId MM8_MONSTER_DARK_ELVEN_WARRIOR = static_cast<MonsterId>(25);
 static constexpr MonsterId MM8_MONSTER_DIRE_WOLF_YEARLING = static_cast<MonsterId>(85);
 static constexpr MonsterId MM8_MONSTER_CYCLOPS = static_cast<MonsterId>(91);
 static constexpr MonsterId MM8_MONSTER_DANCING_LIGHT = static_cast<MonsterId>(97); // The Wisp an Expert caster summons.
+static constexpr MonsterId MM8_MONSTER_HUMAN_PEASANT = static_cast<MonsterId>(166);
 static constexpr MonsterId MM8_MONSTER_PIRATE = static_cast<MonsterId>(181); // Dagger Wound's pirates, a family apart from the Regnans.
 
 static void enterEmptyPlane(EngineController &game) {
@@ -309,4 +315,110 @@ GAME_TEST(MM8ActorAI, WispFightsOnlyThePartysEnemies) {
         EXPECT_EQ(wispHostilityTape, enemy ? tape(HOSTILITY_FRIENDLY, HOSTILITY_LONG) : tape(HOSTILITY_FRIENDLY));
         EXPECT_EQ(otherHpTape.delta() < 0, enemy);
     }
+}
+
+GAME_TEST(MM8ActorAI, StruckDarkElfManRalliesTheWomen) {
+    // Dark elf peasants of one sex ignored the party striking one of the other. A woman rallies to a struck man, and
+    // a lizardman villager as near stays out of it.
+    enterEmptyPlane(game);
+    const int man = spawnVillager(game, ahead(250), MM8_MONSTER_DARK_ELF_PEASANT_MAN);
+    const int woman = spawnVillager(game, aside(250, 800), MM8_MONSTER_DARK_ELF_PEASANT_WOMAN);
+    const int lizardman = spawnVillager(game, aside(250, -800), MM8_MONSTER_LIZARDMAN_VILLAGER);
+    auto manHpTape = actorTapes.hp(man);
+    auto hostilityTape = actorTapes.custom({man, woman, lizardman}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
+    auto aggressorTape = actorTapes.custom({man, woman, lizardman}, [](const Actor &actor) { return actor.ActorEnemy(); });
+    test.startTaping();
+
+    game.tick();
+    game.pointMouseAtActor(man);
+    for (int frame = 0; frame < 100 && manHpTape.delta() == 0; frame++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+    }
+
+    EXPECT_LT(manHpTape.delta(), 0);
+    EXPECT_EQ(hostilityTape, tape({HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY},
+                                  {HOSTILITY_LONG, HOSTILITY_LONG, HOSTILITY_FRIENDLY}));
+    EXPECT_EQ(aggressorTape, tape({false, false, false}, {true, true, false}));
+}
+
+GAME_TEST(MM8ActorAI, PartyAllySitsOutTheRally) {
+    // A party ally turned on the party when the party struck another ally. The struck one turns hostile and the other
+    // one doesn't. SPAWN_FRIENDLY puts both in the party's faction, as a summon or a reanimated monster is.
+    enterEmptyPlane(game);
+    const int struck = game.spawnMonster(ahead(250), MM8_MONSTER_LIZARDMAN_VILLAGER, SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
+    const int ally = game.spawnMonster(aside(250, 800), MM8_MONSTER_LIZARDMAN_VILLAGER, SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
+    auto struckHpTape = actorTapes.hp(struck);
+    auto aggressorTape = actorTapes.custom({struck, ally}, [](const Actor &actor) { return actor.ActorEnemy(); });
+    test.startTaping();
+
+    game.tick();
+    game.pointMouseAtActor(struck);
+    for (int frame = 0; frame < 100 && struckHpTape.delta() == 0; frame++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+    }
+
+    EXPECT_LT(struckHpTape.delta(), 0);
+    EXPECT_EQ(aggressorTape, tape({false, false}, {true, false}));
+}
+
+GAME_TEST(MM8ActorAI, KillingAPeasantCostsNoFine) {
+    // Killing a peasant charged MM7's fine and worsened the map's reputation. MM8 charges nothing and takes no gold.
+    enterEmptyPlane(game);
+    const int peasant = spawnVillager(game, ahead(250), MM8_MONSTER_HUMAN_PEASANT);
+    auto stateTape = actorTapes.aiState(peasant);
+    auto fineTape = tapes.custom([] { return pParty->uFine; });
+    auto goldTape = tapes.custom([] { return pParty->GetGold(); });
+    auto reputationTape = tapes.custom([] { return currentLocationInfo().reputation; });
+    auto awardTape = charTapes.custom(0, [](const Character &character) { return static_cast<bool>(character._achievedAwardsBits[AWARD_FINE]); });
+    test.startTaping();
+
+    game.tick();
+    game.pointMouseAtActor(peasant);
+    for (int frame = 0; frame < 100 && !stateTape.contains(Dying); frame++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+    }
+
+    EXPECT_CONTAINS(stateTape, Dying);
+    EXPECT_EQ(fineTape, tape(0));
+    EXPECT_EQ(goldTape.delta(), 0);
+    EXPECT_EQ(reputationTape.delta(), 0);
+    EXPECT_EQ(awardTape, tape(false));
+}
+
+GAME_TEST(MM8ActorAI, ReturningCalmsAStruckVillager) {
+    // Coming back to a map calmed the monsters on MM7's peasant list, so a struck lizardman villager stayed hostile
+    // and a pirate made peace. Back on the plane, the villager is calm and the pirate is still hostile.
+    enterEmptyPlane(game);
+    const MapId plane = engine->_currentLoadedMapId;
+    const int villager = spawnVillager(game, ahead(250), MM8_MONSTER_LIZARDMAN_VILLAGER);
+    const int pirate = game.spawnMonster(aside(250, 3000), MM8_MONSTER_PIRATE, SPAWN_DUMMY)->id;
+    // Both hold the last value seen on the plane while the party is away.
+    auto villagerAggressorTape = tapes.custom([=, last = false]() mutable {
+        if (engine->_currentLoadedMapId == plane)
+            last = pActors[villager].ActorEnemy();
+        return last;
+    });
+    auto pirateAggressorTape = tapes.custom([=, last = false]() mutable {
+        if (engine->_currentLoadedMapId == plane)
+            last = pActors[pirate].ActorEnemy();
+        return last;
+    });
+    test.startTaping();
+
+    game.tick();
+    game.pointMouseAtActor(villager);
+    for (int frame = 0; frame < 100 && !villagerAggressorTape.back(); frame++) {
+        game.pressAndReleaseKey(PlatformKey::KEY_A);
+        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+    }
+    engine->config->debug.NoActors.setValue(true);
+    game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
+    engine->config->debug.NoActors.setValue(false);
+    game.teleportTo(plane, Vec3f(13858, -19595, 1), 90);
+
+    EXPECT_EQ(villagerAggressorTape, tape(false, true, false));
+    EXPECT_EQ(pirateAggressorTape, tape(true));
 }

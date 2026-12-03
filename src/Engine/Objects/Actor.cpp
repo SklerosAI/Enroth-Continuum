@@ -834,6 +834,12 @@ bool Actor::ArePeasantsOfSameFaction(Actor *a1, Actor *a2) {
     MonsterType v2 = a1->hostilityGroup;
     MonsterType v3 = a2->hostilityGroup;
 
+    if (engine->gameTitle() == GameTitle::MM8) {
+        // MM8.exe 0x4391CA: one family, or the dark elf villagers of both sexes.
+        const auto darkElfVillager = [](MonsterType type) { return std::to_underlying(type) == 7 || std::to_underlying(type) == 8; };
+        return v2 == v3 || darkElfVillager(v2) && darkElfVillager(v3);
+    }
+
     if (isPeasant(v2) && isPeasant(v3) && raceForMonsterType(v2) == raceForMonsterType(v3) || v2 == v3)
         return true;
     else
@@ -851,6 +857,8 @@ void Actor::AggroSurroundingPeasants(unsigned int uActorID, int a2) {
 
         const bool joins = engine->gameTitle() == GameTitle::MM6 ? mm6::bystanderTurnsHostile(victim->monsterInfo.id, actor->monsterInfo.id)
                                                                  : Actor::ArePeasantsOfSameFaction(victim, actor);
+        if (joins && engine->gameTitle() == GameTitle::MM8 && a2 && actor->hostilityGroup == MONSTER_TYPE_INVALID)
+            continue; // MM8.exe 0x4392E2: party allies sit out a fight the party picked.
         if (joins) {
             int deltaX = actor->pos.x - victim->pos.x;
             int deltaY = actor->pos.y - victim->pos.y;
@@ -1227,6 +1235,8 @@ void Actor::AI_MeleeAttack(unsigned int uActorID, Pid sTargetPid,
 void Actor::ApplyFineForKillingPeasant(unsigned int uActorID) {
     if (engine->gameTitle() == GameTitle::MM6)
         return; // MM6 has no fines, Actor::Die charges reputation instead.
+    if (engine->gameTitle() == GameTitle::MM8)
+        return; // MM8.exe calls an empty function at 0x450F22 where MM7 charges the fine.
 
     if (engine->_currentLoadedMapId == MAP_INVALID || !pActors[uActorID].IsPeasant())
         return;
@@ -1396,6 +1406,10 @@ DamageType Actor::abilityDamageType(ActorAbility ability) const {
 
 //----- (00438B9B) --------------------------------------------------------
 bool Actor::IsPeasant() {
+    if (engine->gameTitle() == GameTitle::MM8) {
+        static constexpr std::array<int, 8> villagerFamilies = {1, 7, 8, 10, 17, 21, 23, 56}; // MM8.exe 0x436F99.
+        return std::ranges::contains(villagerFamilies, std::to_underlying(this->hostilityGroup));
+    }
     return isPeasant(this->hostilityGroup);
 }
 
@@ -3231,10 +3245,11 @@ void Actor::InitializeActors() {
     bool bPit = false;
     bool good = false;
     bool evil = false;
-    if (engine->_currentLoadedMapId == MAP_CELESTE) {
+    // MM8.exe 0x4092F5 calms every peasant, whatever the map and the party's alignment.
+    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_CELESTE) {
         bCelestia = true;
     }
-    if (engine->_currentLoadedMapId == MAP_PIT) {
+    if (engine->gameTitle() != GameTitle::MM8 && engine->_currentLoadedMapId == MAP_PIT) {
         bPit = true;
     }
     if (pParty->isPartyGood())

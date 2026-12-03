@@ -1,26 +1,45 @@
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 
+#include "Engine/Data/HouseEnums.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Sprites.h"
 #include "Engine/Localization.h"
+#include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/CombinedSkillValue.h"
+#include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
+#include "Engine/Resources/EngineFileSystem.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Spells/Spells.h"
+#include "Engine/Tables/HostilityTable.h"
+#include "Engine/Tables/ItemTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/ObjectTable.h"
+#include "Engine/Tables/OverlayTable.h"
+#include "Engine/Tables/PortraitFrameTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIDialogues.h"
 #include "GUI/GUIEnums.h"
+#include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
 #include "GUI/UI/UIHouses.h"
+
+#include "Utility/Exception.h"
+#include "Utility/Memory/Blob.h"
 
 static constexpr int poorReply = 124; // Indexes into pNPCTopics.
 static constexpr int requirementsReply = 127; // Rank, mastery or stat below the step's prerequisite.
@@ -70,20 +89,31 @@ static std::array<unsigned int, 6> topics(const NPCData &npc) {
             npc.dialogue_4_evt_id, npc.dialogue_5_evt_id, npc.dialogue_6_evt_id};
 }
 
-static void askTeacher(EngineController &game, std::string_view map, int topic) {
-    // Enters the house of the NPC that owns the topic, picks that resident and asks about the topic.
+static NPCData &teacherFor(int topic) {
     const auto teacher = std::ranges::find_if(pNPCStats->pNPCData, [topic](const NPCData &npc) {
         return std::ranges::contains(topics(npc), static_cast<unsigned int>(topic));
     });
-    ASSERT_NE(teacher, pNPCStats->pNPCData.end());
-    pack_test::enterOutdoorHouse(game, map, teacher->house);
-    const auto resident = std::ranges::find(houseNpcs, &*teacher, &HouseNpcDesc::npc);
+    if (teacher == pNPCStats->pNPCData.end())
+        throw Exception("No NPC owns teacher topic {}", topic);
+    return *teacher;
+}
+
+static void talkToTeacher(EngineController &game, std::string_view map, int topic) {
+    // Enters the house of the NPC that owns the topic and picks that resident.
+    NPCData &teacher = teacherFor(topic);
+    pack_test::enterOutdoorHouse(game, map, teacher.house);
+    const auto resident = std::ranges::find(houseNpcs, &teacher, &HouseNpcDesc::npc);
     ASSERT_NE(resident, houseNpcs.end());
     if (currentHouseNpc != resident - houseNpcs.begin()) {
         game.pressGuiButton(fmt::format("House_Npc{}", resident - houseNpcs.begin()));
         game.tick();
     }
-    const auto fields = topics(*teacher);
+}
+
+static void askTeacher(EngineController &game, std::string_view map, int topic) {
+    // Talks to the NPC that owns the topic and asks about the topic.
+    talkToTeacher(game, map, topic);
+    const auto fields = topics(teacherFor(topic));
     const auto slot = std::ranges::find(fields, static_cast<unsigned int>(topic)) - fields.begin();
     pack_test::pressHouseDialogue(game, static_cast<DialogueId>(std::to_underlying(DIALOGUE_SCRIPTED_LINE_1) + slot));
 }
@@ -106,6 +136,21 @@ static std::string offer(Mastery mastery, Skill skill, int fee) {
     return localization->format(LSTR_BECOME_S_IN_S_FOR_LU_GOLD, localization->masteryNameLong(mastery), localization->skillName(skill), fee);
 }
 
+static std::unique_ptr<MM8SessionResourceBundle> replaceSessionResources() {
+    // Publishes a copy of the selected resources as a new generation and hands back the bundle it replaced.
+    const auto &view = engine->_mm8SessionResources->view();
+    const Blob games = dfs->read("data/games.lod");
+    MM8SessionResourceInputs inputs{games, view.portraits, *pItemTable, *pMapTable, *pPortraitFrameTable, *pNPCStats,
+        *pOverlayTable, *pMonsterStats, *pMonsterList, *pObjectTable, *pSpriteFrameTable, *pSpellStats, *pHostilityTable};
+    inputs.additionalNpcDomains = view.additionalNpcDomains;
+    inputs.forkContext = view.forkContext;
+    inputs.customRecruits = view.customRecruits;
+    inputs.classForms = view.classForms;
+    inputs.appearances = view.appearances;
+    auto copy = std::make_unique<MM8SessionResourceBundle>(GameTitle::MM8, inputs);
+    return std::exchange(engine->_mm8SessionResources, std::move(copy));
+}
+
 static void checkStatGate(EngineController &game, TestController &test, CommonTapeRecorder &tapes, CharacterTapeRecorder &charTapes,
                           Class classType, std::string_view map, int topic, Skill skill, Attribute gate, int fee) {
     // Only the gating base stat decides, so each pass sets it on one side of 50 and the other two on the opposite side.
@@ -117,6 +162,7 @@ static void checkStatGate(EngineController &game, TestController &test, CommonTa
     auto skillTape = charTapes.custom(0, [skill](const Character &character) { return character.getSkillValue(skill); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (int gateValue : {49, 50}) {
         for (Attribute stat : {ATTRIBUTE_INTELLIGENCE, ATTRIBUTE_PERSONALITY, ATTRIBUTE_ENDURANCE})
             hero._stats[stat] = stat == gate ? gateValue : 99 - gateValue;
@@ -139,6 +185,7 @@ GAME_TEST(MM8MasteryTeachers, MerchantExpertRefusesOneGoldShortAndTakesTheExactF
     auto merchantTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_MERCHANT); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (int gold : {1999, 2000}) {
         pParty->SetGold(gold, true);
         askTeacher(game, "out01.odm", 375);
@@ -160,6 +207,7 @@ GAME_TEST(MM8MasteryTeachers, PlateExpertNeedsALearnedRankFourSkillAndNamesTheTa
     auto plateTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_PLATE); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (CombinedSkillValue plate : {CombinedSkillValue(), CombinedSkillValue::novice(3), CombinedSkillValue(4, MASTERY_MASTER),
                                      CombinedSkillValue::novice(4)}) {
         hero.setSkillValue(SKILL_PLATE, plate);
@@ -184,6 +232,7 @@ GAME_TEST(MM8MasteryTeachers, ArmsmasterMasterNeedsExpertRankSeven) {
     auto armsmasterTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_ARMSMASTER); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (CombinedSkillValue armsmaster : {CombinedSkillValue::novice(7), CombinedSkillValue(6, MASTERY_EXPERT),
                                           CombinedSkillValue(7, MASTERY_MASTER), CombinedSkillValue(7, MASTERY_EXPERT)}) {
         hero.setSkillValue(SKILL_ARMSMASTER, armsmaster);
@@ -209,6 +258,7 @@ GAME_TEST(MM8MasteryTeachers, KnightIsSentToBecomeAChampionForGrandmasterSpear) 
     auto spearTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_SPEAR); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (Class classType : {CLASS_MM8_KNIGHT, CLASS_MM8_CHAMPION}) {
         hero.classType = classType; // Stands in for the Champion promotion quest.
         askTeacher(game, "out01.odm", 314);
@@ -234,6 +284,7 @@ GAME_TEST(MM8MasteryTeachers, SpearGrandmasterNeedsMasterRankTen) {
     auto spearTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_SPEAR); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (CombinedSkillValue spear : {CombinedSkillValue(9, MASTERY_MASTER), CombinedSkillValue(10, MASTERY_EXPERT),
                                      CombinedSkillValue(10, MASTERY_MASTER)}) {
         hero.setSkillValue(SKILL_SPEAR, spear);
@@ -261,6 +312,7 @@ GAME_TEST(MM8MasteryTeachers, SharedHouseRefusesAClassCeilingBeforeAnUnlearnedSk
     auto disarmTape = charTapes.custom(0, [](const Character &character) { return character.getSkillValue(SKILL_TRAP_DISARM); });
     auto labelTape = tapes.custom(learnLabel);
     test.startTaping();
+    game.tick();
     for (int topic : {413, 393}) {
         askTeacher(game, "out01.odm", topic);
         pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
@@ -287,4 +339,158 @@ GAME_TEST(MM8MasteryTeachers, BodybuildingMasterNeedsFiftyEndurance) {
 GAME_TEST(MM8MasteryTeachers, LearningMasterNeedsFiftyIntellect) {
     // The Learning Master teaches only from 50 base Intellect, whatever the Personality and Endurance.
     checkStatGate(game, test, tapes, charTapes, CLASS_MM8_NECROMANCER, "out06.odm", 415, SKILL_LEARNING, ATTRIBUTE_INTELLIGENCE, 5000);
+}
+
+GAME_TEST(MM8MasteryTeachers, SwitchingMembersRequotesTheOfferAndTeachesOnlyTheSelectedMember) {
+    // An open Merchant Expert offer kept refusing every member selected after it opened, instead of quoting and
+    // teaching the selected one.
+    createHero(game, CLASS_MM8_KNIGHT);
+    pack_test::setOrder(std::array<size_t, 3>{0, 2, 3}, 0);
+    ASSERT_EQ(pParty->pCharacters[1].classType, CLASS_MM8_CLERIC);
+    ASSERT_EQ(pParty->pCharacters[2].classType, CLASS_MM8_KNIGHT);
+    pParty->pCharacters[0].setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice(4));
+    pParty->pCharacters[1].setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice(4));
+    pParty->pCharacters[2].setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice(3));
+    pParty->SetGold(10000, true);
+    auto goldTape = tapes.gold();
+    auto activeTape = tapes.custom([] { return pParty->activeCharacterIndex(); });
+    const auto merchant = [](const Character &character) { return character.getSkillValue(SKILL_MERCHANT); };
+    auto heroTape = charTapes.custom(0, merchant);
+    auto clericTape = charTapes.custom(1, merchant);
+    auto knightTape = charTapes.custom(2, merchant);
+    auto labelTape = tapes.custom(learnLabel);
+    test.startTaping();
+    game.tick();
+    askTeacher(game, "out01.odm", 375);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_3);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+    EXPECT_EQ(goldTape, tape(10000, 8000));
+    EXPECT_EQ(activeTape, tape(0, 2, 1));
+    EXPECT_EQ(heroTape, tape(CombinedSkillValue::novice(4)));
+    EXPECT_EQ(clericTape, tape(CombinedSkillValue::novice(4), CombinedSkillValue(4, MASTERY_EXPERT)));
+    EXPECT_EQ(knightTape, tape(CombinedSkillValue::novice(3)));
+    EXPECT_EQ(labelTape, tape(std::string(), offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), reply(requirementsReply),
+                              offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), std::string()));
+}
+
+GAME_TEST(MM8MasteryTeachers, SwitchingToAMemberPastTheirClassCeilingShowsTheirRefusal) {
+    // Selecting a Cleric under an open Plate Expert offer showed a generic refusal instead of the Cleric's class ceiling.
+    createHero(game, CLASS_MM8_KNIGHT);
+    pack_test::setOrder(std::array<size_t, 2>{0, 2}, 0);
+    ASSERT_EQ(pParty->pCharacters[1].classType, CLASS_MM8_CLERIC);
+    for (Character &member : pParty->pCharacters)
+        member.setSkillValue(SKILL_PLATE, CombinedSkillValue::novice(4));
+    pParty->SetGold(10000, true);
+    auto goldTape = tapes.gold();
+    const auto plate = [](const Character &character) { return character.getSkillValue(SKILL_PLATE); };
+    auto knightTape = charTapes.custom(0, plate);
+    auto clericTape = charTapes.custom(1, plate);
+    auto labelTape = tapes.custom(learnLabel);
+    test.startTaping();
+    game.tick();
+    askTeacher(game, "out01.odm", 333);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_1);
+    game.tick();
+    pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+    EXPECT_EQ(goldTape, tape(10000, 9000));
+    EXPECT_EQ(knightTape, tape(CombinedSkillValue::novice(4), CombinedSkillValue(4, MASTERY_EXPERT)));
+    EXPECT_EQ(clericTape, tape(CombinedSkillValue::novice(4)));
+    EXPECT_EQ(labelTape, tape(std::string(), offer(MASTERY_EXPERT, SKILL_PLATE, 1000),
+                              localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY, localization->className(CLASS_MM8_CLERIC)),
+                              offer(MASTERY_EXPERT, SKILL_PLATE, 1000), std::string()));
+}
+
+GAME_TEST(MM8MasteryTeachers, LearnPastAReplacedMemberTeachesNobodyUntilTheOfferIsRequoted) {
+    // A Learn that lands after the quoted member left the slot teaches nobody, and the next one teaches the member
+    // the offer was requoted for.
+    createHero(game, CLASS_MM8_KNIGHT);
+    auto goldTape = tapes.gold();
+    const auto merchant = [](size_t roster) { return pParty->pCharacters.rosterAt(roster).getSkillValue(SKILL_MERCHANT); };
+    auto heroTape = tapes.custom([&] { return merchant(0); });
+    auto clericTape = tapes.custom([&] { return merchant(2); });
+    auto knightTape = tapes.custom([&] { return merchant(3); });
+    auto labelTape = tapes.custom(learnLabel);
+    const auto reset = [] {
+        pack_test::setOrder(std::array<size_t, 2>{0, 2}, 0);
+        for (size_t roster : {0, 2, 3})
+            pParty->pCharacters.rosterAt(roster).setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice(4));
+        pParty->SetGold(10000, true);
+    };
+    reset();
+    test.startTaping();
+    game.tick();
+    // A retained Knight takes the quoted slot, the quoted member moves down a slot, or the quoted member is dismissed.
+    for (const auto &order : {std::vector<size_t>{3, 2}, std::vector<size_t>{2, 0}, std::vector<size_t>{2}}) {
+        reset();
+        askTeacher(game, "out01.odm", 375);
+        pack_test::setOrder(order, 0); // Lands between the drawn quote and a Learn already queued for this frame.
+        pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        game.goToGame();
+    }
+    const CombinedSkillValue novice = CombinedSkillValue::novice(4);
+    const CombinedSkillValue expert(4, MASTERY_EXPERT);
+    EXPECT_EQ(goldTape, tape(10000, 8000, 10000, 8000, 10000, 8000));
+    EXPECT_EQ(heroTape, tape(novice));
+    EXPECT_EQ(knightTape, tape(novice, expert, novice));
+    EXPECT_EQ(clericTape, tape(novice, expert, novice, expert));
+    EXPECT_EQ(labelTape, tape(std::string(), offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), std::string(),
+                              offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), std::string(),
+                              offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), std::string()));
+}
+
+GAME_TEST(MM8MasteryTeachers, RequotedOfferRefusesAfterACloseAMovedTeacherOrNewResources) {
+    // A Learn for the member an offer was requoted for teaches nobody once the offer was closed, the teacher moved
+    // out of the house or the session resources were replaced.
+    createHero(game, CLASS_MM8_KNIGHT);
+    NPCData &teacher = teacherFor(375);
+    const HouseId house = teacher.house;
+    auto goldTape = tapes.gold();
+    const auto merchant = [](const Character &character) { return character.getSkillValue(SKILL_MERCHANT); };
+    auto heroTape = charTapes.custom(0, merchant);
+    auto clericTape = charTapes.custom(1, merchant);
+    auto labelTape = tapes.custom(learnLabel);
+    pack_test::setOrder(std::array<size_t, 2>{0, 2}, 0);
+    for (Character &member : pParty->pCharacters)
+        member.setSkillValue(SKILL_MERCHANT, CombinedSkillValue::novice(4));
+    pParty->SetGold(10000, true);
+    test.startTaping();
+    game.tick();
+    for (int stale = 0; stale < 3; ++stale) {
+        SCOPED_TRACE(stale);
+        pack_test::setOrder(std::array<size_t, 2>{0, 2}, 0);
+        askTeacher(game, "out01.odm", 375);
+        game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+        game.tick();
+        std::unique_ptr<MM8SessionResourceBundle> previous;
+        if (stale == 0) {
+            game.goToGame();
+            talkToTeacher(game, "out01.odm", 375);
+            engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectHouseNPCDialogueOption,
+                std::to_underlying(DIALOGUE_MASTERY_TEACHER_LEARN), 0);
+            game.tick();
+        } else if (stale == 1) {
+            teacher.house = HOUSE_INVALID; // What a MoveNPC event to no house does.
+            pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        } else {
+            previous = replaceSessionResources();
+            pack_test::pressHouseDialogue(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+        }
+        game.goToGame();
+        teacher.house = house;
+        if (previous)
+            engine->_mm8SessionResources = std::move(previous);
+    }
+    EXPECT_EQ(goldTape, tape(10000));
+    EXPECT_EQ(heroTape, tape(CombinedSkillValue::novice(4)));
+    EXPECT_EQ(clericTape, tape(CombinedSkillValue::novice(4)));
+    EXPECT_EQ(labelTape, tape(std::string(), offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), std::string(),
+                              offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), reply(requirementsReply), std::string(),
+                              offer(MASTERY_EXPERT, SKILL_MERCHANT, 2000), reply(requirementsReply), std::string()));
 }

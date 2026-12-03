@@ -74,23 +74,29 @@ static NPCData *mm8RecruitmentOfferNpc = nullptr;
 static int mm8RecruitmentOfferEvent = 0;
 static std::optional<mm8::RecruitIdentity> mm8RecruitmentOfferIdentity;
 
+/** The selected member as the teacher's learn option last showed them, and the quote they were shown. */
+struct MM8MasteryQuote {
+    mm8::MasteryTrainingStudent student;
+    size_t rosterIndex;
+    int activeIndex;
+    mm8::MasteryTrainingEvaluation evaluation;
+};
+
 struct MM8MasteryOffer {
     mm8::MasteryTrainingRules rules;
     mm8::MasteryTrainingTopic topic;
-    mm8::MasteryTrainingStudent student;
     int npcIndex;
     std::string npcName;
     unsigned int portrait;
     HouseId house;
     std::array<unsigned int, 6> events;
-    size_t rosterIndex;
-    int activeIndex;
     MapId map;
     ScreenType screen;
     const GUIWindow *window;
     const void *resources;
     uint64_t session;
     uint64_t resourceGeneration;
+    std::optional<MM8MasteryQuote> displayed; // Only the drawn option text publishes this.
 };
 
 static std::optional<MM8MasteryOffer> mm8MasteryOffer;
@@ -227,30 +233,42 @@ static mm8::MasteryTrainingStudent masteryStudent(const mm8::MasteryTrainingTopi
 }
 
 static bool currentMasteryOffer(const NPCData *npc) {
-    if (!mm8MasteryOffer || !pDialogueWindow || !pParty->hasActiveCharacter() || !engine->_mm8SessionResources)
+    if (!mm8MasteryOffer || !pDialogueWindow || !engine->_mm8SessionResources)
         return false;
     const auto &offer = *mm8MasteryOffer;
-    const int active = pParty->activeCharacterIndex();
-    const size_t roster = pParty->pCharacters.rosterIdAt(active);
     return offer.npcIndex == nativeNpcIndex(npc) && offer.npcName == npc->name && offer.portrait == npc->portraitId &&
         offer.house == npc->house && offer.events == npcEvents(*npc) &&
         std::ranges::contains(offer.events, topicEventId) && offer.topic.eventId == topicEventId &&
         offer.window == pDialogueWindow.get() && offer.map == engine->_currentLoadedMapId &&
         offer.screen == current_screen_type && offer.resources == engine->_mm8SessionResources.get() &&
         offer.resourceGeneration == engine->_mm8SessionResources->generation() &&
-        offer.student.nativeClass == mm8::nativeClass(pParty->activeCharacter().classType) &&
-        offer.student.classForm == pParty->activeCharacter().mm8ClassForm &&
-        offer.session == mm8SessionBackingGeneration() && offer.activeIndex == active && offer.rosterIndex == roster &&
-        offer.student.instanceId == pParty->pCharacters.mm8BindingForRoster(roster).instanceId &&
-        offer.rules == mm8::masteryTrainingRules();
+        offer.session == mm8SessionBackingGeneration() && offer.rules == mm8::masteryTrainingRules();
+}
+
+static std::optional<MM8MasteryQuote> selectedMasteryQuote(const MM8MasteryOffer &offer) {
+    if (!pParty->hasActiveCharacter())
+        return std::nullopt;
+    const int active = pParty->activeCharacterIndex();
+    auto student = masteryStudent(offer.topic);
+    auto evaluation = mm8::evaluateMasteryTraining(offer.rules, offer.topic, student, masteryClassCatalog());
+    return MM8MasteryQuote{std::move(student), pParty->pCharacters.rosterIdAt(active), active, std::move(evaluation)};
+}
+
+static bool sameMasteryStudent(const MM8MasteryQuote &displayed, const MM8MasteryQuote &selected) {
+    return displayed.activeIndex == selected.activeIndex && displayed.rosterIndex == selected.rosterIndex &&
+        displayed.student.instanceId == selected.student.instanceId &&
+        displayed.student.nativeClass == selected.student.nativeClass &&
+        displayed.student.classForm == selected.student.classForm && displayed.student.learned == selected.student.learned;
 }
 
 static std::string mm8MasteryTeacherText(NPCData *npc) {
     if (!currentMasteryOffer(npc))
         return pNPCTopics[127].pText;
-    const auto &offer = *mm8MasteryOffer;
-    const auto student = masteryStudent(offer.topic);
-    const auto evaluation = mm8::evaluateMasteryTraining(offer.rules, offer.topic, student, masteryClassCatalog());
+    auto &offer = *mm8MasteryOffer;
+    offer.displayed = selectedMasteryQuote(offer); // MM8-Rel.exe 0x4B31FE requotes the selected member on every draw.
+    if (!offer.displayed)
+        return pNPCTopics[127].pText;
+    const auto &evaluation = offer.displayed->evaluation;
     using enum mm8::MasteryTrainingStatus;
     switch (evaluation.status) {
     case TRAINING_ALLOWED:
@@ -281,13 +299,17 @@ bool completeMM8MasteryTraining(NPCData *npc) {
     }))
         return false;
     const auto &offer = *mm8MasteryOffer;
-    const auto student = masteryStudent(offer.topic);
-    if (student.nativeClass != offer.student.nativeClass || student.learned != offer.student.learned ||
-        mm8::evaluateMasteryTraining(offer.rules, offer.topic, student, masteryClassCatalog()).status != mm8::MasteryTrainingStatus::TRAINING_ALLOWED)
+    if (!offer.displayed || offer.displayed->evaluation.status != mm8::MasteryTrainingStatus::TRAINING_ALLOWED)
         return false;
+    const auto &displayed = *offer.displayed;
+    const auto selected = selectedMasteryQuote(offer);
+    if (!selected || !sameMasteryStudent(displayed, *selected) ||
+        selected->evaluation.status != mm8::MasteryTrainingStatus::TRAINING_ALLOWED || selected->evaluation.fee != displayed.evaluation.fee)
+        return false;
+    const auto &student = selected->student;
     const auto change = mm8::prepareMasteryTraining(offer.rules, offer.topic, student, masteryClassCatalog(),
-        {offer.student.nativeClass, offer.student.classForm});
-    if (change.fee != mm8::evaluateMasteryTraining(offer.rules, offer.topic, offer.student, masteryClassCatalog()).fee)
+        {displayed.student.nativeClass, displayed.student.classForm});
+    if (change.fee != displayed.evaluation.fee)
         return false;
     auto staged = std::make_unique<Character>(pParty->activeCharacter());
     staged->setSkillValue(change.skill, change.learned);
@@ -981,11 +1003,9 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, M
             current_npc_text = pNPCTopics[127].pText;
             return DIALOGUE_MAIN;
         }
-        const int active = pParty->activeCharacterIndex();
-        mm8MasteryOffer = MM8MasteryOffer{rules, *decoded, masteryStudent(*decoded), npcIndex, npcData->name,
-            npcData->portraitId, npcData->house, npcEvents(*npcData), pParty->pCharacters.rosterIdAt(active), active,
-            engine->_currentLoadedMapId, current_screen_type, pDialogueWindow.get(), engine->_mm8SessionResources.get(),
-            mm8SessionBackingGeneration(), engine->_mm8SessionResources->generation()};
+        mm8MasteryOffer = MM8MasteryOffer{rules, *decoded, npcIndex, npcData->name, npcData->portraitId, npcData->house,
+            npcEvents(*npcData), engine->_currentLoadedMapId, current_screen_type, pDialogueWindow.get(),
+            engine->_mm8SessionResources.get(), mm8SessionBackingGeneration(), engine->_mm8SessionResources->generation()};
         current_npc_text = pNPCTopics[eventId + 168].pText;
         return DIALOGUE_MASTERY_TEACHER_OFFER;
     }

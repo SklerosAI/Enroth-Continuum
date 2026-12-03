@@ -11,6 +11,7 @@
 #include "Engine/EngineGlobals.h"
 #include "Engine/Evt/EvtProgram.h"
 #include "Engine/Graphics/Outdoor.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -270,8 +271,17 @@ GAME_TEST(MM8MasteryTraining, CurrentGoldRequirementsTopicAndSessionAreRechecked
         EXPECT_EQ(pParty->activeCharacter().getSkillValue(SKILL_FIRE), before);
         EXPECT_EQ(pParty->uNumGold, gold);
         npc.dialogue_1_evt_id = oldEvent;
-        if (failure == 4)
+        if (failure == 4) {
+            // The refused frame drew a fresh quote for the Cleric now in the slot, and Clerics never learn Fire.
+            ASSERT_EQ(pParty->activeCharacter().classType, CLASS_MM8_CLERIC);
+            const auto learn = std::ranges::find(pDialogueWindow->vButtons, static_cast<unsigned int>(DIALOGUE_MASTERY_TEACHER_LEARN), &GUIButton::msg_param);
+            ASSERT_NE(learn, pDialogueWindow->vButtons.end());
+            EXPECT_EQ((*learn)->label, localization->format(LSTR_THIS_SKILL_LEVEL_CAN_NOT_BE_LEARNED_BY, localization->className(CLASS_MM8_CLERIC)));
+            pressTopic(game, DIALOGUE_MASTERY_TEACHER_LEARN);
+            EXPECT_EQ(pParty->activeCharacter().getSkillValue(SKILL_FIRE), before);
+            EXPECT_EQ(pParty->uNumGold, gold);
             pParty->pCharacters.setActiveRosterIds(std::array<size_t, 1>{0});
+        }
         game.goToGame();
         // Actual stale payload dispatch after close must refuse before street casts or house resident indexing.
         const auto after = pParty->activeCharacter().getSkillValue(SKILL_FIRE);

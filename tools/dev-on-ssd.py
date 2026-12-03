@@ -34,10 +34,9 @@ def main():
     if not (root / "artifacts").is_dir() or not (root / "tools/enroth-tools").is_dir():
         parser.error("The external development layout is missing; no internal fallback was created.")
     # Count the backing image allocation too: deleting APFS files need not shrink its physical SSD footprint.
-    cap = 256_000_000_000_000
+    cap = 128_000_000_000
     reserve = 4_000_000_000
     used = max(image.stat().st_blocks * 512, shutil.disk_usage(volume).used)
-    # A nominal budget larger than the drive does not replace physical free-space checks.
     available = min(shutil.disk_usage(volume).free, shutil.disk_usage(image.parent).free)
     free_floor = 10 * 1024**3
     cache = root / "cache/ccache"
@@ -49,7 +48,7 @@ def main():
                           "compiler_cache": str(cache)}))
         return
     if used + reserve > cap:
-        parser.error("The 256 TB SSD development budget needs cleanup before another command (4 GB reserve).")
+        parser.error("The 128 GB SSD development budget needs cleanup before another command (4 GB reserve).")
     if available < free_floor + reserve:
         parser.error("The development image or backing SSD needs free space (10 GiB floor plus 4 GB reserve).")
     scratch = root / "tmp"
@@ -63,7 +62,7 @@ def main():
                ENROTH_ARTIFACT_ROOT=str(root / "artifacts"), ENROTH_DEV_ROOT=str(root),
                PYTHONPYCACHEPREFIX=str(root / "artifacts/python-cache"),
                XDG_CACHE_HOME=str(root / "artifacts/cache"),
-               CCACHE_DIR=str(cache), CCACHE_CONFIGPATH=str(config), CCACHE_MAXSIZE="80GiB",
+               CCACHE_DIR=str(cache), CCACHE_CONFIGPATH=str(config), CCACHE_MAXSIZE="0",
                CCACHE_REMOTE_STORAGE="", ENROTH_DEV_CAP_BYTES=str(cap), ENROTH_DEV_RESERVE_BYTES=str(reserve),
                ENROTH_DEV_IMAGE=str(image))
     command = args.command

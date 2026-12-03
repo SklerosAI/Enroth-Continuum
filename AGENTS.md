@@ -13,7 +13,13 @@ For a resumed task, start with the title's status page, `docs/mm7-status.md` or 
 references, not a required full reread. Follow the required regression cadence and guard in `docs/testing.md`. Full
 chains belong to affected transaction/campaign milestones.
 
-Temporary parallel worktrees may exceed the old five-per-title and ten-total caps. Maintain at least 10 GB free disk space. At round end, keep one branch and one worktree per title. Preserve uncommitted changes, local-only commits and ignored private files before retiring temporary checkouts. Keep branch refs until their work is merged or judged equivalent, then retire temporary refs. Never merge an experimental branch merely to free space. Prefer Codex's worktree archive action for managed worktrees when it is available.
+On the attached SSD, worktree, cache, capture and development-artifact counts are uncapped within the shared 128 GB
+budget. Use resources that accelerate development and reconcile temporary work at round end. Codex leads MM8 planning
+and assigns Claude and subagent lanes. Maintain at least 10 GB free disk space. At round end, keep one branch and one
+worktree per title. Preserve uncommitted changes, local-only commits and ignored private files before retiring temporary
+checkouts. Keep branch refs until their work is merged or judged equivalent, then retire temporary refs. Never merge an
+experimental branch merely to free space. Prefer Codex's worktree archive action for managed worktrees when it is
+available.
 
 ## Testing policy
 

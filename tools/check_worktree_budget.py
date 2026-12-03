@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Refuse a new worktree when the applicable checkout budget is used up.
 
-With the owner's SSD mounted, all integration and temporary worktrees share six
-slots, including detached or unassigned checkouts. Without it, retain the legacy
-five-per-agent check. Agent counts are informational in SSD mode.
+With the owner's SSD mounted, checkout counts are informational. The shared
+128 GB allocation and physical resource floors govern development. Without the
+SSD, retain the legacy five-per-agent check.
 
 Usage: check_worktree_budget.py --agent claude|codex
 """
@@ -15,7 +15,6 @@ import sys
 
 
 LIMIT_PER_AGENT = 5
-SSD_TOTAL_LIMIT = 6
 SSD_VOLUME = pathlib.Path("/Volumes/EnrothDev")
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
@@ -72,8 +71,8 @@ def main() -> int:
     for path in unassigned:
         print(f"unassigned worktree: {path}")
     if ssd_mode:
-        print(f"Total SSD development worktrees: {len(paths)}/{SSD_TOTAL_LIMIT}")
-    if (ssd_mode and len(paths) >= SSD_TOTAL_LIMIT) or (not ssd_mode and counts[args.agent] >= LIMIT_PER_AGENT):
+        print(f"Total SSD development worktrees: {len(paths)} (no count cap within the shared 128 GB SSD budget)")
+    if not ssd_mode and counts[args.agent] >= LIMIT_PER_AGENT:
         print("Reuse or clean up a finished worktree before creating another.", file=sys.stderr)
         return 1
     return 0

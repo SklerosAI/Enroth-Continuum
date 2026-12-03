@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -5,6 +6,8 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
+#include "Engine/Graphics/Image.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
@@ -13,6 +16,8 @@
 
 #include "GUI/GUIEnums.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/GUIButton.h"
+#include "GUI/UI/UIPopup.h"
 
 static void createHero(EngineController &game, Class clazz) {
     // Creates the MM8 hero of the given race through the creation screen, and enters the first map.
@@ -74,4 +79,35 @@ GAME_TEST(MM8Spellbook, RacialPageCasts) {
     EXPECT_EQ(screenTape, tape(SCREEN_SPELL_BOOK, SCREEN_GAME));
     EXPECT_EQ(levitatesTape, tape(false, true));
     EXPECT_EQ(mpTape, tape(100, 90));
+}
+
+GAME_TEST(MM8Spellbook, RacialSpellHelpUsesTheDisplayedSchoolInsteadOfTheLegacyMagicPage) {
+    createHero(game, CLASS_MM8_VAMPIRE);
+    auto &hero = pParty->pCharacters[0];
+    hero.setSkillValue(SKILL_VAMPIRE_ABILITY, CombinedSkillValue(2, MASTERY_EXPERT));
+    hero.setSpellKnown(SPELL_VAMPIRE_LEVITATE);
+    hero.mana = 100;
+    const auto mana = hero.mana;
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    game.pressGuiButton("SpellBook_School10");
+    game.tick();
+    const auto button = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "SpellBook_Spell1", &GUIButton::id);
+    ASSERT_NE(button, pGUIWindow_CurrentMenu->vButtons.end());
+    const auto point = (*button)->rect.center();
+    auto titles = tapes.titleLines();
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.pressButton(BUTTON_RIGHT, point);
+    game.tick();
+    std::string heading;
+    for (const auto &line : titles.back())
+        heading += line.text + " ";
+    EXPECT_NE(heading.find(localization->skillName(SKILL_VAMPIRE_ABILITY)), std::string::npos);
+    EXPECT_TRUE(std::ranges::any_of(quads.back(), [](const DrawnQuad &quad) {
+        return quad.texture == messagebox_corner_z->name() && quad.position.x == 550 - messagebox_corner_z->width();
+    }));
+    EXPECT_EQ(hero.mana, mana);
+    game.releaseButton(BUTTON_RIGHT, point);
+    game.tick();
 }

@@ -158,7 +158,8 @@ existing character addresses. The range deliberately has no contiguous `data()` 
 continues to encode exactly four characters and rejects an MM8 roster, including one with four active members.
 [Ownership tests](../src/Engine/Tests/PartyCharacters_ut.cpp) cover these boundaries and detached Party copies.
 The protagonist creation path, native recruitment, basic Inn dismissal/rehire and five-slot input have ordinary
-input controls. Full inactive-character inspection and complete native session save/load remain open.
+input controls. Retained Inn inspection uses a separate read-only character copy. Broader inspection and complete
+native session save/load acceptance remain open.
 
 One roster owns persistent character records. Active party slots are an ordered, bounded mapping to those records.
 MM6/MM7 expose four permanent members through the same traversal surface. MM8 exposes only occupied slots, up to
@@ -222,16 +223,29 @@ membership. Commit roster membership and active mapping as one operation, then r
 Native MM8 dialogue confirmation records the NPC's hired flag and the roster quest receipt for Join and explicit
 Decline, including when capacity or turn-based mode prevents joining. Escaping the offer records neither receipt.
 These receipts are separate from occupied membership. Refusal preserves the character record, items and party mapping.
-Rehiring restores the same character, not a fresh template. Inn inspection
-and item transfers need explicit rules for characters outside the active party.
+Rehiring restores the same character, not a fresh template. Inn inspection keeps occupied selection unchanged.
+Item transfers involving characters outside the active party remain separate work.
 
 Event, dialogue and Inn actions share `MM8RosterActions`. The Inn lists receipt-enabled inactive native records
 1 through 49 in pages of eight, and protects the first occupied slot from dismissal. Its row and confirmation
 messages carry a generation token so a queued click cannot acquire another character after paging or reopening.
 Membership publication remaps recovery, selection history, selected character, runtime party-buff casters, delayed
 reactions, portrait effects and queued casts before publishing the new occupied order. Canceled pending scrolls
-return to the party cursor. The basic Inn view supports hire/dismiss and character details; full inactive inventory,
-skills and awards inspection remains open.
+return to the party cursor. Retained offers open a read-only record through Inspect or a card double click. Stats,
+skills, inventory, equipment, awards, conditions and their hints resolve the copied character. Biography text scrolls
+inside the native panel. The native spellbook shows learned schools and any school containing known spells,
+including racial pages. A known spell without a learned school shows an unavailable mana cost.
+
+Inspection validates the retained offer, roster identity, Inn, session and resource generation. Unavailable or
+replaced owners refuse further navigation. Generation-tagged controls reject messages from an earlier view.
+Inventory movement, item use, skill purchases, casting, quick-spell changes, saves and party selection are blocked
+before ordinary action dispatch. Escape closes the book to the record, then returns to the same paused Inn and
+clears trailing actions. The original records and held item remain unchanged. All-family, custom, imported-save
+and platform acceptance remain open.
+
+Spell hints use the displayed MM8 school, including racial skills, rather than the inherited MM7 page field.
+The native spell-popup width is 460 pixels independently of the world viewport, verified against the owned
+executable. These shared renderers retain ordinary active-character behavior outside inspection.
 Native dismissal visits only the 20 party buffs. Personal and racial buff caster metadata stays unchanged;
 native/runtime producer conventions are not uniform, and dismissal must not relabel it as an external source.
 

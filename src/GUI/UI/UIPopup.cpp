@@ -58,6 +58,7 @@
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/MM6Spellbook.h"
 #include "GUI/UI/MM8PartyCreation.h"
+#include "GUI/UI/MM8Spellbook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/MM8CharacterLayout.h"
@@ -121,6 +122,8 @@ std::array<int16_t, 4> RightClickPortraitXmin = {{20, 131, 242, 357}};
 std::array<int16_t, 4> RightClickPortraitXmax = {{83, 198, 312, 423}};
 
 bool tryUseItemOnPortrait(Pointi mousePos) {
+    if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()); record && record->isMM8Inspection())
+        return false;
     if (pParty->pPickedItem.itemId == ITEM_NULL)
         return false;
     if (engine->gameTitle() == GameTitle::MM8) {
@@ -356,7 +359,7 @@ void DrawPopupWindow(int uX, int uY, int uWidth, int uHeight) {
 }
 
 //----- (0041D895) --------------------------------------------------------
-void GameUI_DrawItemInfo(Item *inspect_item) {
+void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly) {
     unsigned int frameXpos;     // eax@3
     int v34;             // esi@81
     int v85;
@@ -396,7 +399,7 @@ void GameUI_DrawItemInfo(Item *inspect_item) {
 
     const bool canUseSkills = engine->gameTitle() != GameTitle::MM6 || !engine->config->gameplay.FixIncapacitatedSkillIdentify.value() ||
                               (pParty->hasActiveCharacter() && pParty->activeCharacter().CanAct());
-    if (pParty->hasActiveCharacter() && canUseSkills) {
+    if (pParty->hasActiveCharacter() && canUseSkills && !inspectionOnly) {
         SpeechId speech = SPEECH_NONE;
 
         // try to identify
@@ -1077,12 +1080,12 @@ std::pair<int, int> MonsterPopup_Draw(unsigned int uActorID, Recti* pWindow) {
   *
   * @brief Generating message for skill description popup.
   *
-  * @param uPlayerID                     Character identifier.
+  * @param character                     Character whose learned and effective skills are described.
   * @param uPlayerSkillType              Skill type identifier.
   */
-std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) {
+std::string CharacterUI_GetSkillDescText(const Character &character, Skill uPlayerSkillType) {
     if (engine->gameTitle() == GameTitle::MM8 &&
-        (uPlayerID < 0 || uPlayerID >= std::ssize(pParty->pCharacters) || !mm8::nativeSkill(uPlayerSkillType)))
+        !mm8::nativeSkill(uPlayerSkillType))
         return {};
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
     size_t line_width = std::max({
@@ -1093,8 +1096,8 @@ std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) 
         assets->pFontSmallnum->GetLineWidth(localization->str(LSTR_BONUS_2))
     });
 
-    int base_skill = pParty->pCharacters[uPlayerID].getSkillValue(uPlayerSkillType).level();
-    int actual_skill = pParty->pCharacters[uPlayerID].getActualSkillValue(uPlayerSkillType).level();
+    int base_skill = character.getSkillValue(uPlayerSkillType).level();
+    int actual_skill = character.getActualSkillValue(uPlayerSkillType).level();
 
     std::string Description = localization->skillDescription(uPlayerSkillType);
     if (!localization->skillDescriptionNormal(uPlayerSkillType).empty()) {
@@ -1105,7 +1108,7 @@ std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) 
                 continue;
             Description += fmt::format(
                 "{::}{}\t{:03}:\t{:03}{}\t000\n",
-                GetSkillColor(pParty->pCharacters[uPlayerID], uPlayerSkillType, mastery).tag(),
+                GetSkillColor(character, uPlayerSkillType, mastery).tag(),
                 localization->masteryName(mastery),
                 line_width + 3,
                 line_width + 10,
@@ -1121,6 +1124,9 @@ std::string CharacterUI_GetSkillDescText(int uPlayerID, Skill uPlayerSkillType) 
 }
 
 void CharacterUI_SkillsTab_ShowHint() {
+    const auto *character = characterScreenCharacter();
+    if (!character)
+        return;
     Pointi mousePos = mouse->position();
     int pX = mousePos.x;
     int pY = mousePos.y;
@@ -1133,7 +1139,7 @@ void CharacterUI_SkillsTab_ShowHint() {
                 if (engine->gameTitle() == GameTitle::MM8 && !isCurrentMM8SkillScreenRow(pButton->msg_param))
                     continue;
                 Skill skill = static_cast<Skill>(pButton->msg_param);
-                std::string pSkillDescText = CharacterUI_GetSkillDescText(pParty->activeCharacterIndex(), skill);
+                std::string pSkillDescText = CharacterUI_GetSkillDescText(*character, skill);
                 CharacterUI_DrawTooltip(localization->skillName(skill), pSkillDescText);
                 return;
             }
@@ -1145,6 +1151,9 @@ void CharacterUI_SkillsTab_ShowHint() {
 
 //----- (00418083) --------------------------------------------------------
 void CharacterUI_StatsTab_ShowHint() {
+    const auto *character = characterScreenCharacter();
+    if (!character)
+        return;
     int pStringNum;         // edi@1
     Color pTextColor;  // eax@15
     std::string pHourWord;  // ecx@17
@@ -1194,9 +1203,9 @@ void CharacterUI_StatsTab_ShowHint() {
             std::string str = std::string(localization->characterConditionDescription()) + "\n";
 
             for (Condition condition : conditionImportancyTable()) {
-                if (pParty->activeCharacter().conditions.has(condition)) {
+                if (character->conditions.has(condition)) {
                     str += " \n";
-                    Duration condition_time = pParty->GetPlayingTime() - pParty->activeCharacter().conditions.get(condition);
+                    Duration condition_time = pParty->GetPlayingTime() - character->conditions.get(condition);
                     CivilDuration d = condition_time.toCivilDuration();
                     pTextColor = GetConditionDrawColor(condition);
                     str += fmt::format("{::}{}\f00000 - ", pTextColor.tag(), localization->characterConditionName(condition));
@@ -1231,19 +1240,19 @@ void CharacterUI_StatsTab_ShowHint() {
 
         case 14:  // Experience
         {
-            int eligbleLevel = pParty->activeCharacter().uLevel;
+            int eligbleLevel = character->uLevel;
             do {
-                if (pParty->activeCharacter().experience < GetExperienceRequiredForLevel(eligbleLevel)) {
+                if (character->experience < GetExperienceRequiredForLevel(eligbleLevel)) {
                     break;
                 }
                 ++eligbleLevel;
             } while (eligbleLevel <= 10000);
 
             std::string str;
-            if (eligbleLevel > pParty->activeCharacter().uLevel) {
+            if (eligbleLevel > character->uLevel) {
                 str = localization->format(LSTR_YOU_ARE_ELIGIBLE_TO_TRAIN_TO_U, eligbleLevel);
             }
-            int nextLevelExp = GetExperienceRequiredForLevel(eligbleLevel) - pParty->activeCharacter().experience;
+            int nextLevelExp = GetExperienceRequiredForLevel(eligbleLevel) - character->experience;
             str += "\n" + localization->format(LSTR_YOU_NEED_D_MORE_EXPERIENCE_TO_TRAIN_TO, nextLevelExp, eligbleLevel + 1);
             str = std::string(localization->expDescription()) + "\n \n" + str;
 
@@ -1253,7 +1262,7 @@ void CharacterUI_StatsTab_ShowHint() {
 
         case 15:  // Attack Bonus
         {
-            Duration meleerecov = pParty->activeCharacter().GetAttackRecoveryTime(false);
+            Duration meleerecov = character->GetAttackRecoveryTime(false);
             // TODO(captainurist): fmt can throw
             // TODO(captainurist): write it out in game seconds?
             std::string description = fmt::sprintf(localization->str(LSTR_FMT_RECOVERY_TIME_D), meleerecov.ticks());
@@ -1267,14 +1276,14 @@ void CharacterUI_StatsTab_ShowHint() {
 
         case 17:  // Missle Bonus
         {
-            bool hasBow = !!pParty->activeCharacter().inventory.entry(ITEM_SLOT_BOW);
-            InventoryConstEntry weapon = pParty->activeCharacter().inventory.entry(ITEM_SLOT_MAIN_HAND);
+            bool hasBow = !!character->inventory.entry(ITEM_SLOT_BOW);
+            InventoryConstEntry weapon = character->inventory.entry(ITEM_SLOT_MAIN_HAND);
             bool hasBlaster = weapon && weapon->skill() == SKILL_BLASTER;
             // TODO(captainurist): fmt can throw
             std::string description;
             if (hasBow || hasBlaster) {
                 // Blaster takes precendence in the event both are equipped
-                Duration missRecov = pParty->activeCharacter().GetAttackRecoveryTime(!hasBlaster);
+                Duration missRecov = character->GetAttackRecoveryTime(!hasBlaster);
                 description = fmt::sprintf(localization->str(LSTR_FMT_RECOVERY_TIME_D), missRecov.ticks()); // NOLINT: this is not ::sprintf.
             } else {
                 description = localization->str(LSTR_RECOVERY_TIME_NA);
@@ -1316,8 +1325,8 @@ void CharacterUI_StatsTab_ShowHint() {
             break;
 
         case 26:  // Class description
-            CharacterUI_DrawTooltip(localization->expand(localization->className(pParty->activeCharacter())),
-                                    localization->classDescription(pParty->activeCharacter()));
+            CharacterUI_DrawTooltip(localization->expand(localization->className(*character)),
+                                    localization->classDescription(*character));
             break;
 
         default:
@@ -1326,7 +1335,7 @@ void CharacterUI_StatsTab_ShowHint() {
 }
 
 //----- (00410B28) --------------------------------------------------------
-void DrawSpellDescriptionPopup(SpellId spell_id) {
+void DrawSpellDescriptionPopup(SpellId spell_id, const Character *inspection = nullptr) {
     SpellInfo *spell;             // esi@1
     unsigned int v3;              // eax@2
 
@@ -1358,7 +1367,9 @@ void DrawSpellDescriptionPopup(SpellId spell_id) {
     frameRect.h += assets->pFontSmallnum->CalcTextHeight(str, frameRect.w, 0);
     if (frameRect.h < 150)
         frameRect.h = 150;
-    frameRect.w = pViewport.w;
+    // MM8-Rel.exe 0x4125D2 keeps the spell popup at 460 pixels independently of the world viewport.
+    frameRect.w = engine->gameTitle() == GameTitle::MM8 ? 460 : pViewport.w;
+    render->EndTextNew();
     GUIWindow::DrawMessageBox(frameRect, "");
     frameRect.w -= 12;
     frameRect.h -= 12;
@@ -1366,27 +1377,61 @@ void DrawSpellDescriptionPopup(SpellId spell_id) {
         assets->pFontArrus.get(), 0x78u, 0xCu, colorTable.PaleCanary, spell->name, 3, frameRect);
     GUIWindow::DrawText(assets->pFontSmallnum.get(), {120, 44}, colorTable.White, str, frameRect);
     frameRect.w = 108;
-    Skill skill = skillForMagicSchool(pParty->activeCharacter().lastOpenedSpellbookPage);
-    Mastery skill_mastery = pParty->activeCharacter().getSkillValue(skill).mastery();
+    const Character &reader = inspection ? *inspection : pParty->activeCharacter();
+    Skill skill = engine->gameTitle() == GameTitle::MM8 ? skillForMM8SpellbookPage(reader.mm8SpellbookPage) :
+        skillForMagicSchool(reader.lastOpenedSpellbookPage);
+    Mastery skill_mastery = reader.getSkillValue(skill).mastery();
     GUIWindow::DrawTitleText(assets->pFontComic.get(), 12, 75, colorTable.White, localization->skillName(skill), 3, frameRect);
 
     if (skill_mastery == Mastery::MASTERY_NONE) {
-        if (engine->config->debug.AllMagic.value()) {
+        if (!inspection && engine->config->debug.AllMagic.value()) {
             skill_mastery = Mastery::MASTERY_GRANDMASTER;
-        } else {
+        } else if (!inspection) {
             assert(false && "Character doesnt have this magic skill!");
         }
     }
 
-    const int manaCost = engine->gameTitle() == GameTitle::MM6
-        ? mm6::spellManaRecovery(spell_id, skill_mastery).mana
-        : pSpellDatas[spell_id].mana_per_skill[skill_mastery];
+    const std::string manaCost = skill_mastery == MASTERY_NONE && inspection ? "N/A" : std::to_string(
+        engine->gameTitle() == GameTitle::MM6 ? mm6::spellManaRecovery(spell_id, skill_mastery).mana : pSpellDatas[spell_id].mana_per_skill[skill_mastery]);
     auto str2 = fmt::format("{}\n{}", localization->str(LSTR_SP_COST), manaCost);
     GUIWindow::DrawTitleText(
         assets->pFontComic.get(), 12,
         frameRect.h - assets->pFontComic->GetHeight() - 16, colorTable.White, str2,
         3, frameRect);
     dword_507B00_spell_info_to_draw_in_popup = SPELL_NONE;
+}
+
+void GUIWindow_CharacterRecord::showInspectionHint(Pointi position) {
+    auto *character = displayedCharacter();
+    if (!isMM8Inspection() || !character)
+        return;
+    if (_inspectionTab == 2) {
+        if (const auto spell = mm8InspectionSpellAt(*character, position); spell != SPELL_NONE)
+            DrawSpellDescriptionPopup(spell, character);
+        return;
+    }
+    if (_inspectionTab == 1)
+        return;
+    if (mm8PaperdollViewport.contains(position) || current_character_screen_window == WINDOW_CHARACTER_INVENTORY) {
+        int index = -1;
+        if (mm8PaperdollViewport.contains(position)) {
+            index = mm8PaperdollItemAt(*character, position);
+        } else if (characterInventoryGridRect(GameTitle::MM8).contains(position)) {
+            if (auto entry = character->inventory.entry(mapToInventoryGrid(position, characterInventoryGridOrigin(GameTitle::MM8))))
+                index = entry.index();
+        }
+        if (index >= 0) {
+            if (auto entry = character->inventory.entry(index)) {
+                Item copy = *entry;
+                GameUI_DrawItemInfo(&copy, true);
+            }
+        }
+        return;
+    }
+    if (current_character_screen_window == WINDOW_CHARACTER_STATS)
+        CharacterUI_StatsTab_ShowHint();
+    else if (current_character_screen_window == WINDOW_CHARACTER_SKILLS)
+        CharacterUI_SkillsTab_ShowHint();
 }
 
 /**
@@ -1518,7 +1563,7 @@ void ShowPopupShopSkills() {
                     if (minotaur::masteryCap(pParty->activeCharacter().classType, skill_id) != MASTERY_NONE &&
                         !pParty->activeCharacter().pActiveSkills[skill_id]) {
                         // is this skill visible
-                        std::string pSkillDescText = CharacterUI_GetSkillDescText(pParty->activeCharacterIndex(), skill_id);
+                        std::string pSkillDescText = CharacterUI_GetSkillDescText(pParty->activeCharacter(), skill_id);
                         CharacterUI_DrawTooltip(localization->skillName(skill_id), pSkillDescText);
                         return;
                     }
@@ -1821,6 +1866,10 @@ void GameUI_DrawNPCPopup(int _this) {  // PopupWindowForBenefitAndJoinText
 
 //----- (00416D62) --------------------------------------------------------
 void UI_OnMouseRightClick(Pointi mousePos) {
+    if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()); record && record->isMM8Inspection()) {
+        record->showInspectionHint(mousePos);
+        return;
+    }
     unsigned int pX = mousePos.x;
     unsigned int pY = mousePos.y;
 
@@ -2052,7 +2101,7 @@ void UI_OnMouseRightClick(Pointi mousePos) {
                         pY = 0;
                         if (pParty->pCharacters[pButton->msg_param].GetSkillIdxByOrder(pButton->msg - UIMSG_48) != SKILL_INVALID) {
                             sHint = CharacterUI_GetSkillDescText(
-                                pButton->msg_param,
+                                pParty->pCharacters[pButton->msg_param],
                                 pParty->pCharacters[pButton->msg_param]
                                     .GetSkillIdxByOrder(pButton->msg -
                                                         UIMSG_48));

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -31,6 +32,7 @@
 #include "GUI/GUIFont.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/MM8Hud.h"
+#include "GUI/UI/UICharacter.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIStatusBar.h"
 
@@ -177,8 +179,10 @@ void GUIWindow_MM8AdventurersInn::rebuild() {
     } else if (!_newOffers.empty()) {
         action("MM8Inn_ConfiguredRecruits", {200, 305}, {280, 24}, DIALOGUE_MM8_INN_CONFIGURED, "New configured recruits");
     }
-    if (!_admissionMode && _selected)
+    if (!_admissionMode && _selected) {
         action("MM8Inn_Hire", {520, 380}, {100, 25}, DIALOGUE_MM8_INN_HIRE, localization->str(LSTR_HIRE));
+        action("MM8Inn_Inspect", {200, 270}, {228, 25}, DIALOGUE_MM8_INN_INSPECT, "Inspect character");
+    }
     const auto active = pParty->hasActiveCharacter() ?
         mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits()) : std::nullopt;
     _displayedActive = active;
@@ -196,7 +200,7 @@ void GUIWindow_MM8AdventurersInn::reloadPortraits() {
         GameUI_ReloadPlayerPortraits(slot, pParty->pCharacters[slot].uCurrentFace);
 }
 
-void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option) {
+void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option, bool doubleClick) {
     if (current_screen_type != SCREEN_HOUSE || window_SpeakInHouse.get() != this)
         return;
     // Only an actual currently displayed action can submit a delayed UI message.
@@ -224,8 +228,17 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option) {
         const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits());
         if (_page * 8 + row < _offers.size()) {
             const auto selected = std::ranges::find(live, _offers[_page * 8 + row]);
-            if (selected != live.end())
+            if (selected != live.end()) {
                 _selected = *selected;
+                if (doubleClick) {
+                    const auto offer = *selected;
+                    _dismissConfirmation.reset();
+                    rebuild();
+                    pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS, offer);
+                    static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowStatsTab();
+                    return;
+                }
+            }
         }
         _dismissConfirmation.reset();
     } else if (option == DIALOGUE_MM8_INN_PREVIOUS || option == DIALOGUE_MM8_INN_NEXT) {
@@ -251,6 +264,14 @@ void GUIWindow_MM8AdventurersInn::selectOption(DialogueId option) {
             engine->_statusBar->setEvent(error.what());
         }
         return; // The queued outer handler retires this window after this callback returns.
+    } else if (option == DIALOGUE_MM8_INN_INSPECT && !_admissionMode && _selected) {
+        const auto live = mm8::availableInnRecruitOffers(*pParty, customRecruits());
+        const auto found = std::ranges::find(live, *_selected);
+        if (found != live.end()) {
+            pGUIWindow_CurrentMenu = std::make_unique<GUIWindow_CharacterRecord>(SCREEN_CHARACTERS, *found);
+            static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->ShowStatsTab();
+        }
+        return;
     } else if (option == DIALOGUE_MM8_INN_HIRE && !_admissionMode && _selected) {
         const auto result = mm8::recruitRosterCharacter(*pParty, *_selected, mm8::RosterActionPolicy::ROSTER_ACTION_INN, customRecruits());
         if (result == mm8::RosterActionResult::ROSTER_ACTION_JOINED) {
@@ -299,6 +320,8 @@ bool GUIWindow_MM8AdventurersInn::goBack() {
 }
 
 void GUIWindow_MM8AdventurersInn::Update() {
+    if (current_screen_type != SCREEN_HOUSE)
+        return;
     const auto active = pParty->hasActiveCharacter() ?
         mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), customRecruits()) : std::nullopt;
     if (_displayedActive != active)

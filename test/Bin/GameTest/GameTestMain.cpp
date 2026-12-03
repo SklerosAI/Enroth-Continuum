@@ -353,6 +353,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8RegisteredCreation.DISABLED_StartingFormAndSkillPageCapture" ||
                filter == "MM8RegisteredCreation.DISABLED_CreationHelpCapture" ||
                filter == "MM8CharacterTabs.DISABLED_HelpLayeringCapture" ||
+               filter == "MM8Inn.DISABLED_RetainedInspectionCapture" ||
                filter == "MM8KnightRelocations.DISABLED_SubstituteReplyAndSheetCapture" ||
                filter == "MM8LichPromotions.DISABLED_PromotionReplyAndSheetCapture" ||
                filter == "MM8DarkElfPromotions.DISABLED_RescueReplyAndSheetCapture" ||

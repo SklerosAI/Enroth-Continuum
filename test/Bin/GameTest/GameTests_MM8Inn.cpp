@@ -8,10 +8,14 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8CreationTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/EngineIocContainer.h"
+#include "Engine/Data/AwardEnumFunctions.h"
+#include "Engine/Localization.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -23,6 +27,7 @@
 #include "Engine/SpellFxRenderer.h"
 #include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Tables/NPCTable.h"
+#include "Engine/Tables/AwardTable.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
@@ -31,6 +36,9 @@
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIPopup.h"
+#include "GUI/UI/UICharacter.h"
+#include "GUI/UI/UIStatusBar.h"
+#include "GUI/UI/MM8Spellbook.h"
 #include "Utility/Math/TrigLut.h"
 
 static void createHero(EngineController &game) {
@@ -294,6 +302,285 @@ static void nativeRecruitDismissAndRehire(EngineController &game, const char *ca
     EXPECT_EQ(inventorySignature(record->inventory), items);
     EXPECT_EQ(inventorySignature(pParty->pCharacters[0].inventory), heroItems);
     exitNativeRecruitHouse(game);
+}
+
+static void enterInspectionFixture(EngineController &game, bool doubleClick = false) {
+    createHero(game);
+    pParty->_questBits.set(static_cast<QuestBit>(401));
+    auto &member = pParty->pCharacters.rosterAt(1);
+    member.name = "Retained recruit";
+    member._stats[ATTRIBUTE_MIGHT] = 43;
+    member.uSkillPoints = 15;
+    member.conditions.set(CONDITION_WEAK, pParty->GetPlayingTime());
+    member.mm8Biography.clear();
+    for (int line = 0; line < 30; ++line)
+        member.mm8Biography += fmt::format("History row {:02}\n", line);
+    member.mm8Biography += "End of retained biography.";
+    member.setSkillValue(SKILL_SWORD, CombinedSkillValue::novice(2));
+    member.setSkillValue(SKILL_FIRE, CombinedSkillValue::novice(2));
+    member.setSkillValue(SKILL_DRAGON_ABILITY, CombinedSkillValue(3, MASTERY_EXPERT));
+    member.setSpellKnown(*mm8::engineSpell(1));
+    member.setSpellKnown(*mm8::engineSpell(122));
+    for (AwardId award : allAwards())
+        if (!pAwards[award].pText.empty()) {
+            member._achievedAwardsBits.set(award);
+            break;
+        }
+    member.inventory.clear();
+    MM8ItemRecord raw;
+    raw.setRawDword(MM8ItemDword::NUMBER, 1);
+    raw.setRawByte(MM8ItemByte::OWNER, 91);
+    raw.setRawByte(MM8ItemByte::PADDING, 0xA5);
+    Item item;
+    applyMM8ItemFields(raw, {ITEM_CRUDE_LONGSWORD, ITEM_TYPE_SINGLE_HANDED}, &item);
+    ASSERT_TRUE(member.inventory.tryAdd(Pointi(0, 0), item, InventoryItemGeometry{item.itemId, item.inventorySize()}));
+    pParty->pCharacters[0].inventory.clear();
+    recruitFixture(2); // A different occupied member makes an accidental active-slot lookup observable.
+    enterNativeRecruitHouse(game, static_cast<HouseId>(185));
+    game.pressGuiButton("MM8Inn_Offer1");
+    game.tick();
+    if (doubleClick) {
+        game.doubleClickGuiButton("MM8Inn_Offer1");
+    } else {
+        game.pressGuiButton("MM8Inn_Inspect");
+    }
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    ASSERT_NE(dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()), nullptr);
+}
+
+GAME_TEST(MM8Inn, DoubleClickOpensTheRetainedRecordWithoutHiringIt) {
+    enterInspectionFixture(game, true);
+    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(record, nullptr);
+    ASSERT_NE(record->displayedCharacter(), nullptr);
+    EXPECT_EQ(record->displayedCharacter()->name, "Retained recruit");
+    EXPECT_EQ(rosterIds(), (std::vector<size_t>{0, 2}));
+}
+
+GAME_TEST(MM8Inn, RetainedInspectionUsesItsOwnCharacterAndPreservesBothInventoriesAndSelection) {
+    enterInspectionFixture(game);
+    auto &member = pParty->pCharacters.rosterAt(1);
+    const auto memberBefore = member;
+    const auto heroBefore = pParty->activeCharacter();
+    const auto occupied = rosterIds();
+    const auto selected = pParty->activeCharacterIndex();
+    const auto retainedItems = inventorySignature(member.inventory);
+    const auto activeItems = inventorySignature(pParty->activeCharacter().inventory);
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) { return line.text.find("Retained recruit") != std::string::npos; }));
+    game.pressButton(BUTTON_RIGHT, {30, 300});
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+        return line.text.starts_with(localization->characterConditionDescription()) &&
+            line.text.find(localization->characterConditionName(CONDITION_WEAK)) != std::string::npos;
+    }));
+    game.releaseButton(BUTTON_RIGHT, {30, 300});
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_2);
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_TAB);
+    game.tick(2);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_ClickAwardsUpBtn, 0, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_ClickAwardsDownBtn, 0, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_ClickAwardScrollBar, 0, 0);
+    game.tick();
+    game.pressGuiButton("CharacterWindow_Skills");
+    game.tick();
+    engine->_statusBar->clearEvent();
+    game.hoverGuiButton("CharacterSkill_1");
+    game.tick();
+    EXPECT_EQ(engine->_statusBar->get(), localization->skillName(SKILL_SWORD));
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SkillUp, std::to_underlying(SKILL_SWORD), 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_SelectCharacter, 0, 0);
+    game.tick();
+    EXPECT_EQ(member.getSkillValue(SKILL_SWORD), memberBefore.getSkillValue(SKILL_SWORD));
+    EXPECT_EQ(pParty->activeCharacter().uSkillPoints, heroBefore.uSkillPoints);
+    game.pressGuiButton("CharacterWindow_Inventory");
+    game.tick();
+    engine->_statusBar->clearEvent();
+    game.moveMouse({16, 40});
+    game.tick();
+    for (auto entry : member.inventory.entries()) {
+        EXPECT_EQ(engine->_statusBar->get(), entry->GetDisplayName());
+        break;
+    }
+    for (auto entry : member.inventory.entries()) {
+        pParty->setHoldingItem(*entry);
+        break;
+    }
+    const auto held = pParty->pPickedItem;
+    game.pressAndReleaseButton(BUTTON_LEFT, {16, 40});
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_RIGHT, {30, 420});
+    game.tick();
+    EXPECT_EQ(pParty->pPickedItem.itemId, held.itemId);
+    EXPECT_EQ(pParty->pPickedItem.flags, held.flags);
+    game.pressButton(BUTTON_RIGHT, {16, 40});
+    game.tick();
+    game.releaseButton(BUTTON_RIGHT, {16, 40});
+    game.tick();
+    game.pressGuiButton("MM8Inspect_Biography");
+    game.tick();
+    for (int line = 0; line < 40; ++line) {
+        game.pressGuiButton("MM8Inspect_BioDown");
+        game.tick();
+    }
+    EXPECT_TRUE(std::ranges::any_of(text.back(), [](const DrawnText &line) { return line.text == "End of retained biography."; }));
+    game.pressGuiButton("MM8Inspect_Spells");
+    game.tick();
+    game.pressGuiButton("MM8Inspect_School11");
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_TAB);
+    game.tick(2);
+    EXPECT_EQ(static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->displayedCharacter()->mm8SpellbookPage, 0);
+    game.pressGuiButton("MM8Inspect_School11");
+    game.tick();
+    game.pressButton(BUTTON_RIGHT, {60, 300});
+    game.tick();
+    std::string heading;
+    for (const auto &line : titles.back())
+        heading += line.text + " ";
+    EXPECT_NE(heading.find(localization->skillName(SKILL_DRAGON_ABILITY)), std::string::npos);
+    game.releaseButton(BUTTON_RIGHT, {60, 300});
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_InventoryLeftClick, 0, 0);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(rosterIds(), occupied);
+    EXPECT_EQ(pParty->activeCharacterIndex(), selected);
+    EXPECT_EQ(inventorySignature(member.inventory), retainedItems);
+    EXPECT_EQ(inventorySignature(pParty->activeCharacter().inventory), activeItems);
+    EXPECT_EQ(member._stats, memberBefore._stats);
+    EXPECT_EQ(member.mm8Biography, memberBefore.mm8Biography);
+    EXPECT_EQ(member.mm8SpellbookPage, memberBefore.mm8SpellbookPage);
+    EXPECT_EQ(member.uQuickSpell, memberBefore.uQuickSpell);
+    EXPECT_EQ(member._achievedAwardsBits, memberBefore._achievedAwardsBits);
+    EXPECT_EQ(member.conditions.get(CONDITION_WEAK), memberBefore.conditions.get(CONDITION_WEAK));
+}
+
+GAME_TEST(MM8Inn, UnavailableRetainedInspectionRefusesQueuedActionsAndReturnsToTheInn) {
+    enterInspectionFixture(game);
+    pParty->_questBits.reset(static_cast<QuestBit>(401));
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8InspectControl, 1, 0);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_InventoryLeftClick, 0, 0);
+    game.tick();
+    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(record, nullptr);
+    EXPECT_EQ(record->displayedCharacter(), nullptr);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+    EXPECT_EQ(rosterIds(), (std::vector<size_t>{0, 2}));
+}
+
+GAME_TEST(MM8Inn, ReopenedInspectionRejectsNavigationFromThePreviousCharacterWindow) {
+    enterInspectionFixture(game);
+    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(record, nullptr);
+    const auto stale = record->inspectionControlMessage(1);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    game.pressGuiButton("MM8Inn_Inspect");
+    game.tick();
+    record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(record, nullptr);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8InspectControl, stale, 0);
+    game.tick();
+    EXPECT_FALSE(record->inspectionSpellbookOpen());
+    game.pressGuiButton("MM8Inspect_Spells");
+    game.tick();
+    EXPECT_TRUE(record->inspectionSpellbookOpen());
+}
+
+GAME_TEST(MM8Inn, ReplacedInspectionResourcesRefuseTheOldPreviewAndControls) {
+    enterInspectionFixture(game);
+    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    ASSERT_NE(record, nullptr);
+    const auto token = record->inspectionControlMessage(1);
+    auto replacement = creation_test::provider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    engine->_messageQueue->addMessageCurrentFrame(UIMSG_MM8InspectControl, token, 0);
+    game.tick();
+    EXPECT_EQ(record->displayedCharacter(), nullptr);
+    EXPECT_FALSE(record->inspectionSpellbookOpen());
+    engine->_mm8SessionResources = std::move(previous);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    EXPECT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+GAME_TEST(MM8Inn, RetainedInspectionCanDescribeKnownSpellsWithoutTheirLearnedSchool) {
+    enterInspectionFixture(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    auto &member = pParty->pCharacters.rosterAt(1);
+    for (int page = 0; page < MM8_SPELLBOOK_PAGE_COUNT; ++page)
+        member.setSkillValue(skillForMM8SpellbookPage(page), CombinedSkillValue::none());
+    member.setSpellKnown(*mm8::engineSpell(23));
+    game.pressGuiButton("MM8Inn_Inspect");
+    game.tick();
+    game.pressGuiButton("MM8Inspect_Spells");
+    game.tick();
+    game.pressGuiButton("MM8Inspect_School2");
+    game.tick();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    game.pressButton(BUTTON_RIGHT, {453, 334});
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(titles.back(), [](const DrawnLine &line) { return line.text == "N/A"; }));
+    EXPECT_EQ(member.getSkillValue(SKILL_WATER), CombinedSkillValue::none());
+    EXPECT_TRUE(member.knowsSpell(*mm8::engineSpell(23)));
+    EXPECT_EQ(rosterIds(), (std::vector<size_t>{0, 2}));
+    game.releaseButton(BUTTON_RIGHT, {453, 334});
+    game.tick();
+}
+
+GAME_TEST(MM8Inn, DISABLED_RetainedInspectionCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_RETAINED_INSPECTION_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    enterInspectionFixture(game);
+    const auto capture = [&](const char *name) {
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
+    };
+    capture("stats");
+    for (const auto &[name, button] : std::array{
+            std::pair{"skills", "CharacterWindow_Skills"}, std::pair{"inventory", "CharacterWindow_Inventory"},
+            std::pair{"awards", "CharacterWindow_Awards"}, std::pair{"biography", "MM8Inspect_Biography"}}) {
+        game.pressGuiButton(button);
+        game.tick();
+        capture(name);
+    }
+    for (int line = 0; line < 40; ++line) {
+        game.pressGuiButton("MM8Inspect_BioDown");
+        game.tick();
+    }
+    capture("biography-end");
+    game.pressGuiButton("MM8Inspect_Spells");
+    game.tick();
+    capture("spell-fire");
+    game.pressGuiButton("MM8Inspect_School11");
+    game.tick();
+    capture("spell-dragon");
+    game.pressButton(BUTTON_RIGHT, {60, 300});
+    game.tick();
+    capture("spell-dragon-hint");
+    game.releaseButton(BUTTON_RIGHT, {60, 300});
+    game.tick();
 }
 
 GAME_TEST(MM8Inn, NativeRecruitDismissAndRehireRetainsRecord) {

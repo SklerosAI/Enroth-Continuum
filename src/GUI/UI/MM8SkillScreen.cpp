@@ -75,7 +75,7 @@ bool isCurrentMM8SkillScreenRow(unsigned int parameter) {
         parameter > static_cast<unsigned int>(std::to_underlying(SKILL_LAST_MM8)) || current_screen_type != SCREEN_CHARACTERS ||
         current_character_screen_window != WINDOW_CHARACTER_SKILLS ||
         !dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()) ||
-        dword_507CC0_activ_ch != pParty->activeCharacterIndex())
+        dword_507CC0_activ_ch != static_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get())->displayedCharacterId())
         return false;
     const Skill skill = static_cast<Skill>(parameter);
     if (!mm8SkillPurchaseLimit(skill))

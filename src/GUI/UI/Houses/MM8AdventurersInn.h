@@ -19,7 +19,7 @@ class GUIWindow_MM8AdventurersInn : public GUIWindow_House {
     virtual ~GUIWindow_MM8AdventurersInn();
     virtual void Update() override;
     static bool isAction(DialogueId option);
-    void selectOption(DialogueId option);
+    void selectOption(DialogueId option, bool doubleClick = false);
     bool goBack();
 
  private:

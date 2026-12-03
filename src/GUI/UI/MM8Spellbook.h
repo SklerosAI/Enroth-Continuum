@@ -1,9 +1,13 @@
 #pragma once
 
+#include <cstdint>
+
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Library/Geometry/Point.h"
 
 class GUIWindow;
+class Character;
 
 /**
  * MM8's spellbook pages: the nine schools in MM7's order, then Dark Elf, Vampire and Dragon. Page `p` holds MM8 spells
@@ -40,3 +44,9 @@ void pressMM8SpellbookTab();
  *                                      spell if it is on the current page.
  */
 SpellId mm8SpellbookPreselectedSpell();
+
+/** Uses the same native pages and learned pictures without casting or changing the retained character. */
+void createMM8SpellbookInspectionButtons(GUIWindow *window, const Character &character, uint32_t controlBase);
+void drawMM8SpellbookInspection(const Character &character);
+bool mm8InspectionHasSpellPage(const Character &character, int page);
+SpellId mm8InspectionSpellAt(const Character &character, Pointi position);

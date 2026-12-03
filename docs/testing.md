@@ -251,6 +251,19 @@ blank space and the separate skill-points target. The exact hidden-GL filter
 blank-space frames on the fifth member. Popup interiors must match an isolated render, uncovered labels must match
 the prior frame, and a blank-space right click must leave the complete Stats panel unchanged.
 
+`MM8Inn.*` includes read-only retained-character inspection through Inspect and a card double click. Its native
+fixture distinguishes retained roster identity from occupied slot identity. Input checks cover conditions, skills,
+inventory hints, biography scrolling, ordinary/racial spell pages, known spells without a learned school, Escape,
+held-item preservation and unchanged original inventories and selection. Resource replacement, lost availability
+and messages from an earlier record refuse further actions. These fixtures do not establish full family, custom,
+imported-save or installed acceptance.
+
+The exact hidden-GL filter `MM8Inn.DISABLED_RetainedInspectionCapture` uses
+`MM8_RETAINED_INSPECTION_CAPTURE_STEM` to write nine frames: Stats, Skills, Inventory, Awards, Biography, its final
+scroll position, Fire, Dragon Ability and its spell hint. Capture reservation must cover the whole batch.
+`MM8Spellbook.RacialSpellHelpUsesTheDisplayedSchoolInsteadOfTheLegacyMagicPage` checks ordinary active-character
+racial help, unchanged mana and the native 460-pixel spell-popup width.
+
 The exact `MM8AppearanceProfile` disabled modes exercise ordinary appearance files across processes. `WriteProfile`,
 `ContinueProfile`, `VerifyRetainedProfile`, `RefuseRequiredProvider` and `RefuseRenderedFit` use the protected headless
 profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that marked profile and writes the retained

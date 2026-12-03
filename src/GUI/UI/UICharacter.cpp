@@ -5,15 +5,18 @@
 #include <cstdio>
 #include <memory>
 #include <span>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Mods/MinotaurCleric.h"
 #include "Engine/Mods/MinotaurEquipment.h"
 #include "Engine/Mods/MinotaurItemArt.h"
@@ -46,12 +49,16 @@
 #include "GUI/UI/MM6PaperdollArt.h"
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/MM8SkillScreen.h"
+#include "GUI/UI/MM8Spellbook.h"
+#include "GUI/UI/UIHouses.h"
+#include "GUI/UI/UIPopup.h"
 #include "GUI/UI/MM8CharacterLayout.h"
 #include "GUI/UI/UIInventory.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIGame.h"
 
 #include "Io/Mouse.h"
+#include "Io/KeyboardInputHandler.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -564,8 +571,32 @@ static Skill hoveredSkill(GUIWindow *window) {
     return SKILL_INVALID;
 }
 
-GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
-    : GUIWindow(WINDOW_CHARACTER_RECORD, {0, 0}, render->GetRenderDimensions()) {
+GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen, std::optional<mm8::RecruitOffer> inspection)
+    : GUIWindow(WINDOW_CHARACTER_RECORD, {0, 0}, render->GetRenderDimensions()), _inspection(std::move(inspection)) {
+    if (_inspection) {
+        if (engine->gameTitle() != GameTitle::MM8 || !window_SpeakInHouse || !engine->_mm8SessionResources)
+            throw Exception("MM8 recruit inspection requires the current Inn and selected resources");
+        _inspectionParty = pParty;
+        _inspectionInn = window_SpeakInHouse.get();
+        _inspectionSession = mm8SessionBackingGeneration();
+        _inspectionResources = engine->_mm8SessionResources->generation();
+        const auto offers = mm8::availableInnRecruitOffers(*pParty, engine->_mm8SessionResources->view().customRecruits);
+        const auto found = std::ranges::find(offers, *_inspection);
+        if (found == offers.end() || found->binding.rosterIndex != _inspection->binding.rosterIndex)
+            throw Exception("MM8 recruit inspection requires a current retained identity");
+        static uint32_t nextInspection = 0;
+        _inspectionControlToken = (++nextInspection & 0x7fffff) << 8;
+        _inspectionPreview = std::make_unique<Character>(pParty->pCharacters.rosterAt(_inspection->binding.rosterIndex));
+        std::string biography = _inspectionPreview->mm8Biography;
+        for (char &c : biography)
+            if (c == '\r')
+                c = '\n';
+            else if (static_cast<unsigned char>(c) < 32 && c != '\n')
+                c = ' ';
+        std::istringstream lines(assets->pFontArrus->WrapText(biography, 405, 1));
+        for (std::string line; std::getline(lines, line);)
+            _biographyLines.push_back(std::move(line));
+    }
     gameTimer->setPaused(true);
     bRingsShownInCharScreen = false;
     CharacterUI_LoadPaperdollTextures();
@@ -599,8 +630,9 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
                                                 localization->str(LSTR_EXIT_DIALOGUE),
                                                 {{paperdoll_dbrds[2], paperdoll_dbrds[1]}});
     }
-    CreateButton({0, 0}, engine->gameTitle() == GameTitle::MM8 ? Sizei(466, 339) : Sizei(476, 345),
-        BUTTON_TYPE_NORMAL, 122, UIMSG_InventoryLeftClick, 0);
+    if (!isMM8Inspection())
+        CreateButton({0, 0}, engine->gameTitle() == GameTitle::MM8 ? Sizei(466, 339) : Sizei(476, 345),
+            BUTTON_TYPE_NORMAL, 122, UIMSG_InventoryLeftClick, 0);
     pCharacterScreen_DetalizBtn = CreateButton({600, 300}, {30, 30}, BUTTON_TYPE_NORMAL, 0,
         UIMSG_ChangeDetaliz, 0, INPUT_ACTION_INVALID, localization->str(LSTR_DETAIL_TOGGLE));
     pCharacterScreen_DollBtn = engine->gameTitle() == GameTitle::MM8 ?
@@ -608,7 +640,10 @@ GUIWindow_CharacterRecord::GUIWindow_CharacterRecord(ScreenType screen)
             BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0) :
         CreateButton({476, 0}, {164, 345}, BUTTON_TYPE_NORMAL, 0, UIMSG_ClickPaperdoll, 0);
 
-    CreateCharacterButtons();
+    if (!isMM8Inspection())
+        CreateCharacterButtons();
+    else
+        createInspectionControls();
 
     fillAwardsData();
 
@@ -625,8 +660,181 @@ static const mm8::CustomRecruitCatalog *characterScreenCustomRecruits() {
     return engine->_mm8SessionResources ? engine->_mm8SessionResources->view().customRecruits : nullptr;
 }
 
+GUIWindow_CharacterRecord::~GUIWindow_CharacterRecord() = default;
+
+bool GUIWindow_CharacterRecord::isMM8Inspection() const {
+    return _inspection.has_value();
+}
+
+bool GUIWindow_CharacterRecord::inspectionSpellbookOpen() const {
+    return _inspectionTab == 2;
+}
+
+Character *GUIWindow_CharacterRecord::displayedCharacter() const {
+    if (!_inspection)
+        return pParty && pParty->hasActiveCharacter() ? &pParty->activeCharacter() : nullptr;
+    if (engine->gameTitle() != GameTitle::MM8 || pParty != _inspectionParty || window_SpeakInHouse.get() != _inspectionInn ||
+        current_screen_type != SCREEN_CHARACTERS || mm8SessionBackingGeneration() != _inspectionSession ||
+        !engine->_mm8SessionResources || engine->_mm8SessionResources->generation() != _inspectionResources)
+        return nullptr;
+    const auto offers = mm8::availableInnRecruitOffers(*pParty, characterScreenCustomRecruits());
+    const auto found = std::ranges::find(offers, *_inspection);
+    return found != offers.end() && found->binding.rosterIndex == _inspection->binding.rosterIndex ? _inspectionPreview.get() : nullptr;
+}
+
+int GUIWindow_CharacterRecord::displayedCharacterId() const {
+    return _inspection ? static_cast<int>(_inspection->binding.rosterIndex) : pParty->activeCharacterIndex();
+}
+
+uint32_t GUIWindow_CharacterRecord::inspectionControlMessage(int control) const {
+    return _inspectionControlToken | static_cast<uint32_t>(control);
+}
+
+Character *characterScreenCharacter() {
+    if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()))
+        return record->displayedCharacter();
+    return pParty && pParty->hasActiveCharacter() ? &pParty->activeCharacter() : nullptr;
+}
+
+bool handleMM8InspectionMessage(UIMessageType message, int parameter) {
+    auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    if (!record || !record->isMM8Inspection() || message == UIMSG_ChangeGameState)
+        return false;
+    if (message == UIMSG_Escape || message == UIMSG_ClickExitCharacterWindowBtn) {
+        if (record->inspectionSpellbookOpen() && record->displayedCharacter()) {
+            record->inspectionControl(record->inspectionControlMessage(2));
+            return true;
+        }
+        CharacterUI_ReleaseButtons();
+        record->releaseAwardsScrollBar();
+        holdingMouseRightButton = false;
+        engine->_messageQueue->clear();
+        pGUIWindow_CurrentMenu.reset();
+        current_screen_type = window_SpeakInHouse ? SCREEN_HOUSE : SCREEN_GAME;
+        gameTimer->setPaused(window_SpeakInHouse != nullptr);
+        return true;
+    }
+    if (!record->displayedCharacter())
+        return true;
+    if (message == UIMSG_MM8InspectControl) {
+        record->inspectionControl(parameter);
+        return true;
+    }
+    if (record->inspectionSpellbookOpen()) {
+        if (message == UIMSG_CycleCharacters || message == UIMSG_SpellBook_PressTab) {
+            const auto *character = record->displayedCharacter();
+            const int step = keyboardInputHandler->IsSpellBackcycleToggled() ? -1 : 1;
+            for (int offset = 1; offset <= MM8_SPELLBOOK_PAGE_COUNT; ++offset) {
+                const int page = (character->mm8SpellbookPage + step * offset + MM8_SPELLBOOK_PAGE_COUNT) % MM8_SPELLBOOK_PAGE_COUNT;
+                if (mm8InspectionHasSpellPage(*character, page)) {
+                    record->inspectionControl(record->inspectionControlMessage(16 + page));
+                    break;
+                }
+            }
+        }
+        return true;
+    }
+    switch (message) {
+    case UIMSG_ClickStatsBtn:
+    case UIMSG_ClickSkillsBtn:
+    case UIMSG_ClickInventoryBtn:
+    case UIMSG_ClickAwardsBtn:
+        return false;
+    case UIMSG_ClickAwardScrollBar:
+    case UIMSG_ClickAwardsUpBtn:
+    case UIMSG_ClickAwardsDownBtn:
+    case UIMSG_ChangeDetaliz:
+        return !std::ranges::any_of(record->vButtons, [message](const GUIButton *button) {
+            return button->msg == message && !button->rect.isEmpty();
+        });
+    default:
+        return true;
+    }
+}
+
+void GUIWindow_CharacterRecord::createInspectionControls() {
+    CreateButton("MM8Inspect_Biography", {483, 392}, {150, 26}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8InspectControl, inspectionControlMessage(0),
+        INPUT_ACTION_INVALID, "Biography");
+    CreateButton("MM8Inspect_Spells", {483, 430}, {150, 26}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8InspectControl, inspectionControlMessage(1),
+        INPUT_ACTION_INVALID, "Spells");
+    if (!std::ranges::any_of(vButtons, [](const GUIButton *button) {
+            return button->msg == UIMSG_ChangeDetaliz;
+        }))
+        pCharacterScreen_DetalizBtn = CreateButton({600, 300}, {30, 30}, BUTTON_TYPE_NORMAL, 0, UIMSG_ChangeDetaliz, 0);
+}
+
+void GUIWindow_CharacterRecord::inspectionControl(int control) {
+    auto *character = displayedCharacter();
+    if (!isMM8Inspection() || !character)
+        return;
+    const uint32_t message = static_cast<uint32_t>(control);
+    if ((message & 0xffffff00) != _inspectionControlToken || !std::ranges::any_of(vButtons, [message](const GUIButton *button) {
+            return button->msg == UIMSG_MM8InspectControl && button->msg_param == message && !button->rect.isEmpty();
+        }))
+        return;
+    control = message & 0xff;
+    if (_inspectionTab == 2 && control >= 16 && control < 16 + MM8_SPELLBOOK_PAGE_COUNT) {
+        const int page = control - 16;
+        if (!mm8InspectionHasSpellPage(*character, page))
+            return;
+        character->mm8SpellbookPage = page;
+        DeleteButtons();
+        createMM8SpellbookInspectionButtons(this, *character, _inspectionControlToken);
+        return;
+    }
+    if (_inspectionTab == 1 && (control == 3 || control == 4)) {
+        _biographyStart = std::clamp(_biographyStart + (control == 3 ? -1 : 1), 0,
+            std::max(0, static_cast<int>(_biographyLines.size()) -
+                (1 + (262 - assets->pFontArrus->GetHeight()) / std::max(1, assets->pFontArrus->GetHeight() - 3))));
+        return;
+    }
+    if (control < 0 || control > 2)
+        return;
+    CharacterUI_ReleaseButtons();
+    releaseAwardsScrollBar();
+    if (_inspectionTab == 2) {
+        DeleteButtons();
+        createMM8CharacterScreenButtons(this);
+        createInspectionControls();
+    }
+    _inspectionTab = control == 0 ? 1 : control == 1 ? 2 : 0;
+    if (_inspectionTab == 2) {
+        DeleteButtons();
+        character->mm8SpellbookPage = 0;
+        for (int page = 0; page < MM8_SPELLBOOK_PAGE_COUNT; ++page)
+            if (mm8InspectionHasSpellPage(*character, page)) {
+                character->mm8SpellbookPage = page;
+                break;
+            }
+        createMM8SpellbookInspectionButtons(this, *character, _inspectionControlToken);
+    } else if (_inspectionTab == 1) {
+        _biographyStart = 0;
+        if (!std::ranges::any_of(vButtons, [](const GUIButton *button) {
+                return button->id == "MM8Inspect_BioUp";
+            })) {
+            CreateButton("MM8Inspect_BioUp", mm8AwardsUpPosition, {15, 15}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8InspectControl,
+                inspectionControlMessage(3), INPUT_ACTION_INVALID, "Scroll up");
+            CreateButton("MM8Inspect_BioDown", mm8AwardsDownPosition, {15, 15}, BUTTON_TYPE_NORMAL, 0, UIMSG_MM8InspectControl,
+                inspectionControlMessage(4), INPUT_ACTION_INVALID, "Scroll down");
+        }
+    } else {
+        ShowStatsTab();
+    }
+}
+
+void GUIWindow_CharacterRecord::drawInspectionBiography() {
+    render->DrawQuad2D(ui_character_awards_background, mm8CharacterPanelPosition);
+    DrawTextInRect(assets->pFontArrus.get(), {16, 34}, colorTable.PaleCanary, "Biography", 415, 0);
+    const int step = std::max(1, assets->pFontArrus->GetHeight() - 3);
+    int y = 64;
+    for (int line = _biographyStart; line < std::ssize(_biographyLines) && y + assets->pFontArrus->GetHeight() <= 326; ++line, y += step)
+        DrawText(assets->pFontArrus.get(), {16, y}, colorTable.White, _biographyLines[line], frameRect, 326);
+    render->DrawQuad2D(ui_ar_up_up, mm8AwardsUpPosition);
+    render->DrawQuad2D(ui_ar_dn_up, mm8AwardsDownPosition);
+}
+
 void GUIWindow_CharacterRecord::updateMM8DismissButton() {
-    if (engine->gameTitle() != GameTitle::MM8)
+    if (engine->gameTitle() != GameTitle::MM8 || isMM8Inspection())
         return;
     const auto active = !pGUIWindow_CastTargetedSpell && pParty->hasActiveCharacter() && pParty->activeCharacterIndex() > 0 ?
         mm8::activeRecruitOffer(*pParty, pParty->activeCharacterIndex(), characterScreenCustomRecruits()) : std::nullopt;
@@ -728,60 +936,80 @@ void GUIWindow_CharacterRecord::createAwardsScrollBar() {
 }
 
 void GUIWindow_CharacterRecord::Update() {
-    if (!pParty->hasActiveCharacter())
+    for (auto *button : vButtons) {
+        if (button->id == "MM8Inspect_BioUp")
+            button->rect = _inspectionTab == 1 ? Recti(mm8AwardsUpPosition, Sizei(16, 16)) : Recti();
+        if (button->id == "MM8Inspect_BioDown")
+            button->rect = _inspectionTab == 1 ? Recti(mm8AwardsDownPosition, Sizei(16, 16)) : Recti();
+    }
+    auto *player = displayedCharacter();
+    if (!player) {
+        if (isMM8Inspection()) {
+            render->FillRect({0, 23, 640, 344}, Color(24, 29, 27));
+            Recti popup(115, 120, 410, 120);
+            DrawMessageBox(popup, "This recruit view is no longer current. Press Escape to return to the Inn.");
+        }
         return;
+    }
+    if (isMM8Inspection() && _inspectionTab == 2) {
+        drawMM8SpellbookInspection(*player);
+        return;
+    }
     updateMM8DismissButton();
-    auto player = &pParty->activeCharacter();
     const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
 
     if (isMM6)
         drawMM6CharacterScreenUnderlay();
 
-    switch (current_character_screen_window) {
-        case WINDOW_CHARACTER_STATS: {
-            CharacterUI_ReleaseButtons();
-            releaseAwardsScrollBar();
-            if (isMM6) {
-                drawMM6StatsTab(this, player);
-            } else {
-                CharacterUI_StatsTab_Draw(player);
-                if (engine->gameTitle() != GameTitle::MM8)
-                    render->DrawQuad2D(assets->getIcon("ib-cd1-d"), pCharacterScreen_StatsBtn->rect.topLeft());
-            }
-            break;
-        }
-        case WINDOW_CHARACTER_SKILLS: {
-            if (dword_507CC0_activ_ch != pParty->activeCharacterIndex()) {
+    if (_inspectionTab == 1) {
+        drawInspectionBiography();
+    } else {
+        switch (current_character_screen_window) {
+            case WINDOW_CHARACTER_STATS: {
                 CharacterUI_ReleaseButtons();
-                CharacterUI_SkillsTab_CreateButtons();
+                releaseAwardsScrollBar();
+                if (isMM6) {
+                    drawMM6StatsTab(this, player);
+                } else {
+                    CharacterUI_StatsTab_Draw(player);
+                    if (engine->gameTitle() != GameTitle::MM8)
+                        render->DrawQuad2D(assets->getIcon("ib-cd1-d"), pCharacterScreen_StatsBtn->rect.topLeft());
+                }
+                break;
             }
-            releaseAwardsScrollBar();
-            if (Skill hovered = hoveredSkill(this); isMM6 && hovered != SKILL_INVALID)
-                _focusedSkill = hovered;
-            CharacterUI_SkillsTab_Draw(player);
-            if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
-                render->DrawQuad2D(assets->getIcon("ib-cd2-d"), pCharacterScreen_SkillsBtn->rect.topLeft());
-            break;
+            case WINDOW_CHARACTER_SKILLS: {
+                if (dword_507CC0_activ_ch != displayedCharacterId()) {
+                    CharacterUI_ReleaseButtons();
+                    CharacterUI_SkillsTab_CreateButtons();
+                }
+                releaseAwardsScrollBar();
+                if (Skill hovered = hoveredSkill(this); isMM6 && hovered != SKILL_INVALID)
+                    _focusedSkill = hovered;
+                CharacterUI_SkillsTab_Draw(player);
+                if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
+                    render->DrawQuad2D(assets->getIcon("ib-cd2-d"), pCharacterScreen_SkillsBtn->rect.topLeft());
+                break;
+            }
+            case WINDOW_CHARACTER_AWARDS: {
+                CharacterUI_ReleaseButtons();
+                createAwardsScrollBar();
+                CharacterUI_AwardsTab_Draw(player);
+                if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
+                    render->DrawQuad2D(assets->getIcon("ib-cd4-d"), pCharacterScreen_AwardsBtn->rect.topLeft());
+                break;
+            }
+            case WINDOW_CHARACTER_INVENTORY: {
+                CharacterUI_ReleaseButtons();
+                releaseAwardsScrollBar();
+                CharacterUI_InventoryTab_Draw(player, false);
+                if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
+                    render->DrawQuad2D(assets->getIcon("ib-cd3-d"), pCharacterScreen_InventoryBtn->rect.topLeft());
+                break;
+            }
+            default:
+                assert(false);
+                break;
         }
-        case WINDOW_CHARACTER_AWARDS: {
-            CharacterUI_ReleaseButtons();
-            createAwardsScrollBar();
-            CharacterUI_AwardsTab_Draw(player);
-            if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
-                render->DrawQuad2D(assets->getIcon("ib-cd4-d"), pCharacterScreen_AwardsBtn->rect.topLeft());
-            break;
-        }
-        case WINDOW_CHARACTER_INVENTORY: {
-            CharacterUI_ReleaseButtons();
-            releaseAwardsScrollBar();
-            CharacterUI_InventoryTab_Draw(player, false);
-            if (!isMM6 && engine->gameTitle() != GameTitle::MM8)
-                render->DrawQuad2D(assets->getIcon("ib-cd3-d"), pCharacterScreen_InventoryBtn->rect.topLeft());
-            break;
-        }
-        default:
-            assert(false);
-            break;
     }
 
     if (isMM6)
@@ -798,9 +1026,20 @@ void GUIWindow_CharacterRecord::Update() {
         drawMM6CharacterScreenBorders();
     if (_dismissButton)
         render->DrawQuad2D(_dismissButton->vTextures[0], _dismissButton->rect.topLeft());
+    if (isMM8Inspection()) {
+        DrawTextInRect(assets->pFontSmallnum.get(), {483, 372}, colorTable.White, player->name, 150, 0);
+        DrawTextInRect(assets->pFontSmallnum.get(), {483, 466}, colorTable.White, "View only", 150, 0);
+        for (GUIButton *button : vButtons)
+            if (button->msg == UIMSG_MM8InspectControl && (button->msg_param & 0xff) < 2) {
+                render->FillRect(button->rect, Color(70, 81, 73));
+                render->FillRect(Recti(button->rect.x + 1, button->rect.y + 1, button->rect.w - 2, button->rect.h - 2), Color(24, 29, 27));
+                button->DrawLabel(button->label, assets->pFontArrus.get(), colorTable.White);
+            }
+    }
 }
 
 void GUIWindow_CharacterRecord::ShowStatsTab() {
+    _inspectionTab = 0;
     current_character_screen_window = WINDOW_CHARACTER_STATS;
     CharacterUI_ReleaseButtons();
     releaseAwardsScrollBar();
@@ -809,6 +1048,7 @@ void GUIWindow_CharacterRecord::ShowStatsTab() {
 }
 
 void GUIWindow_CharacterRecord::ShowSkillsTab() {
+    _inspectionTab = 0;
     current_character_screen_window = WINDOW_CHARACTER_SKILLS;
     CharacterUI_ReleaseButtons();
     releaseAwardsScrollBar();
@@ -818,6 +1058,7 @@ void GUIWindow_CharacterRecord::ShowSkillsTab() {
 }
 
 void GUIWindow_CharacterRecord::ShowInventoryTab() {
+    _inspectionTab = 0;
     current_character_screen_window = WINDOW_CHARACTER_INVENTORY;
     releaseAwardsScrollBar();
     CharacterUI_ReleaseButtons();
@@ -826,6 +1067,7 @@ void GUIWindow_CharacterRecord::ShowInventoryTab() {
 }
 
 void GUIWindow_CharacterRecord::ShowAwardsTab() {
+    _inspectionTab = 0;
     releaseAwardsScrollBar();
     CharacterUI_ReleaseButtons();
     createAwardsScrollBar();
@@ -902,6 +1144,8 @@ static int drawSkillTable(Character *player, int x, int y, std::span<const Skill
     int y_offset = y;
     Pointi pt = mouse->position();
     const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    const auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    const bool inspection = record && record->isMM8Inspection();
     const int headerX = isMM8 ? (x == 24 ? 16 : 241) : x;
     const int headerMargin = isMM8 ? (x == 24 ? 408 : 185) : right_margin;
 
@@ -932,12 +1176,12 @@ static int drawSkillTable(Character *player, int x, int y, std::span<const Skill
 
             Color skill_color = colorTable.White;
             Color skill_mastery_color;
-            if (invested > 0 && player->uSkillPoints > invested && cap != 1 &&
+            if (!inspection && invested > 0 && player->uSkillPoints > invested && cap != 1 &&
                 (engine->gameTitle() != GameTitle::MM8 || invested < cap)) {
                 skill_color = ui_character_skill_upgradeable_color;
             }
 
-            if (engine->gameTitle() == GameTitle::MM6 ? skill == focusedSkill : button->Contains(pt)) {
+            if (!inspection && (engine->gameTitle() == GameTitle::MM6 ? skill == focusedSkill : button->Contains(pt))) {
                 if (invested > 0 && player->uSkillPoints > invested && cap > invested && cap != 1) {
                     skill_mastery_color = ui_character_bonus_text_color;
                 } else {
@@ -1156,7 +1400,7 @@ void GUIWindow_CharacterRecord::CharacterUI_AwardsTab_Draw(Character *player) {
         GUIWindow::DrawText(assets->pFontArrus.get(), {24, 18}, colorTable.White, str, pGUIWindow_CurrentMenu->frameRect);
 
 
-    if (_awardsCharacterId != pParty->activeCharacterIndex()) {
+    if (_awardsCharacterId != displayedCharacterId()) {
         fillAwardsData();
     }
 
@@ -1750,7 +1994,9 @@ void CharacterUI_InventoryTab_Draw(Character *player, bool Cover_Strip) {
     }
 
     render->SetUIClipRect(characterInventoryGridRect(engine->gameTitle()));
-    CharacterUI_DrawPickedItemUnderlay(characterInventoryGridOrigin(engine->gameTitle()));
+    const auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+    if (!record || !record->isMM8Inspection())
+        CharacterUI_DrawPickedItemUnderlay(characterInventoryGridOrigin(engine->gameTitle()));
     render->ResetUIClipRect();
 
     for (InventoryEntry entry : player->inventory.entries()) {
@@ -1787,7 +2033,7 @@ void CharacterUI_DrawPickedItemUnderlay(Vec2i gridOffset) {
 
 static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage *item_texture, bool doZDraw) {
     if (!item_texture) {
-        const Character *character = pParty->hasActiveCharacter() ? &pParty->activeCharacter() : nullptr;
+        const Character *character = characterScreenCharacter();
         const bool minotaurBody = character && (engine->gameTitle() == GameTitle::MM6 ?
             mm6::isMinotaurPortraitFace(character->uCurrentFace) : character->GetRace() == RACE_MINOTAUR);
         const auto art = minotaurBody ? minotaur::itemArt(engine->gameTitle(), item->itemId) : std::nullopt;
@@ -1807,10 +2053,13 @@ static void CharacterUI_DrawItem(int x, int y, Item *item, int id, GraphicsImage
         else
             assert(false);
 
-        ItemEnchantmentTimer = std::max(0_ticks, ItemEnchantmentTimer - gameTimer->dt());
-        if (!ItemEnchantmentTimer) {
-            item->ResetEnchantAnimation(); // TODO(captainurist): doesn't belong here, and doesn't belong in Item.
-            ptr_50C9A4_ItemToEnchant = nullptr;
+        const auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get());
+        if (!record || !record->isMM8Inspection()) {
+            ItemEnchantmentTimer = std::max(0_ticks, ItemEnchantmentTimer - gameTimer->dt());
+            if (!ItemEnchantmentTimer) {
+                item->ResetEnchantAnimation(); // TODO(captainurist): doesn't belong here, and doesn't belong in Item.
+                ptr_50C9A4_ItemToEnchant = nullptr;
+            }
         }
 
         // TODO(pskelton): #time check tickcount usage here
@@ -1946,7 +2195,7 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
 
     int buttons_count = 0;
     if (dword_507CC0_activ_ch != -1) CharacterUI_ReleaseButtons();
-    dword_507CC0_activ_ch = pParty->activeCharacterIndex();
+    dword_507CC0_activ_ch = displayedCharacterId();
     for (GUIButton *pButton : pGUIWindow_CurrentMenu->vButtons) {
         if (pButton->msg == UIMSG_InventoryLeftClick) {
             savedInventoryLeftClickButtonRect = pButton->rect;
@@ -1955,7 +2204,9 @@ void GUIWindow_CharacterRecord::CharacterUI_SkillsTab_CreateButtons() {
         buttons_count++;
     }
     int first_rows = 0;
-    Character *curr_player = &pParty->activeCharacter();
+    Character *curr_player = displayedCharacter();
+    if (!curr_player)
+        return;
     const size_t firstRow = pGUIWindow_CurrentMenu->vButtons.size();
 
     const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
@@ -2222,9 +2473,11 @@ void GUIWindow_CharacterRecord::CharacterUI_StatsTab_Draw(Character *player) {
 }
 
 void GUIWindow_CharacterRecord::fillAwardsData() {
-    Character *pPlayer = &pParty->activeCharacter();
+    Character *pPlayer = displayedCharacter();
+    if (!pPlayer)
+        return;
 
-    _awardsCharacterId = pParty->activeCharacterIndex();
+    _awardsCharacterId = displayedCharacterId();
     _startAwardElem = 0;
     _scrollableAwardSteps = 0;
     _awardLimitReached = false;

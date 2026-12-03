@@ -539,9 +539,13 @@ void drawMM8CharacterScreenButtons() {
 }
 
 int mm8PaperdollItemAt(Pointi position) {
-    if (!mm8PaperdollViewport.contains(position) || !pParty->hasActiveCharacter())
+    return pParty->hasActiveCharacter() ? mm8PaperdollItemAt(pParty->activeCharacter(), position) : -1;
+}
+
+int mm8PaperdollItemAt(const Character &character, Pointi position) {
+    if (!mm8PaperdollViewport.contains(position))
         return -1;
-    if (const auto registered = queryMM8AppearancePaperdoll(pParty->activeCharacter(), ringscreenactive(),
+    if (const auto registered = queryMM8AppearancePaperdoll(character, ringscreenactive(),
             position - mm8PaperdollViewport.topLeft()))
         return *registered;
     return equipmentHitMap.query(position, -1);

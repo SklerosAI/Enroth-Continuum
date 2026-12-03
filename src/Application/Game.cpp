@@ -11,6 +11,7 @@
 
 #include "Arcomage/Arcomage.h"
 #include "GUI/UI/Houses/MM6Arcomage.h"
+#include "GUI/UI/Houses/MM8AdventurersInn.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -367,6 +368,8 @@ void Game::processQueuedMessages() {
         if (engine->callObserver) {
             engine->callObserver->notify(CALL_PROCESS_UIMSG, uMessage);
         }
+        if (handleMM8InspectionMessage(uMessage, uMessageParam))
+            continue;
         switch (uMessage) {
             case UIMSG_ChangeGameState:
                 uGameState = GAME_FINISHED;
@@ -393,7 +396,12 @@ void Game::processQueuedMessages() {
                 selectHouseNPCDialogueOption((DialogueId)uMessageParam);
                 continue;
             case UIMSG_SelectProprietorDialogueOption:
-                selectProprietorDialogueOption((DialogueId)uMessageParam);
+                if (auto *inn = dynamic_cast<GUIWindow_MM8AdventurersInn *>(window_SpeakInHouse.get());
+                    engine->gameTitle() == GameTitle::MM8 && inn && GUIWindow_MM8AdventurersInn::isAction(static_cast<DialogueId>(uMessageParam))) {
+                    inn->selectOption(static_cast<DialogueId>(uMessageParam), uMessageParam2 != 0);
+                } else {
+                    selectProprietorDialogueOption((DialogueId)uMessageParam);
+                }
                 continue;
             case UIMSG_SelectNPCDialogueOption:
                 selectNPCDialogueOption((DialogueId)uMessageParam);

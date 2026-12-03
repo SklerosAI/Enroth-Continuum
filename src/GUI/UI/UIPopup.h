@@ -38,7 +38,7 @@ void UI_OnMouseRightClick(Pointi mousePos);
  * @param inspect_item                  Item to show.
  * @offset 0x0041D895
  */
-void GameUI_DrawItemInfo(Item *inspect_item);
+void GameUI_DrawItemInfo(Item *inspect_item, bool inspectionOnly = false);
 
 /**
  * Draws the description of the spell a spellbook teaches, with its mastery lines and mana cost.

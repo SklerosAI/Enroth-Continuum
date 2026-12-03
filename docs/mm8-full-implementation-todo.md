@@ -311,6 +311,8 @@ UI](../src/GUI/UI/MM8PartyCreation.cpp), `MM8Headless.*`, `MM8Skills.*`.
 - [ ] **INN-05** Exercise every active position and empty position with parties of one through five members.
 - [ ] **INN-06** Complete full inactive-character inspection across stats, skills, spells, inventory, biography,
   awards and conditions.
+  Retained native offers have a read-only copied record with all these views and stale-owner controls. Full native
+  family, custom, imported-save, reload and platform acceptance remain open. Item transfers remain separate work.
 - [ ] **INN-07** Verify native Inn offer pages, selection, scrolling, hire, dismiss and rehire behavior.
 - [ ] **INN-08** Verify fees, eligibility and ownership change once, with no charge or lost character on refusal.
 - [ ] **INN-09** Keep selection, recovery, turn queues and delayed casts valid when membership or order changes.
@@ -669,8 +671,9 @@ session](../src/Engine/Snapshots/MM8StagedSession.h), `AtomicSave.*`, `MM8Sessio
 - [ ] **UI-02** Complete stats, skills, spells, inventory, paperdoll, awards, biography and inactive-character
   inspection.
   The active character's Stats, Skills, Inventory and Awards use native panel bounds with inspected hidden captures.
-  Controls cover Stats hints, Skills row edges, Awards counters and both scroll-track ends. Other inspection
-  surfaces and platform-scale acceptance remain open.
+  Controls cover Stats hints, Skills row edges, Awards counters and both scroll-track ends. Retained Inn inspection
+  adds read-only native tabs, biography and spellbook views with hidden captures. Full family/custom/imported-save
+  coverage and platform-scale acceptance remain open.
 - [ ] **UI-03** Audit remaining legacy resource requests, including observed inventory/paperdoll/dialogue lookup
   failures.
 - [ ] **UI-04** Verify every native body, portrait, mood, equipment layer, weapon and accessory combination needed by

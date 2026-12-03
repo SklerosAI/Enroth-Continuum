@@ -63,6 +63,8 @@
 #include "GUI/UI/Books/TownPortalBook.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/MM8SkillScreen.h"
+#include "GUI/UI/MM8Spellbook.h"
+#include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/UIHouses.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UISpellbook.h"
@@ -1084,7 +1086,44 @@ void GameUI_DrawRightPanelFrames() {
     // render->Present();
 }
 
+void GUIWindow_CharacterRecord::writeInspectionStatus(Pointi position) {
+    std::string hint;
+    if (auto *character = displayedCharacter()) {
+        if (_inspectionTab == 2) {
+            if (const auto spell = mm8InspectionSpellAt(*character, position); spell != SPELL_NONE)
+                hint = pSpellStats->pInfos[spell].name;
+        } else if (mm8PaperdollViewport.contains(position)) {
+            if (const int index = mm8PaperdollItemAt(*character, position); index >= 0) {
+                if (auto entry = character->inventory.entry(index))
+                    hint = entry->GetDisplayName();
+            }
+        } else if (_inspectionTab == 0 && current_character_screen_window == WINDOW_CHARACTER_INVENTORY &&
+            characterInventoryGridRect(GameTitle::MM8).contains(position)) {
+            if (auto entry = character->inventory.entry(mapToInventoryGrid(position, characterInventoryGridOrigin(GameTitle::MM8))))
+                hint = entry->GetDisplayName();
+        }
+        if (hint.empty()) {
+            for (auto *button : vButtons) {
+                if (button->Contains(position)) {
+                    hint = button->msg == UIMSG_SkillUp ? localization->skillName(static_cast<Skill>(button->msg_param)) : button->label;
+                    break;
+                }
+            }
+        }
+    }
+    if (hint.empty()) {
+        engine->_statusBar->clearPermanent();
+    } else {
+        engine->_statusBar->setPermanent(hint);
+    }
+    uLastPointedObjectID = hint.empty() ? Pid() : Pid::dummy();
+}
+
 void GameUI_WritePointedObjectStatusString() {
+    if (auto *record = dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()); record && record->isMM8Inspection()) {
+        record->writeInspectionStatus(mouse->position());
+        return;
+    }
     // GUIWindow *pWindow;                // edi@7
     // GUIButton *pButton;                // ecx@11
     int requiredSkillpoints;           // ecx@19

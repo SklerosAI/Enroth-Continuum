@@ -95,7 +95,8 @@ Broader session behavior still needs verification.
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal
 tests pass. Event, ordinary dialogue and basic Adventurer's Inn recruitment have input coverage in the resumed
-source. Full inactive-character inspection, complete five-slot presentation and native saves remain open.
+source. Read-only retained-character inspection is implemented below. Broader inspection, complete five-slot
+presentation and native-save acceptance remain open.
 
 C4 event-dialect parsing is integrated, including native variable/selector translation and changed instruction widths.
 Owned scripts parse and malformed layouts are refused. Event targets use occupied slots, including the fifth when
@@ -132,9 +133,9 @@ The resumed source work adds:
 
 - Ordinary recruitment through the original starting-area delivery quest, with offer, confirmation and resident
   refresh through input. Refusal, explicit decline, Escape and stale messages have separate controls.
-- Basic native Adventurer's Inn offers, paged selection, dismissal and rehire of the retained record. Native first-slot
-  protection, full-party/turn-based refusal and stale row/confirmation messages have controls. Full inactive inventory,
-  skills and awards inspection remains open.
+- Native Adventurer's Inn offers, paged selection, dismissal and rehire of the retained record. Native first-slot
+  protection, full-party/turn-based refusal and stale row/confirmation messages have controls. Read-only retained
+  inspection adds Stats, Skills, Inventory, Awards, Biography, conditions and the native spellbook as described below.
 - Shared membership transactions retain selection, recovery, buffs, delayed reactions and pending casts. MM8 world
   projectiles and summoned creatures retain their roster owner after dismissal. Empty/fifth portrait controls and
   treatment with no selected member have focused regressions.
@@ -1255,6 +1256,24 @@ Four inspected hidden captures cover stat, class and skill help and the clear St
 click. Pixel comparisons check opaque popup contents and unchanged uncovered text. All 431 regular MM8 tests,
 seven MM7 controls and 29 MM6 controls pass without skips. Style and scoped clang-tidy pass. Inactive-character
 inspection, platform scaling and installed acceptance remain open. Installed apps and live profiles are unchanged.
+
+## Retained recruit inspection
+
+Retained Inn offers now open a separate read-only record through Inspect or a card double click. The native
+character panels, equipment, conditions, hints, scrollable biography and ordinary/racial spellbook describe the
+copied recruit without selecting or hiring it. Known spells remain visible even when their school is unlearned.
+Their mana cost is unavailable. Spell help uses the displayed MM8 school and the verified native 460-pixel width.
+
+Controls cover distinct occupied/retained identities, item and skill input refusal, unchanged original records,
+opaque inventory backing, the held item, party selection, biography scroll limits and nested Escape. Lost offer
+availability, replaced resources and old navigation tokens refuse further actions. Nine hidden full-frame captures
+pass and are visually inspected. A separate fresh-process appearance-file gate also preserves the female model,
+independent voice and equipment through save/reload, with its loaded inventory capture reviewed.
+
+The checkpoint passes all 1,946 unit tests, 438 regular MM8 tests, seven MM7 controls and 32 MM6 controls without
+skips. The exact capture, ten-phase appearance-file gate, style and scoped clang-tidy checks pass. Full native
+family, custom, imported-save, persistent inspection and platform acceptance remain open. Item transfers during
+inspection remain separate work. Installed apps and live profiles are unchanged.
 
 ## Source
 

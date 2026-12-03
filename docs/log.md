@@ -430,3 +430,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 rest encounters require eligible map actors, avoid water/model bounds and select their native warning
   cue. Interrupted/blocked rest input, a hidden frame and shared-title controls pass with declared fixtures. Exact
   placement/RNG parity and campaign encounter rates remain open.
+- 2026-12-03: MM8 rest food preserves native terrain prices, ignores MM7 follower/castle modifiers and displays zero
+  food for paid rooms. Terrain input, three native tile providers, eleven inns, four hidden frames and shared-title
+  controls pass with declared fixtures. Installed apps remain unchanged.

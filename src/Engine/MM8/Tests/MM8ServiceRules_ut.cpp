@@ -1,6 +1,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -8,8 +9,12 @@
 #include "Testing/Unit/SyntheticPe.h"
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/Data/TileEnumFunctions.h"
+#include "Engine/Graphics/MM8OutdoorTiles.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/Snapshots/TableSerialization.h"
+#include "Engine/Tables/TileTable.h"
 
 #include "Utility/Exception.h"
 
@@ -168,6 +173,16 @@ UNIT_TEST(MM8ServiceRules, OwnedRestClockPresentationAndBuffResetConventions) {
     EXPECT_EQ(exe.i32(0x432686), 0xB214C0);
     EXPECT_EQ(exe.u8(0x491B76), 0x6A);
     EXPECT_EQ(exe.u8(0x491B77), 20); // The original rest/heal loop clears all twenty personal buff records.
+    EXPECT_EQ(exe.u8(0x42F910), 0x6A);
+    EXPECT_EQ(exe.u8(0x42F911), 1);
+    EXPECT_EQ(exe.u8(0x42F912), 0x5E); // Dispatch prepares ESI = 1.
+    EXPECT_EQ(exe.u8(0x4321DE), 0x56); // RentRoom passes that nonzero window flag.
+    EXPECT_EQ(exe.i32(0x4EC1A8 + 216), 0x4D10E9); // Native rest window initialization entry.
+    ASSERT_EQ(exe.u8(0x4D111C), 0xE8);
+    EXPECT_EQ(0x4D111C + 5 + exe.i32(0x4D111D), 0x41F370);
+    EXPECT_EQ(exe.u8(0x41F40C), 0x89);
+    EXPECT_EQ(exe.u8(0x41F40D), 0x1D); // A nonzero flag stores zero in the required-food field.
+    EXPECT_EQ(exe.i32(0x41F40E), 0x5184BC);
 }
 
 UNIT_TEST(MM8ServiceRules, WaitUntilDawnUsesNativeMinuteClockWithoutRoomHour) {
@@ -177,4 +192,42 @@ UNIT_TEST(MM8ServiceRules, WaitUntilDawnUsesNativeMinuteClockWithoutRoomHour) {
         SCOPED_TRACE(fmt::format("{}:{}", hour, minute));
         EXPECT_EQ(mm8::restMinutesUntilDawn(hour, minute), expected);
     }
+}
+
+UNIT_TEST(MM8ServiceRules, NativeRestFoodUsesOriginalTerrainIdentityAcrossThreeProviders) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    const mm8::Executable exe(data->read("mm8-rel.exe"));
+    EXPECT_EQ(exe.u8(0x48A8FA), 20); // Native tile terrain field, not the normalized shared tileset.
+    EXPECT_EQ(exe.u8(0x48A91B), 4);
+    EXPECT_EQ(exe.u8(0x48A91F), 5);
+    EXPECT_EQ(exe.u8(0x48A923), 3);
+    EXPECT_EQ(exe.u8(0x48A927), 1);
+    const std::array costs = {1, 3, 5, 4, 2, 2, 4, 3}; // Original terrain dispatch at 0x48A8FB.
+    int mergedTerrainWitnesses = 0;
+    for (int provider = 0; provider < 3; ++provider) {
+        TileTable table;
+        deserialize(data->textData(mm8::outdoorTileTable(provider)), &table, GameTitle::MM8);
+        std::set<int> seen;
+        for (int id = 0; id < static_cast<int>(table.tileCount()); ++id) {
+            const auto &tile = table.tile(id);
+            if (!seen.insert(tile.sourceTileset).second)
+                continue;
+            SCOPED_TRACE(fmt::format("provider {} terrain {}", provider, tile.sourceTileset));
+            const int expected = tile.sourceTileset < costs.size() ? costs[tile.sourceTileset] : 2;
+            EXPECT_EQ(foodRequiredForTile(GameTitle::MM8, tile), expected);
+            mergedTerrainWitnesses += tile.sourceTileset == 3 && tile.tileset == TILESET_DIRT;
+        }
+    }
+    EXPECT_GT(mergedTerrainWitnesses, 0);
+}
+
+UNIT_TEST(MM8ServiceRules, NativeRestFoodKeepsMM7TerrainNormalizationSeparate) {
+    TileData tile;
+    tile.sourceTileset = 3;
+    tile.tileset = TILESET_DIRT;
+    EXPECT_EQ(foodRequiredForTile(GameTitle::MM8, tile), 4);
+    EXPECT_EQ(foodRequiredForTile(GameTitle::MM6, tile), 4);
+    EXPECT_EQ(foodRequiredForTile(GameTitle::MM7, tile), 2);
 }

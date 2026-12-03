@@ -479,6 +479,12 @@ plus zero to five minutes without food or healing. Input controls force the enco
 protection and geometry fixtures. Exact placement/RNG parity, unforced encounter rates, complete racial-rest policy
 and broader interface bindings remain open.
 
+MM8 rest food uses the tile's original terrain identity, not its normalized shared tileset. The native dispatch at
+`0x48A8FB` charges four food for terrain type 3 even when conversion labels it dirt. MM7 follower and rebuilt-castle
+adjustments do not apply. A paid inn displays zero required food, matching its original free-food window flag.
+Native terrain-provider units, physical rest-button input and all eleven authored inn doors cover these rules with
+explicit terrain placement, actor removal, protection, food and NPC-registration fixtures.
+
 MM8 also ships twelve spellbook school sets against MM7's nine.
 
 The startup calendar epochs are explicit: MM6 1165, MM7 1168 and MM8 1172. The shared new-game timestamp still

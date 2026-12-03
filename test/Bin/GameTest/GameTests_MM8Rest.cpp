@@ -9,6 +9,7 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Tables/TileTable.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8ServiceFeedback.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
@@ -358,6 +359,113 @@ GAME_TEST(MM8Rest, NoEncounterWhenEveryPlacementCandidateIsBlocked) {
     model.boundingRadius = radius;
     finishRest(game);
     game.goToGame();
+}
+
+static void checkNativeTerrainFood(EngineController &game, const std::function<void()> &capture = {}) {
+    prepareRest(game, 1);
+    game.goToGame();
+    const bool noActors = engine->config->debug.NoActors.value();
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] {
+        engine->config->debug.NoActors.setValue(noActors);
+        engine->config->debug.NoDamage.setValue(noDamage);
+    });
+    // Native-map placement and protection fixtures isolate terrain pricing, not campaign travel or combat.
+    engine->config->debug.NoActors.setValue(true);
+    engine->config->debug.NoDamage.setValue(true);
+    bool found = false;
+    for (MapId map : pMapTable->pInfos.indices()) {
+        if (!pMapTable->pInfos[map].fileName.ends_with(".odm"))
+            continue;
+        game.teleportTo(map, Vec3f(0, 0, 1000), 0);
+        for (int y = 1; y < 127 && !found; ++y) {
+            for (int x = 1; x < 127; ++x) {
+                const auto &tile = pOutdoor->pTerrain.tileDataByGrid({x, y});
+                if (tile.sourceTileset != 3)
+                    continue;
+                Vec3f point((x - 64) * 512 + 256, (63 - y) * 512 + 256, 0);
+                point.z = pOutdoor->pTerrain.heightByPos(point);
+                bool water = false;
+                int face = -1;
+                point.z = ODM_GetFloorLevel(point, &water, &face);
+                if (water || face != -1)
+                    continue;
+                game.teleportTo(map, point, 0);
+                game.tick(2);
+                found = true;
+                break;
+            }
+        }
+        if (found)
+            break;
+    }
+    ASSERT_TRUE(found);
+    ASSERT_EQ(pOutdoor->pTerrain.tileDataByGrid(worldToGrid(pParty->pos)).sourceTileset, 3);
+    // The first matching terrain may be on the already-loaded map, whose actors predate NoActors.
+    for (auto &actor : pActors)
+        actor.aiState = Removed;
+    ASSERT_FALSE(pParty->uFlags & (PARTY_FLAG_AIRBORNE | PARTY_FLAG_STANDING_ON_WATER));
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    EXPECT_EQ(foodRequiredToRest, 4);
+    pParty->pCharacters[0].health = 1;
+    pParty->SetFood(4);
+    if (capture)
+        capture();
+    const auto before = pParty->GetPlayingTime();
+    pParty->SetFood(3);
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    EXPECT_EQ(currentRestType, REST_NONE);
+    EXPECT_EQ(pParty->GetFood(), 3);
+    EXPECT_EQ(pParty->GetPlayingTime(), before);
+    pParty->SetFood(4);
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    EXPECT_EQ(currentRestType, REST_HEAL);
+    EXPECT_EQ(pParty->GetFood(), 0);
+    EXPECT_EQ(pParty->GetPlayingTime() + remainingRestTime, before + Duration::fromHours(8));
+    finishRest(game);
+    game.goToGame();
+    EXPECT_EQ(pParty->pCharacters[0].health, pParty->pCharacters[0].GetMaxHealth());
+}
+
+GAME_TEST(MM8Rest, OriginalTerrainIdentityChargesFourFoodAndRefusesThree) {
+    checkNativeTerrainFood(game);
+}
+
+GAME_TEST(MM8Rest, MM7DragonFollowerFlagCannotIncreaseNativeRestFood) {
+    prepareRest(game, 2);
+    const int expected = foodRequiredToRest;
+    ASSERT_GT(expected, 0);
+    game.goToGame();
+    auto &npc = pNPCStats->pNPCData[57];
+    const auto flags = npc.flags;
+    const bool noActors = engine->config->debug.NoActors.value();
+    ScopeGuard restore([&] { npc.flags = flags; engine->config->debug.NoActors.setValue(noActors); });
+    npc.flags |= NPC_HIRED; // MM8 registration metadata cannot act as MM7's specific Dragon follower.
+    engine->config->debug.NoActors.setValue(true);
+    game.pressAndReleaseKey(PlatformKey::KEY_R);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_REST);
+    EXPECT_EQ(foodRequiredToRest, expected);
+    pParty->SetFood(expected);
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    EXPECT_EQ(currentRestType, REST_HEAL);
+    EXPECT_EQ(pParty->GetFood(), 0);
+    finishRest(game);
+    game.goToGame();
+}
+
+GAME_TEST(MM8Rest, DISABLED_TerrainFoodCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_REST_TERRAIN_CAPTURE_PATH");
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    checkNativeTerrainFood(game, [&] { writeOffscreenCapture(path, drawOffscreenGameFrame(game, true)); });
 }
 
 GAME_TEST(MM8Rest, DISABLED_EncounterCapture) {

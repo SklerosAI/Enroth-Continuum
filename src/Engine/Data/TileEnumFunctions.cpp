@@ -159,10 +159,10 @@ int foodRequiredForTileset(Tileset tileset) {
 }
 
 int foodRequiredForTile(GameTitle gameTitle, const TileData &tile) {
-    if (gameTitle != GameTitle::MM6)
+    if (gameTitle != GameTitle::MM6 && gameTitle != GameTitle::MM8)
         return foodRequiredForTileset(tile.tileset);
 
-    switch (tile.sourceTileset) { // The shared Tileset enum turns MM6 volcano tiles into dirt.
+    switch (tile.sourceTileset) { // Normalized tilesets merge native terrain identities used by both titles' food rules.
     case 0:
         return 1;
     case 1:

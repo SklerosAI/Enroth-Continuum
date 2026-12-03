@@ -1319,6 +1319,27 @@ All 452 regular MM8 tests, 1,953 unit tests, 11 MM7 controls and 15 MM6 controls
 and changed-line clang-tidy. These are source and hidden-rendering checks. Installed apps and live profiles are
 unchanged; owner/platform acceptance remains separate.
 
+## Native rest food costs
+
+MM8 rest food pricing now reads the original terrain identity, preserving prices lost by normalized shared tilesets.
+Native terrain type 3 costs four food rather than two. MM7-specific follower and rebuilt-castle adjustments are
+skipped for MM8. A paid inn room displays zero required food, matching its original window flag and meal policy.
+
+Owned-executable probes pin the terrain dispatch and paid-room initialization. Units cover each distinct terrain
+identity in all three native tile providers and retain the MM6/MM7 normalization boundary. Actual native terrain
+input refuses three food and accepts exactly four for an eight-hour healing rest. A separate NPC-registration flag
+fixture cannot activate MM7's Dragon-follower surcharge. All eleven authored inn doors display zero food while
+preserving the existing quoted-gold, timing and healing checks.
+
+Terrain placement, actor removal, combat/encounter protection, wounds, food and registration metadata are explicit
+fixtures. Four inspected hidden frames cover the native terrain cost and the inn offer, sleeping and morning.
+The unfixed controls reproduce the terrain price, follower surcharge and all eleven room-display failures. These
+checks do not establish natural recruit acquisition, walked travel or complete food/drink service acceptance.
+
+All 461 regular MM8 tests, 1,956 unit tests, 18 MM7 controls and 19 MM6 controls pass without skips. Style and
+changed-line clang-tidy pass. Installed apps and live profiles are unchanged. Character-creation alignment and
+broader owner/platform acceptance remain open.
+
 ## Interrupted rest encounters
 
 MM8 rest encounters now require a map actor that can act and is outside the original excluded native families.
@@ -1427,6 +1448,8 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Terrain food rules](../src/Engine/Data/TileEnumFunctions.cpp),
+  [native service probes and terrain-provider controls](../src/Engine/MM8/Tests/MM8ServiceRules_ut.cpp)
 - [Ordinary rest and wait input controls](../test/Bin/GameTest/GameTests_MM8Rest.cpp),
   [party healing](../src/Engine/Party.cpp), [encounter placement](../src/Engine/Graphics/Indoor.cpp)
 - [Inn clock rules](../src/Engine/MM8/MM8ServiceRules.h), [rest screen](../src/GUI/UI/UIRest.cpp),

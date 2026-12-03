@@ -1207,6 +1207,7 @@ void Game::processQueuedMessages() {
                     const CivilTime time = pParty->GetPlayingTime().toCivilTime();
                     remainingRestTime = Duration::fromMinutes(mm6::tavernRoomRestMinutes(time.hour, time.minute));
                 } else if (engine->gameTitle() == GameTitle::MM8) {
+                    foodRequiredToRest = 0; // The native paid-room window supplies the meal, including its display.
                     const CivilTime time = pParty->GetPlayingTime().toCivilTime();
                     remainingRestTime = Duration::fromMinutes(mm8::tavernRoomRestMinutes(time.hour, time.minute));
                 } else {

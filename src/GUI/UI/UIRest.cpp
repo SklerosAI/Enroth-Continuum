@@ -53,6 +53,9 @@ static void calculateRequiredFood() {
         foodRequiredToRest = 2;
     }
 
+    if (engine->gameTitle() == GameTitle::MM8)
+        return; // MM8 uses terrain/indoor food only, without MM7's follower or rebuilt-castle adjustments.
+
     if (PartyHasDragon()) {
         ++foodRequiredToRest;
     }

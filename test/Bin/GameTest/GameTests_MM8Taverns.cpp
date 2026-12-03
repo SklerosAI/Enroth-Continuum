@@ -88,6 +88,7 @@ static void checkTavernRest(EngineController &game, TestController &test, Common
             game.tick();
         ASSERT_EQ(current_screen_type, SCREEN_REST);
         ASSERT_EQ(currentRestType, REST_HEAL);
+        EXPECT_EQ(foodRequiredToRest, 0); // A paid native room supplies the meal, including in its rest display.
         ASSERT_GT(remainingRestTime, 0_ticks);
         EXPECT_EQ(pParty->GetGold(), 10000 - price);
         const Time plannedEnd = pParty->GetPlayingTime() + remainingRestTime;

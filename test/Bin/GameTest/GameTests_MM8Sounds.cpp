@@ -59,6 +59,7 @@ GAME_TEST(MM8Sounds, TempleDonationPlaysTheCoinSound) {
     auto gold = tapes.gold();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     pack_test::pressHouseDialogue(game, DIALOGUE_TEMPLE_DONATE);
     EXPECT_EQ(gold.delta(), -price);
     EXPECT_CONTAINS(sounds.flatten(), kMM8Gold);
@@ -71,6 +72,7 @@ GAME_TEST(MM8Sounds, TurnBasedTogglePlaysTheBattleCues) {
     auto turnBased = tapes.turnBasedMode();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     enterAndLeaveTurnBasedMode(game);
     EXPECT_EQ(turnBased, tape(false, true, false));
     EXPECT_EQ(turnBasedCues(sounds), tape(kMM8StartTurnBased, kMM8EndTurnBased));
@@ -84,6 +86,7 @@ GAME_TEST(MM8Sounds, OpeningAChestPlaysTheChestSound) {
     auto chest = tapes.custom([] { return pGUIWindow_CurrentChest ? pGUIWindow_CurrentChest->chestId() : -1; });
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     game.pointMouseAtFace(3391);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
@@ -97,6 +100,7 @@ GAME_TEST(MM8Sounds, QuestBookPlaysTheBookSounds) {
     auto screen = tapes.screen();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     game.pressAndReleaseKey(PlatformKey::KEY_Q);
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
@@ -111,6 +115,7 @@ GAME_TEST(MM8Sounds, RawSoundIdApiContractKeepsNativeIds) {
     // A raw sound id is already MM8's own, so 200 plays MM8's alarm bell and not the coin sound.
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     game.runGameRoutine([] { pAudioPlayer->playUISound(kMM8AlarmBell); });
     game.tick();
     EXPECT_CONTAINS(sounds.flatten(), kMM8AlarmBell);
@@ -123,6 +128,7 @@ GAME_TEST(MM7InterfaceSounds, TurnBasedTogglePlaysTheVanillaCues) {
     auto turnBased = tapes.turnBasedMode();
     auto sounds = tapes.sounds();
     test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
     enterAndLeaveTurnBasedMode(game);
     EXPECT_EQ(turnBased, tape(false, true, false));
     EXPECT_EQ(turnBasedCues(sounds), tape(SOUND_StartTurnBasedMode, SOUND_EndTurnBasedMode));

@@ -496,6 +496,12 @@ through ordinary release and retains a new quicksave. These gates require an ord
 manifest. Source registration is separate from successful runtime verification; current results belong in
 [MM8 status](mm8-status.md).
 
+`MM8Sounds.*` checks typed native interface routing and raw-ID separation. Its game cases cover donation, turn-mode,
+chest and book input, plus a raw native-ID API control. `MM7InterfaceSounds.*` pins the vanilla turn-mode cues.
+Sound tapes record requested playback attempts, not successful audible output. `MM8MagicGuilds.*` checks seven outdoor
+guild doors and exact/insufficient book and skill payments. `MM8MonsterSpells.*` checks the actual Paralyze-caster path
+with the shared fix enabled and disabled, waiting for a native cast to finish before checking its effects.
+
 ### Look and flight bindings
 
 `MM6KeyBindings.*`, `MM7KeyBindings.*` and `MM8KeyBindings.*` exercise the Controls entry point, page-two row

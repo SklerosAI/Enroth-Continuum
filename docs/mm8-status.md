@@ -343,6 +343,24 @@ A separate last-lethal-frame F5 probe saves the all-incapacitated party before d
 one native revival. This exposed and fixed missing native dead/eradicated portrait bindings in the save context.
 These bounded controls do not establish full campaign acquisition, long-lived save acceptance or arbitrary custom models.
 
+## Native guild, monster and interface acceptance
+
+Eight semantic interface cues now select MM8's native coin, turn-based, chest, drink/eat and book samples. Native raw
+IDs retain their own meaning. A sound-table unit, five MM8 input/API cases and an MM7 turn-mode case verify the new
+boundary. These are routing and playback-attempt results, not heard-audio acceptance. Page turns, other cues and the
+complete media catalog remain open.
+
+All seven authored outdoor guild doors pass school-menu and shelf-domain checks. Book and skill purchases at one
+guild pass one-gold-short refusal and exact payment. The indoor gated guild, quest-dependent refusals and ordinary-file
+purchase continuation remain separate gates. Existing stock/refill controls pass alongside these checks.
+
+An actual authored Paralyze caster passes both fix settings. The default-on shared filter avoids its unimplemented
+spell. Disabled mode completes the native lost turn without Paralyze or MM7 Dispel effects. The control observes the
+completed cast, not just its animation start. Other monster spells and turn-based variants remain open.
+
+The combined batch passes one sound unit, 21 MM8 cases, seven MM7 controls and six MM6 controls without skips.
+Scoped style and changed-line static analysis pass. No installed app or live profile changes are part of this checkpoint.
+
 ## Internal session persistence
 
 The actual new-game path now supplies explicit native backing and captures all fifty records through input.

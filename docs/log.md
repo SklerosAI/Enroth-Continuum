@@ -454,3 +454,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-03: MM8 native defeat passes both fresh-process continuation routes and the last-lethal-frame save probe.
   Native dead/eradicated portrait bindings fix a real save refusal. Retained revival frames are inspected.
+
+- 2026-12-03: Typed MM8 interface cues, authored outdoor guild/payment controls and completed-cast Paralyze controls
+  pass focused three-title checks. Raw native sound IDs and MM6/MM7 cue meanings remain intact.

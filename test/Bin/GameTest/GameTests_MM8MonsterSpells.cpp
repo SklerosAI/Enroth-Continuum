@@ -96,6 +96,8 @@ GAME_TEST(MM8MonsterSpells, PlaneGuardianParalyze) {
         for (int frame = 0; frame < 500 && !castEnded(stateTape); frame++)
             game.tick(); // The guardian strikes the party, and casts whenever it picks its spell.
 
+        if (!fix)
+            ASSERT_TRUE(castEnded(stateTape)); // Observe the effect boundary, not merely the start of a late cast.
         EXPECT_EQ(stateTape.contains(AttackingRanged3), !fix);
         if (fix)
             EXPECT_CONTAINS(stateTape, AttackingMelee);

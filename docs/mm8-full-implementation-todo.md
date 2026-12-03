@@ -579,6 +579,8 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   physical tails, special/lower-row purchases and ordinary-file stock/deadline continuation pass. Exact generation
   and RNG parity across the complete service domain remain open.
 - [ ] **SERVICE-08** Exercise every guild's membership, books, skill purchases and eligible school inventories.
+  Seven authored outdoor doors pass native school/shelf checks. One guild covers exact/insufficient book and skill
+  payments. Indoor quest gates, quest-dependent refusals and durable purchase continuation remain open.
 - [ ] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
   and refusal.
 - [ ] **SERVICE-10** Verify temple cure/heal/revival/donation, bank deposit/withdrawal and tavern services.
@@ -773,6 +775,8 @@ Source and existing controls: [GUI windows](../src/GUI/GUIWindow.cpp), [characte
 
 - [ ] **MEDIA-01** Complete the native sound/music/movie catalog and every required trigger/provider mapping.
 - [ ] **MEDIA-02** Verify UI, combat, spell, monster, portrait/voice and environmental audio events.
+  Eight typed interface cues pass native sample/routing checks while raw IDs and MM6/MM7 meanings remain intact.
+  Broader trigger/provider coverage and actual heard playback remain open.
 - [ ] **MEDIA-03** Verify ambient and map music selection, loops, transitions and day/region changes where applicable.
 - [ ] **MEDIA-04** Verify house, introduction, quest, promotion and ending movie presentation.
 - [ ] **MEDIA-05** Verify subtitle/text association and scene return after playback, skip, pause and cancellation.
@@ -1335,7 +1339,9 @@ file-level aliases accounted for without counting them as additional fixes.
 - [ ] **GF-E18** Close [E18](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E19** Close [E19](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 - [ ] **GF-E20** Close [E20](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
-- [ ] **GF-E21** Close [E21](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
+- [x] **GF-E21** Shared default-on unimplemented-spell filtering excludes MM8 Paralyze. Actual-caster controls cover
+  corrected selection and native completed lost turns without Dispel. Turn-based variant acceptance remains under
+  COMBAT-07. See [E21](mm8-grayface-patch-reference.md#mm8-only).
 - [ ] **GF-E22** Close [E22](mm8-grayface-patch-reference.md#mm8-only) with a current MM8 disposition and evidence.
 
 ### Older MM8 and Mok fixes

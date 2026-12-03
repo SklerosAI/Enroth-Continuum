@@ -36,6 +36,8 @@ UNIT_TEST(MM8Sounds, InterfaceCuesKeepTheirSamples) {
         ASSERT_NE(native, nullptr) << name;
         EXPECT_EQ(native->name, name);
     }
-    EXPECT_EQ(sounds.soundInfo(SOUND_gold01)->name, "Alarm Bell 1b");
+    const SoundInfo *alarm = sounds.soundInfo(SOUND_gold01);
+    ASSERT_NE(alarm, nullptr);
+    EXPECT_EQ(alarm->name, "Alarm Bell 1b");
 }
 

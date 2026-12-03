@@ -414,6 +414,16 @@ executable and provider. Interrupted rest independently selects native sound ID 
 tape reaches the original encounter entry. The shared encounter ID is absent from MM8's sound provider. MM6/MM7
 keep their existing identities. Spell presentation and other direct UI sound callers have separate policies.
 
+Semantic interface cues use the typed `InterfaceSound` overload, with MM8 identities owned by
+[MM8Sounds.h](../src/Engine/MM8/MM8Sounds.h). Coin, turn-based start/end, chest, drink, eat and book open/close cues
+select their native samples. Raw `SoundId` playback remains a native-ID API, including native 200 rather than the
+MM7 coin meaning of 200. MM6/MM7 semantic cues keep their existing IDs. Routing tests observe playback requests and
+attempts, not heard audio.
+
+The shared unimplemented-monster-spell filter excludes MM8 Paralyze while its default-on fix is enabled. With the
+fix off, the native cast completes without Paralyze or MM7 Dispel effects. The actual-caster control waits for cast
+completion before checking retained buffs and conditions. This does not establish every monster or turn-based variant.
+
 Native NPC topic dispatch carries copied NPC/topic identity, the actual house or street surface, map and
 resource/session/conversation generations. Visibility and selection validate that provenance. A pending PressAnyKey
 or indoor entry/exit window owns a private single-use continuation receipt. It records the live state at yield

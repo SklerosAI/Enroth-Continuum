@@ -155,6 +155,35 @@ class SelectionTests(unittest.TestCase):
         value['checks'] = ['not an object']
         self.assertTrue(self.errors(value))
 
+    def test_settings_are_limited_to_the_test_namespace(self):
+        for env in [{'ENROTH_MM7_DRAGOON_CLASS': '1'}, {'ENROTH_MINOTAUR_MM8_DATA': '/data'}, {'MM8_OFFSCREEN_CAPTURE_PATH': '/x.png'}]:
+            value = plan()
+            value['checks'][0]['env'] = env
+            self.assertEqual(self.errors(value), [], env)
+        for env in [{'GTEST_FILTER': '*'}, {'OPENENROTH_MM7_PATH': '/data'}, {'DYLD_INSERT_LIBRARIES': 'x'}, {'ENROTH_MM7_DRAGOON_CLASS': 1}, ['x']]:
+            value = plan()
+            value['checks'][0]['env'] = env
+            self.assertTrue(any('env may only' in e for e in self.errors(value)), env)
+
+    def test_only_full_selections_declare_exact_skips(self):
+        skip = {'test': 'MM8Menus.Gated', 'reason': 'Needs the option on', 'trigger': 'Option code changes'}
+        value = plan()
+        value['checks'][0]['expected_skips'] = [skip]
+        self.assertTrue(any('focused selections cannot skip' in e for e in self.errors(value)))
+        value.update(boundary='checkpoint', reason='Milestone', checks=[game('mm8', full=True), {'kind': 'unit', 'full': True, 'reason': 'Units'}])
+        value['checks'][0]['expected_skips'] = [skip]
+        self.assertEqual(self.errors(value), [])
+        for bad in [[dict(skip, test='MM8Menus.*')], [dict(skip, trigger='')], [skip, skip], ['MM8Menus.Gated']]:
+            value['checks'][0]['expected_skips'] = bad
+            self.assertTrue(self.errors(value), bad)
+
+    def test_selection_identity_ignores_prose_but_not_settings(self):
+        first, second = game('mm8'), game('mm8')
+        second['reason'] = 'Reworded'
+        self.assertEqual(policy.selection_key(first), policy.selection_key(second))
+        second['env'] = {'ENROTH_MM8_RESTORE_INDOOR': '1'}
+        self.assertNotEqual(policy.selection_key(first), policy.selection_key(second))
+
     def test_full_command_overrides_filter_and_disables_implicit_extra_runs(self):
         command = policy.command_for(ROOT, game('mm7', full=True), Path('/binary'), ROOT, Path('/result.xml'))
         self.assertIn('--gtest_filter=*-MM6*.*:MM8*.*', command)
@@ -180,6 +209,33 @@ class EvidenceTests(unittest.TestCase):
         return (f'<testsuites><testsuite name="MM8Menus" tests="1" failures="{failed}" errors="0" skipped="{skipped}">'
                 f'<testcase name="Input" status="{status}"/></testsuite></testsuites>')
 
+    def gated_xml(self, skipped=('Gated',), file=None):
+        file = file or str(self.root / 'test/Bin/GameTest/GameTests_MM8Menus.cpp')
+        cases = ''.join(f'<testcase name="{n}" file="{file}" line="9" status="run" result="skipped"><skipped message="{file}:12&#x0A;'
+                        f'Set ENROTH_MM8_GATED=1"/></testcase>' for n in skipped)
+        return (f'<testsuites><testsuite name="MM8Menus" tests="{1 + len(skipped)}" failures="0" errors="0" skipped="{len(skipped)}">'
+                f'<testcase name="Input" status="run" result="completed"/>{cases}</testsuite></testsuites>')
+
+    def gated_plan(self, *extra):
+        skip = {'test': 'MM8Menus.Gated', 'reason': 'Needs ENROTH_MM8_GATED', 'trigger': 'Gated option code changes'}
+        value = plan()
+        value.update(boundary='checkpoint', reason='Milestone', checks=[dict(game('mm8', full=True), expected_skips=[skip]), *extra])
+        return value
+
+    def fake(self, outputs, seen=None):
+        real_run = subprocess.run
+        queue = list(outputs)
+
+        def run(command, **kwargs):
+            if command[0] == 'git':
+                return real_run(command, **kwargs)
+            if seen is not None:
+                seen.append(kwargs['env'])
+            path = next(arg.split('xml:', 1)[1] for arg in command if arg.startswith('--gtest_output='))
+            Path(path).write_text(queue.pop(0))
+            return subprocess.CompletedProcess(command, 0)
+        return patch.object(policy.subprocess, 'run', side_effect=run)
+
     def test_zero_executed_and_disabled_only_runs_are_refused(self):
         for text in ['<testsuites/>', self.xml_text(status='notrun')]:
             self.xml.write_text(text)
@@ -191,6 +247,29 @@ class EvidenceTests(unittest.TestCase):
             self.xml.write_text(text)
             with self.assertRaises(ValueError):
                 policy.xml_result(self.xml)
+
+    def test_declared_skips_must_match_exactly(self):
+        self.xml.write_text(self.gated_xml())
+        result = policy.xml_result(self.xml, {'MM8Menus.Gated'}, self.root)
+        self.assertEqual((result['executed'], result['skipped']), (['MM8Menus.Input'], ['MM8Menus.Gated']))
+        self.assertEqual(result['skip_locations']['MM8Menus.Gated'], ['test/Bin/GameTest/GameTests_MM8Menus.cpp'])
+        for expected in [set(), {'MM8Menus.Gated', 'MM8Menus.Other'}]:
+            with self.assertRaisesRegex(ValueError, 'skip'):
+                policy.xml_result(self.xml, expected, self.root)
+        self.xml.write_text(self.xml_text())
+        with self.assertRaisesRegex(ValueError, 'did not skip'):
+            policy.xml_result(self.xml, {'MM8Menus.Input'}, self.root)
+
+    def test_skip_location_from_another_checkout_maps_to_repository_path(self):
+        self.xml.write_text(self.gated_xml(file='/elsewhere/Enroth-Continuum/test/Bin/GameTest/GameTests_MM8Menus.cpp'))
+        result = policy.xml_result(self.xml, {'MM8Menus.Gated'}, self.root)
+        self.assertEqual(result['skip_locations']['MM8Menus.Gated'], ['test/Bin/GameTest/GameTests_MM8Menus.cpp'])
+
+    def test_skipped_case_cannot_satisfy_a_named_baseline(self):
+        self.xml.write_text(self.gated_xml(skipped=['Gated']))
+        names = policy.xml_result(self.xml, {'MM8Menus.Gated'}, self.root)['executed']
+        with self.assertRaisesRegex(ValueError, 'matched no passed'):
+            policy.require_named(game('mm8', 'MM8Menus.Gated'), names)
 
     def test_real_execution_is_counted(self):
         self.xml.write_text(self.xml_text())
@@ -211,9 +290,12 @@ class EvidenceTests(unittest.TestCase):
 
     def args(self):
         binary = Path(self.temp.name) / 'fake-binary'
-        binary.write_text('fixture binary')
+        if not binary.exists():
+            binary.write_text('fixture binary')
+        self.data = Path(self.temp.name) / 'mm8-data'
+        self.data.mkdir(exist_ok=True)
         return argparse.Namespace(receipt=Path(self.temp.name) / 'receipt.json', game_binary=binary, unit_binary=binary,
-                                  mm8_data=str(self.root))
+                                  mm8_data=str(self.data))
 
     def test_failed_command_never_produces_a_passing_receipt(self):
         args = self.args()
@@ -291,9 +373,137 @@ class EvidenceTests(unittest.TestCase):
             return subprocess.CompletedProcess(command, 0)
 
         with patch.object(policy.subprocess, 'run', side_effect=partial):
-            with self.assertRaisesRegex(ValueError, 'matched no executed'):
+            with self.assertRaisesRegex(ValueError, 'matched no passed'):
                 policy.run_checks(self.root, value, args, before)
         self.assertFalse(json.loads(args.receipt.read_text())['passed'])
+
+    def test_declared_skips_pass_with_a_distinct_verdict(self):
+        args = self.args()
+        with self.fake([self.gated_xml()]):
+            policy.run_checks(self.root, self.gated_plan(), args, policy.fingerprint(self.root, 'HEAD'))
+        receipt = json.loads(args.receipt.read_text())
+        self.assertEqual((receipt['passed'], receipt['verdict']), (True, 'passed-with-declared-conditional-skips'))
+        self.assertEqual(receipt['receipt_format'], policy.RECEIPT_FORMAT)
+
+    def test_changed_gated_test_must_pass_in_an_enabled_selection(self):
+        changed = ['test/Bin/GameTest/GameTests_MM8Menus.cpp']
+        enabled = dict(game('mm8', 'MM8Menus.Gated'), env={'ENROTH_MM8_GATED': '1'})
+        for extra, outputs in [((), [self.gated_xml()]), ((enabled,), [self.gated_xml(), self.gated_xml(skipped=[]).replace('Input', 'Gated')])]:
+            args = self.args()
+            args.receipt = Path(self.temp.name) / f'gated-{len(extra)}.json'
+            seen = []
+            with self.fake(outputs, seen):
+                if extra:
+                    policy.run_checks(self.root, self.gated_plan(*extra), args, policy.fingerprint(self.root, 'HEAD'), changed)
+                    self.assertEqual(seen[1]['ENROTH_MM8_GATED'], '1')
+                    self.assertNotIn('ENROTH_MM8_GATED', seen[0])
+                else:
+                    with self.assertRaisesRegex(ValueError, 'gated and changed'):
+                        policy.run_checks(self.root, self.gated_plan(), args, policy.fingerprint(self.root, 'HEAD'), changed)
+            self.assertEqual(json.loads(args.receipt.read_text())['passed'], bool(extra))
+
+    def test_ambient_settings_do_not_leak_into_a_configuration(self):
+        args = self.args()
+        seen = []
+        value = plan()
+        value['checks'][0]['env'] = {'ENROTH_MM7_DRAGOON_CLASS': '1'}
+        with patch.dict('os.environ', {'ENROTH_MM6_PATCH_REFERENCE': '/ambient', 'ENROTH_MM7_CHEST_REROLL': '1', 'ENROTH_ARTIFACT_ROOT': '/kept'}):
+            with self.fake([self.xml_text()], seen):
+                policy.run_checks(self.root, value, args, policy.fingerprint(self.root, 'HEAD'))
+        self.assertNotIn('ENROTH_MM6_PATCH_REFERENCE', seen[0])
+        self.assertNotIn('ENROTH_MM7_CHEST_REROLL', seen[0])
+        self.assertEqual((seen[0]['ENROTH_MM7_DRAGOON_CLASS'], seen[0]['ENROTH_ARTIFACT_ROOT']), ('1', '/kept'))
+        self.assertEqual(seen[0]['OPENENROTH_MM8_PATH'], str(self.data.resolve()))
+
+    def donor(self, value=None, outputs=None):
+        args = self.args()
+        args.receipt = Path(self.temp.name) / f'donor-{len(list(Path(self.temp.name).glob("donor-*.json")))}.json'
+        with self.fake(outputs or [self.xml_text()]):
+            policy.run_checks(self.root, value or plan(), args, policy.fingerprint(self.root, 'HEAD'))
+        return args.receipt
+
+    def resume(self, donor, value=None, outputs=()):
+        args = self.args()
+        args.receipt = Path(self.temp.name) / f'resume-{len(list(Path(self.temp.name).glob("resume-*.json")))}.json'
+        launches = []
+        with self.fake(list(outputs) or [self.xml_text()], launches):
+            policy.run_checks(self.root, value or plan(), args, policy.fingerprint(self.root, 'HEAD'), (), [donor])
+        return json.loads(args.receipt.read_text()), len(launches)
+
+    def test_unchanged_evidence_is_reused_without_launching(self):
+        donor = self.donor()
+        receipt, launches = self.resume(donor)
+        self.assertEqual(launches, 0)
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(receipt['checks'][0]['reused_from']['receipt'], str(donor.resolve()))
+
+    def test_commits_and_documentation_keep_evidence_but_source_changes_do_not(self):
+        donor = self.donor()
+        (self.root / 'docs').mkdir()
+        (self.root / 'docs/page.md').write_text('notes\n')
+        self.assertEqual(self.resume(donor)[1], 0)
+        self.source.write_text('changed\n')
+        self.assertEqual(self.resume(donor)[1], 1)
+        edited = self.donor()
+        subprocess.run(['git', '-C', str(self.root), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Policy Test', '-c', 'user.email=policy@example.invalid',
+                        '-c', 'commit.gpgsign=false', 'commit', '-qm', 'edit'], check=True)
+        self.assertEqual(self.resume(edited)[1], 0)
+
+    def test_changed_settings_data_or_binary_rerun(self):
+        donor = self.donor()
+        changed = plan()
+        changed['checks'][0]['env'] = {'ENROTH_MM8_RESTORE_INDOOR': '1'}
+        self.assertEqual(self.resume(donor, changed)[1], 1)
+        target = Path(self.temp.name) / 'games.lod'
+        target.write_text('archive\n')
+        (self.data / 'games.lod').symlink_to(target)
+        self.assertEqual(self.resume(donor)[1], 1)
+        donor = self.donor()
+        target.write_text('replaced archive\n')
+        self.assertEqual(self.resume(donor)[1], 1)
+        donor = self.donor()
+        (Path(self.temp.name) / 'fake-binary').write_text('rebuilt binary')
+        self.assertEqual(self.resume(donor)[1], 1)
+
+    def test_tampered_failed_or_legacy_evidence_is_never_reused(self):
+        donor = self.donor()
+        receipt = json.loads(donor.read_text())
+        Path(receipt['checks'][0]['xml']).write_text(self.xml_text().replace('Input', 'Other'))
+        self.assertEqual(self.resume(donor)[1], 1)  # Still a passing report, but not the one the run wrote.
+        Path(receipt['checks'][0]['xml']).write_text(self.xml_text(failed=1))
+        self.assertEqual(self.resume(donor)[1], 1)
+        receipt['checks'][0]['xml_sha256'] = policy.file_hash(Path(receipt['checks'][0]['xml']))
+        donor.write_text(json.dumps(receipt))
+        self.assertEqual(self.resume(donor)[1], 1)  # Rehashed evidence is judged again and still fails.
+        receipt['checks'][0]['passed'] = False
+        donor.write_text(json.dumps(receipt))
+        self.assertEqual(self.resume(donor)[1], 1)
+        del receipt['receipt_format']
+        donor.write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(ValueError, 'legacy'):
+            self.resume(donor)
+
+    def test_reuse_fills_only_matching_checks_and_cannot_hide_later_ones(self):
+        donor = self.donor()
+        value = plan()
+        value['checks'].append(game('mm8', 'MM8Menus.Input'))
+        with self.assertRaisesRegex(ValueError, 'unacceptable'):
+            self.resume(donor, value, [self.xml_text(failed=1)])
+        receipt = json.loads(sorted(Path(self.temp.name).glob('resume-*.json'))[-1].read_text())
+        self.assertFalse(receipt['passed'])
+        self.assertIn('reused_from', receipt['checks'][0])
+        self.assertFalse(receipt['checks'][1]['passed'])
+
+    def test_failed_receipt_donates_its_passed_checks(self):
+        value = plan()
+        value['checks'].append(game('mm8', 'MM8Menus.Input'))
+        with self.assertRaises(ValueError):
+            self.donor(value, [self.xml_text(), self.xml_text(failed=1)])
+        donor = sorted(Path(self.temp.name).glob('donor-*.json'))[-1]
+        receipt, launches = self.resume(donor, value)
+        self.assertEqual(launches, 1)
+        self.assertTrue(receipt['passed'])
 
     def test_receipts_cannot_be_written_to_public_source(self):
         args = self.args()

@@ -883,6 +883,13 @@ void Item::postGenerate(ItemSource source) {
     Item staged;
     applyMM8ItemFields(record, definition, &staged);
     postGenerateFields(&staged, source, true);
+    const int goldPile = std::to_underlying(staged.itemId) - 187;
+    if (source == ITEM_SOURCE_CHEST && goldPile >= 0 && goldPile <= 2 && staged.goldAmount == 0) { // Native 0x41FDB2.
+        static constexpr std::array<int, 3> limits = {51, 101, 301};
+        static constexpr std::array<int, 3> minima = {50, 100, 200};
+        staged.goldAmount = grng->random(limits[goldPile]) + minima[goldPile];
+        staged.SetIdentified();
+    }
     record = captureMM8ItemFields(staged, definition);
     if (applySpecial && specialAfterFill)
         mm8::initializeSpecialItem(&record, itemId);

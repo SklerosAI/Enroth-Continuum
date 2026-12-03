@@ -28,6 +28,8 @@
 static constexpr ItemId kPowerStone = static_cast<ItemId>(618); // MM8's Power Stone, authored in Dagger Wound chest 0.
 static constexpr ItemId kAmber = static_cast<ItemId>(180); // MM8's Amber, one inventory cell.
 static constexpr int kTempleChest = 4; // Trapped, and the temple's lock is 1.
+static constexpr ItemId kMediumPile = static_cast<ItemId>(188); // MM8's medium gold pile.
+static constexpr int kPileChest = 14; // Ravage Roaming's chest of authored gold piles. Trapped, and the map's lock is 4.
 
 static void openDaggerWoundChest(EngineController &game) {
     // Clicks the chest next to the hero's starting point, which opens chest 0.
@@ -201,6 +203,36 @@ GAME_TEST(MM8ChestTransactions, GoldPileGoesToTheParty) {
     EXPECT_EQ(goldTape.size(), 2);
     EXPECT_EQ(goldTape.delta(), -chestGoldTape.delta());
     EXPECT_EQ(heldTape, tape(ITEM_NULL));
+}
+
+GAME_TEST(MM8ChestTransactions, AuthoredGoldPileRollsItsAmount) {
+    // Gold piles authored with no amount in Ravage Roaming's chests stayed empty and gave the party no gold. Opening
+    // the chest rolls the medium pile's amount and identifies it, and a click moves that amount to the party.
+    createClassProfileHero(game);
+    game.teleportTo(pMapTable->GetMapInfo("out08.odm"), Vec3f(-3832, -17998, 993), 90); // Facing chest 14.
+    pParty->pCharacters[0].setSkillValue(SKILL_TRAP_DISARM, CombinedSkillValue(8, MASTERY_NOVICE)); // Twice the lock.
+    auto pileTape = tapes.custom([] {
+        InventoryEntry pile = vChests[kPileChest].inventory.find(kMediumPile);
+        return pile ? std::optional(std::pair(pile->goldAmount, pile->IsIdentified())) : std::nullopt;
+    });
+    auto goldTape = tapes.gold();
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    test.startTaping();
+    game.tick();
+
+    pressSpace(game);
+    clickChestCell(game, kPileChest, vChests[kPileChest].inventory.find(kMediumPile).geometry().topLeft());
+
+    EXPECT_EQ(windowTape, tape(-1, kPileChest));
+    ASSERT_EQ(pileTape.size(), 3);
+    EXPECT_EQ(pileTape[0], std::pair(0, false));
+    ASSERT_TRUE(pileTape[1]);
+    EXPECT_GE(pileTape[1]->first, 100); // Native 0x41FD30 rolls 100 to 200 for the medium pile.
+    EXPECT_LE(pileTape[1]->first, 200);
+    EXPECT_TRUE(pileTape[1]->second);
+    EXPECT_EQ(pileTape[2], std::nullopt);
+    EXPECT_EQ(goldTape.size(), 2);
+    EXPECT_EQ(goldTape.delta(), pileTape[1]->first);
 }
 
 GAME_TEST(MM8ChestTransactions, FullPackRefusesTheChestItem) {

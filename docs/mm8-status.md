@@ -1233,6 +1233,18 @@ without substituting the older native-only backup. The female loaded-inventory c
 The checkpoint passes 1,946 unit tests, 427 regular MM8 tests, seven MM7 controls and 29 MM6 controls without skips.
 Both ten-phase file gates, style and scoped clang-tidy pass. Installed apps and live profiles remain unchanged.
 
+## Character-creation help
+
+Right-click help now follows MM8's single protagonist, selected class form and current skill page. All seven stat
+labels and values and selected skill rows resolve their own descriptions. Blank skill cells and replaced resource
+generations refuse stale help. Opening help leaves uncovered creation text intact.
+
+Three hidden full-frame captures show the stat, registered class and second-page skill descriptions and are visually
+inspected. A rendered pixel comparison protects the uncovered stat labels. The checkpoint passes 1,946 unit tests,
+430 regular MM8 tests, seven MM7 controls and 32 MM6 controls without skips. The exact hidden capture, style and scoped
+clang-tidy pass. These checks do not establish owner review, platform scaling or installed acceptance. Installed apps
+and live profiles remain unchanged.
+
 ## Source
 
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),

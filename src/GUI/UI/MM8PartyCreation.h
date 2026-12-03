@@ -25,6 +25,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     ~GUIWindow_MM8PartyCreation() override;
     void Update() override;
     void processMessages();
+    void showHint(Pointi position);
     bool completeCreation();
 
  private:
@@ -35,6 +36,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     void changeVoice(int direction);
     void loadPortrait(const Character &hero);
     void resetChoices();
+    Skill availableSkill(int row) const;
 
     std::unique_ptr<GUIFont> _font;
     GraphicsImage *_background = nullptr;

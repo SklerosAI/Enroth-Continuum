@@ -57,6 +57,7 @@
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/Books/MapBook.h"
 #include "GUI/UI/MM6Spellbook.h"
+#include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/UICharacter.h"
 #include "GUI/UI/MM8SkillScreen.h"
 #include "GUI/UI/MM8CharacterLayout.h"
@@ -1976,6 +1977,11 @@ void UI_OnMouseRightClick(Pointi mousePos) {
             break;
         }
         case SCREEN_PARTY_CREATION: {
+            if (engine->gameTitle() == GameTitle::MM8) {
+                if (auto *creation = dynamic_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get()))
+                    creation->showHint(mousePos);
+                break;
+            }
             std::string sHint;
             std::string pStr;
             for (GUIButton *pButton : pGUIWindow_CurrentMenu->vButtons) {

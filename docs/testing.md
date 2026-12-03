@@ -239,6 +239,12 @@ slots by screen coordinates. `VoiceControlsKeepTheSelectedFaceClassAndAttributes
 Default and complete bounded voice cycles for both native sexes. The existing exact creation capture filters
 show the native font, portrait, image buttons and two-column skills before broader regression checks.
 
+Creation help checks cover all stat labels and values, the actual class form, selected skills, both available-skill
+pages, empty cells, read-only character state and stale resources. The exact
+`MM8RegisteredCreation.DISABLED_CreationHelpCapture` filter uses hidden GL and
+`MM8_CREATION_HELP_CAPTURE_STEM` to write stat, class and second-page skill frames. It compares uncovered stat-label
+pixels with the screen before help opens, detecting text-batch clipping that headless observers cannot see.
+
 The exact `MM8AppearanceProfile` disabled modes exercise ordinary appearance files across processes. `WriteProfile`,
 `ContinueProfile`, `VerifyRetainedProfile`, `RefuseRequiredProvider` and `RefuseRenderedFit` use the protected headless
 profile route. `CaptureLoadedProfile` alone permits `--offscreen-gl` with that marked profile and writes the retained

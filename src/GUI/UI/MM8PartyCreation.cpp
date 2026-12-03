@@ -244,7 +244,7 @@ void GUIWindow_MM8PartyCreation::Update() {
         }
     }
     for (int i = 0; i < 9; ++i) {
-        const Skill skill = hero.GetSkillIdxByOrder(9 * _skillPage + i + 4);
+        const Skill skill = availableSkill(i);
         if (skill != SKILL_INVALID) {
             const auto &label = localization->skillName(skill);
             DrawTextInRect(_font.get(), availableCreationSkillPosition(i) + Pointi(_font->AlignText_Center(100, label), 0),
@@ -269,6 +269,89 @@ void GUIWindow_MM8PartyCreation::Update() {
         Recti popup(203, 188, 245, 94);
         DrawMessageBox(popup, "Choose a name and two optional skills, and spend all bonus points.");
     }
+}
+
+Skill GUIWindow_MM8PartyCreation::availableSkill(int row) const {
+    if (row < 0 || row >= 9)
+        return SKILL_INVALID;
+    return pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(9 * _skillPage + row + 4);
+}
+
+void GUIWindow_MM8PartyCreation::showHint(Pointi position) {
+    if (!resourcesCurrent())
+        return;
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    std::string title, description;
+    const auto skillHint = [&](Skill skill) {
+        if (skill != SKILL_INVALID) {
+            title = localization->skillName(skill);
+            description = localization->skillDescription(skill);
+        }
+    };
+    if (Recti(67, 117, 128, 27).contains(position)) {
+        const auto &rules = mm8::characterClassForm(hero).rules;
+        title = rules.name;
+        description = rules.description;
+    }
+    for (int order = 0; order < 4; ++order)
+        if (Recti(selectedCreationSkillPosition(order), Sizei(100, 28)).contains(position))
+            skillHint(hero.GetSkillIdxByOrder(order));
+    for (auto *button : vButtons) {
+        if (!button->Contains(position))
+            continue;
+        switch (button->msg) {
+        case UIMSG_PlayerCreation_SelectAttribute:
+            if (button->msg_param < 7) {
+                const auto stat = static_cast<Attribute>(button->msg_param);
+                title = localization->attributeName(stat);
+                description = localization->attributeDescription(stat);
+            }
+            break;
+        case UIMSG_PlayerCreationSelectActiveSkill:
+            if (button->msg_param < 9)
+                skillHint(availableSkill(button->msg_param));
+            break;
+        case UIMSG_PlayerCreationClickPlus:
+            title = localization->str(LSTR_ADD);
+            description = localization->str(LSTR_ADDS_A_POINT_FROM_THE_HIGHLIGHTED_SKILL);
+            break;
+        case UIMSG_PlayerCreationClickMinus:
+            title = localization->str(LSTR_SUBTRACT);
+            description = localization->str(LSTR_SUBTRACTS_A_POINT_FROM_THE_HIGHLIGHTED);
+            break;
+        case UIMSG_PlayerCreationClickOK:
+            title = localization->str(LSTR_OK_BUTTON);
+            description = localization->str(LSTR_CLICK_HERE_TO_ACCEPT_THIS_PARTY_AND);
+            break;
+        case UIMSG_PlayerCreationClickReset:
+            title = localization->str(LSTR_CLEAR_BUTTON);
+            description = localization->str(LSTR_CLEARS_ALL_PARTY_STATS_AND_SKILLS);
+            break;
+        default:
+            break;
+        }
+    }
+    for (Attribute stat : allStatAttributes()) {
+        const int y = 296 + std::to_underlying(stat) * _font->GetHeight();
+        if (Recti(128, y, 35, _font->GetHeight()).contains(position)) {
+            title = localization->attributeName(stat);
+            description = localization->attributeDescription(stat);
+        }
+    }
+    if (description.empty())
+        return;
+    constexpr int width = 360;
+    const int heading = _font->CalcTextHeight(title, width, 0) + 8;
+    Recti popup(128, 40, 384, std::min(400, heading + assets->pFontSmallnum->CalcTextHeight(description, width, 1) + 30));
+    render->EndTextNew(); // Flush the creation labels before the popup changes the renderer's clip.
+    DrawMessageBox(popup, "");
+    const Recti content(popup.x + 12, popup.y + 12, width, popup.h - 24);
+    render->SetUIClipRect(content);
+    DrawTitleText(_font.get(), 0, 0, colorTable.PaleCanary, title, 3, content);
+    const auto wrapped = assets->pFontSmallnum->WrapText(description, width, 1);
+    DrawText(assets->pFontSmallnum.get(), {1, heading}, colorTable.White, wrapped, content, content.bottomRight().y);
+    render->EndTextNew();
+    render->ResetUIClipRect();
 }
 
 void GUIWindow_MM8PartyCreation::processMessages() {
@@ -314,7 +397,7 @@ void GUIWindow_MM8PartyCreation::processMessages() {
         case UIMSG_PlayerCreationClickPlus: hero.IncreaseAttribute(static_cast<Attribute>(param)); break;
         case UIMSG_PlayerCreationClickReset: resetChoices(); break;
         case UIMSG_PlayerCreationSelectActiveSkill: {
-            const Skill skill = hero.GetSkillIdxByOrder(9 * _skillPage + param + 4);
+            const Skill skill = availableSkill(param);
             if (skill != SKILL_INVALID && hero.GetSkillIdxByOrder(3) == SKILL_INVALID)
                 hero.setSkillValue(skill, CombinedSkillValue::novice());
             break;

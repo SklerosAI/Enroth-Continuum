@@ -15,6 +15,7 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
@@ -22,6 +23,9 @@
 
 #include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/MM8Paperdoll.h"
+#include "GUI/UI/UIPopup.h"
+#include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
 
 GAME_TEST(MM8RegisteredCreation, NativeCreationPanelKeysItsPlaceholderWithoutErasingTheFrame) {
     const RgbaImage background = engine->resources()->localizedIcon("makeme.pcx");
@@ -30,6 +34,111 @@ GAME_TEST(MM8RegisteredCreation, NativeCreationPanelKeysItsPlaceholderWithoutEra
     EXPECT_EQ(std::ranges::count(background.pixels(), Color(0, 255, 255)), 0);
     EXPECT_GT(std::ranges::count(background.pixels(), 0, &Color::a), 0);
     EXPECT_GT(std::ranges::count(background.pixels(), 255, &Color::a), 640 * 300); // Preserve the authored frame/text.
+}
+
+GAME_TEST(MM8RegisteredCreation, RightClickOnTheFirstStatShowsItsDescriptionRatherThanTheCharacterClass) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    game.pressButton(BUTTON_RIGHT, {35, 304});
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(titles.flatten(), [](const DrawnLine &line) {
+        return line.text.find(localization->attributeName(ATTRIBUTE_MIGHT)) != std::string::npos;
+    }));
+    const auto &description = localization->attributeDescription(ATTRIBUTE_MIGHT);
+    ASSERT_FALSE(description.empty());
+    EXPECT_TRUE(std::ranges::any_of(text.flatten(), [&](const DrawnText &line) {
+        return line.text.find(description.substr(0, 16)) != std::string::npos;
+    }));
+    game.releaseButton(BUTTON_RIGHT, {35, 304});
+    game.tick();
+}
+
+GAME_TEST(MM8RegisteredCreation, HelpUsesEveryStatAndTheCurrentClassSkillPageAndSelectedRowsWithoutEditingTheHero) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    const auto before = hero;
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+    const auto hint = [&](Pointi point, const std::string &title, const std::string &description) {
+        game.pressButton(BUTTON_RIGHT, point);
+        game.tick();
+        EXPECT_TRUE(std::ranges::any_of(titles.back(), [&](const DrawnLine &line) {
+            return line.text.find(title) != std::string::npos;
+        })) << title;
+        EXPECT_TRUE(std::ranges::any_of(text.back(), [&](const DrawnText &line) {
+            return line.text.find(description.substr(0, 16)) != std::string::npos;
+        })) << title;
+        game.releaseButton(BUTTON_RIGHT, point);
+        game.tick();
+        EXPECT_TRUE(titles.back().empty());
+    };
+    for (Attribute stat : allStatAttributes()) {
+        const auto id = fmt::format("PartyCreation_Stat{}", std::to_underlying(stat));
+        const auto row = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, id, &GUIButton::id);
+        ASSERT_NE(row, pGUIWindow_CurrentMenu->vButtons.end());
+        hint((*row)->rect.center(), localization->attributeName(stat), localization->attributeDescription(stat));
+        hint({144, (*row)->rect.center().y}, localization->attributeName(stat), localization->attributeDescription(stat));
+    }
+    const auto &rules = mm8::characterClassForm(hero).rules;
+    hint({125, 130}, rules.name, rules.description);
+    for (int order = 0; order < 2; ++order) {
+        const auto skill = hero.GetSkillIdxByOrder(order);
+        hint({245 + order * 104, 116}, localization->skillName(skill), localization->skillDescription(skill));
+    }
+    const auto first = hero.GetSkillIdxByOrder(4);
+    hint({245, 245}, localization->skillName(first), localization->skillDescription(first));
+    game.pressGuiButton("PartyCreation_SkillsNext");
+    game.tick();
+    const auto paged = hero.GetSkillIdxByOrder(13);
+    ASSERT_NE(paged, SKILL_INVALID);
+    ASSERT_NE(paged, first);
+    hint({245, 245}, localization->skillName(paged), localization->skillDescription(paged));
+    game.pressButton(BUTTON_RIGHT, {245, 280}); // The second page has no second available row.
+    game.tick();
+    EXPECT_TRUE(titles.back().empty());
+    game.releaseButton(BUTTON_RIGHT, {245, 280});
+    game.tick();
+    EXPECT_EQ(hero._stats, before._stats);
+    EXPECT_EQ(hero.uCurrentFace, before.uCurrentFace);
+    EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
+    EXPECT_EQ(mm8::characterClassIdentity(hero), mm8::characterClassIdentity(before));
+    for (int index = 0; index < mm8::kSkillCount; ++index) {
+        const auto skill = *mm8::engineSkill(index);
+        EXPECT_EQ(hero.getSkillValue(skill), before.getSkillValue(skill));
+    }
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    hint({245, 150}, localization->skillName(paged), localization->skillDescription(paged));
+    EXPECT_TRUE(hero.getSkillValue(paged));
+}
+
+GAME_TEST(MM8RegisteredCreation, ReplacedResourcesCannotDescribeTheOldClassOrSkillPage) {
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    game.pressGuiButton("PartyCreation_SkillsNext");
+    game.tick();
+    const auto skill = pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(13);
+    auto text = tapes.drawnTexts();
+    auto titles = tapes.titleLines();
+    engine->_mm8SessionResources = creation_test::provider();
+    test.startTaping();
+    for (Pointi position : {Pointi(125, 130), Pointi(245, 245)}) {
+        game.pressButton(BUTTON_RIGHT, position);
+        game.tick();
+        EXPECT_FALSE(std::ranges::any_of(titles.back(), [&](const DrawnLine &line) {
+            return line.text.find("Runebinder") != std::string::npos || line.text.find(localization->skillName(skill)) != std::string::npos;
+        }));
+        EXPECT_FALSE(std::ranges::any_of(text.back(), [](const DrawnText &line) {
+            return line.text.find("An independently authored starting class") != std::string::npos;
+        }));
+        game.releaseButton(BUTTON_RIGHT, position);
+        game.tick();
+    }
 }
 
 GAME_TEST(MM8RegisteredCreation, EveryCreationFaceHasItsNativeBodyAndBothRelaxedArms) {
@@ -255,6 +364,54 @@ GAME_TEST(MM8RegisteredCreation, DISABLED_StartingFormAndSkillPageCapture) {
     EXPECT_NE(frame[60][460], Color(255, 0, 255)); // Other rooms keep their own authored backdrop colors.
     EXPECT_NE(frame[60][460], Color(0, 255, 255));
     writeOffscreenCapture(path, frame);
+}
+
+GAME_TEST(MM8RegisteredCreation, DISABLED_CreationHelpCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_CREATION_HELP_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    creation_test::Fixture fixture(game);
+    creation_test::chooseStarting(game);
+    game.pressGuiButton("PartyCreation_SkillsNext");
+    game.tick();
+    RgbaImage baseline;
+    game.runGameRoutine([&] {
+        render->ClearTarget(Color(0, 0, 0));
+        render->BeginScene2D();
+        pGUIWindow_CurrentMenu->Update();
+        render->flushAndScale();
+        baseline = render->MakeFullScreenshot();
+        for (auto &pixel : baseline.pixels())
+            pixel.a = 255;
+    });
+    for (const auto &[name, position] : std::array{
+            std::pair{"stat", Pointi(35, 304)}, std::pair{"class", Pointi(125, 130)}, std::pair{"skill-page", Pointi(245, 245)}}) {
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        game.pressButton(BUTTON_RIGHT, position);
+        game.tick();
+        RgbaImage frame;
+        game.runGameRoutine([&] {
+            render->ClearTarget(Color(0, 0, 0));
+            render->BeginScene2D();
+            pGUIWindow_CurrentMenu->Update();
+            UI_OnMouseRightClick(position); // Same final overlay dispatch as GUI_UpdateWindows while right is held.
+            render->flushAndScale();
+            frame = render->MakeFullScreenshot();
+            for (auto &pixel : frame.pixels())
+                pixel.a = 255;
+        });
+        int changedStatPixels = 0;
+        for (int y = 296; y < 432; ++y)
+            for (int x = 0; x < 128; ++x)
+                changedStatPixels += frame[y][x] != baseline[y][x];
+        EXPECT_EQ(changedStatPixels, 0) << name; // Help must not clip away the uncovered creation labels.
+        writeOffscreenCapture(path.c_str(), frame);
+        game.releaseButton(BUTTON_RIGHT, position);
+        game.tick();
+    }
 }
 
 GAME_TEST(MM8RegisteredCreation, DISABLED_AllCreationBodiesAudit) {

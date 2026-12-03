@@ -417,3 +417,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-02: MM8 creation uses native portrait, font, skill/stat controls and bottom buttons. Independent voice input and inspected hidden captures pass. Installed app unchanged.
 
 - 2026-12-02: MM8 registered creation preserves face-derived sex and independent voices through save/load. Female-human and Minotaur file gates and the loaded-inventory capture pass.
+
+- 2026-12-02: MM8 creation help resolves the selected stats, class and skill page. Hidden captures and uncovered-text pixel checks pass. Installed apps unchanged.

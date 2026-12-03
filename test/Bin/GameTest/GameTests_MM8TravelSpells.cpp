@@ -7,6 +7,7 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
 #include "Engine/MM8/MM8TravelRules.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -64,6 +65,20 @@ static TestTape<WindowType> windowTape(CommonTapeRecorder &tapes) {
     return tapes.custom([] { return pGUIWindow_CurrentMenu ? pGUIWindow_CurrentMenu->eWindowType : WINDOW_NULL; });
 }
 
+static void openTownPortalBook(EngineController &game) {
+    game.castSpell(0, SPELL_WATER_TOWN_PORTAL);
+    game.tick(); // The cast takes effect.
+    game.tick(); // The book opens on the next frame.
+}
+
+static void clickTown(EngineController &game, const mm8::TownPortalTown &town) {
+    const Pointi click = town.iconPos + Pointi(10, 10); // Inside the smallest town icon.
+    game.moveMouse(click);
+    game.tick();
+    game.pressAndReleaseButton(BUTTON_LEFT, click);
+    game.tick();
+}
+
 static TestTape<int> beaconCountTape(CommonTapeRecorder &tapes) {
     return tapes.custom([] {
         return static_cast<int>(std::ranges::count_if(pParty->pCharacters[0].vBeacons, [](const auto &beacon) { return beacon.has_value(); }));
@@ -93,7 +108,7 @@ GAME_TEST(MM8TravelSpells, LloydsBeaconFailsInTheArena) {
         game.goToGame();
         game.castSpell(0, SPELL_WATER_LLOYDS_BEACON);
         game.tick(); // The cast takes effect.
-        game.tick(); // The book opens on the next frame.
+        game.tick(); // A book that the cast opens appears on the next frame.
         game.goToGame();
     }
 
@@ -104,4 +119,66 @@ GAME_TEST(MM8TravelSpells, LloydsBeaconFailsInTheArena) {
     EXPECT_EQ(beaconsTape, tape(0));
     EXPECT_CONTAINS(statusTape, std::string("Spell failed"));
     EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SPELL_FAIL);
+}
+
+GAME_TEST(MM8TravelSpells, TownPortalOffersOnlyTheNativeTownsWhoseFountainsWereDrunk) {
+    // MM8's Town Portal book offered MM7's towns behind MM7's quest bits, so a town unlocked at its MM8 fountain
+    // couldn't be picked.
+    createWaterCaster(game, SPELL_WATER_TOWN_PORTAL);
+    const MapId start = engine->_currentLoadedMapId;
+    const mm8::TownPortalTown &ravenshore = mm8::travelRules().townPortal[1];
+    const MapId destination = static_cast<MapId>(ravenshore.map);
+    ASSERT_NE(destination, start);
+    auto windows = windowTape(tapes);
+    auto mapTape = tapes.map();
+    auto positionTape = tapes.custom([] { return pParty->pos.xy(); });
+    auto yawTape = tapes.custom([] { return pParty->_viewYaw; });
+    auto mpTape = charTapes.mp(0);
+    auto statusTape = tapes.statusBar();
+    test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
+
+    openTownPortalBook(game);
+    clickTown(game, ravenshore);
+    EXPECT_EQ(windows.back(), WINDOW_TOWN_PORTAL); // Its fountain is still undrunk.
+    game.goToGame();
+    pParty->_questBits.set(static_cast<QuestBit>(ravenshore.questBit)); // Its fountain.
+    openTownPortalBook(game);
+    clickTown(game, ravenshore);
+    game.skipLoadingScreen();
+    game.tick();
+
+    EXPECT_EQ(windows, tape(WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL, WINDOW_TOWN_PORTAL, WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL,
+                            WINDOW_TOWN_PORTAL, WINDOW_NULL));
+    EXPECT_EQ(mapTape, tape(start, destination));
+    EXPECT_EQ(positionTape.back(), ravenshore.pos.toFloat().xy());
+    EXPECT_EQ(yawTape.back(), ravenshore.yaw);
+    EXPECT_EQ(mpTape, tape(100, 80));
+    EXPECT_CONTAINS(statusTape, localization->format(LSTR_TOWN_PORTAL_TO_S, pMapTable->pInfos[destination].name));
+}
+
+GAME_TEST(MM8TravelSpells, TownPortalPlacesThePartyAtTheTownOnItsOwnMap) {
+    // MM8's Town Portal book had no native town on the party's own map, so the Dagger Wound town couldn't be picked
+    // from Dagger Wound.
+    createWaterCaster(game, SPELL_WATER_TOWN_PORTAL);
+    const mm8::TownPortalTown &daggerWound = mm8::travelRules().townPortal[5];
+    const MapId start = engine->_currentLoadedMapId;
+    ASSERT_EQ(static_cast<MapId>(daggerWound.map), start);
+    pParty->_questBits.set(static_cast<QuestBit>(daggerWound.questBit)); // Its fountain.
+    auto windows = windowTape(tapes);
+    auto mapTape = tapes.map();
+    auto positionTape = tapes.custom([] { return pParty->pos.xy(); });
+    auto yawTape = tapes.custom([] { return pParty->_viewYaw; });
+    auto mpTape = charTapes.mp(0);
+    test.startTaping();
+    game.tick(); // Record the initial state before the input changes it.
+
+    openTownPortalBook(game);
+    clickTown(game, daggerWound);
+
+    EXPECT_EQ(windows, tape(WINDOW_NULL, WINDOW_SPELL_BOOK, WINDOW_NULL, WINDOW_TOWN_PORTAL, WINDOW_NULL));
+    EXPECT_EQ(mapTape, tape(start));
+    EXPECT_EQ(positionTape.back(), daggerWound.pos.toFloat().xy());
+    EXPECT_EQ(yawTape.back(), daggerWound.yaw);
+    EXPECT_EQ(mpTape, tape(100, 80));
 }

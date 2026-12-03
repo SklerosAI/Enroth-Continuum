@@ -16,6 +16,8 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/Graphics/Viewport.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/MM8/MM8TravelRules.h"
 
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UIStatusBar.h"
@@ -90,6 +92,19 @@ static std::array<Recti, TOWN_PORTAL_DESTINATION_COUNT_WITH_CHEATS> townPortalBu
 
 static std::array<GraphicsImage *, TOWN_PORTAL_DESTINATION_COUNT_WITH_CHEATS> ui_book_townportal_icons;
 
+static const Pointi MM8_TOWN_PORTAL_CLOSE_POSITION = {553, 448}; // MM8-Rel.exe 0x4D3FBC.
+
+static TownPortalData townPortalDestination(int townId) {
+    if (engine->gameTitle() != GameTitle::MM8)
+        return townPortalList[townId];
+    const mm8::TownPortalTown &town = mm8::travelRules().townPortal[townId];
+    return {town.pos.toFloat(), town.yaw, town.pitch, static_cast<MapId>(town.map), static_cast<QuestBit>(town.questBit)};
+}
+
+static bool isTownUnlocked(int townId) {
+    return engine->config->debug.TownPortal.value() || pParty->_questBits[townPortalDestination(townId).qBit];
+}
+
 GraphicsImage *ui_book_townportal_background = nullptr;
 GraphicsImage *ui_townportal_cheat_destination_icon = nullptr;
 
@@ -105,6 +120,16 @@ GUIWindow_TownPortalBook::GUIWindow_TownPortalBook(Pid casterPid, SpellCastFlags
     ui_book_townportal_icons[3] = assets->getIcon("tpisland");
     ui_book_townportal_icons[4] = assets->getIcon("tpheaven");
     ui_book_townportal_icons[5] = assets->getIcon("tphell");
+
+    if (engine->gameTitle() == GameTitle::MM8) {
+        vButtons.front()->id = "TownPortalBook_Close";
+        vButtons.front()->rect = Recti(MM8_TOWN_PORTAL_CLOSE_POSITION, assets->getLocalizedIcon("c_close_up")->size());
+        for (int i = 0; i < mm8::kTownPortalTownCount; ++i)
+            if (isTownUnlocked(i)) // MM8-Rel.exe 0x4D3DFB offers only the unlocked towns.
+                CreateButton(fmt::format("TownPortalBook_Marker{}", i), mm8::travelRules().townPortal[i].iconPos, ui_book_townportal_icons[i]->size(),
+                             BUTTON_TYPE_NORMAL, UIMSG_HintTownPortal, UIMSG_ClickTownInTP, i);
+        return;
+    }
 
     // cheat locations
     ui_townportal_cheat_destination_icon = assets->getIcon("tab-an-2a");
@@ -122,9 +147,20 @@ GUIWindow_TownPortalBook::GUIWindow_TownPortalBook(Pid casterPid, SpellCastFlags
 }
 
 void GUIWindow_TownPortalBook::Update() {
+    Pointi cursorPos = mouse->position();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        render->DrawQuad2D(ui_book_townportal_background, {0, 0});
+        for (int i = 0; i < mm8::kTownPortalTownCount; ++i) {
+            const Pointi iconPos = mm8::travelRules().townPortal[i].iconPos;
+            if (isTownUnlocked(i) && Recti(iconPos, ui_book_townportal_icons[i]->size()).contains(cursorPos))
+                render->DrawQuad2D(ui_book_townportal_icons[i], iconPos);
+        }
+        render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), MM8_TOWN_PORTAL_CLOSE_POSITION);
+        return;
+    }
+
     drawExitButton();
 
-    Pointi cursorPos = mouse->position();
     bool townPortalCheats = engine->config->debug.TownPortal.value();
     int count = townPortalCheats ? TOWN_PORTAL_DESTINATION_COUNT_WITH_CHEATS : TOWN_PORTAL_DESTINATION_COUNT;
 
@@ -153,27 +189,28 @@ void GUIWindow_TownPortalBook::Update() {
 
 void GUIWindow_TownPortalBook::clickTown(int townId) {
     // check if tp location is unlocked
-    if (!engine->config->debug.TownPortal.value() && !pParty->_questBits[townPortalList[townId].qBit]) {
+    if (!isTownUnlocked(townId)) {
         return;
     }
+    const TownPortalData destination = townPortalDestination(townId);
 
     // begin TP
     autoSave();
     // if in current map
     // TODO(Nik-RE-dev): need separate function for teleportation to other maps
-    if (engine->_currentLoadedMapId == townPortalList[townId].mapInfoID) {
-        pParty->pos = townPortalList[townId].pos;
+    if (engine->_currentLoadedMapId == destination.mapInfoID) {
+        pParty->pos = destination.pos;
         pParty->uFallStartZ = pParty->pos.z;
-        pParty->_viewYaw = townPortalList[townId].viewYaw;
-        pParty->_viewPitch = townPortalList[townId].viewPitch;
+        pParty->_viewYaw = destination.viewYaw;
+        pParty->_viewPitch = destination.viewPitch;
     } else {  // if change map
         onMapLeave();
         if (engine->gameTitle() == GameTitle::MM6)
-            mm6::leaveMap(townPortalList[townId].mapInfoID);
+            mm6::leaveMap(destination.mapInfoID);
         engineFlags |= ENGINE_SKIP_NEXT_WORLD_UPDATE;
         uGameState = GAME_STATE_CHANGE_LOCATION;
-        engine->_pendingTransition = MapDestination(townPortalList[townId].mapInfoID,
-                                                    PartyPlacement(townPortalList[townId].pos, townPortalList[townId].viewYaw, townPortalList[townId].viewPitch, 0));
+        engine->_pendingTransition = MapDestination(destination.mapInfoID,
+                                                    PartyPlacement(destination.pos, destination.viewYaw, destination.viewPitch, 0));
         Actor::InitializeActors();
     }
 
@@ -211,11 +248,11 @@ void GUIWindow_TownPortalBook::clickTown(int townId) {
 }
 
 void GUIWindow_TownPortalBook::hintTown(int townId) {
-    if (!engine->config->debug.TownPortal.value() && !pParty->_questBits[townPortalList[townId].qBit]) {
+    if (!isTownUnlocked(townId)) {
         if (game_ui_statusbar)
             render->DrawQuad2D(game_ui_statusbar, {0, 352}); // TODO(captainurist): engine->_statusBar->smthSmth()???
         return;
     }
 
-    engine->_statusBar->setPermanent(LSTR_TOWN_PORTAL_TO_S, pMapTable->pInfos[townPortalList[townId].mapInfoID].name);
+    engine->_statusBar->setPermanent(LSTR_TOWN_PORTAL_TO_S, pMapTable->pInfos[townPortalDestination(townId).mapInfoID].name);
 }

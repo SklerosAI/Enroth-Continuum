@@ -463,6 +463,13 @@ icons, minimap zoom and the character-screen tabs. MM8 ships replacement art und
 `EnglishD.lod`. An explicit localized-image provider and separate asset cache can read that archive without changing
 the ordinary icons source or resolving same-name entries implicitly. The MM8 main-menu descriptor now uses this
 provider for its native title background and buttons. Other screen bindings still need integration.
+The source rest window now binds its localized panel and three-state buttons explicitly, uses four-digit sky
+frames and keeps native text positions aligned with the control rectangles. Baked button labels are not redrawn
+with the shared font. Input covers all eleven authored inn doors and a native Exit pixel, with late-map placement,
+protection, wounds and funds declared as fixtures. Its paid-room clock uses the original minute calculation and
+5 am cutoff; MM7's three night-inn shifts do not apply to MM8. Ordinary-rest policy and broader interface bindings
+remain open.
+
 MM8 also ships twelve spellbook school sets against MM7's nine.
 
 The startup calendar epochs are explicit: MM6 1165, MM7 1168 and MM8 1172. The shared new-game timestamp still

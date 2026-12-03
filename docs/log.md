@@ -425,3 +425,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: MM8 bounty dialogue passes deadline, missed-receipt and monthly-renewal checks. Original town-hall commands have no direct base-map bindings. Unmodified hunting remains open.
 - 2026-12-03: MM8 bounty input completes native quest recruitment, granted equipment, normal-stat combat and a one-time reward. All 447 regular MM8 checks and three hidden captures pass; source only.
 - 2026-12-03: MM8 temples select their native healing cue and refuse stale healthy-member actions without blanking the menu. Cure/revival, payment and tavern-aged controls, three hidden frames and shared-title checks pass; source only.
+- 2026-12-03: MM8 inns use their original room clock and native rest screen. Eleven authored doors, quoted charges, restoration, native hit regions, three hidden frames and shared-title controls pass; source only.

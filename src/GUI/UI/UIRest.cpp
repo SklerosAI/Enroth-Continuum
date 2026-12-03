@@ -1,4 +1,7 @@
+#include <array>
+#include <memory>
 #include <string>
+#include <tuple>
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Outdoor.h"
@@ -12,6 +15,8 @@
 #include "Engine/Timer.h"
 
 #include "GUI/GUIButton.h"
+#include "GUI/GUIFont.h"
+#include "Io/Mouse.h"
 #include "GUI/UI/MM6CharacterScreen.h"
 #include "GUI/UI/UIRest.h"
 
@@ -77,6 +82,25 @@ GUIWindow_Rest::GUIWindow_Rest()
     current_screen_type = SCREEN_REST;
 
     hourglassLoopTimer = 0_ticks;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        _mm8Font = GUIFont::LoadFont("create.fnt");
+        rest_ui_restmain = assets->getLocalizedIcon("restmain");
+        const auto button = [&](std::string_view id, Pointi position, std::string_view stem, UIMessageType message, InputAction action) {
+            auto *normal = assets->getLocalizedIcon(fmt::format("{}U", stem));
+            auto *pressed = assets->getLocalizedIcon(fmt::format("{}D", stem));
+            auto *hover = assets->getLocalizedIcon(fmt::format("{}H", stem));
+            const Sizei size = normal->size();
+            return CreateButton(std::string(id), position, {size.w - 1, size.h - 1}, BUTTON_TYPE_NORMAL, 0, message, 0, action, "",
+                                {pressed, normal, hover});
+        };
+        pButton_RestUI_Exit = button("Rest_Exit", {362, 300}, "Rexit", UIMSG_ExitRest, INPUT_ACTION_INVALID);
+        pButton_RestUI_Main = button("Rest_RestAndHeal", {60, 156}, "R8h", UIMSG_Rest8Hour, INPUT_ACTION_REST_HEAL);
+        pButton_RestUI_WaitUntilDawn = button("Rest_WaitTillDawn", {99, 240}, "Rdawn", UIMSG_WaitTillDawn, INPUT_ACTION_REST_WAIT_TILL_DAWN);
+        pButton_RestUI_Wait1Hour = button("Rest_Wait1Hour", {99, 272}, "R1h", UIMSG_Wait1Hour, INPUT_ACTION_REST_WAIT_1_HOUR);
+        pButton_RestUI_Wait5Minutes = button("Rest_Wait5Minutes", {99, 304}, "R5m", UIMSG_Wait5Minutes, INPUT_ACTION_REST_WAIT_5_MINUTES);
+        OutdoorLocation::LoadActualSkyFrame();
+        return;
+    }
     rest_ui_restmain = assets->getIcon("restmain");
     rest_ui_btn_1 = assets->getIcon("restb1");
     rest_ui_btn_2 = assets->getIcon("restb2");
@@ -101,6 +125,34 @@ GUIWindow_Rest::GUIWindow_Rest()
     pButton_RestUI_Wait5Minutes = CreateButton({61, 296}, {154, 33}, BUTTON_TYPE_NORMAL, 0, UIMSG_Wait5Minutes, 0, INPUT_ACTION_REST_WAIT_5_MINUTES, "", {rest_ui_btn_3});
 }
 
+GUIWindow_Rest::~GUIWindow_Rest() = default;
+
+void GUIWindow_Rest::updateMM8() {
+    render->DrawQuad2D(rest_ui_restmain, {0, 0});
+    render->DrawQuad2D(rest_ui_sky_frame_current, {96, 25});
+    for (auto *button : {pButton_RestUI_Main, pButton_RestUI_Exit, pButton_RestUI_WaitUntilDawn,
+                         pButton_RestUI_Wait1Hour, pButton_RestUI_Wait5Minutes})
+        render->DrawQuad2D(button->vTextures[button->Contains(mouse->position()) ? 2 : 1], button->rect.topLeft());
+    hourglassLoopTimer += gameTimer->dt();
+    if (hourglassLoopTimer >= Duration::fromRealtimeSeconds(4))
+        hourglassLoopTimer = 0_ticks;
+    int frame = static_cast<int>(floorf((hourglassLoopTimer.ticks() / 512.0 * 120.0) + 0.5)) % 256 + 1;
+    if (frame >= 120)
+        frame = 1;
+    render->DrawQuad2D(assets->getIcon(fmt::format("hglas{:03}", frame)), {384, 164});
+    DrawText(_mm8Font.get(), {0, 168}, colorTable.White, fmt::format("\r315{}", foodRequiredToRest), frameRect);
+    const CivilTime time = pParty->GetPlayingTime().toCivilTime();
+    DrawText(_mm8Font.get(), {486, 168}, colorTable.White,
+             fmt::format("{}:{:02} {}", time.hourAmPm, time.minute, localization->amPm(time.isPm)), frameRect);
+    for (const auto &[label, value, y] : std::array{
+        std::tuple{localization->str(LSTR_DAY_CAPITALIZED), time.day, 190},
+        std::tuple{localization->str(LSTR_MONTH), time.month, 222},
+        std::tuple{localization->str(LSTR_YEAR), time.year, 254}})
+        DrawText(_mm8Font.get(), {464, y}, colorTable.White, fmt::format("{}\r078{}", label, value), frameRect);
+    if (currentRestType != REST_NONE)
+        Party::restOneFrame();
+}
+
 void GUIWindow_Rest::Update() {
     GUIButton tmp_button;
 
@@ -112,6 +164,10 @@ void GUIWindow_Rest::Update() {
     }
 
     if (liveCharacters) {
+        if (engine->gameTitle() == GameTitle::MM8) {
+            updateMM8();
+            return;
+        }
         const bool isMM6 = engine->gameTitle() == GameTitle::MM6;
         render->DrawQuad2D(rest_ui_restmain, {8, 8});
         if (isMM6)

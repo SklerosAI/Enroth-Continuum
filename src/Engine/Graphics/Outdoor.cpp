@@ -1047,7 +1047,8 @@ void OutdoorLocation::LoadActualSkyFrame() {
     }
 
     rest_ui_sky_frame_current = assets->getIcon(
-        fmt::format("TERRA{:03}", pParty->uCurrentMinute / 6 + 10 * pParty->uCurrentHour));
+        fmt::format("TERRA{:0{}}", pParty->uCurrentMinute / 6 + 10 * pParty->uCurrentHour,
+                    engine->gameTitle() == GameTitle::MM8 ? 4 : 3));
 }
 
 OutdoorLocation::OutdoorLocation() {

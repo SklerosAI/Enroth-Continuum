@@ -74,6 +74,13 @@ ServiceRules decodeServiceRules(const Executable &exe);
 const ServiceRules &serviceRules();
 
 /**
+ * @param hour                          Current hour, in [0, 23].
+ * @param minute                        Current minute, in [0, 59].
+ * @return                              Native paid-rest minutes, with the original 5 am boundary and no venue shift.
+ */
+int tavernRoomRestMinutes(int hour, int minute);
+
+/**
  * @offset 0x4B43CE
  *
  * @param rules                         Shop tables, a weapon or armor shop teaches the skills of the items it stocks.

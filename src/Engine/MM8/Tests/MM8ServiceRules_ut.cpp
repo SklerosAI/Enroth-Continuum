@@ -131,3 +131,33 @@ UNIT_TEST(MM8ServiceRules, OwnedTaughtSkills) {
     EXPECT_EQ(mm8::taughtSkills(rules, 1, 1), (std::vector<int>{1, 5, 3, 6, 0})); // True Mettle: Sword, Bow, Axe, then Mace and Staff from the special stock.
     EXPECT_EQ(mm8::taughtSkills(rules, 2, 15), (std::vector<int>{9, 8})); // The Tannery: Leather, Shield.
 }
+
+UNIT_TEST(MM8ServiceRules, TavernRestUsesMinuteClockAndOriginalDawnBoundary) {
+    struct Case { int hour; int minute; int expected; };
+    const std::array<Case, 8> cases = {{{0, 0, 360}, {4, 59, 61}, {5, 0, 1500}, {5, 59, 1441},
+                                      {6, 0, 1440}, {9, 17, 1243}, {23, 30, 390}, {23, 59, 361}}};
+    for (const auto &[hour, minute, expected] : cases) {
+        SCOPED_TRACE(fmt::format("{}:{}", hour, minute));
+        EXPECT_EQ(mm8::tavernRoomRestMinutes(hour, minute), expected);
+    }
+}
+
+UNIT_TEST(MM8ServiceRules, OwnedTavernClockAndRestPresentationConventions) {
+    const auto data = MM8TestData::open();
+    if (!data)
+        GTEST_SKIP() << mm8TestDataMissing;
+    const mm8::Executable exe(data->read("mm8-rel.exe"));
+    const int branch = exe.u8(0x433864 + 409 - 5);
+    EXPECT_EQ(exe.i32(0x43364C + branch * 4), 0x4321AA); // Original RentRoom dispatch.
+    ASSERT_EQ(exe.u8(0x4321ED), 0xE8);
+    EXPECT_EQ(0x4321ED + 5 + exe.i32(0x4321EE), 0x4948F7);
+    EXPECT_EQ(exe.u8(0x4321F2), 0x40); // Add one hour before converting to minutes.
+    EXPECT_EQ(exe.u8(0x4321F5), 60);
+    EXPECT_EQ(exe.i32(0x4321F8), 0xB214C0); // Subtract only the current minute field.
+    EXPECT_EQ(exe.u8(0x494901), 5);
+    EXPECT_EQ(exe.u8(0x494908), 29);
+    ASSERT_TRUE(exe.string(0x4F6168).has_value());
+    EXPECT_EQ(*exe.string(0x4F6168), "%s\r078%d");
+    ASSERT_TRUE(exe.string(0x4F60D8).has_value());
+    EXPECT_EQ(*exe.string(0x4F60D8), "TERRA%04d");
+}

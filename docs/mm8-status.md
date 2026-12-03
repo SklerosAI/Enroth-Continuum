@@ -1296,6 +1296,29 @@ refusals, style and scoped clang-tidy pass without skips. Runtime behavior outsi
 Full native-family, registered-custom, imported-save and platform acceptance remain open. Installed apps and live
 profiles are unchanged.
 
+## Native inn clock and rest screen
+
+MM8 paid rooms now use the original minute-based clock and 5 am cutoff, waking at 6 am without MM7's
+venue-specific twelve-hour additions. The unfixed control reproduces evening wake-ups at the three overlapping
+house IDs and the sub-minute rounding difference. Owned-executable checks pin the original message dispatch,
+dawn calculation and rest presentation formats.
+
+An input control reaches all eleven authored inn doors and selects the proprietor where other residents are
+present. Every venue charges its displayed quote, restores occupied HP/SP, consumes no food and finishes at the
+native morning time. It also checks the original button rectangles and an actual Exit pixel. Late-map placement,
+combat protection, wounds and payment balances are explicit fixtures; campaign access and walked travel remain
+open.
+
+The rest window now uses its native localized panel and button states, four-digit sky-frame names, font, drawing
+positions and matching hit regions. Calendar values remain visible, and pressed buttons do not receive duplicate
+shared-font labels. Three inspected hidden frames cover the inn offer, sleeping and morning. The former black
+screen is preserved privately as before evidence. Broader ordinary-rest policy and full service acceptance remain
+open.
+
+All 452 regular MM8 tests, 1,953 unit tests, 11 MM7 controls and 15 MM6 controls pass without skips, alongside style
+and changed-line clang-tidy. These are source and hidden-rendering checks. Installed apps and live profiles are
+unchanged; owner/platform acceptance remains separate.
+
 ## Temple healing transactions
 
 MM8 temple healing now selects the original executable's healing cue through a title-owned identity. Its old
@@ -1361,6 +1384,8 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Inn clock rules](../src/Engine/MM8/MM8ServiceRules.h), [rest screen](../src/GUI/UI/UIRest.cpp),
+  [eleven-inn input and capture controls](../test/Bin/GameTest/GameTests_MM8Taverns.cpp)
 - [Temple service](../src/GUI/UI/Houses/Temple.cpp),
   [MM8 service feedback](../src/Engine/MM8/MM8ServiceFeedback.h),
   [temple input and capture controls](../test/Bin/GameTest/GameTests_MM8Temple.cpp)

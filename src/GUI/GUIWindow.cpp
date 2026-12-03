@@ -500,6 +500,10 @@ void DialogueEnding() {
     gameTimer->setPaused(false);
 }
 
+static bool hasNativeMM8RestLabel(const GUIButton *button) {
+    return engine->gameTitle() == GameTitle::MM8 && button->pParent->eWindowType == WINDOW_REST;
+}
+
 static bool isLiveButton(const GUIButton *button) {
     for (const GUIWindow *window : lWindowList)
         for (const GUIButton *candidate : window->vButtons)
@@ -518,7 +522,7 @@ void OnButtonClick::Update() {
     }
     if (!_button->vTextures.empty())
         render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
-    if (!sHint.empty()) {
+    if (!sHint.empty() && !hasNativeMM8RestLabel(_button)) {
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
     }
 
@@ -568,7 +572,7 @@ void OnCancel::Update() {
         pAudioPlayer->playUISound(SOUND_StartMainChoice02);
     }
     render->DrawQuad2D(_button->vTextures[0], frameRect.topLeft());
-    if (!sHint.empty()) {
+    if (!sHint.empty() && !hasNativeMM8RestLabel(_button)) {
         _button->DrawLabel(sHint, assets->pFontCreate.get(), colorTable.White);
     }
 

@@ -62,6 +62,7 @@
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6PartyDeath.h"
 #include "Engine/MM8/MM8PartyDeath.h"
+#include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/MM6/MM6PartyRest.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
@@ -1204,6 +1205,9 @@ void Game::processQueuedMessages() {
                 if (engine->gameTitle() == GameTitle::MM6) {
                     const CivilTime time = pParty->GetPlayingTime().toCivilTime();
                     remainingRestTime = Duration::fromMinutes(mm6::tavernRoomRestMinutes(time.hour, time.minute));
+                } else if (engine->gameTitle() == GameTitle::MM8) {
+                    const CivilTime time = pParty->GetPlayingTime().toCivilTime();
+                    remainingRestTime = Duration::fromMinutes(mm8::tavernRoomRestMinutes(time.hour, time.minute));
                 } else {
                     assert(isTavern(tavern));
                     remainingRestTime = timeUntilDawn() + Duration::fromHours(1);

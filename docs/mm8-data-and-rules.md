@@ -354,8 +354,9 @@ sound provider. [MM8EventFeedback.h](../src/Engine/MM8/MM8EventFeedback.h) owns 
 MM6/MM7 retain their existing reward ID.
 Temple healing independently selects native sound ID 135 at executable address `0x4B8186`. The title-owned
 [service cue](../src/Engine/MM8/MM8ServiceFeedback.h) and actual temple-input sound tape agree with the selected
-executable and provider. MM6/MM7 keep their existing healing identity. Spell presentation and other direct UI sound
-callers have separate policies.
+executable and provider. Interrupted rest independently selects native sound ID 160 at `0x432538`. Its input sound
+tape reaches the original encounter entry. The shared encounter ID is absent from MM8's sound provider. MM6/MM7
+keep their existing identities. Spell presentation and other direct UI sound callers have separate policies.
 
 Native NPC topic dispatch carries copied NPC/topic identity, the actual house or street surface, map and
 resource/session/conversation generations. Visibility and selection validate that provenance. A pending PressAnyKey
@@ -471,8 +472,12 @@ protection, wounds and funds declared as fixtures. Its paid-room clock uses the 
 calculation without the room's extra hour. Healing rest clears all occupied personal buffs before terminal-condition
 checks, including the separate Glamour, Levitate and Mistform storage. Inactive roster records remain untouched.
 Input controls cover food refusal, exact meal consumption and wait-state preservation with explicit roster, buff,
-wound, food and encounter-suppression fixtures. Rest encounters, complete racial-rest policy and broader interface
-bindings remain open.
+wound, food and encounter-suppression fixtures. Random rest encounters require an eligible map actor under the
+original native-family and CanAct gates. Outdoor encounter placement rejects water and model bounds using the
+original distance approximation and margin. A successful interruption wakes one occupied member and spends an hour
+plus zero to five minutes without food or healing. Input controls force the encounter roll and declare actor,
+protection and geometry fixtures. Exact placement/RNG parity, unforced encounter rates, complete racial-rest policy
+and broader interface bindings remain open.
 
 MM8 also ships twelve spellbook school sets against MM7's nine.
 

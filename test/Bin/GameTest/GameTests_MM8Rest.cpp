@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdlib>
 #include <functional>
@@ -8,10 +9,13 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
+#include "Engine/MM8/MM8Executable.h"
+#include "Engine/MM8/MM8ServiceFeedback.h"
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Spells/MM8RacialSpells.h"
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/UIRest.h"
+#include "Media/Audio/SoundList.h"
 #include "Utility/ScopeGuard.h"
 
 static void prepareRest(EngineController &game, int count) {
@@ -191,6 +195,178 @@ GAME_TEST(MM8Rest, WaitButtonsKeepBuffsAndUseNativeMinuteDawnWithoutRestHealing)
     EXPECT_EQ(current_screen_type, SCREEN_REST);
     EXPECT_EQ(hero.health, 1);
     expectNativeBuffs(hero, true);
+}
+
+static void checkRestEncounter(EngineController &game, TestController &test, CommonTapeRecorder &tapes, int count,
+                               const std::function<void()> &capture = {}) {
+    prepareRest(game, count);
+    auto &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+    const int chance = map.encounterChance;
+    const bool noDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restore([&] {
+        map.encounterChance = chance;
+        engine->config->debug.NoDamage.setValue(noDamage);
+    });
+    // Force only the encounter roll and protect the wounded test party from attacks after the window closes.
+    map.encounterChance = 100;
+    engine->config->debug.NoDamage.setValue(true);
+    ASSERT_FALSE(engine->config->debug.NoActors.value());
+    const auto before = pParty->GetPlayingTime();
+    const auto expiry = before + Duration::fromDays(20);
+    for (auto &member : pParty->pCharacters) {
+        member.health = 1;
+        member.mana = 0;
+        seedLongBuffs(member, expiry);
+    }
+    pParty->SetFood(foodRequiredToRest);
+    const auto food = pParty->GetFood();
+    const auto oldCount = pActors.size();
+    auto sounds = tapes.sounds();
+    auto status = tapes.statusBar();
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    game.tick(); // Process the encounter's queued Escape.
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(currentRestType, REST_NONE);
+    EXPECT_EQ(pParty->GetFood(), food);
+    EXPECT_CONTAINS(status, "Encounter!");
+    EXPECT_CONTAINS(sounds.flatten(), mm8::kRestEncounterSound);
+    EXPECT_MISSES(sounds.flatten(), SOUND_encounter);
+    EXPECT_GE(pParty->GetPlayingTime() - before, Duration::fromMinutes(60));
+    EXPECT_LT(pParty->GetPlayingTime() - before, Duration::fromMinutes(66));
+    EXPECT_EQ(std::ranges::count_if(pParty->pCharacters, [](const Character &member) {
+        return member.conditions.has(CONDITION_SLEEP);
+    }), count - 1);
+    for (const auto &member : pParty->pCharacters) {
+        EXPECT_EQ(member.health, 1);
+        EXPECT_EQ(member.mana, 0);
+        expectNativeBuffs(member, true);
+    }
+    ASSERT_GT(pActors.size(), oldCount);
+    for (size_t index = oldCount; index < pActors.size(); ++index) {
+        const auto &actor = pActors[index];
+        bool water = false;
+        int face = -1;
+        ODM_GetFloorLevel(actor.initialPosition, &water, &face);
+        EXPECT_FALSE(water);
+        for (const auto &model : pOutdoor->pBModels)
+            EXPECT_GE((actor.initialPosition.xy() - model.boundingCenter.xy()).length(), model.boundingRadius);
+    }
+    if (capture)
+        capture();
+}
+
+GAME_TEST(MM8Rest, NativeEncounterCueAndActorGateMatchOriginalExecutable) {
+    const auto &exe = mm8::executable();
+    ASSERT_EQ(exe.u8(0x432538), 0x68);
+    EXPECT_EQ(exe.i32(0x432539), std::to_underlying(mm8::kRestEncounterSound));
+    const auto *sound = pSoundList->soundInfo(mm8::kRestEncounterSound);
+    ASSERT_NE(sound, nullptr);
+    EXPECT_EQ(sound->name, "encounter");
+    ASSERT_EQ(exe.u8(0x44F118), 0x83);
+    EXPECT_EQ(exe.u8(0x44F11A), 40);
+    EXPECT_EQ(exe.u8(0x44F11F), 41);
+    EXPECT_EQ(exe.u8(0x44F124), 44);
+    ASSERT_EQ(exe.u8(0x44F129), 0xE8);
+    EXPECT_EQ(0x44F129 + 5 + exe.i32(0x44F12A), 0x4093F1); // Native CanAct gate before placement RNG.
+    ASSERT_EQ(exe.u8(0x44F26A), 0xE8);
+    EXPECT_EQ(0x44F26A + 5 + exe.i32(0x44F26B), 0x46155D); // Original integer distance approximation.
+    EXPECT_EQ(exe.i32(0x44F281), 256);
+    EXPECT_EQ(exe.u8(0x44F287), 0x7C); // Reject a point inside the model radius plus margin.
+}
+
+GAME_TEST(MM8Rest, EncounterWakesOneMemberWithoutFoodOrHealingAndSpawnsOutsideModels) {
+    for (int count : {1, 2, 5}) {
+        SCOPED_TRACE(count);
+        game.goToMainMenu();
+        test.prepareForNextTest();
+        checkRestEncounter(game, test, tapes, count);
+    }
+}
+
+GAME_TEST(MM8Rest, NoEncounterWithoutAnEligibleMapActor) {
+    // Actor state, buff and native-family fixtures isolate the original eligibility gate.
+    for (int mode = 0; mode < 11; ++mode) {
+        SCOPED_TRACE(mode);
+        game.goToMainMenu();
+        test.prepareForNextTest();
+        prepareRest(game, 5);
+        auto &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+        const int chance = map.encounterChance;
+        ScopeGuard restore([&] { map.encounterChance = chance; });
+        map.encounterChance = 100;
+        if (mode == 0) {
+            pActors.clear();
+        } else {
+            const std::array states = {Dead, Dying, Removed, Summoned, Disabled};
+            for (auto &actor : pActors) {
+                if (mode <= 5) {
+                    actor.aiState = states[mode - 1];
+                } else if (mode <= 7) {
+                    const auto buff = mode == 6 ? ACTOR_BUFF_STONED : ACTOR_BUFF_PARALYZED;
+                    ASSERT_TRUE(actor.buffs[buff].Apply(pParty->GetPlayingTime() + Duration::fromDays(20), MASTERY_MASTER, 1, 0, -1));
+                } else {
+                    actor.monsterInfo.id = static_cast<MonsterId>(mode == 8 ? 121 : mode == 9 ? 124 : 133);
+                }
+            }
+        }
+        const auto count = pActors.size();
+        auto sounds = tapes.sounds();
+        auto status = tapes.statusBar();
+        test.startTaping();
+        pParty->SetFood(foodRequiredToRest);
+        game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+        game.tick();
+        EXPECT_EQ(currentRestType, REST_HEAL);
+        EXPECT_EQ(pParty->GetFood(), 0);
+        EXPECT_EQ(pActors.size(), count);
+        finishRest(game);
+        game.goToGame();
+        EXPECT_MISSES(status, "Encounter!");
+        EXPECT_MISSES(sounds.flatten(), mm8::kRestEncounterSound);
+        // Authored map timers may add actors during the eight-hour rest, independently of the encounter gate.
+    }
+}
+
+GAME_TEST(MM8Rest, NoEncounterWhenEveryPlacementCandidateIsBlocked) {
+    prepareRest(game, 2);
+    auto &map = pMapTable->pInfos[engine->_currentLoadedMapId];
+    const int chance = map.encounterChance;
+    ASSERT_FALSE(pOutdoor->pBModels.empty());
+    auto &model = pOutdoor->pBModels.front();
+    const auto radius = model.boundingRadius;
+    ScopeGuard restore([&] {
+        map.encounterChance = chance;
+        model.boundingRadius = radius;
+    });
+    map.encounterChance = 100;
+    model.boundingRadius = 1000000; // Explicit geometry fixture blocks the entire native encounter search ring.
+    const auto before = pParty->GetPlayingTime();
+    const auto count = pActors.size();
+    pParty->SetFood(foodRequiredToRest);
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.pressAndReleaseButton(BUTTON_LEFT, {190, 177});
+    game.tick();
+    EXPECT_EQ(currentRestType, REST_HEAL);
+    EXPECT_EQ(pParty->GetFood(), 0);
+    EXPECT_EQ(pParty->GetPlayingTime() + remainingRestTime, before + Duration::fromHours(8));
+    EXPECT_EQ(pActors.size(), count);
+    EXPECT_MISSES(sounds.flatten(), mm8::kRestEncounterSound);
+    // Restore the obstacle before resuming the world. This case tests placement refusal, not map collision changes.
+    model.boundingRadius = radius;
+    finishRest(game);
+    game.goToGame();
+}
+
+GAME_TEST(MM8Rest, DISABLED_EncounterCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *path = std::getenv("MM8_REST_ENCOUNTER_CAPTURE_PATH");
+    ASSERT_TRUE(isOffscreenCapturePath(path));
+    checkRestEncounter(game, test, tapes, 5, [&] { writeOffscreenCapture(path, drawOffscreenGameFrame(game, true)); });
 }
 
 GAME_TEST(MM8Rest, DISABLED_OrdinaryRestCapture) {

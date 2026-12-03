@@ -63,6 +63,7 @@
 #include "Engine/MM6/MM6PartyDeath.h"
 #include "Engine/MM8/MM8PartyDeath.h"
 #include "Engine/MM8/MM8ServiceRules.h"
+#include "Engine/MM8/MM8ServiceFeedback.h"
 #include "Engine/MM6/MM6PartyRest.h"
 #include "Engine/MM6/MM6RawCursorShopProcessOwner.h"
 #include "Engine/MM6/MM6PostWorldAdmissionForTest.h"
@@ -1326,7 +1327,7 @@ void Game::processQueuedMessages() {
 
                             engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 0, 0);
                             engine->_statusBar->setEvent(LSTR_ENCOUNTER);
-                            pAudioPlayer->playUISound(SOUND_encounter);
+                            pAudioPlayer->playUISound(engine->gameTitle() == GameTitle::MM8 ? mm8::kRestEncounterSound : SOUND_encounter);
                             continue;
                         }
                     }

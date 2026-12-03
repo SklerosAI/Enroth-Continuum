@@ -1319,6 +1319,28 @@ All 452 regular MM8 tests, 1,953 unit tests, 11 MM7 controls and 15 MM6 controls
 and changed-line clang-tidy. These are source and hidden-rendering checks. Installed apps and live profiles are
 unchanged; owner/platform acceptance remains separate.
 
+## Interrupted rest encounters
+
+MM8 rest encounters now require a map actor that can act and is outside the original excluded native families.
+An empty map, dead/dying/removed/summoning/disabled actors, petrified/paralyzed actors or only excluded families
+cannot start a rest encounter. Outdoor placement rejects water and retries points inside model bounds, using the
+original integer distance approximation and margin. Exhausting the placement search falls back to healing rest.
+The warning selects the original MM8 encounter sound instead of a shared numeric ID absent from MM8's provider.
+
+Native button input with one, two and five occupied members verifies that interruption wakes exactly one member,
+advances sixty to sixty-five minutes, consumes no meal and preserves wounds and personal buffs. Separate controls
+cover the ineligible actor cases and a fully blocked placement ring. Normal authored map timers can still add actors
+during a completed healing rest. That is separate from the random rest-encounter path.
+
+Encounter odds, roster membership, wounds, buffs, food, attack protection, actor states and the blocking geometry
+are explicit fixtures. One inspected hidden frame shows the interruption, retained food and four sleeping companions.
+The unfixed controls reproduce the actor-gate, placement and missing-sound failures. Cue selection and attempted
+playback are verified, not audible hardware output. Exact placement/RNG parity, unforced encounter rates and wider
+campaign rest acceptance remain open.
+
+All 459 regular MM8 tests, 1,954 unit tests, 18 MM7 controls and 19 MM6 controls pass without skips. Style and
+changed-line clang-tidy pass. Installed apps and live profiles are unchanged.
+
 ## Ordinary rest and wait transactions
 
 MM8 healing rest now clears Glamour, Levitate and Mistform alongside the shared personal buffs. The original
@@ -1406,7 +1428,7 @@ comparison against the observed build and display. Installed apps and live profi
 ## Source
 
 - [Ordinary rest and wait input controls](../test/Bin/GameTest/GameTests_MM8Rest.cpp),
-  [party healing](../src/Engine/Party.cpp)
+  [party healing](../src/Engine/Party.cpp), [encounter placement](../src/Engine/Graphics/Indoor.cpp)
 - [Inn clock rules](../src/Engine/MM8/MM8ServiceRules.h), [rest screen](../src/GUI/UI/UIRest.cpp),
   [eleven-inn input and capture controls](../test/Bin/GameTest/GameTests_MM8Taverns.cpp)
 - [Temple service](../src/GUI/UI/Houses/Temple.cpp),

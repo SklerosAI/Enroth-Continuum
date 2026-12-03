@@ -1839,11 +1839,18 @@ int SpawnEncounterMonsters(MapData *mapData, int enc_index) {
     // if (!uNumActors) return 0;
     if (engine->gameTitle() == GameTitle::MM6 && !mm6::restEncounterCanSpawn(pActors))
         return 0;
+    const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    if (isMM8 && !std::ranges::any_of(pActors, [](const Actor &actor) {
+        // MM8-Rel.exe 0x44F102 keeps these native family exclusions and checks CanAct before placement RNG.
+        const int family = (std::to_underlying(actor.monsterInfo.id) - 1) / 3;
+        return family != 40 && family != 41 && family != 44 && actor.CanAct();
+    })) {
+        return 0;
+    }
 
     if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
         int dist_y;
         int dist_x;
-        bool not_in_model = false;
         bool bInWater = false;
         int floorFaceId = -1;
 
@@ -1861,18 +1868,22 @@ int SpawnEncounterMonsters(MapData *mapData, int enc_index) {
             // get proposed floor level
             enc_spawn_point.position.z = ODM_GetFloorLevel(enc_spawn_point.position, &bInWater, &floorFaceId);
 
-            // check spawn point is not in a model
+            // MM8 rejects water and model bounds, then retries. Other titles retain their existing placement policy.
+            if (isMM8 && bInWater)
+                continue;
+            bool inModel = false;
             for (BSPModel &model : pOutdoor->pBModels) {
                 dist_y = enc_spawn_point.position.y - model.boundingCenter.y;
                 dist_x = enc_spawn_point.position.x - model.boundingCenter.x;
-                if (Vec2i(dist_x, dist_y).length() < model.boundingRadius + 256) {
-                    not_in_model = 1;
+                const float distance = isMM8 ? Vec3i(dist_x, dist_y, 0).octagonalLength() : Vec2i(dist_x, dist_y).length();
+                if (distance < model.boundingRadius + 256) {
+                    inModel = true;
                     break;
                 }
             }
 
             // break loop if point sucessful
-            if (not_in_model) {
+            if (isMM8 ? !inModel : inModel) {
                 break;
             }
         }

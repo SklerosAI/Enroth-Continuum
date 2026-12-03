@@ -567,8 +567,10 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   checks. Ordinary rest covers insufficient/exact food, a single eight-hour meal, busy refusal, occupied personal-buff
   cleanup, terminal members and preserved inactive records for one/two/five members. Wait buttons preserve wounds,
   food and buffs; dawn uses the native minute clock. Late-map placement, protection, roster membership, buffs, wounds,
-  funds, food and encounter suppression remain fixtures. Rest encounters, complete racial-rest policy, food/drink,
-  transport, council and jail acceptance remain open.
+  funds, food and encounter suppression remain fixtures. Forced rest-encounter input now checks one awake member,
+  unchanged food/wounds/buffs, the original warning cue, eligible map actors and blocked-placement fallback. Its actor
+  states, odds, protection and geometry are fixtures. Exact placement/RNG parity, unforced encounter rates, complete
+  racial-rest policy, food/drink, transport, council and jail acceptance remain open.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact

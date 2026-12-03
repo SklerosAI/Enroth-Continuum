@@ -1,8 +1,10 @@
 #include "MapBook.h"
 
+#include <array>
 #include <bit>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Engine/AssetsManager.h"
@@ -22,6 +24,8 @@
 #include "GUI/UI/UIGame.h"
 #include "GUI/UI/Books/MM6BookLayout.h"
 
+#include "Io/Mouse.h"
+
 #include "Media/Audio/AudioPlayer.h"
 
 #include "Utility/Math/TrigLut.h"
@@ -29,6 +33,32 @@
 void DrawBook_Map_sub(int tl_x, int tl_y, int br_x, int br_y);
 
 GraphicsImage *ui_book_map_background = nullptr;
+
+/**
+ * A button of MM8-Rel.exe's map section. It shows `down` while it is pressed, `hover` under the mouse and `up`
+ * otherwise. An empty name draws nothing.
+ */
+struct MM8MapButton {
+    std::string_view id;
+    std::string_view up;
+    std::string_view down;
+    std::string_view hover;
+    Pointi position;
+    BookButtonAction action;
+    InputAction inputAction;
+    LstrId label;
+};
+
+static constexpr std::array<MM8MapButton, 6> mm8MapButtons = {{
+    {"MapBook_ZoomIn", "irt09r", "irt09b", "", {483, 39}, BOOK_ZOOM_IN, INPUT_ACTION_ZOOM_IN, LSTR_ZOOM_IN}, // 0x4CE92E
+    {"MapBook_ZoomOut", "irt10r", "irt10b", "", {483, 91}, BOOK_ZOOM_OUT, INPUT_ACTION_ZOOM_OUT, LSTR_ZOOM_OUT}, // 0x4CE994
+    {"MapBook_North", "", "irb-1_nd", "irb-1_nh", {122, 14}, BOOK_SCROLL_UP, INPUT_ACTION_DIALOG_UP, LSTR_SCROLL_UP}, // 0x4CEA2C
+    {"MapBook_South", "", "irb-1_sd", "irb-1_sh", {122, 75}, BOOK_SCROLL_DOWN, INPUT_ACTION_DIALOG_DOWN, LSTR_SCROLL_DOWN}, // 0x4CEA92
+    {"MapBook_East", "", "irb-1_ed", "irb-1_eh", {155, 45}, BOOK_SCROLL_RIGHT, INPUT_ACTION_DIALOG_RIGHT, LSTR_SCROLL_RIGHT}, // 0x4CEAF8
+    {"MapBook_West", "", "irb-1_wd", "irb-1_wh", {90, 45}, BOOK_SCROLL_LEFT, INPUT_ACTION_DIALOG_LEFT, LSTR_SCROLL_LEFT}, // 0x4CEB5B
+}};
+
+static constexpr SoundId kMM8MapButtonSound = static_cast<SoundId>(74); // MM8's StartMainChoice01, 0x4138FE.
 
 GUIWindow_MapBook::GUIWindow_MapBook() {
     this->eWindowType = WINDOW_MAPS_BOOK;
@@ -57,6 +87,17 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
         pBtn_Book_4 = createMM6Tab(mm6::books::kSouthTabY, BOOK_SCROLL_DOWN, INPUT_ACTION_DIALOG_DOWN, localization->str(LSTR_SCROLL_DOWN), ui_book_button4_on);
         pBtn_Book_5 = createMM6Tab(mm6::books::kEastTabY, BOOK_SCROLL_RIGHT, INPUT_ACTION_DIALOG_RIGHT, localization->str(LSTR_SCROLL_RIGHT), ui_book_button5_on);
         pBtn_Book_6 = createMM6Tab(mm6::books::kWestTabY, BOOK_SCROLL_LEFT, INPUT_ACTION_DIALOG_LEFT, localization->str(LSTR_SCROLL_LEFT), ui_book_button6_on);
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        ui_book_map_background = assets->getIcon("irbgrnd");
+        _mm8Header = assets->getIcon("irb-1"); // 0x4CE9B9
+        for (size_t i = 0; i < mm8MapButtons.size(); ++i) {
+            const MM8MapButton &button = mm8MapButtons[i];
+            GraphicsImage *down = assets->getIcon(button.down);
+            _mm8Buttons[i] = CreateButton(std::string(button.id), button.position, down->size(), BUTTON_TYPE_NORMAL, 0, UIMSG_ClickBooksBtn,
+                                          std::to_underlying(button.action), button.inputAction, localization->str(button.label), {down});
+        }
+        vButtons.front()->id = "MapBook_Close";
+        vButtons.front()->rect = Recti(Pointi(555, 445), assets->getLocalizedIcon("c_close_up")->size()); // 0x4CE85B
     } else {
         ui_book_map_background = assets->getIcon("sbmap");
         ui_book_button1_on = assets->getIcon("zoom-on");
@@ -88,7 +129,9 @@ GUIWindow_MapBook::GUIWindow_MapBook() {
 }
 
 void GUIWindow_MapBook::Update() {
-    drawExitButton();
+    const bool isMM8 = engine->gameTitle() == GameTitle::MM8;
+    if (!isMM8)
+        drawExitButton();
     auto [minX, maxX] = viewparams->GetMapViewMinMaxX();
     auto [minY, maxY] = viewparams->GetMapViewMinMaxY();
 
@@ -100,6 +143,21 @@ void GUIWindow_MapBook::Update() {
         drawMM6Tab(mm6::books::kSouthTabY, ui_book_button4_on, ui_book_button4_off, isButtonPressed(BOOK_SCROLL_DOWN));
         drawMM6Tab(mm6::books::kEastTabY, ui_book_button5_on, ui_book_button5_off, isButtonPressed(BOOK_SCROLL_RIGHT));
         drawMM6Tab(mm6::books::kWestTabY, ui_book_button6_on, ui_book_button6_off, isButtonPressed(BOOK_SCROLL_LEFT));
+    } else if (isMM8) {
+        render->DrawQuad2D(ui_book_map_background, {0, 0});
+        render->DrawQuad2D(_mm8Header, {0, 0}); // 0x4CE4C6
+        for (size_t i = 0; i < mm8MapButtons.size(); ++i) {
+            const MM8MapButton &button = mm8MapButtons[i];
+            std::string_view art = button.up;
+            if (isButtonPressed(button.action)) {
+                art = button.down;
+            } else if (!button.hover.empty() && _mm8Buttons[i]->Contains(mouse->position())) {
+                art = button.hover;
+            }
+            if (!art.empty())
+                render->DrawQuad2D(assets->getIcon(art), button.position);
+        }
+        render->DrawQuad2D(assets->getLocalizedIcon("c_close_up"), {555, 445});
     } else {
         render->DrawQuad2D(ui_book_map_background, pViewport.topLeft());
 
@@ -140,7 +198,18 @@ void GUIWindow_MapBook::Update() {
         }
     }
 
-    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES) {
+    if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES && isMM8) {
+        pAudioPlayer->playUISound(kMM8MapButtonSound); // Also when the press changes nothing.
+        switch (_bookButtonAction) { // 0x413871
+        case BOOK_ZOOM_IN: viewparams->CenterOnPartyZoomIn(); break;
+        case BOOK_ZOOM_OUT: viewparams->CenterOnPartyZoomOut(); break;
+        case BOOK_SCROLL_UP: viewparams->MapViewUp(); break;
+        case BOOK_SCROLL_DOWN: viewparams->MapViewDown(); break;
+        case BOOK_SCROLL_RIGHT: viewparams->MapViewRight(); break;
+        case BOOK_SCROLL_LEFT: viewparams->MapViewLeft(); break;
+        default: break;
+        }
+    } else if (_bookButtonClicked == BOOK_BUTTON_PRESSED_FRAMES) {
         if (_bookButtonAction == BOOK_ZOOM_IN && viewparams->uMapBookMapZoom / 128 < 12) {
             pAudioPlayer->playUISound(SOUND_StartMainChoice02);
             viewparams->CenterOnPartyZoomIn();
@@ -171,6 +240,16 @@ void GUIWindow_MapBook::Update() {
         render->DrawQuad2D(ui_book_map_frame, mm6::books::kMapFramePosition);
         if (engine->_currentLoadedMapId != MAP_INVALID)
             DrawTitleText(assets->pFontBookTitle.get(), 0, 12, ui_book_map_title_color, pMapTable->pInfos[engine->_currentLoadedMapId].name, 3, mm6::books::kTitleFrame);
+        return;
+    }
+
+    if (isMM8) {
+        DrawBook_Map_sub(151, 128, 415, 392); // 0x413943
+        render->ResetUIClipRect();
+        if (engine->_currentLoadedMapId != MAP_INVALID)
+            DrawTitleText(assets->pFontBookTitle.get(), 0, 0, colorTable.Black, pMapTable->pInfos[engine->_currentLoadedMapId].name, 3, Recti(185, 45, 300, 60)); // 0x413999
+        DrawText(assets->pFontComic.get(), {220, 460}, ui_book_map_coordinates_color,
+                 localization->format(LSTR_X_D_Y_D, static_cast<int>(pParty->pos.x), static_cast<int>(pParty->pos.y)), Recti(0, 0, 640, 480)); // 0x4139FF
         return;
     }
 

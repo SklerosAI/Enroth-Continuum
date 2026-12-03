@@ -10,11 +10,14 @@
 #include "MM8ProfileTestHelpers.h"
 
 #include "Arcomage/Arcomage.h"
+#include "Engine/Engine.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8ArcomageRules.h"
 #include "Engine/Party.h"
+#include "Engine/Graphics/Viewport.h"
 #include "Engine/Tables/AutonoteTable.h"
 #include "Engine/Tables/HistoryTable.h"
+#include "Engine/Tables/MapTable.h"
 #include "Engine/Tables/QuestTable.h"
 
 #include "GUI/GUIWindow.h"
@@ -23,6 +26,7 @@
 
 static constexpr SoundId kMM8OpenBook = static_cast<SoundId>(163); // MM8's "openbook", which also turns the pages.
 static constexpr SoundId kMM8CloseBook = static_cast<SoundId>(164); // MM8's "closebook".
+static constexpr SoundId kMM8MapButton = static_cast<SoundId>(74); // MM8's "StartMainChoice01".
 
 static constexpr std::array<AutonoteType, 6> kNoteCategories = {
     AUTONOTE_POTION_RECIPE, AUTONOTE_STAT_HINT, AUTONOTE_OBELISK, AUTONOTE_SEER, AUTONOTE_MISC, AUTONOTE_TEACHER
@@ -357,4 +361,74 @@ GAME_TEST(MM8BooksAndNotes, HistoryPagesStopAtTheFirstAndLastPage) {
     const auto drawnTextures = textures.flatten();
     EXPECT_TRUE(drawnTextures.containsAll("irt01b", "irt02b"));
     EXPECT_FALSE(drawnTextures.containsAny("sbplayrnot", "tab-an-6a", "tab-an-6b", "tab-an-7a", "tab-an-7b"));
+}
+
+GAME_TEST(MM8BooksAndNotes, MapZoomStopsAtTheNativeRange) {
+    // The map book zooms between MM8's widest view and its outdoor limit, and a press past either end changes nothing.
+    createClassProfileHero(game);
+    auto zoom = tapes.custom([] { return viewparams->uMapBookMapZoom; });
+    auto quads = tapes.hudQuads();
+    auto titleLines = tapes.titleLines();
+    auto drawn = tapes.drawnTexts();
+    auto sounds = tapes.sounds();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    for (int press = 0; press < 3; ++press) {
+        game.pressGuiButton("MapBook_ZoomIn");
+        game.tick();
+    }
+    for (int press = 0; press < 3; ++press) {
+        game.pressGuiButton("MapBook_ZoomOut");
+        game.tick();
+    }
+    game.pressGuiButton("MapBook_Close");
+    game.tick();
+
+    EXPECT_EQ(zoom, tape(384u, 768u, 1536u, 768u, 384u));
+    EXPECT_CONTAINS(sounds.flatten(), kMM8MapButton);
+    EXPECT_MISSES(sounds.flatten(), SOUND_StartMainChoice02);
+    const auto drawnQuads = quads.flatten();
+    for (const DrawnQuad &quad : {DrawnQuad{"irbgrnd", {0, 0}}, DrawnQuad{"irb-1", {0, 0}}, DrawnQuad{"irt09r", {483, 39}}, DrawnQuad{"irt09b", {483, 39}},
+                                  DrawnQuad{"irt10r", {483, 91}}, DrawnQuad{"irt10b", {483, 91}}})
+        EXPECT_TRUE(drawnQuads.contains(quad)) << quad.texture;
+    EXPECT_FALSE(drawnQuads.contains([](const DrawnQuad &quad) {
+        return quad.texture == "sbmap" || quad.texture == "mapbordr" || quad.texture.starts_with("zoom") || quad.texture.starts_with("zoot") || quad.texture.starts_with("tab");
+    }));
+    const std::string &mapName = pMapTable->pInfos[engine->_currentLoadedMapId].name;
+    EXPECT_TRUE(titleLines.flatten().contains([&](const DrawnLine &line) { return line.text == mapName && line.position.y == 45; }));
+    EXPECT_TRUE(drawn.flatten().contains([](const DrawnText &text) { return text.position == Pointi(220, 460); })); // The party's coordinates.
+}
+
+GAME_TEST(MM8BooksAndNotes, MapCompassScrollsByNativeSteps) {
+    // The map book's compass scrolls the view one step north, south, east and west, and lights up where MM8 draws it.
+    createClassProfileHero(game);
+    auto center = tapes.custom([] { return Pointi(viewparams->sViewCenterX, viewparams->sViewCenterY); });
+    auto quads = tapes.hudQuads();
+    test.startTaping();
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_M);
+    game.tick();
+    game.pressGuiButton("MapBook_ZoomIn"); // At the widest zoom the whole map fits and there is nothing to scroll.
+    game.tick();
+    game.hoverGuiButton("MapBook_North");
+    game.tick();
+    for (std::string_view button : {"MapBook_North", "MapBook_South", "MapBook_East", "MapBook_West"}) {
+        game.pressGuiButton(button);
+        game.tick();
+    }
+    game.pressGuiButton("MapBook_Close");
+    game.tick();
+
+    const auto steps = center.adjacentDeltas();
+    ASSERT_GE(steps.size(), 4u);
+    EXPECT_EQ(std::vector<Pointi>(steps.end() - 4, steps.end()), std::vector<Pointi>({{0, 512}, {0, -512}, {512, 0}, {-512, 0}}));
+    const auto drawnQuads = quads.flatten();
+    for (const DrawnQuad &quad : {DrawnQuad{"irb-1_nh", {122, 14}}, DrawnQuad{"irb-1_nd", {122, 14}}, DrawnQuad{"irb-1_sd", {122, 75}},
+                                  DrawnQuad{"irb-1_ed", {155, 45}}, DrawnQuad{"irb-1_wd", {90, 45}}})
+        EXPECT_TRUE(drawnQuads.contains(quad)) << quad.texture;
+    EXPECT_TRUE(quads.contains([](const AccessibleVector<DrawnQuad> &frame) {
+        return frame.contains(DrawnQuad{"irb-1", {0, 0}}) && !frame.contains([](const DrawnQuad &quad) { return quad.texture.starts_with("irb-1_"); });
+    }));
 }

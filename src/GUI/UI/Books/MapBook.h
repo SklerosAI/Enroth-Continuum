@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string>
 
 #include "GUI/UI/UIBooks.h"
@@ -11,4 +12,8 @@ struct GUIWindow_MapBook : public GUIWindow_Book {
     virtual ~GUIWindow_MapBook() {}
 
     virtual void Update() override;
+
+ private:
+    GraphicsImage *_mm8Header = nullptr;
+    std::array<GUIButton *, 6> _mm8Buttons = {};
 };

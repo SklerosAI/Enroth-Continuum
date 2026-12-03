@@ -36,6 +36,7 @@ static constexpr MonsterId MM8_MONSTER_DIRE_WOLF_YEARLING = static_cast<MonsterI
 static constexpr MonsterId MM8_MONSTER_CYCLOPS = static_cast<MonsterId>(91);
 static constexpr MonsterId MM8_MONSTER_DANCING_LIGHT = static_cast<MonsterId>(97); // The Wisp an Expert caster summons.
 static constexpr MonsterId MM8_MONSTER_HUMAN_PEASANT = static_cast<MonsterId>(166);
+static constexpr MonsterId MM8_MONSTER_BOULDER = static_cast<MonsterId>(142); // Malevolent Boulder, Normal AI.
 static constexpr MonsterId MM8_MONSTER_PIRATE = static_cast<MonsterId>(181); // Dagger Wound's pirates, a family apart from the Regnans.
 
 static void enterEmptyPlane(EngineController &game) {
@@ -421,4 +422,30 @@ GAME_TEST(MM8ActorAI, ReturningCalmsAStruckVillager) {
 
     EXPECT_EQ(villagerAggressorTape, tape(false, true, false));
     EXPECT_EQ(pirateAggressorTape, tape(true));
+}
+
+GAME_TEST(MM8ActorAI, HurtBoulderHoldsItsGround) {
+    // Malevolent Boulders walked, fled and gave chase like any monster. A badly hurt Boulder stays where it is while a
+    // lizardman soldier as badly hurt runs off.
+    enterEmptyPlane(game);
+    const int boulder = game.spawnMonster(aside(1500, 600), MM8_MONSTER_BOULDER)->id;
+    const int soldier = game.spawnMonster(aside(1500, -600), MM8_MONSTER_LIZARDMAN_SOLDIER)->id;
+    for (int actor : {boulder, soldier})
+        pActors[actor].hp = 1; // Below the fifth of full health where a Normal monster flees.
+    const auto distance = [](int actor) { return static_cast<int>((pActors[actor].pos - pParty->pos).xy().length()); };
+    auto boulderStateTape = actorTapes.aiState(boulder);
+    auto soldierStateTape = actorTapes.aiState(soldier);
+    auto boulderDistanceTape = tapes.custom([=] { return distance(boulder); });
+    auto soldierDistanceTape = tapes.custom([=] { return distance(soldier); });
+    test.startTaping();
+
+    game.tick();
+    for (int frame = 0; frame < 300 && std::abs(soldierDistanceTape.delta()) < 256; frame++)
+        game.tick(); // The soldier runs off.
+
+    EXPECT_CONTAINS(soldierStateTape, Fleeing);
+    EXPECT_GT(soldierDistanceTape.delta(), 0);
+    EXPECT_MISSES(boulderStateTape, Fleeing);
+    EXPECT_MISSES(boulderStateTape, Pursuing);
+    EXPECT_EQ(boulderDistanceTape.delta(), 0);
 }

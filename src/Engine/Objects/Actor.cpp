@@ -278,6 +278,17 @@ static bool isUnimplementedMonsterSpell(SpellId spell) {
     return spell == SPELL_AIR_IMPLOSION || spell == SPELL_EARTH_MASS_DISTORTION;
 }
 
+/**
+ * @param monsterId                     Monster to check.
+ * @return                              Whether the monster can neither walk nor be knocked back, as MM7's treants and
+ *                                      MM8's Malevolent Boulders.
+ */
+static bool isImmobile(MonsterId monsterId) {
+    if (engine->gameTitle() == GameTitle::MM8) // MM8.exe 0x4370AB, the immobile case of BelongsToSupertype.
+        return std::to_underlying(monsterId) >= 142 && std::to_underlying(monsterId) <= 144;
+    return supertypeForMonsterId(monsterId) == MONSTER_SUPERTYPE_TREANT;
+}
+
 //----- (00404AC7) --------------------------------------------------------
 void Actor::AI_SpellAttack(unsigned int uActorID, AIDirection *pDir,
                            SpellId uSpellID, ActorAbility a4, CombinedSkillValue uSkillMastery) {
@@ -1757,7 +1768,7 @@ void Actor::AI_RandomMove(unsigned int uActor_id, Pid uTarget_id,
         absx = absy + (absx / 2);
     else
         absx = absx + absy / 2;
-    if (supertypeForMonsterId(pActors[uActor_id].monsterInfo.id) == MONSTER_SUPERTYPE_TREANT) {
+    if (isImmobile(pActors[uActor_id].monsterInfo.id)) {
         if (!uActionLength) uActionLength = 256_ticks;
         Actor::AI_StandOrBored(uActor_id, Pid(OBJECT_Character, 0), uActionLength,
                                &doNotInitializeBecauseShouldBeRandom);
@@ -2103,7 +2114,7 @@ void Actor::AI_Pursue1(unsigned int uActorID, Pid a2, signed int arg0,
     } else {
         v10 = pDir;
     }
-    if (supertypeForMonsterId(v7->monsterInfo.id) == MONSTER_SUPERTYPE_TREANT) {
+    if (isImmobile(v7->monsterInfo.id)) {
         if (!uActionLength) uActionLength = 256_ticks;
         Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, v10);
         return;
@@ -2153,7 +2164,7 @@ void Actor::AI_Flee(unsigned int uActorID, Pid sTargetPid,
         v13 = &v10;
         const float partyDistance = engine->gameTitle() == GameTitle::MM7
             ? static_cast<int>(v13->uDistance) : v13->uDistance; // MM7-Rel.exe 0x402A09 reads an integer direction distance.
-        if (supertypeForMonsterId(v5->monsterInfo.id) == MONSTER_SUPERTYPE_TREANT ||
+        if (isImmobile(v5->monsterInfo.id) ||
             sTargetPid.type() == OBJECT_Actor && partyDistance < meleeRange) {
             if (!uActionLength) uActionLength = 256_ticks;
             Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, v13);
@@ -2206,7 +2217,7 @@ void Actor::AI_Pursue2(unsigned int uActorID, Pid a2,
         Actor::GetDirectionInfo(v8, a2, &a3, v6);
         v10 = &a3;
     }
-    if (supertypeForMonsterId(v7->monsterInfo.id) == MONSTER_SUPERTYPE_TREANT) {
+    if (isImmobile(v7->monsterInfo.id)) {
         if (!uActionLength) uActionLength = 256_ticks;
         Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, v10);
         return;
@@ -2260,7 +2271,7 @@ void Actor::AI_Pursue3(unsigned int uActorID, Pid a2,
         Actor::GetDirectionInfo(v7, a2, &a3, v5);
         a4 = &a3;
     }
-    if (supertypeForMonsterId(v6->monsterInfo.id) == MONSTER_SUPERTYPE_TREANT) {
+    if (isImmobile(v6->monsterInfo.id)) {
         if (!uActionLength) uActionLength = 256_ticks;
         return Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, a4);
     }
@@ -2646,7 +2657,7 @@ void Actor::ActorDamageFromMonster(Pid attacker_id,
                     pushDistance =
                         20 * finalDmg / pActors[actor_id].monsterInfo.hp;
                     if (pushDistance > 10) pushDistance = 10;
-                    if (supertypeForMonsterId(pActors[actor_id].monsterInfo.id) != MONSTER_SUPERTYPE_TREANT) {
+                    if (!isImmobile(pActors[actor_id].monsterInfo.id)) {
                         pActors[actor_id].velocity = 50 * pushDistance * pVelocity;
                     }
                     Actor::AddOnDamageOverlay(actor_id, 1, finalDmg);
@@ -3613,7 +3624,7 @@ int Actor::DamageMonsterFromParty(Pid a1, unsigned int uActorID_Monster, const V
         }
     }
     if (knockbackValue > 10) knockbackValue = 10;
-    if (supertypeForMonsterId(pMonster->monsterInfo.id) != MONSTER_SUPERTYPE_TREANT) {
+    if (!isImmobile(pMonster->monsterInfo.id)) {
         pMonster->velocity = 50 * knockbackValue * pVelocity;
     }
     Actor::AddOnDamageOverlay(uActorID_Monster, 1, v61);
@@ -5087,7 +5098,7 @@ void ItemDamageFromActor(Pid uObjID, unsigned int uActorID, const Vec3f &pVeloci
                     int knockback = 20 * damage / (signed int)pActors[uActorID].monsterInfo.hp;
                     if (knockback > 10)
                         knockback = 10;
-                    if (supertypeForMonsterId(pActors[uActorID].monsterInfo.id) != MONSTER_SUPERTYPE_TREANT) {
+                    if (!isImmobile(pActors[uActorID].monsterInfo.id)) {
                         pActors[uActorID].velocity = 50 * knockback * pVelocity;
                     }
                     Actor::AddOnDamageOverlay(uActorID, 1, damage);

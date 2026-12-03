@@ -2087,9 +2087,13 @@ static void prepareRestoredMM8OutdoorDecorations() {
         const auto *definition = pDecorationTable->decoration(decor.uDecorationDescID);
         if (definition->uSoundID != SOUND_Invalid)
             decorationsWithSound.push_back(i);
-        // eventVarId is derived from authored order. Saved visibility and every other flag remain authoritative.
-        if (!decor.uEventID && decor.IsInteractive() && eventVariable < 124)
-            decor.eventVarId = eventVariable++;
+        // Native 0x48041D applies zero-state invisibility after loading the saved decoration flags.
+        if (!decor.uEventID && decor.IsInteractive() && eventVariable < 124) {
+            decor.eventVarId = eventVariable;
+            if (!engine->_persistentVariables.decorVars[eventVariable])
+                decor.uFlags |= LEVEL_DECORATION_INVISIBLE;
+            eventVariable++;
+        }
     }
 }
 

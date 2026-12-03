@@ -1,4 +1,5 @@
 #include <array>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -7,9 +8,11 @@
 #include "Testing/Game/GameTest.h"
 #include "MM8EnvironmentTestHelpers.h"
 #include "MM8ProfileTestHelpers.h"
+#include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/MM8/MM8SessionFile.h"
 #include "Engine/MM8/MM8SessionProfile.h"
@@ -148,10 +151,13 @@ GAME_TEST(MM8EnvironmentEventsProfile, DISABLED_WriteProfile) {
     clickDecoration(game, beacon);
     test.stopTaping();
 
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, mightBarrel).at(0));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_MAP, luckWell).at(0));
-    EXPECT_MISSES(statusTape, statusTexts(EVT_SOURCE_GLOBAL, contest).at(0));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, contest).at(1));
+    const std::string barrelText = statusTexts(EVT_SOURCE_GLOBAL, mightBarrel).at(0);
+    const std::string wellText = statusTexts(EVT_SOURCE_MAP, luckWell).at(0);
+    const auto contestTexts = statusTexts(EVT_SOURCE_GLOBAL, contest);
+    EXPECT_CONTAINS(statusTape, barrelText);
+    EXPECT_CONTAINS(statusTape, wellText);
+    EXPECT_MISSES(statusTape, contestTexts.at(0));
+    EXPECT_CONTAINS(statusTape, contestTexts.at(1));
     EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
     EXPECT_FALSE(isHidden(barrel));
     EXPECT_EQ(liveReceipt(), expected);
@@ -229,5 +235,75 @@ GAME_TEST(MM8EnvironmentEventsProfile, DISABLED_VerifyRetainedProfile) {
     EXPECT_TRUE(isHidden(barrel));
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());
+    EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
+}
+
+// The same declared camera is used by the optional RAM fixture and the ordinary retained-profile view.
+static void aimAtProfileBarrel(EngineController &game, int barrel) {
+    const Vec3f target = pLevelDecorations[barrel].vPosition + Vec3f(0, 0, 40);
+    const Vec3f stand = pLevelDecorations[barrel].vPosition + Vec3f(-350, 0, 0);
+    const Vec3f delta = target - stand - Vec3f(0, 0, pParty->eyeLevel);
+    const int pitch = std::clamp<int>(std::lround(std::atan2(delta.z, delta.xy().length()) * 180 / std::numbers::pi), -40, 40);
+    game.teleportTo(engine->_currentLoadedMapId, stand, 0, pitch);
+    game.moveMouse({620, 460});
+    game.tick();
+}
+
+static std::vector<std::pair<std::string, std::string>> environmentCaptureSaveBytes() {
+    std::vector<std::pair<std::string, std::string>> result;
+    for (std::string_view name : {"save000.mm8", "save000.mm8.bak", "autosave.mm8", "autosave.mm8.bak",
+                                 "quicksave0.mm8", "quicksave0.mm8.bak", "quicksave1.mm8", "quicksave1.mm8.bak"}) {
+        const std::string path = fmt::format("saves/{}", name);
+        if (ufs->exists(path))
+            result.emplace_back(path, std::string(ufs->read(path).str()));
+    }
+    return result;
+}
+
+static const char *environmentCapturePath() {
+    if (window->isVisible() || window->grabsMouse() || dynamic_cast<NullRenderer *>(render))
+        throw Exception("Environment capture requires the hidden non-grabbing offscreen renderer");
+    const char *path = std::getenv("MM8_ENVIRONMENT_CAPTURE_PATH");
+    if (!path || !isOffscreenCapturePath(path))
+        throw Exception("Environment capture needs a guarded normalized PNG destination");
+    return path;
+}
+
+GAME_TEST(MM8EnvironmentEvents, DISABLED_CaptureNativeFullBarrel) {
+    // Independent RAM-only view fixture, not a rewrite or reconstruction of the retained profile.
+    const char *path = environmentCapturePath();
+    ASSERT_FALSE(mm8::startupSessionProfile());
+    createClassProfileHero(game);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    const int barrel = barrelOnTheTempleIsland();
+    engine->_persistentVariables.decorVars[pLevelDecorations[barrel].eventVarId] = decorationEventState(mightBarrel);
+    pLevelDecorations[barrel].uFlags &= ~LEVEL_DECORATION_INVISIBLE;
+    EXPECT_EQ(decorationEvent(barrel), mightBarrel);
+    EXPECT_FALSE(isHidden(barrel));
+    aimAtProfileBarrel(game, barrel);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+    EXPECT_EQ(decorationEvent(barrel), mightBarrel);
+    EXPECT_FALSE(isHidden(barrel));
+}
+
+GAME_TEST(MM8EnvironmentEventsProfile, DISABLED_CaptureRetainedProfile) {
+    // The ordinary quicksave restores the native invisible spent barrel. Camera changes never click it or save.
+    const char *path = environmentCapturePath();
+    ASSERT_TRUE(mm8::startupSessionProfile());
+    const auto saves = environmentCaptureSaveBytes();
+    const EnvironmentReceipt expected = withObeliskClue(savedReceipt("save000.mm8"));
+    EXPECT_EQ(savedReceipt("quicksave0.mm8"), expected);
+    loadClassProfile(game, "quicksave0.mm8");
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    EXPECT_EQ(liveReceipt(), expected);
+    const int barrel = barrelOnTheTempleIsland();
+    EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
+    EXPECT_TRUE(isHidden(barrel));
+    aimAtProfileBarrel(game, barrel);
+    writeOffscreenCapture(path, drawOffscreenGameFrame(game));
+    EXPECT_EQ(liveReceipt(), expected);
+    EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
+    EXPECT_TRUE(isHidden(barrel));
+    EXPECT_EQ(environmentCaptureSaveBytes(), saves);
     EXPECT_FALSE(ufs->exists("saves/quicksave1.mm8"));
 }

@@ -149,8 +149,10 @@ static constexpr std::array<std::string_view, 3> mm8ChestProfileFilters = {
     mm8ChestProfileWriteFilter, "MM8ChestProfile.DISABLED_ContinueProfile", "MM8ChestProfile.DISABLED_VerifyRetainedProfile",
 };
 static constexpr std::string_view mm8EnvironmentProfileWriteFilter = "MM8EnvironmentEventsProfile.DISABLED_WriteProfile";
-static constexpr std::array<std::string_view, 3> mm8EnvironmentProfileFilters = {
+static constexpr std::string_view mm8EnvironmentProfileCaptureFilter = "MM8EnvironmentEventsProfile.DISABLED_CaptureRetainedProfile";
+static constexpr std::array<std::string_view, 4> mm8EnvironmentProfileFilters = {
     mm8EnvironmentProfileWriteFilter, "MM8EnvironmentEventsProfile.DISABLED_ContinueProfile", "MM8EnvironmentEventsProfile.DISABLED_VerifyRetainedProfile",
+    mm8EnvironmentProfileCaptureFilter,
 };
 static constexpr std::string_view mm8BountyProfileWriteFilter = "MM8BountyProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8BountyProfileReadFilter = "MM8BountyProfile.DISABLED_ReloadProfile";
@@ -389,6 +391,8 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8ChestTransactions.DISABLED_CaptureNativeChest" ||
                filter == mm8PartyDeathProfileCaptureFilter ||
                filter == mm8MagicGuildProfileCaptureFilter ||
+               filter == mm8EnvironmentProfileCaptureFilter ||
+               filter == "MM8EnvironmentEvents.DISABLED_CaptureNativeFullBarrel" ||
                filter == "MM8Taverns.DISABLED_NativeRoomClockCapture" ||
                filter == "MM8Taverns.DISABLED_FoodPurchaseCapture" ||
                filter == "MM8Transport.DISABLED_PaidDepartureCapture" ||
@@ -711,7 +715,8 @@ int platformMain(int argc, char **argv) {
         const bool questionMm8Profile = std::ranges::find(mm8QuestionProfileFilters, filter) != mm8QuestionProfileFilters.end();
         const bool appearanceMm8Profile = std::ranges::find(mm8AppearanceProfileFilters, filter) != mm8AppearanceProfileFilters.end();
         const bool profileCapture = filter == mm8AppearanceProfileCaptureFilter || filter == mm8CustomProfileCaptureFilter ||
-            filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter;
+            filter == mm8PartyDeathProfileCaptureFilter || filter == mm8MagicGuildProfileCaptureFilter ||
+            filter == mm8EnvironmentProfileCaptureFilter;
         const bool customMm8Profile = filter == mm8CustomProfileWriteFilter || filter == mm8CustomProfileReadFilter ||
             filter == mm8CustomProfileVerifyFilter || filter == mm8CustomProfileCaptureFilter || admissionMm8Profile || classMm8Profile ||
             scopedPromotionMm8Profile || classPackMm8Profile || appearanceMm8Profile;

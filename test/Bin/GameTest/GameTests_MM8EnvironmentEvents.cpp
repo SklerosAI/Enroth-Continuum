@@ -56,7 +56,9 @@ static void createHero(EngineController &game) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    game.tick(2);
+    game.tick(12);
+    game.goToGame();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 
 static void useEventFace(EngineController &game, int eventId) {
@@ -68,10 +70,16 @@ static void useEventFace(EngineController &game, int eventId) {
             continue;
         const Vec3f center = face.boundingBox.center();
         const Vec2f normal = face.facePlane.normal.xy() / face.facePlane.normal.xy().length();
-        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, face.boundingBox.z1 + 1);
+        const auto &vertices = indoor ? pIndoor->vertices : pOutdoor->vertices;
+        float floor = center.z;
+        for (int vertex : face.vertexIds)
+            floor = std::min(floor, vertices[vertex].z);
+        const Vec3f stand(center.x + normal.x * 150, center.y + normal.y * 150, floor + 1);
         if (indoor && pIndoor->GetSector(stand) == 0)
             continue; // The face stands against a wall on this side.
+        pParty->velocity = Vec3f();
         game.teleportTo(engine->_currentLoadedMapId, stand, std::lround(std::atan2(-normal.y, -normal.x) * 180 / std::numbers::pi));
+        pParty->velocity = Vec3f();
         game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
         game.tick();
         return;
@@ -145,7 +153,8 @@ GAME_TEST(MM8EnvironmentEvents, CauldronRaisesOneResistanceOnceThenStaysEmpty) {
     }
     EXPECT_EQ(cauldronTape, tape(fullCauldron, emptyCauldron));
     EXPECT_EQ(autonoteTape, tape(false, true));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, fullCauldron).at(0));
+    const std::string fullCauldronText = statusTexts(EVT_SOURCE_GLOBAL, fullCauldron).at(0);
+    EXPECT_CONTAINS(statusTape, fullCauldronText);
     EXPECT_EQ(statusTape.back(), statusTexts(EVT_SOURCE_GLOBAL, emptyCauldron).at(0));
 }
 
@@ -197,8 +206,10 @@ GAME_TEST(MM8EnvironmentEvents, EmptiedBarrelIsGoneAfterTheMapIsLeftAndEnteredAg
         }
     }
     EXPECT_EQ(autonoteTape, tape(false, true));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, fullBarrel).at(0));
-    EXPECT_CONTAINS(statusTape, statusTexts(EVT_SOURCE_GLOBAL, emptyBarrel).at(0));
+    const std::string fullBarrelText = statusTexts(EVT_SOURCE_GLOBAL, fullBarrel).at(0);
+    const std::string emptyBarrelText = statusTexts(EVT_SOURCE_GLOBAL, emptyBarrel).at(0);
+    EXPECT_CONTAINS(statusTape, fullBarrelText);
+    EXPECT_CONTAINS(statusTape, emptyBarrelText);
     EXPECT_EQ(decorationEvent(barrel), emptyBarrel);
 }
 
@@ -212,6 +223,7 @@ GAME_TEST(MM8EnvironmentEvents, LuckWellAddsTwoUntilBaseLuckReachesSixteen) {
     auto luckTape = charTapes.custom(0, [](const Character &character) { return character._stats[ATTRIBUTE_LUCK]; });
     auto autonoteTape = tapes.custom([=] { return pParty->hasAutonote(autonote); });
     auto statusTape = tapes.statusBar();
+    auto messages = tapes.uiMessages();
     test.startTaping();
     game.tick();
     clickEventFace(game, luckWell);
@@ -220,6 +232,7 @@ GAME_TEST(MM8EnvironmentEvents, LuckWellAddsTwoUntilBaseLuckReachesSixteen) {
 
     const std::vector<std::string> texts = statusTexts(EVT_SOURCE_MAP, luckWell);
     ASSERT_EQ(texts.size(), 2); // The gain, then the refusal.
+    EXPECT_EQ(std::ranges::count(messages.flatten(), UIMSG_MouseLeftClickInScreen), 2);
     EXPECT_EQ(luckTape, tape(14, 16));
     EXPECT_EQ(autonoteTape, tape(false, true));
     EXPECT_CONTAINS(statusTape, texts[0]);
@@ -312,7 +325,7 @@ GAME_TEST(MM8EnvironmentEvents, BeaconContestRefusesBelowTwentyFiveAndPaysOnce) 
 }
 
 GAME_TEST(MM8EnvironmentEvents, PedestalCastsFireResistanceOnEveryClick) {
-    // The magic pedestal on Dagger Wound Island casts Fire Resistance on the party at master rank, and it isn't used
+    // The magic pedestal on Dagger Wound Island casts Fire Resistance on the party at Grandmaster level five, and it isn't used
     // up, a second click casts it again.
     createHero(game);
     constexpr int fireResistancePedestal = 536;
@@ -325,15 +338,26 @@ GAME_TEST(MM8EnvironmentEvents, PedestalCastsFireResistanceOnEveryClick) {
     auto pedestalTape = tapes.custom([=] { return decorationEvent(pedestal); });
     test.startTaping();
     game.tick();
+    const Time beforeFirst = pParty->GetPlayingTime();
     clickDecoration(game, pedestal);
+    const Time afterFirst = pParty->GetPlayingTime();
+    const Time firstExpiry = pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE].expireTime;
+    const Time beforeSecond = pParty->GetPlayingTime();
     clickDecoration(game, pedestal);
+    const Time afterSecond = pParty->GetPlayingTime();
     test.stopTaping();
 
     const SpellBuff &buff = pParty->pPartyBuffs[PARTY_BUFF_RESIST_FIRE];
     EXPECT_EQ(activeTape, tape(false, true));
     EXPECT_EQ(expiryTape.size(), 3); // None, the first cast, the later second cast.
-    EXPECT_EQ(buff.skillMastery, MASTERY_MASTER);
-    EXPECT_GT(buff.power, 0);
+    EXPECT_EQ(buff.skillMastery, MASTERY_GRANDMASTER);
+    EXPECT_EQ(buff.power, 20);
+    EXPECT_EQ(resistanceTape.delta(), 20);
+    EXPECT_GE(firstExpiry, beforeFirst + Duration::fromHours(5));
+    EXPECT_LE(firstExpiry, afterFirst + Duration::fromHours(5));
+    EXPECT_GE(buff.expireTime, beforeSecond + Duration::fromHours(5));
+    EXPECT_LE(buff.expireTime, afterSecond + Duration::fromHours(5));
+    EXPECT_GT(buff.expireTime, firstExpiry);
     EXPECT_EQ(resistanceTape.delta(), buff.power);
     EXPECT_EQ(pedestalTape, tape(fireResistancePedestal));
 }

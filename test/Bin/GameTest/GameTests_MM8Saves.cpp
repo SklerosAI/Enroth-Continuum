@@ -27,6 +27,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
@@ -890,6 +891,36 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             pParty->recordArtifactAcquisition(ring);
             EXPECT_TRUE(pParty->warlordRingClaimed);
             pParty->uNumGold = 12345;
+            struct VisibilityFixture {
+                size_t decoration;
+                int slot;
+                LevelDecorationFlags saved;
+                LevelDecorationFlags restored;
+            };
+            std::vector<VisibilityFixture> visibility;
+            if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR) {
+                int slot = 0;
+                for (size_t index = 0; index < pLevelDecorations.size(); ++index) {
+                    auto &decor = pLevelDecorations[index];
+                    if (decor.uEventID || !decor.IsInteractive() || slot >= 124)
+                        continue;
+                    if (visibility.size() < 4) {
+                        const size_t which = visibility.size();
+                        const bool zero = which % 2 == 0;
+                        decor.uFlags |= LEVEL_DECORATION_VISIBLE_ON_MAP;
+                        decor.uFlags &= ~LEVEL_DECORATION_INVISIBLE;
+                        if (which >= 2)
+                            decor.uFlags |= LEVEL_DECORATION_INVISIBLE;
+                        engine->_persistentVariables.decorVars[slot] = zero ? 0 : decorationEventState(269);
+                        auto restored = decor.uFlags;
+                        if (zero)
+                            restored |= LEVEL_DECORATION_INVISIBLE;
+                        visibility.push_back({index, slot, decor.uFlags, restored});
+                    }
+                    ++slot;
+                }
+                ASSERT_EQ(visibility.size(), 4);
+            }
             const auto rng = application->component<EngineRandomComponent>()->captureGameplayState();
             const auto maps = captureMM8MapDeltas(pParty->GetPlayingTime());
             const auto dates = snapshotMM8DateSchedule();
@@ -899,6 +930,21 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
             Blob bytes;
             serialize(packet, &bytes);
             const MM8StagedSession expected(bytes, resources);
+            if (!expected.indoors()) {
+                for (const auto &entry : visibility) {
+                    EXPECT_EQ(expected.outdoorDelta()->decorationFlags.at(entry.decoration), std::to_underlying(entry.saved));
+                    EXPECT_EQ(expected.outdoorDelta()->eventVariables.decorVars[entry.slot],
+                              engine->_persistentVariables.decorVars[entry.slot]);
+                }
+                Blob rawDelta;
+                serialize(*expected.outdoorDelta(), &rawDelta);
+                OutdoorDelta_MM8 decoded;
+                deserialize(rawDelta, &decoded, tags::context(static_cast<const OutdoorLocation_MM7 &>(*expected.outdoorBase())));
+                EXPECT_EQ(decoded.decorationFlags, expected.outdoorDelta()->decorationFlags);
+                Blob recoded;
+                serialize(decoded, &recoded);
+                EXPECT_EQ(recoded.str(), rawDelta.str());
+            }
             EXPECT_EQ(expected.party().arenaState, ARENA_STATE_FIGHTING);
             EXPECT_EQ(expected.party().arenaLevel, ARENA_LEVEL_LORD);
             EXPECT_EQ(expected.party().armageddon_timer, 256_ticks);
@@ -977,6 +1023,12 @@ GAME_TEST(MM8Saves, RestoredWorldPreservesSavedOwnersWithoutGeneration) {
                 EXPECT_THROW(retainMM8ImportedSessionBacking(*pParty), Exception);
                 EXPECT_THROW(retainMM8NewSessionBacking(*pParty), Exception);
                 EXPECT_EQ(application->component<EngineRandomComponent>()->captureGameplayState(), rng);
+                for (const auto &entry : visibility) {
+                    EXPECT_EQ(pLevelDecorations.at(entry.decoration).eventVarId, entry.slot);
+                    EXPECT_EQ(std::to_underlying(pLevelDecorations.at(entry.decoration).uFlags), std::to_underlying(entry.restored));
+                    EXPECT_EQ(engine->_persistentVariables.decorVars[entry.slot],
+                              expected.outdoorDelta()->eventVariables.decorVars[entry.slot]);
+                }
                 grng->random(1000000);
                 afterCheckpoint = application->component<EngineRandomComponent>()->captureGameplayState();
                 checkpointSeen = true;

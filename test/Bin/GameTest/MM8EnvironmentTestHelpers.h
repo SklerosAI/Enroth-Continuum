@@ -10,6 +10,7 @@
 #include "Engine/Components/Control/EngineController.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "GUI/GUIMessageQueue.h"
 #include "Engine/Evt/EvtEnums.h"
 #include "Engine/Evt/EvtInstruction.h"
 #include "Engine/Evt/EvtProgram.h"
@@ -63,7 +64,8 @@ inline void clickDecoration(EngineController &game, int decoration) {
             continue; // Something stands between the party and the decoration on this side.
         }
         game.pressAndReleaseButton(BUTTON_LEFT);
-        game.tick();
+        game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
+        ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
         return;
     }
     throw Exception("Decoration {} can't be clicked from any side", decoration);
@@ -86,27 +88,32 @@ inline void clickEventFace(EngineController &game, int eventId) {
     }
     for (int faceId : faceIds) {
         const Vec3f target = pOutdoor->faces[faceId].boundingBox.center();
-        for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
-            Vec3f stand(target.x, target.y, low.z + 1);
-            if (side.x != 0)
-                stand.x = (side.x < 0 ? low.x : high.x) + side.x * 100;
-            else
-                stand.y = (side.y < 0 ? low.y : high.y) + side.y * 100;
-            const Vec2f delta = target.xy() - stand.xy();
-            const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
-            const int pitch = std::clamp<int>(std::lround(std::atan2(target.z - stand.z - pParty->eyeLevel, delta.length()) *
-                180 / std::numbers::pi), -40, 40);
-            game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
-            try {
-                game.pointMouseAtFace(faceId);
-            } catch (const Exception &) {
-                continue; // The face is hidden from this side.
+        for (int distance : {100, 180, 250, 320}) {
+            for (Vec2f side : {Vec2f(-1, 0), Vec2f(1, 0), Vec2f(0, -1), Vec2f(0, 1)}) {
+                Vec3f stand(target.x, target.y, low.z + 1);
+                if (side.x != 0)
+                    stand.x = (side.x < 0 ? low.x : high.x) + side.x * distance;
+                else
+                    stand.y = (side.y < 0 ? low.y : high.y) + side.y * distance;
+                const Vec2f delta = target.xy() - stand.xy();
+                const int yaw = std::lround(std::atan2(delta.y, delta.x) * 180 / std::numbers::pi);
+                const int pitch = std::clamp<int>(std::lround(std::atan2(target.z - stand.z - pParty->eyeLevel, delta.length()) *
+                    180 / std::numbers::pi), -40, 40);
+                pParty->velocity = Vec3f();
+                game.teleportTo(engine->_currentLoadedMapId, stand, yaw, pitch);
+                pParty->velocity = Vec3f();
+                try {
+                    game.pointMouseAtFace(faceId);
+                } catch (const Exception &) {
+                    continue; // The face is hidden from this side.
+                }
+                if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
+                    continue; // The face is visible but out of reach.
+                game.pressAndReleaseButton(BUTTON_LEFT);
+                game.tick(2); // Observe settled interaction feedback before the caller reads its tapes.
+                ASSERT_FALSE(engine->_messageQueue->hasPendingForSave());
+                return;
             }
-            if (engine->PickMouseForInteraction().pid != Pid::face(faceId))
-                continue; // The face is visible but out of reach.
-            game.pressAndReleaseButton(BUTTON_LEFT);
-            game.tick();
-            return;
         }
     }
     throw Exception("No face of event {} can be clicked", eventId);

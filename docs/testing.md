@@ -80,16 +80,19 @@ and an exact-suite filter.
 Focused filters allow exact suite names and wildcard case names, without exclusions or wildcard suite names.
 
 A selection runs in one configuration. The runner removes inherited test settings (`ENROTH_MM6_*`, `ENROTH_MM7_*`,
-`ENROTH_MM8_*`, `ENROTH_MINOTAUR_*`, `MM6_*`, `MM7_*`, `MM8_*`, `EC_MM*_*` and the data-path variables), then applies
-the selection's own `env` object. `env` accepts only names in that namespace. Data paths still come from the
-`--mm*-data` options. Run the same tests with a mod or reference setting on and off as two selections with different
-`env`. Path-valued settings stay in the private plan and receipt.
+`ENROTH_MM8_*`, `ENROTH_MINOTAUR_*`, `ENROTH_CONTROLS_*`, `ARCOMAGE_*`, `MM6_*`, `MM7_*`, `MM8_*`, `EC_MM*_*` and the
+data-path variables), then applies the selection's own `env` object. `env` accepts only names in that namespace, and
+path-valued settings must be absolute. Data paths still come from the `--mm*-data` options. Run the same tests with a
+mod or reference setting on and off as two selections with different `env`. Path-valued settings stay in the private
+plan and receipt.
 
 Some regular cases skip unless a setting is on, and some need it off, so one full suite cannot run every case. A full
 selection lists each case it expects to skip in `expected_skips`, with the exact `Suite.Case` name, a `reason` and the
 `trigger` that will enable it. Wildcards are refused and focused selections cannot skip at all. The skipped set must
 match the list exactly. A case that skips without being listed fails the round, and so does a listed case that ran
-or never appeared. When the skipped case's test file or skip location is among the plan's changed paths, the same
+or never appeared. A skip is located by the longest suffix of its recorded source path that is a tracked or changed
+repository file, so binaries built in another checkout map correctly, and a skip that maps to no such file fails.
+When the skipped case's test file or skip location is among the plan's changed paths, the same
 case must pass in another selection of the plan with its setting on. Gated runtime code changed outside the test file
 is the reviewer's to cover. Exhaustive capture and equipment catalogues stay skipped with the changed
 rendering/layout/input/equipment trigger above.
@@ -132,7 +135,8 @@ deferred cases.
 
 `--reuse RECEIPT`, repeatable, lets an identical selection stand on earlier evidence instead of running again. This is
 how a round resumes after a later selection failed. A selection is reused only when an earlier entry has the same
-kind, title, filter or full suite, `env` and expected skips, passed, ran the binary with the current hash against the
+kind, title, filter or full suite, `env` and expected skips, passed, ran the same effective Google Test filter and
+the binary with the current hash against the
 current runtime source identity and data metadata, and its XML and log still have their recorded hashes and still
 pass under the current rules. The runtime source identity covers tracked and untracked files as Git would commit
 them, except `docs/`, Markdown files and the guard itself, so committing tested content or editing documentation

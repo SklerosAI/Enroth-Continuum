@@ -432,6 +432,9 @@ class GameConfig : public Config {
             "MM8 only. Aim Acid Burst, Blades, Flying Fist, Toxic Cloud and Shrapmetal from half the party's height, where they "
             "fly from, as the GrayFace patch does. In vanilla they were aimed from a third of it, so they flew over small monsters."};
 
+        Bool FixMM8FluteSound = {this, "fix_mm8_flute_sound", true,
+            "MM8 only. The Flute plays its own sound when used, as the GrayFace patch does. In vanilla it played the Heal sound."};
+
         Float SpellFailureRecoveryMod = {this, "spell_failure_recovery_mod", 0.5f, &ValidateSpellFailureRecoveryMod,
             "Recovery time modifier when spell casting ended in failure for the reason where spell cannot be cast at all in current context. "
             "Context include situation where outdoor spell is casted indoor or targeted spell is casted with no characters on screen."};

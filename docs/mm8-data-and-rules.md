@@ -352,7 +352,10 @@ index of zero or nonpositive raw grid links. Native-only events and scoped promo
 MM8's class/award/experience event reward cue is native sound ID 205, verified against the selected executable and
 sound provider. [MM8EventFeedback.h](../src/Engine/MM8/MM8EventFeedback.h) owns this title-specific identity.
 MM6/MM7 retain their existing reward ID.
-Spell presentation and other direct UI sound callers have separate policies.
+Temple healing independently selects native sound ID 135 at executable address `0x4B8186`. The title-owned
+[service cue](../src/Engine/MM8/MM8ServiceFeedback.h) and actual temple-input sound tape agree with the selected
+executable and provider. MM6/MM7 keep their existing healing identity. Spell presentation and other direct UI sound
+callers have separate policies.
 
 Native NPC topic dispatch carries copied NPC/topic identity, the actual house or street surface, map and
 resource/session/conversation generations. Visibility and selection validate that provenance. A pending PressAnyKey

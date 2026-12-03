@@ -17,6 +17,7 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Engine.h"
 #include "Engine/MM8/MM8Spells.h"
+#include "Engine/MM8/MM8ServiceFeedback.h"
 
 #include "Media/Audio/AudioPlayer.h"
 
@@ -79,7 +80,7 @@ void GUIWindow_Temple::healDialogue() {
     pParty->TakeGold(price);
     character.health = character.GetMaxHealth();
     character.mana = character.GetMaxMana();
-    pAudioPlayer->playExclusiveSound(SOUND_heal);
+    pAudioPlayer->playExclusiveSound(engine->gameTitle() == GameTitle::MM8 ? mm8::kTempleHealingSound : SOUND_heal);
     character.playReaction(SPEECH_TEMPLE_HEAL);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }
@@ -137,6 +138,10 @@ GUIWindow_Temple::GUIWindow_Temple(HouseId houseId) : GUIWindow_House(houseId) {
 }
 
 void GUIWindow_Temple::houseDialogueOptionSelected(DialogueId option) {
+    // A second queued MM8 Heal can outlive its visible option after the first transaction restores the member.
+    if (engine->gameTitle() == GameTitle::MM8 && option == DIALOGUE_TEMPLE_HEAL &&
+        (!pParty->hasActiveCharacter() || !isPlayerHealableByTemple(pParty->activeCharacter())))
+        return;
     _currentDialogue = option;
     if (IsSkillLearningDialogue(option)) {
         learnSelectedSkill(GetLearningDialogueSkill(option));

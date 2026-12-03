@@ -557,8 +557,12 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 - [ ] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
   and refusal.
 - [ ] **SERVICE-10** Verify temple cure/heal/revival/donation, bank deposit/withdrawal and tavern services.
+  First-map temple input covers every represented condition, selected-member restoration, incapacitated selection,
+  aged costs, insufficient/exact payment and stale healthy-member refusal. Its native healing cue is corrected. Wounds, onset
+  and funds remain explicit fixtures; broader venue/donation/tavern acceptance remains open.
 - [ ] **SERVICE-11** Verify resting, rooms, food/drink, transport, council, jail and authored special service
-  behavior.
+  behavior. Three paid starting-map tavern stays advance three days through input before the temple age checks.
+  Complete rest, food, transport, council and jail acceptance remains open.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact

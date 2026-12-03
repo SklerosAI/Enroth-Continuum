@@ -1296,6 +1296,26 @@ refusals, style and scoped clang-tidy pass without skips. Runtime behavior outsi
 Full native-family, registered-custom, imported-save and platform acceptance remain open. Installed apps and live
 profiles are unchanged.
 
+## Temple healing transactions
+
+MM8 temple healing now selects the original executable's healing cue through a title-owned identity. Its old
+numeric request named an ambient sound in MM8. A queued Heal for a fully healthy member is refused before changing
+the menu, leaving the other temple options usable. MM6/MM7 keep their existing cue and dialogue behavior.
+
+Input controls enter an authored starting-map temple after native delivery-quest recruitment. They verify selected
+HP/SP restoration, every represented condition's cure or revival, selection of incapacitated members and preservation
+of the other occupied member and an inactive roster record. They also cover insufficient-payment refusal, exact
+payment retry and a stale
+healthy-member request without another charge. Three paid tavern stays advance the calendar through input before
+the aged-condition transactions. Wounds, condition onset and payment balances are explicit fixtures applied in the
+paused house; neither walked travel nor natural affliction acquisition is claimed.
+
+All 451 regular MM8 tests, 1,951 unit tests, 11 MM7 controls and ten MM6 temple controls pass without skips. Style,
+changed-line clang-tidy and three inspected hidden temple frames also pass. The unfixed baseline reproduces the
+wrong cue and stale-menu failure. This verifies cue selection and attempted playback, not audible hardware output.
+Broader temple/tavern coverage and complete service acceptance remain open. Installed apps and live profiles are
+unchanged.
+
 ## Native bounty dialogue
 
 The authored bounty NPC topic now generates and displays offers, inspects existing receipts and claims rewards
@@ -1341,6 +1361,9 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Temple service](../src/GUI/UI/Houses/Temple.cpp),
+  [MM8 service feedback](../src/Engine/MM8/MM8ServiceFeedback.h),
+  [temple input and capture controls](../test/Bin/GameTest/GameTests_MM8Temple.cpp)
 - [Bounty transactions](../src/Engine/MM8/MM8Bounty.cpp),
   [input and capture controls](../test/Bin/GameTest/GameTests_MM8Bounties.cpp),
   [native party hunt](../test/Bin/GameTest/GameTests_MM8NativeHunt.cpp)

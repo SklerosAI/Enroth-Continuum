@@ -358,8 +358,10 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [ ] **ITEM-17** Verify item conservation across refused transactions and interrupted saves.
 - [ ] **ITEM-18** Investigate the authored indoor sprite that reaches no-floor item removal, establish native
   intent/reachability and close the resulting disposition.
-- [ ] **ITEM-19** Verify chest selection, opening, closing, reopening, native grids and item placement through actual
-  mouse and keyboard interactions.
+- [x] **ITEM-19** Native chest selection, opening, closing, reopening, grids and placement pass mouse and keyboard
+  input at `0ed811186`. All eight geometry rows match the original executable. First-fit/no-room controls, a hidden
+  native-border pixel check and three-process ordinary-file chest continuation pass. Trap/Telekinesis, take-all and
+  refill requirements remain separately open below.
 - [ ] **ITEM-20** Verify locked and trapped chests, Disarm Trap checks, trap damage, protection and Telekinesis
   against native rules, including failed attempts.
 - [ ] **ITEM-21** Verify taking individual items, gold and all available loot, occupied-cursor/full-inventory

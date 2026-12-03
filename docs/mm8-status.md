@@ -2,6 +2,19 @@
 
 MM8's runtime boundary, verified local data readiness and the first vanilla acceptance gate.
 
+## Completion accounting
+
+At the December 3, 2026 chest checkpoint `0ed811186`, verified requirement closure is 46 of 444 active delivery rows
+(10.4 percent). Adding the detailed GrayFace ledger gives 49 of 633 rows (7.7 percent). These denominators exclude
+fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
+convention includes foundations and gives 61 of 459 rows (13.3 percent). Keep these conventions separate.
+
+Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
+judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
+It is not measured CPU time or verified requirement coverage. Native imports, full campaign routes, required mod
+combinations and installed Mac acceptance remain substantial open work. Ready provider source earns no verified
+acceptance until its applicable checks pass.
+
 ## Arcomage source adapter
 
 Internal headless tests use the inherited minigame with MM8's native conditions, first-tavern deck access and all
@@ -376,6 +389,27 @@ completed cast, not just its animation start. Other monster spells and turn-base
 The continuing service/interface checkpoint passes 16 focused units, 58 MM8 cases, eleven MM7 controls and five MM6
 controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
 are part of this checkpoint.
+
+## Native chest transactions and canvas
+
+The chest checkpoint at `0ed811186` verifies actual picked mouse selection, keyboard opening, closing/reopening,
+item/gold transfer, geometry-full refusal, held-item first-fit placement and no-room feedback. Authored zero-amount
+native gold piles now generate their original amount and identification state. Removing only that generation block
+makes the corrected authored-chest amount test fail, and restoring it passes. Disarm item bonuses count once under
+the native formula. A granted +1 ring fixture distinguishes Expert score seven from the neighboring score-eight
+success. The placement correction setting remains respected.
+
+MM8's original background and all eight item-grid rows sit fifteen pixels below MM7. Title-selected initialization
+and drawing now preserve that difference. The hidden native frame matches 2,058 source-border pixels exactly and
+meets the HUD without the prior black gap. Placement helpers use actual face vertices, clear residual velocity and
+verify the picked target. Trap retries wait for the live effect to finish before requesting another interaction.
+
+One unit, 24 unique MM8 cases and nine MM7 controls pass without skips. The isolated gold regression also passes
+separately. Three ordinary-file processes preserve the sprung temple chest's native records, grid and flags, exact
+represented pack contents and retained save hashes across another taking and reload. Opaque pack bytes are outside
+that receipt. Scoped style and changed-line static analysis pass. This closes ITEM-19, while protection/Telekinesis,
+take-all, the full loot conservation domain and native refill behavior remain under their separate open rows.
+Installed apps and live profiles are unchanged.
 
 ## Native consumables and teacher continuation
 

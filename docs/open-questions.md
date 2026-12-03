@@ -129,6 +129,13 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **Spent outdoor decorations after session restore.** Native MM8 loads saved decoration flags and persistent bytes,
+  then hides zero-state interactive decorations in its first 124 authored slots. The restored-session helper currently
+  retains visible zero-state decorations. The prepared environmental continuation profile correctly expects a spent
+  barrel to disappear after load. Apply and verify the narrow invisible-bit normalization in
+  `prepareRestoredMM8OutdoorDecorations`, preserving other flags and exact raw snapshot serialization. The environment
+  provider and its three-process profile remain unaccepted until that correction passes.
+
 - **Inactive-zero compatibility policy.** The default empty-fixed-slot correction skips absent recipients.
   With the correction disabled, the port permits inactive retained zero to receive mutations. Independent original
   Set/Add callee inspection shows an occupied-membership guard after the dispatcher's fallback. Decide whether to

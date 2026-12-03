@@ -48,6 +48,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8PartyDeath.cpp
         GameTests_MM8PartyDeathProfile.cpp
         GameTests_MM8MagicGuildsProfile.cpp
+        GameTests_MM8BankTempleProfile.cpp
         GameTests_MM8MasteryTraining.cpp
         GameTests_MM8MasteryTeachers.cpp
         GameTests_MM8Arena.cpp

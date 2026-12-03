@@ -6,6 +6,7 @@
 
 #include "Engine/Data/SoundEnums.h"
 #include "Engine/LocalizationEnums.h"
+#include "Engine/MM8/MM8ClassFormIdentity.h"
 #include "Engine/Objects/CharacterEnums.h"
 #include "Engine/Objects/ItemEnums.h"
 #include "Engine/Spells/SpellEnums.h"
@@ -83,10 +84,11 @@ ReagentUse reagentUse(ItemId item);
 SoundId fluteSound(bool fixed);
 
 /**
- * @param classType                     Class of the member who eats the Ogre Ear.
- * @return                              MM8's reaction, `std::nullopt` for a class outside MM8's sixteen.
+ * @param identity                      Class identity of the member who eats the Ogre Ear.
+ * @return                              MM8's reaction, picked by the native wire class. A registered form reacts as
+ *                                      its native shadow.
  */
-std::optional<SpeechId> ogreEarReaction(Class classType);
+SpeechId ogreEarReaction(const ClassFormIdentity &identity);
 
 /**
  * @param month                         Zero-based month of the year.

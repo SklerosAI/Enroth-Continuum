@@ -3732,8 +3732,7 @@ static void useMM8MiscItem(Character *target, int targetIndex) {
         return;
     case mm8::MISC_ITEM_USE_OGRE_EAR:
         pParty->GiveFood(1);
-        if (std::optional<SpeechId> reaction = mm8::ogreEarReaction(target->classType))
-            target->playReaction(*reaction);
+        target->playReaction(mm8::ogreEarReaction(mm8::characterClassIdentity(*target)));
         pAudioPlayer->playUISound(INTERFACE_SOUND_EAT);
         pParty->takeHoldingItem();
         engine->_statusBar->setEvent(mm8::kOgreEarStatus);

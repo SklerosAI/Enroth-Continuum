@@ -5,7 +5,7 @@
 #include <iterator>
 #include <utility>
 
-#include "Engine/MM8/MM8Classes.h"
+#include "Engine/MM8/MM8ClassRules.h"
 #include "Engine/Objects/Character.h"
 
 namespace mm8 {
@@ -34,11 +34,10 @@ SoundId fluteSound(bool fixed) {
     return static_cast<SoundId>(fixed ? 149 : 135);
 }
 
-std::optional<SpeechId> ogreEarReaction(Class classType) {
-    const std::optional<int> native = nativeClass(classType);
-    if (!native)
-        return std::nullopt;
-    const bool monstrous = (*native >= 6 && *native <= 9) || *native >= 12; // Troll, minotaur, vampire, dragon.
+SpeechId ogreEarReaction(const ClassFormIdentity &identity) {
+    const int native = identity.nativeShadow;
+    assert(native >= 0 && native < kClassCount);
+    const bool monstrous = (native >= 6 && native <= 9) || native >= 12; // Troll, minotaur, vampire, dragon.
     return monstrous ? SPEECH_SKILL_INCREASE : SPEECH_SP_DRAINED; // MM8 reactions 14 and 41, with MM7's portraits.
 }
 

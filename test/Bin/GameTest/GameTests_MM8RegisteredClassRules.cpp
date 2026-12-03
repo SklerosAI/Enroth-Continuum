@@ -31,6 +31,7 @@
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8Skills.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
+#include "Engine/Objects/Item.h"
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Party.h"
 #include "Engine/PriceCalculator.h"
@@ -38,6 +39,7 @@
 #include "Engine/MM8/MM8PersonalBuffs.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM8DragonSpells.h"
@@ -50,6 +52,10 @@
 #include "Engine/Tables/PortraitFrameTable.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/ItemGrid.h"
+
+#include "Io/KeyboardActionMapping.h"
 
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
@@ -57,6 +63,24 @@
 
 static constexpr int registeredVersion = 9;
 static constexpr const char *registeredId = "test.forms:knight-counterexample";
+static constexpr ItemId kOgreEar = static_cast<ItemId>(653); // MM8's items.txt number.
+
+static void eatOgreEarFromThePack(EngineController &game) {
+    game.pressAndReleaseKey(keyboardActionMapping->keyFor(INPUT_ACTION_OPEN_INVENTORY));
+    game.tick(2); // The key queues the Inventory for the next frame.
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
+    const InventoryEntry ear = pParty->activeCharacter().inventory.find(kOgreEar);
+    ASSERT_TRUE(ear);
+    const Pointi cell = ear.geometry().topLeft();
+    game.pressAndReleaseButton(BUTTON_LEFT, characterInventoryGridOrigin(GameTitle::MM8) + Pointi(cell.x * 32 + 16, cell.y * 32 + 16));
+    game.tick();
+    ASSERT_EQ(pParty->pPickedItem.itemId, kOgreEar);
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(0) + Pointi(31, 40));
+    game.tick();
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
 
 static std::unique_ptr<MM8SessionResourceBundle> registeredClassProvider(bool withCatalog = true, bool zeroRankCaps = false, int merchantCap = -1) {
     const auto &native = engine->_mm8SessionResources->view();
@@ -889,4 +913,35 @@ GAME_TEST(MM8RegisteredClassRules, MerchantPriceHonorsEffectiveRankCapsAndRetain
         EXPECT_EQ(PriceCalculator::playerMerchant(&hero), cap == 0 ? 0 : 17);
         EXPECT_EQ(hero.getSkillValue(SKILL_MERCHANT), learned);
     }
+}
+
+GAME_TEST(MM8RegisteredClassRules, OgreEarReactsAsTheNativeWireShadow) {
+    // A registered class form reacts to MM8's Ogre Ear as its native wire shadow, not as its rules or its face. The
+    // provider, the forms, the Dragon shadow and the ears are fixtures.
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider();
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    Character &hero = pParty->pCharacters[0];
+    ScopeGuard restoreCharacter([&] { hero.mm8ClassForm.reset(); hero.classType = CLASS_MM8_KNIGHT; });
+    for (int i = 0; i < 2; ++i) {
+        Item ear;
+        mm8::setItemIdIntoNull(&ear, kOgreEar, std::to_underlying(ITEM_IDENTIFIED));
+        ASSERT_TRUE(hero.inventory.tryAdd(ear));
+    }
+    auto count = tapes.totalItemCount(kOgreEar);
+    auto speeches = tapes.speeches();
+    test.startTaping();
+    game.tick();
+    hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+    ASSERT_TRUE(mm8::attacksAsDragon(hero)); // Dragon attack rules on a Knight shadow.
+    eatOgreEarFromThePack(game);
+    hero.classType = CLASS_MM8_DRAGON;
+    hero.mm8ClassForm = mm8::ClassFormRef{"test.forms:grounded-dragon", registeredVersion};
+    ASSERT_FALSE(mm8::attacksAsDragon(hero)); // Weapon rules on a Dragon shadow, with the Knight's human face.
+    eatOgreEarFromThePack(game);
+    EXPECT_EQ(count, tape(2, 1, 0));
+    EXPECT_EQ(speeches.flatten(), tape(SPEECH_SP_DRAINED, SPEECH_SKILL_INCREASE));
 }

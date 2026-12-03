@@ -4,6 +4,7 @@
 
 #include "Testing/Unit/UnitTest.h"
 
+#include "Engine/MM8/MM8Classes.h"
 #include "Engine/MM8/MM8ItemUse.h"
 #include "Engine/Objects/Character.h"
 
@@ -54,9 +55,16 @@ UNIT_TEST(MM8ItemUse, OgreEarReactionDependsOnTheClassLine) {
                                classType == CLASS_MM8_MINOTAUR || classType == CLASS_MM8_MINOTAUR_LORD ||
                                classType == CLASS_MM8_VAMPIRE || classType == CLASS_MM8_NOSFERATU ||
                                classType == CLASS_MM8_DRAGON || classType == CLASS_MM8_GREAT_WYRM;
-        EXPECT_EQ(mm8::ogreEarReaction(classType), monstrous ? SPEECH_SKILL_INCREASE : SPEECH_SP_DRAINED) << std::to_underlying(classType);
+        const mm8::ClassFormIdentity identity{*mm8::nativeClass(classType), std::nullopt};
+        EXPECT_EQ(mm8::ogreEarReaction(identity), monstrous ? SPEECH_SKILL_INCREASE : SPEECH_SP_DRAINED) << std::to_underlying(classType);
     }
-    EXPECT_EQ(mm8::ogreEarReaction(CLASS_KNIGHT), std::nullopt);
+}
+
+UNIT_TEST(MM8ItemUse, OgreEarReactionFollowsARegisteredFormsNativeShadow) {
+    // A registered class form reacts to the Ogre Ear as its native wire shadow, whatever the form is.
+    const mm8::ClassFormRef form{"test.forms:ear", 1};
+    EXPECT_EQ(mm8::ogreEarReaction({*mm8::nativeClass(CLASS_MM8_KNIGHT), form}), SPEECH_SP_DRAINED);
+    EXPECT_EQ(mm8::ogreEarReaction({*mm8::nativeClass(CLASS_MM8_DRAGON), form}), SPEECH_SKILL_INCREASE);
 }
 
 UNIT_TEST(MM8ItemUse, AmuletCalendar) {

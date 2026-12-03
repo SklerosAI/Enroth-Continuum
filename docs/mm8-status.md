@@ -390,6 +390,26 @@ The continuing service/interface checkpoint passes 16 focused units, 58 MM8 case
 controls without skips. Scoped style and changed-line static analysis pass. No installed app or live profile changes
 are part of this checkpoint.
 
+## Native environmental continuation
+
+The `deafe0da9` checkpoint restores MM8's original spent-decoration rule. After loading saved flags and persistent
+bytes, the first 124 interactive event-zero slots gain the invisible bit when their state is zero. Other saved bits
+remain unchanged. The raw delta codec still preserves exact flags before world preparation. Four visible/hidden and
+zero/nonzero combinations pass before event callbacks with unchanged gameplay RNG, while the indoor restore control
+remains green. The new control fails against the previous restore helper.
+
+Actual input verifies cauldrons, barrels, two wells, a healing fountain, a skill contest, a repeated protection pedestal
+and an obelisk. Independent native rules pin the pedestal to Grandmaster level five, power twenty and five-hour expiry.
+Settled input and real interaction picks support repeated refusals and tall obelisk faces. Named copies retain expected
+feedback strings across assertion macros instead of referencing destroyed temporary containers.
+
+Twelve MM8 check executions, including both restore configurations, and three MM7 baseline controls pass without skips.
+Three fresh processes save the spent barrel, well and contest, load and continue to the obelisk, then verify the retained
+quicksave. Two inspected hidden views compare an independent full-barrel RAM fixture with the loaded spent location at
+the same camera. The retained capture preserves all save bytes. Scoped style and changed-line static analysis pass.
+This establishes the named interactions and port-produced continuation, not every authored environmental route or
+native-import/campaign acceptance. Installed apps and live profiles are unchanged.
+
 ## Native chest transactions and canvas
 
 The chest checkpoint at `0ed811186` verifies actual picked mouse selection, keyboard opening, closing/reopening,

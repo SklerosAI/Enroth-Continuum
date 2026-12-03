@@ -462,3 +462,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   status backgrounds fix a captured overlap, with pixel regression and six inspected frames. Ninety focused checks pass.
 - 2026-12-03: Native MM8 consumables, stale teacher re-quotes and three-process bank/temple continuation pass central acceptance.
 - 2026-12-03: Native MM8 chest input, ordinary-file continuation and original canvas alignment pass central acceptance, closing ITEM-19.
+- 2026-12-03: Native spent-decoration restore normalization passes four-state/RNG controls, three fresh processes and inspected full/spent barrel captures.

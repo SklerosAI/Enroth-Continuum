@@ -43,7 +43,8 @@ layout, input or equipment paths change. Do not defer every broad check until th
 Reuse passing evidence while the tested code, relevant callers, data/settings and test artifact remain applicable.
 A new source/binary/data dependency, failure or acceptance gate can invalidate it. Mounting storage, reading status,
 changing docs or repeating an unchanged build command does not by itself invalidate gameplay evidence. A focused
-rerun does not replace missing final acceptance. Never relabel an old result as a new test run.
+rerun does not replace missing final acceptance. Never relabel an old result as a new test run. The guard's `--reuse`
+below is the only way to carry a regular-suite result into a new receipt.
 
 ### Required regular-suite guard
 
@@ -78,6 +79,27 @@ That explanation cannot exempt edits to MM6-owned paths. MM6/MM7 work can simila
 and an exact-suite filter.
 Focused filters allow exact suite names and wildcard case names, without exclusions or wildcard suite names.
 
+A selection runs in one configuration. The runner removes inherited test settings (`ENROTH_MM6_*`, `ENROTH_MM7_*`,
+`ENROTH_MM8_*`, `ENROTH_MINOTAUR_*`, `MM6_*`, `MM7_*`, `MM8_*`, `EC_MM*_*` and the data-path variables), then applies
+the selection's own `env` object. `env` accepts only names in that namespace. Data paths still come from the
+`--mm*-data` options. Run the same tests with a mod or reference setting on and off as two selections with different
+`env`. Path-valued settings stay in the private plan and receipt.
+
+Some regular cases skip unless a setting is on, and some need it off, so one full suite cannot run every case. A full
+selection lists each case it expects to skip in `expected_skips`, with the exact `Suite.Case` name, a `reason` and the
+`trigger` that will enable it. Wildcards are refused and focused selections cannot skip at all. The skipped set must
+match the list exactly. A case that skips without being listed fails the round, and so does a listed case that ran
+or never appeared. When the skipped case's test file or skip location is among the plan's changed paths, the same
+case must pass in another selection of the plan with its setting on. Gated runtime code changed outside the test file
+is the reviewer's to cover. Exhaustive capture and equipment catalogues stay skipped with the changed
+rendering/layout/input/equipment trigger above.
+
+```json
+{"kind": "game", "title": "mm7", "full": true, "reason": "Shared commerce checkpoint",
+ "expected_skips": [{"test": "MM7Promotions.DragoonCreationMasteryAndCavalierQuest",
+                     "reason": "Needs the optional Dragoon class", "trigger": "Dragoon or MM7 promotion changes"}]}
+```
+
 `boundary: "batch"` rejects `full: true`, whole-title filters and unrelated sibling game reruns. A short batch needs
 `early_reason`. `boundary: "checkpoint"` requires full unit and affected-title regular suites with a concrete
 `reason`. Use it at integration or transaction milestones. Earlier focused consistency/failure investigations use a
@@ -96,8 +118,29 @@ sharding and the standard headless/RAM-only game admission. Supply title data th
 `--mm8-data` or their usual environment variables. Use the SSD wrapper and tool environment on the owner's Mac.
 Receipts and XML/log output stay outside public source or in an ignored private directory.
 
-The runner refuses missing/zero tests, missing named baseline controls, nonzero exits, unexpected skips and failures.
-It records the plan, source fingerprint and binary hashes, and rejects source/binary changes during execution.
+The runner refuses missing/zero tests, missing or skipped named baseline controls, nonzero exits, failures and
+skips that do not match `expected_skips`. It records the plan, source fingerprint, binary hashes, the identity of
+every data folder and path-valued setting, and the XML/log hashes, and rejects source/binary changes during
+execution. A passing receipt states its verdict: `all-enabled-passed` when nothing skipped, otherwise
+`passed-with-declared-conditional-skips`, with each skipped case printed as deferred until its trigger. The second
+verdict is not acceptance of the skipped cases.
+
+`--reuse RECEIPT`, repeatable, lets an identical selection stand on earlier evidence instead of running again. This is
+how a round resumes after a later selection failed. A selection is reused only when an earlier entry has the same
+kind, title, filter or full suite, `env` and expected skips, passed, ran the binary with the current hash against the
+current runtime source identity and data identity, and its XML and log still have their recorded hashes and still
+pass under the current rules. The runtime source identity covers tracked and untracked files as Git would commit
+them, except `docs/`, Markdown files and the guard itself, so committing tested content or editing documentation
+keeps evidence. Anything else runs fresh and the reason is printed. Receipts written before this format are refused.
+The new receipt names the receipt and entry each reused result came from. Reuse never changes what the plan must
+cover, so a missing or failing selection still fails the round. The checks catch stale and inconsistent receipts,
+but a receipt and its XML rewritten together consistently would pass, because receipts carry no signature.
+
+```sh
+python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json" --run \
+    --receipt "$ENROTH_ARTIFACT_ROOT/test-policy/resumed-round.json" \
+    --reuse "$ENROTH_ARTIFACT_ROOT/test-policy/new-round.json"
+```
 Build freshness and semantic coverage still require review. Skips expected in data-free CI remain CI dispositions,
 not passing local acceptance. The guard tests run independently in CI without game data.
 

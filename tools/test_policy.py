@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a regression plan and optionally run its regular Google Test selections."""
+"""Validate a regression plan and optionally run, or reuse, its regular Google Test selections."""
 
 import argparse
 import fnmatch
@@ -8,13 +8,20 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 BASELINE = ('Prs.Pr2354', 'Prs.Pr2956', 'Issues.Issue840')
 TITLES = {'mm6', 'mm7', 'mm8'}
 FULL_FILTERS = {'mm6': 'MM6*.*', 'mm7': '*-MM6*.*:MM8*.*', 'mm8': 'MM8*.*'}
+RECEIPT_FORMAT = 2
+SETTING = re.compile(r'(?:ENROTH_(?:MM[678]|MINOTAUR)|MM[678]|EC_MM[678])_[A-Z0-9_]+')  # Variables the engine and tests read as toggles.
+DATA_VARIABLE = re.compile(r'OPENENROTH_MM[678]_PATH|ENROTH_CONTINUUM_MM7_PATH')
+EXACT_TEST = re.compile(r'[A-Za-z_][A-Za-z_0-9/]*\.[A-Za-z_0-9/]+')
+IDENTITY_EXCLUDED = ('docs/', 'tools/test_policy.py', 'tools/tests/test_test_policy.py')
 
 
 def git(root, *args):
@@ -36,6 +43,50 @@ def fingerprint(root, base):
             digest.update(name + b'\0')
             path = root / os.fsdecode(name)
             digest.update(path.read_bytes() if not path.is_symlink() else os.fsencode(os.readlink(path)))
+    return digest.hexdigest()
+
+
+def runtime_identity(root):
+    """
+    Digest the working tree as Git would commit it, tracked and untracked, without the paths tests never read.
+
+    @param root                         Repository root.
+    @return                             Hex digest that survives commits of the same content and documentation edits.
+    """
+    with tempfile.TemporaryDirectory() as temp:
+        index = Path(temp) / 'index'
+        current = root / os.fsdecode(git(root, 'rev-parse', '--git-path', 'index').strip())
+        if current.exists():
+            shutil.copyfile(current, index)  # A copy keeps the stat cache, so only changed files are hashed.
+        env = dict(os.environ, GIT_INDEX_FILE=str(index))
+        subprocess.run(['git', '-C', str(root), 'add', '-A', '--', '.'], env=env, check=True, capture_output=True)
+        listing = subprocess.check_output(['git', '-C', str(root), 'ls-files', '-s', '-z'], env=env)
+    entries = [e for e in listing.split(b'\0') if e and not runtime_excluded(os.fsdecode(e.split(b'\t', 1)[1]))]
+    return hashlib.sha256(b'\0'.join(entries)).hexdigest()
+
+
+def runtime_excluded(path):
+    return path.startswith(IDENTITY_EXCLUDED) or path.endswith('.md')
+
+
+def manifest(value):
+    """
+    Digest the names, sizes and modification times under a data or setting path.
+
+    @param value                        File or directory path.
+    @return                             Hex digest of the tree's metadata.
+    """
+    root = Path(value).resolve()
+    if not root.exists():
+        raise ValueError(f'data or setting path does not exist: {value}')
+    paths = [root] if not root.is_dir() else [Path(top) / name for top, dirs, names in os.walk(root, followlinks=True) for name in dirs + names]
+    digest = hashlib.sha256()
+    for path in sorted(paths):
+        name = '.' if path == root else path.relative_to(root).as_posix()
+        link = os.readlink(path) if path.is_symlink() else ''
+        stat = path.stat() if path.exists() else None  # Follows links, so a replaced target changes the digest.
+        detail = 'dangling' if stat is None else '' if path.is_dir() else f'{stat.st_size}:{stat.st_mtime_ns}'
+        digest.update(f'{name}\0{link}\0{detail}\0'.encode())
     return digest.hexdigest()
 
 
@@ -62,6 +113,33 @@ def text_field(obj, name):
 
 def selected(check, name):
     return check.get('full') is True or any(fnmatch.fnmatchcase(name, p) for p in check['filter'].split(':'))
+
+
+def settings_errors(check, label):
+    errors = []
+    env = check.get('env', {})
+    if not isinstance(env, dict) or any(not isinstance(k, str) or not SETTING.fullmatch(k) or not isinstance(v, str) for k, v in env.items()):
+        errors.append(f'{label}: env may only set string test settings named ENROTH_MM6_*, ENROTH_MM7_*, ENROTH_MM8_*, '
+                      'ENROTH_MINOTAUR_*, MM6_*, MM7_*, MM8_* or EC_MM*_*. Data paths use --mm*-data')
+    skips = check.get('expected_skips', [])
+    if not isinstance(skips, list) or not all(isinstance(s, dict) and isinstance(s.get('test'), str) and EXACT_TEST.fullmatch(s['test'])
+                                               and text_field(s, 'reason') and text_field(s, 'trigger') for s in skips):
+        errors.append(f'{label}: expected_skips lists exact Suite.Case names, each with a reason and the trigger that enables it')
+    elif len({s['test'] for s in skips}) != len(skips):
+        errors.append(f'{label}: expected_skips names a case twice')
+    elif skips and check.get('full') is not True:
+        errors.append(f'{label}: focused selections cannot skip. Enable the setting with env or name only the cases that run')
+    return errors
+
+
+def skip_names(check):
+    return {s['test'] for s in check.get('expected_skips', [])}
+
+
+def selection_key(check):
+    """Identity of what a selection executes. Reasons and triggers are descriptive and stay out of it."""
+    return json.dumps({'kind': check['kind'], 'title': check.get('title'), 'full': check.get('full') is True,
+                       'filter': check.get('filter'), 'env': check.get('env', {}), 'skips': sorted(skip_names(check))}, sort_keys=True)
 
 
 def validate(plan, paths):
@@ -100,6 +178,9 @@ def validate(plan, paths):
             continue
         if not text_field(check, 'reason'):
             errors.append(f'{label}: explain which changed behavior this selection covers')
+        if problems := settings_errors(check, label):
+            errors += problems
+            continue
         game = check['kind'] == 'game'
         if game and check.get('title') not in TITLES:
             errors.append(f'{label}: game checks need an explicit title')
@@ -146,17 +227,56 @@ def validate(plan, paths):
     return errors, affected, shared
 
 
-def xml_result(path):
-    root = ET.parse(path).getroot()
-    counts = {k: sum(int(s.get(k, '0')) for s in root.iter('testsuite')) for k in ('failures', 'errors', 'skipped')}
-    counts['executed'] = [s.get('name') + '.' + c.get('name') for s in root.iter('testsuite')
-                          for c in s.findall('testcase') if c.get('status') == 'run']
-    counts['tests'] = len(counts['executed'])
-    for count, tag in [('skipped', 'skipped'), ('failures', 'failure'), ('errors', 'error')]:
-        counts[count] = max(counts[count], len(list(root.iter(tag))))
-    if counts['tests'] == 0 or any(counts[k] for k in ('failures', 'errors', 'skipped')):
-        raise ValueError(f'unacceptable Google Test result: {counts}')
-    return counts
+def repo_path(root, raw):
+    """Map a source path recorded by a binary, possibly built in another checkout, to a repository path."""
+    try:
+        return Path(raw).relative_to(root).as_posix()
+    except ValueError:
+        match = re.search(r'/((?:src|test)/.*)$', raw)
+        return match[1] if match else None
+
+
+def xml_result(path, expected=(), root=Path('/')):
+    """
+    Judge a Google Test XML report.
+
+    @param path                         XML report.
+    @param expected                     Exact names of the cases the selection declares as conditional skips.
+    @param root                         Repository root, for the repository paths of skipped cases.
+    @return                             Passed and skipped case names, and the source files behind each skip.
+    """
+    report = ET.parse(path).getroot()
+    suites = list(report.iter('testsuite'))
+    passed, skipped, locations = [], [], {}
+    for suite in suites:
+        for case in suite.findall('testcase'):
+            if case.get('status') != 'run':
+                continue
+            name = suite.get('name') + '.' + case.get('name')
+            skip = case.find('skipped')
+            if skip is None and case.get('result') != 'skipped':
+                passed.append(name)
+                continue
+            skipped.append(name)
+            message = (skip.get('message') or skip.text or '') if skip is not None else ''
+            raw = [case.get('file') or '', re.sub(r':[0-9]+$', '', message.split('\n', 1)[0])]
+            locations[name] = sorted({p for p in (repo_path(root, r) for r in raw if r) if p})
+    counts = {k: sum(int(s.get(k, '0')) for s in suites) for k in ('failures', 'errors', 'skipped')}
+    for count, tag in [('failures', 'failure'), ('errors', 'error')]:
+        counts[count] = max(counts[count], len(list(report.iter(tag))))
+    unexpected, stale = sorted(set(skipped) - set(expected)), sorted(set(expected) - set(skipped))
+    problems = {'failures': counts['failures'], 'errors': counts['errors']} if counts['failures'] or counts['errors'] else {}
+    if not passed:
+        problems['passed'] = 0
+    if max(counts['skipped'], len(list(report.iter('skipped')))) != len(skipped):
+        problems['inconsistent skip count'] = counts['skipped']
+    if unexpected:
+        problems['undeclared skips'] = unexpected
+    if stale:
+        problems['declared skips that did not skip'] = stale
+    if problems:
+        raise ValueError(f'unacceptable Google Test result: {problems}')
+    return {'tests': len(passed), 'executed': passed, 'skipped': sorted(skipped), 'skip_locations': locations}
 
 
 def file_hash(path):
@@ -174,7 +294,92 @@ def command_for(root, check, binary, data, xml):
     return command
 
 
-def run_checks(root, plan, args, before):
+def data_paths(args):
+    return {t: str(Path(getattr(args, t + '_data')).resolve()) for t in sorted(TITLES) if getattr(args, t + '_data', None)}
+
+
+def data_identity(check, args):
+    """Digest every data folder the child sees and every path-valued setting it is given."""
+    values = {t + '_data': p for t, p in data_paths(args).items()}
+    values.update({k: v for k, v in check.get('env', {}).items() if os.path.isabs(v)})
+    return {k: manifest(v) for k, v in sorted(values.items())}
+
+
+def child_env(args, check):
+    env = {k: v for k, v in os.environ.items() if not (k.startswith('GTEST_') or SETTING.fullmatch(k) or DATA_VARIABLE.fullmatch(k))}
+    for title, path in data_paths(args).items():
+        env['OPENENROTH_' + title.upper() + '_PATH'] = path
+        if title == 'mm7':
+            env['ENROTH_CONTINUUM_MM7_PATH'] = path
+    env.update(check.get('env', {}))
+    return env
+
+
+def require_named(check, names):
+    patterns = [] if check.get('full') is True else check['filter'].split(':')
+    if check['kind'] == 'game' and check['title'] == 'mm7':
+        patterns += [name for name in BASELINE if selected(check, name)]
+    if any(not any(fnmatch.fnmatchcase(name, pattern) for name in names) for pattern in patterns):
+        raise ValueError('a requested test filter or MM7 baseline matched no passed tests')
+
+
+def load_donors(paths):
+    donors = []
+    for path in paths:
+        data = path.read_bytes()
+        receipt = json.loads(data)
+        if not isinstance(receipt, dict) or receipt.get('receipt_format') != RECEIPT_FORMAT or not isinstance(receipt.get('checks'), list):
+            raise ValueError(f'{path.name} is a legacy or unknown receipt. Its checks cannot be reused')
+        donors.append((path.resolve(), hashlib.sha256(data).hexdigest(), receipt))
+    return donors
+
+
+def reuse(donors, check, binary_digest, identity, data, root):
+    """
+    Find earlier evidence for a selection that still applies and still passes under the current rules.
+
+    @param donors                       Loaded earlier receipts.
+    @param check                        Current selection.
+    @param binary_digest                Current hash of the binary the selection runs.
+    @param identity                     Current runtime identity of the source tree.
+    @param data                         Current data identity of the selection.
+    @param root                         Repository root.
+    @return                             Entry fields to reuse or None, and why each candidate was refused.
+    """
+    refusals = []
+    for source, digest, receipt in donors:
+        for j, old in enumerate(receipt['checks']):
+            if not isinstance(old, dict) or not isinstance(old.get('selection'), dict):
+                continue
+            try:
+                if selection_key(old['selection']) != selection_key(check):
+                    continue
+            except KeyError:
+                continue
+            label = f'{source.name} check {j + 1}'
+            if old.get('passed') is not True:
+                refusals.append(f'{label} did not pass')
+            elif receipt.get('runtime_identity') != identity:
+                refusals.append(f'{label} tested different source')
+            elif old.get('binary_sha256') != binary_digest:
+                refusals.append(f'{label} tested a different binary')
+            elif old.get('data_identity') != data:
+                refusals.append(f'{label} used different data or settings')
+            else:
+                try:
+                    if file_hash(Path(old['xml'])) != old['xml_sha256'] or file_hash(Path(old['log'])) != old['log_sha256']:
+                        raise ValueError('its XML or log changed after the run')
+                    counts = xml_result(Path(old['xml']), skip_names(check), root)
+                    require_named(check, counts['executed'])
+                except (KeyError, TypeError, OSError, ValueError, ET.ParseError) as error:
+                    refusals.append(f'{label} evidence is invalid: {error}')
+                    continue
+                return {'reused_from': {'receipt': str(source), 'receipt_sha256': digest, 'check': j + 1}, 'xml': old['xml'],
+                        'log': old['log'], 'xml_sha256': old['xml_sha256'], 'log_sha256': old['log_sha256'], 'counts': counts}, refusals
+    return None, refusals
+
+
+def run_checks(root, plan, args, before, paths=(), donor_paths=()):
     root = root.resolve()
     receipt = args.receipt.resolve()
     try:
@@ -186,45 +391,57 @@ def run_checks(root, plan, args, before):
     if receipt.exists():
         raise ValueError('choose a new receipt path instead of overwriting previous evidence')
     receipt.parent.mkdir(parents=True, exist_ok=True)
-    report = {'source_head': git(root, 'rev-parse', 'HEAD').decode().strip(), 'source_fingerprint': before,
-              'plan': plan, 'checks': [], 'passed': False}
+    report = {'receipt_format': RECEIPT_FORMAT, 'source_head': git(root, 'rev-parse', 'HEAD').decode().strip(),
+              'source_fingerprint': before, 'runtime_identity': runtime_identity(root), 'plan': plan, 'checks': [], 'passed': False}
     try:
+        donors = load_donors(donor_paths)
         binaries = {(args.game_binary if c['kind'] == 'game' else args.unit_binary).resolve() for c in plan['checks']}
         hashes = {binary: file_hash(binary) for binary in binaries}
         for i, check in enumerate(plan['checks']):
             binary = (args.game_binary if check['kind'] == 'game' else args.unit_binary).resolve()
             digest = hashes[binary]
+            data = getattr(args, check['title'] + '_data', None) if check['kind'] == 'game' else None
+            if check['kind'] == 'game' and (not data or not Path(data).is_dir()):
+                raise ValueError(f'provide --{check["title"]}-data or the title data environment variable')
+            entry = {'selection': check, 'binary_sha256': digest, 'data_identity': data_identity(check, args), 'passed': False}
+            report['checks'].append(entry)
+            reused, refusals = reuse(donors, check, digest, report['runtime_identity'], entry['data_identity'], root)
+            for refusal in refusals:
+                print(f'check {i + 1}: not reused, {refusal}')
+            if reused:
+                entry.update(reused, passed=True)
+                print(f'check {i + 1}: {entry["counts"]["tests"]} passed, reused from {Path(reused["reused_from"]["receipt"]).name}')
+                continue
             xml = receipt.parent / f'{receipt.stem}-{i + 1}.xml'
             log = receipt.parent / f'{receipt.stem}-{i + 1}.log'
             if xml.exists() or log.exists():
                 raise ValueError('choose unused XML/log paths for this receipt')
-            data = getattr(args, check['title'] + '_data') if check['kind'] == 'game' else None
             command = command_for(root, check, binary, data, xml)
-            entry = {'selection': check, 'binary_sha256': digest, 'log': str(log), 'xml': str(xml)}
-            report['checks'].append(entry)
-            env = {k: v for k, v in os.environ.items() if not k.startswith('GTEST_')}
-            for title in TITLES:
-                data_path = getattr(args, title + '_data', None)
-                if data_path:
-                    env['OPENENROTH_' + title.upper() + '_PATH'] = str(Path(data_path).resolve())
-                    if title == 'mm7':
-                        env['ENROTH_CONTINUUM_MM7_PATH'] = env['OPENENROTH_MM7_PATH']
+            entry.update(log=str(log), xml=str(xml))
             with log.open('x') as output:
-                result = subprocess.run(command, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT)
+                result = subprocess.run(command, cwd=root, env=child_env(args, check), stdout=output, stderr=subprocess.STDOUT)
             entry['returncode'] = result.returncode
             if result.returncode:
                 raise ValueError(f'check {i + 1} failed. See {log}')
-            entry['counts'] = xml_result(xml)
-            names = entry['counts']['executed']
-            patterns = [] if check.get('full') is True else check['filter'].split(':')
-            if check['kind'] == 'game' and check['title'] == 'mm7':
-                patterns += [name for name in BASELINE if selected(check, name)]
-            if any(not any(fnmatch.fnmatchcase(name, pattern) for name in names) for pattern in patterns):
-                raise ValueError('a requested test filter or MM7 baseline matched no executed tests')
+            entry['counts'] = xml_result(xml, skip_names(check), root)
+            entry.update(xml_sha256=file_hash(xml), log_sha256=file_hash(log))
+            require_named(check, entry['counts']['executed'])
             if any(file_hash(path) != digest for path, digest in hashes.items()) or fingerprint(root, plan['base']) != before:
                 raise ValueError('source or test binary changed during the run. Evidence is not accepted')
-            print(f'check {i + 1}: {entry["counts"]["tests"]} passed')
+            entry['passed'] = True
+            print(f'check {i + 1}: {entry["counts"]["tests"]} passed, {len(entry["counts"]["skipped"])} declared skips')
+        passed = {name for entry in report['checks'] for name in entry['counts']['executed']}
+        changed = set(paths)
+        for entry in report['checks']:
+            for name, files in entry['counts']['skip_locations'].items():
+                if changed.intersection(files) and name not in passed:
+                    raise ValueError(f'{name} is gated and changed. Enable its setting and pass it in another selection of this plan')
+        skips = [s for entry in report['checks'] for s in entry['selection'].get('expected_skips', [])]
+        report['verdict'] = 'passed-with-declared-conditional-skips' if skips else 'all-enabled-passed'
         report['passed'] = True
+        print(f'verdict: {report["verdict"]}')
+        for skip in skips:
+            print(f'deferred: {skip["test"]} until {skip["trigger"]}')
     except (ValueError, OSError, ET.ParseError) as error:
         report['error'] = str(error)
         raise
@@ -237,6 +454,8 @@ def main():
     parser.add_argument('--plan', type=Path, required=True)
     parser.add_argument('--run', action='store_true', help='Execute validated regular unit/game selections serially')
     parser.add_argument('--receipt', type=Path)
+    parser.add_argument('--reuse', type=Path, action='append', default=[],
+                        help='Earlier receipt whose passing checks may stand in for identical ones, when still applicable')
     root = Path(__file__).resolve().parents[1]
     parser.add_argument('--game-binary', type=Path, default=root / 'build/test/Bin/GameTest/OpenEnroth_GameTest')
     parser.add_argument('--unit-binary', type=Path, default=root / 'build/test/Bin/UnitTest/OpenEnroth_UnitTest')
@@ -253,10 +472,12 @@ def main():
         if errors:
             raise ValueError('\n'.join(errors))
         print(json.dumps({'accepted': True, 'affected_titles': sorted(affected), 'shared_paths': shared}, indent=2))
+        if args.reuse and not args.run:
+            raise ValueError('--reuse only applies with --run')
         if args.run:
             if not args.receipt or not plan['checks']:
                 raise ValueError('--run requires --receipt and a nonempty selection')
-            run_checks(root, plan, args, fingerprint(root, plan['base']))
+            run_checks(root, plan, args, fingerprint(root, plan['base']), paths, args.reuse)
     except (ValueError, OSError, subprocess.CalledProcessError, ET.ParseError) as error:
         print(f'Test policy refused: {error}', file=sys.stderr)
         return 1

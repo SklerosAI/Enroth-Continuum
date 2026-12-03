@@ -46,8 +46,6 @@ void GUIWindow_Bank::putGoldDialogue() {
         if (engine->gameTitle() == GameTitle::MM8) {
             const uint32_t requested = mm8::parseBankCurrency(keyboardInputHandler->GetTextInput());
             const auto transfer = mm8::transferCurrency(mm8::currencyBits(pParty->uNumGold), mm8::currencyBits(pParty->uNumGoldInBank), requested);
-            if (requested && transfer.clamped)
-                playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
             if (transfer.amount) {
                 pParty->SetGold(transfer.source, true);
                 pParty->SetBankGold(transfer.destination);
@@ -102,8 +100,8 @@ void GUIWindow_Bank::getGoldDialogue() {
         if (engine->gameTitle() == GameTitle::MM8) {
             const uint32_t requested = mm8::parseBankCurrency(keyboardInputHandler->GetTextInput());
             const auto transfer = mm8::transferCurrency(mm8::currencyBits(pParty->uNumGoldInBank), mm8::currencyBits(pParty->uNumGold), requested);
-            if (requested && transfer.clamped)
-                playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD);
+            if (requested && !transfer.amount)
+                playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD); // MM8-Rel.exe 0x4B88EB, a deposit never plays it.
             if (transfer.amount) {
                 pParty->SetBankGold(transfer.source);
                 pParty->SetGold(transfer.destination, true);

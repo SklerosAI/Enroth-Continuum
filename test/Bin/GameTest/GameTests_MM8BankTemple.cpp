@@ -150,6 +150,7 @@ GAME_TEST(MM8BankTemple, EveryOutdoorBankMovesTypedGoldThroughOneAccount) {
 }
 
 GAME_TEST(MM8BankTemple, OverdrawnTransfersMoveWhatIsThereAndEmptyOrZeroOnesMoveNothing) {
+    // An MM8 bank said the party lacked gold on every overdraft, where MM8-Rel.exe says it only for an empty account.
     // A bank moves at most what the purse or account holds, and an empty source or a typed zero moves nothing.
     createClassProfileHero(game);
     enterVenue(game, authoredVenues(HOUSE_TYPE_BANK).at(daggerWoundBank), daggerWoundBank);
@@ -163,7 +164,7 @@ GAME_TEST(MM8BankTemple, OverdrawnTransfersMoveWhatIsThereAndEmptyOrZeroOnesMove
     auto sounds = tapes.sounds();
     test.startTaping();
     transfer(game, DIALOGUE_BANK_GET_GOLD, "100"); // The account is empty.
-    EXPECT_CONTAINS(sounds.flatten(), notEnoughGoldSound(daggerWoundBank));
+    EXPECT_EQ(std::ranges::count(sounds.flatten(), notEnoughGoldSound(daggerWoundBank)), 1);
     transfer(game, DIALOGUE_BANK_PUT_GOLD, "0");
     transfer(game, DIALOGUE_BANK_PUT_GOLD, "100"); // More than the purse holds.
     transfer(game, DIALOGUE_BANK_PUT_GOLD, "30"); // The purse is empty.
@@ -172,6 +173,7 @@ GAME_TEST(MM8BankTemple, OverdrawnTransfersMoveWhatIsThereAndEmptyOrZeroOnesMove
     EXPECT_EQ(bank, tape(0u, 70u, 0u));
     EXPECT_EQ(time.size(), 1);
     EXPECT_EQ(std::ranges::count(speeches.flatten(), SPEECH_BANK_DEPOSIT), 1);
+    EXPECT_EQ(std::ranges::count(sounds.flatten(), notEnoughGoldSound(daggerWoundBank)), 1);
 }
 
 GAME_TEST(MM8BankTemple, EveryOutdoorTempleHealsAWoundForItsOwnPrice) {
@@ -222,10 +224,12 @@ GAME_TEST(MM8BankTemple, DonationsCastHourOfPowerOnTheWeekdaysTurnCountedPerVisi
 }
 
 GAME_TEST(MM8BankTemple, RefusedDonationKeepsPurseReputationBuffAndClock) {
-    // A donation the purse can't cover changes nothing, and paying the exact price afterwards is accepted.
+    // A refused MM8 donation was silent, where MM8-Rel.exe plays the temple's not-enough-gold line.
+    // Refusal changes nothing else, and paying the exact price afterwards is accepted.
     createClassProfileHero(game);
     enterVenue(game, authoredVenues(HOUSE_TYPE_TEMPLE).at(sanctum), sanctum);
     ASSERT_EQ(pParty->uCurrentDayOfMonth % 7, 0);
+    ASSERT_NE(houseAnimation(houseTable[sanctum].uAnimationID).uRoomSoundId, 0);
     pParty->SetGold(24); // One short of the Sanctum's price.
     auto gold = tapes.gold();
     auto reputation = tapes.reputation();
@@ -233,8 +237,10 @@ GAME_TEST(MM8BankTemple, RefusedDonationKeepsPurseReputationBuffAndClock) {
     auto time = tapes.time();
     auto status = tapes.statusBar();
     auto speeches = tapes.speeches();
+    auto sounds = tapes.sounds();
     test.startTaping();
     donate(game);
+    EXPECT_EQ(std::ranges::count(sounds.flatten(), notEnoughGoldSound(sanctum)), 1);
     EXPECT_EQ(gold, tape(24));
     EXPECT_EQ(reputation.size(), 1);
     EXPECT_EQ(haste, tape(false));
@@ -248,4 +254,5 @@ GAME_TEST(MM8BankTemple, RefusedDonationKeepsPurseReputationBuffAndClock) {
     EXPECT_EQ(time.size(), 1);
     EXPECT_EQ(status.back(), localization->str(LSTR_THANK_YOU));
     EXPECT_EQ(std::ranges::count(speeches.flatten(), SPEECH_TEMPLE_DONATE), 1);
+    EXPECT_EQ(std::ranges::count(sounds.flatten(), notEnoughGoldSound(sanctum)), 1);
 }

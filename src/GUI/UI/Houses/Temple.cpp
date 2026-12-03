@@ -128,6 +128,8 @@ void GUIWindow_Temple::donateDialogue() {
         engine->_statusBar->setEvent(LSTR_THANK_YOU);
     } else {
         engine->_statusBar->setEvent(LSTR_YOU_DONT_HAVE_ENOUGH_GOLD);
+        if (engine->gameTitle() == GameTitle::MM8)
+            playHouseSound(houseId(), HOUSE_SOUND_GENERAL_NOT_ENOUGH_GOLD); // MM8-Rel.exe 0x4B80E3.
     }
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_Escape, 1, 0);
 }

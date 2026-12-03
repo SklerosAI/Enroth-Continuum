@@ -1,21 +1,29 @@
+#include <array>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/Localization.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Spells/SpellEnums.h"
 
 #include "GUI/GUIWindow.h"
+#include "GUI/MM8HudLayout.h"
+#include "GUI/UI/UIGame.h"
 
 #include "Utility/Math/TrigLut.h"
 
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_SOLDIER = static_cast<MonsterId>(4);
+static constexpr ItemId MM8_ITEM_SCROLL_MIND_BLAST = static_cast<ItemId>(358);
+static constexpr ItemId MM8_ITEM_SCROLL_SUMMON_WISP = static_cast<ItemId>(381);
+static constexpr SoundId MM8_SOUND_SUMMON_WISP = static_cast<SoundId>(17040);
 
 static void createHero(EngineController &game) {
     // Creates the MM8 hero as a Vampire through the creation screen, and enters the first map.
@@ -82,6 +90,35 @@ static TestMultiTape<SpellId> spellSpritesTape(CommonTapeRecorder &tapes) {
     });
 }
 
+static void fiveMemberParty() {
+    // Fills the party with copies of the hero from roster records that aren't adjacent, as recruits would.
+    const Character prototype = pParty->pCharacters[0];
+    constexpr std::array<size_t, 5> members = {0, 49, 7, 12, 28};
+    for (size_t roster : members)
+        if (roster != 0)
+            pParty->pCharacters.rosterAt(roster) = prototype;
+    pParty->pCharacters.setActiveRosterIds(members);
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
+}
+
+static void holdItem(EngineController &game, ItemId item) {
+    game.runGameRoutine([item] { mm8::setItemIdIntoNull(&pParty->pPickedItem, item); });
+}
+
+static void useHeldItemOnPortrait(EngineController &game, int slot) {
+    game.pressAndReleaseButton(BUTTON_RIGHT, mm8HudPortraitPosition(slot) + Pointi(31, 40));
+    game.tick();
+}
+
+static int summonCount() {
+    int result = 0;
+    for (const Actor &actor : pActors)
+        if (actor.aiState != Removed && actor.summonerId)
+            result++;
+    return result;
+}
+
 static int wandCharges(int characterIndex) {
     // Charges of the wand in the character's hand, -1 with no wand there.
     InventoryConstEntry wand = pParty->pCharacters[characterIndex].inventory.entry(ITEM_SLOT_MAIN_HAND);
@@ -126,5 +163,98 @@ GAME_TEST(MM8SpellSources, WandsCastTheirNativeSpells) {
         EXPECT_LT(hpTape.delta(), 0);
         EXPECT_EQ(mpTape.delta(), 0);
         EXPECT_EQ(recoveringTape.frontBack(), tape(false, true));
+    }
+}
+
+GAME_TEST(MM8SpellSources, SummonWispScrollSummonsForTheFifthMember) {
+    // An MM8 Summon Wisp scroll cast MM7's Summon Elemental, which MM8 has no spell number for, and the cast threw. The
+    // fifth member reads it from the portrait and summons a wisp without spell points. A reader who can't act keeps
+    // the scroll.
+    for (bool canAct : {true, false}) {
+        SCOPED_TRACE(canAct);
+        test.prepareForNextTest();
+        createHero(game);
+        clearMonsters(game);
+        fiveMemberParty();
+        Character &reader = pParty->pCharacters[4];
+        reader.mana = 7;
+        if (!canAct) {
+            reader.health = 0;
+            reader.conditions.set(CONDITION_UNCONSCIOUS, pParty->GetPlayingTime());
+        }
+        holdItem(game, MM8_ITEM_SCROLL_SUMMON_WISP);
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto summonsTape = tapes.custom([] { return summonCount(); });
+        auto mpTape = charTapes.mp(4);
+        auto recoveringTape = charTapes.isRecovering(4);
+        auto soundsTape = tapes.sounds();
+        auto statusTape = tapes.statusBar();
+        test.startTaping();
+        game.tick();
+
+        useHeldItemOnPortrait(game, 4);
+        game.tick(); // The scroll casts on the frame after the click.
+
+        EXPECT_EQ(mpTape, tape(7));
+        if (canAct) {
+            EXPECT_EQ(heldTape, tape(MM8_ITEM_SCROLL_SUMMON_WISP, ITEM_NULL));
+            EXPECT_EQ(summonsTape, tape(0, 1));
+            EXPECT_EQ(recoveringTape, tape(false, true));
+            EXPECT_CONTAINS(soundsTape.flatten(), MM8_SOUND_SUMMON_WISP);
+        } else {
+            EXPECT_EQ(heldTape, tape(MM8_ITEM_SCROLL_SUMMON_WISP));
+            EXPECT_EQ(summonsTape, tape(0));
+            EXPECT_EQ(recoveringTape, tape(false));
+            EXPECT_CONTAINS(statusTape, localization->format(LSTR_THAT_PLAYER_IS_S, localization->characterConditionName(CONDITION_UNCONSCIOUS)));
+        }
+    }
+}
+
+GAME_TEST(MM8SpellSources, MindBlastScrollAsksForItsTarget) {
+    // An MM8 Mind Blast scroll cast Telepathy. It asks for a monster and hits it with Mind Blast without spell points.
+    // Escape at the target prompt gives the scroll back and costs nothing.
+    for (bool cancel : {false, true}) {
+        SCOPED_TRACE(cancel);
+        test.prepareForNextTest();
+        createHero(game);
+        clearMonsters(game);
+        pParty->pCharacters[0].mana = 7;
+        const int dummy = spawnDummyAhead(game, 300);
+        holdItem(game, MM8_ITEM_SCROLL_MIND_BLAST);
+        auto heldTape = tapes.custom([] { return pParty->pPickedItem.itemId; });
+        auto spellsTape = spellSpritesTape(tapes);
+        auto hpTape = actorTapes.hp(dummy);
+        auto mpTape = charTapes.mp(0);
+        auto recoveringTape = charTapes.isRecovering(0);
+        test.startTaping();
+        game.tick();
+
+        useHeldItemOnPortrait(game, 0);
+        game.tick(); // The target prompt opens on the frame after the click.
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        if (cancel) {
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+            game.tick();
+        } else {
+            game.pointMouseAtActor(dummy);
+            game.pressAndReleaseButton(BUTTON_LEFT);
+            game.tick(5); // The spell flies to the monster.
+        }
+
+        EXPECT_EQ(mpTape, tape(7));
+        if (cancel) {
+            EXPECT_EQ(heldTape, tape(MM8_ITEM_SCROLL_MIND_BLAST, ITEM_NULL, MM8_ITEM_SCROLL_MIND_BLAST));
+            EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+            EXPECT_EQ(spellsTape.flatten().size(), 0);
+            EXPECT_EQ(hpTape.size(), 1);
+            EXPECT_EQ(recoveringTape, tape(false));
+        } else {
+            const auto cast = spellsTape.flatten();
+            EXPECT_EQ(heldTape, tape(MM8_ITEM_SCROLL_MIND_BLAST, ITEM_NULL));
+            EXPECT_CONTAINS(cast, SPELL_MIND_MIND_BLAST);
+            EXPECT_EQ(cast.count(SPELL_MIND_MIND_BLAST), cast.size());
+            EXPECT_LT(hpTape.delta(), 0);
+            EXPECT_EQ(recoveringTape.frontBack(), tape(false, true));
+        }
     }
 }

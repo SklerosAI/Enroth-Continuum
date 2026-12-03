@@ -62,4 +62,15 @@ inline SpellId spellForWand(ItemId wand) {
     return engineSpell(kNativeSpells[index]).value();
 }
 
+/**
+ * @param scroll                        MM8 spell scroll, items 300 to 398.
+ * @return                              The engine spell the scroll casts.
+ */
+inline SpellId spellForScroll(ItemId scroll) {
+    const int item = std::to_underlying(scroll);
+    if (item < 300 || item > 398)
+        throw std::out_of_range("Not an MM8 spell scroll");
+    return engineSpell(item - 299).value(); // MM8-Rel.exe 0x468047 reads the native spell as the item number less 299.
+}
+
 } // namespace mm8

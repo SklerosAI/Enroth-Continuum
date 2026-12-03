@@ -4120,7 +4120,8 @@ void Character::useItem(int targetCharacter, bool isPortraitClick) {
             return;
         }
 
-        SpellId scrollSpellId = spellForScroll(pParty->pPickedItem.itemId);
+        const ItemId scrollId = pParty->pPickedItem.itemId;
+        SpellId scrollSpellId = engine->gameTitle() == GameTitle::MM8 ? mm8::spellForScroll(scrollId) : spellForScroll(scrollId);
         if (isSpellTargetsItem(scrollSpellId)) {
             Item scroll = pParty->takeHoldingItem();
             pGUIWindow_CurrentMenu = nullptr;

@@ -63,6 +63,7 @@
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6PartyDeath.h"
 #include "Engine/MM8/MM8PartyDeath.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8ServiceRules.h"
 #include "Engine/MM8/MM8ServiceFeedback.h"
 #include "Engine/MM6/MM6PartyRest.h"
@@ -1469,6 +1470,8 @@ void Game::processQueuedMessages() {
                 if (pTurnEngine->turn_stage != TE_MOVEMENT && pParty->pPickedItem.itemId == scrollId) { // The scroll stays on the cursor until here.
                     if (engine->gameTitle() == GameTitle::MM6) {
                         mm6::castHeldScroll(scrollId, uMessageParam2);
+                    } else if (engine->gameTitle() == GameTitle::MM8) {
+                        pushScrollSpell(mm8::spellForScroll(scrollId), uMessageParam2, pParty->takeHoldingItem());
                     } else {
                         pushScrollSpell(spellForScroll(scrollId), uMessageParam2, pParty->takeHoldingItem());
                     }

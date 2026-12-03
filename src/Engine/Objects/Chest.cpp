@@ -379,6 +379,14 @@ bool mm6::commitChestItemInspection(int chestId, int slot, const Item &inspected
     return true;
 }
 
+/**
+ * @return                              The `chest_try_place_items` setting in effect. MM8-Rel.exe places a chest's
+ *                                      items only while 0x2 is clear (0x4200DC), so MM8 always runs as 0.
+ */
+static int chestTryPlaceItems() {
+    return engine->gameTitle() == GameTitle::MM8 ? 0 : engine->config->gameplay.ChestTryPlaceItems.value();
+}
+
 bool Chest::open(int uChestID, Pid objectPid) {
     double dir_x;
     double dir_y;
@@ -397,7 +405,7 @@ bool Chest::open(int uChestID, Pid objectPid) {
         return openMm6Chest(uChestID, objectPid);
     Chest *chest = &vChests[uChestID];
 
-    if (!chest->Initialized() || engine->config->gameplay.ChestTryPlaceItems.value() == 1)
+    if (!chest->Initialized() || chestTryPlaceItems() == 1)
         Chest::PlaceItems(uChestID);
     arcomage::prepareArchitectReward(uChestID);
     mm8::prepareWarlordReward(uChestID);
@@ -569,6 +577,8 @@ void Chest::PlaceItems(int uChestID, bool rerollOnly) {
     }
 
     chest.SetInitialized(true);
+    if (engine->gameTitle() == GameTitle::MM8)
+        chest.flags &= ~CHEST_OPENED; // 0x41FFE2 clears 0x4 once the items are placed.
 }
 
 /**
@@ -681,7 +691,7 @@ void Chest::OnChestLeftClick() {
                 pParty->setHoldingItem(item, -offset);
             }
 
-            if (engine->config->gameplay.ChestTryPlaceItems.value() == 2)
+            if (chestTryPlaceItems() == 2)
                 Chest::PlaceItems(uChestID);
         }
     }
@@ -751,7 +761,7 @@ void Chest::GrabItem(bool all) {  // new function to grab items from chest using
     if (claimed)
         claimChestReroll(*chest);
 
-    if (engine->config->gameplay.ChestTryPlaceItems.value() == 2)
+    if (chestTryPlaceItems() == 2)
         Chest::PlaceItems(chestId);
 
     if (grabcount > 1 || goldcount > 1) {  // found items

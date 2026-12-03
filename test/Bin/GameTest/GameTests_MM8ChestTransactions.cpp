@@ -123,6 +123,19 @@ static void fillChestAroundHeldItem(int chestId) {
     while (inventory.tryAdd(pParty->pPickedItem)) {}
 }
 
+static bool placedItemsIdentified(int chestId) {
+    // Whether the chest shows items on its grid and every one of them is identified.
+    bool placed = false;
+    for (InventoryEntry entry : vChests[chestId].inventory.entries()) {
+        if (entry.zone() != INVENTORY_ZONE_GRID)
+            continue;
+        if (!entry->IsIdentified())
+            return false;
+        placed = true;
+    }
+    return placed;
+}
+
 GAME_TEST(MM8ChestTransactions, AuthoredItemMovesIntoThePackOnce) {
     // The Power Stone is authored in the first Dagger Wound chest. A click lifts it onto the cursor and the hero's key
     // drops it into the pack, and on every frame it is in exactly one of the three places.
@@ -293,6 +306,28 @@ GAME_TEST(MM8ChestTransactions, FullChestRefusesTheHeldItemAloud) {
     ASSERT_EQ(stoneTape.size(), 3); // In the chest, on the cursor, then the copies that fill the chest.
     EXPECT_EQ(stoneTape.front(), 1);
     EXPECT_CONTAINS(speechTape.flatten(), SPEECH_NO_ROOM);
+}
+
+GAME_TEST(MM8ChestTransactions, LayingOutTheChestClearsItsIdentifyFlag) {
+    // An MM8 chest that ships with its identify flag kept the flag after its items were laid out. MM8 identifies the
+    // items, then clears the flag, and a laid-out chest keeps its layout when it is opened again.
+    createClassProfileHero(game);
+    auto flagsTape = tapes.custom([] { return static_cast<int>(std::to_underlying(vChests[0].flags)); });
+    auto identifiedTape = tapes.custom([] { return placedItemsIdentified(0); });
+    auto layoutTape = tapes.custom([] { return chestContents(0); });
+    auto windowTape = tapes.custom([] { return chestWindow(); });
+    test.startTaping();
+    game.tick();
+
+    openDaggerWoundChest(game);
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    openDaggerWoundChest(game);
+
+    EXPECT_EQ(windowTape, tape(-1, 0, -1, 0));
+    EXPECT_EQ(flagsTape, tape(4, 2)); // Shipped with 0x4, laid out with 0x2.
+    EXPECT_EQ(identifiedTape, tape(false, true));
+    EXPECT_EQ(layoutTape.size(), 2); // Shipped, then laid out once.
 }
 
 GAME_TEST(MM8ChestTransactions, FailedDisarmSetsOffTheTrap) {

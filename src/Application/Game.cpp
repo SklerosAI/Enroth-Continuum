@@ -1350,7 +1350,12 @@ void Game::processQueuedMessages() {
                 new OnButtonClick(pButton_RestUI_WaitUntilDawn->rect.topLeft(), {0, 0}, pButton_RestUI_WaitUntilDawn,
                                    localization->str(LSTR_WAIT_UNTIL_DAWN));
                 currentRestType = REST_WAIT;
-                remainingRestTime = timeUntilDawn();
+                if (engine->gameTitle() == GameTitle::MM8) {
+                    const CivilTime time = pParty->GetPlayingTime().toCivilTime();
+                    remainingRestTime = Duration::fromMinutes(mm8::restMinutesUntilDawn(time.hour, time.minute));
+                } else {
+                    remainingRestTime = timeUntilDawn();
+                }
                 continue;
 
             case UIMSG_ClickInstallRemoveQuickSpellBtn: {

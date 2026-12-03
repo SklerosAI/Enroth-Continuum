@@ -142,7 +142,7 @@ UNIT_TEST(MM8ServiceRules, TavernRestUsesMinuteClockAndOriginalDawnBoundary) {
     }
 }
 
-UNIT_TEST(MM8ServiceRules, OwnedTavernClockAndRestPresentationConventions) {
+UNIT_TEST(MM8ServiceRules, OwnedRestClockPresentationAndBuffResetConventions) {
     const auto data = MM8TestData::open();
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
@@ -160,4 +160,21 @@ UNIT_TEST(MM8ServiceRules, OwnedTavernClockAndRestPresentationConventions) {
     EXPECT_EQ(*exe.string(0x4F6168), "%s\r078%d");
     ASSERT_TRUE(exe.string(0x4F60D8).has_value());
     EXPECT_EQ(*exe.string(0x4F60D8), "TERRA%04d");
+    const int waitBranch = exe.u8(0x433864 + 109 - 5);
+    EXPECT_EQ(exe.i32(0x43364C + waitBranch * 4), 0x432646);
+    ASSERT_EQ(exe.u8(0x43267C), 0xE8);
+    EXPECT_EQ(0x43267C + 5 + exe.i32(0x43267D), 0x4948F7);
+    EXPECT_EQ(exe.u8(0x432681), 0x6B); // Direct conversion to minutes, without the room's extra hour.
+    EXPECT_EQ(exe.i32(0x432686), 0xB214C0);
+    EXPECT_EQ(exe.u8(0x491B76), 0x6A);
+    EXPECT_EQ(exe.u8(0x491B77), 20); // The original rest/heal loop clears all twenty personal buff records.
+}
+
+UNIT_TEST(MM8ServiceRules, WaitUntilDawnUsesNativeMinuteClockWithoutRoomHour) {
+    struct Case { int hour; int minute; int expected; };
+    const std::array<Case, 6> cases = {{{0, 0, 300}, {4, 59, 1}, {5, 0, 1440}, {5, 59, 1381}, {6, 0, 1380}, {23, 30, 330}}};
+    for (const auto &[hour, minute, expected] : cases) {
+        SCOPED_TRACE(fmt::format("{}:{}", hour, minute));
+        EXPECT_EQ(mm8::restMinutesUntilDawn(hour, minute), expected);
+    }
 }

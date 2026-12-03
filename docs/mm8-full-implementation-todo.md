@@ -564,8 +564,11 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   behavior. Three paid starting-map tavern stays advance three days through input before the temple age checks.
   All eleven authored inn doors now charge their displayed quote, restore HP/SP and use the native room clock,
   without MM7's venue shifts. Native rest artwork, frame names, calendar text and an Exit pixel pass hidden/input
-  checks. Late-map placement, protection, wounds and funds remain fixtures. Complete ordinary-rest, food, transport,
-  council and jail acceptance remains open.
+  checks. Ordinary rest covers insufficient/exact food, a single eight-hour meal, busy refusal, occupied personal-buff
+  cleanup, terminal members and preserved inactive records for one/two/five members. Wait buttons preserve wounds,
+  food and buffs; dawn uses the native minute clock. Late-map placement, protection, roster membership, buffs, wounds,
+  funds, food and encounter suppression remain fixtures. Rest encounters, complete racial-rest policy, food/drink,
+  transport, council and jail acceptance remain open.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
   Source connects the authored NPC providers and independent town-hall boards. A controlled offer and softened
   original hostile actor now reach a native claim through attack input. Actual NPC dialogue checks cover exact

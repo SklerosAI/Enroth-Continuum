@@ -1068,6 +1068,9 @@ void Party::restAndHeal() {
         pPlayer = &pParty->pCharacters[pPlayerID];
         for (SpellBuff &buff : pPlayer->pCharacterBuffs)
             buff.Reset();
+        if (engine->gameTitle() == GameTitle::MM8)
+            for (SpellBuff &buff : pPlayer->mm8CharacterBuffs)
+                buff.Reset();
 
         pPlayer->resetTempBonuses();
         if (pPlayer->conditions.hasAny({CONDITION_DEAD, CONDITION_PETRIFIED, CONDITION_ERADICATED})) {

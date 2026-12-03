@@ -81,6 +81,13 @@ const ServiceRules &serviceRules();
 int tavernRoomRestMinutes(int hour, int minute);
 
 /**
+ * @param hour                          Current hour, in [0, 23].
+ * @param minute                        Current minute, in [0, 59].
+ * @return                              Native wait-to-dawn minutes, choosing the next dawn from 5 am onward.
+ */
+int restMinutesUntilDawn(int hour, int minute);
+
+/**
  * @offset 0x4B43CE
  *
  * @param rules                         Shop tables, a weapon or armor shop teaches the skills of the items it stocks.

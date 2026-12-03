@@ -1319,6 +1319,27 @@ All 452 regular MM8 tests, 1,953 unit tests, 11 MM7 controls and 15 MM6 controls
 and changed-line clang-tidy. These are source and hidden-rendering checks. Installed apps and live profiles are
 unchanged; owner/platform acceptance remains separate.
 
+## Ordinary rest and wait transactions
+
+MM8 healing rest now clears Glamour, Levitate and Mistform alongside the shared personal buffs. The original
+executable clears all twenty personal buff records before checking terminal conditions. Occupied dead, petrified
+and eradicated members therefore lose buffs without revival or HP/SP restoration. Inactive roster records keep
+their buffs and health, and their retained Levitate does not make the active party levitate.
+
+Wait Until Dawn now uses MM8's whole-minute calculation without the paid room's extra hour. Five-minute and
+one-hour waits preserve food, wounds and buffs. Healing-rest input refuses insufficient food without advancing
+time, consumes exactly one meal for an eight-hour rest, heals eligible occupied members and refuses another meal
+while already resting. Controls cover one, two and five occupied members through the native button pixels.
+
+Roster membership beyond the delivery recruit, long-lived buffs, wounds, food and encounter suppression are
+explicit fixtures. These checks do not establish natural acquisition, rest encounters or complete racial-rest
+policy. Three inspected hidden frames cover food refusal, sleeping and completion. The unfixed controls reproduce
+the missing buff resets and dawn rounding difference.
+
+All 455 regular MM8 tests, 1,954 unit tests, 16 MM7 controls and 19 MM6 controls pass without skips, alongside style
+and changed-line clang-tidy. Installed apps and live profiles are unchanged. Broader service, campaign and
+owner/platform acceptance, including the reported character-creation alignment, remain open.
+
 ## Temple healing transactions
 
 MM8 temple healing now selects the original executable's healing cue through a title-owned identity. Its old
@@ -1384,6 +1405,8 @@ comparison against the observed build and display. Installed apps and live profi
 
 ## Source
 
+- [Ordinary rest and wait input controls](../test/Bin/GameTest/GameTests_MM8Rest.cpp),
+  [party healing](../src/Engine/Party.cpp)
 - [Inn clock rules](../src/Engine/MM8/MM8ServiceRules.h), [rest screen](../src/GUI/UI/UIRest.cpp),
   [eleven-inn input and capture controls](../test/Bin/GameTest/GameTests_MM8Taverns.cpp)
 - [Temple service](../src/GUI/UI/Houses/Temple.cpp),

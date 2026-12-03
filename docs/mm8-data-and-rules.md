@@ -467,8 +467,12 @@ The source rest window now binds its localized panel and three-state buttons exp
 frames and keeps native text positions aligned with the control rectangles. Baked button labels are not redrawn
 with the shared font. Input covers all eleven authored inn doors and a native Exit pixel, with late-map placement,
 protection, wounds and funds declared as fixtures. Its paid-room clock uses the original minute calculation and
-5 am cutoff; MM7's three night-inn shifts do not apply to MM8. Ordinary-rest policy and broader interface bindings
-remain open.
+5 am cutoff; MM7's three night-inn shifts do not apply to MM8. Ordinary Wait Until Dawn uses the same whole-minute
+calculation without the room's extra hour. Healing rest clears all occupied personal buffs before terminal-condition
+checks, including the separate Glamour, Levitate and Mistform storage. Inactive roster records remain untouched.
+Input controls cover food refusal, exact meal consumption and wait-state preservation with explicit roster, buff,
+wound, food and encounter-suppression fixtures. Rest encounters, complete racial-rest policy and broader interface
+bindings remain open.
 
 MM8 also ships twelve spellbook school sets against MM7's nine.
 

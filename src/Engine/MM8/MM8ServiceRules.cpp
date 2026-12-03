@@ -94,9 +94,13 @@ const ServiceRules &serviceRules() {
     return rules;
 }
 
-int tavernRoomRestMinutes(int hour, int minute) {
+int restMinutesUntilDawn(int hour, int minute) {
     const int hoursUntilDawn = hour < 5 ? 5 - hour : 29 - hour; // MM8-Rel.exe 0x4948F7.
-    return (hoursUntilDawn + 1) * 60 - minute; // The room handler at 0x4321ED uses whole hours/minutes.
+    return hoursUntilDawn * 60 - minute;
+}
+
+int tavernRoomRestMinutes(int hour, int minute) {
+    return restMinutesUntilDawn(hour, minute) + 60; // The room handler adds an hour; ordinary waiting does not.
 }
 
 static constexpr int maxTaughtSkills = 5;

@@ -1592,17 +1592,26 @@ zero-value repair and refused zero-value sales. Wrong-shop, stolen-item and reci
 items and gold. Pricing controls verify native integer truncation and the one-gold buying floor. The correction is
 MM8-only and can be disabled to retain the native artifact cutoff.
 
+All authored outdoor shop venues open through actual door input and display both native stock banks. Controls
+preserve full physical banks at deadline equality, refresh both together strictly afterward and retain unused tail
+owners. Special shelves and the lower armor row conserve stock, inventory, money and clocks on insufficient funds
+and full-inventory refusal. One paid purchase transfers its exact native item record and cannot pay or transfer twice.
+
 Three isolated ordinary-file processes repair explicit artifact fixtures, save through the normal Save menu, load
 the primary file and sell once, then load the natural quicksave in a retained reader. Repaired flags, remaining
-inventory and balances survive. Retained verification preserves every save and backup byte hash. Hidden shop frames
-pass and are visually inspected. Focused checks pass without failures or skips. The full unit and regular MM8
-selections pass, including enabled local MM6 reference units. The shared integration checkpoint is pending explicit
-MM7 conditional-gate accounting and the full MM6 selection.
+inventory and balances survive. Both stock banks, purchased holes, opaque tail bytes and signed refresh deadlines
+also survive. An already-expired deadline is retained until a buying shelf is opened. Retained verification preserves
+every save and backup byte hash. Hidden repair and special-shelf frames pass and are visually inspected.
+
+Focused checks and the shared-runtime integration checkpoint pass. Full regular MM6/MM7 configurations declare exact
+conditional class/mod/catalogue skips. Reachable MM7 vendor-refresh and artifact controls also pass with their options
+enabled. Unchanged class and visual catalogues remain deferred until their runtime/rendering paths change or a final
+configured-mod candidate requires them. The local MM6 reference and inherited Arcomage controls run enabled.
 
 Placement, item availability, broken state, skill/reputation and payment balances are explicit fixtures. These checks
-cover representative transactions and port-produced session continuation. Theft, all shop venues, stock/refill RNG,
-full-inventory conflicts, quest-driven service changes, natural acquisition and complete campaign acceptance remain
-open. Original-native imports and installed Mac acceptance remain open. Installed apps and live profiles are unchanged.
+cover representative transactions, authored venue entry and port-produced session continuation. Theft, transactions
+at every venue/service combination, exact generation/RNG parity, exhaustive inventory layouts, quest-driven service
+changes, natural acquisition and complete campaign acceptance remain open. Original-native imports and installed Mac acceptance remain open. Installed apps and live profiles are unchanged.
 See [shop controls](../test/Bin/GameTest/GameTests_MM8Shops.cpp).
 
 ## Source

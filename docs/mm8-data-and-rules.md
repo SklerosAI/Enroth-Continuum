@@ -198,7 +198,12 @@ Armor slots 0 to 3 use the first of two rows. An alchemist's first six slots hol
 standard magic shop stock the exe replaces clubs with an empty potion bottle, which MM7 doesn't do. The exe reads
 standard alchemist levels six bytes into the magic shop levels (`0x50294E`), in 1.0 and 1.1 alike, and the twelve-entry
 table after the magic levels is never read. GrayFace Patch 2.5.7 doesn't fix this, and the decoder returns what the
-exe reads. Guild membership costs are keyed by NPC topic 400 to 410, not by house. A guild's spell count is how many
+exe reads. Native shop refresh at `0x4BD5A1` uses a strict deadline comparison. Equality preserves both banks. Once
+past the deadline, the buy-menu selection regenerates standard stock before special stock and schedules the next
+refresh from the current clock and the venue interval. Unused physical tail slots remain untouched. Weapon-shelf
+placement uses its own random draws even when no stock refresh is due.
+
+Guild membership costs are keyed by NPC topic 400 to 410, not by house. A guild's spell count is how many
 spells of each school it sells, not a mastery: every house of type 12 to 15 stocks books for all twelve schools from
 the first that-many spells. The training cap is read unsigned, so the no-limit hall decodes as 65535, and a character
 trains while below it. The `2dEvents.txt` parser at `0x4414E8` types a house by the first three letters of its Type

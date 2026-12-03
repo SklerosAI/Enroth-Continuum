@@ -1,14 +1,17 @@
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
 #include "MM8ClassPackTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
-
 #include "Engine/AssetsManager.h"
 #include "Engine/Graphics/Image.h"
 #include "Engine/Graphics/LocationFunctions.h"
@@ -20,6 +23,13 @@
 #include "Engine/Tables/ItemTable.h"
 #include "GUI/UI/Houses/Shops.h"
 #include "Utility/ScopeGuard.h"
+#include "Engine/MM8/MM8SessionFile.h"
+#include "Engine/MM8/MM8SessionResources.h"
+#include "Engine/Snapshots/MM8FreshSessionCapture.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8PartyItemStores.h"
+#include "Engine/Snapshots/MM8PartyRecord.h"
+#include "Engine/Snapshots/MM8SaveEnvelope.h"
 
 static void enterShop(EngineController &game, HouseId house) {
     pack_test::enterOutdoorHouse(game, "out01.odm", house);
@@ -50,6 +60,136 @@ static void clickItem(EngineController &game, Pointi point) {
     game.tick();
     game.pressAndReleaseButton(BUTTON_LEFT, point);
     game.tick();
+}
+
+struct ShopStockRowReceipt {
+    int64_t deadline = 0;
+    std::array<std::string, 12> standard;
+    std::array<std::string, 12> special;
+    bool operator==(const ShopStockRowReceipt &) const = default;
+};
+
+using ShopStockReceipt = std::vector<ShopStockRowReceipt>;
+
+static std::string shopStockItemBytes(const MM8ItemRecord &item) {
+    const auto bytes = item.bytes();
+    return std::string(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+}
+
+static ShopStockReceipt liveShopStockReceipt() {
+    const auto &context = engine->_mm8SessionResources->view().inventory;
+    ShopStockReceipt result(52);
+    for (int number = 1; number <= 52; ++number) {
+        const HouseId house = static_cast<HouseId>(number);
+        auto &row = result[number - 1];
+        row.deadline = pParty->PartyTimes.shopNextRefreshTime[house].ticks();
+        for (int slot = 0; slot < 12; ++slot) {
+            row.standard[slot] = shopStockItemBytes(captureMM8WorldItem(pParty->standartItemsInShops[house][slot], context));
+            row.special[slot] = shopStockItemBytes(captureMM8WorldItem(pParty->specialItemsInShops[house][slot], context));
+        }
+    }
+    return result;
+}
+
+static ShopStockReceipt savedShopStockReceipt(std::string_view name) {
+    const auto &resources = engine->_mm8SessionResources->view();
+    const auto candidate = mm8::readSessionFile(GameTitle::MM8, *mm8::startupSessionProfile(), name, resources);
+    if (!candidate || candidate->fromBackup)
+        throw Exception("Shop stock proof requires its valid primary slot, not backup fallback");
+    const MM8PartyRecord record(candidate->session->originalPacket().read("party.bin"));
+    auto stores = std::make_unique<MM8PartyItemStores>();
+    readMM8PartyItemStores(record, stores.get());
+    ShopStockReceipt result(52);
+    for (int number = 1; number <= 52; ++number) {
+        auto &row = result[number - 1];
+        row.deadline = stores->shopRefreshTicks[number];
+        for (int slot = 0; slot < 12; ++slot) {
+            row.standard[slot] = shopStockItemBytes(stores->normal[number][slot]);
+            row.special[slot] = shopStockItemBytes(stores->special[number][slot]);
+        }
+    }
+    return result;
+}
+
+static void seedProfileStockTails(HouseId house, int firstUnusedSlot) {
+    const auto &context = engine->_mm8SessionResources->view().inventory;
+    for (bool special : {false, true}) {
+        auto &bank = special ? pParty->specialItemsInShops[house] : pParty->standartItemsInShops[house];
+        for (int slot = firstUnusedSlot; slot < 12; ++slot) {
+            Item &item = bank[slot];
+            ASSERT_EQ(item.itemId, ITEM_NULL);
+            ASSERT_TRUE(item.mm8RawRecord);
+            auto raw = *item.mm8RawRecord;
+            // Explicit opaque-NULL persistence canaries, not generated positive stock.
+            raw.setRawByte(MM8ItemByte::PADDING, 0x80 + (special ? 16 : 0) + slot);
+            applyMM8WorldItem(raw, context, &item);
+        }
+    }
+}
+
+static void expectProfileStockBoundaries() {
+    EXPECT_GT(pParty->PartyTimes.shopNextRefreshTime[static_cast<HouseId>(1)], pParty->GetPlayingTime());
+    EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[static_cast<HouseId>(15)].ticks(), -100);
+    const auto &context = engine->_mm8SessionResources->view().inventory;
+    for (int number : {1, 15}) {
+        const HouseId house = static_cast<HouseId>(number);
+        const int active = number == 1 ? 6 : 8;
+        for (bool special : {false, true}) {
+            const auto &bank = special ? pParty->specialItemsInShops[house] : pParty->standartItemsInShops[house];
+            const auto count = std::ranges::count_if(bank.begin(), bank.begin() + active,
+                [](const Item &item) { return item.itemId != ITEM_NULL; });
+            EXPECT_EQ(count, active - (number == 1 ? 1 : 0));
+            for (int slot = active; slot < 12; ++slot) {
+                EXPECT_EQ(bank[slot].itemId, ITEM_NULL);
+                const auto raw = captureMM8WorldItem(bank[slot], context);
+                EXPECT_EQ(raw.rawByte(MM8ItemByte::PADDING), 0x80 + (special ? 16 : 0) + slot);
+            }
+        }
+    }
+}
+
+static void prepareProfileShopStock(EngineController &game) {
+    auto &hero = pParty->pCharacters[0];
+    for (bool special : {false, true}) {
+        enterShop(game, static_cast<HouseId>(1));
+        currentLocationInfo().reputation = 0;
+        hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+        pParty->SetGold(1000000); // Explicit setup funds, separate from the later artifact budget.
+        game.pressGuiButton(special ? "HouseDialogue_Option1" : "HouseDialogue_Option0");
+        game.tick();
+        auto &bank = special ? pParty->specialItemsInShops[static_cast<HouseId>(1)]
+                             : pParty->standartItemsInShops[static_cast<HouseId>(1)];
+        int slot = -1;
+        for (int i = 0; i < 6; ++i) {
+            if (bank[i].itemId != ITEM_NULL && bank[i].itemId != static_cast<ItemId>(538) &&
+                bank[i].itemId != static_cast<ItemId>(539)) {
+                slot = i;
+                break;
+            }
+        }
+        ASSERT_GE(slot, 0);
+        const ItemId purchasedId = bank[slot].itemId;
+        const int price = PriceCalculator::itemBuyingPriceForPlayer(&hero, bank[slot].GetValue(),
+            houseTable[static_cast<HouseId>(1)].fPriceMultiplier);
+        ASSERT_LE(price, 1000000);
+        const auto before = std::ranges::distance(hero.inventory.entries());
+        GraphicsImage *icon = shop_ui_items_in_store[slot];
+        ASSERT_NE(icon, nullptr);
+        clickItem(game, {60 + 70 * slot, weaponYPos[slot] + 30 + icon->height() / 2});
+        ASSERT_EQ(bank[slot].itemId, ITEM_NULL);
+        EXPECT_EQ(std::ranges::distance(hero.inventory.entries()), before + 1);
+        EXPECT_TRUE(static_cast<bool>(hero.inventory.find(purchasedId)));
+        EXPECT_EQ(pParty->GetGold(), 1000000 - price);
+    }
+    seedProfileStockTails(static_cast<HouseId>(1), 6);
+    enterShop(game, static_cast<HouseId>(15));
+    game.pressGuiButton("HouseDialogue_Option0");
+    game.tick();
+    seedProfileStockTails(static_cast<HouseId>(15), 8);
+    // Expired stock must survive normal map load. Buying either shelf later would legitimately refill it.
+    pParty->PartyTimes.shopNextRefreshTime[static_cast<HouseId>(15)] = Time::fromTicks(-100);
+    expectProfileStockBoundaries();
+    game.goToGame();
 }
 
 GAME_TEST(MM8Shops, NativePriceTruncationPrecedesMerchantAndBuyingCostsAtLeastOne) {
@@ -238,17 +378,362 @@ GAME_TEST(MM8Shops, RecipesKeepNativeQuoteAndActionDistinctionAndWrongShopAndSto
     EXPECT_TRUE(static_cast<bool>(hero.inventory.find(static_cast<ItemId>(529))));
 }
 
+namespace shop_stock_test {
+using BankBytes = std::array<std::string, 12>;
+using InventoryBytes = std::vector<std::pair<int, std::string>>;
+
+static std::string bytes(const Item &item) {
+    const auto record = item.mm8RawRecord ? captureMM8WorldItem(item, mm8::liveInventoryContext())
+                                          : captureMM8DefaultNullItem(item);
+    return {reinterpret_cast<const char *>(record.bytes().data()), record.bytes().size()};
+}
+
+static BankBytes bankBytes(const std::array<Item, 12> &bank) {
+    BankBytes result;
+    for (size_t i = 0; i < bank.size(); ++i)
+        result[i] = bytes(bank[i]);
+    return result;
+}
+
+static InventoryBytes inventoryBytes(Character &hero) {
+    InventoryBytes result;
+    for (const auto &entry : hero.inventory.entries())
+        result.emplace_back(entry.index(), bytes(*entry));
+    return result;
+}
+
+static int slotCount(HouseType type) {
+    return type == HOUSE_TYPE_WEAPON_SHOP ? 6 : type == HOUSE_TYPE_ARMOR_SHOP ? 8 : 12;
+}
+
+static void leaveShelf(EngineController &game) {
+    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+static void openShelf(EngineController &game, bool special) {
+    game.pressGuiButton(special ? "HouseDialogue_Option1" : "HouseDialogue_Option0");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_HOUSE);
+}
+
+// Centers intersect the drawn icon and native column selector. Lower armor starts at y126;
+// lower magic/alchemy uses y>152 and a bottom edge of308. Keep clicks in the visible shop region.
+static Pointi shelfPixel(HouseType type, int slot, GraphicsImage *icon) {
+    if (type == HOUSE_TYPE_WEAPON_SHOP)
+        return {60 + 70 * slot, weaponYPos[slot] + 30 + icon->height() / 2};
+    if (type == HOUSE_TYPE_ARMOR_SHOP) {
+        if (slot >= 4)
+            return {90 + 105 * (slot - 4), std::clamp(126 + icon->height() / 2, 126, 307)};
+        return {86 + 105 * slot, std::clamp(98 - icon->height() / 2, 8, 98)};
+    }
+    if (slot >= 6)
+        return {40 + 75 * (slot - 6), std::clamp(308 - icon->height() / 2, 153, 307)};
+    return {40 + 75 * slot, std::clamp(152 - icon->height() / 2, 8, 152)};
+}
+
+static void checkPurchase(EngineController &game, HouseId house, bool special, int slot) {
+    auto &hero = pParty->pCharacters[0];
+    hero.inventory.clear(); // Disposable test resource fixture; native stock is not replaced.
+    enterShop(game, house);
+    currentLocationInfo().reputation = 0;
+    hero.setSkillValue(SKILL_MERCHANT, CombinedSkillValue());
+    pParty->SetBankGold(777);
+    openShelf(game, special);
+    const auto type = houseTable[house].uType;
+    ASSERT_LT(slot, slotCount(type));
+    auto &selected = special ? pParty->specialItemsInShops[house] : pParty->standartItemsInShops[house];
+    auto &other = special ? pParty->standartItemsInShops[house] : pParty->specialItemsInShops[house];
+    const Item item = selected[slot];
+    ASSERT_NE(item.itemId, ITEM_NULL);
+    GraphicsImage *icon = shop_ui_items_in_store[slot];
+    ASSERT_NE(icon, nullptr);
+    ASSERT_GT(icon->width(), 0);
+    ASSERT_GT(icon->height(), 0);
+    const Pointi point = shelfPixel(type, slot, icon);
+    const auto selectedBefore = bankBytes(selected);
+    const auto otherBefore = bankBytes(other);
+    const auto deadline = pParty->PartyTimes.shopNextRefreshTime[house];
+    const Time time = pParty->GetPlayingTime();
+    // All four fixture houses have exact binary multipliers1.5/2; no Merchant/rep bonus.
+    const int price = std::max(1, static_cast<int>(static_cast<double>(item.GetValue()) * houseTable[house].fPriceMultiplier));
+    ASSERT_GT(price, 0);
+    pParty->SetGold(price - 1);
+    const auto emptyInventory = inventoryBytes(hero);
+    clickItem(game, point);
+    EXPECT_EQ(bankBytes(selected), selectedBefore);
+    EXPECT_EQ(bankBytes(other), otherBefore);
+    EXPECT_EQ(inventoryBytes(hero), emptyInventory);
+    EXPECT_EQ(pParty->GetGold(), price - 1);
+    EXPECT_EQ(pParty->GetBankGold(), 777);
+    EXPECT_EQ(pParty->GetPlayingTime(), time);
+    EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
+
+    // Fill with this native item's footprint, then prove the target no longer fits.
+    // This avoids assuming any particular bottle size or starter inventory contents.
+    for (int i = 0; i < hero.inventory.capacity(); ++i) {
+        if (!mm8::addItemById(&hero.inventory, item.itemId, std::to_underlying(ITEM_IDENTIFIED)))
+            break;
+    }
+    ASSERT_FALSE(hero.inventory.findSpace(item).has_value());
+    const auto fullInventory = inventoryBytes(hero);
+    pParty->SetGold(price);
+    clickItem(game, point);
+    EXPECT_EQ(bankBytes(selected), selectedBefore);
+    EXPECT_EQ(bankBytes(other), otherBefore);
+    EXPECT_EQ(inventoryBytes(hero), fullInventory);
+    EXPECT_EQ(pParty->GetGold(), price);
+    EXPECT_EQ(pParty->GetBankGold(), 777);
+    EXPECT_EQ(pParty->GetPlayingTime(), time);
+    EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
+
+    hero.inventory.clear();
+    clickItem(game, point);
+    ASSERT_EQ(selected[slot].itemId, ITEM_NULL);
+    EXPECT_EQ(pParty->GetGold(), 0);
+    EXPECT_EQ(pParty->GetBankGold(), 777);
+    EXPECT_EQ(std::ranges::distance(hero.inventory.entries()), 1);
+    const auto purchased = hero.inventory.find(item.itemId);
+    ASSERT_TRUE(static_cast<bool>(purchased));
+    auto expectedPurchased = captureMM8WorldItem(item, mm8::liveInventoryContext());
+    expectedPurchased.setRawDword(MM8ItemDword::FLAGS,
+        expectedPurchased.rawDword(MM8ItemDword::FLAGS) | std::to_underlying(ITEM_IDENTIFIED));
+    const std::string expectedPurchasedBytes(reinterpret_cast<const char *>(expectedPurchased.bytes().data()), expectedPurchased.bytes().size());
+    EXPECT_EQ(bytes(*purchased), expectedPurchasedBytes);
+    // Native shelf Reset clears36 bytes except maximum charges and padding at25/27.
+    auto expectedSelected = selectedBefore;
+    expectedSelected[slot] = std::string(MM8ItemRecord::byteSize, '\0');
+    expectedSelected[slot][25] = selectedBefore[slot][25];
+    expectedSelected[slot][27] = selectedBefore[slot][27];
+    EXPECT_EQ(bankBytes(selected), expectedSelected);
+    EXPECT_EQ(bankBytes(other), otherBefore);
+    const auto boughtInventory = inventoryBytes(hero);
+    clickItem(game, point);
+    EXPECT_EQ(inventoryBytes(hero), boughtInventory);
+    EXPECT_EQ(bankBytes(selected), expectedSelected);
+    EXPECT_EQ(bankBytes(other), otherBefore);
+    EXPECT_EQ(pParty->GetGold(), 0);
+    EXPECT_EQ(pParty->GetBankGold(), 777);
+    EXPECT_EQ(pParty->GetPlayingTime(), time);
+    EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], deadline);
+}
+} // namespace shop_stock_test
+
+GAME_TEST(MM8Shops, RefreshDeadlineEqualityPreservesBothBanksAndOneTickAfterRefreshesTogether) {
+    createClassProfileHero(game);
+    auto &hero = pParty->pCharacters[0];
+    for (int houseNumber : {1, 15, 29, 42}) {
+        SCOPED_TRACE(houseNumber);
+        const HouseId house = static_cast<HouseId>(houseNumber);
+        enterShop(game, house);
+        shop_stock_test::openShelf(game, false); // Actual native first generation.
+        shop_stock_test::leaveShelf(game);
+        auto &standard = pParty->standartItemsInShops[house];
+        auto &special = pParty->specialItemsInShops[house];
+        const auto type = houseTable[house].uType;
+        const int count = shop_stock_test::slotCount(type);
+        constexpr int marker = 1234567;
+        // Explicit charges markers detect regeneration without relying on random item IDs changing.
+        // Seed unused physical tails with a valid retained item, rather than requiring them to be null.
+        ASSERT_NE(standard[0].itemId, ITEM_NULL);
+        ASSERT_NE(special[0].itemId, ITEM_NULL);
+        for (int i = 0; i < 12; ++i) {
+            if (i >= count) {
+                standard[i] = standard[0];
+                special[i] = special[0];
+            }
+            standard[i].numCharges = marker;
+            special[i].numCharges = marker;
+        }
+        const auto standardBefore = shop_stock_test::bankBytes(standard);
+        const auto specialBefore = shop_stock_test::bankBytes(special);
+        const auto inventoryBefore = shop_stock_test::inventoryBytes(hero);
+        const auto gold = pParty->GetGold();
+        const auto bankGold = pParty->GetBankGold();
+        pParty->InTheShopFlags[house] = 1;
+        const Time equality = pParty->GetPlayingTime();
+        pParty->PartyTimes.shopNextRefreshTime[house] = equality;
+        for (bool specialTab : {false, true}) {
+            shop_stock_test::openShelf(game, specialTab);
+            EXPECT_EQ(pParty->GetPlayingTime(), equality); // House input keeps this exact clock fixture paused.
+            EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], equality);
+            EXPECT_EQ(shop_stock_test::bankBytes(standard), standardBefore);
+            EXPECT_EQ(shop_stock_test::bankBytes(special), specialBefore);
+            EXPECT_EQ(pParty->InTheShopFlags[house], 1);
+            shop_stock_test::leaveShelf(game);
+        }
+        pParty->playing_time = equality + Duration::fromTicks(1); // Explicit boundary fixture, no travel claim.
+        const Time after = pParty->GetPlayingTime();
+        shop_stock_test::openShelf(game, true);
+        EXPECT_EQ(pParty->GetPlayingTime(), after);
+        const Time next = after + Duration::fromDays(houseTable[house].generation_interval_days);
+        EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], next);
+        EXPECT_EQ(pParty->InTheShopFlags[house], 0);
+        for (int i = 0; i < count; ++i) {
+            SCOPED_TRACE(i);
+            EXPECT_NE(standard[i].itemId, ITEM_NULL);
+            EXPECT_NE(special[i].itemId, ITEM_NULL);
+            EXPECT_NE(standard[i].numCharges, marker);
+            EXPECT_NE(special[i].numCharges, marker);
+            EXPECT_EQ(standard[i].IsIdentified(), type != HOUSE_TYPE_ALCHEMY_SHOP || i >= 6);
+            EXPECT_EQ(special[i].IsIdentified(), type != HOUSE_TYPE_ALCHEMY_SHOP || i >= 6);
+        }
+        const auto standardAfter = shop_stock_test::bankBytes(standard);
+        const auto specialAfter = shop_stock_test::bankBytes(special);
+        for (int i = count; i < 12; ++i) {
+            EXPECT_EQ(standardAfter[i], standardBefore[i]);
+            EXPECT_EQ(specialAfter[i], specialBefore[i]);
+        }
+        shop_stock_test::leaveShelf(game);
+        shop_stock_test::openShelf(game, false);
+        EXPECT_EQ(shop_stock_test::bankBytes(standard), standardAfter);
+        EXPECT_EQ(shop_stock_test::bankBytes(special), specialAfter);
+        EXPECT_EQ(pParty->PartyTimes.shopNextRefreshTime[house], next);
+        EXPECT_EQ(shop_stock_test::inventoryBytes(hero), inventoryBefore);
+        EXPECT_EQ(pParty->GetGold(), gold);
+        EXPECT_EQ(pParty->GetBankGold(), bankGold);
+    }
+}
+
+GAME_TEST(MM8Shops, SpecialShelvesConserveBothBanksOnFundsAndSpaceRefusalAndPurchaseOnce) {
+    createClassProfileHero(game);
+    for (int houseNumber : {1, 15, 29, 42}) {
+        SCOPED_TRACE(houseNumber);
+        shop_stock_test::checkPurchase(game, static_cast<HouseId>(houseNumber), true, houseNumber == 15 ? 4 : 0);
+    }
+}
+
+GAME_TEST(MM8Shops, StandardArmorLowerRowConservesBothBanksOnRefusalAndPurchaseOnce) {
+    createClassProfileHero(game);
+    shop_stock_test::checkPurchase(game, static_cast<HouseId>(15), false, 4);
+}
+
+struct ShopVenue {
+    std::string_view map;
+    int event;
+    int house;
+    HouseType type;
+    int guardBit; // 0 = unguarded. Other values are original MM8 denial bits, not completion prerequisites.
+};
+static constexpr std::array<ShopVenue, 24> shopVenues = {{
+    {"out01.odm", 171, 1, HOUSE_TYPE_WEAPON_SHOP, 0},
+    {"out01.odm", 173, 15, HOUSE_TYPE_ARMOR_SHOP, 0},
+    {"out01.odm", 175, 29, HOUSE_TYPE_MAGIC_SHOP, 0},
+    {"out01.odm", 177, 42, HOUSE_TYPE_ALCHEMY_SHOP, 0},
+    {"out02.odm", 171, 2, HOUSE_TYPE_WEAPON_SHOP, 57},
+    {"out02.odm", 173, 16, HOUSE_TYPE_ARMOR_SHOP, 57},
+    {"out02.odm", 175, 30, HOUSE_TYPE_MAGIC_SHOP, 57},
+    {"out02.odm", 195, 36, HOUSE_TYPE_MAGIC_SHOP, 57},
+    {"out02.odm", 177, 43, HOUSE_TYPE_ALCHEMY_SHOP, 57},
+    {"out03.odm", 171, 3, HOUSE_TYPE_WEAPON_SHOP, 0},
+    {"out03.odm", 173, 17, HOUSE_TYPE_ARMOR_SHOP, 0},
+    {"out03.odm", 175, 31, HOUSE_TYPE_MAGIC_SHOP, 0},
+    {"out03.odm", 177, 44, HOUSE_TYPE_ALCHEMY_SHOP, 0},
+    {"out05.odm", 171, 4, HOUSE_TYPE_WEAPON_SHOP, 22},
+    {"out05.odm", 173, 18, HOUSE_TYPE_ARMOR_SHOP, 22},
+    {"out05.odm", 175, 32, HOUSE_TYPE_MAGIC_SHOP, 22},
+    {"out06.odm", 171, 5, HOUSE_TYPE_WEAPON_SHOP, 0},
+    {"out06.odm", 173, 19, HOUSE_TYPE_ARMOR_SHOP, 0},
+    {"out06.odm", 175, 33, HOUSE_TYPE_MAGIC_SHOP, 0},
+    {"out06.odm", 177, 45, HOUSE_TYPE_ALCHEMY_SHOP, 0},
+    {"out13.odm", 171, 7, HOUSE_TYPE_WEAPON_SHOP, 0},
+    {"out13.odm", 173, 21, HOUSE_TYPE_ARMOR_SHOP, 0},
+    {"out13.odm", 175, 35, HOUSE_TYPE_MAGIC_SHOP, 0},
+    {"out13.odm", 177, 46, HOUSE_TYPE_ALCHEMY_SHOP, 0},
+}};
+
+static int originalShopSlots(HouseType type) {
+    switch (type) {
+    case HOUSE_TYPE_WEAPON_SHOP: return 6;
+    case HOUSE_TYPE_ARMOR_SHOP: return 8;
+    case HOUSE_TYPE_MAGIC_SHOP:
+    case HOUSE_TYPE_ALCHEMY_SHOP: return 12;
+    default: throw Exception("Unexpected shop type in authored venue fixture");
+    }
+}
+
+static void enterAuthoredShopVenue(EngineController &game, const ShopVenue &venue) {
+    pack_test::enterOutdoorHouse(game, venue.map, static_cast<HouseId>(venue.house), venue.event);
+    if (currentHouseNpc == -1) {
+        const auto owner = std::ranges::find(houseNpcs, HOUSE_PROPRIETOR, &HouseNpcDesc::type);
+        ASSERT_NE(owner, houseNpcs.end());
+        game.pressGuiButton(fmt::format("House_Npc{}", owner - houseNpcs.begin()));
+        game.tick();
+    }
+    ASSERT_GE(currentHouseNpc, 0);
+    ASSERT_EQ(houseNpcs[currentHouseNpc].type, HOUSE_PROPRIETOR);
+    ASSERT_EQ(window_SpeakInHouse->houseId(), static_cast<HouseId>(venue.house));
+    ASSERT_EQ(houseTable[static_cast<HouseId>(venue.house)].uType, venue.type);
+}
+
+GAME_TEST(MM8Shops, EveryAuthoredOutdoorVenueOpensBothNativeStockBanks) {
+    // Explicit door placement/open hours/clear denial bits are fixtures, not campaign acquisition claims.
+    createClassProfileHero(game);
+    const bool oldNoDamage = engine->config->debug.NoDamage.value();
+    ScopeGuard restoreDamage([&] { engine->config->debug.NoDamage.setValue(oldNoDamage); });
+    engine->config->debug.NoDamage.setValue(true);
+    for (const ShopVenue &venue : shopVenues) {
+        SCOPED_TRACE(fmt::format("map={}, event={}, house={}", venue.map, venue.event, venue.house));
+        const HouseId house = static_cast<HouseId>(venue.house);
+        const QuestBit bit = static_cast<QuestBit>(venue.guardBit);
+        const bool previousBit = venue.guardBit && pParty->_questBits[bit];
+        ScopeGuard restoreBit([&] { if (venue.guardBit) pParty->_questBits.set(bit, previousBit); });
+        if (venue.guardBit)
+            pParty->_questBits.reset(bit); // Preserve the authored conditional route; do not fabricate a completed quest.
+        pParty->GetPlayingTime() = Time::fromDays(pParty->GetPlayingTime().toDays()) + Duration::fromHours(9);
+        for (bool special : {false, true}) {
+            enterAuthoredShopVenue(game, venue);
+            game.pressGuiButton(special ? "HouseDialogue_Option1" : "HouseDialogue_Option0");
+            game.tick();
+            const auto &stock = special ? pParty->specialItemsInShops[house] : pParty->standartItemsInShops[house];
+            for (int slot = 0; slot < originalShopSlots(venue.type); ++slot) {
+                SCOPED_TRACE(fmt::format("special={}, slot={}", special, slot));
+                ASSERT_NE(stock[slot].itemId, ITEM_NULL);
+                ASSERT_TRUE(stock[slot].mm8RawRecord.has_value());
+                ASSERT_NE(shop_ui_items_in_store[slot], nullptr);
+                if (venue.type == HOUSE_TYPE_ALCHEMY_SHOP && slot < 6) {
+                    if (special) {
+                        EXPECT_GE(std::to_underlying(stock[slot].itemId), 700);
+                        EXPECT_LE(std::to_underlying(stock[slot].itemId), 731);
+                    } else {
+                        EXPECT_EQ(stock[slot].itemId, ITEM_POTION_BOTTLE);
+                    }
+                    EXPECT_FALSE(stock[slot].IsIdentified()); // Native fixed top rows skip Identify.
+                } else {
+                    EXPECT_TRUE(stock[slot].IsIdentified());
+                    if (venue.type == HOUSE_TYPE_ALCHEMY_SHOP)
+                        EXPECT_EQ(stock[slot].type(), special ? ITEM_TYPE_POTION : ITEM_TYPE_REAGENT);
+                }
+            }
+            // Do not assert unused tail slots null: retained physical owner bytes must survive untouched.
+            if (venue.guardBit)
+                EXPECT_FALSE(pParty->_questBits[bit]);
+            game.goToGame(); // Reentry through real input also exercises persistence before the special-bank selection.
+        }
+    }
+}
+
 GAME_TEST(MM8Shops, DISABLED_ArtifactServiceCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *stem = std::getenv("MM8_SHOP_CAPTURE_STEM");
     ASSERT_NE(stem, nullptr);
-    checkArtifactServices(game, [&](const char *name) {
+    const auto capture = [&](const char *name) {
         const auto path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game, true));
-    });
+    };
+    checkArtifactServices(game, capture);
+    for (int number : {15, 42}) {
+        enterShop(game, static_cast<HouseId>(number));
+        game.pressGuiButton("HouseDialogue_Option1");
+        game.tick();
+        game.moveMouse({460, 345});
+        game.tick();
+        capture(number == 15 ? "armor-special" : "alchemy-special");
+    }
 }
 
 static void expectRetainedShopItems(bool sold) {
@@ -273,6 +758,7 @@ GAME_TEST(MM8ShopProfile, DISABLED_WriteProfile) {
     ASSERT_FALSE(ufs->exists("saves/save000.mm8"));
     engine->config->gameplay.FixMM8ArtifactShopServices.setValue(true);
     createClassProfileHero(game);
+    prepareProfileShopStock(game);
     auto &hero = pParty->pCharacters[0];
     inventoryService(game, static_cast<HouseId>(1), 2);
     currentLocationInfo().reputation = 0;
@@ -287,8 +773,13 @@ GAME_TEST(MM8ShopProfile, DISABLED_WriteProfile) {
         EXPECT_FALSE(entry->IsBroken());
     }
     expectRetainedShopItems(false);
+    expectProfileStockBoundaries();
     game.goToGame();
+    const auto stock = liveShopStockReceipt();
     saveClassProfile(game, true);
+    EXPECT_EQ(savedShopStockReceipt("save000.mm8"), stock);
+    EXPECT_EQ(liveShopStockReceipt(), stock);
+    expectProfileStockBoundaries();
     EXPECT_FALSE(ufs->exists("saves/quicksave0.mm8"));
 }
 
@@ -296,7 +787,10 @@ GAME_TEST(MM8ShopProfile, DISABLED_ContinueProfile) {
     // Fresh normal menu loading preserves repaired artifacts and permits exactly one subsequent sale.
     ASSERT_TRUE(mm8::startupSessionProfile());
     ASSERT_TRUE(engine->config->gameplay.FixMM8ArtifactShopServices.value());
+    const auto stock = savedShopStockReceipt("save000.mm8");
     loadClassProfile(game, "save000.mm8");
+    EXPECT_EQ(liveShopStockReceipt(), stock);
+    expectProfileStockBoundaries();
     expectRetainedShopItems(false);
     auto &hero = pParty->pCharacters[0];
     inventoryService(game, static_cast<HouseId>(1), 0);
@@ -307,10 +801,15 @@ GAME_TEST(MM8ShopProfile, DISABLED_ContinueProfile) {
     expectRetainedShopItems(true);
     clickItem(game, point);
     expectRetainedShopItems(true);
+    EXPECT_EQ(liveShopStockReceipt(), stock);
+    expectProfileStockBoundaries();
     game.goToGame();
     game.pressAndReleaseKey(PlatformKey::KEY_F5);
     game.tick(8);
     ASSERT_TRUE(ufs->exists("saves/quicksave0.mm8"));
+    EXPECT_EQ(savedShopStockReceipt("quicksave0.mm8"), stock);
+    EXPECT_EQ(liveShopStockReceipt(), stock);
+    expectProfileStockBoundaries();
 }
 
 GAME_TEST(MM8ShopProfile, DISABLED_VerifyRetainedProfile) {
@@ -319,7 +818,11 @@ GAME_TEST(MM8ShopProfile, DISABLED_VerifyRetainedProfile) {
     ASSERT_TRUE(engine->config->gameplay.FixMM8ArtifactShopServices.value());
     const auto primary = Blob::copy(ufs->read("saves/save000.mm8"));
     const auto quick = Blob::copy(ufs->read("saves/quicksave0.mm8"));
+    const auto stock = savedShopStockReceipt("quicksave0.mm8");
+    EXPECT_EQ(savedShopStockReceipt("save000.mm8"), stock);
     loadClassProfile(game, "quicksave0.mm8");
+    EXPECT_EQ(liveShopStockReceipt(), stock);
+    expectProfileStockBoundaries();
     expectRetainedShopItems(true);
     EXPECT_EQ(ufs->read("saves/save000.mm8").str(), primary.str());
     EXPECT_EQ(ufs->read("saves/quicksave0.mm8").str(), quick.str());

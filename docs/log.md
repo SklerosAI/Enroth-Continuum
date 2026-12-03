@@ -448,3 +448,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-03: Owner sets a shared 128 GB SSD budget with no independent development-artifact count caps.
   Codex leads MM8 planning and coordinates Claude lanes, physical resource floors and end-of-round reconciliation.
+
+- 2026-12-03: MM8 authored shop doors, both stock banks, refill boundaries and native-file stock/deadline retention
+  pass the shared-runtime checkpoint with declared conditional gates. Relevant MM7 vendor/artifact opt-ins pass enabled.

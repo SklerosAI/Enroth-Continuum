@@ -32,7 +32,7 @@ inline mm8::ClassFormIdentity base() { return {4, mm8::ClassFormRef{"test.pack:b
 inline mm8::ClassFormIdentity promoted() { return {5, mm8::ClassFormRef{"test.pack:promoted", 11}}; }
 
 /** Ordinary authored outdoor door input, with explicit placement rather than a travel/acquisition claim. */
-inline void enterOutdoorHouse(EngineController &game, std::string_view map, HouseId house) {
+inline void enterOutdoorHouse(EngineController &game, std::string_view map, HouseId house, int expectedEvent = 0) {
     game.goToGame();
     game.teleportTo(pMapTable->GetMapInfo(map), Vec3f(0, 0, 1000), 0);
     game.goToGame();
@@ -41,6 +41,8 @@ inline void enterOutdoorHouse(EngineController &game, std::string_view map, Hous
     };
     for (size_t faceId = 0; faceId < pOutdoor->faces.size(); ++faceId) {
         const BLVFace face = pOutdoor->faces[faceId];
+        if (expectedEvent != 0 && face.eventId != expectedEvent)
+            continue;
         if (!face.Clickable() || (face.attributes & FACE_EVENT_IS_HINT) || !engine->_localEventMap.isInteractive(face.eventId) ||
             face.facePlane.normal.xy().length() < 0.5f)
             continue;

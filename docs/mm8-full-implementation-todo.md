@@ -564,9 +564,13 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
   Representative weapon/armor/magic/alchemy buy and sell-back input, artifact identification/repair/sale, native
   cutoff and corrected-default controls pass. Wrong-shop, stolen-item, recipe-action and insufficient-payment
   refusals conserve items and gold. Port-produced ordinary-file continuation preserves repaired artifacts, one sale
-  and natural quicksave state. Theft, all-venue coverage and complete service combinations remain open.
+  and natural quicksave state. Both stock-bank input and lower armor-row purchases also cover full-inventory refusal.
+  Theft, transactions at every venue and complete service combinations remain open.
 - [ ] **SERVICE-07** Verify stock banks, physical slot groups, item generation, refill deadlines and RNG consumption
   for every service family.
+  Every authored outdoor shop opens both native banks through door input. Strict refill equality/expiry, preserved
+  physical tails, special/lower-row purchases and ordinary-file stock/deadline continuation pass. Exact generation
+  and RNG parity across the complete service domain remain open.
 - [ ] **SERVICE-08** Exercise every guild's membership, books, skill purchases and eligible school inventories.
 - [ ] **SERVICE-09** Exercise trainers at every supported mastery, including costs, attributes, promotion requirements
   and refusal.

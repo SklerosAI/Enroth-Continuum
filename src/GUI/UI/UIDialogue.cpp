@@ -235,6 +235,7 @@ void GUIWindow_Dialogue::Update() {
             break;
 
         case DIALOGUE_MM8_RECRUIT_OFFER:
+        case DIALOGUE_83_bounty_hunting:
             dialogue_string = current_npc_text;
             break;
 

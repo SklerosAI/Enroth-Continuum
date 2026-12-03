@@ -34,6 +34,7 @@ static MM8PartyServices supportedServices() {
     fields.bountyNextGenerationTicks = {0, 1, -1, INT64_MIN, INT64_MAX};
     fields.bountyTargets = {1, 17, 52, 195, 198};
     fields.bountyKilled = {0, 1, 0, 1, 1};
+    fields.bountyProgress = {0, 1, 10, 32768, UINT16_MAX};
     fields.arenaSelection = 88;
     fields.arenaWins = {0, 1, 128, 255};
     fields.armageddonTicks = 256;
@@ -64,6 +65,7 @@ UNIT_TEST(MM8PartyServices, RawFullWidthPatternRoundTripAndExactOffsetsPreserveE
     edited.bountyNextGenerationTicks = {INT64_MIN, -1, 0, 1, INT64_MAX};
     edited.bountyTargets = {UINT16_MAX, 0, 32768, 198, 195};
     edited.bountyKilled = {2, UINT16_MAX, 32768, 0, 1};
+    edited.bountyProgress = {UINT16_MAX, 10, 0, 32768, 1};
     edited.arenaSelection = INT8_MIN;
     edited.arenaWins = {255, 128, 1, 0};
     edited.armageddonTicks = INT32_MIN;
@@ -79,6 +81,7 @@ UNIT_TEST(MM8PartyServices, RawFullWidthPatternRoundTripAndExactOffsetsPreserveE
         write(0x3C + row * 8, 8, static_cast<uint64_t>(edited.bountyNextGenerationTicks[row]));
         write(0x760 + row * 2, 2, edited.bountyTargets[row]);
         write(0x76A + row * 2, 2, edited.bountyKilled[row]);
+        write(0x774 + row * 2, 2, edited.bountyProgress[row]);
     }
     write(0x7CF, 1, 128);
     for (size_t tier = 0; tier < 4; ++tier)
@@ -94,6 +97,7 @@ UNIT_TEST(MM8PartyServices, RawWidthRefusalsLeaveOriginalBackingUnchanged) {
     const std::vector<std::function<void(MM8PartyServices *)>> invalid = {
         [](auto *f) { f->bountyTargets[4] = 65536; },
         [](auto *f) { f->bountyKilled[4] = UINT64_MAX; },
+        [](auto *f) { f->bountyProgress[4] = 65536; },
         [](auto *f) { f->arenaSelection = -129; },
         [](auto *f) { f->arenaSelection = 128; },
         [](auto *f) { f->arenaWins[3] = 256; },
@@ -134,6 +138,7 @@ UNIT_TEST(MM8PartyServices, AllFiveBoardsUseCopiedNativeCatalogAndPreserveLegacy
         EXPECT_EQ(party->mm8BountyBoards[row].nextGeneration.ticks(), fields.bountyNextGenerationTicks[row]);
         EXPECT_EQ(std::to_underlying(party->mm8BountyBoards[row].target), fields.bountyTargets[row]);
         EXPECT_EQ(party->mm8BountyBoards[row].killed, fields.bountyKilled[row] != 0);
+        EXPECT_EQ(party->mm8BountyBoards[row].progress, fields.bountyProgress[row]);
     }
     EXPECT_EQ(party->arenaState, ARENA_STATE_FIGHTING);
     EXPECT_EQ(party->arenaLevel, ARENA_LEVEL_LORD);
@@ -237,6 +242,7 @@ UNIT_TEST(MM8PartyServices, CurrentEditsCaptureOnlyTheirNativeOwnersAndLateCaptu
     party->armageddonDamage = 7;
     fields.bountyNextGenerationTicks[4] = 123456789;
     fields.bountyTargets[4] = fields.bountyKilled[4] = 0;
+    fields.bountyProgress[4] = 0;
     fields.arenaSelection = -1;
     fields.arenaWins[0] = 255;
     fields.armageddonTicks = 0;

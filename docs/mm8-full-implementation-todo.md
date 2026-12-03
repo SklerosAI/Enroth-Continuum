@@ -560,6 +560,8 @@ runtime](../src/Engine/MM8/MM8DateRuntime.h), `MM8Events.*`, `MM8Autonotes.*`, `
 - [ ] **SERVICE-11** Verify resting, rooms, food/drink, transport, council, jail and authored special service
   behavior.
 - [ ] **SERVICE-12** Finish the actual MM8 bounty UI and generate/inspect/kill/claim/expiry/repeat transactions.
+  Source now connects the authored NPC providers and independent town-hall boards. Offer, receipt-fixture claim,
+  expiry and repeated-claim checks pass. Ordinary combat acquisition and complete service acceptance remain open.
 - [ ] **SERVICE-13** Verify all five native bounty owners and death receipts survive travel/load and never alias
   legacy town-hall storage.
 - [x] **SERVICE-14** Complete Arena entry, difficulty, fight, victory, reward, refusal and repeat behavior.

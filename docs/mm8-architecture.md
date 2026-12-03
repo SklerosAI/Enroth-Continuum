@@ -562,11 +562,20 @@ spell eligibility caps while decoding. Noncanonical receipts and wider counters 
 The Fire Spike counter, neighboring reset-tail bytes and other fields stay untouched. Applying this group neither
 consumes a potion nor performs the native active-party daily reset.
 
-`MM8PartyServices` owns five native bounty boards with signed deadlines, catalog-bound targets and killed receipts,
-the arena selection and four victory counters, and the Armageddon timer/skill. Actor death updates all five matching
-boards. Native reload clears arena selection and the active Armageddon timer before callbacks, retaining victory
+`MM8PartyServices` owns five native bounty boards with signed deadlines, catalog-bound targets, killed receipts
+and unsigned16 progress words, the arena selection and four victory counters, and the Armageddon timer/skill.
+Actor death updates all five matching boards. Native reload clears arena selection and the active Armageddon timer
+before callbacks, retaining victory
 counts and skill. The fork impulse budget is derived and resets to zero. These reload effects do not discard the
 retained original packet.
+
+`MM8BountyRules` decodes the original NPC topic, target exclusions, reward, award and town-hall operands.
+The NPC topic shares the first board. The five town-hall services address their own physical rows and draw from
+the populated selected monster table. Town-hall generation draws progress before its target. NPC generation
+preserves progress. Matching deaths set killed receipts without
+decrementing that word. Expiry is strict, so a claim at the exact deadline remains valid. Replacement deadlines
+use the next native month. Claims clear the target and killed receipt once, preserve progress, award occupied
+characters and retain unsigned32 wrap for both gold and the party's bounty reward total.
 
 The MM8 Arena uses its authored transport and Arena Master topic, independently of MM7's NPC topic numbers and
 monster catalog. `MM8ArenaRules` reads native candidate exclusions, placement and tier operands from the selected
@@ -992,6 +1001,8 @@ dependency builds. The [implementation plan](mm8-implementation-plan.md) defines
 
 ## Source
 
+- [Bounty rules](../src/Engine/MM8/MM8BountyRules.cpp), [bounty transactions](../src/Engine/MM8/MM8Bounty.cpp),
+  [input and capture controls](../test/Bin/GameTest/GameTests_MM8Bounties.cpp)
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),
   [projected pixels and picking](../src/Engine/MM8/MM8AppearanceRaster.h),
   [projection controls](../src/Engine/MM8/Tests/MM8AppearanceRaster_ut.cpp)

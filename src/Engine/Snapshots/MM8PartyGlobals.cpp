@@ -107,7 +107,7 @@ static CivilTime requireRuntimeFields(const MM8PartyGlobals &fields) {
     for (int64_t value : fields.position)
         if (static_cast<double>(static_cast<float>(value)) != static_cast<double>(value))
             throw Exception("Native MM8 position is not exactly representable by runtime float coordinates");
-    for (uint64_t value : {fields.deaths, fields.prisonTerms, fields.bountiesCollected})
+    for (uint64_t value : {fields.deaths, fields.prisonTerms})
         if (value > static_cast<uint64_t>(std::numeric_limits<int>::max()))
             throw Exception("Native MM8 counter exceeds runtime signed-int capacity");
     for (int64_t value : {fields.totalArcomageWins, fields.totalArcomageLosses})
@@ -183,7 +183,7 @@ void applyMM8PartyGlobals(const MM8PartyGlobals &fields, Party *party) {
     party->uNumGoldInBank = mm8::currencyStorage(static_cast<uint32_t>(fields.bankGold));
     party->uNumDeaths = static_cast<int>(fields.deaths);
     party->uNumPrisonTerms = static_cast<int>(fields.prisonTerms);
-    party->uNumBountiesCollected = static_cast<int>(fields.bountiesCollected);
+    party->uNumBountiesCollected = mm8::currencyStorage(static_cast<uint32_t>(fields.bountiesCollected));
     party->days_played_without_rest = static_cast<unsigned char>(fields.daysWithoutRest);
     for (QuestBit bit : party->_questBits.indices())
         party->_questBits.set(bit, fields.questBits[std::to_underlying(bit)]);
@@ -212,7 +212,7 @@ MM8PartyGlobals captureMM8PartyGlobals(const Party &party) {
     result.bankGold = mm8::currencyBits(party.uNumGoldInBank);
     result.deaths = static_cast<uint64_t>(party.uNumDeaths);
     result.prisonTerms = static_cast<uint64_t>(party.uNumPrisonTerms);
-    result.bountiesCollected = static_cast<uint64_t>(party.uNumBountiesCollected);
+    result.bountiesCollected = mm8::currencyBits(party.uNumBountiesCollected);
     result.daysWithoutRest = party.days_played_without_rest;
     for (QuestBit bit : party._questBits.indices())
         result.questBits.set(std::to_underlying(bit), party._questBits[bit]);

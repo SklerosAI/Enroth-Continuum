@@ -22,6 +22,7 @@ set(ENGINE_SOURCES
         MM8/MM8SessionRestore.cpp
         MM8/MM8PartyDeath.cpp
         MM8/MM8Arena.cpp
+        MM8/MM8Bounty.cpp
         MM8/MM8Currency.cpp
         MM8/MM8CharacterClass.cpp
         MM8/MM8ClassEventAdmission.cpp
@@ -61,6 +62,7 @@ set(ENGINE_HEADERS
         MM8/MM8SessionRestore.h
         MM8/MM8PartyDeath.h
         MM8/MM8Arena.h
+        MM8/MM8Bounty.h
         MM8/MM8Currency.h
         MM8/MM8CharacterClass.h
         MM8/MM8ClassEventAdmission.h
@@ -128,6 +130,7 @@ target_link_libraries(engine
         engine_events
         engine_mm6_executable
         engine_mm8_roster
+        engine_mm8_service_rules
         engine_random
         engine_resources
         core_time

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <vector>
 #include <string>
+#include <utility>
 
 #include "Engine/Objects/Monsters.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
@@ -13,6 +14,9 @@
 #include "Engine/Party.h"
 #include "Engine/mm7_data.h"
 #include "Engine/Engine.h"
+#include "Engine/MM8/MM8Bounty.h"
+#include "Engine/MM8/MM8BountyRules.h"
+#include "Utility/Exception.h"
 
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/GUIWindow.h"
@@ -113,7 +117,8 @@ void GUIWindow_TownHall::houseDialogueOptionSelected(DialogueId option) {
     _currentDialogue = option;
     if (option == DIALOGUE_TOWNHALL_BOUNTY_HUNT) {
         bountyHuntingDialogueOptionClicked();
-        openBountyRerollPopup(houseId());
+        if (engine->gameTitle() != GameTitle::MM8)
+            openBountyRerollPopup(houseId());
     } else if (option == DIALOGUE_TOWNHALL_PAY_FINE) {
         keyboardInputHandler->StartTextInput(TEXT_INPUT_NUMBER, 10, this);
     }
@@ -142,6 +147,15 @@ MonsterId GUIWindow_TownHall::randomMonsterForHunting(HouseId townhall) {
 
 void GUIWindow_TownHall::bountyHuntingDialogueOptionClicked() {
     HouseId house = houseId();
+    if (engine->gameTitle() == GameTitle::MM8) {
+        const int row = std::to_underlying(house) - mm8::bountyRules().firstTownHall;
+        if (row < 0 || row >= static_cast<int>(pParty->mm8BountyBoards.size()))
+            throw Exception("MM8 town hall has no native bounty board");
+        auto reply = mm8::openBounty(pParty, row, false);
+        _bountyHuntText = std::move(reply.text);
+        mm8::showBountyFeedback(&reply);
+        return;
+    }
 
     // Generate new bounty
     if (pParty->PartyTimes.bountyHuntNextGenTime[house] < pParty->GetPlayingTime()) {
@@ -178,6 +192,8 @@ void GUIWindow_TownHall::bountyHuntingDialogueOptionClicked() {
 
 std::string GUIWindow_TownHall::bountyHuntingText() {
     assert(!_bountyHuntText.empty());
+    if (engine->gameTitle() == GameTitle::MM8)
+        return _bountyHuntText;
 
     // This happens when you claim a bounty and revisit the town hall the same month.
     // Assumes _bountyHuntText is already containing the "someone has already" text (pNPCTopics[353]).

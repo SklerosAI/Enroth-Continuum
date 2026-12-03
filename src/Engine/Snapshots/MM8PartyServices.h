@@ -16,6 +16,7 @@ struct MM8PartyServices {
     std::array<int64_t, 5> bountyNextGenerationTicks = {};
     std::array<uint64_t, 5> bountyTargets = {};
     std::array<uint64_t, 5> bountyKilled = {};
+    std::array<uint64_t, 5> bountyProgress = {};
     int64_t arenaSelection = 0; // Signedbyte:0 none,-1 claimed,85..88 fighting at the four native tiers.
     std::array<uint64_t, 4> arenaWins = {};
     int64_t armageddonTicks = 0;

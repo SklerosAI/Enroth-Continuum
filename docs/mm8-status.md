@@ -359,7 +359,7 @@ save/load actions remain closed. Explicit source profiles use the production cap
 title-owned atomic `.mm8` file layer passes separate-process indoor/outdoor save/reload,
 read-only backup selection and refusal/quarantine controls.
 
-Native Party service ownership now includes all five bounty boards, arena selection/victories and Armageddon
+Native Party service ownership now includes all five bounty boards and progress words, arena selection/victories and Armageddon
 timer/skill. Actor death updates every matching board. Native reload clears arena selection and the active timer
 before callbacks while retaining victories and skill. The impulse-budget counter is derived zero. Full unsigned16
 resistance storage survives native EVT operations and MM8 getters, including high-bit values. Magic, Light and Dark
@@ -1296,8 +1296,26 @@ refusals, style and scoped clang-tidy pass without skips. Runtime behavior outsi
 Full native-family, registered-custom, imported-save and platform acceptance remain open. Installed apps and live
 profiles are unchanged.
 
+## Native bounty dialogue
+
+The authored bounty NPC topic now generates and displays offers, inspects existing receipts and claims rewards
+once. Both providers share the first board. Town-hall services address five independent owners and use their
+separate native target/progress rules. Rewards update native award recipients and preserve the full unsigned32
+gold and bounty-total range. Strict expiry, progress preservation, occupied-member awards, repeated claims and
+legacy-storage isolation pass focused checks. The death test calls `Actor::Die` directly, and the hidden reward
+capture sets a receipt explicitly. Ordinary combat acquisition, actual town-hall presentation and fresh-process
+bounty travel/load acceptance remain open under SERVICE-12/13.
+
+This source checkpoint passes 1,950 unit tests, 443 regular MM8 tests, eight MM7 controls and 34 MM6 controls
+without skips. Style and changed-line clang-tidy pass. Six inspected hidden frames cover native creation in both
+sexes, selected skill labels and the bounty offer/reward/already-claimed states. Creation's focused input checks
+pass, while the owner's reported alignment still needs comparison against the observed build and display.
+Installed apps and live profiles are unchanged.
+
 ## Source
 
+- [Bounty transactions](../src/Engine/MM8/MM8Bounty.cpp),
+  [input and capture controls](../test/Bin/GameTest/GameTests_MM8Bounties.cpp)
 - [Registered graphics cache](../src/Engine/Graphics/MM8AppearanceGraphics.h),
   [projected pixels and picking](../src/Engine/MM8/MM8AppearanceRaster.h),
   [projection controls](../src/Engine/MM8/Tests/MM8AppearanceRaster_ut.cpp)

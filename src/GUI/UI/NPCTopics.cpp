@@ -20,6 +20,8 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/MM8/MM8MasteryTraining.h"
 #include "Engine/MM8/MM8Arena.h"
+#include "Engine/MM8/MM8Bounty.h"
+#include "Engine/MM8/MM8BountyRules.h"
 #include "Engine/MM8/MM8Currency.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
@@ -960,6 +962,14 @@ DialogueId handleScriptedNPCTopicSelection(DialogueId topic, NPCData *npcData, M
 
     if (engine->gameTitle() == GameTitle::MM8 && eventId == 704)
         return mm8ArenaMainDialogue(npcData);
+    if (engine->gameTitle() == GameTitle::MM8 && eventId == mm8::bountyRules().npcTopic) {
+        if (!npcContext || !isCurrentMM8NpcTopicContext(*npcContext))
+            return DIALOGUE_MAIN;
+        auto reply = mm8::openBounty(pParty, 0, true);
+        current_npc_text = std::move(reply.text);
+        mm8::showBountyFeedback(&reply);
+        return DIALOGUE_83_bounty_hunting;
+    }
     if (engine->gameTitle() == GameTitle::MM8 && eventId >= 300 && eventId <= 416) {
         topicEventId = eventId;
         membershipOrTrainingApproved = false; // Shared MM7 state never authorizes an MM8 purchase.

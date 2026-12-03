@@ -18,6 +18,7 @@
 static constexpr size_t bountyTimesOffset = 0x3C;
 static constexpr size_t bountyTargetsOffset = 0x760;
 static constexpr size_t bountyKilledOffset = 0x76A;
+static constexpr size_t bountyProgressOffset = 0x774;
 static constexpr size_t arenaOffset = 0x7CF;
 static constexpr size_t armageddonOffset = 0x91F74;
 static constexpr std::array<ArenaLevel, 4> nativeArenaLevels = {
@@ -39,8 +40,8 @@ static void writeServiceWord(std::string *bytes, size_t offset, size_t width, ui
 
 static void requireServiceWidths(const MM8PartyServices &fields) {
     for (size_t i = 0; i < fields.bountyTargets.size(); ++i)
-        if (fields.bountyTargets[i] > UINT16_MAX || fields.bountyKilled[i] > UINT16_MAX)
-            throw Exception("MM8 bounty target/killed word exceeds native unsigned16 storage");
+        if (fields.bountyTargets[i] > UINT16_MAX || fields.bountyKilled[i] > UINT16_MAX || fields.bountyProgress[i] > UINT16_MAX)
+            throw Exception("MM8 bounty target, killed or progress word exceeds native unsigned16 storage");
     if (fields.arenaSelection < INT8_MIN || fields.arenaSelection > INT8_MAX)
         throw Exception("MM8 arena selection exceeds native signed8 storage");
     for (uint64_t count : fields.arenaWins)
@@ -76,6 +77,7 @@ MM8PartyServices readMM8PartyServices(const MM8PartyRecord &record) {
         fields.bountyNextGenerationTicks[i] = std::bit_cast<int64_t>(readServiceWord(bytes, bountyTimesOffset + 8 * i, 8));
         fields.bountyTargets[i] = readServiceWord(bytes, bountyTargetsOffset + 2 * i, 2);
         fields.bountyKilled[i] = readServiceWord(bytes, bountyKilledOffset + 2 * i, 2);
+        fields.bountyProgress[i] = readServiceWord(bytes, bountyProgressOffset + 2 * i, 2);
     }
     fields.arenaSelection = std::bit_cast<int8_t>(static_cast<uint8_t>(readServiceWord(bytes, arenaOffset, 1)));
     for (size_t i = 0; i < fields.arenaWins.size(); ++i)
@@ -93,6 +95,7 @@ void replaceMM8PartyServices(const MM8PartyServices &fields, MM8PartyRecord *rec
         writeServiceWord(&bytes, bountyTimesOffset + 8 * i, 8, static_cast<uint64_t>(fields.bountyNextGenerationTicks[i]));
         writeServiceWord(&bytes, bountyTargetsOffset + 2 * i, 2, fields.bountyTargets[i]);
         writeServiceWord(&bytes, bountyKilledOffset + 2 * i, 2, fields.bountyKilled[i]);
+        writeServiceWord(&bytes, bountyProgressOffset + 2 * i, 2, fields.bountyProgress[i]);
     }
     writeServiceWord(&bytes, arenaOffset, 1, static_cast<uint64_t>(fields.arenaSelection));
     for (size_t i = 0; i < fields.arenaWins.size(); ++i)
@@ -122,7 +125,7 @@ void applyMM8PartyServices(const MM8PartyRecord &record, const MM8PartyServicesC
     auto staged = std::make_unique<Party>(*dst);
     for (size_t i = 0; i < fields.bountyTargets.size(); ++i)
         staged->mm8BountyBoards[i] = {Time::fromTicks(fields.bountyNextGenerationTicks[i]), static_cast<MonsterId>(fields.bountyTargets[i]),
-                                     fields.bountyKilled[i] != 0};
+                                     fields.bountyKilled[i] != 0, static_cast<uint16_t>(fields.bountyProgress[i])};
     staged->arenaState = fields.arenaSelection == 0 ? ARENA_STATE_INITIAL : fields.arenaSelection == -1 ? ARENA_STATE_WON : ARENA_STATE_FIGHTING;
     staged->arenaLevel = fields.arenaSelection >= 85 ? nativeArenaLevels[fields.arenaSelection - 85] : ARENA_LEVEL_INVALID;
     for (size_t i = 0; i < fields.arenaWins.size(); ++i)
@@ -144,6 +147,7 @@ void captureMM8PartyServices(const Party &src, const MM8PartyRecord &original,
             throw Exception("MM8 bounty target has no native unsigned16 identity");
         fields.bountyTargets[i] = id;
         fields.bountyKilled[i] = src.mm8BountyBoards[i].killed;
+        fields.bountyProgress[i] = src.mm8BountyBoards[i].progress;
     }
     if ((src.arenaState == ARENA_STATE_INITIAL || src.arenaState == ARENA_STATE_WON) && src.arenaLevel == ARENA_LEVEL_INVALID) {
         fields.arenaSelection = src.arenaState == ARENA_STATE_INITIAL ? 0 : -1;

@@ -206,8 +206,7 @@ UNIT_TEST(MM8PartyGlobals, UnsupportedRuntimeFieldsRefuseBeforeAnyPartyMutation)
         [](auto *f) { f->daysWithoutRest = 256; },
         [](auto *f) { f->arcomageWins[10] = 2; },
     };
-    for (auto member : {&MM8PartyGlobals::deaths,
-                        &MM8PartyGlobals::prisonTerms, &MM8PartyGlobals::bountiesCollected})
+    for (auto member : {&MM8PartyGlobals::deaths, &MM8PartyGlobals::prisonTerms})
         mutations.push_back([member](auto *f) { f->*member = static_cast<uint64_t>(INT32_MAX) + 1; });
     for (auto member : {&MM8PartyGlobals::totalArcomageWins, &MM8PartyGlobals::totalArcomageLosses}) {
         mutations.push_back([member](auto *f) { f->*member = -1; });
@@ -244,8 +243,7 @@ UNIT_TEST(MM8PartyGlobals, RuntimeCaptureRejectsFractionalNonfiniteAndOutOfRange
         mutations.push_back([value](auto *p) { p->pos.y = value; });
         mutations.push_back([value](auto *p) { p->pos.z = value; });
     }
-    for (auto member : {&Party::uNumDeaths,
-                        &Party::uNumPrisonTerms, &Party::uNumBountiesCollected})
+    for (auto member : {&Party::uNumDeaths, &Party::uNumPrisonTerms})
         mutations.push_back([member](auto *p) { p->*member = -1; });
     mutations.push_back([](auto *p) { p->playing_time = Time::fromTicks(-1); });
     mutations.push_back([](auto *p) { p->playing_time = Time::fromTicks(INT64_MAX); });
@@ -298,5 +296,16 @@ UNIT_TEST(MM8PartyGlobals, CurrencyWordsKeepAllNativeBitsThroughRuntimeAndOrigin
             replaceMM8PartyGlobals(captureMM8PartyGlobals(*party), &record);
             EXPECT_EQ(bytesOf(record), original);
         }
+    }
+}
+
+UNIT_TEST(MM8PartyGlobals, BountyGoldCounterRetainsEveryNativeDwordBit) {
+    auto party = nativeParty();
+    for (uint64_t total : {uint64_t{INT32_MAX} + 1, uint64_t{UINT32_MAX}}) {
+        auto fields = runtimeFields();
+        fields.bountiesCollected = total;
+        applyMM8PartyGlobals(fields, party.get());
+        EXPECT_EQ(mm8::currencyBits(party->uNumBountiesCollected), total);
+        EXPECT_EQ(captureMM8PartyGlobals(*party).bountiesCollected, total);
     }
 }

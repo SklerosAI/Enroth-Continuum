@@ -208,7 +208,7 @@ RAM-preview load actions stay refused. The explicit native-profile gate below us
 publication, quarantine before map callbacks and cleanup of windows/messages after callback failure. These fixture paths are
 private test artifacts, never installed profiles or repository content.
 
-The session fixtures include native bounty boards, arena selection/victories, Armageddon skill/timer, high-bit
+The session fixtures include native bounty boards and progress words, arena selection/victories, Armageddon skill/timer, high-bit
 resistance storage, ring claims and inactive-character legacy Architect traits. The pre-event checkpoint checks
 native reload cancellation of arena selection and the active effect without losing wins or skill.
 `MM8PartyServices.*`, `MM8ForkState.*` and `MM8SessionSchema.*` cover raw preservation, complete ID bindings, late
@@ -216,6 +216,14 @@ atomic refusal, insertion-order independence and required extension pairing. Cur
 `ec8session.bin` and `ec8fork.bin`. Compatibility controls accept earlier port packets with neither owner and neutral
 fork state, but reject a lone owner, unknown schema or incompatible character identity/version. Extended custom
 character serialization and native-import campaign acceptance remain separate.
+
+`MM8Bounties.*` exercises actual authored NPC offer/claim input, independent board mechanics, strict expiry,
+occupied-member awards, unsigned reward counters and repeated claims. Its death receipt is an explicit
+`Actor::Die` fixture, not ordinary combat acquisition. `MM8BountyRules.*`, `MM8PartyServices.*` and
+`MM8PartyGlobals.*` cover native operands, progress storage and full-width counters.
+`MM8Bounties.DISABLED_AuthoredBountyCapture` requires the exact hidden capture filter and
+`MM8_BOUNTY_CAPTURE_STEM`. It writes offer, reward and already-claimed frames through the original rooms.
+The capture sets a killed receipt to isolate presentation. Fresh-process bounty travel/load acceptance remains open.
 
 The native-profile gates are `MM8SessionPersistence.DISABLED_WriteNativeProfile`,
 `MM8SessionPersistence.DISABLED_ReloadNativeProfile` and

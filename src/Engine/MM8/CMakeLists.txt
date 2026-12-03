@@ -84,7 +84,7 @@ if(OE_BUILD_TESTS)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_combat_rules)
 endif()
 
-add_library(engine_mm8_service_rules STATIC MM8ServiceRules.cpp MM8ServiceRules.h)
+add_library(engine_mm8_service_rules STATIC MM8ServiceRules.cpp MM8ServiceRules.h MM8BountyRules.cpp MM8BountyRules.h)
 target_link_libraries(engine_mm8_service_rules PUBLIC engine_mm8_executable utility)
 target_check_style(engine_mm8_service_rules)
 
@@ -100,7 +100,7 @@ if(OE_BUILD_TESTS)
 endif()
 
 if(OE_BUILD_TESTS)
-    add_library(test_engine_mm8_service_rules OBJECT Tests/MM8ServiceRules_ut.cpp)
+    add_library(test_engine_mm8_service_rules OBJECT Tests/MM8ServiceRules_ut.cpp Tests/MM8BountyRules_ut.cpp)
     target_link_libraries(test_engine_mm8_service_rules PUBLIC testing_unit engine_mm8_service_rules)
     target_check_style(test_engine_mm8_service_rules)
     target_link_libraries(OpenEnroth_UnitTest PUBLIC test_engine_mm8_service_rules)

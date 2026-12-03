@@ -27,6 +27,97 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 
+static void enterNativeKnightCreation(EngineController &game) {
+    game.pressGuiButton("MainMenu_NewGame");
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).classType, CLASS_MM8_KNIGHT);
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(0).mm8ClassForm);
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(0).mm8Appearance);
+}
+
+GAME_TEST(MM8CreationLayout, NativeLongSkillLabelsRemainCompleteInAvailableAndSelectedSlots) {
+    enterNativeKnightCreation(game);
+    auto lines = tapes.titleLines();
+    test.startTaping();
+    game.tick();
+    const auto completeLabel = [&](Pointi origin) {
+        std::string text;
+        auto font = GUIFont::LoadFont("create.fnt");
+        for (const auto &line : lines.back()) {
+            if (line.position.y < origin.y || line.position.y >= origin.y + 34 ||
+                line.position.x < origin.x || line.position.x >= origin.x + 100)
+                continue;
+            EXPECT_LE(line.position.x + font->GetLineWidth(line.text), origin.x + 100);
+            if (!text.empty())
+                text += ' ';
+            text += line.text;
+        }
+        return text;
+    };
+    auto &hero = pParty->pCharacters.rosterAt(0);
+    int row = -1;
+    for (int index = 0; index < 9; ++index)
+        if (hero.GetSkillIdxByOrder(4 + index) == SKILL_BODYBUILDING)
+            row = index;
+    ASSERT_GE(row, 0);
+    EXPECT_EQ(completeLabel(row == 8 ? Pointi(274, 370) : Pointi(228 + row % 2 * 100, 234 + row / 2 * 34)),
+        localization->skillName(SKILL_BODYBUILDING));
+    game.pressGuiButton(fmt::format("PartyCreation_Skill{}", row));
+    game.tick();
+    EXPECT_EQ(completeLabel({226, 142}), localization->skillName(SKILL_BODYBUILDING));
+    EXPECT_TRUE(hero.getSkillValue(SKILL_BODYBUILDING));
+    game.pressAndReleaseButton(BUTTON_LEFT, {260, 163}); // The wrapped second line remains inside its remove target.
+    game.tick();
+    EXPECT_FALSE(hero.getSkillValue(SKILL_BODYBUILDING));
+}
+
+GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_NATIVE_CREATION_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    enterNativeKnightCreation(game);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    for (PlatformKey key : {PlatformKey::KEY_A, PlatformKey::KEY_T, PlatformKey::KEY_L, PlatformKey::KEY_A, PlatformKey::KEY_S}) {
+        game.pressAndReleaseKey(key);
+        game.tick();
+    }
+    game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
+    game.tick(2);
+    const auto capture = [&](const char *name) {
+        const auto path = fmt::format("{}-{}.png", stem, name);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        RgbaImage frame;
+        game.runGameRoutine([&] {
+            render->ClearTarget(Color(0, 0, 0));
+            render->BeginScene2D();
+            pGUIWindow_CurrentMenu->Update();
+            render->flushAndScale();
+            frame = render->MakeFullScreenshot();
+            for (auto &pixel : frame.pixels())
+                pixel.a = 255;
+        });
+        writeOffscreenCapture(path.c_str(), frame);
+    };
+    capture("knight");
+    for (Skill skill : {SKILL_BODYBUILDING, SKILL_REPAIR}) {
+        for (int row = 0; row < 9; ++row)
+            if (pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(4 + row) == skill) {
+                game.pressGuiButton(fmt::format("PartyCreation_Skill{}", row));
+                game.tick();
+                break;
+            }
+    }
+    capture("selected");
+    game.pressGuiButton("PartyCreation_FacePrev");
+    game.tick();
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, 0);
+    capture("male");
+}
+
 GAME_TEST(MM8RegisteredCreation, NativeCreationPanelKeysItsPlaceholderWithoutErasingTheFrame) {
     const RgbaImage background = engine->resources()->localizedIcon("makeme.pcx");
     ASSERT_EQ(background.size(), Sizei(640, 480));
@@ -75,7 +166,9 @@ GAME_TEST(MM8RegisteredCreation, HelpUsesEveryStatAndTheCurrentClassSkillPageAnd
         })) << title;
         game.releaseButton(BUTTON_RIGHT, point);
         game.tick();
-        EXPECT_TRUE(titles.back().empty());
+        EXPECT_FALSE(std::ranges::any_of(titles.back(), [](const DrawnLine &line) {
+            return line.position.y < 100; // Help headings are above the creation skill labels.
+        }));
     };
     for (Attribute stat : allStatAttributes()) {
         const auto id = fmt::format("PartyCreation_Stat{}", std::to_underlying(stat));
@@ -100,7 +193,7 @@ GAME_TEST(MM8RegisteredCreation, HelpUsesEveryStatAndTheCurrentClassSkillPageAnd
     hint({245, 245}, localization->skillName(paged), localization->skillDescription(paged));
     game.pressButton(BUTTON_RIGHT, {245, 280}); // The second page has no second available row.
     game.tick();
-    EXPECT_TRUE(titles.back().empty());
+    EXPECT_FALSE(std::ranges::any_of(titles.back(), [](const DrawnLine &line) { return line.position.y < 100; }));
     game.releaseButton(BUTTON_RIGHT, {245, 280});
     game.tick();
     EXPECT_EQ(hero._stats, before._stats);

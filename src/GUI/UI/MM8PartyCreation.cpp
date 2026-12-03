@@ -239,16 +239,16 @@ void GUIWindow_MM8PartyCreation::Update() {
         const Skill skill = hero.GetSkillIdxByOrder(order);
         if (skill != SKILL_INVALID) {
             const auto &label = localization->skillName(skill);
-            DrawTextInRect(_font.get(), selectedCreationSkillPosition(order) + Pointi(_font->AlignText_Center(100, label), 0),
-                colorTable.White, label, 100, 0);
+            DrawTitleText(_font.get(), 0, 0, colorTable.White, label, 3,
+                Recti(selectedCreationSkillPosition(order), Sizei(100, 34)));
         }
     }
     for (int i = 0; i < 9; ++i) {
         const Skill skill = availableSkill(i);
         if (skill != SKILL_INVALID) {
             const auto &label = localization->skillName(skill);
-            DrawTextInRect(_font.get(), availableCreationSkillPosition(i) + Pointi(_font->AlignText_Center(100, label), 0),
-                hero.getSkillValue(skill) ? colorTable.PaleCanary : colorTable.White, label, 100, 0);
+            DrawTitleText(_font.get(), 0, 0, hero.getSkillValue(skill) ? colorTable.PaleCanary : colorTable.White, label, 3,
+                Recti(availableCreationSkillPosition(i), Sizei(100, 34)));
         }
     }
     const int pages = (std::ranges::count(mm8::characterClassForm(hero).rules.startingSkills, 1) + 8) / 9;

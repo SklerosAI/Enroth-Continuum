@@ -918,7 +918,9 @@ creation appearance is published. Window, resource and session fences reject sta
 
 Creation uses the native creation font, full-size left portrait slot, separate portrait/voice rows, two-column skill
 slots and grouped Clear/Cancel/OK buttons. Stat values and bonus points center in their native fields, beside
-matching clickable image buttons. The independent class selector stays inside the class field. Native constructor
+matching clickable image buttons. Skill names wrap and center each line within their 100-pixel columns, preserving
+complete labels such as Body Building in both available and selected slots. The independent class selector stays
+inside the class field. Native constructor
 rectangles come from `MM8-Rel.exe` `0x4C7A10..0x4C9095`, corroborated by the original
 [reference card](https://mocagh.org/nwc/mm8-refcard.pdf#page=2). Voice arrows cycle the 24 starting voices matching
 the selected face sex. Default restores the voice retained when that appearance was selected. Voice input previews

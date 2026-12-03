@@ -239,6 +239,12 @@ slots by screen coordinates. `VoiceControlsKeepTheSelectedFaceClassAndAttributes
 Default and complete bounded voice cycles for both native sexes. The existing exact creation capture filters
 show the native font, portrait, image buttons and two-column skills before broader regression checks.
 
+`MM8CreationLayout.NativeLongSkillLabelsRemainCompleteInAvailableAndSelectedSlots` checks complete wrapped labels,
+column bounds and removal by clicking the second line. Its character uses native class and appearance definitions.
+The exact hidden-GL filter `MM8CreationLayout.DISABLED_NativeSkillLayoutCapture` writes three full creation frames
+to `MM8_NATIVE_CREATION_CAPTURE_STEM`: the native starting Knight, selected optional skills and a male Knight.
+It does not install a registered-class or appearance fixture.
+
 Creation help checks cover all stat labels and values, the actual class form, selected skills, both available-skill
 pages, empty cells, read-only character state and stale resources. The exact
 `MM8RegisteredCreation.DISABLED_CreationHelpCapture` filter uses hidden GL and

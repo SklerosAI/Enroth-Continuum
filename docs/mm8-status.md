@@ -1219,6 +1219,14 @@ The ordinary appearance-file continuation/refusal gate also passes against this 
 and scoped clang-tidy pass. These are source and hidden-capture checks. Owner review, platform scaling and installed
 acceptance remain separate. Installed apps and live profiles remain unchanged.
 
+The skill-label follow-up wraps long names within their native columns instead of truncating them. Complete text
+and second-line removal pass through input in a native Knight creation screen. Three new vanilla captures cover
+the initial female Knight, selected skills and the male Knight. Before/after pixel comparisons leave everything
+outside the skill panels unchanged. Fresh registered creation, Minotaur/Inn and all three help captures also pass
+and are visually reviewed. All 439 regular MM8 tests pass without skips, alongside style and scoped clang-tidy.
+Unit and shared-title checks belong to the preceding checkpoint. This MM8-only drawing change leaves installed
+apps and profiles unchanged. Platform scaling and owner acceptance remain open.
+
 ## Registered body and independent voice persistence
 
 Creation derives the cached native sex from the face shadow while preserving a registered body's existing voice.

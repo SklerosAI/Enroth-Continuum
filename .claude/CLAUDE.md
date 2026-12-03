@@ -8,7 +8,14 @@ You *MUST* read `HACKING.md` before doing any changes in this repo. You *MUST* f
 
 Build `check_style` and `check_tidy` targets to check style. You *MUST* always check style after your changes.
 
-Build `Run_UnitTest` and `Run_GameTest_Headless_Parallel` targets to test your changes. You *MUST* always run tests after your changes. If you can't find the game data - ask the user to help you locate it, *NEVER* silently skip game tests.
+You MUST follow `docs/testing.md#required-regression-cadence` and use `tools/test_policy.py` for local regular C++
+unit/game regression rounds. Build test binaries separately. Batch 3–4 coherent implementation steps, then run focused
+checks. Do not invoke broad `Run_*` targets or regular binaries directly to bypass the guard. Isolated MM8 work needs
+no unrelated MM6/MM7 reruns. Shared changes require the three MM7 baseline controls plus relevant affected-title
+tests. Full suites belong to shared-runtime integration or final-candidate checkpoints. Save/campaign gates follow
+affected transaction boundaries. Existing specialized runners retain their safety checks. Earlier focused rounds need
+a recorded short-task, failure or ABI/save reason. Report deferred checks and their trigger. Documentation, storage
+inspection and tooling changes do not trigger game suites. Never silently skip required tests when data is missing.
 
 *NEVER* claim anything about game data or runtime behaviour that you haven't checked. OpenEnroth targets MM6, MM7 and MM8, so a claim about the data means all three were scanned. Go the extra mile when scanning data, and say what you checked - "no shipped record does this" means MM6, MM7 and MM8 scripts were all read, and if one of them wasn't, say which.
 
@@ -16,7 +23,10 @@ Before every commit, do a deletion pass over the comments in the diff, as a sepa
 
 *NEVER* amend a commit or rewrite pushed history unless explicitly asked to. Fixes go on top as new commits with their own messages, and squashing is the human's call. The one exception is keeping up with master. When a PR branch falls behind or conflicts, rebase it onto master and push with `--force-with-lease`. *NEVER* merge master into it.
 
-For a follow-up commit on an open PR, build and run the tests it touches, then push. The style checks, the full test suite and CI run after the push. *NEVER* sit in a loop waiting for them. Launch them detached, so the human can keep working with you while they run, and report the results once they're in. A failure found later goes on top as its own commit.
+For follow-up commits on an open PR, build as needed and run local style and regression checks at the boundary
+required by `docs/testing.md` before pushing. Remote CI runs independently after the push. *NEVER* sit in a
+loop waiting for them. Launch them detached, so the human can keep working with you while they run, and report the
+results once they're in. A failure found later goes on top as its own commit.
 
 The commit message is where the reasoning lives. Say what was wrong and why this is the fix, in a paragraph. Every "why" about the diff that you were tempted to put in a comment goes here instead. A "why" about the game or the platform stays in the source, see Comments.
 

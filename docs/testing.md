@@ -13,16 +13,102 @@ How to write a test is not repeated here:
 
 ## Targets
 
-Batch **3–4 coherent implementation steps before each routine test round**. Keep the steps in small, reversible
-commits and review/build the affected code as the batch takes shape. Do not turn each new helper, commit or document
-edit into another test-suite cycle.
+### Required regression cadence
 
-At the batch boundary, run focused checks for the changed behavior. Run full unit and affected title suites
-periodically at integration or save-transaction milestones. An actual failure or a shared ABI/save-format change may
-need an earlier focused reproducer or consistency check. Preserve the required shared-title controls, and collect
-them at the coherent transaction boundary. This owner-directed cadence applies to subagents and local runners too.
-Record a compact batch of completed steps and the next test boundary so a resumed agent continues implementation
-instead of starting another broad test round.
+This policy applies to Codex, Claude, subagents and local regression runners. Choose tests from the changed runtime
+paths, including indirect shared callers, rather than from the branch name or the title of the feature.
+
+| Change or boundary | Required checks |
+| --- | --- |
+| Documentation, storage inspection or tooling only | Relevant document/tool checks. No game-suite cycle. |
+| Isolated title-owned implementation | Focused unit/game checks for that title. No unrelated sibling reruns. |
+| Shared engine or UI batch | Three MM7 baseline controls, relevant MM7 behavior tests and targeted affected-title checks. |
+| Shared-runtime integration milestone | Full unit and affected-title suites. Run affected save/transaction gates. |
+| Save/world/event milestone | Fresh-process continuation and relevant campaign chains in addition to affected subsystem checks. |
+| Frozen candidate or app replacement | Full unit and affected regular title suites, applicable save/campaign gates and installed acceptance. |
+
+Batch **3–4 coherent implementation steps before routine test rounds**. Keep small reversible commits and build/review
+as needed. A completed shorter task, actual failure or shared ABI/save consistency issue can justify an earlier
+focused round. Record that reason. Do not turn each helper, commit or documentation edit into a suite cycle.
+
+Shared changes require `Prs.Pr2354`, `Prs.Pr2956` and `Issues.Issue840`, plus coverage of the actual changed behavior.
+They are a baseline, not a substitute for relevant tests. Include targeted MM6 checks when MM6 can execute the changed
+path. Omitting MM6 requires an explicit reachability review, not merely an MM8 feature label. A title guard inside a
+shared file does not automatically make the change title-only. Unknown shared impact is treated conservatively.
+
+Full suites, exhaustive equipment/capture catalogues and campaign chains do not run at routine batch boundaries.
+Collect full suites at the meaningful integration boundaries above. Rerun catalogues/captures when their rendering,
+layout, input or equipment paths change. Do not defer every broad check until the very end of shared-core work.
+
+Reuse passing evidence while the tested code, relevant callers, data/settings and test artifact remain applicable.
+A new source/binary/data dependency, failure or acceptance gate can invalidate it. Mounting storage, reading status,
+changing docs or repeating an unchanged build command does not by itself invalidate gameplay evidence. A focused
+rerun does not replace missing final acceptance. Never relabel an old result as a new test run.
+
+### Required regular-suite guard
+
+Agents MUST use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit/game regression rounds.
+Build the `OpenEnroth_UnitTest` and `OpenEnroth_GameTest` binaries separately. Do not invoke `Run_*` suite targets or
+launch regular binaries directly to bypass the guard. Policy/tool self-tests and existing CI jobs are separate checks.
+
+Create a private JSON plan before launching a round. `base` is the source revision before the entire unaccepted
+batch, including already committed steps. Do not reset it to HEAD to hide shared changes. The guard includes staged,
+unstaged, deleted, renamed and untracked paths. It conservatively treats unclassified runtime paths as shared.
+Add `shared_reason` when title-owned files affect shared callers indirectly. Path classification is a lower bound,
+not a proof of reachability. The agent/reviewer remains responsible for the stated coverage reasons.
+
+An isolated MM8 batch can use this shape, with the real base revision and applicable exact suite names:
+
+```json
+{
+  "base": "HEAD~3",
+  "title": "mm8",
+  "boundary": "batch",
+  "steps": ["Connect selection", "Connect input", "Check refusal"],
+  "checks": [
+    {"kind": "game", "title": "mm8", "filter": "MM8CharacterUI.*", "reason": "Changed character input"}
+  ]
+}
+```
+
+For shared work, include an MM7 selection containing the three baseline names and relevant additional tests, plus
+targeted MM6 coverage. If MM6 cannot execute the change, supply a top-level `mm6_unaffected` explanation instead.
+That explanation cannot exempt edits to MM6-owned paths. MM6/MM7 work can similarly review MM8 out with
+`mm8_unaffected`. The active title and the MM7 shared baseline cannot be exempted. Unit checks use `kind: "unit"`
+and an exact-suite filter.
+Focused filters allow exact suite names and wildcard case names, without exclusions or wildcard suite names.
+
+`boundary: "batch"` rejects `full: true`, whole-title filters and unrelated sibling game reruns. A short batch needs
+`early_reason`. `boundary: "checkpoint"` requires full unit and affected-title regular suites with a concrete
+`reason`. Use it at integration or transaction milestones. Earlier focused consistency/failure investigations use a
+batch with `early_reason`. At `boundary: "final"`, the guard also requires full unit and affected-title regular
+suites. Full selections use `full: true` instead of `filter`.
+Every selection needs a behavior-specific `reason`. No fixed MM6/MM7 test count or percentage replaces this review.
+
+```sh
+python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json"
+python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json" --run \
+    --receipt "$ENROTH_ARTIFACT_ROOT/test-policy/new-round.json"
+```
+
+Validation alone launches nothing. `--run` runs checks serially, with explicit filters, no inherited Google Test
+sharding and the standard headless/RAM-only game admission. Supply title data through `--mm6-data`, `--mm7-data`,
+`--mm8-data` or their usual environment variables. Use the SSD wrapper and tool environment on the owner's Mac.
+Receipts and XML/log output stay outside public source or in an ignored private directory.
+
+The runner refuses missing/zero tests, missing named baseline controls, nonzero exits, unexpected skips and failures.
+It records the plan, source fingerprint and binary hashes, and rejects source/binary changes during execution.
+Build freshness and semantic coverage still require review. Skips expected in data-free CI remain CI dispositions,
+not passing local acceptance. The guard tests run independently in CI without game data.
+
+Existing fresh-process save/profile, campaign, retrace and hidden-capture runners retain their specialized safety
+and admission checks. They are not executed or certified by this regular-suite guard. Run them only at the applicable
+boundary above, retain their exact receipts and review them before final acceptance. The final regular-suite verdict
+alone is not a complete campaign, installation or release verdict.
+
+Before ending a batch or merging, report completed steps, changed/shared paths, selected checks, results, deferred
+checks with their trigger, and the next boundary. A handoff cannot silently turn deferred checks into completed ones.
+CI/manual release jobs remain independent backstops. This policy governs local development scheduling.
 
 Use the shared SSD compiler cache for CMake and standalone compilation. Cache probes and build validation do not
 require rerunning unit/game suites when product behavior has not changed. See [build setup](build-and-dev-setup.md#shared-compiler-cache-and-allocation).
@@ -397,6 +483,12 @@ The full option list, file layout and caps are in [tools/MM7_PLAYTEST_CAPTURE.md
 `python3 tools/tests/test_mm7_playtest_capture.py` tests the recorder against stubs without recording the screen.
 
 ## Source
+
+- [Regression guard](../tools/test_policy.py), [guard tests](../tools/tests/test_test_policy.py)
+
+- [Regression guard](../tools/test_policy.py), [guard tests](../tools/tests/test_test_policy.py)
+
+- [Regression guard](../tools/test_policy.py), [guard tests](../tools/tests/test_test_policy.py)
 
 - [test/Bin/CMakeLists.txt](../test/Bin/CMakeLists.txt), [test/Bin/GameTest/CMakeLists.txt](../test/Bin/GameTest/CMakeLists.txt)
 - [test/Bin/UnitTest/CMakeLists.txt](../test/Bin/UnitTest/CMakeLists.txt)

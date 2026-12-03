@@ -44,10 +44,12 @@ branch in it, so a folder name often doesn't match its branch. `git worktree lis
 
 ### Implementation and test cadence
 
-The owner directs **3–4 implementation steps before routine test rounds**. Use the batch policy in
-[testing](testing.md#targets), including for subagents and disconnected code. Keep small reversible commits, batch
-related changes, then run focused checks. Full unit/title runs belong to periodic integration milestones. Earlier
-checks address an actual failure or shared ABI/save consistency, rather than creating a test cycle for each edit.
+The mandatory [regression policy](testing.md#required-regression-cadence) applies to Codex, Claude and subagents.
+Use [the regular-suite guard](../tools/test_policy.py) with a source-based plan. Batch 3–4 coherent steps before
+focused checks. Isolated title work does not trigger unrelated sibling reruns. Shared changes require the MM7
+baseline and relevant affected-title coverage. Full suites belong to meaningful integration/final checkpoints.
+Save/campaign and capture gates run when their paths or acceptance boundary require them. Record any justified
+earlier check, deferred checks and their next trigger. Do not bypass the guard with broad `Run_*` targets.
 
 ### Budget
 
@@ -183,18 +185,16 @@ Private evidence stays under `local-game-data/`, see [source and privacy](source
 
 ## Checks before merging
 
-Each lane follows the testing rules in its rule set. For Claude that means the style checks, the unit tests and the
-game tests from [.claude/CLAUDE.md](../.claude/CLAUDE.md), and a game test that fails without the fix. The MM6 game
-tests run with `--game mm6` and the filter `MM6*`.
+Review the guarded batch receipt and any specialized gate receipts required by
+[testing](testing.md#required-regression-cadence). Confirm the base covers the whole unaccepted batch, relevant shared
+callers were considered, required tests actually executed, and any omitted MM6 coverage has a reachability review.
+Shared changes include `Prs.Pr2354`, `Prs.Pr2956` and `Issues.Issue840`, plus tests covering the changed behavior.
+Preserve game-test quality requirements in [.claude/CLAUDE.md](../.claude/CLAUDE.md), including the fix-reverted
+negative control where required. A unit-only disconnected helper needs focused unit checks, not a broad title run.
 
-A lane that touches shared core also runs the MM7 controls:
-
-```text
---gtest_filter='Prs.Pr2354:Prs.Pr2956:Issues.Issue840'
-```
-
-plus every MM7 test that covers the shared code it changed. The [testing page](testing.md) has the gate runners and
-the full suite.
+A milestone/final acceptance cannot be claimed with missing required full-suite, fresh-process save, campaign or
+installed results. A routine batch may defer those checks with their concrete next trigger. Do not repeat unchanged
+broad checks merely to finish another small commit.
 
 ## Captures
 

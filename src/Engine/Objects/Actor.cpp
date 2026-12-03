@@ -21,6 +21,7 @@
 #include "Engine/MM6/MM6EncounterPlacement.h"
 #include "Engine/MM6/MM6Finale.h"
 #include "Engine/MM6/MM6EventSpell.h"
+#include "Engine/MM6/MM6ChestTrap.h"
 #include "Engine/MM6/MM6MonsterAttack.h"
 #include "Engine/MM6/MM6MonsterProjectile.h"
 #include "Engine/MM6/MM6MonsterRules.h"
@@ -848,7 +849,7 @@ bool Actor::ArePeasantsOfSameFaction(Actor *a1, Actor *a2) {
     if (engine->gameTitle() == GameTitle::MM8) {
         // MM8.exe 0x4391CA: one family, or the dark elf villagers of both sexes.
         const auto darkElfVillager = [](MonsterType type) { return std::to_underlying(type) == 7 || std::to_underlying(type) == 8; };
-        return v2 == v3 || darkElfVillager(v2) && darkElfVillager(v3);
+        return v2 == v3 || (darkElfVillager(v2) && darkElfVillager(v3));
     }
 
     if (isPeasant(v2) && isPeasant(v3) && raceForMonsterType(v2) == raceForMonsterType(v3) || v2 == v3)
@@ -874,7 +875,11 @@ void Actor::AggroSurroundingPeasants(unsigned int uActorID, int a2) {
             int deltaX = actor->pos.x - victim->pos.x;
             int deltaY = actor->pos.y - victim->pos.y;
             int deltaZ = actor->pos.z - victim->pos.z;
-            if (Vec3i(deltaX, deltaY, deltaZ).length() < 4096) {
+            // MM8 0x43933A uses the integer approximation at0x46155D, not Euclidean distance.
+            const bool inRange = engine->gameTitle() == GameTitle::MM8
+                ? mm6::approximateLength(std::abs(deltaX), std::abs(deltaY), std::abs(deltaZ)) < 4096
+                : Vec3i(deltaX, deltaY, deltaZ).length() < 4096;
+            if (inRange) {
                 actor->monsterInfo.hostilityType =
                     HOSTILITY_LONG;
                 if (a2 == 1) actor->attributes |= ACTOR_AGGRESSOR;
@@ -2165,7 +2170,7 @@ void Actor::AI_Flee(unsigned int uActorID, Pid sTargetPid,
         const float partyDistance = engine->gameTitle() == GameTitle::MM7
             ? static_cast<int>(v13->uDistance) : v13->uDistance; // MM7-Rel.exe 0x402A09 reads an integer direction distance.
         if (isImmobile(v5->monsterInfo.id) ||
-            sTargetPid.type() == OBJECT_Actor && partyDistance < meleeRange) {
+            (sTargetPid.type() == OBJECT_Actor && partyDistance < meleeRange)) {
             if (!uActionLength) uActionLength = 256_ticks;
             Actor::AI_StandOrBored(uActorID, Pid::character(0), uActionLength, v13);
         } else {
@@ -2411,7 +2416,7 @@ MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
 
     // MM7-Rel.exe 0x401058..0x40109C and MM8.exe 0x40105D..0x40109B apply Berserk before the shared-group exemption.
     if (engine->gameTitle() != GameTitle::MM6 &&
-        (buffs[ACTOR_BUFF_BERSERK].Active() || otherActPtr && otherActPtr->buffs[ACTOR_BUFF_BERSERK].Active()))
+        (buffs[ACTOR_BUFF_BERSERK].Active() || (otherActPtr && otherActPtr->buffs[ACTOR_BUFF_BERSERK].Active())))
         return HOSTILITY_LONG;
 
     // Same non-zero group = always friendly (e.g. monsters spawned together).
@@ -2455,7 +2460,7 @@ MonsterHostility Actor::GetActorsRelation(Actor *otherActPtr) {
         } else if (engine->gameTitle() == GameTitle::MM8) {
             // MM8.exe 0x4011C2..0x401205 makes an aggressor the party's enemy unless both sides are enslaved.
             partyAlly = otherActPtr->ActorFriend() ||
-                        this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->buffs[ACTOR_BUFF_ENSLAVED].Active();
+                        (this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->buffs[ACTOR_BUFF_ENSLAVED].Active());
         } else {
             partyAlly = this->buffs[ACTOR_BUFF_ENSLAVED].Active() && otherActPtr->ActorFriend();
         }
@@ -2985,7 +2990,7 @@ void Actor::UpdateActorAI() {
                 // MM8.exe 0x40228C..0x4022CB: a party ally turns on any target outside the party, and on an aggressor in it.
                 if (engine->gameTitle() == GameTitle::MM8 && pActor->hostilityGroup == MONSTER_TYPE_INVALID &&
                     (!Actor::ArePeasantsOfSameFaction(pActor, target) ||
-                     target->hostilityGroup == MONSTER_TYPE_INVALID && target->ActorEnemy()))
+                     (target->hostilityGroup == MONSTER_TYPE_INVALID && target->ActorEnemy())))
                     relationToTarget = HOSTILITY_LONG;
             } else {
                 relationToTarget = HOSTILITY_LONG;

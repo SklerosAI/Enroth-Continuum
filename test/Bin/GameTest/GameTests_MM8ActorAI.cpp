@@ -10,11 +10,14 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Vis.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
 #include "Engine/Party.h"
+#include "Engine/SaveLoad.h"
+#include "Engine/Random/Random.h"
 #include "Engine/Spells/SpellEnums.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/mm7_data.h"
@@ -25,6 +28,7 @@
 #include "GUI/UI/UIGame.h"
 
 #include "Utility/Math/TrigLut.h"
+#include "Utility/ScopedRollback.h"
 #include "Utility/String/Format.h"
 
 static constexpr MonsterId MM8_MONSTER_LIZARDMAN_PEASANT = static_cast<MonsterId>(1); // Wimp.
@@ -46,10 +50,11 @@ static void enterEmptyPlane(EngineController &game) {
     // Creates a Vampire hero, who has spell points, and takes them to the Plane Between Planes without its monsters.
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
-    for (int face = 0; face < 12; face++) { // Up to the first Vampire face.
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_VAMPIRE; ++face) {
         game.pressGuiButton("PartyCreation_FaceNext");
         game.tick();
     }
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_VAMPIRE);
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     for (PlatformKey key : {PlatformKey::KEY_V, PlatformKey::KEY_L, PlatformKey::KEY_A, PlatformKey::KEY_D}) {
@@ -146,6 +151,18 @@ GAME_TEST(MM8ActorAI, WimpFleesAtFullHealth) {
     }
 }
 
+// Verify actual melee input without changing equipment, RNG, damage or the production attack path.
+static void assertMeleePick(EngineController &game, int actor) {
+    game.pointMouseAtActor(actor); // Settles the camera and confirms an opaque picked pixel after mouse movement.
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(uCurrentlyLoadedLevelType, LEVEL_OUTDOOR);
+    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actor));
+    ASSERT_TRUE(pActors[actor].CanBeDamaged());
+    const Vec3f delta = pActors[actor].pos - pParty->pos;
+    const int distance = Vec3i(static_cast<int>(delta.x), static_cast<int>(delta.y), static_cast<int>(delta.z)).length() - pActors[actor].radius;
+    ASSERT_LE(distance, 407.2); // Exact CharacterAttacksActor melee-branch boundary, with target radius subtracted.
+}
+
 GAME_TEST(MM8ActorAI, StruckVillagerRalliesItsFamily) {
     // A villager the party strikes turns hostile, and so does a nearby villager of its family. A villager of the same
     // family far away and a nearby soldier of another family stay peaceful.
@@ -157,16 +174,32 @@ GAME_TEST(MM8ActorAI, StruckVillagerRalliesItsFamily) {
     auto victimHpTape = actorTapes.hp(victim);
     auto hostilityTape = actorTapes.custom({victim, kin, farKin, soldier}, [](const Actor &actor) { return actor.monsterInfo.hostilityType; });
     auto aggressorTape = actorTapes.custom({victim, kin, farKin, soldier}, [](const Actor &actor) { return actor.ActorEnemy(); });
+    auto attackMessages = tapes.uiMessages();
+    auto attackRecovery = charTapes.isRecovering(0);
+    auto attackSpeeches = tapes.speeches();
     test.startTaping();
 
     game.tick();
-    game.pointMouseAtActor(victim);
-    for (int frame = 0; frame < 100 && victimHpTape.delta() == 0; frame++) {
+    assertMeleePick(game, victim);
+    Character &hero = pParty->pCharacters[0];
+    const auto mainHand = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    const std::string handDiagnostic = fmt::format("mainHand={} wand={} charges={} bow={} canAct={} active={} recovery={}",
+        mainHand ? std::to_underlying(mainHand->itemId) : 0, mainHand && mainHand->isWand(), mainHand ? mainHand->numCharges : 0,
+        static_cast<bool>(hero.inventory.entry(ITEM_SLOT_BOW)), hero.CanAct(), pParty->activeCharacterIndex(),
+        ::testing::PrintToString(hero.timeToRecovery));
+    for (int frame = 0; frame < 600 && victimHpTape.delta() == 0; frame++) {
+        SCOPED_TRACE(handDiagnostic);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(victim));
         game.pressAndReleaseKey(PlatformKey::KEY_A);
-        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+        game.tick(); // A new unarmed Vampire made only three rolls in 100 frames; allow native recovery and misses.
     }
 
-    EXPECT_LT(victimHpTape.delta(), 0);
+    EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
+    EXPECT_CONTAINS(attackRecovery, true); // At least one input must reach a physical/ranged attack's recovery path.
+    EXPECT_LT(victimHpTape.delta(), 0)
+        << handDiagnostic << " messages=" << ::testing::PrintToString(attackMessages.flatten())
+        << " recovery=" << ::testing::PrintToString(attackRecovery)
+        << " speeches=" << ::testing::PrintToString(attackSpeeches.flatten());
     EXPECT_EQ(hostilityTape, tape({HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY},
                                   {HOSTILITY_LONG, HOSTILITY_LONG, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY}));
     EXPECT_EQ(aggressorTape, tape({false, false, false, false}, {true, true, false, false}));
@@ -354,16 +387,32 @@ GAME_TEST(MM8ActorAI, PartyAllySitsOutTheRally) {
     const int ally = game.spawnMonster(aside(250, 800), MM8_MONSTER_LIZARDMAN_VILLAGER, SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
     auto struckHpTape = actorTapes.hp(struck);
     auto aggressorTape = actorTapes.custom({struck, ally}, [](const Actor &actor) { return actor.ActorEnemy(); });
+    auto attackMessages = tapes.uiMessages();
+    auto attackRecovery = charTapes.isRecovering(0);
+    auto attackSpeeches = tapes.speeches();
     test.startTaping();
 
     game.tick();
-    game.pointMouseAtActor(struck);
-    for (int frame = 0; frame < 100 && struckHpTape.delta() == 0; frame++) {
+    assertMeleePick(game, struck);
+    Character &hero = pParty->pCharacters[0];
+    const auto mainHand = hero.inventory.entry(ITEM_SLOT_MAIN_HAND);
+    const std::string handDiagnostic = fmt::format("mainHand={} wand={} charges={} bow={} canAct={} active={} recovery={}",
+        mainHand ? std::to_underlying(mainHand->itemId) : 0, mainHand && mainHand->isWand(), mainHand ? mainHand->numCharges : 0,
+        static_cast<bool>(hero.inventory.entry(ITEM_SLOT_BOW)), hero.CanAct(), pParty->activeCharacterIndex(),
+        ::testing::PrintToString(hero.timeToRecovery));
+    for (int frame = 0; frame < 600 && struckHpTape.delta() == 0; frame++) {
+        SCOPED_TRACE(handDiagnostic);
+        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(struck));
         game.pressAndReleaseKey(PlatformKey::KEY_A);
-        game.tick(); // The hero swings whenever recovered, and a swing can miss.
+        game.tick(); // A new unarmed Vampire made only three rolls in 100 frames; allow native recovery and misses.
     }
 
-    EXPECT_LT(struckHpTape.delta(), 0);
+    EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
+    EXPECT_CONTAINS(attackRecovery, true); // At least one input must reach a physical/ranged attack's recovery path.
+    EXPECT_LT(struckHpTape.delta(), 0)
+        << handDiagnostic << " messages=" << ::testing::PrintToString(attackMessages.flatten())
+        << " recovery=" << ::testing::PrintToString(attackRecovery)
+        << " speeches=" << ::testing::PrintToString(attackSpeeches.flatten());
     EXPECT_EQ(aggressorTape, tape({false, false}, {true, false}));
 }
 
@@ -418,11 +467,22 @@ GAME_TEST(MM8ActorAI, ReturningCalmsAStruckVillager) {
         game.pressAndReleaseKey(PlatformKey::KEY_A);
         game.tick(); // The hero swings whenever recovered, and a swing can miss.
     }
+    ASSERT_EQ(pActors[pirate].monsterInfo.id, MM8_MONSTER_PIRATE);
+    ASSERT_EQ(std::to_underlying(pActors[pirate].hostilityGroup), 61);
+    ASSERT_FALSE(pActors[pirate].IsPeasant());
+    // The debug teleport bypasses startMapTransition's ordinary pre-departure save/park call.
+    // Park before disabling destination actors so this test returns to its declared dynamic actor fixture.
+    game.runGameRoutine([] { autoSave(); });
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("out01.odm"), Vec3f(2648, 11200, 736), 0);
     engine->config->debug.NoActors.setValue(false);
     game.teleportTo(plane, Vec3f(13858, -19595, 1), 90);
 
+    ASSERT_LT(pirate, pActors.size());
+    EXPECT_EQ(pActors[villager].monsterInfo.id, MM8_MONSTER_LIZARDMAN_VILLAGER);
+    EXPECT_EQ(pActors[pirate].monsterInfo.id, MM8_MONSTER_PIRATE);
+    EXPECT_EQ(std::to_underlying(pActors[pirate].hostilityGroup), 61);
+    EXPECT_FALSE(pActors[pirate].IsPeasant());
     EXPECT_EQ(villagerAggressorTape, tape(false, true, false));
     EXPECT_EQ(pirateAggressorTape, tape(true));
 }
@@ -467,7 +527,27 @@ GAME_TEST(MM8ActorAI, DragonHunterGoesForTheDragon) {
     engine->config->debug.NoDamage.setValue(false);
     for (Character &character : pParty->pCharacters)
         character.health = 1000; // Both outlast the hunter's blows.
-    game.spawnMonster(ahead(400), MM8_MONSTER_DRAGON_HUNTER);
+    const int hunter = game.spawnMonster(ahead(400), MM8_MONSTER_DRAGON_HUNTER)->id;
+    ASSERT_EQ(std::to_underlying(pActors[hunter].monsterInfo.attackPreferences), 0x80);
+    const auto dragonPreference = static_cast<MonsterAttackPreference>(0x80);
+    EXPECT_FALSE(pParty->pCharacters[0].matchesAttackPreference(dragonPreference));
+    EXPECT_TRUE(pParty->pCharacters[1].matchesAttackPreference(dragonPreference));
+    game.runGameRoutine([hunter] {
+        class FirstVictimRandom final : public RandomEngine {
+         public:
+            int draws = 0;
+            int bound = 0;
+            float randomFloat() override { return 0; }
+            int random(int hi) override { ++draws; bound = hi; return 0; }
+            int peek(int) const override { return 0; }
+            void seed(int) override { draws = 0; bound = 0; }
+        } random;
+        ScopedRollback<RandomEngine *> guard(&grng, &random);
+        // With no matching preference, choosing candidate zero would hit the Vampire in slot 0.
+        EXPECT_EQ(stru_50C198.which_player_to_attack(&pActors[hunter]), 1);
+        EXPECT_EQ(random.draws, 1);
+        EXPECT_EQ(random.bound, 1);
+    });
     auto vampireHpTape = charTapes.hp(0);
     auto dragonHpTape = charTapes.hp(1);
     test.startTaping();
@@ -478,4 +558,44 @@ GAME_TEST(MM8ActorAI, DragonHunterGoesForTheDragon) {
 
     EXPECT_EQ(vampireHpTape, tape(1000));
     EXPECT_EQ(dragonHpTape.size(), 9);
+}
+
+GAME_TEST(MM8ActorAI, SexPreferencesUseCurrentFaceRatherThanVoiceOrCachedSex) {
+    enterEmptyPlane(game);
+    Character &member = pParty->pCharacters[0];
+    ScopedRollback face(&member.uCurrentFace, member.uCurrentFace);
+    ScopedRollback voice(&member.uVoiceID, member.uVoiceID);
+    ScopedRollback sex(&member.uSex, member.uSex);
+    struct Case { uint8_t face; unsigned voice; Sex cachedSex; bool male; };
+    // Native face0 is male and face1 female. Native GetSex(false) treats faces beyond27 as male.
+    for (const Case &c : {Case{0, 1, SEX_FEMALE, true}, Case{1, 0, SEX_MALE, false}, Case{28, 1, SEX_FEMALE, true}}) {
+        SCOPED_TRACE(c.face);
+        member.uCurrentFace = c.face;
+        member.uVoiceID = c.voice;
+        member.uSex = c.cachedSex;
+        EXPECT_EQ(member.matchesAttackPreference(static_cast<MonsterAttackPreference>(0x100)), c.male);
+        EXPECT_EQ(member.matchesAttackPreference(static_cast<MonsterAttackPreference>(0x200)), !c.male);
+    }
+}
+
+GAME_TEST(MM8ActorAI, VillagerRallyUsesNativeDiagonalDistanceAndStrictBoundary) {
+    enterEmptyPlane(game);
+    const int victim = spawnVillager(game, ahead(250), MM8_MONSTER_LIZARDMAN_PEASANT);
+    const int diagonal = spawnVillager(game, ahead(250), MM8_MONSTER_LIZARDMAN_PEASANT);
+    const int inside = spawnVillager(game, ahead(250), MM8_MONSTER_LIZARDMAN_PEASANT);
+    const int boundary = spawnVillager(game, ahead(250), MM8_MONSTER_LIZARDMAN_PEASANT);
+    game.runGameRoutine([=] {
+        // Set exact deltas immediately before the production rally: no AI movement can blur the boundary.
+        pActors[diagonal].pos = pActors[victim].pos + Vec3f(3000, 3000, 0);
+        pActors[inside].pos = pActors[victim].pos + Vec3f(4095, 0, 0);
+        pActors[boundary].pos = pActors[victim].pos + Vec3f(4096, 0, 0);
+        Actor::AggroSurroundingPeasants(victim, 1);
+        // Native approximation3000 +(11*3000>>5)=4031 is inside; Euclidean4242 would wrongly refuse it.
+        EXPECT_EQ(pActors[diagonal].monsterInfo.hostilityType, HOSTILITY_LONG);
+        EXPECT_TRUE(pActors[diagonal].ActorEnemy());
+        EXPECT_EQ(pActors[inside].monsterInfo.hostilityType, HOSTILITY_LONG);
+        EXPECT_TRUE(pActors[inside].ActorEnemy());
+        EXPECT_EQ(pActors[boundary].monsterInfo.hostilityType, HOSTILITY_FRIENDLY);
+        EXPECT_FALSE(pActors[boundary].ActorEnemy());
+    });
 }

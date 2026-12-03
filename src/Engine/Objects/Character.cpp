@@ -5583,10 +5583,11 @@ bool Character::matchesAttackPreference(MonsterAttackPreference preference) cons
     if (engine->gameTitle() == GameTitle::MM8) {
         // MM8.exe 0x425AC2: the low eight bits each name a class with its promotion, in class order.
         const unsigned bits = std::to_underlying(preference);
-        if (bits == 0x100)
-            return uSex == SEX_MALE;
-        if (bits == 0x200)
-            return uSex == SEX_FEMALE;
+        if (bits == 0x100 || bits == 0x200) {
+            // Native victim selection 0x425BF4 calls GetSex(false): current face, not cached sex or voice.
+            const Sex sex = uCurrentFace < mm8::kClassFaceCount ? mm8::portraitRules().sexes[uCurrentFace] : SEX_MALE;
+            return sex == (bits == 0x100 ? SEX_MALE : SEX_FEMALE);
+        }
         if (classType < CLASS_FIRST_MM8 || classType > CLASS_LAST_MM8)
             return false;
         const int classIndex = std::to_underlying(classType) - std::to_underlying(CLASS_FIRST_MM8);

@@ -61,7 +61,7 @@ GUIWindow_LloydsBook::GUIWindow_LloydsBook(Pid casterPid, SpellCastFlags castFla
 
     _recallingBeacon = false;
 
-    if (!ui_book_lloyds_border) {
+    if (engine->gameTitle() != GameTitle::MM8 && !ui_book_lloyds_border) {
         ui_book_lloyds_border = assets->getIcon("lb_bordr");
     }
 

@@ -19,6 +19,7 @@
 #include "Engine/Graphics/Image.h"
 #include "Engine/MM8/MM8TravelRules.h"
 
+#include "GUI/GUIButton.h"
 #include "GUI/GUIMessageQueue.h"
 #include "GUI/UI/UIStatusBar.h"
 #include "GUI/UI/UIGame.h"

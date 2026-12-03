@@ -236,9 +236,10 @@ GAME_TEST(MM8SpellsB, SummonWisp) {
         }));
     });
     auto friendlyTape = tapes.custom([] {
-        return std::ranges::all_of(pActors, [](const Actor &actor) {
+        return std::ranges::all_of(pActors, [](Actor &actor) {
+            // Native allies raise their hostility byte when attacking enemies; their party relation stays friendly.
             return actor.monsterInfo.id != MM8_MONSTER_DANCING_LIGHT ||
-                   (actor.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && actor.summonerId == Pid::character(0));
+                   (actor.GetActorsRelation(nullptr) == HOSTILITY_FRIENDLY && actor.summonerId == Pid::character(0));
         });
     });
     auto mpTape = charTapes.mp(0);

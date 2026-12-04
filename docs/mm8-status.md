@@ -11,16 +11,20 @@ stop feature development, rebuild and reinstall the whole Enroth Continuum app, 
 MM8 playtest. This flag does not resume the current development pause. Recheck it before choosing the next roadmap
 batch after the owner resumes work.
 
-The target is a bounded 15–20 minute Dagger Wound usability session: create a character, recruit, equip, fight/cast,
-use services, travel on the supported local route, save, quit, relaunch and continue. Full campaign acceptance,
-all-system coverage, later progression, original-save imports and unfinished optional packages are separate work.
-Dungeon expansion is not a prerequisite for this first supported outdoor loop.
+The target is a bounded 10–15 minute Dagger Wound usability session: complete one starter quest through its actual
+turn-in, recruit, open and loot a chest, equip items, fight/cast and use a service. Include save, quit, relaunch and
+continued input. Choose a compact supported route and allow the owner to explore it normally. The session checks
+control feel, clarity, pacing and unexpected interactions as well as correctness.
+
+Full campaign acceptance, all-system coverage, later progression, original-save imports and unfinished optional
+packages are separate work. Establish only the local route needed for the quest and chest. A small dungeon segment
+is included if that route requires it, without making complete dungeon coverage a prerequisite.
 
 ### Readiness trigger
 
 | Pre-install gate | Current evidence and remaining work |
 | --- | --- |
-| Verified source loop | Established by the composed and regional journeys at `58f933a4f`. Revalidate affected portions on the chosen candidate. |
+| Verified playtest route | Partial. Existing journeys cover recruitment, equipment, combat and services. Add natural quest turn-in and chest-loot input to the compact route. |
 | Accepted current candidate | Open. The timer/snapshot build passes. Focused, fresh-process, shared integration and scoped quality checks remain. |
 | Ordinary persistent launch | Open. Atlas omits the supported MM8 profile. Verify persistent launch, Save/Load/quick save, quit/relaunch and critical screens. |
 
@@ -46,6 +50,10 @@ heard audio and feel remain questions for the owner's playtest.
 4. Set **MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**, report the installed candidate, supported route,
    limitations and a short feedback checklist, and leave development paused. Do not continue unrelated roadmap
    work while waiting. A blocking install check returns the flag to **ARMED**, with the exact blocker recorded.
+5. After the owner finishes the playtest and reports feedback, record actionable findings and set
+   **MM8_FIRST_PLAYTEST_STOP = COMPLETED**. Reproduce and address blockers, add focused regression checks where
+   useful, and continue the normal validation roadmap using the feedback to set priorities. This is a brief
+   feedback checkpoint in ongoing development. A further pause applies only if the owner requests one.
 
 The early delivery uses the applicable safeguards from [P6](mm8-validation-plan.md#p6-freeze-once-for-final-coverage-and-installed-acceptance).
 It does not claim P6 final acceptance or close the full campaign/delivery checklist.

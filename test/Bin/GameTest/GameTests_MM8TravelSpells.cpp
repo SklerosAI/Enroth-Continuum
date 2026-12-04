@@ -1,6 +1,8 @@
 #include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -9,6 +11,9 @@
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
+#include "Engine/Graphics/Image.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/Timer.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Localization.h"
@@ -17,10 +22,12 @@
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Party.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 
 #include "GUI/GUIButton.h"
 #include "GUI/GUIWindow.h"
+#include "GUI/UI/UIGame.h"
 
 static constexpr SoundId MM8_SOUND_SPELL_FAIL = static_cast<SoundId>(142);
 
@@ -38,14 +45,14 @@ static void expectNativeTown(const mm8::TownPortalTown &actual, const mm8::TownP
 }
 
 static void createWaterCaster(EngineController &game, SpellId spell) {
-    // Creates the MM8 hero as a Vampire, who has spell points, and gives it Grandmaster Water Magic and the spell.
+    // Declares a native Necromancer-to-Lich caster; this is not a promotion-quest completion.
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
-    for (int face = 0; face < 28 && pParty->pCharacters[0].classType != CLASS_MM8_VAMPIRE; face++) {
+    for (int face = 0; face < 28 && pParty->pCharacters[0].classType != CLASS_MM8_NECROMANCER; face++) {
         game.pressGuiButton("PartyCreation_FaceNext");
         game.tick();
     }
-    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_VAMPIRE);
+    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_NECROMANCER);
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     for (PlatformKey key : {PlatformKey::KEY_V, PlatformKey::KEY_L, PlatformKey::KEY_A, PlatformKey::KEY_D}) {
@@ -73,7 +80,18 @@ static void createWaterCaster(EngineController &game, SpellId spell) {
     for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; i++) // The first map greets the party.
         game.tick();
     game.goToGame();
+    game.runGameRoutine([] {
+        const size_t roster = pParty->pCharacters.rosterIdAt(0);
+        const auto source = mm8::characterClassIdentity(pParty->pCharacters.rosterAt(roster));
+        ASSERT_EQ(source, (mm8::ClassFormIdentity{0, std::nullopt}));
+        const std::array request = {mm8::CharacterClassTransitionRequest{
+            pParty->pCharacters.mm8BindingForRoster(roster).instanceId, source, {1, std::nullopt}}};
+        auto promotion = mm8::prepareCharacterClassPromotions(request);
+        ASSERT_TRUE(promotion.commit());
+    });
     Character &hero = pParty->pCharacters[0];
+    ASSERT_EQ(hero.classType, CLASS_MM8_LICH);
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_WATER), MASTERY_GRANDMASTER);
     hero.setSkillValue(SKILL_WATER, CombinedSkillValue(10, MASTERY_GRANDMASTER)); // Grandmaster Town Portal never rolls.
     hero.setSpellKnown(spell, true);
     hero.mana = 100;
@@ -243,6 +261,205 @@ GAME_TEST(MM8TravelSpells, LloydsBeaconBookAnswersAtItsNativeTabsAndSlots) {
     EXPECT_TRUE(std::ranges::any_of(quads, [](const DrawnQuad &quad) { return quad.texture == "irbgrnd" && quad.position == Pointi(0, 0); }));
 }
 
+// Native MM8 slot table0x503B60; positions are independent of the live button rectangles.
+static constexpr std::array<Pointi, 5> nativeBeaconCenters = {{{156, 134}, {376, 134}, {266, 239}, {156, 364}, {376, 364}}};
+using BeaconCapture = std::function<void(std::string_view)>;
+
+static void expectLloydBook() {
+    ASSERT_EQ(current_screen_type, SCREEN_BOOKS);
+    ASSERT_TRUE(pGUIWindow_CurrentMenu);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->eWindowType, WINDOW_LLOYDS_BEACON);
+}
+
+static void openLearnedLloyd(EngineController &game, int caster = 0) {
+    game.castSpell(caster, SPELL_WATER_LLOYDS_BEACON);
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+}
+
+struct BeaconOwnerProbe {
+    bool present = false;
+    Time expiry;
+    Vec3f position = {};
+    int yaw = 0;
+    int pitch = 0;
+    uint16_t opaque = 0;
+    MapId map = MAP_INVALID;
+    const GraphicsImage *image = nullptr;
+    std::array<std::byte, 28> backing = {};
+    bool operator==(const BeaconOwnerProbe &) const = default;
+};
+
+static std::array<BeaconOwnerProbe, 250> beaconOwnerProbe() {
+    std::array<BeaconOwnerProbe, 250> result;
+    for (size_t roster = 0; roster < 50; ++roster) {
+        const Character &body = pParty->pCharacters.rosterAt(roster);
+        for (size_t slot = 0; slot < 5; ++slot) {
+            auto &probe = result[5 * roster + slot];
+            probe.backing = body.mm8BeaconBacking[slot];
+            if (const auto &beacon = body.vBeacons[slot])
+                probe = {true, beacon->uBeaconTime, beacon->_partyPos, beacon->_partyViewYaw, beacon->_partyViewPitch,
+                         beacon->unknown, beacon->mapId, beacon->image.get(), body.mm8BeaconBacking[slot]};
+        }
+    }
+    return result;
+}
+
+static void checkNativeBeaconExpiry(EngineController &game, const BeaconCapture &capture = {}) {
+    game.goToMainMenu();
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
+    Character &hero = pParty->pCharacters[0];
+    game.castSpell(0, SPELL_WATER_LLOYDS_BEACON);
+    // The real spellbook confirmation queued this cast. Pause its entry before the constructor runs: no clock writes
+    // or guessed future frame offsets. This proves the exact boundary, not natural elapsed time while a book is open.
+    Time entryTime;
+    game.runGameRoutine([&] {
+        gameTimer->setPaused(true);
+        entryTime = pParty->GetPlayingTime();
+        for (int slot = 0; slot < 5; ++slot) {
+            ASSERT_TRUE(hero.setBeacon(slot, Duration::fromDays(1)));
+            hero.vBeacons[slot]->uBeaconTime = slot == 0 ? entryTime : entryTime - 1_ticks;
+            hero.vBeacons[slot]->unknown = 0x4100 + slot;
+            hero.mm8BeaconBacking[slot].fill(std::byte{0xA5}); // Full28-byte clear canary, not a native map fixture.
+        }
+    });
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+    ASSERT_EQ(pParty->GetPlayingTime(), entryTime);
+    ASSERT_TRUE(hero.vBeacons[0]);
+    EXPECT_EQ(hero.vBeacons[0]->uBeaconTime, entryTime);
+    EXPECT_EQ(hero.vBeacons[0]->unknown, 0x4100);
+    EXPECT_EQ(hero.mm8BeaconBacking[0][27], std::byte{0xA5});
+    const std::array<std::byte, 28> zero = {};
+    for (int slot = 1; slot < 5; ++slot) {
+        EXPECT_FALSE(hero.vBeacons[slot]);
+        EXPECT_EQ(hero.mm8BeaconBacking[slot], zero);
+    }
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(493, 101));
+    game.tick(2);
+    if (capture) capture("lloyd-expiry-equality");
+    game.pressGuiButton("LloydsBook_Close");
+    game.tick(2);
+    ASSERT_GT(pParty->GetPlayingTime(), entryTime);
+    ASSERT_TRUE(hero.vBeacons[0]); // Ordinary clock passage does not purge until the book opens again.
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+    for (int slot = 0; slot < 5; ++slot) {
+        EXPECT_FALSE(hero.vBeacons[slot]);
+        EXPECT_EQ(hero.mm8BeaconBacking[slot], zero);
+    }
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(493, 101));
+    game.tick(2);
+    if (capture) capture("lloyd-expiry-cleared");
+    const int mana = hero.mana;
+    const Duration recovery = hero.timeToRecovery;
+    const Vec3f position = pParty->pos;
+    const int yaw = pParty->_viewYaw;
+    const int pitch = pParty->_viewPitch;
+    game.pressAndReleaseButton(BUTTON_LEFT, nativeBeaconCenters[0]);
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(expectLloydBook());
+    EXPECT_EQ(hero.mana, mana);
+    EXPECT_EQ(hero.timeToRecovery, recovery);
+    EXPECT_EQ(pParty->pos, position);
+    EXPECT_EQ(pParty->_viewYaw, yaw);
+    EXPECT_EQ(pParty->_viewPitch, pitch);
+    game.pressGuiButton("LloydsBook_Close");
+    game.tick(2);
+    // Independent ordinary-time witness: a short future beacon survives until real ticks pass its deadline.
+    game.runGameRoutine([&] { ASSERT_TRUE(hero.setBeacon(4, Duration::fromDays(1))); });
+    const Time futureDeadline = pParty->GetPlayingTime() + 64_ticks;
+    hero.vBeacons[4]->uBeaconTime = futureDeadline;
+    for (int frame = 0; frame < 64 && pParty->GetPlayingTime() <= futureDeadline; ++frame)
+        game.tick();
+    ASSERT_GT(pParty->GetPlayingTime(), futureDeadline);
+    ASSERT_TRUE(hero.vBeacons[4]);
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+    EXPECT_FALSE(hero.vBeacons[4]);
+    EXPECT_EQ(hero.mm8BeaconBacking[4], zero);
+    game.pressGuiButton("LloydsBook_Close");
+    game.tick(2);
+}
+
+static void checkNativeBeaconRetainedOwner(EngineController &game, const BeaconCapture &capture = {}) {
+    game.goToMainMenu();
+    ASSERT_NO_FATAL_FAILURE(createWaterCaster(game, SPELL_WATER_LLOYDS_BEACON));
+    const Character prototype = pParty->pCharacters[0];
+    for (size_t roster : {size_t{7}, size_t{49}})
+        pParty->pCharacters.rosterAt(roster) = prototype; // Declared bodies; stable retained identities stay with the owner.
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 3>{0, 7, 49});
+    pParty->setActiveCharacterIndex(2);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    game.runGameRoutine([] { ASSERT_TRUE(pParty->pCharacters.rosterAt(0).setBeacon(4, Duration::fromDays(100))); });
+    pParty->pCharacters.rosterAt(0).vBeacons[4]->_partyPos.x += 128;
+    pParty->pCharacters.rosterAt(49).cleanupMM8Beacons(pParty->GetPlayingTime()); // Explicit empty-owner baseline.
+    const auto before = beaconOwnerProbe();
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(49).vBeacons[4]);
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game, 2));
+    const Time installedAt = pParty->GetPlayingTime();
+    const Vec3f installedPosition = pParty->pos;
+    const int installedYaw = pParty->_viewYaw;
+    const int installedPitch = pParty->_viewPitch;
+    const MapId installedMap = engine->_currentLoadedMapId;
+    const int manaBefore = pParty->pCharacters.rosterAt(49).mana;
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(493, 49));
+    game.tick(2);
+    game.pressAndReleaseButton(BUTTON_LEFT, nativeBeaconCenters[4]);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    const auto after = beaconOwnerProbe();
+    for (size_t owner = 0; owner < after.size(); ++owner)
+        if (owner != 49 * 5 + 4)
+            EXPECT_EQ(after[owner], before[owner]) << owner;
+    const Character &caster = pParty->pCharacters.rosterAt(49);
+    ASSERT_TRUE(caster.vBeacons[4]);
+    const LloydBeacon stored = *caster.vBeacons[4];
+    EXPECT_EQ(stored.uBeaconTime, installedAt + Duration::fromDays(70));
+    EXPECT_EQ(stored._partyPos, installedPosition);
+    EXPECT_EQ(stored._partyViewYaw, installedYaw);
+    EXPECT_EQ(stored._partyViewPitch, installedPitch);
+    EXPECT_EQ(stored.mapId, installedMap);
+    ASSERT_TRUE(stored.image);
+    EXPECT_EQ(stored.image->size(), Sizei(92, 68));
+    EXPECT_EQ(caster.mana, manaBefore - 30);
+    EXPECT_GT(caster.timeToRecovery, 0_ticks);
+    EXPECT_EQ(pSpellDatas[SPELL_WATER_LLOYDS_BEACON].recovery_per_skill[MASTERY_GRANDMASTER], 250_ticks);
+    pParty->pCharacters.setActiveRosterIds(std::array<size_t, 2>{49, 7});
+    pParty->setActiveCharacterIndex(0);
+    GameUI_LoadPlayerPortraitsAndVoices();
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(0), 49u);
+    for (int frame = 0; frame < 600 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    game.pressKey(PlatformKey::KEY_UP);
+    game.tick(20);
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick();
+    ASSERT_GT((pParty->pos - installedPosition).xy().length(), 10);
+    ASSERT_NO_FATAL_FAILURE(openLearnedLloyd(game));
+    game.pressAndReleaseButton(BUTTON_LEFT, Pointi(493, 101));
+    game.tick(2);
+    ASSERT_EQ(pParty->pCharacters[0].vBeacons[4]->image, stored.image);
+    if (capture) capture("lloyd-retained-owner");
+    const auto beforeRecall = beaconOwnerProbe();
+    const int recallMana = pParty->pCharacters[0].mana;
+    game.pressAndReleaseButton(BUTTON_LEFT, nativeBeaconCenters[4]);
+    game.tick(2);
+    EXPECT_EQ(current_screen_type, SCREEN_GAME);
+    EXPECT_EQ(pParty->pos.xy(), installedPosition.xy());
+    EXPECT_EQ(pParty->_viewYaw, installedYaw);
+    EXPECT_EQ(pParty->_viewPitch, installedPitch);
+    EXPECT_EQ(pParty->pCharacters[0].mana, recallMana - 30);
+    EXPECT_EQ(beaconOwnerProbe(), beforeRecall);
+}
+
+GAME_TEST(MM8TravelSpells, LloydBookPurgesExpiredOwnersAtTheNativeBoundary) {
+    ASSERT_NO_FATAL_FAILURE(checkNativeBeaconExpiry(game));
+}
+
+GAME_TEST(MM8TravelSpells, LloydBookKeepsItsRetainedOwnerAcrossPartyCompaction) {
+    ASSERT_NO_FATAL_FAILURE(checkNativeBeaconRetainedOwner(game));
+}
+
 GAME_TEST(MM8TravelSpells, DISABLED_CaptureNativeTravel) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
@@ -385,4 +602,7 @@ GAME_TEST(MM8TravelSpells, DISABLED_CaptureNativeTravel) {
     EXPECT_EQ(pParty->pCharacters[0].mana, manaBeforePortal - 20);
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
     capture("town-portal-arrival", false);
+    game.goToMainMenu();
+    ASSERT_NO_FATAL_FAILURE(checkNativeBeaconExpiry(game, [&](std::string_view name) { capture(name); }));
+    ASSERT_NO_FATAL_FAILURE(checkNativeBeaconRetainedOwner(game, [&](std::string_view name) { capture(name); }));
 }

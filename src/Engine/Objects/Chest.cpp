@@ -789,8 +789,8 @@ void GenerateItemsInChest() {
 }
 
 void GenerateMM8ItemsInChest() {
-    // Native 0x44EC9D shares the first choice roll across all markers on this map.
-    const int firstChoice = grng->random(100);
+    // Native 0x44EC9D carries the latest extra choice across subsequent markers and chests.
+    int lastLootChoice = grng->random(100);
     const int mapLevel = std::to_underlying(pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel);
     for (Chest &chest : vChests) {
         for (int index = 0; index < Inventory::MAX_ITEMS; ++index) {
@@ -823,7 +823,7 @@ void GenerateMM8ItemsInChest() {
                 }
                 return item;
             };
-            Item first = loot(firstChoice, true, *marker);
+            Item first = loot(lastLootChoice, true, *marker);
             if (first.itemId != ITEM_NULL)
                 *marker = first;
             else
@@ -834,7 +834,8 @@ void GenerateMM8ItemsInChest() {
                     ++freeIndex;
                 if (freeIndex == Inventory::MAX_ITEMS)
                     break;
-                Item item = loot(grng->random(100), false, chest.inventory.vacantItem(freeIndex));
+                lastLootChoice = grng->random(100);
+                Item item = loot(lastLootChoice, false, chest.inventory.vacantItem(freeIndex));
                 if (item.itemId != ITEM_NULL)
                     chest.inventory.stash(item);
             }

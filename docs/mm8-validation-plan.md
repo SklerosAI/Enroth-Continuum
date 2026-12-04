@@ -58,8 +58,8 @@ SYS identifiers refer to the fixed inventory in [MM8 status](mm8-status.md#fixed
 | SYS-50 GrayFace | Row-level reachable consumer and default-policy dispositions | Attach each row to its owning bundle |
 | SYS-56 overrides and SYS-58 delivery | Specific armor/portrait settings and current helper acceptance | Small override contracts, then frozen delivery |
 
-Concrete holds deserve earlier attention than catalogue expansion: ITEM-13 chest random-choice carry, the held
-Lloyd scroll-mastery and same-map Town Portal autosave contracts, map-note ownership/writeback, remaining guild
+Concrete holds deserve earlier attention than catalogue expansion: the held Lloyd scroll-mastery and same-map
+Town Portal autosave contracts, map-note ownership/writeback, remaining guild
 access/deadline paths and exact Hour of Power caster/power behavior. Determine independent native intent before fixing
 disputed behavior. Existing refusal of some turn/rest/queued/targeted save states is a policy/implementation boundary,
 not a test-only task or permission to silently drop state.
@@ -116,9 +116,10 @@ covers the claim. An evidence-only closure still requires checking every accepta
 
 ### P1: close high-impact gaps, then take the first short journey
 
-1. Settle the independent native chest-choice/carry contract. Any future change needs a discriminating producer/RNG
-   witness, conservation checks and the affected saved-chest boundary before broad loot expansion.
-   This blocks a journey only when it consumes the disputed random-chest path. Supported loot routes can proceed.
+1. Retain the verified native chest-choice/carry contract and its discriminating producer/RNG witnesses, physical-record
+   conservation and affected fresh-process chest continuation. The December 4 follow-up resolves this specific hold.
+   Full ITEM-13, other producer domains and GrayFace's separate marker-reordering policy remain open. Extend only the
+   contracts consumed by the chosen journey before broad loot expansion.
 2. Settle only the owner/save/source gaps consumed by the chosen journey. Preserve retained identity through
    reorder, dismiss and rehire, and do not replace native owners with active-slot indices.
 3. Use actual input for create, recruit, equip/loot, fight/cast, one service, one travel leg, ordinary save, fresh load

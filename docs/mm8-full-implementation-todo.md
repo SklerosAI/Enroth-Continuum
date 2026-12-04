@@ -361,7 +361,9 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
   Typed selection has default-on GrayFace and explicit vanilla endpoint controls, including zero/empty pools.
   ANY/standard endpoints, the generated special-enchantment limit and three forced-mode producers have bounded
   factory/caller evidence. A default-on profile retains authored initial owners through an ordinary chest/save
-  transaction. Complete pools/exclusions, gold/quantity and original CRT stream parity remain open. See
+  transaction. Native chest carry, quantity/capacity boundaries, all six gold endpoints and all 49 treasure-range
+  pairs have independent bounded controls and affected ordinary-file continuation. Complete pools/exclusions,
+  other producer quantities, marker-reordering policy and original CRT stream parity remain open. See
   [generation](mm8-data-and-rules.md#typed-item-generation).
 - [ ] **ITEM-14** Verify corpse generation, chest generation, event rewards and fixed rewards have distinct
   provenance.

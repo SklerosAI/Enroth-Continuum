@@ -3,6 +3,7 @@
 #include <deque>
 #include <cstring>
 #include <memory>
+#include <initializer_list>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1533,4 +1534,200 @@ GAME_TEST(MM8ItemLifecycle, ActualNewGamePreservesAllDragonOwnersAndEnchantsTheT
             test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(initializeDragonOwnersWithTypedPolicy(game, test, tapes, fixed));
     }
+}
+
+namespace chest_choice_test {
+
+// Declared physical-record fixtures. Native generation scans 140 records, independently of the visible grid.
+static Chest seedChest(std::initializer_list<int> markers, bool full = false, int markerId = -1) {
+    Chest_MM7 wire{};
+    wire.chestTypeId = 3;
+    wire.flags = std::to_underlying(CHEST_TRAPPED | CHEST_OPENED);
+    for (int index = 0; index < 140; ++index) {
+        const bool marker = std::ranges::find(markers, index) != markers.end();
+        const int id = marker ? markerId : (full || index == 139 ? 137 : 0);
+        MM8ItemRecord record;
+        record.setRawDword(MM8ItemDword::NUMBER, static_cast<uint32_t>(id));
+        record.setRawByte(MM8ItemByte::MAX_CHARGES, 8 + index % 20);
+        record.setRawByte(MM8ItemByte::PADDING, 80 + index % 30);
+        if (id > 0) {
+            record.setRawDword(MM8ItemDword::ENCHANTMENT, 1);
+            record.setRawDword(MM8ItemDword::ENCHANTMENT_STRENGTH, 3);
+            record.setRawDword(MM8ItemDword::FLAGS, 1);
+        }
+        std::memcpy(&wire.items[index], record.bytes().data(), MM8ItemRecord::byteSize);
+    }
+    Chest result;
+    applyMM8Chest(wire, mm8::nativeChestSizes()[3], mm8::liveInventoryContext(), &result);
+    return result;
+}
+
+// Literal native Reset/gold projection, independent of Item::generateGold and MM8ItemRecord::reset.
+static std::string expectedRecord(int index, int id, int amount = 0, int flags = 0) {
+    MM8ItemRecord result;
+    result.setRawByte(MM8ItemByte::MAX_CHARGES, 8 + index % 20);
+    result.setRawByte(MM8ItemByte::PADDING, 80 + index % 30);
+    result.setRawDword(MM8ItemDword::NUMBER, id);
+    result.setRawDword(MM8ItemDword::SPECIAL_ENCHANTMENT, amount);
+    result.setRawDword(MM8ItemDword::FLAGS, flags);
+    return bytesOf(result);
+}
+
+static void expectChest(const Chest &chest, const std::array<std::string, 140> &records, int count) {
+    EXPECT_EQ(forced_generation_test::chestRecords(chest), records);
+    EXPECT_EQ(chest.inventory.size(), count);
+    EXPECT_EQ(chest.chestTypeId, 3);
+    EXPECT_EQ(chest.flags, CHEST_TRAPPED | CHEST_OPENED);
+    EXPECT_EQ(chest.inventory.gridSize(), Sizei(9, 9));
+    Chest_MM7 wire{};
+    captureMM8Chest(chest, mm8::liveInventoryContext(), &wire);
+    EXPECT_EQ(wire.inventoryMatrix, (std::array<int16_t, 140>{}));
+}
+
+} // namespace chest_choice_test
+
+GAME_TEST(MM8ItemLifecycle, ChestChoiceCarriesTheLastExtraRollAcrossMarkersAndChests) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreChests(&vChests, vChests);
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        const auto legacyGenerated = pParty->isArtifactGenerated;
+        const auto legacyCollected = pParty->isArtifactCollected;
+        // Both directions distinguish rolling carry from reusing the initial roll. Marker -1 is TL1 on every map.
+        for (bool crossChest : {false, true}) {
+            for (bool firstGold : {false, true}) {
+                SCOPED_TRACE(fmt::format("crossChest={} firstGold={}", crossChest, firstGold));
+                vChests = {chest_choice_test::seedChest({0, 2})};
+                if (crossChest)
+                    vChests = {chest_choice_test::seedChest({0}), chest_choice_test::seedChest({2})};
+                std::vector<std::array<std::string, 140>> expected;
+                for (const Chest &chest : vChests)
+                    expected.push_back(forced_generation_test::chestRecords(chest));
+                std::vector<std::pair<int, int>> script = {{100, firstGold ? 20 : 0}, {5, 1}, {1, 0}};
+                if (firstGold)
+                    script.push_back({51, 0});
+                script.push_back({100, firstGold ? 0 : 20});
+                if (!firstGold)
+                    script.push_back({51, 50});
+                script.push_back({5, 0});
+                script.push_back({1, 0});
+                if (!firstGold)
+                    script.push_back({51, 0});
+                expected[0][0] = chest_choice_test::expectedRecord(0, 187, firstGold ? 50 : 100, firstGold ? 1 : 0);
+                expected[crossChest ? 1 : 0][2] = chest_choice_test::expectedRecord(2, firstGold ? 0 : 187, firstGold ? 0 : 50, firstGold ? 0 : 1);
+                forced_generation_test::ScriptRandom random(script);
+                {
+                    ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                    GenerateMM8ItemsInChest();
+                }
+                EXPECT_TRUE(random.consumed());
+                EXPECT_EQ(random.bounds, random.expectedBounds());
+                EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                EXPECT_EQ(pParty->isArtifactGenerated, legacyGenerated);
+                EXPECT_EQ(pParty->isArtifactCollected, legacyCollected);
+                if (crossChest) {
+                    chest_choice_test::expectChest(vChests[0], expected[0], 2);
+                    chest_choice_test::expectChest(vChests[1], expected[1], firstGold ? 1 : 2);
+                } else {
+                    chest_choice_test::expectChest(vChests[0], expected[0], firstGold ? 2 : 3);
+                }
+            }
+        }
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, ChestCountOneAndFullPhysicalCapacityDoNotDrawAnExtraChoice) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreChests(&vChests, vChests);
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        const auto legacyGenerated = pParty->isArtifactGenerated;
+        const auto legacyCollected = pParty->isArtifactCollected;
+        for (bool full : {false, true}) {
+            SCOPED_TRACE(fmt::format("full={}", full));
+            vChests = {chest_choice_test::seedChest({0, 2}, full)};
+            auto expected = forced_generation_test::chestRecords(vChests[0]);
+            expected[0] = chest_choice_test::expectedRecord(0, 187, 50, 1);
+            expected[2] = chest_choice_test::expectedRecord(2, 187, 100, 1);
+            forced_generation_test::ScriptRandom random({{100, 20}, {5, full ? 4 : 0}, {1, 0}, {51, 0}, {5, 0}, {1, 0}, {51, 50}});
+            {
+                ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                GenerateMM8ItemsInChest();
+            }
+            EXPECT_TRUE(random.consumed());
+            EXPECT_EQ(random.bounds, random.expectedBounds());
+            EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+            EXPECT_EQ(pParty->isArtifactGenerated, legacyGenerated);
+            EXPECT_EQ(pParty->isArtifactCollected, legacyCollected);
+            chest_choice_test::expectChest(vChests[0], expected, full ? 140 : 3);
+        }
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, ChestMaximumCountUsesFourExtraPhysicalRecordsAndKeepsGoldUnidentified) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreChests(&vChests, vChests);
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        const auto legacyGenerated = pParty->isArtifactGenerated;
+        const auto legacyCollected = pParty->isArtifactCollected;
+        vChests = {chest_choice_test::seedChest({0})};
+        auto expected = forced_generation_test::chestRecords(vChests[0]);
+        expected[0] = chest_choice_test::expectedRecord(0, 187, 50, 1);
+        std::vector<std::pair<int, int>> script = {{100, 20}, {5, 4}, {1, 0}, {51, 0}};
+        for (int index = 1; index <= 4; ++index) {
+            script.push_back({100, 20});
+            script.push_back({51, 50});
+            expected[index] = chest_choice_test::expectedRecord(index, 187, 100, 0);
+        }
+        forced_generation_test::ScriptRandom random(script);
+        {
+            ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+            GenerateMM8ItemsInChest();
+        }
+        EXPECT_TRUE(random.consumed());
+        EXPECT_EQ(random.bounds, random.expectedBounds());
+        EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+        EXPECT_EQ(pParty->isArtifactGenerated, legacyGenerated);
+        EXPECT_EQ(pParty->isArtifactCollected, legacyCollected);
+        chest_choice_test::expectChest(vChests[0], expected, 6);
+    });
+}
+
+GAME_TEST(MM8ItemLifecycle, ChestGoldEndpointsUseNativeBoundsAndPreserveEveryOtherPhysicalRecord) {
+    ASSERT_NO_FATAL_FAILURE(createLifecycleHero(game));
+    game.runGameRoutine([&] {
+        ScopedRollback restoreChests(&vChests, vChests);
+        auto &mapLevel = pMapTable->pInfos[engine->_currentLoadedMapId].mapTreasureLevel;
+        ScopedRollback restoreMapLevel(&mapLevel, static_cast<MapTreasureLevel>(6));
+        const auto ledger = pParty->mm8GeneratedArtifacts;
+        const auto legacyGenerated = pParty->isArtifactGenerated;
+        const auto legacyCollected = pParty->isArtifactCollected;
+        // Independent original GOG/official1.1 literals: marker -level at map level6 has the singleton [level,level].
+        constexpr std::array<int, 6> ids = {187, 187, 188, 188, 189, 189};
+        constexpr std::array<int, 6> bounds = {51, 101, 301, 501, 1001, 3001};
+        constexpr std::array<int, 6> minima = {50, 100, 200, 500, 1000, 2000};
+        constexpr std::array<int, 6> maxima = {100, 200, 500, 1000, 2000, 5000};
+        for (int level = 1; level <= 6; ++level) {
+            for (bool maximumFirst : {false, true}) {
+                SCOPED_TRACE(fmt::format("level={} maximumFirst={}", level, maximumFirst));
+                vChests = {chest_choice_test::seedChest({0}, false, -level)};
+                auto expected = forced_generation_test::chestRecords(vChests[0]);
+                expected[0] = chest_choice_test::expectedRecord(0, ids[level - 1], maximumFirst ? maxima[level - 1] : minima[level - 1], 1);
+                expected[1] = chest_choice_test::expectedRecord(1, ids[level - 1], maximumFirst ? minima[level - 1] : maxima[level - 1], 0);
+                forced_generation_test::ScriptRandom random({{100, 20}, {5, 1}, {1, 0},
+                    {bounds[level - 1], maximumFirst ? -1 : 0}, {100, 20}, {bounds[level - 1], maximumFirst ? 0 : -1}});
+                {
+                    ScopedRollback<RandomEngine *> restoreRandom(&grng, &random);
+                    GenerateMM8ItemsInChest();
+                }
+                EXPECT_TRUE(random.consumed());
+                EXPECT_EQ(random.bounds, random.expectedBounds());
+                EXPECT_EQ(pParty->mm8GeneratedArtifacts, ledger);
+                EXPECT_EQ(pParty->isArtifactGenerated, legacyGenerated);
+                EXPECT_EQ(pParty->isArtifactCollected, legacyCollected);
+                chest_choice_test::expectChest(vChests[0], expected, 3);
+            }
+        }
+    });
 }

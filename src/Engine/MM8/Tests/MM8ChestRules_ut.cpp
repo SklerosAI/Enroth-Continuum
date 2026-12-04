@@ -35,17 +35,26 @@ UNIT_TEST(MM8ChestRules, NativeRangesAndMalformedTables) {
     EXPECT_THROW(mm8::chestTreasureRange(-1, 7), Exception);
 }
 
-UNIT_TEST(MM8ChestRules, OwnedExecutableHasBoundedTreasureRanges) {
+UNIT_TEST(MM8ChestRules, OwnedExecutableMatchesEveryNativeTreasureRange) {
     const auto data = MM8TestData::open();
     if (!data)
         GTEST_SKIP() << mm8TestDataMissing;
     const auto ranges = mm8::decodeChestTreasureRanges(mm8::Executable(data->read("mm8-rel.exe")));
-    for (const auto &row : ranges)
-        for (const auto &range : row) {
-            EXPECT_GE(range.front(), 1);
-            EXPECT_LE(range.back(), 7);
-            EXPECT_LE(range.front(), range.back());
+    // Independently read from GOG 1.0 and official 1.1, not derived from this decoder's output.
+    constexpr int expected[7][7][2] = {
+        {{1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}, {1, 1}},
+        {{1, 1}, {1, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}, {2, 2}},
+        {{1, 2}, {2, 2}, {2, 3}, {3, 3}, {3, 3}, {3, 3}, {3, 3}},
+        {{2, 2}, {2, 2}, {3, 3}, {3, 4}, {4, 4}, {4, 4}, {4, 4}},
+        {{2, 2}, {2, 2}, {3, 4}, {4, 4}, {4, 5}, {5, 5}, {5, 5}},
+        {{2, 2}, {2, 2}, {4, 4}, {4, 5}, {5, 5}, {5, 6}, {6, 6}},
+        {{7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}, {7, 7}},
+    };
+    for (int marker = 0; marker < 7; ++marker) {
+        for (int map = 0; map < 7; ++map) {
+            SCOPED_TRACE(::testing::Message() << "marker " << -marker - 1 << ", map " << map);
+            EXPECT_EQ(ranges[marker][map].front(), expected[marker][map][0]);
+            EXPECT_EQ(ranges[marker][map].back(), expected[marker][map][1]);
         }
-    EXPECT_EQ(ranges[6][6].front(), 7);
-    EXPECT_EQ(ranges[6][6].back(), 7);
+    }
 }

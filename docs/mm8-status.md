@@ -6,7 +6,7 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## Completion accounting
 
-At the December 4, 2026 item-generation checkpoint, verified requirement closure is 55 of 444 active delivery rows
+At the December 4, 2026 chest-carry checkpoint, verified requirement closure is 55 of 444 active delivery rows
 (12.4 percent). Detailed GrayFace closure is 4 of 189 rows. Together they give 59 of 633 rows (9.3 percent).
 These denominators exclude fifteen separately checked foundation rows and eleven explicitly deferred future rows.
 The former main-checklist convention includes foundations and gives 70 of 459 rows (15.3 percent).
@@ -701,6 +701,20 @@ This establishes the named interactions and port-produced continuation, not ever
 native-import/campaign acceptance. Installed apps and live profiles are unchanged.
 
 ## Native chest transactions and canvas
+
+The December 4 follow-up repairs native random-choice carry between successive markers and chests. Independent
+GOG 1.0 and official 1.1 control-flow evidence binds the rule. The old immutable-choice provider fails the new
+same-chest and cross-chest witness in both directions. The repaired provider passes those cases, exact quantity and
+capacity boundaries, all six gold minimum/maximum pairs and all 49 decoded treasure-range pairs. Every physical
+record, including vacant owners, and the native and legacy artifact ledgers remain accounted for.
+
+The focused guarded round passes 44 checks without skips, including the three MM7 baseline controls and the enabled
+MM7 chest-reroll neighbor. The affected three-process ordinary-file chest continuation and a fresh hidden chest
+capture pass. The capture is visually inspected. Scoped style and changed-line static analysis pass. MM6 follows a
+separate generation dispatch and no MM6 caller or shared acquisition/codec changes. Full title suites and campaign
+chains are deferred to the next shared integration or composed journey milestone. Full ITEM-13 remains open for
+remaining producer/pool domains, marker-reordering policy and original CRT stream parity. This closes no additional
+delivery row and changes no installed app or live profile.
 
 The chest checkpoint at `0ed811186` verifies actual picked mouse selection, keyboard opening, closing/reopening,
 item/gold transfer, geometry-full refusal, held-item first-fit placement and no-room feedback. Authored zero-amount

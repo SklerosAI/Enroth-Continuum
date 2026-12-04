@@ -728,10 +728,15 @@ profile/data initialization. Remaining gameplay consumers still need an audit of
 | Title-aware helpers and loaders | Whatever the helper's `else` does. |
 | Parameters defaulting to `GameTitle::MM7` | MM7 whenever a caller forgets the title. |
 
-World preparation now dispatches MM8 chest generation explicitly. Its original routine at `0x44EC9D` reads the
-executable treasure-range table, shares the first loot-choice roll across map markers and fills later empty slots
-with additional rolls. Native gold IDs and the separate 43-artifact generated ledger avoid MM7 item identities and
-legacy save fields. Native chest opening, artifact effects and persistence still need acceptance.
+World preparation dispatches MM8 chest generation explicitly. Its original routine at `0x44EC9D` reads the
+executable treasure-range table and carries the latest additional loot-choice roll into subsequent markers,
+including markers in later chests. Before any additional attempt, markers share the initial choice. A full physical
+record store prevents the additional choice draw. GOG 1.0 and official 1.1 independently establish that contract.
+First-marker gold is identified, while additional gold is not. Native gold IDs and the separate 43-artifact generated
+ledger avoid MM7 item identities and legacy save fields. Focused controls cover carry in both directions, quantity
+and capacity boundaries, all six gold endpoint ranges and every decoded treasure-range pair. Direct-provider order
+does not establish GrayFace's separate optional marker-reordering behavior or complete loot-stream parity.
+Native chest input and port-produced continuation have bounded acceptance in [status](mm8-status.md#native-chest-transactions-and-canvas).
 See [Chest.cpp](../src/Engine/Objects/Chest.cpp) and [MM8ChestRules.cpp](../src/Engine/MM8/MM8ChestRules.cpp).
 The MM6 chest guard remains closed outside its validated transaction, and unknown MM8 event layouts still refuse.
 

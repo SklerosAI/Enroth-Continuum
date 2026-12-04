@@ -105,6 +105,66 @@ GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
         });
         writeOffscreenCapture(path.c_str(), frame);
     };
+    if (const char *mode = std::getenv("MM8_NATIVE_CREATION_CAPTURE_MODE")) {
+        ASSERT_EQ(std::string_view(mode), "name-edit");
+        // Real native editor views, not an OK/first-map, natural acquisition or saved-profile proof.
+        auto &hero = pParty->pCharacters.rosterAt(0);
+        const auto identity = mm8::characterClassIdentity(hero);
+        const auto instance = pParty->pCharacters.mm8BindingForRoster(0).instanceId;
+        const auto stats = hero._stats;
+        const auto face = hero.uCurrentFace;
+        const auto press = [&](std::initializer_list<PlatformKey> keys) {
+            for (PlatformKey key : keys) {
+                game.pressAndReleaseKey(key);
+                game.tick();
+            }
+        };
+        const auto progress = [&](const char *name) {
+            const bool wasTaping = test.isTaping();
+            if (wasTaping)
+                test.stopTaping();
+            capture(name);
+            if (wasTaping)
+                test.startTaping();
+        };
+        ASSERT_EQ(hero.name, "atlas"); // Existing capture setup reached this committed name through real keys.
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick(2);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "atlas");
+        for (int key = 0; key < 5; ++key)
+            press({PlatformKey::KEY_BACKSPACE});
+        press({PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I, PlatformKey::KEY_RETURN});
+        ASSERT_EQ(hero.name, "ari");
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick(2);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "ari");
+        press({PlatformKey::KEY_A});
+        ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "aria");
+        ASSERT_EQ(hero.name, "ari");
+        progress("name-draft"); // Native name field and cursor draw the uncommitted current draft.
+        ASSERT_EQ(hero.name, "ari");
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "aria");
+        press({PlatformKey::KEY_RETURN});
+        ASSERT_EQ(hero.name, "aria");
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick(2);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "aria");
+        for (int key = 0; key < 4; ++key)
+            press({PlatformKey::KEY_BACKSPACE});
+        ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+        press({PlatformKey::KEY_RETURN});
+        ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
+        ASSERT_TRUE(hero.name.empty());
+        progress("name-blank"); // Return retained a native blank; no invented validation text or placeholder.
+        EXPECT_TRUE(hero.name.empty());
+        EXPECT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        EXPECT_EQ(hero._stats, stats);
+        EXPECT_EQ(hero.uCurrentFace, face);
+        EXPECT_EQ(mm8::characterClassIdentity(hero), identity);
+        EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(0).instanceId, instance);
+        return;
+    }
     capture("knight");
     for (Skill skill : {SKILL_BODYBUILDING, SKILL_REPAIR}) {
         for (int row = 0; row < 9; ++row)
@@ -605,147 +665,274 @@ static void prepareNativeCreationChoicesWithoutAName(EngineController &game) {
     ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
 }
 
-GAME_TEST(MM8CreationNames, EditingUsesAFreshBufferAndBackspaceAndCommitsOnlyOnReturn) {
-    enterNativeKnightCreation(game);
+static void eraseCreationNameThroughInput(EngineController &game) {
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+    const size_t length = keyboardInputHandler->GetTextInput().size();
+    ASSERT_LE(length, 31u);
+    for (size_t index = 0; index < length; ++index)
+        pressCreationNameKeys(game, {PlatformKey::KEY_BACKSPACE});
+    ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+}
+
+static void finishNameCreationThroughInput(EngineController &game) {
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen(); // Existing bounded helper fails rather than waiting indefinitely on a refused OK.
+    for (int frame = 0; frame < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+}
+
+GAME_TEST(MM8CreationNames, EditingPrefillsTheRetainedNameAndPreservesItsDraftOnRefocus) {
+    ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
     auto &hero = pParty->pCharacters.rosterAt(0);
-    ASSERT_TRUE(hero.name.empty()); // The port starts its protagonist unnamed.
+    const std::string initial = hero.name;
     const auto stats = hero._stats;
-    const auto face = hero.uCurrentFace;
+    const auto skills = hero.pActiveSkills;
+    const auto racialSkills = hero.mm8ActiveSkills;
+    const int face = hero.uCurrentFace;
+    const int voice = hero.uVoiceID;
     auto names = tapes.custom([] { return pParty->pCharacters.rosterAt(0).name; });
     test.startTaping();
     game.tick();
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
-    ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+    ASSERT_EQ(keyboardInputHandler->GetTextInput(), initial);
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
     pressCreationNameKeys(game, {PlatformKey::KEY_A, PlatformKey::KEY_B, PlatformKey::KEY_C});
     EXPECT_EQ(keyboardInputHandler->GetTextInput(), "abc");
-    EXPECT_TRUE(hero.name.empty()); // The editing buffer is not the committed retained name.
+    EXPECT_EQ(hero.name, initial);
     pressCreationNameKeys(game, {PlatformKey::KEY_BACKSPACE});
     EXPECT_EQ(keyboardInputHandler->GetTextInput(), "ab");
     pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
-    EXPECT_EQ(names, tape(std::string(), std::string("ab")));
+    EXPECT_EQ(names, tape(initial, std::string("ab")));
     EXPECT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
+
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    ASSERT_EQ(keyboardInputHandler->GetTextInput(), "ab");
+    pressCreationNameKeys(game, {PlatformKey::KEY_D});
+    ASSERT_EQ(keyboardInputHandler->GetTextInput(), "abd");
+    ASSERT_EQ(hero.name, "ab");
+    game.pressGuiButton("PartyCreation_Name"); // Repeated focus must not replace the in-progress widget draft.
+    game.tick();
+    ASSERT_EQ(keyboardInputHandler->GetTextInput(), "abd");
+    EXPECT_EQ(hero.name, "ab");
+    pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+    EXPECT_EQ(names, tape(initial, std::string("ab"), std::string("abd")));
+    EXPECT_EQ(hero.name, "abd");
     EXPECT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
     EXPECT_EQ(hero._stats, stats);
+    EXPECT_EQ(hero.pActiveSkills, skills);
+    EXPECT_EQ(hero.mm8ActiveSkills, racialSkills);
     EXPECT_EQ(hero.uCurrentFace, face);
-    expectNativeCreationNameIdentity();
-
-    game.pressGuiButton("PartyCreation_Name");
-    game.tick();
-    EXPECT_TRUE(keyboardInputHandler->GetTextInput().empty()); // Explicit port policy: editing starts empty rather than prefilled as the original widget does.
-    EXPECT_EQ(hero.name, "ab");
-    pressCreationNameKeys(game, {PlatformKey::KEY_D, PlatformKey::KEY_RETURN});
-    EXPECT_EQ(hero.name, "d");
-    expectNativeCreationNameIdentity();
+    EXPECT_EQ(hero.uVoiceID, voice);
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
 }
 
-GAME_TEST(MM8CreationNames, EmptyAndSpaceOnlyNamesCannotFinishAnOtherwiseReadyHero) {
-    enterNativeKnightCreation(game);
-    ASSERT_NO_FATAL_FAILURE(prepareNativeCreationChoicesWithoutAName(game));
-    ASSERT_TRUE(pParty->pCharacters.rosterAt(0).name.empty());
-    const auto face = pParty->pCharacters.rosterAt(0).uCurrentFace;
-    game.pressGuiButton("PartyCreation_OK");
-    game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
-    expectNativeCreationNameIdentity();
-
-    game.pressGuiButton("PartyCreation_Name");
-    game.tick();
-    pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
-    EXPECT_TRUE(pParty->pCharacters.rosterAt(0).name.empty());
-    game.pressGuiButton("PartyCreation_OK");
-    game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
-    game.pressGuiButton("PartyCreation_Name");
-    game.tick();
-    pressCreationNameKeys(game, {PlatformKey::KEY_SPACE, PlatformKey::KEY_SPACE, PlatformKey::KEY_SPACE, PlatformKey::KEY_RETURN});
-    EXPECT_TRUE(pParty->pCharacters.rosterAt(0).name.empty());
-    game.pressGuiButton("PartyCreation_OK");
-    game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
-    expectNativeCreationNameIdentity();
-
-    game.pressGuiButton("PartyCreation_Name");
-    game.tick();
-    pressCreationNameKeys(game, {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I, PlatformKey::KEY_RETURN});
-    ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
-    game.pressGuiButton("PartyCreation_OK");
-    game.skipLoadingScreen();
-    for (int frame = 0; frame < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
+GAME_TEST(MM8CreationNames, EmptyAndSpaceOnlyNamesCanFinishAnOtherwiseReadyHero) {
+    for (bool spaceOnly : {false, true}) {
+        SCOPED_TRACE(spaceOnly ? "Native literal spaces" : "Native empty name");
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+        ASSERT_NO_FATAL_FAILURE(prepareNativeCreationChoicesWithoutAName(game));
+        game.pressGuiButton("PartyCreation_Name");
         game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
-    expectNativeCreationNameIdentity();
+        ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+        if (spaceOnly)
+            pressCreationNameKeys(game, {PlatformKey::KEY_SPACE, PlatformKey::KEY_SPACE, PlatformKey::KEY_SPACE});
+        pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+        const std::string expected = spaceOnly ? "   " : "";
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, expected);
+        const auto stats = pParty->pCharacters.rosterAt(0)._stats;
+        const auto skills = pParty->pCharacters.rosterAt(0).pActiveSkills;
+        const auto racialSkills = pParty->pCharacters.rosterAt(0).mm8ActiveSkills;
+        const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+        const int voice = pParty->pCharacters.rosterAt(0).uVoiceID;
+        ASSERT_NO_FATAL_FAILURE(finishNameCreationThroughInput(game));
+        const auto &hero = pParty->pCharacters.rosterAt(0);
+        EXPECT_EQ(hero.name, expected);
+        EXPECT_EQ(hero._stats, stats);
+        EXPECT_EQ(hero.pActiveSkills, skills);
+        EXPECT_EQ(hero.mm8ActiveSkills, racialSkills);
+        EXPECT_EQ(hero.uCurrentFace, face);
+        EXPECT_EQ(hero.uVoiceID, voice);
+    }
 }
 
-GAME_TEST(MM8CreationNames, NativeThirtyOneCharacterLimitAndPortBlankConfirmsPreserveTheChosenBody) {
-    enterNativeKnightCreation(game);
+GAME_TEST(MM8CreationNames, NativeThirtyOneCharacterLimitAndLiteralBlankConfirmsPreserveTheChosenBody) {
+    ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
     for (int key = 0; key < 31; ++key)
         pressCreationNameKeys(game, {PlatformKey::KEY_A});
     ASSERT_EQ(keyboardInputHandler->GetTextInput(), std::string(31, 'a'));
     pressCreationNameKeys(game, {PlatformKey::KEY_B});
-    EXPECT_EQ(keyboardInputHandler->GetTextInput(), std::string(31, 'a')); // The active native creation widget refuses the thirty-second input character.
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), std::string(31, 'a'));
     pressCreationNameKeys(game, {PlatformKey::KEY_BACKSPACE, PlatformKey::KEY_C, PlatformKey::KEY_RETURN});
     const std::string accepted = std::string(30, 'a') + 'c';
     ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, accepted);
-    const auto face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+    const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+    const int voice = pParty->pCharacters.rosterAt(0).uVoiceID;
 
-    // Explicit port policy: empty/all-space confirmation preserves the accepted name; it does not erase it.
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
+    ASSERT_EQ(keyboardInputHandler->GetTextInput(), accepted);
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
     pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, accepted);
+    EXPECT_TRUE(pParty->pCharacters.rosterAt(0).name.empty()); // Empty native text replaces the old retained name.
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
+    ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
     pressCreationNameKeys(game, {PlatformKey::KEY_SPACE, PlatformKey::KEY_RETURN});
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, accepted);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, " ");
     game.pressGuiButton("PartyCreation_FaceNext");
     game.tick();
     game.pressGuiButton("PartyCreation_FacePrev");
     game.tick();
     EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, accepted);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, " ");
     game.pressGuiButton("PartyCreation_Clear");
     game.tick();
-    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, accepted);
-    expectNativeCreationNameIdentity();
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, " ");
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).uVoiceID, voice);
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
 }
 
-GAME_TEST(MM8CreationNames, LeavingCreationWithAnActiveNameEditClearsItsTextSession) {
+GAME_TEST(MM8CreationNames, LeavingCreationDiscardsTheDraftAndClearsItsTextSession) {
     for (bool escape : {false, true}) {
         SCOPED_TRACE(escape ? "Native Escape exits whole creation" : "Creation Cancel button exits creation");
         test.prepareForNextTest();
-        enterNativeKnightCreation(game);
+        ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
         game.pressGuiButton("PartyCreation_Name");
         game.tick();
+        ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
         pressCreationNameKeys(game, {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I, PlatformKey::KEY_RETURN});
         ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
         game.pressGuiButton("PartyCreation_Name");
         game.tick();
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "ari");
         pressCreationNameKeys(game, {PlatformKey::KEY_Z});
-        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "z");
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "ariz");
         ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
+        const auto stats = pParty->pCharacters.rosterAt(0)._stats;
+        const auto skills = pParty->pCharacters.rosterAt(0).pActiveSkills;
+        const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
         if (escape)
             game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
         else
             game.pressGuiButton("PartyCreation_Cancel");
         game.tick(2);
         ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
-        // Fail safely before posting another key if the handler still retains the retired window's input state.
+        // Fail before another key if an owner pointer or its text survives creation retirement.
         ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
-        enterNativeKnightCreation(game);
-        EXPECT_TRUE(pParty->pCharacters.rosterAt(0).name.empty());
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0)._stats, stats);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).pActiveSkills, skills);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
+        ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+        ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
         EXPECT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
-        expectNativeCreationNameIdentity();
+        ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
         game.pressGuiButton("PartyCreation_Name");
         game.tick();
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), pParty->pCharacters.rosterAt(0).name);
+        ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
         pressCreationNameKeys(game, {PlatformKey::KEY_B, PlatformKey::KEY_RETURN});
         EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "b");
+    }
+}
+
+GAME_TEST(MM8CreationNames, ActualOkPublishesTheCurrentDraftWithoutReturnOnlyAfterValidChoices) {
+    for (int scene : {0, 1, 2}) {
+        SCOPED_TRACE(scene == 0 ? "First name through OK" : scene == 1 ? "Replace committed name through OK" :
+            "Empty draft overrides committed name through OK");
+        const std::string draft = scene == 2 ? "" : "bea";
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+        if (scene != 0) {
+            game.pressGuiButton("PartyCreation_Name");
+            game.tick();
+            ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+            pressCreationNameKeys(game, {PlatformKey::KEY_A, PlatformKey::KEY_R, PlatformKey::KEY_I, PlatformKey::KEY_RETURN});
+            ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
+        }
+        const std::string prior = pParty->pCharacters.rosterAt(0).name;
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick();
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), prior);
+        ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+        if (!draft.empty())
+            pressCreationNameKeys(game, {PlatformKey::KEY_B, PlatformKey::KEY_E, PlatformKey::KEY_A});
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), draft);
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, prior);
+        ASSERT_GT(CharacterCreation_GetUnspentAttributePointCount(), 0);
+        game.pressGuiButton("PartyCreation_OK"); // Invalid choices cannot publish the pending widget text.
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, prior);
+        EXPECT_EQ(keyboardInputHandler->GetTextInput(), draft);
+        ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+        ASSERT_NO_FATAL_FAILURE(prepareNativeCreationChoicesWithoutAName(game));
+        ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), draft);
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, prior);
+        const auto stats = pParty->pCharacters.rosterAt(0)._stats;
+        const auto skills = pParty->pCharacters.rosterAt(0).pActiveSkills;
+        const auto racialSkills = pParty->pCharacters.rosterAt(0).mm8ActiveSkills;
+        const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+        const int voice = pParty->pCharacters.rosterAt(0).uVoiceID;
+        ASSERT_NO_FATAL_FAILURE(finishNameCreationThroughInput(game)); // No Return since the draft was entered.
+        const auto &hero = pParty->pCharacters.rosterAt(0);
+        EXPECT_EQ(hero.name, draft);
+        EXPECT_EQ(hero._stats, stats);
+        EXPECT_EQ(hero.pActiveSkills, skills);
+        EXPECT_EQ(hero.mm8ActiveSkills, racialSkills);
+        EXPECT_EQ(hero.uCurrentFace, face);
+        EXPECT_EQ(hero.uVoiceID, voice);
+    }
+}
+
+GAME_TEST(MM8CreationNames, StaleResourcesOrSessionCannotPublishThePendingNameOrStartingGrants) {
+    for (bool resetSession : {false, true}) {
+        SCOPED_TRACE(resetSession ? "Replaced party session" : "Replaced resource generation");
+        test.prepareForNextTest();
+        creation_test::Fixture fixture(game);
+        ASSERT_NO_FATAL_FAILURE(creation_test::chooseStarting(game));
+        ASSERT_NO_FATAL_FAILURE(prepareNativeCreationChoicesWithoutAName(game));
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+        pressCreationNameKeys(game, {PlatformKey::KEY_B, PlatformKey::KEY_E, PlatformKey::KEY_A});
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "bea");
+        if (resetSession)
+            game.runGameRoutine([] { pParty->Reset(); }); // The actual old window retains a now-stale session owner.
+        else
+            engine->_mm8SessionResources = creation_test::provider(); // Same definitions, distinct owning generation.
+        const auto before = pParty->pCharacters.rosterAt(0);
+        game.pressGuiButton("PartyCreation_OK");
+        game.tick(2);
+        ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "bea");
+        // Exercise the same final admission even if a stale queued OK was ignored before reaching it.
+        EXPECT_FALSE(static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->completeCreation());
+        const auto &hero = pParty->pCharacters.rosterAt(0);
+        EXPECT_EQ(hero.name, before.name);
+        EXPECT_EQ(hero.classType, before.classType);
+        EXPECT_EQ(hero.mm8ClassForm, before.mm8ClassForm);
+        EXPECT_EQ(hero.mm8Appearance, before.mm8Appearance);
+        EXPECT_EQ(hero._stats, before._stats);
+        EXPECT_EQ(hero.pActiveSkills, before.pActiveSkills);
+        EXPECT_EQ(hero.mm8ActiveSkills, before.mm8ActiveSkills);
+        EXPECT_EQ(hero.uCurrentFace, before.uCurrentFace);
+        EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
+        EXPECT_EQ(hero.inventory.size(), before.inventory.size());
     }
 }

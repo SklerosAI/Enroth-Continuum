@@ -5,11 +5,12 @@ that means for the amount of new code an MM8 runtime needs.
 
 ## Evidence and boundary
 
-Everything on this page was checked on 2026-11-27 against the owner's GOG installation of MM8 in
-`Game Data/MM8`, with the MM7 and MM6 installations as controls, at source revision `4d1e9c714`. Checks were
+The initial format survey was checked on 2026-11-27 against the owner's GOG installation of MM8 in
+`Game Data/MM8`, with the MM7 and MM6 installations as controls, at source revision `4d1e9c714`. Survey checks were
 read-only: archive directories, decompressed entries, exact-consumption readers for maps and tables, an instruction
-scan of every event script, and byte reads of the executable. Nothing ran the game. A claim that only rests on the
-public MMExtension reference says so.
+scan of every event script, and byte reads of the executable. No game ran as part of that survey. Later rule and
+runtime sections link their current source and controls. Current acceptance belongs to the [MM8 status](mm8-status.md)
+page. A claim that only rests on the public MMExtension reference says so.
 
 Exact consumption proves record framing and sizes. It does not prove what each field means. Field meanings below
 come from content checks (a position equal to its initial position, counts that sum to a section length, values in
@@ -525,13 +526,15 @@ face classes and face/voice sex dispatch are read from the original executable; 
 Creation stat exchange, skill ordering, class base stats and HP/SP queries now have MM8 consumers. The original reset
 sets birth year 1152. A separate creation window uses these rules for one protagonist, with normal name, skill and
 stat-button input. Its post-creation equipment, book and racial-spell grants come from the native executable dispatch.
-The active native name widget accepts at most 31 characters and Escape cancels the whole creation screen.
-The port retains a fresh empty editing buffer and commits a nonblank name on Return. Empty or all-space confirmation
-preserves an existing name, and completing creation requires a nonblank name. These are port policies. The original
-widget begins with the existing name and does not enforce the port's nonblank final admission rule. Destroying the
-port's creation window ends its own text-input session before the window is released.
-The [name-input controls](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp) exercise editing, confirmation,
-the length boundary, cancellation and clean reentry without changing the retained protagonist's identity.
+The active native name widget has a 31-byte bound and Escape cancels the whole creation screen. The port prefills
+its editor from the retained name, preserves an active draft on refocus and commits Return text verbatim, including
+empty names and spaces. Completing otherwise valid creation reads the current draft without requiring Return.
+The name stages with starting inventory, spells and vitals after the existing session, resource, class, appearance,
+stat and skill checks. A refused or cancelled creation does not publish an unconfirmed draft. Destroying the creation
+window ends its own text-input session before the window is released.
+The [name-input controls](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp) exercise prefill, refocus, blank
+admission, confirmation, the ASCII length boundary, cancellation, stale-owner refusal and clean reentry while
+preserving the protagonist's identity. Native cursor movement and character-input grammar remain separate work.
 
 The prototype new-game path stages MM8 archive deltas in memory and selects `out01.odm`, without a MM7 save.
 The headless input test exercises creation, first-map entry, walking, turning and house entry/exit. Broader gameplay,

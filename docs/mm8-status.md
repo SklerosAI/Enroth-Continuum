@@ -110,10 +110,12 @@ original executable. Character queries now use MM8 class rules for creation stat
 and sex dispatch use native tables. Creation excludes Dragon and promoted faces. A separate one-protagonist creation
 screen is wired to these queries. Native starter-item and starting-spell dispatch are decoded from the executable.
 Creation, starter grants, first-map entry, walking, turning and ordinary house entry/exit pass through input.
-Broader session behavior still needs verification. Name-input controls now cover editing, Backspace, Return, the
-31-character limit, the port's blank-name policy, both cancellation routes and clean reentry. Creation-window
-retirement clears its text-input owner. CLASS-05 remains open because broader native input fidelity and policy
-resolution are incomplete. See [creation name rules](mm8-data-and-rules.md).
+Broader session behavior still needs verification. Name-input controls now cover native prefill, refocus, literal
+blank/space admission, Backspace, Return, the ASCII length boundary, both cancellation routes and clean reentry.
+Actual OK publishes the current draft, including an empty replacement, only after valid creation choices. Replaced
+resources or sessions refuse pending text and starting grants. Hidden views show the active draft and confirmed blank
+field. Creation-window retirement clears its text-input owner. CLASS-05 remains open for native cursor movement and
+character-input grammar. See [creation name rules](mm8-data-and-rules.md).
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal

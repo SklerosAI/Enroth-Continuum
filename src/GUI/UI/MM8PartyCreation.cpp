@@ -77,9 +77,10 @@ static void validateCreationAppearance(const Character &hero) {
     validateMM8AppearanceEquipment(hero, hero.inventory);
 }
 
-static void finishMM8Creation() {
+static void finishMM8Creation(std::string_view name) {
     auto staged = std::make_unique<Character>(pParty->pCharacters.rosterAt(0));
     Character &hero = *staged;
+    hero.name = name;
     // Native creation 0x495ED5 chooses the first owned school once, in native skill order12..23.
     // Reopening the book preserves its remembered page, including a valid page whose skill later disappeared.
     for (int page = 0; page < 12; ++page) {
@@ -220,9 +221,7 @@ void GUIWindow_MM8PartyCreation::Update() {
     for (const auto &layer : _bodyLayers)
         render->DrawQuad2D(layer.image.get(), Recti(Pointi(), layer.image->size()), layer.rectangle);
     if (keyboard_input_status == WINDOW_INPUT_CONFIRMED) {
-        const std::string input = keyboardInputHandler->GetTextInput();
-        if (input.find_first_not_of(' ') != std::string::npos)
-            hero.name = input;
+        hero.name = keyboardInputHandler->GetTextInput();
         keyboard_input_status = WINDOW_INPUT_NONE;
     }
     const std::string name = keyboard_input_status == WINDOW_INPUT_IN_PROGRESS ? keyboardInputHandler->GetTextInput() : hero.name;
@@ -276,7 +275,7 @@ void GUIWindow_MM8PartyCreation::Update() {
     }
     if (_showIncomplete) {
         Recti popup(203, 188, 245, 94);
-        DrawMessageBox(popup, "Choose a name and two optional skills, and spend all bonus points.");
+        DrawMessageBox(popup, "Choose two optional skills, and spend all bonus points.");
     }
 }
 
@@ -394,7 +393,12 @@ void GUIWindow_MM8PartyCreation::processMessages() {
             break;
         }
         case UIMSG_PlayerCreationChangeName:
-            keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 31, this);
+            if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS) {
+                // Refocusing keeps the native widget's text, including a Return not yet drawn by Update.
+                const std::string name = keyboard_input_status == WINDOW_INPUT_CONFIRMED ? keyboardInputHandler->GetTextInput() : hero.name;
+                keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 31, this);
+                keyboardInputHandler->SetTextInput(name);
+            }
             break;
         case UIMSG_PlayerCreation_FacePrev: changeFace(-1); break;
         case UIMSG_PlayerCreation_FaceNext: changeFace(1); break;
@@ -419,8 +423,7 @@ void GUIWindow_MM8PartyCreation::processMessages() {
             break;
         }
         case UIMSG_PlayerCreationClickOK:
-            if (CharacterCreation_GetUnspentAttributePointCount() == 0 && hero.GetSkillIdxByOrder(3) != SKILL_INVALID &&
-                hero.name.find_first_not_of(' ') != std::string::npos) {
+            if (CharacterCreation_GetUnspentAttributePointCount() == 0 && hero.GetSkillIdxByOrder(3) != SKILL_INVALID) {
                 hero.health = hero.GetMaxHealth();
                 hero.mana = hero.GetMaxMana();
                 uGameState = GAME_STATE_STARTING_NEW_GAME;
@@ -440,7 +443,7 @@ bool GUIWindow_MM8PartyCreation::completeCreation() {
         return false;
     const auto &hero = pParty->pCharacters.rosterAt(0);
     if (mm8::characterClassIdentity(hero) != selectedClass(hero.uCurrentFace) ||
-        CharacterCreation_GetUnspentAttributePointCount() != 0 || hero.name.find_first_not_of(' ') == std::string::npos)
+        CharacterCreation_GetUnspentAttributePointCount() != 0)
         return false;
     const auto &identity = _appearances.at(_appearanceIndex);
     if (hero.uCurrentFace != identity.nativeShadow || (hero.mm8Appearance ?
@@ -462,7 +465,9 @@ bool GUIWindow_MM8PartyCreation::completeCreation() {
     }
     if (optional != 2)
         return false;
-    finishMM8Creation(); // All generated inventory, spell grants and vitals stage before the body publication.
+    // Native final admission reads the current widget text without requiring Return first.
+    const bool editingName = keyboard_input_status == WINDOW_INPUT_IN_PROGRESS || keyboard_input_status == WINDOW_INPUT_CONFIRMED;
+    finishMM8Creation(editingName ? keyboardInputHandler->GetTextInput() : hero.name); // Name and grants stage before publication.
     return true;
 }
 

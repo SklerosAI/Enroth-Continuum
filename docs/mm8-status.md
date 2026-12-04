@@ -4,6 +4,52 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 For remaining-work triage and shared validation bundles, use the [validation plan](mm8-validation-plan.md).
 
+## First playtest stop flag
+
+**MM8_FIRST_PLAYTEST_STOP = ARMED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
+stop feature development, rebuild and reinstall the whole Enroth Continuum app, then pause for the owner's first
+MM8 playtest. This flag does not resume the current development pause. Recheck it before choosing the next roadmap
+batch after the owner resumes work.
+
+The target is a bounded 15–20 minute Dagger Wound usability session: create a character, recruit, equip, fight/cast,
+use services, travel on the supported local route, save, quit, relaunch and continue. Full campaign acceptance,
+all-system coverage, later progression, original-save imports and unfinished optional packages are separate work.
+Dungeon expansion is not a prerequisite for this first supported outdoor loop.
+
+### Readiness trigger
+
+| Pre-install gate | Current evidence and remaining work |
+| --- | --- |
+| Verified source loop | Established by the composed and regional journeys at `58f933a4f`. Revalidate affected portions on the chosen candidate. |
+| Accepted current candidate | Open. The timer/snapshot build passes. Focused, fresh-process, shared integration and scoped quality checks remain. |
+| Ordinary persistent launch | Open. Atlas omits the supported MM8 profile. Verify persistent launch, Save/Load/quick save, quit/relaunch and critical screens. |
+
+The launch gap is in [Atlas arguments](../launcher/GameBuild.swift). The
+[ordinary MM8 CLI](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) already supports an explicit persistent profile.
+
+These are first-playtest gates, not whole-delivery completion rows. Record exact candidate source, binary and
+settings identities and the supporting receipts when all three are satisfied. No known crash, save loss, broken
+critical screen or unusable control in the bounded loop may be carried into the handoff. Other limitations are
+listed for the owner rather than silently expanding this gate into complete MM8 acceptance. Physical input,
+heard audio and feel remain questions for the owner's playtest.
+
+### Required action at the trigger
+
+1. Set **MM8_FIRST_PLAYTEST_STOP = TRIGGERED** and freeze the accepted candidate. Stop new roadmap features.
+2. Build Atlas and every included title helper from its accepted title source, coordinating MM6/MM7 ownership.
+   Reassemble and reinstall the entire Enroth Continuum app as one complete replacement. A helper-only copy is
+   insufficient. This is the owner's standing authorization for that delivery once the trigger is met.
+3. Preserve profiles, saves and settings with a fresh verified external snapshot and before/after comparisons.
+   Verify installed provenance, title/profile isolation, visible startup and the bounded save/relaunch path.
+   Follow the app replacement policy and remove superseded installed bundles and staged app artifacts after the
+   replacement is verified. Never delete profiles or saves as part of app replacement.
+4. Set **MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**, report the installed candidate, supported route,
+   limitations and a short feedback checklist, and leave development paused. Do not continue unrelated roadmap
+   work while waiting. A blocking install check returns the flag to **ARMED**, with the exact blocker recorded.
+
+The early delivery uses the applicable safeguards from [P6](mm8-validation-plan.md#p6-freeze-once-for-final-coverage-and-installed-acceptance).
+It does not claim P6 final acceptance or close the full campaign/delivery checklist.
+
 ## Completion accounting
 
 At the December 4, 2026 input-journey checkpoint, verified requirement closure is 55 of 444 active delivery rows

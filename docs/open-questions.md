@@ -136,6 +136,10 @@ mandatory headless acceptance gates.
 
 ## MM8
 
+- **First playtest delivery stop.** The owner arms [MM8_FIRST_PLAYTEST_STOP](mm8-status.md#first-playtest-stop-flag).
+  Finish current timer/save validation and the ordinary persistent Atlas launch path for the verified outdoor loop.
+  At that gate, rebuild/reinstall the whole app and pause for owner feedback before more feature development.
+
 - **Malformed dialogue substitutions.** Complete two-decimal-digit MM8 fallback is corrected at `03b040648`.
   The shared parser still reads two bytes after a percent sign without checking length. The scoped owned formatter
   inputs contain no malformed or truncated substitution. Define a safe policy before accepting such input rather

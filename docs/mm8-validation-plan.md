@@ -9,6 +9,11 @@ It authorizes no implementation or test execution. The [status page](mm8-status.
 the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
 Use this page for the next execution order rather than replaying the older implementation milestones.
 
+The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) interrupts this sequence as soon as
+its bounded readiness criteria pass. Stop feature work, rebuild and reinstall the whole app, then pause for owner
+feedback. Do not postpone this early delivery until P3–P6, all-system coverage or a completed campaign. The current
+development pause remains in force until the owner resumes it.
+
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
 
 | Group | Meaning | Scheduling rule |
@@ -132,6 +137,10 @@ This short journey detects integration mistakes early. It supplements independen
 replacing them. Record assertions at transaction boundaries so one late failure does not erase earlier diagnostics.
 
 ### P2: extend the same trajectory into regional and progression coverage
+
+Check the first-playtest stop flag before extending this trajectory. Finish the in-flight timer/save validation
+and ordinary persistent launcher delivery needed by that gate. Other P2 branches remain subsequent work once the
+first playtest handoff is ready.
 
 Add training/mastery, guild access, bank/temple, journal/map-note ownership, rest, departure/autosave, parked-map
 return, clock/refill and a promotion route as their prerequisites settle. Verify identity, money/items, deadlines,

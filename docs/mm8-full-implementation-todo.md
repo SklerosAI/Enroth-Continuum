@@ -274,7 +274,8 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 - [ ] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
   family.
 - [ ] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character
-  identity.
+  identity. Focused editing, length, port blank-admission and cancellation/reentry controls pass. Native name-entry
+  fidelity and policy disposition remain open. See [creation name rules](mm8-data-and-rules.md).
 - [ ] **CLASS-06** Verify native base stats, level growth, HP/SP formulas, age, regeneration and permanent versus
   temporary bonuses.
 - [ ] **CLASS-07** Verify XP distribution, level thresholds, training time/cost, skill points, Learning and repeated

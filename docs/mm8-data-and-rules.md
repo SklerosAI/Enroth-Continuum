@@ -525,6 +525,14 @@ face classes and face/voice sex dispatch are read from the original executable; 
 Creation stat exchange, skill ordering, class base stats and HP/SP queries now have MM8 consumers. The original reset
 sets birth year 1152. A separate creation window uses these rules for one protagonist, with normal name, skill and
 stat-button input. Its post-creation equipment, book and racial-spell grants come from the native executable dispatch.
+The active native name widget accepts at most 31 characters and Escape cancels the whole creation screen.
+The port retains a fresh empty editing buffer and commits a nonblank name on Return. Empty or all-space confirmation
+preserves an existing name, and completing creation requires a nonblank name. These are port policies. The original
+widget begins with the existing name and does not enforce the port's nonblank final admission rule. Destroying the
+port's creation window ends its own text-input session before the window is released.
+The [name-input controls](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp) exercise editing, confirmation,
+the length boundary, cancellation and clean reentry without changing the retained protagonist's identity.
+
 The prototype new-game path stages MM8 archive deltas in memory and selects `out01.odm`, without a MM7 save.
 The headless input test exercises creation, first-map entry, walking, turning and house entry/exit. Broader gameplay,
 rendered presentation, recruitment and persistence remain unverified.

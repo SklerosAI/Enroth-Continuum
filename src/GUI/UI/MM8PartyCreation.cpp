@@ -200,6 +200,7 @@ GUIWindow_MM8PartyCreation::GUIWindow_MM8PartyCreation() :
 }
 
 GUIWindow_MM8PartyCreation::~GUIWindow_MM8PartyCreation() {
+    keyboardInputHandler->EndTextInput(this); // Creation can close while its name editor owns text input.
     if (_background)
         assets->releaseImage(_background);
 }

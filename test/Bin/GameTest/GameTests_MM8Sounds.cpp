@@ -188,6 +188,9 @@ GAME_TEST(MM8Sounds, RawSoundIdApiContractKeepsNativeIds) {
 GAME_TEST(MM8Sounds, SpellbookTabTurnsThePage) {
     // MM8 played its death or quest sample instead of a page turn when a spellbook tab opened a page.
     createVampireHero(game);
+    ASSERT_EQ(pParty->pCharacters[0].mm8SpellbookPage, 10);
+    ASSERT_GE(pParty->pCharacters[0].maxSkillMastery(SKILL_BODY), MASTERY_NOVICE);
+    pParty->pCharacters[0].setSkillValue(SKILL_BODY, CombinedSkillValue::novice()); // Declared Body training.
     auto page = charTapes.custom(0, [](const Character &character) { return character.mm8SpellbookPage; });
     auto sounds = tapes.sounds();
     test.startTaping();
@@ -195,9 +198,9 @@ GAME_TEST(MM8Sounds, SpellbookTabTurnsThePage) {
     game.pressGuiButton("Game_CastSpell");
     game.tick();
     ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
-    game.pressGuiButton("SpellBook_School10"); // The Vampire page.
+    game.pressGuiButton("SpellBook_School6"); // Leave the correctly initialized Vampire page for Body.
     game.tick();
-    EXPECT_EQ(page, tape(0, 10));
+    EXPECT_EQ(page, tape(10, 6));
     const AccessibleVector<SoundId> turns = pageTurns(sounds);
     ASSERT_EQ(turns.size(), 1u);
     EXPECT_CONTAINS(tape(kMM8TurnPageUp, kMM8TurnPageDown), turns.front()); // The page sound is a coin flip.

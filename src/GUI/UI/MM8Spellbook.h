@@ -21,6 +21,9 @@ constexpr int MM8_SPELLBOOK_PAGE_COUNT = 12;
  */
 Skill skillForMM8SpellbookPage(int page);
 
+/** A selectable active-book tab requires an in-range page and its learned school, or the explicit AllMagic mode. */
+bool mm8HasSpellbookPage(const Character &character, int page);
+
 /**
  * Creates the MM8 spellbook buttons for the active character's current page: the page's known spells, the tabs the
  * character has a skill for, the quick spell button and the close button.

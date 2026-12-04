@@ -52,6 +52,13 @@ installation pass. See [save format](mm6-save-format.md) and [campaign status](m
   changing interaction or save policy. See [chest interaction](../src/Engine/Objects/Chest.cpp) and
   [game actions](../src/Application/Game.cpp).
 
+- **Headless mixer crash.** A December 3 shared checkpoint stops in OpenAL's background mixer during
+  `MM6SkillAudit.EveryExpertTeacherUsesRankFourAndItsNativeFeeThroughNpcTopics`. The exact case passes three
+  fresh-process replays, and the later full MM6 regular suite passes in four serial processes. The cause remains
+  unresolved. Capture the first fault's original PC/registers and source/queue lifetime if it recurs before changing
+  audio ownership. No mixer repair or long-lived-process acceptance is claimed. See the
+  [teacher fixture](../test/Bin/GameTest/GameTests_MM6SkillAudit.cpp).
+
 - **Luck-well portrait sparkle.** The owner reports the New Sorpigal +2 Luck drink succeeds without the portrait
   sparkle on 2026-11-30. The stat gain is correct. Native event-write feedback includes a sparkle, but the current
   shared `PlayAwardSound_Anim97_Face` path reaches the MM7 animation helper, which disables drawing for MM6.

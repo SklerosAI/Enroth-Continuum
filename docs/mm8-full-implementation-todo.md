@@ -661,7 +661,12 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
   category retention after last-note removal, completed/empty quest reopen and an unused physical history slot.
   Seventeen hidden book/guild views support the bounded source checkpoint; broader BOOK-01/04 remain open.
 - [ ] **BOOK-04** Complete global/local map drawing, exploration state, map notes and editing persistence.
-- [ ] **BOOK-05** Verify spellbook pages, racial schools, shortcuts, selection and invalid-school handling.
+- [x] **BOOK-05** Verify spellbook pages, racial schools, shortcuts, selection and invalid-school handling.
+  All twelve pages, 111 defined positions and twenty-one unused racial cells have native-oracle controls. Actual
+  C/S/TAB/Shift-click input covers page selection, quick installation and learned-cast refusal. Nine hidden views and
+  the fresh shared checkpoint support this bounded row. TAB cycling and atomic unsupported-request refusal remain
+  explicit port policies. Wider magic, fresh-profile, campaign and installed acceptance remain separate. See
+  [spellbook acceptance](mm8-status.md#native-spellbook-pages-and-input).
 - [x] **BOOK-06** Verify beacon previews, expiration, native map identity and all retained character/slot bindings.
   All 250 original retained character/slot owners pass independent native-map, PCX-name, raw-field and pixel checks,
   including three ordinary-file fresh processes. Actual learned Set/Recall, strict expiry, complete slot clearing,

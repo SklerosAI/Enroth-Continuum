@@ -119,6 +119,8 @@ static int spawnVillager(EngineController &game, Vec3f position, MonsterId monst
 }
 
 static void castAtActor(EngineController &game, SpellId spell, int actor) {
+    // Declared learned-spell fixture for this message-level effect control.
+    pParty->pCharacters[0].setSpellKnown(spell);
     game.tick(); // The tapes' first frame, before the cast.
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
     game.tick();

@@ -1382,18 +1382,19 @@ void DrawSpellDescriptionPopup(SpellId spell_id, const Character *inspection = n
     const Character &reader = inspection ? *inspection : pParty->activeCharacter();
     Skill skill = engine->gameTitle() == GameTitle::MM8 ? skillForMM8SpellbookPage(reader.mm8SpellbookPage) :
         skillForMagicSchool(reader.lastOpenedSpellbookPage);
-    Mastery skill_mastery = reader.getSkillValue(skill).mastery();
+    Mastery skill_mastery = engine->gameTitle() == GameTitle::MM8 ? reader.getActualSkillValue(skill).mastery() : reader.getSkillValue(skill).mastery();
     GUIWindow::DrawTitleText(assets->pFontComic.get(), 12, 75, colorTable.White, localization->skillName(skill), 3, frameRect);
 
     if (skill_mastery == Mastery::MASTERY_NONE) {
         if (!inspection && engine->config->debug.AllMagic.value()) {
             skill_mastery = Mastery::MASTERY_GRANDMASTER;
-        } else if (!inspection) {
+        } else if (!inspection && engine->gameTitle() != GameTitle::MM8) {
             assert(false && "Character doesnt have this magic skill!");
         }
     }
 
-    const std::string manaCost = skill_mastery == MASTERY_NONE && inspection ? "N/A" : std::to_string(
+    const bool unavailableCost = skill_mastery == MASTERY_NONE && (inspection || engine->gameTitle() == GameTitle::MM8);
+    const std::string manaCost = unavailableCost ? "N/A" : std::to_string(
         engine->gameTitle() == GameTitle::MM6 ? mm6::spellManaRecovery(spell_id, skill_mastery).mana : pSpellDatas[spell_id].mana_per_skill[skill_mastery]);
     auto str2 = fmt::format("{}\n{}", localization->str(LSTR_SP_COST), manaCost);
     GUIWindow::DrawTitleText(

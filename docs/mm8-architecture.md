@@ -233,7 +233,7 @@ Membership publication remaps recovery, selection history, selected character, r
 reactions, portrait effects and queued casts before publishing the new occupied order. Canceled pending scrolls
 return to the party cursor. Retained offers open a read-only record through Inspect or a card double click. Stats,
 skills, inventory, equipment, awards, conditions and their hints resolve the copied character. Biography text scrolls
-inside the native panel. The native spellbook shows learned schools and any school containing known spells,
+inside the native panel. The inspection spellbook shows learned schools and any school containing known spells,
 including racial pages. A known spell without a learned school shows an unavailable mana cost.
 
 Inspection validates the retained offer, roster identity, Inn, session and resource generation. Unavailable or
@@ -246,6 +246,22 @@ and platform acceptance remain open.
 Spell hints use the displayed MM8 school, including racial skills, rather than the inherited MM7 page field.
 The native spell-popup width is 460 pixels independently of the world viewport, verified against the owned
 executable. These shared renderers retain ordinary active-character behavior outside inspection.
+
+The active MM8 spellbook has twelve pages and shows tabs for learned schools. Creation chooses the first learned
+school in native order. Later reopening preserves a valid remembered page, including one whose school is no longer
+learned. Ordinary page changes require an available tab. Unsupported numeric, unavailable-school and stale-window
+requests refuse atomically as a port policy, without copying native undefined state or rejected-message residue.
+TAB and Shift+TAB cycle available pages as supported port shortcuts. Single clicks select, the quick-spell button
+sets or clears the stored choice without closing the book, and the quick key uses the checked learned-spell accessor.
+
+A retained learned spell can have zero effective school rank under a registered class rule. MM8 quick admission
+uses its ordinary Attack fallback in that state. Book admission, target confirmation and final execution refuse
+unknown or unavailable learned casts before mana/recovery lookup. This applies to both the quick key and Shift-click.
+A pending targeted cast cancels if its school becomes
+ineffective. Stored knowledge and quick choices remain intact, and effective item overrides can restore casting.
+Spell help uses MM8's effective mastery and shows an unavailable mana cost when no effective school remains.
+Explicit scroll, wand and NPC skill overrides, AllMagic and ranged pseudo-spells keep their separate rules.
+
 Native dismissal visits only the 20 party buffs. Personal and racial buff caster metadata stays unchanged;
 native/runtime producer conventions are not uniform, and dismissal must not relabel it as an external source.
 

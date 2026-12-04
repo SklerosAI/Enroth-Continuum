@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 3, 2026 beacon checkpoint `d9044f9b5`, verified requirement closure is 50 of 444 active delivery rows
-(11.3 percent). Adding the detailed GrayFace ledger gives 53 of 633 rows (8.4 percent). These denominators exclude
+At the December 4, 2026 spellbook checkpoint, verified requirement closure is 51 of 444 active delivery rows
+(11.5 percent). Adding the detailed GrayFace ledger gives 54 of 633 rows (8.5 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 65 of 459 rows (14.2 percent). Keep these conventions separate.
+convention includes foundations and gives 66 of 459 rows (14.4 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -135,8 +135,8 @@ storage. MM6/MM7 retain 208 bits and MM7's 26-byte snapshot. The internal MM8 Pa
 
 ## Implementation resumed on 2026-11-30
 
-The owner resumes full MM8 implementation with subagents. While the development SSD is available, the current
-[workflow ceiling](agent-workflow.md#budget) is six worktrees, agents and builds, subject to resource floors.
+The owner resumes full MM8 implementation with subagents. Development worktrees, caches, captures and artifacts
+share the SSD's 128 GB budget without count caps, subject to the [resource floors](agent-workflow.md#budget).
 Source work continues
 on `codex/mm8` from the consolidated common build. The installed RAM-only preview remains the installed acceptance
 boundary. Current source additionally supports an explicitly selected, isolated native MM8 profile as described
@@ -412,6 +412,50 @@ hidden frame shows the declared allied-pair scene. Functional assertions, not th
 Native behavior needed no implementation change. Natural acquisition, the finite monster catalog, wider attack/save
 requirements, full campaign, native imports and installed acceptance remain separate. Full suites and save chains are
 deferred to the next affected integration or persisted transaction boundary.
+
+## Native spellbook pages and input
+
+The December 4, 2026 spellbook checkpoint closes BOOK-05 for all twelve pages, including the three racial schools.
+Independent native page, picture-order and tab-position oracles cover 111 defined positions and twenty-one unused racial
+slots. Legal declared native promoted forms supply every school without AllMagic. Dragon uses a class assignment
+transaction for that character. These controls do not establish Dragon creation or natural recruitment.
+
+Actual C, S, TAB, Shift+TAB and picked-target Shift-click input covers selection, wrapping, quick installation,
+clearing, reopening and casting. Native racial quick casts spend their independent costs. All twelve racial abilities
+retain their authored Shift-click exclusion. Creation selects the first learned school. Reopening preserves a valid
+remembered page even if its school was removed. Unsupported numeric, unavailable-school and stale-window requests refuse
+atomically as a port policy. TAB cycling is a supported port shortcut, not a native message claim.
+
+MM8 learned-cast admission uses its checked knowledge bank and effective school. Unknown or zero-effective choices
+refuse before cost lookup, target-confirmation recovery or queued execution. A pending target cancels after school loss
+without spending resources. Stored knowledge and quick selection remain intact. A registered cap-zero fixture also
+verifies the supported native-ring override. Help shows N/A without an effective school. Scrolls, wands, explicit NPC
+skill overrides, AllMagic and ranged pseudo-spells retain their separate admission rules.
+
+Counterexamples detect the initialization, racial quick-bank, page-request, help and learned-ownership defects. Their
+relevant implementation files remain byte-identical after exact restoration. Six older spell-effect fixture files now
+declare their learned spells rather than bypassing learning setup. These declarations do not establish natural spell
+acquisition. A separately reproduced prior-Nicolai observation leak is corrected at the shared test boundary. The
+complete bounty/save/reward oracle and live-conversation controls pass without weakening assertions.
+
+The fresh checkpoint passes 1,981 unit cases, 610 MM8, 837 MM7 and 672 MM6 regular cases, plus fourteen enabled-mode
+controls. Its MM6 suite uses four serial processes that run the complete regular inventory discovered from the binary,
+with retained phase proofs. This is regular-suite coverage, not a long-lived process or campaign claim. Fifty
+conditional skips are recorded, fourteen pass in the selected enabled modes, and thirty-six remain deferred to their
+recorded triggers. The policy's sixty-one self-tests pass.
+
+Eight spellbook/help frames and one affected inventory-target frame are freshly rendered. Each PNG is byte-identical to
+its independently reviewed original, so the visual judgement transfers by exact hashes. The hidden help redraw refreshes
+its production hint from the held mouse. Style covers nineteen C++ files and headers. Changed-line static analysis
+covers eighteen translation units, combining unchanged-file evidence with the separate harness check. An earlier OpenAL
+mixer crash remains an unresolved [media question](open-questions.md#mm6-media-and-ui). Neither that interrupted run nor
+the later disk-reserve stop is accepted as full MM6 evidence.
+
+No save codec, capture/load-admission or wire-format changes. Creation initializes the existing remembered-page field.
+Existing codec proofs remain separate from fresh-profile acceptance of nondefault page/quick choices. Full campaigns,
+native imports, natural acquisition, installed/player acceptance, held Lloyd scroll mastery and same-map autosave remain
+open. Repeat full suites at the next meaningful shared-runtime integration or final candidate. Save/campaign gates
+follow an affected persisted transaction.
 
 ## Native beacon ownership
 

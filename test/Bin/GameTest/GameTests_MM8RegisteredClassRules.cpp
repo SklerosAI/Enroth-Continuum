@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "Application/GameConfig.h"
+
 #include "Engine/Localization.h"
 
 #include "Engine/MM8/MM8MasteryTraining.h"
@@ -41,6 +43,7 @@
 #include "Engine/Snapshots/MM8FreshSessionCapture.h"
 #include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Snapshots/MM8SessionBacking.h"
+#include "Engine/Spells/CastSpellInfo.h"
 #include "Engine/Spells/Spells.h"
 #include "Engine/Spells/MM8DragonSpells.h"
 #include "Engine/Tables/HostilityTable.h"
@@ -54,6 +57,7 @@
 #include "GUI/GUIWindow.h"
 #include "GUI/MM8HudLayout.h"
 #include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UISpellbook.h"
 
 #include "Io/KeyboardActionMapping.h"
 
@@ -362,6 +366,105 @@ GAME_TEST(MM8RegisteredClassRules, ZeroRankCapsPreserveLearnedStateAndPermitTemp
             EXPECT_EQ(hero.getActualSkillValue(skills[i]), CombinedSkillValue::none());
         }
     });
+}
+
+GAME_TEST(MM8RegisteredClassRules, ZeroEffectiveFireRefusesBookAndQuickInputUntilTheNativeRingOverridesIt) {
+    game.goToMainMenu();
+    auto replacement = registeredClassProvider(true, true);
+    auto previous = std::move(engine->_mm8SessionResources);
+    engine->_mm8SessionResources = std::move(replacement);
+    ScopeGuard restore([&] { game.goToMainMenu(); engine->_mm8SessionResources = std::move(previous); });
+    createRegisteredClassKnight(game);
+    auto &hero = pParty->pCharacters[0];
+    normalizeClassMathFixture(&hero);
+    hero.mm8ClassForm = mm8::ClassFormRef{registeredId, registeredVersion};
+    ScopeGuard clearForm([&] { hero.mm8ClassForm.reset(); });
+    // Declared registered-rule counterexample, not native Knight class or campaign acceptance.
+    hero.setSpellKnown(SPELL_FIRE_TORCH_LIGHT);
+    hero.mana = 71;
+    ASSERT_EQ(hero.GetMaxMana(), 71);
+    hero.timeToRecovery = 0_ticks;
+    ASSERT_FALSE(engine->config->debug.AllMagic.value());
+    ASSERT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
+    ASSERT_EQ(hero.maxSkillMastery(SKILL_FIRE), MASTERY_GRANDMASTER);
+    ASSERT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue::none());
+    ASSERT_EQ(hero.uQuickSpell, SPELL_NONE);
+    ASSERT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
+    auto status = tapes.statusBar();
+    auto titles = tapes.titleLines();
+    test.startTaping();
+
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    game.pressGuiButton("SpellBook_School0");
+    game.tick();
+    const auto torch = std::ranges::find(pGUIWindow_CurrentMenu->vButtons, "SpellBook_Spell0", &GUIButton::id);
+    ASSERT_NE(torch, pGUIWindow_CurrentMenu->vButtons.end());
+    const auto torchPosition = (*torch)->rect.center();
+    game.pressButton(BUTTON_RIGHT, torchPosition);
+    game.tick();
+    EXPECT_TRUE(std::ranges::any_of(titles.back(), [](const DrawnLine &line) { return line.text == "N/A"; }));
+    EXPECT_EQ(hero.mana, 71);
+    EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue::none());
+    game.releaseButton(BUTTON_RIGHT, torchPosition);
+    game.tick();
+    game.pressGuiButton("SpellBook_Spell0");
+    game.tick();
+    ASSERT_EQ(spellbookSelectedSpell, SPELL_FIRE_TORCH_LIGHT);
+    game.pressGuiButton("SpellBook_Spell0"); // Ordinary double-click admission, with retained learned Fire.
+    game.tick(2);
+    EXPECT_CONTAINS(status, "Spell failed");
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_EQ(hero.mana, 71);
+    EXPECT_EQ(hero.timeToRecovery, 0_ticks);
+    EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
+
+    game.pressGuiButton("Game_CastSpell");
+    game.tick();
+    game.pressGuiButton("SpellBook_School0");
+    game.tick();
+    game.pressGuiButton("SpellBook_Spell0"); // First click selects only, since no quick spell is installed yet.
+    game.tick();
+    ASSERT_EQ(spellbookSelectedSpell, SPELL_FIRE_TORCH_LIGHT);
+    game.pressGuiButton("SpellBook_SetQuickSpell");
+    game.tick();
+    ASSERT_EQ(hero.uQuickSpell, SPELL_FIRE_TORCH_LIGHT);
+    game.pressGuiButton("SpellBook_Exit");
+    game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressAndReleaseKey(PlatformKey::KEY_S); // The configured quick key must fall back without spending spell mana.
+    game.tick(2);
+    EXPECT_EQ(hero.mana, 71);
+    EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_TRUE(hero.knowsSpell(SPELL_FIRE_TORCH_LIGHT));
+    EXPECT_EQ(hero.uQuickSpell, SPELL_FIRE_TORCH_LIGHT);
+    EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
+    EXPECT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue::none());
+
+    // A normal Attack fallback may incur recovery. Wait for it instead of resetting it for the positive control.
+    for (int tick = 0; tick < 600 && hero.timeToRecovery > 0_ticks; ++tick)
+        game.tick();
+    ASSERT_EQ(hero.timeToRecovery, 0_ticks);
+    Item magister(static_cast<ItemId>(797)); // Native ring's effective Fire5 GM override.
+    magister.SetIdentified();
+    ASSERT_TRUE(hero.inventory.equip(ITEM_SLOT_RING1, magister));
+    ASSERT_EQ(hero.getActualSkillValue(SKILL_FIRE), CombinedSkillValue(5, MASTERY_GRANDMASTER));
+    game.pressAndReleaseKey(PlatformKey::KEY_S);
+    game.tick(2);
+    EXPECT_EQ(hero.mana, 70); // MM8 Torchlight's native cost is1 at each mastery.
+    EXPECT_TRUE(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].Active());
+    EXPECT_EQ(pParty->pPartyBuffs[PARTY_BUFF_TORCHLIGHT].power, 4);
+    EXPECT_GT(hero.timeToRecovery, 0_ticks);
+    EXPECT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    EXPECT_FALSE(CastSpellInfoHelpers::hasPendingSpellCastForSave());
+    EXPECT_TRUE(hero.knowsSpell(SPELL_FIRE_TORCH_LIGHT));
+    EXPECT_EQ(hero.uQuickSpell, SPELL_FIRE_TORCH_LIGHT);
+    EXPECT_EQ(hero.getSkillValue(SKILL_FIRE), CombinedSkillValue(63, MASTERY_GRANDMASTER));
+    EXPECT_EQ(hero.mm8ClassForm, (mm8::ClassFormRef{registeredId, registeredVersion}));
 }
 
 GAME_TEST(MM8RegisteredClassRules, EquipmentAndPrimaryAttacksSeparateClassRulesFromFaceAndWireShadow) {

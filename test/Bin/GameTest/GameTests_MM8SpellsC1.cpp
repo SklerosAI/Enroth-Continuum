@@ -85,6 +85,8 @@ static void addSecondMember() {
 }
 
 static void castFromSpellbook(EngineController &game, SpellId spell, int casterIndex = 0) {
+    // Declared learned-spell fixture for this message-level effect control.
+    pParty->pCharacters[casterIndex].setSpellKnown(spell);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), casterIndex);
     game.tick();
 }
@@ -219,7 +221,7 @@ GAME_TEST(MM8SharedSpells1, ImplosionWithoutTarget) {
     createCaster(game);
     clearMonsters(game);
     pParty->pCharacters[0].setSkillValue(SKILL_AIR, CombinedSkillValue(4, MASTERY_MASTER));
-    pParty->pCharacters[0].bHaveSpell[SPELL_AIR_IMPLOSION] = true;
+    pParty->pCharacters[0].setSpellKnown(SPELL_AIR_IMPLOSION);
     auto mpTape = charTapes.mp(0);
     auto recoveringTape = charTapes.isRecovering(0);
     auto statusTape = tapes.statusBar();
@@ -240,7 +242,7 @@ GAME_TEST(MM8SharedSpells1, SlowWithoutTarget) {
     createCaster(game);
     clearMonsters(game);
     pParty->pCharacters[0].setSkillValue(SKILL_EARTH, CombinedSkillValue(4, MASTERY_NOVICE));
-    pParty->pCharacters[0].bHaveSpell[SPELL_EARTH_SLOW] = true;
+    pParty->pCharacters[0].setSpellKnown(SPELL_EARTH_SLOW);
     auto mpTape = charTapes.mp(0);
     auto recoveringTape = charTapes.isRecovering(0);
     auto portraitTape = charTapes.portrait(0);
@@ -465,7 +467,7 @@ GAME_TEST(MM8SharedSpells1, AcidBurstLaunchHeight) {
     createCaster(game);
     clearMonsters(game);
     pParty->pCharacters[0].setSkillValue(SKILL_WATER, CombinedSkillValue(4, MASTERY_EXPERT));
-    pParty->pCharacters[0].bHaveSpell[SPELL_WATER_ACID_BURST] = true;
+    pParty->pCharacters[0].setSpellKnown(SPELL_WATER_ACID_BURST);
     auto heightTape = tapes.custom([] {
         for (const SpriteObject &sprite : pSpriteObjects)
             if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_WATER_ACID_BURST)

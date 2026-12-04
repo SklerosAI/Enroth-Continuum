@@ -80,6 +80,14 @@ static void validateCreationAppearance(const Character &hero) {
 static void finishMM8Creation() {
     auto staged = std::make_unique<Character>(pParty->pCharacters.rosterAt(0));
     Character &hero = *staged;
+    // Native creation 0x495ED5 chooses the first owned school once, in native skill order12..23.
+    // Reopening the book preserves its remembered page, including a valid page whose skill later disappeared.
+    for (int page = 0; page < 12; ++page) {
+        if (hero.getSkillValue(*mm8::engineSkill(12 + page))) {
+            hero.mm8SpellbookPage = page;
+            break;
+        }
+    }
     const auto add = [&hero](Item item) {
         item.SetIdentified();
         if (!hero.inventory.add(item))

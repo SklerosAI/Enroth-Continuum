@@ -475,9 +475,12 @@ translate in both directions. The native portrait cycle permits the seven unprom
 Spells are translated this way today. `mm8::engineSpell` in [MM8Spells.h](../src/Engine/MM8/MM8Spells.h) keeps
 MM7's numbers for 1 to 99 except three reordered Mind spells and two MM8 spells in MM7's Summon Elemental and
 Sacrifice slots, which get new engine values. The twelve racial spells get engine values 105 to 116, past the
-projectile pseudo-spells, and the 22 unused racial slots map to nothing. MM7's spell ranges, and with them
+projectile pseudo-spells, and the 21 unused racial slots map to nothing. MM7's spell ranges, and with them
 `bHaveSpell` and the saves, are unchanged. MM8-only learned spells have separate Character storage and checked
-accessors; the MM8 spellbook and casting consumers still need integration.
+accessors. The MM8 spellbook, normal casting and quick-key admission use that translated domain. The book has 111
+defined spell positions across twelve pages. New characters remember their first learned school, while later book
+reopening retains its valid remembered page. See [spellbook behavior](mm8-architecture.md) for active versus retained
+inspection and unavailable-school policy. These consumers do not expand MM6/MM7's legacy learned-spell array.
 
 Large data spaces, such as items, monsters, NPCs and maps, don't get an enum value per MM8 record. They use per-title
 catalog indexes with generic metadata, and maps are looked up by file name, as MM6 does. MM8 item N is not MM7 item

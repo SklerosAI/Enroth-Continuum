@@ -2404,6 +2404,7 @@ GAME_TEST(MM8Paperdoll, DISABLED_InventorySpellCapture) {
     auto &hero = pParty->pCharacters[0];
     hero.mana = 100;
     hero.setSkillValue(SKILL_WATER, CombinedSkillValue(1, MASTERY_EXPERT));
+    hero.setSpellKnown(SPELL_WATER_RECHARGE_ITEM); // Declared learned spell for the inventory-target capture.
     hero.inventory.clear();
     hero.uCurrentFace = 4;
     GameUI_ReloadPlayerPortraits(0, hero.uCurrentFace);

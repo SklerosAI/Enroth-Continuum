@@ -106,6 +106,8 @@ void GUIWindow_Spellbook::openSpellbookPage(MagicSchool page) {
 }
 
 void GUIWindow_Spellbook::openMM8SpellbookPage(int page) {
+    if (!pParty->hasActiveCharacter() || !mm8HasSpellbookPage(pParty->activeCharacter(), page))
+        return;
     onCloseSpellBookPage();
     pParty->activeCharacter().mm8SpellbookPage = page;
     openSpellbook();

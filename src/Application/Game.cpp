@@ -1392,6 +1392,8 @@ void Game::processQueuedMessages() {
             case UIMSG_SpellBook_PressTab: {
                 if (!pParty->hasActiveCharacter()) continue;
                 if (engine->gameTitle() == GameTitle::MM8) {
+                    if (current_screen_type != SCREEN_SPELL_BOOK || !dynamic_cast<GUIWindow_Spellbook *>(pGUIWindow_CurrentMenu.get()))
+                        continue;
                     pressMM8SpellbookTab();
                     continue;
                 }
@@ -1426,8 +1428,11 @@ void Game::processQueuedMessages() {
                 if (pTurnEngine->turn_stage == TE_MOVEMENT || !pParty->hasActiveCharacter())
                     continue;
                 if (engine->gameTitle() == GameTitle::MM8) {
+                    auto *book = dynamic_cast<GUIWindow_Spellbook *>(pGUIWindow_CurrentMenu.get());
+                    if (current_screen_type != SCREEN_SPELL_BOOK || !book)
+                        continue;
                     if (uMessageParam != pParty->activeCharacter().mm8SpellbookPage)
-                        (dynamic_cast<GUIWindow_Spellbook*>(pGUIWindow_CurrentMenu.get()))->openMM8SpellbookPage(uMessageParam);
+                        book->openMM8SpellbookPage(uMessageParam);
                     continue;
                 }
                 if (static_cast<MagicSchool>(uMessageParam) == pParty->activeCharacter().lastOpenedSpellbookPage)

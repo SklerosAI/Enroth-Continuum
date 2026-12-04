@@ -86,6 +86,13 @@ static int mm8PartyBuffCastMetadata(const CastSpellInfo *cast) {
 static const size_t CAST_SPELL_QUEUE_SIZE = 10;
 static std::array<CastSpellInfo, CAST_SPELL_QUEUE_SIZE> pCastSpellInfo;
 
+static bool unavailableMM8LearnedCast(SpellId spell, const Character &caster, CombinedSkillValue overrideSkill, SpellCastFlags flags) {
+    return engine->gameTitle() == GameTitle::MM8 && !overrideSkill &&
+        !(flags & (ON_CAST_CastViaScroll | ON_CAST_CastViaWand)) && !engine->config->debug.AllMagic.value() &&
+        (isRegularSpell(spell) || isMM8Spell(spell)) &&
+        (!caster.knowsSpell(spell) || !caster.getActualSkillValue(skillForSpell(spell)));
+}
+
 bool CastSpellInfoHelpers::hasPendingSpellCastForSave() noexcept {
     return std::any_of(pCastSpellInfo.begin(), pCastSpellInfo.end(),
                        [](const CastSpellInfo &spell) { return spell.uSpellID != SPELL_NONE; });
@@ -446,6 +453,15 @@ void CastSpellInfoHelpers::castSpell() {
 
         mm6::requireVerifiedSpellEffect(engine->gameTitle(), pCastSpell->uSpellID,
                                          mm6::SpellEffectSource::PlayerQueue);
+
+        // Recheck at execution too: a pending target's retained school may have become ineffective.
+        if (unavailableMM8LearnedCast(pCastSpell->uSpellID, pParty->pCharacters[pCastSpell->casterCharacterIndex],
+                                     pCastSpell->overrideSkillValue, pCastSpell->flags)) {
+            if (pCastSpell->flags & ON_CAST_CastingInProgress)
+                cancelSpellCastInProgress();
+            spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+            continue;
+        }
 
         if (pParty->Invisible()) {
             // casting a spell breaks invisibility
@@ -3676,6 +3692,11 @@ bool pushSpellOrRangedAttack(SpellId spell,
     CombinedSkillValue checkSkill = skill_value;
     assert(casterIndex >= 0 && casterIndex < std::ssize(pParty->pCharacters));
     Character *character = &pParty->pCharacters[casterIndex];
+    if (unavailableMM8LearnedCast(spell, *character, skill_value, flags)) {
+        engine->_statusBar->setEvent(LSTR_SPELL_FAILED);
+        pAudioPlayer->playUISound(spellFailSound());
+        return false;
+    }
     if (!(flags & ON_CAST_TargetIsParty)) {
         switch (spell) {
             case SPELL_SPIRIT_FATE:
@@ -3936,6 +3957,12 @@ void spellTargetPicked(Pid targetPid, int targetCharacterIndex) {
     assert(targetCharacterIndex == -1 || (targetCharacterIndex >= 0 && targetCharacterIndex <= 4));
 
     CastSpellInfo *pCastSpell = pGUIWindow_CastTargetedSpell->spellInfo();
+    if (unavailableMM8LearnedCast(pCastSpell->uSpellID, pParty->pCharacters[pCastSpell->casterCharacterIndex],
+                                 pCastSpell->overrideSkillValue, pCastSpell->flags)) {
+        CastSpellInfoHelpers::cancelSpellCastInProgress();
+        spellFailed(pCastSpell, LSTR_SPELL_FAILED);
+        return;
+    }
     pCastSpell->flags &= ~ON_CAST_CastingInProgress;
     pCastSpell->targetPid = targetPid;
     // TODO(Nik-RE-dev): need to get rid of uPlayerID_2 and use pid with OBJECT_Character and something else for hirelings.

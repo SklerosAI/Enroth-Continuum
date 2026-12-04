@@ -90,6 +90,8 @@ static void teachAbility(SpellId spell, Skill skill, int level, Mastery mastery)
 }
 
 static void castFromSpellbook(EngineController &game, SpellId spell) {
+    // Declared learned-spell fixture for this message-level effect control.
+    pParty->pCharacters[0].setSpellKnown(spell);
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
     game.tick();
 }

@@ -230,6 +230,7 @@ GAME_TEST(MM8Overlays, OrdinaryCastsPreserveNativePowerAndOverlayMetadataClasses
         SCOPED_TRACE(c.spell);
         pParty->pCharacters[4].mana = 10000;
         pParty->pCharacters[4].timeToRecovery = 0_ticks;
+        pParty->pCharacters[4].setSpellKnown(*mm8::engineSpell(c.spell)); // Declared learned-spell metadata fixture.
         SpellBuff &buff = pParty->pPartyBuffs[c.buff];
         buff.Reset();
         game.pressAndReleaseKey(PlatformKey::KEY_DIGIT_5);

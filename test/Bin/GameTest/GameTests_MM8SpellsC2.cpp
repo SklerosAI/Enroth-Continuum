@@ -73,6 +73,8 @@ static Vec3f aside(float forward, float side) {
 }
 
 static void castFromSpellbook(EngineController &game, SpellId spell) {
+    // Declared learned-spell fixture for this message-level effect control.
+    pParty->pCharacters[0].setSpellKnown(spell);
     game.tick(); // The tapes' first frame, before the cast.
     engine->_messageQueue->addMessageCurrentFrame(UIMSG_CastSpellFromBook, std::to_underlying(spell), 0);
     game.tick();

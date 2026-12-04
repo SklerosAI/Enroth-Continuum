@@ -273,11 +273,12 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   eligibility. Independent native units and actual input cover all 49 legal stat cells, full-cost cap refusals,
   asymmetric affordability, Clear and seven exact-zero first-map allocations. Positive/negative pools and missing
   optional skills refuse completion. Two hidden point views pass. See [native point rules](mm8-data-and-rules.md).
-- [x] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
-  family. Independent 312-cell and 39-grant references, all 63 ordinary optional rows and eight completed loadouts
-  cover the seven legal starting families. The authored Dragon boundary has four owned record bindings and an actual
-  NPC Join/book witness with retained items, skills and Fear. Initial pages now include racial schools. Legal random
-  domains are checked; full generation/RNG parity remains ITEM-13. See [initial owners](mm8-data-and-rules.md#characters-and-party).
+- [ ] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
+  family. Independent skill/grant references, all ordinary optional rows and eight completed loadouts cover the
+  seven legal starting families. The base authored Dragon Join/book witness preserves its items, skills and Fear,
+  and initial pages include racial schools. Higher authored Dragon equipment still lacks mandatory native forced
+  enchantments. The gate is reopened until that producer and its legal outcomes are verified. See
+  [initial owners](mm8-data-and-rules.md#characters-and-party) and [generation](mm8-data-and-rules.md#typed-item-generation).
 - [x] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character
   identity. Native prefill, literal blank/space admission, current-draft OK, scoped cancellation/reentry and
   stale-owner refusal pass input controls. Exact ASCII grammar, caret/deletion/overwrite, native scrolling,
@@ -362,6 +363,10 @@ actions](../src/Engine/MM8/MM8RosterActions.h), [NPC topics](../src/GUI/UI/NPCTo
 - [ ] **ITEM-12** Verify every weapon enchantment, artifact/relic bonus and temporary equipment effect at its actual
   consumer.
 - [ ] **ITEM-13** Verify native random pools, exclusions, gold, quantity, treasure level and RNG draw behavior.
+  Typed selection has independent native endpoint, zero-weight/empty-pool, actual creation and legacy controls.
+  The original CRT stream, complete pools/exclusions, forced-enchantment mode and native enchantment weighting
+  remain unverified. See
+  [typed generation](mm8-data-and-rules.md#typed-item-generation).
 - [ ] **ITEM-14** Verify corpse generation, chest generation, event rewards and fixed rewards have distinct
   provenance.
 - [ ] **ITEM-15** Verify native generated-artifact flags separately from mod-owned collected uniqueness.

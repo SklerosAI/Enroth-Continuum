@@ -27,12 +27,14 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/Chest.h"
+#include "Engine/Objects/ItemEnumFunctions.h"
 #include "Engine/Objects/Decoration.h"
 #include "Engine/Party.h"
 #include "Engine/Resources/EngineFileSystem.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Snapshots/MM8CapturePreparation.h"
+#include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/CompositeSnapshots.h"
 #include "Engine/Snapshots/MM8PartyGlobals.h"
 #include "Engine/Snapshots/MM8PartyContinuation.h"
@@ -166,6 +168,18 @@ GAME_TEST(MM8Saves, DungeonKeepsChestItems) {
                 items.push_back(std::to_underlying(entry->itemId));
         return items;
     });
+    auto chestWireTape = tapes.custom([temple] {
+        if (engine->_currentLoadedMapId != temple || vChests.size() <= 4)
+            return std::string();
+        for (InventoryEntry entry : vChests[4].inventory.entries())
+            if (isRandomItem(entry->itemId))
+                return std::string(); // Observe complete generated chests, not the transient authored markers.
+        // Explicit MM8 owner codec: all 140 native 36-byte records, matrix words, type and flags.
+        // No chest open/pick/disarm occurs, so every byte must survive the ordinary map round trip.
+        Chest_MM7 wire{};
+        captureMM8Chest(vChests[4], mm8::liveInventoryContext(), &wire);
+        return std::string(reinterpret_cast<const char *>(&wire), sizeof(wire));
+    });
     test.startTaping();
 
     travel(game, 501); // The temple entrance on Dagger Wound Island.
@@ -176,8 +190,20 @@ GAME_TEST(MM8Saves, DungeonKeepsChestItems) {
     EXPECT_EQ(mapTape, tape(island, temple, island, temple));
     ASSERT_EQ(chestTape.size(), 5); // Nothing, the shipped chest, the rolled one, nothing on the island, back in the temple.
     EXPECT_EQ(chestTape[1].size(), 8);
-    EXPECT_EQ(chestTape[2].size(), 24);
+    // Marker count and empty/gold/item choices depend on prior creation/roster generation. This save control
+    // requires completed positive generation and exact conservation, independently of that random cardinality.
+    ASSERT_FALSE(chestTape[2].empty());
+    for (int id : chestTape[2]) {
+        EXPECT_GT(id, 0);
+        EXPECT_LE(id, 802);
+        EXPECT_FALSE(isRandomItem(static_cast<ItemId>(id)));
+    }
     EXPECT_EQ(chestTape[4], chestTape[2]);
+    ASSERT_EQ(chestWireTape.size(), 4); // Absent, first complete generation, absent on island, returned chest.
+    EXPECT_TRUE(chestWireTape[0].empty());
+    ASSERT_EQ(chestWireTape[1].size(), sizeof(Chest_MM7));
+    EXPECT_TRUE(chestWireTape[2].empty());
+    EXPECT_EQ(chestWireTape[3], chestWireTape[1]);
 }
 
 GAME_TEST(MM8Saves, MainMenuLoadAndQuickLoadStayInThePreviewMenu) {

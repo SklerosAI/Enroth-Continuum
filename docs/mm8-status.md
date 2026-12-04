@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 4, 2026 native starting-loadout checkpoint, verified requirement closure is 55 of 444 active delivery rows
-(12.4 percent). Adding the detailed GrayFace ledger gives 58 of 633 rows (9.2 percent). These denominators exclude
+At the December 4, 2026 typed-generation checkpoint, verified requirement closure is 54 of 444 active delivery rows
+(12.2 percent). Adding the detailed GrayFace ledger gives 57 of 633 rows (9.0 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 70 of 459 rows (15.3 percent). Keep these conventions separate.
+convention includes foundations and gives 69 of 459 rows (15.0 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -132,7 +132,8 @@ This follow-up changes two MM8 test files and passes 22 focused controls without
 and clang-tidy. The preceding shared-runtime checkpoint remains separate evidence. Initial grant coverage follows below;
 profile durability and full campaign acceptance remain open. See [native point rules](mm8-data-and-rules.md).
 
-CLASS-04's initial skill/loadout gate covers all eight native families through their legitimate owners. Independent
+CLASS-04 remains open. Its partial skill/loadout controls cover all eight native families through their legitimate
+owners. Independent
 references bind 312 skill cells and 39 grant rows. Actual input checks 63 optional rows and eight legal completed
 loadouts, with exact fixed items, utility multiplicities, identification, known sets, ring domains and full vitals.
 Books remain separate from directly known spells. Dragon is excluded from ordinary creation; four authored Dragon
@@ -143,6 +144,19 @@ without a preceding Inn inspection. Two hidden Cleric views and shared focused/f
 The initializer changes no save codec, schema or transaction; page/inactive-roster/fork controls cover current
 field projection. No fresh Dragon-page file continuation or saved-page migration is claimed. Native weighted
 item generation/RNG parity, arbitrary imported saves, campaign and installed-owner acceptance remain open.
+The base Dragon loadout remains valid, but higher authored Dragon equipment lacks the original forced-enchantment
+mode. Their mandatory enchantment domain still needs a producer fix and runtime controls. This reopens CLASS-04,
+rather than treating the missing mandatory field as a deferred random-weight detail.
+
+MM8 typed item generation now follows the native inclusive cumulative endpoint and retains matching zero-weight
+candidates. A real creation-OK negative reproduces the wrong boundary ring, then passes after the MM8-only fix.
+Independent factory and exact MM6/MM7 controls cover positive, zero and empty pools while ANY keeps its existing
+branch. Shared focused/full checkpoints and current hidden creation/inventory views support this bounded result.
+RNG-sensitive fixtures use actual NPC dialogue eligibility and native standing/walking wander outcomes. The
+dungeon round-trip control compares all native chest bytes without assuming a historical generated item count.
+ITEM-13 remains open for complete pools, exclusions, gold, quantity, treasure levels and native RNG/enchantment
+parity. Restored items are unchanged, and no new fresh-profile, imported-campaign or installed result is claimed.
+See [typed generation](mm8-data-and-rules.md#typed-item-generation).
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal

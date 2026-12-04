@@ -17,6 +17,7 @@
 
 #include "Engine/Random/Random.h"
 #include "Engine/MM6/MM6ItemIconGuard.h"
+#include "Engine/MM8/MM8TypedItemGeneration.h"
 #include "Engine/Mods/PrivateMods.h"
 #include "Engine/Mods/ArcomageArtifacts.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
@@ -426,12 +427,13 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
     *outItem = Item();
 
     if (uTreasureType != RANDOM_ITEM_ANY) {  // generate known treasure type
+        const bool mm8Typed = engine && engine->gameTitle() == GameTitle::MM8;
         auto [requestedType, requestedSkill] = itemTypeOrSkillForRandomItemType(uTreasureType);
         const bool clubIsMisc = requestedSkill == SKILL_MISC && engine && engine->gameTitle() == GameTitle::MM8; // MM8-Rel.exe parses a club's skill as misc.
         for (ItemId itemId : allSpawnableItems()) {
             const bool skillMatches = requestedSkill == SKILL_INVALID || items[itemId].skill == requestedSkill || (clubIsMisc && items[itemId].skill == SKILL_CLUB);
             if ((requestedType == ITEM_TYPE_INVALID || items[itemId].type == requestedType) && skillMatches) {
-                if (items[itemId].uChanceByTreasureLvl[treasureLevel]) {
+                if (mm8Typed || items[itemId].uChanceByTreasureLvl[treasureLevel]) {
                     weightSum += items[itemId].uChanceByTreasureLvl[treasureLevel];
                     possibleItems.push_back(itemId);
                     cumulativeWeights.push_back(weightSum);
@@ -439,7 +441,9 @@ static void generateItemFields(ItemTable *table, ItemTreasureLevel treasureLevel
             }
         }
 
-        if (weightSum) {
+        if (mm8Typed) {
+            outItem->itemId = mm8::selectTypedItem(possibleItems, cumulativeWeights, *grng);
+        } else if (weightSum) {
             int pickedWeight = grng->random(weightSum) + 1;
             auto foundWeight = std::lower_bound(cumulativeWeights.begin(), cumulativeWeights.end(), pickedWeight);
 

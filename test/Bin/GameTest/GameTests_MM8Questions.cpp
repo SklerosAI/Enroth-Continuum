@@ -140,9 +140,9 @@ static void openSyntheticQuestion(EngineController &game, EvtSource source = EVT
 
 static void typeQuestionText(EngineController &game, std::string_view text) {
     for (char c : text) {
-        if (c == ' ')
+        if (c == ' ') {
             game.pressAndReleaseKey(PlatformKey::KEY_SPACE);
-        else {
+        } else {
             ASSERT_TRUE(c >= 'a' && c <= 'z');
             game.pressAndReleaseKey(static_cast<PlatformKey>(std::to_underlying(PlatformKey::KEY_A) + c - 'a'));
         }
@@ -342,8 +342,9 @@ static EvtProgram chainedQuestionProgram(int mode, int npcId = 0) {
 template<class Check>
 static void withQuestionNpcFixture(EngineController &game, int mode, Check check, int topicSlot = 0) {
     withQuestionFixture(game, [&] {
-        auto actor = std::ranges::find_if(pActors, [](const Actor &candidate) {
-            return candidate.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && candidate.aiState == Standing &&
+        auto actor = std::ranges::find_if(pActors, [](Actor &candidate) {
+            return candidate.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && candidate.CanAct() && candidate.ActorFriend() &&
+                candidate.GetActorsRelation(nullptr) == HOSTILITY_FRIENDLY &&
                 candidate.npcId > 0 && std::cmp_less(candidate.npcId, pNPCStats->pNPCData.size());
         });
         ASSERT_NE(actor, pActors.end());

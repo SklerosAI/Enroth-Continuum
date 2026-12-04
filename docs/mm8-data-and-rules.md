@@ -535,7 +535,7 @@ does not teach its spell.
 Eight legal completed creations cover every nonempty grant branch reachable through ordinary creation. Their
 fixed item multisets, reagent multiplicities, identification, known-spell sets and full vitals are checked against
 an independent native reference. One generated ring remains within its native item/enchantment domain; exact
-weighted generation and RNG draw behavior remain open under ITEM-13. A hidden Cleric pair shows the ready state
+generation and full RNG parity remain open under ITEM-13. The verified typed-choice rule is described below. A hidden Cleric pair shows the ready state
 and actual initial inventory. See [skill/grant units](../src/Engine/MM8/Tests/MM8Executable_ut.cpp) and
 [creation input](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp).
 
@@ -546,6 +546,9 @@ Dragon's authored skills, items, known Fear, identity and inventory fields. Natu
 native roster initializer sets the first learned page across all twelve schools. The port now fills its MM8-owned
 page field and retains the legacy field's nine-school bound. This fixes the observed wrong Fire page and missing
 Fear button. It does not rewrite a previously saved remembered page or add a profile migration.
+The base Dragon's low-tier equipment permits plain results. Higher authored Dragon equipment requires the native
+forced-enchantment mode, which the current loader does not carry to generation. CLASS-04 remains open for those
+legal inventory outcomes. See [generation modes](#typed-item-generation).
 See [authored roster units](../src/Engine/MM8/Tests/MM8RosterRules_ut.cpp),
 [recruitment input](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp) and [roster initialization](../src/Engine/Party.cpp).
 
@@ -589,6 +592,39 @@ on its original key path; their creation windows now retire their own text owner
 The prototype new-game path stages MM8 archive deltas in memory and selects `out01.odm`, without a MM7 save.
 The headless input test exercises creation, first-map entry, walking, turning and house entry/exit. Broader gameplay,
 rendered presentation, recruitment and persistence remain unverified.
+
+## Typed item generation
+
+MM8-Rel.exe's typed generator at `0x45545D..0x45551E` scans native item IDs 1 through 499 in order and retains
+matching candidates even when their treasure-level weight is zero. A positive total consumes one choice draw
+and selects the first cumulative weight at or above the raw bounded value. A zero-total nonempty pool selects
+its first match without a choice draw. An empty pool falls back to native item 1.
+
+The shared factory uses this rule only for MM8 typed requests. MM6/MM7 keep positive-weight filtering and their
+existing one-based selection. The separate ANY branch and post-selection field/enchantment logic are unchanged.
+A selected item's type can still determine later potion, wand or enchantment draws. Fixed authored roster IDs
+rebind the generated record after generation and do not undo draws already consumed.
+
+Independent owned ring endpoints and declared zero/empty pools exercise the actual factory. Creation input checks
+the boundary ring in the retained protagonist after OK. Declared pools are synthetic fixtures, not evidence that
+an ordinary owned venue has an all-zero pool. These checks do not establish the original CRT random stream,
+complete pool/exclusion/category parity or native enchantment weighting. ITEM-13 remains open.
+
+The original generator also accepts a forced-enchantment flag. Authored roster initialization, exhausted-artifact
+chest fallback and encoded SummonItem use it. The current generator lacks that mode. In the armor/jewelry branch,
+zero standard chance returns before the force flag matters. Weapons use a separate special-chance gate. Eligible
+higher-tier roster equipment must receive an applicable enchantment. This changes the legal outcome domain and
+keeps CLASS-04 open for higher authored Dragons.
+
+Saved inventory and stock restoration apply existing records without generating replacements. This change does
+not migrate retained items or alter the native record codec. Fresh-process continuation is required again when
+the codec, restoration, item publication or affected save transaction changes, or a continuation failure appears.
+
+See [typed selector](../src/Engine/MM8/MM8TypedItemGeneration.h),
+[factory](../src/Engine/Tables/ItemTable.cpp),
+[owned and declared unit controls](../src/Engine/Tables/Tests/MM8ItemTable_ut.cpp),
+[MM8 factory and creation input](../test/Bin/GameTest/GameTests_MM8ItemLifecycle.cpp) and
+[legacy factory controls](../test/Bin/GameTest/GameTests_1500.cpp).
 
 ## Merchant pricing
 

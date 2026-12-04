@@ -77,8 +77,9 @@ static std::array<unsigned int, 6> contextNpcEvents(const NPCData &npc) {
 }
 
 static Actor *nativeTopicActor() {
-    const auto found = std::ranges::find_if(pActors, [](const Actor &actor) {
-        if (actor.monsterInfo.hostilityType != HOSTILITY_FRIENDLY || actor.aiState != Standing || actor.npcId <= 0 ||
+    const auto found = std::ranges::find_if(pActors, [](Actor &actor) {
+        if (actor.monsterInfo.hostilityType != HOSTILITY_FRIENDLY || !actor.CanAct() || !actor.ActorFriend() ||
+            actor.GetActorsRelation(nullptr) != HOSTILITY_FRIENDLY || actor.npcId <= 0 ||
             std::cmp_greater_equal(actor.npcId, pNPCStats->pNPCData.size()))
             return false;
         return std::ranges::any_of(contextNpcEvents(pNPCStats->pNPCData[actor.npcId]), [](int event) { return event > 0; });

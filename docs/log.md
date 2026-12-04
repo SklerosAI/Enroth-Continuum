@@ -483,3 +483,7 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-04: Closed MM8 CLASS-04 with native skill/grant references, all ordinary optional rows, eight loadouts
   and an authored Dragon recruit/book witness. The initial roster now selects racial pages; 4,150 shared-checkpoint
   executions and two inspected Cleric views pass, with configured deferrals and profile boundaries explicit.
+- 2026-12-04: Verified MM8 typed item selection against native endpoints and zero/empty rules, with a real creation
+  negative, exact legacy controls and shared regression evidence. Broader ITEM-13 generation/RNG parity stays open.
+- 2026-12-04: Reopened MM8 CLASS-04 after native review found mandatory forced enchantments missing from higher
+  authored Dragon loadouts. Earlier skill, ordinary-creation and base-Dragon evidence remains valid partial coverage.

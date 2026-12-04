@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <memory>
 #include <chrono>
 #include <unordered_set>
 #include <ranges>
@@ -38,6 +40,8 @@
 #include "Media/MediaPlayer.h"
 
 #include "GameTestCommon.h"
+
+#include "Utility/ScopedRollback.h"
 
 // 1500
 
@@ -362,6 +366,63 @@ GAME_TEST(Issues, Issue1579b) {
     game.tick(2);
     EXPECT_CONTAINS(houseTape, HOUSE_EMERALD_ISLAND_TELLMAR_RESIDENCE);
     EXPECT_EQ(movieTape, tape(false, true, false));
+}
+
+namespace legacy_typed_generation_test {
+
+class Random : public RandomEngine {
+ public:
+    int value = 0;
+    std::vector<int> bounds;
+    float randomFloat() override { bounds.push_back(-1); return 0; }
+    int random(int hi) override { bounds.push_back(hi); return value % hi; }
+    int peek(int hi) const override { return value % hi; }
+    void seed(int seed) override { value = seed; bounds.clear(); }
+};
+
+static void boundaries(EngineController &game) {
+    game.runGameRoutine([&] {
+        struct Case { std::vector<int> weights; int raw; int native; std::vector<int> bounds; };
+        const std::array<Case, 3> cases = {{
+            {{20, 15}, 20, 138, {35}},
+            {{0, 5}, 0, 138, {5}},
+            {{0, 0}, 0, 1, {}},
+        }};
+        for (const auto &entry : cases) {
+            SCOPED_TRACE(entry.raw);
+            auto table = std::make_unique<ItemTable>(); // Declared table pins legacy arithmetic, not an owned loot pool.
+            for (ItemId id : table->items.indices()) {
+                table->items[id].type = ITEM_TYPE_MISC;
+                table->items[id].skill = SKILL_MISC;
+            }
+            for (size_t offset = 0; offset < entry.weights.size(); ++offset) {
+                auto &candidate = table->items[static_cast<ItemId>(137 + offset)];
+                candidate.type = ITEM_TYPE_RING;
+                candidate.uChanceByTreasureLvl[ITEM_TREASURE_LEVEL_2] = entry.weights[offset];
+            }
+            Random random;
+            random.value = entry.raw;
+            ScopedRollback tableGuard(&pItemTable, table.get());
+            ScopedRollback<RandomEngine *> randomGuard(&grng, &random);
+            Item output;
+            pItemTable->generateItem(ITEM_TREASURE_LEVEL_2, RANDOM_ITEM_RING, &output);
+            EXPECT_EQ(std::to_underlying(output.itemId), entry.native);
+            EXPECT_EQ(random.bounds, entry.bounds);
+            EXPECT_FALSE(output.mm8RawRecord);
+        }
+    });
+}
+
+} // namespace legacy_typed_generation_test
+
+GAME_TEST(MM6ItemGeneration, TypedEndpointsAndZeroWeightFallbackKeepTheLegacyFactoryContract) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM6);
+    legacy_typed_generation_test::boundaries(game);
+}
+
+GAME_TEST(MM7ItemGeneration, TypedEndpointsAndZeroWeightFallbackKeepTheLegacyFactoryContract) {
+    ASSERT_EQ(engine->gameTitle(), GameTitle::MM7);
+    legacy_typed_generation_test::boundaries(game);
 }
 
 GAME_TEST(Issues, Issue1597) {

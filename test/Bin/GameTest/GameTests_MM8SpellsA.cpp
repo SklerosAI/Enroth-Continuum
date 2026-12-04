@@ -247,8 +247,7 @@ GAME_TEST(MM8RacialSpells, BlindedMonsterNeverCasts) {
 }
 
 GAME_TEST(MM8RacialSpells, BlindedMonsterWandersFromFarTarget) {
-    // A blinded monster farther than 1024 from its target wanders instead of closing in. MM8 has no spellbook page
-    // yet, so the cast is the message the spellbook's second click sends.
+    // A blinded monster farther than 1024 from its target wanders instead of closing in.
     createHero(game, CLASS_MM8_DARK_ELF);
     teachAbility(SPELL_DARK_ELF_BLIND, SKILL_DARK_ELF_ABILITY, 10, MASTERY_MASTER);
     const int blinded = spawnAhead(game, MM8_MONSTER_LIZARDMAN_SOLDIER, 1600, 400, SPAWN_NO_RESISTANCES | SPAWN_LEVEL_1);
@@ -270,7 +269,10 @@ GAME_TEST(MM8RacialSpells, BlindedMonsterWandersFromFarTarget) {
             blindedStates.push_back(state);
     auto firstDecision = std::ranges::find_if(blindedStates, [](AIState state) { return state != Pursuing; }); // A pursuit in progress runs out.
     ASSERT_NE(firstDecision, blindedStates.end());
-    EXPECT_EQ(*firstDecision, Tethered);
+    // Native wandering can rest or turn in Standing before choosing a walking action.
+    EXPECT_TRUE(std::all_of(firstDecision, blindedStates.end(), [](AIState state) {
+        return state == Standing || state == Tethered;
+    }));
     EXPECT_EQ(std::find(firstDecision, blindedStates.end(), Pursuing), blindedStates.end());
     EXPECT_CONTAINS(seeingStateTape, Pursuing);
 }

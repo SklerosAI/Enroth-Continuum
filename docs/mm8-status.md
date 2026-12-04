@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 4, 2026 native name-editor checkpoint, verified requirement closure is 53 of 444 active delivery rows
-(11.9 percent). Adding the detailed GrayFace ledger gives 56 of 633 rows (8.8 percent). These denominators exclude
+At the December 4, 2026 native creation-point checkpoint, verified requirement closure is 54 of 444 active delivery rows
+(12.2 percent). Adding the detailed GrayFace ledger gives 57 of 633 rows (9.0 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 68 of 459 rows (14.8 percent). Keep these conventions separate.
+convention includes foundations and gives 69 of 459 rows (15.0 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -122,6 +122,15 @@ valid literal name `null`. MM6/MM7 retain their legacy editor and now retire the
 The shared checkpoint passes full units and all three regular title suites, with applicable enabled controls and
 explicit conditional deferrals. Legacy trace literals remain compatible; text-event cloning preserves text and deserialization
 rebinds its window without admitting MM8 trace/profile recording. See [creation name rules](mm8-data-and-rules.md).
+
+CLASS-03's native point gate passes independent unit and actual-input checks for all 49 legal class/stat cells.
+Refunds, inverse purchases, cap refusal with points remaining, asymmetric full costs, Clear and visible pool values
+agree with the original rules. Seven legal families refuse otherwise-ready positive/negative pools and missing
+optional skills, then enter the first map with exact zero-point allocations and retained identity. The negative
+overspend is a declared fixture repaired by actual input. Two hidden Troll views show cap and ready states.
+This follow-up changes two MM8 test files and passes 22 focused controls without skips, plus changed-file style
+and clang-tidy. The preceding shared-runtime checkpoint remains separate evidence. Starting grant combinations,
+profile durability and full campaign acceptance remain open. See [native point rules](mm8-data-and-rules.md).
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal

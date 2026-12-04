@@ -240,3 +240,180 @@ UNIT_TEST(MM8Executable, OwnedSpellTable) {
     EXPECT_EQ(rules[103].damageDiceSides, 17); // Darkfire Bolt.
     EXPECT_EQ(rules[104].mana, (std::array<int, 4>{})); // An unused racial slot.
 }
+
+// Independent legal starting rows reviewed against the original executable. Promoted and Dragon rows are outside
+// this creation-point gate. The expected values do not come from decodeClassRules or the runtime catalog.
+static constexpr std::array<int, 7> kNativeCreationUnitClasses = {0, 2, 4, 6, 8, 10, 12};
+static constexpr std::array<std::array<mm8::StartingStat, mm8::kStatCount>, 7> kNativeCreationUnitStats = {{
+    {{{11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}}},
+    {{{11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}}},
+    {{{11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}}},
+    {{{14, 35, 1, 2}, {7, 15, 2, 1}, {7, 15, 2, 1}, {14, 35, 1, 2}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}}},
+    {{{14, 30, 1, 2}, {7, 20, 2, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}}},
+    {{{11, 25, 1, 1}, {11, 25, 1, 1}, {11, 25, 1, 1}, {7, 20, 2, 1}, {14, 30, 1, 2}, {11, 25, 1, 1}, {11, 25, 1, 1}}},
+    {{{11, 30, 1, 1}, {11, 30, 1, 1}, {11, 30, 1, 1}, {11, 30, 1, 1}, {11, 30, 1, 1}, {11, 30, 1, 1}, {11, 30, 1, 1}}},
+}};
+
+static std::array<int, mm8::kStatCount> nativeCreationUnitBases(int family) {
+    std::array<int, mm8::kStatCount> result;
+    for (int stat = 0; stat < mm8::kStatCount; ++stat)
+        result[stat] = kNativeCreationUnitStats[family][stat].base;
+    return result;
+}
+
+UNIT_TEST(MM8Creation, OwnedLegalStartingStatsMatchIndependentNativeCells) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+
+    const auto actual = mm8::decodeClassRules(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    for (int family = 0; family < 7; ++family) {
+        SCOPED_TRACE(kNativeCreationUnitClasses[family]);
+        for (int stat = 0; stat < mm8::kStatCount; ++stat) {
+            SCOPED_TRACE(stat);
+            const auto &expected = kNativeCreationUnitStats[family][stat];
+            const auto &decoded = actual.startingStats[kNativeCreationUnitClasses[family]][stat];
+            EXPECT_EQ(decoded.base, expected.base);
+            EXPECT_EQ(decoded.max, expected.max);
+            EXPECT_EQ(decoded.cost, expected.cost);
+            EXPECT_EQ(decoded.gain, expected.gain);
+        }
+    }
+}
+
+UNIT_TEST(MM8Creation, AllLegalStatCellsPreserveRefundFloorsAndInversePurchases) {
+    struct Step {
+        bool raise;
+        int fromBase;
+        int remaining;
+    };
+    // Finite native click outcomes for the three exchange shapes. Negative offsets are real below-base choices.
+    const std::array<Step, 7> equal = {{{true, 1, 14}, {false, 0, 15}, {false, -1, 16}, {false, -2, 17},
+                                      {false, -2, 17}, {true, -1, 16}, {true, 0, 15}}};
+    const std::array<Step, 7> generous = {{{true, 2, 14}, {false, 0, 15}, {false, -1, 17}, {false, -2, 19},
+                                         {false, -2, 19}, {true, -1, 17}, {true, 0, 15}}};
+    const std::array<Step, 5> expensive = {{{true, 1, 13}, {false, 0, 15}, {false, -2, 16},
+                                          {false, -2, 16}, {true, 0, 15}}};
+    std::array<int, 3> shapeCounts = {};
+    for (int family = 0; family < 7; ++family) {
+        SCOPED_TRACE(kNativeCreationUnitClasses[family]);
+        const auto &rules = kNativeCreationUnitStats[family];
+        const auto bases = nativeCreationUnitBases(family);
+        EXPECT_EQ(mm8::creationPointsRemaining(rules, bases), 15);
+        for (int stat = 0; stat < mm8::kStatCount; ++stat) {
+            SCOPED_TRACE(stat);
+            const auto &rule = rules[stat];
+            const auto check = [&](const auto &steps) {
+                auto current = bases;
+                for (std::size_t index = 0; index < steps.size(); ++index) {
+                    SCOPED_TRACE(index);
+                    const auto &step = steps[index];
+                    current[stat] = step.raise
+                        ? mm8::increasedCreationStat(rule, current[stat], mm8::creationPointsRemaining(rules, current))
+                        : mm8::decreasedCreationStat(rule, current[stat]);
+                    auto expected = bases;
+                    expected[stat] += step.fromBase;
+                    EXPECT_EQ(current, expected); // Every other stat remains the independently specified base.
+                    EXPECT_EQ(mm8::creationPointsRemaining(rules, current), step.remaining);
+                }
+            };
+            if (rule.cost == 1 && rule.gain == 1) {
+                ++shapeCounts[0];
+                check(equal);
+            } else if (rule.cost == 1 && rule.gain == 2) {
+                ++shapeCounts[1];
+                check(generous);
+            } else {
+                ASSERT_EQ(rule.cost, 2);
+                ASSERT_EQ(rule.gain, 1);
+                ++shapeCounts[2];
+                check(expensive);
+            }
+        }
+    }
+    EXPECT_EQ(shapeCounts, (std::array<int, 3>{41, 4, 4}));
+}
+
+UNIT_TEST(MM8Creation, EveryLegalCapRefusesAnotherRaiseWithTheFullCostAvailable) {
+    const std::array<std::array<int, mm8::kStatCount>, 7> largestReachable = {{
+    {25, 25, 25, 25, 25, 25, 25},
+    {25, 25, 25, 25, 25, 25, 25},
+    {25, 25, 25, 25, 25, 25, 25},
+    {34, 15, 15, 34, 25, 25, 25},
+    {30, 20, 25, 25, 25, 25, 25},
+    {25, 25, 25, 20, 30, 25, 25},
+    {30, 30, 30, 30, 30, 30, 30},
+    }};
+    for (int family = 0; family < 7; ++family) {
+        SCOPED_TRACE(kNativeCreationUnitClasses[family]);
+        for (int stat = 0; stat < mm8::kStatCount; ++stat) {
+            SCOPED_TRACE(stat);
+            const auto &rule = kNativeCreationUnitStats[family][stat];
+            const int endpoint = largestReachable[family][stat];
+            // This unit isolates the cap guard with ample budget. Actual-input tests establish reachability.
+            EXPECT_EQ(mm8::increasedCreationStat(rule, endpoint, 15), endpoint);
+        }
+    }
+    // Both original Troll maxima are35, but the native +2 step stops at34 and may not round the final purchase to35.
+    EXPECT_EQ(kNativeCreationUnitStats[3][0].max, 35);
+    EXPECT_EQ(kNativeCreationUnitStats[3][3].max, 35);
+    EXPECT_EQ(mm8::increasedCreationStat(kNativeCreationUnitStats[3][0], 32, 1), 34);
+    EXPECT_EQ(mm8::increasedCreationStat(kNativeCreationUnitStats[3][3], 32, 1), 34);
+}
+
+UNIT_TEST(MM8Creation, AsymmetricNativeCellsRequireTheFullCostInBothDirections) {
+    struct CostCase {
+        int family;
+        int stat;
+        int current;
+        int bought;
+    };
+    // Four below-base repurchases and four ordinary raises each cost two points, with distinct native cells.
+    const std::array<CostCase, 8> cases = {{{3, 0, 13, 14}, {3, 3, 13, 14}, {4, 0, 13, 14}, {5, 4, 13, 14},
+                                         {3, 1, 7, 8}, {3, 2, 7, 8}, {4, 1, 7, 8}, {5, 3, 7, 8}}};
+    for (const auto &entry : cases) {
+        SCOPED_TRACE(kNativeCreationUnitClasses[entry.family]);
+        SCOPED_TRACE(entry.stat);
+        const auto &rule = kNativeCreationUnitStats[entry.family][entry.stat];
+        EXPECT_EQ(mm8::increasedCreationStat(rule, entry.current, 0), entry.current);
+        EXPECT_EQ(mm8::increasedCreationStat(rule, entry.current, 1), entry.current);
+        EXPECT_EQ(mm8::increasedCreationStat(rule, entry.current, 2), entry.bought);
+        EXPECT_EQ(mm8::decreasedCreationStat(rule, entry.bought), entry.current);
+    }
+}
+
+UNIT_TEST(MM8Creation, EveryLegalFamilyHasTheRecordedExactZeroAllocation) {
+    const std::array<std::array<int, mm8::kStatCount>, 7> allocations = {{
+    {25, 12, 11, 11, 11, 11, 11},
+    {25, 12, 11, 11, 11, 11, 11},
+    {25, 12, 11, 11, 11, 11, 11},
+    {14, 7, 7, 14, 25, 12, 11},
+    {14, 7, 25, 12, 11, 11, 11},
+    {25, 12, 11, 7, 14, 11, 11},
+    {26, 11, 11, 11, 11, 11, 11},
+    }};
+    for (int family = 0; family < 7; ++family) {
+        SCOPED_TRACE(kNativeCreationUnitClasses[family]);
+        const auto &rules = kNativeCreationUnitStats[family];
+        EXPECT_TRUE(mm8::hasCreationPointAllocation(rules));
+        EXPECT_EQ(mm8::creationPointsRemaining(rules, allocations[family]), 0);
+        auto oneRemaining = allocations[family];
+        --oneRemaining[6]; // Every legal Luck cell uses the independently recorded1:1 exchange.
+        EXPECT_EQ(mm8::creationPointsRemaining(rules, oneRemaining), 1);
+        auto overspent = allocations[family];
+        ++overspent[6];
+        EXPECT_EQ(mm8::creationPointsRemaining(rules, overspent), -1);
+    }
+}
+
+UNIT_TEST(MM8Creation, SignedPointArithmeticTruncatesOffGridTermsTowardZero) {
+    // Deliberately declared off-grid inputs exercise the original signed IDIV arithmetic, not UI reachability.
+    // Troll Might15 spends trunc(-1/2)=0; Might17 spends trunc(-3/2)=-1. Intellect6 refunds trunc(1/2)=0.
+    const auto &rules = kNativeCreationUnitStats[3];
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, {15, 7, 7, 14, 11, 11, 11}), 15);
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, {17, 7, 7, 14, 11, 11, 11}), 14);
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, {14, 6, 7, 14, 11, 11, 11}), 15);
+    // All fields are within their native bounds, but odd Might15 is off-grid. Its zero term leaves exactly-1.
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, {15, 15, 7, 14, 11, 11, 11}), -1);
+    EXPECT_EQ(mm8::creationPointsRemaining(rules, {17, 15, 7, 14, 11, 11, 11}), -2);
+}

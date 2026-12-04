@@ -118,6 +118,91 @@ GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
         writeOffscreenCapture(path.c_str(), frame);
     };
     if (const char *mode = std::getenv("MM8_NATIVE_CREATION_CAPTURE_MODE");
+        mode && std::string_view(mode) == "point-budget") {
+        // Two actual-input views of the native Troll point controls, not an OK/first-map or save proof.
+        const auto click = [&](std::string_view button) {
+            game.pressGuiButton(button);
+            game.tick(2);
+        };
+        for (int attempt = 0; attempt < mm8::kStartingFaceCount &&
+             mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)).nativeShadow != 6; ++attempt)
+            click("PartyCreation_FaceNext");
+        auto &hero = pParty->pCharacters.rosterAt(0);
+        const auto identity = mm8::characterClassIdentity(hero);
+        ASSERT_EQ(identity.nativeShadow, 6);
+        ASSERT_FALSE(hero.mm8ClassForm);
+        ASSERT_FALSE(hero.mm8Appearance);
+        const auto instance = pParty->pCharacters.mm8BindingForRoster(0).instanceId;
+        const auto face = hero.uCurrentFace;
+        const auto voice = hero.uVoiceID;
+        const auto sex = hero.uSex;
+        const auto name = hero.name;
+        const auto mandatorySkills = hero.pActiveSkills;
+        GUIWindow *const creationWindow = pGUIWindow_CurrentMenu.get();
+        const auto stats = [&] {
+            std::array<int, 7> result;
+            for (int index = 0; index < 7; ++index)
+                result[index] = hero._stats[static_cast<Attribute>(index)];
+            return result;
+        };
+        const auto expectState = [&](const std::array<int, 7> &expected, int points) {
+            ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+            ASSERT_EQ(pGUIWindow_CurrentMenu.get(), creationWindow);
+            ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
+            ASSERT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+            ASSERT_EQ(stats(), expected);
+            ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), points);
+            EXPECT_EQ(mm8::characterClassIdentity(hero), identity);
+            EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(0).instanceId, instance);
+            EXPECT_EQ(hero.uCurrentFace, face);
+            EXPECT_EQ(hero.uVoiceID, voice);
+            EXPECT_EQ(hero.uSex, sex);
+            EXPECT_EQ(hero.name, name);
+            EXPECT_FALSE(hero.mm8Appearance);
+        };
+        const auto progress = [&](const char *suffix) {
+            const bool wasTaping = test.isTaping();
+            if (wasTaping)
+                test.stopTaping();
+            capture(suffix); // Existing full-frame production window drawing and guarded destination.
+            if (wasTaping)
+                test.startTaping();
+        };
+        ASSERT_NO_FATAL_FAILURE(expectState({14, 7, 7, 14, 11, 11, 11}, 15));
+        const auto &might = mm8::characterClassForm(hero).rules.startingStats[0];
+        ASSERT_EQ(might.base, 14);
+        ASSERT_EQ(might.max, 35);
+        ASSERT_EQ(might.cost, 1);
+        ASSERT_EQ(might.gain, 2);
+        for (int step = 0; step < 10; ++step)
+            click("PartyCreation_Plus0");
+        ASSERT_NO_FATAL_FAILURE(expectState({34, 7, 7, 14, 11, 11, 11}, 5));
+        ASSERT_GE(CharacterCreation_GetUnspentAttributePointCount(), might.cost);
+        click("PartyCreation_Plus0"); // Full cost remains available; the next native +2 exceeds35.
+        ASSERT_NO_FATAL_FAILURE(expectState({34, 7, 7, 14, 11, 11, 11}, 5));
+        ASSERT_EQ(hero.pActiveSkills, mandatorySkills);
+        progress("points-cap");
+        ASSERT_NO_FATAL_FAILURE(expectState({34, 7, 7, 14, 11, 11, 11}, 5));
+
+        click("PartyCreation_Clear");
+        ASSERT_NO_FATAL_FAILURE(expectState({14, 7, 7, 14, 11, 11, 11}, 15));
+        ASSERT_EQ(hero.pActiveSkills, mandatorySkills);
+        for (int step = 0; step < 14; ++step)
+            click("PartyCreation_Plus4");
+        click("PartyCreation_Plus5");
+        ASSERT_NO_FATAL_FAILURE(expectState({14, 7, 7, 14, 25, 12, 11}, 0));
+        click("PartyCreation_Skill0");
+        click("PartyCreation_Skill1");
+        ASSERT_NE(hero.GetSkillIdxByOrder(2), SKILL_INVALID);
+        ASSERT_NE(hero.GetSkillIdxByOrder(3), SKILL_INVALID);
+        const auto readySkills = hero.pActiveSkills;
+        ASSERT_NO_FATAL_FAILURE(expectState({14, 7, 7, 14, 25, 12, 11}, 0));
+        progress("points-ready");
+        ASSERT_NO_FATAL_FAILURE(expectState({14, 7, 7, 14, 25, 12, 11}, 0));
+        ASSERT_EQ(hero.pActiveSkills, readySkills);
+        return; // Deliberately do not pressOK or enter a map in this visual control.
+    }
+    if (const char *mode = std::getenv("MM8_NATIVE_CREATION_CAPTURE_MODE");
         mode && (std::string_view(mode) == "name-caret" || std::string_view(mode) == "name-caret-null")) {
         // Declared long ASCII name and actual edit keys; no OK, first-map or saved-profile claim.
         constexpr std::string_view full = "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345";
@@ -1462,5 +1547,933 @@ GAME_TEST(MM8CreationNames, NativeTextEventsUseOnlyTheirWindowAndRestoreBothPrio
         ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
         EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
         ASSERT_EQ(osActive(), prior);
+    }
+}
+
+namespace creation_points {
+
+struct Frame {
+    std::array<int, 7> stats;
+    int remaining;
+    bool operator==(const Frame &) const = default;
+};
+
+struct Owner {
+    std::string name;
+    std::string instance;
+    mm8::ClassFormIdentity identity;
+    std::array<CombinedSkillValue, 39> skills;
+    int face;
+    int voice;
+    size_t activeCount;
+    size_t activeRoster;
+    bool operator==(const Owner &) const = default;
+};
+
+struct Step {
+    int button; // Signed1..7: plus or minus for the independent native stat index0..6.
+    int value;
+    int remaining;
+};
+
+struct Ledger {
+    int native;
+    int stat;
+    int requiredCost; // Only cap/insufficient ledgers need an explicit affordability witness.
+    size_t count;
+    std::array<Step, 32> steps;
+};
+
+// Independent private original-executable audit at0x4FFA2C. No runtime classRules/capture output is an oracle.
+static constexpr std::array<int, 7> kClasses = {0, 2, 4, 6, 8, 10, 12};
+static constexpr std::array<std::array<int, 7>, 7> kBases = {{
+    {{11, 11, 11, 11, 11, 11, 11}},
+    {{11, 11, 11, 11, 11, 11, 11}},
+    {{11, 11, 11, 11, 11, 11, 11}},
+    {{14, 7, 7, 14, 11, 11, 11}},
+    {{14, 7, 11, 11, 11, 11, 11}},
+    {{11, 11, 11, 7, 14, 11, 11}},
+    {{11, 11, 11, 11, 11, 11, 11}},
+}};
+
+// Each literal triple is the expected native value/pool after one actual button, frozen before implementation.
+static constexpr std::array<Ledger, 49> kRefund = {{
+    {0, 0, 0, 7, {{
+        {1, 12, 14}, {-1, 11, 15}, {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {1, 10, 16},
+        {1, 11, 15}
+    }}},
+    {0, 1, 0, 7, {{
+        {2, 12, 14}, {-2, 11, 15}, {-2, 10, 16}, {-2, 9, 17}, {-2, 9, 17}, {2, 10, 16},
+        {2, 11, 15}
+    }}},
+    {0, 2, 0, 7, {{
+        {3, 12, 14}, {-3, 11, 15}, {-3, 10, 16}, {-3, 9, 17}, {-3, 9, 17}, {3, 10, 16},
+        {3, 11, 15}
+    }}},
+    {0, 3, 0, 7, {{
+        {4, 12, 14}, {-4, 11, 15}, {-4, 10, 16}, {-4, 9, 17}, {-4, 9, 17}, {4, 10, 16},
+        {4, 11, 15}
+    }}},
+    {0, 4, 0, 7, {{
+        {5, 12, 14}, {-5, 11, 15}, {-5, 10, 16}, {-5, 9, 17}, {-5, 9, 17}, {5, 10, 16},
+        {5, 11, 15}
+    }}},
+    {0, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {0, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+    {2, 0, 0, 7, {{
+        {1, 12, 14}, {-1, 11, 15}, {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {1, 10, 16},
+        {1, 11, 15}
+    }}},
+    {2, 1, 0, 7, {{
+        {2, 12, 14}, {-2, 11, 15}, {-2, 10, 16}, {-2, 9, 17}, {-2, 9, 17}, {2, 10, 16},
+        {2, 11, 15}
+    }}},
+    {2, 2, 0, 7, {{
+        {3, 12, 14}, {-3, 11, 15}, {-3, 10, 16}, {-3, 9, 17}, {-3, 9, 17}, {3, 10, 16},
+        {3, 11, 15}
+    }}},
+    {2, 3, 0, 7, {{
+        {4, 12, 14}, {-4, 11, 15}, {-4, 10, 16}, {-4, 9, 17}, {-4, 9, 17}, {4, 10, 16},
+        {4, 11, 15}
+    }}},
+    {2, 4, 0, 7, {{
+        {5, 12, 14}, {-5, 11, 15}, {-5, 10, 16}, {-5, 9, 17}, {-5, 9, 17}, {5, 10, 16},
+        {5, 11, 15}
+    }}},
+    {2, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {2, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+    {4, 0, 0, 7, {{
+        {1, 12, 14}, {-1, 11, 15}, {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {1, 10, 16},
+        {1, 11, 15}
+    }}},
+    {4, 1, 0, 7, {{
+        {2, 12, 14}, {-2, 11, 15}, {-2, 10, 16}, {-2, 9, 17}, {-2, 9, 17}, {2, 10, 16},
+        {2, 11, 15}
+    }}},
+    {4, 2, 0, 7, {{
+        {3, 12, 14}, {-3, 11, 15}, {-3, 10, 16}, {-3, 9, 17}, {-3, 9, 17}, {3, 10, 16},
+        {3, 11, 15}
+    }}},
+    {4, 3, 0, 7, {{
+        {4, 12, 14}, {-4, 11, 15}, {-4, 10, 16}, {-4, 9, 17}, {-4, 9, 17}, {4, 10, 16},
+        {4, 11, 15}
+    }}},
+    {4, 4, 0, 7, {{
+        {5, 12, 14}, {-5, 11, 15}, {-5, 10, 16}, {-5, 9, 17}, {-5, 9, 17}, {5, 10, 16},
+        {5, 11, 15}
+    }}},
+    {4, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {4, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+    {6, 0, 0, 7, {{
+        {1, 16, 14}, {-1, 14, 15}, {-1, 13, 17}, {-1, 12, 19}, {-1, 12, 19}, {1, 13, 17},
+        {1, 14, 15}
+    }}},
+    {6, 1, 0, 5, {{
+        {2, 8, 13}, {-2, 7, 15}, {-2, 5, 16}, {-2, 5, 16}, {2, 7, 15}
+    }}},
+    {6, 2, 0, 5, {{
+        {3, 8, 13}, {-3, 7, 15}, {-3, 5, 16}, {-3, 5, 16}, {3, 7, 15}
+    }}},
+    {6, 3, 0, 7, {{
+        {4, 16, 14}, {-4, 14, 15}, {-4, 13, 17}, {-4, 12, 19}, {-4, 12, 19}, {4, 13, 17},
+        {4, 14, 15}
+    }}},
+    {6, 4, 0, 7, {{
+        {5, 12, 14}, {-5, 11, 15}, {-5, 10, 16}, {-5, 9, 17}, {-5, 9, 17}, {5, 10, 16},
+        {5, 11, 15}
+    }}},
+    {6, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {6, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+    {8, 0, 0, 7, {{
+        {1, 16, 14}, {-1, 14, 15}, {-1, 13, 17}, {-1, 12, 19}, {-1, 12, 19}, {1, 13, 17},
+        {1, 14, 15}
+    }}},
+    {8, 1, 0, 5, {{
+        {2, 8, 13}, {-2, 7, 15}, {-2, 5, 16}, {-2, 5, 16}, {2, 7, 15}
+    }}},
+    {8, 2, 0, 7, {{
+        {3, 12, 14}, {-3, 11, 15}, {-3, 10, 16}, {-3, 9, 17}, {-3, 9, 17}, {3, 10, 16},
+        {3, 11, 15}
+    }}},
+    {8, 3, 0, 7, {{
+        {4, 12, 14}, {-4, 11, 15}, {-4, 10, 16}, {-4, 9, 17}, {-4, 9, 17}, {4, 10, 16},
+        {4, 11, 15}
+    }}},
+    {8, 4, 0, 7, {{
+        {5, 12, 14}, {-5, 11, 15}, {-5, 10, 16}, {-5, 9, 17}, {-5, 9, 17}, {5, 10, 16},
+        {5, 11, 15}
+    }}},
+    {8, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {8, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+    {10, 0, 0, 7, {{
+        {1, 12, 14}, {-1, 11, 15}, {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {1, 10, 16},
+        {1, 11, 15}
+    }}},
+    {10, 1, 0, 7, {{
+        {2, 12, 14}, {-2, 11, 15}, {-2, 10, 16}, {-2, 9, 17}, {-2, 9, 17}, {2, 10, 16},
+        {2, 11, 15}
+    }}},
+    {10, 2, 0, 7, {{
+        {3, 12, 14}, {-3, 11, 15}, {-3, 10, 16}, {-3, 9, 17}, {-3, 9, 17}, {3, 10, 16},
+        {3, 11, 15}
+    }}},
+    {10, 3, 0, 5, {{
+        {4, 8, 13}, {-4, 7, 15}, {-4, 5, 16}, {-4, 5, 16}, {4, 7, 15}
+    }}},
+    {10, 4, 0, 7, {{
+        {5, 16, 14}, {-5, 14, 15}, {-5, 13, 17}, {-5, 12, 19}, {-5, 12, 19}, {5, 13, 17},
+        {5, 14, 15}
+    }}},
+    {10, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {10, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+    {12, 0, 0, 7, {{
+        {1, 12, 14}, {-1, 11, 15}, {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {1, 10, 16},
+        {1, 11, 15}
+    }}},
+    {12, 1, 0, 7, {{
+        {2, 12, 14}, {-2, 11, 15}, {-2, 10, 16}, {-2, 9, 17}, {-2, 9, 17}, {2, 10, 16},
+        {2, 11, 15}
+    }}},
+    {12, 2, 0, 7, {{
+        {3, 12, 14}, {-3, 11, 15}, {-3, 10, 16}, {-3, 9, 17}, {-3, 9, 17}, {3, 10, 16},
+        {3, 11, 15}
+    }}},
+    {12, 3, 0, 7, {{
+        {4, 12, 14}, {-4, 11, 15}, {-4, 10, 16}, {-4, 9, 17}, {-4, 9, 17}, {4, 10, 16},
+        {4, 11, 15}
+    }}},
+    {12, 4, 0, 7, {{
+        {5, 12, 14}, {-5, 11, 15}, {-5, 10, 16}, {-5, 9, 17}, {-5, 9, 17}, {5, 10, 16},
+        {5, 11, 15}
+    }}},
+    {12, 5, 0, 7, {{
+        {6, 12, 14}, {-6, 11, 15}, {-6, 10, 16}, {-6, 9, 17}, {-6, 9, 17}, {6, 10, 16},
+        {6, 11, 15}
+    }}},
+    {12, 6, 0, 7, {{
+        {7, 12, 14}, {-7, 11, 15}, {-7, 10, 16}, {-7, 9, 17}, {-7, 9, 17}, {7, 10, 16},
+        {7, 11, 15}
+    }}},
+}};
+
+static constexpr std::array<Ledger, 49> kCaps = {{
+    {0, 0, 1, 15, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}
+    }}},
+    {0, 1, 1, 15, {{
+        {2, 12, 14}, {2, 13, 13}, {2, 14, 12}, {2, 15, 11}, {2, 16, 10}, {2, 17, 9},
+        {2, 18, 8}, {2, 19, 7}, {2, 20, 6}, {2, 21, 5}, {2, 22, 4}, {2, 23, 3},
+        {2, 24, 2}, {2, 25, 1}, {2, 25, 1}
+    }}},
+    {0, 2, 1, 15, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {3, 25, 1}
+    }}},
+    {0, 3, 1, 15, {{
+        {4, 12, 14}, {4, 13, 13}, {4, 14, 12}, {4, 15, 11}, {4, 16, 10}, {4, 17, 9},
+        {4, 18, 8}, {4, 19, 7}, {4, 20, 6}, {4, 21, 5}, {4, 22, 4}, {4, 23, 3},
+        {4, 24, 2}, {4, 25, 1}, {4, 25, 1}
+    }}},
+    {0, 4, 1, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {5, 25, 1}
+    }}},
+    {0, 5, 1, 15, {{
+        {6, 12, 14}, {6, 13, 13}, {6, 14, 12}, {6, 15, 11}, {6, 16, 10}, {6, 17, 9},
+        {6, 18, 8}, {6, 19, 7}, {6, 20, 6}, {6, 21, 5}, {6, 22, 4}, {6, 23, 3},
+        {6, 24, 2}, {6, 25, 1}, {6, 25, 1}
+    }}},
+    {0, 6, 1, 15, {{
+        {7, 12, 14}, {7, 13, 13}, {7, 14, 12}, {7, 15, 11}, {7, 16, 10}, {7, 17, 9},
+        {7, 18, 8}, {7, 19, 7}, {7, 20, 6}, {7, 21, 5}, {7, 22, 4}, {7, 23, 3},
+        {7, 24, 2}, {7, 25, 1}, {7, 25, 1}
+    }}},
+    {2, 0, 1, 15, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}
+    }}},
+    {2, 1, 1, 15, {{
+        {2, 12, 14}, {2, 13, 13}, {2, 14, 12}, {2, 15, 11}, {2, 16, 10}, {2, 17, 9},
+        {2, 18, 8}, {2, 19, 7}, {2, 20, 6}, {2, 21, 5}, {2, 22, 4}, {2, 23, 3},
+        {2, 24, 2}, {2, 25, 1}, {2, 25, 1}
+    }}},
+    {2, 2, 1, 15, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {3, 25, 1}
+    }}},
+    {2, 3, 1, 15, {{
+        {4, 12, 14}, {4, 13, 13}, {4, 14, 12}, {4, 15, 11}, {4, 16, 10}, {4, 17, 9},
+        {4, 18, 8}, {4, 19, 7}, {4, 20, 6}, {4, 21, 5}, {4, 22, 4}, {4, 23, 3},
+        {4, 24, 2}, {4, 25, 1}, {4, 25, 1}
+    }}},
+    {2, 4, 1, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {5, 25, 1}
+    }}},
+    {2, 5, 1, 15, {{
+        {6, 12, 14}, {6, 13, 13}, {6, 14, 12}, {6, 15, 11}, {6, 16, 10}, {6, 17, 9},
+        {6, 18, 8}, {6, 19, 7}, {6, 20, 6}, {6, 21, 5}, {6, 22, 4}, {6, 23, 3},
+        {6, 24, 2}, {6, 25, 1}, {6, 25, 1}
+    }}},
+    {2, 6, 1, 15, {{
+        {7, 12, 14}, {7, 13, 13}, {7, 14, 12}, {7, 15, 11}, {7, 16, 10}, {7, 17, 9},
+        {7, 18, 8}, {7, 19, 7}, {7, 20, 6}, {7, 21, 5}, {7, 22, 4}, {7, 23, 3},
+        {7, 24, 2}, {7, 25, 1}, {7, 25, 1}
+    }}},
+    {4, 0, 1, 15, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}
+    }}},
+    {4, 1, 1, 15, {{
+        {2, 12, 14}, {2, 13, 13}, {2, 14, 12}, {2, 15, 11}, {2, 16, 10}, {2, 17, 9},
+        {2, 18, 8}, {2, 19, 7}, {2, 20, 6}, {2, 21, 5}, {2, 22, 4}, {2, 23, 3},
+        {2, 24, 2}, {2, 25, 1}, {2, 25, 1}
+    }}},
+    {4, 2, 1, 15, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {3, 25, 1}
+    }}},
+    {4, 3, 1, 15, {{
+        {4, 12, 14}, {4, 13, 13}, {4, 14, 12}, {4, 15, 11}, {4, 16, 10}, {4, 17, 9},
+        {4, 18, 8}, {4, 19, 7}, {4, 20, 6}, {4, 21, 5}, {4, 22, 4}, {4, 23, 3},
+        {4, 24, 2}, {4, 25, 1}, {4, 25, 1}
+    }}},
+    {4, 4, 1, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {5, 25, 1}
+    }}},
+    {4, 5, 1, 15, {{
+        {6, 12, 14}, {6, 13, 13}, {6, 14, 12}, {6, 15, 11}, {6, 16, 10}, {6, 17, 9},
+        {6, 18, 8}, {6, 19, 7}, {6, 20, 6}, {6, 21, 5}, {6, 22, 4}, {6, 23, 3},
+        {6, 24, 2}, {6, 25, 1}, {6, 25, 1}
+    }}},
+    {4, 6, 1, 15, {{
+        {7, 12, 14}, {7, 13, 13}, {7, 14, 12}, {7, 15, 11}, {7, 16, 10}, {7, 17, 9},
+        {7, 18, 8}, {7, 19, 7}, {7, 20, 6}, {7, 21, 5}, {7, 22, 4}, {7, 23, 3},
+        {7, 24, 2}, {7, 25, 1}, {7, 25, 1}
+    }}},
+    {6, 0, 1, 11, {{
+        {1, 16, 14}, {1, 18, 13}, {1, 20, 12}, {1, 22, 11}, {1, 24, 10}, {1, 26, 9},
+        {1, 28, 8}, {1, 30, 7}, {1, 32, 6}, {1, 34, 5}, {1, 34, 5}
+    }}},
+    {6, 1, 2, 11, {{
+        {-1, 13, 17}, {-1, 12, 19}, {2, 8, 17}, {2, 9, 15}, {2, 10, 13}, {2, 11, 11},
+        {2, 12, 9}, {2, 13, 7}, {2, 14, 5}, {2, 15, 3}, {2, 15, 3}
+    }}},
+    {6, 2, 2, 11, {{
+        {-1, 13, 17}, {-1, 12, 19}, {3, 8, 17}, {3, 9, 15}, {3, 10, 13}, {3, 11, 11},
+        {3, 12, 9}, {3, 13, 7}, {3, 14, 5}, {3, 15, 3}, {3, 15, 3}
+    }}},
+    {6, 3, 1, 11, {{
+        {4, 16, 14}, {4, 18, 13}, {4, 20, 12}, {4, 22, 11}, {4, 24, 10}, {4, 26, 9},
+        {4, 28, 8}, {4, 30, 7}, {4, 32, 6}, {4, 34, 5}, {4, 34, 5}
+    }}},
+    {6, 4, 1, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {5, 25, 1}
+    }}},
+    {6, 5, 1, 15, {{
+        {6, 12, 14}, {6, 13, 13}, {6, 14, 12}, {6, 15, 11}, {6, 16, 10}, {6, 17, 9},
+        {6, 18, 8}, {6, 19, 7}, {6, 20, 6}, {6, 21, 5}, {6, 22, 4}, {6, 23, 3},
+        {6, 24, 2}, {6, 25, 1}, {6, 25, 1}
+    }}},
+    {6, 6, 1, 15, {{
+        {7, 12, 14}, {7, 13, 13}, {7, 14, 12}, {7, 15, 11}, {7, 16, 10}, {7, 17, 9},
+        {7, 18, 8}, {7, 19, 7}, {7, 20, 6}, {7, 21, 5}, {7, 22, 4}, {7, 23, 3},
+        {7, 24, 2}, {7, 25, 1}, {7, 25, 1}
+    }}},
+    {8, 0, 1, 9, {{
+        {1, 16, 14}, {1, 18, 13}, {1, 20, 12}, {1, 22, 11}, {1, 24, 10}, {1, 26, 9},
+        {1, 28, 8}, {1, 30, 7}, {1, 30, 7}
+    }}},
+    {8, 1, 2, 30, {{
+        {-1, 13, 17}, {-1, 12, 19}, {-1, 12, 19}, {-3, 10, 20}, {-3, 9, 21}, {-3, 9, 21},
+        {-4, 10, 22}, {-4, 9, 23}, {-4, 9, 23}, {-5, 10, 24}, {-5, 9, 25}, {-5, 9, 25},
+        {-6, 10, 26}, {-6, 9, 27}, {-6, 9, 27}, {-7, 10, 28}, {2, 8, 26}, {2, 9, 24},
+        {2, 10, 22}, {2, 11, 20}, {2, 12, 18}, {2, 13, 16}, {2, 14, 14}, {2, 15, 12},
+        {2, 16, 10}, {2, 17, 8}, {2, 18, 6}, {2, 19, 4}, {2, 20, 2}, {2, 20, 2}
+    }}},
+    {8, 2, 1, 15, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {3, 25, 1}
+    }}},
+    {8, 3, 1, 15, {{
+        {4, 12, 14}, {4, 13, 13}, {4, 14, 12}, {4, 15, 11}, {4, 16, 10}, {4, 17, 9},
+        {4, 18, 8}, {4, 19, 7}, {4, 20, 6}, {4, 21, 5}, {4, 22, 4}, {4, 23, 3},
+        {4, 24, 2}, {4, 25, 1}, {4, 25, 1}
+    }}},
+    {8, 4, 1, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {5, 25, 1}
+    }}},
+    {8, 5, 1, 15, {{
+        {6, 12, 14}, {6, 13, 13}, {6, 14, 12}, {6, 15, 11}, {6, 16, 10}, {6, 17, 9},
+        {6, 18, 8}, {6, 19, 7}, {6, 20, 6}, {6, 21, 5}, {6, 22, 4}, {6, 23, 3},
+        {6, 24, 2}, {6, 25, 1}, {6, 25, 1}
+    }}},
+    {8, 6, 1, 15, {{
+        {7, 12, 14}, {7, 13, 13}, {7, 14, 12}, {7, 15, 11}, {7, 16, 10}, {7, 17, 9},
+        {7, 18, 8}, {7, 19, 7}, {7, 20, 6}, {7, 21, 5}, {7, 22, 4}, {7, 23, 3},
+        {7, 24, 2}, {7, 25, 1}, {7, 25, 1}
+    }}},
+    {10, 0, 1, 15, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}
+    }}},
+    {10, 1, 1, 15, {{
+        {2, 12, 14}, {2, 13, 13}, {2, 14, 12}, {2, 15, 11}, {2, 16, 10}, {2, 17, 9},
+        {2, 18, 8}, {2, 19, 7}, {2, 20, 6}, {2, 21, 5}, {2, 22, 4}, {2, 23, 3},
+        {2, 24, 2}, {2, 25, 1}, {2, 25, 1}
+    }}},
+    {10, 2, 1, 15, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {3, 25, 1}
+    }}},
+    {10, 3, 2, 30, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-2, 10, 18}, {-2, 9, 19}, {-2, 9, 19},
+        {-3, 10, 20}, {-3, 9, 21}, {-3, 9, 21}, {-5, 13, 23}, {-5, 12, 25}, {-5, 12, 25},
+        {-6, 10, 26}, {-6, 9, 27}, {-6, 9, 27}, {-7, 10, 28}, {4, 8, 26}, {4, 9, 24},
+        {4, 10, 22}, {4, 11, 20}, {4, 12, 18}, {4, 13, 16}, {4, 14, 14}, {4, 15, 12},
+        {4, 16, 10}, {4, 17, 8}, {4, 18, 6}, {4, 19, 4}, {4, 20, 2}, {4, 20, 2}
+    }}},
+    {10, 4, 1, 9, {{
+        {5, 16, 14}, {5, 18, 13}, {5, 20, 12}, {5, 22, 11}, {5, 24, 10}, {5, 26, 9},
+        {5, 28, 8}, {5, 30, 7}, {5, 30, 7}
+    }}},
+    {10, 5, 1, 15, {{
+        {6, 12, 14}, {6, 13, 13}, {6, 14, 12}, {6, 15, 11}, {6, 16, 10}, {6, 17, 9},
+        {6, 18, 8}, {6, 19, 7}, {6, 20, 6}, {6, 21, 5}, {6, 22, 4}, {6, 23, 3},
+        {6, 24, 2}, {6, 25, 1}, {6, 25, 1}
+    }}},
+    {10, 6, 1, 15, {{
+        {7, 12, 14}, {7, 13, 13}, {7, 14, 12}, {7, 15, 11}, {7, 16, 10}, {7, 17, 9},
+        {7, 18, 8}, {7, 19, 7}, {7, 20, 6}, {7, 21, 5}, {7, 22, 4}, {7, 23, 3},
+        {7, 24, 2}, {7, 25, 1}, {7, 25, 1}
+    }}},
+    {12, 0, 1, 27, {{
+        {-2, 10, 16}, {-2, 9, 17}, {-2, 9, 17}, {-3, 10, 18}, {-3, 9, 19}, {-3, 9, 19},
+        {-4, 10, 20}, {1, 12, 19}, {1, 13, 18}, {1, 14, 17}, {1, 15, 16}, {1, 16, 15},
+        {1, 17, 14}, {1, 18, 13}, {1, 19, 12}, {1, 20, 11}, {1, 21, 10}, {1, 22, 9},
+        {1, 23, 8}, {1, 24, 7}, {1, 25, 6}, {1, 26, 5}, {1, 27, 4}, {1, 28, 3},
+        {1, 29, 2}, {1, 30, 1}, {1, 30, 1}
+    }}},
+    {12, 1, 1, 27, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-3, 10, 18}, {-3, 9, 19}, {-3, 9, 19},
+        {-4, 10, 20}, {2, 12, 19}, {2, 13, 18}, {2, 14, 17}, {2, 15, 16}, {2, 16, 15},
+        {2, 17, 14}, {2, 18, 13}, {2, 19, 12}, {2, 20, 11}, {2, 21, 10}, {2, 22, 9},
+        {2, 23, 8}, {2, 24, 7}, {2, 25, 6}, {2, 26, 5}, {2, 27, 4}, {2, 28, 3},
+        {2, 29, 2}, {2, 30, 1}, {2, 30, 1}
+    }}},
+    {12, 2, 1, 27, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-2, 10, 18}, {-2, 9, 19}, {-2, 9, 19},
+        {-4, 10, 20}, {3, 12, 19}, {3, 13, 18}, {3, 14, 17}, {3, 15, 16}, {3, 16, 15},
+        {3, 17, 14}, {3, 18, 13}, {3, 19, 12}, {3, 20, 11}, {3, 21, 10}, {3, 22, 9},
+        {3, 23, 8}, {3, 24, 7}, {3, 25, 6}, {3, 26, 5}, {3, 27, 4}, {3, 28, 3},
+        {3, 29, 2}, {3, 30, 1}, {3, 30, 1}
+    }}},
+    {12, 3, 1, 27, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-2, 10, 18}, {-2, 9, 19}, {-2, 9, 19},
+        {-3, 10, 20}, {4, 12, 19}, {4, 13, 18}, {4, 14, 17}, {4, 15, 16}, {4, 16, 15},
+        {4, 17, 14}, {4, 18, 13}, {4, 19, 12}, {4, 20, 11}, {4, 21, 10}, {4, 22, 9},
+        {4, 23, 8}, {4, 24, 7}, {4, 25, 6}, {4, 26, 5}, {4, 27, 4}, {4, 28, 3},
+        {4, 29, 2}, {4, 30, 1}, {4, 30, 1}
+    }}},
+    {12, 4, 1, 27, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-2, 10, 18}, {-2, 9, 19}, {-2, 9, 19},
+        {-3, 10, 20}, {5, 12, 19}, {5, 13, 18}, {5, 14, 17}, {5, 15, 16}, {5, 16, 15},
+        {5, 17, 14}, {5, 18, 13}, {5, 19, 12}, {5, 20, 11}, {5, 21, 10}, {5, 22, 9},
+        {5, 23, 8}, {5, 24, 7}, {5, 25, 6}, {5, 26, 5}, {5, 27, 4}, {5, 28, 3},
+        {5, 29, 2}, {5, 30, 1}, {5, 30, 1}
+    }}},
+    {12, 5, 1, 27, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-2, 10, 18}, {-2, 9, 19}, {-2, 9, 19},
+        {-3, 10, 20}, {6, 12, 19}, {6, 13, 18}, {6, 14, 17}, {6, 15, 16}, {6, 16, 15},
+        {6, 17, 14}, {6, 18, 13}, {6, 19, 12}, {6, 20, 11}, {6, 21, 10}, {6, 22, 9},
+        {6, 23, 8}, {6, 24, 7}, {6, 25, 6}, {6, 26, 5}, {6, 27, 4}, {6, 28, 3},
+        {6, 29, 2}, {6, 30, 1}, {6, 30, 1}
+    }}},
+    {12, 6, 1, 27, {{
+        {-1, 10, 16}, {-1, 9, 17}, {-1, 9, 17}, {-2, 10, 18}, {-2, 9, 19}, {-2, 9, 19},
+        {-3, 10, 20}, {7, 12, 19}, {7, 13, 18}, {7, 14, 17}, {7, 15, 16}, {7, 16, 15},
+        {7, 17, 14}, {7, 18, 13}, {7, 19, 12}, {7, 20, 11}, {7, 21, 10}, {7, 22, 9},
+        {7, 23, 8}, {7, 24, 7}, {7, 25, 6}, {7, 26, 5}, {7, 27, 4}, {7, 28, 3},
+        {7, 29, 2}, {7, 30, 1}, {7, 30, 1}
+    }}},
+}};
+
+static constexpr std::array<Ledger, 8> kShort = {{
+    {6, 0, 2, 19, {{
+        {-1, 13, 17}, {5, 12, 16}, {5, 13, 15}, {5, 14, 14}, {5, 15, 13}, {5, 16, 12},
+        {5, 17, 11}, {5, 18, 10}, {5, 19, 9}, {5, 20, 8}, {5, 21, 7}, {5, 22, 6},
+        {5, 23, 5}, {5, 24, 4}, {5, 25, 3}, {5, 25, 3}, {6, 12, 2}, {6, 13, 1},
+        {1, 13, 1}
+    }}},
+    {6, 1, 2, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {2, 7, 1}
+    }}},
+    {6, 2, 2, 15, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {3, 7, 1}
+    }}},
+    {6, 3, 2, 19, {{
+        {-4, 13, 17}, {5, 12, 16}, {5, 13, 15}, {5, 14, 14}, {5, 15, 13}, {5, 16, 12},
+        {5, 17, 11}, {5, 18, 10}, {5, 19, 9}, {5, 20, 8}, {5, 21, 7}, {5, 22, 6},
+        {5, 23, 5}, {5, 24, 4}, {5, 25, 3}, {5, 25, 3}, {6, 12, 2}, {6, 13, 1},
+        {4, 13, 1}
+    }}},
+    {8, 0, 2, 19, {{
+        {-1, 13, 17}, {3, 12, 16}, {3, 13, 15}, {3, 14, 14}, {3, 15, 13}, {3, 16, 12},
+        {3, 17, 11}, {3, 18, 10}, {3, 19, 9}, {3, 20, 8}, {3, 21, 7}, {3, 22, 6},
+        {3, 23, 5}, {3, 24, 4}, {3, 25, 3}, {3, 25, 3}, {4, 12, 2}, {4, 13, 1},
+        {1, 13, 1}
+    }}},
+    {8, 1, 2, 15, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {2, 7, 1}
+    }}},
+    {10, 3, 2, 15, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {4, 7, 1}
+    }}},
+    {10, 4, 2, 19, {{
+        {-5, 13, 17}, {1, 12, 16}, {1, 13, 15}, {1, 14, 14}, {1, 15, 13}, {1, 16, 12},
+        {1, 17, 11}, {1, 18, 10}, {1, 19, 9}, {1, 20, 8}, {1, 21, 7}, {1, 22, 6},
+        {1, 23, 5}, {1, 24, 4}, {1, 25, 3}, {1, 25, 3}, {2, 12, 2}, {2, 13, 1},
+        {5, 13, 1}
+    }}},
+}};
+
+static constexpr std::array<Ledger, 7> kComplete = {{
+    {0, -1, 0, 16, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}, {2, 12, 0}
+    }}},
+    {2, -1, 0, 16, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}, {2, 12, 0}
+    }}},
+    {4, -1, 0, 16, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}, {2, 12, 0}
+    }}},
+    {6, -1, 0, 16, {{
+        {5, 12, 14}, {5, 13, 13}, {5, 14, 12}, {5, 15, 11}, {5, 16, 10}, {5, 17, 9},
+        {5, 18, 8}, {5, 19, 7}, {5, 20, 6}, {5, 21, 5}, {5, 22, 4}, {5, 23, 3},
+        {5, 24, 2}, {5, 25, 1}, {5, 25, 1}, {6, 12, 0}
+    }}},
+    {8, -1, 0, 16, {{
+        {3, 12, 14}, {3, 13, 13}, {3, 14, 12}, {3, 15, 11}, {3, 16, 10}, {3, 17, 9},
+        {3, 18, 8}, {3, 19, 7}, {3, 20, 6}, {3, 21, 5}, {3, 22, 4}, {3, 23, 3},
+        {3, 24, 2}, {3, 25, 1}, {3, 25, 1}, {4, 12, 0}
+    }}},
+    {10, -1, 0, 16, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 25, 1}, {2, 12, 0}
+    }}},
+    {12, -1, 0, 15, {{
+        {1, 12, 14}, {1, 13, 13}, {1, 14, 12}, {1, 15, 11}, {1, 16, 10}, {1, 17, 9},
+        {1, 18, 8}, {1, 19, 7}, {1, 20, 6}, {1, 21, 5}, {1, 22, 4}, {1, 23, 3},
+        {1, 24, 2}, {1, 25, 1}, {1, 26, 0}
+    }}},
+}};
+
+static Frame frame() {
+    Frame result;
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    for (Attribute stat : allStatAttributes())
+        result.stats[std::to_underlying(stat)] = hero._stats[stat];
+    result.remaining = CharacterCreation_GetUnspentAttributePointCount();
+    return result;
+}
+
+static Owner owner() {
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    Owner result;
+    result.name = hero.name;
+    result.instance = pParty->pCharacters.mm8BindingForRoster(0).instanceId;
+    result.identity = mm8::characterClassIdentity(hero);
+    for (int skill = 0; skill < 39; ++skill)
+        result.skills[skill] = hero.getSkillValue(*mm8::engineSkill(skill));
+    result.face = hero.uCurrentFace;
+    result.voice = hero.uVoiceID;
+    result.activeCount = pParty->pCharacters.size();
+    result.activeRoster = pParty->pCharacters.rosterIdAt(0);
+    return result;
+}
+
+static size_t inventoryCount() {
+    return pParty->pCharacters.rosterAt(0).inventory.size();
+}
+
+static void enter(EngineController &game, int native) {
+    ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+    for (int attempt = 0; attempt < 24 && mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)).nativeShadow != native; ++attempt) {
+        game.pressGuiButton("PartyCreation_FaceNext");
+        game.tick();
+    }
+    ASSERT_EQ(mm8::characterClassIdentity(pParty->pCharacters.rosterAt(0)), (mm8::ClassFormIdentity{native, std::nullopt}));
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(0).mm8Appearance);
+    ASSERT_EQ(pParty->pCharacters.size(), 1u);
+    ASSERT_EQ(pParty->pCharacters.rosterIdAt(0), 0u);
+    ASSERT_EQ(pParty->pCharacters.mm8BindingForRoster(0).instanceId, "mm8:roster-0");
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+    postCreationNameText(game, "ari");
+    pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
+}
+
+static void expectFrame(const TestTape<Frame> &frames, const TestMultiTape<DrawnText> &drawn, const Frame &expected) {
+    ASSERT_GT(frames.size(), 0u);
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    const Frame actual = frames.back();
+    EXPECT_EQ(actual.stats, expected.stats);
+    EXPECT_EQ(actual.remaining, expected.remaining);
+    ASSERT_GT(drawn.size(), 0u);
+    EXPECT_EQ(std::ranges::count_if(drawn.back(), [&](const DrawnText &text) {
+        return text.position.y == 261 && text.position.x >= 152 && text.position.x < 192 &&
+            text.text == std::to_string(expected.remaining);
+    }), 1); // The independently expected point count must also reach its actual visible pool field.
+}
+
+static void expectOwner(const TestTape<Owner> &owners, const Owner &expected) {
+    ASSERT_GT(owners.size(), 0u);
+    const Owner actual = owners.back();
+    EXPECT_EQ(actual.name, expected.name);
+    EXPECT_EQ(actual.instance, expected.instance);
+    EXPECT_EQ(actual.identity, expected.identity);
+    EXPECT_EQ(actual.skills, expected.skills);
+    EXPECT_EQ(actual.face, expected.face);
+    EXPECT_EQ(actual.voice, expected.voice);
+    EXPECT_EQ(actual.activeCount, expected.activeCount);
+    EXPECT_EQ(actual.activeRoster, expected.activeRoster);
+}
+
+static void click(EngineController &game, const Step &step, Frame *expected,
+                  const TestTape<Frame> &frames, const TestMultiTape<DrawnText> &drawn) {
+    ASSERT_NE(step.button, 0);
+    const int stat = std::abs(step.button) - 1;
+    ASSERT_GE(stat, 0);
+    ASSERT_LT(stat, 7);
+    const Frame before = *expected;
+    expected->stats[stat] = step.value;
+    expected->remaining = step.remaining;
+    const size_t observed = frames.size();
+    game.pressGuiButton(fmt::format("PartyCreation_{}{}", step.button > 0 ? "Plus" : "Minus", stat));
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, *expected));
+    EXPECT_EQ(frames.size(), observed + (before == *expected ? 0 : 1));
+}
+
+static void reset(EngineController &game, int family, const TestTape<Frame> &frames,
+                  const TestMultiTape<DrawnText> &drawn) {
+    game.pressGuiButton("PartyCreation_Clear");
+    game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, Frame{kBases[family], 15}));
+}
+
+} // namespace creation_points
+
+GAME_TEST(MM8CreationPoints, EveryLegalNativeFamilyHasOneFifteenPointPoolAndClearRestoresItsChoices) {
+    using creation_points::Frame;
+    using creation_points::Owner;
+    using creation_points::kClasses;
+    using creation_points::kBases;
+    using creation_points::kRefund;
+    using creation_points::frame;
+    using creation_points::owner;
+    using creation_points::inventoryCount;
+    using creation_points::enter;
+    using creation_points::expectFrame;
+    using creation_points::expectOwner;
+    using creation_points::click;
+    using creation_points::reset;
+    for (int family = 0; family < 7; ++family) {
+        SCOPED_TRACE(kClasses[family]);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enter(game, kClasses[family]));
+        auto frames = tapes.custom(frame);
+        auto owners = tapes.custom(owner);
+        auto drawn = tapes.drawnTexts();
+        auto inventory = tapes.custom(inventoryCount);
+        test.startTaping();
+        game.tick();
+        Frame expected{kBases[family], 15};
+        ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, expected));
+        const Owner protectedOwner = owners.back();
+        EXPECT_EQ(inventory, tape(size_t(0)));
+        game.pressGuiButton("PartyCreation_Skill0");
+        game.tick();
+        game.pressGuiButton("PartyCreation_Skill1");
+        game.tick();
+        ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
+        ASSERT_NO_FATAL_FAILURE(click(game, kRefund[family * 7].steps[0], &expected, frames, drawn));
+        ASSERT_NO_FATAL_FAILURE(reset(game, family, frames, drawn));
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(2), SKILL_INVALID);
+        ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+        EXPECT_EQ(inventory, tape(size_t(0)));
+    }
+}
+
+GAME_TEST(MM8CreationPoints, EveryNativeStatRefundFloorAndInversePurchaseConserveThePool) {
+    using creation_points::Frame;
+    using creation_points::Owner;
+    using creation_points::Ledger;
+    using creation_points::kClasses;
+    using creation_points::kBases;
+    using creation_points::kRefund;
+    using creation_points::frame;
+    using creation_points::owner;
+    using creation_points::inventoryCount;
+    using creation_points::enter;
+    using creation_points::expectOwner;
+    using creation_points::click;
+    using creation_points::reset;
+    for (int family = 0; family < 7; ++family) {
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enter(game, kClasses[family]));
+        auto frames = tapes.custom(frame);
+        auto owners = tapes.custom(owner);
+        auto drawn = tapes.drawnTexts();
+        auto inventory = tapes.custom(inventoryCount);
+        test.startTaping();
+        game.tick();
+        const Owner protectedOwner = owners.back();
+        for (const Ledger &ledger : kRefund) {
+            if (ledger.native != kClasses[family])
+                continue;
+            SCOPED_TRACE(fmt::format("native={} stat={}", ledger.native, ledger.stat));
+            ASSERT_NO_FATAL_FAILURE(reset(game, family, frames, drawn));
+            Frame expected{kBases[family], 15};
+            ASSERT_LE(ledger.count, ledger.steps.size());
+            for (size_t step = 0; step < ledger.count; ++step) {
+                SCOPED_TRACE(step);
+                ASSERT_NO_FATAL_FAILURE(click(game, ledger.steps[step], &expected, frames, drawn));
+                ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+            }
+            EXPECT_EQ(expected.stats, kBases[family]);
+            EXPECT_EQ(expected.remaining, 15);
+        }
+        EXPECT_EQ(owners.size(), 1u);
+        EXPECT_EQ(inventory, tape(size_t(0)));
+    }
+}
+
+GAME_TEST(MM8CreationPoints, NativeCapsAndEveryAsymmetricOnePointShortCostRefuseWithoutMutation) {
+    using creation_points::Frame;
+    using creation_points::Owner;
+    using creation_points::Ledger;
+    using creation_points::kClasses;
+    using creation_points::kBases;
+    using creation_points::kCaps;
+    using creation_points::kShort;
+    using creation_points::frame;
+    using creation_points::owner;
+    using creation_points::inventoryCount;
+    using creation_points::enter;
+    using creation_points::expectOwner;
+    using creation_points::click;
+    using creation_points::reset;
+    for (int family = 0; family < 7; ++family) {
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enter(game, kClasses[family]));
+        auto frames = tapes.custom(frame);
+        auto owners = tapes.custom(owner);
+        auto drawn = tapes.drawnTexts();
+        auto inventory = tapes.custom(inventoryCount);
+        test.startTaping();
+        game.tick();
+        const Owner protectedOwner = owners.back();
+        const auto bank = [&](const auto &ledgers, bool cap) {
+            for (const Ledger &ledger : ledgers) {
+                if (ledger.native != kClasses[family])
+                    continue;
+                SCOPED_TRACE(fmt::format("native={} stat={} cap={}", ledger.native, ledger.stat, cap));
+                ASSERT_NO_FATAL_FAILURE(reset(game, family, frames, drawn));
+                Frame expected{kBases[family], 15};
+                ASSERT_LE(ledger.count, ledger.steps.size());
+                ASSERT_GT(ledger.count, 0u);
+                for (size_t step = 0; step + 1 < ledger.count; ++step)
+                    ASSERT_NO_FATAL_FAILURE(click(game, ledger.steps[step], &expected, frames, drawn));
+                if (cap) {
+                    ASSERT_GE(frames.back().remaining, ledger.requiredCost); // The maximum, not an empty budget, refuses.
+                } else {
+                    ASSERT_EQ(frames.back().remaining, 1);
+                    ASSERT_EQ(ledger.requiredCost, 2);
+                }
+                const Frame before = frames.back();
+                ASSERT_NO_FATAL_FAILURE(click(game, ledger.steps[ledger.count - 1], &expected, frames, drawn));
+                EXPECT_EQ(frames.back(), before);
+                ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+            }
+        };
+        ASSERT_NO_FATAL_FAILURE(bank(kCaps, true));
+        ASSERT_NO_FATAL_FAILURE(bank(kShort, false));
+        EXPECT_EQ(owners.size(), 1u);
+        EXPECT_EQ(inventory, tape(size_t(0)));
+    }
+}
+
+GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNativeStatsIntoTheFirstMap) {
+    using creation_points::Frame;
+    using creation_points::Owner;
+    using creation_points::Step;
+    using creation_points::Ledger;
+    using creation_points::kClasses;
+    using creation_points::kBases;
+    using creation_points::kComplete;
+    using creation_points::frame;
+    using creation_points::owner;
+    using creation_points::inventoryCount;
+    using creation_points::enter;
+    using creation_points::expectFrame;
+    using creation_points::expectOwner;
+    using creation_points::click;
+    for (int family = 0; family < 7; ++family) {
+        SCOPED_TRACE(kClasses[family]);
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(enter(game, kClasses[family]));
+        game.pressGuiButton("PartyCreation_Skill0");
+        game.tick();
+        game.pressGuiButton("PartyCreation_Skill1");
+        game.tick();
+        ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
+        auto frames = tapes.custom(frame);
+        auto owners = tapes.custom(owner);
+        auto drawn = tapes.drawnTexts();
+        auto inventory = tapes.custom(inventoryCount);
+        test.startTaping();
+        game.tick();
+        const Owner protectedOwner = owners.back();
+        const Ledger &ledger = kComplete[family];
+        ASSERT_EQ(ledger.native, kClasses[family]);
+        ASSERT_LE(ledger.count, ledger.steps.size());
+        ASSERT_GT(ledger.count, 1u);
+        Frame expected{kBases[family], 15};
+        for (size_t step = 0; step + 1 < ledger.count; ++step)
+            ASSERT_NO_FATAL_FAILURE(click(game, ledger.steps[step], &expected, frames, drawn));
+        ASSERT_EQ(frames.back().remaining, 1);
+        game.pressGuiButton("PartyCreation_OK");
+        game.tick(2);
+        ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, expected));
+        ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+        EXPECT_EQ(inventory, tape(size_t(0)));
+        ASSERT_NO_FATAL_FAILURE(click(game, ledger.steps[ledger.count - 1], &expected, frames, drawn));
+        ASSERT_EQ(expected.remaining, 0);
+        const Frame zero = frames.back();
+        game.pressGuiButton("PartyCreation_RemoveSkill4_0");
+        game.tick();
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
+        game.pressGuiButton("PartyCreation_OK");
+        game.tick(2);
+        ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, zero));
+        EXPECT_EQ(inventory, tape(size_t(0)));
+        game.pressGuiButton("PartyCreation_Skill1");
+        game.tick();
+        ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
+        ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+        {
+            const int originalLuck = zero.stats[6];
+            const auto *creationWindow = pGUIWindow_CurrentMenu.get();
+            const auto *creationParty = pParty;
+            bool repaired = false;
+            ScopeGuard restoreInvalidFixture([&] {
+                if (!repaired) {
+                    game.runGameRoutine([&] {
+                        if (pParty == creationParty && pGUIWindow_CurrentMenu.get() == creationWindow &&
+                            current_screen_type == SCREEN_PARTY_CREATION && pParty->pCharacters.size() == 1)
+                            pParty->pCharacters.rosterAt(0)._stats[ATTRIBUTE_LUCK] = originalLuck;
+                    });
+                }
+            });
+            // Declared invalid overspend only: Luck+1 remains within every selected native stat bound.
+            game.runGameRoutine([&] { pParty->pCharacters.rosterAt(0)._stats[ATTRIBUTE_LUCK] = originalLuck + 1; });
+            Frame overspent = zero;
+            ++overspent.stats[6];
+            overspent.remaining = -1;
+            game.pressGuiButton("PartyCreation_OK");
+            game.tick(2);
+            ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, overspent));
+            EXPECT_FALSE(static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->completeCreation());
+            ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+            EXPECT_EQ(inventory, tape(size_t(0)));
+            ASSERT_NO_FATAL_FAILURE(click(game, Step{-7, originalLuck, 0}, &overspent, frames, drawn));
+            repaired = true; // The actual Minus button repaired the fixture; successful cleanup never writes a stat.
+            EXPECT_EQ(overspent, zero);
+        }
+        EXPECT_EQ(inventory, tape(size_t(0)));
+        game.pressGuiButton("PartyCreation_OK");
+        game.skipLoadingScreen();
+        for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
+            game.tick();
+        ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+        pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
+        ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+        const Frame loaded = frames.back();
+        EXPECT_EQ(loaded, zero);
+        ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
+        EXPECT_GT(inventory.back(), 0u); // Starting grants publish only at successful completion.
     }
 }

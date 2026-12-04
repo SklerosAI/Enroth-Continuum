@@ -478,3 +478,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-04: Closed MM8 CLASS-05 with native ASCII/caret/overwrite/scroll editing, scoped text ownership, four
   inspected hidden views and a 4,133-execution shared checkpoint; legacy trace compatibility and configured
   deferrals remain explicit.
+- 2026-12-04: Closed MM8 CLASS-03 with independent native point-rule matrices, all legal stat refund/cap
+  transactions, seven exact-zero first-map allocations, 22 unskipped focused checks and two inspected hidden views.

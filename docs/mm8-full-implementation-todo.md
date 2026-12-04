@@ -269,8 +269,10 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
 
 - [ ] **CLASS-01** Verify all eight vanilla families and both native class forms against the selected native catalogs.
 - [ ] **CLASS-02** Exercise ordinary creation for every legal starting family, appearance, sex/voice and body choice.
-- [ ] **CLASS-03** Verify the native starting-point pool, stat bounds, exchange rules, refunds and completion
-  eligibility.
+- [x] **CLASS-03** Verify the native starting-point pool, stat bounds, exchange rules, refunds and completion
+  eligibility. Independent native units and actual input cover all 49 legal stat cells, full-cost cap refusals,
+  asymmetric affordability, Clear and seven exact-zero first-map allocations. Positive/negative pools and missing
+  optional skills refuse completion. Two hidden point views pass. See [native point rules](mm8-data-and-rules.md).
 - [ ] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
   family.
 - [x] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character

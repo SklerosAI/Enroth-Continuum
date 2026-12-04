@@ -226,9 +226,22 @@ and SP to mastery caps, by MM8's own class and skill numbers, and refuses out-of
 values. Translating them into the engine's `Class` and `Skill` values is a later step.
 
 GOG `0x49170C` starts creation with 15 attribute points for the protagonist, then applies the selected class's
-base/cost/gain tuples across seven stats. The plus button at `0x491516` requires the full exchange cost and respects
-the class's maximum. The minus button stops two stat points below base. These are isolated in
-[MM8CreationRules.h](../src/Engine/MM8/MM8CreationRules.h), pending creation-screen integration.
+base/cost/gain tuples across seven stats using signed division truncated toward zero. Below base, the exchange
+rates reverse. The plus button at `0x491516` requires the full cost and refuses a step beyond the maximum; the minus
+button at `0x491385` refuses a step below base minus two. Troll Might and Endurance advance by two: their maximum
+is 35, so the reachable endpoint is 34. The port follows these rules in
+[MM8CreationRules.h](../src/Engine/MM8/MM8CreationRules.h).
+
+Independent [native point units](../src/Engine/MM8/Tests/MM8Executable_ut.cpp) bind all 49 legal starting stat cells
+and cover refunds, inverse purchases, caps, affordability and signed rounding. The
+[creation input controls](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp) replay every legal family and
+stat through their refund and cap ledgers, including a full-cost witness before each cap refusal. They check all
+eight asymmetric one-point-short cases, visible pool text, Clear and unchanged character owners. Otherwise valid
+creation refuses both positive and negative remaining points and requires two optional skills at exactly zero.
+The negative overspend is a declared fixture; its repair uses the actual Minus button. Each of the seven legal
+families enters the first map with its exact independently specified allocation. Two hidden Troll views show cap
+refusal with points remaining and the zero-point ready state. This closes CLASS-03's native point gate; exhaustive
+starting skill/item/spell combinations, imported saves and campaign acceptance remain separate.
 
 ## Binary tables
 

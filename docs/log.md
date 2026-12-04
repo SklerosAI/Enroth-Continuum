@@ -470,3 +470,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 
 - 2026-12-03: MM8 BOOK-06 closes for all original retained beacon owners after focused, nine-view and three-process checks.
   Explicit larger port-session capacity preserves native output limits and declares its required reader capability.
+- 2026-12-03: The regular-suite guard supports serial fresh processes for full game checkpoints, with exact binary-discovered coverage and immutable phase proofs. All 61 policy self-tests pass.

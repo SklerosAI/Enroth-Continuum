@@ -141,8 +141,11 @@ def skip_names(check):
 
 def selection_key(check):
     """Identity of what a selection executes. Reasons and triggers are descriptive and stay out of it."""
-    return json.dumps({'kind': check['kind'], 'title': check.get('title'), 'full': check.get('full') is True,
-                       'filter': check.get('filter'), 'env': check.get('env', {}), 'skips': sorted(skip_names(check))}, sort_keys=True)
+    value = {'kind': check['kind'], 'title': check.get('title'), 'full': check.get('full') is True,
+             'filter': check.get('filter'), 'env': check.get('env', {}), 'skips': sorted(skip_names(check))}
+    if 'shards' in check:
+        value['shards'] = shard_count(check)
+    return json.dumps(value, sort_keys=True)
 
 
 def validate(plan, paths):
@@ -181,6 +184,13 @@ def validate(plan, paths):
             continue
         if not text_field(check, 'reason'):
             errors.append(f'{label}: explain which changed behavior this selection covers')
+        if 'shards' in check:
+            try:
+                shard_count(check)
+            except ValueError as error:
+                errors.append(f'{label}: {error}')
+            if boundary not in ('checkpoint', 'final'):
+                errors.append(f'{label}: shards are allowed only at checkpoint/final boundaries')
         if problems := settings_errors(check, label):
             errors += problems
             continue
@@ -246,7 +256,7 @@ def repo_path(root, raw, known):
         return next((c for c in ('/'.join(parts[k:]) for k in range(len(parts))) if c in known), None)
 
 
-def xml_result(path, expected=(), root=Path('/'), known=frozenset()):
+def xml_result(path, expected=(), root=Path('/'), known=frozenset(), *, allow_no_pass=False):
     """
     Judge a Google Test XML report.
 
@@ -279,7 +289,7 @@ def xml_result(path, expected=(), root=Path('/'), known=frozenset()):
         counts[count] = max(counts[count], len(list(report.iter(tag))))
     unexpected, stale = sorted(set(skipped) - set(expected)), sorted(set(expected) - set(skipped))
     problems = {'failures': counts['failures'], 'errors': counts['errors']} if counts['failures'] or counts['errors'] else {}
-    if not passed:
+    if not passed and not allow_no_pass:
         problems['passed'] = 0
     if max(counts['skipped'], len(list(report.iter('skipped')))) != len(skipped):
         problems['inconsistent skip count'] = counts['skipped']
@@ -290,6 +300,199 @@ def xml_result(path, expected=(), root=Path('/'), known=frozenset()):
     if problems:
         raise ValueError(f'unacceptable Google Test result: {problems}')
     return {'tests': len(passed), 'executed': passed, 'skipped': sorted(skipped), 'skip_locations': locations}
+
+
+def shard_count(check):
+    count = check.get('shards', 1)
+    if 'shards' in check and (type(count) is not int or not 2 <= count <= 64 or
+                              check.get('kind') != 'game' or check.get('full') is not True or check.get('title') not in TITLES):
+        raise ValueError('shards requires a full game selection and an integer from 2 to 64')
+    return count
+
+
+def disabled_case(name):
+    return any(fnmatch.fnmatchcase(part, pattern) for part in name.split('.', 1)
+               for pattern in ('DISABLED_*', '*/DISABLED_*'))
+
+
+def case_names(path, listing=False):
+    names = []
+    for suite in ET.parse(path).getroot().iter('testsuite'):
+        for case in suite.findall('testcase'):
+            name = suite.get('name', '') + '.' + case.get('name', '')
+            if not EXACT_TEST.fullmatch(name):
+                raise ValueError('invalid case in shard evidence: ' + name)
+            if not listing:
+                if disabled_case(name) and case.get('status') == 'notrun' and case.get('result') in (None, 'suppressed'):
+                    continue  # Real GTest XML can retain disabled, nonexecuted cases in an owning shard.
+                if disabled_case(name) or case.get('status') != 'run':
+                    raise ValueError('unexpected disabled or nonexecuted regular case in shard evidence: ' + name)
+            names.append(name)
+    if len(names) != len(set(names)):
+        raise ValueError('duplicate case in shard evidence')
+    return names
+
+
+def discovery_names(path, check):
+    names = []
+    positive, _, negative = effective_filter(check).partition('-')
+    for name in case_names(path, listing=True):
+        if not any(fnmatch.fnmatchcase(name, p) for p in positive.split(':')) or any(
+                fnmatch.fnmatchcase(name, p) for p in negative.split(':') if p):
+            raise ValueError('discovery returned a case outside the full title filter: ' + name)
+        if not disabled_case(name):
+            names.append(name)
+    if len(names) < shard_count(check) or not skip_names(check).issubset(names):
+        raise ValueError('discovery has too few regular cases or omits declared skips')
+    return names
+
+
+def shard_counts(path, check, expected, root, known):
+    names = case_names(path)
+    if names != expected:
+        raise ValueError('shard coverage is incomplete, foreign or assigned to the wrong index')
+    return xml_result(path, skip_names(check).intersection(expected), root, known, allow_no_pass=True)
+
+
+def shard_log(discovery, phases):
+    result = [b'### full game discovery\n', Path(discovery['log']).read_bytes()]
+    for i, phase in enumerate(phases, 1):
+        result += [f'\n### serial shard {i}/{len(phases)}\n'.encode(), Path(phase['log']).read_bytes()]
+    return b''.join(result)
+
+
+def validate_sharded(entry, check, identity, root, known):
+    evidence = entry['sharding']
+    count = shard_count(check)
+    if type(evidence['version']) is not int or evidence['version'] != 1 or evidence['count'] != count or evidence['runtime_identity'] != identity:
+        raise ValueError('incompatible full-game shard evidence')
+
+    def phase(descriptor, kind, index):
+        path = Path(descriptor['receipt'])
+        if file_hash(path) != descriptor['receipt_sha256']:
+            raise ValueError('immutable shard receipt changed')
+        value = json.loads(path.read_text())
+        expected = {'phase_receipt_format': 1, 'kind': kind, 'passed': True, 'returncode': 0,
+                    'shard_index': index, 'shard_count': count, 'runtime_identity': identity,
+                    'source_fingerprint': evidence['source_fingerprint'], 'binary_sha256': entry['binary_sha256'],
+                    'data_metadata': entry['data_metadata'], 'gtest_filter': effective_filter(check)}
+        if type(value.get('phase_receipt_format')) is not int or any(value.get(k) != v for k, v in expected.items()) or selection_key(value['selection']) != selection_key(check):
+            raise ValueError('shard receipt provenance does not match its complete selection')
+        if any(file_hash(Path(value[k])) != value[k + '_sha256'] for k in ('xml', 'log')):
+            raise ValueError('shard XML or log changed')
+        return value
+
+    discovery = phase(evidence['discovery'], 'full-game-discovery', None)
+    names = discovery_names(Path(discovery['xml']), check)
+    if names != evidence['tests'] or names != discovery['tests'] or len(evidence['phases']) != count:
+        raise ValueError('shard discovery or phase count changed')
+    phases, passed, skipped, locations = [], set(), set(), {}
+    for i, descriptor in enumerate(evidence['phases']):
+        value = phase(descriptor, 'full-game-shard', i)
+        expected = names[i::count]
+        counts = shard_counts(Path(value['xml']), check, expected, root, known)
+        if value['expected_tests'] != expected or value['counts'] != counts:
+            raise ValueError('shard case assignment or result changed')
+        phases.append(value)
+        passed.update(counts['executed'])
+        skipped.update(counts['skipped'])
+        locations.update(counts['skip_locations'])
+    if case_names(Path(entry['xml'])) != names or Path(entry['log']).read_bytes() != shard_log(discovery, phases):
+        raise ValueError('aggregate shard XML/log does not match complete discovery and phases')
+    counts = xml_result(Path(entry['xml']), skip_names(check), root, known)
+    expected = {'tests': len(passed), 'executed': [n for n in names if n in passed],
+                'skipped': sorted(skipped), 'skip_locations': locations}
+    if counts != expected:
+        raise ValueError('aggregate shard results do not match phase results')
+    return counts
+
+
+def run_sharded(root, check, args, entry, identity, before, xml, log, fence, known):
+    count = shard_count(check)
+    evidence = {'version': 1, 'count': count, 'runtime_identity': identity, 'source_fingerprint': before, 'phases': []}
+    entry['sharding'] = evidence
+
+    def run_phase(label, kind, index, inspect):
+        phase_xml = xml.with_name(xml.stem + '-' + label + '.xml')
+        phase_log = log.with_name(log.stem + '-' + label + '.log')
+        receipt = xml.with_name(xml.stem + '-' + label + '.json')
+        if any(p.exists() for p in (phase_xml, phase_log, receipt)):
+            raise ValueError('choose unused shard evidence paths')
+        descriptor = {'receipt': str(receipt)}
+        if index is None:
+            evidence['discovery'] = descriptor
+        else:
+            evidence['phases'].append(descriptor)
+        command = command_for(root, check, args.game_binary.resolve(), getattr(args, check['title'] + '_data'), phase_xml)
+        env = child_env(args, check)  # Scrubs all inherited GTEST_* before discovery and every child.
+        if index is None:
+            command.append('--gtest_list_tests')
+        else:
+            env.update(GTEST_TOTAL_SHARDS=str(count), GTEST_SHARD_INDEX=str(index))
+        value = {'phase_receipt_format': 1, 'kind': kind, 'selection': check, 'passed': False,
+                 'shard_count': count, 'shard_index': index, 'runtime_identity': identity, 'source_fingerprint': before,
+                 'binary_sha256': entry['binary_sha256'], 'data_metadata': entry['data_metadata'],
+                 'gtest_filter': effective_filter(check), 'command': command, 'xml': str(phase_xml), 'log': str(phase_log)}
+        try:
+            fence()
+            with phase_log.open('x') as output:
+                result = subprocess.run(command, cwd=root, env=env, stdout=output, stderr=subprocess.STDOUT)
+            value['returncode'] = result.returncode
+            if result.returncode:
+                entry['returncode'] = result.returncode
+            fence()
+            if result.returncode:
+                raise ValueError(f'{label} failed. See {phase_log}')
+            value.update(inspect(phase_xml))
+            value['passed'] = True
+        except (ValueError, OSError, ET.ParseError) as error:
+            value['error'] = str(error)
+            raise
+        finally:
+            for key, path in (('xml', phase_xml), ('log', phase_log)):
+                if path.is_file():
+                    value[key + '_sha256'] = file_hash(path)
+            with receipt.open('x') as output:
+                output.write(json.dumps(value, indent=2) + '\n')
+            descriptor['receipt_sha256'] = file_hash(receipt)
+        return value
+
+    discovery = run_phase('discovery', 'full-game-discovery', None,
+                          lambda path: {'tests': discovery_names(path, check)})
+    names = evidence['tests'] = discovery['tests']
+    phases = []
+    for i in range(count):
+        expected = names[i::count]
+        phases.append(run_phase(f'shard-{i + 1}', 'full-game-shard', i,
+                                lambda path, expected=expected: {'expected_tests': expected,
+                                    'counts': shard_counts(path, check, expected, root, known)}))
+    # Reconstruct the complete regular-case XML in the original registration order, preserving each actual testcase.
+    cases = {}
+    for phase in phases:
+        for suite in ET.parse(phase['xml']).getroot().iter('testsuite'):
+            for case in suite.findall('testcase'):
+                name = suite.get('name') + '.' + case.get('name')
+                if name in names:
+                    cases[name] = case
+    aggregate, suites = ET.Element('testsuites', tests=str(len(names)), failures='0', errors='0',
+                                        skipped=str(len(skip_names(check))), disabled='0'), {}
+    for name in names:
+        suite_name = name.split('.', 1)[0]
+        if suite_name not in suites:
+            suites[suite_name] = ET.SubElement(aggregate, 'testsuite', name=suite_name)
+        suites[suite_name].append(cases[name])
+    for suite in aggregate:
+        suite.set('tests', str(len(suite)))
+        suite.set('failures', '0')
+        suite.set('errors', '0')
+        suite.set('skipped', str(sum(c.find('skipped') is not None or c.get('result') == 'skipped' for c in suite)))
+    with xml.open('xb') as output:
+        ET.ElementTree(aggregate).write(output, encoding='utf-8', xml_declaration=True)
+    with log.open('xb') as output:
+        output.write(shard_log(discovery, phases))
+    fence()
+    entry['returncode'] = 0
+    return validate_sharded(entry, check, identity, root, known)
 
 
 def file_hash(path):
@@ -374,7 +577,7 @@ def reuse(donors, check, binary_digest, identity, data, root, known=frozenset())
             try:
                 if selection_key(old['selection']) != selection_key(check):
                     continue
-            except (KeyError, TypeError, AttributeError):
+            except (KeyError, TypeError, AttributeError, ValueError):
                 refusals.append(f'{label} has a malformed selection')
                 continue
             if old.get('passed') is not True:
@@ -392,13 +595,19 @@ def reuse(donors, check, binary_digest, identity, data, root, known=frozenset())
                     if file_hash(Path(old['xml'])) != old['xml_sha256'] or file_hash(Path(old['log'])) != old['log_sha256']:
                         raise ValueError('its XML or log changed after the run')
                     counts = xml_result(Path(old['xml']), skip_names(check), root, known)
+                    if 'shards' in check:
+                        if validate_sharded(old, check, identity, root, known) != counts:
+                            raise ValueError('sharded aggregate counts changed')
+                    elif 'sharding' in old:
+                        raise ValueError('unexpected sharding in unsharded evidence')
                     require_named(check, counts['executed'])
-                except (KeyError, TypeError, OSError, ValueError, ET.ParseError) as error:
+                except (KeyError, TypeError, AttributeError, OSError, ValueError, ET.ParseError) as error:
                     refusals.append(f'{label} evidence is invalid: {error}')
                     continue
                 return {'reused_from': {'receipt': str(source), 'receipt_sha256': digest, 'check': j + 1}, 'xml': old['xml'],
                         'gtest_filter': old['gtest_filter'],
-                        'log': old['log'], 'xml_sha256': old['xml_sha256'], 'log_sha256': old['log_sha256'], 'counts': counts}, refusals
+                        'log': old['log'], 'xml_sha256': old['xml_sha256'], 'log_sha256': old['log_sha256'], 'counts': counts,
+                        **({'sharding': old['sharding']} if 'shards' in check else {})}, refusals
     return None, refusals
 
 
@@ -453,12 +662,18 @@ def run_checks(root, plan, args, before, paths=(), donor_paths=()):
                 raise ValueError('choose unused XML/log paths for this receipt')
             command = command_for(root, check, binary, data, xml)
             entry.update(log=str(log), xml=str(xml))
-            with log.open('x') as output:
-                result = subprocess.run(command, cwd=root, env=child_env(args, check), stdout=output, stderr=subprocess.STDOUT)
-            entry['returncode'] = result.returncode
-            if result.returncode:
-                raise ValueError(f'check {i + 1} failed. See {log}')
-            entry['counts'] = xml_result(xml, skip_names(check), root, known)
+            if 'shards' in check:
+                if plan['boundary'] not in ('checkpoint', 'final'):
+                    raise ValueError('shards are allowed only at checkpoint/final boundaries')
+                entry['counts'] = run_sharded(root, check, args, entry, report['runtime_identity'], before,
+                                              xml, log, fence, known)
+            else:
+                with log.open('x') as output:
+                    result = subprocess.run(command, cwd=root, env=child_env(args, check), stdout=output, stderr=subprocess.STDOUT)
+                entry['returncode'] = result.returncode
+                if result.returncode:
+                    raise ValueError(f'check {i + 1} failed. See {log}')
+                entry['counts'] = xml_result(xml, skip_names(check), root, known)
             entry.update(xml_sha256=file_hash(xml), log_sha256=file_hash(log))
             require_named(check, entry['counts']['executed'])
             fence()

@@ -2,6 +2,7 @@
 """Exercise policy refusals and receipt handling without game data or a build."""
 
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -625,6 +626,251 @@ class EvidenceTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('full suites are forbidden', result.stderr)
         self.assertFalse(receipt.exists())
+
+
+class SerialShardTests(unittest.TestCase):
+    # Reuse the ordinary temporary Git repository, not the implementation's shard helpers.
+    def setUp(self):
+        EvidenceTests.setUp(self)
+        self.fixture_file = self.root / 'test/Bin/GameTest/GameTests_MM8SerialShardFixture.cpp'
+        self.fixture_file.parent.mkdir(parents=True)
+        self.fixture_file.write_text('// Independent fake-binary inventory.\n')
+        subprocess.run(['git', '-C', str(self.root), 'add', '.'], check=True)
+        subprocess.run(['git', '-C', str(self.root), '-c', 'user.name=Policy Test', '-c', 'user.email=policy@example.invalid',
+                        '-c', 'commit.gpgsign=false', 'commit', '-qm', 'shard fixture'], check=True)
+        self.args = EvidenceTests.args(self)
+        self.control = Path(self.temp.name) / 'stub-control.json'
+        self.trace = Path(self.temp.name) / 'stub-calls.jsonl'
+        self.control.write_text('{}')
+        script = r'''
+import json
+import os
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+home = Path(__file__).parent
+control = json.loads((home / 'stub-control.json').read_text())
+listing = '--gtest_list_tests' in sys.argv
+is_game = '--game' in sys.argv
+index = int(os.environ['GTEST_SHARD_INDEX']) if 'GTEST_SHARD_INDEX' in os.environ else None
+count = int(os.environ['GTEST_TOTAL_SHARDS']) if 'GTEST_TOTAL_SHARDS' in os.environ else None
+call = {'listing': listing, 'game': is_game, 'index': index, 'count': count,
+        'gtest_env': {k: v for k, v in os.environ.items() if k.startswith('GTEST_')}, 'argv': sys.argv[1:]}
+with (home / 'stub-calls.jsonl').open('a') as output:
+    output.write(json.dumps(call) + '\n')
+xml = Path(next(a.split('xml:', 1)[1] for a in sys.argv if a.startswith('--gtest_output=')))
+mode = control.get('mode', '')
+if is_game and not listing and index == 1 and mode == 'child-fails':
+    sys.exit(7)
+# Literal inventory and partitions are independent of policy.discovery_names/shard_counts.
+regular = ['First', 'Second', 'Gated', 'Fourth', 'Fifth', 'GatedAgain']
+partitions = {0: ['First', 'Fourth'], 1: ['Second', 'Fifth'], 2: ['Gated', 'GatedAgain']}
+if not is_game:
+    selected = ['UnitInput']
+    suite_name = 'PolicyUnitFixture'
+elif listing:
+    selected = regular + ['DISABLED_Render/0']
+    suite_name = 'MM8SerialShard'
+    if mode == 'duplicate-discovery':
+        selected.append('First')
+else:
+    if index is not None and count != 3:
+        sys.exit(8)
+    selected = list(regular if index is None else partitions[index])
+    suite_name = 'MM8SerialShard'
+    if index == 0 and mode == 'duplicate-case':
+        selected.append('First')
+    if index == 1 and mode == 'missing-case':
+        selected.remove('Fifth')
+    if index == 1 and mode == 'wrong-index':
+        selected = ['First', 'Fourth']
+    if index == 0 and mode == 'reordered-cases':
+        selected.reverse()
+# Native runtime XML can retain disabled suppressed nodes on their assigned shard.
+if is_game and not listing and index in (None, 0):
+    selected.append('DISABLED_Render/0')
+report = ET.Element('testsuites', tests='999')  # A list XML root count includes other registered titles in real GTest.
+suite = ET.SubElement(report, 'testsuite', name=suite_name, tests=str(len(selected)), failures='0', errors='0', skipped='0')
+skips = 0
+for name in selected:
+    attrs = {'name': name, 'file': @SOURCE@, 'line': '1'}
+    if not listing:
+        disabled = name.startswith('DISABLED_')
+        attrs.update(status='notrun' if disabled else 'run', result='suppressed' if disabled else 'completed')
+        if mode == 'regular-notrun' and index == 0 and name == 'First':
+            attrs.update(status='notrun', result='suppressed')
+        if mode == 'disabled-runs' and disabled:
+            attrs.update(status='run', result='completed')
+    case = ET.SubElement(suite, 'testcase', **attrs)
+    if not listing and name in ('Gated', 'GatedAgain'):
+        case.set('result', 'skipped')
+        ET.SubElement(case, 'skipped', message=@SOURCE@ + ':1\nNeeds fixture option')
+        skips += 1
+suite.set('skipped', str(skips))
+if is_game and (listing or index in (None, 0)):
+    other = ET.SubElement(report, 'testsuite', name='MM8SerialShard/DISABLED_Hidden', tests='1', failures='0', errors='0', skipped='0')
+    attrs = {'name': 'Capture', 'file': @SOURCE@, 'line': '1'}
+    if not listing:
+        attrs.update(status='notrun', result='suppressed')
+    ET.SubElement(other, 'testcase', **attrs)
+ET.ElementTree(report).write(xml, encoding='utf-8', xml_declaration=True)
+'''.replace('@SOURCE@', repr(str(self.fixture_file)))
+        self.args.game_binary.write_text('#!' + sys.executable + '\n' + script)
+        self.args.game_binary.chmod(0o700)
+        self.regular = ['MM8SerialShard.' + n for n in ('First', 'Second', 'Gated', 'Fourth', 'Fifth', 'GatedAgain')]
+        self.skips = ['MM8SerialShard.Gated', 'MM8SerialShard.GatedAgain']
+
+    def shard_plan(self):
+        value = plan()
+        value.update(boundary='checkpoint', reason='Bound full regular-suite process retention', checks=[
+            {'kind': 'unit', 'full': True, 'reason': 'Integration units'},
+            dict(game('mm8', full=True), shards=3, expected_skips=[
+                {'test': n, 'reason': 'Fixture option intentionally disabled', 'trigger': 'Enable fixture option'} for n in self.skips])])
+        return value
+
+    def calls(self):
+        return [json.loads(line) for line in self.trace.read_text().splitlines()] if self.trace.exists() else []
+
+    def run_round(self, name, value=None, donors=()):
+        self.args.receipt = Path(self.temp.name) / (name + '.json')
+        policy.run_checks(self.root, value or self.shard_plan(), self.args, policy.fingerprint(self.root, 'HEAD'), (), donors)
+        return json.loads(self.args.receipt.read_text())
+
+    def test_valid_full_game_sharding_is_only_a_checkpoint_or_final_option(self):
+        value = self.shard_plan()
+        paths = ['src/Engine/MM8/MM8Menu.cpp']
+        self.assertEqual(policy.validate(value, paths)[0], [])
+        value['boundary'] = 'final'
+        self.assertEqual(policy.validate(value, paths)[0], [])
+        bad = [True, False, 0, 1, -1, 65, 3.0, '3', None]
+        for count in bad:
+            with self.subTest(shards=count):
+                value = self.shard_plan()
+                value['checks'][1]['shards'] = count
+                self.assertTrue(policy.validate(value, paths)[0])
+        for case in ('focused', 'unit', 'batch'):
+            with self.subTest(selection=case):
+                value = self.shard_plan()
+                if case == 'focused':
+                    value['checks'][1].pop('full')
+                    value['checks'][1].pop('expected_skips')
+                    value['checks'][1]['filter'] = 'MM8SerialShard.*'
+                elif case == 'unit':
+                    value['checks'][0]['shards'] = 3
+                else:
+                    value['boundary'] = 'batch'
+                self.assertTrue(policy.validate(value, paths)[0])
+
+    def test_discovery_and_three_serial_children_cover_exact_regular_inventory(self):
+        with patch.dict('os.environ', {'GTEST_TOTAL_SHARDS': '91', 'GTEST_SHARD_INDEX': '90', 'GTEST_SHUFFLE': '1',
+                                     'GTEST_ALSO_RUN_DISABLED_TESTS': '1', 'GTEST_FILTER': 'Wrong.*'}):
+            receipt = self.run_round('positive')
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(receipt['verdict'], 'passed-with-declared-conditional-skips')
+        entry = receipt['checks'][1]
+        self.assertEqual(entry['counts']['tests'], 4)
+        self.assertEqual(entry['counts']['executed'], [self.regular[i] for i in (0, 1, 3, 4)])
+        self.assertEqual(entry['counts']['skipped'], self.skips)
+        self.assertEqual([s['test'] for s in receipt['deferred']], self.skips)
+        self.assertEqual(entry['sharding']['tests'], self.regular)
+        calls = self.calls()
+        self.assertEqual([(c['game'], c['listing'], c['index'], c['count']) for c in calls],
+                         [(False, False, None, None), (True, True, None, None),
+                          (True, False, 0, 3), (True, False, 1, 3), (True, False, 2, 3)])
+        for c in calls:
+            self.assertNotIn('GTEST_SHUFFLE', c['gtest_env'])
+            self.assertIn('--gtest_repeat=1', c['argv'])
+            self.assertIn('--gtest_also_run_disabled_tests=0', c['argv'])
+        assignments = [['MM8SerialShard.First', 'MM8SerialShard.Fourth'],
+                       ['MM8SerialShard.Second', 'MM8SerialShard.Fifth'], self.skips]
+        for descriptor, expected in zip(entry['sharding']['phases'], assignments):
+            phase = json.loads(Path(descriptor['receipt']).read_text())
+            self.assertTrue(phase['passed'])
+            self.assertEqual(phase['expected_tests'], expected)
+        last = json.loads(Path(entry['sharding']['phases'][2]['receipt']).read_text())
+        self.assertEqual(last['counts']['tests'], 0)  # All-skipped phase is valid only in this complete selection.
+        self.assertEqual(last['counts']['skipped'], self.skips)
+
+    def test_bad_discovery_or_child_output_never_accepts_partial_coverage(self):
+        for mode in ('duplicate-discovery', 'duplicate-case', 'missing-case', 'wrong-index',
+                     'regular-notrun', 'disabled-runs', 'child-fails', 'reordered-cases'):
+            with self.subTest(mode=mode):
+                self.control.write_text(json.dumps({'mode': mode}))
+                with self.assertRaises(ValueError):
+                    self.run_round('bad-' + mode)
+                receipt = json.loads(self.args.receipt.read_text())
+                self.assertFalse(receipt['passed'])
+                self.assertFalse(receipt['checks'][1]['passed'])
+                self.assertTrue(receipt['checks'][0]['passed'])
+
+    def test_complete_sharded_receipt_reuses_every_phase_without_relaunch(self):
+        self.run_round('donor')
+        donor = self.args.receipt
+        before = len(self.calls())
+        receipt = self.run_round('reused', donors=[donor])
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(len(self.calls()), before)
+        self.assertIn('reused_from', receipt['checks'][0])
+        self.assertIn('reused_from', receipt['checks'][1])
+        self.assertEqual(receipt['checks'][1]['sharding']['tests'], self.regular)
+
+    def test_changed_phase_proof_refuses_donation_but_keeps_unchanged_unit_evidence(self):
+        self.run_round('donor')
+        donor = self.args.receipt
+        proof = json.loads(donor.read_text())
+        descriptor = proof['checks'][1]['sharding']['phases'][0]
+        phase_path = Path(descriptor['receipt'])
+        phase_path.write_text(phase_path.read_text() + ' ')
+        before = len(self.calls())
+        receipt = self.run_round('phase-hash-changed', donors=[donor])
+        self.assertTrue(receipt['passed'])
+        self.assertIn('reused_from', receipt['checks'][0])
+        self.assertNotIn('reused_from', receipt['checks'][1])
+        self.assertEqual(len(self.calls()) - before, 4)
+
+        # Even consistently rehashed metadata must still match the independent manifest/assignment.
+        phase = json.loads(phase_path.read_text())
+        phase['expected_tests'] = ['MM8SerialShard.Second', 'MM8SerialShard.Fifth']
+        phase_path.write_text(json.dumps(phase))
+        descriptor['receipt_sha256'] = hashlib.sha256(phase_path.read_bytes()).hexdigest()
+        donor.write_text(json.dumps(proof))
+        before = len(self.calls())
+        receipt = self.run_round('phase-assignment-changed', donors=[donor])
+        self.assertTrue(receipt['passed'])
+        self.assertIn('reused_from', receipt['checks'][0])
+        self.assertNotIn('reused_from', receipt['checks'][1])
+        self.assertEqual(len(self.calls()) - before, 4)
+
+    def test_failed_aggregate_and_standalone_phase_cannot_donate_partial_game_passes(self):
+        self.control.write_text(json.dumps({'mode': 'child-fails'}))
+        with self.assertRaises(ValueError):
+            self.run_round('failed')
+        donor = self.args.receipt
+        proof = json.loads(donor.read_text())
+        phase = Path(proof['checks'][1]['sharding']['phases'][0]['receipt'])
+        self.control.write_text('{}')
+        before = len(self.calls())
+        receipt = self.run_round('restart', donors=[donor])
+        self.assertTrue(receipt['passed'])
+        self.assertIn('reused_from', receipt['checks'][0])
+        self.assertNotIn('reused_from', receipt['checks'][1])
+        self.assertEqual(len(self.calls()) - before, 4)
+        with self.assertRaises(ValueError):
+            self.run_round('phase-only-donor', donors=[phase])
+
+    def test_existing_unsharded_receipts_stay_reusable_without_discovery(self):
+        value = self.shard_plan()
+        value['checks'][1].pop('shards')
+        receipt = self.run_round('unsharded-donor', value)
+        donor = self.args.receipt
+        self.assertNotIn('sharding', receipt['checks'][1])
+        before = len(self.calls())
+        receipt = self.run_round('unsharded-resume', value, [donor])
+        self.assertTrue(receipt['passed'])
+        self.assertEqual(len(self.calls()), before)
+        self.assertIn('reused_from', receipt['checks'][1])
+        self.assertFalse(any(c['listing'] for c in self.calls()))
 
 
 if __name__ == '__main__':

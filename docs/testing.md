@@ -113,6 +113,24 @@ batch with `early_reason`. At `boundary: "final"`, the guard also requires full 
 suites. Full selections use `full: true` instead of `filter`.
 Every selection needs a behavior-specific `reason`. No fixed MM6/MM7 test count or percentage replaces this review.
 
+A full **game** selection at a `checkpoint` or `final` boundary may set `shards` to an integer from 2 through 64.
+The guard runs fresh processes **serially**, with the same binary, full title filter, data and settings. Unit checks,
+focused selections and batch boundaries cannot request shards. For example, a check inside a checkpoint plan can be:
+
+```json
+{"kind": "game", "title": "mm6", "full": true, "shards": 4,
+ "reason": "Full MM6 regular coverage in serial fresh processes"}
+```
+
+Before starting the engine, the guard discovers the selected tests through an unsharded machine-readable XML list
+from that binary. It excludes disabled cases and preserves registration order for Google Test's native partitions.
+Each shard must run its exact partition. Their disjoint union must cover every discovered regular case exactly once,
+with no missing, duplicate or foreign cases. The aggregate skipped set must match `expected_skips` under the same
+rules above. Discovery, every shard and the aggregate retain their proof files and hashes, with source, binary and
+data fences around each phase. A failed or interrupted shard leaves incomplete evidence and cannot pass the full
+selection. Receipts identify this as full regular coverage across fresh processes. It does not establish one
+long-lived process, a campaign chain or installed acceptance, and it does not change the cadence or resource floors.
+
 ```sh
 python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json"
 python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.json" --run \
@@ -120,7 +138,8 @@ python3 -B tools/test_policy.py --plan "$ENROTH_ARTIFACT_ROOT/test-policy/plan.j
 ```
 
 Validation alone launches nothing. `--run` runs checks serially, with explicit filters, no inherited Google Test
-sharding and the standard headless/RAM-only game admission. Supply title data through `--mm6-data`, `--mm7-data`,
+sharding and the standard headless/RAM-only game admission. Only the guard supplies native shard settings for an
+explicit `shards` selection. Supply title data through `--mm6-data`, `--mm7-data`,
 `--mm8-data` or their usual environment variables. Use the SSD wrapper and tool environment on the owner's Mac.
 Receipts and XML/log output stay outside public source or in an ignored private directory.
 
@@ -144,6 +163,9 @@ current runtime source identity and data metadata, and its XML and log still hav
 pass under the current rules. The runtime source identity covers tracked and untracked files as Git would commit
 them, except `docs/`, Markdown files and the guard itself, so committing tested content or editing documentation
 keeps evidence. Anything else runs fresh and the reason is printed. Receipts written before this format are refused.
+For a sharded result, reuse also revalidates the complete ordered discovery inventory and every shard's phase
+metadata, XML and log against their recorded hashes and coverage. Top-level aggregate
+counts alone cannot be reused as proof.
 The new receipt names the receipt and entry each reused result came from. Reuse never changes what the plan must
 cover, so a missing or failing selection still fails the round. The checks catch stale and inconsistent receipts,
 but a receipt and its XML rewritten together consistently would pass, because receipts carry no signature.

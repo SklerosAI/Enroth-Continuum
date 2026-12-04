@@ -124,6 +124,9 @@ covers the claim. An evidence-only closure still requires checking every accepta
    reorder, dismiss and rehire, and do not replace native owners with active-slot indices.
 3. Use actual input for create, recruit, equip/loot, fight/cast, one service, one travel leg, ordinary save, fresh load
    and continued action. Use currently supported clean save states. Do not wait for every catalogue or import fixture.
+   The [first composed journey](mm8-status.md#first-composed-input-journey) now supplies a bounded starter-equipment,
+   sale, native recruitment, learned-cast, ranged-hit and same-map portal trajectory through ordinary file continuation.
+   Extend it into the regional contracts below rather than replaying unchanged input owners.
 
 This short journey detects integration mistakes early. It supplements independent contract tests rather than
 replacing them. Record assertions at transaction boundaries so one late failure does not erase earlier diagnostics.

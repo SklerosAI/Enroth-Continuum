@@ -150,6 +150,10 @@ regular GAME child processes, including discovery and native shards. It does not
 or selection. UNIT selections run exclusively. Checks containing the required MM7 baseline finish before other
 game workers start. Scheduling changes neither required coverage nor the regression cadence above.
 
+An exclusive UNIT job may fork its own death-test helper. The current owner-local checkpoint wrapper retains all
+descendant RSS and whole-group cleanup while counting scheduled test roots separately. It refuses nested GAME jobs,
+unresolved unit ancestry and overlap between a UNIT root and another scheduled test root.
+
 On POSIX hosts, the guard holds a nonblocking regular-coordinator lock in the common Git directory, shared across
 worktrees. The owner's wrapper also holds the existing build and game locks for the whole round. Children inherit
 the guard's process group so group pause, resume and termination reach every worker. Do not run multiple independent

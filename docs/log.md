@@ -497,3 +497,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   coverage, with shared journey priorities and guarded compute reuse. No implementation or coverage closure.
 - 2026-12-04: Resolved native MM8 chest-choice carry with causal RNG witnesses, finite gold/count/range controls,
   affected fresh-process chest continuation and hidden visual review. Full ITEM-13 and campaign acceptance remain open.
+- 2026-12-04: Verified MM8's first bounded input journey through creation, native recruitment, equipment, service,
+  casting, ranged combat, portal travel and fresh-process save continuation, with full unit/MM7/MM8 regular backstops.

@@ -148,6 +148,10 @@ static constexpr std::string_view mm8ChestProfileWriteFilter = "MM8ChestProfile.
 static constexpr std::array<std::string_view, 3> mm8ChestProfileFilters = {
     mm8ChestProfileWriteFilter, "MM8ChestProfile.DISABLED_ContinueProfile", "MM8ChestProfile.DISABLED_VerifyRetainedProfile",
 };
+static constexpr std::string_view mm8JourneyProfileWriteFilter = "MM8JourneyProfile.DISABLED_WriteProfile";
+static constexpr std::array<std::string_view, 3> mm8JourneyProfileFilters = {
+    mm8JourneyProfileWriteFilter, "MM8JourneyProfile.DISABLED_ContinueProfile", "MM8JourneyProfile.DISABLED_VerifyRetainedProfile",
+};
 static constexpr std::string_view mm8EnvironmentProfileWriteFilter = "MM8EnvironmentEventsProfile.DISABLED_WriteProfile";
 static constexpr std::string_view mm8EnvironmentProfileCaptureFilter = "MM8EnvironmentEventsProfile.DISABLED_CaptureRetainedProfile";
 static constexpr std::array<std::string_view, 4> mm8EnvironmentProfileFilters = {
@@ -389,6 +393,7 @@ bool isOffscreenCaptureFilter(GameTitle title, std::string_view filter) {
                filter == "MM8Training.DISABLED_TrainingCapture" ||
                filter == "MM8Shops.DISABLED_ArtifactServiceCapture" ||
                filter == "MM8ChestTransactions.DISABLED_CaptureNativeChest" ||
+               filter == "MM8JourneyProfile.DISABLED_CaptureRecruitedInventory" ||
                filter == mm8PartyDeathProfileCaptureFilter ||
                filter == mm8MagicGuildProfileCaptureFilter ||
                filter == mm8EnvironmentProfileCaptureFilter ||
@@ -735,8 +740,10 @@ int platformMain(int argc, char **argv) {
             filter == mm8MinotaurProfileWriteFilter || filter == mm8VampireProfileWriteFilter || filter == mm8DragonProfileWriteFilter || filter == mm8KnightRelocationProfileWriteFilter ||
             filter == mm8LichPackProfileWriteFilter || filter == mm8StartingClassProfileWriteFilter || filter == mm8DarkElfProfileWriteFilter || filter == mm8AppearanceProfileWriteFilter ||
             filter == mm8PartyDeathProfileWriteFilter || filter == mm8PartyDeathLethalFrameFilter || filter == mm8MagicGuildProfileWriteFilter ||
-            filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter;
+            filter == mm8BankTempleProfileWriteFilter || filter == mm8ChestProfileWriteFilter || filter == mm8EnvironmentProfileWriteFilter ||
+            filter == mm8JourneyProfileWriteFilter;
         const bool hasMm8ProfileGate = mm8ProfileWriter || std::ranges::contains(mm8ShopProfileFilters, filter) ||
+            std::ranges::contains(mm8JourneyProfileFilters, filter) ||
             std::ranges::contains(mm8PartyDeathProfileFilters, filter) || std::ranges::contains(mm8MagicGuildProfileFilters, filter) ||
             std::ranges::contains(mm8BankTempleProfileFilters, filter) || std::ranges::contains(mm8ChestProfileFilters, filter) || std::ranges::contains(mm8EnvironmentProfileFilters, filter) ||
             filter == mm8BorderProfileReadFilter ||

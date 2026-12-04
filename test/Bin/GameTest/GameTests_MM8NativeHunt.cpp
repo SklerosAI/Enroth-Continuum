@@ -15,6 +15,7 @@
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Objects/Actor.h"
 #include "GUI/UI/ItemGrid.h"
+#include "GUI/UI/UISpell.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Utility/ScopeGuard.h"
 
@@ -98,6 +99,24 @@ static void deliveryPartyBounty(EngineController &game, const std::function<void
     }
     ASSERT_EQ(pParty->mm8BountyBoards[0].target, monster);
     game.goToGame();
+    // Prepare through the recruited Cleric's actual spellbook, before placing the party at the native encounter.
+    ASSERT_TRUE(pParty->pCharacters[1].knowsSpell(SPELL_SPIRIT_BLESS));
+    int blessingManaSpent = 0;
+    for (int slot = 0; slot < 2; ++slot) {
+        for (int frame = 0; frame < 1000 && pParty->pCharacters[1].timeToRecovery > 0_ticks; ++frame)
+            game.tick();
+        ASSERT_EQ(pParty->pCharacters[1].timeToRecovery, 0_ticks);
+        const int mana = pParty->pCharacters[1].mana;
+        game.castSpell(1, SPELL_SPIRIT_BLESS);
+        game.tick();
+        ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+        game.pressAndReleaseKey(slot == 0 ? PlatformKey::KEY_DIGIT_1 : PlatformKey::KEY_DIGIT_2);
+        game.tick(2);
+        ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+        ASSERT_TRUE(pParty->pCharacters[slot].pCharacterBuffs[CHARACTER_BUFF_BLESS].Active());
+        EXPECT_LT(pParty->pCharacters[1].mana, mana);
+        blessingManaSpent += mana - pParty->pCharacters[1].mana;
+    }
     bool visible = false;
     for (const Vec3f offset : {Vec3f(-240, 0, 0), Vec3f(0, -240, 0), Vec3f(240, 0, 0), Vec3f(0, 240, 0)}) {
         const int yaw = std::lround(std::atan2(-offset.y, -offset.x) * 180 / std::numbers::pi);
@@ -166,6 +185,7 @@ static void deliveryPartyBounty(EngineController &game, const std::function<void
     ::testing::Test::RecordProperty("aimFailures", aimFailures);
     ::testing::Test::RecordProperty("lowestTargetHP", lowestHP);
     ::testing::Test::RecordProperty("longestDistance", longestDistance);
+    ::testing::Test::RecordProperty("blessingManaSpent", blessingManaSpent);
     ::testing::Test::RecordProperty("endMap", std::to_underlying(engine->_currentLoadedMapId));
     ::testing::Test::RecordProperty("endScreen", std::to_underlying(current_screen_type));
     if (pParty) {

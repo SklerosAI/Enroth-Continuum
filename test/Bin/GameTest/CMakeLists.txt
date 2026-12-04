@@ -102,6 +102,7 @@ set(GAME_TEST_MAIN_SOURCES
         GameTests_MM8ItemWire.cpp
         GameTests_MM8ChestTransactions.cpp
         GameTests_MM8ChestProfile.cpp
+        GameTests_MM8JourneyProfile.cpp
         GameTests_MM8ItemLifecycle.cpp
         GameTests_MM8ItemProducers.cpp
         GameTests_MM8ItemUse.cpp

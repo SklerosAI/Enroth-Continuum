@@ -6,7 +6,7 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 ## Completion accounting
 
-At the December 4, 2026 chest-carry checkpoint, verified requirement closure is 55 of 444 active delivery rows
+At the December 4, 2026 input-journey checkpoint, verified requirement closure is 55 of 444 active delivery rows
 (12.4 percent). Detailed GrayFace closure is 4 of 189 rows. Together they give 59 of 633 rows (9.3 percent).
 These denominators exclude fifteen separately checked foundation rows and eleven explicitly deferred future rows.
 The former main-checklist convention includes foundations and gives 70 of 459 rows (15.3 percent).
@@ -97,6 +97,32 @@ reason for each state change. Split or merge systems only with an explicit denom
 | SYS-56 | [Custom portrait/armor override delivery](../src/Engine/MM8/MM8AppearanceManifest.cpp) | P |
 | SYS-57 | [Three Rings/Warlord reward port](../src/Engine/Mods/ArcomageArtifacts.cpp) | I |
 | SYS-58 | [Atlas/current helper packaging/diagnostics](../launcher/GameBuild.swift) | P |
+
+## First composed input journey
+
+An ordinary-input Dagger Wound journey creates a Knight with a legal Bow choice, equips native starter items,
+sells a spare weapon, completes the original delivery and recruits its Cleric. The Cleric casts known First Aid.
+The party walks onto both native portal plates and lands an attributed ranged hit on a visible native pirate.
+The journey injects no roster, quest, inventory, actor, health, skill or RNG state and permits no party defeat.
+
+Three fresh processes exercise ordinary manual Save, menu Load, continued movement and portal travel, a first
+quicksave, then retained primary/quicksave loading. Assertions compare retained roster identities, physical inventory
+owners and equipment, base attributes, skills, known spells, money, food and quest state. Loaded active health and
+mana agree with the staged save. Continuation preserves the primary bytes, and final verification preserves both slots.
+The distinct inventory and native bounty victory/reward captures are visually inspected. Scoped style and changed-line
+static analysis pass.
+
+The composed checkpoint passes 2,003 units, all 645 regular MM8 cases and 799 enabled MM7 cases. MM7's default
+selection has exactly 42 declared opt-in skips, and the neighboring chest-reroll case passes separately when enabled.
+Other opt-in controls remain deferred until their owning runtime/visual consumers change or a final configured-mod
+candidate requires them. MM6 follows its separate chest dispatch and unchanged non-MM8 test admission. Its game suite
+is outside this batch's reachability. The next broad checkpoint follows regional/world/save integration or a final candidate.
+
+This establishes the first bounded input/save trajectory. It uses starter equipment and sale, a learned spell,
+one ranged hit and same-map portal travel. Additional loot acquisition, dungeon and parked-map continuation,
+regional clocks/services/progression, native imports, full campaign and installed Mac acceptance remain open.
+No additional whole-delivery row closes from this composed witness. See
+[the journey](../test/Bin/GameTest/GameTests_MM8JourneyProfile.cpp) and [validation order](mm8-validation-plan.md).
 
 ## Arcomage source adapter
 
@@ -1986,17 +2012,18 @@ no callback headers in their functions, no local retargets to those functions an
 houses. Scripted NPC topics use the separate global bank. The compatibility board owners remain preserved.
 
 A further input control completes the original starting-map delivery quest, recruits its native Cleric and equips
-the protagonist's granted weapon and armor through Inventory. The prepared party defeats an original hostile
-actor with ordinary attack input, native equipment, unchanged stats and skills, and damage enabled. Both occupied
+the protagonist's granted weapon and armor through Inventory. The Cleric prepares both members with its known
+Bless through spellbook and character-target input. The prepared party defeats an original hostile actor with ordinary
+attack input, native equipment, unchanged base attributes and skills, and damage enabled. Both occupied
 members gain experience and receive the bounty award; an inactive roster record does not. The native reward and
 bounty total update once, and a repeat provider visit pays nothing further. No party death occurs. The offer RNG,
 door/party placements and camera views are explicit fixtures; actors are neither moved nor softened. Wider target
 selection, walked acquisition/travel and complete service/campaign acceptance remain open. Earlier exploratory
 solo and crowded-group failures do not establish a combat-balance defect. No combat balance was changed.
 
-The normal-party follow-up passes 447 regular MM8 tests without skips, three inspected hidden captures, style and
+The earlier normal-party checkpoint passed 447 regular MM8 tests without skips, three inspected hidden captures, style and
 changed-line clang-tidy. The preceding calendar/route checkpoint passed 1,951 units and 446 regular MM8 tests;
-unit and shared-title checks were not repeated for this test-only follow-up. The earlier hunt/persistence
+unit and shared-title checks were not repeated for that earlier test-only follow-up. The earlier hunt/persistence
 checkpoint passed eight MM7 controls, 32 MM6 controls, the four profile phases and eight CLI refusal checks.
 Creation's focused input checks and native captures pass, while the owner's reported alignment still needs
 comparison against the observed build and display. Installed apps and live profiles are unchanged.
@@ -2033,6 +2060,9 @@ changes, natural acquisition and complete campaign acceptance remain open. Origi
 See [shop controls](../test/Bin/GameTest/GameTests_MM8Shops.cpp).
 
 ## Source
+
+- [Composed input and ordinary-file journey](../test/Bin/GameTest/GameTests_MM8JourneyProfile.cpp),
+  [exact profile/capture admission](../test/Bin/GameTest/GameTestMain.cpp)
 
 - [Native transition rules](../src/Engine/MM8/MM8TransitionRules.h),
   [transition UI](../src/GUI/UI/UITransition.cpp), [script placement](../src/Engine/Evt/EvtInterpreter.cpp),

@@ -2,6 +2,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Application/GameConfig.h"
 
@@ -51,12 +52,7 @@ static void createProtagonist(EngineController &game) {
 }
 
 static void dismissIntroductoryConversation(EngineController &game) {
-    for (int step = 0; step < 30 && current_screen_type == SCREEN_GAME; ++step)
-        game.tick(); // The introductory conversation opens a moment after the party arrives.
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 }
 
 GAME_TEST(MM8Presentation, TopBarQuickReferenceButton) {

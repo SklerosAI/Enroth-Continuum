@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 
 #include "Engine/Engine.h"
@@ -78,12 +79,7 @@ static void createHero(EngineController &game, Class classType) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    game.tick(12);
-    if (current_screen_type == SCREEN_NPC_DIALOGUE) { // The first map greets the party.
-        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-        game.tick(2);
-    }
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 }
 
 static void fillFiveSlots(EngineController &game) {

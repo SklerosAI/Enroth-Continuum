@@ -221,6 +221,7 @@ The normal-start chest capture and seven native service/rest frames pass hidden 
 
 These results establish the bounded owner/scheduling transactions. Full shared integration and installed acceptance
 remain pending. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
+Exact original floating-point rounding for ordinary year/month/week setup remains an open S24 precision boundary.
 Complete GrayFace and campaign acceptance remain separate. See [timer ownership](mm8-architecture.md),
 [rules](../src/Engine/MM8/MM8MapTimerRules.cpp) and [live cases](../test/Bin/GameTest/GameTests_MM8MapTimers.cpp).
 

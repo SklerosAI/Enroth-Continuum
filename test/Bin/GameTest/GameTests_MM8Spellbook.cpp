@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
@@ -72,12 +73,7 @@ static void createHero(EngineController &game, Class clazz) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; i++) // The first map greets the party.
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
 }
 

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
 #include "Engine/Engine.h"
@@ -61,12 +62,7 @@ static void createHero(EngineController &game) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++i)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 }
 
 static void enterNativeRecruitHouse(EngineController &game, HouseId house) {

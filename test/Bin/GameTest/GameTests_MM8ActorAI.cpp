@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "OffscreenCaptureForTest.h"
 
@@ -90,12 +91,7 @@ static void enterEmptyPlane(EngineController &game, Class clazz = CLASS_MM8_VAMP
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 1);
     ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
-    for (int step = 0; step < 30 && current_screen_type == SCREEN_GAME; ++step)
-        game.tick(); // The introductory conversation opens a moment after the party arrives.
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     engine->config->debug.NoActors.setValue(true);
     game.teleportTo(pMapTable->GetMapInfo("pbp.odm"), Vec3f(13858, -19595, 1), 90); // Where leaving the Prison of the Lord of Earth puts the party.
     engine->config->debug.NoActors.setValue(false);

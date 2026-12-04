@@ -179,7 +179,26 @@ UNIT_TEST(MM8MapTimerRules, PassedClockBorrowMatchesIndependentCompiledDllVector
     EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x100000000LL), 4295178240LL);
     EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x180000000LL), 2147850240);
     EXPECT_EQ(mm8::fixedMapTimerNextAlarm(spec, 0, 0x80000000), -2147239936LL);
-    spec.eachYear = 1;
-    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0x80000000), -2023620608LL);
-    EXPECT_EQ(mm8::fixedMapTimerFirstAlarm(spec, {}, 1, 0xFFFFFFFF), 123863039);
+}
+
+UNIT_TEST(MM8MapTimerRules, OrdinaryYearMonthWeekDoNotUseTheDailySignedLowWordBorrow) {
+    // Native unhooked4410C9..4411FA: exact float-conversion vectors. The existing integer-period approximation
+    // remains within256 ticks here; full original float rounding stays explicitly deferred beyond this regression.
+    constexpr std::array<int64_t, 2> clocks = {0x80000000LL, 0xFFFFFFFFLL};
+    constexpr std::array<std::array<int64_t, 3>, 2> native = {{
+        {2271346806LL, 2157805680LL, 2150064240LL},
+        {4418830562LL, 4305289436LL, 4297547995LL},
+    }};
+    for (size_t row = 0; row < clocks.size(); ++row) {
+        for (int kind = 0; kind < 3; ++kind) {
+            mm8::MapTimerSpec spec;
+            spec.eachYear = kind == 0;
+            spec.eachMonth = kind == 1;
+            spec.eachWeek = kind == 2;
+            const int64_t alarm = mm8::fixedMapTimerFirstAlarm(spec, {}, 1, clocks[row]);
+            EXPECT_GT(alarm, clocks[row]); // The prior borrowed path scheduled negative/past unsigned alarms.
+            EXPECT_GE(alarm, native[row][kind] - 256);
+            EXPECT_LE(alarm, native[row][kind] + 256);
+        }
+    }
 }

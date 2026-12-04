@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "Engine/Snapshots/MM8ChestSnapshot.h"
 #include "Engine/Snapshots/EntitySnapshots.h"
 #include "Engine/Resources/ResourceManager.h"
@@ -726,12 +727,7 @@ static void createWithTypedGenerationPolicy(EngineController &game, TestControll
     ASSERT_GE(random->bounds.size(), 2u);
     EXPECT_EQ(random->bounds[0], 35);
     EXPECT_EQ(random->bounds[1], 100); // Map loading may legitimately add delegated draws after this producer prefix.
-    for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     const auto actual = owner.back();
     EXPECT_EQ(actual.name, before.name);
@@ -944,12 +940,7 @@ GAME_TEST(MM8ItemLifecycle, ActualCreationOkPublishesTheNativeStandardEnchantmen
     EXPECT_EQ(random->bounds[1], 100);
     EXPECT_EQ(random->bounds[2], 205);
     EXPECT_EQ(random->bounds[3], 5); // Later map-loading draws are delegated, not counted as part of this prefix.
-    for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     const auto actual = owner.back();
     EXPECT_EQ(actual.name, before.name);

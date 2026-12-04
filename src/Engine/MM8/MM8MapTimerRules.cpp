@@ -118,7 +118,9 @@ int64_t fixedMapTimerFirstAlarm(const MapTimerSpec &spec, const MapTimerTail &va
     }
     if (kind == MapTimerKind::Day)
         return nextDailyAlarm(spec, nowTicks);
-    return std::bit_cast<int64_t>(passedCalendarClock(nowTicks) + static_cast<uint64_t>(mapTimerPeriod(kind)));
+    // Ordinary year/month/week bypass the GrayFace daily hook and consume the unborrowed native clock.
+    // Native float-to-seconds rounding is a separate remaining precision boundary.
+    return wrappedAdd(nowTicks, mapTimerPeriod(kind));
 }
 
 int64_t fixedMapTimerNextAlarm(const MapTimerSpec &spec, int64_t alarmTicks, int64_t nowTicks) {

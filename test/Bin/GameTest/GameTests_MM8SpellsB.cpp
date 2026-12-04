@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -54,11 +55,7 @@ static void createHero(EngineController &game, Skill skill, CombinedSkillValue v
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    game.tick(11); // A guard on the first map walks up and starts talking.
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 
     Character &hero = pParty->pCharacters[0];
     hero.setSkillValue(skill, value);
@@ -99,7 +96,11 @@ static void checkFlight(EngineController &game, TestController &test, CommonTape
     auto heightTape = tapes.custom([] { return pParty->pos.z; });
     test.startTaping();
 
+    const Duration priorRecoveryRounding = pParty->_roundingDt;
     castFromSpellbook(game, SPELL_DRAGON_FLIGHT);
+    Duration castingRecovery = gameTimer->dt() + priorRecoveryRounding;
+    if (pParty->uFlags2 & PARTY_FLAGS_2_RUNNING)
+        castingRecovery /= 2;
     EXPECT_FALSE(pParty->pPartyBuffs[PARTY_BUFF_FLY].isGM);
     game.pressKey(PlatformKey::KEY_PAGEUP);
     game.tick(10); // The party rises clear of the ground.
@@ -108,7 +109,8 @@ static void checkFlight(EngineController &game, TestController &test, CommonTape
 
     EXPECT_EQ(flyTape.max(), Duration::fromHours(2));
     EXPECT_EQ(mpTape, mana);
-    EXPECT_EQ(recoveryTape.max(), 526_ticks); // Flight's whole recovery, a frame into it.
+    // Native row124 recovery250 scales to533 ticks. Account for elapsed recovery, including running and rounding.
+    EXPECT_EQ(recoveryTape.max() + castingRecovery, 533_ticks);
     EXPECT_CONTAINS(soundsTape.flatten(), static_cast<SoundId>(21020));
     EXPECT_EQ(flyingTape, tape(false, true));
     EXPECT_GT(heightTape.back(), heightTape.front());

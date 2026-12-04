@@ -47,8 +47,9 @@ MapTimerTail validatedMapTimerTail(const MapTimerTail &tail, int64_t lastVisitTi
 
 /**
  * Default-on policy only. Caller validates the map owner once before registration and gates this call.
- * Ordinary calendar setup reproduces the official DLL's signed-low-dword borrow, unsigned modulo and signed
- * daily comparison. An alarm may return a negative signed carrier for its native uint64 bits. Do not clamp it.
+ * Daily setup reproduces the official DLL's signed-low-dword borrow, unsigned modulo and signed comparison.
+ * Ordinary year/month/week use the unborrowed clock. Original float-conversion rounding remains separate.
+ * A daily alarm may return a negative signed carrier for its native uint64 bits. Do not clamp it.
  */
 int64_t fixedMapTimerFirstAlarm(const MapTimerSpec &spec, const MapTimerTail &validatedTail,
                                int64_t lastVisitTicks, int64_t nowTicks);

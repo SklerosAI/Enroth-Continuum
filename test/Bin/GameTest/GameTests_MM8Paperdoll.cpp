@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8ClassPackTestHelpers.h"
 
 #include "Engine/AssetsManager.h"
@@ -126,12 +127,7 @@ static void createPaperdollHero(EngineController &game) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++i)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 }
 
 
@@ -761,12 +757,7 @@ static void finishRegisteredCreation(EngineController &game) {
     ASSERT_EQ(CharacterCreation_GetUnspentAttributePointCount(), 0);
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++i)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
 }
 
 GAME_TEST(MM8AppearanceSelection, CreationCyclesRegisteredArtIndependentlyOfExplicitNativeClassesAndRetainsItOnTheFirstMap) {

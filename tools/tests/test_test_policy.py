@@ -99,11 +99,18 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(any('baseline' in e for e in self.errors(value)))
 
     def test_agent_entrypoints_require_the_guard(self):
-        for name in ['AGENTS.md', '.claude/CLAUDE.md']:
-            text = (ROOT / name).read_text()
-            self.assertIn('tools/test_policy.py', text)
-            self.assertIn('MUST', text)
-            self.assertNotIn('You *MUST* always run tests after your changes.', text)
+        for name in ['AGENTS.md', '.claude/CLAUDE.md', 'HACKING.md']:
+            with self.subTest(entrypoint=name):
+                text = (ROOT / name).read_text()
+                self.assertIn('tools/test_policy.py', text)
+                self.assertIn('docs/testing.md#required-regression-cadence', text)
+                self.assertIn('MUST', text)
+                self.assertNotIn('You *MUST* always run tests after your changes.', text)
+
+    def test_hacking_testing_has_no_broad_run_target_instructions(self):
+        text = (ROOT / 'HACKING.md').read_text()
+        testing = text.split('\n## Testing\n', 1)[1].split('\n## ', 1)[0]
+        self.assertNotRegex(testing, r'\bRun_(?:GameTest|UnitTest)\w*\b')
 
     def test_title_ownership_includes_snapshot_and_game_tests(self):
         owners, shared = policy.impact(['src/Engine/Snapshots/MM8Character.h', 'test/Bin/GameTest/GameTests_MM8Menu.cpp'])

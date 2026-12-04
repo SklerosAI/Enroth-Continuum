@@ -8,6 +8,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8PartyDeathTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -39,6 +40,7 @@
 
 GAME_TEST(MM8PartyDeath, SoloDefeatOnIslandUsesNativePlacementAndFullVitalsWithoutReload) {
     createDeathHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game)); // Explicit component clock prerequisite.
     ASSERT_EQ(pParty->mm8CarriedSpriteIndex, 0);
     deathStateFixture();
     pParty->_questBits.set(QBIT_ESCAPED_EMERALD_ISLE); // Deliberately unrelated legacy bit must not select MM7 Harmondale.
@@ -68,6 +70,7 @@ GAME_TEST(MM8PartyDeath, SoloDefeatOnIslandUsesNativePlacementAndFullVitalsWitho
 
 GAME_TEST(MM8PartyDeath, DungeonDefeatParksBeforeWeekAndUsesRavenshoreQuest93) {
     createDeathHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game)); // Explicit component clock prerequisite.
     enterDeathDungeon(game);
     deathStateFixture();
     pParty->_questBits.set(static_cast<QuestBit>(93));
@@ -98,6 +101,7 @@ GAME_TEST(MM8PartyDeath, DungeonDefeatParksBeforeWeekAndUsesRavenshoreQuest93) {
 
 GAME_TEST(MM8PartyDeath, NonadjacentFifthMemberRevivesButInactiveBodyAndNpcReceiptStayIntact) {
     createDeathHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game)); // Explicit component clock prerequisite.
     // Membership fixture only. Actual combat subsequently kills the occupied five through ordinary engine damage.
     game.runGameRoutine([] {
         pParty->pCharacters.setActiveRosterIds(std::array<size_t, 5>{49, 0, 7, 12, 28});

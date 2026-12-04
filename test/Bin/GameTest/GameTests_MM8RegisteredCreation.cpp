@@ -928,12 +928,12 @@ static void eraseCreationNameThroughInput(EngineController &game) {
 static void finishNameCreationThroughInput(EngineController &game) {
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen(); // Existing bounded helper fails rather than waiting indefinitely on a refused OK.
-    for (int frame = 0; frame < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++frame)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_GE(pParty->GetPlayingTime(), Time::fromHours(9));
+    ASSERT_LT(pParty->GetPlayingTime(), Time::fromHours(10));
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(232)]); // Native greeting500 is scheduled for10am.
     ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+    EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
     ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
 }
 
@@ -2639,11 +2639,10 @@ static void captureNativeStartingLoadout(EngineController &game, TestController 
     ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, protectedOwner));
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
-        game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_GE(pParty->GetPlayingTime(), Time::fromHours(9));
+    ASSERT_LT(pParty->GetPlayingTime(), Time::fromHours(10));
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(232)]); // Native greeting500 is scheduled for10am.
     ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
     ASSERT_EQ(frames.back(), expected);
     ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, protectedOwner));
@@ -2783,11 +2782,10 @@ GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNa
         }
         game.pressGuiButton("PartyCreation_OK");
         game.skipLoadingScreen();
-        for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
-            game.tick();
-        ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-        pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
         ASSERT_EQ(current_screen_type, SCREEN_GAME);
+        ASSERT_GE(pParty->GetPlayingTime(), Time::fromHours(9));
+        ASSERT_LT(pParty->GetPlayingTime(), Time::fromHours(10));
+        EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(232)]); // Native greeting500 is scheduled for10am.
         ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
         const Frame loaded = frames.back();
         EXPECT_EQ(loaded, zero);

@@ -6,6 +6,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8BountyTestHelpers.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Graphics/Renderer/NullRenderer.h"
@@ -22,6 +23,8 @@
 static void prepareRest(EngineController &game, int count) {
     game.goToMainMenu();
     createClassProfileHero(game);
+    // The rest transaction starts after the authored opening greeting, before any later clock advance.
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     if (count >= 2)
         bounty_test::recruitDeliveryCleric(game);
     if (count == 5) {

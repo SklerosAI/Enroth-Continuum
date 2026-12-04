@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Application/GameConfig.h"
 
@@ -107,6 +108,7 @@ GAME_TEST(MM8Cannons, OriginalEventLaunchConsumesNoGameplayRngAndKeepsExactPacke
 
 GAME_TEST(MM8Cannons, OriginalPeriodicTimerRechecksQuestAndEachNamedCrewGate) {
     createNativeCannonHero(game);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     ASSERT_EQ(engine->_localEventMap.instruction(460, 0).opcode, EVENT_OnTimer);
     const auto crew8 = std::ranges::find(pActors, 8, &Actor::uniqueNameIndex);
     const auto crew9 = std::ranges::find(pActors, 9, &Actor::uniqueNameIndex);

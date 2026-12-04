@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "MM8BountyTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
@@ -58,6 +59,7 @@ static void createHero(EngineController &game, Class classType) {
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
     game.tick(2);
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     ASSERT_EQ(current_screen_type, SCREEN_GAME);
 }
 

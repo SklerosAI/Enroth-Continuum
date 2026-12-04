@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
@@ -130,12 +131,9 @@ GAME_TEST(MM8TurnBased, FiveOccupiedSlotsKeepStableQueueIdentityAcrossRounds) {
     for (size_t i = 0; i < roster.size(); ++i)
         EXPECT_EQ(pParty->pCharacters.rosterIdAt(i), roster[i]);
 
-    // Returning to real time releases the first map's deferred introductory NPC conversation.
-    game.tick();
-    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
-    game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
-    game.tick(2);
-    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    // The queue contract resumes in real time. Acknowledge the native10:00 greeting as explicit component setup;
+    // two ordinary combat rounds do not themselves advance the09:00 start to that daily timer.
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     ASSERT_FALSE(pParty->bTurnBasedModeOn);
     // An incapacitated earlier slot must not shift the fifth member's recovery owner down to queue index 3.
     pParty->pCharacters[1].conditions.set(CONDITION_UNCONSCIOUS, Time::fromTicks(1));

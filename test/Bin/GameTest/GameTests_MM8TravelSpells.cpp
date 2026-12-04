@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+#include "MM8FirstMapGreetingTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
 #include "Engine/Engine.h"
@@ -77,9 +78,7 @@ static void createWaterCaster(EngineController &game, SpellId spell) {
     }
     game.pressGuiButton("PartyCreation_OK");
     game.skipLoadingScreen();
-    for (int i = 0; i < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; i++) // The first map greets the party.
-        game.tick();
-    game.goToGame();
+    ASSERT_NO_FATAL_FAILURE(completeMM8FirstMapGreeting(game));
     game.runGameRoutine([] {
         const size_t roster = pParty->pCharacters.rosterIdAt(0);
         const auto source = mm8::characterClassIdentity(pParty->pCharacters.rosterAt(roster));

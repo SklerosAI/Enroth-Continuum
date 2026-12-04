@@ -246,6 +246,7 @@ void IndoorLocation::Release() {
     this->sectorLightData.clear();
     this->pSpawnPoints.clear();
     mm6DeltaBytes.clear();
+    mm8MapTimerTail.fill(0);
     this->sectors.clear();
     this->faces.clear();
     this->vertices.clear();

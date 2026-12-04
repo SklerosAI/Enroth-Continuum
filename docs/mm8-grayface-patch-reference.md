@@ -131,7 +131,7 @@ Ours says where our engine stands today and what MM8 needs:
 | S21 | Sprite animation first frame too long, last too short (`FixSFT`) | interface | unchecked | |
 | S22 | Inactive characters couldn't use chests | engine | unchecked | |
 | S23 | TFT texture animation first frame too long, last too short | interface | unchecked | |
-| S24 | Timer countdown reset on revisits, and MM8 timers not tied to refills ran differently (`FixTimers`) | engine | gated | MM6 only, `Processor.cpp:312` |
+| S24 | Revisits reset refill timers and MM8 calendars differed (`FixTimers`) | engine | shared | MM6/MM8 `fix_map_timers`. MM8 native words and fresh-file continuation. |
 | S25 | Monsters jumped off bridges into lava (`MonsterJumpDownLimit`) | engine | unchecked | not reproduced in MM6, C24 |
 | S26 | Movement rounding, jump height (`FixMovement`) | engine | unchecked | our movement code is our own |
 | S27 | Dragons and some spells couldn't target rats | engine | unchecked | |
@@ -362,13 +362,13 @@ the files of E6 and M31 and aren't counted twice.
 
 | Class | shared | gated | open | mm8 | differs | port | n/a | unchecked | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| engine | 17 | 9 | 8 | 9 | 2 | 0 | 0 | 31 | 76 |
+| engine | 18 | 8 | 8 | 9 | 2 | 0 | 0 | 31 | 76 |
 | interface | 0 | 2 | 1 | 2 | 0 | 0 | 19 | 16 | 40 |
 | data | 4 | 0 | 1 | 1 | 0 | 7 | 2 | 1 | 16 |
 | script | 0 | 0 | 1 | 1 | 0 | 13 | 0 | 2 | 17 |
 | crash | 0 | 0 | 0 | 1 | 0 | 0 | 11 | 11 | 23 |
 | feature | 3 | 5 | 0 | 0 | 0 | 0 | 0 | 9 | 17 |
-| Total | 24 | 16 | 11 | 14 | 2 | 20 | 32 | 70 | 189 |
+| Total | 25 | 15 | 11 | 14 | 2 | 20 | 32 | 70 | 189 |
 
 Every gated, open, mm8, differs and port item is work for MM8. Gated items need a title check widened and a test,
 open and differs items a shared-code change gated to MM8, mm8 items land with the MM8 feature they belong to, and port

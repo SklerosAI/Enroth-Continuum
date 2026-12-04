@@ -19,7 +19,7 @@ enum GameBuild: String {
     var displayName: String {
         switch self {
         case .mm6: return "MM6"
-        case .mm8: return "MM8 preview"
+        case .mm8: return "MM8 playtest"
         case .fork: return "MM7"
         case .upstream: return "upstream OpenEnroth"
         }
@@ -72,7 +72,7 @@ enum GameBuild: String {
     func arguments(dataPath: URL, profilePath: URL) -> [String] {
         switch self {
         case .mm6: return ["--game", "mm6", "--data-path", dataPath.path, "--user-path", profilePath.path]
-        case .mm8: return ["--game", "mm8", "--data-path", dataPath.path]
+        case .mm8: return ["--game", "mm8", "--data-path", dataPath.path, "--user-path", profilePath.path]
         case .fork: return ["--game", "mm7", "--data-path", dataPath.path, "--user-path", profilePath.path]
         case .upstream: return ["--data-path", dataPath.path, "--user-path", profilePath.path]
         }

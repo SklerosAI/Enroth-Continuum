@@ -474,6 +474,25 @@ Enabled rows require native callback widths and supported signed32 calendar seco
 current playing time. Disabled raw metadata stays lossless. Restore installs the validated bank before map callbacks.
 Native opcode 62 retains the recognized executable's shifted operand reads. MM6/MM7 keep their existing timer paths.
 
+Periodic calendar timers have a separate per-map owner. The existing native MapExtra tail occupies the 24 bytes
+carried in `MapWeather_MM7::field_2F4`. Its first eight bytes remain opaque Bits/Ceiling fields. Four little-endian
+unsigned low-word firing markers follow at offsets 8, 12, 16 and 20 for year, month, week and day. MM8 indoor and
+outdoor locations retain the complete tail. Detached reconstruction stages it before publication, and capture
+overlays it after shared weather conversion or indoor weather zeroing. Release clears the inactive owner while
+parked native deltas retain their own bytes. No new archive entry or fork schema stores these fields.
+
+Default-on `fix_map_timers` validates markers against last visit with native unsigned-age and strict epoch rules.
+Long timers derive their deadline from the retained firing marker. Ordinary daily timers use the next authored
+clock time. An advanced long deadline exactly equal to now remains due for the next poll. MM8 registers periodic,
+date and reload operations in source order. It publishes a periodic alarm and firing marker before dispatch, and
+uses a map lifecycle epoch to stop an old bank after a callback starts leaving or loading a map. No reference to a
+bank element survives the callback. The policy is selected when the map bank is registered.
+
+Alternate half-minute countdowns remain a rebuilt RAM bank rather than newly persisted pending alarms. The
+correction-disabled branch retains its previous scheduling and still conserves the raw native tail. The global
+date bank above remains independent. See [native rules](../src/Engine/MM8/MM8MapTimerRules.cpp),
+[dispatch](../src/Engine/Evt/Processor.cpp) and [snapshots](../src/Engine/Snapshots/CompositeSnapshots.cpp).
+
 `ec8rng.bin` is a versioned port extension with explicit MM8 and engine tags, bounded exact-EOF decoding and local
 endpoint validation. It holds the fork gameplay generator state, not a native CRT seed. The internal restore
 coordinator restores it after map preparation and before callbacks. The title-owned atomic file layer retains the

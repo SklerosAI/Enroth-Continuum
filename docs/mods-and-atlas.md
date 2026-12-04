@@ -173,7 +173,11 @@ Each title keeps its own profile so saves and configs never mix. An MM7 Atlas pr
     the combined option. Its switch then writes both keys. See [Fortune's Turn](#fortunes-turn).
 - Vendor refresh has one "MM6 + MM7" row in the Atelier that writes both titles' preferences. All Artifacts and
   Fortune's Turn each have a "· MM6" row below the MM7 rows, with "On for next MM6 launch" when enabled.
-- Play MM6 is a playtest entry. MM8 is a data-detection card only. There is no MM8 helper.
+- Play MM6 is a playtest entry. Play MM8 requires its own bundled title-locked helper and MM8 data.
+  Atlas creates `Profiles/MM8-Atlas` before passing it with `--user-path`. The helper owns the native MM8 title
+  marker, configuration, logs and saves. Launch opens the normal menu for New Game or the owner's saved game;
+  Atlas supplies no starting save or quest route. MM8 remains an opening-area playtest, with complete campaign
+  coverage still under validation. MM7 recording, private-mod settings and the MM7 Vault do not apply.
 
 ### Upstream OpenEnroth
 
@@ -257,7 +261,7 @@ A Debug helper works but is larger and slower, so the installed Atlas packages a
 |---|---|
 | `--mm7-app PATH` | Title-locked `MM7.app`. Required unless `--reuse-from` supplies one |
 | `--mm6-app PATH` | `MM6.app`, only after its play gate |
-| `--mm8-app PATH` | `MM8.app`, only after its play gate. No target builds one today |
+| `--mm8-app PATH` | Title-locked `MM8.app`, only after its relevant headless and playtest-readiness gates |
 | `--openenroth-app PATH` | Upstream `OpenEnroth.app`. A sibling `BUILD-INFO.txt` is copied to `Contents/Resources/Helpers/OpenEnroth-BUILD-INFO.txt`, where the recorder reads the upstream commit |
 | `--mm7-deps-build-root DIR` | Output of `tools/build_mm7_macos_dependencies.py`. Verifies and bundles its source notices |
 | `--reuse-from APP` | Existing Atlas whose helpers (and their `BUILD-INFO.txt`) are carried forward unless replaced explicitly |

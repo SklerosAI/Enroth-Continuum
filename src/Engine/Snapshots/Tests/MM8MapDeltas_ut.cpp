@@ -1,3 +1,4 @@
+#include <array>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -108,4 +109,40 @@ UNIT_TEST(MM8MapDeltas, ActorKeepsMM8Buffs) {
 
     converted.monsterInfo.resAir = 201;
     EXPECT_THROW(snapshot(converted, extraBuffs, &written), Exception);
+}
+
+UNIT_TEST(MM8MapDeltas, ExistingNativeIndoorAndOutdoorCarriersKeepAllMapExtraTailBytes) {
+    // No GOG fixture: the native wire already has this owner, including its Bits/Ceiling prefix.
+    std::array<char, 24> tail;
+    for (size_t index = 0; index < tail.size(); ++index)
+        tail[index] = static_cast<char>(index * 53 + 0xA5);
+    IndoorDelta_MM8 indoor{};
+    indoor.weather.field_2F4 = tail;
+    indoor.lastVisitTime = 0x100000123LL;
+    indoor.mapNoteCount = 0;
+    Blob inside;
+    serialize(indoor, &inside);
+    IndoorLocation_MM7 indoorBase{};
+    IndoorDelta_MM8 indoorParsed;
+    deserialize(inside, &indoorParsed, tags::context(indoorBase));
+    EXPECT_EQ(indoorParsed.weather.field_2F4, tail);
+    EXPECT_EQ(indoorParsed.lastVisitTime, 0x100000123LL);
+    Blob insideAgain;
+    serialize(indoorParsed, &insideAgain);
+    EXPECT_EQ(insideAgain.str(), inside.str());
+
+    OutdoorDelta_MM8 outdoor{};
+    outdoor.weather.field_2F4 = tail;
+    outdoor.lastVisitTime = 0x200000456LL;
+    outdoor.mapNoteCount = 0;
+    Blob outside;
+    serialize(outdoor, &outside);
+    const auto outdoorBase = std::make_unique<OutdoorLocation_MM7>();
+    OutdoorDelta_MM8 outdoorParsed;
+    deserialize(outside, &outdoorParsed, tags::context(*outdoorBase));
+    EXPECT_EQ(outdoorParsed.weather.field_2F4, tail);
+    EXPECT_EQ(outdoorParsed.lastVisitTime, 0x200000456LL);
+    Blob outsideAgain;
+    serialize(outdoorParsed, &outsideAgain);
+    EXPECT_EQ(outsideAgain.str(), outside.str());
 }

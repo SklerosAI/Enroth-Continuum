@@ -9,6 +9,7 @@
 #include "Engine/MapEnums.h"
 #include "Engine/PartyPlacement.h"
 #include "Engine/LocationInfo.h"
+#include "Engine/MM8/MM8MapTimerRules.h"
 
 #include "Core/Time/Time.h"
 
@@ -101,6 +102,7 @@ struct OutdoorLocation {
     // Kept title-scoped for a later lossless MM6 save writer.
     std::vector<uint8_t> mm6DeltaBytes;
     std::vector<uint8_t> mm8MapNotes; // MM8's 100 automap notes and their count in the native layout, empty for other titles.
+    mm8::MapTimerTail mm8MapTimerTail = {}; // Retained native MapExtra tail, including opaque Bits/Ceiling.
     Time lastVisitTime;
     MapWeather weather;
     std::array<std::array<uint8_t, 11>, 88> uFullyRevealedCellOnMap;

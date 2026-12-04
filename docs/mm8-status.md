@@ -8,28 +8,30 @@ For remaining-work triage and shared validation bundles, use the [validation pla
 
 **MM8_FIRST_PLAYTEST_STOP = ARMED**. Owner instruction dated December 4, 2026: at the readiness trigger below,
 stop feature development, rebuild and reinstall the whole Enroth Continuum app, then pause for the owner's first
-MM8 playtest. This flag does not resume the current development pause. Recheck it before choosing the next roadmap
-batch after the owner resumes work.
+MM8 playtest. The owner resumes work toward this gate after reconnecting the SSD on December 4, 2026. Recheck this
+flag before choosing each subsequent roadmap batch.
 
-The target is a bounded 10–15 minute Dagger Wound usability session: complete one starter quest through its actual
-turn-in, recruit, open and loot a chest, equip items, fight/cast and use a service. Include save, quit, relaunch and
-continued input. Choose a compact supported route and allow the owner to explore it normally. The session checks
+The target is 10–15 minutes of ordinary play from the normal New Game menu. The owner creates a character and
+starts at the native beginning, following opening quests and recruitment in whatever order they choose. Combat,
+chests, equipment and services are exercised as encountered, with ordinary save, quit and relaunch available.
+There is no supplied save, special starting position, prescribed quest or required walkthrough. The session checks
 control feel, clarity, pacing and unexpected interactions as well as correctness.
 
 Full campaign acceptance, all-system coverage, later progression, original-save imports and unfinished optional
-packages are separate work. Establish only the local route needed for the quest and chest. A small dungeon segment
-is included if that route requires it, without making complete dungeon coverage a prerequisite.
+packages are separate work. Internal automated routes and controlled persistence fixtures verify the underlying
+systems. They do not define the owner's starting state or prescribe the playtest. Complete dungeon coverage is
+not a prerequisite.
 
 ### Readiness trigger
 
 | Pre-install gate | Current evidence and remaining work |
 | --- | --- |
-| Verified playtest route | Partial. Existing journeys cover recruitment, equipment, combat and services. Add natural quest turn-in and chest-loot input to the compact route. |
-| Accepted current candidate | Open. The timer/snapshot build passes. Focused, fresh-process, shared integration and scoped quality checks remain. |
-| Ordinary persistent launch | Open. Atlas omits the supported MM8 profile. Verify persistent launch, Save/Load/quick save, quit/relaunch and critical screens. |
+| Normal opening play | Source journeys pass creation, native quest rewards, recruitment, nearby chest loot, equipment, combat and save/relaunch. Owner play remains free-form. |
+| Accepted current candidate | Open. Focused timer checks and fresh-process continuation pass. Full integration regression and scoped quality acceptance remain. |
+| Ordinary persistent launch | Source Atlas arguments and launcher checks pass. Staged and installed ordinary MM8 launch/save/relaunch remain open. |
 
-The launch gap is in [Atlas arguments](../launcher/GameBuild.swift). The
-[ordinary MM8 CLI](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp) already supports an explicit persistent profile.
+[Atlas arguments](../launcher/GameBuild.swift) now select the separate persistent MM8 profile supported by the
+[ordinary MM8 CLI](../src/Bin/OpenEnroth/OpenEnrothOptions.cpp). Installed delivery is a separate acceptance gate.
 
 These are first-playtest gates, not whole-delivery completion rows. Record exact candidate source, binary and
 settings identities and the supporting receipts when all three are satisfied. No known crash, save loss, broken
@@ -47,8 +49,8 @@ heard audio and feel remain questions for the owner's playtest.
    Verify installed provenance, title/profile isolation, visible startup and the bounded save/relaunch path.
    Follow the app replacement policy and remove superseded installed bundles and staged app artifacts after the
    replacement is verified. Never delete profiles or saves as part of app replacement.
-4. Set **MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**, report the installed candidate, supported route,
-   limitations and a short feedback checklist, and leave development paused. Do not continue unrelated roadmap
+4. Set **MM8_FIRST_PLAYTEST_STOP = AWAITING_OWNER_PLAYTEST**, report the installed candidate, supported opening scope,
+   limitations and optional feedback prompts, and leave development paused. Do not continue unrelated roadmap
    work while waiting. A blocking install check returns the flag to **ARMED**, with the exact blocker recorded.
 5. After the owner finishes the playtest and reports feedback, record actionable findings and set
    **MM8_FIRST_PLAYTEST_STOP = COMPLETED**. Reproduce and address blockers, add focused regression checks where
@@ -155,25 +157,28 @@ reason for each state change. Split or merge systems only with an explicit denom
 ## First composed input journey
 
 An ordinary-input Dagger Wound journey creates a Knight with a legal Bow choice, equips native starter items,
-sells a spare weapon, completes the original delivery and recruits its Cleric. The Cleric casts known First Aid.
+sells a spare weapon, completes the original delivery and recruits its Cleric. The hand-in checks its native
+quest transition, XP and award before recruitment. The Cleric casts known First Aid.
 The party walks onto both native portal plates and lands an attributed ranged hit on a visible native pirate.
+It also walks to an untrapped market chest near native spawn, picks up an actual item and keeps its native record
+through the save chain. The test's observation order is internal and does not prescribe the owner's playtest.
 The journey injects no roster, quest, inventory, actor, health, skill or RNG state and permits no party defeat.
 
 Three fresh processes exercise ordinary manual Save, menu Load, continued movement and portal travel, a first
 quicksave, then retained primary/quicksave loading. Assertions compare retained roster identities, physical inventory
-owners and equipment, base attributes, skills, known spells, money, food and quest state. Loaded active health and
+owners and equipment, base attributes, skills, known spells, money, food, awards and quest state. Loaded active health and
 mana agree with the staged save. Continuation preserves the primary bytes, and final verification preserves both slots.
 The distinct inventory and native bounty victory/reward captures are visually inspected. Scoped style and changed-line
 static analysis pass.
 
-The composed checkpoint passes 2,003 units, all 645 regular MM8 cases and 799 enabled MM7 cases. MM7's default
+The earlier composed checkpoint passes 2,003 units, all 645 regular MM8 cases and 799 enabled MM7 cases. MM7's default
 selection has exactly 42 declared opt-in skips, and the neighboring chest-reroll case passes separately when enabled.
 Other opt-in controls remain deferred until their owning runtime/visual consumers change or a final configured-mod
 candidate requires them. MM6 follows its separate chest dispatch and unchanged non-MM8 test admission. Its game suite
 is outside this batch's reachability. The next broad checkpoint follows regional/world/save integration or a final candidate.
 
-This establishes the first bounded input/save trajectory. It uses starter equipment and sale, a learned spell,
-one ranged hit and same-map portal travel. Additional loot acquisition, dungeon and parked-map continuation,
+This establishes a bounded input/save trajectory with starter equipment, chest loot, native quest rewards, sale,
+a learned spell, one ranged hit and same-map portal travel. Broader loot acquisition, dungeon campaign continuation,
 remaining regional clocks/services/progression, native imports, full campaign and installed Mac acceptance remain open.
 No additional whole-delivery row closes from this composed witness. See
 [the journey](../test/Bin/GameTest/GameTests_MM8JourneyProfile.cpp) and [validation order](mm8-validation-plan.md).
@@ -201,6 +206,23 @@ This batch changes tests and exact MM8 test admission. It changes no production 
 unit/MM7/MM8 checkpoint remains the backstop. Broad regression next follows the planned shared timer/snapshot
 integration or a final candidate. MM6 test admission and runtime paths remain unchanged. See
 [the regional journey](../test/Bin/GameTest/GameTests_MM8RegionalJourneyProfile.cpp).
+
+## Native periodic map timers
+
+MM8 retains all 24 bytes of the existing native MapExtra tail in separate indoor/outdoor owners, including the
+opaque prefix and four low-word firing markers. Default-on `fix_map_timers` uses MM8-specific native scheduling,
+ordered registration and callback-safe publication. The persistent date bank remains a separate owner.
+
+The first focused round passes 27 units, 19 MM8 cases, the three MM7 baseline controls and the MM6 calendar control,
+with no skips. Three further processes verify indoor/current and outdoor/parked fields, their reverse roles,
+ordinary manual and quick saves, real transition autosaves and exact immediate backup publication. These map-tail
+and placement values are declared transaction fixtures. The separate opening and regional chains use natural input.
+The normal-start chest capture and seven native service/rest frames pass hidden rendering and visual review.
+
+These results establish the bounded owner/scheduling transactions. Full shared integration and installed acceptance
+remain pending. Correction-disabled scheduling stays on its prior branch while raw native bytes remain retained.
+Complete GrayFace and campaign acceptance remain separate. See [timer ownership](mm8-architecture.md),
+[rules](../src/Engine/MM8/MM8MapTimerRules.cpp) and [live cases](../test/Bin/GameTest/GameTests_MM8MapTimers.cpp).
 
 ## Arcomage source adapter
 

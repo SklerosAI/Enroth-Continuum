@@ -245,7 +245,25 @@ inline void recruit(EngineController &game) {
     phase("walk-to-cleric");
     enterHouse(game, static_cast<HouseId>(237));
     resident(game, 32);
-    topic(game, DIALOGUE_SCRIPTED_LINE_3);
+    ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 12);
+    ASSERT_TRUE(pParty->_questBits[static_cast<QuestBit>(7)]);
+    ASSERT_FALSE(pParty->_questBits[static_cast<QuestBit>(8)]);
+    const auto deliveryCount = [] {
+        int count = pParty->pPickedItem.itemId == static_cast<ItemId>(617);
+        for (const Character &member : pParty->pCharacters)
+            for (InventoryConstEntry entry : member.inventory.entries())
+                count += entry->itemId == static_cast<ItemId>(617);
+        return count;
+    };
+    const int messagesBefore = deliveryCount();
+    const uint64_t experienceBefore = pParty->pCharacters[0].experience;
+    topic(game, DIALOGUE_SCRIPTED_LINE_3); // Native global12 completes delivery before recruitment602/Join.
+    EXPECT_FALSE(pParty->_questBits[static_cast<QuestBit>(7)]);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(8)]);
+    EXPECT_EQ(pParty->pCharacters[0].experience, experienceBefore + 1500);
+    EXPECT_TRUE(pParty->pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(2)]);
+    EXPECT_EQ(deliveryCount(), messagesBefore); // Native global12 intentionally keeps message617.
+    EXPECT_EQ(pNPCStats->pNPCData[1].dialogue_3_evt_id, 0); // Native global12 uses zero-based topic slot2.
     ASSERT_EQ(pNPCStats->pNPCData[32].dialogue_3_evt_id, 602);
     topic(game, DIALOGUE_SCRIPTED_LINE_3);
     topic(game, DIALOGUE_MM8_RECRUIT_JOIN);
@@ -347,60 +365,81 @@ inline void attackAuthoredHostile(EngineController &game, TestController &test, 
             candidates.emplace_back(distance, actor.id);
     }
     std::ranges::sort(candidates);
-    int target = -1;
+    ASSERT_TRUE(engine->config->settings.ShowHits.value());
+    const std::string heroName = pParty->pCharacters[0].name;
     int attempts = 0;
-    for (const auto &[distance, candidate] : candidates) {
+    for (const auto &[distance, target] : candidates) {
         if (++attempts > 8)
             break;
-        if (!pActors[candidate].CanAct())
+        if (!pActors[target].CanAct())
             continue;
         try {
-            aimAtActor(game, candidate);
+            aimAtActor(game, target);
         } catch (const Exception &) {
             continue; // A shoreline ridge or native bystander may occlude an otherwise nearby actor.
         }
-        if (pActors[candidate].CanAct() && engine->PickMouseForTargeting().pid == Pid::actor(candidate)) {
-            target = candidate;
-            break;
+        if (!pActors[target].CanAct() || engine->PickMouseForTargeting().pid != Pid::actor(target))
+            continue;
+        std::printf("Journey encounter: actor=%d position=(%.0f,%.0f,%.0f) hp=%d\n",
+            target, pActors[target].pos.x, pActors[target].pos.y, pActors[target].pos.z, pActors[target].hp);
+        const int initialHp = pActors[target].hp;
+        const std::string targetName = pActors[target].GetDisplayName();
+        auto attackMessages = tapes.uiMessages();
+        auto recovery = charTapes.isRecovering(0);
+        auto status = tapes.statusBar();
+        const auto hasHeroHit = [&] {
+            for (int damage = 1; damage <= 1024; ++damage) {
+                const auto hit = localization->format(LSTR_S_HITS_S_FOR_LU_DAMAGE, heroName, targetName, damage);
+                const auto kill = localization->format(LSTR_S_INFLICTS_LU_POINTS_KILLING_S, heroName, damage, targetName);
+                const auto shot = localization->format(LSTR_S_SHOOTS_S_FOR_LU_POINTS, heroName, targetName, damage);
+                if (std::ranges::find(status, hit) != status.end() || std::ranges::find(status, kill) != status.end() ||
+                    std::ranges::find(status, shot) != status.end())
+                    return true;
+            }
+            return false;
+        };
+        const auto landed = [&] { return pActors[target].hp < initialHp && hasHeroHit(); };
+        test.startTaping();
+        int occluded = 0;
+        for (int step = 0; step < 600 && !landed(); ++step) {
+            ASSERT_NO_FATAL_FAILURE(alive());
+            if (!pActors[target].CanAct())
+                break; // Native faction combat may kill an unfought target. Try another living actor afterward.
+            if (step > 0) {
+                try {
+                    aimAtActor(game, target);
+                } catch (const Exception &) {
+                    if (landed() || !pActors[target].CanAct())
+                        break;
+                    if (++occluded % 8 == 0) {
+                        const InputAction side = occluded % 16 ? INPUT_ACTION_STRAFE_LEFT : INPUT_ACTION_STRAFE_RIGHT;
+                        tap(game, keyboardActionMapping->keyFor(side), 3); // Ordinary movement to regain sight.
+                    } else {
+                        game.tick();
+                    }
+                    continue;
+                }
+            }
+            if (landed() || !pActors[target].CanAct())
+                break;
+            ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
+            tap(game, PlatformKey::KEY_A);
         }
-    }
-    ASSERT_GE(target, 0) << "No nearby live hostile accepts an ordinary visible target pick";
-    std::printf("Journey encounter: actor=%d position=(%.0f,%.0f,%.0f) hp=%d\n",
-        target, pActors[target].pos.x, pActors[target].pos.y, pActors[target].pos.z, pActors[target].hp);
-    const int initialHp = pActors[target].hp;
-    ASSERT_TRUE(engine->config->settings.ShowHits.value());
-    const std::string heroName = pParty->pCharacters[0].name;
-    const std::string targetName = pActors[target].GetDisplayName();
-    auto attackMessages = tapes.uiMessages();
-    auto recovery = charTapes.isRecovering(0);
-    auto status = tapes.statusBar();
-    const auto hasHeroHit = [&] {
-        for (int damage = 1; damage <= 1024; ++damage) {
-            const auto hit = localization->format(LSTR_S_HITS_S_FOR_LU_DAMAGE, heroName, targetName, damage);
-            const auto kill = localization->format(LSTR_S_INFLICTS_LU_POINTS_KILLING_S, heroName, damage, targetName);
-            const auto shot = localization->format(LSTR_S_SHOOTS_S_FOR_LU_POINTS, heroName, targetName, damage);
-            if (std::ranges::find(status, hit) != status.end() || std::ranges::find(status, kill) != status.end() ||
-                std::ranges::find(status, shot) != status.end())
-                return true;
+        const bool hit = landed();
+        test.stopTaping();
+        if (hit) {
+            EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
+            EXPECT_CONTAINS(recovery, true);
+            EXPECT_TRUE(hasHeroHit()); // Party-specific feedback separates this hit from authored faction combat.
+            EXPECT_LT(pActors[target].hp, initialHp);
+            tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
+            phase("combat-hit");
+            return;
         }
-        return false;
-    };
-    test.startTaping();
-    for (int step = 0; step < 600 && pActors[target].CanAct(); ++step) {
-        ASSERT_NO_FATAL_FAILURE(alive());
-        if (step > 0)
-            aimAtActor(game, target);
-        ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(target));
-        tap(game, PlatformKey::KEY_A);
-        if (pActors[target].hp < initialHp && hasHeroHit())
-            break;
+        // Retarget only after death, so a still-flying shot cannot be misattributed to another identically named actor.
+        ASSERT_FALSE(pActors[target].CanAct()) << "Visible target survived the bounded actual-input attack attempt";
     }
-    EXPECT_CONTAINS(attackMessages.flatten(), UIMSG_Attack);
-    EXPECT_CONTAINS(recovery, true);
-    EXPECT_TRUE(hasHeroHit()); // Party-specific damage feedback separates this hit from authored faction combat.
-    EXPECT_LT(pActors[target].hp, initialHp);
-    tap(game, keyboardActionMapping->keyFor(INPUT_ACTION_CENTER_VIEW));
-    phase("combat-hit");
+    FAIL() << "No nearby live hostile accepted an attributed ordinary-input hit";
 }
 
 inline void sellStartingSpare(EngineController &game) {
@@ -499,6 +538,7 @@ inline void expectDurableParty(const Party &actual, const Party &expected) {
         EXPECT_EQ(a.classType, b.classType);
         EXPECT_EQ(a.uLevel, b.uLevel);
         EXPECT_EQ(a.experience, b.experience);
+        EXPECT_EQ(a._achievedAwardsBits, b._achievedAwardsBits);
         EXPECT_EQ(a.uCurrentFace, b.uCurrentFace);
         EXPECT_EQ(a.uVoiceID, b.uVoiceID);
         EXPECT_EQ(a._stats, b._stats);
@@ -511,6 +551,9 @@ inline void expectDurableParty(const Party &actual, const Party &expected) {
     }
     EXPECT_EQ(actual.pCharacters.rosterIdAt(0), 0);
     EXPECT_EQ(actual.pCharacters.rosterIdAt(1), 2);
+    EXPECT_FALSE(actual._questBits[static_cast<QuestBit>(7)]);
+    EXPECT_TRUE(actual._questBits[static_cast<QuestBit>(8)]);
+    EXPECT_TRUE(actual.pCharacters[0]._achievedAwardsBits[static_cast<AwardId>(2)]);
     EXPECT_TRUE(actual._questBits[static_cast<QuestBit>(402)]);
     EXPECT_TRUE(std::ranges::any_of(actual.pCharacters, [](const Character &member) {
         return static_cast<bool>(member.inventory.find(static_cast<ItemId>(617)));

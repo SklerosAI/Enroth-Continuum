@@ -49,6 +49,7 @@
 #include "Utility/Exception.h"
 #include "Utility/Memory/Blob.h"
 #include "Utility/ScopedRollback.h"
+#include "Utility/ScopeGuard.h"
 
 static void createHero(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -204,6 +205,13 @@ GAME_TEST(MM8ItemWire, EntityLeavesKeepNativeRolesAndRefuseLatePartialPublicatio
     EXPECT_EQ(leafBytes(spriteAgain.containing_item), leafBytes(sprite.containing_item));
 }
 
+static mm8::MapTimerTail wireTimerTail(uint8_t salt) {
+    mm8::MapTimerTail tail;
+    for (size_t index = 0; index < tail.size(); ++index)
+        tail[index] = static_cast<uint8_t>(index * 53 + salt);
+    return tail;
+}
+
 GAME_TEST(MM8ItemWire, BothNativeDeltaFormatsKeepActorSpriteAndAllChestOwners) {
     createHero(game);
     ScopedMM8WireOwners owners;
@@ -214,6 +222,8 @@ GAME_TEST(MM8ItemWire, BothNativeDeltaFormatsKeepActorSpriteAndAllChestOwners) {
     indoor.dlv = {};
     indoor._visible_outlines.fill(0);
     indoor.mm8MapNotes.resize(sizeof(IndoorDelta_MM8{}.mapNotes) + sizeof(int32_t));
+    const auto insideTail = wireTimerTail(0xA5);
+    indoor.mm8MapTimerTail = insideTail;
     IndoorDelta_MM8 first;
     snapshot(indoor, &first, context, sizes);
     Blob indoorBytes;
@@ -221,7 +231,9 @@ GAME_TEST(MM8ItemWire, BothNativeDeltaFormatsKeepActorSpriteAndAllChestOwners) {
     IndoorLocation_MM7 indoorBase{};
     IndoorDelta_MM8 parsed;
     deserialize(indoorBytes, &parsed, tags::context(indoorBase));
+    indoor.mm8MapTimerTail.fill(0);
     reconstruct(parsed, &indoor, context, sizes);
+    EXPECT_EQ(indoor.mm8MapTimerTail, insideTail);
     IndoorDelta_MM8 second;
     snapshot(indoor, &second, context, sizes);
     Blob indoorAgain;
@@ -238,6 +250,8 @@ GAME_TEST(MM8ItemWire, BothNativeDeltaFormatsKeepActorSpriteAndAllChestOwners) {
     outdoor.uFullyRevealedCellOnMap.fill({});
     outdoor.uPartiallyRevealedCellOnMap.fill({});
     outdoor.mm8MapNotes.resize(sizeof(OutdoorDelta_MM8{}.mapNotes) + sizeof(int32_t));
+    const auto outsideTail = wireTimerTail(0x3C);
+    outdoor.mm8MapTimerTail = outsideTail;
     OutdoorDelta_MM8 outside;
     snapshot(outdoor, &outside, context, sizes);
     Blob outdoorBytes;
@@ -245,7 +259,9 @@ GAME_TEST(MM8ItemWire, BothNativeDeltaFormatsKeepActorSpriteAndAllChestOwners) {
     auto outdoorBase = std::make_unique<OutdoorLocation_MM7>();
     OutdoorDelta_MM8 outsideParsed;
     deserialize(outdoorBytes, &outsideParsed, tags::context(*outdoorBase));
+    outdoor.mm8MapTimerTail.fill(0);
     reconstruct(outsideParsed, &outdoor, context, sizes);
+    EXPECT_EQ(outdoor.mm8MapTimerTail, outsideTail);
     OutdoorDelta_MM8 outsideAgain;
     snapshot(outdoor, &outsideAgain, context, sizes);
     Blob outdoorAgain;
@@ -264,25 +280,32 @@ GAME_TEST(MM8ItemWire, LateItemAndExtraMetadataRefusalsLeaveCurrentOwnersUntouch
     indoor.dlv = {};
     indoor._visible_outlines.fill(0);
     indoor.mm8MapNotes.resize(sizeof(IndoorDelta_MM8{}.mapNotes) + sizeof(int32_t));
+    const auto liveTail = wireTimerTail(0x6D);
+    indoor.mm8MapTimerTail = liveTail;
     IndoorDelta_MM8 valid;
     snapshot(indoor, &valid, context, sizes);
     IndoorDelta_MM8 invalid = valid;
     invalid.chests[0].items[139].itemId = 803;
     invalid.actors[0].hp = 1234;
+    invalid.weather.field_2F4.fill(static_cast<char>(0xE7));
     pActors[0].hp = 321;
     indoor.lastVisitTime = Time::fromTicks(999);
     EXPECT_THROW(reconstruct(invalid, &indoor, context, sizes), Exception);
     EXPECT_EQ(pActors[0].hp, 321);
     EXPECT_EQ(indoor.lastVisitTime.ticks(), 999);
+    EXPECT_EQ(indoor.mm8MapTimerTail, liveTail);
     invalid = valid;
     invalid.actorExtraBuffs.clear();
+    invalid.weather.field_2F4.fill(static_cast<char>(0xE7));
     EXPECT_THROW(reconstruct(invalid, &indoor, context, sizes), Exception);
     EXPECT_EQ(pActors[0].hp, 321);
+    EXPECT_EQ(indoor.mm8MapTimerTail, liveTail);
     IndoorDelta_MM8 output = valid;
     output.lastVisitTime = 654;
     indoor.mm8MapNotes.clear();
     EXPECT_THROW(snapshot(indoor, &output, context, sizes), Exception);
     EXPECT_EQ(output.lastVisitTime, 654);
+    EXPECT_EQ(output.weather.field_2F4, valid.weather.field_2F4);
 }
 
 GAME_TEST(MM8ItemWire, OwnedNativeWorldItemsRoundTripWithoutRepairOrGeneration) {
@@ -622,4 +645,52 @@ GAME_TEST(MM8ItemWire, InitSpecialUsesSignedByteTemplateStrengthAndRefusesNarrow
     auto raw = original;
     mm8::initializeSpecialItem(&raw, ITEM_CRUDE_LONGSWORD);
     EXPECT_EQ(memcmp(raw.bytes().data(), original.bytes().data(), MM8ItemRecord::byteSize), 0);
+}
+
+GAME_TEST(MM8ItemWire, TimerTailIsRetainedWhenCorrectionIsDisabledAndOutdoorRefusalIsAtomic) {
+    createHero(game);
+    const bool originalFix = engine->config->gameplay.FixMapTimers.value();
+    MM_AT_SCOPE_EXIT(engine->config->gameplay.FixMapTimers.setValue(originalFix));
+    engine->config->gameplay.FixMapTimers.setValue(false);
+    ScopedMM8WireOwners owners;
+    const auto context = definitions();
+    const std::array<Sizei, 1> sizes = {Sizei(2, 2)};
+    syntheticOwners(context);
+    IndoorLocation indoor;
+    indoor.dlv = {};
+    indoor._visible_outlines.fill(0);
+    EXPECT_EQ(indoor.mm8MapTimerTail, mm8::MapTimerTail{});
+    indoor.mm8MapNotes.resize(sizeof(IndoorDelta_MM8{}.mapNotes) + sizeof(int32_t));
+    const auto insideTail = wireTimerTail(0x84);
+    indoor.mm8MapTimerTail = insideTail;
+    IndoorDelta_MM8 inside;
+    snapshot(indoor, &inside, context, sizes);
+    indoor.mm8MapTimerTail.fill(0);
+    reconstruct(inside, &indoor, context, sizes);
+    EXPECT_EQ(indoor.mm8MapTimerTail, insideTail);
+
+    const auto outsideTail = wireTimerTail(0xF1);
+    OutdoorLocation outdoor;
+    outdoor.ddm = {};
+    outdoor.uFullyRevealedCellOnMap.fill({});
+    outdoor.uPartiallyRevealedCellOnMap.fill({});
+    EXPECT_EQ(outdoor.mm8MapTimerTail, mm8::MapTimerTail{});
+    outdoor.mm8MapNotes.resize(sizeof(OutdoorDelta_MM8{}.mapNotes) + sizeof(int32_t));
+    outdoor.mm8MapTimerTail = outsideTail;
+    OutdoorDelta_MM8 valid;
+    snapshot(outdoor, &valid, context, sizes);
+    outdoor.mm8MapTimerTail.fill(0);
+    reconstruct(valid, &outdoor, context, sizes);
+    EXPECT_EQ(outdoor.mm8MapTimerTail, outsideTail);
+    auto invalid = valid;
+    invalid.chests[0].items[139].itemId = 803;
+    invalid.weather.field_2F4.fill(static_cast<char>(0xAB));
+    pActors[0].hp = 432;
+    outdoor.lastVisitTime = Time::fromTicks(876);
+    EXPECT_THROW(reconstruct(invalid, &outdoor, context, sizes), Exception);
+    EXPECT_EQ(outdoor.mm8MapTimerTail, outsideTail);
+    EXPECT_EQ(pActors[0].hp, 432);
+    EXPECT_EQ(outdoor.lastVisitTime.ticks(), 876);
+
+    // Actual unload/return exercises Release in the affected profile gate, without invalidating this live renderer.
 }

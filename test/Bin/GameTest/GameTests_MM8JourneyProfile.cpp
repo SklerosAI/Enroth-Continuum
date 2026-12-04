@@ -3,6 +3,7 @@
 
 #include "Testing/Game/GameTest.h"
 #include "MM8JourneyTestHelpers.h"
+#include "MM8OpeningTestHelpers.h"
 #include "OffscreenCaptureForTest.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 
@@ -23,6 +24,11 @@ GAME_TEST(MM8JourneyProfile, DISABLED_WriteProfile) {
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, true));
     ASSERT_NO_FATAL_FAILURE(journey_test::attackAuthoredHostile(game, test, tapes, charTapes));
     ASSERT_NO_FATAL_FAILURE(journey_test::walkAcrossPad(game, false));
+    // Observe the original encounter while it is still live, then return to the market by normal streets.
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, Vec2f(9470, 6240)));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, Vec2f(6000, 6240)));
+    ASSERT_NO_FATAL_FAILURE(journey_test::walkTo(game, Vec2f(5800, 7600)));
+    ASSERT_NO_FATAL_FAILURE(opening_actions_test::lootNearbyOpeningChest(game));
     game.tick(8); // Flush completed input before opening the ordinary Save menu.
     ASSERT_EQ(pParty->uNumDeaths, 0);
     saveClassProfile(game, true);
@@ -95,4 +101,20 @@ GAME_TEST(MM8JourneyProfile, DISABLED_CaptureRecruitedInventory) {
     const auto frame = drawOffscreenGameFrame(game, true);
     ASSERT_EQ(frame.size(), Sizei(640, 480));
     writeOffscreenCapture(path.c_str(), frame);
+}
+
+GAME_TEST(MM8JourneyProfile, DISABLED_CaptureOpeningChest) {
+    ASSERT_FALSE(window->isVisible());
+    ASSERT_FALSE(window->grabsMouse());
+    ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+    const char *stem = std::getenv("MM8_OPENING_CAPTURE_STEM");
+    ASSERT_NE(stem, nullptr);
+    journey_test::createJourneyHero(game);
+    ASSERT_NO_FATAL_FAILURE(opening_actions_test::lootNearbyOpeningChest(game, [&] {
+        const std::string path = std::string(stem) + "-opening-chest.png";
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        const auto frame = drawOffscreenGameFrame(game, true);
+        ASSERT_EQ(frame.size(), Sizei(640, 480));
+        writeOffscreenCapture(path.c_str(), frame);
+    }));
 }

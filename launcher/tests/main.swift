@@ -196,11 +196,11 @@ for build in [GameBuild.mm6, .fork, .upstream] {
     precondition(clean["ENROTH_MM6_ARCOMAGE_MM7_DATA"] == nil)
 }
 
-// MM8 is a separate RAM-only session preview, never an MM7 profile or recording target.
+// MM8 uses its own persistent profile and ordinary menu, never an MM7 profile or recording target.
 precondition(GameBuild.mm8.rawValue == "mm8")
 precondition(GameBuild.mm8.helperName == "MM8")
 precondition(GameBuild.mm8.displayName.lowercased().contains("mm8"))
-precondition(GameBuild.mm8.displayName.lowercased().contains("preview"))
+precondition(GameBuild.mm8.displayName.lowercased().contains("playtest"))
 precondition(GameBuild.mm8.dataTitle == "mm8")
 precondition(!GameBuild.mm8.supportsRecording)
 let mm8Profile = supportPath.appendingPathComponent("Profiles/MM8-Atlas", isDirectory: true)
@@ -213,9 +213,12 @@ for other in [GameBuild.mm6, .fork, .upstream] {
 }
 let mm8Data = URL(fileURLWithPath: "/data/MM8", isDirectory: true)
 let mm8Arguments = GameBuild.mm8.arguments(dataPath: mm8Data, profilePath: mm8Profile)
-precondition(mm8Arguments == ["--game", "mm8", "--data-path", "/data/MM8"])
-precondition(!mm8Arguments.contains("--user-path"))
-precondition(!mm8Arguments.contains(mm8Profile.path))
+precondition(mm8Arguments == ["--game", "mm8", "--data-path", "/data/MM8", "--user-path", mm8Profile.path])
+// Paths containing spaces stay single argv values. No fixture, save slot or alternate start is passed.
+let spacedMM8Data = URL(fileURLWithPath: "/private/Game Data/MM8", isDirectory: true)
+let spacedMM8Profile = URL(fileURLWithPath: "/private/Application Support/Profiles/MM8-Atlas", isDirectory: true)
+precondition(GameBuild.mm8.arguments(dataPath: spacedMM8Data, profilePath: spacedMM8Profile)
+             == ["--game", "mm8", "--data-path", spacedMM8Data.path, "--user-path", spacedMM8Profile.path])
 
 let mm8Executable = GameBuild.mm8.helperExecutable(in: stubApp, externalUpstreamApp: externalUpstream)
 precondition(mm8Executable.path.hasSuffix("Contents/Helpers/MM8.app/Contents/MacOS/MM8"))
@@ -246,4 +249,4 @@ for enabled in [false, true] {
     precondition(clean["LANG"] == "en_US.UTF-8")
     precondition(clean["ENROTH_MM8_UNRELATED"] == "preserve")
 }
-print("MM8 preview helper, RAM-only arguments, recording and environment isolation checks passed")
+print("MM8 playtest helper, persistent profile arguments, recording and environment isolation checks passed")

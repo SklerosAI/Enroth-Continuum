@@ -845,7 +845,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             return
         }
         do {
-            if build != .mm8 { try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true) }
+            try FileManager.default.createDirectory(at: profilePath, withIntermediateDirectories: true)
             if build == .mm6 { try seedMM6Profile(profilePath) }
             let process = Process()
             process.executableURL = engine
@@ -936,7 +936,7 @@ final class AtlasApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             }
             sendState(message: shouldRecord && recorder?.isRunning == true
                       ? "Opening \(name); recording is starting…"
-                      : build == .mm8 ? "Opening MM8 session preview. Saving and loading are unavailable."
+                      : build == .mm8 ? "Opening MM8 playtest in its separate MM8 profile…"
                       : build.supportsRecording ? "Opening \(name)…" : "Opening \(name) in its separate MM6 profile…")
             window.orderOut(nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {

@@ -20,6 +20,7 @@
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/MM6/MM6MapVisit.h"
 #include "Engine/MM8/MM8DateRuntime.h"
+#include "Engine/MM8/MM8MapTimerRules.h"
 #include "Engine/MM8/MM8ClassEventAdmission.h"
 #include "Engine/MM8/MM8SessionResources.h"
 #include "Engine/MM8/MM8PromotionQuest.h"
@@ -62,6 +63,31 @@ static std::vector<EventTrigger> onMapLeaveTriggers;
 
 static std::vector<MapTimer> onLongTimerTriggers;
 static std::vector<MapTimer> onTimerTriggers;
+
+struct MM8PeriodicTimer {
+    mm8::MapTimerSpec spec;
+    int64_t alarmTicks = 0;
+    int eventId = 0;
+    int eventStep = 0;
+};
+
+static std::vector<MM8PeriodicTimer> mm8PeriodicTimers;
+static uint64_t mm8TimerMapEpoch = 0;
+static bool mm8FixedTimerBank = false; // Policy is selected when the map bank is registered, like startup hooks.
+
+static void advanceMM8TimerMapEpoch() {
+    if (mm8TimerMapEpoch == std::numeric_limits<uint64_t>::max())
+        throw Exception("MM8 timer map epoch exhausted");
+    ++mm8TimerMapEpoch;
+}
+
+static mm8::MapTimerTail &mm8CurrentTimerTail() {
+    if (uCurrentlyLoadedLevelType == LEVEL_INDOOR)
+        return pIndoor->mm8MapTimerTail;
+    if (uCurrentlyLoadedLevelType == LEVEL_OUTDOOR)
+        return pOutdoor->mm8MapTimerTail;
+    throw Exception("MM8 periodic timer needs a loaded native map owner");
+}
 
 static MM8DateRuntime mm8Dates = MM8DateRuntime::fresh(GameTitle::MM8);
 
@@ -396,6 +422,64 @@ static void registerTimerTriggers(EvtOpcode triggerType, std::vector<MapTimer> *
 
         triggers->push_back(timer);
     }
+}
+
+static void registerFixedMM8PeriodicTimer(const EventTrigger &trigger, const EvtInstruction &ir) {
+    const auto &description = ir.data.timer_descr;
+    const auto sourceByte = [](int value) {
+        if (value < 0 || value > UINT8_MAX)
+            throw Exception("MM8 periodic timer operand exceeds its native source byte");
+        return static_cast<uint8_t>(value);
+    };
+    if (description.alt_halfmin_interval < 0 || description.alt_halfmin_interval > UINT16_MAX)
+        throw Exception("MM8 alternate timer exceeds its native source word");
+    MM8PeriodicTimer timer;
+    timer.spec.onLongTimer = ir.opcode == EVENT_OnLongTimer;
+    timer.spec.eachYear = description.is_yearly;
+    timer.spec.eachMonth = description.is_monthly;
+    timer.spec.eachWeek = description.is_weekly;
+    timer.spec.hour = sourceByte(description.daily_start_hour);
+    timer.spec.minute = sourceByte(description.daily_start_minute);
+    timer.spec.second = sourceByte(description.daily_start_second);
+    timer.spec.alternateHalfMinutes = static_cast<uint16_t>(description.alt_halfmin_interval);
+    const Time now = pParty->GetPlayingTime();
+    if (timer.spec.alternateHalfMinutes) {
+        timer.alarmTicks = (now + Duration::fromSeconds(timer.spec.alternateHalfMinutes * 30)).ticks();
+    } else {
+        const Time lastVisit = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->lastVisitTime : pOutdoor->lastVisitTime;
+        timer.alarmTicks = mm8::fixedMapTimerFirstAlarm(timer.spec, mm8CurrentTimerTail(), lastVisit.ticks(), now.ticks());
+    }
+    timer.eventId = trigger.eventId;
+    timer.eventStep = trigger.eventStep;
+    mm8PeriodicTimers.push_back(timer);
+}
+
+static bool pollFixedMM8PeriodicTimers() {
+    const uint64_t epoch = mm8TimerMapEpoch;
+    for (size_t index = 0; index < mm8PeriodicTimers.size(); ++index) {
+        if (epoch != mm8TimerMapEpoch)
+            return false;
+        // No vector reference or iterator survives runEvent, which may clear/rebuild the entire map bank.
+        MM8PeriodicTimer timer = mm8PeriodicTimers[index];
+        const int64_t now = pParty->GetPlayingTime().ticks();
+        if (static_cast<uint64_t>(now) < static_cast<uint64_t>(timer.alarmTicks))
+            continue; // Native due comparison is unsigned, including a borrowed negative signed alarm carrier.
+        auto tail = mm8CurrentTimerTail();
+        if (timer.spec.alternateHalfMinutes) {
+            timer.alarmTicks = (pParty->GetPlayingTime() + Duration::fromSeconds(timer.spec.alternateHalfMinutes * 30)).ticks();
+        } else {
+            timer.alarmTicks = mm8::fixedMapTimerNextAlarm(timer.spec, timer.alarmTicks, now);
+            if (timer.spec.onLongTimer)
+                tail = mm8::withMapTimerFiring(tail, timer.spec, now);
+        }
+        // All fallible work precedes publication. Native callback sees the new alarm and retained firing word.
+        mm8PeriodicTimers[index] = timer;
+        mm8CurrentTimerTail() = tail;
+        runEvent(EvtContext(EVT_SOURCE_MAP, timer.eventId), timer.eventStep + 1);
+        if (epoch != mm8TimerMapEpoch)
+            return false; // A real leave/reload ends this old-map poll. Do not dispatch its dates on a new map.
+    }
+    return true;
 }
 
 static uint64_t mm8ConversationSerial = 0;
@@ -807,18 +891,48 @@ static void registerEventTriggers() {
     onMapLeaveTriggers.clear();
     onMapLeaveTriggers = engine->_localEventMap.enumerateTriggers(EVENT_OnMapLeave);
 
-    registerTimerTriggers(EVENT_OnLongTimer, &onLongTimerTriggers);
-    registerTimerTriggers(EVENT_OnTimer, &onTimerTriggers);
+    mm8FixedTimerBank = engine->gameTitle() == GameTitle::MM8 && engine->config->gameplay.FixMapTimers.value();
+    mm8PeriodicTimers.clear();
+    if (mm8FixedTimerBank) {
+        onLongTimerTriggers.clear();
+        onTimerTriggers.clear();
+    } else {
+        registerTimerTriggers(EVENT_OnLongTimer, &onLongTimerTriggers);
+        registerTimerTriggers(EVENT_OnTimer, &onTimerTriggers);
+    }
 }
 
 void onMapLoad() {
+    if (engine->gameTitle() == GameTitle::MM8)
+        advanceMM8TimerMapEpoch();
     // Register all triggers when map done loading
     registerEventTriggers();
 
     timerGuard = pParty->GetPlayingTime();
 
-    if (engine->gameTitle() == GameTitle::MM8) {
-        // Native441CAF walks source records, interleaving registrations and reload callbacks.
+    if (mm8FixedTimerBank) {
+        const uint64_t epoch = mm8TimerMapEpoch;
+        const Time lastVisit = uCurrentlyLoadedLevelType == LEVEL_INDOOR ? pIndoor->lastVisitTime : pOutdoor->lastVisitTime;
+        mm8CurrentTimerTail() = mm8::validatedMapTimerTail(mm8CurrentTimerTail(), lastVisit.ticks());
+        // Native441CD1 appends both periodic opcodes to one bank at their authored source positions.
+        const auto triggers = engine->_localEventMap.enumerateTriggersInSourceOrder(
+            {EVENT_OnMapReload, EVENT_OnDateTimer, EVENT_OnTimer, EVENT_OnLongTimer});
+        for (const EventTrigger trigger : triggers) {
+            if (epoch != mm8TimerMapEpoch)
+                return;
+            const EvtInstruction ir = engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep);
+            if (ir.opcode == EVENT_OnDateTimer) {
+                registerMM8DateTrigger(trigger);
+            } else if (ir.opcode == EVENT_OnTimer || ir.opcode == EVENT_OnLongTimer) {
+                registerFixedMM8PeriodicTimer(trigger, ir);
+            } else {
+                runEvent(EvtContext(EVT_SOURCE_MAP, trigger.eventId, Pid(), /* duringMapLoad = */ true), trigger.eventStep + 1);
+            }
+            if (epoch != mm8TimerMapEpoch)
+                return;
+        }
+    } else if (engine->gameTitle() == GameTitle::MM8) {
+        // The correction-disabled MM8 path keeps its existing registration behavior.
         for (const auto &trigger : engine->_localEventMap.enumerateTriggersInSourceOrder({EVENT_OnMapReload, EVENT_OnDateTimer})) {
             if (engine->_localEventMap.instruction(trigger.eventId, trigger.eventStep).opcode == EVENT_OnDateTimer)
                 registerMM8DateTrigger(trigger);
@@ -845,8 +959,25 @@ void onMapLoad() {
 }
 
 void onMapLeave() {
-    for (EventTrigger &triggers : onMapLeaveTriggers)
-        runEvent(EvtContext(EVT_SOURCE_MAP, triggers.eventId), triggers.eventStep + 1);
+    const bool fixedMM8 = engine->gameTitle() == GameTitle::MM8 && mm8FixedTimerBank;
+    if (engine->gameTitle() == GameTitle::MM8) {
+        advanceMM8TimerMapEpoch();
+        mm8PeriodicTimers.clear();
+    }
+    if (fixedMM8) {
+        const uint64_t epoch = mm8TimerMapEpoch;
+        const auto leaving = onMapLeaveTriggers;
+        for (const EventTrigger trigger : leaving) {
+            if (epoch != mm8TimerMapEpoch)
+                return;
+            runEvent(EvtContext(EVT_SOURCE_MAP, trigger.eventId), trigger.eventStep + 1);
+        }
+        if (epoch != mm8TimerMapEpoch)
+            return; // A nested load owns its new banks. Never clear them as an old-map cleanup tail.
+    } else {
+        for (EventTrigger &triggers : onMapLeaveTriggers)
+            runEvent(EvtContext(EVT_SOURCE_MAP, triggers.eventId), triggers.eventStep + 1);
+    }
 
     // Cleanup timers to avoid firing while map transition is in process
     onLongTimerTriggers.clear();
@@ -892,12 +1023,15 @@ void onTimer() {
 
     timerGuard = pParty->GetPlayingTime();
 
-    for (MapTimer &timer : onTimerTriggers) {
-        checkTimer(timer, EVENT_OnTimer);
-    }
-
-    for (MapTimer &timer : onLongTimerTriggers) {
-        checkTimer(timer, EVENT_OnLongTimer);
+    if (engine->gameTitle() == GameTitle::MM8 && mm8FixedTimerBank) {
+        if (!pollFixedMM8PeriodicTimers())
+            return;
+    } else {
+        // MM6, MM7 and correction-disabled MM8 retain their existing scheduling paths.
+        for (MapTimer &timer : onTimerTriggers)
+            checkTimer(timer, EVENT_OnTimer);
+        for (MapTimer &timer : onLongTimerTriggers)
+            checkTimer(timer, EVENT_OnLongTimer);
     }
 
     if (engine->gameTitle() == GameTitle::MM8) {

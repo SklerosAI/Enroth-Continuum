@@ -462,6 +462,7 @@ void OutdoorLocation::SetFog() {
 
 //----- (0047CDE2) --------------------------------------------------------
 void OutdoorLocation::CreateDebugLocation() {
+    mm8MapTimerTail.fill(0); // No native delta owns this debug location.
     this->pTerrain.createDebugTerrain();
     // Drop model views before clearing their backing storage.
     this->pBModels.clear();
@@ -485,6 +486,7 @@ void OutdoorLocation::Release() {
     pSpawnPoints.clear();
     pFaceIDLIST.clear();
     mm6DeltaBytes.clear();
+    mm8MapTimerTail.fill(0);
 
     // free shader data for outdoor location
     render->ReleaseTerrain();

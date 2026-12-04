@@ -11,9 +11,10 @@ Use this page for the next execution order rather than replaying the older imple
 
 The owner's [first-playtest stop flag](mm8-status.md#first-playtest-stop-flag) interrupts this sequence as soon as
 its bounded readiness criteria pass. Stop feature work, rebuild and reinstall the whole app, then pause for owner
-feedback. Do not postpone this early delivery until P3–P6, all-system coverage or a completed campaign. The current
-development pause remains in force until the owner resumes it. The 10–15 minute playtest includes one natural
-quest completion, recruitment, chest loot, combat and ordinary save/relaunch. After feedback is reviewed, continue
+feedback. Do not postpone this early delivery until P3–P6, all-system coverage or a completed campaign. The owner
+resumes work toward this gate after reconnecting the SSD. The 10–15 minute playtest starts through normal
+New Game and character creation, then opening quests and recruitment as the owner chooses. There is no supplied
+save, special starting location or prescribed quest order. After feedback is reviewed, continue
 normal development with any reproduced blockers taking priority.
 
 Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
@@ -141,7 +142,7 @@ replacing them. Record assertions at transaction boundaries so one late failure 
 ### P2: extend the same trajectory into regional and progression coverage
 
 Check the first-playtest stop flag before extending this trajectory. Finish the in-flight timer/save validation
-and ordinary persistent launcher delivery needed by that gate, plus the compact natural quest/chest route.
+and ordinary persistent launcher delivery needed by that gate, plus verification of normal opening quest/chest behavior.
 Other P2 branches follow the playtest and feedback review.
 
 Add training/mastery, guild access, bank/temple, journal/map-note ownership, rest, departure/autosave, parked-map

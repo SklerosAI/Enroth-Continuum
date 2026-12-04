@@ -501,3 +501,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   casting, ranged combat, portal travel and fresh-process save continuation, with full unit/MM7/MM8 regular backstops.
 - 2026-12-04: Extended the MM8 input journey through donation, banking, paid overnight rest and fresh-process
   continuation, with exact overwrite backups, preserved starting saves and seven reviewed native service/rest captures.
+- 2026-12-04: Added native MM8 periodic-timer ownership and scheduling with current/parked-map fresh-process proof,
+  opening quest/chest reward retention and persistent Atlas launch wiring. Frozen-candidate and installed acceptance
+  remain separate delivery gates.

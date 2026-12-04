@@ -181,7 +181,8 @@ void GameStarter::initialize() {
         loadConfigName = legacyConfigName;
 #endif
     if (_options.mm8SessionPreview)
-        _config->window.Title.setDefaultValue("Enroth Continuum · MM8 Session Preview");
+        _config->window.Title.setDefaultValue(_options.ramFsUserData ?
+            "Enroth Continuum · MM8 Session Preview" : "Enroth Continuum · MM8 Playtest");
     if (ufs->exists(loadConfigName)) {
         _config->load(ufs->openForReading(loadConfigName).get());
         MM_INFO("Configuration file '{}' loaded!", ufs->displayPath(loadConfigName));

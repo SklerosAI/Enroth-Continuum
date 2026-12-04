@@ -11,6 +11,7 @@
 #include "Engine/EngineIocContainer.h"
 #include "Engine/SpawnPoint.h"
 #include "Engine/LocationInfo.h"
+#include "Engine/MM8/MM8MapTimerRules.h"
 
 #include "Core/Time/Time.h"
 
@@ -253,6 +254,7 @@ struct IndoorLocation {
     // update verified fields without losing opaque state.
     std::vector<uint8_t> mm6DeltaBytes;
     std::vector<uint8_t> mm8MapNotes; // MM8's 100 automap notes and their count in the native layout, empty for other titles.
+    mm8::MapTimerTail mm8MapTimerTail = {}; // Retained native MapExtra tail, including opaque Bits/Ceiling.
     LocationInfo dlv;
     Time lastVisitTime;
     std::array<char, 875> _visible_outlines;

@@ -361,9 +361,9 @@ class GameConfig : public Config {
             "stats screen shows the most severe condition of alternative_condition_priorities, as the portraits do."};
 
         Bool FixMapTimers = {this, "fix_map_timers", true,
-            "MM6 only. Keep each map's periodic timers counting from their last firing while the party is away, and start a "
-            "daily timer today when its time hasn't come yet, as the GrayFace patch does. In vanilla, every visit restarted "
-            "the countdown, so a fountain the party left just before its refill waited another whole day."};
+            "MM6 and MM8 only. Keep calendar refill timers counting from their last firing while the party is away, and "
+            "start a daily timer today when its time hasn't come yet, as the GrayFace patch does. Alternate half-minute "
+            "timers keep their native behavior. The option is selected when a map's timer bank is registered."};
 
         Bool FixTravelAutosave = {this, "fix_travel_autosave", true,
             "MM6 only. Write the coach and boat autosave before the fare is paid and the trip's days pass. In vanilla, the "

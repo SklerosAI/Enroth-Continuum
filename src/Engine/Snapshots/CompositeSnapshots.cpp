@@ -365,6 +365,7 @@ struct MM8StagedMapEntities {
     std::vector<SpriteObject> sprites;
     std::vector<Chest> chests;
     std::vector<uint8_t> notes;
+    mm8::MapTimerTail timerTail = {};
 };
 
 static Sizei mm8ChestSize(unsigned int type, std::span<const Sizei> sizes) {
@@ -468,6 +469,8 @@ static MM8StagedMapEntities stageMM8MapEntities(const Delta &src, const MM8Inven
     staged.notes.resize(sizeof(src.mapNotes) + sizeof(count));
     memcpy(staged.notes.data(), src.mapNotes.data(), sizeof(src.mapNotes));
     memcpy(staged.notes.data() + sizeof(src.mapNotes), &count, sizeof(count));
+    static_assert(sizeof(src.weather.field_2F4) == sizeof(staged.timerTail));
+    memcpy(staged.timerTail.data(), src.weather.field_2F4.data(), staged.timerTail.size());
     return staged;
 }
 
@@ -725,7 +728,7 @@ static void deserializeMM8Actors(InputStream &src, std::vector<Actor_MM7> *dst, 
 }
 
 template<class Delta>
-static void snapshotMM8Extras(const std::vector<uint8_t> &locationNotes, Delta *dst) {
+static void snapshotMM8Extras(const std::vector<uint8_t> &locationNotes, const mm8::MapTimerTail &timerTail, Delta *dst) {
     dst->actorExtraBuffs.resize(pActors.size());
     for (size_t i = 0; i < pActors.size(); i++)
         for (size_t j = 0; j < dst->actorExtraBuffs[i].size(); j++)
@@ -737,10 +740,12 @@ static void snapshotMM8Extras(const std::vector<uint8_t> &locationNotes, Delta *
     memcpy(dst->mapNotes.data(), locationNotes.data(), sizeof(dst->mapNotes));
     memcpy(&count, locationNotes.data() + sizeof(dst->mapNotes), sizeof(count));
     dst->mapNoteCount = count;
+    static_assert(sizeof(dst->weather.field_2F4) == sizeof(timerTail));
+    memcpy(dst->weather.field_2F4.data(), timerTail.data(), timerTail.size());
 }
 
 template<class Delta>
-static void reconstructMM8Extras(const Delta &src, std::vector<uint8_t> *locationNotes) {
+static void reconstructMM8Extras(const Delta &src, std::vector<uint8_t> *locationNotes, mm8::MapTimerTail *timerTail) {
     if (src.actorExtraBuffs.size() != pActors.size())
         throw Exception("MM8 map delta has {} actor buff records for {} actors", src.actorExtraBuffs.size(), pActors.size());
     for (size_t i = 0; i < pActors.size(); i++)
@@ -751,6 +756,8 @@ static void reconstructMM8Extras(const Delta &src, std::vector<uint8_t> *locatio
     locationNotes->resize(sizeof(src.mapNotes) + sizeof(count));
     memcpy(locationNotes->data(), src.mapNotes.data(), sizeof(src.mapNotes));
     memcpy(locationNotes->data() + sizeof(src.mapNotes), &count, sizeof(count));
+    static_assert(sizeof(src.weather.field_2F4) == sizeof(*timerTail));
+    memcpy(timerTail->data(), src.weather.field_2F4.data(), timerTail->size());
 }
 
 static void serializeMapNoteCount(const std::optional<int32_t> &count, OutputStream *dst) {
@@ -772,7 +779,7 @@ static void deserializeMapNoteCount(InputStream &src, std::optional<int32_t> *ds
 
 void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst) {
     snapshotIndoorDelta(src, dst, nullptr, {}, &dst->opaqueSpriteSpellIds);
-    snapshotMM8Extras(src.mm8MapNotes, dst);
+    snapshotMM8Extras(src.mm8MapNotes, src.mm8MapTimerTail, dst);
 }
 
 void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst) {
@@ -780,14 +787,14 @@ void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst) {
     reconstruct(static_cast<const IndoorDelta_MM7 &>(src), dst);
     for (size_t i = 0; i < pSpriteObjects.size(); i++)
         pSpriteObjects[i].mm8OpaqueSpellId = mm8SpriteOwnerAt(src.opaqueSpriteSpellIds, i);
-    reconstructMM8Extras(src, &dst->mm8MapNotes);
+    reconstructMM8Extras(src, &dst->mm8MapNotes, &dst->mm8MapTimerTail);
 }
 
 void snapshot(const IndoorLocation &src, IndoorDelta_MM8 *dst, const MM8InventoryContext &context,
               std::span<const Sizei> chestSizes) {
     IndoorDelta_MM8 staged{};
     snapshotIndoorDelta(src, &staged, &context, chestSizes, &staged.opaqueSpriteSpellIds);
-    snapshotMM8Extras(src.mm8MapNotes, &staged);
+    snapshotMM8Extras(src.mm8MapNotes, src.mm8MapTimerTail, &staged);
     *dst = std::move(staged);
 }
 
@@ -797,6 +804,7 @@ void reconstruct(const IndoorDelta_MM8 &src, IndoorLocation *dst, const MM8Inven
     MM8StagedMapEntities staged = stageMM8MapEntities(src, context, chestSizes);
     reconstructIndoorDelta(src, dst, &staged);
     dst->mm8MapNotes = std::move(staged.notes);
+    dst->mm8MapTimerTail = staged.timerTail;
 }
 
 void serialize(const IndoorDelta_MM8 &src, OutputStream *dst) {
@@ -1123,7 +1131,7 @@ void deserialize(InputStream &src, OutdoorDelta_MM7 *dst, ContextTag<OutdoorLoca
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst) {
     snapshotOutdoorDelta(src, dst, nullptr, {}, &dst->opaqueSpriteSpellIds);
-    snapshotMM8Extras(src.mm8MapNotes, dst);
+    snapshotMM8Extras(src.mm8MapNotes, src.mm8MapTimerTail, dst);
 }
 
 void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst) {
@@ -1131,14 +1139,14 @@ void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst) {
     reconstruct(static_cast<const OutdoorDelta_MM7 &>(src), dst);
     for (size_t i = 0; i < pSpriteObjects.size(); i++)
         pSpriteObjects[i].mm8OpaqueSpellId = mm8SpriteOwnerAt(src.opaqueSpriteSpellIds, i);
-    reconstructMM8Extras(src, &dst->mm8MapNotes);
+    reconstructMM8Extras(src, &dst->mm8MapNotes, &dst->mm8MapTimerTail);
 }
 
 void snapshot(const OutdoorLocation &src, OutdoorDelta_MM8 *dst, const MM8InventoryContext &context,
               std::span<const Sizei> chestSizes) {
     OutdoorDelta_MM8 staged{};
     snapshotOutdoorDelta(src, &staged, &context, chestSizes, &staged.opaqueSpriteSpellIds);
-    snapshotMM8Extras(src.mm8MapNotes, &staged);
+    snapshotMM8Extras(src.mm8MapNotes, src.mm8MapTimerTail, &staged);
     *dst = std::move(staged);
 }
 
@@ -1148,6 +1156,7 @@ void reconstruct(const OutdoorDelta_MM8 &src, OutdoorLocation *dst, const MM8Inv
     MM8StagedMapEntities staged = stageMM8MapEntities(src, context, chestSizes);
     reconstructOutdoorDelta(src, dst, &staged);
     dst->mm8MapNotes = std::move(staged.notes);
+    dst->mm8MapTimerTail = staged.timerTail;
 }
 
 void serialize(const OutdoorDelta_MM8 &src, OutputStream *dst) {

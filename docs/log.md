@@ -493,3 +493,5 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-04: Added a resource-gated two-game regression coordinator with exclusive unit checks, shared baseline
   dependencies, atomic result checkpoints and safe cancellation. Specialized save, capture and campaign runners
   remain serialized. Regression cadence and acceptance coverage are unchanged.
+- 2026-12-04: MM8 validation planning separates absent behavior, partial native-domain evidence and bounded final
+  coverage, with shared journey priorities and guarded compute reuse. No implementation or coverage closure.

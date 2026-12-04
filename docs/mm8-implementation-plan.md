@@ -12,6 +12,8 @@ Claude reviews MM6 lessons and MM8 data/rules. The local mailbox coordinates doc
 Read the [architecture](mm8-architecture.md) for proposed shared services, [data and rules](mm8-data-and-rules.md)
 for wire-format and executable evidence, and [asset readiness](mm8-assets.md) for the installation checks.
 [MM8 status](mm8-status.md) remains the authority for what actually runs.
+Use the [validation plan](mm8-validation-plan.md) for the current remaining-work order and evidence-depth triage.
+The milestones below retain the implementation design and do not require repeating completed foundations.
 
 The target is the complete original MM8 campaign on the owner's Apple Silicon Mac: creation, recruitment,
 exploration, combat, progression, all original content and branches, interface/media, ending and durable local saves.

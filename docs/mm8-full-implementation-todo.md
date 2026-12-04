@@ -104,18 +104,12 @@ verification and campaign acceptance remain open. Installed apps and owner profi
 
 ## Immediate execution order
 
-1. Preserve the verified character-layout and identity/capture guards while connecting the remaining consumers.
-   Rebuild all affected objects after ABI changes and collect shared MM7/MM6 controls at the batch boundary.
-2. Integrate the class-aware recruit factory using the same copied catalog supplied to session resources. Preserve
-   existing recruit defaults and validate new instances at the actual campaign year.
-3. Route live HP/SP, skill ceilings/rank caps, resistance, equipment, attack traits, prices and class labels through
-   resolved form rules. Prove counterexamples where the registered class and native shadow disagree.
-4. Connect complete required class-state ownership to schema, capture, staged restore and fresh-process continuation.
-   Keep the temporary refusal guards until metadata cannot be dropped or inferred from current defaults.
-5. Finish native promotion recipients, NPC continuation provenance and scoped custom quest bindings. Activate class
-   manifests only after the whole supported character path is coherent. Keep custom model registration separate.
-6. Continue the remaining vanilla systems/content, required mods, native-save compatibility, campaign chains and
-   installed Mac acceptance in the full sections below. Class foundations do not replace those requirements.
+Use the [validation plan](mm8-validation-plan.md#priority-hierarchy) for the current dependency order.
+Preserve completed class/provider and persistence foundations rather than treating the older milestone order as a
+request to rebuild them. Reconcile existing evidence, resolve high-impact owner/loot/source gaps, then take a short
+supported input/save journey before expanding finite domains and complete campaign branches. Required mods attach
+to their native owners. Original-save compatibility remains a separate branch before final installed acceptance.
+This planning order does not close any requirement or authorize execution during a planning-only task.
 
 ## How to close an item
 
@@ -1224,8 +1218,10 @@ model](mm6-playthrough-go-no-go.md).
 
 Use bounded lane ownership and the live local mailbox. Codex leads MM8 planning and assigns Claude and subagent
 lanes. Inside the shared 128 GB SSD budget, worktree/cache/artifact counts are uncapped. Leave active MM6 work alone.
-Serialize heavy builds/game suites, reuse dependencies and watch actual resource readings. Maintain at least 10 GiB free system disk and 25 percent system-wide free memory, with normal memory pressure. Preserve staged
-changes, local-only commits and ignored private files before worktree retirement.
+Use one guarded coordinator for regular checks, with at most two eligible GAME children globally and exclusive UNIT
+execution. Serialize specialized profile/campaign/capture phases and keep builds/source edits outside checked jobs.
+Resource admission, abort thresholds and free-space floors follow [testing](testing.md#required-regression-cadence).
+Preserve staged changes, local-only commits and ignored private files before worktree retirement.
 
 Development builds, auxiliary MM8 checkouts, captures, temporary profiles, logs and other non-product artifacts live
 on the SSD development volume. Use the checked SSD launcher and external temporary/cache paths. Main title checkouts,

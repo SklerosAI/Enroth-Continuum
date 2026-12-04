@@ -57,6 +57,8 @@ Every page in `docs/` with a one-line summary, by category. Read this before sea
 - [MM8 assets](mm8-assets.md): verified local installer and installation, archive/media checks and their limits.
 - [MM8 implementation plan](mm8-implementation-plan.md): full campaign scope, dependency gates, system coverage,
   regression cadence, native-save compatibility and installed acceptance.
+- [MM8 validation plan](mm8-validation-plan.md): evidence-depth triage and dependency-ordered bundles that share
+  campaign, persistence and final acceptance work.
 - [MM8 full implementation to-do](mm8-full-implementation-todo.md): exhaustive implementation and acceptance checklist
   for campaign systems, durable saves, mods, custom characters, GrayFace entries and Mac delivery.
 - [MM8 architecture](mm8-architecture.md): minimal shared-engine seams, active roster view, native ID translation,

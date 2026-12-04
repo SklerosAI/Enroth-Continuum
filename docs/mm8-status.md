@@ -2,6 +2,8 @@
 
 MM8's runtime boundary, verified local data readiness and the first vanilla acceptance gate.
 
+For remaining-work triage and shared validation bundles, use the [validation plan](mm8-validation-plan.md).
+
 ## Completion accounting
 
 At the December 4, 2026 item-generation checkpoint, verified requirement closure is 55 of 444 active delivery rows

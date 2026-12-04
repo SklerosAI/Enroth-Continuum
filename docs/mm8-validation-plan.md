@@ -1,0 +1,219 @@
+# MM8 validation plan
+
+Dependency-ordered planning for remaining MM8 evidence, implementation gaps and final acceptance.
+
+## Scope and evidence rules
+
+This plan comes from the 2026-12-04 read-only source, test and receipt audit at `5c5464017`.
+It authorizes no implementation or test execution. The [status page](mm8-status.md) owns progress accounting and
+the [full checklist](mm8-full-implementation-todo.md) owns acceptance requirements. Planning closes no checkbox.
+Use this page for the next execution order rather than replaying the older implementation milestones.
+
+Classify the exact behavior being claimed, not its entire source file or every unchecked row beside it:
+
+| Group | Meaning | Scheduling rule |
+|---|---|---|
+| No positive evidence | The requested behavior has no located positive execution, or its required fixture is absent | Separate missing implementation from missing evidence before scheduling a test |
+| Partial required-domain coverage | Existing execution covers part of the required native domain or trajectory | Keep established contracts and add only missing branches or compositions |
+| Final coverage only | A bounded implemented contract has decisive evidence and no located mechanism gap | Revisit on an affected change or the final composed/platform checkpoint |
+
+An implemented system can have deep transaction tests and incomplete campaign coverage. Calling all such systems
+"lightly tested" understates existing work. A parser, safe refusal, declared quest state or injected match result
+does not prove successful player use, natural acquisition, a played match or an original-save continuation.
+Absence of a located complete-domain proof also does not establish that its code is absent.
+
+### No positive evidence and readiness blockers
+
+| System or slice | Remaining prerequisite | Priority after authorization |
+|---|---|---|
+| SYS-49 MM8 recording/replay | Positive MM8 feature is absent and title entry explicitly refuses it | Separate delivery branch, not a prerequisite for existing profile/game-test journeys |
+| SYS-51 enhanced Minotaur and SYS-52 Dragoon packages | Generic class platform exists, requested packages do not | After class, spell, progression and saved-form contracts |
+| SYS-53 Fortune's Turn | MM8 package is absent | After native loot/RNG and collected/storage ownership |
+| SYS-54 All Artifacts/Storage | MM8 package and its durable collected/storage owners are absent | Design the owner/schema boundary before Fortune combinations |
+| SYS-55 vendor-on-visit refresh | Native shops exist, requested optional MM8 behavior does not | After stock, deadlines and loot contracts |
+| SYS-42 genuine original-save continuation corpus | Lawful original-game fixtures and supported-state policy | Independent compatibility branch, do not block fresh port-produced campaigns |
+| Current installed-candidate acceptance | Candidate provenance and required capabilities must be frozen | Compare provenance early, install and physical acceptance late |
+
+Sibling-title tests and refusal controls do not supply positive evidence for these requested MM8 features.
+Original imports already have parser/staging evidence. The missing original-game trajectory is a narrower claim.
+Installed preview evidence also exists, but it does not establish the current candidate's acceptance.
+
+### Partial required-domain coverage
+
+The following groups retain useful executed evidence. Their remaining work is not a request to rewrite them.
+SYS identifiers refer to the fixed inventory in [MM8 status](mm8-status.md#fixed-coded-system-inventory).
+
+| Systems | Missing scope to resolve or cover | Shared validation bundle |
+|---|---|---|
+| SYS-01–03 resources and startup | Complete reachable resource/consumer dispositions and composed startup | Route census, then journey start |
+| SYS-04, 06–11 creation, classes, roster, recruitment, Inn | Native growth/mastery and naturally acquired family/recruit/promotion routes | Progression and membership journey |
+| SYS-12–17 items, fitting and generation | Producer/RNG branches, effects, supported record roles and fitting domain | Loot/conservation, then acquisition |
+| SYS-18–23 combat, actors, conditions, magic and sources | Distinct native math/effect/target/source/lifecycle branches | Combat and spell-source bundle |
+| SYS-24–30 books, travel, rest, events and clocks | Held travel/scroll contracts, route conditions, periodic scheduling and saved continuation | Regional travel/time journey |
+| SYS-31–38 props, NPCs, services and books | Authored routes, remaining guild/teacher/service domains and map-note writeback | Service/progression and journal journey |
+| SYS-39 Arcomage and SYS-57 reward | Actually played venue acquisition, remaining effect and combination branches | One acquisition route feeding reward continuation |
+| SYS-40–43 snapshots, ordinary saves, compatibility, recovery | Required owner/state admission, original imports and composed continuation | Owner-specific fresh-process gates |
+| SYS-44–46 custom recruits, classes, appearance/voice | Missing consumers/APIs and complete required provider combinations | Extend existing platform contracts after native owners settle |
+| SYS-47–48 media and rendering/input | Lifecycle, finite presentation gaps and actual platform behavior | Targeted captures first, physical acceptance last |
+| SYS-50 GrayFace | Row-level reachable consumer and default-policy dispositions | Attach each row to its owning bundle |
+| SYS-56 overrides and SYS-58 delivery | Specific armor/portrait settings and current helper acceptance | Small override contracts, then frozen delivery |
+
+Concrete holds deserve earlier attention than catalogue expansion: ITEM-13 chest random-choice carry, the held
+Lloyd scroll-mastery and same-map Town Portal autosave contracts, map-note ownership/writeback, remaining guild
+access/deadline paths and exact Hour of Power caster/power behavior. Determine independent native intent before fixing
+disputed behavior. Existing refusal of some turn/rest/queued/targeted save states is a policy/implementation boundary,
+not a test-only task or permission to silently drop state.
+
+Date runtime already has executed live synthetic timer/input and bank continuation evidence. Do not schedule a
+nonexistent missing timer hook from an older foundation note. Periodic timers, map lifecycle and long world-time
+continuation still need their own dispositions. The same distinction applies to already implemented service owners.
+
+### Final coverage only, with exact boundaries
+
+| Retain this established contract | Next meaningful trigger | Broader claim still separate |
+|---|---|---|
+| SYS-05 closed native name editor | Changed input/layout or final actual keyboard/helper acceptance | Creation and progression campaign |
+| SYS-07 immutable promotion transaction core | Changed publication/recipient rules or final composed route | Natural prerequisites and all native family routes |
+| SYS-13 supported native item-record codec | Changed record/save/import boundary or final physical roundtrip | Unsupported record roles and every item effect |
+| SYS-24 closed spellbook input core | Changed input/state or saved nondefault page/quick spell and physical keys | Effect/source catalogue and travel-spell holds |
+
+Previously accepted atomic publication/recovery, retained-owner, provider-admission, shop-stock and reward-claim
+contracts also act as checkpoint backstops until their dependency changes. Their broader systems remain partial.
+Do not turn these bounded backstops into a claim that all ordinary saves, shops, providers or rewards are final-only.
+
+## Priority hierarchy
+
+Prioritize prerequisite reach, failure cost and the smallest decisive witness. Checkbox count is not a cost model.
+
+```mermaid
+flowchart TD
+    A[Relevant contracts and existing evidence] --> B[Owner, loot and source-boundary gaps]
+    B --> C[Early supported input and fresh-load journey]
+    C --> D[Regional time, services and progression]
+    D --> E[Finite native domains and campaign branches]
+    B --> F[Required mod adapters and combinations]
+    A --> G[Original-save compatibility branch]
+    A --> R[Recording delivery branch]
+    E --> H[Frozen candidate and installed acceptance]
+    F --> H
+    G --> H
+    R --> H
+```
+
+Original imports and recording do not gate the fresh port-produced journey. Each route needs only the ID/default
+contracts and supported save states it consumes, not every GrayFace row or every legitimate save state first.
+The final candidate converges the separate required delivery axes.
+
+### P0: reconcile evidence before spending engine time
+
+Join each selected requirement to its source owner, independent native contract, named existing case/receipt and
+remaining acceptance predicate. Separate missing code, missing oracle, missing fixture and final acceptance.
+Assign GrayFace entries to those owners and resolve route-relevant IDs/default policy. Do not run a suite per entry.
+Compare the installed helper's provenance before interpreting its behavior as current source behavior.
+
+Exit: the next bounded batch has no ambiguous owner or acceptance predicate. Reuse existing proof where it already
+covers the claim. An evidence-only closure still requires checking every acceptance predicate before changing status.
+
+### P1: close high-impact gaps, then take the first short journey
+
+1. Settle the independent native chest-choice/carry contract. Any future change needs a discriminating producer/RNG
+   witness, conservation checks and the affected saved-chest boundary before broad loot expansion.
+   This blocks a journey only when it consumes the disputed random-chest path. Supported loot routes can proceed.
+2. Settle only the owner/save/source gaps consumed by the chosen journey. Preserve retained identity through
+   reorder, dismiss and rehire, and do not replace native owners with active-slot indices.
+3. Use actual input for create, recruit, equip/loot, fight/cast, one service, one travel leg, ordinary save, fresh load
+   and continued action. Use currently supported clean save states. Do not wait for every catalogue or import fixture.
+
+This short journey detects integration mistakes early. It supplements independent contract tests rather than
+replacing them. Record assertions at transaction boundaries so one late failure does not erase earlier diagnostics.
+
+### P2: extend the same trajectory into regional and progression coverage
+
+Add training/mastery, guild access, bank/temple, journal/map-note ownership, rest, departure/autosave, parked-map
+return, clock/refill and a promotion route as their prerequisites settle. Verify identity, money/items, deadlines,
+quest/history state and relevant opaque native fields before and after each affected fresh-process boundary.
+Use natural prerequisites where claiming acquisition. Declared quest/item fixtures remain transaction evidence.
+
+Share the trajectory across CLASS, INN, SERVICE, WORLD, EVT and SAVE requirements. Keep distinct branches for
+different native contracts and state transitions. A journey does not prove unrelated branches by proximity.
+
+### P3: fill finite native domains after their owners stabilize
+
+Group remaining spell effects and sources, combat/monster variants, consumable recipes, item producers, class-family
+routes, service configurations and geometry/hazard recipes by independent native behavior. Cover every distinct
+required branch and boundary rather than a blind Cartesian product of every class, slot, spell and venue.
+
+Preserve existing body/creation audits and input proofs. Expand legal fitting/layer/picking coverage at a stable
+renderer/provider boundary, then do the final catalogue review. Avoid repeating the full image collection after
+unrelated service changes. A presentation audit must still include every required item/body contract or disposition.
+
+### P4: attach required mods to proven native owners
+
+Class packages depend on class/spell/progression/saved-form contracts. Define collected/storage ownership separately
+from native generated-artifact flags before Fortune combinations. Refresh-on-visit depends on stable native stock,
+clock and RNG. Split portrait and armor override contracts before checking their combination.
+
+Use pairwise interactions, identified high-risk triples and one all-required-mod configuration. Record additional
+combinations when dependency analysis requires them. Do not run every possible flag combination by default.
+Acquire Arcomage rewards through the played venue route and reuse its existing durable claim protocol.
+
+### P5: complete campaign and compatibility branches
+
+Extend fresh and resumed campaigns across authored alternatives, required family/content routes, ending and continued
+play. Keep chapter-level snapshots and assertions. Original-save import then continuation is a separate branch with
+lawful fixtures and its own field/owner compatibility claims. Neither branch substitutes for the other.
+An unavailable original fixture blocks that claim, not unrelated port-produced campaign progress.
+
+### P6: freeze once for final coverage and installed acceptance
+
+Freeze source, binary, data/settings identities and required capabilities. Run the meaningful integration/full-suite
+checkpoint, deferred opt-in controls whose triggers now apply, affected profile/campaign gates and final presentation
+catalogue. Verify the current installed helper, title/profile isolation, input, scaling, audio/media and durable saves.
+Actual physical input, heard audio and long-session acceptance remain owner/platform evidence.
+
+## Compute and execution policy
+
+| Work | Relative cost | When to spend it |
+|---|---|---|
+| Source/contract/receipt reconciliation | Small | First and when a dependency changes |
+| Focused guarded unit/game checks | Small to medium | After three or four coherent steps within one contract |
+| Affected fresh-process continuation | Medium | At the changed persistence/transaction boundary |
+| Finite captures and catalogue review | Medium to large | Changed visual owner, stable provider/layout or final candidate |
+| Shared full-suite and complete campaign checkpoints | Large | Meaningful shared integration or final acceptance |
+
+Planning, docs and tooling inspection trigger no gameplay suite. Isolated MM8 changes require no unrelated MM6/MM7
+round. Shared changes require the three MM7 baseline controls and relevant affected-title checks. Full chains follow
+the affected campaign/save milestone. Record an earlier-check reason for an actual failure or ABI/save issue.
+
+Use [test_policy.py](../tools/test_policy.py) for regular checks. Use one coordinator with at most two eligible GAME
+children globally, exclusive UNIT execution and the required MM7 baseline dependency. Keep specialized profile,
+campaign and capture phases serialized under their existing guards. Do not build or edit source during checked jobs.
+Resource admission, free-space floors and abort rules remain owned by [testing](testing.md#required-regression-cadence).
+
+Parallel execution reduces elapsed time, not necessarily total computation. Avoiding unrelated suites, repeated
+catalogues and duplicate persistence gates saves work. Run source/evidence audits in parallel when safe, while one
+coordinator owns execution. Batch coherent changes rather than three unrelated systems that multiply invalidations.
+
+Official receipt reuse requires compatible source, binary, data, settings, discovery, skip-set and complete selection
+evidence. Never relabel historical proof as a current execution after a dependency changes. Running receipts and
+incomplete selections cannot donate. Terminal failed receipts may donate completed passing selections through the
+guard. Inspect declared opt-in skips and enable each control at its recorded trigger.
+Changed save publication invalidates its affected fresh-process evidence. Changed input/layout invalidates affected
+captures. Neither automatically demands replaying every unrelated profile or image catalogue.
+
+## Source
+
+- [Session persistence](../src/Engine/MM8/MM8SessionPersistence.cpp) and
+  [staged session ownership](../src/Engine/Snapshots/MM8StagedSession.cpp).
+- [Date runtime](../src/Engine/MM8/MM8DateRuntime.cpp),
+  [chest producers](../src/Engine/Objects/Chest.cpp) and [native item records](../src/Engine/MM8/MM8ItemRecord.cpp).
+- [Item producer tests](../test/Bin/GameTest/GameTests_MM8ItemProducers.cpp),
+  [save tests](../test/Bin/GameTest/GameTests_MM8Saves.cpp) and
+  [profile tests](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp).
+- [Spell-source tests](../test/Bin/GameTest/GameTests_MM8SpellSources.cpp),
+  [service tests](../test/Bin/GameTest/GameTests_MM8Services.cpp) and
+  [book/note tests](../test/Bin/GameTest/GameTests_MM8BooksAndNotes.cpp).
+- [Private mod title admission](../src/Engine/Mods/PrivateMods.cpp) and
+  [policy runner](../tools/test_policy.py).
+
+See also: [MM8 status](mm8-status.md), [full checklist](mm8-full-implementation-todo.md), [implementation plan](mm8-implementation-plan.md), [testing](testing.md)

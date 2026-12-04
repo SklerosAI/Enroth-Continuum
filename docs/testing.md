@@ -49,6 +49,9 @@ below is the only way to carry a regular-suite result into a new receipt.
 ### Required regular-suite guard
 
 Agents MUST use [tools/test_policy.py](../tools/test_policy.py) for local regular C++ unit/game regression rounds.
+CI checks that `AGENTS.md`, `.claude/CLAUDE.md` and `HACKING.md` require this guard and its cadence. It also rejects
+obsolete broad unit/game target instructions in the HOWTO testing section.
+
 Build the `OpenEnroth_UnitTest` and `OpenEnroth_GameTest` binaries separately. Do not invoke `Run_*` suite targets or
 launch regular binaries directly to bypass the guard. Policy/tool self-tests and existing CI jobs are separate checks.
 

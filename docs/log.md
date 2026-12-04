@@ -465,3 +465,4 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-03: Native spent-decoration restore normalization passes four-state/RNG controls, three fresh processes and inspected full/spent barrel captures.
 - 2026-12-03: Native MM8 book pages, spell sources, guild descriptions and Mind Blast impact pass 71 focused controls and seventeen hidden captures; BOOK-02/03 close.
 - 2026-12-03: Remaining MM8 travel/actor providers pass the combined 4,085-execution checkpoint, fifteen fresh-process phases and native hidden views; conditional deferrals and wider acceptance remain explicit.
+- 2026-12-03: MM8 complete numeric dialogue fallback passes bounded red/green and hidden-fixture controls, while CI now checks the HOWTO regression mandate alongside both agent entrypoints.

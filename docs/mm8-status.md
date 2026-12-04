@@ -420,6 +420,14 @@ installed/player acceptance remain open; no installed app or live profile change
 
 ## Native books and spell sources
 
+The `03b040648` follow-up corrects complete numeric fallback substitutions to preserve their own value and consume
+exactly the percent sign and two digits. All forty-six fallback codes, following text, adjacent unknown/name/pronoun
+tokens and an explicitly declared history-page fixture pass focused controls. The scoped owned formatter tables use
+none of these fallback tokens, so this is a formatter-contract correction rather than authored-campaign closure.
+MM6/MM7 keep their previous fallback and four-name meanings. Eleven focused game checks, fifty-four policy self-tests,
+five changed translation-unit analyses and one inspected hidden fixture frame pass. Malformed/truncated grammar stays
+open. Full suites and save chains remain due at their next affected integration or persisted-transaction boundary.
+
 The `870a79b07` source checkpoint binds quest, autonote, history and outdoor map books to MM8's native art and
 input routes. Six autonote categories, note IDs through 300, page boundaries, category selection and empty/removed
 entries pass ordinary-input checks. Completed and empty quest journals reopen without stale entries. The physical

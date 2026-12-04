@@ -662,9 +662,12 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
   Seventeen hidden book/guild views support the bounded source checkpoint; broader BOOK-01/04 remain open.
 - [ ] **BOOK-04** Complete global/local map drawing, exploration state, map notes and editing persistence.
 - [ ] **BOOK-05** Verify spellbook pages, racial schools, shortcuts, selection and invalid-school handling.
-- [ ] **BOOK-06** Verify beacon previews, expiration, native map identity and all retained character/slot bindings.
-  Native Set/Recall layout and an occupied preview pass actual input and hidden views. The existing named-slot
-  control preserves native identity after compaction. Expiration, all bindings and held same-map autosave remain open.
+- [x] **BOOK-06** Verify beacon previews, expiration, native map identity and all retained character/slot bindings.
+  All 250 original retained character/slot owners pass independent native-map, PCX-name, raw-field and pixel checks,
+  including three ordinary-file fresh processes. Actual learned Set/Recall, strict expiry, complete slot clearing,
+  empty Recall and declared compaction pass with nine inspected hidden views. Larger port sessions explicitly declare
+  their required capacity while native-compatible output retains its original limit. Natural acquisition, actual Inn
+  dismissal/rehire, held scroll mastery and separate same-map autosave remain under their broader requirements.
 - [ ] **BOOK-07** Complete every Arcomage venue, deck/rule difference, entry/win/loss/reward and repeat transaction.
 - [ ] **BOOK-08** Preserve venue results, win/loss totals, championship state, rewards and claim state across fresh
   load.

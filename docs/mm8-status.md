@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 3, 2026 combat checkpoint `aa55037c8`, verified requirement closure is 49 of 444 active delivery rows
-(11.0 percent). Adding the detailed GrayFace ledger gives 52 of 633 rows (8.2 percent). These denominators exclude
+At the December 3, 2026 beacon checkpoint `d9044f9b5`, verified requirement closure is 50 of 444 active delivery rows
+(11.3 percent). Adding the detailed GrayFace ledger gives 53 of 633 rows (8.4 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 64 of 459 rows (13.9 percent). Keep these conventions separate.
+convention includes foundations and gives 65 of 459 rows (14.2 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -413,14 +413,40 @@ Native behavior needed no implementation change. Natural acquisition, the finite
 requirements, full campaign, native imports and installed acceptance remain separate. Full suites and save chains are
 deferred to the next affected integration or persisted transaction boundary.
 
+## Native beacon ownership
+
+The `d9044f9b5` checkpoint closes BOOK-06 for the original fifty retained characters and five slots each. Independent
+native archive indexes, all 250 PCX filenames, distinct preview pixels and exact raw owners pass focused controls.
+Three fresh processes verify the full bank through ordinary manual save/load, quicksave/quickload, declared party
+compaction and reorder, primary/backup selection and a final read-only load with unchanged saved bytes.
+
+Actual learned-book controls use a declared instance-bound Necromancer-to-Lich caster with native Grandmaster Water
+eligibility. Exact expiry equality retains a preview. Later ordinary clock passage removes it when the book reopens,
+clearing all twenty-eight slot bytes. Empty Recall preserves resources and pose. An input-created fifth beacon stays
+with retained character 49 after declared compaction and returns the party after actual movement. Nine inspected hidden
+frames cover the book and travel views. These fixtures do not establish natural acquisition or Inn dismissal/rehire.
+
+The full bank exposes the original reader's real 300-entry capacity limit. Default native-compatible output preserves
+that limit. Larger port-produced sessions explicitly select the 16-bit directory domain and declare required capability
+`0x20`, which older readers refuse before publication or backup substitution. Fresh and retained capture and roster
+admission maintain the final count declaration, including a verified 301-to-300 transition after preview cleanup. These
+larger outputs do not establish original-executable compatibility. Existing file-size and atomic-save checks remain.
+
+Seventy-five focused units and eighteen MM8 game controls pass without skips. Style and changed-line static analysis
+pass for all thirteen changed C++ files and headers. Withholding only MM8 constructor cleanup makes the expiry control
+fail after three passing MM7 baselines. The original file is restored byte for byte before the passing runs. The final
+capacity changes are MM8-owned and do not execute in the separate MM6/MM7 save paths. Full suites remain deferred to
+the next meaningful shared-runtime integration or final candidate. Native imports, installed/player acceptance,
+campaign chains, actual Inn dismissal/rehire, held Lloyd scroll mastery and same-map autosave remain separate gates.
+
 ## Native travel books and actor behavior
 
 The `2390b1e78` source checkpoint integrates the remaining native travel and actor providers. Town Portal uses six
 decoded towns, native fountain permissions and marker positions. Actual input covers different-map arrival and
 placement on the current map. Lloyd's Beacon rejects the native Arena and uses its own Set/Recall tabs, five slot
 positions and localized close control. Six inspected hidden frames cover empty Set, empty and occupied Recall,
-locked/unlocked Town Portal and an actual Ravenshore arrival. Expiration, every retained character/slot binding,
-the held Lloyd scroll-mastery behavior and the separate same-map autosave change remain open.
+locked/unlocked Town Portal and an actual Ravenshore arrival. The later beacon checkpoint above verifies expiration
+and every original retained character/slot binding. Held Lloyd scroll mastery and separate same-map autosave remain open.
 
 Native actor controls cover morale, kin retaliation, Berserk, party allies, villager families and rallies, return-time
 calming, absence of peasant fines, immobile Boulders and Dragon target preferences. Sex preferences follow current

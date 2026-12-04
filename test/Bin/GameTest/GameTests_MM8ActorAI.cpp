@@ -1,9 +1,12 @@
 #include <array>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "Testing/Game/GameTest.h"
+
+#include "OffscreenCaptureForTest.h"
 
 #include "Application/GameConfig.h"
 
@@ -11,15 +14,19 @@
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/LocationFunctions.h"
+#include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Graphics/Vis.h"
+#include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/Objects/Actor.h"
 #include "Engine/Objects/Character.h"
 #include "Engine/Objects/CharacterEnumFunctions.h"
 #include "Engine/Objects/MonsterEnumFunctions.h"
+#include "Engine/Objects/SpriteObject.h"
 #include "Engine/Party.h"
 #include "Engine/SaveLoad.h"
 #include "Engine/Random/Random.h"
 #include "Engine/Spells/SpellEnums.h"
+#include "Engine/Spells/Spells.h"
 #include "Engine/Tables/MapTable.h"
 #include "Engine/mm7_data.h"
 
@@ -47,15 +54,15 @@ static constexpr MonsterId MM8_MONSTER_HUMAN_PEASANT = static_cast<MonsterId>(16
 static constexpr MonsterId MM8_MONSTER_BOULDER = static_cast<MonsterId>(142); // Malevolent Boulder, Normal AI.
 static constexpr MonsterId MM8_MONSTER_PIRATE = static_cast<MonsterId>(181); // Dagger Wound's pirates, a family apart from the Regnans.
 
-static void enterEmptyPlane(EngineController &game) {
-    // Creates a Vampire hero, who has spell points, and takes them to the Plane Between Planes without its monsters.
+static void enterEmptyPlane(EngineController &game, Class clazz = CLASS_MM8_VAMPIRE) {
+    // Creates a hero and takes them to the Plane Between Planes without its monsters.
     game.pressGuiButton("MainMenu_NewGame");
     game.tick(2);
-    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != CLASS_MM8_VAMPIRE; ++face) {
+    for (int face = 0; face < 30 && pParty->pCharacters[0].classType != clazz; ++face) {
         game.pressGuiButton("PartyCreation_FaceNext");
         game.tick();
     }
-    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_VAMPIRE);
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
     for (PlatformKey key : {PlatformKey::KEY_V, PlatformKey::KEY_L, PlatformKey::KEY_A, PlatformKey::KEY_D}) {
@@ -64,9 +71,9 @@ static void enterEmptyPlane(EngineController &game) {
     }
     game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
     game.tick();
-    game.pressGuiButton("PartyCreation_Skill4");
+    game.pressGuiButton(clazz == CLASS_MM8_CLERIC ? "PartyCreation_Skill0" : "PartyCreation_Skill4");
     game.tick();
-    game.pressGuiButton("PartyCreation_Skill0");
+    game.pressGuiButton(clazz == CLASS_MM8_CLERIC ? "PartyCreation_Skill1" : "PartyCreation_Skill0");
     game.tick();
     while (CharacterCreation_GetUnspentAttributePointCount() > 0) {
         const int before = CharacterCreation_GetUnspentAttributePointCount();
@@ -82,7 +89,7 @@ static void enterEmptyPlane(EngineController &game) {
     game.skipLoadingScreen();
     game.tick();
     ASSERT_EQ(pParty->pCharacters.size(), 1);
-    ASSERT_EQ(pParty->pCharacters[0].classType, CLASS_MM8_VAMPIRE);
+    ASSERT_EQ(pParty->pCharacters[0].classType, clazz);
     for (int step = 0; step < 30 && current_screen_type == SCREEN_GAME; ++step)
         game.tick(); // The introductory conversation opens a moment after the party arrives.
     ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
@@ -118,6 +125,50 @@ static void castAtActor(EngineController &game, SpellId spell, int actor) {
     game.pointMouseAtActor(actor);
     game.pressAndReleaseButton(BUTTON_LEFT);
     game.tick();
+}
+
+static void prepareEnslavePriest(EngineController &game, int mindRank = 10) {
+    ASSERT_NO_FATAL_FAILURE(enterEmptyPlane(game, CLASS_MM8_CLERIC));
+    game.runGameRoutine([mindRank] {
+        const size_t roster = pParty->pCharacters.rosterIdAt(0);
+        const mm8::ClassFormIdentity source = mm8::characterClassIdentity(pParty->pCharacters.rosterAt(roster));
+        ASSERT_EQ(source, (mm8::ClassFormIdentity{2, std::nullopt}));
+        const std::array request = {mm8::CharacterClassTransitionRequest{
+            pParty->pCharacters.mm8BindingForRoster(roster).instanceId, source, {3, std::nullopt}}};
+        auto promotion = mm8::prepareCharacterClassPromotions(request);
+        ASSERT_TRUE(promotion.commit()); // Declared promoted caster fixture, not a promotion-quest completion.
+        Character &hero = pParty->pCharacters[0];
+        ASSERT_EQ(mm8::characterClassIdentity(hero), (mm8::ClassFormIdentity{3, std::nullopt}));
+        ASSERT_EQ(hero.classType, CLASS_MM8_PRIEST_OF_LIGHT);
+        ASSERT_EQ(hero.maxSkillMastery(SKILL_MIND), MASTERY_GRANDMASTER);
+        hero.setSkillValue(SKILL_MIND, CombinedSkillValue(mindRank, MASTERY_GRANDMASTER));
+        hero.setSpellKnown(SPELL_MIND_ENSLAVE);
+        ASSERT_TRUE(hero.knowsSpell(SPELL_MIND_ENSLAVE));
+        ASSERT_EQ(hero.getActualSkillValue(SKILL_MIND), CombinedSkillValue(mindRank, MASTERY_GRANDMASTER));
+        hero.mana = 200;
+    });
+}
+
+static void castLearnedEnslaveAt(EngineController &game, int actor) {
+    game.castSpell(0, SPELL_MIND_ENSLAVE);
+    game.tick();
+    ASSERT_NE(pGUIWindow_CastTargetedSpell, nullptr);
+    game.pointMouseAtActor(actor);
+    ASSERT_EQ(engine->PickMouseForTargeting().pid, Pid::actor(actor));
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick();
+    ASSERT_EQ(pGUIWindow_CastTargetedSpell, nullptr);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static auto enslaveSpriteIds(CommonTapeRecorder &tapes) {
+    return tapes.custom([] {
+        AccessibleVector<SpriteId> result;
+        for (const SpriteObject &sprite : pSpriteObjects)
+            if (sprite.spriteId != SPRITE_NULL && sprite.uSpellID == SPELL_MIND_ENSLAVE)
+                result.push_back(sprite.spriteId);
+        return result;
+    });
 }
 
 static bool struck(const TestTape<AIState> &stateTape) {
@@ -599,4 +650,224 @@ GAME_TEST(MM8ActorAI, VillagerRallyUsesNativeDiagonalDistanceAndStrictBoundary) 
         EXPECT_EQ(pActors[boundary].monsterInfo.hostilityType, HOSTILITY_FRIENDLY);
         EXPECT_FALSE(pActors[boundary].ActorEnemy());
     });
+}
+
+GAME_TEST(MM8ActorAI, LearnedEnslaveReplacesMindEffectsAndKeepsTheNativeFaction) {
+    for (ActorBuff prior : {ACTOR_BUFF_BERSERK, ACTOR_BUFF_CHARM}) {
+        SCOPED_TRACE(std::to_underlying(prior));
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(prepareEnslavePriest(game));
+        const int actor = game.spawnMonster(ahead(600), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+        for (Mastery mastery : {MASTERY_NOVICE, MASTERY_EXPERT, MASTERY_MASTER, MASTERY_GRANDMASTER}) {
+            EXPECT_EQ(pSpellDatas[SPELL_MIND_ENSLAVE].mana_per_skill[mastery], 30);
+            EXPECT_EQ(pSpellDatas[SPELL_MIND_ENSLAVE].recovery_per_skill[mastery], 120_ticks);
+        }
+        pActors[actor].buffs[prior].Apply(pParty->GetPlayingTime() + Duration::fromHours(1), MASTERY_MASTER, 7, 0, -1);
+        auto enslaved = actorTapes.hasBuff(actor, ACTOR_BUFF_ENSLAVED);
+        auto mana = charTapes.mp(0);
+        auto recovering = charTapes.isRecovering(0);
+        auto sounds = tapes.sounds();
+        auto spriteIds = enslaveSpriteIds(tapes);
+        auto faction = actorTapes.custom(actor, [](const Actor &value) { return value.hostilityGroup; });
+        auto aggressor = actorTapes.custom(actor, [](const Actor &value) { return value.ActorEnemy(); });
+        auto health = actorTapes.hp(actor);
+        auto priorEffects = actorTapes.custom(actor, [](const Actor &value) {
+            return std::array{value.buffs[ACTOR_BUFF_BERSERK].Active(), value.buffs[ACTOR_BUFF_CHARM].Active()};
+        });
+        auto metadata = actorTapes.custom(actor, [](const Actor &value) {
+            const SpellBuff &buff = value.buffs[ACTOR_BUFF_ENSLAVED];
+            return std::array{static_cast<int>(buff.skillMastery), int(buff.power), int(buff.overlayId), buff.caster};
+        });
+        // Capture the start of each simulation frame, including book/targeting pauses.
+        auto duration = tapes.custom([actor, frameStart = pParty->GetPlayingTime()]() mutable {
+            const SpellBuff &buff = pActors[actor].buffs[ACTOR_BUFF_ENSLAVED];
+            const Duration result = buff.Active() ? buff.expireTime - frameStart : Duration();
+            frameStart = pParty->GetPlayingTime();
+            return result;
+        });
+        test.startTaping();
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(castLearnedEnslaveAt(game, actor));
+        ASSERT_TRUE(enslaved.back());
+        EXPECT_EQ(enslaved, tape(false, true));
+        EXPECT_EQ(mana.delta(), -30);
+        EXPECT_EQ(recovering.frontBack(), tape(false, true));
+        EXPECT_EQ(duration.back(), Duration::fromMinutes(100));
+        EXPECT_EQ(metadata.frontBack(), tape(std::array{0, 0, 0, -1}, std::array{4, 0, 0, -1}));
+        EXPECT_EQ(priorEffects, tape(std::array{prior == ACTOR_BUFF_BERSERK, prior == ACTOR_BUFF_CHARM}, std::array{false, false}));
+        EXPECT_EQ(faction.size(), 1);
+        EXPECT_EQ(faction.front(), static_cast<MonsterType>(31)); // Native Cyclops family.
+        EXPECT_EQ(aggressor, tape(true));
+        EXPECT_EQ(health.size(), 1);
+        EXPECT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+        const auto played = sounds.flatten();
+        const auto sprites = spriteIds.flatten();
+        EXPECT_CONTAINS(played, static_cast<SoundId>(15100));
+        EXPECT_CONTAINS(sprites, static_cast<SpriteId>(6100));
+    }
+}
+
+GAME_TEST(MM8ActorAI, MindImmuneEnslaveKeepsThePriorEffectAndFaction) {
+    ASSERT_NO_FATAL_FAILURE(prepareEnslavePriest(game));
+    const int actor = game.spawnMonster(ahead(600), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    pActors[actor].monsterInfo.resMind = 200; // Runtime representation of native65000 immunity.
+    const Time priorDeadline = pParty->GetPlayingTime() + Duration::fromHours(1);
+    pActors[actor].buffs[ACTOR_BUFF_CHARM].Apply(priorDeadline, MASTERY_MASTER, 7, 0, -1);
+    auto enslaved = actorTapes.hasBuff(actor, ACTOR_BUFF_ENSLAVED);
+    auto mana = charTapes.mp(0);
+    auto recovering = charTapes.isRecovering(0);
+    auto faction = actorTapes.custom(actor, [](const Actor &value) { return value.hostilityGroup; });
+    auto aggressor = actorTapes.custom(actor, [](const Actor &value) { return value.ActorEnemy(); });
+    auto health = actorTapes.hp(actor);
+    auto charm = actorTapes.custom(actor, [](const Actor &value) {
+        const SpellBuff &buff = value.buffs[ACTOR_BUFF_CHARM];
+        return std::pair{buff.expireTime, buff.power};
+    });
+    auto sounds = tapes.sounds();
+    auto spriteIds = enslaveSpriteIds(tapes);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(castLearnedEnslaveAt(game, actor));
+    EXPECT_EQ(enslaved, tape(false));
+    EXPECT_EQ(mana.delta(), -30);
+    EXPECT_EQ(recovering.frontBack(), tape(false, true));
+    EXPECT_EQ(charm, tape(std::pair{priorDeadline, uint16_t{7}}));
+    EXPECT_EQ(faction.size(), 1);
+    EXPECT_EQ(faction.front(), static_cast<MonsterType>(31));
+    EXPECT_EQ(aggressor, tape(true));
+    EXPECT_EQ(health.size(), 1);
+    const auto played = sounds.flatten();
+    const auto sprites = spriteIds.flatten();
+    EXPECT_CONTAINS(played, static_cast<SoundId>(15100));
+    EXPECT_CONTAINS(sprites, static_cast<SpriteId>(6100));
+}
+
+GAME_TEST(MM8ActorAI, EnslavedCyclopsAttacksAnEnemyAndSparesAPartyAlly) {
+    ASSERT_NO_FATAL_FAILURE(prepareEnslavePriest(game));
+    const int actor = game.spawnMonster(ahead(800), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    ASSERT_NO_FATAL_FAILURE(castLearnedEnslaveAt(game, actor));
+    ASSERT_TRUE(pActors[actor].buffs[ACTOR_BUFF_ENSLAVED].Active());
+    const int enemy = game.spawnMonster(aside(800, 200), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    const int bystander = game.spawnMonster(aside(800, -800), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY | SPAWN_FRIENDLY)->id;
+    pActors[actor].hp = 10000;
+    pActors[enemy].hp = 10000;
+    ASSERT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+    EXPECT_EQ(pActors[actor].GetActorsRelation(&pActors[enemy]), HOSTILITY_LONG);
+    EXPECT_EQ(pActors[actor].GetActorsRelation(&pActors[bystander]), HOSTILITY_FRIENDLY);
+    auto target = tapes.custom([actor] { return ai_near_actors_targets_pid[actor]; });
+    auto enemyHealth = actorTapes.hp(enemy);
+    auto bystanderHealth = actorTapes.hp(bystander);
+    auto state = actorTapes.aiState(actor);
+    auto bystanderState = actorTapes.aiState(bystander);
+    auto damageSource = tapes.custom([enemy, previousHp = pActors[enemy].hp]() mutable {
+        const int hp = pActors[enemy].hp;
+        const Pid source = hp < previousHp ? pActors[enemy].lastCharacterIdToHit : Pid();
+        previousHp = hp;
+        return source;
+    });
+    test.startTaping();
+    game.tick();
+    for (int frame = 0; frame < 300 && enemyHealth.delta() == 0; ++frame)
+        game.tick();
+    EXPECT_EQ(target.back(), Pid::actor(enemy));
+    EXPECT_CONTAINS(state, AttackingMelee);
+    EXPECT_LT(enemyHealth.delta(), 0);
+    EXPECT_CONTAINS(damageSource, Pid::actor(actor));
+    EXPECT_MISSES(damageSource, Pid::actor(bystander));
+    for (AIState attack : {AttackingMelee, AttackingRanged1, AttackingRanged2, AttackingRanged3, AttackingRanged4})
+        EXPECT_MISSES(bystanderState, attack);
+    EXPECT_EQ(bystanderHealth.delta(), 0);
+    EXPECT_TRUE(pActors[actor].buffs[ACTOR_BUFF_ENSLAVED].Active());
+    EXPECT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+}
+
+GAME_TEST(MM8ActorAI, EnslaveExpiresStrictlyAfterItsDeadlineAndRestoresThePartyTarget) {
+    ASSERT_NO_FATAL_FAILURE(prepareEnslavePriest(game, 1)); // Encoded GM1 fixture keeps native expiry short, not a trainer/acquisition claim.
+    const int actor = game.spawnMonster(ahead(600), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    ASSERT_TRUE(pActors[actor].ActorEnemy());
+    ASSERT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_LONG);
+    const MonsterType faction = pActors[actor].hostilityGroup;
+    ASSERT_NO_FATAL_FAILURE(castLearnedEnslaveAt(game, actor));
+    ASSERT_TRUE(pActors[actor].buffs[ACTOR_BUFF_ENSLAVED].Active());
+    ASSERT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_FRIENDLY);
+    const Time deadline = pActors[actor].buffs[ACTOR_BUFF_ENSLAVED].expireTime;
+    // Boundary arithmetic on a detached copy, followed by actual frame-driven expiration below.
+    SpellBuff boundary = pActors[actor].buffs[ACTOR_BUFF_ENSLAVED];
+    EXPECT_FALSE(boundary.IsBuffExpiredToTime(deadline));
+    EXPECT_TRUE(boundary.Active());
+    EXPECT_TRUE(boundary.IsBuffExpiredToTime(deadline + 1_ticks));
+    EXPECT_TRUE(boundary.Expired());
+    game.tick(2);
+    EXPECT_NE(ai_near_actors_targets_pid[actor], Pid::character(0));
+    ASSERT_FALSE(pActors[actor].lastCharacterIdToHit);
+    for (int frame = 0; frame < 512 &&
+         (pActors[actor].buffs[ACTOR_BUFF_ENSLAVED].Active() || ai_near_actors_targets_pid[actor] != Pid::character(0)); ++frame)
+        game.tick();
+    EXPECT_GT(pParty->GetPlayingTime(), deadline);
+    EXPECT_FALSE(pActors[actor].buffs[ACTOR_BUFF_ENSLAVED].Active());
+    EXPECT_EQ(pActors[actor].GetActorsRelation(nullptr), HOSTILITY_LONG);
+    EXPECT_EQ(ai_near_actors_targets_pid[actor], Pid::character(0));
+    EXPECT_EQ(pActors[actor].hostilityGroup, faction);
+    EXPECT_TRUE(pActors[actor].ActorEnemy());
+}
+
+GAME_TEST(MM8ActorAI, TwoLearnedEnslavesBefriendBothNativeAggressors) {
+    ASSERT_NO_FATAL_FAILURE(prepareEnslavePriest(game));
+    const int first = game.spawnMonster(ahead(600), MM8_MONSTER_CYCLOPS, SPAWN_DUMMY)->id;
+    auto firstEnslaved = actorTapes.hasBuff(first, ACTOR_BUFF_ENSLAVED);
+    auto mana = charTapes.mp(0);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(castLearnedEnslaveAt(game, first));
+    ASSERT_TRUE(firstEnslaved.back());
+    for (int frame = 0; frame < 64 && pParty->pCharacters[0].timeToRecovery > 0_ticks; ++frame)
+        game.tick();
+    ASSERT_EQ(pParty->pCharacters[0].timeToRecovery, 0_ticks);
+    const int second = game.spawnMonster(aside(1200, 400), MM8_MONSTER_LIZARDMAN_SOLDIER, SPAWN_DUMMY)->id;
+    ASSERT_FALSE(pActors[first].lastCharacterIdToHit);
+    ASSERT_FALSE(pActors[second].lastCharacterIdToHit);
+    auto enslaved = actorTapes.custom({first, second}, [](const Actor &value) {
+        return value.buffs[ACTOR_BUFF_ENSLAVED].Active();
+    });
+    auto faction = actorTapes.custom({first, second}, [](const Actor &value) { return value.hostilityGroup; });
+    auto aggressor = actorTapes.custom({first, second}, [](const Actor &value) { return value.ActorEnemy(); });
+    auto group = actorTapes.custom({first, second}, [](const Actor &value) { return value.group; });
+    auto health = actorTapes.custom({first, second}, [](const Actor &value) { return value.hp; });
+    auto lastAttacker = actorTapes.custom({first, second}, [](const Actor &value) { return value.lastCharacterIdToHit; });
+    auto relations = tapes.custom([first, second] {
+        return std::array{pActors[first].GetActorsRelation(&pActors[second]),
+                          pActors[second].GetActorsRelation(&pActors[first]),
+                          pActors[first].GetActorsRelation(nullptr), pActors[second].GetActorsRelation(nullptr)};
+    });
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(castLearnedEnslaveAt(game, second));
+    game.tick(4);
+    EXPECT_EQ(firstEnslaved, tape(false, true));
+    EXPECT_EQ(enslaved, tape({true, false}, {true, true}));
+    EXPECT_EQ(faction, tape({static_cast<MonsterType>(31), static_cast<MonsterType>(2)}));
+    EXPECT_EQ(aggressor, tape({true, true}));
+    EXPECT_EQ(group, tape({0u, 0u}));
+    EXPECT_EQ(health.size(), 1);
+    EXPECT_EQ(lastAttacker, tape({Pid(), Pid()}));
+    EXPECT_EQ(mana, tape(200, 170, 140));
+    EXPECT_EQ(relations.front(), (std::array{HOSTILITY_LONG, HOSTILITY_LONG, HOSTILITY_FRIENDLY, HOSTILITY_LONG}));
+    EXPECT_EQ(relations.back(), (std::array{HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY, HOSTILITY_FRIENDLY}));
+    // Background AI writes a party placeholder when an actor leaves the camera's full-AI set.
+    std::array<Pid, 2> selected;
+    game.runGameRoutine([&] {
+        Actor::_SelectTarget(first, &selected[0], true);
+        Actor::_SelectTarget(second, &selected[1], true);
+    });
+    EXPECT_EQ(selected, (std::array{Pid(), Pid()}));
+    if (const char *stem = std::getenv("MM8_ENSLAVE_CAPTURE_STEM")) {
+        // Declared promoted-Cleric/GM learned-spell and spawned-actor fixture, not campaign progression.
+        ASSERT_FALSE(window->isVisible());
+        ASSERT_FALSE(window->grabsMouse());
+        ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
+        const std::string path = fmt::format("{}-allied-pair.png", stem);
+        ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
+        test.stopTaping(); // Keep the explicit unswapped redraw out of the ordinary frame tapes.
+        writeOffscreenCapture(path.c_str(), drawOffscreenGameFrame(game));
+        test.startTaping();
+    }
 }

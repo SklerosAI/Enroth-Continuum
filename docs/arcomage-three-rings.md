@@ -166,7 +166,10 @@ and native tooltip caps.
 Reward tests cover championship completion, locked chest access, preserved vanilla rewards, full-chest retries,
 repeat claims and regeneration. MM6 and MM7 include fresh-process save/load fixtures. MM6 retains a separate legacy
 save fixture without the new championship owner. MM8's internal native session fixtures include ring claims across
-separate indoor/outdoor save and reload processes. Broader campaign and installed-save acceptance remain open.
+separate indoor/outdoor save and reload processes. The championship durability scenario separately saves partial
+results, eligibility, an unclaimed chest and an acquired ring. It uses actual NPC hand-in and pickup, verifies the
+native fields and fork claim independently, and retains exact backup and final-verifier save bytes. Its match results
+are declared fixtures. Eleven played venue transactions, broader campaign and installed-save acceptance remain open.
 Headless checks do not establish physical input or heard audio.
 
 ## Source
@@ -178,6 +181,7 @@ Headless checks do not establish physical input or heard audio.
 - [MM8 fork claims](../src/Engine/Snapshots/MM8ForkState.h), [session controls](../test/Bin/GameTest/GameTests_MM8Saves.cpp)
 - [Quest book](../src/GUI/UI/Books/QuestBook.cpp), [tavern progress](../src/GUI/UI/Houses/Tavern.cpp)
 - [MM8 championship coverage](../test/Bin/GameTest/GameTests_MM8Arcomage.cpp)
+- [MM8 ordinary-file championship durability](../test/Bin/GameTest/GameTests_MM8SessionPersistence.cpp)
 - [MM7 championship coverage](../test/Bin/GameTest/GameTests_MM7ArcomageChampion.cpp)
 - [Resource loading](../src/Engine/Resources/ResourceManager.cpp), [embedded images](../resources/CMakeLists.txt)
 - [Atlas page](../launcher/Atlas/index.html), [existing Arcomage](../src/Arcomage/Arcomage.cpp)

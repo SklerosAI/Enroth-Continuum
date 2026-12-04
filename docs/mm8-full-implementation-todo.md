@@ -5,7 +5,7 @@ mods, future custom characters and Apple Silicon delivery.
 
 ## Scope and checkpoint
 
-Checkpoint: December 3, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
+Checkpoint: December 4, 2026. Full MM8 implementation has resumed. This checklist records the complete delivery
 scope and keeps source progress separate from final campaign and installed acceptance.
 
 The source integrates native Arcomage progress, the session/profile/menu bridge, trainer/Arena services, full-word
@@ -675,8 +675,11 @@ services](../src/GUI/UI/Houses/), [native service owner](../src/Engine/Snapshots
   their required capacity while native-compatible output retains its original limit. Natural acquisition, actual Inn
   dismissal/rehire, held scroll mastery and separate same-map autosave remain under their broader requirements.
 - [ ] **BOOK-07** Complete every Arcomage venue, deck/rule difference, entry/win/loss/reward and repeat transaction.
-- [ ] **BOOK-08** Preserve venue results, win/loss totals, championship state, rewards and claim state across fresh
-  load.
+- [x] **BOOK-08** Preserve venue results, win/loss totals, championship state, rewards and claim state across fresh
+  load. Three ordinary-file processes verify partial/eligible results, actual NPC hand-in, an unclaimed chest,
+  actual ring pickup and claimed reload. Native raw fields and the separate claim owner agree, the overwrite backup
+  is exact, and the final verifier changes no retained save bytes. Result callbacks are declared fixtures, leaving
+  actually played venue transactions and campaign acquisition under BOOK-07. See [Arcomage durability](mm8-status.md#arcomage-source-adapter).
 - [ ] **BOOK-09** Verify every reachable collectible buyer, trade, fountain, well, shrine, skill challenge and other
   special interaction.
 - [ ] **BOOK-10** Record actual absence for inherited MM6/MM7-only side systems instead of inventing MM8 equivalents.

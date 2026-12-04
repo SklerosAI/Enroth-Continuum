@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 4, 2026 spellbook checkpoint, verified requirement closure is 51 of 444 active delivery rows
-(11.5 percent). Adding the detailed GrayFace ledger gives 54 of 633 rows (8.5 percent). These denominators exclude
+At the December 4, 2026 Arcomage durability checkpoint, verified requirement closure is 52 of 444 active delivery rows
+(11.7 percent). Adding the detailed GrayFace ledger gives 55 of 633 rows (8.7 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 66 of 459 rows (14.4 percent). Keep these conventions separate.
+convention includes foundations and gives 67 of 459 rows (14.6 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -28,9 +28,16 @@ ledger and disappear after Tonk's hand-in. Focused input and hidden captures cov
 controls, the barkeep list and map changes. This source follow-up is not installed and adds no persistence owner
 or campaign admission.
 
-The source session codec captures championship results, totals and ring claims through an explicit native profile,
-with separate-process continuation controls. Installed-preview saving and loading remain unavailable. A playable campaign and ordinary
-Mac acceptance are not established by these tests.
+BOOK-08's three ordinary-file processes now verify partial venue results, full-width win/loss totals, eligibility,
+actual Tonk hand-in and the separate unclaimed/claimed reward states. The reader uses the native NPC topic and chest,
+saves an unclaimed reward, picks up the ring through input and overwrites the primary once. The next process loads
+both outcomes and checks ordinary repeat prevention without changing retained save bytes. Raw native fields,
+physical items and the separate fork claim agree. The overwrite backup exactly retains the incoming primary.
+
+Match-result callbacks and initial counters are declared fixtures. This establishes durability, not eleven played
+matches or natural campaign acquisition. The unchanged default all-beacon profile remains separate evidence.
+Installed-preview saving and loading remain unavailable. A playable campaign and ordinary Mac acceptance are not
+established by these tests.
 
 ## Current state
 

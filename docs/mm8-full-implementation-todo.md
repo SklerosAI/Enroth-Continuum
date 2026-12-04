@@ -273,10 +273,11 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   eligibility.
 - [ ] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
   family.
-- [ ] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character
-  identity. Native prefill, refocus, literal blank/space admission, current-draft OK, cancellation/reentry and
-  stale-owner refusal pass focused input controls. Hidden views cover the active draft and confirmed blank field.
-  Native cursor movement and character-input grammar remain open. See [creation name rules](mm8-data-and-rules.md).
+- [x] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character
+  identity. Native prefill, literal blank/space admission, current-draft OK, scoped cancellation/reentry and
+  stale-owner refusal pass input controls. Exact ASCII grammar, caret/deletion/overwrite, native scrolling,
+  refocus and platform text ownership pass the shared checkpoint. Hidden views cover draft, blank, long-name
+  and literal-`null` fields. See [creation name rules](mm8-data-and-rules.md).
 - [ ] **CLASS-06** Verify native base stats, level growth, HP/SP formulas, age, regeneration and permanent versus
   temporary bonuses.
 - [ ] **CLASS-07** Verify XP distribution, level thresholds, training time/cost, skill points, Learning and repeated

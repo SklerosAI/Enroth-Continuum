@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 #include <span>
+#include <type_traits>
 
 #include "Core/Serialization/PlatformKeySerialization.h"
 
@@ -33,6 +34,7 @@ MM_DEFINE_JSON_STRUCT_SERIALIZATION_FUNCTIONS(Vec3i, (
 MM_DEFINE_ENUM_SERIALIZATION_FUNCTIONS(PlatformEventType, CASE_SENSITIVE, {
     {EVENT_KEY_PRESS,               "keyPress"},
     {EVENT_KEY_RELEASE,             "keyRelease"},
+    {EVENT_TEXT_INPUT,              "textInput"},
     {EVENT_GAMEPAD_CONNECTED,       "gamepadConnected"},
     {EVENT_GAMEPAD_DISCONNECTED,    "gamepadDisconnected"},
     {EVENT_MOUSE_BUTTON_PRESS,      "mouseButtonPress"},
@@ -81,6 +83,11 @@ MM_DEFINE_JSON_STRUCT_SERIALIZATION_FUNCTIONS(PlatformKeyEvent, (
     (isAutoRepeat, "isAutoRepeat")
 ))
 
+MM_DEFINE_JSON_STRUCT_SERIALIZATION_FUNCTIONS(PlatformTextInputEvent, (
+    (type, "type"),
+    (text, "text")
+))
+
 MM_DEFINE_JSON_STRUCT_SERIALIZATION_FUNCTIONS(PlatformMouseEvent, (
     (type, "type"),
     (button, "button"),
@@ -116,6 +123,9 @@ inline void dispatchByEventType(PlatformEventType type, Callable &&callable) {
     case EVENT_KEY_PRESS:
     case EVENT_KEY_RELEASE:
         callable(static_cast<PlatformKeyEvent *>(nullptr));
+        break;
+    case EVENT_TEXT_INPUT:
+        callable(static_cast<PlatformTextInputEvent *>(nullptr));
         break;
     case EVENT_MOUSE_BUTTON_PRESS:
     case EVENT_MOUSE_BUTTON_RELEASE:
@@ -249,6 +259,8 @@ EventTrace EventTrace::fromJsonBlob(const Blob &blob, PlatformWindow *window) {
         dispatchByEventType(event->type, [&]<class T>(T *) {
             if constexpr (std::is_base_of_v<PlatformWindowEvent, T>) {
                 static_cast<PlatformWindowEvent *>(event.get())->window = window;
+            } else if constexpr (std::is_same_v<PlatformTextInputEvent, T>) {
+                static_cast<PlatformTextInputEvent *>(event.get())->window = window;
             }
         });
     }

@@ -619,6 +619,13 @@ clock isn't reset.
 `play` and `retrace` subcommands. MM6 game tests build their state in code from a new party. The campaign chain chapters
 name their fixtures, such as raised stats or teleports, in a comment at the top of the test.
 
+The [event-trace controls](../src/Core/Trace/Tests/EventTrace_ut.cpp) cover committed platform text in the generic
+event trace. Cloning preserves the exact text;
+trace deserialization rebinds the event to the current window. Legacy key-only traces keep their existing representation.
+Synthetic `EngineController` key helpers emit native MM8 text only while that editor owns input; raw `postEvent`
+replay never invents a second text event. This trace primitive does not admit MM8 `play`/`retrace` or native-profile
+recording; those remain separately refused until a title-correct trace/save path is accepted.
+
 ## Hidden frame captures
 
 A capture test renders real frames into a hidden window and writes PNGs, without taking focus or the mouse.

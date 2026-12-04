@@ -31,6 +31,8 @@ class ProxyWindow : public ProxyBase<PlatformWindow> {
     virtual PlatformWindowOrientations orientations() override;
     virtual void setMouseRelative(bool mouseRelative) override;
     virtual bool isMouseRelative() const override;
+    virtual bool setTextInputActive(bool active) override;
+    virtual bool isTextInputActive() const override;
     virtual Marginsi frameMargins() const override;
     virtual void *nativeHandle() const override;
     virtual void activate() override;

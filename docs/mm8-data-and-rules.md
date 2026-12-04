@@ -534,7 +534,17 @@ stat and skill checks. A refused or cancelled creation does not publish an uncon
 window ends its own text-input session before the window is released.
 The [name-input controls](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp) exercise prefill, refocus, blank
 admission, confirmation, the ASCII length boundary, cancellation, stale-owner refusal and clean reentry while
-preserving the protagonist's identity. Native cursor movement and character-input grammar remain separate work.
+preserving the protagonist's identity. The native editor accepts exactly printable ASCII bytes 32–126. Committed
+platform text supplies those bytes; physical letter keys do not also append text. The 31-byte limit applies to
+insertion and appending, while overwrite can replace a byte inside a full name.
+
+Home and End, Left/Up and Right/Down, Backspace, Delete and Insert follow the original edit widget. Its native
+font advances drive the 120-pixel viewport, including five-byte scrolling, insertion moving to the end when
+over width, and Delete retaining the existing viewport. Return and same-widget refocus retain caret, viewport
+and overwrite mode. Clicking the field focuses it without selecting text or positioning by mouse X.
+The hidden long-name and literal-`null` views verify clipping and visible glyphs. The field restores its window's
+prior platform text-input state on confirmation, cancellation or retirement. Legacy MM6/MM7 editing remains
+on its original key path; their creation windows now retire their own text owner before destruction.
 
 The prototype new-game path stages MM8 archive deltas in memory and selects `out01.odm`, without a MM7 save.
 The headless input test exercises creation, first-map entry, walking, turning and house entry/exit. Broader gameplay,

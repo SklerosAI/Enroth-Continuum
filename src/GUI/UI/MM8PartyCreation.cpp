@@ -70,6 +70,14 @@ static const std::string &mm8CreationBodyBackground(int face) {
     return names.at(face);
 }
 
+static int nativeCreationNameWidth(GUIFont &font, std::string_view text) {
+    // Native 0x4C6A48 counts both bearings of every glyph. Padding retains those inner bearings in GetLineWidth.
+    std::string padded = " ";
+    padded += text;
+    padded += ' ';
+    return font.GetLineWidth(padded) - font.GetLineWidth("  ");
+}
+
 static void validateCreationAppearance(const Character &hero) {
     for (auto entry : hero.inventory.equipment())
         if (!hero.CanEquip_RaceAndAlignmentCheck(entry->itemId))
@@ -225,9 +233,21 @@ void GUIWindow_MM8PartyCreation::Update() {
         keyboard_input_status = WINDOW_INPUT_NONE;
     }
     const std::string name = keyboard_input_status == WINDOW_INPUT_IN_PROGRESS ? keyboardInputHandler->GetTextInput() : hero.name;
-    DrawTextInRect(_font.get(), {70, 77}, colorTable.White, name, 120, 0);
-    if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS)
-        DrawFlashingInputCursor(70 + std::min(120 - _font->GetLineWidth("_"), _font->GetLineWidth(name)), 77, _font.get(), frameRect);
+    const size_t viewStart = std::min(name.size(), keyboardInputHandler->GetTextInputViewStart());
+    const std::string_view visibleName = std::string_view(name).substr(viewStart);
+    render->DrawTwodVerts(); // Flush the room/body before the name field changes the GPU scissor.
+    render->EndTextNew();
+    render->SetUIClipRect(Recti(70, 77, 120, _font->GetHeight()));
+    // Keep partial glyphs for the field scissor. A render-only space bypasses GUIFont's legacy "null" sentinel.
+    const std::string_view renderedName = visibleName == "null" ? std::string_view("null ") : visibleName;
+    DrawTextInRect(_font.get(), {70, 77}, colorTable.White, renderedName, std::numeric_limits<int>::max(), 0);
+    if (keyboard_input_status == WINDOW_INPUT_IN_PROGRESS) {
+        const size_t caret = std::clamp(keyboardInputHandler->GetTextInputCursor(), viewStart, name.size());
+        DrawFlashingInputCursor(70 + nativeCreationNameWidth(*_font, std::string_view(name).substr(viewStart, caret - viewStart)),
+            77, _font.get(), frameRect);
+    }
+    render->EndTextNew(); // Submit the field's glyphs while its scissor is still active.
+    render->ResetUIClipRect();
     DrawTextInRect(_font.get(), {_classes.empty() ? 70 : 84, 121}, colorTable.White,
                    localization->className(hero), _classes.empty() ? 120 : 96, 0);
     if (!_classes.empty()) {
@@ -396,7 +416,8 @@ void GUIWindow_MM8PartyCreation::processMessages() {
             if (keyboard_input_status != WINDOW_INPUT_IN_PROGRESS) {
                 // Refocusing keeps the native widget's text, including a Return not yet drawn by Update.
                 const std::string name = keyboard_input_status == WINDOW_INPUT_CONFIRMED ? keyboardInputHandler->GetTextInput() : hero.name;
-                keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 31, this);
+                keyboardInputHandler->StartTextInput(TEXT_INPUT_TEXT, 31, this, Io::TextInputMode::NATIVE_ASCII,
+                [this](std::string_view text) { return nativeCreationNameWidth(*_font, text); }, 120);
                 keyboardInputHandler->SetTextInput(name);
             }
             break;
@@ -469,6 +490,10 @@ bool GUIWindow_MM8PartyCreation::completeCreation() {
     const bool editingName = keyboard_input_status == WINDOW_INPUT_IN_PROGRESS || keyboard_input_status == WINDOW_INPUT_CONFIRMED;
     finishMM8Creation(editingName ? keyboardInputHandler->GetTextInput() : hero.name); // Name and grants stage before publication.
     return true;
+}
+
+bool GUIWindow_MM8PartyCreation::acceptsNameInput() const {
+    return resourcesCurrent() && keyboard_input_status == WINDOW_INPUT_IN_PROGRESS;
 }
 
 bool GUIWindow_MM8PartyCreation::resourcesCurrent() const {

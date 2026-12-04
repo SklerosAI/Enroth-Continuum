@@ -15,6 +15,7 @@
 #include "MM8PaperdollAuditHelpers.h"
 #include "OffscreenCaptureForTest.h"
 
+#include "Engine/EngineGlobals.h"
 #include "Engine/Graphics/Renderer/NullRenderer.h"
 #include "Engine/Localization.h"
 #include "Engine/MM8/MM8CharacterClass.h"
@@ -28,7 +29,16 @@
 #include "GUI/GUIButton.h"
 #include "GUI/GUIFont.h"
 
+#include "Library/LodFormats/LodFont.h"
+
 #include "Io/KeyboardInputHandler.h"
+
+#include "Library/Platform/Application/PlatformApplication.h"
+#include "Library/Platform/Interface/PlatformEvents.h"
+#include "Library/Platform/Interface/PlatformWindow.h"
+#include "Library/Platform/Null/NullPlatform.h"
+
+#include "Utility/ScopeGuard.h"
 
 static void enterNativeKnightCreation(EngineController &game) {
     game.pressGuiButton("MainMenu_NewGame");
@@ -90,11 +100,13 @@ GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
     }
     game.pressAndReleaseKey(PlatformKey::KEY_RETURN);
     game.tick(2);
-    const auto capture = [&](const char *name) {
+    const auto capture = [&](const char *name, bool visibleCaret = false) {
         const auto path = fmt::format("{}-{}.png", stem, name);
         ASSERT_TRUE(isOffscreenCapturePath(path.c_str()));
         RgbaImage frame;
         game.runGameRoutine([&] {
+            if (visibleCaret)
+                ASSERT_GT(platform->tickCount() % 1000, 500); // Same predicate as DrawFlashingInputCursor.
             render->ClearTarget(Color(0, 0, 0));
             render->BeginScene2D();
             pGUIWindow_CurrentMenu->Update();
@@ -105,6 +117,146 @@ GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
         });
         writeOffscreenCapture(path.c_str(), frame);
     };
+    if (const char *mode = std::getenv("MM8_NATIVE_CREATION_CAPTURE_MODE");
+        mode && (std::string_view(mode) == "name-caret" || std::string_view(mode) == "name-caret-null")) {
+        // Declared long ASCII name and actual edit keys; no OK, first-map or saved-profile claim.
+        constexpr std::string_view full = "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345";
+        static_assert(full.size() == 31);
+        auto &hero = pParty->pCharacters.rosterAt(0);
+        const auto identity = mm8::characterClassIdentity(hero);
+        const auto instance = pParty->pCharacters.mm8BindingForRoster(0).instanceId;
+        const auto stats = hero._stats;
+        const auto skills = hero.pActiveSkills;
+        const auto face = hero.uCurrentFace;
+        const auto voice = hero.uVoiceID;
+        // Native 0x4C6A48 sums every glyph's two bearings and image width. Read the owned metrics directly,
+        // independently of the port's GUIFont::GetLineWidth/padded measurement callback and handler state.
+        const LodFont nativeFont = engine->resources()->font("create.fnt");
+        const auto width = [&](size_t begin, size_t end) {
+            ASSERT_LE(begin, end);
+            ASSERT_LE(end, full.size());
+            int pixels = 0;
+            for (size_t index = begin; index < end; ++index) {
+                const auto &metric = nativeFont.metrics(full[index]);
+                pixels += metric.leftSpacing + metric.width + metric.rightSpacing;
+            }
+            return pixels;
+        };
+        ASSERT_EQ(width(0, 31), 306);
+        ASSERT_EQ(width(10, 21), 116); // Right20: view10 fits through caret+1; prior five-byte boundary does not.
+        ASSERT_EQ(width(5, 21), 159);
+        ASSERT_EQ(width(19, 31), 119); // End: first native suffix strictly below the120-pixel field.
+        ASSERT_EQ(width(18, 31), 128);
+        const auto press = [&](PlatformKey key) {
+            game.pressAndReleaseKey(key);
+            game.tick();
+        };
+        ASSERT_EQ(hero.name, "atlas");
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick(2);
+        ASSERT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), "atlas");
+        for (int key = 0; key < 5; ++key)
+            press(PlatformKey::KEY_BACKSPACE);
+        ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+        auto text = std::make_unique<PlatformTextInputEvent>();
+        text->type = EVENT_TEXT_INPUT;
+        text->window = window; // The active platform window; production validates its leaf identity.
+        text->text = full;
+        game.postEvent(std::move(text));
+        game.tick();
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), full);
+        press(PlatformKey::KEY_RETURN);
+        game.tick();
+        ASSERT_EQ(hero.name, full); // Full31 bytes are retained, not replaced by the visible suffix.
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick(2);
+        ASSERT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_EQ(keyboardInputHandler->GetTextInput(), full);
+        const auto expect = [&](size_t cursor, size_t viewStart) {
+            ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+            ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+            ASSERT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+            ASSERT_EQ(keyboardInputHandler->GetTextInput(), full);
+            ASSERT_EQ(hero.name, full);
+            ASSERT_EQ(keyboardInputHandler->GetTextInputCursor(), cursor);
+            ASSERT_EQ(keyboardInputHandler->GetTextInputViewStart(), viewStart);
+            ASSERT_TRUE(keyboardInputHandler->IsTextInputInsertMode());
+            EXPECT_EQ(hero._stats, stats);
+            EXPECT_EQ(hero.pActiveSkills, skills);
+            EXPECT_EQ(hero.uCurrentFace, face);
+            EXPECT_EQ(hero.uVoiceID, voice);
+            EXPECT_EQ(mm8::characterClassIdentity(hero), identity);
+            EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(0).instanceId, instance);
+        };
+        const auto progress = [&](const char *name, size_t cursor, size_t viewStart) {
+            ASSERT_NO_FATAL_FAILURE(expect(cursor, viewStart));
+            const bool wasTaping = test.isTaping();
+            if (wasTaping)
+                test.stopTaping();
+            bool visible = false;
+            for (int frame = 0; frame < 128; ++frame) {
+                game.runGameRoutine([&] { visible = platform->tickCount() % 1000 > 500; });
+                if (visible)
+                    break;
+                game.tick(); // Advance ordinary game frames; never change the platform clock or blink state.
+            }
+            ASSERT_TRUE(visible) << "Caret blink never reached its visible phase in128 ordinary frames";
+            capture(name, true); // The screenshot routine rechecks the exact phase before drawing the cursor.
+            if (wasTaping)
+                test.startTaping();
+            ASSERT_NO_FATAL_FAILURE(expect(cursor, viewStart));
+        };
+        press(PlatformKey::KEY_HOME);
+        progress("caret-home", 0, 0);
+        for (int key = 0; key < 20; ++key)
+            press(PlatformKey::KEY_RIGHT);
+        progress("caret-middle", 20, 10);
+        press(PlatformKey::KEY_END);
+        progress("caret-end", 31, 19);
+        if (std::string_view(mode) == "name-caret-null") {
+            for (int key = 0; key < 31; ++key)
+                press(PlatformKey::KEY_BACKSPACE);
+            ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+            ASSERT_EQ(keyboardInputHandler->GetTextInputCursor(), 0u);
+            ASSERT_EQ(keyboardInputHandler->GetTextInputViewStart(), 0u);
+            ASSERT_EQ(hero.name, full); // Deleting the draft does not publish until Return.
+            auto literal = std::make_unique<PlatformTextInputEvent>();
+            literal->type = EVENT_TEXT_INPUT;
+            literal->window = window;
+            literal->text = "null";
+            game.postEvent(std::move(literal));
+            game.tick();
+            ASSERT_EQ(keyboardInputHandler->GetTextInput(), "null");
+            ASSERT_EQ(hero.name, full);
+            press(PlatformKey::KEY_RETURN);
+            game.tick();
+            const auto expectNull = [&] {
+                ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+                ASSERT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
+                ASSERT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+                ASSERT_EQ(hero.name, "null");
+                ASSERT_EQ(keyboardInputHandler->GetTextInput(), "null");
+                ASSERT_EQ(keyboardInputHandler->GetTextInputCursor(), 4u);
+                ASSERT_EQ(keyboardInputHandler->GetTextInputViewStart(), 0u);
+                EXPECT_EQ(hero._stats, stats);
+                EXPECT_EQ(hero.pActiveSkills, skills);
+                EXPECT_EQ(hero.uCurrentFace, face);
+                EXPECT_EQ(hero.uVoiceID, voice);
+                EXPECT_EQ(mm8::characterClassIdentity(hero), identity);
+                EXPECT_EQ(pParty->pCharacters.mm8BindingForRoster(0).instanceId, instance);
+            };
+            ASSERT_NO_FATAL_FAILURE(expectNull());
+            const bool wasTaping = test.isTaping();
+            if (wasTaping)
+                test.stopTaping();
+            capture("name-null"); // Actual committed literal name; no editor caret or render/model substitution here.
+            if (wasTaping)
+                test.startTaping();
+            ASSERT_NO_FATAL_FAILURE(expectNull());
+        }
+        return;
+    }
     if (const char *mode = std::getenv("MM8_NATIVE_CREATION_CAPTURE_MODE")) {
         ASSERT_EQ(std::string_view(mode), "name-edit");
         // Real native editor views, not an OK/first-map, natural acquisition or saved-profile proof.
@@ -934,5 +1086,381 @@ GAME_TEST(MM8CreationNames, StaleResourcesOrSessionCannotPublishThePendingNameOr
         EXPECT_EQ(hero.uCurrentFace, before.uCurrentFace);
         EXPECT_EQ(hero.uVoiceID, before.uVoiceID);
         EXPECT_EQ(hero.inventory.size(), before.inventory.size());
+    }
+}
+
+static void postCreationNameText(EngineController &game, std::string text) {
+    auto event = std::make_unique<PlatformTextInputEvent>();
+    event->type = EVENT_TEXT_INPUT;
+    event->window = application->window();
+    event->text = std::move(text);
+    game.postEvent(std::move(event));
+    game.tick();
+}
+
+static void expectNativeNameEdit(std::string_view text, size_t cursor, bool insert = true) {
+    ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+    EXPECT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_IN_PROGRESS);
+    EXPECT_EQ(keyboardInputHandler->GetTextInput(), text);
+    EXPECT_EQ(keyboardInputHandler->GetTextInputCursor(), cursor);
+    EXPECT_EQ(keyboardInputHandler->IsTextInputInsertMode(), insert);
+    EXPECT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+}
+
+static void startEmptyNativeNameEdit(EngineController &game) {
+    ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    ASSERT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("", 0));
+}
+
+GAME_TEST(MM8CreationNames, NativeCaretNavigationAndDeletionUseIndependentLiteralPositions) {
+    ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+    const std::string retained = pParty->pCharacters.rosterAt(0).name;
+    const auto stats = pParty->pCharacters.rosterAt(0)._stats;
+    const auto skills = pParty->pCharacters.rosterAt(0).pActiveSkills;
+    const int face = pParty->pCharacters.rosterAt(0).uCurrentFace;
+    postCreationNameText(game, "abcd");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcd", 4));
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcd", 0));
+    pressCreationNameKeys(game, {PlatformKey::KEY_RIGHT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcd", 1));
+    postCreationNameText(game, "X");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("aXbcd", 2));
+    pressCreationNameKeys(game, {PlatformKey::KEY_DELETE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("aXcd", 2));
+    pressCreationNameKeys(game, {PlatformKey::KEY_BACKSPACE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("acd", 1));
+    pressCreationNameKeys(game, {PlatformKey::KEY_END, PlatformKey::KEY_BACKSPACE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ac", 2));
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME, PlatformKey::KEY_BACKSPACE, PlatformKey::KEY_UP});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ac", 0));
+    pressCreationNameKeys(game, {PlatformKey::KEY_DOWN});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ac", 1));
+    pressCreationNameKeys(game, {PlatformKey::KEY_LEFT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ac", 0));
+    pressCreationNameKeys(game, {PlatformKey::KEY_RIGHT, PlatformKey::KEY_END, PlatformKey::KEY_DOWN, PlatformKey::KEY_DELETE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ac", 2));
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, retained);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0)._stats, stats);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).pActiveSkills, skills);
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).uCurrentFace, face);
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+    pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "ac");
+    EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+}
+
+GAME_TEST(MM8CreationNames, NativeOverwriteCanReplaceAtThirtyOneButCannotAppendBeyondIt) {
+    ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+    auto font = GUIFont::LoadFont("create.fnt");
+    ASSERT_GE(font->GetLineWidth(std::string(31, 'a')), 120); // Declared overwidth fixture.
+    postCreationNameText(game, std::string(31, 'a'));
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(std::string(31, 'a'), 31));
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME, PlatformKey::KEY_INSERT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(std::string(31, 'a'), 0, false));
+    postCreationNameText(game, "b");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("b" + std::string(30, 'a'), 1, false));
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("b" + std::string(30, 'a'), 1, false));
+    pressCreationNameKeys(game, {PlatformKey::KEY_END});
+    postCreationNameText(game, "c");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("b" + std::string(30, 'a'), 31, false));
+    pressCreationNameKeys(game, {PlatformKey::KEY_INSERT});
+    postCreationNameText(game, "d");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("b" + std::string(30, 'a'), 31));
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME, PlatformKey::KEY_RIGHT, PlatformKey::KEY_DELETE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("b" + std::string(29, 'a'), 1));
+    postCreationNameText(game, "x"); // Native overwidth insertion fits its visible suffix and moves caret to End.
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("bx" + std::string(29, 'a'), 31));
+    postCreationNameText(game, "y");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("bx" + std::string(29, 'a'), 31));
+    pressCreationNameKeys(game, {PlatformKey::KEY_END, PlatformKey::KEY_BACKSPACE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("bx" + std::string(28, 'a'), 30));
+    postCreationNameText(game, "z");
+    const std::string accepted = "bx" + std::string(28, 'a') + "z";
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(accepted, 31));
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME, PlatformKey::KEY_INSERT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(accepted, 0, false));
+    pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+    ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, accepted);
+    game.pressGuiButton("PartyCreation_Name");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(accepted, 0, false)); // The same native widget retains its caret/mode.
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 0u);
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+}
+
+GAME_TEST(MM8CreationNames, NativeTextEventsAdmitExactlyPrintableAsciiAndDoNotDuplicatePhysicalKeys) {
+    ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+    // Production receives a physical key and its text as distinct events. Only text may insert in native mode.
+    for (auto type : {EVENT_KEY_PRESS, EVENT_KEY_RELEASE}) {
+        auto key = std::make_unique<PlatformKeyEvent>();
+        key->type = type;
+        key->window = application->window();
+        key->key = PlatformKey::KEY_A;
+        key->mods = 0;
+        key->isAutoRepeat = false;
+        game.postEvent(std::move(key));
+    }
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("", 0));
+    postCreationNameText(game, "A");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("A", 1));
+    pressCreationNameKeys(game, {PlatformKey::KEY_BACKSPACE});
+    for (int byte = 32; byte <= 126; ++byte) {
+        SCOPED_TRACE(byte);
+        const std::string expected(1, static_cast<char>(byte));
+        postCreationNameText(game, expected);
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(expected, 1));
+        pressCreationNameKeys(game, {PlatformKey::KEY_BACKSPACE});
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("", 0));
+    }
+    postCreationNameText(game, "AZ");
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME, PlatformKey::KEY_RIGHT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("AZ", 1));
+    for (int byte = 0; byte <= 255; ++byte) {
+        if (byte >= 32 && byte <= 126)
+            continue;
+        SCOPED_TRACE(byte);
+        postCreationNameText(game, std::string(1, static_cast<char>(byte)));
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("AZ", 1));
+    }
+    for (const std::string &utf8 : {std::string("\xC3\xA9"), std::string("\xE2\x82\xAC"), std::string("\xF0\x9F\x90\x89")}) {
+        postCreationNameText(game, utf8); // All constituent high bytes are outside the owned native default grammar.
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("AZ", 1));
+    }
+    pressCreationNameKeys(game, {PlatformKey::KEY_END});
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+    postCreationNameText(game, "O'Neil-2_!");
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("O'Neil-2_!", 10));
+    ASSERT_NO_FATAL_FAILURE(prepareNativeCreationChoicesWithoutAName(game));
+    ASSERT_NO_FATAL_FAILURE(finishNameCreationThroughInput(game)); // Ordinary OK consumes exact current text, no Return.
+    EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "O'Neil-2_!");
+    EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+}
+
+GAME_TEST(MM8CreationNames, NativeEditingProcessesEachDeliveredRepeatOnceWithoutATextRepeatTimer) {
+    ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+    postCreationNameText(game, "abcde");
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME});
+    game.pressKey(PlatformKey::KEY_RIGHT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcde", 1));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_RIGHT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcde", 2));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_RIGHT);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_RIGHT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcde", 3));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_DELETE);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_DELETE);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abce", 3));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_BACKSPACE);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_BACKSPACE);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abe", 2));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_INSERT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abe", 2, false));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_INSERT);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_INSERT);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abe", 2));
+    for (int repeat = 0; repeat < 8; ++repeat) {
+        game.pressAutoRepeatedKey(PlatformKey::KEY_UP);
+        game.tick();
+    }
+    game.releaseKey(PlatformKey::KEY_UP);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abe", 0));
+    for (int repeat = 0; repeat < 8; ++repeat) {
+        game.pressAutoRepeatedKey(PlatformKey::KEY_DOWN);
+        game.tick();
+    }
+    game.releaseKey(PlatformKey::KEY_DOWN);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abe", 3));
+    ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+    game.pressKey(PlatformKey::KEY_A);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("a", 1));
+    game.tick(40); // Holding the key without delivered repeat/text events must not invent extra characters.
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("a", 1));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_A);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("aa", 2));
+    game.pressAutoRepeatedKey(PlatformKey::KEY_A);
+    game.tick();
+    game.releaseKey(PlatformKey::KEY_A);
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("aaa", 3));
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+}
+
+GAME_TEST(MM8CreationNames, NativeTextOwnerRetirementResetsModeAndIgnoresLateTextEvents) {
+    for (bool escape : {false, true}) {
+        SCOPED_TRACE(escape ? "Whole-screen Escape" : "Creation Cancel");
+        test.prepareForNextTest();
+        ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+        const std::string retained = pParty->pCharacters.rosterAt(0).name;
+        postCreationNameText(game, "abcd");
+        pressCreationNameKeys(game, {PlatformKey::KEY_HOME, PlatformKey::KEY_RIGHT, PlatformKey::KEY_INSERT});
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abcd", 1, false));
+        if (escape)
+            game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        else
+            game.pressGuiButton("PartyCreation_Cancel");
+        game.tick(2);
+        ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+        ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+        EXPECT_EQ(keyboardInputHandler->GetTextInputCursor(), 0u);
+        EXPECT_TRUE(keyboardInputHandler->IsTextInputInsertMode());
+        EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, retained);
+        postCreationNameText(game, "late!");
+        EXPECT_TRUE(keyboardInputHandler->GetTextInput().empty());
+        EXPECT_EQ(keyboardInputHandler->GetTextInputCursor(), 0u);
+        EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, retained);
+        ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+        EXPECT_EQ(pGUIWindow_CurrentMenu->keyboard_input_status, WINDOW_INPUT_NONE);
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick();
+        const std::string current = pParty->pCharacters.rosterAt(0).name;
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(current, current.size()));
+        ASSERT_NO_FATAL_FAILURE(eraseCreationNameThroughInput(game));
+        postCreationNameText(game, "ari");
+        pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+        EXPECT_EQ(pParty->pCharacters.rosterAt(0).name, "ari");
+        EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+    }
+}
+
+GAME_TEST(MM8CreationNames, NativeLongNameScrollsInFiveByteStepsAndDeleteKeepsItsViewport) {
+    ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+    // Owned create.fnt full glyph advances independently pin Home0/0, Right20=20/10 and End31/19.
+    const std::string full = "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345";
+    postCreationNameText(game, full);
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 31));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 19u);
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 0));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 0u);
+    for (int step = 0; step < 20; ++step)
+        pressCreationNameKeys(game, {PlatformKey::KEY_RIGHT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 20));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 10u);
+    for (int step = 0; step < 10; ++step)
+        pressCreationNameKeys(game, {PlatformKey::KEY_LEFT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 10));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 5u);
+    for (int step = 0; step < 5; ++step)
+        pressCreationNameKeys(game, {PlatformKey::KEY_LEFT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 5));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 0u);
+    pressCreationNameKeys(game, {PlatformKey::KEY_END});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 31));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 19u);
+    for (int step = 0; step < 11; ++step)
+        pressCreationNameKeys(game, {PlatformKey::KEY_LEFT});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit(full, 20));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 19u);
+    for (int step = 0; step < 11; ++step)
+        pressCreationNameKeys(game, {PlatformKey::KEY_DELETE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ABCDEFGHIJKLMNOPQRST", 20));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 19u); // Native creation Label+D0==2 does not reveal prefix.
+    pressCreationNameKeys(game, {PlatformKey::KEY_DELETE});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ABCDEFGHIJKLMNOPQRST", 20));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 19u);
+    pressCreationNameKeys(game, {PlatformKey::KEY_HOME});
+    ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("ABCDEFGHIJKLMNOPQRST", 0));
+    EXPECT_EQ(keyboardInputHandler->GetTextInputViewStart(), 0u); // Home explicitly recovers the hidden prefix.
+    ASSERT_NO_FATAL_FAILURE(expectNativeCreationNameIdentity());
+}
+
+GAME_TEST(MM8CreationNames, NativeTextEventsUseOnlyTheirWindowAndRestoreBothPriorOsStates) {
+    bool original = false;
+    game.runGameRoutine([&] { original = application->window()->isTextInputActive(); });
+    ScopeGuard restore([&] {
+        game.goToMainMenu(); // Retire any live owner before restoring the outer platform state.
+        game.runGameRoutine([&] { application->window()->setTextInputActive(original); });
+    });
+    std::unique_ptr<NullPlatform> foreignPlatform;
+    std::unique_ptr<PlatformWindow> foreignWindow;
+    bool foreignStarted = false;
+    game.runGameRoutine([&] {
+        foreignPlatform = std::make_unique<NullPlatform>(NullPlatformOptions{});
+        foreignWindow = foreignPlatform->createWindow();
+        if (foreignWindow)
+            foreignStarted = foreignWindow->setTextInputActive(true);
+    });
+    ScopeGuard destroyForeign([&] {
+        game.runGameRoutine([&] { foreignWindow.reset(); foreignPlatform.reset(); });
+    });
+    ASSERT_NE(foreignWindow, nullptr);
+    ASSERT_TRUE(foreignStarted);
+    const auto osActive = [&] {
+        bool active = false;
+        game.runGameRoutine([&] { active = application->window()->isTextInputActive(); });
+        return active;
+    };
+    for (bool prior : {false, true}) {
+        SCOPED_TRACE(prior ? "Prior OS text active" : "Prior OS text inactive");
+        game.goToMainMenu();
+        bool configured = false;
+        game.runGameRoutine([&] { configured = application->window()->setTextInputActive(prior); });
+        ASSERT_TRUE(configured);
+        ASSERT_EQ(osActive(), prior);
+        ASSERT_NO_FATAL_FAILURE(startEmptyNativeNameEdit(game));
+        ASSERT_TRUE(osActive());
+        postCreationNameText(game, "abc");
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abc", 3));
+        for (PlatformWindow *source : {foreignWindow.get(), static_cast<PlatformWindow *>(nullptr)}) {
+            auto event = std::make_unique<PlatformTextInputEvent>();
+            event->type = EVENT_TEXT_INPUT;
+            event->window = source;
+            event->text = "foreign!";
+            game.postEvent(std::move(event));
+            game.tick(); // Deliver while the real distinct foreign window remains alive.
+            ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abc", 3));
+            EXPECT_TRUE(osActive());
+        }
+        pressCreationNameKeys(game, {PlatformKey::KEY_RETURN});
+        ASSERT_EQ(pParty->pCharacters.rosterAt(0).name, "abc");
+        ASSERT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_EQ(osActive(), prior);
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(expectNativeNameEdit("abc", 3));
+        ASSERT_TRUE(osActive());
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+        ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+        ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+        EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_EQ(osActive(), prior);
+        ASSERT_NO_FATAL_FAILURE(enterNativeKnightCreation(game));
+        game.pressGuiButton("PartyCreation_Name");
+        game.tick();
+        ASSERT_TRUE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_TRUE(osActive());
+        game.pressGuiButton("PartyCreation_Cancel");
+        game.tick(2);
+        ASSERT_EQ(GetCurrentMenuID(), MENU_MAIN);
+        ASSERT_TRUE(keyboardInputHandler->GetTextInput().empty());
+        EXPECT_FALSE(keyboardInputHandler->UsesTextInputEvents());
+        ASSERT_EQ(osActive(), prior);
     }
 }

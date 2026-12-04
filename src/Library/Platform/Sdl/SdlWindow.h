@@ -44,6 +44,8 @@ class SdlWindow : public PlatformWindow {
     virtual void setMouseRelative(bool mouseRelative) override;
     virtual bool isMouseRelative() const override;
 
+    virtual bool setTextInputActive(bool active) override;
+    virtual bool isTextInputActive() const override;
     virtual Marginsi frameMargins() const override;
 
     virtual void *nativeHandle() const override;

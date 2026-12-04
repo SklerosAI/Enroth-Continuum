@@ -475,3 +475,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
 - 2026-12-04: Closed MM8 BOOK-08 with three fresh ordinary-file processes covering championship and separate
   reward/claim states, exact overwrite-backup retention and unchanged final-verifier saves. Played matches and
   campaign acquisition remain separate.
+- 2026-12-04: Closed MM8 CLASS-05 with native ASCII/caret/overwrite/scroll editing, scoped text ownership, four
+  inspected hidden views and a 4,133-execution shared checkpoint; legacy trace compatibility and configured
+  deferrals remain explicit.

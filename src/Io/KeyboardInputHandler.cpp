@@ -1,6 +1,9 @@
 #include "KeyboardInputHandler.h"
 
+#include <algorithm>
+#include <cassert>
 #include <memory>
+#include <utility>
 #include <string>
 
 #include "Engine/Graphics/Indoor.h"
@@ -13,9 +16,12 @@
 #include "Engine/Spells/Spells.h"
 #include "Engine/TurnEngine/TurnEngine.h"
 #include "Engine/Engine.h"
+#include "Engine/EngineGlobals.h"
 
 #include "GUI/GUIWindow.h"
 #include "GUI/GUIMessageQueue.h"
+
+#include "Library/Platform/Interface/PlatformWindow.h"
 
 #include "InputEnumFunctions.h"
 #include "Mouse.h"
@@ -395,8 +401,20 @@ void Io::KeyboardInputHandler::GenerateInputActions() {
 }
 
 //----- (00459E5A) --------------------------------------------------------
-void Io::KeyboardInputHandler::StartTextInput(TextInputType type, int max_string_len, GUIWindow *window) {
-    pPressedKeysBuffer.clear();
+void Io::KeyboardInputHandler::StartTextInput(TextInputType type, int max_string_len, GUIWindow *window,
+                                            TextInputMode mode, std::function<int(std::string_view)> measure, int fieldWidth) {
+    // A previous legacy owner can already be gone: compare identity but never dereference it here.
+    const bool resumeNative = mode == TextInputMode::NATIVE_ASCII && textInputMode == mode && this->window == window;
+    restoreNativeTextInput();
+    textInputMode = mode;
+    if (!resumeNative) {
+        textInputCursor = 0;
+        textInputViewStart = 0;
+        textInputInsertMode = true;
+        pPressedKeysBuffer.clear();
+    }
+    textInputMeasure = std::move(measure);
+    textInputFieldWidth = fieldWidth;
     inputType = type;
 
     this->max_input_string_len = max_string_len;
@@ -405,9 +423,121 @@ void Io::KeyboardInputHandler::StartTextInput(TextInputType type, int max_string
     if (window != nullptr) {
         window->keyboard_input_status = WINDOW_INPUT_IN_PROGRESS;
     }
+    if (mode == TextInputMode::NATIVE_ASCII) {
+        assert(type == TEXT_INPUT_TEXT);
+        textInputPlatformWindow = ::window;
+        previousPlatformTextInputActive = textInputPlatformWindow && textInputPlatformWindow->isTextInputActive();
+        if (!textInputPlatformWindow ||
+            (!previousPlatformTextInputActive && !textInputPlatformWindow->setTextInputActive(true))) {
+            restoreNativeTextInput();
+            inputType = TEXT_INPUT_NONE;
+            if (window)
+                window->keyboard_input_status = WINDOW_INPUT_NONE;
+        }
+    }
+}
+
+void Io::KeyboardInputHandler::restoreNativeTextInput() {
+    if (textInputPlatformWindow) {
+        if (textInputPlatformWindow->isTextInputActive() != previousPlatformTextInputActive)
+            textInputPlatformWindow->setTextInputActive(previousPlatformTextInputActive);
+        textInputPlatformWindow = nullptr;
+    }
+    textInputMeasure = {};
+    textInputFieldWidth = 0;
+}
+
+bool Io::KeyboardInputHandler::UsesTextInputEvents() const {
+    // Logical state only: synthetic controls run on their control thread and must not call SDL here.
+    return textInputMode == TextInputMode::NATIVE_ASCII && inputType == TEXT_INPUT_TEXT &&
+        window && window == pGUIWindow_CurrentMenu.get() && window->keyboard_input_status == WINDOW_INPUT_IN_PROGRESS;
+}
+
+void Io::KeyboardInputHandler::nativeTextEnd() {
+    if (textInputMeasure && textInputFieldWidth > 0) {
+        while (textInputViewStart < pPressedKeysBuffer.size() &&
+               textInputMeasure(std::string_view(pPressedKeysBuffer).substr(textInputViewStart)) >= textInputFieldWidth)
+            ++textInputViewStart;
+    }
+    textInputCursor = pPressedKeysBuffer.size();
+}
+
+void Io::KeyboardInputHandler::nativeTextLeftEdge() {
+    if (textInputCursor == textInputViewStart && textInputViewStart)
+        textInputViewStart -= std::min<size_t>(5, textInputViewStart);
+}
+
+bool Io::KeyboardInputHandler::processNativeTextKey(PlatformKey key) {
+    switch (key) {
+    case PlatformKey::KEY_HOME:
+        textInputCursor = textInputViewStart = 0;
+        break;
+    case PlatformKey::KEY_END:
+        nativeTextEnd();
+        break;
+    case PlatformKey::KEY_UP:
+    case PlatformKey::KEY_LEFT:
+        if (textInputCursor > textInputViewStart) {
+            --textInputCursor;
+            nativeTextLeftEdge();
+        }
+        break;
+    case PlatformKey::KEY_DOWN:
+    case PlatformKey::KEY_RIGHT:
+        if (textInputCursor < pPressedKeysBuffer.size()) {
+            ++textInputCursor;
+            if (textInputMeasure && textInputFieldWidth > 0 &&
+                textInputMeasure(std::string_view(pPressedKeysBuffer).substr(textInputViewStart,
+                    textInputCursor - textInputViewStart + 1)) >= textInputFieldWidth)
+                textInputViewStart = std::min(textInputCursor, textInputViewStart + 5);
+        }
+        break;
+    case PlatformKey::KEY_BACKSPACE:
+        if (textInputCursor > textInputViewStart)
+            pPressedKeysBuffer.erase(--textInputCursor, 1);
+        nativeTextLeftEdge();
+        break;
+    case PlatformKey::KEY_DELETE:
+        if (textInputCursor < pPressedKeysBuffer.size())
+            pPressedKeysBuffer.erase(textInputCursor, 1);
+        break;
+    case PlatformKey::KEY_INSERT:
+        textInputInsertMode = !textInputInsertMode;
+        break;
+    case PlatformKey::KEY_RETURN:
+        SetWindowInputStatus(WINDOW_INPUT_CONFIRMED);
+        break;
+    case PlatformKey::KEY_ESCAPE:
+        SetWindowInputStatus(WINDOW_INPUT_NONE);
+        break;
+    default:
+        break; // Printable characters arrive exclusively as committed platform text events.
+    }
+    return true;
+}
+
+void Io::KeyboardInputHandler::ProcessNativeTextInput(std::string_view text) {
+    if (!UsesTextInputEvents())
+        return;
+    for (unsigned char byte : text) {
+        if (byte < 32 || byte > 126)
+            continue; // Pinned original MM8 default printable-byte table, not a Unicode editor.
+        if (!textInputInsertMode && textInputCursor < pPressedKeysBuffer.size()) {
+            pPressedKeysBuffer[textInputCursor++] = byte;
+        } else if (max_input_string_len < 0 || pPressedKeysBuffer.size() < static_cast<size_t>(max_input_string_len)) {
+            const bool overWidth = textInputMeasure && textInputFieldWidth > 0 &&
+                textInputMeasure(std::string_view(pPressedKeysBuffer).substr(textInputViewStart)) +
+                    textInputMeasure(std::string_view(reinterpret_cast<const char *>(&byte), 1)) >= textInputFieldWidth;
+            pPressedKeysBuffer.insert(textInputCursor, 1, byte);
+            ++textInputCursor;
+            if (overWidth)
+                nativeTextEnd(); // Native insertion scrolls the suffix and moves the caret to its end.
+        }
+    }
 }
 
 void Io::KeyboardInputHandler::EndTextInput() {
+    restoreNativeTextInput();
     if (window != nullptr) {
         window->keyboard_input_status = WINDOW_INPUT_NONE;
         window = nullptr;
@@ -415,6 +545,9 @@ void Io::KeyboardInputHandler::EndTextInput() {
 
     pPressedKeysBuffer.clear();
     inputType = TEXT_INPUT_NONE;
+    textInputMode = TextInputMode::LEGACY;
+    textInputCursor = textInputViewStart = 0;
+    textInputInsertMode = true;
 }
 
 void Io::KeyboardInputHandler::EndTextInput(GUIWindow *window) {
@@ -424,6 +557,7 @@ void Io::KeyboardInputHandler::EndTextInput(GUIWindow *window) {
 
 //----- (00459ED1) --------------------------------------------------------
 void Io::KeyboardInputHandler::SetWindowInputStatus(WindowInputStatus status) {
+    restoreNativeTextInput();
     inputType = TEXT_INPUT_NONE;
     if (window) {
         window->keyboard_input_status = status;
@@ -432,6 +566,8 @@ void Io::KeyboardInputHandler::SetWindowInputStatus(WindowInputStatus status) {
 
 //----- (00459F10) --------------------------------------------------------
 bool Io::KeyboardInputHandler::ProcessTextInput(PlatformKey key, int c) {
+    if (UsesTextInputEvents() && currently_selected_action_for_binding == INPUT_ACTION_INVALID)
+        return processNativeTextKey(key);
     if (currently_selected_action_for_binding == INPUT_ACTION_INVALID) {
         if (inputType != TEXT_INPUT_TEXT && inputType != TEXT_INPUT_NUMBER) {
             return false;
@@ -474,7 +610,14 @@ const std::string &Io::KeyboardInputHandler::GetTextInput() const {
 }
 
 void Io::KeyboardInputHandler::SetTextInput(std::string_view text) {
+    if (textInputMode == TextInputMode::NATIVE_ASCII && pPressedKeysBuffer == text)
+        return; // The same native edit widget retains caret, viewport and overwrite mode on refocus.
     pPressedKeysBuffer = text;
+    if (textInputMode == TextInputMode::NATIVE_ASCII) {
+        // The native setter leaves the bounded creation text at its beginning; End is a separate scroll action.
+        textInputViewStart = 0;
+        textInputCursor = pPressedKeysBuffer.size();
+    }
 }
 
 bool Io::KeyboardInputHandler::IsRunKeyToggled() const {

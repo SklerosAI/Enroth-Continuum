@@ -31,6 +31,8 @@ class NullWindow : public PlatformWindow {
     virtual PlatformWindowOrientations orientations() override;
     virtual void setMouseRelative(bool mouseRelative) override;
     virtual bool isMouseRelative() const override;
+    virtual bool setTextInputActive(bool active) override;
+    virtual bool isTextInputActive() const override;
     virtual Marginsi frameMargins() const override;
     virtual void *nativeHandle() const override;
     virtual void activate() override;
@@ -47,5 +49,6 @@ class NullWindow : public PlatformWindow {
     PlatformWindowMode _mode = WINDOW_MODE_WINDOWED;
     bool _grabsMouse = false;
     bool _mouseRelative = false;
+    bool _textInputActive = false;
     PlatformWindowOrientations _orientations = LANDSCAPE_LEFT | LANDSCAPE_RIGHT | PORTRAIT_UP | PORTRAIT_DOWN;
 };

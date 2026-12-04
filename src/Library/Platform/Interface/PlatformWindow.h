@@ -66,6 +66,10 @@ class PlatformWindow {
     virtual void setMouseRelative(bool mouseRelative) = 0;
     virtual bool isMouseRelative() const = 0;
 
+    /** Enables committed text events for this OS window; returns false on platform failure. */
+    virtual bool setTextInputActive(bool active) = 0;
+    virtual bool isTextInputActive() const = 0;
+
     virtual Marginsi frameMargins() const = 0;
 
     /**

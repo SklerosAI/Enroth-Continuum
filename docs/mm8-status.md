@@ -4,10 +4,10 @@ MM8's runtime boundary, verified local data readiness and the first vanilla acce
 
 ## Completion accounting
 
-At the December 4, 2026 Arcomage durability checkpoint, verified requirement closure is 52 of 444 active delivery rows
-(11.7 percent). Adding the detailed GrayFace ledger gives 55 of 633 rows (8.7 percent). These denominators exclude
+At the December 4, 2026 native name-editor checkpoint, verified requirement closure is 53 of 444 active delivery rows
+(11.9 percent). Adding the detailed GrayFace ledger gives 56 of 633 rows (8.8 percent). These denominators exclude
 fifteen separately checked foundation rows and eleven explicitly deferred future rows. The former main-checklist
-convention includes foundations and gives 67 of 459 rows (14.6 percent). Keep these conventions separate.
+convention includes foundations and gives 68 of 459 rows (14.8 percent). Keep these conventions separate.
 
 Estimated total development computation is about half complete, with a broad 40–65 percent range. This planning
 judgement includes finished source work awaiting integration and partial implementation inside unchecked rows.
@@ -114,8 +114,14 @@ Broader session behavior still needs verification. Name-input controls now cover
 blank/space admission, Backspace, Return, the ASCII length boundary, both cancellation routes and clean reentry.
 Actual OK publishes the current draft, including an empty replacement, only after valid creation choices. Replaced
 resources or sessions refuse pending text and starting grants. Hidden views show the active draft and confirmed blank
-field. Creation-window retirement clears its text-input owner. CLASS-05 remains open for native cursor movement and
-character-input grammar. See [creation name rules](mm8-data-and-rules.md).
+field. CLASS-05 also covers native cursor movement, Home/End, insertion/overwrite, Backspace/Delete, five-byte
+scrolling and exact printable-ASCII admission. Physical keys and committed platform text have exclusive roles.
+Return/refocus retains the widget state; cancellation and retirement restore prior platform text activation.
+Foreign-window and stale-session text is ignored. Four further hidden views verify long-name scrolling and the
+valid literal name `null`. MM6/MM7 retain their legacy editor and now retire their creation text owner safely.
+The shared checkpoint passes full units and all three regular title suites, with applicable enabled controls and
+explicit conditional deferrals. Legacy trace literals remain compatible; text-event cloning preserves text and deserialization
+rebinds its window without admitting MM8 trace/profile recording. See [creation name rules](mm8-data-and-rules.md).
 
 The shared Party owns roster records through an occupied-member view. MM6/MM7 retain four members, while MM8's
 container has 50 roster records and up to five occupied slots. Copy/move, detached staging and legacy-codec refusal

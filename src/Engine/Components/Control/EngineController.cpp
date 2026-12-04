@@ -36,6 +36,7 @@
 #include "Engine/Graphics/Vis.h"
 
 #include "Io/Mouse.h"
+#include "Io/KeyboardInputHandler.h"
 #include "Engine/Spells/SpellEnumFunctions.h"
 #include "Engine/Spells/Spells.h"
 
@@ -87,6 +88,25 @@ void EngineController::postEvent(std::unique_ptr<PlatformEvent> event) {
     _state->postedEvents.push(std::move(event));
 }
 
+static std::unique_ptr<PlatformTextInputEvent> syntheticNativeText(PlatformKey key) {
+    if (!keyboardInputHandler || !keyboardInputHandler->UsesTextInputEvents())
+        return nullptr;
+    char byte = 0;
+    if (key >= PlatformKey::KEY_A && key <= PlatformKey::KEY_Z)
+        byte = 'a' + std::to_underlying(key) - std::to_underlying(PlatformKey::KEY_A);
+    else if (key >= PlatformKey::KEY_DIGIT_0 && key <= PlatformKey::KEY_DIGIT_9)
+        byte = '0' + std::to_underlying(key) - std::to_underlying(PlatformKey::KEY_DIGIT_0);
+    else if (key == PlatformKey::KEY_SPACE)
+        byte = ' ';
+    if (!byte)
+        return nullptr;
+    auto event = std::make_unique<PlatformTextInputEvent>();
+    event->type = EVENT_TEXT_INPUT;
+    event->window = ::application->window();
+    event->text.assign(1, byte);
+    return event;
+}
+
 void EngineController::pressKey(PlatformKey key) {
     std::unique_ptr<PlatformKeyEvent> event = std::make_unique<PlatformKeyEvent>();
     event->type = EVENT_KEY_PRESS;
@@ -95,6 +115,8 @@ void EngineController::pressKey(PlatformKey key) {
     event->mods = 0;
     event->isAutoRepeat = false;
     postEvent(std::move(event));
+    if (auto text = syntheticNativeText(key))
+        postEvent(std::move(text));
 }
 
 void EngineController::pressAutoRepeatedKey(PlatformKey key) {
@@ -105,6 +127,8 @@ void EngineController::pressAutoRepeatedKey(PlatformKey key) {
     event->mods = 0;
     event->isAutoRepeat = true;
     postEvent(std::move(event));
+    if (auto text = syntheticNativeText(key))
+        postEvent(std::move(text));
 }
 
 void EngineController::releaseKey(PlatformKey key) {

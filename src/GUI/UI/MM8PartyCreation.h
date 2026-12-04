@@ -27,6 +27,7 @@ class GUIWindow_MM8PartyCreation : public GUIWindow {
     void processMessages();
     void showHint(Pointi position);
     bool completeCreation();
+    bool acceptsNameInput() const;
 
  private:
     bool resourcesCurrent() const;

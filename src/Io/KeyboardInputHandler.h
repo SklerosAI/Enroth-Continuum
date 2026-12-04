@@ -1,6 +1,9 @@
 #pragma once
 
+#include <cstddef>
+#include <functional>
 #include <memory>
+#include <string_view>
 #include <string>
 
 #include "Io/KeyboardController.h"
@@ -11,6 +14,7 @@
 #include "Library/Platform/Interface/PlatformEnums.h"
 
 class GUIWindow;
+class PlatformWindow;
 
 enum class WindowInputStatus : int32_t {
     WINDOW_INPUT_NONE = 0,
@@ -20,6 +24,8 @@ enum class WindowInputStatus : int32_t {
 using enum WindowInputStatus;
 
 namespace Io {
+enum class TextInputMode { LEGACY, NATIVE_ASCII };
+
     // Handles events from OSWindow through GameWindowHandler/IKeyboardController
     //      and maps it to game actions/events using KeyboardActionMapping
 class KeyboardInputHandler {
@@ -50,7 +56,14 @@ class KeyboardInputHandler {
         return lastKeyPressed;
     }
 
-    void StartTextInput(TextInputType type, int max_string_len, GUIWindow *pWindow);
+    void StartTextInput(TextInputType type, int max_string_len, GUIWindow *pWindow,
+                        TextInputMode mode = TextInputMode::LEGACY,
+                        std::function<int(std::string_view)> measure = {}, int fieldWidth = 0);
+    bool UsesTextInputEvents() const;
+    size_t GetTextInputCursor() const { return textInputCursor; }
+    size_t GetTextInputViewStart() const { return textInputViewStart; }
+    bool IsTextInputInsertMode() const { return textInputInsertMode; }
+    void ProcessNativeTextInput(std::string_view text);
     bool ProcessTextInput(PlatformKey key, int c);
     void EndTextInput();
 
@@ -70,6 +83,10 @@ class KeyboardInputHandler {
 
  private:
     void SetWindowInputStatus(WindowInputStatus status);
+    void restoreNativeTextInput();
+    void nativeTextEnd();
+    void nativeTextLeftEdge();
+    bool processNativeTextKey(PlatformKey key);
     void GenerateActions(bool isPaused);
     void ProcessPausedAction(InputAction action);
     void ProcessGameplayAction(InputAction action);
@@ -83,6 +100,14 @@ class KeyboardInputHandler {
     std::string pPressedKeysBuffer;
     TextInputType inputType = TEXT_INPUT_NONE;
     GUIWindow *window = nullptr;
+    TextInputMode textInputMode = TextInputMode::LEGACY;
+    size_t textInputCursor = 0;
+    size_t textInputViewStart = 0;
+    bool textInputInsertMode = true;
+    std::function<int(std::string_view)> textInputMeasure;
+    int textInputFieldWidth = 0;
+    PlatformWindow *textInputPlatformWindow = nullptr;
+    bool previousPlatformTextInputActive = false;
 };
 }  // namespace Io
 

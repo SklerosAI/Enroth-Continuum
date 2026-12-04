@@ -975,6 +975,7 @@ GUIWindow_PartyCreation::GUIWindow_PartyCreation() :
 }
 
 GUIWindow_PartyCreation::~GUIWindow_PartyCreation() {
+    keyboardInputHandler->EndTextInput(this); // Creation name input must not outlive its owning window.
     assets->releaseImage(main_menu_background);
     main_menu_background = nullptr;
 }

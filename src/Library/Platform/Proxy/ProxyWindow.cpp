@@ -7,6 +7,14 @@
 
 ProxyWindow::ProxyWindow(PlatformWindow *base) : ProxyBase<PlatformWindow>(base) {}
 
+bool ProxyWindow::setTextInputActive(bool active) {
+    return nonNullBase()->setTextInputActive(active);
+}
+
+bool ProxyWindow::isTextInputActive() const {
+    return nonNullBase()->isTextInputActive();
+}
+
 void ProxyWindow::setTitle(const std::string &title) {
     nonNullBase()->setTitle(title);
 }

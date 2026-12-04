@@ -21,6 +21,17 @@ SdlWindow::~SdlWindow() {
     SDL_DestroyWindow(_window);
 }
 
+bool SdlWindow::setTextInputActive(bool active) {
+    if (active ? SDL_StartTextInput(_window) : SDL_StopTextInput(_window))
+        return true;
+    _state->logSdlError(active ? "SDL_StartTextInput" : "SDL_StopTextInput");
+    return false;
+}
+
+bool SdlWindow::isTextInputActive() const {
+    return SDL_TextInputActive(_window);
+}
+
 void SdlWindow::setTitle(const std::string &title) {
     if (!SDL_SetWindowTitle(_window, title.c_str()))
         _state->logSdlError("SDL_SetWindowTitle");

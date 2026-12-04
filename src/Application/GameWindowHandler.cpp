@@ -9,6 +9,7 @@
 
 #include "GUI/UI/UIPopup.h"
 #include "GUI/UI/UIGameOver.h"
+#include "GUI/UI/MM8PartyCreation.h"
 
 #include "Engine/Engine.h"
 #include "Engine/Resources/EngineFileSystem.h"
@@ -36,8 +37,25 @@
 #include "Library/Logger/Logger.h"
 #include "Library/Platform/Application/PlatformApplication.h"
 #include "Library/Platform/Interface/PlatformGamepad.h"
+#include "Library/Platform/Proxy/ProxyBase.h"
 
 #include "Utility/Streams/FileOutputStream.h"
+
+static PlatformWindow *textEventWindowLeaf(PlatformWindow *value) {
+    for (int depth = 0; depth < 64 && value; ++depth) {
+        auto *proxy = dynamic_cast<ProxyBase<PlatformWindow> *>(value);
+        if (!proxy)
+            return value;
+        value = proxy->base();
+    }
+    return nullptr;
+}
+
+static bool currentNativeNameInput() {
+    auto *creation = dynamic_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get());
+    return keyboardInputHandler && keyboardInputHandler->UsesTextInputEvents() &&
+        creation && creation->acceptsNameInput();
+}
 
 static char PlatformKeyToChar(PlatformKey key, PlatformModifiers mods) {
     if (key >= PlatformKey::KEY_DIGIT_0 && key <= PlatformKey::KEY_DIGIT_9) {
@@ -444,6 +462,23 @@ void GameWindowHandler::OnToggleWindowMode() {
 }
 
 void GameWindowHandler::handleKeyPress(PlatformKey key, PlatformModifiers mods, bool isAutoRepeat) {
+    if (keyboardInputHandler && keyboardInputHandler->UsesTextInputEvents()) {
+        // Capture this mode before Return stops OS input; never fall through to key-generated text.
+        const bool globalWindowKey = keyboardActionMapping &&
+            (keyboardActionMapping->isBound(INPUT_ACTION_TAKE_SCREENSHOT, key) ||
+             keyboardActionMapping->isBound(INPUT_ACTION_TOGGLE_WINDOW_MODE, key));
+        if (globalWindowKey) {
+            if (!isAutoRepeat)
+                OnKey(key);
+            return;
+        }
+        if (currentNativeNameInput())
+            keyboardInputHandler->ProcessTextInput(key, -1);
+        // Escape still retires a stale creation window; it must not be trapped behind its resource guard.
+        if (!isAutoRepeat && keyboardActionMapping && keyboardActionMapping->isBound(INPUT_ACTION_ESCAPE, key))
+            OnKey(key);
+        return; // Text arrows/Return must not also navigate or accept a different GUI control.
+    }
     bool hotkeyHandled = OnChar(key, -1);
 
     if (!isAutoRepeat) {
@@ -465,6 +500,15 @@ void GameWindowHandler::handleKeyRelease(PlatformKey key) {
 
 bool GameWindowHandler::keyPressEvent(const PlatformKeyEvent *event) {
     handleKeyPress(event->key, event->mods, event->isAutoRepeat);
+    return false;
+}
+
+bool GameWindowHandler::textInputEvent(const PlatformTextInputEvent *event) {
+    if (currentNativeNameInput() && event->window &&
+        textEventWindowLeaf(event->window) == textEventWindowLeaf(application()->window())) {
+        keyboardInputHandler->ProcessNativeTextInput(event->text);
+        return true;
+    }
     return false;
 }
 

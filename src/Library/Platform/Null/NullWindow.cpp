@@ -16,6 +16,15 @@ NullWindow::NullWindow(NullPlatformSharedState *state): _state(state) {
 
 NullWindow::~NullWindow() = default;
 
+bool NullWindow::setTextInputActive(bool active) {
+    _textInputActive = active;
+    return true;
+}
+
+bool NullWindow::isTextInputActive() const {
+    return _textInputActive;
+}
+
 void NullWindow::setTitle(const std::string &title) {
     _title = title;
 }

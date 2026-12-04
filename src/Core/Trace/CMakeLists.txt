@@ -16,3 +16,12 @@ target_link_libraries(core_trace PUBLIC
         library_platform_interface
         library_config
         library_geometry)
+
+if(OE_BUILD_TESTS)
+    add_library(test_core_trace OBJECT Tests/EventTrace_ut.cpp)
+    target_link_libraries(test_core_trace PUBLIC testing_unit core_trace library_platform_null)
+
+    target_check_style(test_core_trace)
+
+    target_link_libraries(OpenEnroth_UnitTest PUBLIC test_core_trace)
+endif()

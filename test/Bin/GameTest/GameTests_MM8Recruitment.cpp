@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -8,6 +9,9 @@
 
 #include "Engine/Engine.h"
 #include "Engine/EngineGlobals.h"
+#include "Engine/MM8/MM8CharacterClass.h"
+#include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/Evt/EvtInterpreter.h"
 #include "Engine/Graphics/Outdoor.h"
 #include "Engine/Objects/Actor.h"
@@ -430,4 +434,141 @@ GAME_TEST(MM8Recruitment, NativeFirstMapDeliveryUnlocksRecruitment) {
     if (current_screen_type == SCREEN_HOUSE)
         exitNativeRecruitHouse(game);
     EXPECT_EQ(current_screen_type, SCREEN_GAME);
+}
+
+static std::vector<std::string> dragonInitialInventorySignature(const CharacterInventory &inventory) {
+    std::vector<std::string> result;
+    for (const auto entry : inventory.entries()) {
+        const Recti rectangle = entry.geometry();
+        std::string signature = fmt::format("{}:{}:{},{},{},{}:{}:{}:", entry.index(), std::to_underlying(entry.zone()),
+            rectangle.x, rectangle.y, rectangle.w, rectangle.h, std::to_underlying(entry.slot()), std::to_underlying(entry->itemId));
+        signature += fmt::format("{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:{}:", entry->potionPower, entry->goldAmount,
+            entry->standardEnchantment ? std::to_underlying(*entry->standardEnchantment) : -1,
+            entry->standardEnchantmentStrength, std::to_underlying(entry->specialEnchantment), entry->numCharges,
+            entry->maxCharges, std::to_underlying(entry->flags), entry->lichJarCharacterIndex, entry->chestRerollSource,
+            entry->enchantmentExpirationTime.ticks());
+        if (entry->mm8RawRecord) {
+            const auto bytes = entry->mm8RawRecord->bytes();
+            signature.append(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        }
+        result.push_back(std::move(signature));
+    }
+    return result;
+}
+
+GAME_TEST(MM8Recruitment, AuthoredDragonKeepsItsInitialLoadoutAndOpensItsNativeFirstSchool) {
+    createHero(game);
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(rosterIds(), std::vector<size_t>({0}));
+    auto &dragon = pParty->pCharacters.rosterAt(8);
+    Character *const body = &dragon;
+    const auto binding = pParty->pCharacters.mm8BindingForRoster(8);
+    ASSERT_EQ(binding.rosterIndex, 8u);
+    ASSERT_FALSE(binding.instanceId.empty());
+    const auto protagonistItems = dragonInitialInventorySignature(pParty->pCharacters.rosterAt(0).inventory);
+    const auto name = dragon.name;
+    const auto identity = mm8::characterClassIdentity(dragon);
+    ASSERT_EQ(identity.nativeShadow, 14);
+    ASSERT_FALSE(identity.form);
+    ASSERT_FALSE(dragon.mm8Appearance);
+    ASSERT_EQ(dragon.uCurrentFace, 24);
+    ASSERT_EQ(dragon.uVoiceID, 24);
+    ASSERT_EQ(dragon.uLevel, 5);
+    ASSERT_EQ(dragon.mm8RosterReceiptBit, 408);
+    ASSERT_EQ(dragon.health, dragon.GetMaxHealth());
+    ASSERT_EQ(dragon.mana, dragon.GetMaxMana());
+    // Literal original roster8 ranks. All ten learned skills are novice, including Dragon rank2; these are not
+    // protagonist creation defaults or a fixture that assigns class/skills/items/spells after initialization.
+    const std::array<int, 39> expectedRanks = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 1, 0, 1, 1, 2, 2, 0, 0, 0, 1, 0, 0, 2, 2};
+    const auto expectAuthored = [&] {
+        ASSERT_EQ(&pParty->pCharacters.rosterAt(8), body);
+        const auto &current = pParty->pCharacters.mm8BindingForRoster(8);
+        EXPECT_EQ(current.instanceId, binding.instanceId);
+        EXPECT_EQ(current.definitionId, binding.definitionId);
+        EXPECT_EQ(current.definitionVersion, binding.definitionVersion);
+        EXPECT_EQ(current.rosterIndex, binding.rosterIndex);
+        EXPECT_EQ(mm8::characterClassIdentity(dragon), identity);
+        EXPECT_EQ(dragon.name, name);
+        EXPECT_EQ(dragon.uCurrentFace, 24);
+        EXPECT_EQ(dragon.uVoiceID, 24);
+        EXPECT_EQ(dragon.uLevel, 5);
+        for (int native = 0; native < 39; ++native) {
+            SCOPED_TRACE(native);
+            const auto expected = expectedRanks[native] ? CombinedSkillValue::novice(expectedRanks[native]) : CombinedSkillValue::none();
+            EXPECT_EQ(dragon.getSkillValue(*mm8::engineSkill(native)), expected);
+        }
+        EXPECT_EQ(std::ranges::count(dragon.bHaveSpell, true), 0);
+        EXPECT_EQ(std::ranges::count(dragon.mm8KnownSpells, true), 1);
+        EXPECT_TRUE(dragon.knowsSpell(SPELL_DRAGON_FEAR)); // Original native known byte122, not123 or a new taught book.
+        std::vector<int> equipment;
+        for (int item : equipped(dragon))
+            if (item)
+                equipment.push_back(item);
+        std::ranges::sort(equipment);
+        EXPECT_EQ(equipment, std::vector<int>({138, 139, 140, 148}));
+        auto pack = backpack(dragon);
+        std::ranges::sort(pack);
+        EXPECT_EQ(pack, std::vector<int>({180, 181, 182, 225, 226, 229}));
+        EXPECT_EQ(dragon.inventory.size(), 10u);
+        for (const auto entry : dragon.inventory.entries())
+            EXPECT_TRUE(entry->IsIdentified()) << std::to_underlying(entry->itemId);
+    };
+    ASSERT_NO_FATAL_FAILURE(expectAuthored());
+    const auto items = dragonInitialInventorySignature(dragon.inventory);
+    EXPECT_EQ(dragon.mm8SpellbookPage, 11); // Safe current-source red: original496B6C initializes raw1C44 to11.
+
+    // Declared dialogue surface only, matching existing native recruitment controls. The original NPC457/topic608
+    // and untouched roster8 remain authoritative; no natural dungeon access, quest or campaign claim is made.
+    ASSERT_EQ(pNPCStats->pNPCData[457].dialogue_1_evt_id, 608);
+    auto actor = std::ranges::find_if(pActors, [](const Actor &candidate) {
+        return candidate.monsterInfo.hostilityType == HOSTILITY_FRIENDLY && candidate.aiState == Standing;
+    });
+    ASSERT_NE(actor, pActors.end());
+    actor->npcId = 457;
+    game.teleportTo(engine->_currentLoadedMapId, actor->pos - Vec3f(180, 0, 0), 0);
+    game.pointMouseAtActor(actor->id);
+    game.pressAndReleaseButton(BUTTON_LEFT);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    ASSERT_EQ(speakingNpcId, 457);
+    pressNpcTopic(game, DIALOGUE_SCRIPTED_LINE_1);
+    ASSERT_EQ(static_cast<GUIWindow_Dialogue *>(pDialogueWindow.get())->displayedDialogueType(), DIALOGUE_MM8_RECRUIT_OFFER);
+    pressNpcTopic(game, DIALOGUE_MM8_RECRUIT_JOIN);
+    ASSERT_EQ(rosterIds(), std::vector<size_t>({0, 8}));
+    ASSERT_NO_FATAL_FAILURE(expectAuthored());
+    EXPECT_EQ(dragonInitialInventorySignature(dragon.inventory), items);
+    EXPECT_EQ(dragonInitialInventorySignature(pParty->pCharacters.rosterAt(0).inventory), protagonistItems);
+    EXPECT_TRUE(pParty->_questBits[static_cast<QuestBit>(408)]);
+    EXPECT_TRUE(pNPCStats->pNPCData[457].Hired());
+    for (int attempt = 0; attempt < 4 && current_screen_type == SCREEN_NPC_DIALOGUE; ++attempt) {
+        game.pressAndReleaseKey(PlatformKey::KEY_ESCAPE);
+        game.tick(2);
+    }
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    game.pressGuiButton("Game_Character2");
+    game.tick(2);
+    ASSERT_EQ(pParty->activeCharacterIndex(), 1);
+    ASSERT_EQ(&pParty->activeCharacter(), body);
+    EXPECT_EQ(dragon.mm8SpellbookPage, 11);
+    // No prior Inn spell inspection or manual page change is allowed to repair the initial field in this witness.
+    game.pressAndReleaseKey(PlatformKey::KEY_C);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_SPELL_BOOK);
+    ASSERT_NE(pGUIWindow_CurrentMenu, nullptr);
+    EXPECT_EQ(dragon.mm8SpellbookPage, 11);
+    const auto button = [&](std::string_view id) -> GUIButton * {
+        const auto &buttons = pGUIWindow_CurrentMenu->vButtons;
+        const auto found = std::ranges::find(buttons, id, &GUIButton::id);
+        return found == buttons.end() ? nullptr : *found;
+    };
+    EXPECT_NE(button("SpellBook_School11"), nullptr);
+    EXPECT_EQ(button("SpellBook_School0"), nullptr);
+    GUIButton *const fear = button("SpellBook_Spell0");
+    ASSERT_NE(fear, nullptr);
+    EXPECT_EQ(fear->msg, UIMSG_SelectSpell);
+    EXPECT_EQ(fear->msg_param, std::to_underlying(SPELL_DRAGON_FEAR));
+    EXPECT_EQ(button("SpellBook_Spell1"), nullptr);
+    ASSERT_NO_FATAL_FAILURE(expectAuthored());
+    EXPECT_EQ(dragonInitialInventorySignature(dragon.inventory), items);
+    EXPECT_EQ(dragonInitialInventorySignature(pParty->pCharacters.rosterAt(0).inventory), protagonistItems);
 }

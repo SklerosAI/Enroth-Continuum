@@ -273,8 +273,11 @@ resolution](../src/Application/Startup/PathResolver.cpp), [options](../src/Bin/O
   eligibility. Independent native units and actual input cover all 49 legal stat cells, full-cost cap refusals,
   asymmetric affordability, Clear and seven exact-zero first-map allocations. Positive/negative pools and missing
   optional skills refuse completion. Two hidden point views pass. See [native point rules](mm8-data-and-rules.md).
-- [ ] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
-  family.
+- [x] **CLASS-04** Verify required/optional/unavailable starting skills and legal starting inventory/spells for every
+  family. Independent 312-cell and 39-grant references, all 63 ordinary optional rows and eight completed loadouts
+  cover the seven legal starting families. The authored Dragon boundary has four owned record bindings and an actual
+  NPC Join/book witness with retained items, skills and Fear. Initial pages now include racial schools. Legal random
+  domains are checked; full generation/RNG parity remains ITEM-13. See [initial owners](mm8-data-and-rules.md#characters-and-party).
 - [x] **CLASS-05** Verify name editing, empty/invalid input, confirmation, cancellation and starting-character
   identity. Native prefill, literal blank/space admission, current-draft OK, scoped cancellation/reentry and
   stale-owner refusal pass input controls. Exact ASCII grammar, caret/deletion/overwrite, native scrolling,

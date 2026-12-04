@@ -240,8 +240,8 @@ eight asymmetric one-point-short cases, visible pool text, Clear and unchanged c
 creation refuses both positive and negative remaining points and requires two optional skills at exactly zero.
 The negative overspend is a declared fixture; its repair uses the actual Minus button. Each of the seven legal
 families enters the first map with its exact independently specified allocation. Two hidden Troll views show cap
-refusal with points remaining and the zero-point ready state. This closes CLASS-03's native point gate; exhaustive
-starting skill/item/spell combinations, imported saves and campaign acceptance remain separate.
+refusal with points remaining and the zero-point ready state. This closes CLASS-03's native point gate;
+starting skill/item/spell coverage is described below; imported saves and campaign acceptance remain separate.
 
 ## Binary tables
 
@@ -506,8 +506,10 @@ an explicit MM8 verdict.
 From the MMExtension reference, the MM8 character record is `0x1D28` bytes against MM7's `0x1B3C`. The listed
 differences are a 32-byte name, a biography, 39 skills, 132 spell bits, 27 buffs and a voice field. Inventory and
 equipment keep MM7's sizes. The party holds a 50-record character array and five active indexes into it, where MM6
-and MM7 hold four characters inline. The executable confirms the five-member constant and the class tables, but not
-yet these record layouts. No native MM8 save has been inspected.
+and MM7 hold four characters inline. The executable confirms the five-member constant and class tables. The source now projects native character and
+party records through lossless backing records and separate fork companions behind the isolated profile boundary.
+Character backing is `0x1D28` bytes in [MM8CharacterRecord](../src/Engine/Snapshots/MM8CharacterRecord.h). Complete
+imported-native campaign continuation remains unverified.
 
 The rules that follow from the executable tables:
 
@@ -521,6 +523,31 @@ The rules that follow from the executable tables:
   which is set when the character leaves the party. Records 1 to 49 join through NPC topic 600 + n or an event `Add`
   on variable `0x13E`, both through `0x48DC48`. An item cell is the item number plus 1000 times the treasure level
   MM8 rolls its enchantment at. `pcnames.txt` gives creation a random name by class family and sex (`0x48FC58`).
+
+Native starting-skill codes are unavailable, optional and required (`0`, `1`, `2`). Independent owned units bind
+all eight families and 39 skills. The seven ordinary starting families each have two required and nine optional
+choices. Actual creation input selects and removes every optional row, keeps required skills, refuses a third
+optional and preserves all unavailable cells. Native post-creation grants scan learned skills independently.
+Utility-skill bottle/reagent contributions add, including duplicates; Alchemy itself has no starting-item grant.
+The directly known first spell and the carried book for the second spell are separate owners. Carrying the book
+does not teach its spell.
+
+Eight legal completed creations cover every nonempty grant branch reachable through ordinary creation. Their
+fixed item multisets, reagent multiplicities, identification, known-spell sets and full vitals are checked against
+an independent native reference. One generated ring remains within its native item/enchantment domain; exact
+weighted generation and RNG draw behavior remain open under ITEM-13. A hidden Cleric pair shows the ready state
+and actual initial inventory. See [skill/grant units](../src/Engine/MM8/Tests/MM8Executable_ut.cpp) and
+[creation input](../test/Bin/GameTest/GameTests_MM8RegisteredCreation.cpp).
+
+Dragon has no ordinary starting face or optional creation choices. Its legitimate initial owner is an authored
+roster record. Independent units bind all four nonempty authored Dragon/Great Wyrm records; blank placeholders
+are excluded. An original NPC offer and Join, reached through a declared actor-binding dialogue surface, preserve the base
+Dragon's authored skills, items, known Fear, identity and inventory fields. Natural dungeon access is not claimed. Opening C immediately shows its Dragon page and Fear without prior Inn inspection. The
+native roster initializer sets the first learned page across all twelve schools. The port now fills its MM8-owned
+page field and retains the legacy field's nine-school bound. This fixes the observed wrong Fire page and missing
+Fear button. It does not rewrite a previously saved remembered page or add a profile migration.
+See [authored roster units](../src/Engine/MM8/Tests/MM8RosterRules_ut.cpp),
+[recruitment input](../test/Bin/GameTest/GameTests_MM8Recruitment.cpp) and [roster initialization](../src/Engine/Party.cpp).
 
 `Party::pCharacters` now owns its records through `PartyCharacters`. Its range interface exposes occupied members;
 MM8 has 50 roster records and at most five occupied slots, while MM6/MM7 retain four records and four occupied slots.
@@ -793,7 +820,7 @@ Full campaign and long-lived save acceptance remain separate gates.
 
 - Field meanings in the MM8 actor, sector and map-note records beyond framing and the content checks above.
 - The effects of the eight MM8-only actor buff slots, and a runtime owner for map notes.
-- The native MM8 save container and its party record. No native save was inspected.
+- Complete imported-native campaign continuation. Source native record/profile projection is implemented; see [MM8 status](mm8-status.md).
 - Outdoor terrain bank selection and native tile projection still need in-session and rendered acceptance.
 - Interface art bindings, positions and frame states for every MM8 screen. Names exist, layout doesn't.
 - Regeneration, racial ability effects and other rules found in code rather than tables.

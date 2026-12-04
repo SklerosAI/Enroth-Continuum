@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "Testing/Unit/SyntheticPe.h"
 #include "Testing/Unit/UnitTest.h"
@@ -12,6 +14,7 @@
 #include "Engine/MM8/MM8CreationItems.h"
 #include "Engine/MM8/MM8Executable.h"
 #include "Engine/MM8/MM8SpellRules.h"
+#include "Engine/MM8/MM8Spells.h"
 #include "Engine/MM8/MM8Portraits.h"
 
 #include "Utility/Exception.h"
@@ -416,4 +419,183 @@ UNIT_TEST(MM8Creation, SignedPointArithmeticTruncatesOffGridTermsTowardZero) {
     // All fields are within their native bounds, but odd Might15 is off-grid. Its zero term leaves exactly-1.
     EXPECT_EQ(mm8::creationPointsRemaining(rules, {15, 15, 7, 14, 11, 11, 11}), -1);
     EXPECT_EQ(mm8::creationPointsRemaining(rules, {17, 15, 7, 14, 11, 11, 11}), -2);
+}
+
+// Independent original-native creation oracle. Codes0/1/2 mean unavailable/optional/required; these literal rows
+// are not calculated from the decoder or runtime catalog. The Dragon catalog row does not make it creatable.
+static constexpr std::array<std::string_view, 8> kNativeCreationUnitSkillCodes = {
+    "201000000100111000002000000010000010011",
+    "100000201100000011200000010011000000001",
+    "020111001210000000000000001101000001000",
+    "110101200100000000000000001100200011000",
+    "100210100110000020000000000101010001000",
+    "011002000100110000000200110001010000000",
+    "021100001100000001000020000000110010010",
+    "000000000000000000000002000000000000000",
+};
+
+UNIT_TEST(MM8CreationSkills, OwnedAllEightFamiliesMatchIndependentSkillCodes) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+
+    const auto actual = mm8::decodeClassRules(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    std::array<int, 3> totals = {};
+    for (int family = 0; family < 8; ++family) {
+        SCOPED_TRACE(family);
+        const auto expected = kNativeCreationUnitSkillCodes[family];
+        ASSERT_EQ(expected.size(), 39u);
+        std::array<int, 3> counts = {};
+        for (int skill = 0; skill < 39; ++skill) {
+            SCOPED_TRACE(skill);
+            EXPECT_EQ(actual.startingSkills[family][skill], expected[skill] - '0');
+            ASSERT_GE(actual.startingSkills[family][skill], 0);
+            ASSERT_LE(actual.startingSkills[family][skill], 2);
+            ++counts[actual.startingSkills[family][skill]];
+            ++totals[actual.startingSkills[family][skill]];
+        }
+        EXPECT_EQ(counts, (family == 7 ? std::array<int, 3>{38, 0, 1} : std::array<int, 3>{28, 9, 2}));
+    }
+    EXPECT_EQ(totals, (std::array<int, 3>{234, 63, 15}));
+    EXPECT_EQ(actual.startingSkills[7][23], 2); // Sole required Dragon ability; no optional creation choices.
+}
+
+UNIT_TEST(MM8CreationSkills, RefusesNonNativeStartingSkillCodes) {
+    std::string data(kDataSize, '\0');
+    for (int family = 0; family < 8; ++family)
+        for (int skill = 0; skill < 39; ++skill)
+            data[0x4FFBEC - kDataAddress + 39 * family + skill] = kNativeCreationUnitSkillCodes[family][skill] - '0';
+    EXPECT_NO_THROW((void)mm8::decodeClassRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))));
+    // Required, optional and unavailable positions plus the separate Dragon row must all retain the0..2 domain.
+    for (const auto &[family, skill] : std::array{std::pair{0, 0}, std::pair{0, 2}, std::pair{0, 1}, std::pair{7, 23}}) {
+        SCOPED_TRACE(family);
+        SCOPED_TRACE(skill);
+        char &code = data[0x4FFBEC - kDataAddress + 39 * family + skill];
+        const char original = code;
+        for (unsigned int invalid : {3u, 255u}) {
+            SCOPED_TRACE(invalid);
+            code = static_cast<char>(invalid);
+            EXPECT_THROW((void)mm8::decodeClassRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))), Exception);
+        }
+        code = original;
+    }
+    EXPECT_NO_THROW((void)mm8::decodeClassRules(mm8::Executable(makeImage(0x38A317B0, 0xC1D000, data))));
+}
+
+UNIT_TEST(MM8CreationSkills, OwnedCreationFacesExposeSevenFamiliesAndExcludeDragon) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+
+    const auto portraits = mm8::decodePortraitRules(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    const std::array<int, 24> expectedClasses = {4, 4, 4, 4, 2, 2, 2, 2, 0, 0, 0, 0, 12, 12, 12, 12, 10, 10, 10, 10, 8, 8, 6, 6};
+    const std::array<int, 7> legalClasses = {0, 2, 4, 6, 8, 10, 12};
+    for (int face = 0; face < 24; ++face) {
+        SCOPED_TRACE(face);
+        EXPECT_EQ(portraits.nativeClasses[face], expectedClasses[face]);
+        EXPECT_TRUE(mm8::isStartingClass(portraits.nativeClasses[face]));
+    }
+    for (int native = -1; native <= 16; ++native)
+        EXPECT_EQ(mm8::isStartingClass(native), std::ranges::find(legalClasses, native) != legalClasses.end()) << native;
+    EXPECT_EQ(mm8::kStartingFaceCount, 24);
+    EXPECT_EQ(portraits.nativeClasses[24], 14);
+    EXPECT_EQ(portraits.nativeClasses[25], 14);
+    EXPECT_FALSE(mm8::isStartingClass(14));
+}
+
+UNIT_TEST(MM8CreationItems, OwnedAllThirtyNineGrantRowsMatchIndependentDispatch) {
+    const char *path = std::getenv("OPENENROTH_MM8_PATH");
+    if (!path)
+        GTEST_SKIP() << "Set OPENENROTH_MM8_PATH to the MM8 data folder";
+
+    const std::array<mm8::CreationSkillGrant, 39> expected = {{
+    {79, 0, false}, // Native skill0.
+    {1, 0, false}, // Native skill1.
+    {21, 0, false}, // Native skill2.
+    {31, 0, false}, // Native skill3.
+    {41, 0, false}, // Native skill4.
+    {56, 0, false}, // Native skill5.
+    {66, 0, false}, // Native skill6.
+    {0, 0, false}, // Native skill7.
+    {99, 0, false}, // Native skill8.
+    {84, 0, false}, // Native skill9.
+    {89, 0, false}, // Native skill10.
+    {94, 0, false}, // Native skill11.
+    {401, 1, false}, // Native skill12.
+    {412, 12, false}, // Native skill13.
+    {423, 23, false}, // Native skill14.
+    {434, 34, false}, // Native skill15.
+    {445, 45, false}, // Native skill16.
+    {456, 56, false}, // Native skill17.
+    {467, 67, false}, // Native skill18.
+    {0, 0, false}, // Native skill19.
+    {489, 89, false}, // Native skill20.
+    {0, 100, false}, // Native skill21.
+    {0, 111, false}, // Native skill22.
+    {0, 122, false}, // Native skill23.
+    {220, 0, true}, // Native skill24.
+    {0, 0, false}, // Native skill25.
+    {220, 0, true}, // Native skill26.
+    {0, 0, false}, // Native skill27.
+    {220, 0, true}, // Native skill28.
+    {220, 0, true}, // Native skill29.
+    {0, 0, false}, // Native skill30.
+    {220, 0, true}, // Native skill31.
+    {0, 0, false}, // Native skill32.
+    {0, 0, false}, // Native skill33.
+    {0, 0, false}, // Native skill34.
+    {0, 0, false}, // Native skill35.
+    {0, 0, false}, // Native skill36.
+    {0, 0, false}, // Native skill37.
+    {220, 0, true}, // Native skill38.
+    }};
+    const auto actual = mm8::decodeCreationItems(mm8::Executable(Blob::fromFile(Path(path) / "MM8-Rel.exe")));
+    for (int skill = 0; skill < 39; ++skill) {
+        SCOPED_TRACE(skill);
+        EXPECT_EQ(actual[skill].item, expected[skill].item);
+        EXPECT_EQ(actual[skill].nativeSpell, expected[skill].nativeSpell);
+        EXPECT_EQ(actual[skill].reagent, expected[skill].reagent);
+    }
+    // These six utility skills each contribute one bottle and one reagent roll. Alchemy itself is a no-grant row.
+    for (int utility : {24, 26, 28, 29, 31, 38}) {
+        EXPECT_EQ(actual[utility].item, 220) << utility;
+        EXPECT_TRUE(actual[utility].reagent) << utility;
+    }
+    EXPECT_EQ(actual[37].item, 0);
+    EXPECT_EQ(actual[37].nativeSpell, 0);
+    EXPECT_FALSE(actual[37].reagent);
+}
+
+UNIT_TEST(MM8CreationItems, StartingKnownSpellsAndSeparateBooksKeepNativeIdentities) {
+    struct StartingSpell {
+        int knownNative;
+        SpellId knownSemantic;
+        int book;
+        int bookNative;
+        SpellId bookSemantic;
+    };
+    // Native grants know the first school spell and supply a separate book for the second. These are two owners:
+    // 495F90 writes known byte406, while467F24 reads a book's known byte406+(item-400).
+    // Earth and Dragon remain decoded mappings here, not claims of ordinary starting choices or Dragon creation.
+    const std::array<StartingSpell, 11> spells = {{{1, SPELL_FIRE_TORCH_LIGHT, 401, 2, SPELL_FIRE_FIRE_BOLT},
+        {12, SPELL_AIR_WIZARD_EYE, 412, 13, SPELL_AIR_FEATHER_FALL},
+        {23, SPELL_WATER_AWAKEN, 423, 24, SPELL_WATER_POISON_SPRAY},
+        {34, SPELL_EARTH_STUN, 434, 35, SPELL_EARTH_SLOW},
+        {45, SPELL_SPIRIT_DETECT_LIFE, 445, 46, SPELL_SPIRIT_BLESS},
+        {56, SPELL_MIND_TELEPATHY, 456, 57, SPELL_MIND_REMOVE_FEAR},
+        {67, SPELL_BODY_CURE_WEAKNESS, 467, 68, SPELL_BODY_FIRST_AID},
+        {89, SPELL_DARK_REANIMATE, 489, 90, SPELL_DARK_TOXIC_CLOUD},
+        {100, SPELL_DARK_ELF_GLAMOUR, 0, 0, SPELL_NONE},
+        {111, SPELL_VAMPIRE_LIFEDRAIN, 0, 0, SPELL_NONE}, {122, SPELL_DRAGON_FEAR, 0, 0, SPELL_NONE}}};
+    for (const auto &spell : spells) {
+        SCOPED_TRACE(spell.knownNative);
+        EXPECT_EQ(mm8::engineSpell(spell.knownNative), spell.knownSemantic);
+        EXPECT_EQ(mm8::nativeSpellNumber(spell.knownSemantic), spell.knownNative);
+        if (spell.book) {
+            EXPECT_EQ(mm8::nativeSpellbookSpell(static_cast<ItemId>(spell.book)), spell.bookNative);
+            EXPECT_EQ(mm8::spellForSpellbook(static_cast<ItemId>(spell.book)), spell.bookSemantic);
+            EXPECT_EQ(mm8::engineSpell(spell.bookNative), spell.bookSemantic);
+            EXPECT_EQ(mm8::spellbookMastery(static_cast<ItemId>(spell.book)), MASTERY_NOVICE);
+        }
+    }
 }

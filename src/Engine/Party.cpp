@@ -611,8 +611,11 @@ static void loadMM8RosterCharacter(Character &character, const mm8::RosterCharac
     for (int nativeSpell : mm8::rosterSpells(record))
         if (std::optional<SpellId> spell = mm8::engineSpell(nativeSpell))
             character.setSpellKnown(*spell);
-    if (std::optional<int> school = mm8::rosterSpellbookSchool(record); school && *school <= std::to_underlying(MAGIC_SCHOOL_LAST))
-        character.lastOpenedSpellbookPage = static_cast<MagicSchool>(*school);
+    if (std::optional<int> school = mm8::rosterSpellbookSchool(record)) {
+        character.mm8SpellbookPage = *school;
+        if (*school <= std::to_underlying(MAGIC_SCHOOL_LAST))
+            character.lastOpenedSpellbookPage = static_cast<MagicSchool>(*school);
+    }
 
     for (const mm8::RosterItem &rosterItem : record.items) {
         const ItemId itemId = static_cast<ItemId>(rosterItem.item);

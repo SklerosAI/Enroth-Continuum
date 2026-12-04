@@ -8,6 +8,7 @@
 #include <memory>
 #include <initializer_list>
 #include <utility>
+#include <vector>
 
 #include "Testing/Game/GameTest.h"
 
@@ -21,8 +22,12 @@
 #include "Engine/MM8/MM8CharacterClass.h"
 #include "Engine/MM8/MM8Portraits.h"
 #include "Engine/MM8/MM8Skills.h"
+#include "Engine/MM8/MM8Spells.h"
+#include "Engine/Snapshots/MM8ItemSnapshot.h"
+#include "Engine/Snapshots/MM8LiveItems.h"
 #include "Engine/Resources/ResourceManager.h"
 
+#include "GUI/UI/UICharacter.h"
 #include "GUI/UI/MM8PartyCreation.h"
 #include "GUI/UI/MM8Paperdoll.h"
 #include "GUI/UI/UIPopup.h"
@@ -85,12 +90,20 @@ GAME_TEST(MM8CreationLayout, NativeLongSkillLabelsRemainCompleteInAvailableAndSe
     EXPECT_FALSE(hero.getSkillValue(SKILL_BODYBUILDING));
 }
 
+static void captureNativeStartingLoadout(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                        const char *stem);
+
 GAME_TEST(MM8CreationLayout, DISABLED_NativeSkillLayoutCapture) {
     ASSERT_FALSE(window->isVisible());
     ASSERT_FALSE(window->grabsMouse());
     ASSERT_EQ(dynamic_cast<NullRenderer *>(render), nullptr);
     const char *stem = std::getenv("MM8_NATIVE_CREATION_CAPTURE_STEM");
     ASSERT_NE(stem, nullptr);
+    if (const char *mode = std::getenv("MM8_NATIVE_CREATION_CAPTURE_MODE");
+        mode && std::string_view(mode) == "starting-loadout") {
+        ASSERT_NO_FATAL_FAILURE(captureNativeStartingLoadout(game, test, tapes, stem));
+        return;
+    }
     enterNativeKnightCreation(game);
     game.pressGuiButton("PartyCreation_Name");
     game.tick();
@@ -2375,6 +2388,289 @@ GAME_TEST(MM8CreationPoints, NativeCapsAndEveryAsymmetricOnePointShortCostRefuse
     }
 }
 
+namespace creation_skills {
+
+struct Rows {
+    std::array<int, 2> required;
+    std::array<int, 9> optional;
+};
+
+// Independent MM8 executable table0x4FFBEC: the seven ordinary starting families, in native order.
+static constexpr std::array<Rows, 7> kRows = {{
+    {{0, 20}, {2, 9, 12, 13, 14, 28, 34, 37, 38}},
+    {{6, 18}, {0, 8, 9, 16, 17, 25, 28, 29, 38}},
+    {{1, 9}, {3, 4, 5, 8, 10, 26, 27, 29, 35}},
+    {{6, 30}, {0, 1, 3, 5, 9, 26, 27, 34, 35}},
+    {{3, 16}, {0, 4, 6, 9, 10, 27, 29, 31, 35}},
+    {{5, 21}, {1, 2, 9, 12, 13, 24, 25, 29, 31}},
+    {{1, 22}, {2, 3, 8, 9, 17, 30, 31, 34, 37}},
+}};
+
+struct Loadout {
+    int family;
+    std::array<int, 2> optionalRows;
+    std::array<std::pair<int, int>, 4> fixedItems;
+    int reagentCount;
+    int totalItems;
+    std::array<int, 3> knownSpells; // Zero pads the exact native set; zero itself is never a spell.
+    int firstSchool; // -1 denotes no learned school.
+};
+
+// Independent native skill-grant handlers0x495F17..0x49609C. Each row is a legal actual-creation witness.
+static constexpr std::array<Loadout, 8> kLoadouts = {{
+    {0, {3, 4}, {{{79, 1}, {412, 1}, {423, 1}, {489, 1}}}, 0, 5, {12, 23, 89}, 1},
+    {1, {6, 8}, {{{66, 1}, {220, 2}, {467, 1}, {0, 0}}}, 2, 7, {67, 0, 0}, 6},
+    {2, {3, 4}, {{{1, 1}, {84, 1}, {89, 1}, {99, 1}}}, 0, 5, {0, 0, 0}, -1},
+    {3, {5, 6}, {{{66, 1}, {220, 1}, {0, 0}, {0, 0}}}, 1, 4, {0, 0, 0}, -1},
+    {4, {1, 7}, {{{31, 1}, {41, 1}, {220, 1}, {445, 1}}}, 1, 6, {45, 0, 0}, 4},
+    {5, {3, 5}, {{{56, 1}, {220, 1}, {401, 1}, {0, 0}}}, 1, 5, {1, 100, 0}, 0},
+    {6, {0, 4}, {{{1, 1}, {21, 1}, {456, 1}, {0, 0}}}, 0, 4, {56, 111, 0}, 5},
+    {1, {5, 7}, {{{66, 1}, {220, 1}, {467, 1}, {0, 0}}}, 1, 5, {67, 0, 0}, 6},
+}};
+
+struct Grants {
+    std::vector<std::array<uint32_t, 6>> items;
+    std::vector<int> known;
+    std::array<size_t, 49> otherInventoryCounts;
+    int health;
+    int maximumHealth;
+    int mana;
+    int maximumMana;
+    int school;
+    bool operator==(const Grants &) const = default;
+};
+
+static Grants grants() {
+    const auto &hero = pParty->pCharacters.rosterAt(0);
+    Grants result;
+    for (const auto entry : hero.inventory.entries()) {
+        const auto item = captureMM8ItemFields(*entry, mm8::liveItemDefinition(entry->itemId));
+        result.items.push_back({item.rawDword(MM8ItemDword::NUMBER), item.rawDword(MM8ItemDword::ENCHANTMENT),
+            item.rawDword(MM8ItemDword::ENCHANTMENT_STRENGTH), item.rawDword(MM8ItemDword::SPECIAL_ENCHANTMENT),
+            item.rawDword(MM8ItemDword::CHARGES), item.rawDword(MM8ItemDword::FLAGS)});
+    }
+    for (int native = 1; native <= 132; ++native)
+        if (const auto spell = mm8::engineSpell(native); spell && hero.knowsSpell(*spell))
+            result.known.push_back(native);
+    for (size_t roster = 1; roster < 50; ++roster)
+        result.otherInventoryCounts[roster - 1] = pParty->pCharacters.rosterAt(roster).inventory.size();
+    result.health = hero.health;
+    result.maximumHealth = hero.GetMaxHealth();
+    result.mana = hero.mana;
+    result.maximumMana = hero.GetMaxMana();
+    result.school = hero.mm8SpellbookPage;
+    return result;
+}
+
+static std::string label(const TestMultiTape<DrawnLine> &lines, Pointi origin) {
+    std::string result;
+    for (const auto &line : lines.back()) {
+        if (line.position.x < origin.x || line.position.x >= origin.x + 100 ||
+            line.position.y < origin.y || line.position.y >= origin.y + 34)
+            continue;
+        if (!result.empty())
+            result += ' ';
+        result += line.text;
+    }
+    return result;
+}
+
+static void expectSkills(const TestTape<creation_points::Owner> &owners, const Rows &rows,
+                         std::initializer_list<int> optional) {
+    std::array<CombinedSkillValue, 39> expected{};
+    for (int native : rows.required)
+        expected[native] = CombinedSkillValue::novice();
+    for (int native : optional)
+        expected[native] = CombinedSkillValue::novice();
+    EXPECT_EQ(owners.back().skills, expected); // Includes every literal unavailable and unselected native cell.
+}
+
+static void exerciseRows(EngineController &game, int family, const TestTape<creation_points::Owner> &owners,
+                         const TestTape<creation_points::Frame> &frames, const TestMultiTape<DrawnLine> &lines) {
+    const Rows &rows = kRows[family];
+    const creation_points::Owner original = owners.back();
+    const creation_points::Frame untouched = frames.back();
+    ASSERT_NO_FATAL_FAILURE(expectSkills(owners, rows, {}));
+    for (int order = 0; order < 2; ++order) {
+        const Pointi origin{226 + order * 104, 106};
+        EXPECT_EQ(label(lines, origin), localization->skillName(*mm8::engineSkill(rows.required[order])));
+        game.pressAndReleaseButton(BUTTON_LEFT, origin + Pointi(40, 14)); // Required fields have no remove action.
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, original));
+    }
+    for (int row = 0; row < 9; ++row) {
+        SCOPED_TRACE(row);
+        const Pointi origin = row == 8 ? Pointi(274, 370) : Pointi(228 + row % 2 * 100, 234 + row / 2 * 34);
+        EXPECT_EQ(label(lines, origin), localization->skillName(*mm8::engineSkill(rows.optional[row])));
+        game.pressGuiButton(fmt::format("PartyCreation_Skill{}", row));
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(expectSkills(owners, rows, {rows.optional[row]}));
+        EXPECT_EQ(label(lines, {226, 142}), localization->skillName(*mm8::engineSkill(rows.optional[row])));
+        game.pressGuiButton("PartyCreation_RemoveSkill3_0");
+        game.tick();
+        ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, original));
+        EXPECT_EQ(frames.back(), untouched);
+    }
+    game.pressGuiButton("PartyCreation_Skill0");
+    game.tick();
+    game.pressGuiButton("PartyCreation_Skill1");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectSkills(owners, rows, {rows.optional[0], rows.optional[1]}));
+    const creation_points::Owner full = owners.back();
+    game.pressGuiButton("PartyCreation_Skill2");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, full)); // Third optional is refused atomically.
+    game.pressGuiButton("PartyCreation_RemoveSkill3_0");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(expectSkills(owners, rows, {rows.optional[1]}));
+    EXPECT_EQ(label(lines, {226, 142}), localization->skillName(*mm8::engineSkill(rows.optional[1])));
+    game.pressGuiButton("PartyCreation_RemoveSkill3_0");
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, original));
+    EXPECT_EQ(frames.back(), untouched);
+}
+
+static void expectGrants(const TestTape<Grants> &observed, const Loadout &loadout, const Grants &before) {
+    const Grants actual = observed.back();
+    ASSERT_EQ(actual.items.size(), static_cast<size_t>(loadout.totalItems));
+    std::vector<int> fixed;
+    int rings = 0;
+    int reagents = 0;
+    for (const auto &item : actual.items) {
+        const int native = item[0];
+        EXPECT_NE(item[5] & 1u, 0u); // Native completion identifies every occupied item, not only fixed grants.
+        if (native == 137 || native == 138) {
+            ++rings;
+            EXPECT_EQ(item[3], 0u);
+            if (!item[1]) {
+                EXPECT_EQ(item[2], 0u);
+            } else {
+                EXPECT_TRUE((item[1] >= 1 && item[1] <= 17) || (item[1] >= 19 && item[1] <= 21));
+                EXPECT_GE(item[2], 1u);
+                EXPECT_LE(item[2], 5u);
+            }
+        } else if (native == 200 || native == 205 || native == 210) {
+            ++reagents; // Each utility skill contributes independently; duplicate reagent IDs are legal.
+        } else {
+            fixed.push_back(native);
+        }
+    }
+    std::vector<int> expectedItems;
+    for (const auto &[native, count] : loadout.fixedItems)
+        for (int copy = 0; copy < count; ++copy)
+            expectedItems.push_back(native);
+    std::ranges::sort(fixed);
+    std::ranges::sort(expectedItems);
+    EXPECT_EQ(fixed, expectedItems);
+    EXPECT_EQ(rings, 1);
+    EXPECT_EQ(reagents, loadout.reagentCount);
+    std::vector<int> expectedSpells;
+    for (int native : loadout.knownSpells)
+        if (native)
+            expectedSpells.push_back(native);
+    EXPECT_EQ(actual.known, expectedSpells);
+    EXPECT_EQ(actual.otherInventoryCounts, before.otherInventoryCounts);
+    EXPECT_EQ(actual.health, actual.maximumHealth);
+    EXPECT_EQ(actual.mana, actual.maximumMana);
+    if (loadout.firstSchool >= 0)
+        EXPECT_EQ(actual.school, loadout.firstSchool);
+}
+
+} // namespace creation_skills
+
+static void captureNativeStartingLoadout(EngineController &game, TestController &test, CommonTapeRecorder &tapes,
+                                        const char *stem) {
+    ASSERT_FALSE(test.isTaping());
+    game.goToMainMenu();
+    ASSERT_NO_FATAL_FAILURE(creation_points::enter(game, 2));
+    const auto &loadout = creation_skills::kLoadouts[1]; // Cleric: Meditation28+Learning38, two independent utility grants.
+    ASSERT_EQ(loadout.family, 1);
+    ASSERT_EQ(loadout.optionalRows, (std::array<int, 2>{6, 8}));
+    auto frames = tapes.custom(creation_points::frame);
+    auto owners = tapes.custom(creation_points::owner);
+    auto drawn = tapes.drawnTexts();
+    auto grants = tapes.custom(creation_skills::grants);
+    test.startTaping();
+    ScopeGuard stopRecording([&] {
+        if (test.isTaping())
+            test.stopTaping();
+    });
+    game.tick();
+    const auto before = grants.back();
+    ASSERT_TRUE(before.items.empty());
+    ASSERT_TRUE(before.known.empty());
+    for (int row : loadout.optionalRows) {
+        game.pressGuiButton(fmt::format("PartyCreation_Skill{}", row));
+        game.tick();
+    }
+    ASSERT_NO_FATAL_FAILURE(creation_skills::expectSkills(owners, creation_skills::kRows[1], {28, 38}));
+    const auto protectedOwner = owners.back();
+    creation_points::Frame expected{creation_points::kBases[1], 15};
+    const auto &ledger = creation_points::kComplete[1];
+    for (size_t step = 0; step < ledger.count; ++step)
+        ASSERT_NO_FATAL_FAILURE(creation_points::click(game, ledger.steps[step], &expected, frames, drawn));
+    ASSERT_EQ(expected.stats, (std::array<int, 7>{25, 12, 11, 11, 11, 11, 11}));
+    ASSERT_EQ(expected.remaining, 0);
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, protectedOwner));
+    for (const auto &state : grants) {
+        ASSERT_TRUE(state.items.empty());
+        ASSERT_TRUE(state.known.empty());
+        ASSERT_EQ(state.otherInventoryCounts, before.otherInventoryCounts);
+    }
+    const auto readyPath = fmt::format("{}-loadout-ready.png", stem);
+    ASSERT_TRUE(isOffscreenCapturePath(readyPath.c_str()));
+    test.stopTaping();
+    RgbaImage ready;
+    game.runGameRoutine([&] {
+        ASSERT_EQ(current_screen_type, SCREEN_PARTY_CREATION);
+        render->ClearTarget(Color(0, 0, 0));
+        render->BeginScene2D();
+        pGUIWindow_CurrentMenu->Update();
+        render->flushAndScale();
+        ready = render->MakeFullScreenshot();
+        for (auto &pixel : ready.pixels())
+            pixel.a = 255;
+    });
+    ASSERT_EQ(ready.size(), Sizei(640, 480));
+    writeOffscreenCapture(readyPath.c_str(), ready);
+    test.startTaping();
+    game.tick();
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectFrame(frames, drawn, expected));
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, protectedOwner));
+    game.pressGuiButton("PartyCreation_OK");
+    game.skipLoadingScreen();
+    for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
+        game.tick();
+    ASSERT_EQ(current_screen_type, SCREEN_NPC_DIALOGUE);
+    pressCreationNameKeys(game, {PlatformKey::KEY_ESCAPE});
+    ASSERT_EQ(current_screen_type, SCREEN_GAME);
+    ASSERT_EQ(engine->_currentLoadedMapId, pMapTable->GetMapInfo("out01.odm"));
+    ASSERT_EQ(frames.back(), expected);
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, protectedOwner));
+    ASSERT_NO_FATAL_FAILURE(creation_skills::expectGrants(grants, loadout, before));
+    ASSERT_EQ(grants.back().known, (std::vector<int>{67}));
+    ASSERT_FALSE(pParty->pCharacters.rosterAt(0).knowsSpell(*mm8::engineSpell(68)));
+    // The independently granted known67 is not book467's taught68; do not learn or consume the book for the image.
+    game.pressAndReleaseKey(PlatformKey::KEY_I);
+    game.tick(2);
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    ASSERT_EQ(current_character_screen_window, WINDOW_CHARACTER_INVENTORY);
+    ASSERT_NE(dynamic_cast<GUIWindow_CharacterRecord *>(pGUIWindow_CurrentMenu.get()), nullptr);
+    ASSERT_NO_FATAL_FAILURE(creation_skills::expectGrants(grants, loadout, before));
+    const auto inventoryPath = fmt::format("{}-loadout-inventory.png", stem);
+    ASSERT_TRUE(isOffscreenCapturePath(inventoryPath.c_str()));
+    test.stopTaping();
+    const auto inventory = drawOffscreenGameFrame(game, true); // Established full production HUD/window draw; never presents.
+    ASSERT_EQ(inventory.size(), Sizei(640, 480));
+    ASSERT_EQ(current_screen_type, SCREEN_CHARACTERS);
+    writeOffscreenCapture(inventoryPath.c_str(), inventory);
+    test.startTaping();
+    game.tick();
+    ASSERT_EQ(frames.back(), expected);
+    ASSERT_NO_FATAL_FAILURE(creation_points::expectOwner(owners, protectedOwner));
+    ASSERT_NO_FATAL_FAILURE(creation_skills::expectGrants(grants, loadout, before));
+}
+
 GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNativeStatsIntoTheFirstMap) {
     using creation_points::Frame;
     using creation_points::Owner;
@@ -2390,21 +2686,34 @@ GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNa
     using creation_points::expectFrame;
     using creation_points::expectOwner;
     using creation_points::click;
-    for (int family = 0; family < 7; ++family) {
+    for (size_t scenario = 0; scenario < creation_skills::kLoadouts.size(); ++scenario) {
+        const auto &loadout = creation_skills::kLoadouts[scenario];
+        const int family = loadout.family;
+        SCOPED_TRACE(scenario);
         SCOPED_TRACE(kClasses[family]);
         test.prepareForNextTest();
         ASSERT_NO_FATAL_FAILURE(enter(game, kClasses[family]));
-        game.pressGuiButton("PartyCreation_Skill0");
-        game.tick();
-        game.pressGuiButton("PartyCreation_Skill1");
-        game.tick();
-        ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
         auto frames = tapes.custom(frame);
         auto owners = tapes.custom(owner);
         auto drawn = tapes.drawnTexts();
         auto inventory = tapes.custom(inventoryCount);
+        auto lines = tapes.titleLines();
+        auto grants = tapes.custom(creation_skills::grants);
         test.startTaping();
         game.tick();
+        const auto beforeGrants = grants.back();
+        ASSERT_TRUE(beforeGrants.items.empty());
+        ASSERT_TRUE(beforeGrants.known.empty());
+        if (scenario < 7)
+            ASSERT_NO_FATAL_FAILURE(creation_skills::exerciseRows(game, family, owners, frames, lines));
+        for (int row : loadout.optionalRows) {
+            game.pressGuiButton(fmt::format("PartyCreation_Skill{}", row));
+            game.tick();
+        }
+        const auto &rows = creation_skills::kRows[family];
+        ASSERT_NO_FATAL_FAILURE(creation_skills::expectSkills(owners, rows,
+            {rows.optional[loadout.optionalRows[0]], rows.optional[loadout.optionalRows[1]]}));
+        ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
         const Owner protectedOwner = owners.back();
         const Ledger &ledger = kComplete[family];
         ASSERT_EQ(ledger.native, kClasses[family]);
@@ -2419,6 +2728,7 @@ GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNa
         ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, expected));
         ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
         EXPECT_EQ(inventory, tape(size_t(0)));
+        EXPECT_TRUE(grants.back().known.empty());
         ASSERT_NO_FATAL_FAILURE(click(game, ledger.steps[ledger.count - 1], &expected, frames, drawn));
         ASSERT_EQ(expected.remaining, 0);
         const Frame zero = frames.back();
@@ -2429,7 +2739,8 @@ GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNa
         game.tick(2);
         ASSERT_NO_FATAL_FAILURE(expectFrame(frames, drawn, zero));
         EXPECT_EQ(inventory, tape(size_t(0)));
-        game.pressGuiButton("PartyCreation_Skill1");
+        EXPECT_TRUE(grants.back().known.empty());
+        game.pressGuiButton(fmt::format("PartyCreation_Skill{}", loadout.optionalRows[1]));
         game.tick();
         ASSERT_NE(pParty->pCharacters.rosterAt(0).GetSkillIdxByOrder(3), SKILL_INVALID);
         ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
@@ -2458,11 +2769,18 @@ GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNa
             EXPECT_FALSE(static_cast<GUIWindow_MM8PartyCreation *>(pGUIWindow_CurrentMenu.get())->completeCreation());
             ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
             EXPECT_EQ(inventory, tape(size_t(0)));
+            EXPECT_TRUE(grants.back().known.empty());
             ASSERT_NO_FATAL_FAILURE(click(game, Step{-7, originalLuck, 0}, &overspent, frames, drawn));
             repaired = true; // The actual Minus button repaired the fixture; successful cleanup never writes a stat.
             EXPECT_EQ(overspent, zero);
         }
         EXPECT_EQ(inventory, tape(size_t(0)));
+        EXPECT_TRUE(grants.back().known.empty());
+        for (const auto &state : grants) {
+            EXPECT_TRUE(state.items.empty());
+            EXPECT_TRUE(state.known.empty());
+            EXPECT_EQ(state.otherInventoryCounts, beforeGrants.otherInventoryCounts);
+        }
         game.pressGuiButton("PartyCreation_OK");
         game.skipLoadingScreen();
         for (int wait = 0; wait < 30 && current_screen_type != SCREEN_NPC_DIALOGUE; ++wait)
@@ -2475,5 +2793,6 @@ GAME_TEST(MM8CreationPoints, OnlyZeroPointsAndTwoOptionalSkillsPublishTheExactNa
         EXPECT_EQ(loaded, zero);
         ASSERT_NO_FATAL_FAILURE(expectOwner(owners, protectedOwner));
         EXPECT_GT(inventory.back(), 0u); // Starting grants publish only at successful completion.
+        ASSERT_NO_FATAL_FAILURE(creation_skills::expectGrants(grants, loadout, beforeGrants));
     }
 }

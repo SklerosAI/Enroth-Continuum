@@ -480,3 +480,6 @@ Format: `- YYYY-MM-DD: what landed.` See [SCHEMA.md](SCHEMA.md) for what earns a
   deferrals remain explicit.
 - 2026-12-04: Closed MM8 CLASS-03 with independent native point-rule matrices, all legal stat refund/cap
   transactions, seven exact-zero first-map allocations, 22 unskipped focused checks and two inspected hidden views.
+- 2026-12-04: Closed MM8 CLASS-04 with native skill/grant references, all ordinary optional rows, eight loadouts
+  and an authored Dragon recruit/book witness. The initial roster now selects racial pages; 4,150 shared-checkpoint
+  executions and two inspected Cleric views pass, with configured deferrals and profile boundaries explicit.
